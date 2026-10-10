@@ -52,8 +52,13 @@ export async function bunPackageBuilder({
   type?: "cli";
   entrypoints?: string[];
 }): Promise<boolean> {
+  // `bun check`, Bun's built-in type checker, first shipped in 1.4.3.
+  if (!Bun.semver.satisfies(Bun.version, ">=1.4.3")) {
+    throw new Error(`Type check needs Bun 1.4.3 or newer for \`bun check\`; running ${Bun.version}. Aborting build.`);
+  }
+
   try {
-    await Bun.$`bun run type-check`;
+    await Bun.$`bun check`;
   } catch (cause) {
     throw new Error("Type check failed. Aborting build.", { cause });
   }

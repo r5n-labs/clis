@@ -10,7 +10,7 @@ Bun + TypeScript monorepo of zero-dependency, single-file CLIs built on one priv
 | Build one package | `bun --filter @r5n/sisyphus build` |
 | Lint and format (writes) | `bun lint` |
 | Lint read-only | `bun biome check` |
-| Type check every workspace | `bun type-check` |
+| Type check every workspace | `bun check` (root `tsconfig.json` references every workspace) |
 | Run all tests (sequential) | `bun run test` |
 | Run one test file | `bun test packages/sisyphus/tests/domain/semver.test.ts` |
 | Run tests by name | `bun test -t "pattern"` |
@@ -44,7 +44,9 @@ tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, shared 
 
 `tools/` is an ordinary tracked directory. The `.gitmodules` entry is historical and inert; `git submodule update` is a no-op. Consumers deep-import `@r5n/tools/builder` and `@r5n/tools/typescript/base.json` through the workspace symlink.
 
-Each CLI package has the same scripts: `dev` (`bun --bun src/cli.ts`), `build` (`rm -rf dist && bun build.ts`), `type-check`, `package:prepare`, `package:dryRun` and `package:publish` (the last three run `tools/scripts/*` and must be invoked inside the package or via `bun --filter <name> <script>`; the root only has `package:prepare`).
+Each CLI package has the same scripts: `dev` (`bun --bun src/cli.ts`), `build` (`rm -rf dist && bun build.ts`), `package:prepare`, `package:dryRun` and `package:publish` (the last three run `tools/scripts/*` and must be invoked inside the package or via `bun --filter <name> <script>`; the root only has `package:prepare`).
+
+Type checking needs no package script. `bun check` inside a package checks it with its own `tsconfig.json`; at the root it checks every project in the root `tsconfig.json` `references`, so add a new workspace there. Never name a script `check`: a package script shadows Bun's built-in of the same name.
 
 Tests live in `packages/<name>/tests/` for core, sisyphus, hydra and argus, colocated as `src/**/*.test.ts` in atlas, and next to the scripts in `tools/scripts/`.
 
@@ -52,8 +54,8 @@ Tests live in `packages/<name>/tests/` for core, sisyphus, hydra and argus, colo
 
 | Where | Value |
 |-------|-------|
-| `package.json` `packageManager` | `bun@1.4.2` |
-| `.github/workflows/ci.yml` `BUN_VERSION` | `1.4.2` |
+| `package.json` `packageManager` | `bun@1.4.3` |
+| `.github/workflows/ci.yml` `BUN_VERSION` | `1.4.3` |
 | `@types/bun` | `1.4.2` |
 | Release workflow | the self-hosted runner's own bun; `npm@11` bootstrapped into `$RUNNER_TEMP` |
 | Root devDependencies | exact pins (Biome, @clack/prompts, lefthook, TypeScript 7) |
@@ -141,7 +143,7 @@ Argus extracts GDScript, TypeScript/TSX, Godot resources and gettext entries thr
 
 ## CI
 
-`.github/workflows/ci.yml` runs lint, type-check, test, build, integration (built CLI smoke) and a release check on the self-hosted `r5n-m2-ultra` runner. `tools/github/setup` installs Bun beneath each job's `runner.temp` to avoid shared executable writes. Pull requests check out `github.head_ref`. `actionlint` knows the runner label through `.github/actionlint.yaml`.
+`.github/workflows/ci.yml` runs lint, type check (`bun check`), test, build, integration (built CLI smoke) and a release check on the self-hosted `r5n-m2-ultra` runner. `tools/github/setup` installs Bun beneath each job's `runner.temp` to avoid shared executable writes. Pull requests check out `github.head_ref`. `actionlint` knows the runner label through `.github/actionlint.yaml`.
 
 ## Releases
 

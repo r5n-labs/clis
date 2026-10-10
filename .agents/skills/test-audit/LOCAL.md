@@ -8,7 +8,7 @@ Apply the upstream authoring gate, evidence requirements and retention bar. Repo
 | --- | --- |
 | `scripts/run-vitest.mjs`, Vitest and pnpm test commands | `bun test <owning test files>`; keep test runs sequential |
 | `scripts/check-changed.mjs` and changed lanes | Inspect the actual diff and its callers; run scoped Biome, workspace type checks and relevant tests |
-| Full validation | `bun biome check`, `bun type-check`, `bun test`, `bun run build`; run copied CLI smoke checks when build output changes |
+| Full validation | `bun biome check`, `bun check`, `bun test`, `bun run build`; run copied CLI smoke checks when build output changes |
 | `$autoreview` | An independent Codex review of the final audit diff, its evidence and remaining contracts; verify findings before applying them |
 | `$openclaw-pr-maintainer` and `scripts/pr` | This repository's existing Git/GitHub workflow and the user's current authorisation |
 | Crabbox, OpenClaw remote runners and release tooling | Not part of this repository's local test workflow |

@@ -53,7 +53,7 @@ bun argus --help
 | Run tests | `bun test` |
 | Check formatting | `bun biome check` |
 | Apply formatting | `bun lint` |
-| Check types | `bun type-check` |
+| Check types | `bun check` |
 | Build all CLIs | `bun run build` |
 
 [cli-core](packages/core) provides the shared command framework; [tools](tools) contains build and publishing utilities. Both are private and bundled into the CLIs. See [AGENTS.md](AGENTS.md) for repository conventions.

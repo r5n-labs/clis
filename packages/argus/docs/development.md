@@ -21,7 +21,7 @@ Run from the monorepo root:
 
 ```sh
 bun test packages/argus/tests
-bun --filter @r5n/argus type-check
+bun check -p packages/argus
 bun --filter @r5n/argus build
 bun packages/argus/scripts/smoke.ts
 ```

@@ -27,6 +27,6 @@ tree-sitter build --wasm -o "$ARGUS_GRAMMAR_DIR/tree-sitter-godot_resource.wasm"
 shasum -a 256 "$ARGUS_GRAMMAR_DIR/tree-sitter-godot_resource.wasm"
 ```
 
-After rebuilding, return to the monorepo root and run `bun test packages/argus/tests`, `bun --filter @r5n/argus type-check`, and `bun --filter @r5n/argus build`. Review any checksum change and update the revision, tool versions and checksum here when intentionally replacing the asset.
+After rebuilding, return to the monorepo root and run `bun test packages/argus/tests`, `bun check -p packages/argus`, and `bun --filter @r5n/argus build`. Review any checksum change and update the revision, tool versions and checksum here when intentionally replacing the asset.
 
 The grammar is MIT-licensed; its licence is reproduced in [THIRD_PARTY_NOTICES.md](../../../../THIRD_PARTY_NOTICES.md).
