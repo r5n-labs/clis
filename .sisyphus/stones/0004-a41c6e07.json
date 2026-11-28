@@ -1,0 +1,17 @@
+{
+  "commits": [
+    {
+      "body": "Splitting the command line by hand still differed from mri in corner\ncases: a boolean flag takes a following \"true\" or \"false\" as its value,\nso hydra -i -h true has no command and opens interactive mode, while\nthe hand-written split saw the command \"true\" with a help flag and\nskipped the home guard.\n\ncli-core now exports its global argument definitions and\nparseGlobalArgs, and requestKind parses the command line with them and\nthe --home definition, so the command, the flags and the arguments after\nthe command are exactly what AbstractCLI routes. Help is still decided\nthe way AbstractCLI and the router decide it: version or no interactive\nflag without a command, the help command, a help flag with no argument\nafter the command, or a help flag among the command's arguments before\n--. A command line that fails to parse is treated as a write; unless the\nguard refuses it, cli-core then reports the parse error.",
+      "hash": "318abe3",
+      "message": "take the request kind from cli-core's own argument parser",
+      "packages": ["@r5n/cli-core", "@r5n/hydra"],
+      "scope": "hydra",
+      "subject": "fix(hydra): take the request kind from cli-core's own argument parser",
+      "type": "fix"
+    }
+  ],
+  "dependency": ["@r5n/argus", "@r5n/atlas", "@r5n/sisyphus"],
+  "id": "0004-a41c6e07",
+  "message": "Bug fixes",
+  "patch": ["@r5n/cli-core", "@r5n/hydra"]
+}
