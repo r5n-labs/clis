@@ -256,6 +256,8 @@ describe("Hydra home", () => {
     { argv: ["profile", "remove", "default"] },
     { argv: ["init", URL, "--force"] },
     { argv: ["--interactive"] },
+    { argv: ["--help", "remove", "default"] },
+    { argv: ["--", "stop", "default", "build-1"] },
   ])("refuses $argv in a directory with its own home when no home is selected", async ({ argv }) => {
     const { root, user } = fixture();
     const fleet = directory(root, "old-fleet");

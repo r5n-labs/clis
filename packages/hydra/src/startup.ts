@@ -11,14 +11,17 @@ const DIAGNOSE_COMMAND = "doctor";
 const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set(["logs", "profile list", "status"]);
 
 export function requestKind(argv: readonly string[]): RequestKind {
-  const end = argv.indexOf(END_OF_OPTIONS);
-  const options = end < 0 ? argv : argv.slice(0, end);
-  const [command, subcommand] = options.filter((token) => !token.startsWith("-"));
+  const options = beforeEndOfOptions(argv);
+  const operands = argv.slice(options.length + 1);
+  const command = options.find((token) => !token.startsWith("-")) ?? operands[0];
 
-  if (!command) return options.every((token) => META_FLAGS.has(token)) ? "help" : "write";
-  if (command === HELP_COMMAND || options.some((token) => HELP_FLAGS.has(token))) return "help";
+  if (command === undefined) return options.every((token) => META_FLAGS.has(token)) ? "help" : "write";
+  if (command === HELP_COMMAND) return "help";
   if (command === DIAGNOSE_COMMAND) return "diagnose";
-  return READ_ONLY_COMMANDS.has(command) || READ_ONLY_COMMANDS.has(`${command} ${subcommand}`) ? "read" : "write";
+
+  const rest = argv.slice(argv.indexOf(command) + 1);
+  if (printsCommandHelp(options, rest)) return "help";
+  return READ_ONLY_COMMANDS.has(command) || READ_ONLY_COMMANDS.has(`${command} ${rest[0]}`) ? "read" : "write";
 }
 
 export function ignoredWorkingDirectoryHome(
@@ -34,4 +37,19 @@ export function ignoredWorkingDirectoryHome(
     `This directory holds the Hydra home ${other}, but no home was selected, so this command would act on ${home}`,
     `Pass ${HOME_FLAG} <path> or set ${HOME_ENV} to choose ${other} or ${home}`,
   );
+}
+
+function printsCommandHelp(options: readonly string[], rest: readonly string[]): boolean {
+  const [next] = rest;
+  if (hasHelpFlag(options) && (next === undefined || next.startsWith("-"))) return true;
+  return hasHelpFlag(beforeEndOfOptions(rest));
+}
+
+function hasHelpFlag(tokens: readonly string[]): boolean {
+  return tokens.some((token) => HELP_FLAGS.has(token));
+}
+
+function beforeEndOfOptions(argv: readonly string[]): readonly string[] {
+  const end = argv.indexOf(END_OF_OPTIONS);
+  return end < 0 ? argv : argv.slice(0, end);
 }
