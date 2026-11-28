@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { color, log, positionals, spinner, text, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../base-command";
-import { createProvider } from "../providers";
+import { createProvider, RUNNER_FILE, readRunnerRegistration } from "../providers";
 import type { RunnerEntry } from "../types";
 import { parseRunnerCount, resolveProfile, selectProfile, validateRunnerCount } from "../utils";
 
@@ -65,8 +65,9 @@ export class CreateCommand extends BaseCommand {
       try {
         await provider.create([id]);
       } finally {
-        if (!directoryExisted && existsSync(join(entry.directory, ".runner"))) {
-          entries.push(entry);
+        if (!directoryExisted && existsSync(join(entry.directory, RUNNER_FILE))) {
+          const { agentId } = await readRunnerRegistration(entry.directory);
+          entries.push(agentId === undefined ? entry : { ...entry, agentId });
           ctx.config.set("runners", entries);
         }
       }

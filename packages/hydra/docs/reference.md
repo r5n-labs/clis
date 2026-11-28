@@ -28,18 +28,19 @@
 
 - `-g, --github` also lists the runners registered on GitHub for each organisation or repository the profiles use, and compares them with the runners in this home
 
-With `--github`, each runner gets one line per organisation or repository. A runner in both places shows its local state, GitHub's status (`online` or `offline`, `idle` or `busy`) and its GitHub id. A runner only in this home is marked `not on GitHub`. A registration only on GitHub is marked `stale` when [`hydra reconcile`](#reconcile) would delete it, and `left alone` with the reasons otherwise. Hydra matches a runner to its registration by the id in its `.runner` file, or by name when that file records no id. A runner directory under a profile's `directory` counts as part of this home even when `config.json` has no record of it.
+With `--github`, each runner gets one line per organisation or repository. A runner in both places shows its local state, GitHub's status (`online` or `offline`, `idle` or `busy`) and its GitHub id. A runner only in this home is marked `not on GitHub`. A runner that `config.json` records but whose directory is gone or holds no `.runner` file is shown as `recorded, no runner here`, with its registration if GitHub still lists one. Such a registration is marked `stale` when [`hydra reconcile`](#reconcile) would delete it, and `left alone` with the reasons otherwise. A registration that nothing in this home records is always `left alone`. Hydra matches a runner to its registration by the id in its `.runner` file, or in `config.json` once that file is gone, and by name when neither records an id. Every directory under a profile's `directory` counts as a runner of this home, even when `config.json` has no record of it and it has no `.runner` file yet. When another Hydra home's `config.json` cannot be read, `status --github` names it and marks nothing stale.
 
 ### reconcile
 
-`hydra reconcile` deletes registrations that GitHub still lists for runners this home no longer has, for example after a runner directory was deleted by hand or a home was lost. It compares the runners as `status --github` does and deletes a registration, by its id, only when all of these hold:
+`hydra reconcile` deletes registrations that GitHub still lists for runners this home records but no longer has, for example after a runner directory was deleted by hand. It compares the runners as `status --github` does and deletes a registration, by its id, only when all of these hold:
 
-- it is only on GitHub: no runner in this home has its id or its name;
+- `config.json` records the runner under a profile that uses the same organisation or repository, and its directory is gone or holds no `.runner` file;
+- the registration has the id the record holds, or its name when the record holds no id (Hydra records the id when it creates a runner);
 - GitHub reports it `offline` and not busy;
 - its name is `<name>-<n>`, where `<name>` is the runner name of a profile that uses the same organisation or repository;
-- no other Hydra home that [`hydra doctor`](#doctor) would list records a runner with that name.
+- no other runner in this home uses that name, and no other Hydra home that [`hydra doctor`](#doctor) would list records a runner with it.
 
-Everything else is reported and left alone: online and busy runners, names Hydra did not give (runners of other hosts, fleets or tools), and runners in this home that GitHub does not list. Right before each delete Hydra reads the registration again by id and keeps it if it has gone, changed its name, come online or started a job; GitHub itself refuses to delete a runner that is running a job. Any API error while listing stops the command before anything is deleted, and so does another home whose `config.json` cannot be read.
+Everything else is reported and left alone: registrations that nothing in this home records, even when their name looks like one Hydra gives (runners of other hosts, homes, fleets or tools), online and busy runners, and runners in this home that GitHub does not list. Right before each delete Hydra checks that the runner's directory still holds no `.runner` file, then reads the registration again by id and keeps it if it has gone, changed its name, come online or started a job; GitHub itself refuses to delete a runner that is running a job. Any API error while listing stops the command before anything is deleted, and so does another home whose `config.json` cannot be read, with or without `--dry-run`.
 
 - `-n, --dry-run` list what would be deleted, delete nothing
 - `-y, --yes` delete without a confirmation prompt

@@ -65,7 +65,7 @@ export class StatusCommand extends BaseCommand {
   }
 
   private async printGitHubComparison(ctx: StatusCtx) {
-    const { scopes } = await compareFleet(ctx.config, connectFleet(ctx.config));
+    const { scopes, unreadableHomes } = await compareFleet(ctx.config, connectFleet(ctx.config));
     if (scopes.length === 0) {
       log.info(color.dim("No GitHub profiles to compare."));
       return;
@@ -80,6 +80,7 @@ export class StatusCommand extends BaseCommand {
       );
     }
     log.info(lines.join("\n"));
+    for (const path of unreadableHomes) log.warn(color.yellow(`Cannot read the runner records of ${path}`));
   }
 
   private formatRunners(runners: RunnerInfo[], lines: string[]) {

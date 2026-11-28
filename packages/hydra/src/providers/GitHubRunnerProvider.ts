@@ -34,14 +34,9 @@ import { describeGitHubTarget, parseGitHubUrl } from "./github-url";
 import type { JobHookSync } from "./job-hooks";
 import { resolveJobHooks, writeJobHooks } from "./job-hooks";
 import { DIAG_DIR, discoverLogFiles } from "./log-files";
+import { readRunnerRegistration } from "./runner-file";
 import { parseExternalsVersion } from "./runner-version";
-import {
-  type DownloadResult,
-  type RunnerInfo,
-  type RunnerLogFile,
-  type RunnerProvider,
-  UNKNOWN_RUNNER_NAME,
-} from "./types";
+import type { DownloadResult, RunnerInfo, RunnerLogFile, RunnerProvider } from "./types";
 
 const RUNNER_REPO = "actions/runner";
 const PLATFORM_MAP = { linux: "linux-x64", osx: "osx-arm64", windows: "win-x64" } as const;
@@ -248,7 +243,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
   }
 
   private async getRunnerStatus(runnerDir: string, id: string): Promise<RunnerInfo> {
-    const { agentId, name } = await this.readRegistration(runnerDir);
+    const { agentId, name } = await readRunnerRegistration(runnerDir);
     const pid = await this.readPidFile(runnerDir);
     const isRunning = pid !== null && this.isProcessRunning(pid);
 
@@ -420,19 +415,6 @@ export class GitHubRunnerProvider implements RunnerProvider {
     try {
       await unlink(this.pidFilePath(runnerDir));
     } catch {}
-  }
-
-  private async readRegistration(runnerDir: string): Promise<{ agentId?: number; name: string }> {
-    try {
-      const content = await readFile(join(runnerDir, ".runner"), "utf-8");
-      const { agentId, agentName } = JSON.parse(this.stripBom(content)) as { agentId?: unknown; agentName?: unknown };
-      return {
-        agentId: Number.isSafeInteger(agentId) ? (agentId as number) : undefined,
-        name: typeof agentName === "string" ? agentName : UNKNOWN_RUNNER_NAME,
-      };
-    } catch {
-      return { name: UNKNOWN_RUNNER_NAME };
-    }
   }
 
   private async hardLinkDir(source: string, dest: string) {

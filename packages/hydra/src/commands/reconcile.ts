@@ -5,10 +5,12 @@ import {
   compareFleet,
   connectFleet,
   deleteStaleRunner,
-  type GitHubOnlyRow,
   githubState,
+  hasRunnerFile,
+  isBlocked,
   isStale,
   keepText,
+  type RecordedRow,
   type ScopeComparison,
   type StaleOutcome,
   scopeHeading,
@@ -21,13 +23,17 @@ const reconcileArgs = args({
 
 type ReconcileCtx = Ctx<typeof reconcileArgs>;
 
-type StaleRegistration = { row: GitHubOnlyRow; scope: ScopeComparison };
+type StaleRegistration = { row: RecordedRow; scope: ScopeComparison };
 
-const OUTCOME_TEXT: Record<StaleOutcome, string> = {
+type ReconcileOutcome = StaleOutcome | "returned";
+
+const OUTCOME_TEXT: Record<ReconcileOutcome, string> = {
   busy: "kept: GitHub reports it busy",
   changed: "kept: it is no longer offline and idle",
   deleted: "deleted",
   gone: "already gone",
+  renamed: "kept: GitHub lists it under another name now",
+  returned: "kept: its directory in this home holds a runner again",
 };
 
 export class ReconcileCommand extends BaseCommand {
@@ -52,6 +58,12 @@ export class ReconcileCommand extends BaseCommand {
     log.info(this.planLines(scopes, ctx.args.dryRun).join("\n"));
     for (const path of unreadableHomes) log.warn(color.yellow(`Cannot read the runner records of ${path}`));
 
+    if (scopes.some((scope) => scope.rows.some(isBlocked))) {
+      throw new Exit(
+        "Not deleting: another Hydra home may record these runners",
+        "Repair or move the home named above, then run hydra reconcile again",
+      );
+    }
     if (stale.length === 0) {
       log.info(color.dim("Nothing to delete."));
       return;
@@ -61,12 +73,6 @@ export class ReconcileCommand extends BaseCommand {
         `Would delete ${stale.length} registration(s). Run ${color.green("hydra reconcile --yes")} to delete them.`,
       );
       return;
-    }
-    if (unreadableHomes.length > 0) {
-      throw new Exit(
-        "Not deleting: another Hydra home may record these runners",
-        "Repair or move the home named above, then run hydra reconcile again",
-      );
     }
     if (!(await this.confirmed(ctx, stale.length))) return;
 
@@ -111,7 +117,9 @@ export class ReconcileCommand extends BaseCommand {
   private async deleteStale(github: GitHubConnection, stale: StaleRegistration[]) {
     let deleted = 0;
     for (const { row, scope } of stale) {
-      const outcome = await deleteStaleRunner(github, scope.target, row.github);
+      const outcome: ReconcileOutcome = hasRunnerFile(row.local)
+        ? "returned"
+        : await deleteStaleRunner(github, scope.target, row.github);
       if (outcome === "deleted") deleted++;
       const text = OUTCOME_TEXT[outcome];
       log.info(`${row.github.name} · id ${row.github.id} · ${outcome === "deleted" ? color.green(text) : text}`);

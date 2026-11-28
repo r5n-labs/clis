@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { type ConfigManager, Exit } from "@r5n/cli-core";
 import {
   deleteRunner,
@@ -12,7 +14,7 @@ import {
   runnerPermissionHint,
 } from "../github";
 import { findOtherHomes, homeOf, recordedRunnerNames } from "../home";
-import { createProvider, type RunnerInfo, UNKNOWN_RUNNER_NAME } from "../providers";
+import { createProvider, RUNNER_FILE, type RunnerInfo, UNKNOWN_RUNNER_NAME } from "../providers";
 import { type GitHubTarget, parseGitHubUrl } from "../providers/github-url";
 import type { HydraConfig, RunnerEntry } from "../types";
 import { compareRunners, type LocalRunner, type RunnerRow } from "./compare";
@@ -23,7 +25,7 @@ export type ScopeComparison = LocalScope & { rows: RunnerRow[] };
 
 export type FleetComparison = { scopes: ScopeComparison[]; unreadableHomes: string[] };
 
-export type StaleOutcome = RunnerDeletion | "changed";
+export type StaleOutcome = RunnerDeletion | "changed" | "renamed";
 
 type OtherHomeRecords = { names: Set<string>; unreadable: string[] };
 
@@ -47,6 +49,7 @@ export async function compareFleet(
     const remote = await guarded(github, scope.target, LIST_HINT, () => listRunners(github.client, scope.target));
     const rows = compareRunners({
       elsewhere: others.names,
+      elsewhereUnreadable: others.unreadable.length > 0,
       github: remote,
       local: scope.local,
       prefixes: scope.prefixes,
@@ -65,9 +68,14 @@ export async function deleteStaleRunner(
   return guarded(github, target, DELETE_HINT, async () => {
     const current = await getRunner(github.client, target, runner.id);
     if (!current) return "gone";
-    if (current.name !== runner.name || !isOffline(current) || current.busy) return "changed";
+    if (current.name !== runner.name) return "renamed";
+    if (!isOffline(current) || current.busy) return "changed";
     return deleteRunner(github.client, target, runner.id);
   });
+}
+
+export function hasRunnerFile(runner: LocalRunner): boolean {
+  return existsSync(join(runner.directory, RUNNER_FILE));
 }
 
 async function localScopes(config: ConfigManager<HydraConfig>): Promise<LocalScope[]> {
@@ -95,21 +103,28 @@ function localRunners(recorded: RunnerEntry[], found: RunnerInfo[]): LocalRunner
   const runners = recorded.map((entry) => {
     const info = byId.get(entry.id);
     byId.delete(entry.id);
-    return localRunner(entry.id, entry.name, info);
+    return localRunner(entry.id, entry.directory, info, entry);
   });
-  const unrecorded = [...byId.values()].filter((info) => registeredName(info) !== undefined);
-  return [...runners, ...unrecorded.map((info) => localRunner(info.id, undefined, info))];
+  return [...runners, ...[...byId.values()].map((info) => localRunner(info.id, info.directory, info, undefined))];
 }
 
-function localRunner(id: string, recordedName: string | undefined, info: RunnerInfo | undefined): LocalRunner {
+function localRunner(
+  id: string,
+  directory: string,
+  info: RunnerInfo | undefined,
+  entry: RunnerEntry | undefined,
+): LocalRunner {
   const registered = info ? registeredName(info) : undefined;
-  const names = [...new Set([registered, recordedName, id].filter((name): name is string => Boolean(name)))];
+  const status = info?.status ?? "unknown";
+  const names = [...new Set([registered, entry?.name, id].filter((name): name is string => Boolean(name)))];
   return {
-    agentId: info?.agentId,
+    agentId: info?.agentId ?? entry?.agentId,
+    directory,
     id,
-    name: registered ?? recordedName ?? id,
+    name: registered ?? entry?.name ?? id,
     names,
-    status: info?.status ?? "unknown",
+    orphaned: entry !== undefined && status === "unknown",
+    status,
   };
 }
 
