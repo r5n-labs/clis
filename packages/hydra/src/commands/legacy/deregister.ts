@@ -1,13 +1,15 @@
 import { args, color, log, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../../base-command";
 import { checkConsentArgs, consentArgs, consented } from "../../legacy/consent";
-import { actionLine, leaveLine, processText } from "../../legacy/format";
+import { actionLine, leaveLine, processHint, processText } from "../../legacy/format";
 import { isOwn, type OwnRunner, openFleet, refreshProcess } from "../../legacy/inventory";
 import { deleteStaleRunner, type StaleOutcome } from "../../reconcile";
 
 const deregisterArgs = args({ ...consentArgs });
 
 type DeregisterCtx = Ctx<typeof deregisterArgs>;
+
+const DELETE_HINT = "Registrations reported as deleted stay deleted; run hydra legacy deregister again to finish";
 
 const OUTCOME_TEXT: Record<StaleOutcome, string> = {
   busy: "kept: GitHub reports it busy",
@@ -35,7 +37,7 @@ export class LegacyDeregisterCommand extends BaseCommand {
       } else if (!runner.github) {
         lines.push(actionLine(color.dim("done"), runner, "not registered on GitHub"));
       } else if (runner.process.kind !== "stopped") {
-        lines.push(leaveLine(runner, `${processText(runner.process)}; run hydra legacy stop first`));
+        lines.push(leaveLine(runner, `${processText(runner.process)}; ${processHint(runner.process)}`));
       } else {
         plan.push(runner);
         const verb = color.red(ctx.args.dryRun ? "would deregister" : "deregister");
@@ -63,7 +65,7 @@ export class LegacyDeregisterCommand extends BaseCommand {
         log.info(`${runner.name} · ${color.yellow(`kept: ${processText(state)}`)}`);
         continue;
       }
-      const outcome = await deleteStaleRunner(github, runner.scope.target, runner.github);
+      const outcome = await deleteStaleRunner(github, runner.scope.target, runner.github, DELETE_HINT);
       if (outcome === "deleted") deleted++;
       const text = OUTCOME_TEXT[outcome];
       log.info(`${runner.name} · id ${runner.github.id} · ${outcome === "deleted" ? color.green(text) : text}`);

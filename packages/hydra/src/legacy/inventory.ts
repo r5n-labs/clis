@@ -27,10 +27,15 @@ export type LegacyRunner = {
 
 export type OwnRunner = LegacyRunner & { entry: RunnerEntry; refusal: undefined; scope: LegacyScope };
 
+export type LeftoverRecord = LegacyRunner & { entry: RunnerEntry; scope: LegacyScope };
+
+export type DirectoryKind = "directory" | "missing" | "other";
+
 export type LegacyInventory = { runners: LegacyRunner[]; scopes: LegacyScope[] };
 
 const LIST_HINT = "Nothing was changed; retry once GitHub answers";
 const UNRECORDED = "config.json does not record it";
+const MISSING_DIRECTORY = "its directory is missing";
 
 export async function takeInventory(
   config: ConfigManager<HydraConfig>,
@@ -77,6 +82,24 @@ export function isOwn(runner: LegacyRunner): runner is OwnRunner {
   return runner.refusal === undefined && runner.entry !== undefined && runner.scope !== undefined;
 }
 
+export function isLeftoverRecord(runner: LegacyRunner): runner is LeftoverRecord {
+  return (
+    runner.refusal === MISSING_DIRECTORY &&
+    runner.entry !== undefined &&
+    runner.scope !== undefined &&
+    runner.process.kind === "stopped"
+  );
+}
+
+export function listedRegistration(runner: LeftoverRecord): GitHubRunner | undefined {
+  const { agentId, id, name } = runner.entry;
+  return [...runner.scope.registered.values()].find((registered) =>
+    agentId === undefined
+      ? [id, name].some((recorded) => typeof recorded === "string" && sameName(recorded, registered.name))
+      : registered.id === agentId,
+  );
+}
+
 export async function refreshProcess(runner: LegacyRunner): Promise<ProcessState> {
   return runnerProcessState(runner.directory, await readPid(runner.directory), await processSnapshot());
 }
@@ -87,7 +110,7 @@ async function recordedRunner(
   scopes: Map<string, LegacyScope>,
   processes: readonly HostProcess[],
 ): Promise<LegacyRunner> {
-  const local = await localState(entry.directory, processes);
+  const local = await localState(resolve(entry.directory), processes);
   const scope = profile?.provider === "github" ? scopes.get(scopeKey(parseGitHubUrl(profile.url))) : undefined;
   const github =
     local.registration?.agentId === undefined ? undefined : scope?.registered.get(local.registration.agentId);
@@ -120,14 +143,14 @@ async function localState(directory: string, processes: readonly HostProcess[]) 
 }
 
 async function ownershipProblem(runner: LegacyRunner, profile: Profile | undefined): Promise<string | undefined> {
-  const { entry, github, registration, scope } = runner;
+  const { directory, entry, github, registration, scope } = runner;
   if (!entry) return UNRECORDED;
   if (!profile) return `its profile ${entry.profile} is not in config.json`;
   if (profile.provider !== "github" || !scope) return "its profile does not use GitHub";
-  if (resolve(dirname(entry.directory)) !== resolve(profile.directory)) {
-    return "its directory is not in its profile's directory";
-  }
-  if (!(await isPlainDirectory(entry.directory))) return "its directory is missing or is a symbolic link";
+  if (dirname(directory) !== resolve(profile.directory)) return "its directory is not in its profile's directory";
+  const kind = await directoryKind(directory);
+  if (kind === "missing") return MISSING_DIRECTORY;
+  if (kind !== "directory") return "its directory is a symbolic link or not a directory";
   if (!registration) return "it has no readable .runner file";
   if (registration.agentId === undefined || registration.agentName === undefined) {
     return "its .runner file records no runner id or name";
@@ -171,11 +194,11 @@ async function subdirectories(directory: string): Promise<string[]> {
   }
 }
 
-async function isPlainDirectory(directory: string): Promise<boolean> {
+export async function directoryKind(directory: string): Promise<DirectoryKind> {
   try {
-    return (await lstat(directory)).isDirectory();
-  } catch {
-    return false;
+    return (await lstat(directory)).isDirectory() ? "directory" : "other";
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "other";
   }
 }
 

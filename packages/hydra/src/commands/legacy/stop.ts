@@ -3,7 +3,7 @@ import { BaseCommand, type Ctx } from "../../base-command";
 import { type GitHubConnection, getRunner } from "../../github";
 import { checkConsentArgs, consentArgs, consented, groupArg } from "../../legacy/consent";
 import { type DrainGroup, isDrained, orgTarget, readDrainGroup, readDrainGroups } from "../../legacy/drain-group";
-import { actionLine, leaveLine, processText } from "../../legacy/format";
+import { actionLine, leaveLine, processHint, processText } from "../../legacy/format";
 import { isOwn, type LegacyRunner, type OwnRunner, openFleet, refreshProcess } from "../../legacy/inventory";
 import { stopRunnerProcesses } from "../../legacy/processes";
 import { guarded } from "../../reconcile/fleet";
@@ -43,7 +43,7 @@ export class LegacyStopCommand extends BaseCommand {
     for (const runner of inventory.runners.filter((candidate) => candidate.process.kind !== "stopped")) {
       const reason = stopRefusal(runner, isDrained(groups, runner), groupName);
       if (reason || !isOwn(runner)) {
-        refused++;
+        if (runner.process.kind !== "stale") refused++;
         lines.push(leaveLine(runner, reason ?? "config.json does not record it"));
         continue;
       }
@@ -115,7 +115,7 @@ export class LegacyStopCommand extends BaseCommand {
       log.info(`${runner.name} · already stopped`);
       return "stopped";
     }
-    if (state.kind === "unproven") {
+    if (state.kind === "unproven" || state.kind === "stale") {
       log.info(`${runner.name} · ${color.yellow(`left running: ${processText(state)}`)}`);
       return "left";
     }
@@ -143,6 +143,7 @@ function finish(refused: number, busy: number, wait: boolean): void {
 
 function stopRefusal(runner: LegacyRunner, drained: boolean, group: string): string | undefined {
   if (runner.refusal) return runner.refusal;
+  if (runner.process.kind === "stale") return `${processText(runner.process)}; ${processHint(runner.process)}`;
   if (runner.process.kind === "unproven") return processText(runner.process);
   if (!runner.github) return "not registered on GitHub, so Hydra cannot prove it takes no jobs";
   if (runner.scope && !orgTarget(runner.scope.target)) {

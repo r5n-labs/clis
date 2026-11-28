@@ -1,15 +1,31 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import type { Subprocess } from "bun";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 
+type FakeGroup = { allows_public_repositories?: boolean; default?: boolean; visibility?: string };
+
 type FakeOptions = {
   busyReads?: number;
+  evictOnRead?: number;
+  group?: FakeGroup;
   members?: number[];
   online?: number[];
   registered?: number[];
+  renamed?: number[];
   repositories?: number;
 };
 
@@ -18,6 +34,9 @@ type Fixture = ReturnType<typeof fixture>;
 const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const GH_TOKEN = "gh-login-token";
 const EXECUTABLE_MODE = 0o755;
+const READ_ONLY_MODE = 0o500;
+const ROOT_UID = 0;
+const IDLE_SECONDS = "300";
 const NO_CONTENT = 204;
 const CREATED = 201;
 const NOT_FOUND = 404;
@@ -40,12 +59,21 @@ const NAMES: Record<number, string> = {
 const roots: string[] = [];
 const fakes: FakeGitHub[] = [];
 const started: string[] = [];
+const spawned: Pick<Subprocess, "kill">[] = [];
+const OPEN_GROUPS: [FakeGroup, string][] = [
+  [{ default: true }, "it is the default group, which every repository may use"],
+  [{ visibility: "all" }, "its visibility is all, not selected"],
+  [{ allows_public_repositories: true }, "it allows public repositories"],
+];
 
 function fakeApi({
   busyReads = 0,
+  evictOnRead,
+  group = {},
   members,
   online = [11, 12, 15, 21],
   registered = [11, 12, 13, 14, 15, 21],
+  renamed = [],
   repositories = 0,
 }: FakeOptions) {
   const listed = new Set(registered);
@@ -69,6 +97,7 @@ function fakeApi({
             id: DRAIN_GROUP_ID,
             name: "hydra-drain",
             visibility: "selected",
+            ...group,
           },
         ]
       : []),
@@ -86,7 +115,9 @@ function fakeApi({
     const id = Number(path.match(/^\/orgs\/acme\/actions\/runners\/(\d+)$/)?.[1]);
     if (id) {
       if (!listed.has(id)) return Response.json({ message: "Not Found" }, { status: NOT_FOUND });
-      if (method === "GET") return Response.json(runner(id));
+      if (method === "GET") {
+        return Response.json({ ...runner(id), ...(renamed.includes(id) ? { name: `${NAMES[id]}-renamed` } : {}) });
+      }
       if (method !== "DELETE") return undefined;
       listed.delete(id);
       return new Response(null, { status: NO_CONTENT });
@@ -115,6 +146,7 @@ function fakeApi({
     }
     if (path === `${ORG}/runner-groups/${DRAIN_GROUP_ID}/runners` && method === "GET") {
       groupReads++;
+      if (evictOnRead !== undefined && groupReads >= evictOnRead) drained?.clear();
       const inGroup = [...(drained ?? [])].filter((member) => listed.has(member)).map(runner);
       return Response.json({ runners: inGroup, total_count: inGroup.length });
     }
@@ -244,17 +276,41 @@ async function run(f: Fixture, args: readonly string[], env: Record<string, stri
   return { exitCode, output: stdout + stderr };
 }
 
+async function waitForListener(directory: string) {
+  const deadline = Date.now() + START_TIMEOUT_MS;
+  while (!existsSync(join(directory, "_diag/listening"))) {
+    if (Date.now() >= deadline) throw new Error(`Runner fixture ${directory} did not start`);
+    await Bun.sleep(POLL_MS);
+  }
+}
+
 async function start(f: Fixture, id: keyof Fixture["directories"], job = false) {
   const directory = f.directories[id];
   started.push(directory);
   const result = await run(f, ["start", "default", id], job ? { HYDRA_TEST_JOB: "1" } : {});
   expect(result.exitCode).toBe(SUCCESS);
-  const deadline = Date.now() + START_TIMEOUT_MS;
-  while (!existsSync(join(directory, "_diag/listening"))) {
-    if (Date.now() >= deadline) throw new Error(`Runner fixture ${id} did not start`);
-    await Bun.sleep(POLL_MS);
-  }
+  await waitForListener(directory);
   return Number(readFileSync(join(directory, ".pid"), "utf8"));
+}
+
+function spawnIdle(): number {
+  const idle = Bun.spawn(["sleep", IDLE_SECONDS], { stderr: "ignore", stdout: "ignore" });
+  spawned.push(idle);
+  return idle.pid;
+}
+
+async function startListenerOutsideHydra(directory: string): Promise<number> {
+  const listener = Bun.spawn([join(directory, "bin/Runner.Listener"), "run"], { stderr: "ignore", stdout: "ignore" });
+  spawned.push(listener);
+  await waitForListener(directory);
+  return listener.pid;
+}
+
+function recordRunner(f: Fixture, entry: Pick<RunnerEntry, "directory" | "id">) {
+  const config = JSON.parse(readFileSync(f.configPath, "utf8")) as HydraConfig;
+  const runners = config.runners ?? [];
+  const recorded = { ...(runners[0] as RunnerEntry), ...entry, name: entry.id };
+  writeFileSync(f.configPath, JSON.stringify({ ...config, runners: [...runners, recorded] }));
 }
 
 function alive(pid: number): boolean {
@@ -273,6 +329,7 @@ function calls(api: FakeGitHub, ...methods: string[]): string[] {
 }
 
 afterEach(async () => {
+  for (const proc of spawned.splice(0)) proc.kill("SIGKILL");
   for (const directory of started.splice(0)) {
     const pid = Number(existsSync(join(directory, ".pid")) ? readFileSync(join(directory, ".pid"), "utf8") : 0);
     if (pid > 1 && alive(pid)) process.kill(-pid, "SIGKILL");
@@ -434,4 +491,158 @@ describe("hydra legacy", () => {
     expect(config.runners?.map((entry) => entry.id)).toEqual(["runner-2", "runner-3"]);
     expect(calls(f.api, "DELETE", "PUT", "POST")).toEqual([]);
   });
+
+  test.each(OPEN_GROUPS)("drain refuses a drain group shaped %j", async (group, problem) => {
+    const f = fixture({ group, members: [] });
+
+    const result = await run(f, ["legacy", "drain", "--yes"]);
+
+    expect(result.exitCode).not.toBe(SUCCESS);
+    expect(result.output).toContain(`The runner group hydra-drain of acme is not closed: ${problem}`);
+    expect(calls(f.api, "POST", "PUT", "DELETE")).toEqual([]);
+  });
+
+  test("stop, deregister and wipe leave alone runners whose processes Hydra cannot prove", async () => {
+    const f = fixture({ members: [11, 12], registered: [11, 12, 13, 14, 21] });
+    const foreign = spawnIdle();
+    writeFileSync(join(f.directories["runner-1"], ".pid"), String(foreign));
+    const outsider = await startListenerOutsideHydra(f.directories["runner-1"]);
+    const stale = spawnIdle();
+    writeFileSync(join(f.directories["runner-2"], ".pid"), String(stale));
+    const unrecorded = await startListenerOutsideHydra(f.directories["runner-5"]);
+    const staleText = `stale .pid: pid ${stale} runs no runner from its directory; delete its .pid file once you have checked that pid ${stale} is not this runner`;
+    const unprovenHint = "Hydra signals only a process group it can prove, so stop those processes by hand";
+
+    const stop = await run(f, ["legacy", "stop", "--yes"]);
+
+    expect(stop.exitCode).not.toBe(SUCCESS);
+    expect(stop.output).toContain(`  leave runner-1 · running outside Hydra's record, pid ${foreign}, ${outsider}\n`);
+    expect(stop.output).toContain(`  leave runner-2 · ${staleText}\n`);
+    expect(stop.output).toContain(`  leave runner-5 · running outside Hydra's record, pid ${unrecorded}\n`);
+    expect(stop.output).toContain("2 runner(s) are still running");
+
+    const deregister = await run(f, ["legacy", "deregister", "--yes"]);
+
+    expect(deregister.exitCode).toBe(SUCCESS);
+    expect(deregister.output).toContain(
+      `  leave runner-1 · running outside Hydra's record, pid ${foreign}, ${outsider}; ${unprovenHint}\n`,
+    );
+    expect(deregister.output).toContain(`  leave runner-2 · ${staleText}\n`);
+    expect(deregister.output).toContain("Nothing to deregister.");
+
+    const wipe = await run(f, ["legacy", "wipe", "--yes"]);
+
+    expect(wipe.exitCode).toBe(SUCCESS);
+    expect(wipe.output).toContain(
+      `  leave runner-5 · running outside Hydra's record, pid ${unrecorded}; ${unprovenHint}\n`,
+    );
+    expect(wipe.output).toContain("Nothing to wipe.");
+    for (const pid of [foreign, outsider, stale, unrecorded]) expect(alive(pid)).toBe(true);
+    for (const directory of Object.values(f.directories)) expect(existsSync(join(directory, ".runner"))).toBe(true);
+    expect(calls(f.api, "POST", "PUT", "DELETE")).toEqual([]);
+  });
+
+  test("every step leaves alone a runner of another organisation, behind a symbolic link or outside its profile", async () => {
+    const f = fixture({ online: [] });
+    const elsewhere = join(f.root, "elsewhere");
+    mkdirSync(elsewhere);
+    renameSync(f.directories["runner-2"], join(elsewhere, "runner-2"));
+    symlinkSync(join(elsewhere, "runner-2"), f.directories["runner-2"]);
+    writeFileSync(
+      join(f.directories["runner-5"], ".runner"),
+      JSON.stringify({
+        agentId: 15,
+        agentName: "runner-5",
+        disableUpdate: true,
+        gitHubUrl: "https://github.com/other",
+      }),
+    );
+    writeFileSync(
+      join(f.root, ".runner"),
+      JSON.stringify({
+        agentId: 19,
+        agentName: "runner-9",
+        disableUpdate: true,
+        gitHubUrl: "https://github.com/acme",
+      }),
+    );
+    recordRunner(f, { directory: `${join(f.root, "runners")}/..`, id: "runner-9" });
+    const left = [
+      "  leave runner-2 · its directory is a symbolic link or not a directory\n",
+      "  leave runner-5 · its .runner file names another organisation or repository\n",
+      "  leave runner-9 · its directory is not in its profile's directory\n",
+    ];
+
+    for (const step of ["drain", "deregister", "wipe"]) {
+      const result = await run(f, ["legacy", step, "--yes"]);
+      expect(result.exitCode).toBe(SUCCESS);
+      for (const line of left) expect(result.output).toContain(line);
+    }
+
+    expect(calls(f.api, "POST", "PUT", "DELETE")).toEqual([
+      `POST ${ORG}/runner-groups`,
+      `PUT ${ORG}/runner-groups/7/runners/11`,
+      `DELETE ${ORG}/runners/11`,
+    ]);
+    expect(existsSync(f.directories["runner-1"])).toBe(false);
+    expect(existsSync(join(elsewhere, "runner-2", ".runner"))).toBe(true);
+    expect(existsSync(join(f.directories["runner-5"], ".runner"))).toBe(true);
+    expect(existsSync(join(f.root, ".runner"))).toBe(true);
+    const config = JSON.parse(readFileSync(f.configPath, "utf8")) as HydraConfig;
+    expect(config.runners?.map((entry) => entry.id)).toEqual(["runner-2", "runner-3", "runner-5", "runner-9"]);
+  });
+
+  test("stop leaves a runner running when GitHub lists its id under another name by the last check", async () => {
+    const f = fixture({ members: [11], renamed: [11] });
+    const pid = await start(f, "runner-1");
+
+    const result = await run(f, ["legacy", "stop", "--yes"]);
+
+    expect(result.exitCode).not.toBe(SUCCESS);
+    expect(result.output).toContain("runner-1 · left running: GitHub no longer lists it under this id and name\n");
+    expect(alive(pid)).toBe(true);
+  });
+
+  test("stop leaves a runner running once it is no longer in the drain group", async () => {
+    const f = fixture({ evictOnRead: 2, members: [11] });
+    const pid = await start(f, "runner-1");
+
+    const result = await run(f, ["legacy", "stop", "--yes"]);
+
+    expect(result.exitCode).not.toBe(SUCCESS);
+    expect(result.output).toContain("runner-1 · left running: it is no longer in the drain group\n");
+    expect(alive(pid)).toBe(true);
+  });
+
+  test.skipIf(process.getuid?.() === ROOT_UID)(
+    "wipe deletes .runner last, so a failed wipe runs again, and drops a record whose directory is gone",
+    async () => {
+      const f = fixture({ registered: [12, 13, 14, 21] });
+      const locked = join(f.directories["runner-1"], "_work/example");
+      writeFileSync(join(locked, "output.log"), "job output");
+      chmodSync(locked, READ_ONLY_MODE);
+      const failed = await run(f, ["legacy", "wipe", "--yes"]).finally(() => chmodSync(locked, EXECUTABLE_MODE));
+
+      expect(failed.exitCode).not.toBe(SUCCESS);
+      expect(failed.output).toContain(`Cannot wipe runner-1 in ${f.directories["runner-1"]}: `);
+      expect(failed.output).toContain("Its .runner file is kept; fix the cause, then run hydra legacy wipe again");
+      expect(existsSync(join(f.directories["runner-1"], ".runner"))).toBe(true);
+      expect(existsSync(f.directories["runner-5"])).toBe(true);
+
+      rmSync(f.directories["runner-2"], { force: true, recursive: true });
+      rmSync(f.directories["runner-5"], { force: true, recursive: true });
+      const result = await run(f, ["legacy", "wipe", "--yes"]);
+
+      expect(result.exitCode).toBe(SUCCESS);
+      expect(result.output).toContain(
+        "  leave runner-2 · its directory is missing but GitHub lists id 12; run hydra reconcile\n",
+      );
+      expect(result.output).toContain("  drop runner-5 · its directory is missing, so only its record is left\n");
+      expect(result.output).toContain("runner-5 · record dropped\n");
+      expect(result.output).toContain("Wiped 2 of 2 runner(s).");
+      expect(existsSync(f.directories["runner-1"])).toBe(false);
+      const config = JSON.parse(readFileSync(f.configPath, "utf8")) as HydraConfig;
+      expect(config.runners?.map((entry) => entry.id)).toEqual(["runner-2", "runner-3"]);
+    },
+  );
 });

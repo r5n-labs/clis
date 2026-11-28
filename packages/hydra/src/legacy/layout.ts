@@ -10,7 +10,7 @@ const EXTERNALS = "externals";
 const SELF_UPDATED_EXTERNALS = /(?:^|\/)externals\.(\d+\.\d+\.\d+)$/;
 const VERSIONED_ENTRY = /^(?:bin|externals)\.\d+\.\d+\.\d+$/;
 const SCRIPT_ENTRY = /^[\w.-]+\.sh(?:\.template)?$/;
-const BYTE_ORDER_MARK = /^﻿/;
+const BYTE_ORDER_MARK = /^\uFEFF/;
 const KNOWN_ENTRIES: ReadonlySet<string> = new Set([
   ".DS_Store",
   ".credentials",

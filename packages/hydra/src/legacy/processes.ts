@@ -8,6 +8,7 @@ export type HostProcess = { command: string; pgid: number; pid: number };
 export type ProcessState =
   | { kind: "stopped" }
   | { kind: "running"; pid: number; worker: boolean }
+  | { kind: "stale"; pid: number }
   | { kind: "unproven"; pids: number[]; worker: boolean };
 
 export type StopOutcome = "stopped" | "timeout";
@@ -59,7 +60,7 @@ export function runnerProcessState(
   const worker = owned.some((process) => process.role !== LISTENER);
   const pidAlive = pid !== undefined && processes.some((process) => process.pid === pid);
 
-  if (!pidAlive && owned.length === 0) return { kind: "stopped" };
+  if (owned.length === 0) return pidAlive && pid !== undefined ? { kind: "stale", pid } : { kind: "stopped" };
   const proven =
     pidAlive && owned.some((process) => process.role === LISTENER) && owned.every((process) => process.pgid === pid);
   if (proven && pid !== undefined) return { kind: "running", pid, worker };

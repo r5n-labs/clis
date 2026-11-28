@@ -64,8 +64,9 @@ export async function deleteStaleRunner(
   github: GitHubConnection,
   target: GitHubTarget,
   runner: GitHubRunner,
+  fallbackHint = DELETE_HINT,
 ): Promise<StaleOutcome> {
-  return guarded(github, target, DELETE_HINT, async () => {
+  return guarded(github, target, fallbackHint, async () => {
     const current = await getRunner(github.client, target, runner.id);
     if (!current) return "gone";
     if (current.name !== runner.name) return "renamed";

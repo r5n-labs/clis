@@ -45,7 +45,7 @@ export class LegacyInventoryCommand extends BaseCommand {
         [
           `${runners.length} runner(s)`,
           `${count(isOwn)} provably this home's`,
-          `${count((runner) => runner.process.kind !== "stopped")} running`,
+          `${count((runner) => runner.process.kind === "running" || runner.process.kind === "unproven")} running`,
           `${count((runner) => runner.github?.busy === true)} busy`,
           `${count((runner) => isDrained(groups, runner))} drained into ${ctx.args.group}`,
           `${count((runner) => runner.layout.kind === "self-updated")} self-updated`,

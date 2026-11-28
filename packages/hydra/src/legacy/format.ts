@@ -10,8 +10,22 @@ export function processText(state: ProcessState): string {
       return "stopped";
     case "running":
       return `running, pid ${state.pid}${job}`;
+    case "stale":
+      return `stale .pid: pid ${state.pid} runs no runner from its directory`;
     case "unproven":
       return `running outside Hydra's record, pid ${state.pids.join(", ")}${job}`;
+  }
+}
+
+export function processHint(state: ProcessState): string {
+  switch (state.kind) {
+    case "stale":
+      return `delete its .pid file once you have checked that pid ${state.pid} is not this runner`;
+    case "unproven":
+      return "Hydra signals only a process group it can prove, so stop those processes by hand";
+    case "running":
+    case "stopped":
+      return "run hydra legacy stop first";
   }
 }
 
