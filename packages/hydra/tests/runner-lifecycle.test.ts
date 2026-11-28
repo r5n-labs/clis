@@ -25,6 +25,8 @@ const OLD_VERSION = "1.2.2";
 const TEST_TIMEOUT_MS = 5_000;
 const POLL_MS = 10;
 const SUCCESS = 0;
+const COUNT_ERROR = "Runner count must be a positive safe integer";
+const STORED_COUNT_ERROR = "profiles.default.numberOfMachines must be a positive safe integer";
 
 function script(path: string, source: string) {
   writeFileSync(path, source, { mode: EXECUTABLE_MODE });
@@ -156,17 +158,22 @@ describe("runner lifecycle", () => {
   );
 
   test.each([
-    { argv: ["init", "https://github.com/owner/repo", "--profile", "new", "--runners=2.5"] },
-    { argv: ["init", "https://github.com/owner/repo", "--profile", "new", "--runners=9007199254740992"] },
-    { argv: ["create", "default", "2junk"] },
-    { argv: ["create", "default", "2.5"] },
-    { argv: ["create", "default", ""] },
-    { argv: ["create", "default", "9007199254740992"] },
-    { argv: ["create"], storedCount: 2.5 },
-    { argv: ["create"], storedCount: 9007199254740992 },
-  ])("rejects invalid runner counts before configuration or provider effects: %j", async ({ argv, storedCount }) => {
+    { argv: ["init", "https://github.com/owner/repo", "--profile", "new", "--runners=2.5"], error: COUNT_ERROR },
+    {
+      argv: ["init", "https://github.com/owner/repo", "--profile", "new", "--runners=9007199254740992"],
+      error: COUNT_ERROR,
+    },
+    { argv: ["create", "default", "2junk"], error: COUNT_ERROR },
+    { argv: ["create", "default", "2.5"], error: COUNT_ERROR },
+    { argv: ["create", "default", ""], error: COUNT_ERROR },
+    { argv: ["create", "default", "9007199254740992"], error: COUNT_ERROR },
+    { argv: ["create"], error: STORED_COUNT_ERROR, storedCount: 2.5 },
+    { argv: ["create"], error: STORED_COUNT_ERROR, storedCount: 9007199254740992 },
+    { argv: ["create"], error: STORED_COUNT_ERROR, storedCount: "two" },
+    { argv: ["profile", "list"], error: STORED_COUNT_ERROR, storedCount: "two" },
+  ])("rejects invalid runner counts before config or provider effects: %j", async ({ argv, error, storedCount }) => {
     const f = fixture();
-    if (storedCount !== undefined) f.profile.numberOfMachines = storedCount;
+    if (storedCount !== undefined) Object.assign(f.profile, { numberOfMachines: storedCount });
     const original = JSON.stringify(f.config);
     writeFileSync(f.configPath, original);
     script(join(f.bin, "gh"), '#!/bin/sh\ntouch "$HYDRA_TEST_ROOT/provider-called"\nexit 1\n');
@@ -174,7 +181,7 @@ describe("runner lifecycle", () => {
     const result = await run(f, argv);
 
     expect(result.exitCode).not.toBe(SUCCESS);
-    expect(result.output).toContain("Runner count must be a positive safe integer");
+    expect(result.output).toContain(error);
     expect(readFileSync(f.configPath, "utf8")).toBe(original);
     expect(existsSync(join(f.root, "provider-called"))).toBe(false);
     expect(existsSync(join(f.root, ".hydra/shared"))).toBe(false);

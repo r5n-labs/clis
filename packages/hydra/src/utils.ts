@@ -5,7 +5,7 @@ import { DEFAULT_PROFILE } from "./constants";
 import type { HydraConfig, Profile } from "./types";
 
 const RUNNER_COUNT_ERROR = "Runner count must be a positive safe integer";
-const runnerCountSchema = number().map((count) => (Number.isSafeInteger(count) && count > 0 ? count : fail()));
+export const runnerCountSchema = number().map((count) => (Number.isSafeInteger(count) && count > 0 ? count : fail()));
 
 export function parseRunnerCount(value: unknown): number {
   try {

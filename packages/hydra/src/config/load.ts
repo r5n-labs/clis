@@ -4,6 +4,7 @@ import { array, boolean, enums, fail, number, string } from "banditypes";
 import { DEFAULT_CONFIG } from "../constants";
 import { HOME_FLAG, resolveStatePath, statePaths } from "../home";
 import type { HydraConfig, Profile, RunnerEntry } from "../types";
+import { runnerCountSchema } from "../utils";
 
 type Fields = Record<string, unknown>;
 
@@ -52,6 +53,7 @@ function parseProfile(value: unknown, label: string, home: string): Profile {
   required(profile.provider, providerSchema, `${label}.provider`, "github or gitlab");
   optional(profile.labels, string(), `${label}.labels`, "a comma-separated string");
   optional(profile.runnerGroup, string(), `${label}.runnerGroup`, "a string");
+  optional(profile.numberOfMachines, runnerCountSchema, `${label}.numberOfMachines`, "a positive safe integer");
   optional(profile.overwrite, boolean(), `${label}.overwrite`, "a boolean");
   optional(profile.run, boolean(), `${label}.run`, "a boolean");
   if (profile.jobHooks !== undefined) asFields(profile.jobHooks, `${label}.jobHooks`);
