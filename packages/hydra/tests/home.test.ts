@@ -355,6 +355,21 @@ describe("Hydra home", () => {
       content: JSON.stringify({ profiles: {}, runners: [{ id: "runner-1", profile: "default" }] }),
       message: "runners[0].directory is missing",
     },
+    {
+      content: JSON.stringify({ credentials: { appId: 1, mode: "app", privateKeyPath: "/srv/app.pem" }, profiles: {} }),
+      message: "credentials.installationId is missing",
+    },
+    {
+      content: JSON.stringify({
+        credentials: { appId: 1, installationId: 2, mode: "app", privateKeyPath: "keys/app.pem" },
+        profiles: {},
+      }),
+      message: "credentials.privateKeyPath must be an absolute path",
+    },
+    {
+      content: JSON.stringify({ credentials: { mode: "gh", privateKeyPath: "/srv/app.pem" }, profiles: {} }),
+      message: "credentials.privateKeyPath is not a setting of the gh mode",
+    },
   ])("refuses to start on an unusable config: $message", async ({ content, message }) => {
     const { root, user } = fixture();
     const home = directory(root, "state");

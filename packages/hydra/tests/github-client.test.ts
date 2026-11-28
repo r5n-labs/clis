@@ -1,0 +1,163 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { array, number, object, string } from "banditypes";
+import { API_URL_ENV, createGitHubClient, DEFAULT_API_URL, GitHubApiError, resolveApiUrl } from "../src/github";
+import { type FakeGitHub, type FakeRoute, fakeGitHub } from "./helpers/fake-github";
+
+const TOKEN = "test-token-value";
+const SERVER_ERROR = 503;
+const BAD_GATEWAY = 502;
+const FORBIDDEN = 403;
+const TOO_MANY = 429;
+const HOUR_SECONDS = 3_600;
+const MS_PER_SECOND = 1_000;
+const RETRY_ATTEMPTS = 3;
+const idSchema = object({ id: number() });
+const fakes: FakeGitHub[] = [];
+
+function client(route: FakeRoute, base = "") {
+  const fake = fakeGitHub(route);
+  fakes.push(fake);
+  return { api: createGitHubClient({ apiUrl: `${fake.url}${base}`, auth: { token: async () => TOKEN } }), fake };
+}
+
+async function failure(promise: Promise<unknown>): Promise<GitHubApiError> {
+  const error = await promise.then(
+    () => undefined,
+    (cause: unknown) => cause,
+  );
+  if (!(error instanceof GitHubApiError)) throw new Error(`Expected a GitHubApiError, got ${String(error)}`);
+  return error;
+}
+
+afterEach(async () => {
+  await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
+});
+
+describe("GitHub API client", () => {
+  test.each([401, 404, 422])(
+    "reports a %i with operation, method, path and status but never the token",
+    async (status) => {
+      const { api, fake } = client(() =>
+        Response.json({ message: `Bearer ${TOKEN} refused; ghs_${"a".repeat(36)} too` }, { status }),
+      );
+
+      const error = await failure(
+        api.request({
+          method: "POST",
+          operation: "Mint a token",
+          path: "/orgs/acme/actions/runners/x",
+          schema: idSchema,
+        }),
+      );
+
+      expect(error).toMatchObject({
+        method: "POST",
+        operation: "Mint a token",
+        path: "/orgs/acme/actions/runners/x",
+        status,
+      });
+      expect(error.message).toStartWith(`Mint a token failed: POST /orgs/acme/actions/runners/x returned ${status}`);
+      expect(error.message).toContain("[redacted] refused");
+      expect(error.message).not.toContain(TOKEN);
+      expect(error.message).not.toContain("ghs_");
+      expect(fake.requests).toHaveLength(1);
+      expect(fake.requests[0]?.authorization).toBe(`Bearer ${TOKEN}`);
+    },
+  );
+
+  test("retries a server error on a GET and returns the later answer", async () => {
+    let calls = 0;
+    const { api, fake } = client(() =>
+      ++calls === 1 ? new Response("down", { status: BAD_GATEWAY }) : Response.json({ id: 7 }),
+    );
+
+    expect(await api.request({ operation: "Read", path: "/runners/7", schema: idSchema })).toEqual({ id: 7 });
+    expect(fake.requests).toHaveLength(2);
+  });
+
+  test("gives up on a server error after its attempts and never retries a POST that is not idempotent", async () => {
+    const { api, fake } = client(() => new Response("down", { status: SERVER_ERROR }));
+
+    expect((await failure(api.request({ operation: "Read", path: "/a", schema: idSchema }))).status).toBe(SERVER_ERROR);
+    expect(fake.requests).toHaveLength(RETRY_ATTEMPTS);
+    fake.requests.length = 0;
+
+    await failure(api.request({ method: "POST", operation: "Create", path: "/b", schema: idSchema }));
+    expect(fake.requests).toHaveLength(1);
+  });
+
+  test("waits out a short rate limit, even on a POST, and stops at once on a long one", async () => {
+    let calls = 0;
+    const reset = Math.floor(Date.now() / MS_PER_SECOND) + HOUR_SECONDS;
+    const { api, fake } = client((_request, url) => {
+      if (url.pathname === "/long") {
+        return Response.json(
+          { message: "API rate limit exceeded" },
+          { headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(reset) }, status: FORBIDDEN },
+        );
+      }
+      return ++calls === 1
+        ? Response.json({ message: "slow down" }, { headers: { "retry-after": "0" }, status: TOO_MANY })
+        : Response.json({ id: 1 });
+    });
+
+    expect(await api.request({ method: "POST", operation: "Create", path: "/short", schema: idSchema })).toEqual({
+      id: 1,
+    });
+    expect(fake.requests).toHaveLength(2);
+
+    const error = await failure(api.request({ operation: "List", path: "/long", schema: idSchema }));
+    expect(error.status).toBe(FORBIDDEN);
+    expect(error.message).toContain(`rate limited until ${new Date(reset * MS_PER_SECOND).toISOString()}`);
+    expect(fake.requests.map((request) => request.path)).toEqual(["/short", "/short", "/long"]);
+  });
+
+  test("follows next links beneath the API root and refuses one that leaves it", async () => {
+    const { api, fake } = client((request, url) => {
+      const page = Number(url.searchParams.get("page") ?? "1");
+      const origin = new URL(request.url).origin;
+      const next =
+        url.pathname === "/api/v3/escape"
+          ? "https://elsewhere.example/api/v3/escape?page=2"
+          : `${origin}/api/v3/list?page=${page + 1}`;
+      return Response.json(
+        { runners: [{ id: page }], total_count: 2 },
+        { headers: page < 2 || url.pathname.endsWith("escape") ? { link: `<${next}>; rel="next"` } : {} },
+      );
+    }, "/api/v3");
+
+    expect(await api.paginate({ item: idSchema, key: "runners", operation: "List runners", path: "/list" })).toEqual([
+      { id: 1 },
+      { id: 2 },
+    ]);
+    expect(fake.requests.map((request) => request.path)).toEqual(["/api/v3/list?per_page=100", "/api/v3/list?page=2"]);
+
+    const error = await failure(api.paginate({ item: idSchema, key: "runners", operation: "List", path: "/escape" }));
+    expect(error.message).toContain("refused a next page outside the API root");
+  });
+
+  test("describes a response of the wrong shape without echoing its body", async () => {
+    const { api } = client(() => Response.json({ secret: TOKEN, tags: ["x"] }));
+
+    const error = await failure(
+      api.request({ operation: "Read", path: "/x", schema: object({ tags: array(number()), title: string() }) }),
+    );
+
+    expect(error.message).toBe("Read failed: GET /x returned 200 (the response has an unexpected shape)");
+  });
+
+  test.each([
+    { env: {}, expected: DEFAULT_API_URL },
+    { env: { [API_URL_ENV]: "https://ghe.example/api/v3/" }, expected: "https://ghe.example/api/v3" },
+    { env: { [API_URL_ENV]: "http://127.0.0.1:8080" }, expected: "http://127.0.0.1:8080" },
+    { env: { [API_URL_ENV]: "http://api.example" }, expected: undefined },
+    { env: { [API_URL_ENV]: "https://user:pass@api.example" }, expected: undefined },
+    { env: { [API_URL_ENV]: "not a url" }, expected: undefined },
+  ])("accepts only API roots it may send tokens to: %j", ({ env, expected }) => {
+    if (expected) {
+      expect(resolveApiUrl(env)).toBe(expected);
+      return;
+    }
+    expect(() => resolveApiUrl(env)).toThrow(API_URL_ENV);
+  });
+});

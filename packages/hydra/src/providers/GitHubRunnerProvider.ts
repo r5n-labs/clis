@@ -18,6 +18,8 @@ import {
 } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { object, string } from "banditypes";
+import { type CredentialsKind, GitHubApiError, type GitHubConnection, type GitHubRequest } from "../github";
 import type { JobHooksConfig, Profile } from "../types";
 import type { GitHubTarget } from "./github-url";
 import { describeGitHubTarget, parseGitHubUrl } from "./github-url";
@@ -36,6 +38,24 @@ const STOP_TIMEOUT_MS = 5_000;
 const STOP_POLL_MS = 50;
 const DOWNLOAD_LOCK_TIMEOUT_MS = 5_000;
 const DOWNLOAD_LOCK_POLL_MS = 50;
+const RUNNER_TOKEN_ENV = "ACTIONS_RUNNER_INPUT_TOKEN";
+const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+const VERSION_PREFIX = /^v/;
+
+type RunnerTokenAction = "registration-token" | "remove-token";
+
+const runnerTokenSchema = object({ token: string() });
+const releaseSchema = object({ tag_name: string() });
+
+const CREDENTIAL_HINTS: Record<CredentialsKind, string> = {
+  app: "Check the GitHub App's id, installation id and private key in credentials",
+  gh: "Check the gh login with gh auth status",
+};
+
+const TOKEN_OPERATIONS: Record<RunnerTokenAction, string> = {
+  "registration-token": "Mint a runner registration token",
+  "remove-token": "Mint a runner removal token",
+};
 
 export class GitHubRunnerProvider implements RunnerProvider {
   private sharedPath: string | null = null;
@@ -43,6 +63,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
   constructor(
     private profile: Profile,
     private sharedDir: string,
+    private github: GitHubConnection,
   ) {}
 
   async download(): Promise<DownloadResult> {
@@ -113,7 +134,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
       if (!existsSync(join(runnerDir, ".runner"))) continue;
 
       const token = await this.fetchRemovalToken(runnerDir);
-      const result = await Bun.$`bash ./config.sh remove --token ${token}`.cwd(runnerDir).quiet().nothrow();
+      const result = await Bun.$`bash ./config.sh remove`.cwd(runnerDir).env(runnerTokenEnv(token)).quiet().nothrow();
       if (result.exitCode !== 0) {
         throw new Exit(
           `Failed to deregister runner ${id}`,
@@ -292,21 +313,12 @@ export class GitHubRunnerProvider implements RunnerProvider {
   }
 
   private async registerRunner(runnerDir: string, name: string, hooks: JobHooksConfig) {
-    const regToken = await this.fetchRegistrationToken();
-    const configArgs = [
-      "--url",
-      this.profile.url,
-      "--token",
-      regToken,
-      "--name",
-      name,
-      "--unattended",
-      "--disableupdate",
-    ];
+    const token = await this.fetchRegistrationToken();
+    const configArgs = ["--url", this.profile.url, "--name", name, "--unattended", "--disableupdate"];
     if (this.profile.labels) configArgs.push("--labels", this.profile.labels);
     if (this.profile.runnerGroup) configArgs.push("--runnergroup", this.profile.runnerGroup);
 
-    await Bun.$`bash ./config.sh ${configArgs}`.cwd(runnerDir).quiet();
+    await Bun.$`bash ./config.sh ${configArgs}`.cwd(runnerDir).env(runnerTokenEnv(token)).quiet();
     await writeJobHooks(runnerDir, hooks);
   }
 
@@ -323,33 +335,41 @@ export class GitHubRunnerProvider implements RunnerProvider {
     return this.fetchRunnerToken(parseGitHubUrl(url), "remove-token");
   }
 
-  private async fetchRunnerToken(target: GitHubTarget, action: "registration-token" | "remove-token") {
-    const endpoint =
-      target.kind === "repo"
-        ? `repos/${target.owner}/${target.repo}/actions/runners/${action}`
-        : `orgs/${target.org}/actions/runners/${action}`;
-    const scopeHint =
-      target.kind === "repo" ? "gh needs admin access to the repository" : "gh needs the admin:org scope";
-
-    const result = await Bun.$`gh api ${endpoint} --method POST --jq .token`.quiet().nothrow();
-    if (result.exitCode !== 0) {
-      const stderr = result.stderr.toString().trim();
-      throw new Error(
-        `gh api ${endpoint} failed for ${describeGitHubTarget(target)} (${scopeHint})${stderr ? `: ${stderr}` : ""}`,
-      );
-    }
-
-    const token = result.stdout.toString().trim();
-    if (!token) {
-      throw new Error(`Failed to fetch ${action} for ${describeGitHubTarget(target)}`);
-    }
-
+  private async fetchRunnerToken(target: GitHubTarget, action: RunnerTokenAction): Promise<string> {
+    const scope = target.kind === "repo" ? `repos/${target.owner}/${target.repo}` : `orgs/${target.org}`;
+    const { token } = await this.callGitHub(
+      {
+        idempotent: true,
+        method: "POST",
+        operation: `${TOKEN_OPERATIONS[action]} for ${describeGitHubTarget(target)}`,
+        path: `/${scope}/actions/runners/${action}`,
+        schema: runnerTokenSchema,
+      },
+      permissionHint(this.github.credentials.kind, target),
+    );
     return token;
   }
 
   private async getLatestVersion(): Promise<string> {
-    const result = await Bun.$`gh api repos/${RUNNER_REPO}/releases/latest --jq .tag_name`.quiet();
-    return result.stdout.toString().trim().replace(/^v/, "");
+    const { tag_name: tag } = await this.callGitHub(
+      {
+        operation: "Read the latest runner release",
+        path: `/repos/${RUNNER_REPO}/releases/latest`,
+        schema: releaseSchema,
+      },
+      CREDENTIAL_HINTS[this.github.credentials.kind],
+    );
+    const version = tag.replace(VERSION_PREFIX, "");
+    if (!VERSION_PATTERN.test(version)) throw new Exit(`The latest runner release has an unexpected tag: ${tag}`);
+    return version;
+  }
+
+  private async callGitHub<T>(request: GitHubRequest<T>, hint: string): Promise<T> {
+    try {
+      return await this.github.client.request(request);
+    } catch (error) {
+      throw error instanceof GitHubApiError ? new Exit(error.message, hint) : error;
+    }
   }
 
   private pidFilePath(runnerDir: string) {
@@ -444,5 +464,20 @@ export class GitHubRunnerProvider implements RunnerProvider {
     } catch (error) {
       return (error as NodeJS.ErrnoException).code === "EPERM";
     }
+  }
+}
+
+function runnerTokenEnv(token: string): Record<string, string | undefined> {
+  return { ...process.env, [RUNNER_TOKEN_ENV]: token };
+}
+
+function permissionHint(kind: CredentialsKind, target: GitHubTarget): string {
+  switch (kind) {
+    case "app":
+      return target.kind === "repo"
+        ? "The GitHub App needs the Administration repository permission (read and write) on the repository"
+        : "The GitHub App needs the Self-hosted runners organisation permission (read and write)";
+    case "gh":
+      return target.kind === "repo" ? "gh needs admin access to the repository" : "gh needs the admin:org scope";
   }
 }

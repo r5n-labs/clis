@@ -6,7 +6,7 @@
 
 **One machine. Many runners.**
 
-Create and manage local self-hosted GitHub Actions runners for a repository or organisation. Hydra downloads each runner version once, shares its binaries across the fleet and registers runners through your authenticated `gh` CLI.
+Create and manage local self-hosted GitHub Actions runners for a repository or organisation. Hydra downloads each runner version once, shares its binaries across the fleet and registers runners through the GitHub API, signed in with your `gh` login or a GitHub App.
 
 [![npm version](https://img.shields.io/npm/v/@r5n/hydra.svg)](https://www.npmjs.com/package/@r5n/hydra) [![License](https://img.shields.io/npm/l/@r5n/hydra.svg)](./LICENSE)
 
@@ -33,7 +33,7 @@ hydra status
 | Start or stop runners | `hydra start [profile] [ids...]` / `hydra stop [profile] [ids...]` |
 | Inspect local runner state | `hydra status` |
 | Tail the latest job log | `hydra logs [id]` |
-| Check the home, DNS and each runner's job hooks | `hydra doctor` |
+| Check the home, credentials, DNS and each runner's job hooks | `hydra doctor` |
 | Preview disk cleanup | `hydra cleanup --dry-run` |
 | Update runner binaries and job hooks | `hydra update` |
 | Deregister and remove runners | `hydra remove [profile] [ids...]` |
@@ -46,7 +46,7 @@ See the [command and configuration reference](https://github.com/r5n-labs/clis/b
 ## Requirements
 
 - Bun, `bash`, `curl` and `tar`.
-- Authenticated `gh` (`gh auth login`). Repository runners require repository admin access; organisation runners require the `admin:org` scope. Hydra obtains registration and removal tokens through `gh api` without storing them.
+- An authenticated `gh` (`gh auth login`), or a GitHub App configured as [credentials](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md#github-credentials). Repository runners require repository admin access; organisation runners require the `admin:org` scope, or the App's Self-hosted runners permission. Hydra mints registration and removal tokens in memory and hands them to the runner's `config.sh` in its environment, never on its command line.
 - macOS on Apple Silicon or Linux on x64. Windows is not supported: registration and startup use the runner's Bash scripts.
 
 ## Licence

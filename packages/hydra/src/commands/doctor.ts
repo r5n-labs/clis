@@ -1,6 +1,7 @@
-import { color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
+import { type ConfigManager, color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../base-command";
 import { configFailure } from "../config/load";
+import { describeCredentials, privateKeyProblem } from "../github";
 import { findOtherHomes, HOME_ENV, HOME_FLAG, homeOf, type OtherHome } from "../home";
 import type { JobHookState, RunnerInfo } from "../providers";
 import {
@@ -11,7 +12,7 @@ import {
   lookupHost,
   resolveJobHooks,
 } from "../providers";
-import type { DnsHookConfig, JobHooksConfig, Profile, RunnerEntry } from "../types";
+import type { CredentialsConfig, DnsHookConfig, HydraConfig, JobHooksConfig, Profile, RunnerEntry } from "../types";
 
 type DoctorCtx = Ctx;
 
@@ -33,8 +34,9 @@ export class DoctorCommand extends BaseCommand {
     validateKnownArgs(ctx.args, this.args, "Run 'hydra doctor --help' for supported options");
     const home = homeOf(ctx.config);
     const otherHomes = findOtherHomes(home, process.cwd(), process.env);
-    log.info(this.homeLines(home, otherHomes).join("\n"));
     const failure = configFailure(ctx.config);
+    const credentials = failure ? [] : await this.credentialLines(ctx.config.get("credentials"));
+    log.info([...this.homeLines(home, otherHomes), ...credentials].join("\n"));
     if (failure) throw failure;
     const profiles = ctx.config.get("profiles");
 
@@ -60,7 +62,7 @@ export class DoctorCommand extends BaseCommand {
       lines.push(this.cleanupLine(hooks));
 
       const report = await this.runnerLines(
-        home,
+        ctx.config,
         profile,
         hooks,
         entries.filter((entry) => entry.profile === name),
@@ -119,10 +121,22 @@ export class DoctorCommand extends BaseCommand {
     return `  Workspace cleanup: ${enabled ? `on, ${detail}` : color.dim("off")}`;
   }
 
-  private async runnerLines(home: string, profile: Profile, hooks: JobHooksConfig, entries: RunnerEntry[]) {
+  private async credentialLines(settings: CredentialsConfig | undefined): Promise<string[]> {
+    const line = `${color.bold("GitHub credentials")} ${describeCredentials(settings)}`;
+    if (settings?.mode !== "app") return [line];
+    const problem = await privateKeyProblem(settings.privateKeyPath);
+    return problem ? [line, color.yellow(`  The private key ${problem}`)] : [line];
+  }
+
+  private async runnerLines(
+    config: ConfigManager<HydraConfig>,
+    profile: Profile,
+    hooks: JobHooksConfig,
+    entries: RunnerEntry[],
+  ) {
     if (entries.length === 0) return { lines: [color.dim("  No runners.")], needsRestart: false, needsUpdate: false };
 
-    const statuses = new Map((await createProvider(profile, home).list()).map((runner) => [runner.id, runner]));
+    const statuses = new Map((await createProvider(profile, config).list()).map((runner) => [runner.id, runner]));
     const sorted = [...entries].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
     const lines: string[] = [];
     let needsRestart = false;

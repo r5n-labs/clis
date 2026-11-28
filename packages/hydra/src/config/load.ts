@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { ConfigManager, Exit } from "@r5n/cli-core";
 import type { Cast } from "banditypes";
 import { array, boolean, enums, fail, number, string } from "banditypes";
@@ -12,6 +13,13 @@ const nonEmptyString = string().map((value) => (value.trim().length > 0 ? value 
 const osSchema = enums(["osx", "linux", "windows"] as const);
 const providerSchema = enums(["github", "gitlab"] as const);
 const targetsSchema = array(enums(["logs", "work", "shared"] as const));
+const credentialsModeSchema = enums(["app", "gh"] as const);
+const positiveIdSchema = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
+const absolutePathSchema = string().map((value) => (isAbsolute(value) ? value : fail()));
+const CREDENTIAL_KEYS: Record<"app" | "gh", readonly string[]> = {
+  app: ["mode", "appId", "installationId", "privateKeyPath"],
+  gh: ["mode"],
+};
 
 export function loadConfig(home: string): ConfigManager<HydraConfig> {
   return new ConfigManager<HydraConfig>(statePaths(home).config, DEFAULT_CONFIG, {
@@ -32,6 +40,7 @@ function parseConfig(config: HydraConfig, home: string): HydraConfig {
   const fields = asFields(config, "the config");
   optional(fields.defaultProfile, string(), "defaultProfile", "a string");
   parseCleanup(fields.cleanup);
+  parseCredentials(fields.credentials);
 
   const profiles = Object.fromEntries(
     Object.entries(asFields(fields.profiles, "profiles")).map(([name, profile]) => [
@@ -89,6 +98,20 @@ function parseCleanup(value: unknown): void {
   optional(cleanup.olderThanDays, number(), "cleanup.olderThanDays", "a number of days");
   optional(cleanup.targets, targetsSchema, "cleanup.targets", "a list of logs, work and shared");
   optional(cleanup.lastRun, string(), "cleanup.lastRun", "a timestamp");
+}
+
+function parseCredentials(value: unknown): void {
+  if (value === undefined) return;
+  const credentials = asFields(value, "credentials");
+  required(credentials.mode, credentialsModeSchema, "credentials.mode", "app or gh");
+  const mode = credentials.mode as "app" | "gh";
+  const unknown = Object.keys(credentials).find((key) => !CREDENTIAL_KEYS[mode].includes(key));
+  if (unknown) throw new Error(`credentials.${unknown} is not a setting of the ${mode} mode`);
+  if (mode === "gh") return;
+
+  required(credentials.appId, positiveIdSchema, "credentials.appId", "a GitHub App id");
+  required(credentials.installationId, positiveIdSchema, "credentials.installationId", "an installation id");
+  required(credentials.privateKeyPath, absolutePathSchema, "credentials.privateKeyPath", "an absolute path");
 }
 
 function asFields(value: unknown, label: string): Fields {

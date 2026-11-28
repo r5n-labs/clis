@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { generateKeyPairSync } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -11,14 +12,24 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { connectGitHub } from "../src/github";
 import { GitHubRunnerProvider } from "../src/providers/GitHubRunnerProvider";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
+import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 
 const STARTED_HOOK_KEY = "ACTIONS_RUNNER_HOOK_JOB_STARTED";
 const COMPLETED_HOOK_KEY = "ACTIONS_RUNNER_HOOK_JOB_COMPLETED";
 
 const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
+const GH_TOKEN = "gh-login-token";
+const REGISTRATION_TOKEN = "registration-secret";
+const REMOVAL_TOKEN = "removal-secret";
+const TOKEN_LIFETIME_MS = 3_600_000;
+const APP_TOKEN = "installation-secret";
+const INSTALLATION_ID = 42;
+const PRIVATE_KEY_MODE = 0o600;
 const roots: string[] = [];
+const fakes: FakeGitHub[] = [];
 const EXECUTABLE_MODE = 0o755;
 const VERSION = "1.2.3";
 const OLD_VERSION = "1.2.2";
@@ -38,7 +49,33 @@ function fixture() {
   const bin = join(root, "bin");
   mkdirSync(bin);
   mkdirSync(join(root, ".hydra"));
-  script(join(bin, "gh"), '#!/bin/sh\ncase "$*" in *releases/latest*) echo v1.2.3;; *) echo fake-token;; esac\n');
+  script(
+    join(bin, "gh"),
+    `#!/bin/sh\nif [ "$*" = "auth token --hostname github.com" ]; then echo ${GH_TOKEN}; else exit 1; fi\n`,
+  );
+  const api = fakeGitHub((request, url) => {
+    const authorization = request.headers.get("authorization") ?? "";
+    if (request.method === "POST" && url.pathname === `/app/installations/${INSTALLATION_ID}/access_tokens`) {
+      return authorization.startsWith("Bearer eyJ")
+        ? Response.json({ expires_at: new Date(Date.now() + TOKEN_LIFETIME_MS).toISOString(), token: APP_TOKEN })
+        : Response.json({ message: "A JSON web token could not be decoded" }, { status: 401 });
+    }
+    if (authorization !== `Bearer ${GH_TOKEN}` && authorization !== `Bearer ${APP_TOKEN}`) {
+      return Response.json({ message: "Bad credentials" }, { status: 401 });
+    }
+    if (url.pathname.endsWith("/refused/actions/runners/registration-token")) {
+      return Response.json({ message: "Resource not accessible by integration" }, { status: 403 });
+    }
+    if (url.pathname === "/repos/actions/runner/releases/latest") return Response.json({ tag_name: `v${VERSION}` });
+    const minted = url.pathname.match(/^\/repos\/example\/repo\/actions\/runners\/(registration|remove)-token$/)?.[1];
+    if (request.method !== "POST" || !minted) return undefined;
+    const token = minted === "registration" ? REGISTRATION_TOKEN : REMOVAL_TOKEN;
+    return Response.json(
+      { expires_at: new Date(Date.now() + TOKEN_LIFETIME_MS).toISOString(), token },
+      { status: 201 },
+    );
+  });
+  fakes.push(api);
   const profile: Profile = {
     directory: join(root, "runners"),
     name: "runner",
@@ -52,7 +89,7 @@ function fixture() {
   const configPath = join(root, ".hydra/config.json");
   const config: HydraConfig = { defaultProfile: "default", profiles: { default: profile }, runners: [] };
   writeFileSync(configPath, JSON.stringify(config));
-  return { bin, config, configPath, profile, root };
+  return { api, bin, config, configPath, profile, root };
 }
 
 function addDownload(root: string, version = VERSION) {
@@ -69,6 +106,7 @@ if [ "$(basename "$PWD")" = "$HYDRA_FAIL_ID" ]; then
   exit 1
 fi
 echo "$*" >> "$HYDRA_TEST_ROOT/config-args"
+echo "\${ACTIONS_RUNNER_INPUT_TOKEN:-none}" >> "$HYDRA_TEST_ROOT/config-tokens"
 if [ "$1" = remove ]; then
   rm .runner
 else
@@ -119,6 +157,7 @@ async function run(f: ReturnType<typeof fixture>, args: readonly string[], env: 
     env: {
       ...process.env,
       HOME: join(f.root, "user"),
+      HYDRA_GITHUB_API_URL: f.api.url,
       HYDRA_HOME: join(f.root, ".hydra"),
       HYDRA_TEST_ROOT: f.root,
       PATH: `${f.bin}:${process.env.PATH}`,
@@ -135,7 +174,12 @@ async function run(f: ReturnType<typeof fixture>, args: readonly string[], env: 
   return { exitCode, output: stdout + stderr };
 }
 
-afterEach(() => {
+function provider(f: ReturnType<typeof fixture>) {
+  return new GitHubRunnerProvider(f.profile, join(f.root, ".hydra/shared"), connectGitHub(undefined, {}));
+}
+
+afterEach(async () => {
+  await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
 
@@ -151,9 +195,7 @@ describe("runner lifecycle", () => {
         join(directory, "externals"),
       );
 
-      expect(await new GitHubRunnerProvider(f.profile, join(f.root, ".hydra/shared")).currentVersion("runner-1")).toBe(
-        OLD_VERSION,
-      );
+      expect(await provider(f).currentVersion("runner-1")).toBe(OLD_VERSION);
     },
   );
 
@@ -292,6 +334,74 @@ describe("runner lifecycle", () => {
     expect(result.output).toContain("2 runner(s)");
     expect(readFileSync(join(sameProfile, "bin/Runner.Listener"), "utf8")).toBe(VERSION);
     expect(readFileSync(join(otherProfile, "bin/Runner.Listener"), "utf8")).toBe(VERSION);
+  });
+
+  test("hands registration and removal tokens to config.sh in its environment, never on its command line", async () => {
+    const f = fixture();
+    addDownload(f.root);
+
+    expect((await run(f, ["create", "default", "1"])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["remove", "default"])).exitCode).toBe(SUCCESS);
+
+    const argv = readFileSync(join(f.root, "config-args"), "utf8");
+    expect(argv).not.toContain("--token");
+    expect(argv).not.toContain("secret");
+    expect(readFileSync(join(f.root, "config-tokens"), "utf8")).toBe(`${REGISTRATION_TOKEN}\n${REMOVAL_TOKEN}\n`);
+    expect(f.api.requests.map(({ authorization, method, path }) => `${method} ${path} ${authorization}`)).toEqual([
+      `GET /repos/actions/runner/releases/latest Bearer ${GH_TOKEN}`,
+      `POST /repos/example/repo/actions/runners/registration-token Bearer ${GH_TOKEN}`,
+      `POST /repos/example/repo/actions/runners/remove-token Bearer ${GH_TOKEN}`,
+    ]);
+  });
+
+  test("registers with an installation token when the credentials name a GitHub App", async () => {
+    const f = fixture();
+    addDownload(f.root);
+    const keyPath = join(f.root, "app.pem");
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    writeFileSync(keyPath, privateKey.export({ format: "pem", type: "pkcs1" }), { mode: PRIVATE_KEY_MODE });
+    const credentials = { appId: 7, installationId: INSTALLATION_ID, mode: "app", privateKeyPath: keyPath } as const;
+    writeFileSync(f.configPath, JSON.stringify({ ...f.config, credentials }));
+    script(join(f.bin, "gh"), '#!/bin/sh\ntouch "$HYDRA_TEST_ROOT/gh-called"\nexit 1\n');
+
+    expect((await run(f, ["create", "default", "1"])).exitCode).toBe(SUCCESS);
+
+    expect(existsSync(join(f.root, "gh-called"))).toBe(false);
+    expect(readFileSync(join(f.root, "config-tokens"), "utf8")).toBe(`${REGISTRATION_TOKEN}\n`);
+    expect(f.api.requests.map(({ path }) => path)).toEqual([
+      `/app/installations/${INSTALLATION_ID}/access_tokens`,
+      "/repos/actions/runner/releases/latest",
+      "/repos/example/repo/actions/runners/registration-token",
+    ]);
+    expect(f.api.requests.slice(1).every(({ authorization }) => authorization === `Bearer ${APP_TOKEN}`)).toBe(true);
+  });
+
+  test.each([
+    {
+      expected: ["gh auth token failed for github.com: not logged in", "Run gh auth login"],
+      gh: '#!/bin/sh\necho "not logged in" >&2\nexit 1\n',
+      url: "https://github.com/example/repo",
+    },
+    {
+      expected: [
+        "Mint a runner registration token for example/refused failed: POST /repos/example/refused/actions/runners/registration-token returned 403 (Resource not accessible by integration)",
+        "gh needs admin access to the repository",
+      ],
+      url: "https://github.com/example/refused",
+    },
+  ])("explains why GitHub refused to mint a registration token: $url", async ({ expected, gh, url }) => {
+    const f = fixture();
+    addDownload(f.root);
+    f.profile.url = url;
+    writeFileSync(f.configPath, JSON.stringify(f.config));
+    if (gh) script(join(f.bin, "gh"), gh);
+
+    const result = await run(f, ["create", "default", "1"]);
+
+    expect(result.exitCode).not.toBe(SUCCESS);
+    for (const text of expected) expect(result.output).toContain(text);
+    expect(existsSync(join(f.profile.directory, "runner-1"))).toBe(false);
+    expect(existsSync(join(f.root, "config-args"))).toBe(false);
   });
 
   test("init enables both job hooks for new profiles", async () => {
@@ -448,8 +558,8 @@ describe("runner lifecycle", () => {
       mkdirSync(directory, { recursive: true });
       writeFileSync(join(directory, "run.sh"), readFileSync(join(shared, "run.sh")));
     }
-    const provider = new GitHubRunnerProvider(f.profile, join(f.root, ".hydra/shared"));
-    await provider.start(ids);
+    const runners = provider(f);
+    await runners.start(ids);
     try {
       const deadline = Date.now() + TEST_TIMEOUT_MS;
       while (!ids.every((id) => existsSync(join(f.profile.directory, id, "started")))) {
@@ -459,13 +569,13 @@ describe("runner lifecycle", () => {
       const targetPid = Number(readFileSync(join(f.profile.directory, "runner-1/.pid"), "utf8"));
       const neighbourPid = Number(readFileSync(join(f.profile.directory, "runner-10/.pid"), "utf8"));
 
-      await provider.stop(["runner-1"]);
+      await runners.stop(["runner-1"]);
 
       expect(() => process.kill(targetPid, SUCCESS)).toThrow();
       expect(() => process.kill(neighbourPid, SUCCESS)).not.toThrow();
       expect(existsSync(join(f.profile.directory, "runner-1/.pid"))).toBe(false);
     } finally {
-      await provider.stop(ids);
+      await runners.stop(ids);
     }
   });
 
@@ -488,13 +598,15 @@ cp "$HYDRA_TEST_ROOT/runner.tar.gz" "$1"
 `,
     );
     const modulePath = resolve(import.meta.dir, "../src/providers/GitHubRunnerProvider.ts");
-    const source = `import { GitHubRunnerProvider } from ${JSON.stringify(modulePath)}; await new GitHubRunnerProvider(${JSON.stringify(f.profile)}, ${JSON.stringify(join(f.root, ".hydra/shared"))}).download();`;
+    const githubPath = resolve(import.meta.dir, "../src/github/index.ts");
+    const source = `import { GitHubRunnerProvider } from ${JSON.stringify(modulePath)}; import { connectGitHub } from ${JSON.stringify(githubPath)}; await new GitHubRunnerProvider(${JSON.stringify(f.profile)}, ${JSON.stringify(join(f.root, ".hydra/shared"))}, connectGitHub(undefined, process.env)).download();`;
     const workers = ["1", "2"].map((worker) =>
       Bun.spawn([process.execPath, "--eval", source], {
         cwd: f.root,
         env: {
           ...process.env,
           HYDRA_DOWNLOAD_WORKER: worker,
+          HYDRA_GITHUB_API_URL: f.api.url,
           HYDRA_TEST_ROOT: f.root,
           PATH: `${f.bin}:${process.env.PATH}`,
         },

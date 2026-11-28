@@ -7,6 +7,7 @@ import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
 
 const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const EXECUTABLE_MODE = 0o755;
+const OPEN_KEY_MODE = 0o644;
 const SUCCESS = 0;
 const roots: string[] = [];
 
@@ -85,4 +86,26 @@ test("doctor reports DNS servers, timed lookups and each runner's job hooks", as
   expect(output).toContain("runner-2  registered  DNS wait missing  cleanup missing\n");
   expect(output).toContain("runner-3  registered  DNS wait configured  cleanup outdated\n");
   expect(output).toContain("Run hydra update to write the missing hooks.");
+});
+
+test("doctor names the GitHub App credentials and flags a key file others can read", async () => {
+  const root = mkdtempSync(join(tmpdir(), "hydra-doctor-"));
+  roots.push(root);
+  mkdirSync(join(root, ".hydra"));
+  const keyPath = join(root, "app.pem");
+  writeFileSync(keyPath, "not read by doctor", { mode: OPEN_KEY_MODE });
+  const credentials = { appId: 7, installationId: 42, mode: "app", privateKeyPath: keyPath } as const;
+  writeFileSync(join(root, ".hydra/config.json"), JSON.stringify({ credentials, profiles: {} }));
+
+  const proc = Bun.spawn([process.execPath, CLI_PATH, "doctor"], {
+    cwd: root,
+    env: { ...process.env, HOME: root, HYDRA_HOME: join(root, ".hydra") },
+    stderr: "pipe",
+    stdout: "pipe",
+  });
+  const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+  await proc.exited;
+
+  expect(stdout + stderr).toContain(`GitHub credentials GitHub App 7, installation 42, key ${keyPath}\n`);
+  expect(stdout + stderr).toContain("The private key is open to its group or others (mode 0644)");
 });

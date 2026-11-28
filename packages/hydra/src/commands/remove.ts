@@ -2,7 +2,6 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { color, Exit, log, multiselect, positionals, spinner, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../base-command";
-import { homeOf } from "../home";
 import { createProvider } from "../providers";
 import { resolveProfile, resolveRunnerIds, selectProfile } from "../utils";
 
@@ -37,7 +36,7 @@ export class RemoveCommand extends BaseCommand {
           profileEntries.map((e) => e.id),
         );
 
-    const provider = createProvider(profile, homeOf(ctx.config));
+    const provider = createProvider(profile, ctx.config);
     const s = spinner();
 
     for (const id of ids) {
