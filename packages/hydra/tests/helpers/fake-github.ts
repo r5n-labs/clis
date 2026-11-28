@@ -4,8 +4,32 @@ export type FakeRoute = (request: Request, url: URL) => Response | undefined | P
 
 export type FakeGitHub = { requests: RecordedRequest[]; stop(): Promise<void>; url: string };
 
+export type DroppingServer = { connections(): number; stop(): void; url: string };
+
 const LOOPBACK = "127.0.0.1";
 const NOT_FOUND = 404;
+
+export const UNREACHABLE_API_URL = `http://${LOOPBACK}:1`;
+
+export function droppingServer(): DroppingServer {
+  let connections = 0;
+  const listener = Bun.listen({
+    hostname: LOOPBACK,
+    port: 0,
+    socket: {
+      data() {},
+      open(socket) {
+        connections++;
+        socket.end();
+      },
+    },
+  });
+  return {
+    connections: () => connections,
+    stop: () => listener.stop(true),
+    url: `http://${LOOPBACK}:${listener.port}`,
+  };
+}
 
 export function fakeGitHub(route: FakeRoute): FakeGitHub {
   const requests: RecordedRequest[] = [];

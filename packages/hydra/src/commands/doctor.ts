@@ -1,7 +1,7 @@
 import { type ConfigManager, color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../base-command";
 import { configFailure } from "../config/load";
-import { describeCredentials, privateKeyProblem } from "../github";
+import { API_URL_ENV, describeCredentials, privateKeyProblem, resolveApiUrl } from "../github";
 import { findOtherHomes, HOME_ENV, HOME_FLAG, homeOf, type OtherHome } from "../home";
 import type { JobHookState, RunnerInfo } from "../providers";
 import {
@@ -122,10 +122,21 @@ export class DoctorCommand extends BaseCommand {
   }
 
   private async credentialLines(settings: CredentialsConfig | undefined): Promise<string[]> {
-    const line = `${color.bold("GitHub credentials")} ${describeCredentials(settings)}`;
-    if (settings?.mode !== "app") return [line];
+    const lines = [`${color.bold("GitHub credentials")} ${describeCredentials(settings)}`, ...this.apiRootLines()];
+    if (settings?.mode !== "app") return lines;
     const problem = await privateKeyProblem(settings.privateKeyPath);
-    return problem ? [line, color.yellow(`  The private key ${problem}`)] : [line];
+    return problem ? [...lines, color.yellow(`  The private key ${problem}`)] : lines;
+  }
+
+  private apiRootLines(): string[] {
+    if (!process.env[API_URL_ENV]) return [];
+    try {
+      const source = color.dim(`(from ${API_URL_ENV}; Hydra sends its tokens there)`);
+      return [`${color.bold("GitHub API")} ${resolveApiUrl(process.env)} ${source}`];
+    } catch (error) {
+      if (!(error instanceof Exit)) throw error;
+      return [color.yellow(`  ${error.message}`), ...(error.hint ? [color.dim(`  ${error.hint}`)] : [])];
+    }
   }
 
   private async runnerLines(

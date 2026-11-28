@@ -19,7 +19,14 @@ import {
 import { join, resolve } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { object, string } from "banditypes";
-import { type CredentialsKind, GitHubApiError, type GitHubConnection, type GitHubRequest } from "../github";
+import {
+  APP_CREDENTIALS_HINT,
+  type CredentialsKind,
+  GitHubApiError,
+  type GitHubConnection,
+  type GitHubRequest,
+  tokenSchema,
+} from "../github";
 import type { JobHooksConfig, Profile } from "../types";
 import type { GitHubTarget } from "./github-url";
 import { describeGitHubTarget, parseGitHubUrl } from "./github-url";
@@ -44,11 +51,11 @@ const VERSION_PREFIX = /^v/;
 
 type RunnerTokenAction = "registration-token" | "remove-token";
 
-const runnerTokenSchema = object({ token: string() });
+const runnerTokenSchema = object({ token: tokenSchema });
 const releaseSchema = object({ tag_name: string() });
 
 const CREDENTIAL_HINTS: Record<CredentialsKind, string> = {
-  app: "Check the GitHub App's id, installation id and private key in credentials",
+  app: APP_CREDENTIALS_HINT,
   gh: "Check the gh login with gh auth status",
 };
 
@@ -131,9 +138,13 @@ export class GitHubRunnerProvider implements RunnerProvider {
   async remove(ids: string[]): Promise<void> {
     for (const id of ids) {
       const runnerDir = join(this.profile.directory, id);
-      if (!existsSync(join(runnerDir, ".runner"))) continue;
+      if (!existsSync(join(runnerDir, ".runner"))) {
+        await this.stop([id]);
+        continue;
+      }
 
       const token = await this.fetchRemovalToken(runnerDir);
+      await this.stop([id]);
       const result = await Bun.$`bash ./config.sh remove`.cwd(runnerDir).env(runnerTokenEnv(token)).quiet().nothrow();
       if (result.exitCode !== 0) {
         throw new Exit(

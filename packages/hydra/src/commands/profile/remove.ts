@@ -73,7 +73,6 @@ export class ProfileRemoveCommand extends BaseCommand {
 
     for (const id of ids) {
       s.start(`Stopping and removing ${id}...`);
-      await provider.stop([id]);
       await provider.remove([id]);
       await rm(join(profile.directory, id), { force: true, recursive: true });
       ctx.config.set(

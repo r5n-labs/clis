@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { array, number, object, string } from "banditypes";
 import { API_URL_ENV, createGitHubClient, DEFAULT_API_URL, GitHubApiError, resolveApiUrl } from "../src/github";
-import { type FakeGitHub, type FakeRoute, fakeGitHub } from "./helpers/fake-github";
+import { droppingServer, type FakeGitHub, type FakeRoute, fakeGitHub } from "./helpers/fake-github";
 
 const TOKEN = "test-token-value";
+const FOUND = 302;
 const SERVER_ERROR = 503;
 const BAD_GATEWAY = 502;
 const FORBIDDEN = 403;
@@ -146,10 +147,58 @@ describe("GitHub API client", () => {
     expect(error.message).toBe("Read failed: GET /x returned 200 (the response has an unexpected shape)");
   });
 
+  test("stops at once on an exhausted rate limit without a reset time", async () => {
+    const { api, fake } = client(() =>
+      Response.json(
+        { message: "API rate limit exceeded" },
+        { headers: { "x-ratelimit-remaining": "0" }, status: FORBIDDEN },
+      ),
+    );
+
+    const error = await failure(api.request({ operation: "List", path: "/limited", schema: idSchema }));
+
+    expect(error.status).toBe(FORBIDDEN);
+    expect(error.message).toContain("rate limited; API rate limit exceeded");
+    expect(fake.requests).toHaveLength(1);
+  });
+
+  test("reports a redirect instead of following it", async () => {
+    const { api, fake } = client((request, url) =>
+      url.pathname === "/moved"
+        ? new Response(null, { headers: { location: `${new URL(request.url).origin}/target` }, status: FOUND })
+        : Response.json({ id: 1 }),
+    );
+
+    const error = await failure(api.request({ operation: "Read", path: "/moved", schema: idSchema }));
+
+    expect(error.status).toBe(FOUND);
+    expect(fake.requests.map((request) => request.path)).toEqual(["/moved"]);
+  });
+
+  test("retries a dropped connection on a GET but never on a POST", async () => {
+    const server = droppingServer();
+    try {
+      const api = createGitHubClient({ apiUrl: server.url, auth: { token: async () => TOKEN } });
+
+      const read = await failure(api.request({ operation: "Read", path: "/a", schema: idSchema }));
+      expect(read.status).toBeUndefined();
+      expect(read.message).toStartWith("Read failed: GET /a got no response");
+      expect(server.connections()).toBe(RETRY_ATTEMPTS);
+
+      const create = await failure(api.request({ method: "POST", operation: "Create", path: "/b", schema: idSchema }));
+      expect(create.status).toBeUndefined();
+      expect(server.connections()).toBe(RETRY_ATTEMPTS + 1);
+    } finally {
+      server.stop();
+    }
+  });
+
   test.each([
     { env: {}, expected: DEFAULT_API_URL },
     { env: { [API_URL_ENV]: "https://ghe.example/api/v3/" }, expected: "https://ghe.example/api/v3" },
     { env: { [API_URL_ENV]: "http://127.0.0.1:8080" }, expected: "http://127.0.0.1:8080" },
+    { env: { [API_URL_ENV]: "http://[::1]:8080" }, expected: "http://[::1]:8080" },
+    { env: { [API_URL_ENV]: "http://localhost:8080" }, expected: undefined },
     { env: { [API_URL_ENV]: "http://api.example" }, expected: undefined },
     { env: { [API_URL_ENV]: "https://user:pass@api.example" }, expected: undefined },
     { env: { [API_URL_ENV]: "not a url" }, expected: undefined },

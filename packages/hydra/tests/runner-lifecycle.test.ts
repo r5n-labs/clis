@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { connectGitHub } from "../src/github";
+import { API_URL_ENV, connectGitHub } from "../src/github";
 import { GitHubRunnerProvider } from "../src/providers/GitHubRunnerProvider";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
@@ -175,7 +175,8 @@ async function run(f: ReturnType<typeof fixture>, args: readonly string[], env: 
 }
 
 function provider(f: ReturnType<typeof fixture>) {
-  return new GitHubRunnerProvider(f.profile, join(f.root, ".hydra/shared"), connectGitHub(undefined, {}));
+  const github = connectGitHub(undefined, { [API_URL_ENV]: f.api.url });
+  return new GitHubRunnerProvider(f.profile, join(f.root, ".hydra/shared"), github);
 }
 
 afterEach(async () => {
@@ -327,11 +328,17 @@ describe("runner lifecycle", () => {
     addRunner(f, "runner-1", "default", VERSION);
     const sameProfile = addRunner(f, "runner-2");
     const otherProfile = addRunner(f, "other-1", "secondary");
+    script(join(f.bin, "gh"), `#!/bin/sh\necho "$*" >> "$HYDRA_TEST_ROOT/gh-calls"\necho ${GH_TOKEN}\n`);
 
     const result = await run(f, ["update"]);
 
     expect(result.exitCode).toBe(SUCCESS);
     expect(result.output).toContain("2 runner(s)");
+    expect(readFileSync(join(f.root, "gh-calls"), "utf8")).toBe("auth token --hostname github.com\n");
+    expect(f.api.requests.map(({ path }) => path)).toEqual([
+      "/repos/actions/runner/releases/latest",
+      "/repos/actions/runner/releases/latest",
+    ]);
     expect(readFileSync(join(sameProfile, "bin/Runner.Listener"), "utf8")).toBe(VERSION);
     expect(readFileSync(join(otherProfile, "bin/Runner.Listener"), "utf8")).toBe(VERSION);
   });
@@ -402,6 +409,43 @@ describe("runner lifecycle", () => {
     for (const text of expected) expect(result.output).toContain(text);
     expect(existsSync(join(f.profile.directory, "runner-1"))).toBe(false);
     expect(existsSync(join(f.root, "config-args"))).toBe(false);
+  });
+
+  test("keeps a running runner when the App cannot mint the token to remove it", async () => {
+    const f = fixture();
+    const shared = addDownload(f.root);
+    const directory = addRunner(f, "runner-1", "default", VERSION);
+    writeFileSync(join(directory, "run.sh"), readFileSync(join(shared, "run.sh")), { mode: EXECUTABLE_MODE });
+    const keyPath = join(f.root, "app.pem");
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    writeFileSync(keyPath, privateKey.export({ format: "pem", type: "pkcs1" }), { mode: PRIVATE_KEY_MODE });
+    const installationId = INSTALLATION_ID + 1;
+    const credentials = { appId: 7, installationId, mode: "app", privateKeyPath: keyPath } as const;
+    writeFileSync(f.configPath, JSON.stringify({ ...f.config, credentials }));
+    const runners = provider(f);
+    await runners.start(["runner-1"]);
+    try {
+      const deadline = Date.now() + TEST_TIMEOUT_MS;
+      while (!existsSync(join(directory, "started"))) {
+        if (Date.now() >= deadline) throw new Error("Runner fixture did not start");
+        await Bun.sleep(POLL_MS);
+      }
+      const pid = Number(readFileSync(join(directory, ".pid"), "utf8"));
+
+      const result = await run(f, ["remove", "default", "runner-1"]);
+
+      expect(result.exitCode).not.toBe(SUCCESS);
+      expect(result.output).toContain(
+        `Mint an installation token for GitHub App 7 failed: POST /app/installations/${installationId}/access_tokens returned 401`,
+      );
+      expect(result.output).toContain("Check the GitHub App's id, installation id and private key in credentials");
+      expect(result.output).not.toContain("Administration");
+      expect(() => process.kill(pid, SUCCESS)).not.toThrow();
+      expect(existsSync(join(directory, ".runner"))).toBe(true);
+      expect(existsSync(join(f.root, "config-args"))).toBe(false);
+    } finally {
+      await runners.stop(["runner-1"]);
+    }
   });
 
   test("init enables both job hooks for new profiles", async () => {

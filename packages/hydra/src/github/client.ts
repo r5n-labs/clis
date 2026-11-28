@@ -42,7 +42,7 @@ const HTTP_NO_CONTENT = 204;
 const HTTP_SERVER_ERROR = 500;
 const REDACTED = "[redacted]";
 const IDEMPOTENT_METHODS: ReadonlySet<HttpMethod> = new Set(["DELETE", "GET", "PUT"]);
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "[::1]", "localhost"]);
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "[::1]"]);
 const TOKEN_PATTERNS = [/\bgh[opsur]_[A-Za-z0-9]{20,}\b/g, /\bgithub_pat_\w{20,}\b/g, /\beyJ[\w-]+\.[\w-]+\.[\w-]+/g];
 const CONTROL_CHARACTERS = /[\p{Cc}\p{Cf}]+/gu;
 const NEXT_LINK = /<([^>]+)>;\s*rel="next"/;
@@ -70,7 +70,7 @@ export function resolveApiUrl(env: Record<string, string | undefined>): string {
   const value = env[API_URL_ENV];
   if (!value) return DEFAULT_API_URL;
 
-  const hint = "Use an https URL, or http on a loopback address, with no credentials, query or fragment";
+  const hint = "Use an https URL, or http on 127.0.0.1 or [::1], with no credentials, query or fragment";
   let url: URL;
   try {
     url = new URL(value);
@@ -140,7 +140,12 @@ export function createGitHubClient({ apiUrl, auth }: GitHubClientOptions): GitHu
 
   async function decode<T>(response: Response, schema: Cast<T>, operation: string, method: HttpMethod, url: URL) {
     const path = displayPath(url);
-    const text = response.status === HTTP_NO_CONTENT ? "" : await response.text();
+    let text: string;
+    try {
+      text = response.status === HTTP_NO_CONTENT ? "" : await response.text();
+    } catch (error) {
+      throw new GitHubApiError(operation, method, path, response.status, networkFailure(error));
+    }
     let data: unknown;
     try {
       data = text === "" ? undefined : JSON.parse(text);
@@ -199,6 +204,23 @@ export function createGitHubClient({ apiUrl, auth }: GitHubClientOptions): GitHu
   };
 }
 
+export function lazyGitHubClient(create: () => GitHubClient): GitHubClient {
+  let client: GitHubClient | undefined;
+  const connected = (): GitHubClient => {
+    client ??= create();
+    return client;
+  };
+
+  return {
+    async paginate<T>(request: GitHubPageRequest<T>): Promise<T[]> {
+      return connected().paginate(request);
+    },
+    async request<T>(request: GitHubRequest<T>): Promise<T> {
+      return connected().request(request);
+    },
+  };
+}
+
 function pageSchema<T>(item: Cast<T>, key: string | undefined): Cast<T[]> {
   return (data) => {
     const list = key === undefined ? data : (data as Record<string, unknown> | undefined)?.[key];
@@ -229,7 +251,8 @@ function rateLimitWait(response: Response): number | undefined {
     return Math.max(0, Number(retryAfter) * MS_PER_SECOND);
   }
   if (response.headers.get("x-ratelimit-remaining") === "0") {
-    const reset = Number(response.headers.get("x-ratelimit-reset"));
+    const header = response.headers.get("x-ratelimit-reset")?.trim();
+    const reset = header ? Number(header) : Number.NaN;
     return Number.isFinite(reset) ? Math.max(0, reset * MS_PER_SECOND - Date.now()) : Number.POSITIVE_INFINITY;
   }
   return response.status === HTTP_TOO_MANY_REQUESTS ? BASE_RETRY_DELAY_MS : undefined;

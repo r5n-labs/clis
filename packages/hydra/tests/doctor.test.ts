@@ -1,9 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { API_URL_ENV } from "../src/github";
 import { resolveJobHooks, writeJobHooks } from "../src/providers/job-hooks";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
+import { UNREACHABLE_API_URL } from "./helpers/fake-github";
 
 const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const EXECUTABLE_MODE = 0o755;
@@ -65,7 +67,13 @@ test("doctor reports DNS servers, timed lookups and each runner's job hooks", as
 
   const proc = Bun.spawn([process.execPath, CLI_PATH, "doctor"], {
     cwd: root,
-    env: { ...process.env, HOME: join(root, "user"), HYDRA_HOME: join(root, ".hydra"), PATH: `${bin}:/usr/bin:/bin` },
+    env: {
+      ...process.env,
+      [API_URL_ENV]: UNREACHABLE_API_URL,
+      HOME: join(root, "user"),
+      HYDRA_HOME: join(root, ".hydra"),
+      PATH: `${bin}:/usr/bin:/bin`,
+    },
     stderr: "pipe",
     stdout: "pipe",
   });
@@ -88,24 +96,77 @@ test("doctor reports DNS servers, timed lookups and each runner's job hooks", as
   expect(output).toContain("Run hydra update to write the missing hooks.");
 });
 
-test("doctor names the GitHub App credentials and flags a key file others can read", async () => {
+async function hydra(root: string, argv: readonly string[], apiUrl: string) {
+  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+    cwd: root,
+    env: { ...process.env, [API_URL_ENV]: apiUrl, HOME: root, HYDRA_HOME: join(root, ".hydra") },
+    stderr: "pipe",
+    stdout: "pipe",
+  });
+  const [exitCode, stdout, stderr] = await Promise.all([
+    proc.exited,
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+  ]);
+  return { exitCode, output: stdout + stderr };
+}
+
+test("doctor names the GitHub App credentials and API root and flags a key file others can read", async () => {
   const root = mkdtempSync(join(tmpdir(), "hydra-doctor-"));
   roots.push(root);
   mkdirSync(join(root, ".hydra"));
   const keyPath = join(root, "app.pem");
-  writeFileSync(keyPath, "not read by doctor", { mode: OPEN_KEY_MODE });
+  writeFileSync(keyPath, "not read by doctor");
+  chmodSync(keyPath, OPEN_KEY_MODE);
   const credentials = { appId: 7, installationId: 42, mode: "app", privateKeyPath: keyPath } as const;
   writeFileSync(join(root, ".hydra/config.json"), JSON.stringify({ credentials, profiles: {} }));
 
-  const proc = Bun.spawn([process.execPath, CLI_PATH, "doctor"], {
-    cwd: root,
-    env: { ...process.env, HOME: root, HYDRA_HOME: join(root, ".hydra") },
-    stderr: "pipe",
-    stdout: "pipe",
-  });
-  const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
-  await proc.exited;
+  const { output } = await hydra(root, ["doctor"], "https://ghe.example/api/v3/");
 
-  expect(stdout + stderr).toContain(`GitHub credentials GitHub App 7, installation 42, key ${keyPath}\n`);
-  expect(stdout + stderr).toContain("The private key is open to its group or others (mode 0644)");
+  expect(output).toContain(`GitHub credentials GitHub App 7, installation 42, key ${keyPath}\n`);
+  expect(output).toContain(`GitHub API https://ghe.example/api/v3 (from ${API_URL_ENV}; Hydra sends its tokens there)\n`);
+  expect(output).toContain("The private key is open to its group or others (mode 0644)");
+});
+
+test("an API root Hydra refuses fails no local command and doctor reports it", async () => {
+  const root = mkdtempSync(join(tmpdir(), "hydra-doctor-"));
+  roots.push(root);
+  mkdirSync(join(root, ".hydra"));
+  const directory = join(root, "runners");
+  const profile: Profile = {
+    directory,
+    jobHooks: { dns: { hosts: ["localhost"] } },
+    name: "runner",
+    numberOfMachines: 1,
+    os: "osx",
+    overwrite: false,
+    provider: "github",
+    run: false,
+    url: "https://github.com/example/repo",
+  };
+  mkdirSync(join(directory, "runner-1"), { recursive: true });
+  writeFileSync(join(directory, "runner-1", ".runner"), JSON.stringify({ agentName: "runner-1" }));
+  const runners: RunnerEntry[] = [
+    {
+      createdAt: new Date().toISOString(),
+      directory: join(directory, "runner-1"),
+      id: "runner-1",
+      name: "runner-1",
+      profile: "default",
+      provider: "github",
+      url: profile.url,
+    },
+  ];
+  const config: HydraConfig = { defaultProfile: "default", profiles: { default: profile }, runners };
+  writeFileSync(join(root, ".hydra/config.json"), JSON.stringify(config));
+
+  const status = await hydra(root, ["status"], "http://localhost:8080");
+  const report = await hydra(root, ["doctor"], "http://localhost:8080");
+
+  expect(status.exitCode).toBe(SUCCESS);
+  expect(status.output).toContain("runner-1");
+  expect(status.output).not.toContain(API_URL_ENV);
+  expect(report.exitCode).toBe(SUCCESS);
+  expect(report.output).toContain(`${API_URL_ENV} is not an API root Hydra may send tokens to\n`);
+  expect(report.output).toContain("runner-1  registered");
 });

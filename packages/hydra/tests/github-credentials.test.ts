@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { generateKeyPairSync, verify } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { appCredentials, GitHubCredentialsError } from "../src/github";
+import { APP_CREDENTIALS_HINT, appCredentials, GitHubCredentialsError } from "../src/github";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 
 const APP_ID = 1234;
@@ -23,7 +23,8 @@ function keyFile(mode = KEY_MODE) {
   roots.push(root);
   const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const path = join(root, "app.pem");
-  writeFileSync(path, privateKey.export({ format: "pem", type: "pkcs1" }), { mode });
+  writeFileSync(path, privateKey.export({ format: "pem", type: "pkcs1" }));
+  chmodSync(path, mode);
   return { path, publicKey };
 }
 
@@ -117,5 +118,34 @@ describe("GitHub App credentials", () => {
     expect((error as Error).message).toContain(expected);
     expect((error as Error).message).not.toContain("PRIVATE KEY");
     expect(fake.requests).toHaveLength(0);
+  });
+
+  test.each([
+    { expected: "returned 404 (Not Found)", installationId: INSTALLATION_ID + 1, token: "installation-token" },
+    { expected: "returned 201 (the response has an unexpected shape)", installationId: INSTALLATION_ID, token: "" },
+  ])("report a failed mint as a credentials problem: $expected", async ({ expected, installationId, token }) => {
+    const key = keyFile();
+    const fake = fakeGitHub((request, url) =>
+      request.method === "POST" && url.pathname === TOKEN_PATH
+        ? Response.json({ expires_at: new Date(Date.now() + HOUR_MS).toISOString(), token }, { status: 201 })
+        : undefined,
+    );
+    fakes.push(fake);
+    const credentials = appCredentials(
+      { appId: APP_ID, installationId, mode: "app", privateKeyPath: key.path },
+      fake.url,
+    );
+
+    const error = await credentials.token().then(
+      () => undefined,
+      (cause: unknown) => cause,
+    );
+
+    expect(error).toBeInstanceOf(GitHubCredentialsError);
+    expect((error as GitHubCredentialsError).message).toStartWith(
+      `Mint an installation token for GitHub App ${APP_ID} failed: POST /app/installations/${installationId}/access_tokens`,
+    );
+    expect((error as GitHubCredentialsError).message).toContain(expected);
+    expect((error as GitHubCredentialsError).hint).toBe(APP_CREDENTIALS_HINT);
   });
 });

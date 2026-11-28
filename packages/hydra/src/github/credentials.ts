@@ -1,10 +1,17 @@
 import { createPrivateKey, type KeyObject, sign } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import { open, stat } from "node:fs/promises";
-import { Exit } from "@r5n/cli-core";
-import { object, string } from "banditypes";
-import type { AppCredentialsConfig, CredentialsConfig } from "../types";
-import { createGitHubClient, type GitHubClient, resolveApiUrl, type TokenSource } from "./client";
+import { type ConfigManager, Exit } from "@r5n/cli-core";
+import { fail, object, string } from "banditypes";
+import type { AppCredentialsConfig, CredentialsConfig, HydraConfig } from "../types";
+import {
+  createGitHubClient,
+  GitHubApiError,
+  type GitHubClient,
+  lazyGitHubClient,
+  resolveApiUrl,
+  type TokenSource,
+} from "./client";
 
 export type CredentialsKind = CredentialsConfig["mode"];
 
@@ -25,7 +32,12 @@ const OCTAL_RADIX = 8;
 const MODE_DIGITS = 4;
 const KEY_OPEN_FLAGS = constants.O_RDONLY | constants.O_NONBLOCK;
 
-const installationTokenSchema = object({ expires_at: string(), token: string() });
+export const APP_CREDENTIALS_HINT = "Check the GitHub App's id, installation id and private key in credentials";
+
+export const tokenSchema = string().map((value) => (value.trim() === "" ? fail() : value));
+
+const installationTokenSchema = object({ expires_at: string(), token: tokenSchema });
+const connections = new WeakMap<ConfigManager<HydraConfig>, GitHubConnection>();
 
 export class GitHubCredentialsError extends Exit {
   readonly _tag = "GitHubCredentialsError";
@@ -35,9 +47,32 @@ export function connectGitHub(
   settings: CredentialsConfig | undefined,
   env: Record<string, string | undefined>,
 ): GitHubConnection {
-  const apiUrl = resolveApiUrl(env);
-  const credentials = settings?.mode === "app" ? appCredentials(settings, apiUrl) : ghCredentials();
-  return { client: createGitHubClient({ apiUrl, auth: credentials }), credentials };
+  let connection: GitHubConnection | undefined;
+  const connect = (): GitHubConnection => {
+    if (connection) return connection;
+    const apiUrl = resolveApiUrl(env);
+    const credentials = settings?.mode === "app" ? appCredentials(settings, apiUrl) : ghCredentials();
+    connection = { client: createGitHubClient({ apiUrl, auth: credentials }), credentials };
+    return connection;
+  };
+
+  return {
+    client: lazyGitHubClient(() => connect().client),
+    credentials: {
+      kind: settings?.mode ?? "gh",
+      async token() {
+        return connect().credentials.token();
+      },
+    },
+  };
+}
+
+export function githubConnection(config: ConfigManager<HydraConfig>): GitHubConnection {
+  const existing = connections.get(config);
+  if (existing) return existing;
+  const connection = connectGitHub(config.get("credentials"), process.env);
+  connections.set(config, connection);
+  return connection;
 }
 
 export function describeCredentials(settings: CredentialsConfig | undefined): string {
@@ -78,14 +113,18 @@ export function appCredentials(settings: AppCredentialsConfig, apiUrl: string): 
   let pending: Promise<CachedToken> | undefined;
 
   async function mint(): Promise<CachedToken> {
-    const { expires_at, token } = await minting.request({
-      idempotent: true,
-      method: "POST",
-      operation: `Mint an installation token for GitHub App ${settings.appId}`,
-      path: `/app/installations/${settings.installationId}/access_tokens`,
-      schema: installationTokenSchema,
-    });
-    return { expiresAt: Date.parse(expires_at), token };
+    try {
+      const { expires_at, token } = await minting.request({
+        idempotent: true,
+        method: "POST",
+        operation: `Mint an installation token for GitHub App ${settings.appId}`,
+        path: `/app/installations/${settings.installationId}/access_tokens`,
+        schema: installationTokenSchema,
+      });
+      return { expiresAt: Date.parse(expires_at), token };
+    } catch (error) {
+      throw error instanceof GitHubApiError ? new GitHubCredentialsError(error.message, APP_CREDENTIALS_HINT) : error;
+    }
   }
 
   return {
