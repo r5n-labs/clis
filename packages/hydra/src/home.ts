@@ -138,15 +138,31 @@ function sameDirectory(left: string, right: string): boolean {
   }
 }
 
+export function recordedRunnerNames(home: string): string[] | undefined {
+  const config = readHomeConfig(home);
+  if (!config) return undefined;
+  const runners: unknown[] = Array.isArray(config.runners) ? config.runners : [];
+  return runners.flatMap((entry) => {
+    if (typeof entry !== "object" || entry === null) return [];
+    const { id, name } = entry as { id?: unknown; name?: unknown };
+    return [id, name].filter((value): value is string => typeof value === "string");
+  });
+}
+
 function countState(home: string): OtherHome["counts"] {
+  const config = readHomeConfig(home);
+  if (!config) return undefined;
+  const { profiles, runners } = config;
+  return {
+    profiles: typeof profiles === "object" && profiles !== null ? Object.keys(profiles).length : 0,
+    runners: Array.isArray(runners) ? runners.length : 0,
+  };
+}
+
+function readHomeConfig(home: string): { profiles?: unknown; runners?: unknown } | undefined {
   try {
     const config: unknown = JSON.parse(readFileSync(join(home, CONFIG_FILE), "utf-8"));
-    if (typeof config !== "object" || config === null) return undefined;
-    const { profiles, runners } = config as { profiles?: unknown; runners?: unknown };
-    return {
-      profiles: typeof profiles === "object" && profiles !== null ? Object.keys(profiles).length : 0,
-      runners: Array.isArray(runners) ? runners.length : 0,
-    };
+    return typeof config === "object" && config !== null ? config : undefined;
   } catch {
     return undefined;
   }

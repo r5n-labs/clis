@@ -4,6 +4,7 @@ export { DoctorCommand } from "./doctor";
 export { InitCommand } from "./init";
 export { LogsCommand } from "./logs";
 export { ProfileCommand } from "./profile";
+export { ReconcileCommand } from "./reconcile";
 export { RemoveCommand } from "./remove";
 export { StartCommand } from "./start";
 export { StatusCommand } from "./status";

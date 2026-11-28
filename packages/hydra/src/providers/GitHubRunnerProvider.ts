@@ -25,6 +25,7 @@ import {
   GitHubApiError,
   type GitHubConnection,
   type GitHubRequest,
+  runnerPermissionHint,
   tokenSchema,
 } from "../github";
 import type { JobHooksConfig, Profile } from "../types";
@@ -34,7 +35,13 @@ import type { JobHookSync } from "./job-hooks";
 import { resolveJobHooks, writeJobHooks } from "./job-hooks";
 import { DIAG_DIR, discoverLogFiles } from "./log-files";
 import { parseExternalsVersion } from "./runner-version";
-import type { DownloadResult, RunnerInfo, RunnerLogFile, RunnerProvider } from "./types";
+import {
+  type DownloadResult,
+  type RunnerInfo,
+  type RunnerLogFile,
+  type RunnerProvider,
+  UNKNOWN_RUNNER_NAME,
+} from "./types";
 
 const RUNNER_REPO = "actions/runner";
 const PLATFORM_MAP = { linux: "linux-x64", osx: "osx-arm64", windows: "win-x64" } as const;
@@ -241,7 +248,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
   }
 
   private async getRunnerStatus(runnerDir: string, id: string): Promise<RunnerInfo> {
-    const name = await this.readRunnerName(runnerDir);
+    const { agentId, name } = await this.readRegistration(runnerDir);
     const pid = await this.readPidFile(runnerDir);
     const isRunning = pid !== null && this.isProcessRunning(pid);
 
@@ -251,7 +258,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
 
     const startedAt = isRunning ? await this.readStartTime(runnerDir) : undefined;
 
-    return { directory: runnerDir, id, name, pid: isRunning ? pid : undefined, startedAt, status };
+    return { agentId, directory: runnerDir, id, name, pid: isRunning ? pid : undefined, startedAt, status };
   }
 
   private async ensureDownloaded(): Promise<string> {
@@ -356,7 +363,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
         path: `/${scope}/actions/runners/${action}`,
         schema: runnerTokenSchema,
       },
-      permissionHint(this.github.credentials.kind, target),
+      runnerPermissionHint(this.github.credentials.kind, target),
     );
     return token;
   }
@@ -415,12 +422,16 @@ export class GitHubRunnerProvider implements RunnerProvider {
     } catch {}
   }
 
-  private async readRunnerName(runnerDir: string): Promise<string> {
+  private async readRegistration(runnerDir: string): Promise<{ agentId?: number; name: string }> {
     try {
       const content = await readFile(join(runnerDir, ".runner"), "utf-8");
-      return JSON.parse(this.stripBom(content)).agentName ?? "unknown";
+      const { agentId, agentName } = JSON.parse(this.stripBom(content)) as { agentId?: unknown; agentName?: unknown };
+      return {
+        agentId: Number.isSafeInteger(agentId) ? (agentId as number) : undefined,
+        name: typeof agentName === "string" ? agentName : UNKNOWN_RUNNER_NAME,
+      };
     } catch {
-      return "unknown";
+      return { name: UNKNOWN_RUNNER_NAME };
     }
   }
 
@@ -480,15 +491,4 @@ export class GitHubRunnerProvider implements RunnerProvider {
 
 function runnerTokenEnv(token: string): Record<string, string | undefined> {
   return { ...process.env, [RUNNER_TOKEN_ENV]: token };
-}
-
-function permissionHint(kind: CredentialsKind, target: GitHubTarget): string {
-  switch (kind) {
-    case "app":
-      return target.kind === "repo"
-        ? "The GitHub App needs the Administration repository permission (read and write) on the repository"
-        : "The GitHub App needs the Self-hosted runners organisation permission (read and write)";
-    case "gh":
-      return target.kind === "repo" ? "gh needs admin access to the repository" : "gh needs the admin:org scope";
-  }
 }

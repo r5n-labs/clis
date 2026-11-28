@@ -12,7 +12,8 @@ export { parseGitHubUrl } from "./github-url";
 export type { JobHookState } from "./job-hooks";
 export { inspectJobHooks, newProfileJobHooks, resolveJobHooks } from "./job-hooks";
 export { formatFileSize, pickLogFile, tailLines } from "./log-files";
-export type { RunnerInfo, RunnerLogFile } from "./types";
+export type { RunnerInfo, RunnerLogFile, RunnerStatus } from "./types";
+export { UNKNOWN_RUNNER_NAME } from "./types";
 
 export function createProvider(profile: Profile, config: ConfigManager<HydraConfig>): RunnerProvider {
   switch (profile.provider) {

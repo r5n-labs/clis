@@ -26,6 +26,26 @@
 
 `hydra status` lists every profile's runners with their state (`running` with pid, `registered`, or `unknown`). State is determined locally from pid liveness and the runner's `.runner` file; no API calls.
 
+- `-g, --github` also lists the runners registered on GitHub for each organisation or repository the profiles use, and compares them with the runners in this home
+
+With `--github`, each runner gets one line per organisation or repository. A runner in both places shows its local state, GitHub's status (`online` or `offline`, `idle` or `busy`) and its GitHub id. A runner only in this home is marked `not on GitHub`. A registration only on GitHub is marked `stale` when [`hydra reconcile`](#reconcile) would delete it, and `left alone` with the reasons otherwise. Hydra matches a runner to its registration by the id in its `.runner` file, or by name when that file records no id. A runner directory under a profile's `directory` counts as part of this home even when `config.json` has no record of it.
+
+### reconcile
+
+`hydra reconcile` deletes registrations that GitHub still lists for runners this home no longer has, for example after a runner directory was deleted by hand or a home was lost. It compares the runners as `status --github` does and deletes a registration, by its id, only when all of these hold:
+
+- it is only on GitHub: no runner in this home has its id or its name;
+- GitHub reports it `offline` and not busy;
+- its name is `<name>-<n>`, where `<name>` is the runner name of a profile that uses the same organisation or repository;
+- no other Hydra home that [`hydra doctor`](#doctor) would list records a runner with that name.
+
+Everything else is reported and left alone: online and busy runners, names Hydra did not give (runners of other hosts, fleets or tools), and runners in this home that GitHub does not list. Right before each delete Hydra reads the registration again by id and keeps it if it has gone, changed its name, come online or started a job; GitHub itself refuses to delete a runner that is running a job. Any API error while listing stops the command before anything is deleted, and so does another home whose `config.json` cannot be read.
+
+- `-n, --dry-run` list what would be deleted, delete nothing
+- `-y, --yes` delete without a confirmation prompt
+
+Without either flag, `hydra reconcile` asks for confirmation on a terminal and refuses otherwise. Listing and deleting registrations needs the same access as minting tokens; see [GitHub credentials](#github-credentials).
+
 ### logs
 
 `hydra logs [id]` tails the newest job log (`Worker_*.log`) from the runner's `_diag` directory. If no job has run yet it falls back to the runner daemon log with a warning. The id can be omitted when there is exactly one runner.
@@ -144,7 +164,7 @@ The `url` is either a repository URL (`https://github.com/owner/repo`) or an org
 
 ## GitHub credentials
 
-Hydra calls the GitHub REST API to read the latest runner release and to mint the short-lived registration and removal tokens that `config.sh` needs. The optional `credentials` section of `config.json` chooses how it authenticates:
+Hydra calls the GitHub REST API to read the latest runner release, to mint the short-lived registration and removal tokens that `config.sh` needs, and to list and delete runner registrations for `status --github` and `reconcile`. The optional `credentials` section of `config.json` chooses how it authenticates:
 
 | Mode | Token | Access needed for repository runners | Access needed for organisation runners |
 | --- | --- | --- | --- |

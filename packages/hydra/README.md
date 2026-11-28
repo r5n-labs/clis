@@ -31,7 +31,8 @@ hydra status
 | Configure a repository or organisation | `hydra init [url]` |
 | Create runners up to the target count | `hydra create [profile] [count]` |
 | Start or stop runners | `hydra start [profile] [ids...]` / `hydra stop [profile] [ids...]` |
-| Inspect local runner state | `hydra status` |
+| Inspect runner state, here and on GitHub | `hydra status [--github]` |
+| Delete stale GitHub registrations of removed runners | `hydra reconcile --dry-run` / `hydra reconcile --yes` |
 | Tail the latest job log | `hydra logs [id]` |
 | Check the home, credentials, DNS and each runner's job hooks | `hydra doctor` |
 | Preview disk cleanup | `hydra cleanup --dry-run` |
