@@ -1,0 +1,17 @@
+{
+  "commits": [
+    {
+      "body": "Hydra kept its config, shared runner binaries and runner directories in\n.hydra of the working directory, so running it from two directories made\ntwo independent fleets that could not see each other. State now lives in\none home resolved before the config is loaded: --home <path> anywhere on\nthe command line, then HYDRA_HOME, then ~/.hydra. Relative paths are\nrefused instead of being resolved against the working directory. hydra\ninit creates the home with mode 0700 and writes absolute runner\ndirectories.\n\nEvery command now loads the config strictly. A file that cannot be read\nor parsed, or a profile or runner record without its identifying fields,\nstops the command with exit code 1 and names the problem, rather than\nfalling back to an empty config that a later save could build on.\nConfigManager gains opt-in strict and parse options for this; other\nCLIs keep the lenient behaviour.\n\nFleets created by 0.12 or earlier keep working when HYDRA_HOME or --home\npoints at their .hydra directory: relative directories they recorded\nresolve against the directory that holds the home, where those versions\nran. Commands warn when the working directory holds a .hydra home that\nis not in use, and hydra doctor prints the home in use and every other\nhome it finds in the working directory, its parents and the default\nlocation, with their profile and runner counts.",
+      "hash": "ca3c322",
+      "message": "resolve state from one fixed home",
+      "packages": ["@r5n/cli-core", "@r5n/hydra"],
+      "scope": "hydra",
+      "subject": "feat(hydra): resolve state from one fixed home",
+      "type": "feat"
+    }
+  ],
+  "dependency": ["@r5n/argus", "@r5n/atlas", "@r5n/sisyphus"],
+  "id": "0001-bc4a491a",
+  "message": "Features",
+  "minor": ["@r5n/cli-core", "@r5n/hydra"]
+}
