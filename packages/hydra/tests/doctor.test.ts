@@ -64,7 +64,7 @@ test("doctor reports DNS servers, timed lookups and each runner's job hooks", as
 
   const proc = Bun.spawn([process.execPath, CLI_PATH, "doctor"], {
     cwd: root,
-    env: { ...process.env, HYDRA_HOME: join(root, ".hydra"), PATH: `${bin}:/usr/bin:/bin` },
+    env: { ...process.env, HOME: join(root, "user"), HYDRA_HOME: join(root, ".hydra"), PATH: `${bin}:/usr/bin:/bin` },
     stderr: "pipe",
     stdout: "pipe",
   });

@@ -116,6 +116,7 @@ async function run(f: ReturnType<typeof fixture>, args: readonly string[], env: 
     cwd: f.root,
     env: {
       ...process.env,
+      HOME: join(f.root, "user"),
       HYDRA_HOME: join(f.root, ".hydra"),
       HYDRA_TEST_ROOT: f.root,
       PATH: `${f.bin}:${process.env.PATH}`,

@@ -1,8 +1,8 @@
-import { ConfigManager } from "@r5n/cli-core";
+import { ConfigManager, Exit } from "@r5n/cli-core";
 import type { Cast } from "banditypes";
 import { array, boolean, enums, fail, number, string } from "banditypes";
 import { DEFAULT_CONFIG } from "../constants";
-import { resolveStatePath, statePaths } from "../home";
+import { HOME_FLAG, resolveStatePath, statePaths } from "../home";
 import type { HydraConfig, Profile, RunnerEntry } from "../types";
 
 type Fields = Record<string, unknown>;
@@ -17,6 +17,14 @@ export function loadConfig(home: string): ConfigManager<HydraConfig> {
     parse: (config) => parseConfig(config, home),
     strict: true,
   });
+}
+
+export function configFailure(config: ConfigManager<HydraConfig>): Exit | undefined {
+  if (!config.failure) return undefined;
+  return new Exit(
+    config.failure.message,
+    `Repair ${config.path} or select another home with ${HOME_FLAG}; hydra doctor lists the homes it finds`,
+  );
 }
 
 function parseConfig(config: HydraConfig, home: string): HydraConfig {

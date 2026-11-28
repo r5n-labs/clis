@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { ConfigManager } from "@r5n/cli-core";
 import { Exit } from "@r5n/cli-core";
 import type { HydraConfig } from "./types";
@@ -17,7 +17,9 @@ const HOME_HINT = `Pass ${HOME_FLAG} <absolute path> or set ${HOME_ENV}`;
 
 export type HomeEnv = Record<string, string | undefined>;
 
-export type HomeResolution = { argv: string[]; home: string };
+export type HomeSource = "default" | "environment" | "flag";
+
+export type HomeResolution = { argv: string[]; home: string; source: HomeSource };
 
 export type StatePaths = { config: string; home: string; runners: string; shared: string };
 
@@ -29,12 +31,12 @@ export function defaultHome(env: HomeEnv): string {
 
 export function resolveHome(argv: readonly string[], env: HomeEnv): HomeResolution {
   const { flag, rest } = extractHomeFlag(argv);
-  if (flag !== undefined) return { argv: rest, home: absoluteHome(flag, HOME_FLAG) };
+  if (flag !== undefined) return { argv: rest, home: absoluteHome(flag, HOME_FLAG), source: "flag" };
 
   const fromEnv = env[HOME_ENV];
-  if (fromEnv) return { argv: rest, home: absoluteHome(fromEnv, HOME_ENV) };
+  if (fromEnv) return { argv: rest, home: absoluteHome(fromEnv, HOME_ENV), source: "environment" };
 
-  return { argv: rest, home: defaultHome(env) };
+  return { argv: rest, home: defaultHome(env), source: "default" };
 }
 
 export function statePaths(home: string): StatePaths {
@@ -51,7 +53,8 @@ export function homeOf(config: ConfigManager<HydraConfig>): string {
 }
 
 export function resolveStatePath(home: string, path: string): string {
-  return isAbsolute(path) ? path : resolve(dirname(home), path);
+  if (isAbsolute(path)) return path;
+  return resolve(basename(home) === HOME_DIR_NAME ? dirname(home) : home, path);
 }
 
 export function workingDirectoryHome(home: string, cwd: string): string | undefined {

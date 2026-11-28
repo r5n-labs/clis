@@ -86,7 +86,7 @@ describe("Hydra mutating command option validation", () => {
 
     const child = Bun.spawn([process.execPath, join(import.meta.dir, "../src/cli.ts"), ...argv], {
       cwd: fixture,
-      env: { ...process.env, HYDRA_HOME: join(fixture, ".hydra") },
+      env: { ...process.env, HOME: join(fixture, "user"), HYDRA_HOME: join(fixture, ".hydra") },
       stderr: "pipe",
       stdin: "ignore",
       stdout: "pipe",

@@ -14,6 +14,7 @@ export class ConfigManager<T extends object> {
   private configPath: string;
   private defaultConfig: T;
   private loadError: unknown;
+  private loadFailure: Error | undefined;
 
   constructor(filePath: string, defaultConfig: T, options: ConfigManagerOptions<T> = {}) {
     this.configPath = path.resolve(filePath);
@@ -26,16 +27,23 @@ export class ConfigManager<T extends object> {
     return this.configPath;
   }
 
+  public get failure(): Error | undefined {
+    return this.loadFailure;
+  }
+
   public get<K extends keyof T>(key: K): T[K] {
+    this.assertLoaded();
     return this.config[key];
   }
 
   public set<K extends keyof T>(key: K, value: T[K]): void {
+    this.assertLoaded();
     this.config = { ...this.config, [key]: value };
     this.save();
   }
 
   public delete<K extends keyof T>(key: K): void {
+    this.assertLoaded();
     delete this.config[key];
     this.save();
   }
@@ -45,10 +53,12 @@ export class ConfigManager<T extends object> {
   }
 
   public getAll(): T {
+    this.assertLoaded();
     return structuredClone(this.config);
   }
 
   public save(configToSave?: T): void {
+    this.assertLoaded();
     if (this.loadError) {
       throw new Error(`Cannot overwrite unreadable config at ${this.configPath}; repair the file and try again`, {
         cause: this.loadError,
@@ -76,6 +86,10 @@ export class ConfigManager<T extends object> {
     } finally {
       fs.rmSync(temporaryPath, { force: true });
     }
+  }
+
+  private assertLoaded(): void {
+    if (this.loadFailure) throw this.loadFailure;
   }
 
   private ensureDirectoryExists(): void {
@@ -106,7 +120,8 @@ export class ConfigManager<T extends object> {
     } catch (error) {
       if (strict) {
         const reason = error instanceof Error ? error.message : String(error);
-        throw new Error(`Cannot read config at ${this.configPath}: ${reason}`, { cause: error });
+        this.loadFailure = new Error(`Cannot read config at ${this.configPath}: ${reason}`, { cause: error });
+        return structuredClone(this.defaultConfig);
       }
       this.loadError = error;
       console.warn(`Config file corrupted at ${this.configPath}. Using defaults.`);

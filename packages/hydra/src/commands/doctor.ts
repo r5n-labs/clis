@@ -1,5 +1,6 @@
 import { color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../base-command";
+import { configFailure } from "../config/load";
 import { findOtherHomes, HOME_ENV, HOME_FLAG, homeOf, type OtherHome } from "../home";
 import type { JobHookState, RunnerInfo } from "../providers";
 import {
@@ -33,6 +34,8 @@ export class DoctorCommand extends BaseCommand {
     const home = homeOf(ctx.config);
     const otherHomes = findOtherHomes(home, process.cwd(), process.env);
     log.info(this.homeLines(home, otherHomes).join("\n"));
+    const failure = configFailure(ctx.config);
+    if (failure) throw failure;
     const profiles = ctx.config.get("profiles");
 
     if (Object.keys(profiles).length === 0) {

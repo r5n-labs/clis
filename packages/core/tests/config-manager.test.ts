@@ -173,13 +173,16 @@ describe("ConfigManager", () => {
     expect(readFileSync(path, "utf8")).toBe('{\n\t"nested": { "items": [1, 2] },\n\t"enabled": false\n}\n');
   });
 
-  test.each(["{broken", "[]"])("strict configs refuse to load invalid content %s", (content) => {
+  test.each(["{broken", "[]"])("strict configs refuse to serve or overwrite invalid content %s", (content) => {
     const { path } = fixture();
     writeFileSync(path, content);
+    const config = new ConfigManager(path, { value: "default" }, { strict: true });
 
-    expect(() => new ConfigManager(path, { value: "default" }, { strict: true })).toThrow(
-      `Cannot read config at ${path}: `,
-    );
+    expect(config.failure?.message).toStartWith(`Cannot read config at ${path}: `);
+    expect(() => config.get("value")).toThrow(`Cannot read config at ${path}: `);
+    expect(() => config.getAll()).toThrow(`Cannot read config at ${path}: `);
+    expect(() => config.set("value", "changed")).toThrow(`Cannot read config at ${path}: `);
+    expect(() => config.save({ value: "changed" })).toThrow(`Cannot read config at ${path}: `);
     expect(readFileSync(path, "utf8")).toBe(content);
   });
 
@@ -190,9 +193,11 @@ describe("ConfigManager", () => {
       return config;
     };
 
-    expect(new ConfigManager(path, { value: "default" }, { parse, strict: true }).get("value")).toBe("default");
+    const missing = new ConfigManager(path, { value: "default" }, { parse, strict: true });
+    expect(missing.failure).toBeUndefined();
+    expect(missing.get("value")).toBe("default");
     writeFileSync(path, '{"value":"other"}');
-    expect(() => new ConfigManager(path, { value: "default" }, { parse, strict: true })).toThrow(
+    expect(new ConfigManager(path, { value: "default" }, { parse, strict: true }).failure?.message).toBe(
       `Cannot read config at ${path}: value must be valid`,
     );
   });
