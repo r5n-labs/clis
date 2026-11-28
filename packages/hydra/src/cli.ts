@@ -5,6 +5,7 @@ import {
   CreateCommand,
   DoctorCommand,
   InitCommand,
+  LegacyCommand,
   LogsCommand,
   ProfileCommand,
   ReconcileCommand,
@@ -49,6 +50,7 @@ class HydraCLI extends AbstractCLI {
       new RemoveCommand(),
       new UpdateCommand(),
       new ProfileCommand(),
+      new LegacyCommand(),
     ]);
   }
 }

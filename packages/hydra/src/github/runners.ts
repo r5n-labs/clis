@@ -12,7 +12,7 @@ const HTTP_UNPROCESSABLE = 422;
 const OFFLINE = "offline";
 
 const runnerIdSchema = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
-const runnerSchema = object({ busy: boolean(), id: runnerIdSchema, name: string(), status: string() });
+export const githubRunnerSchema = object({ busy: boolean(), id: runnerIdSchema, name: string(), status: string() });
 const noContent = (): undefined => undefined;
 
 export function runnersPath(target: GitHubTarget): string {
@@ -29,7 +29,7 @@ export function isOffline(runner: GitHubRunner): boolean {
 
 export async function listRunners(client: GitHubClient, target: GitHubTarget): Promise<GitHubRunner[]> {
   return client.paginate({
-    item: runnerSchema,
+    item: githubRunnerSchema,
     key: "runners",
     operation: `List the runners of ${describeGitHubTarget(target)}`,
     path: runnersPath(target),
@@ -45,7 +45,7 @@ export async function getRunner(
     return await client.request({
       operation: `Read runner ${id} of ${describeGitHubTarget(target)}`,
       path: `${runnersPath(target)}/${id}`,
-      schema: runnerSchema,
+      schema: githubRunnerSchema,
     });
   } catch (error) {
     if (error instanceof GitHubApiError && error.status === HTTP_NOT_FOUND) return undefined;

@@ -1,0 +1,58 @@
+import { args, color, log, validateKnownArgs } from "@r5n/cli-core";
+import { BaseCommand, type Ctx } from "../../base-command";
+import { groupArg } from "../../legacy/consent";
+import { isDrained, readDrainGroups } from "../../legacy/drain-group";
+import { inventoryLine } from "../../legacy/format";
+import { isOwn, type LegacyRunner, openFleet } from "../../legacy/inventory";
+
+const inventoryArgs = args({ ...groupArg });
+
+type InventoryCtx = Ctx<typeof inventoryArgs>;
+
+export class LegacyInventoryCommand extends BaseCommand {
+  name = "inventory";
+  description = "List a 0.x fleet's runners, here and on GitHub";
+  args = inventoryArgs;
+
+  async execute(ctx: InventoryCtx) {
+    validateKnownArgs(ctx.args, inventoryArgs, "Run 'hydra legacy inventory --help' for supported options");
+    const { github, inventory } = await openFleet(ctx.config);
+    const groups = await readDrainGroups(github, inventory.scopes, ctx.args.group);
+    const profiles = ctx.config.get("profiles");
+    const sections = new Map<string, LegacyRunner[]>();
+    for (const runner of inventory.runners) {
+      const key = runner.entry ? runner.entry.profile : "";
+      sections.set(key, [...(sections.get(key) ?? []), runner]);
+    }
+
+    const lines: string[] = [];
+    for (const [profile, runners] of sections) {
+      if (lines.length > 0) lines.push("");
+      const url = Object.hasOwn(profiles, profile) ? profiles[profile]?.url : undefined;
+      lines.push(
+        profile ? `${color.bold(profile)} ${color.dim(url ?? "no such profile")}` : color.bold("Not recorded"),
+      );
+      const sorted = runners.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      for (const runner of sorted) lines.push(inventoryLine(runner, isDrained(groups, runner)));
+    }
+    if (lines.length === 0) lines.push(color.dim("No runners in this home."));
+
+    const runners = inventory.runners;
+    const count = (test: (runner: LegacyRunner) => boolean) => runners.filter(test).length;
+    lines.push(
+      "",
+      color.dim(
+        [
+          `${runners.length} runner(s)`,
+          `${count(isOwn)} provably this home's`,
+          `${count((runner) => runner.process.kind !== "stopped")} running`,
+          `${count((runner) => runner.github?.busy === true)} busy`,
+          `${count((runner) => isDrained(groups, runner))} drained into ${ctx.args.group}`,
+          `${count((runner) => runner.layout.kind === "self-updated")} self-updated`,
+          `${count((runner) => runner.refusal !== undefined)} left alone`,
+        ].join(", "),
+      ),
+    );
+    log.info(lines.join("\n"));
+  }
+}
