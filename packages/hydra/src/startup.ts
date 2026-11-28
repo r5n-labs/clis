@@ -1,27 +1,27 @@
-import { Exit } from "@r5n/cli-core";
-import { HOME_ENV, HOME_FLAG, type HomeResolution, workingDirectoryHome } from "./home";
+import { Exit, GLOBAL_ARGS, parseGlobalArgs } from "@r5n/cli-core";
+import { HOME_ARG, HOME_ENV, HOME_FLAG, type HomeResolution, workingDirectoryHome } from "./home";
 
 export type RequestKind = "diagnose" | "help" | "read" | "write";
 
+type Request = ReturnType<typeof parseGlobalArgs>;
+
 const END_OF_OPTIONS = "--";
 const HELP_FLAGS: ReadonlySet<string> = new Set(["--help", "-h"]);
-const META_FLAGS: ReadonlySet<string> = new Set([...HELP_FLAGS, "--version", "-v"]);
 const HELP_COMMAND = "help";
 const DIAGNOSE_COMMAND = "doctor";
 const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set(["logs", "profile list", "status"]);
+const CLI_ARGS = { ...GLOBAL_ARGS, home: HOME_ARG };
 
 export function requestKind(argv: readonly string[]): RequestKind {
-  const options = beforeEndOfOptions(argv);
-  const operands = argv.slice(options.length + 1);
-  const command = options.find((token) => !token.startsWith("-")) ?? operands[0];
+  const request = parseRequest(argv);
+  if (!request) return "write";
 
-  if (command === undefined) return options.every((token) => META_FLAGS.has(token)) ? "help" : "write";
+  const { command, flags, restArgs } = request;
+  if (!command) return flags.version || !flags.interactive ? "help" : "write";
   if (command === HELP_COMMAND) return "help";
   if (command === DIAGNOSE_COMMAND) return "diagnose";
-
-  const rest = argv.slice(argv.indexOf(command) + 1);
-  if (printsCommandHelp(options, rest)) return "help";
-  return READ_ONLY_COMMANDS.has(command) || READ_ONLY_COMMANDS.has(`${command} ${rest[0]}`) ? "read" : "write";
+  if (printsCommandHelp(Boolean(flags.help), restArgs)) return "help";
+  return READ_ONLY_COMMANDS.has(command) || READ_ONLY_COMMANDS.has(`${command} ${restArgs[0]}`) ? "read" : "write";
 }
 
 export function ignoredWorkingDirectoryHome(
@@ -39,17 +39,17 @@ export function ignoredWorkingDirectoryHome(
   );
 }
 
-function printsCommandHelp(options: readonly string[], rest: readonly string[]): boolean {
+function parseRequest(argv: readonly string[]): Request | undefined {
+  try {
+    return parseGlobalArgs([...argv], CLI_ARGS);
+  } catch {
+    return undefined;
+  }
+}
+
+function printsCommandHelp(helpFlag: boolean, rest: readonly string[]): boolean {
   const [next] = rest;
-  if (hasHelpFlag(options) && (next === undefined || next.startsWith("-"))) return true;
-  return hasHelpFlag(beforeEndOfOptions(rest));
-}
-
-function hasHelpFlag(tokens: readonly string[]): boolean {
-  return tokens.some((token) => HELP_FLAGS.has(token));
-}
-
-function beforeEndOfOptions(argv: readonly string[]): readonly string[] {
-  const end = argv.indexOf(END_OF_OPTIONS);
-  return end < 0 ? argv : argv.slice(0, end);
+  if (helpFlag && (next === undefined || next.startsWith("-"))) return true;
+  const end = rest.indexOf(END_OF_OPTIONS);
+  return (end < 0 ? rest : rest.slice(0, end)).some((token) => HELP_FLAGS.has(token));
 }

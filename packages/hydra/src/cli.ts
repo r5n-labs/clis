@@ -15,7 +15,7 @@ import {
 } from "./commands";
 import { configFailure, loadConfig } from "./config/load";
 import { CLI_BIN } from "./constants";
-import { HOME_ENV, HOME_FLAG, resolveHome } from "./home";
+import { HOME_ARG, HOME_ENV, HOME_FLAG, resolveHome } from "./home";
 import { ignoredWorkingDirectoryHome, requestKind } from "./startup";
 import type { HydraConfig } from "./types";
 
@@ -34,11 +34,7 @@ class HydraCLI extends AbstractCLI {
   }
 
   init() {
-    this.globalArgs.home = {
-      description: "Use this state directory (absolute path)",
-      displayDefault: `${HOME_ENV} or ~/.hydra`,
-      type: "string",
-    };
+    this.globalArgs.home = HOME_ARG;
     this.registerCommands([
       new InitCommand(),
       new CreateCommand(),

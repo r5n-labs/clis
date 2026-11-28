@@ -1,13 +1,18 @@
 import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import type { ConfigManager } from "@r5n/cli-core";
+import type { ArgDefinition, ConfigManager } from "@r5n/cli-core";
 import { Exit } from "@r5n/cli-core";
 import type { HydraConfig } from "./types";
 
 export const HOME_DIR_NAME = ".hydra";
 export const HOME_ENV = "HYDRA_HOME";
 export const HOME_FLAG = "--home";
+export const HOME_ARG: ArgDefinition = {
+  description: "Use this state directory (absolute path)",
+  displayDefault: `${HOME_ENV} or ~/.hydra`,
+  type: "string",
+};
 
 const CONFIG_FILE = "config.json";
 const RUNNERS_SUBDIR = "runners";
