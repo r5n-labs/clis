@@ -7,17 +7,19 @@ import { updateJson } from "./util/json-format";
 const JSON_INDENT = 2;
 const configSchema = instance(Object);
 
+export type ConfigManagerOptions<T> = { parse?(config: T): T; strict?: boolean };
+
 export class ConfigManager<T extends object> {
   private config: T;
   private configPath: string;
   private defaultConfig: T;
   private loadError: unknown;
 
-  constructor(filePath: string, defaultConfig: T) {
+  constructor(filePath: string, defaultConfig: T, options: ConfigManagerOptions<T> = {}) {
     this.configPath = path.resolve(filePath);
     this.defaultConfig = defaultConfig;
 
-    this.config = this.loadConfig();
+    this.config = this.loadConfig(options);
   }
 
   public get path(): string {
@@ -88,22 +90,36 @@ export class ConfigManager<T extends object> {
     }
   }
 
-  private loadConfig(): T {
-    if (!fs.existsSync(this.configPath)) {
+  private loadConfig({ parse, strict }: ConfigManagerOptions<T>): T {
+    if (!strict && !fs.existsSync(this.configPath)) {
       return structuredClone(this.defaultConfig);
     }
 
     try {
-      const fileContent = fs.readFileSync(this.configPath, "utf-8");
+      const fileContent = this.readConfigFile();
+      if (fileContent === undefined) return structuredClone(this.defaultConfig);
       const value: unknown = JSON.parse(fileContent);
       if (Array.isArray(value)) throw new Error("Config must be an object");
-      const parsed = configSchema(value);
+      const merged = deepMerge<T>(structuredClone(this.defaultConfig), configSchema(value));
 
-      return deepMerge(structuredClone(this.defaultConfig), parsed);
+      return parse ? parse(merged) : merged;
     } catch (error) {
+      if (strict) {
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(`Cannot read config at ${this.configPath}: ${reason}`, { cause: error });
+      }
       this.loadError = error;
       console.warn(`Config file corrupted at ${this.configPath}. Using defaults.`);
       return structuredClone(this.defaultConfig);
+    }
+  }
+
+  private readConfigFile(): string | undefined {
+    try {
+      return fs.readFileSync(this.configPath, "utf-8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      throw error;
     }
   }
 }

@@ -10,14 +10,12 @@ Create and manage local self-hosted GitHub Actions runners for a repository or o
 
 [![npm version](https://img.shields.io/npm/v/@r5n/hydra.svg)](https://www.npmjs.com/package/@r5n/hydra) [![License](https://img.shields.io/npm/l/@r5n/hydra.svg)](./LICENSE)
 
-Each working directory has its own fleet, with profiles and runner state in `.hydra/`.
+Hydra keeps its profiles and runner state in one home, `~/.hydra` by default, whichever directory you run it from. Set `HYDRA_HOME` or pass `--home <absolute path>` to use another one.
 
 ## Quick start
 
 ```sh
 bun add -g @r5n/hydra
-mkdir ~/runners
-cd ~/runners
 hydra init https://github.com/owner/repo -c 2
 hydra create
 hydra start
@@ -35,7 +33,7 @@ hydra status
 | Start or stop runners | `hydra start [profile] [ids...]` / `hydra stop [profile] [ids...]` |
 | Inspect local runner state | `hydra status` |
 | Tail the latest job log | `hydra logs [id]` |
-| Check DNS and each runner's job hooks | `hydra doctor` |
+| Check the home, DNS and each runner's job hooks | `hydra doctor` |
 | Preview disk cleanup | `hydra cleanup --dry-run` |
 | Update runner binaries and job hooks | `hydra update` |
 | Deregister and remove runners | `hydra remove [profile] [ids...]` |
@@ -43,7 +41,7 @@ hydra status
 
 Runners are background processes; start them again after a reboot. Cleanup preserves job workspaces by default, and automatic runner updates are disabled in favour of `hydra update`. Every job first waits for DNS to resolve the GitHub hosts, so a brief resolver outage delays the job instead of failing its checkout. New profiles also remove each job's workspace when it finishes; runners still share one user, so keep them to private repositories you trust.
 
-See the [command and configuration reference](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md) for flags, profiles, cleanup policy and storage details.
+See the [command and configuration reference](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md) for flags, profiles, cleanup policy and storage details. Hydra 0.12 and earlier kept state in `.hydra` of the working directory; [upgrading](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md#upgrading-from-012-or-earlier) shows how to keep using such a fleet.
 
 ## Requirements
 

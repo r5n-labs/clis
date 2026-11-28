@@ -1,5 +1,5 @@
 {
-  "$comment": "Add this to your .hydra/config.json: \"$schema\": \"https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/packages/hydra/schema.json\"",
+  "$comment": "Add this to config.json in your Hydra home (~/.hydra by default): \"$schema\": \"https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/packages/hydra/schema.json\"",
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
@@ -41,8 +41,8 @@
       "additionalProperties": false,
       "properties": {
         "directory": {
-          "default": ".hydra/runners",
-          "description": "Directory where runners will be created",
+          "description": "Directory where runners will be created; hydra init writes runners/ in the Hydra home. A relative path resolves against the directory that holds the home",
+          "minLength": 1,
           "type": "string"
         },
         "jobHooks": {

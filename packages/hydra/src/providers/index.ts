@@ -1,3 +1,4 @@
+import { statePaths } from "../home";
 import type { Profile } from "../types";
 import { GitHubRunnerProvider } from "./GitHubRunnerProvider";
 import type { RunnerProvider } from "./types";
@@ -11,10 +12,10 @@ export { inspectJobHooks, newProfileJobHooks, resolveJobHooks } from "./job-hook
 export { formatFileSize, pickLogFile, tailLines } from "./log-files";
 export type { RunnerInfo, RunnerLogFile } from "./types";
 
-export function createProvider(profile: Profile): RunnerProvider {
+export function createProvider(profile: Profile, home: string): RunnerProvider {
   switch (profile.provider) {
     case "github":
-      return new GitHubRunnerProvider(profile);
+      return new GitHubRunnerProvider(profile, statePaths(home).shared);
     default:
       throw new Error(`Runner provider "${profile.provider}" is not yet implemented`);
   }

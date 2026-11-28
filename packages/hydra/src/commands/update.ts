@@ -1,5 +1,6 @@
 import { color, Exit, log, spinner, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../base-command";
+import { homeOf } from "../home";
 import { createProvider, resolveJobHooks } from "../providers";
 import { maybeAutoCleanup } from "./cleanup";
 
@@ -33,7 +34,7 @@ export class UpdateCommand extends BaseCommand {
       const profile = Object.hasOwn(profiles, profileName) ? profiles[profileName] : undefined;
       if (!profile) continue;
 
-      const provider = createProvider(profile);
+      const provider = createProvider(profile, homeOf(ctx.config));
 
       s.start(`Checking for updates for "${profileName}"...`);
       const { version: latestVersion } = await provider.download();

@@ -18,7 +18,6 @@ import {
 } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { SHARED_DIR } from "../constants";
 import type { JobHooksConfig, Profile } from "../types";
 import type { GitHubTarget } from "./github-url";
 import { describeGitHubTarget, parseGitHubUrl } from "./github-url";
@@ -41,21 +40,24 @@ const DOWNLOAD_LOCK_POLL_MS = 50;
 export class GitHubRunnerProvider implements RunnerProvider {
   private sharedPath: string | null = null;
 
-  constructor(private profile: Profile) {}
+  constructor(
+    private profile: Profile,
+    private sharedDir: string,
+  ) {}
 
   async download(): Promise<DownloadResult> {
     const platform = PLATFORM_MAP[this.profile.os];
     const version = await this.getLatestVersion();
-    const versionDir = join(SHARED_DIR, "github", version);
+    const versionDir = join(this.sharedDir, "github", version);
 
     if (await this.isCompleteDownload(versionDir)) {
       this.sharedPath = versionDir;
       return { path: versionDir, version };
     }
 
-    const providerDir = join(SHARED_DIR, "github");
+    const providerDir = join(this.sharedDir, "github");
     await mkdir(providerDir, { recursive: true });
-    const stagingDir = await mkdtemp(join(SHARED_DIR, `.github-${version}-`));
+    const stagingDir = await mkdtemp(join(this.sharedDir, `.github-${version}-`));
 
     const tarball = `actions-runner-${platform}-${version}.tar.gz`;
     const tarballPath = join(stagingDir, tarball);
@@ -241,7 +243,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
   }
 
   private async publishDownload(stagingDir: string, versionDir: string, version: string): Promise<void> {
-    const lockPath = join(SHARED_DIR, `.github-${version}.lock`);
+    const lockPath = join(this.sharedDir, `.github-${version}.lock`);
     const deadline = Date.now() + DOWNLOAD_LOCK_TIMEOUT_MS;
     while (true) {
       try {

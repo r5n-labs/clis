@@ -114,7 +114,13 @@ function addRunner(f: ReturnType<typeof fixture>, id: string, profileName = "def
 async function run(f: ReturnType<typeof fixture>, args: readonly string[], env: Record<string, string> = {}) {
   const proc = Bun.spawn([process.execPath, CLI_PATH, ...args], {
     cwd: f.root,
-    env: { ...process.env, HYDRA_TEST_ROOT: f.root, PATH: `${f.bin}:${process.env.PATH}`, ...env },
+    env: {
+      ...process.env,
+      HYDRA_HOME: join(f.root, ".hydra"),
+      HYDRA_TEST_ROOT: f.root,
+      PATH: `${f.bin}:${process.env.PATH}`,
+      ...env,
+    },
     stderr: "pipe",
     stdout: "pipe",
   });
@@ -142,7 +148,9 @@ describe("runner lifecycle", () => {
         join(directory, "externals"),
       );
 
-      expect(await new GitHubRunnerProvider(f.profile).currentVersion("runner-1")).toBe(OLD_VERSION);
+      expect(await new GitHubRunnerProvider(f.profile, join(f.root, ".hydra/shared")).currentVersion("runner-1")).toBe(
+        OLD_VERSION,
+      );
     },
   );
 
@@ -432,7 +440,7 @@ describe("runner lifecycle", () => {
       mkdirSync(directory, { recursive: true });
       writeFileSync(join(directory, "run.sh"), readFileSync(join(shared, "run.sh")));
     }
-    const provider = new GitHubRunnerProvider(f.profile);
+    const provider = new GitHubRunnerProvider(f.profile, join(f.root, ".hydra/shared"));
     await provider.start(ids);
     try {
       const deadline = Date.now() + TEST_TIMEOUT_MS;
@@ -472,7 +480,7 @@ cp "$HYDRA_TEST_ROOT/runner.tar.gz" "$1"
 `,
     );
     const modulePath = resolve(import.meta.dir, "../src/providers/GitHubRunnerProvider.ts");
-    const source = `import { GitHubRunnerProvider } from ${JSON.stringify(modulePath)}; await new GitHubRunnerProvider(${JSON.stringify(f.profile)}).download();`;
+    const source = `import { GitHubRunnerProvider } from ${JSON.stringify(modulePath)}; await new GitHubRunnerProvider(${JSON.stringify(f.profile)}, ${JSON.stringify(join(f.root, ".hydra/shared"))}).download();`;
     const workers = ["1", "2"].map((worker) =>
       Bun.spawn([process.execPath, "--eval", source], {
         cwd: f.root,

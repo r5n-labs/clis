@@ -1,5 +1,6 @@
 import { color, Exit, log } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../base-command";
+import { homeOf } from "../home";
 import type { RunnerInfo } from "../providers";
 import { createProvider } from "../providers";
 import type { Profile } from "../types";
@@ -33,7 +34,7 @@ export class StatusCommand extends BaseCommand {
 
     for (const name of profileNames) {
       const profile = profiles[name] as Profile;
-      const provider = createProvider(profile);
+      const provider = createProvider(profile, homeOf(ctx.config));
       const statuses = await provider.list();
 
       if (lines.length > 0) lines.push("");

@@ -1,0 +1,101 @@
+import { ConfigManager } from "@r5n/cli-core";
+import type { Cast } from "banditypes";
+import { array, boolean, enums, fail, number, string } from "banditypes";
+import { DEFAULT_CONFIG } from "../constants";
+import { resolveStatePath, statePaths } from "../home";
+import type { HydraConfig, Profile, RunnerEntry } from "../types";
+
+type Fields = Record<string, unknown>;
+
+const nonEmptyString = string().map((value) => (value.trim().length > 0 ? value : fail()));
+const osSchema = enums(["osx", "linux", "windows"] as const);
+const providerSchema = enums(["github", "gitlab"] as const);
+const targetsSchema = array(enums(["logs", "work", "shared"] as const));
+
+export function loadConfig(home: string): ConfigManager<HydraConfig> {
+  return new ConfigManager<HydraConfig>(statePaths(home).config, DEFAULT_CONFIG, {
+    parse: (config) => parseConfig(config, home),
+    strict: true,
+  });
+}
+
+function parseConfig(config: HydraConfig, home: string): HydraConfig {
+  const fields = asFields(config, "the config");
+  optional(fields.defaultProfile, string(), "defaultProfile", "a string");
+  parseCleanup(fields.cleanup);
+
+  const profiles = Object.fromEntries(
+    Object.entries(asFields(fields.profiles, "profiles")).map(([name, profile]) => [
+      name,
+      parseProfile(profile, `profiles.${name}`, home),
+    ]),
+  );
+  const runners = fields.runners === undefined ? undefined : parseRunners(fields.runners, home);
+
+  return { ...config, profiles, ...(runners ? { runners } : {}) };
+}
+
+function parseProfile(value: unknown, label: string, home: string): Profile {
+  const profile = asFields(value, label);
+  required(profile.url, nonEmptyString, `${label}.url`, "a URL");
+  required(profile.name, nonEmptyString, `${label}.name`, "a runner name prefix");
+  required(profile.directory, nonEmptyString, `${label}.directory`, "a directory");
+  required(profile.os, osSchema, `${label}.os`, "osx, linux or windows");
+  required(profile.provider, providerSchema, `${label}.provider`, "github or gitlab");
+  optional(profile.labels, string(), `${label}.labels`, "a comma-separated string");
+  optional(profile.runnerGroup, string(), `${label}.runnerGroup`, "a string");
+  optional(profile.overwrite, boolean(), `${label}.overwrite`, "a boolean");
+  optional(profile.run, boolean(), `${label}.run`, "a boolean");
+  if (profile.jobHooks !== undefined) asFields(profile.jobHooks, `${label}.jobHooks`);
+
+  const typed = value as Profile;
+  return { ...typed, directory: resolveStatePath(home, typed.directory) };
+}
+
+function parseRunners(value: unknown, home: string): RunnerEntry[] {
+  if (!Array.isArray(value)) throw new Error("runners must be a list");
+
+  return value.map((item, index) => {
+    const label = `runners[${index}]`;
+    const entry = asFields(item, label);
+    required(entry.id, nonEmptyString, `${label}.id`, "a runner id");
+    required(entry.profile, nonEmptyString, `${label}.profile`, "a profile name");
+    required(entry.directory, nonEmptyString, `${label}.directory`, "a directory");
+    for (const key of ["name", "url", "createdAt"] as const) {
+      optional(entry[key], string(), `${label}.${key}`, "a string");
+    }
+    optional(entry.provider, providerSchema, `${label}.provider`, "github or gitlab");
+
+    const typed = item as RunnerEntry;
+    return { ...typed, directory: resolveStatePath(home, typed.directory) };
+  });
+}
+
+function parseCleanup(value: unknown): void {
+  if (value === undefined) return;
+  const cleanup = asFields(value, "cleanup");
+  optional(cleanup.auto, boolean(), "cleanup.auto", "a boolean");
+  optional(cleanup.intervalHours, number(), "cleanup.intervalHours", "a number of hours");
+  optional(cleanup.olderThanDays, number(), "cleanup.olderThanDays", "a number of days");
+  optional(cleanup.targets, targetsSchema, "cleanup.targets", "a list of logs, work and shared");
+  optional(cleanup.lastRun, string(), "cleanup.lastRun", "a timestamp");
+}
+
+function asFields(value: unknown, label: string): Fields {
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) return value as Fields;
+  throw new Error(`${label} must be an object`);
+}
+
+function required<T>(value: unknown, schema: Cast<T>, label: string, expected: string): void {
+  if (value === undefined) throw new Error(`${label} is missing; expected ${expected}`);
+  optional(value, schema, label, expected);
+}
+
+function optional<T>(value: unknown, schema: Cast<T>, label: string, expected: string): void {
+  if (value === undefined) return;
+  try {
+    schema(value);
+  } catch {
+    throw new Error(`${label} must be ${expected}`);
+  }
+}

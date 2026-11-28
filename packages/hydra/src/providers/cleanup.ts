@@ -7,7 +7,6 @@ import {
   DEFAULT_CLEANUP_INTERVAL_HOURS,
   DEFAULT_CLEANUP_OLDER_THAN_DAYS,
   DEFAULT_CLEANUP_TARGETS,
-  SHARED_DIR,
 } from "../constants";
 import type { CleanupConfig, CleanupTarget, RunnerEntry } from "../types";
 import { DIAG_DIR, discoverLogFiles, sortLogFilesNewestFirst } from "./log-files";
@@ -35,7 +34,7 @@ export type CleanupRunOptions = {
   entries: RunnerEntry[];
   now: number;
   olderThanDays: number;
-  sharedDir?: string;
+  sharedDir: string;
   targets: CleanupTarget[];
 };
 
@@ -201,9 +200,9 @@ async function cleanupWork(entries: RunnerEntry[], dryRun: boolean): Promise<Cle
   return outcome;
 }
 
-async function cleanupShared(entries: RunnerEntry[], dryRun: boolean, sharedDir?: string): Promise<CleanupOutcome> {
+async function cleanupShared(entries: RunnerEntry[], dryRun: boolean, sharedDir: string): Promise<CleanupOutcome> {
   const outcome: CleanupOutcome = { freedBytes: 0, removed: 0, skipped: [] };
-  const githubDir = sharedDir ?? join(SHARED_DIR, SHARED_GITHUB_SUBDIR);
+  const githubDir = join(sharedDir, SHARED_GITHUB_SUBDIR);
   if (!existsSync(githubDir)) return outcome;
 
   const dirEntries = await readdir(githubDir, { withFileTypes: true });

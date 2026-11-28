@@ -1,0 +1,145 @@
+import { readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, join, resolve } from "node:path";
+import type { ConfigManager } from "@r5n/cli-core";
+import { Exit } from "@r5n/cli-core";
+import type { HydraConfig } from "./types";
+
+export const HOME_DIR_NAME = ".hydra";
+export const HOME_ENV = "HYDRA_HOME";
+export const HOME_FLAG = "--home";
+
+const CONFIG_FILE = "config.json";
+const RUNNERS_SUBDIR = "runners";
+const SHARED_SUBDIR = "shared";
+const END_OF_OPTIONS = "--";
+const HOME_HINT = `Pass ${HOME_FLAG} <absolute path> or set ${HOME_ENV}`;
+
+export type HomeEnv = Record<string, string | undefined>;
+
+export type HomeResolution = { argv: string[]; home: string };
+
+export type StatePaths = { config: string; home: string; runners: string; shared: string };
+
+export type OtherHome = { counts?: { profiles: number; runners: number }; path: string };
+
+export function defaultHome(env: HomeEnv): string {
+  return join(env.HOME || homedir(), HOME_DIR_NAME);
+}
+
+export function resolveHome(argv: readonly string[], env: HomeEnv): HomeResolution {
+  const { flag, rest } = extractHomeFlag(argv);
+  if (flag !== undefined) return { argv: rest, home: absoluteHome(flag, HOME_FLAG) };
+
+  const fromEnv = env[HOME_ENV];
+  if (fromEnv) return { argv: rest, home: absoluteHome(fromEnv, HOME_ENV) };
+
+  return { argv: rest, home: defaultHome(env) };
+}
+
+export function statePaths(home: string): StatePaths {
+  return {
+    config: join(home, CONFIG_FILE),
+    home,
+    runners: join(home, RUNNERS_SUBDIR),
+    shared: join(home, SHARED_SUBDIR),
+  };
+}
+
+export function homeOf(config: ConfigManager<HydraConfig>): string {
+  return dirname(config.path);
+}
+
+export function resolveStatePath(home: string, path: string): string {
+  return isAbsolute(path) ? path : resolve(dirname(home), path);
+}
+
+export function workingDirectoryHome(home: string, cwd: string): string | undefined {
+  const candidate = join(cwd, HOME_DIR_NAME);
+  return isHome(candidate) && !sameDirectory(candidate, home) ? candidate : undefined;
+}
+
+export function findOtherHomes(home: string, cwd: string, env: HomeEnv): OtherHome[] {
+  const candidates = [...ancestors(cwd).map((directory) => join(directory, HOME_DIR_NAME)), defaultHome(env)];
+  const found: string[] = [];
+
+  for (const candidate of candidates) {
+    if (!isHome(candidate) || sameDirectory(candidate, home)) continue;
+    if (found.some((other) => sameDirectory(other, candidate))) continue;
+    found.push(candidate);
+  }
+
+  return found.map((path) => ({ counts: countState(path), path }));
+}
+
+function extractHomeFlag(argv: readonly string[]): { flag: string | undefined; rest: string[] } {
+  const rest: string[] = [];
+  let flag: string | undefined;
+
+  for (let index = 0; index < argv.length; index++) {
+    const token = argv[index] as string;
+    if (token === END_OF_OPTIONS) {
+      rest.push(...argv.slice(index));
+      break;
+    }
+
+    const inline = token.startsWith(`${HOME_FLAG}=`);
+    if (token !== HOME_FLAG && !inline) {
+      rest.push(token);
+      continue;
+    }
+
+    if (flag !== undefined) throw new Exit(`${HOME_FLAG} can only be provided once`);
+    const value = inline ? token.slice(HOME_FLAG.length + 1) : argv[index + 1];
+    if (!value || (!inline && value.startsWith("-"))) {
+      throw new Exit(`${HOME_FLAG} needs a directory`, `Use ${HOME_FLAG} <absolute path>`);
+    }
+    flag = value;
+    if (!inline) index++;
+  }
+
+  return { flag, rest };
+}
+
+function absoluteHome(value: string, source: string): string {
+  if (!isAbsolute(value)) throw new Exit(`${source} must be an absolute path: ${value}`, HOME_HINT);
+  return resolve(value);
+}
+
+function ancestors(directory: string): string[] {
+  const parent = dirname(directory);
+  return parent === directory ? [directory] : [directory, ...ancestors(parent)];
+}
+
+function isHome(directory: string): boolean {
+  try {
+    return statSync(join(directory, CONFIG_FILE)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function sameDirectory(left: string, right: string): boolean {
+  if (resolve(left) === resolve(right)) return true;
+  try {
+    const a = statSync(left);
+    const b = statSync(right);
+    return a.dev === b.dev && a.ino === b.ino;
+  } catch {
+    return false;
+  }
+}
+
+function countState(home: string): OtherHome["counts"] {
+  try {
+    const config: unknown = JSON.parse(readFileSync(join(home, CONFIG_FILE), "utf-8"));
+    if (typeof config !== "object" || config === null) return undefined;
+    const { profiles, runners } = config as { profiles?: unknown; runners?: unknown };
+    return {
+      profiles: typeof profiles === "object" && profiles !== null ? Object.keys(profiles).length : 0,
+      runners: Array.isArray(runners) ? runners.length : 0,
+    };
+  } catch {
+    return undefined;
+  }
+}
