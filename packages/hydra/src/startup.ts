@@ -8,7 +8,13 @@ type Request = ReturnType<typeof parseGlobalArgs>;
 const END_OF_OPTIONS = "--";
 const HELP_FLAGS: ReadonlySet<string> = new Set(["--help", "-h"]);
 const HELP_COMMAND = "help";
-const DIAGNOSE_COMMANDS: ReadonlySet<string> = new Set(["doctor", "driver", "host serve", "host-budget print"]);
+const DIAGNOSE_COMMANDS: ReadonlySet<string> = new Set([
+  "doctor",
+  "driver",
+  "host serve",
+  "host-budget print",
+  "toolchain",
+]);
 const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "alerts test",
   "guard check",
@@ -17,6 +23,7 @@ const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "logs",
   "migrate",
   "profile list",
+  "service print",
   "status",
 ]);
 const CLI_ARGS = { ...GLOBAL_ARGS, home: HOME_ARG };

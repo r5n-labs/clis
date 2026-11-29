@@ -34,7 +34,7 @@ hydra status
 | Inspect runner state, here and on GitHub | `hydra status [--github]` |
 | Delete stale GitHub registrations of removed runners | `hydra reconcile --dry-run` / `hydra reconcile --yes` |
 | Tail the latest job log | `hydra logs [id]` |
-| Check the home, credentials, DNS and each runner's job hooks | `hydra doctor` |
+| Check the home, credentials, host toolchain, DNS and each runner's job hooks | `hydra doctor` |
 | Show slot drivers and check this host for them | `hydra driver list` / `hydra driver check [driver]` |
 | Print v2 pools for this home's profiles | `hydra migrate --dry-run` |
 | Add, change or remove a pool and its scale set | `hydra pool add <pool>` / `hydra pool set <pool>` / `hydra pool remove <pool>` |
@@ -45,6 +45,8 @@ hydra status
 | Run the host daemon that admits guests, or ask it for leases and offers | `hydra host serve` / `hydra host status` |
 | Print or check the host budget | `hydra host-budget print` / `hydra host-budget check` |
 | Print the pf anchor for container guests, or verify the loaded one | `hydra net print` / `hydra net verify` |
+| Print the pinned host toolchain and its root install script, or verify the installed one | `hydra toolchain print [--script]` / `hydra toolchain verify` |
+| Print the LaunchDaemons for the host daemon and this fleet | `hydra service print [--host] [--script]` |
 | Preview disk cleanup | `hydra cleanup --dry-run` |
 | Update runner binaries and job hooks | `hydra update` |
 | Deregister and remove runners | `hydra remove [profile] [ids...]` |

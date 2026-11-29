@@ -20,9 +20,11 @@ import {
   ReconcileCommand,
   RemoveCommand,
   ServeCommand,
+  ServiceCommand,
   StartCommand,
   StatusCommand,
   StopCommand,
+  ToolchainCommand,
   UpdateCommand,
 } from "./commands";
 import { configFailure, loadConfig } from "./config/load";
@@ -64,6 +66,8 @@ class HydraCLI extends AbstractCLI {
       new PoolCommand(),
       new GuardCommand(),
       new ServeCommand(),
+      new ServiceCommand(),
+      new ToolchainCommand(),
       new MigrateCommand(),
       new ImageCommand(),
       new CleanupCommand(),
