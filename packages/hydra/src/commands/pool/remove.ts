@@ -1,8 +1,9 @@
 import { color, Exit, log, positionals, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../../base-command";
+import type { RunnerScaleSet, ScaleSetClient, ScaleSetDeletion } from "../../github/scaleset";
 import { homeOf } from "../../home";
-import { readScaleSetRecords, writeScaleSetRecords } from "../../pools/scale-sets";
-import { liveSlotCount, SCALE_SET_HINT, scaleSetClient } from "./shared";
+import { readScaleSetRecords, type ScaleSetRecord, writeScaleSetRecords } from "../../pools/scale-sets";
+import { SCALE_SET_HINT, scaleSetClient, unfinishedSlotCount } from "./shared";
 
 const removePositionals = positionals({ pool: { description: "Pool to remove", required: true } });
 
@@ -23,9 +24,12 @@ export class PoolRemoveCommand extends BaseCommand {
     const scaleSet = records[name];
     if (!pool && !scaleSet) throw new Exit(`No pool is named ${name}`);
 
-    const live = liveSlotCount(ctx.config, name);
-    if (live > 0) {
-      throw new Exit(`Pool ${name} still has ${live} slot(s) in the ledger`, "Drain the pool and let its jobs finish");
+    const unfinished = unfinishedSlotCount(ctx.config, name);
+    if (unfinished > 0) {
+      throw new Exit(
+        `Pool ${name} still has ${unfinished} slot(s) in the ledger that have not ended`,
+        "Drain the pool and let its jobs finish and its guests be destroyed",
+      );
     }
 
     const lines: string[] = [];
@@ -34,12 +38,7 @@ export class PoolRemoveCommand extends BaseCommand {
       if (url === undefined) {
         throw new Exit(`Pool ${name} has a scale set but no settings`, "Add the pool again, then remove it");
       }
-      let outcome: string;
-      try {
-        outcome = await scaleSetClient(ctx.config, url).deleteScaleSet(scaleSet.id);
-      } catch (error) {
-        throw new Exit((error as Error).message, SCALE_SET_HINT);
-      }
+      const outcome = await deleteRecorded(scaleSetClient(ctx.config, url), scaleSet);
       const { [name]: _removed, ...kept } = records;
       writeScaleSetRecords(home, kept);
       lines.push(
@@ -51,5 +50,29 @@ export class PoolRemoveCommand extends BaseCommand {
     const { [name]: _pool, ...rest } = pools;
     ctx.config.set("pools", rest);
     log.success([`Removed pool ${color.bold(name)}`, ...lines].join("\n"));
+  }
+}
+
+async function deleteRecorded(
+  client: Pick<ScaleSetClient, "deleteScaleSet" | "getScaleSetById">,
+  record: ScaleSetRecord,
+): Promise<ScaleSetDeletion> {
+  let current: RunnerScaleSet | undefined;
+  try {
+    current = await client.getScaleSetById(record.id);
+  } catch (error) {
+    throw new Exit((error as Error).message, SCALE_SET_HINT);
+  }
+  if (!current) return "gone";
+  if (current.name !== record.name || current.runnerGroupId !== record.runnerGroupId) {
+    throw new Exit(
+      `Scale set ${record.id} is ${current.name} in runner group ${current.runnerGroupId}, not the recorded ${record.name} in runner group ${record.runnerGroupId}`,
+      "Hydra deletes only the scale set it recorded; check ledger/scalesets.json",
+    );
+  }
+  try {
+    return await client.deleteScaleSet(record.id);
+  } catch (error) {
+    throw new Exit((error as Error).message, SCALE_SET_HINT);
   }
 }

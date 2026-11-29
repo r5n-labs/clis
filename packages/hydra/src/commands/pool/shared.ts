@@ -15,7 +15,7 @@ import {
   scaleSetName,
   writeScaleSetRecords,
 } from "../../pools/scale-sets";
-import { ledgerPath, liveSlots, openLedger } from "../../supervisor";
+import { awaitsDestroy, isTerminal, ledgerPath, openLedger } from "../../supervisor";
 import type { HydraConfig } from "../../types";
 
 export const SCALE_SET_HINT =
@@ -68,8 +68,10 @@ export async function createScaleSet(
   return `${adopted ? "Adopted" : "Created"} scale set ${record.name} (id ${record.id}) in runner group ${record.runnerGroupId}`;
 }
 
-export function liveSlotCount(config: ConfigManager<HydraConfig>, pool: string): number {
+export function unfinishedSlotCount(config: ConfigManager<HydraConfig>, pool: string): number {
   const home = homeOf(config);
   if (!existsSync(ledgerPath(home))) return 0;
-  return liveSlots(openLedger(home).slots(), pool).length;
+  return openLedger(home)
+    .slots()
+    .filter((slot) => slot.pool === pool && (!isTerminal(slot.phase) || awaitsDestroy(slot))).length;
 }

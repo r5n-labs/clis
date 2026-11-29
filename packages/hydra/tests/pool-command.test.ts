@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createGitHubClient } from "../src/github";
 import { createScaleSetClient } from "../src/github/scaleset";
+import { openLedger } from "../src/supervisor";
 import { UNREACHABLE_API_URL } from "./helpers/fake-github";
 import { type FakeScaleSetService, fakeScaleSetService, INSTALLATION_TOKEN } from "./helpers/fake-scaleset";
 
@@ -159,4 +160,38 @@ test("a poll pool needs no scale set, and an invalid setting names the pool's se
   const invalid = await hydra(f, ["pool", "set", "linux", "--ceiling", "lots"]);
   expect(invalid.exitCode).toBe(FAILURE);
   expect(invalid.output).toContain("pools.linux.ceiling must be");
+});
+
+test("pool remove refuses while a slot of the pool still has a guest to destroy", async () => {
+  const f = fixture();
+  expect((await hydra(f, ADD)).exitCode).toBe(SUCCESS);
+  const ledger = openLedger(f.home);
+  ledger.request({ driver: "apple-container", name: "linux-0a0b0c", pool: "linux" });
+  ledger.record("linux-0a0b0c", { kind: "lease-granted", lease: "lease-0a0b0c" });
+  ledger.record("linux-0a0b0c", { kind: "prepare" });
+  ledger.record("linux-0a0b0c", { kind: "drain" });
+
+  const result = await hydra(f, ["pool", "remove", "linux"]);
+
+  expect(result.exitCode).toBe(FAILURE);
+  expect(result.output).toContain("1 slot(s) in the ledger that have not ended");
+  expect(f.fake.scaleSets.size).toBe(1);
+  expect(Object.keys(records(f))).toEqual(["linux"]);
+  expect(Object.keys(config(f).pools)).toEqual(["linux"]);
+});
+
+test("pool remove refuses to delete a scale set whose id now names another scale set", async () => {
+  const f = fixture();
+  expect((await hydra(f, ADD)).exitCode).toBe(SUCCESS);
+  const [scaleSet] = [...f.fake.scaleSets.values()];
+  if (!scaleSet) throw new Error("pool add created no scale set");
+  scaleSet.name = "acme-other-build1";
+
+  const result = await hydra(f, ["pool", "remove", "linux"]);
+
+  expect(result.exitCode).toBe(FAILURE);
+  expect(result.output).toContain("not the recorded acme-linux-build1");
+  expect(f.fake.scaleSets.has(scaleSet.id)).toBe(true);
+  expect(Object.keys(records(f))).toEqual(["linux"]);
+  expect(Object.keys(config(f).pools)).toEqual(["linux"]);
 });

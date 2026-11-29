@@ -87,7 +87,7 @@ When `config.json` names [alert sinks](#alert-sinks), or has pools, `doctor` lis
 - `--ceiling <n|none>` the new ceiling
 - `--host <id>` this host's id, for a scale set created now
 
-`hydra pool remove <pool>` deletes the pool's recorded scale set, its record and the pool's settings. It refuses while the [slot ledger](#the-slot-ledger) holds a slot of the pool that has not ended. A scale set that is already gone is reported and its record removed.
+`hydra pool remove <pool>` deletes the pool's recorded scale set, its record and the pool's settings. It refuses while the [slot ledger](#the-slot-ledger) holds a slot of the pool that has not ended, including one whose guest is still being destroyed. Before it deletes, it reads the scale set by its recorded id and refuses when that id now names another scale set or another runner group. A scale set that is already gone is reported and its record removed.
 
 ### alerts
 
