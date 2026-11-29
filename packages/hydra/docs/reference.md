@@ -589,7 +589,7 @@ Requests and answers are JSON objects, one per line, with a numeric `id` that th
 | `report` | `slots`, a list of lease requests | `adopted` and `unlisted` slot names |
 | `status` | | `status`, as `hydra host status --json` prints it |
 
-A failed request answers `{"ok": false, "error": {"code", "message"}}` with code `invalid`, `refused`, `conflict` (the slot holds a lease with other resources, or already waits), `busy` (1024 requests of the fleet already wait), `withdrawn` or `unavailable` (the lease file could not be written). Closing the connection withdraws its waiting requests; granted leases stay.
+A failed request answers `{"ok": false, "error": {"code", "message"}}` with code `invalid`, `refused`, `conflict` (the slot holds a lease with other resources, or already waits), `busy` (1024 requests of the fleet already wait), `withdrawn` or `unavailable` (the lease file could not be written). A line longer than 64 KiB is answered with `invalid` and closes its connection; nothing after it is read. Each socket takes at most 64 connections at once. Closing the connection withdraws its waiting requests; granted leases stay.
 
 ## How it works
 

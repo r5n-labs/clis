@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { HostClientError } from "../src/host/client";
 import { HostDaemonError, startHostDaemon } from "../src/host/daemon";
 import { LeaseFileError, leaseFilePath } from "../src/host/leases";
+import { MAX_LINE_BYTES } from "../src/host/protocol";
 import {
   budgetFor,
   CALM,
@@ -170,6 +171,24 @@ describe("host daemon", () => {
     ]);
   });
 
+  test("closes a connection whose line passes the size cap and acts on nothing it sends after it", async () => {
+    const host = await fixture();
+    const oversized = JSON.stringify({ id: 1, op: "status", pad: "x".repeat(MAX_LINE_BYTES) });
+    const lease = JSON.stringify({ ...linuxRequest("linux-1"), id: 2, op: "lease" });
+
+    const replies = await untilClosed(host.daemon.socketPath("acme"), `${oversized}\n${lease}\n`);
+
+    expect(replies).toEqual([
+      {
+        error: { code: "invalid", message: `a request line may hold at most ${MAX_LINE_BYTES} bytes` },
+        id: null,
+        ok: false,
+      },
+    ]);
+    await Bun.sleep(100);
+    expect(host.daemon.leases()).toEqual([]);
+  });
+
   test("refuses to start from an unreadable lease file or one that names fleets the budget lost", async () => {
     const root = tempRoot(roots);
     const budget = budgetFor(root);
@@ -210,5 +229,26 @@ function rawLines(path: string, lines: readonly string[]): Promise<unknown[]> {
       resolve(replies);
     });
     socket.on("error", reject);
+  });
+}
+
+function untilClosed(path: string, payload: string): Promise<unknown[]> {
+  return new Promise((resolve) => {
+    const socket = createConnection(path);
+    let buffer = "";
+    socket.setEncoding("utf8");
+    socket.on("connect", () => socket.write(payload));
+    socket.on("data", (chunk: string) => {
+      buffer += chunk;
+    });
+    socket.on("error", () => undefined);
+    socket.on("close", () =>
+      resolve(
+        buffer
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => JSON.parse(line)),
+      ),
+    );
   });
 }

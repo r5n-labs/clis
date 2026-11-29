@@ -14,6 +14,7 @@ export type LineServer = { close(): Promise<void>; readonly path: string };
 const SOCKET_MODE = 0o600;
 const SOCKET_UMASK = 0o177;
 const UNCHANGED = -1;
+const MAX_CONNECTIONS = 64;
 
 let nextConnectionId = 1;
 
@@ -24,6 +25,7 @@ export async function listenLines(path: string, owner: number, handlers: LineHan
     sockets.add(socket);
     serveConnection(socket, handlers, () => sockets.delete(socket));
   });
+  server.maxConnections = MAX_CONNECTIONS;
 
   const previous = process.umask(SOCKET_UMASK);
   try {
@@ -59,18 +61,25 @@ function serveConnection(socket: Socket, handlers: LineHandlers, forget: () => v
     },
   };
   let buffer = "";
+  let refused = false;
+  const refuse = () => {
+    refused = true;
+    buffer = "";
+    socket.end(encodeLine(failed(null, "invalid", `a request line may hold at most ${MAX_LINE_BYTES} bytes`)), () =>
+      socket.destroy(),
+    );
+  };
   socket.setEncoding("utf8");
   socket.on("data", (chunk: string) => {
+    if (refused) return;
     buffer += chunk;
     for (let end = buffer.indexOf("\n"); end >= 0; end = buffer.indexOf("\n")) {
       const line = buffer.slice(0, end).trim();
       buffer = buffer.slice(end + 1);
+      if (Buffer.byteLength(line) > MAX_LINE_BYTES) return refuse();
       if (line) handlers.line(connection, line);
     }
-    if (Buffer.byteLength(buffer) <= MAX_LINE_BYTES) return;
-    connection.send(failed(null, "invalid", `a request line may hold at most ${MAX_LINE_BYTES} bytes`));
-    socket.end();
-    buffer = "";
+    if (Buffer.byteLength(buffer) > MAX_LINE_BYTES) refuse();
   });
   socket.on("error", () => socket.destroy());
   socket.on("close", () => {
