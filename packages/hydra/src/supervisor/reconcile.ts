@@ -58,6 +58,7 @@ export const RECONCILE_TIMING: ReconcileTiming = {
 export const FAILED_ROUNDS_BEFORE_ALERT = 3;
 
 const SLOT_ID = /^[a-z0-9]{6}$/;
+const UNPRINTABLE = /[\p{Cc}\p{Cf}]/gu;
 
 export function isSlotName(name: string, fleet: string, pool: string): boolean {
   const prefix = `hydra-${fleet}-${pool}-`;
@@ -85,6 +86,10 @@ export function isHostScaleSet(name: string, fleet: string, hosts: ReadonlySet<s
   );
 }
 
+function printable(text: string): string {
+  return text.replace(UNPRINTABLE, "?");
+}
+
 export function targetKey(target: GitHubTarget): string {
   return (target.kind === "repo" ? `repo:${target.owner}/${target.repo}` : `org:${target.org}`).toLowerCase();
 }
@@ -96,7 +101,7 @@ export function createReconciler(options: ReconcileOptions): Reconciler {
   const controller = new AbortController();
   const held = new Map<number, Held>();
   const missing = new Map<string, number>();
-  const noted = new Set<string>();
+  const noted = new Map<string, number>();
   const reported = new Set<string>();
   let previous = new Map<string, Sighting>();
   let unknownBefore = new Set<number>();
@@ -114,9 +119,10 @@ export function createReconciler(options: ReconcileOptions): Reconciler {
     return [...found.values()];
   };
 
-  const noteOnce = (key: string, line: string): void => {
+  const noteOnce = (note: string, id: number, line: string): void => {
+    const key = `${note}:${id}`;
     if (noted.has(key)) return;
-    noted.add(key);
+    noted.set(key, id);
     log(line);
   };
 
@@ -148,7 +154,7 @@ export function createReconciler(options: ReconcileOptions): Reconciler {
       if (outcome === undefined) return;
       if (outcome === "busy") {
         hold(pool, runner);
-        noteOnce(`busy:${runner.id}`, `GitHub reports the runner ${runner.name} busy; Hydra retries its removal`);
+        noteOnce("busy", runner.id, `GitHub reports the runner ${runner.name} busy; Hydra retries its removal`);
         return;
       }
       held.delete(runner.id);
@@ -171,18 +177,23 @@ export function createReconciler(options: ReconcileOptions): Reconciler {
         return;
       }
       const pool = scope.pools.find((candidate) => isSlotName(runner.name, fleet, candidate));
-      if (!pool || ledger.get(runner.name)) return;
+      if (!pool) {
+        const line = `runner ${printable(runner.name)} (id ${runner.id}) carries no slot name of this fleet`;
+        noteOnce("foreign", runner.id, `${line}; Hydra leaves it alone`);
+        return;
+      }
+      if (ledger.get(runner.name)) return;
       const entry = registrations[pool];
       const unheld = `runner ${runner.name} (id ${runner.id}) carries a slot name of pool ${pool} that the ledger does not hold`;
       if (entry?.kind !== "scaleset" || !isOffline(runner) || runner.busy) {
-        noteOnce(`unheld:${runner.id}`, `${unheld}; Hydra leaves it alone`);
+        noteOnce("unheld", runner.id, `${unheld}; Hydra leaves it alone`);
         return;
       }
       unknownNow.add(runner.id);
       if (!unknownBefore.has(runner.id)) return;
       const place = await attempt("runner", `read the runner ${runner.name}`, () => entry.locate(reference));
       if (place === "elsewhere")
-        noteOnce(`elsewhere:${runner.id}`, `${unheld} in another scale set; Hydra leaves it alone`);
+        noteOnce("elsewhere", runner.id, `${unheld} in another scale set; Hydra leaves it alone`);
       if (place === "here") await removeLeft(pool, reference);
     };
 
@@ -231,9 +242,9 @@ export function createReconciler(options: ReconcileOptions): Reconciler {
           if (recorded.has(scaleSet.id) || !isHostScaleSet(scaleSet.name, fleet, hosts)) continue;
           seen.set(`scale-set:${scaleSet.id}`, {
             category: "scale-set",
-            detail: `scale set ${scaleSet.name} (id ${scaleSet.id}) carries this fleet's prefix and this host's id, but this home did not record it`,
+            detail: `scale set ${printable(scaleSet.name)} (id ${scaleSet.id}) carries this fleet's prefix and this host's id, but this home did not record it`,
             reason: "foreign-scale-set",
-            subject: `scale set ${scaleSet.name}`,
+            subject: `scale set ${printable(scaleSet.name)}`,
           });
         }
       }
@@ -266,18 +277,24 @@ export function createReconciler(options: ReconcileOptions): Reconciler {
         for (const name of status?.unplanned ?? []) {
           seen.set(`network:${name}`, {
             category: "network",
-            detail: `network ${name} carries this fleet's prefix, but lies outside its network range`,
+            detail: `network ${printable(name)} carries this fleet's prefix, but lies outside its network range`,
             reason: "foreign-network",
-            subject: `network ${name}`,
+            subject: `network ${printable(name)}`,
           });
         }
       }
     };
 
+    const listedIds = new Set<number>();
+    let listedAll = true;
     for (const scope of scopes()) {
       const what = `list the runners of ${describeGitHubTarget(scope.target)}`;
       const listed = await attempt("runner", what, () => listRunners(github, scope.target));
-      if (!listed) continue;
+      if (!listed) {
+        listedAll = false;
+        continue;
+      }
+      for (const runner of listed) listedIds.add(runner.id);
       for (const runner of listed) await registration(scope, runner);
       await liveSlots(scope, new Set(listed.map((runner) => runner.id)));
     }
@@ -287,6 +304,7 @@ export function createReconciler(options: ReconcileOptions): Reconciler {
 
     for (const name of missing.keys()) if (ledger.get(name)?.phase !== "online") missing.delete(name);
     unknownBefore = unknownNow;
+    if (listedAll) for (const [key, id] of noted) if (!listedIds.has(id)) noted.delete(key);
     settle(seen, failed, result);
     count(result.failures);
     return result;

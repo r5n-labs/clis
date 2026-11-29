@@ -11,11 +11,17 @@ import {
   type DemandClock,
   openLedger,
   type ReconcileOptions,
+  restRegistrations,
   type SlotLedger,
   scaleSetRegistrations,
 } from "../src/supervisor";
 import { fakeDriver } from "./helpers/fake-driver";
-import { type FakeScaleSetService, fakeScaleSetService, INSTALLATION_TOKEN } from "./helpers/fake-scaleset";
+import {
+  type FakeRunner,
+  type FakeScaleSetService,
+  fakeScaleSetService,
+  INSTALLATION_TOKEN,
+} from "./helpers/fake-scaleset";
 import { removeRoots, tempRoot } from "./helpers/host";
 
 const FLEET = "acme";
@@ -24,6 +30,8 @@ const LABELS = ["self-hosted", "Linux", "ARM64", "acme-linux"];
 const T0 = Date.parse("2026-01-01T00:00:00.000Z");
 const MINUTE_MS = 60_000;
 const URL_OF_ORG = "https://github.com/acme";
+const RUNNERS_PATH = "/orgs/acme/actions/runners";
+const RUNNER_PATH = /^\/orgs\/acme\/actions\/runners\/(\d+)$/;
 
 const roots: string[] = [];
 const fakes: FakeScaleSetService[] = [];
@@ -46,19 +54,27 @@ type Harness = {
   options: ReconcileOptions;
 };
 
+function restRunners(runners: Map<number, FakeRunner>, request: Request, url: URL): Response | undefined {
+  const shown = (runner: FakeRunner) => ({ busy: runner.busy, id: runner.id, name: runner.name, status: "offline" });
+  if (url.pathname === RUNNERS_PATH && request.method === "GET") {
+    const listed = [...runners.values()].map(shown);
+    return Response.json({ runners: listed, total_count: listed.length });
+  }
+  const id = RUNNER_PATH.exec(url.pathname)?.[1];
+  if (!id) return undefined;
+  const runner = runners.get(Number(id));
+  if (!runner) return Response.json({ message: "Not Found" }, { status: 404 });
+  if (request.method === "GET") return Response.json(shown(runner));
+  if (request.method !== "DELETE") return undefined;
+  if (runner.busy) return Response.json({ message: "Runner is still running a job" }, { status: 422 });
+  runners.delete(runner.id);
+  return new Response(null, { status: 204 });
+}
+
 async function harness(overrides: Partial<ReconcileOptions> = {}): Promise<Harness> {
   const listing: { fake?: FakeScaleSetService } = {};
   const fake = fakeScaleSetService({
-    route: (request, url) => {
-      if (url.pathname !== "/orgs/acme/actions/runners" || request.method !== "GET" || !listing.fake) return undefined;
-      const runners = [...listing.fake.runners.values()].map((runner) => ({
-        busy: runner.busy,
-        id: runner.id,
-        name: runner.name,
-        status: "offline",
-      }));
-      return Response.json({ runners, total_count: runners.length });
-    },
+    route: (request, url) => (listing.fake ? restRunners(listing.fake.runners, request, url) : undefined),
   });
   listing.fake = fake;
   fakes.push(fake);
@@ -300,5 +316,33 @@ describe("reconcile of scale-set pools", () => {
       { detail: expect.stringContaining("container list did not answer"), reason: "reconcile-failed" },
     ]);
     expect(setup.lines.some((line) => line.includes("reconcile could not list the apple-container guests"))).toBe(true);
+  });
+});
+
+describe("reconcile of poll pools", () => {
+  test("removes ended slots' registrations through the REST API and notes every other name once", async () => {
+    const setup = await harness();
+    const reconciler = createReconciler({
+      ...setup.options,
+      records: () => ({}),
+      registrations: { [POOL]: restRegistrations(setup.options.github, parseGitHubUrl(URL_OF_ORG)) },
+    });
+    await endedSlot(setup, "hydra-acme-linux-kkk111");
+    const busy = await endedSlot(setup, "hydra-acme-linux-lll222");
+    const runner = setup.fake.runners.get(busy);
+    if (!runner) throw new Error("the fake lost the runner");
+    runner.busy = true;
+    const unheld = await setup.client.generateJitConfig(setup.record.id, { name: "hydra-acme-linux-mmm333" });
+    const foreign = await setup.client.generateJitConfig(setup.record.id, { name: "builder-2" });
+
+    expect((await reconciler.round()).removed).toEqual(["hydra-acme-linux-kkk111"]);
+    await reconciler.round();
+    runner.busy = false;
+    await reconciler.retry();
+
+    expect([...setup.fake.runners.keys()].sort()).toEqual([unheld.runner.id, foreign.runner.id].sort());
+    expect(setup.lines.filter((line) => line.includes("hydra-acme-linux-mmm333"))).toHaveLength(1);
+    expect(setup.lines.filter((line) => line.includes("builder-2"))).toHaveLength(1);
+    expect(setup.alerts).toEqual([]);
   });
 });
