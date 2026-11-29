@@ -89,6 +89,23 @@ When `config.json` names [alert sinks](#alert-sinks), or has pools, `doctor` lis
 
 `hydra pool remove <pool>` deletes the pool's recorded scale set, its record and the pool's settings. It refuses while the [slot ledger](#the-slot-ledger) holds a slot of the pool that has not ended, including one whose guest is still being destroyed. Before it deletes, it reads the scale set by its recorded id and refuses when that id now names another scale set or another runner group. A scale set that is already gone is reported and its record removed.
 
+### serve
+
+`hydra serve` runs this home's [pools](#pools) until it receives `SIGTERM` or `SIGINT`: it starts a fresh guest for each job their [demand sources](#demand-sources) bring and destroys it after the job, so no guest waits idle. Run one per fleet, as the fleet's account, beside the [host daemon](#host-daemon). It refuses to start without a fleet and pools, without an [alert sink](#alert-sinks), or when the [slot ledger](#the-slot-ledger) cannot be read.
+
+For each pool it resolves the driver, as `auto` or as named, and finds what the pool needs: the `apple-container` driver needs `fleet.networks`, and a Linux pool the newest image that [`hydra image build linux`](#image) recorded for this host's architecture, with Docker when the pool asks for it. A `scaleset` pool needs the scale set `hydra pool add` recorded; a `poll` pool must be a repository pool. A pool that lacks any of these is listed with the reason, takes no new jobs and raises `pool-unavailable`; the others are served. At start it creates the fleet's missing guest networks.
+
+- Each slot asks the host daemon for a lease of the pool's class, priority and resources, and starts nothing until it has one. Then the driver creates and starts the guest, Hydra mints the slot's just-in-time runner and hands its configuration to the guest, and the slot follows the guest's runner through its job. After the job it copies the runner's log, at most 5 MiB, to `slot-logs/<slot>.log` in the home (`0600`, never for a secret-bearing pool), destroys the guest, checks that it is gone, removes the runner's registration and returns the lease. Every step is in the ledger before Hydra acts on it, through the [slot life cycle](#slot-life-cycle).
+- Guests are named `hydra-<fleet>-<pool>-<id>`, with six random lowercase letters and digits, and their runners take the same name.
+- When a pool wants fewer slots than it has, it first withdraws slots that wait for a lease, newest first, and then retires online runners that have no job: it removes the runner's registration first and destroys the guest only once GitHub has let it go, so a runner that has just taken a job keeps it.
+- A start or a mint that fails, a guest that disappears, a runner not online within 2 minutes and a job past the pool's `maxJobMinutes` send the slot to be destroyed. A guest that cannot be destroyed or verified gone keeps its lease, raises `slot-undestroyed` and is tried again every 15 minutes. Three quarantined slots of a pool in a row mark it degraded (`pool-degraded`): it takes no new jobs until `serve` restarts. A runner that exits asking for a newer version raises `runner-update-required`.
+- Every minute it reads each driver's health; a driver with an error takes no new guests until it recovers (`driver-unavailable`), and running guests keep their jobs.
+- The host daemon decides what starts. While it does not answer, slots wait for their lease, scale-set pools advertise no capacity and running guests continue. Each time the fleet connects it reports the slots it holds leases for, so a restarted daemon counts them again, and returns leases whose slots have ended.
+
+Stopping leaves every guest running and closes each scale set's session; the scale sets stay. On the next start `serve` replays the ledger and picks up each slot where it was: a slot waiting for a lease asks again and gets the lease it already holds; a slot that was being prepared is destroyed; a slot whose runner was minted but not recorded mints again under its name, which removes the earlier registration of that name in the same scale set; online and busy slots are adopted and followed to the end of their job; slots being destroyed are destroyed. Log lines go to standard output, and alerts to the sinks, through the [rate limits](#rate-limits).
+
+- `--socket <path>` ask the host daemon on this socket (default `/var/run/hydra/<fleet id>.sock`)
+
 ### alerts
 
 `hydra alerts set` chooses where Hydra sends [alerts](#alert-sinks), and `hydra alerts test` checks that they arrive.
@@ -290,10 +307,10 @@ The `url` is either a repository URL (`https://github.com/owner/repo`) or an org
 
 ### Pools
 
-A pool runs every job it takes in a fresh guest that a [slot driver](#slot-drivers) creates for that job and destroys afterwards, so no guest waits idle. Pools live in `config.json` beside a `fleet`, whose `id` names the fleet's guests and scale sets. Hydra checks both sections whenever it reads `config.json`; no command starts guests for pools yet, and the 0.x commands ignore them. [`hydra pool add`](#pool) writes a pool, and [`hydra migrate --dry-run`](#migrate) prints pools for the profiles in a home.
+A pool runs every job it takes in a fresh guest that a [slot driver](#slot-drivers) creates for that job and destroys afterwards, so no guest waits idle. Pools live in `config.json` beside a `fleet`, whose `id` names the fleet's guests and scale sets. Hydra checks both sections whenever it reads `config.json`; [`hydra serve`](#serve) runs the pools, and the 0.x commands ignore them. [`hydra pool add`](#pool) writes a pool, and [`hydra migrate --dry-run`](#migrate) prints pools for the profiles in a home.
 
 ```json
-"fleet": { "id": "acme" },
+"fleet": { "id": "acme", "networks": { "range": "10.64.0.0/22", "subnetPrefix": 24 }, "dns": ["1.1.1.1"] },
 "pools": {
   "linux": {
     "url": "https://github.com/acme",
@@ -320,6 +337,8 @@ A pool runs every job it takes in a fresh guest that a [slot driver](#slot-drive
   }
 }
 ```
+
+The `fleet` takes two optional settings for its container guests. `networks` is the private IPv4 range (inside 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16) and subnet prefix, from /16 to /28, that the [Apple container](#apple-container) driver splits into the fleet's guest networks; [`hydra serve`](#serve) needs it for pools on that driver. `dns` lists the public IPv4 DNS servers the guests use, `1.1.1.1` by default.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -553,7 +572,7 @@ A slot is the guest that one job of a pool runs in. Whatever its driver, a slot 
 
 ### The slot ledger
 
-The ledger, `ledger/slots.jsonl` in the [home](#hydra-home), records every change in a slot's life as one JSON line, written and flushed to disk before Hydra acts on the change. Lines are only ever appended. Replaying the file gives each slot's phase, its lease, its runner's id, its exit code and its fault, so a restart neither forgets a guest nor repeats a step. No command starts slots yet, so no command writes the ledger.
+The ledger, `ledger/slots.jsonl` in the [home](#hydra-home), records every change in a slot's life as one JSON line, written and flushed to disk before Hydra acts on the change. Lines are only ever appended. Replaying the file gives each slot's phase, its lease, its runner's id, its exit code and its fault, so a restart neither forgets a guest nor repeats a step. [`hydra serve`](#serve) writes it.
 
 - A last line that a crash left unfinished is dropped when the ledger is opened. Any other line that is not JSON, holds an unknown change or field, or asks for a change that its slot cannot take stops Hydra with the line number.
 - A change that the slot cannot take is refused and never written. A slot name is recorded once and is lowercase letters and digits in hyphen-separated words.
@@ -563,7 +582,7 @@ The ledger, `ledger/slots.jsonl` in the [home](#hydra-home), records every chang
 
 ## Demand sources
 
-Each pool's `demand` decides how it learns that jobs wait for it. No command runs demand sources yet; [`hydra pool`](#pool) manages the scale sets they read. A demand source says how many slots the pool wants. The pool requests only those beyond its slots that the [slot ledger](#the-slot-ledger) holds between `requested` and `busy`, so handling the same news twice never requests a slot twice. For each slot the source mints one just-in-time runner, named after the slot, which runs one job and is gone.
+Each pool's `demand` decides how it learns that jobs wait for it. [`hydra serve`](#serve) runs the demand sources, and [`hydra pool`](#pool) manages the scale sets they read. A demand source says how many slots the pool wants. The pool requests only those beyond its slots that the [slot ledger](#the-slot-ledger) holds between `requested` and `busy`, so handling the same news twice never requests a slot twice. For each slot the source mints one just-in-time runner, named after the slot, which runs one job and is gone.
 
 `scaleset` pools read their [scale set](#pool), never create or delete it, and refuse to start when it is gone, carries labels other than the pool's or sits in another runner group than the one recorded. They open one message session and long-poll it, advertising how many jobs the pool can take at once: its slots between `requested` and `busy` plus the host daemon's current [offer](#offers), never more than its ceiling. Jobs beyond the capacity stay queued at GitHub and are not assigned to the scale set, so a capacity of 0 holds every job back. From each message they acquire the jobs offered to the scale set and take the assigned job count from its statistics, never from the jobs listed in it; the slots wanted are that count, capped by the capacity. A message is acknowledged only after it has been handled, so one handled when Hydra stopped is handled again.
 

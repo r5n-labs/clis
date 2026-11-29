@@ -15,6 +15,7 @@ export { PoolCommand } from "./pool";
 export { ProfileCommand } from "./profile";
 export { ReconcileCommand } from "./reconcile";
 export { RemoveCommand } from "./remove";
+export { ServeCommand } from "./serve";
 export { StartCommand } from "./start";
 export { StatusCommand } from "./status";
 export { StopCommand } from "./stop";

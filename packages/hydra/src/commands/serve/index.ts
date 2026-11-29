@@ -1,0 +1,166 @@
+import { join } from "node:path";
+import { args, Exit, validateKnownArgs } from "@r5n/cli-core";
+import { version } from "../../../package.json";
+import { createAlertQueue, createSinks, fileAlertStore } from "../../alerts";
+import type { Alert } from "../../alerts/types";
+import { BaseCommand, type Ctx } from "../../base-command";
+import { configuredSinks } from "../../config/alerts";
+import type { NetworkPool } from "../../drivers/apple-container";
+import { probeHost } from "../../drivers/host";
+import { githubConnection, resolveApiUrl } from "../../github";
+import { homeOf } from "../../home";
+import { connectHost, DEFAULT_SOCKET_DIR } from "../../host";
+import { readScaleSetRecords } from "../../pools/scale-sets";
+import {
+  createHostLink,
+  createHostOffers,
+  HostOffersError,
+  LedgerFileError,
+  openLedger,
+  type SlotLedger,
+  type Supervisor,
+  slotRequests,
+  startSupervisor,
+} from "../../supervisor";
+import { NO_SINK_HINT } from "../alerts/report";
+import { demandSources, planPools, slotSpec } from "./pools";
+
+const serveArgs = args({
+  socket: {
+    description: "Ask the host daemon on this socket for leases",
+    displayDefault: `${DEFAULT_SOCKET_DIR}/<fleet id>.sock`,
+    type: "string",
+  },
+});
+
+type ServeCtx = Ctx<typeof serveArgs>;
+
+const STOP_SIGNALS = ["SIGINT", "SIGTERM"] as const;
+const DELIVER_EVERY_MS = 30_000;
+const SLOT_LOGS_DIR = "slot-logs";
+
+export class ServeCommand extends BaseCommand {
+  name = "serve";
+  description = "Run this fleet's pools: start a fresh guest for each job their demand sources bring, until stopped";
+  args = serveArgs;
+
+  async execute(ctx: ServeCtx) {
+    validateKnownArgs(ctx.args, serveArgs, "Run 'hydra serve --help' for supported options");
+    const fleet = ctx.config.get("fleet");
+    const pools = ctx.config.get("pools") ?? {};
+    if (!fleet || Object.keys(pools).length === 0) {
+      throw new Exit("This home has no pools to serve", "Add one with hydra pool add");
+    }
+    const alerts = ctx.config.get("alerts");
+    if (configuredSinks(alerts).length === 0) throw new Exit("Pools need an alert sink", NO_SINK_HINT);
+    const home = homeOf(ctx.config);
+    const ledger = openLedgerOrExit(home);
+    const log = (line: string) => process.stdout.write(`${new Date().toISOString()} ${line}\n`);
+
+    const queue = createAlertQueue({
+      fleet: fleet.id,
+      sinks: createSinks(alerts, { env: process.env, version }),
+      store: fileAlertStore(home),
+    });
+    const deliver = (): void => {
+      queue.deliver().catch((error: unknown) => log(`alert delivery failed: ${String(error)}`));
+    };
+    const alert = (raised: Alert) => {
+      queue.raise(raised);
+      log(
+        `alert ${raised.reason}${raised.pool ? ` for pool ${raised.pool}` : ""}${raised.detail ? `: ${raised.detail}` : ""}`,
+      );
+      deliver();
+    };
+
+    const plan = planPools(fleet, pools, await probeHost(), home);
+    let supervisor: Supervisor | undefined;
+    const link = createHostLink({
+      connect: () => connectHost(ctx.args.socket || join(DEFAULT_SOCKET_DIR, `${fleet.id}.sock`)),
+      reported: (reply) => supervisor?.reported(reply),
+      slots: () => slotRequests(ledger, pools),
+    });
+    const sources = demandSources(pools, plan, {
+      alert,
+      apiUrl: resolveApiUrl(process.env),
+      capacity: (pool) => offers.capacity(pool),
+      github: githubConnection(ctx.config).client,
+      ledger,
+      onDemand: async () => supervisor?.tick(),
+      records: readScaleSetRecords(home),
+    });
+    const offers = hostOffersOrExit(() =>
+      createHostOffers({
+        alert,
+        assigned: (pool) => sources[pool]?.status().demand ?? 0,
+        offer: (list) => link.offer(list),
+        pools: Object.fromEntries(Object.entries(pools).filter(([pool]) => sources[pool] !== undefined)),
+        slots: () => ledger.slots(),
+      }),
+    );
+
+    for (const [pool, detail] of Object.entries(plan.unavailable)) log(`pool ${pool} takes no new jobs: ${detail}`);
+    await prepareNetworks(plan.networks, log);
+    supervisor = await startSupervisor({
+      alert,
+      drivers: plan.drivers,
+      fleet: fleet.id,
+      host: link,
+      ledger,
+      log,
+      logsDir: join(home, SLOT_LOGS_DIR),
+      offers,
+      pools,
+      sources,
+      spec: slotSpec(pools, plan.images),
+      unavailable: plan.unavailable,
+    });
+    const delivery = setInterval(deliver, DELIVER_EVERY_MS);
+    await stopSignal();
+    clearInterval(delivery);
+    log("stopping; running guests keep their jobs");
+    await supervisor.stop();
+    await queue.deliver({ flush: true }).catch(() => undefined);
+  }
+}
+
+function openLedgerOrExit(home: string): SlotLedger {
+  try {
+    return openLedger(home);
+  } catch (error) {
+    if (error instanceof LedgerFileError)
+      throw new Exit(error.message, "Repair the ledger, or restore it from a backup");
+    throw error;
+  }
+}
+
+function hostOffersOrExit<T>(create: () => T): T {
+  try {
+    return create();
+  } catch (error) {
+    if (error instanceof HostOffersError) throw new Exit(error.message, "Split the pools between fleets");
+    throw error;
+  }
+}
+
+async function prepareNetworks(networks: readonly NetworkPool[], log: (line: string) => void): Promise<void> {
+  for (const pool of networks) {
+    try {
+      const report = await pool.prepare();
+      if (report.created.length > 0) log(`created the guest networks ${report.created.join(", ")}`);
+      for (const finding of report.findings) log(`network ${finding.level}: ${finding.detail}`);
+    } catch (error) {
+      log(`could not prepare the guest networks: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
+
+function stopSignal(): Promise<void> {
+  return new Promise((resolve) => {
+    const stop = () => {
+      for (const signal of STOP_SIGNALS) process.off(signal, stop);
+      resolve();
+    };
+    for (const signal of STOP_SIGNALS) process.on(signal, stop);
+  });
+}
