@@ -58,6 +58,8 @@ export type SlotLedger = {
 
 type Applied = { record: SlotRecord } | { refusal: "duplicate" | "unknown-slot" };
 
+type FileMark = { dev: number; ino: number; size: number };
+
 const REFUSAL_TEXT: Record<LedgerEntryRefusal, (field: string | undefined) => string> = {
   duplicate: () => "the ledger already holds a slot of that name",
   invalid: (field) => `${field} is not valid`,
@@ -109,7 +111,7 @@ export function openLedger(home: string, options: LedgerOptions = {}): SlotLedge
   const path = ledgerPath(home);
   const loaded = load(path);
   const records = replay(path, loaded.text);
-  let size = loaded.size;
+  let mark = loaded.mark;
 
   const write = (entry: LedgerEntry): SlotRecord => {
     const json = JSON.stringify(entry);
@@ -119,7 +121,7 @@ export function openLedger(home: string, options: LedgerOptions = {}): SlotLedge
     const valid = written as LedgerEntry;
     const applied = apply(records, valid);
     if ("refusal" in applied) throw refused(valid, applied.refusal, undefined);
-    size = appendLine(path, `${json}\n`, size);
+    mark = appendLine(path, `${json}\n`, mark);
     records.set(valid.slot, applied.record);
     return applied.record;
   };
@@ -196,14 +198,15 @@ function problemText(problem: EntryProblem): string {
     : `has an invalid ${problem.field}`;
 }
 
-function load(path: string): { droppedBytes: number; size: number; text: string } {
+function load(path: string): { droppedBytes: number; mark: FileMark; text: string } {
   const directory = dirname(path);
   mkdirSync(directory, { mode: PRIVATE_DIR, recursive: true });
   checkPrivate(directory, lstatSync(directory), "directory");
   const created = !existsSync(path);
   const fd = openFile(path, constants.O_RDWR | constants.O_CREAT | constants.O_NOFOLLOW);
   try {
-    checkPrivate(path, fstatSync(fd), "file");
+    const stats = fstatSync(fd);
+    checkPrivate(path, stats, "file");
     const content = readFileSync(fd);
     const size = content.lastIndexOf(LINE_FEED) + 1;
     const droppedBytes = content.length - size;
@@ -212,23 +215,25 @@ function load(path: string): { droppedBytes: number; size: number; text: string 
       fsyncSync(fd);
     }
     if (created) syncDirectory(directory);
-    return { droppedBytes, size, text: content.subarray(0, size).toString("utf-8") };
+    const mark = { dev: stats.dev, ino: stats.ino, size };
+    return { droppedBytes, mark, text: content.subarray(0, size).toString("utf-8") };
   } finally {
     closeSync(fd);
   }
 }
 
-function appendLine(path: string, line: string, expectedSize: number): number {
+function appendLine(path: string, line: string, expected: FileMark): FileMark {
   const fd = openFile(path, constants.O_WRONLY | constants.O_APPEND | constants.O_NOFOLLOW);
   try {
-    if (fstatSync(fd).size !== expectedSize) {
+    const stats = fstatSync(fd);
+    if (stats.dev !== expected.dev || stats.ino !== expected.ino || stats.size !== expected.size) {
       throw new LedgerFileError(path, "conflict", "changed after it was read; open the ledger again");
     }
     const bytes = Buffer.from(line);
     let written = 0;
     while (written < bytes.length) written += writeSync(fd, bytes, written);
     fsyncSync(fd);
-    return expectedSize + bytes.length;
+    return { ...expected, size: expected.size + bytes.length };
   } finally {
     closeSync(fd);
   }
@@ -249,6 +254,15 @@ function checkPrivate(path: string, stats: Stats, kind: "directory" | "file"): v
   if (stats.isSymbolicLink()) throw new LedgerFileError(path, "unsafe", "is a symbolic link");
   const isKind = kind === "directory" ? stats.isDirectory() : stats.isFile();
   if (!isKind) throw new LedgerFileError(path, "unsafe", `is not a ${kind === "file" ? "regular file" : kind}`);
+  const uid = process.getuid?.();
+  if (uid === undefined) throw new LedgerFileError(path, "unsafe", "cannot be checked for its owner on this platform");
+  if (stats.uid !== uid) {
+    throw new LedgerFileError(
+      path,
+      "unsafe",
+      `is owned by uid ${stats.uid}, not by the user running Hydra (uid ${uid})`,
+    );
+  }
   if ((stats.mode & WRITABLE_BY_OTHERS) !== 0) {
     throw new LedgerFileError(path, "unsafe", "can be written by other users");
   }

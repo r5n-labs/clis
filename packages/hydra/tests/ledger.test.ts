@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import {
   appendFileSync,
   chmodSync,
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -179,6 +180,18 @@ describe("slot ledger", () => {
     ).toEqual([SLOT.name]);
   });
 
+  test("refuses to append once another process has replaced the file, even with the same content", () => {
+    const path = home();
+    const ledger = open(path);
+    ledger.request(SLOT);
+    const copy = join(path, "copy.jsonl");
+    copyFileSync(ledgerPath(path), copy);
+    renameSync(copy, ledgerPath(path));
+
+    expect(() => ledger.request(OTHER)).toThrow("changed after it was read; open the ledger again");
+    expect(open(path).get(OTHER.name)).toBeUndefined();
+  });
+
   test("keeps in memory exactly what it wrote", () => {
     const path = home();
     const ledger = busySlot(path);
@@ -297,6 +310,19 @@ describe("ledger file safety", () => {
     chmodSync(join(path, "ledger"), GROUP_WRITABLE_DIR);
 
     expect(() => open(path)).toThrow("can be written by other users");
+  });
+
+  test("refuses a ledger directory or file owned by another user", () => {
+    const path = home();
+    open(path);
+    const uid = process.getuid?.() ?? 0;
+    const getuid = spyOn(process, "getuid").mockReturnValue(uid + 1);
+
+    try {
+      expect(() => open(path)).toThrow(`is owned by uid ${uid}, not by the user running Hydra (uid ${uid + 1})`);
+    } finally {
+      getuid.mockRestore();
+    }
   });
 
   test("refuses a ledger file that is a symbolic link", () => {
