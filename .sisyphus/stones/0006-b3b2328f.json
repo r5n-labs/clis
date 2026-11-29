@@ -1,0 +1,16 @@
+{
+  "commits": [
+    {
+      "body": "Pools run unattended, so a quarantined slot, a degraded pool or a guest\nthat could not be destroyed has to reach a person. Hydra had no way to\nsay anything outside its own output, and the service that runs pools\nmust not start without somewhere to send such news.\n\nconfig.json gains an alerts section naming at least one sink:\n\n- discord posts through a webhook, or as a bot to a channel. The webhook\n  URL or bot token lives in a file that must be a regular 0600 file\n  owned by the user running Hydra; it is read for each message and never\n  printed, logged or put in an error. Every message disables mentions\n  and wraps the text in a code block, so no alert can ping anyone or\n  render a link.\n- command runs a fixed argv without a shell, with the alert on standard\n  input and only PATH and HOME in its environment, and stops it after\n  30 seconds.\n\nAlerts use a fixed text format of at most 1,500 characters: reason\ncode, fleet, pool, slot, a sanitised repository name, Hydra's detail,\nthe repeat count and the time.\n\nA delivery queue keeps alerts in alerts/queue.json in the home until a\nsink takes them. It allows one message per pool and reason in 15\nminutes and counts repeats into the next one, sends at most 10 messages\nper sink in a 10-minute window and folds the rest into one digest when\nthe window ends, retries failures with backoff up to 30 minutes, and\nfolds a backlog of 100 into a digest rather than dropping anything. The\nDiscord sink waits out X-RateLimit-Reset-After when a bucket is empty\nand retry_after on a 429, hands long waits back to the queue, and stops\non 401, 403 or 404 until its settings or secret file change; the other\nsink hears about a stopped sink and about alerts that waited an hour.\n\nhydra alerts set discord or command checks and records a sink, and\nhydra alerts test sends a test alert to each sink and prints only the\nHTTP status and message id or the exit code; --burst n pushes n alerts\nthrough the limits and sends the held ones as one digest at once.\nhydra doctor lists the sinks, flags a secret file with the wrong mode,\na stopped sink and alerts waiting over an hour, and fails for pools\nwithout a sink. HYDRA_DISCORD_API_URL replaces Discord's API root under\nthe same rules as the GitHub one.\n\nThe tests run the Discord sink and the CLI against a fake Discord on a\nloopback port and the command sink against shell scripts.",
+      "hash": "aea4cbb",
+      "message": "alert sinks for Discord and a fixed command, with rate limits",
+      "packages": ["@r5n/hydra"],
+      "scope": "hydra",
+      "subject": "feat(hydra): alert sinks for Discord and a fixed command, with rate limits",
+      "type": "feat"
+    }
+  ],
+  "id": "0006-b3b2328f",
+  "message": "Features",
+  "minor": ["@r5n/hydra"]
+}
