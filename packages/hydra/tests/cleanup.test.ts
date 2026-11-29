@@ -221,6 +221,7 @@ describe("performCleanup", () => {
       entries: [entry, emptyEntry, missingEntry],
       now: NOW,
       olderThanDays: 7,
+      sharedDir: join(root, "shared"),
       targets: ["logs"],
     });
 
@@ -241,6 +242,7 @@ describe("performCleanup", () => {
       entries: [entry],
       now: NOW,
       olderThanDays: RETENTION_DAYS,
+      sharedDir: join(root, "shared"),
       targets: ["logs"],
     });
 
@@ -261,6 +263,7 @@ describe("performCleanup", () => {
       entries: [entry],
       now: NOW,
       olderThanDays: 7,
+      sharedDir: join(root, "shared"),
       targets: ["logs"],
     });
 
@@ -283,6 +286,7 @@ describe("performCleanup", () => {
       entries: [stoppedEntry, runningEntry],
       now: NOW,
       olderThanDays: 7,
+      sharedDir: join(root, "shared"),
       targets: ["work"],
     });
 
@@ -313,6 +317,7 @@ describe("performCleanup", () => {
           entries: [entry],
           now: NOW,
           olderThanDays: 7,
+          sharedDir: join(root, "shared"),
           targets: ["work"],
         });
         if (code === "EIO") {
@@ -342,7 +347,14 @@ describe("performCleanup", () => {
         return true;
       };
       try {
-        await performCleanup({ dryRun: true, entries: [entry], now: NOW, olderThanDays: 7, targets: ["work"] });
+        await performCleanup({
+          dryRun: true,
+          entries: [entry],
+          now: NOW,
+          olderThanDays: 7,
+          sharedDir: join(root, "shared"),
+          targets: ["work"],
+        });
         expect(probes).toEqual([]);
       } finally {
         process.kill = originalKill;
@@ -353,14 +365,15 @@ describe("performCleanup", () => {
   test.each(["", "github/fleet", "notgithub/fleet"])(
     "shared: preserves referenced and newest versions beneath %j",
     async (ancestor) => {
-      const sharedDir = join(root, ancestor, "shared", "github");
+      const sharedDir = join(root, ancestor, "shared");
+      const versionsDir = join(sharedDir, "github");
       for (const version of ["2.316.0", "2.317.0", "2.318.0"]) {
-        await mkdir(join(sharedDir, version), { recursive: true });
-        await writeFile(join(sharedDir, version, "runner.bin"), "bin");
+        await mkdir(join(versionsDir, version), { recursive: true });
+        await writeFile(join(versionsDir, version, "runner.bin"), "bin");
       }
 
       const { dir: refDir, entry: refEntry } = await makeRunner("mac-1");
-      await symlink(join(sharedDir, "2.317.0", "externals"), join(refDir, "externals"));
+      await symlink(join(versionsDir, "2.317.0", "externals"), join(refDir, "externals"));
 
       const { dir: danglingDir, entry: danglingEntry } = await makeRunner("mac-2");
       await symlink(join(root, "shared", "github", "9.9.9", "externals"), join(danglingDir, "externals"));
@@ -378,9 +391,9 @@ describe("performCleanup", () => {
 
       expect(report.shared?.removed).toBe(1);
       expect(report.shared?.freedBytes).toBe(3);
-      expect(existsSync(join(sharedDir, "2.316.0"))).toBe(false);
-      expect(existsSync(join(sharedDir, "2.317.0"))).toBe(true);
-      expect(existsSync(join(sharedDir, "2.318.0"))).toBe(true);
+      expect(existsSync(join(versionsDir, "2.316.0"))).toBe(false);
+      expect(existsSync(join(versionsDir, "2.317.0"))).toBe(true);
+      expect(existsSync(join(versionsDir, "2.318.0"))).toBe(true);
     },
   );
 

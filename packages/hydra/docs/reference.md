@@ -6,7 +6,7 @@
 
 ### init
 
-`hydra init [url]` writes a profile to `.hydra/config.json`. The first profile becomes the default. Run with no arguments it opens an interactive form; when any positional or piped input is involved the URL is required.
+`hydra init [url]` writes a profile to `config.json` in the [Hydra home](#hydra-home), creating the home with mode `0700` if it does not exist. The first profile becomes the default. Run with no arguments it opens an interactive form; when any positional or piped input is involved the URL is required.
 
 - `-p, --profile` profile name (default: `default`)
 - `-n, --name` base name for runners (default: `runner`)
@@ -37,7 +37,7 @@
 
 ### doctor
 
-`hydra doctor` checks what the [job hooks](#job-hooks) depend on, without changing anything. It prints the DNS servers the host uses (`scutil --dns`, or `/etc/resolv.conf` on Linux), then for each profile times a lookup of every DNS-wait host with the same command the hook uses, and lists each runner's hooks as `configured`, `missing` or `outdated` (run `hydra update`), `off`, or `set to another script`. A running runner whose `.env` changed after it started is marked `restart`, because the runner has not loaded the change yet.
+`hydra doctor` checks what the [job hooks](#job-hooks) depend on, without changing anything. It first prints the [Hydra home](#hydra-home) in use and every other home it finds, with their profile and runner counts: a `.hydra` directory holding a `config.json` in the working directory, in one of its parent directories or at the default `~/.hydra`. When the home in use has no profiles, or its `config.json` cannot be read, it reports that and stops there. Otherwise it prints the DNS servers the host uses (`scutil --dns`, or `/etc/resolv.conf` on Linux), then for each profile times a lookup of every DNS-wait host with the same command the hook uses, and lists each runner's hooks as `configured`, `missing` or `outdated` (run `hydra update`), `off`, or `set to another script`. A running runner whose `.env` changed after it started is marked `restart`, because the runner has not loaded the change yet.
 
 ### cleanup
 
@@ -66,9 +66,41 @@ Passing any of `-l`/`-w`/`-s` cleans only those targets; with none, the targets 
 - `hydra profile default <name>` — set the default profile
 - `hydra profile remove <name> [--yes]` — remove a profile; if it has runners, stops and deregisters them first. Pass `--yes` to skip confirmation in scripts.
 
+## Hydra home
+
+Hydra keeps everything in one directory, the home, whichever directory it runs from:
+
+| Path | Contents |
+| --- | --- |
+| `config.json` | profiles, Hydra's record of its runners and the cleanup settings |
+| `shared/github/<version>/` | one extracted runner release, shared by the runners |
+| `runners/<id>/` | one directory per runner, where `hydra init` points new profiles |
+
+The home is the first of:
+
+1. `--home <path>`, anywhere on the command line;
+2. the `HYDRA_HOME` environment variable;
+3. `~/.hydra`.
+
+The path must be absolute. Hydra refuses a relative one rather than resolving it against the working directory.
+
+Every command reads `config.json` strictly. If the file cannot be read or is not valid JSON, if a profile lacks its `url`, `name`, `directory`, `os` or `provider`, if a runner record lacks its `id`, `profile` or `directory`, or if a known field has the wrong type, the command stops with exit code 1 and names the problem. The settings inside a profile's `jobHooks` are checked when a command installs or reports the hooks. Hydra never falls back to an empty configuration, so it cannot overwrite a damaged file or lose track of registered runners. `--help` and `--version` still work, and `hydra doctor` still lists the homes it finds before it reports the problem.
+
+When the working directory holds a `.hydra` directory with a `config.json` that is not the home in use, and neither `--home` nor `HYDRA_HOME` selects a home, Hydra cannot tell which fleet you mean. Commands that change runners or the configuration (`init`, `create`, `start`, `stop`, `update`, `remove`, `cleanup`, `profile remove`, `profile default`, and interactive mode) refuse to run and name both homes. Help and `--version` work anywhere, but `--help` placed before a command that has arguments, as in `hydra --help stop default`, runs the command, so that is refused too. `status`, `logs` and `profile list` run against the home in use and warn that they are ignoring the other one, and `hydra doctor` lists it. Once a home is selected explicitly, every command runs and warns about the ignored one.
+
+### Upgrading from 0.12 or earlier
+
+Hydra 0.12 and earlier kept the home in `.hydra` of the working directory, so each directory had its own fleet. A fleet created from your home directory is already at `~/.hydra` and needs no change. For a fleet created anywhere else, point Hydra at its directory, for example in your shell profile:
+
+```sh
+export HYDRA_HOME=/path/to/fleet/.hydra
+```
+
+Those versions wrote relative paths such as `.hydra/runners`. In a home named `.hydra`, Hydra resolves a relative `directory` against the directory that holds the home, which is the working directory the earlier version ran in, so the fleet works from any directory. In a home with any other name, a relative `directory` resolves against the home itself. The next command that saves the configuration writes these paths as absolute ones. Leave the home where it is: registered runners and their `externals` links record absolute paths. With more than one fleet, run `hydra doctor` to list them and select each with `--home`.
+
 ## Configuration
 
-`.hydra/config.json`, resolved relative to the working directory. Hydra writes it; the `profiles` section is safe to edit by hand:
+`config.json` in the [Hydra home](#hydra-home). Hydra writes it; the `profiles` section is safe to edit by hand:
 
 ```json
 {
@@ -79,7 +111,7 @@ Passing any of `-l`/`-w`/`-s` cleans only those targets; with none, the targets 
       "name": "runner",
       "numberOfMachines": 2,
       "labels": "macOS,ARM64",
-      "directory": ".hydra/runners",
+      "directory": "/home/ci/.hydra/runners",
       "jobHooks": {
         "dns": {
           "enabled": true,
@@ -151,6 +183,6 @@ Hydra runners are plain processes that share one OS user, with no VM or containe
 
 ## How it works
 
-Runner binaries are downloaded once per version into `.hydra/shared/github/<version>`. Each runner directory under `.hydra/runners/<id>` gets hardlinks for `bin`, a symlink for `externals`, and its own copies of the shell scripts, so ten runners cost roughly one copy of the runner distribution on disk. Start/stop is plain process management: a detached `bash run.sh` plus a pid file per runner.
+Runner binaries are downloaded once per version into `shared/github/<version>` in the home. Each runner directory under the profile's `directory`, `runners/<id>` in the home for new profiles, gets hardlinks for `bin`, a symlink for `externals`, and its own copies of the shell scripts, so ten runners cost roughly one copy of the runner distribution on disk. Start/stop is plain process management: a detached `bash run.sh` plus a pid file per runner.
 
 Hydra disables the runner's automatic updater when registering it; use `hydra update` to update the shared binaries. Failed downloads are discarded, and completed registrations and removals are saved as each runner finishes, so a later failure in the batch can be retried. Failed deregistrations preserve the runner's files and record.

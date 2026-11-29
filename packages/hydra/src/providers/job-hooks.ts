@@ -35,7 +35,8 @@ const JOB_HOOK_KINDS = Object.keys(JOB_HOOKS) as JobHookKind[];
 const SCRIPT_MODE = 0o755;
 const MAX_HOSTNAME_LENGTH = 253;
 const HOSTNAME_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$/;
-const CONFIG_HINT = "Fix the profile's jobHooks in .hydra/config.json; see the Hydra reference for the allowed values";
+const CONFIG_HINT =
+  "Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values";
 const SECTION_KEYS: { [Hook in keyof JobHooksConfig]: readonly (keyof JobHooksConfig[Hook])[] } = {
   dns: ["enabled", "hosts", "timeoutSeconds"],
   workspaceCleanup: ["enabled", "keepToolCache"],

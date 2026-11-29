@@ -1,5 +1,7 @@
 import { color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../base-command";
+import { configFailure } from "../config/load";
+import { findOtherHomes, HOME_ENV, HOME_FLAG, homeOf, type OtherHome } from "../home";
 import type { JobHookState, RunnerInfo } from "../providers";
 import {
   createProvider,
@@ -29,10 +31,20 @@ export class DoctorCommand extends BaseCommand {
 
   async execute(ctx: DoctorCtx) {
     validateKnownArgs(ctx.args, this.args, "Run 'hydra doctor --help' for supported options");
+    const home = homeOf(ctx.config);
+    const otherHomes = findOtherHomes(home, process.cwd(), process.env);
+    log.info(this.homeLines(home, otherHomes).join("\n"));
+    const failure = configFailure(ctx.config);
+    if (failure) throw failure;
     const profiles = ctx.config.get("profiles");
 
     if (Object.keys(profiles).length === 0) {
-      throw new Exit("No profiles configured", "Run hydra init to set up a profile");
+      throw new Exit(
+        "No profiles configured",
+        otherHomes.length > 0
+          ? `Run hydra init, or pass ${HOME_FLAG} with one of the homes above`
+          : "Run hydra init to set up a profile",
+      );
     }
 
     const entries = ctx.config.get("runners") ?? [];
@@ -48,6 +60,7 @@ export class DoctorCommand extends BaseCommand {
       lines.push(this.cleanupLine(hooks));
 
       const report = await this.runnerLines(
+        home,
         profile,
         hooks,
         entries.filter((entry) => entry.profile === name),
@@ -67,6 +80,21 @@ export class DoctorCommand extends BaseCommand {
       );
     }
     log.info(lines.join("\n"));
+  }
+
+  private homeLines(home: string, others: OtherHome[]): string[] {
+    const lines = [`${color.bold("Home")} ${home}`];
+    if (others.length === 0) return lines;
+
+    lines.push(color.yellow("Other Hydra homes, not used by this run:"));
+    for (const other of others) {
+      const detail = other.counts
+        ? `${plural(other.counts.profiles, "profile")}, ${plural(other.counts.runners, "runner")}`
+        : "unreadable config";
+      lines.push(`  ${other.path}  ${color.dim(detail)}`);
+    }
+    lines.push(color.dim(`  Manage one with ${HOME_FLAG} <path> or ${HOME_ENV}=<path>`));
+    return lines;
   }
 
   private async dnsLines(dns: DnsHookConfig): Promise<string[]> {
@@ -91,10 +119,10 @@ export class DoctorCommand extends BaseCommand {
     return `  Workspace cleanup: ${enabled ? `on, ${detail}` : color.dim("off")}`;
   }
 
-  private async runnerLines(profile: Profile, hooks: JobHooksConfig, entries: RunnerEntry[]) {
+  private async runnerLines(home: string, profile: Profile, hooks: JobHooksConfig, entries: RunnerEntry[]) {
     if (entries.length === 0) return { lines: [color.dim("  No runners.")], needsRestart: false, needsUpdate: false };
 
-    const statuses = new Map((await createProvider(profile).list()).map((runner) => [runner.id, runner]));
+    const statuses = new Map((await createProvider(profile, home).list()).map((runner) => [runner.id, runner]));
     const sorted = [...entries].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
     const lines: string[] = [];
     let needsRestart = false;
@@ -132,4 +160,8 @@ export class DoctorCommand extends BaseCommand {
     if (status?.status !== "running" || !status.startedAt || !envModifiedAt) return false;
     return envModifiedAt > status.startedAt;
   }
+}
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }

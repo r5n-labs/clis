@@ -1,0 +1,25 @@
+{
+  "commits": [
+    {
+      "body": "The home guard treated two command lines as help requests although\ncli-core runs the command: a help flag before a command that has\narguments, such as hydra --help remove default, and a command after a\nleading --, such as hydra -- stop default. Both skipped the refusal and\nthe strict config check, so from the directory of a 0.12 fleet they\ncould stop, deregister and delete the runners of the default fleet.\n\nrequestKind now takes the command as the argument parser does,\nincluding the first token after --, and reports help only when the\nrouter prints it: no command and only help or version flags, the help\ncommand, a help flag with nothing but options after the command, or a\nhelp flag among the command's own arguments before --. Every other\ncommand line is a read or a write and goes through the guard.\n\nUnit tests pin the classification of each shape, and the refusal table\ncovers both command lines from the CLI.",
+      "hash": "2456251",
+      "message": "classify requests the way the command router does",
+      "packages": ["@r5n/hydra"],
+      "scope": "hydra",
+      "subject": "fix(hydra): classify requests the way the command router does",
+      "type": "fix"
+    },
+    {
+      "body": "The reference promised that a known field with the wrong type stops the\ncommand, but the loader never checked numberOfMachines. A profile with\n\"numberOfMachines\": \"two\" loaded, profile list printed \"0/two created\"\nand create failed later with a runner-count error that did not name the\nfield. The loader now applies the runner-count schema to the field, so\na command that reads the config stops on such a profile and names\nprofiles.<name>.numberOfMachines. The reference also says that job hook\nsettings are checked when a command installs or reports the hooks.",
+      "hash": "11fea0b",
+      "message": "check numberOfMachines when the config loads",
+      "packages": ["@r5n/hydra"],
+      "scope": "hydra",
+      "subject": "fix(hydra): check numberOfMachines when the config loads",
+      "type": "fix"
+    }
+  ],
+  "id": "0003-5e7b2c91",
+  "message": "Bug fixes",
+  "patch": ["@r5n/hydra"]
+}

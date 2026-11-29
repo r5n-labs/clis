@@ -1,5 +1,5 @@
 {
-  "$comment": "Add this to your .hydra/config.json: \"$schema\": \"https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/packages/hydra/schema.json\"",
+  "$comment": "Add this to config.json in your Hydra home (~/.hydra by default): \"$schema\": \"https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/packages/hydra/schema.json\"",
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
@@ -41,8 +41,8 @@
       "additionalProperties": false,
       "properties": {
         "directory": {
-          "default": ".hydra/runners",
-          "description": "Directory where runners will be created",
+          "description": "Directory where runners will be created; hydra init writes runners/ in the Hydra home. A relative path resolves against the home, or against the directory that holds it when the home is named .hydra",
+          "minLength": 1,
           "type": "string"
         },
         "jobHooks": {
@@ -100,7 +100,11 @@
           "type": "object"
         },
         "labels": { "description": "Comma-separated list of labels for the runners", "type": "string" },
-        "name": { "default": "runner", "description": "Base name for the runners", "type": "string" },
+        "name": {
+          "description": "Base name for the runners; hydra init uses runner unless --name is given",
+          "minLength": 1,
+          "type": "string"
+        },
         "numberOfMachines": {
           "default": 1,
           "description": "Number of runner machines to create",
@@ -108,15 +112,13 @@
           "type": "integer"
         },
         "os": {
-          "default": "osx",
-          "description": "Operating system for the runners",
+          "description": "Operating system for the runners; hydra init detects it from the host",
           "enum": ["osx", "linux", "windows"],
           "type": "string"
         },
         "overwrite": { "default": false, "description": "Whether to overwrite existing runners", "type": "boolean" },
         "provider": {
-          "default": "github",
-          "description": "Runner provider backing this profile",
+          "description": "Runner provider backing this profile; hydra init writes github",
           "enum": ["github", "gitlab"],
           "type": "string"
         },
@@ -132,9 +134,11 @@
         "url": {
           "description": "GitHub repository URL (https://github.com/<owner>/<repo>) or organization URL (https://github.com/<org>)",
           "format": "uri",
+          "minLength": 1,
           "type": "string"
         }
       },
+      "required": ["url", "name", "directory", "os", "provider"],
       "type": "object"
     },
     "runnerEntry": {

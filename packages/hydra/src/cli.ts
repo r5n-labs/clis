@@ -1,4 +1,4 @@
-import { AbstractCLI, ConfigManager } from "@r5n/cli-core";
+import { AbstractCLI, type ConfigManager, color, Exit, log } from "@r5n/cli-core";
 import { version } from "../package.json";
 import {
   CleanupCommand,
@@ -13,14 +13,17 @@ import {
   StopCommand,
   UpdateCommand,
 } from "./commands";
-import { CLI_BIN, DEFAULT_CONFIG, HYDRA_CONFIG_FILE } from "./constants";
+import { configFailure, loadConfig } from "./config/load";
+import { CLI_BIN } from "./constants";
+import { HOME_ARG, HOME_ENV, HOME_FLAG, resolveHome } from "./home";
+import { ignoredWorkingDirectoryHome, requestKind } from "./startup";
 import type { HydraConfig } from "./types";
 
 class HydraCLI extends AbstractCLI {
-  constructor() {
-    super(new ConfigManager<HydraConfig>(HYDRA_CONFIG_FILE, DEFAULT_CONFIG), {
+  constructor(config: ConfigManager<HydraConfig>, clearOnStart: boolean) {
+    super(config, {
       bin: CLI_BIN,
-      clearOnStart: true,
+      clearOnStart,
       description: "Manage GitHub Actions runners on this machine.",
       exitLabel: "Exit",
       goodbyeMessage: "Heads down.",
@@ -31,6 +34,7 @@ class HydraCLI extends AbstractCLI {
   }
 
   init() {
+    this.globalArgs.home = HOME_ARG;
     this.registerCommands([
       new InitCommand(),
       new CreateCommand(),
@@ -47,6 +51,30 @@ class HydraCLI extends AbstractCLI {
   }
 }
 
-const cli = new HydraCLI();
+function warnAboutIgnoredHome(home: string, other: string): void {
+  log.warn(color.yellow(`Ignoring ${other}: Hydra keeps its state in ${home}`));
+  log.info(color.dim(`To manage that fleet, pass ${HOME_FLAG} ${other} or set ${HOME_ENV}=${other}`));
+}
 
-void cli.run();
+function exitOnStartupError(error: unknown): never {
+  if (error instanceof Exit) {
+    log.warn(color.yellow(error.message));
+    if (error.hint) log.info(color.dim(error.hint));
+    process.exit(error.exitCode);
+  }
+  log.error(color.red(error instanceof Error ? error.message : String(error)));
+  process.exit(1);
+}
+
+async function main(): Promise<void> {
+  const resolution = resolveHome(process.argv.slice(2), process.env);
+  const kind = requestKind(resolution.argv);
+  const ignored = ignoredWorkingDirectoryHome(resolution, kind, process.cwd());
+  const config = loadConfig(resolution.home);
+  if (ignored) warnAboutIgnoredHome(resolution.home, ignored);
+  const failure = kind === "read" || kind === "write" ? configFailure(config) : undefined;
+  if (failure) throw failure;
+  await new HydraCLI(config, ignored === undefined).run(resolution.argv);
+}
+
+main().catch(exitOnStartupError);

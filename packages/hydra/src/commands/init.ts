@@ -1,13 +1,14 @@
-import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { args, Cancel, color, confirm, Exit, group, note, positionals, text, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../base-command";
-import { CLI_BIN, DEFAULT_PROFILE, RUNNERS_DIR, SHARED_DIR } from "../constants";
+import { CLI_BIN, DEFAULT_PROFILE } from "../constants";
+import { homeOf, type StatePaths, statePaths } from "../home";
 import { newProfileJobHooks, parseGitHubUrl } from "../providers";
 import type { Profile } from "../types";
 import { parseRunnerCount, validateRunnerCount } from "../utils";
 
 const DEFAULT_RUNNER_COUNT = 1;
+const PRIVATE_DIRECTORY_MODE = 0o700;
 
 const initPositionals = positionals({ url: { description: "GitHub repository or organization URL" } });
 
@@ -46,8 +47,11 @@ export class InitCommand extends BaseCommand {
       if (!overwrite) return;
     }
 
-    const profile = ctx.interactive ? await this.runInitForm() : this.buildProfileFromArgs(ctx);
-    await this.ensureDirectories();
+    const paths = statePaths(homeOf(ctx.config));
+    const profile = ctx.interactive
+      ? await this.runInitForm(paths.runners)
+      : this.buildProfileFromArgs(ctx, paths.runners);
+    await this.ensureDirectories(paths);
     const profiles = { ...(isNewInit ? {} : ctx.config.get("profiles")), [profileName]: profile };
 
     ctx.config.set("profiles", profiles);
@@ -75,16 +79,13 @@ export class InitCommand extends BaseCommand {
     return text({ initialValue: ctx.args.profile ?? DEFAULT_PROFILE, message: "Profile name" });
   }
 
-  private async ensureDirectories() {
-    if (!existsSync(SHARED_DIR)) {
-      await mkdir(SHARED_DIR, { recursive: true });
-    }
-    if (!existsSync(RUNNERS_DIR)) {
-      await mkdir(RUNNERS_DIR, { recursive: true });
-    }
+  private async ensureDirectories(paths: StatePaths) {
+    await mkdir(paths.home, { mode: PRIVATE_DIRECTORY_MODE, recursive: true });
+    await mkdir(paths.shared, { recursive: true });
+    await mkdir(paths.runners, { recursive: true });
   }
 
-  private async runInitForm(): Promise<Profile> {
+  private async runInitForm(directory: string): Promise<Profile> {
     const values = await group(
       {
         url: () =>
@@ -120,7 +121,7 @@ export class InitCommand extends BaseCommand {
     );
 
     return {
-      directory: RUNNERS_DIR,
+      directory,
       jobHooks: newProfileJobHooks(),
       labels: values.labels || undefined,
       name: values.name,
@@ -133,7 +134,7 @@ export class InitCommand extends BaseCommand {
     };
   }
 
-  private buildProfileFromArgs(ctx: InitCtx): Profile {
+  private buildProfileFromArgs(ctx: InitCtx, directory: string): Profile {
     if (!ctx.positionals.url) {
       throw new Exit("URL is required", "Usage: hydra init <url>");
     }
@@ -141,7 +142,7 @@ export class InitCommand extends BaseCommand {
     this.validateUrl(ctx.positionals.url);
 
     return {
-      directory: RUNNERS_DIR,
+      directory,
       jobHooks: newProfileJobHooks(),
       labels: ctx.args.labels,
       name: ctx.args.name ?? "runner",

@@ -25,6 +25,8 @@ const OLD_VERSION = "1.2.2";
 const TEST_TIMEOUT_MS = 5_000;
 const POLL_MS = 10;
 const SUCCESS = 0;
+const COUNT_ERROR = "Runner count must be a positive safe integer";
+const STORED_COUNT_ERROR = "profiles.default.numberOfMachines must be a positive safe integer";
 
 function script(path: string, source: string) {
   writeFileSync(path, source, { mode: EXECUTABLE_MODE });
@@ -114,7 +116,14 @@ function addRunner(f: ReturnType<typeof fixture>, id: string, profileName = "def
 async function run(f: ReturnType<typeof fixture>, args: readonly string[], env: Record<string, string> = {}) {
   const proc = Bun.spawn([process.execPath, CLI_PATH, ...args], {
     cwd: f.root,
-    env: { ...process.env, HYDRA_TEST_ROOT: f.root, PATH: `${f.bin}:${process.env.PATH}`, ...env },
+    env: {
+      ...process.env,
+      HOME: join(f.root, "user"),
+      HYDRA_HOME: join(f.root, ".hydra"),
+      HYDRA_TEST_ROOT: f.root,
+      PATH: `${f.bin}:${process.env.PATH}`,
+      ...env,
+    },
     stderr: "pipe",
     stdout: "pipe",
   });
@@ -142,22 +151,29 @@ describe("runner lifecycle", () => {
         join(directory, "externals"),
       );
 
-      expect(await new GitHubRunnerProvider(f.profile).currentVersion("runner-1")).toBe(OLD_VERSION);
+      expect(await new GitHubRunnerProvider(f.profile, join(f.root, ".hydra/shared")).currentVersion("runner-1")).toBe(
+        OLD_VERSION,
+      );
     },
   );
 
   test.each([
-    { argv: ["init", "https://github.com/owner/repo", "--profile", "new", "--runners=2.5"] },
-    { argv: ["init", "https://github.com/owner/repo", "--profile", "new", "--runners=9007199254740992"] },
-    { argv: ["create", "default", "2junk"] },
-    { argv: ["create", "default", "2.5"] },
-    { argv: ["create", "default", ""] },
-    { argv: ["create", "default", "9007199254740992"] },
-    { argv: ["create"], storedCount: 2.5 },
-    { argv: ["create"], storedCount: 9007199254740992 },
-  ])("rejects invalid runner counts before configuration or provider effects: %j", async ({ argv, storedCount }) => {
+    { argv: ["init", "https://github.com/owner/repo", "--profile", "new", "--runners=2.5"], error: COUNT_ERROR },
+    {
+      argv: ["init", "https://github.com/owner/repo", "--profile", "new", "--runners=9007199254740992"],
+      error: COUNT_ERROR,
+    },
+    { argv: ["create", "default", "2junk"], error: COUNT_ERROR },
+    { argv: ["create", "default", "2.5"], error: COUNT_ERROR },
+    { argv: ["create", "default", ""], error: COUNT_ERROR },
+    { argv: ["create", "default", "9007199254740992"], error: COUNT_ERROR },
+    { argv: ["create"], error: STORED_COUNT_ERROR, storedCount: 2.5 },
+    { argv: ["create"], error: STORED_COUNT_ERROR, storedCount: 9007199254740992 },
+    { argv: ["create"], error: STORED_COUNT_ERROR, storedCount: "two" },
+    { argv: ["profile", "list"], error: STORED_COUNT_ERROR, storedCount: "two" },
+  ])("rejects invalid runner counts before config or provider effects: %j", async ({ argv, error, storedCount }) => {
     const f = fixture();
-    if (storedCount !== undefined) f.profile.numberOfMachines = storedCount;
+    if (storedCount !== undefined) Object.assign(f.profile, { numberOfMachines: storedCount });
     const original = JSON.stringify(f.config);
     writeFileSync(f.configPath, original);
     script(join(f.bin, "gh"), '#!/bin/sh\ntouch "$HYDRA_TEST_ROOT/provider-called"\nexit 1\n');
@@ -165,7 +181,7 @@ describe("runner lifecycle", () => {
     const result = await run(f, argv);
 
     expect(result.exitCode).not.toBe(SUCCESS);
-    expect(result.output).toContain("Runner count must be a positive safe integer");
+    expect(result.output).toContain(error);
     expect(readFileSync(f.configPath, "utf8")).toBe(original);
     expect(existsSync(join(f.root, "provider-called"))).toBe(false);
     expect(existsSync(join(f.root, ".hydra/shared"))).toBe(false);
@@ -432,7 +448,7 @@ describe("runner lifecycle", () => {
       mkdirSync(directory, { recursive: true });
       writeFileSync(join(directory, "run.sh"), readFileSync(join(shared, "run.sh")));
     }
-    const provider = new GitHubRunnerProvider(f.profile);
+    const provider = new GitHubRunnerProvider(f.profile, join(f.root, ".hydra/shared"));
     await provider.start(ids);
     try {
       const deadline = Date.now() + TEST_TIMEOUT_MS;
@@ -472,7 +488,7 @@ cp "$HYDRA_TEST_ROOT/runner.tar.gz" "$1"
 `,
     );
     const modulePath = resolve(import.meta.dir, "../src/providers/GitHubRunnerProvider.ts");
-    const source = `import { GitHubRunnerProvider } from ${JSON.stringify(modulePath)}; await new GitHubRunnerProvider(${JSON.stringify(f.profile)}).download();`;
+    const source = `import { GitHubRunnerProvider } from ${JSON.stringify(modulePath)}; await new GitHubRunnerProvider(${JSON.stringify(f.profile)}, ${JSON.stringify(join(f.root, ".hydra/shared"))}).download();`;
     const workers = ["1", "2"].map((worker) =>
       Bun.spawn([process.execPath, "--eval", source], {
         cwd: f.root,

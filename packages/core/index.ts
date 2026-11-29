@@ -30,4 +30,4 @@ export {
 export { color } from "./src/util/color";
 export { deepMerge } from "./src/util/index";
 export { updateJson } from "./src/util/json-format";
-export { validateKnownArgs } from "./src/util/mri-utils";
+export { parseGlobalArgs, validateKnownArgs } from "./src/util/mri-utils";
