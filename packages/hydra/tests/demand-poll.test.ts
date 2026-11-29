@@ -15,8 +15,10 @@ type Runner = { busy: boolean; id: number; labels: { name: string }[]; name: str
 
 const fakes: FakeGitHub[] = [];
 const sources: DemandSource[] = [];
+let runsFail = false;
 
 afterEach(async () => {
+  runsFail = false;
   await Promise.all(sources.splice(0).map((source) => source.stop()));
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
 });
@@ -30,6 +32,7 @@ function api(
     const path = url.pathname;
     if (path === "/orgs/acme/actions/runner-groups") return Response.json({ runner_groups: groups });
     if (path === "/repos/acme/app/actions/runs") {
+      if (runsFail) return Response.json({ message: "Not Found" }, { status: 404 });
       const ids = url.searchParams.get("status") === "queued" ? [1] : [1, 2];
       return Response.json({ workflow_runs: ids.map((id) => ({ id })) });
     }
@@ -129,6 +132,21 @@ describe("polled demand", () => {
     slots = [slot("release-000001", "finishing"), slot("release-000002", "busy")];
     expect(demand.desired()).toBe(2);
     expect(missingSlots(demand, slots)).toBe(1);
+  });
+
+  test("wants no new slot while the queued jobs cannot be read", async () => {
+    const fake = api(new Map());
+    const slots = [slot("release-000001", "busy")];
+    const demand = poll(fake, () => slots);
+    await demand.start();
+    await until(() => demand.status().state === "polling", "the first poll");
+    expect(demand.desired()).toBe(2);
+
+    runsFail = true;
+    await until(() => demand.status().state === "retrying", "the failed poll");
+
+    expect(demand.desired()).toBe(1);
+    expect(missingSlots(demand, slots)).toBe(0);
   });
 
   test("counts a job only when the pool offers every label it asks for", () => {

@@ -39,6 +39,7 @@ export type DemandProblem =
   | "labels-changed"
   | "not-started"
   | "runner-exists"
+  | "runner-group-changed"
   | "runner-group-missing"
   | "scale-set-missing";
 

@@ -30,6 +30,7 @@ export type ScaleSetDemandOptions = DemandHooks & {
   ownerName: string;
   pool: string;
   retry?: Partial<SessionRetry>;
+  runnerGroupId: number;
   scaleSetId: number;
 };
 
@@ -45,7 +46,7 @@ export const SESSION_RETRY: SessionRetry = {
 };
 
 export function createScaleSetDemand(options: ScaleSetDemandOptions): DemandSource {
-  const { client, labels, ownerName, pool, scaleSetId } = options;
+  const { client, labels, ownerName, pool, runnerGroupId, scaleSetId } = options;
   const clock = options.clock ?? SYSTEM_DEMAND_CLOCK;
   const retry = { ...SESSION_RETRY, ...options.retry };
   const capacity = (): number => advertisedCapacity(options.capacity());
@@ -69,6 +70,14 @@ export function createScaleSetDemand(options: ScaleSetDemandOptions): DemandSour
         operation,
         "scale-set-missing",
         `scale set ${scaleSetId} no longer exists; hydra pool add creates the pool's scale set`,
+      );
+    }
+    if (scaleSet.runnerGroupId !== runnerGroupId) {
+      throw new DemandError(
+        pool,
+        operation,
+        "runner-group-changed",
+        `scale set ${scaleSet.name} moved to runner group ${scaleSet.runnerGroupId} from ${runnerGroupId}; remove the pool and add it again`,
       );
     }
     if (!sameLabels(scaleSet, labels)) {
@@ -141,6 +150,7 @@ export function createScaleSetDemand(options: ScaleSetDemandOptions): DemandSour
       const session = await connect(signal);
       if (!session) return;
       const outcome = await listen(session, signal);
+      assigned = 0;
       await session.close().catch(() => undefined);
       if (outcome !== "retry") return;
       await clock.sleep(retry.retryMs, signal);

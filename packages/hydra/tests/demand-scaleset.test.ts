@@ -59,6 +59,7 @@ function source(
     ownerName: OWNER,
     pool: POOL,
     retry: FAST_RETRY,
+    runnerGroupId: 1,
     scaleSetId,
     ...extra,
   });
@@ -173,6 +174,40 @@ describe("scale set demand", () => {
     expect(fake.runners.has(foreign.runner.id)).toBe(true);
   });
 
+  test("refuses to remove a same-named runner of this scale set that is running a job", async () => {
+    const { client, fake, scaleSetId } = await setup();
+    const leftover = await client.generateJitConfig(scaleSetId, { name: "linux-0f0e0d" });
+    const runner = fake.runners.get(leftover.runner.id);
+    if (!runner) throw new Error("the fake recorded no runner");
+    runner.busy = true;
+    const { demand } = source(client, scaleSetId);
+
+    await expect(demand.mint("linux-0f0e0d")).rejects.toMatchObject({ problem: "runner-exists" });
+    expect([...fake.runners.keys()]).toEqual([leftover.runner.id]);
+  });
+
+  test("wants no slot once its session is lost, until a new session brings fresh statistics", async () => {
+    let failing = false;
+    const { client, fake, scaleSetId } = await setup({
+      holdMs: 20,
+      route: (request, url) =>
+        failing && request.method === "GET" && url.pathname.startsWith("/queue/")
+          ? Response.json({ message: "gone" }, { status: 404 })
+          : undefined,
+    });
+    const { demand } = source(client, scaleSetId, { retry: { ...FAST_RETRY, retryMs: 60_000 } });
+    await demand.start();
+    const id = fake.enqueue(scaleSetId, [job("JobAssigned", 1)], { totalAssignedJobs: 3 });
+    await until(() => fake.acks.includes(id), "the acknowledgement");
+    expect(demand.desired()).toBe(3);
+
+    failing = true;
+    await until(() => demand.status().state === "retrying", "the lost session");
+
+    expect(demand.desired()).toBe(0);
+    expect(demand.status().demand).toBe(0);
+  });
+
   test("backs off while another session holds the scale set, alerts once, and connects when it ends", async () => {
     const { client, fake, scaleSetId } = await setup();
     const old = await client.openSession(scaleSetId, "acme-old");
@@ -221,13 +256,16 @@ describe("scale set demand", () => {
     expect(demand.status().state).toBe("stopped");
   });
 
-  test("refuses to start on a scale set that is gone or carries other labels, and never creates one", async () => {
+  test("refuses to start on a scale set that is gone, carries other labels or sits in another runner group, and never creates one", async () => {
     const { client, fake, scaleSetId } = await setup();
     const gone = source(client, scaleSetId + 1).demand;
     await expect(gone.start()).rejects.toMatchObject({ problem: "scale-set-missing" });
 
     const relabelled = source(client, scaleSetId, { labels: ["self-hosted", "acme-linux"] }).demand;
     await expect(relabelled.start()).rejects.toMatchObject({ problem: "labels-changed" });
+
+    const moved = source(client, scaleSetId, { runnerGroupId: 2 }).demand;
+    await expect(moved.start()).rejects.toMatchObject({ problem: "runner-group-changed" });
     expect(fake.scaleSets.size).toBe(1);
     expect(fake.sessions.size).toBe(0);
   });

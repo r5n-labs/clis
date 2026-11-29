@@ -75,6 +75,7 @@ export function createPollDemand(options: PollDemandOptions): DemandSource {
         await options.onDemand?.(signal);
       } catch (error) {
         if (signal.aborted) return;
+        queued = 0;
         enter("retrying", error instanceof Error ? error.message : String(error));
       }
       await clock.sleep(intervalMs, signal);
