@@ -178,6 +178,10 @@ test("init gives up when no configuration arrives in time and ready then reports
   expect(output).toContain("no runner configuration arrived within 1 s");
   expect(existsSync(guest.runnerLog)).toBe(false);
   expect((await run(guest, "ready")).output).toContain("the guest init is not running");
+  const accepted = await run(guest, "accept", `${JIT}\n`);
+  expect(accepted.exitCode).toBe(FAILURE);
+  expect(accepted.output).toContain("not waiting for a runner configuration");
+  expect(existsSync(join(guest.dirs.run, "jit"))).toBe(false);
 });
 
 test("init in the Docker image reports ready only once dockerd answers", async () => {

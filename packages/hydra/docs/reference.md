@@ -388,7 +388,7 @@ The image has no `sudo` and no service manager. The runner lives in `/opt/action
 | File | Runs as | What it does |
 | --- | --- | --- |
 | `init` | root, as the guest's first process | in the Docker variant starts `dockerd` and waits until it answers; reports ready; waits up to 15 minutes for the runner configuration; deletes it; starts `Runner.Listener run` as uid 1001 through `setpriv` with no inheritable capabilities and no new privileges, the configuration in `ACTIONS_RUNNER_INPUT_JITCONFIG`; passes `SIGTERM` on and exits with the runner's exit code |
-| `accept` | root, through the driver's exec with standard input | reads exactly one line of base64 from standard input and stores it as a `0600` file in `/run/hydra`, which the driver mounts as a RAM disk; refuses a second configuration, empty input, more than one line and anything that is not base64; prints nothing on success |
+| `accept` | root, through the driver's exec with standard input | reads exactly one line of base64 from standard input and stores it as a `0600` file in `/run/hydra`, which the driver mounts as a RAM disk; refuses it unless `init` is running and waiting, and refuses a second configuration, empty input, more than one line and anything that is not base64; prints nothing on success |
 | `ready` | root, through the driver's exec | succeeds while `init` is running and waiting for a configuration |
 | `canary.sh` | uid 1001, as the runner's job-started hook | fails the job when the configuration file still exists, when the guest has already started a job, when the workspace is not empty or when the home differs from the image's |
 

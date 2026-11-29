@@ -8,7 +8,7 @@ fail() {
 }
 
 umask 077
-[ -f "$HYDRA_RUN_DIR/ready" ] || fail "the guest is not waiting for a runner configuration"
+"${0%/*}/ready" >/dev/null 2>&1 || fail "the guest is not waiting for a runner configuration"
 [ ! -e "$HYDRA_RUN_DIR/jit" ] || fail "the guest already holds a runner configuration"
 
 line=
