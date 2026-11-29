@@ -54,10 +54,11 @@ Tests live in `packages/<name>/tests/` for core, sisyphus, hydra and argus, colo
 
 | Where | Value |
 |-------|-------|
-| `package.json` `packageManager` | `bun@1.4.3` |
-| `.github/workflows/ci.yml` `BUN_VERSION` | `1.4.3` |
+| `package.json` `packageManager` | `bun@^1.4.5` |
+| `.github/workflows/ci.yml` `BUN_VERSION` | `1.4.5` (exact: `tools/github/setup` installs one `bun-v<version>` tag and takes no range) |
+| `tools/builder/index.ts` Bun floor | `>=1.4.5` |
 | `@types/bun` | `1.4.2` |
-| Release workflow | the self-hosted runner's own bun; `npm@11` bootstrapped into `$RUNNER_TEMP` |
+| Release workflow | the self-hosted runner's own bun, which must satisfy `^1.4.5`; `npm@11` bootstrapped into `$RUNNER_TEMP` |
 | Root devDependencies | exact pins (Biome, @clack/prompts, lefthook, TypeScript 7) |
 
 Sisyphus and tools parse both the npm 11 and npm 12 output shapes of `npm pack --json` (array vs object keyed by name) and `npm view <name@version> --json` (object vs one-element array). Keep that in mind when touching `services/release/npm-*.ts` or `tools/scripts/package-artifact.ts`.
