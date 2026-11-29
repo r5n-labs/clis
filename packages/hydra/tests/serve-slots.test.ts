@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { join } from "node:path";
+import { lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { PoolConfig } from "../src/config/pools";
 import { stdinSecret } from "../src/drivers/secret";
 import type { SlotDriver, SlotSpec } from "../src/drivers/types";
@@ -217,5 +218,35 @@ describe("serve slots", () => {
     expect(ledger.get(name)?.teardown).toBe("not-online");
     expect(mints).toEqual([]);
     expect(host.released).toContain(name);
+  });
+
+  test("a finished slot's runner log is copied without control characters, never through a link", async () => {
+    const root = home();
+    const logsDir = join(root, "slot-logs");
+    const driver = fakeDriver();
+    const before = openLedger(root);
+    const names = ["hydra-acme-linux-0aaaaa", "hydra-acme-linux-0bbbbb"];
+    for (const [index, name] of names.entries()) {
+      before.request({ driver: "apple-container", name, pool: POOL });
+      before.record(name, { kind: "lease-granted", lease: new Date().toISOString() });
+      before.record(name, { kind: "prepare" });
+      before.record(name, { kind: "ready" });
+      before.record(name, { kind: "minted", runnerId: index + 1, runnerName: name });
+      before.record(name, { code: 0, kind: "exited" });
+      await driver.create(spec(POOL, name));
+      driver.guests.get(name)?.logs.push("line one\u0007\nline two\n");
+    }
+    const outside = join(dirname(logsDir), "outside.txt");
+    writeFileSync(outside, "untouched");
+    mkdirSync(logsDir, { mode: 0o700 });
+    symlinkSync(outside, join(logsDir, `${names[1]}.log`));
+    const ledger = openLedger(root);
+    await supervise({ driver, host: fakeHost().link, ledger, logsDir, source: fakeSource({ count: 0 }).source });
+
+    await until(() => names.every((name) => ledger.get(name)?.phase === "verified"), "both slots to be destroyed");
+    const copied = join(logsDir, `${names[0]}.log`);
+    expect(readFileSync(copied, "utf8")).toBe("line one\nline two\n");
+    expect(lstatSync(copied).mode & 0o777).toBe(0o600);
+    expect(readFileSync(outside, "utf8")).toBe("untouched");
   });
 });

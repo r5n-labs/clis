@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fchmodSync, mkdirSync, openSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import type { Alert } from "../alerts/types";
 import type { PoolConfig } from "../config/pools";
@@ -344,7 +344,12 @@ function endOf(record: SlotRecord): SlotEnd {
 
 function writeLog(directory: string, slot: string, text: string): void {
   mkdirSync(directory, { mode: PRIVATE_DIR, recursive: true });
-  const path = join(directory, `${slot}.log`);
-  writeFileSync(path, text.replace(/[^\P{Cc}\n\t]/gu, ""), { mode: PRIVATE_FILE });
-  chmodSync(path, PRIVATE_FILE);
+  const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW;
+  const descriptor = openSync(join(directory, `${slot}.log`), flags, PRIVATE_FILE);
+  try {
+    fchmodSync(descriptor, PRIVATE_FILE);
+    writeSync(descriptor, text.replace(/[^\P{Cc}\n\t]/gu, ""));
+  } finally {
+    closeSync(descriptor);
+  }
 }
