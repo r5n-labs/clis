@@ -351,7 +351,7 @@ Names keep letters, digits, `.`, `_` and `-`; a repository name that is not `<ow
 
 ### Delivery
 
-Hydra keeps alerts in `alerts/` of the [Hydra home](#hydra-home) until a sink takes them, so they survive a restart. A failed delivery is retried after 30 seconds, then after twice as long each time, up to 30 minutes apart. Alerts are never dropped: once 100 wait for one sink, they are folded into one digest. An alert that has waited over an hour is reported through the other sink and by `hydra doctor`.
+Hydra keeps alerts in `alerts/` of the [Hydra home](#hydra-home) until a sink takes them, so they survive a restart. A failed delivery is retried after 30 seconds, then after twice as long each time, up to 30 minutes apart. While a failed alert waits for its retry, the other alerts for that sink wait too. Alerts are never dropped: once 100 wait for one sink, they are folded into one digest, which keeps the wait of the alerts in it. An alert that has waited over an hour is reported through the other sink and by `hydra doctor`. Alerts left for a sink removed from `config.json` stay in the queue, unreported, until that sink is set again.
 
 ## GitHub credentials
 

@@ -8,7 +8,7 @@ import {
   secretFileProblem,
   undeliveredAlerts,
 } from "../../alerts";
-import { type AlertsConfig, configuredSinks, isWebhook } from "../../config/alerts";
+import { type AlertsConfig, configuredSinks, isWebhook, type SinkName } from "../../config/alerts";
 
 export const NO_SINK_HINT =
   "Run hydra alerts set discord --webhook-file <path>, or hydra alerts set command --argv <json>";
@@ -23,22 +23,27 @@ export function alertLines(alerts: AlertsConfig | undefined, pools: boolean, hom
     if (problem) lines.push(color.yellow(`    The file ${problem}`));
   }
   if (alerts?.command) lines.push(`  command: ${describeCommand(alerts.command)}`);
-  return [...lines, ...queueLines(home, now)];
+  return [...lines, ...queueLines(home, now, configuredSinks(alerts))];
 }
 
-function queueLines(home: string, now: number): string[] {
+function queueLines(home: string, now: number, sinks: readonly SinkName[]): string[] {
   let state: QueueState;
   try {
     state = fileAlertStore(home).load();
   } catch (error) {
     return [color.yellow(`  ${(error as Error).message}`)];
   }
-  const stopped = Object.entries(state.stopped).map(([sink, stop]) =>
-    color.yellow(
-      `  ${sink} stopped at ${isoTime(stop.at)} after HTTP ${stop.status}: ${stop.detail}; change its settings or its file to resume`,
-    ),
-  );
-  const waiting = undeliveredAlerts(state, now).map(({ count, error, oldest, sink }) =>
+  const stopped = sinks.flatMap((sink) => {
+    const stop = state.stopped[sink];
+    return stop
+      ? [
+          color.yellow(
+            `  ${sink} stopped at ${isoTime(stop.at)} after HTTP ${stop.status}: ${stop.detail}; change its settings or its file to resume`,
+          ),
+        ]
+      : [];
+  });
+  const waiting = undeliveredAlerts(state, now, sinks).map(({ count, error, oldest, sink }) =>
     color.yellow(
       `  ${count} ${count === 1 ? "alert" : "alerts"} for ${sink} undelivered since ${isoTime(oldest)}${error ? `: ${error}` : ""}`,
     ),

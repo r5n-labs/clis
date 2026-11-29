@@ -163,17 +163,73 @@ describe("the alert queue", () => {
     await queue.deliver();
 
     expect(command.texts).toHaveLength(2);
-    expect(undeliveredAlerts(queue.snapshot(), time.now())).toEqual([]);
+    expect(undeliveredAlerts(queue.snapshot(), time.now(), ["command", "discord"])).toEqual([]);
 
     time.advance(60 * MINUTE);
     await queue.deliver();
 
-    expect(undeliveredAlerts(queue.snapshot(), time.now())).toEqual([
+    expect(undeliveredAlerts(queue.snapshot(), time.now(), ["command", "discord"])).toEqual([
       { count: 1, error: "notify exited with 1", oldest: START, sink: "command" },
     ]);
     await queue.deliver();
     expect(discord.texts.at(-1)).toContain("alert-undelivered");
     expect(discord.texts.at(-1)).toContain("1 alert for the command sink, the oldest from 2026-01-01T12:00:00Z");
+  });
+
+  test("holds every alert of a failing sink until its backoff ends, not just the one that failed", async () => {
+    let down = true;
+    const command = fakeSink("command", () => (down ? { detail: "down", outcome: "failed" } : DELIVERED));
+    const { queue, time } = queueOf([command]);
+
+    for (const pool of ["a", "b", "c"]) queue.raise(quarantine(pool));
+    for (let round = 0; round < 5; round++) {
+      await queue.deliver();
+      time.advance(5_000);
+    }
+
+    expect(command.texts).toHaveLength(1);
+
+    down = false;
+    time.advance(10_000);
+    await queue.deliver();
+
+    expect(command.texts).toHaveLength(4);
+    expect(queue.snapshot().messages).toEqual([]);
+  });
+
+  test("sends each alert once when deliveries overlap", async () => {
+    const discord = fakeSink("discord");
+    const slow: AlertSink = {
+      ...discord,
+      async send(text) {
+        await Bun.sleep(5);
+        return discord.send(text);
+      },
+    };
+    const { queue } = queueOf([slow]);
+
+    queue.raise(quarantine());
+    await Promise.all([queue.deliver(), queue.deliver()]);
+
+    expect(discord.texts).toHaveLength(1);
+  });
+
+  test("raises nothing about alerts left for a sink that is no longer configured", async () => {
+    const store = memoryAlertStore();
+    const time = clock();
+    const failing = fakeSink("command", () => ({ detail: "down", outcome: "failed" }));
+    const first = queueOf([failing, fakeSink("discord")], time, store);
+    first.queue.raise(quarantine());
+    await first.queue.deliver();
+
+    const discord = fakeSink("discord");
+    const second = queueOf([discord], time, store);
+    time.advance(2 * 60 * MINUTE);
+    await second.queue.deliver();
+    await second.queue.deliver();
+
+    expect(discord.texts).toEqual([]);
+    expect(undeliveredAlerts(second.queue.snapshot(), time.now(), ["discord"])).toEqual([]);
   });
 
   test("keeps each sink's backlog bounded by folding it into a digest", async () => {

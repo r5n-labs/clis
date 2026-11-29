@@ -33,9 +33,10 @@ export function retryDelay(attempts: number): number {
   return Math.min(BASE_RETRY_MS * 2 ** Math.max(0, attempts - 1), MAX_RETRY_MS);
 }
 
-export function undeliveredAlerts(state: QueueState, now: number): Undelivered[] {
+export function undeliveredAlerts(state: QueueState, now: number, sinks: readonly SinkName[]): Undelivered[] {
   const waiting = new Map<SinkName, Undelivered>();
   for (const message of state.messages) {
+    if (!sinks.includes(message.sink)) continue;
     const entry = waiting.get(message.sink);
     if (!entry) {
       waiting.set(message.sink, { count: 1, error: message.error, oldest: message.createdAt, sink: message.sink });
@@ -62,13 +63,15 @@ export function createAlertQueue(options: AlertQueueOptions): AlertQueue {
     const now = clock.now();
     const from = Math.min(...folded.map((message) => message.createdAt));
     const items: DigestItem[] = mergeItems(folded.flatMap((message) => message.items));
+    const error = folded.findLast((message) => message.error !== undefined)?.error;
     const digest: QueuedMessage = {
-      attempts: 0,
+      attempts: Math.max(...folded.map((message) => message.attempts)),
       createdAt: from,
+      ...(error === undefined ? {} : { error }),
       id: randomUUID(),
       items,
       kind: "digest",
-      nextAttemptAt: now,
+      nextAttemptAt: Math.max(now, ...folded.map((message) => message.nextAttemptAt)),
       sink,
       text: renderDigest(items, { at: now, fleet: options.fleet, from }),
     };
@@ -161,7 +164,9 @@ export function createAlertQueue(options: AlertQueueOptions): AlertQueue {
     }
 
     const now = clock.now();
-    const due = forSink(sink.name).filter((message) => !message.held && message.nextAttemptAt <= now);
+    const queued = forSink(sink.name);
+    if (queued.some((message) => message.attempts > 0 && message.nextAttemptAt > now)) return;
+    const due = queued.filter((message) => !message.held && message.nextAttemptAt <= now);
     for (const message of due) {
       if (windowFull(state.windows[sink.name])) {
         message.held = true;
@@ -177,7 +182,8 @@ export function createAlertQueue(options: AlertQueueOptions): AlertQueue {
 
   function raiseUndelivered(): void {
     const now = clock.now();
-    for (const waiting of undeliveredAlerts(state, now)) {
+    const names = options.sinks.map((sink) => sink.name);
+    for (const waiting of undeliveredAlerts(state, now, names)) {
       const alerts = waiting.count === 1 ? "1 alert" : `${waiting.count} alerts`;
       raiseInternal(
         {
@@ -189,13 +195,22 @@ export function createAlertQueue(options: AlertQueueOptions): AlertQueue {
     }
   }
 
+  async function deliverAll(flush: boolean): Promise<void> {
+    for (const admitted of dueRepeats(state.reasons, clock.now())) enqueue(admitted);
+    save();
+    for (const sink of options.sinks) await deliverTo(sink, flush);
+    raiseUndelivered();
+    save();
+  }
+
+  let delivering: Promise<void> | undefined;
+
   return {
-    async deliver({ flush = false } = {}) {
-      for (const admitted of dueRepeats(state.reasons, clock.now())) enqueue(admitted);
-      save();
-      for (const sink of options.sinks) await deliverTo(sink, flush);
-      raiseUndelivered();
-      save();
+    deliver({ flush = false } = {}) {
+      delivering ??= deliverAll(flush).finally(() => {
+        delivering = undefined;
+      });
+      return delivering;
     },
     raise(alert) {
       raiseInternal(alert);
