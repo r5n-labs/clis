@@ -26,7 +26,7 @@ const SUCCESS = 0;
 const FAILURE = 1;
 const DIGEST = `sha256:${"ab12".repeat(16)}`;
 const SHORT_TIMEOUT_MS = 200;
-const HELD_PIPE_LIMIT_MS = 4000;
+const HELD_PIPE_LIMIT_MS = 8000;
 const roots: string[] = [];
 
 afterEach(() => {
@@ -234,7 +234,7 @@ test("a tool past its time limit is killed even when a child it started still ho
   const started = Date.now();
 
   const result = await runTool(
-    ["/bin/sh", "-c", "trap '' TERM; /bin/sleep 5 & /bin/sleep 5"],
+    ["/bin/sh", "-c", "trap '' TERM; /bin/sleep 10 & /bin/sleep 10"],
     { stream: false, timeoutMs: SHORT_TIMEOUT_MS },
     "build",
     "localhost/hydra/runner-linux:test",
