@@ -87,6 +87,29 @@ Passing any of `-l`/`-w`/`-s` cleans only those targets; with none, the targets 
 - `hydra profile default <name>` — set the default profile
 - `hydra profile remove <name> [--yes]` — remove a profile; if it has runners, stops and deregisters them first. Pass `--yes` to skip confirmation in scripts.
 
+### legacy
+
+`hydra legacy` retires a fleet of persistent runners created by Hydra 0.x, one step at a time, without cutting off a job. Select the fleet's home with `--home` or `HYDRA_HOME` (see [upgrading](#upgrading-from-012-or-earlier)). Each step acts only on runners it can prove belong to that home and checks that the step before it has finished:
+
+1. `hydra legacy inventory` lists every runner the home records and every directory in a profile's `directory`, with its process state, GitHub's state (`online` or `offline`, `idle` or `busy`, its id and whether it is drained) and its binaries: `shared <version>` for Hydra's shared layout, `self-updated <version>` for a runner that replaced its own `bin` and `externals`, and `updates itself` when its `.runner` file does not disable updates. It changes nothing.
+2. `hydra legacy drain` moves the runners into a runner group that no repository may use, so GitHub assigns them no new jobs. A job a runner is running keeps running.
+3. `hydra legacy stop` stops drained runners, each only when GitHub reports it idle and no `Runner.Worker` runs from its directory.
+4. `hydra legacy deregister` deletes the GitHub registrations of stopped runners by id.
+5. `hydra legacy wipe` deletes the directories and records of runners that are stopped and that GitHub no longer lists.
+
+Hydra treats a runner as this home's only when `config.json` records it under a profile that uses GitHub, its directory is a real directory directly inside that profile's `directory`, its `.runner` file records a runner id and the recorded name and names the profile's organisation or repository, and, while GitHub lists that id, it lists it under the same name. Every other runner, including a directory `config.json` does not record, is listed with the reason and left alone. A runner process counts as Hydra's only when the process recorded in its `.pid` file leads the process group of every `Runner.Listener` and `Runner.Worker` that runs from its directory; Hydra signals that process group and nothing else. A `.pid` file that names a live process while no runner runs from the directory, as after a restart that reused the pid, is reported as stale: `stop`, `deregister` and `wipe` leave that runner alone until you have checked the process and deleted the `.pid` file.
+
+- `--group <name>` (inventory, drain and stop) the runner group drained runners move into (default: `hydra-drain`). `drain` creates it when it does not exist, with `selected` visibility and no repositories. Hydra refuses a group that is the default group, does not have `selected` visibility, allows public repositories or gives any repository access.
+- `-n, --dry-run` (drain, stop, deregister and wipe) list what the step would do, change nothing
+- `-y, --yes` (drain, stop, deregister and wipe) go ahead without a confirmation prompt; without either flag, a step asks on a terminal and refuses otherwise
+- `-w, --wait` (stop) keep checking busy runners and stop each once its job has finished
+- `--timeout <minutes>` (stop) how long `--wait` waits (default: 60)
+- `--interval <seconds>` (stop) how often `--wait` checks (default: 15)
+
+`stop` reads the drain group's runners once per check, then reads each idle runner again by id and lists the host's processes right before it sends `SIGTERM` to that runner's process group. It waits up to 30 seconds for the processes to exit and never sends `SIGKILL`. It exits with code 1 while any runner it found running is still running. `deregister` reads each registration again by id and deletes it only if GitHub still reports it offline and idle under the same name. `wipe` reads each runner by id first and goes ahead only on a 404. It deletes only the entries a 0.x runner creates (`bin`, `externals` and their versioned copies, the runner's shell scripts, `_diag`, `_work`, `_update`, `hydra-hooks`, `.pid`, `.env`, `.path`, `.runner`, the credential files and `.DS_Store`) and then the empty directory, deleting `.runner` only after everything else, so a wipe that fails part way can run again. Any other entry in any runner directory stops the wipe before it deletes anything; the shared runner versions are left for [`hydra cleanup`](#cleanup). A record whose directory is missing is dropped once its runner is stopped and GitHub lists no runner under its recorded id or, without one, its name.
+
+Runner groups belong to organisations, so runners of a repository profile cannot be drained: `legacy` lists them and leaves them running. Stop them with `hydra stop` once they are idle; `deregister` and `wipe` then work as for any other runner. Listing, moving and creating runner groups needs the same access as listing runners; see [GitHub credentials](#github-credentials).
+
 ## Hydra home
 
 Hydra keeps everything in one directory, the home, whichever directory it runs from:
@@ -117,7 +140,7 @@ Hydra 0.12 and earlier kept the home in `.hydra` of the working directory, so ea
 export HYDRA_HOME=/path/to/fleet/.hydra
 ```
 
-Those versions wrote relative paths such as `.hydra/runners`. In a home named `.hydra`, Hydra resolves a relative `directory` against the directory that holds the home, which is the working directory the earlier version ran in, so the fleet works from any directory. In a home with any other name, a relative `directory` resolves against the home itself. The next command that saves the configuration writes these paths as absolute ones. Leave the home where it is: registered runners and their `externals` links record absolute paths. With more than one fleet, run `hydra doctor` to list them and select each with `--home`.
+Those versions wrote relative paths such as `.hydra/runners`. In a home named `.hydra`, Hydra resolves a relative `directory` against the directory that holds the home, which is the working directory the earlier version ran in, so the fleet works from any directory. In a home with any other name, a relative `directory` resolves against the home itself. The next command that saves the configuration writes these paths as absolute ones. Leave the home where it is: registered runners and their `externals` links record absolute paths. With more than one fleet, run `hydra doctor` to list them and select each with `--home`. To retire a fleet instead, use [`hydra legacy`](#legacy).
 
 ## Configuration
 
@@ -165,7 +188,7 @@ The `url` is either a repository URL (`https://github.com/owner/repo`) or an org
 
 ## GitHub credentials
 
-Hydra calls the GitHub REST API to read the latest runner release, to mint the short-lived registration and removal tokens that `config.sh` needs, and to list and delete runner registrations for `status --github` and `reconcile`. The optional `credentials` section of `config.json` chooses how it authenticates:
+Hydra calls the GitHub REST API to read the latest runner release, to mint the short-lived registration and removal tokens that `config.sh` needs, to list and delete runner registrations for `status --github`, `reconcile` and `legacy`, and to list, create and fill the runner group `legacy drain` uses. The optional `credentials` section of `config.json` chooses how it authenticates:
 
 | Mode | Token | Access needed for repository runners | Access needed for organisation runners |
 | --- | --- | --- | --- |

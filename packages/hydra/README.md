@@ -39,6 +39,7 @@ hydra status
 | Update runner binaries and job hooks | `hydra update` |
 | Deregister and remove runners | `hydra remove [profile] [ids...]` |
 | Manage fleet profiles | `hydra profile` |
+| Retire a 0.x fleet without cutting off a job | `hydra legacy inventory \| drain \| stop \| deregister \| wipe` |
 
 Runners are background processes; start them again after a reboot. Cleanup preserves job workspaces by default, and automatic runner updates are disabled in favour of `hydra update`. Every job first waits for DNS to resolve the GitHub hosts, so a brief resolver outage delays the job instead of failing its checkout. New profiles also remove each job's workspace when it finishes; runners still share one user, so keep them to private repositories you trust.
 

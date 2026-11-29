@@ -64,8 +64,9 @@ export async function deleteStaleRunner(
   github: GitHubConnection,
   target: GitHubTarget,
   runner: GitHubRunner,
+  fallbackHint = DELETE_HINT,
 ): Promise<StaleOutcome> {
-  return guarded(github, target, DELETE_HINT, async () => {
+  return guarded(github, target, fallbackHint, async () => {
     const current = await getRunner(github.client, target, runner.id);
     if (!current) return "gone";
     if (current.name !== runner.name) return "renamed";
@@ -145,7 +146,7 @@ function otherHomeRecords(config: ConfigManager<HydraConfig>): OtherHomeRecords 
   return { names, unreadable };
 }
 
-function profileTarget(profileName: string, url: string): GitHubTarget {
+export function profileTarget(profileName: string, url: string): GitHubTarget {
   try {
     return parseGitHubUrl(url);
   } catch (error) {
@@ -156,11 +157,11 @@ function profileTarget(profileName: string, url: string): GitHubTarget {
   }
 }
 
-function scopeKey(target: GitHubTarget): string {
+export function scopeKey(target: GitHubTarget): string {
   return (target.kind === "repo" ? `repo:${target.owner}/${target.repo}` : `org:${target.org}`).toLowerCase();
 }
 
-async function guarded<T>(
+export async function guarded<T>(
   github: GitHubConnection,
   target: GitHubTarget,
   fallbackHint: string,
