@@ -117,7 +117,7 @@ export function fileAlertStore(home: string): AlertStore {
       mkdirSync(join(home, ALERTS_SUBDIR), { mode: PRIVATE_DIR, recursive: true });
       const staged = `${path}.${process.pid}.tmp`;
       try {
-        writeFileSync(staged, `${JSON.stringify(state)}\n`, { flag: "w", mode: PRIVATE_FILE });
+        writeFileSync(staged, `${JSON.stringify(state)}\n`, { flag: "wx", mode: PRIVATE_FILE });
         renameSync(staged, path);
       } finally {
         rmSync(staged, { force: true });
