@@ -1,7 +1,7 @@
 import { type HostClient, HostClientError } from "../host/client";
 import type { Lease, LeaseRequest } from "../host/leases";
 import type { OfferRequest, PoolOffer } from "../host/offers";
-import type { ReleaseReply, ReportReply } from "../host/protocol";
+import type { HostStatus, ReleaseReply, ReportReply } from "../host/protocol";
 
 export type HostLinkOptions = {
   connect(): Promise<HostClient>;
@@ -15,6 +15,7 @@ export type HostLink = {
   lease(request: LeaseRequest): Promise<Lease>;
   offer(pools: readonly OfferRequest[]): Promise<PoolOffer[]>;
   release(slot: string): Promise<ReleaseReply>;
+  status(): Promise<HostStatus>;
 };
 
 const LOST: ReadonlySet<string> = new Set(["closed", "timeout", "unreachable"]);
@@ -70,5 +71,6 @@ export function createHostLink(options: HostLinkOptions): HostLink {
     lease: (request) => call((host) => host.lease(request)),
     offer: (pools) => call((host) => host.offer(pools)),
     release: (slot) => call((host) => host.release(slot)),
+    status: () => call((host) => host.status()),
   };
 }

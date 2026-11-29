@@ -45,7 +45,9 @@ export class ImageBuildError extends Error {
   }
 }
 
-const IMAGE_NAME = "localhost/hydra/runner-linux";
+export const LINUX_IMAGE_NAME = "localhost/hydra/runner-linux";
+
+const DOCKER_SUFFIX = "-docker";
 const IMAGES_SUBDIR = "images";
 const PRIVATE_DIR = 0o700;
 const PRIVATE_FILE = 0o600;
@@ -58,8 +60,8 @@ const BUILDER_DRIVER: Record<ImageBuilder, DriverId> = { container: "apple-conta
 const containerInspect = array(object({ configuration: object({ descriptor: object({ digest: string() }) }) }));
 
 export function linuxImageTag(options: LinuxImageOptions): string {
-  const variant = options.docker ? "-docker" : "";
-  return `${IMAGE_NAME}${variant}:${LINUX_IMAGE_PINS.runner.version}-${options.arch}`;
+  const variant = options.docker ? DOCKER_SUFFIX : "";
+  return `${LINUX_IMAGE_NAME}${variant}:${LINUX_IMAGE_PINS.runner.version}-${options.arch}`;
 }
 
 export function buildArgv(builder: ImageBuilder, options: LinuxImageOptions, context: string): readonly string[] {
@@ -84,6 +86,18 @@ function inspectArgv(builder: ImageBuilder, tag: string): readonly string[] {
       ? ["container", "image", "inspect", tag]
       : ["podman", "image", "inspect", "--format", "{{.Digest}}", tag];
   return guardArgv(BUILDER_DRIVER[builder], argv);
+}
+
+export function deleteImageArgv(builder: ImageBuilder, reference: string): readonly string[] {
+  const argv =
+    builder === "container" ? ["container", "image", "delete", reference] : ["podman", "image", "rm", reference];
+  return guardArgv(BUILDER_DRIVER[builder], argv);
+}
+
+export function isLinuxImageRecord(record: ImageRecord): boolean {
+  const repository = record.reference.slice(0, record.reference.indexOf("@"));
+  const ours = repository === LINUX_IMAGE_NAME || repository === `${LINUX_IMAGE_NAME}${DOCKER_SUFFIX}`;
+  return ours && record.tag.startsWith(`${repository}:`) && record.reference === `${repository}@${record.digest}`;
 }
 
 function writeBuildContext(options: LinuxImageOptions, context: string): void {

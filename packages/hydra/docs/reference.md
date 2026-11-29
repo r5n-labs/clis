@@ -126,6 +126,7 @@ For each pool it resolves the driver, as `auto` or as named, and finds what the 
 - Every minute it reads each driver's health; a driver with an error takes no new guests until it recovers (`driver-unavailable`), and running guests keep their jobs.
 - Before its pools take a job, and every 5 minutes after, it runs [`hydra guard check`](#guard)'s comparison, reading the record again each time. A pool with a finding is drained: it takes no new jobs, a `scaleset` pool advertises no capacity, slots still waiting for a lease are withdrawn and online runners without a job are retired, while busy slots finish their jobs. Each new finding raises `guard-drift`, or `foreign-runner` for a runner Hydra did not mint, once; the pool takes jobs again, without an alert, once a check finds it as recorded, after the setting is put back or `hydra guard record` has accepted it. A guard record that cannot be read drains every pool. Until a check has read GitHub, every pool takes no new jobs. A check that cannot read GitHub is tried again after a minute and changes nothing once an earlier check succeeded; three in a row raise `guard-failed`.
 - The host daemon decides what starts. While it does not answer, slots wait for their lease, scale-set pools advertise no capacity and running guests continue. Each time the fleet connects it reports the slots it holds leases for, so a restarted daemon counts them again, and returns leases whose slots have ended.
+- Every minute it asks the host daemon for the [free disk space](#disk-space) state. It [prunes](#prune) when it starts, once a day, at once when the state gets worse than `normal` and hourly while it stays there, and raises `disk-pressure` each time the state gets worse. It writes the images it starts guests from to `serving.json` in the home, so a prune never removes them, and removes the file when it stops.
 
 Every 5 minutes, starting at launch, `serve` reconciles the fleet with GitHub and the host, and acts only on positive evidence:
 
@@ -185,6 +186,19 @@ GitLab and Windows profiles are listed with the reason and skipped. The runner n
 `hydra image list` prints each recorded golden with its state (`candidate`, `promoted` or `previous`), guest, variant, base and the SHA-256 of its disk.
 
 `hydra image promote <golden>` makes a candidate the golden that new guests of its pools start from, after it hashes the golden's disk and configuration again and finds them equal to the hashes recorded at build; the golden it replaces becomes `previous`. A golden for secret-bearing pools is promoted only with `--approve <sha256>`, the SHA-256 of its disk that `hydra image list` shows, so it changes only when its owner has looked at it. Hydra never promotes a golden on its own.
+
+### prune
+
+`hydra prune` lists the runner images and slot logs that Hydra recorded and no longer needs, and removes nothing; `hydra prune --yes` removes them. `hydra serve` runs the same prune on its own schedule (see [disk space](#disk-space)).
+
+- An image is listed only when `hydra image build` recorded it in `images/` of the home, the record is a regular file owned by this user and writable by no one else, and its digest-pinned reference names Hydra's runner image. Of each builder, architecture and variant the newest two are kept, and so is every image `serving.json` names. When `serving.json` cannot be read, every image is kept.
+- A listed image is deleted by its digest-pinned reference with the tool that built it (`container image delete` or `podman image rm`), which may run for up to two minutes; its record is removed only after the tool succeeds, so an image the tool would not delete stays listed for the next prune.
+- A slot log is listed when it is a regular file named `hydra-<fleet>-<pool>-<id>.log` in `slot-logs/` of the home, for this home's fleet, and was last written more than 14 days ago. A `slot-logs/` that others can write is left alone.
+- Hydra never deletes an image, file or directory it did not record, and never follows a link.
+
+It prints what it removed and each item it could not remove, and exits with code 1 when any item could not be removed.
+
+- `-y, --yes` remove what the dry run lists
 
 ### host
 
@@ -306,6 +320,8 @@ Hydra keeps everything in one directory, the home, whichever directory it runs f
 | `images/` | one record per runner image `hydra image build` built, named after its digest |
 | `goldens/` | one record per [Tart golden](#tart-goldens): its base, variant, state and the SHA-256 of its disk and configuration (`0600`) |
 | `tart/` | the `tart` driver's record of each guest it created (pool, guest, secrecy, the `tart run` process) and that process's output (`0600`) |
+| `slot-logs/` | the runner log of each finished slot of a pool without secrets, `<slot>.log` (`0600`), which a [prune](#prune) removes after 14 days |
+| `serving.json` | the images a running `hydra serve` starts guests from, which a [prune](#prune) keeps (`0600`) |
 | `ledger/slots.jsonl` | the [slot ledger](#the-slot-ledger): every change in each pool slot's life, one JSON line per change |
 | `ledger/scalesets.json` | the id, name, runner group and labels of each pool's scale set, written by [`hydra pool`](#pool) (`0600`) |
 | `ledger/guard.json` | each pool's runner group or repository settings, fork pull request policy and accepted runners, written by [`hydra guard record`](#guard) (`0600`) |
@@ -725,6 +741,19 @@ The image has no `sudo` and no service manager. The runner lives in `/opt/action
 | `canary.sh` | uid 1001, as the runner's job-started hook | fails the job when the configuration file still exists, when the guest has already started a job, when the workspace is not empty or when the home differs from the image's |
 
 The configuration never appears on a command line, in a log or in an error: it travels on standard input, lives in a root-only file on the RAM disk until `init` reads it, and reaches the runner only through its environment. `init` needs the `SETUID` and `SETGID` capabilities to change user; the job itself runs without capabilities.
+
+## Disk space
+
+The host daemon measures free space on the volume `disk.path` of the [host budget](#host-budget-file) names, which should hold the fleet homes and the guests' storage, and gives it one of four states:
+
+| Free space | State | What happens |
+| --- | --- | --- |
+| at least `warnGiB` (150) | `normal` | each fleet prunes once a day |
+| below `warnGiB` | `warn` | each fleet [prunes](#prune) at once, then hourly while the state lasts |
+| below `lowGiB` (100) | `low` | no new macOS VM starts; Linux and native guests get half the memory and vCPU budget |
+| below `criticalGiB` (50) | `critical` | no new guest starts; running jobs finish |
+
+`hydra host status` shows the state. `hydra serve` reads it every minute through its fleet's socket and raises `disk-pressure` each time it gets worse; while the daemon does not answer, the daily prune continues. A prune removes only what Hydra recorded: runner images other than the two newest of each kind and those `hydra serve` starts guests from, and slot logs older than 14 days.
 
 ## Host daemon
 
