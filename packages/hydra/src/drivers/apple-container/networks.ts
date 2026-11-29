@@ -41,6 +41,22 @@ const FULL_MASK = 0xffffffff;
 const DECIMAL = /^(0|[1-9]\d{0,2})$/;
 const PREFIX_LENGTH = /^(0|[1-9]\d?)$/;
 const PRIVATE_RANGES = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"].map((text) => parseCidr(text) as Cidr);
+const NON_PUBLIC_RANGES = [
+  "0.0.0.0/8",
+  "10.0.0.0/8",
+  "100.64.0.0/10",
+  "127.0.0.0/8",
+  "169.254.0.0/16",
+  "172.16.0.0/12",
+  "192.0.0.0/24",
+  "192.0.2.0/24",
+  "192.168.0.0/16",
+  "198.18.0.0/15",
+  "198.51.100.0/24",
+  "203.0.113.0/24",
+  "224.0.0.0/4",
+  "240.0.0.0/4",
+].map((text) => parseCidr(text) as Cidr);
 
 export function parseIpv4(text: string): number | undefined {
   const parts = text.split(".");
@@ -61,9 +77,9 @@ export function parseCidr(text: string): Cidr | undefined {
   return { base, prefix };
 }
 
-export function isPrivateIpv4(text: string): boolean {
+export function isPublicIpv4(text: string): boolean {
   const address = parseIpv4(text);
-  return address !== undefined && PRIVATE_RANGES.some((range) => contains(range, address));
+  return address !== undefined && !NON_PUBLIC_RANGES.some((range) => contains(range, address));
 }
 
 export function planNetworks(fleet: string, range: NetworkRange): PlannedNetwork[] {

@@ -304,6 +304,7 @@ describe("apple-container driver", () => {
       [{ name: "linux-1a2b3c" }, "invalid-name"],
       [{ guestOs: "macos" }, "wrong-guest"],
       [{ image: "localhost/hydra/runner-linux:2.338.2-arm64" }, "refused-config"],
+      [{ image: `--rosetta@${DIGEST}` }, "refused-config"],
     ];
     for (const [change, reason] of cases) {
       expect((await failure(driver.create({ ...SPEC, ...change }))).reason).toBe(reason);
@@ -311,7 +312,27 @@ describe("apple-container driver", () => {
     expect(tool.calls().some((call) => call.args[0] === "create")).toBe(false);
   });
 
-  test("a hung call is stopped at its limit, and three in a row stop new guests until a host check passes", async () => {
+  test("a fleet's guest DNS servers must be public IPv4 addresses", () => {
+    const fleet = (dns: readonly string[]) => () =>
+      appleContainerDriver({ fleet: { dns, id: FLEET, networks: RANGE } });
+    const refused = [
+      "10.0.0.53",
+      "100.100.100.100",
+      "127.0.0.1",
+      "169.254.169.254",
+      "0.0.0.0",
+      "255.255.255.255",
+      "192.0.2.53",
+      "dns.example.com",
+      "2606:4700:4700::1111",
+    ];
+
+    for (const server of refused) expect(fleet(["9.9.9.9", server])).toThrow("must be a public IPv4 address");
+    expect(fleet([])).toThrow("at least one DNS server");
+    expect(fleet(["9.9.9.9", "1.0.0.1"])).not.toThrow();
+  });
+
+  test("a hung call is stopped at its limit,and three in a row stop new guests until a host check passes", async () => {
     const { driver, tool } = await prepared({}, HANG_LIMITS);
     tool.update((state) => {
       state.hang = ["list"];

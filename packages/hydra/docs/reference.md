@@ -485,6 +485,7 @@ container create --name hydra-<fleet>-<pool>-<id> --network hydra-<fleet>-net-<n
 ```
 
 - The image must be pinned by its `sha256` digest, and the guest's name must carry the fleet's prefix.
+- The guest's DNS servers, `1.1.1.1` unless the fleet names others, must be public IPv4 addresses: Hydra refuses private, shared (`100.64.0.0/10`), loopback, link-local, documentation, multicast and reserved addresses.
 - `SETGID` and `SETUID` let `init` switch to the runner's user; the job runs without capabilities. A pool with `docker` instead adds the fixed list Docker Engine needs: `AUDIT_WRITE`, `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `FSETID`, `KILL`, `MKNOD`, `NET_ADMIN`, `NET_BIND_SERVICE`, `NET_RAW`, `SETFCAP`, `SETGID`, `SETPCAP`, `SETUID`, `SYS_ADMIN`, `SYS_CHROOT` and `SYS_PTRACE`. Only a pool with `foreignArch` gets `--rosetta`.
 - No command Hydra runs carries a volume, mount, published port or socket, SSH agent forwarding or nested virtualisation, nor the runner configuration. After create Hydra reads the guest's configuration back, and deletes and refuses a guest that mounts anything besides its `/run/hydra` RAM disk, publishes a port or socket, forwards the SSH agent, has nested virtualisation or sits on any network besides its own.
 - Apple container has no per-guest disk limit, so `diskGiB` is not passed to it.

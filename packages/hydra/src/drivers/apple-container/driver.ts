@@ -30,7 +30,7 @@ import {
   WORKER_PROCESS,
 } from "./commands";
 import { type ContainerEntry, readContainers, readVersions } from "./inventory";
-import { FLEET_LABEL, isPrivateIpv4, type NetworkPool, type NetworkRange, networkPool, parseIpv4 } from "./networks";
+import { FLEET_LABEL, isPublicIpv4, type NetworkPool, type NetworkRange, networkPool } from "./networks";
 import {
   APPLE_CONTAINER_TOOL,
   AppleContainerError,
@@ -59,7 +59,7 @@ type Fleet = { dns: readonly string[]; id: string; pool: NetworkPool; prefix: st
 
 const DRIVER = "apple-container";
 const FLEET_ID = /^[a-z0-9]+$/;
-const DIGEST_REFERENCE = /^[^\s@]+@sha256:[0-9a-f]{64}$/;
+const DIGEST_REFERENCE = /^[A-Za-z0-9][^\s@]*@sha256:[0-9a-f]{64}$/;
 const MIB = 1024 * 1024;
 const GIB = 1024 * MIB;
 const MS_PER_SECOND = 1000;
@@ -264,7 +264,7 @@ function fleetOf(tool: ContainerTool, fleet: AppleContainerFleet): Fleet {
   const dns = fleet.dns ?? DEFAULT_GUEST_DNS;
   if (dns.length === 0) throw new Error("A fleet needs at least one DNS server for its guests");
   for (const server of dns) {
-    if (parseIpv4(server) === undefined || isPrivateIpv4(server)) {
+    if (!isPublicIpv4(server)) {
       throw new Error(`The guest DNS server "${server}" must be a public IPv4 address`);
     }
   }
