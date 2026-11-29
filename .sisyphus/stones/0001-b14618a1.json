@@ -1,0 +1,16 @@
+{
+  "commits": [
+    {
+      "body": "Container drivers are to start every Linux job in a fresh guest made\nfrom one image, hand that guest a just-in-time runner configuration and\ndestroy it after the job. They need an image whose inputs are pinned, and\nguest files that keep the configuration off every command line and log\nand never run the job as root.\n\nhydra image build linux renders a Containerfile and the guest files into\na private temporary directory, builds them with container on macOS or\npodman on Linux under a time limit, reads the image's digest and records\nit, with the tag, architecture, variant and runner version, in a 0600\nfile under images/ in the home. --docker adds Docker Engine, containerd\nand buildx; --arch, --builder and --dry-run choose the architecture, the\ntool and a print-only run.\n\nThe image starts from ubuntu:24.04 pinned by digest. The runner, Bun and\nthe Node.js LTS lines come from fixed HTTPS URLs checked against recorded\nSHA-256 sums, Node.js into the tool cache setup-node reads, and Docker's\npackages at pinned versions from its signed apt repository behind a\nchecksummed key. There is no sudo and no service manager.\n\nUnder /opt/hydra-guest, root-owned and read-only:\n\n- init, the guest's first process, starts dockerd in the Docker variant,\n  reports ready, waits for the configuration, deletes it and runs\n  Runner.Listener as uid 1001 through setpriv without inheritable\n  capabilities or new privileges, with the configuration only in its\n  environment, then exits with the runner's code;\n- accept reads exactly one line of base64 from standard input into a\n  0600 file on the RAM disk and refuses a second one;\n- ready reports whether init is waiting;\n- canary.sh, the job-started hook, fails a job on a guest that kept the\n  configuration, already started a job, has a non-empty workspace or a\n  home that differs from the image's.\n\nThe tests run the guest scripts with command shims that record every\nargument and check that the configuration never reaches one, and run the\ncommand against fake container and podman tools.",
+      "hash": "cb85eb2",
+      "message": "Linux runner image for container drivers",
+      "packages": ["@r5n/hydra"],
+      "scope": "hydra",
+      "subject": "feat(hydra): Linux runner image for container drivers",
+      "type": "feat"
+    }
+  ],
+  "id": "0001-b14618a1",
+  "message": "Features",
+  "minor": ["@r5n/hydra"]
+}
