@@ -340,13 +340,12 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
       cause: error,
     });
   }
-  if (firewall) await checkFirewall(firewall);
+  const guardFirewall = (active: HostFirewall) =>
+    checkFirewall(active).catch((error: unknown) => stamp(`pf check failed: ${message(error)}`));
+  if (firewall) await guardFirewall(firewall);
   const tick = setInterval(schedule, options.tickMs ?? TICK_MS);
   const firewallTick = firewall
-    ? setInterval(
-        () => checkFirewall(firewall).catch((error: unknown) => stamp(`pf check failed: ${message(error)}`)),
-        options.firewallTickMs ?? FIREWALL_TICK_MS,
-      )
+    ? setInterval(() => guardFirewall(firewall), options.firewallTickMs ?? FIREWALL_TICK_MS)
     : undefined;
   stamp(`serving ${uids.length} fleet${uids.length === 1 ? "" : "s"} with ${leases.length} recorded leases`);
 

@@ -25,7 +25,12 @@ export type InterfaceAddress = { address: string; family: string | number };
 
 export type HostInterfaces = Record<string, readonly InterfaceAddress[] | undefined>;
 
-export type AnchorInputs = { bridges: readonly string[]; guestRanges: readonly string[]; self: readonly string[] };
+export type AnchorInputs = {
+  bridges: readonly string[];
+  clashes: readonly string[];
+  guestRanges: readonly string[];
+  self: readonly string[];
+};
 
 export type AnchorState = { rules: string[]; tables: Record<PfTable, string[] | null> };
 
@@ -33,6 +38,7 @@ export type RenderedAnchor = { inputs: AnchorInputs; rules: string[]; tables: Re
 
 const [GUESTS, BLOCKED, SELF] = PF_TABLES;
 const BRIDGE_NAME = /^bridge(\d+)$/;
+const INTERFACE_NAME = /^[a-z][a-z0-9]{0,15}$/;
 const IPV4_FAMILIES: readonly (string | number)[] = ["IPv4", 4];
 const NOISE = /^(No ALTQ support in kernel|ALTQ related functions disabled)/;
 
@@ -47,16 +53,19 @@ export function anchorInputs(
   const cidrs = ranges.map((range) => parseCidr(range)).filter((cidr): cidr is Cidr => cidr !== undefined);
   const self = new Map<number, string>();
   const bridges = new Map<number, string>();
+  const clashes: string[] = [];
   for (const [name, addresses] of Object.entries(interfaces)) {
     for (const entry of addresses ?? []) {
       const address = IPV4_FAMILIES.includes(entry.family) ? parseIpv4(entry.address) : undefined;
       if (address === undefined) continue;
       self.set(address, entry.address);
+      if (!cidrs.some((cidr) => contains(cidr, address))) continue;
       const bridge = BRIDGE_NAME.exec(name);
-      if (bridge && cidrs.some((cidr) => contains(cidr, address))) bridges.set(Number(bridge[1]), name);
+      if (bridge) bridges.set(Number(bridge[1]), name);
+      else clashes.push(`${INTERFACE_NAME.test(name) ? name : "interface"} address ${entry.address}`);
     }
   }
-  return { bridges: sortedValues(bridges), guestRanges: [...ranges], self: sortedValues(self) };
+  return { bridges: sortedValues(bridges), clashes, guestRanges: [...ranges], self: sortedValues(self) };
 }
 
 export function renderAnchor(inputs: AnchorInputs): RenderedAnchor {

@@ -103,6 +103,7 @@ describe("pf anchor rendering", () => {
 
     expect(inputs.bridges).toEqual(["bridge100", "bridge101"]);
     expect(inputs.self).not.toContain("10.64.2.1; pass");
+    expect(inputs.clashes).toEqual(["interface address 10.64.1.1"]);
   });
 
   test("names each rule and table entry that differs", () => {
@@ -170,6 +171,79 @@ describe("pf firewall", () => {
     expect(first.pf.read().tokens).toHaveLength(1);
     expect(first.pf.read().tokens).not.toContain(old);
     expect(first.pf.read().enabled).toBe(true);
+  });
+
+  test("keeps its new reference when the recorded one is gone, and names neither token", async () => {
+    const first = firewall();
+    await first.firewall.check();
+    const [old] = first.pf.read().tokens;
+    first.pf.update((state) => {
+      state.tokens = [];
+    });
+    const lines: string[] = [];
+
+    const second = pfFirewall({
+      guestRanges: GUEST_RANGES,
+      interfaces: () => host(),
+      log: (line) => lines.push(line),
+      pfctl: pfctl({ binary: first.pf.binary }),
+      stateDir: first.stateDir,
+    });
+    const status = await second.check();
+
+    expect(status).toMatchObject({ enforced: true, reference: true, state: "ok" });
+    expect(status.findings).toEqual([expect.objectContaining({ code: "reference-release", level: "warning" })]);
+    expect(status.findings[0]?.detail).toContain("pfctl -X <token> exited with code 1");
+    const [fresh] = first.pf.read().tokens;
+    for (const token of [old, fresh]) {
+      expect(JSON.stringify(status)).not.toContain(token as string);
+      expect(lines.join("\n")).not.toContain(token as string);
+    }
+  });
+
+  test("does not hold while the anchor fails to load, and loads it at the next check", async () => {
+    const { firewall: pf, pf: fake } = firewall();
+    fake.update((state) => {
+      state.fail = { "-f": "pfctl: Syntax error in config file: pf rules not loaded" };
+    });
+
+    const refused = await pf.check();
+
+    expect(refused).toMatchObject({ enforced: false, loadedAt: null, state: "failing" });
+    expect(refused.findings[0]?.detail).toContain("pf rules not loaded");
+    fake.update((state) => {
+      state.fail = {};
+    });
+    expect(await pf.check()).toMatchObject({ enforced: true, state: "ok" });
+    expect(fake.read().loads).toHaveLength(1);
+  });
+
+  test("does not load an anchor whose guest ranges hold an address of another host interface", async () => {
+    const { firewall: pf, pf: fake } = firewall({
+      interfaces: () => host({ en1: [{ address: "10.80.0.20", family: "IPv4" }] }),
+    });
+
+    const status = await pf.check();
+
+    expect(status).toMatchObject({ enforced: false, loadedAt: null, state: "failing" });
+    expect(status.findings[0]).toMatchObject({ code: "guest-range-clash", level: "error" });
+    expect(status.findings[0]?.detail).toContain("en1 address 10.80.0.20");
+    expect(fake.read().loads).toEqual([]);
+  });
+
+  test("refuses anchors, tables and files that are not Hydra's before running pfctl", async () => {
+    const root = tempRoot(roots, "hydra-pf-");
+    const fake = fakePfctl(join(root, "bin"));
+    const tool = pfctl({ binary: fake.binary });
+
+    await expect(tool.anchorRules("com.apple/250.ApplicationFirewall")).rejects.toThrow("was refused");
+    await expect(tool.anchorRules("com.apple/other")).rejects.toThrow("was refused");
+    await expect(tool.load("com.apple", join(root, "anchor.conf"))).rejects.toThrow("was refused");
+    await expect(tool.load(PF_ANCHOR, "-Fa")).rejects.toThrow("was refused");
+    await expect(tool.table(PF_ANCHOR, "-Fa")).rejects.toThrow("was refused");
+    await expect(tool.table("com.apple/hydra/x", "hydra_self")).rejects.toThrow("was refused");
+    await expect(tool.release("1 -d")).rejects.toThrow("not a number");
+    expect(fake.calls()).toEqual([]);
   });
 
   test("restores an anchor changed outside the daemon and records what changed", async () => {
@@ -256,7 +330,7 @@ describe("pf firewall", () => {
     expect(await pf.check()).toMatchObject({ enforced: true, state: "ok" });
   });
 
-  test("reports a read-back that differs from the rendered text without reloading it every check", async () => {
+  test("does not hold while a read-back differs from the rendered text, and does not reload it every check", async () => {
     const rule = "pass in quick inet proto udp from <hydra_guests> to any keep state";
     const { firewall: pf, pf: fake } = firewall({
       pf: fakePfctl(join(tempRoot(roots), "bin"), { rewrite: { [rule]: `${rule} (if-bound)` } }),
@@ -265,7 +339,8 @@ describe("pf firewall", () => {
     const first = await pf.check();
     const second = await pf.check();
 
-    expect(first).toMatchObject({ enforced: true, state: "failing" });
+    expect(first).toMatchObject({ enforced: false, state: "failing" });
+    expect(second).toMatchObject({ enforced: false, state: "failing" });
     expect(first.findings[0]).toMatchObject({ code: "anchor-readback", level: "error" });
     expect(first.findings[0]?.detail).toContain(`rule missing: ${rule}`);
     expect(second.lastDrift).toBeNull();

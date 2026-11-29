@@ -16,6 +16,7 @@ import type { Pfctl } from "./pfctl";
 export type NetFindingCode =
   | "anchor-point"
   | "anchor-readback"
+  | "guest-range-clash"
   | "pf-disabled"
   | "pf-failed"
   | "reference-release"
@@ -131,6 +132,33 @@ export function pfFirewall(options: PfFirewallOptions): HostFirewall {
     log(`loaded the pf anchor ${PF_ANCHOR}: ${reason}`);
   };
 
+  const apply = async (rendered: RenderedAnchor, findings: NetFinding[]): Promise<boolean> => {
+    if (!applied) {
+      await load(
+        rendered,
+        loadedAt === null ? "first load since the daemon started" : "the last load was not confirmed",
+      );
+    } else {
+      const drift = anchorDifferences(applied.readback, await readAnchor());
+      if (drift.length > 0) {
+        lastDrift = { at: stamp(), differences: drift };
+        log(`the loaded pf anchor ${PF_ANCHOR} changed outside the daemon: ${drift.join("; ")}`);
+        await load(rendered, "restored after a change outside the daemon");
+      } else if (rendered.text !== applied.rendered.text) {
+        await load(rendered, refreshReason(applied.rendered, rendered));
+      }
+    }
+    const readback = anchorDifferences(rendered, (applied as Applied).readback);
+    if (readback.length === 0) return true;
+    findings.push({
+      code: "anchor-readback",
+      detail: `pfctl reads the anchor back differently from the rendered text: ${readback.join("; ")}`,
+      fix: "Compare hydra net print with pfctl -a com.apple/hydra -sr; no linux guest is admitted until they match",
+      level: "error",
+    });
+    return false;
+  };
+
   const run = async (): Promise<NetStatus> => {
     const findings: NetFinding[] = [];
     const rendered = renderAnchor(anchorInputs(options.guestRanges, interfaces?.()));
@@ -157,31 +185,17 @@ export function pfFirewall(options: PfFirewallOptions): HostFirewall {
           level: "error",
         });
       }
-      if (!applied) {
-        await load(
-          rendered,
-          loadedAt === null ? "first load since the daemon started" : "the last load was not confirmed",
-        );
-      } else {
-        const drift = anchorDifferences(applied.readback, await readAnchor());
-        if (drift.length > 0) {
-          lastDrift = { at: stamp(), differences: drift };
-          log(`the loaded pf anchor ${PF_ANCHOR} changed outside the daemon: ${drift.join("; ")}`);
-          await load(rendered, "restored after a change outside the daemon");
-        } else if (rendered.text !== applied.rendered.text) {
-          await load(rendered, refreshReason(applied.rendered, rendered));
-        }
-      }
-      const readback = anchorDifferences(rendered, (applied as Applied).readback);
-      if (readback.length > 0) {
+      const clashes = rendered.inputs.clashes;
+      if (clashes.length > 0) {
         findings.push({
-          code: "anchor-readback",
-          detail: `pfctl reads the anchor back differently from the rendered text: ${readback.join("; ")}`,
-          fix: "Compare hydra net print with pfctl -a com.apple/hydra -sr; pf enforces the rules as it read them",
+          code: "guest-range-clash",
+          detail: `The guest ranges hold this host's own ${clashes.join(", ")}, so the anchor would cut the host off from that network; the daemon does not load it`,
+          fix: "Give each fleet a guestRange that no host interface uses, then restart the host daemon",
           level: "error",
         });
+      } else {
+        enforced = (await apply(rendered, findings)) && anchorPoint;
       }
-      enforced = anchorPoint;
     } catch (error) {
       findings.push({
         code: "pf-failed",

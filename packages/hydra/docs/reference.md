@@ -640,7 +640,7 @@ The budget file belongs to root and must not be writable by its group or other u
 | `stateDir` | `/var/db/hydra` | Where the lease file lives |
 | `fleets.<id>.account` | required | The user the fleet runs as, which owns its socket; it must not be root, and no two fleets share one or its user id |
 | `fleets.<id>.ceilings` | required | The most guests of each class the fleet may hold at once, a positive whole number or `none`; a class left out cannot be leased. `macos-vm` is the fleet's share of `macosVmCap` |
-| `fleets.<id>.guestRange` | required with a `linux` ceiling | The IPv4 block, without host bits, inside 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16, that the fleet's Linux guest networks use; no two fleets' ranges overlap. The [pf anchor](#pf-anchor) keeps guests in these ranges off the host |
+| `fleets.<id>.guestRange` | required with a `linux` ceiling | The IPv4 block, without host bits, inside 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16, that the fleet's Linux guest networks use; no two fleets' ranges overlap, and no host interface other than a guest bridge may have an address in one. The [pf anchor](#pf-anchor) keeps guests in these ranges off the host |
 | `fleets.<id>.weight` | `1` | The fleet's share when fleets wait at the same priority, from 1 to 100 |
 | `fleets.<id>.maxPriority` | `100` | The highest priority the fleet's requests get, whatever they ask for |
 
@@ -693,9 +693,10 @@ Every 60 seconds it checks again:
 - pf disabled (someone ran `pfctl -d`): it takes a new reference and reports it;
 - the main ruleset without the `com.apple/*` anchor point: the anchor does not hold, and the daemon reports it rather than editing the ruleset;
 - the loaded anchor differs from what it read back after its own load: it records the differences as the last change outside the daemon and loads the anchor again;
-- the rendered anchor changed, because a guest bridge appeared or the host's addresses changed: it loads the new one.
+- the rendered anchor changed, because a guest bridge appeared or the host's addresses changed: it loads the new one;
+- an interface other than a guest bridge has an address in a guest range: it loads nothing, because the anchor would cut the host off from that network, and the anchor does not hold.
 
-A read-back that differs from the rendered text is reported, but not reloaded each time. Every `pfctl` call runs under a 15-second limit and on expiry only that process is killed. While the anchor does not hold, because pf could not be enabled, the anchor point is missing or `pfctl` failed, the daemon admits no new `linux` guest; running guests keep their leases, and other classes are admitted as before. On other systems the daemon loads no anchor and `net.status` answers `off`.
+A read-back that differs from the rendered text is reported, but not reloaded each time. Every `pfctl` call runs under a 15-second limit and on expiry only that process is killed. `pfctl` is only ever pointed at `com.apple/hydra` and its own tables, and the token is left out of every message. While the anchor does not hold, because pf could not be enabled, the anchor point is missing, a guest range holds a host address, the anchor reads back differently from the rendered text or `pfctl` failed, the daemon admits no new `linux` guest; running guests keep their leases, and other classes are admitted as before. On other systems the daemon loads no anchor and `net.status` answers `off`.
 
 ### Protocol
 
