@@ -132,12 +132,16 @@ describe("admission", () => {
     const entries = waiting([
       ["acme", macosRequest("release-1", { memoryMiB: 8192, priority: 100 })],
       ["acme", linuxRequest("linux-1", { memoryMiB: 1024 })],
+      ["zeta", linuxRequest("linux-2", { memoryMiB: 1024 })],
     ]);
 
     const pass = admit(entries, state({ leases }));
 
     expect(pass.granted).toEqual([]);
     expect(pass.held.get(1)?.reason).toBe("behind release-1, which waits for committed memory 10.0 GiB of 16.0 GiB");
+    expect(pass.held.get(2)?.reason).toBe(
+      "behind another fleet's request, which waits for committed memory 10.0 GiB of 16.0 GiB",
+    );
   });
 
   test("holds every request under memory pressure, high load or too little free memory", () => {

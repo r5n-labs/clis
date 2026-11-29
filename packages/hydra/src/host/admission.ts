@@ -137,10 +137,8 @@ export function admit(waiting: readonly Waiting[], state: AdmissionState): Admis
       held.set(entry.seq, hold);
       if (hold.scope === "own") continue;
       for (const behind of ordered.slice(index + 1)) {
-        held.set(behind.seq, {
-          reason: `behind ${entry.request.slot}, which waits for ${hold.reason}`,
-          scope: "shared",
-        });
+        const ahead = behind.fleet === entry.fleet ? entry.request.slot : "another fleet's request";
+        held.set(behind.seq, { reason: `behind ${ahead}, which waits for ${hold.reason}`, scope: "shared" });
       }
       return { granted, held };
     }
