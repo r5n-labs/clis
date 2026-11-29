@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { admit, cpuLimit, gib, type Hold, refusal, totals, type Waiting } from "./admission";
 import { type HostBudget, ownershipProblem } from "./budget";
 import { type Lease, type LeaseRequest, leaseFilePath, loadLeases, sameRequest, saveLeases } from "./leases";
-import { diskState, type LiveSource } from "./live";
+import { diskState, type LiveReading, type LiveSource } from "./live";
 import { failed, HostProtocolError, type HostRequest, type HostStatus, parseRequest } from "./protocol";
 import { type LineConnection, type LineServer, listenLines } from "./socket";
 
@@ -64,6 +64,19 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
     );
   }
   let live = await options.live();
+  let reading: Promise<LiveReading> | undefined;
+  const readLive = (): Promise<LiveReading> => {
+    reading ??= options
+      .live()
+      .then((next) => {
+        live = next;
+        return next;
+      })
+      .finally(() => {
+        reading = undefined;
+      });
+    return reading;
+  };
   const uids: [string, number][] = [];
   for (const [id, fleet] of Object.entries(budget.fleets)) uids.push([id, await options.uidOf(fleet.account)]);
 
@@ -99,7 +112,7 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
         rerun = false;
         if (waiting.length === 0) return;
         try {
-          live = await options.live();
+          await readLive();
         } catch (error) {
           const reason = `the host's live state cannot be read (${message(error)})`;
           holds = new Map(waiting.map((entry) => [entry.seq, { reason, scope: "shared" }]));
@@ -209,7 +222,7 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
   };
 
   const status = async (fleet: string, connection: LineConnection, id: number) => {
-    live = await options.live().catch(() => live);
+    await readLive().catch(() => live);
     connection.send({ id, ok: true, status: snapshot(fleet) });
   };
 
