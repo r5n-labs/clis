@@ -3,7 +3,14 @@ import type { Alert } from "../alerts/types";
 import type { PoolConfig } from "../config/pools";
 import type { DriverId, SlotDriver, SlotSpec } from "../drivers/types";
 import type { ReportReply } from "../host/protocol";
-import { type DemandClock, type DemandSource, type DemandStatus, liveSlots, SYSTEM_DEMAND_CLOCK } from "./demand";
+import {
+  type DemandClock,
+  type DemandSource,
+  type DemandState,
+  type DemandStatus,
+  liveSlots,
+  SYSTEM_DEMAND_CLOCK,
+} from "./demand";
 import type { HostLink } from "./host-link";
 import type { HostOffers } from "./host-offers";
 import type { SlotLedger } from "./ledger";
@@ -60,6 +67,7 @@ const SLOT_ID_LENGTH = 6;
 const BASE36 = 36;
 const BEFORE_HOST: readonly SlotRecord["phase"][] = ["requested", "waiting"];
 const IDLE: readonly SlotRecord["phase"][] = ["online"];
+const UNKNOWN_DEMAND: readonly DemandState[] = ["idle", "connecting", "conflict", "retrying"];
 
 export function slotRequests(ledger: SlotLedger, pools: Readonly<Record<string, PoolConfig>>) {
   return ledger.slots().flatMap((slot) => {
@@ -179,6 +187,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     const live = liveSlots(ledger.slots(), pool);
     const source = options.sources[pool];
     const serving = source !== undefined && servable(pool);
+    if (serving && UNKNOWN_DEMAND.includes(source.status().state)) return;
     const wanted = serving ? source.desired() : 0;
     const leaving = live.filter((slot) => tasks.get(slot.name)?.control.withdraw).length;
     if (wanted < live.length) {

@@ -249,4 +249,33 @@ describe("serve slots", () => {
     expect(lstatSync(copied).mode & 0o777).toBe(0o600);
     expect(readFileSync(outside, "utf8")).toBe("untouched");
   });
+
+  test("an idle runner is kept while the demand source does not yet know the demand", async () => {
+    const root = home();
+    const name = "hydra-acme-linux-0idle0";
+    const driver = fakeDriver();
+    const before = openLedger(root);
+    before.request({ driver: "apple-container", name, pool: POOL });
+    before.record(name, { kind: "lease-granted", lease: new Date().toISOString() });
+    before.record(name, { kind: "prepare" });
+    before.record(name, { kind: "ready" });
+    before.record(name, { kind: "minted", runnerId: 1, runnerName: name });
+    before.record(name, { kind: "online" });
+    const handle = await driver.create(spec(POOL, name));
+    await driver.start(handle);
+    await driver.runJit(handle, stdinSecret("not-a-real-configuration"));
+    const ledger = openLedger(root);
+    const demand: { count: number; state: DemandState } = { count: 0, state: "connecting" };
+    const { releases, source } = fakeSource(demand);
+    await supervise({ driver, host: fakeHost().link, ledger, source });
+
+    await Bun.sleep(TIMING.tickMs * 5);
+    expect(releases).toEqual([]);
+    expect(ledger.get(name)?.phase).toBe("online");
+
+    demand.state = "listening";
+    await until(() => ledger.get(name)?.phase === "verified", "the idle runner to be retired");
+    expect(releases[0]).toBe(name);
+    expect(ledger.get(name)?.teardown).toBe("drained");
+  });
 });
