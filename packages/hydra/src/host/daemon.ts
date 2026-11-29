@@ -1,0 +1,328 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { admit, cpuLimit, gib, type Hold, refusal, totals, type Waiting } from "./admission";
+import { type HostBudget, ownershipProblem } from "./budget";
+import { type Lease, type LeaseRequest, leaseFilePath, loadLeases, sameRequest, saveLeases } from "./leases";
+import { diskState, type LiveSource } from "./live";
+import { failed, HostProtocolError, type HostRequest, type HostStatus, parseRequest } from "./protocol";
+import { type LineConnection, type LineServer, listenLines } from "./socket";
+
+export type HostDaemonOptions = {
+  budget: HostBudget;
+  live: LiveSource;
+  log: (line: string) => void;
+  now?: () => number;
+  tickMs?: number;
+  uidOf: (account: string) => Promise<number>;
+};
+
+export type HostDaemon = { leases(): readonly Lease[]; socketPath(fleet: string): string; stop(): Promise<void> };
+
+export class HostDaemonError extends Error {
+  readonly _tag = "HostDaemonError";
+
+  constructor(
+    message: string,
+    readonly hint: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.name = "HostDaemonError";
+  }
+}
+
+type Pending = Waiting & { connection: LineConnection; replyId: number; since: number };
+
+const TICK_MS = 10_000;
+const SCHEDULE_DELAY_MS = 20;
+const MAX_WAITING_PER_FLEET = 1024;
+const STATE_DIR_MODE = 0o700;
+const SOCKET_DIR_MODE = 0o755;
+
+export function socketPath(budget: HostBudget, fleet: string): string {
+  return join(budget.socketDir, `${fleet}.sock`);
+}
+
+export async function startHostDaemon(options: HostDaemonOptions): Promise<HostDaemon> {
+  const { budget, log } = options;
+  const now = options.now ?? Date.now;
+  prepareDirectory(budget.stateDir, STATE_DIR_MODE);
+  prepareDirectory(budget.socketDir, SOCKET_DIR_MODE);
+  const leaseFile = leaseFilePath(budget.stateDir);
+  let leases = loadLeases(leaseFile);
+  const unknownFleets = [...new Set(leases.map((lease) => lease.fleet))].filter((fleet) => !budget.fleets[fleet]);
+  if (unknownFleets.length > 0) {
+    throw new HostDaemonError(
+      `${leaseFile} holds leases of fleets the host budget does not list: ${unknownFleets.join(", ")}`,
+      "Add those fleets back to the budget, or remove their leases once their guests are gone",
+    );
+  }
+  let live = await options.live();
+  const uids: [string, number][] = [];
+  for (const [id, fleet] of Object.entries(budget.fleets)) uids.push([id, await options.uidOf(fleet.account)]);
+
+  const waiting: Pending[] = [];
+  const reported = new Set<string>();
+  let holds = new Map<number, Hold>();
+  let sequence = 0;
+  let scheduled: ReturnType<typeof setTimeout> | undefined;
+  let running = false;
+  let rerun = false;
+  const stamp = (line: string) => log(`${new Date(now()).toISOString()} ${line}`);
+  const persist = (next: Lease[]) => {
+    saveLeases(leaseFile, next);
+    leases = next;
+  };
+
+  const schedule = () => {
+    if (scheduled || waiting.length === 0) return;
+    scheduled = setTimeout(() => {
+      scheduled = undefined;
+      runAdmission().catch((error: unknown) => stamp(`admission failed: ${message(error)}`));
+    }, SCHEDULE_DELAY_MS);
+  };
+
+  const runAdmission = async () => {
+    if (running) {
+      rerun = true;
+      return;
+    }
+    running = true;
+    try {
+      do {
+        rerun = false;
+        if (waiting.length === 0) return;
+        try {
+          live = await options.live();
+        } catch (error) {
+          const reason = `the host's live state cannot be read (${message(error)})`;
+          holds = new Map(waiting.map((entry) => [entry.seq, { reason, scope: "shared" }]));
+          stamp(`granted nothing: ${reason}`);
+          return;
+        }
+        const pass = admit(waiting, { budget, leases, live, now: now() });
+        holds = pass.held;
+        if (pass.granted.length === 0) continue;
+        try {
+          persist([...leases, ...pass.granted.map((grant) => grant.lease)]);
+        } catch (error) {
+          stamp(`granted nothing: ${message(error)}`);
+          return;
+        }
+        for (const grant of pass.granted) {
+          const [entry] = waiting.splice(
+            waiting.findIndex((other) => other.seq === grant.seq),
+            1,
+          );
+          entry?.connection.send({ id: entry.replyId, lease: grant.lease, ok: true });
+          stamp(`granted ${describe(grant.lease.fleet, grant.lease)}`);
+        }
+      } while (rerun);
+    } finally {
+      running = false;
+    }
+  };
+
+  const lease = (fleet: string, connection: LineConnection, id: number, request: LeaseRequest) => {
+    const held = leases.find((other) => other.fleet === fleet && other.slot === request.slot);
+    if (held) {
+      connection.send(
+        sameRequest(held, request)
+          ? { id, lease: held, ok: true }
+          : failed(id, "conflict", `slot ${request.slot} already holds a lease with other resources`),
+      );
+      return;
+    }
+    if (waiting.some((other) => other.fleet === fleet && other.request.slot === request.slot)) {
+      connection.send(failed(id, "conflict", `slot ${request.slot} already waits for a lease`));
+      return;
+    }
+    const refused = refusal(fleet, request, budget, live.cores);
+    if (refused) {
+      stamp(`refused ${describe(fleet, request)}: ${refused}`);
+      connection.send(failed(id, "refused", refused));
+      return;
+    }
+    if (waiting.filter((other) => other.fleet === fleet).length >= MAX_WAITING_PER_FLEET) {
+      connection.send(failed(id, "busy", `fleet ${fleet} already has ${MAX_WAITING_PER_FLEET} requests waiting`));
+      return;
+    }
+    waiting.push({ connection, fleet, replyId: id, request, seq: sequence++, since: now() });
+    schedule();
+  };
+
+  const release = (fleet: string, connection: LineConnection, id: number, slot: string) => {
+    const index = waiting.findIndex((other) => other.fleet === fleet && other.request.slot === slot);
+    if (index >= 0) {
+      const [entry] = waiting.splice(index, 1);
+      entry?.connection.send(failed(entry.replyId, "withdrawn", `the lease request for ${slot} was withdrawn`));
+      connection.send({ id, ok: true, released: false, withdrawn: true });
+      schedule();
+      return;
+    }
+    const held = leases.find((other) => other.fleet === fleet && other.slot === slot);
+    if (!held) {
+      connection.send({ id, ok: true, released: false, withdrawn: false });
+      return;
+    }
+    try {
+      persist(leases.filter((other) => other !== held));
+    } catch (error) {
+      connection.send(failed(id, "unavailable", message(error)));
+      return;
+    }
+    stamp(`released ${describe(fleet, held)}`);
+    connection.send({ id, ok: true, released: true, withdrawn: false });
+    schedule();
+  };
+
+  const report = (fleet: string, connection: LineConnection, id: number, slots: readonly LeaseRequest[]) => {
+    const own = leases.filter((other) => other.fleet === fleet);
+    const grantedAt = new Date(now()).toISOString();
+    const adopted: Lease[] = slots
+      .filter((slot) => !own.some((other) => other.slot === slot.slot))
+      .map((slot) => ({ ...slot, fleet, grantedAt, origin: "adopted" }));
+    if (adopted.length > 0) {
+      try {
+        persist([...leases, ...adopted]);
+      } catch (error) {
+        connection.send(failed(id, "unavailable", message(error)));
+        return;
+      }
+    }
+    for (const entry of adopted) {
+      stamp(`adopted ${describe(fleet, entry)}`);
+      const index = waiting.findIndex((other) => other.fleet === fleet && other.request.slot === entry.slot);
+      const [pending] = index >= 0 ? waiting.splice(index, 1) : [];
+      pending?.connection.send({ id: pending.replyId, lease: entry, ok: true });
+    }
+    reported.add(fleet);
+    const listed = new Set(slots.map((slot) => slot.slot));
+    const unlisted = own.filter((other) => !listed.has(other.slot)).map((other) => other.slot);
+    connection.send({ adopted: adopted.map((entry) => entry.slot), id, ok: true, unlisted });
+  };
+
+  const status = async (fleet: string, connection: LineConnection, id: number) => {
+    live = await options.live().catch(() => live);
+    connection.send({ id, ok: true, status: snapshot(fleet) });
+  };
+
+  const snapshot = (fleet: string): HostStatus => {
+    const config = budget.fleets[fleet] as HostBudget["fleets"][string];
+    return {
+      budget: { cpus: cpuLimit(budget, live.cores), macosVmCap: budget.macosVmCap, memoryMiB: budget.memoryMiB },
+      committed: totals(leases),
+      disk: diskState(live.diskFreeGiB, budget.disk),
+      fleet: { ...config, id: fleet, reported: reported.has(fleet) },
+      leases: leases.filter((other) => other.fleet === fleet),
+      live,
+      others: totals(leases.filter((other) => other.fleet !== fleet)),
+      waiting: waiting
+        .filter((entry) => entry.fleet === fleet)
+        .map((entry) => ({
+          class: entry.request.class,
+          hold: holds.get(entry.seq)?.reason ?? null,
+          pool: entry.request.pool,
+          since: new Date(entry.since).toISOString(),
+          slot: entry.request.slot,
+        })),
+    };
+  };
+
+  const handle = (fleet: string, connection: LineConnection, text: string) => {
+    let request: HostRequest;
+    try {
+      request = parseRequest(text);
+    } catch (error) {
+      if (!(error instanceof HostProtocolError)) throw error;
+      connection.send(failed(error.id, "invalid", error.message));
+      return;
+    }
+    switch (request.op) {
+      case "lease":
+        return lease(fleet, connection, request.id, request.request);
+      case "release":
+        return release(fleet, connection, request.id, request.slot);
+      case "report":
+        return report(fleet, connection, request.id, request.slots);
+      case "status":
+        return status(fleet, connection, request.id).catch((error: unknown) =>
+          connection.send(failed(request.id, "unavailable", message(error))),
+        );
+    }
+  };
+
+  const withdraw = (connection: LineConnection) => {
+    const gone = waiting.filter((entry) => entry.connection === connection);
+    if (gone.length === 0) return;
+    for (const entry of gone) waiting.splice(waiting.indexOf(entry), 1);
+    stamp(`withdrew ${gone.length} waiting request${gone.length === 1 ? "" : "s"}: the fleet closed its connection`);
+    schedule();
+  };
+
+  const servers: LineServer[] = [];
+  const stopServers = () => Promise.all(servers.map((server) => server.close()));
+  try {
+    for (const [fleet, uid] of uids) {
+      servers.push(
+        await listenLines(socketPath(budget, fleet), uid, {
+          closed: withdraw,
+          line: (connection, text) => handle(fleet, connection, text),
+        }),
+      );
+    }
+  } catch (error) {
+    await stopServers();
+    throw new HostDaemonError(`Could not open the fleet sockets: ${message(error)}`, "Run hydra host serve as root", {
+      cause: error,
+    });
+  }
+  const tick = setInterval(schedule, options.tickMs ?? TICK_MS);
+  stamp(`serving ${uids.length} fleet${uids.length === 1 ? "" : "s"} with ${leases.length} recorded leases`);
+
+  return {
+    leases: () => leases,
+    socketPath: (fleet) => socketPath(budget, fleet),
+    stop: async () => {
+      clearInterval(tick);
+      clearTimeout(scheduled);
+      waiting.splice(0);
+      await stopServers();
+    },
+  };
+}
+
+export async function accountUid(account: string): Promise<number> {
+  const proc = Bun.spawn(["id", "-u", account], { stderr: "pipe", stdin: "ignore", stdout: "pipe" });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  const uid = Number(stdout.trim());
+  if (exitCode === 0 && Number.isSafeInteger(uid) && uid >= 0) return uid;
+  throw new HostDaemonError(
+    `The account ${account} has no user id (${stderr.trim() || `id exited with code ${exitCode}`})`,
+    "Create the fleet's account, or correct its account in the host budget",
+  );
+}
+
+function prepareDirectory(path: string, mode: number): void {
+  try {
+    mkdirSync(path, { mode, recursive: true });
+  } catch (error) {
+    throw new HostDaemonError(`Could not create ${path}: ${message(error)}`, "Run hydra host serve as root", {
+      cause: error,
+    });
+  }
+  const problem = ownershipProblem(path, "directory");
+  if (problem) throw new HostDaemonError(`${path} ${problem}`, `Fix the owner and mode of ${path}`);
+}
+
+function describe(fleet: string, request: LeaseRequest): string {
+  return `${fleet}/${request.slot} (${request.pool}, ${request.class}, ${request.cpus} vCPU, ${gib(request.memoryMiB)}, ${request.diskGiB} GiB disk)`;
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

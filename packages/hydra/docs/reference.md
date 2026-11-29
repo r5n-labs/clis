@@ -110,6 +110,23 @@ GitLab and Windows profiles are listed with the reason and skipped. The runner n
 - `--builder <container|podman>` the build tool (default: `container` on macOS, `podman` on Linux)
 - `-n, --dry-run` print the Containerfile and the build command, build and record nothing
 
+### host
+
+`hydra host serve` runs the [host daemon](#host-daemon), the one service that decides which guests may start on this host. It reads the [host budget](#host-budget-file) (`--budget`, default `/etc/hydra/host.json`), opens one socket per fleet and grants leases until it receives `SIGTERM` or `SIGINT`, when it closes the sockets and exits with code 0; recorded leases stay in the lease file. It runs as root on macOS, where it reads memory pressure, CPUs and load with `sysctl`, free and inactive memory with `vm_stat` and free disk space with `statfs`. It does not read `config.json`. It refuses to start, naming the fix, when the budget is invalid, a fleet's account has no user id, the live state cannot be read, a directory is writable by others, another daemon answers on a fleet's socket, or the lease file cannot be read or names a fleet the budget no longer lists.
+
+- `--budget <path>` read the host budget from this file
+
+`hydra host status` asks the daemon on this fleet's socket (`/var/run/hydra/<fleet id>.sock`, from `fleet.id` in `config.json`) for the budget and what it has committed, the host's live state, this fleet's weight, highest priority and ceilings, its leases, its waiting requests with what each waits for, and the totals of the other fleets without their names. It exits with code 1 when the daemon does not answer.
+
+- `--socket <path>` ask the daemon on this socket
+- `-j, --json` print the daemon's answer as JSON
+
+### host-budget
+
+`hydra host-budget print` prints the [host budget](#host-budget-file) with every default filled in, as JSON. `hydra host-budget check` validates it and prints each fleet's account, weight, highest priority and ceilings, and the vCPU this host's cores allow; when `config.json` names a fleet, it also checks that fleet's pools against its share. A pool fails when its fleet may not lease the pool's class or when one guest needs more memory or vCPU than the whole budget; it gets a warning when the fleet's ceiling or highest priority is below the pool's own. The command exits with code 1 on a failure. Both read the file named by `--budget` (default `/etc/hydra/host.json`); the daemon reads the budget only when it starts, so run `check` before restarting it.
+
+- `--budget <path>` read the host budget from this file
+
 ### cleanup
 
 `hydra cleanup` frees disk space. By default it prunes `_diag` log files older than 7 days (always keeping the newest runner and worker log per runner) and removes shared runner versions no runner's `externals` link points to (the newest installed version is always kept). `_work` holds job checkouts and caches, so it is never cleaned by default — pass `-w` explicitly. Runners that are currently running are skipped for `_work` cleanup; the [workspace cleanup hook](#workspace-cleanup) clears each job's workspace while runners keep running.
@@ -500,6 +517,79 @@ The image has no `sudo` and no service manager. The runner lives in `/opt/action
 | `canary.sh` | uid 1001, as the runner's job-started hook | fails the job when the configuration file still exists, when the guest has already started a job, when the workspace is not empty or when the home differs from the image's |
 
 The configuration never appears on a command line, in a log or in an error: it travels on standard input, lives in a root-only file on the RAM disk until `init` reads it, and reaches the runner only through its environment. `init` needs the `SETUID` and `SETGID` capabilities to change user; the job itself runs without capabilities.
+
+## Host daemon
+
+Every fleet asks one root service, `hydra host serve`, for a lease before it starts a guest, and returns the lease once the guest is verified gone. No lease, no guest: a job that does not fit waits in GitHub's queue rather than on the host. The daemon serves each fleet on its own socket, `<socketDir>/<fleet>.sock`, owned by the fleet's account and mode `0600` in a directory only root can write, so the socket a request arrives on is the fleet's identity. A fleet sees and releases only its own leases.
+
+### Host budget file
+
+The budget file belongs to root and must not be writable by its group or other users. Only `memoryMiB` and `fleets` are required:
+
+```json
+{
+  "memoryMiB": 49152,
+  "cpuCommitRatio": 2,
+  "freeMemoryReserveMiB": 2048,
+  "loadFactor": 1.25,
+  "macosVmCap": 2,
+  "disk": { "path": "/", "warnGiB": 150, "lowGiB": 100, "criticalGiB": 50 },
+  "socketDir": "/var/run/hydra",
+  "stateDir": "/var/db/hydra",
+  "fleets": {
+    "acme": { "account": "_acme", "weight": 3, "maxPriority": 100, "ceilings": { "linux": "none", "macos-vm": 2 } },
+    "beta": { "account": "_beta", "weight": 1, "maxPriority": 40, "ceilings": { "linux": 8 } }
+  }
+}
+```
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `memoryMiB` | required | The memory all guests may commit at once, after the host's own reserve |
+| `cpuCommitRatio` | `2` | Guests may commit this many vCPU per logical core |
+| `freeMemoryReserveMiB` | `2048` | Free and inactive memory that must remain after a new guest's memory |
+| `loadFactor` | `1.25` | No guest starts while the 1-minute load average is at or above this many per core |
+| `macosVmCap` | `2` | macOS VMs the whole host may run at once, at most 2 |
+| `disk` | as above | The volume that holds the guests and its free-space thresholds in GiB, `warnGiB` above `lowGiB` above `criticalGiB` |
+| `socketDir` | `/var/run/hydra` | Where the fleet sockets live |
+| `stateDir` | `/var/db/hydra` | Where the lease file lives |
+| `fleets.<id>.account` | required | The user the fleet runs as, which owns its socket; no two fleets share one |
+| `fleets.<id>.ceilings` | required | The most guests of each class the fleet may hold at once, a positive whole number or `none`; a class left out cannot be leased. `macos-vm` is the fleet's share of `macosVmCap` |
+| `fleets.<id>.weight` | `1` | The fleet's share when fleets wait at the same priority, from 1 to 100 |
+| `fleets.<id>.maxPriority` | `100` | The highest priority the fleet's requests get, whatever they ask for |
+
+Fleet ids follow the rules of `fleet.id` in `config.json`. Every pool leases one class: `macos-vm` for macOS guests in VMs (`tart`, or `auto` for macOS), `native` for the `native` driver, and `linux` for every other guest.
+
+### Admission
+
+A lease request names its pool, slot, class, priority, vCPU, memory and disk. The daemon refuses it at once when the fleet may not lease the class or when one guest needs more memory or vCPU than the whole budget. Otherwise the request waits until all of these hold:
+
+- the disk is not `critical` (below `criticalGiB`), and for a macOS VM not `low` (below `lowGiB`); while it is `low`, Linux and native guests get half the memory and vCPU budget;
+- the fleet holds fewer guests of the class than its ceiling, and a macOS VM keeps the host within `macosVmCap`;
+- committed memory and vCPU plus the request fit the budget;
+- the kernel reports normal memory pressure;
+- free and inactive memory, less `freeMemoryReserveMiB` and the memory of guests granted in the last minute, covers the request;
+- the 1-minute load average is below `loadFactor` per core;
+- the guest's disk would leave free space at or above `criticalGiB`.
+
+Waiting requests are served by priority, highest first; at the same priority the fleet with the fewest leases at that priority per unit of weight goes first, and each fleet's own requests go in arrival order. A request that waits for memory, vCPU, the live state or disk space holds back every request behind it, so large and high-priority guests are not starved by small ones; a request held only by its own fleet's ceiling, the macOS VM cap or the disk state of its class does not. Nothing is pre-empted. The daemon checks again whenever a lease changes and every 10 seconds.
+
+### Leases and restarts
+
+Each lease names its fleet, pool, slot, class, priority, resources and when it was granted. The daemon writes the lease file (`<stateDir>/leases.json`, mode `0600`) before it answers a grant, and before it answers a release, so the file never holds fewer leases than the fleets do. After a restart it loads the file and admits new guests only within what those leases leave. A fleet then reports the slots it holds: the daemon adopts each slot it has no lease for, so that guest counts against the budget again, and names its leases the report left out; those end only when the fleet releases them, once it has verified the guest gone. A torn lease file stops the daemon from starting rather than letting it forget leases.
+
+### Protocol
+
+Requests and answers are JSON objects, one per line, with a numeric `id` that the answer repeats. Operations:
+
+| `op` | Fields | Answer |
+| --- | --- | --- |
+| `lease` | `pool`, `slot`, `class`, `priority`, `cpus`, `memoryMiB`, `diskGiB` | `lease` once granted; asking again for a leased slot returns its lease |
+| `release` | `slot` | `released`, or `withdrawn` when the slot was still waiting, whose `lease` request then fails with code `withdrawn` |
+| `report` | `slots`, a list of lease requests | `adopted` and `unlisted` slot names |
+| `status` | | `status`, as `hydra host status --json` prints it |
+
+A failed request answers `{"ok": false, "error": {"code", "message"}}` with code `invalid`, `refused`, `conflict` (the slot holds a lease with other resources, or already waits), `busy` (1024 requests of the fleet already wait), `withdrawn` or `unavailable` (the lease file could not be written). Closing the connection withdraws its waiting requests; granted leases stay.
 
 ## How it works
 

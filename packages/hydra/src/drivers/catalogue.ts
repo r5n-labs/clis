@@ -11,7 +11,7 @@ const APPLE_SILICON: readonly Arch[] = ["arm64"];
 const LINUX_ARCHES: readonly Arch[] = ["arm64", "x86_64"];
 const APPLE_CONTAINER_MIN_MACOS = 26;
 const VIRTUALIZATION_MIN_MACOS = 13;
-const MACOS_GUESTS_PER_HOST = 2;
+export const MACOS_GUESTS_PER_HOST = 2;
 
 export const DRIVERS: { readonly [Id in DriverId]: DriverEntry<Id> } = {
   "apple-container": {
