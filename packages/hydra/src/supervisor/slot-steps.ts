@@ -290,6 +290,11 @@ export function runSlotSteps(options: SlotStepsOptions, name: string, control: S
     options.leaseChanged();
   }
 
+  async function withdrawn(slot: SlotRecord): Promise<void> {
+    if (slot.lease !== undefined) await releaseLease();
+    options.ended(slot, "withdrawn");
+  }
+
   async function advance(slot: SlotRecord): Promise<void> {
     const driver = options.driver(slot.pool);
     if (slot.phase === "requested" || slot.phase === "waiting") return admit(slot);
@@ -320,7 +325,7 @@ export function runSlotSteps(options: SlotStepsOptions, name: string, control: S
     while (!signal.aborted) {
       const slot = ledger.get(name);
       if (!slot || (isTerminal(slot.phase) && !awaitsDestroy(slot))) {
-        if (slot?.phase === "withdrawn") options.ended(slot, "withdrawn");
+        if (slot?.phase === "withdrawn") await withdrawn(slot);
         return;
       }
       await advance(slot);

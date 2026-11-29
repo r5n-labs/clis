@@ -166,7 +166,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
       const task = tasks.get(slot.name);
       if (!task) continue;
       task.control.withdraw = true;
-      if (slot.phase === "requested") host.release(slot.name).catch(() => undefined);
+      host.release(slot.name).catch(() => undefined);
     }
     if (!retireIdle) return;
     for (const slot of newest(IDLE).slice(0, count - waiting.length)) {
@@ -180,8 +180,9 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     const source = options.sources[pool];
     const serving = source !== undefined && servable(pool);
     const wanted = serving ? source.desired() : 0;
+    const leaving = live.filter((slot) => tasks.get(slot.name)?.control.withdraw).length;
     if (wanted < live.length) {
-      withdraw(live, live.length - wanted, serving);
+      if (wanted < live.length - leaving) withdraw(live, live.length - leaving - wanted, serving);
       return;
     }
     const driver = options.drivers[pool];
