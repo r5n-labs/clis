@@ -1,7 +1,7 @@
 import type { Alert } from "../alerts/types";
 import { NO_CEILING, type PoolConfig } from "../config/pools";
 import { DEFAULT_POOL_PRIORITY, poolClass } from "../host/fit";
-import type { OfferRequest, PoolOffer } from "../host/offers";
+import { MAX_OFFER_POOLS, type OfferRequest, type PoolOffer } from "../host/offers";
 import { advertisedCapacity, type DemandClock, liveSlots, SYSTEM_DEMAND_CLOCK } from "./demand";
 import type { SlotRecord } from "./slot-machine";
 
@@ -24,6 +24,17 @@ export type HostOffers = {
 };
 
 type Standing = { live: number; offer: number };
+
+export class HostOffersError extends Error {
+  readonly _tag = "HostOffersError";
+
+  constructor(readonly pools: readonly string[]) {
+    super(
+      `Track the host's offers for ${pools.length} scale-set pools failed: the host daemon makes offers to at most ${MAX_OFFER_POOLS} pools of one fleet`,
+    );
+    this.name = "HostOffersError";
+  }
+}
 
 export const OFFER_INTERVAL_MS = 10_000;
 export const UNREACHABLE_ALERT_MS = 2 * 60_000;
@@ -49,6 +60,7 @@ export function createHostOffers(options: HostOffersOptions): HostOffers {
   const intervalMs = options.intervalMs ?? OFFER_INTERVAL_MS;
   const alertAfterMs = options.unreachableAlertMs ?? UNREACHABLE_ALERT_MS;
   const pools = Object.entries(options.pools).filter(([, config]) => config.demand === "scaleset");
+  if (pools.length > MAX_OFFER_POOLS) throw new HostOffersError(pools.map(([name]) => name));
   let standing = new Map<string, Standing>();
   let failingSince: number | undefined;
   let alerted = false;

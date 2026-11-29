@@ -13,6 +13,7 @@ import {
   type DemandClock,
   type DemandSource,
   type HostOffers,
+  HostOffersError,
   type HostOffersOptions,
   missingSlots,
   openLedger,
@@ -210,6 +211,18 @@ describe("advertised capacity from host offers", () => {
     await offers.refresh();
     expect(offers.capacity("linux")).toBe(3);
     expect(alerts).toHaveLength(1);
+  });
+
+  test("refuses a fleet with more scale-set pools than the host daemon makes offers to", () => {
+    const pools = Object.fromEntries(Array.from({ length: 33 }, (_, n) => [`linux-${n}`, poolConfig()]));
+    const offer = async () => [];
+    const slots = () => [];
+
+    expect(() => createHostOffers({ assigned: () => 0, offer, pools, slots })).toThrow(
+      new HostOffersError(Object.keys(pools)),
+    );
+    const polled = { ...pools, "linux-32": poolConfig({ demand: "poll" }) };
+    expect(() => createHostOffers({ assigned: () => 0, offer, pools: polled, slots })).not.toThrow();
   });
 
   test("a refresh asked for while another is in flight waits for a fresh answer, and several share it", async () => {
