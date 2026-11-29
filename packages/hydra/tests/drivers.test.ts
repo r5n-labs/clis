@@ -15,6 +15,7 @@ import {
   type PoolNeeds,
   type RefusalCode,
   resolveDriver,
+  type SlotDriver,
   type SlotHandle,
   stdinSecret,
 } from "../src/drivers";
@@ -46,6 +47,7 @@ const NEEDS: PoolNeeds = {
   guiSession: false,
   secretBearing: false,
 };
+const QUICK_TIMEOUT_MS = 5;
 const JIT_VALUE = "eyJydW5uZXIiOiJsaW51eC0xYTJiM2MiLCJ3b3JrIjoiX3dvcmsifQ==";
 const SPEC = {
   cpus: 2,
@@ -253,6 +255,18 @@ describe("checkDriver", () => {
     });
     expect(await checkDriver("tart", MAC, { tart })).toMatchObject({
       findings: [{ code: "check-failed", detail: "The tart host check failed: the store is not writable" }],
+      status: "unavailable",
+    });
+  });
+
+  test("a host check that does not finish in time leaves the driver unavailable", async () => {
+    const hanging: SlotDriver = {
+      ...fakeDriver({ id: "tart" }),
+      checkHost: () => Promise.withResolvers<never>().promise,
+    };
+
+    expect(await checkDriver("tart", MAC, { tart: hanging }, QUICK_TIMEOUT_MS)).toMatchObject({
+      findings: [{ code: "check-timeout", detail: "The tart host check did not finish within 0.005 seconds" }],
       status: "unavailable",
     });
   });

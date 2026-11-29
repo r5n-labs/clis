@@ -33,6 +33,9 @@ export type DriverStatus = "available" | "unavailable";
 
 export type DriverReport = { driver: DriverId; findings: readonly HostFinding[]; status: DriverStatus };
 
+export const HOST_CHECK_TIMEOUT_MS = 60_000;
+
+const MS_PER_SECOND = 1000;
 const DOCKER_LEVELS: readonly DockerSupport[] = ["none", "limited", "full"];
 const LIST_HINT = "pick another driver from hydra driver list";
 
@@ -74,9 +77,14 @@ export function platformFindings(id: DriverId, facts: HostFacts): HostFinding[] 
   return findings;
 }
 
-export async function checkDriver(id: DriverId, facts: HostFacts, drivers: DriverSet): Promise<DriverReport> {
+export async function checkDriver(
+  id: DriverId,
+  facts: HostFacts,
+  drivers: DriverSet,
+  timeoutMs = HOST_CHECK_TIMEOUT_MS,
+): Promise<DriverReport> {
   const platform = platformFindings(id, facts);
-  const own = hasErrors(platform) ? [] : await driverFindings(id, drivers[id]);
+  const own = hasErrors(platform) ? [] : await driverFindings(id, drivers[id], timeoutMs);
   const findings = [...platform, ...own];
   return { driver: id, findings, status: hasErrors(findings) ? "unavailable" : "available" };
 }
@@ -157,19 +165,35 @@ function hostRefusals(id: DriverId, facts: HostFacts): Refusal[] {
     .map((finding) => ({ code: "host", detail: finding.detail, driver: id }));
 }
 
-async function driverFindings(id: DriverId, driver: SlotDriver | undefined): Promise<readonly HostFinding[]> {
+async function driverFindings(
+  id: DriverId,
+  driver: SlotDriver | undefined,
+  timeoutMs: number,
+): Promise<readonly HostFinding[]> {
   if (!driver) {
     return [
       error("not-included", `This version of Hydra does not include the ${id} driver`, `Update Hydra, or ${LIST_HINT}`),
     ];
   }
+  const expired = Promise.withResolvers<undefined>();
+  const timer = setTimeout(expired.resolve, timeoutMs);
   try {
-    return (await driver.checkHost()).findings;
+    const check = await Promise.race([driver.checkHost(), expired.promise]);
+    if (check) return check.findings;
+    return [
+      error(
+        "check-timeout",
+        `The ${id} host check did not finish within ${timeoutMs / MS_PER_SECOND} seconds`,
+        "Check that the driver's tools and services respond, then run hydra driver check again",
+      ),
+    ];
   } catch (cause) {
     const reason = cause instanceof Error ? cause.message : String(cause);
     return [
       error("check-failed", `The ${id} host check failed: ${reason}`, "Fix the cause and run hydra driver check again"),
     ];
+  } finally {
+    clearTimeout(timer);
   }
 }
 

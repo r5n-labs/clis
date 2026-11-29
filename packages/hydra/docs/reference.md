@@ -65,7 +65,7 @@ Without either flag, `hydra reconcile` asks for confirmation on a terminal and r
 `hydra driver list` and `hydra driver check [driver]` describe the [slot drivers](#slot-drivers), which run each job in a guest created for it, and whether this host can run them. Neither reads `config.json`, so both work with a damaged one.
 
 - `hydra driver list` prints the host as Hydra sees it (`uname -s` and `uname -m`, the version from `sw_vers -productVersion` on macOS or `uname -r` on Linux, and on Linux whether `/dev/kvm` is readable and writable and whether cgroup v2 is mounted), then each driver with what it guarantees, whether this host meets its operating system, architecture and version needs, and whether this version of Hydra includes it. The last line names the driver `auto` picks on this host for Linux and for macOS guests.
-- `hydra driver check [driver]` checks one driver, or every driver for this host's operating system, and prints each finding as an `error` or a `warning` with a code and a fix. The host's platform is checked first; a driver's own checks run only on a host that meets its platform needs. The command exits with code 1 when any checked driver has an error, including a driver that this version of Hydra does not include.
+- `hydra driver check [driver]` checks one driver, or every driver for this host's operating system, and prints each finding as an `error` or a `warning` with a code and a fix. The host's platform is checked first; a driver's own checks run only on a host that meets its platform needs, and count as an error when they do not finish within a minute. The command exits with code 1 when any checked driver has an error, including a driver that this version of Hydra does not include.
 
 ### cleanup
 
