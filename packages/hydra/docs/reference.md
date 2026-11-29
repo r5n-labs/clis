@@ -404,7 +404,7 @@ Hydra also refuses, naming the pool and the setting:
 
 ## Alert sinks
 
-Alerts tell the operator when a pool needs a person: a quarantined slot, a degraded or unavailable pool, a guest Hydra could not destroy, free disk space leaving its normal state, a runner registration or guest Hydra did not create, a changed runner group or organisation policy, a failed driver check, reconcile or guard check, a sink that stopped, or an alert that has waited over an hour for a sink. No command runs pools yet, so for now only `hydra alerts test` sends alerts. Pools need at least one sink; [`hydra doctor`](#doctor) fails without one. The `alerts` section of `config.json` names the sinks, and [`hydra alerts set`](#alerts) writes it:
+Alerts tell the operator when a pool needs a person: a quarantined slot, a degraded or unavailable pool, a guest Hydra could not destroy, free disk space leaving its normal state, a runner registration or guest Hydra did not create, a changed runner group or organisation policy, a failed driver check, reconcile or guard check, a sink that stopped, or an alert that has waited over an hour for a sink. Pools need at least one sink; [`hydra doctor`](#doctor) fails without one. The `alerts` section of `config.json` names the sinks, and [`hydra alerts set`](#alerts) writes it:
 
 ```json
 "alerts": {
