@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { args, color, Exit, log, positionals, select } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../base-command";
-import { homeOf } from "../home";
 import type { RunnerLogFile } from "../providers";
 import { createProvider, formatFileSize, pickLogFile, tailLines } from "../providers";
 import type { RunnerEntry } from "../types";
@@ -47,7 +46,7 @@ export class LogsCommand extends BaseCommand {
       throw new Exit(`Runner directory not found: ${entry.directory}`, "Run hydra create to provision this runner");
     }
 
-    const provider = createProvider(profile, homeOf(ctx.config));
+    const provider = createProvider(profile, ctx.config);
     const files = await provider.logFiles(entry.id);
 
     if (files.length === 0) {

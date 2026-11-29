@@ -46,8 +46,13 @@ export type CleanupConfig = {
   lastRun?: string;
 };
 
+export type AppCredentialsConfig = { appId: number; installationId: number; mode: "app"; privateKeyPath: string };
+
+export type CredentialsConfig = AppCredentialsConfig | { mode: "gh" };
+
 export type HydraConfig = {
   cleanup?: Partial<CleanupConfig>;
+  credentials?: CredentialsConfig;
   defaultProfile?: string;
   profiles: Record<string, Profile>;
   runners?: RunnerEntry[];

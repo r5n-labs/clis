@@ -37,6 +37,39 @@
       },
       "type": "object"
     },
+    "credentials": {
+      "description": "How Hydra authenticates to the GitHub API; the gh login when absent",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "mode": { "const": "gh", "description": "Use the operator's gh login (gh auth token)", "type": "string" }
+          },
+          "required": ["mode"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "appId": { "description": "The GitHub App's id", "minimum": 1, "type": "integer" },
+            "installationId": {
+              "description": "The id of the App's installation on the organisation or repository",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "mode": { "const": "app", "description": "Mint installation tokens as a GitHub App", "type": "string" },
+            "privateKeyPath": {
+              "description": "Absolute path to the App's PEM private key, owned by the user running Hydra with mode 0600",
+              "minLength": 1,
+              "pattern": "^/",
+              "type": "string"
+            }
+          },
+          "required": ["mode", "appId", "installationId", "privateKeyPath"],
+          "type": "object"
+        }
+      ]
+    },
     "profile": {
       "additionalProperties": false,
       "properties": {
@@ -167,6 +200,7 @@
       "$ref": "#/definitions/cleanup",
       "description": "Disk cleanup behavior for hydra cleanup and automatic cleanup"
     },
+    "credentials": { "$ref": "#/definitions/credentials" },
     "defaultProfile": { "description": "The default profile to use when no profile is specified", "type": "string" },
     "profiles": {
       "additionalProperties": { "$ref": "#/definitions/profile" },

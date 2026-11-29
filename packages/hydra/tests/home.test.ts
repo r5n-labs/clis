@@ -11,8 +11,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { API_URL_ENV } from "../src/github";
 import { type HomeSource, resolveHome, resolveStatePath } from "../src/home";
 import type { HydraConfig } from "../src/types";
+import { type FakeGitHub, fakeGitHub, UNREACHABLE_API_URL } from "./helpers/fake-github";
 
 const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const SUCCESS = 0;
@@ -22,13 +24,17 @@ const EXECUTABLE_MODE = 0o755;
 const SLEEP_SECONDS = "60";
 const PRIVATE_DIRECTORY_MODE = 0o700;
 const URL = "https://github.com/acme/app";
+const GH_TOKEN = "gh-login-token";
+const REMOVAL_TOKEN = "removal-secret";
 const roots: string[] = [];
 const sleepers: Bun.Subprocess[] = [];
+const fakes: FakeGitHub[] = [];
 
 const { HYDRA_HOME: _inheritedHome, ...baseEnv } = process.env;
 
-afterEach(() => {
+afterEach(async () => {
   for (const sleeper of sleepers.splice(0)) sleeper.kill();
+  await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
 
@@ -49,7 +55,7 @@ function directory(...parts: string[]): string {
 async function run(argv: readonly string[], cwd: string, env: Record<string, string>) {
   const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
     cwd,
-    env: { ...baseEnv, ...env },
+    env: { ...baseEnv, [API_URL_ENV]: UNREACHABLE_API_URL, ...env },
     stderr: "pipe",
     stdin: "ignore",
     stdout: "pipe",
@@ -303,18 +309,36 @@ describe("Hydra home", () => {
     const decoy = directory(elsewhere, ".hydra", "runners", "runner-1");
     const bin = directory(root, "bin");
     const calls = join(root, "config-calls");
-    script(join(bin, "gh"), "#!/bin/sh\necho fake-token\n");
+    script(
+      join(bin, "gh"),
+      `#!/bin/sh\nif [ "$*" = "auth token --hostname github.com" ]; then echo ${GH_TOKEN}; else exit 1; fi\n`,
+    );
+    const api = fakeGitHub((request, url) =>
+      request.method === "POST" &&
+      url.pathname === "/repos/acme/app/actions/runners/remove-token" &&
+      request.headers.get("authorization") === `Bearer ${GH_TOKEN}`
+        ? Response.json({ token: REMOVAL_TOKEN }, { status: 201 })
+        : undefined,
+    );
+    fakes.push(api);
     const runner = join(legacy.home, "runners", "runner-1");
     writeFileSync(join(runner, ".runner"), JSON.stringify({ agentName: "runner-1", gitHubUrl: URL }));
-    script(join(runner, "config.sh"), `#!/bin/sh\necho "$PWD $1" >> ${JSON.stringify(calls)}\n`);
+    script(
+      join(runner, "config.sh"),
+      `#!/bin/sh\necho "$PWD $1 $ACTIONS_RUNNER_INPUT_TOKEN" >> ${JSON.stringify(calls)}\n`,
+    );
 
     const removed = await run(["remove", "default", "runner-1", "--home", legacy.home], elsewhere, {
+      [API_URL_ENV]: api.url,
       HOME: user,
       PATH: `${bin}:${baseEnv.PATH}`,
     });
 
     expect(removed.exitCode).toBe(SUCCESS);
-    expect(readFileSync(calls, "utf8")).toBe(`${runner} remove\n`);
+    expect(readFileSync(calls, "utf8")).toBe(`${runner} remove ${REMOVAL_TOKEN}\n`);
+    expect(api.requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      "POST /repos/acme/app/actions/runners/remove-token",
+    ]);
     expect(existsSync(runner)).toBe(false);
     expect(existsSync(decoy)).toBe(true);
     const saved = JSON.parse(readFileSync(legacy.config, "utf8")) as HydraConfig;
@@ -354,6 +378,21 @@ describe("Hydra home", () => {
     {
       content: JSON.stringify({ profiles: {}, runners: [{ id: "runner-1", profile: "default" }] }),
       message: "runners[0].directory is missing",
+    },
+    {
+      content: JSON.stringify({ credentials: { appId: 1, mode: "app", privateKeyPath: "/srv/app.pem" }, profiles: {} }),
+      message: "credentials.installationId is missing",
+    },
+    {
+      content: JSON.stringify({
+        credentials: { appId: 1, installationId: 2, mode: "app", privateKeyPath: "keys/app.pem" },
+        profiles: {},
+      }),
+      message: "credentials.privateKeyPath must be an absolute path",
+    },
+    {
+      content: JSON.stringify({ credentials: { mode: "gh", privateKeyPath: "/srv/app.pem" }, profiles: {} }),
+      message: "credentials.privateKeyPath is not a setting of the gh mode",
     },
   ])("refuses to start on an unusable config: $message", async ({ content, message }) => {
     const { root, user } = fixture();

@@ -37,7 +37,7 @@
 
 ### doctor
 
-`hydra doctor` checks what the [job hooks](#job-hooks) depend on, without changing anything. It first prints the [Hydra home](#hydra-home) in use and every other home it finds, with their profile and runner counts: a `.hydra` directory holding a `config.json` in the working directory, in one of its parent directories or at the default `~/.hydra`. When the home in use has no profiles, or its `config.json` cannot be read, it reports that and stops there. Otherwise it prints the DNS servers the host uses (`scutil --dns`, or `/etc/resolv.conf` on Linux), then for each profile times a lookup of every DNS-wait host with the same command the hook uses, and lists each runner's hooks as `configured`, `missing` or `outdated` (run `hydra update`), `off`, or `set to another script`. A running runner whose `.env` changed after it started is marked `restart`, because the runner has not loaded the change yet.
+`hydra doctor` checks what the [job hooks](#job-hooks) depend on, without changing anything. It first prints the [Hydra home](#hydra-home) in use and every other home it finds, with their profile and runner counts: a `.hydra` directory holding a `config.json` in the working directory, in one of its parent directories or at the default `~/.hydra`. Unless the config cannot be read, it then names the [GitHub credentials](#github-credentials) in use and, when `HYDRA_GITHUB_API_URL` is set, the API root Hydra sends its tokens to or why it refuses that root; for a GitHub App it checks the key file's owner and mode without reading the key. When its `config.json` cannot be read, or the home in use has no profiles, it reports that and stops there. Otherwise it prints the DNS servers the host uses (`scutil --dns`, or `/etc/resolv.conf` on Linux), then for each profile times a lookup of every DNS-wait host with the same command the hook uses, and lists each runner's hooks as `configured`, `missing` or `outdated` (run `hydra update`), `off`, or `set to another script`. A running runner whose `.env` changed after it started is marked `restart`, because the runner has not loaded the change yet.
 
 ### cleanup
 
@@ -58,7 +58,7 @@ Passing any of `-l`/`-w`/`-s` cleans only those targets; with none, the targets 
 
 ### remove
 
-`hydra remove [profile] [ids...]` stops the runners, deregisters them from GitHub, and deletes their directories.
+`hydra remove [profile] [ids...]` stops the runners, deregisters them from GitHub, and deletes their directories. For each registered runner it mints the removal token before it stops the runner, so a credentials or permission problem leaves the runner and its job running.
 
 ### profile
 
@@ -140,7 +140,35 @@ An optional `cleanup` section controls `hydra cleanup` and automatic cleanup:
 
 All fields are optional; the values above (with `auto: false`) are the defaults. With `auto` enabled, `hydra start` and `hydra update` run a cleanup afterwards whenever the last run is more than `intervalHours` ago. Automatic runs never prompt and only touch the configured `targets` — `work` only if you list it explicitly. Hydra records `lastRun` itself; leave it alone.
 
-The `url` is either a repository URL (`https://github.com/owner/repo`) or an organisation URL (`https://github.com/org`). Repository URLs mint tokens from the repository endpoint (requires repo admin); organisation URLs use the organisation endpoint (requires the `admin:org` scope).
+The `url` is either a repository URL (`https://github.com/owner/repo`) or an organisation URL (`https://github.com/org`). Repository URLs mint tokens from the repository endpoint and organisation URLs from the organisation endpoint; [GitHub credentials](#github-credentials) lists the access each needs.
+
+## GitHub credentials
+
+Hydra calls the GitHub REST API to read the latest runner release and to mint the short-lived registration and removal tokens that `config.sh` needs. The optional `credentials` section of `config.json` chooses how it authenticates:
+
+| Mode | Token | Access needed for repository runners | Access needed for organisation runners |
+| --- | --- | --- | --- |
+| `gh` (default) | the operator's gh login, from `gh auth token --hostname github.com` | admin access to the repository | the `admin:org` scope |
+| `app` | an installation token of a GitHub App | the Administration repository permission (read and write) | the Self-hosted runners organisation permission (read and write) |
+
+```json
+"credentials": {
+  "mode": "app",
+  "appId": 123456,
+  "installationId": 7654321,
+  "privateKeyPath": "/home/ci/.hydra/app.pem"
+}
+```
+
+`appId` and `installationId` are positive integers and `privateKeyPath` is an absolute path. In `app` mode Hydra reads the private key only when it needs a token. It signs a JWT with it (RS256, valid for nine minutes), exchanges the JWT for an installation token and keeps that token in memory, minting a new one five minutes before it expires. In `gh` mode it asks `gh` once per command and keeps the answer in memory. Every profile a command touches shares those credentials. Hydra never writes a token to disk, to its config or to its output. An installation token GitHub refuses to mint, or an empty token, stops the command with a hint to check the App's id, installation id and key. It refuses a key that is not a regular file owned by the user running Hydra, or that its group or others can read or write (`chmod 600` fixes that).
+
+API errors name the operation, the method, the path, the status and GitHub's message, with any token removed. Hydra retries server errors and network failures three times in all on requests that are safe to repeat, waiting 0.5 s and then 1 s. It waits out a rate limit of up to a minute and otherwise stops with the time the limit resets. It does not follow redirects, and it follows only next-page links beneath the API root.
+
+`HYDRA_GITHUB_API_URL` replaces the API root, `https://api.github.com` by default, for example with a proxy. Hydra sends its tokens there. It refuses a root with credentials, a query or a fragment, and a plain `http` root unless the host is `127.0.0.1` or `[::1]`. In `gh` mode the token still comes from the `github.com` login, so point the variable only at a proxy you trust with it. Hydra checks the variable when it first calls GitHub, so commands that only touch local runners and files still run with a root it refuses, and `hydra doctor` prints the root in use or the reason it refuses it.
+
+### Tokens and config.sh
+
+Hydra hands the registration or removal token to `config.sh` in the `ACTIONS_RUNNER_INPUT_TOKEN` environment variable instead of `--token`, so the token never appears on a command line, which other users on the host can usually read with `ps`. The runner reads the variable and removes it from its own environment. While `config.sh` runs, its environment stays readable by the same user and by root (`ps -E` on macOS, `/proc/<pid>/environ` on Linux). A registration token expires after an hour.
 
 ## Job hooks
 

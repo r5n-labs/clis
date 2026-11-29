@@ -2,7 +2,6 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { args, color, confirm, Exit, log, positionals, spinner, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../../base-command";
-import { homeOf } from "../../home";
 import { createProvider } from "../../providers";
 import type { Profile } from "../../types";
 import { resolveProfile, selectProfile } from "../../utils";
@@ -69,12 +68,11 @@ export class ProfileRemoveCommand extends BaseCommand {
   }
 
   private async removeRunners(ctx: RemoveCtx, profile: Profile, ids: string[]) {
-    const provider = createProvider(profile, homeOf(ctx.config));
+    const provider = createProvider(profile, ctx.config);
     const s = spinner();
 
     for (const id of ids) {
       s.start(`Stopping and removing ${id}...`);
-      await provider.stop([id]);
       await provider.remove([id]);
       await rm(join(profile.directory, id), { force: true, recursive: true });
       ctx.config.set(

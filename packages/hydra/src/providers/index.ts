@@ -1,5 +1,7 @@
-import { statePaths } from "../home";
-import type { Profile } from "../types";
+import type { ConfigManager } from "@r5n/cli-core";
+import { githubConnection } from "../github";
+import { homeOf, statePaths } from "../home";
+import type { HydraConfig, Profile } from "../types";
 import { GitHubRunnerProvider } from "./GitHubRunnerProvider";
 import type { RunnerProvider } from "./types";
 
@@ -12,10 +14,10 @@ export { inspectJobHooks, newProfileJobHooks, resolveJobHooks } from "./job-hook
 export { formatFileSize, pickLogFile, tailLines } from "./log-files";
 export type { RunnerInfo, RunnerLogFile } from "./types";
 
-export function createProvider(profile: Profile, home: string): RunnerProvider {
+export function createProvider(profile: Profile, config: ConfigManager<HydraConfig>): RunnerProvider {
   switch (profile.provider) {
     case "github":
-      return new GitHubRunnerProvider(profile, statePaths(home).shared);
+      return new GitHubRunnerProvider(profile, statePaths(homeOf(config)).shared, githubConnection(config));
     default:
       throw new Error(`Runner provider "${profile.provider}" is not yet implemented`);
   }

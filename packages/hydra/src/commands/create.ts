@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { color, log, positionals, spinner, text, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../base-command";
-import { homeOf } from "../home";
 import { createProvider } from "../providers";
 import type { RunnerEntry } from "../types";
 import { parseRunnerCount, resolveProfile, selectProfile, validateRunnerCount } from "../utils";
@@ -38,7 +37,7 @@ export class CreateCommand extends BaseCommand {
       return;
     }
 
-    const provider = createProvider(profile, homeOf(ctx.config));
+    const provider = createProvider(profile, ctx.config);
     const s = spinner();
     s.start("Downloading runner binary...");
     const { version } = await provider.download();
