@@ -14,7 +14,14 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import type { SlotHandle } from "../drivers/types";
-import { type EntryProblem, entryProblem, LEDGER_VERSION, type LedgerEntry } from "./ledger-schema";
+import {
+  type EntryProblem,
+  entryProblem,
+  isLedgerEventKind,
+  LEDGER_VERSION,
+  type LedgerEntry,
+  nameableSlot,
+} from "./ledger-schema";
 import {
   awaitsDestroy,
   requestedSlot,
@@ -106,12 +113,14 @@ export function openLedger(home: string, options: LedgerOptions = {}): SlotLedge
 
   const write = (entry: LedgerEntry): SlotRecord => {
     const json = JSON.stringify(entry);
-    const problem = entryProblem(JSON.parse(json));
-    if (problem) throw refused(entry, problem.reason, problem.field);
-    const applied = apply(records, entry);
-    if ("refusal" in applied) throw refused(entry, applied.refusal, undefined);
+    const written: unknown = JSON.parse(json);
+    const problem = entryProblem(written);
+    if (problem) throw refused(written, problem.reason, problem.field);
+    const valid = written as LedgerEntry;
+    const applied = apply(records, valid);
+    if ("refusal" in applied) throw refused(valid, applied.refusal, undefined);
     size = appendLine(path, `${json}\n`, size);
-    records.set(entry.slot, applied.record);
+    records.set(valid.slot, applied.record);
     return applied.record;
   };
   const stamp = () => now().toISOString();
@@ -147,10 +156,10 @@ function apply(records: ReadonlyMap<string, SlotRecord>, entry: LedgerEntry): Ap
   return { record: transition(current, event, entry.at) };
 }
 
-function refused(entry: LedgerEntry, reason: LedgerEntryRefusal, field: string | undefined): LedgerEntryError {
-  const slot = field === "slot" ? undefined : entry.slot;
-  const event = field === "event.kind" || field === "event" ? undefined : entry.event.kind;
-  return new LedgerEntryError(reason, field, slot, event);
+function refused(entry: unknown, reason: LedgerEntryRefusal, field: string | undefined): LedgerEntryError {
+  const { event, slot } = (entry ?? {}) as { event?: { kind?: unknown }; slot?: unknown };
+  const kind = event?.kind;
+  return new LedgerEntryError(reason, field, nameableSlot(slot), isLedgerEventKind(kind) ? kind : undefined);
 }
 
 function replay(path: string, text: string): Map<string, SlotRecord> {

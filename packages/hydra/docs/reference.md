@@ -405,7 +405,7 @@ The ledger, `ledger/slots.jsonl` in the [home](#hydra-home), records every chang
 
 - A last line that a crash left unfinished is dropped when the ledger is opened. Any other line that is not JSON, holds an unknown change or field, or asks for a change that its slot cannot take stops Hydra with the line number.
 - A change that the slot cannot take is refused and never written. A slot name is recorded once and is lowercase letters and digits in hyphen-separated words.
-- The ledger refuses any value shaped like a secret: GitHub tokens, JSON web tokens and other base64-encoded JSON such as a just-in-time runner configuration, private keys, authorization headers, URLs with credentials, webhook URLs and long runs of letters and digits. The refusal names the field, never the value.
+- The ledger refuses any value shaped like a secret: GitHub tokens, JSON web tokens and other base64-encoded JSON such as a just-in-time runner configuration, private keys, authorization headers, URLs with credentials, webhook URLs and long runs of letters and digits. The refusal names the field, never the value, and leaves out a slot or field name that is itself shaped like a secret.
 - The directory is created `0700` and the file `0600`. Hydra refuses either when other users can write it or when it is a symbolic link, and refuses to append when another process has changed the file since Hydra read it.
 - Hydra destroys a guest only when the ledger records its slot as `destroying`, or as `quarantined` and not yet verified gone.
 

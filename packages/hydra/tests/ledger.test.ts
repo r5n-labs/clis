@@ -178,6 +178,17 @@ describe("slot ledger", () => {
         .map((slot) => slot.name),
     ).toEqual([SLOT.name]);
   });
+
+  test("keeps in memory exactly what it wrote", () => {
+    const path = home();
+    const ledger = busySlot(path);
+    const event = { detail: TOKEN, kind: "failed", toJSON: () => ({ detail: "guest stopped", kind: "failed" }) };
+
+    const recorded = ledger.record(SLOT.name, event as unknown as SlotEvent);
+
+    expect(recorded.fault?.detail).toBe("guest stopped");
+    expect(ledger.slots()).toEqual(open(path).slots());
+  });
 });
 
 describe("secret-shaped values", () => {
@@ -215,6 +226,35 @@ describe("secret-shaped values", () => {
       'Refused to record "requested" for a slot: slot looks like a secret, which the ledger never stores',
     );
     expect(refusal).toMatchObject({ field: "slot", slot: undefined });
+  });
+
+  test("never names a slot or a field whose own name is secret-shaped", () => {
+    const ledger = open(home());
+    const refusals = [
+      thrown(() => ledger.request({ ...SLOT, name: TOKEN, pool: TOKEN })),
+      thrown(() => ledger.record(TOKEN, { detail: `guest said ${TOKEN}`, kind: "failed" })),
+      thrown(() => ledger.record(SLOT.name, { kind: "online", [TOKEN]: true } as unknown as SlotEvent)),
+    ];
+
+    for (const refusal of refusals) {
+      expect(refusal).toBeInstanceOf(LedgerEntryError);
+      expect(refusal).toMatchObject({ reason: "secret-shaped" });
+      expect(refusal.message).not.toContain(TOKEN);
+    }
+    expect(refusals.map((refusal) => (refusal as LedgerEntryError).slot)).toEqual([undefined, undefined, SLOT.name]);
+    expect((refusals[2] as LedgerEntryError).field).toBe("event");
+  });
+
+  test("refuses to open a ledger with an unknown field name, without repeating it", () => {
+    const path = home();
+    busySlot(path);
+    const control = "\u001b]0;owned\u0007";
+    appendFileSync(ledgerPath(path), line(SLOT.name, { kind: "online", [control]: 1 }));
+
+    const refusal = thrown(() => open(path));
+
+    expect(refusal.message).toEndWith("line 8 has an invalid event");
+    expect(refusal.message).not.toContain("owned");
   });
 
   test("refuses to open a ledger that holds a secret-shaped value, without repeating it", () => {
