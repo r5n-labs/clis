@@ -130,6 +130,10 @@ export function runSlotSteps(options: SlotStepsOptions, name: string, control: S
   }
 
   async function register(slot: SlotRecord, driver: SlotDriver): Promise<void> {
+    if (overdue(slot)) {
+      record({ kind: "timed-out" });
+      return;
+    }
     const source = options.source(slot.pool);
     if (!source) {
       record({ detail: "the pool has no demand source to mint its runner", kind: "failed" });

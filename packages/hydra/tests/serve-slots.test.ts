@@ -6,6 +6,7 @@ import type { SlotDriver, SlotSpec } from "../src/drivers/types";
 import { HostClientError } from "../src/host";
 import type { Lease } from "../src/host/leases";
 import {
+  abortableSleep,
   type DemandClock,
   type DemandSource,
   type DemandState,
@@ -22,6 +23,8 @@ import { removeRoots, tempRoot } from "./helpers/host";
 const POOL = "linux";
 const WAIT_MS = 5_000;
 const STEP_MS = 5;
+const T0 = Date.parse("2026-01-01T00:00:00.000Z");
+const MINUTE_MS = 60_000;
 const TIMING = { healthMs: 50, pollMs: 10, retryMs: 20, stopMs: 1_000, tickMs: 20, undestroyedRetryMs: 50 };
 const CONFIG: PoolConfig = {
   ceiling: "none",
@@ -188,5 +191,31 @@ describe("serve slots", () => {
 
     expect(host.released).toHaveLength(1);
     expect(ledger.slots()).toHaveLength(3);
+  });
+
+  test("a slot whose guest state cannot be read is torn down by the online watchdog before any mint", async () => {
+    const root = home();
+    const name = "hydra-acme-linux-0stuck";
+    const before = openLedger(root, { now: () => new Date(T0) });
+    before.request({ driver: "apple-container", name, pool: POOL });
+    before.record(name, { kind: "lease-granted", lease: new Date(T0).toISOString() });
+    before.record(name, { kind: "prepare" });
+    before.record(name, { kind: "ready" });
+    const clock: DemandClock = { now: () => T0 + 3 * MINUTE_MS, sleep: abortableSleep };
+    const driver: SlotDriver = {
+      ...fakeDriver(),
+      state: async () => {
+        throw new Error("the container services do not answer");
+      },
+    };
+    const ledger = openLedger(root);
+    const host = fakeHost();
+    const { mints, source } = fakeSource({ count: 0 });
+    await supervise({ clock, driver, host: host.link, ledger, source });
+
+    await until(() => ledger.get(name)?.phase === "verified", "the stuck slot to be destroyed");
+    expect(ledger.get(name)?.teardown).toBe("not-online");
+    expect(mints).toEqual([]);
+    expect(host.released).toContain(name);
   });
 });
