@@ -152,6 +152,11 @@ function busy(driver: FakeDriver, name: string): void {
   if (guest) guest.state = { busy: true, kind: "runner-alive" };
 }
 
+async function complete(scene: World, fleet: Fleet): Promise<void> {
+  scene.fake.enqueue(scene.scaleSetId, [job("JobCompleted", 1)], { totalAssignedJobs: 0 });
+  await until(() => fleet.source.status().demand === 0, "the completed job to leave the demand");
+}
+
 async function stopFleet(fleet: Fleet): Promise<void> {
   fleets.splice(fleets.indexOf(fleet), 1);
   await fleet.supervisor.stop();
@@ -161,7 +166,7 @@ describe("hydra serve", () => {
   test("a job assigned to the scale set gets one fresh guest, which is destroyed after the job", async () => {
     const scene = await world();
     const ledger = openLedger(scene.home);
-    await serve(scene, ledger);
+    const fleet = await serve(scene, ledger);
 
     scene.fake.enqueue(scene.scaleSetId, [job("JobAssigned", 1)], { totalAssignedJobs: 1 });
     await until(() => ledger.slots()[0]?.phase === "online", "the runner to come online");
@@ -175,7 +180,7 @@ describe("hydra serve", () => {
 
     busy(scene.driver, slot.name);
     await until(() => ledger.get(slot.name)?.phase === "busy", "the job to start");
-    scene.fake.enqueue(scene.scaleSetId, [job("JobCompleted", 1)], { totalAssignedJobs: 0 });
+    await complete(scene, fleet);
     scene.driver.exit(slot, 0);
     await until(() => ledger.get(slot.name)?.phase === "verified", "the guest to be verified gone");
     await until(() => scene.host.daemon.leases().length === 0, "the lease to be returned");
@@ -234,11 +239,11 @@ describe("hydra serve", () => {
     busy(scene.driver, name as string);
 
     const ledger = openLedger(scene.home);
-    await serve(scene, ledger);
+    const second = await serve(scene, ledger);
     scene.fake.enqueue(scene.scaleSetId, [job("JobAssigned", 1)], { totalAssignedJobs: 1 });
     await until(() => ledger.get(name as string)?.phase === "busy", "the adopted slot to run its job");
+    await complete(scene, second);
     scene.driver.exit({ driver: "apple-container", name: name as string, pool: POOL }, 0);
-    scene.fake.enqueue(scene.scaleSetId, [job("JobCompleted", 1)], { totalAssignedJobs: 0 });
     await until(() => ledger.get(name as string)?.phase === "verified", "the adopted guest to be destroyed");
 
     expect(scene.driver.calls.filter((call) => call.startsWith("create"))).toHaveLength(1);
@@ -279,8 +284,9 @@ describe("hydra serve", () => {
     await until(() => ledger.slots()[0]?.phase === "online", "the runner to come online");
     const slot = only(ledger);
     scene.driver.leaveBehind(slot, "storage");
-    scene.fake.enqueue(scene.scaleSetId, [job("JobCompleted", 1)], { totalAssignedJobs: 0 });
     busy(scene.driver, slot.name);
+    await until(() => ledger.get(slot.name)?.phase === "busy", "the job to start");
+    await complete(scene, fleet);
     scene.driver.exit(slot, 0);
     await until(() => ledger.get(slot.name)?.phase === "quarantined", "the quarantine");
 
