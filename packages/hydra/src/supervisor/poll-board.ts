@@ -50,6 +50,8 @@ export const REPOSITORY_REFRESH_MS = 5 * 60_000;
 
 type Round = { counts: ReadonlyMap<string, number>; failures: ReadonlyMap<string, Error> };
 
+type SharedRound = { round: Promise<Round>; signal: AbortSignal };
+
 export function claimQueuedJobs(pools: readonly ClaimingPool[], jobs: readonly QueuedJob[]): Map<string, number> {
   const ordered = [...pools].sort((a, b) => b.priority - a.priority || (a.pool < b.pool ? -1 : 1));
   const room = new Map(ordered.map((pool) => [pool.pool, pool.room]));
@@ -73,7 +75,7 @@ export function createQueuedJobBoard(options: QueuedJobBoardOptions): QueuedJobB
   const freshMs = options.freshMs ?? BOARD_FRESH_MS;
   const caches = createQueuedJobCaches();
   let last: { at: number; round: Round } | undefined;
-  let running: Promise<Round> | undefined;
+  let running: SharedRound | undefined;
 
   async function read(signal: AbortSignal): Promise<Round> {
     const failures = new Map<string, Error>();
@@ -110,18 +112,32 @@ export function createQueuedJobBoard(options: QueuedJobBoardOptions): QueuedJobB
     return { counts: claimQueuedJobs(claiming, jobs), failures };
   }
 
-  function current(signal: AbortSignal): Promise<Round> {
+  function current(signal: AbortSignal): SharedRound {
     const startedAt = clock.now();
-    if (last && startedAt - last.at < freshMs) return Promise.resolve(last.round);
-    running ??= read(signal)
-      .then((round) => {
-        last = { at: startedAt, round };
-        return round;
-      })
-      .finally(() => {
-        running = undefined;
-      });
+    if (last && startedAt - last.at < freshMs) return { round: Promise.resolve(last.round), signal };
+    running ??= {
+      round: read(signal)
+        .then((round) => {
+          last = { at: startedAt, round };
+          return round;
+        })
+        .finally(() => {
+          running = undefined;
+        }),
+      signal,
+    };
     return running;
+  }
+
+  async function settled(signal: AbortSignal): Promise<Round> {
+    for (;;) {
+      const shared = current(signal);
+      try {
+        return await shared.round;
+      } catch (error) {
+        if (signal.aborted || !shared.signal.aborted) throw error;
+      }
+    }
   }
 
   return {
@@ -129,7 +145,7 @@ export function createQueuedJobBoard(options: QueuedJobBoardOptions): QueuedJobB
       if (!pools.some((entry) => entry.pool === pool)) throw new Error(`Pool ${pool} is not on the queued job board`);
       return {
         queued: async (signal) => {
-          const round = await current(signal);
+          const round = await settled(signal);
           const failure = round.failures.get(pool);
           if (failure) throw failure;
           return round.counts.get(pool) ?? 0;

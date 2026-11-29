@@ -55,7 +55,7 @@ function repository(repo: Repo) {
   return { archived: repo.archived ?? false, name: repo.name, owner: { login: "acme" }, private: repo.private };
 }
 
-function api() {
+function api(route: { hold?: (url: URL) => Promise<void>; missing?: string } = {}) {
   const answers = { modified: 0, unmodified: 0 };
   const body = (url: URL): unknown => {
     const path = url.pathname;
@@ -77,7 +77,9 @@ function api() {
     if (jobs) return { jobs: (RUNS[jobs[1] ?? ""] ?? []).find(({ run }) => run === Number(jobs[2]))?.jobs ?? [] };
     return undefined;
   };
-  const fake = fakeGitHub((request, url) => {
+  const fake = fakeGitHub(async (request, url) => {
+    await route.hold?.(url);
+    if (route.missing !== undefined && url.pathname.startsWith(`/repos/acme/${route.missing}/`)) return undefined;
     const data = body(url);
     if (data === undefined) return undefined;
     const etag = `W/"${Bun.hash(JSON.stringify(data)).toString(16)}"`;
@@ -121,6 +123,14 @@ function pool(
 }
 
 const signal = () => new AbortController().signal;
+
+async function until(check: () => boolean): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  while (!check()) {
+    if (Date.now() > deadline) throw new Error("Timed out waiting for the fake GitHub API");
+    await Bun.sleep(5);
+  }
+}
 
 describe("claiming queued jobs", () => {
   const pools = (releaseRoom: number, macosRoom: number) => [
@@ -247,6 +257,46 @@ describe("the queued job board", () => {
     await expect(board.reader("ghost").queued(signal())).rejects.toMatchObject({ problem: "runner-group-missing" });
     expect(await board.reader("site").queued(signal())).toBe(1);
     expect(fake.requests.some((request) => request.path.startsWith("/repos/acme/app/"))).toBe(false);
+  });
+
+  test("fails only the pools that admit a repository it cannot read", async () => {
+    const { github } = api({ missing: "site" });
+    const board = createQueuedJobBoard({
+      client: github,
+      pools: [
+        pool(github, "macos", { labels: MACOS, priority: 90, runnerGroup: "Default" }),
+        pool(github, "release", { labels: RELEASE, priority: 100, runnerGroup: "release" }),
+      ],
+    });
+
+    await expect(board.reader("macos").queued(signal())).rejects.toMatchObject({ status: 404 });
+    expect(await board.reader("release").queued(signal())).toBe(2);
+  });
+
+  test("finishes a shared read for one pool when another pool's caller stops during it", async () => {
+    const gate = Promise.withResolvers<void>();
+    const { fake, github } = api({
+      hold: async (url) => {
+        if (url.pathname.endsWith("/actions/runs")) await gate.promise;
+      },
+    });
+    const board = createQueuedJobBoard({
+      client: github,
+      pools: [
+        pool(github, "macos", { labels: MACOS, priority: 90, runnerGroup: "Default" }),
+        pool(github, "release", { labels: RELEASE, priority: 100, runnerGroup: "release" }),
+      ],
+    });
+    const stopping = new AbortController();
+
+    const macos = board.reader("macos").queued(stopping.signal);
+    const release = board.reader("release").queued(signal());
+    await until(() => fake.requests.some((request) => request.path.includes("/actions/runs?")));
+    stopping.abort();
+    gate.resolve();
+
+    await expect(macos).rejects.toThrow();
+    expect(await release).toBe(2);
   });
 
   test("stops a read when its caller stops and counts nothing from it", async () => {
