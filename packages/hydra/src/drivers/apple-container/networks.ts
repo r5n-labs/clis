@@ -37,6 +37,7 @@ const OCTETS = 4;
 const MIN_SUBNET_PREFIX = 16;
 const MAX_SUBNET_PREFIX = 28;
 const MAX_NETWORKS = 256;
+const UNKNOWN_NETWORKS = "network-unknown";
 const FULL_MASK = 0xffffffff;
 const DECIMAL = /^(0|[1-9]\d{0,2})$/;
 const PREFIX_LENGTH = /^(0|[1-9]\d?)$/;
@@ -117,11 +118,17 @@ export function networkPool(tool: ContainerTool, fleet: string, range: NetworkRa
   const classify = (found: Survey): NetworkPoolStatus => {
     const attached = new Set(found.containers.flatMap((container) => container.networks));
     const held = new Set(reserved.values());
-    const findings = [...subnetFindings(plan, found.networks), ...strayFindings(fleet, plan, found.networks)];
+    const unreadable = found.containers.filter((container) => container.unread.includes("networks"));
+    const findings = [
+      ...subnetFindings(plan, found.networks),
+      ...strayFindings(fleet, plan, found.networks),
+      ...unreadableFindings(unreadable),
+    ];
     const usable = plan.filter((network) => found.networks.get(network.name)?.subnet === network.subnet);
+    const free = unreadable.length > 0 ? [] : usable.filter((network) => !attached.has(network.name));
     return {
       findings,
-      free: usable.filter((network) => !attached.has(network.name) && !held.has(network.name)).map(nameOf),
+      free: free.filter((network) => !held.has(network.name)).map(nameOf),
       inUse: usable.filter((network) => attached.has(network.name) || held.has(network.name)).map(nameOf),
       missing: plan.filter((network) => !found.networks.has(network.name)).map(nameOf),
     };
@@ -131,11 +138,13 @@ export function networkPool(tool: ContainerTool, fleet: string, range: NetworkRa
     const status = classify(await survey());
     const network = status.free[0];
     if (!network) {
+      const unknown = status.findings.find((finding) => finding.code === UNKNOWN_NETWORKS)?.detail;
       throw new AppleContainerError(
         "no-network",
         "find a free network for",
         slot,
-        `all ${status.inUse.length} usable networks of the fleet are in use${status.missing.length > 0 ? `, and ${status.missing.length} are not created yet` : ""}`,
+        unknown ??
+          `all ${status.inUse.length} usable networks of the fleet are in use${status.missing.length > 0 ? `, and ${status.missing.length} are not created yet` : ""}`,
       );
     }
     reserved.set(slot, network);
@@ -218,6 +227,18 @@ function strayFindings(
       fix: `Delete ${name} if nothing uses it`,
       level: "warning",
     }));
+}
+
+function unreadableFindings(containers: readonly ContainerEntry[]): HostFinding[] {
+  if (containers.length === 0) return [];
+  return [
+    {
+      code: UNKNOWN_NETWORKS,
+      detail: `container list does not show the networks of ${containers.map((container) => container.id).join(", ")}, so Hydra cannot tell which networks are free and starts no guest`,
+      fix: "Check that the installed Apple container version is the one Hydra is pinned to",
+      level: "error",
+    },
+  ];
 }
 
 function overlapping(network: PlannedNetwork, networks: ReadonlyMap<string, NetworkEntry>): NetworkEntry | undefined {

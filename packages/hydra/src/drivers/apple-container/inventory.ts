@@ -13,6 +13,7 @@ export type ContainerEntry = {
   ssh: boolean;
   started: boolean;
   state: ContainerState;
+  unread: readonly string[];
   virtualization: boolean;
 };
 
@@ -26,10 +27,11 @@ const STATES: readonly ContainerState[] = ["running", "stopped", "stopping", "un
 const CLI_APP = "container";
 const SERVICES_APP = "container-apiserver";
 const SERVICES_VERSION = /(?:^|\s)version\s+(\S+)/;
+const SAFETY_FIELDS = ["mounts", "networks", "publishedPorts", "publishedSockets", "ssh", "virtualization"] as const;
 
 const text = banditype((value) => (typeof value === "string" ? value : undefined));
-const flag = banditype((value) => value === true);
-const list = banditype((value) => (Array.isArray(value) ? (value as unknown[]) : []));
+const flag = banditype((value) => (typeof value === "boolean" ? value : undefined));
+const list = banditype((value) => (Array.isArray(value) ? (value as unknown[]) : undefined));
 const labels = banditype((value) => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
   return Object.fromEntries(
@@ -90,25 +92,26 @@ export async function readVersions(tool: ContainerTool): Promise<ToolVersions> {
 
 function toContainer(entry: ReturnType<typeof containerSchema>): ContainerEntry {
   const { configuration } = entry;
-  const status = statusOf(entry.status, entry.networks);
-  const attached = [...configuration.networks, ...status.networks].flatMap((item) => {
+  const status = statusOf(entry.status, entry.networks ?? []);
+  const attached = [...(configuration.networks ?? []), ...status.networks].flatMap((item) => {
     const network = safely(() => attachment(item).network);
     return network ? [network] : [];
   });
   return {
     id: configuration.id,
     labels: configuration.labels,
-    mounts: configuration.mounts.map((item) => {
+    mounts: (configuration.mounts ?? []).map((item) => {
       const parsed = safely(() => mount(item));
       return { destination: parsed?.destination ?? "", tmpfs: parsed?.type ?? false };
     }),
     networks: [...new Set(attached)],
-    publishedPorts: configuration.publishedPorts.length,
-    publishedSockets: configuration.publishedSockets.length,
-    ssh: configuration.ssh,
+    publishedPorts: configuration.publishedPorts?.length ?? 0,
+    publishedSockets: configuration.publishedSockets?.length ?? 0,
+    ssh: configuration.ssh ?? false,
     started: status.started,
     state: status.state,
-    virtualization: configuration.virtualization,
+    unread: SAFETY_FIELDS.filter((field) => configuration[field] === undefined),
+    virtualization: configuration.virtualization ?? false,
   };
 }
 

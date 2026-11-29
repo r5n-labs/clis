@@ -316,6 +316,25 @@ describe("apple-container driver", () => {
     expect((await driver.networks().status()).free).toHaveLength(NETWORK_COUNT);
   });
 
+  test("a guest or a container whose configuration cannot be read in full is refused", async () => {
+    const { driver, tool } = await prepared({ omitFields: ["ssh", "publishedSockets"] });
+
+    const unread = await failure(driver.create(SPEC));
+    const leftAfterRefusal = tool.read().containers;
+    tool.update((state) => {
+      state.omitFields = ["networks"];
+      state.containers.push(stranger("someone-else", "hydra-acme-net-1"));
+    });
+    const blocked = await failure(driver.create(SPEC));
+
+    expect(unread.reason).toBe("refused-config");
+    expect(unread.message).toContain("its configuration does not show publishedSockets, ssh");
+    expect(leftAfterRefusal).toEqual([]);
+    expect(blocked.reason).toBe("no-network");
+    expect(blocked.message).toContain("does not show the networks of someone-else");
+    expect((await driver.networks().status()).free).toEqual([]);
+  });
+
   test("create refuses guests that are not this fleet's, macOS guests and images without a digest", async () => {
     const { driver, tool } = await prepared();
 

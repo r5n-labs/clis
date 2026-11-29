@@ -274,6 +274,7 @@ function fleetOf(tool: ContainerTool, fleet: AppleContainerFleet): Fleet {
 function configurationProblems(container: ContainerEntry | undefined, network: string): string[] {
   if (!container) return ["the guest is missing after create"];
   const problems = [
+    container.unread.length > 0 ? `its configuration does not show ${container.unread.join(", ")}` : "",
     container.mounts.some((mount) => !mount.tmpfs || mount.destination !== GUEST_RUN_DIR)
       ? "it mounts more than its RAM disk"
       : "",

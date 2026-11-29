@@ -34,6 +34,7 @@ export type FakeContainerState = {
   hang: string[];
   logs: string;
   networks: FakeNetwork[];
+  omitFields: string[];
   processesAfterAccept: string[];
   readyAfterStart: boolean;
   services: string | undefined;
@@ -69,6 +70,7 @@ export function fakeContainerTool(initial: Partial<FakeContainerState> = {}): Fa
     hang: [],
     logs: "",
     networks: [],
+    omitFields: [],
     processesAfterAccept: ["sh", "Runner.Listener"],
     readyAfterStart: true,
     services: "container-apiserver version 1.7.1 (build: release, commit: 0000000)",
@@ -132,20 +134,22 @@ function option(args: readonly string[], name: string): string[] {
   );
 }
 
-function managed(container: FakeContainer) {
+function managed(container: FakeContainer, omitFields: readonly string[]) {
+  const configuration: Record<string, unknown> = {
+    capAdd: [],
+    capDrop: ["ALL"],
+    id: container.id,
+    labels: container.labels,
+    mounts: container.mounts.map((mount) => ({ ...mount, options: [], source: "" })),
+    networks: container.networks.map((network) => ({ network, options: { hostname: container.id } })),
+    publishedPorts: [],
+    publishedSockets: [],
+    ssh: false,
+    virtualization: false,
+  };
+  for (const field of omitFields) delete configuration[field];
   return {
-    configuration: {
-      capAdd: [],
-      capDrop: ["ALL"],
-      id: container.id,
-      labels: container.labels,
-      mounts: container.mounts.map((mount) => ({ ...mount, options: [], source: "" })),
-      networks: container.networks.map((network) => ({ network, options: { hostname: container.id } })),
-      publishedPorts: [],
-      publishedSockets: [],
-      ssh: false,
-      virtualization: false,
-    },
+    configuration,
     id: container.id,
     status: {
       networks:
@@ -207,7 +211,7 @@ function respond(root: string, args: string[], verb: string, stdin: string): num
       return done();
     }
     case "list":
-      out(state.containers.map(managed));
+      out(state.containers.map((container) => managed(container, state.omitFields)));
       return 0;
     case "create": {
       const id = option(args, "--name")[0] as string;
