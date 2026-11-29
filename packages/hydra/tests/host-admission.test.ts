@@ -64,7 +64,7 @@ describe("admission", () => {
     const shares = budgetFor("/srv/hydra", {
       fleets: {
         acme: { account: "acme-ci", ceilings: { "macos-vm": 2 } },
-        zeta: { account: "zeta-ci", ceilings: { linux: 4, "macos-vm": 1 } },
+        zeta: { account: "zeta-ci", ceilings: { linux: 4, "macos-vm": 1 }, guestRange: "10.80.0.0/20" },
       },
       memoryMiB: 65_536,
     });
@@ -95,8 +95,8 @@ describe("admission", () => {
   test("caps a fleet's priority at the budget's highest priority for it", () => {
     const capped = budgetFor("/srv/hydra", {
       fleets: {
-        acme: { account: "acme-ci", ceilings: { linux: "none" } },
-        zeta: { account: "zeta-ci", ceilings: { linux: "none" }, maxPriority: 40 },
+        acme: { account: "acme-ci", ceilings: { linux: "none" }, guestRange: "10.64.0.0/18" },
+        zeta: { account: "zeta-ci", ceilings: { linux: "none" }, guestRange: "10.80.0.0/20", maxPriority: 40 },
       },
     });
     const entries = waiting([

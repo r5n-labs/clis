@@ -5,6 +5,7 @@ import { asFields, type Fields, onlyKeys, optional, required } from "../config/f
 import { isFleetId, MAX_FLEET_ID_LENGTH } from "../config/pool-schema";
 import { NO_CEILING } from "../config/pools";
 import { MACOS_GUESTS_PER_HOST } from "../drivers/catalogue";
+import { type Cidr, isPrivateBlock, overlaps, parseCidr } from "../net/ipv4";
 
 export const HOST_CLASSES = ["linux", "macos-vm", "native"] as const;
 
@@ -15,6 +16,7 @@ export type ClassCeiling = number | typeof NO_CEILING;
 export type FleetBudget = {
   account: string;
   ceilings: Partial<Record<HostClass, ClassCeiling>>;
+  guestRange?: string;
   maxPriority: number;
   weight: number;
 };
@@ -72,14 +74,20 @@ const BUDGET_KEYS = [
   "socketDir",
   "stateDir",
 ];
+const GUEST_RANGE_EXPECTED =
+  "the IPv4 block, without host bits, inside 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16, that the fleet's Linux guest networks use";
 const DISK_KEYS = ["criticalGiB", "lowGiB", "path", "warnGiB"];
-const FLEET_KEYS = ["account", "ceilings", "maxPriority", "weight"];
+const FLEET_KEYS = ["account", "ceilings", "guestRange", "maxPriority", "weight"];
 
 export const wholeNumber = (minimum: number, maximum = Number.MAX_SAFE_INTEGER) =>
   number().map((value) => (Number.isSafeInteger(value) && value >= minimum && value <= maximum ? value : fail()));
 const ratio = number().map((value) => (Number.isFinite(value) && value > 0 && value <= MAX_RATIO ? value : fail()));
 const absolutePath = string().map((value) => (isAbsolute(value) ? value : fail()));
 const ceilingSchema = wholeNumber(1).or(enums([NO_CEILING] as const));
+const guestRangeSchema = string().map((text) => {
+  const cidr = parseCidr(text);
+  return cidr && isPrivateBlock(cidr) ? text : fail();
+});
 
 export function readHostBudget(path: string): HostBudget {
   let text: string;
@@ -175,7 +183,22 @@ function parseFleets(value: unknown, macosVmCap: number): Record<string, FleetBu
       throw new Error(`fleets.${other} and fleets.${id} share the account ${fleet.account}; give each its own`);
     accounts.set(fleet.account, id);
   }
+  refuseOverlappingRanges(parsed);
   return parsed;
+}
+
+function refuseOverlappingRanges(fleets: Record<string, FleetBudget>): void {
+  const ranged = Object.entries(fleets).flatMap(([id, fleet]) =>
+    fleet.guestRange === undefined ? [] : [{ cidr: parseCidr(fleet.guestRange) as Cidr, id, range: fleet.guestRange }],
+  );
+  for (const [index, first] of ranged.entries()) {
+    const clash = ranged.slice(index + 1).find((second) => overlaps(first.cidr, second.cidr));
+    if (clash) {
+      throw new Error(
+        `fleets.${first.id}.guestRange (${first.range}) overlaps fleets.${clash.id}.guestRange (${clash.range}); give each fleet its own range`,
+      );
+    }
+  }
 }
 
 function parseFleet(id: string, value: unknown, macosVmCap: number): FleetBudget {
@@ -200,9 +223,13 @@ function parseFleet(id: string, value: unknown, macosVmCap: number): FleetBudget
     `${label}.maxPriority`,
     `a whole number from 0 to ${MAX_PRIORITY}`,
   );
+  const ceilings = parseCeilings(fleet.ceilings, `${label}.ceilings`, macosVmCap);
+  const check = ceilings.linux === undefined ? optional : required;
+  check(fleet.guestRange, guestRangeSchema, `${label}.guestRange`, GUEST_RANGE_EXPECTED);
   return {
     account: fleet.account as string,
-    ceilings: parseCeilings(fleet.ceilings, `${label}.ceilings`, macosVmCap),
+    ceilings,
+    ...(fleet.guestRange === undefined ? {} : { guestRange: fleet.guestRange as string }),
     maxPriority: (fleet.maxPriority as number | undefined) ?? MAX_PRIORITY,
     weight: (fleet.weight as number | undefined) ?? DEFAULT_WEIGHT,
   };

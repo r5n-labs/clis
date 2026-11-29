@@ -6,6 +6,7 @@ import { HostClientError } from "../src/host/client";
 import { distinctAccountUids, HostDaemonError, startHostDaemon } from "../src/host/daemon";
 import { LeaseFileError, leaseFilePath } from "../src/host/leases";
 import { MAX_LINE_BYTES } from "../src/host/protocol";
+import { type HostFirewall, type NetStatus, offNetStatus } from "../src/net/pf-firewall";
 import {
   budgetFor,
   CALM,
@@ -68,6 +69,40 @@ describe("host daemon", () => {
     expect(await acme.release("vm-1")).toEqual({ released: true, withdrawn: false });
     expect(await second).toMatchObject({ slot: "vm-2" });
     expect(host.daemon.leases().map((lease) => lease.slot)).toEqual(["vm-2"]);
+  });
+
+  test("admits no linux guest while the pf anchor does not hold, and admits it once it holds", async () => {
+    const net: { current: NetStatus } = {
+      current: {
+        ...offNetStatus("unused"),
+        findings: [{ code: "anchor-point", detail: "no anchor point", fix: "restore it", level: "error" }],
+        state: "failing",
+      },
+    };
+    const firewall: HostFirewall = { check: async () => net.current, status: () => net.current };
+    const host = await startFixture(budgetFor(tempRoot(roots)), CALM, firewall);
+    fixtures.push(host);
+    const acme = await host.connect("acme");
+
+    const linux = acme.lease(linuxRequest("linux-1"));
+    expect(await settled(linux)).toBe("pending");
+    expect(await acme.lease(macosRequest("vm-1"))).toMatchObject({ slot: "vm-1" });
+    expect((await acme.status()).waiting).toEqual([
+      expect.objectContaining({ hold: "the pf anchor com.apple/hydra to hold (no anchor point)", slot: "linux-1" }),
+    ]);
+    expect(await acme.netStatus()).toEqual(net.current);
+    expect(host.lines.some((line) => line.endsWith("does not hold; no linux guest is admitted"))).toBe(true);
+
+    net.current = { ...net.current, enforced: true, findings: [], state: "ok" };
+    expect(await linux).toMatchObject({ slot: "linux-1" });
+  });
+
+  test("answers net.status as off when it loads no pf anchor", async () => {
+    const host = await fixture();
+    const acme = await host.connect("acme");
+
+    expect(await acme.netStatus()).toMatchObject({ enforced: false, reference: false, state: "off" });
+    expect(await acme.lease(linuxRequest("linux-1"))).toMatchObject({ slot: "linux-1" });
   });
 
   test("survives a restart with every recorded lease and never grants beyond what they leave", async () => {
@@ -161,7 +196,11 @@ describe("host daemon", () => {
 
     expect(replies).toEqual([
       { error: { code: "invalid", message: "a request must be one JSON object per line" }, id: null, ok: false },
-      { error: { code: "invalid", message: "op must be one of lease, release, report, status" }, id: 7, ok: false },
+      {
+        error: { code: "invalid", message: "op must be one of lease, net.status, release, report, status" },
+        id: 7,
+        ok: false,
+      },
       { error: { code: "invalid", message: "the lease request is invalid" }, id: 8, ok: false },
       {
         error: { code: "invalid", message: "the request.extra is not a setting of a status request" },

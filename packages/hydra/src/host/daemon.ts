@@ -1,5 +1,6 @@
 import { mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { type HostFirewall, offNetStatus } from "../net/pf-firewall";
 import { admit, cpuLimit, gib, type Hold, refusal, totals, type Waiting } from "./admission";
 import { type HostBudget, ownershipProblem } from "./budget";
 import { type Lease, type LeaseRequest, leaseFilePath, loadLeases, sameRequest, saveLeases } from "./leases";
@@ -11,6 +12,8 @@ export type UidOf = (account: string) => Promise<number>;
 
 export type HostDaemonOptions = {
   budget: HostBudget;
+  firewall?: HostFirewall;
+  firewallTickMs?: number;
   live: LiveSource;
   log: (line: string) => void;
   now?: () => number;
@@ -36,6 +39,9 @@ export class HostDaemonError extends Error {
 type Pending = Waiting & { connection: LineConnection; replyId: number; since: number };
 
 const TICK_MS = 10_000;
+const FIREWALL_TICK_MS = 60_000;
+const NET_STATUS_MAX_AGE_MS = 5000;
+const FENCED_CLASS = "linux";
 const SCHEDULE_DELAY_MS = 20;
 const MAX_WAITING_PER_FLEET = 1024;
 const STATE_DIR_MODE = 0o700;
@@ -50,7 +56,7 @@ export function socketPath(budget: HostBudget, fleet: string): string {
 }
 
 export async function startHostDaemon(options: HostDaemonOptions): Promise<HostDaemon> {
-  const { budget, log } = options;
+  const { budget, firewall, log } = options;
   const now = options.now ?? Date.now;
   prepareDirectory(budget.stateDir, STATE_DIR_MODE);
   prepareDirectory(budget.socketDir, SOCKET_DIR_MODE);
@@ -119,8 +125,15 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
           stamp(`granted nothing: ${reason}`);
           return;
         }
-        const pass = admit(waiting, { budget, leases, live, now: now() });
+        const fence = fenceReason();
+        const open = fence ? waiting.filter((entry) => entry.request.class !== FENCED_CLASS) : waiting;
+        const pass = admit(open, { budget, leases, live, now: now() });
         holds = pass.held;
+        if (fence) {
+          for (const entry of waiting) {
+            if (entry.request.class === FENCED_CLASS) holds.set(entry.seq, { reason: fence, scope: "own" });
+          }
+        }
         if (pass.granted.length === 0) continue;
         try {
           persist([...leases, ...pass.granted.map((grant) => grant.lease)]);
@@ -140,6 +153,33 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
     } finally {
       running = false;
     }
+  };
+
+  const fenceReason = (): string | undefined => {
+    const net = firewall?.status();
+    if (!net || net.enforced) return undefined;
+    const problem = net.findings.find((finding) => finding.level === "error")?.detail;
+    return `the pf anchor ${net.anchor} to hold${problem ? ` (${problem})` : ""}`;
+  };
+
+  const checkFirewall = async (active: HostFirewall) => {
+    const before = active.status();
+    const after = await active.check();
+    if (after.enforced !== before.enforced || before.checkedAt === null) {
+      stamp(`the pf anchor ${after.anchor} ${after.enforced ? "holds" : "does not hold; no linux guest is admitted"}`);
+    }
+    const seen = new Set(before.findings.map((finding) => finding.detail));
+    for (const finding of after.findings) {
+      if (!seen.has(finding.detail)) stamp(`pf ${finding.level}: ${finding.detail}`);
+    }
+    schedule();
+  };
+
+  const netStatus = async (connection: LineConnection, id: number) => {
+    const net = firewall
+      ? await firewall.check(NET_STATUS_MAX_AGE_MS)
+      : offNetStatus("this host daemon loads no pf anchor");
+    connection.send({ id, net, ok: true });
   };
 
   const lease = (fleet: string, connection: LineConnection, id: number, request: LeaseRequest) => {
@@ -260,6 +300,10 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
     switch (request.op) {
       case "lease":
         return lease(fleet, connection, request.id, request.request);
+      case "net.status":
+        return netStatus(connection, request.id).catch((error: unknown) =>
+          connection.send(failed(request.id, "unavailable", message(error))),
+        );
       case "release":
         return release(fleet, connection, request.id, request.slot);
       case "report":
@@ -296,7 +340,14 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
       cause: error,
     });
   }
+  if (firewall) await checkFirewall(firewall);
   const tick = setInterval(schedule, options.tickMs ?? TICK_MS);
+  const firewallTick = firewall
+    ? setInterval(
+        () => checkFirewall(firewall).catch((error: unknown) => stamp(`pf check failed: ${message(error)}`)),
+        options.firewallTickMs ?? FIREWALL_TICK_MS,
+      )
+    : undefined;
   stamp(`serving ${uids.length} fleet${uids.length === 1 ? "" : "s"} with ${leases.length} recorded leases`);
 
   return {
@@ -304,6 +355,7 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
     socketPath: (fleet) => socketPath(budget, fleet),
     stop: async () => {
       clearInterval(tick);
+      clearInterval(firewallTick);
       clearTimeout(scheduled);
       waiting.splice(0);
       await stopServers();

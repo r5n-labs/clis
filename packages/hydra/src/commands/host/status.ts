@@ -35,7 +35,7 @@ export class HostStatusCommand extends BaseCommand {
   }
 }
 
-function defaultSocket(fleet: string | undefined): string {
+export function defaultSocket(fleet: string | undefined): string {
   if (!fleet) throw new Exit("config.json names no fleet", "Set fleet.id, or pass --socket <path>");
   return join(DEFAULT_SOCKET_DIR, `${fleet}.sock`);
 }

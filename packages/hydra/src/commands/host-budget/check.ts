@@ -47,7 +47,8 @@ function summary(budget: HostBudget, cores: number): string[] {
       const ceilings = HOST_CLASSES.flatMap((hostClass) =>
         fleet.ceilings[hostClass] === undefined ? [] : [`${hostClass} ${fleet.ceilings[hostClass]}`],
       );
-      return `${color.bold(id)}  account ${fleet.account} · weight ${fleet.weight} · highest priority ${fleet.maxPriority} · ${ceilings.join(", ")}`;
+      const range = fleet.guestRange ? ` · guests in ${fleet.guestRange}` : "";
+      return `${color.bold(id)}  account ${fleet.account} · weight ${fleet.weight} · highest priority ${fleet.maxPriority} · ${ceilings.join(", ")}${range}`;
     }),
   ];
 }

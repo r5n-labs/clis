@@ -9,6 +9,7 @@ import {
   macosLiveSource,
   startHostDaemon,
 } from "../../host";
+import { guestRanges, pfctl, pfFirewall } from "../../net";
 import { budgetPath, readBudgetOrExit } from "./budget-file";
 
 const serveArgs = args({
@@ -21,7 +22,8 @@ const STOP_SIGNALS = ["SIGINT", "SIGTERM"] as const;
 
 export class HostServeCommand extends BaseCommand {
   name = "serve";
-  description = "Run the host daemon, which grants guest leases to fleets from the host budget and live state";
+  description =
+    "Run the host daemon, which grants guest leases to fleets from the host budget and live state and keeps the pf anchor loaded";
   args = serveArgs;
 
   async execute(ctx: ServeCtx) {
@@ -30,10 +32,17 @@ export class HostServeCommand extends BaseCommand {
       throw new Exit("hydra host serve reads the host's live state on macOS only", "Run it on a macOS host");
     }
     const budget = readBudgetOrExit(budgetPath(ctx.args.budget));
+    const log = (line: string) => process.stdout.write(`${line}\n`);
     const daemon = await startHostDaemon({
       budget,
+      firewall: pfFirewall({
+        guestRanges: guestRanges(budget),
+        log: (line) => log(`${new Date().toISOString()} ${line}`),
+        pfctl: pfctl(),
+        stateDir: budget.stateDir,
+      }),
       live: macosLiveSource(budget.disk.path),
-      log: (line) => process.stdout.write(`${line}\n`),
+      log,
       uidOf: distinctAccountUids(accountUid),
     }).catch((error: unknown) => {
       throw startFailure(error);

@@ -1,16 +1,18 @@
 import { array, enums, object } from "banditypes";
 import { asFields, onlyKeys } from "../config/fields";
+import type { NetStatus } from "../net/pf-firewall";
 import type { Totals } from "./admission";
 import { type ClassCeiling, type HostClass, wholeNumber } from "./budget";
 import { LEASE_REQUEST_FIELDS, type Lease, type LeaseRequest } from "./leases";
 import type { DiskState, LiveReading } from "./live";
 
-export const HOST_OPERATIONS = ["lease", "release", "report", "status"] as const;
+export const HOST_OPERATIONS = ["lease", "net.status", "release", "report", "status"] as const;
 
 export type HostOperation = (typeof HOST_OPERATIONS)[number];
 
 export type HostRequest =
   | { id: number; op: "lease"; request: LeaseRequest }
+  | { id: number; op: "net.status" }
   | { id: number; op: "release"; slot: string }
   | { id: number; op: "report"; slots: LeaseRequest[] }
   | { id: number; op: "status" };
@@ -42,8 +44,15 @@ export type LeaseReply = { lease: Lease };
 export type ReleaseReply = { released: boolean; withdrawn: boolean };
 export type ReportReply = { adopted: string[]; unlisted: string[] };
 export type StatusReply = { status: HostStatus };
+export type NetStatusReply = { net: NetStatus };
 
-export type HostReplies = { lease: LeaseReply; release: ReleaseReply; report: ReportReply; status: StatusReply };
+export type HostReplies = {
+  lease: LeaseReply;
+  "net.status": NetStatusReply;
+  release: ReleaseReply;
+  report: ReportReply;
+  status: StatusReply;
+};
 
 export type HostReply = ({ id: number | null; ok: true } & Record<string, unknown>) | FailedReply;
 
@@ -69,6 +78,7 @@ const reportedSlots = array(leaseFields);
 const LEASE_KEYS = ["id", "op", ...Object.keys(LEASE_REQUEST_FIELDS)];
 const KEYS: Record<HostOperation, readonly string[]> = {
   lease: LEASE_KEYS,
+  "net.status": ["id", "op"],
   release: ["id", "op", "slot"],
   report: ["id", "op", "slots"],
   status: ["id", "op"],
@@ -108,6 +118,7 @@ export function parseRequest(line: string): HostRequest {
       }
       return { id, op, slots };
     }
+    case "net.status":
     case "status":
       return { id, op };
   }

@@ -132,7 +132,7 @@ GitLab and Windows profiles are listed with the reason and skipped. The runner n
 
 ### host
 
-`hydra host serve` runs the [host daemon](#host-daemon), the one service that decides which guests may start on this host. It reads the [host budget](#host-budget-file) (`--budget`, default `/etc/hydra/host.json`), opens one socket per fleet and grants leases until it receives `SIGTERM` or `SIGINT`, when it closes the sockets and exits with code 0; recorded leases stay in the lease file. It runs as root on macOS, where it reads memory pressure, CPUs and load with `sysctl`, free and inactive memory with `vm_stat` and free disk space with `statfs`. It does not read `config.json`. It refuses to start, naming the fix, when the budget is invalid, a fleet's account has no user id, is root or shares its user id with another fleet's account, the live state cannot be read, a directory is writable by others, another daemon answers on a fleet's socket, or the lease file cannot be read or names a fleet the budget no longer lists.
+`hydra host serve` runs the [host daemon](#host-daemon), the one service that decides which guests may start on this host. It reads the [host budget](#host-budget-file) (`--budget`, default `/etc/hydra/host.json`), opens one socket per fleet and grants leases until it receives `SIGTERM` or `SIGINT`, when it closes the sockets and exits with code 0; recorded leases stay in the lease file. It runs as root on macOS, where it reads memory pressure, CPUs and load with `sysctl`, free and inactive memory with `vm_stat` and free disk space with `statfs`, and keeps the [pf anchor](#pf-anchor) loaded with `pfctl`. It does not read `config.json`. It refuses to start, naming the fix, when the budget is invalid, a fleet's account has no user id, is root or shares its user id with another fleet's account, the live state cannot be read, a directory is writable by others, another daemon answers on a fleet's socket, or the lease file cannot be read or names a fleet the budget no longer lists.
 
 - `--budget <path>` read the host budget from this file
 
@@ -146,6 +146,17 @@ GitLab and Windows profiles are listed with the reason and skipped. The runner n
 `hydra host-budget print` prints the [host budget](#host-budget-file) with every default filled in, as JSON. `hydra host-budget check` validates it and prints each fleet's account, weight, highest priority and ceilings, and the vCPU this host's cores allow; when `config.json` names a fleet, it also checks that fleet's pools against its share. A pool fails when its fleet may not lease the pool's class or when one guest needs more memory or vCPU than the whole budget; it gets a warning when the fleet's ceiling or highest priority is below the pool's own. The command exits with code 1 on a failure. Both read the file named by `--budget` (default `/etc/hydra/host.json`); the daemon reads the budget only when it starts, so run `check` before restarting it.
 
 - `--budget <path>` read the host budget from this file
+
+### net
+
+`hydra net print` prints the [pf anchor](#pf-anchor) rendered from the [host budget](#host-budget-file) (`--budget`, default `/etc/hydra/host.json`) and this host's current interfaces, exactly as the host daemon would load it. It needs no root, changes nothing, and its output can be checked with `pfctl -nf`.
+
+- `--budget <path>` read the host budget from this file
+
+`hydra net verify` asks the host daemon on this fleet's socket to check pf now (or within the last 5 seconds): whether pf is enabled and the daemon holds an enable reference, whether the main ruleset still carries the system's `anchor "com.apple/*"` point, and whether the loaded anchor reads back as rendered. It prints the anchor's state, the guest bridges, the last change made outside the daemon and every finding with its fix, and exits with code 1 unless the anchor holds without problems, or when the daemon does not answer or loads no anchor.
+
+- `--socket <path>` ask the daemon on this socket (default `/var/run/hydra/<fleet id>.sock`)
+- `-j, --json` print the daemon's answer as JSON
 
 ### cleanup
 
@@ -492,7 +503,7 @@ The `apple-container` driver runs each Linux job in its own Apple container VM, 
 - `container system version` to report the pinned version, 1.7.1, for the command (`tool-version`, or `tool-missing` when it cannot run);
 - the container services to answer for this user (`services`) at the same version (`services-version`).
 
-Every guest gets a network of its own from a persistent pool. The fleet's network range, an IPv4 block inside 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16, is split into subnets of one prefix length from /16 to /28, at most 256 of them, named `hydra-<fleet>-net-1`, `hydra-<fleet>-net-2` and so on. For example, `10.20.0.0/22` in /24 subnets gives four networks, `10.20.0.0/24` to `10.20.3.0/24`. Hydra creates the missing ones with `container network create --subnet` and the fleet's label, never with `--internal`, and keeps them: it deletes no network. It reports, and never touches, a network of the pool whose subnet differs from the plan, a planned subnet that overlaps another container network, and a network with the fleet's prefix outside the plan. A guest takes the first network that no container, Hydra's or another, is attached to and that no other guest has taken; when none is free, or `container list` does not show the networks of every container, no guest starts.
+Every guest gets a network of its own from a persistent pool. The fleet's network range, an IPv4 block inside 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16, is split into subnets of one prefix length from /16 to /28, at most 256 of them, named `hydra-<fleet>-net-1`, `hydra-<fleet>-net-2` and so on. For example, `10.20.0.0/22` in /24 subnets gives four networks, `10.20.0.0/24` to `10.20.3.0/24`. Hydra creates the missing ones with `container network create --subnet` and the fleet's label, never with `--internal`, and keeps them: it deletes no network. It reports, and never touches, a network of the pool whose subnet differs from the plan, a planned subnet that overlaps another container network, and a network with the fleet's prefix outside the plan. Keep the range inside the fleet's `guestRange` in the [host budget](#host-budget-file), so the [pf anchor](#pf-anchor) covers its guests. A guest takes the first network that no container, Hydra's or another, is attached to and that no other guest has taken; when none is free, or `container list` does not show the networks of every container, no guest starts.
 
 Each guest is created as:
 
@@ -605,8 +616,14 @@ The budget file belongs to root and must not be writable by its group or other u
   "socketDir": "/var/run/hydra",
   "stateDir": "/var/db/hydra",
   "fleets": {
-    "acme": { "account": "_acme", "weight": 3, "maxPriority": 100, "ceilings": { "linux": "none", "macos-vm": 2 } },
-    "beta": { "account": "_beta", "weight": 1, "maxPriority": 40, "ceilings": { "linux": 8 } }
+    "acme": {
+      "account": "_acme",
+      "weight": 3,
+      "maxPriority": 100,
+      "ceilings": { "linux": "none", "macos-vm": 2 },
+      "guestRange": "10.64.0.0/18"
+    },
+    "beta": { "account": "_beta", "weight": 1, "maxPriority": 40, "ceilings": { "linux": 8 }, "guestRange": "10.80.0.0/20" }
   }
 }
 ```
@@ -623,6 +640,7 @@ The budget file belongs to root and must not be writable by its group or other u
 | `stateDir` | `/var/db/hydra` | Where the lease file lives |
 | `fleets.<id>.account` | required | The user the fleet runs as, which owns its socket; it must not be root, and no two fleets share one or its user id |
 | `fleets.<id>.ceilings` | required | The most guests of each class the fleet may hold at once, a positive whole number or `none`; a class left out cannot be leased. `macos-vm` is the fleet's share of `macosVmCap` |
+| `fleets.<id>.guestRange` | required with a `linux` ceiling | The IPv4 block, without host bits, inside 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16, that the fleet's Linux guest networks use; no two fleets' ranges overlap. The [pf anchor](#pf-anchor) keeps guests in these ranges off the host |
 | `fleets.<id>.weight` | `1` | The fleet's share when fleets wait at the same priority, from 1 to 100 |
 | `fleets.<id>.maxPriority` | `100` | The highest priority the fleet's requests get, whatever they ask for |
 
@@ -638,13 +656,46 @@ A lease request names its pool, slot, class, priority, vCPU, memory and disk. Th
 - the kernel reports normal memory pressure;
 - free and inactive memory, less `freeMemoryReserveMiB` and the memory of guests granted in the last minute, covers the request;
 - the 1-minute load average is below `loadFactor` per core;
-- the guest's disk would leave free space at or above `criticalGiB`.
+- the guest's disk would leave free space at or above `criticalGiB`;
+- for a `linux` guest on macOS, the [pf anchor](#pf-anchor) holds.
 
 Waiting requests are served by priority, highest first; at the same priority the fleet with the fewest leases at that priority per unit of weight goes first, and each fleet's own requests go in arrival order. A request that waits for memory, vCPU, the live state or disk space holds back every request behind it, so large and high-priority guests are not starved by small ones; a request held only by its own fleet's ceiling, the macOS VM cap or the disk state of its class does not. Nothing is pre-empted. The daemon checks again whenever a lease changes and every 10 seconds.
 
 ### Leases and restarts
 
 Each lease names its fleet, pool, slot, class, priority, resources and when it was granted. The daemon writes the lease file (`<stateDir>/leases.json`, mode `0600`) before it answers a grant, and before it answers a release, so the file never holds fewer leases than the fleets do. After a restart it loads the file and admits new guests only within what those leases leave. A fleet then reports the slots it holds: the daemon adopts each slot it has no lease for, so that guest counts against the budget again, and names its leases the report left out; those end only when the fleet releases them, once it has verified the guest gone. A torn lease file stops the daemon from starting rather than letting it forget leases.
+
+### pf anchor
+
+On macOS the daemon keeps Linux guests off the host with a pf anchor, `com.apple/hydra`, under the `anchor "com.apple/*"` point that the system's `/etc/pf.conf` already evaluates; Hydra never edits `pf.conf` or the main ruleset. Rendered from the budget's guest ranges, with this host's addresses and, for example, one guest bridge:
+
+```pf
+table <hydra_guests> const { 10.64.0.0/18, 10.80.0.0/20 }
+table <hydra_block4> const { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/4, 240.0.0.0/4 }
+table <hydra_self> persist { 127.0.0.1, 192.0.2.10 }
+block drop in quick inet from <hydra_guests> to <hydra_self>
+block drop in quick inet from <hydra_guests> to <hydra_block4>
+block drop in quick on bridge100 inet6 all
+pass in quick inet proto tcp from <hydra_guests> to any flags S/SA keep state
+pass in quick inet proto udp from <hydra_guests> to any keep state
+pass in quick inet proto icmp from <hydra_guests> to any keep state
+```
+
+- Every IPv4 rule matches only packets from a guest range, so no other traffic on the host is touched.
+- A guest reaches public addresses only: not the host's own addresses, loopback, private networks (the LAN and every guest network included), shared address space (`100.64.0.0/10`), link-local addresses (cloud metadata included), multicast or reserved ranges. Give guests public DNS servers.
+- `<hydra_self>` lists the host's IPv4 addresses at render time.
+- Guests get no IPv6 past their bridge: a bridge interface whose IPv4 address lies in a guest range blocks all IPv6 that arrives on it.
+
+At start the daemon takes a pf enable reference with `pfctl -E`, records its token in `<stateDir>/pf-reference.json` (mode `0600`) and releases the token an earlier run recorded only once it holds the new one. It never releases its own reference, not even when it stops, so pf stays enabled for the guests it protects; the reference also keeps Apple container's network set-up from waiting for pf. It writes the rendered anchor to `<stateDir>/pf-anchor.conf` (mode `0600`), loads it with `pfctl -a com.apple/hydra -f` and reads it back with `-s rules` and `-T show` for each table.
+
+Every 60 seconds it checks again:
+
+- pf disabled (someone ran `pfctl -d`): it takes a new reference and reports it;
+- the main ruleset without the `com.apple/*` anchor point: the anchor does not hold, and the daemon reports it rather than editing the ruleset;
+- the loaded anchor differs from what it read back after its own load: it records the differences as the last change outside the daemon and loads the anchor again;
+- the rendered anchor changed, because a guest bridge appeared or the host's addresses changed: it loads the new one.
+
+A read-back that differs from the rendered text is reported, but not reloaded each time. Every `pfctl` call runs under a 15-second limit and on expiry only that process is killed. While the anchor does not hold, because pf could not be enabled, the anchor point is missing or `pfctl` failed, the daemon admits no new `linux` guest; running guests keep their leases, and other classes are admitted as before. On other systems the daemon loads no anchor and `net.status` answers `off`.
 
 ### Protocol
 
@@ -656,6 +707,7 @@ Requests and answers are JSON objects, one per line, with a numeric `id` that th
 | `release` | `slot` | `released`, or `withdrawn` when the slot was still waiting, whose `lease` request then fails with code `withdrawn` |
 | `report` | `slots`, a list of lease requests | `adopted` and `unlisted` slot names |
 | `status` | | `status`, as `hydra host status --json` prints it |
+| `net.status` | | `net`, the [pf anchor](#pf-anchor)'s state as `hydra net verify --json` prints it, from a check made now or within the last 5 seconds |
 
 A failed request answers `{"ok": false, "error": {"code", "message"}}` with code `invalid`, `refused`, `conflict` (the slot holds a lease with other resources, or already waits), `busy` (1024 requests of the fleet already wait), `withdrawn` or `unavailable` (the lease file could not be written). A line longer than 64 KiB is answered with `invalid` and closes its connection; nothing after it is read. Each socket takes at most 64 connections at once. Closing the connection withdraws its waiting requests; granted leases stay.
 

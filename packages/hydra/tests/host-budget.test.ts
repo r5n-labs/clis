@@ -54,14 +54,22 @@ function home(root: string, config: Json): void {
 describe("host budget", () => {
   test("fills in the defaults the daemon admits against", () => {
     const budget = parseHostBudget({
-      fleets: { acme: { account: "acme-ci", ceilings: { linux: "none" } } },
+      fleets: { acme: { account: "acme-ci", ceilings: { linux: "none" }, guestRange: "10.64.0.0/18" } },
       memoryMiB: 4096,
     });
 
     expect(budget).toEqual({
       cpuCommitRatio: 2,
       disk: { criticalGiB: 50, lowGiB: 100, path: "/", warnGiB: 150 },
-      fleets: { acme: { account: "acme-ci", ceilings: { linux: "none" }, maxPriority: 100, weight: 1 } },
+      fleets: {
+        acme: {
+          account: "acme-ci",
+          ceilings: { linux: "none" },
+          guestRange: "10.64.0.0/18",
+          maxPriority: 100,
+          weight: 1,
+        },
+      },
       freeMemoryReserveMiB: 2048,
       loadFactor: 1.25,
       macosVmCap: 2,
@@ -83,7 +91,12 @@ describe("host budget", () => {
       'Fleet "acme-ci" must be lowercase letters and digits without hyphens, at most 16 characters',
     ],
     [
-      { fleets: { acme: { account: "ci", ceilings: { linux: 1 } }, zeta: { account: "ci", ceilings: { linux: 1 } } } },
+      {
+        fleets: {
+          acme: { account: "ci", ceilings: { "macos-vm": 1 } },
+          zeta: { account: "ci", ceilings: { "macos-vm": 1 } },
+        },
+      },
       "fleets.acme and fleets.zeta share the account ci; give each its own",
     ],
     [
@@ -102,6 +115,27 @@ describe("host budget", () => {
     [
       { fleets: { acme: { account: "-x", ceilings: { linux: 1 } } } },
       "fleets.acme.account must be the user name the fleet runs as, which owns its socket",
+    ],
+    [
+      { fleets: { acme: { account: "ci", ceilings: { linux: 1 } } } },
+      "fleets.acme.guestRange is missing; expected the IPv4 block, without host bits, inside 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16",
+    ],
+    [
+      { fleets: { acme: { account: "ci", ceilings: { linux: 1 }, guestRange: "100.64.0.0/18" } } },
+      "fleets.acme.guestRange must be the IPv4 block",
+    ],
+    [
+      { fleets: { acme: { account: "ci", ceilings: { "macos-vm": 1 }, guestRange: "10.64.0.1/18" } } },
+      "fleets.acme.guestRange must be the IPv4 block",
+    ],
+    [
+      {
+        fleets: {
+          acme: { account: "acme-ci", ceilings: { linux: 1 }, guestRange: "10.64.0.0/16" },
+          zeta: { account: "zeta-ci", ceilings: { linux: 1 }, guestRange: "10.64.128.0/20" },
+        },
+      },
+      "fleets.acme.guestRange (10.64.0.0/16) overlaps fleets.zeta.guestRange (10.64.128.0/20); give each fleet its own range",
     ],
   ] as [Json, string][])("refuses %j", (overrides, message) => {
     expect(() => parseHostBudget(budgetJson("/srv/hydra", overrides))).toThrow(message);
@@ -152,7 +186,9 @@ describe("host budget", () => {
 
     expect(exitCode).toBe(SUCCESS);
     expect(output).toContain(`✓ ${path}`);
-    expect(output).toContain("acme  account acme-ci · weight 3 · highest priority 100 · linux none, macos-vm 2");
+    expect(output).toContain(
+      "acme  account acme-ci · weight 3 · highest priority 100 · linux none, macos-vm 2 · guests in 10.64.0.0/18",
+    );
     expect(output).toContain("Pools of fleet zeta: 1");
     expect(output).toContain("! Pool linux runs at most 8 at once: the fleet's linux ceiling");
   });
