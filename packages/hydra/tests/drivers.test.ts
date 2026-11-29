@@ -265,6 +265,10 @@ describe("guardArgv", () => {
     ["tart", ["run", "--dir=src:/Users/acme/src", "hydra-acme-macos-1a2b3c"], "host-share"],
     ["tart", ["run", "--suspendable", "hydra-acme-macos-1a2b3c"], "suspend"],
     ["tart", ["suspend", "hydra-acme-macos-1a2b3c"], "suspend"],
+    ["tart", ["run", "--disk", "/dev/disk4", "hydra-acme-macos-1a2b3c"], "host-share"],
+    ["tart", ["run", "--disk=cache.img:ro", "hydra-acme-macos-1a2b3c"], "host-share"],
+    ["tart", ["run", "--net-softnet-expose", "2222:22", "hydra-acme-macos-1a2b3c"], "host-share"],
+    ["tart", ["run", "--nested", "hydra-acme-macos-1a2b3c"], "virtualization"],
     ["apple-container", ["create", "-v", "/:/host", "runner"], "host-share"],
     ["apple-container", ["create", "--volume=/:/host", "runner"], "host-share"],
     ["apple-container", ["create", "--mount", "type=bind,source=/,target=/host", "runner"], "host-share"],
@@ -274,7 +278,12 @@ describe("guardArgv", () => {
     ["apple-container", ["create", "--publish-socket", "/tmp/host.sock:/guest.sock", "runner"], "host-share"],
     ["podman-gvisor", ["run", "-itv", "/:/host", "runner"], "host-share"],
     ["podman-gvisor", ["run", "--mount=type=bind,src=/,dst=/host", "runner"], "host-share"],
+    ["podman-gvisor", ["run", "--device", "/dev/kvm", "runner"], "host-share"],
+    ["podman-gvisor", ["run", "-p", "8080:80", "runner"], "host-share"],
+    ["podman-gvisor", ["run", "-dP", "runner"], "host-share"],
+    ["podman-gvisor", ["run", "--publish-all", "runner"], "host-share"],
     ["podman-gvisor", ["container", "checkpoint", "hydra-acme-linux-1a2b3c"], "suspend"],
+    ["podman-gvisor", ["--root", "/srv/acme/storage", "container", "checkpoint", "hydra-acme-linux-1a2b3c"], "suspend"],
     ...DRIVER_IDS.map((id): [DriverId, string[], ArgvRefusalReason] => [
       id,
       ["create", "--virtualization"],
@@ -301,13 +310,16 @@ describe("guardArgv", () => {
   });
 
   const allowed: [DriverId, string[]][] = [
-    ["tart", ["run", "--no-graphics", "--net-softnet", "hydra-acme-macos-1a2b3c"]],
+    ["tart", ["run", "--no-graphics", "--net-softnet-block", "10.0.0.0/8", "hydra-acme-macos-1a2b3c"]],
     [
       "apple-container",
       ["create", "--name", "hydra-acme-linux-1a2b3c", "--cap-drop", "ALL", "--tmpfs", "/run/hydra", "runner@sha256:0"],
     ],
-    ["apple-container", ["exec", "-i", "hydra-acme-linux-1a2b3c", "/opt/hydra-guest/accept"]],
-    ["podman-gvisor", ["run", "--runtime", "runsc", "--network", "pasta:--no-map-gw", "-i", "runner@sha256:0"]],
+    ["apple-container", ["exec", "-i", "hydra-acme-linux-1a2b3c", "/usr/local/bin/accept"]],
+    [
+      "podman-gvisor",
+      ["run", "--runtime", "runsc", "--network", "pasta:--no-map-gw", "--pids-limit", "512", "-i", "runner@sha256:0"],
+    ],
     ["firecracker", ["--id", "hydra-acme-linux-1a2b3c", "--uid", "1001", "--gid", "1001"]],
     ["native", ["bootstrap", "system", "/Library/LaunchDaemons/org.example.slot.plist"]],
   ];

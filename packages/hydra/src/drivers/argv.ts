@@ -12,7 +12,6 @@ export type DestroyGuard = {
 };
 
 const NO_FLAGS: readonly string[] = [];
-const NO_COMMANDS: readonly (readonly string[])[] = [];
 const VIRTUALIZATION_FLAG = "--virtualization";
 const LONG_FLAG_PREFIX = "--";
 const SHORT_FLAG_PREFIX = "-";
@@ -23,8 +22,8 @@ const HOST_SHARE_FLAGS: Record<DriverId, readonly string[]> = {
   "apple-container": ["-v", "--volume", "--mount", "--ssh", "-p", "--publish", "--publish-socket"],
   firecracker: NO_FLAGS,
   native: NO_FLAGS,
-  "podman-gvisor": ["-v", "--volume", "--mount"],
-  tart: ["--dir"],
+  "podman-gvisor": ["-v", "--volume", "--mount", "--device", "-p", "--publish", "-P", "--publish-all"],
+  tart: ["--dir", "--disk", "--net-softnet-expose"],
 };
 
 const SUSPEND_FLAGS: Record<DriverId, readonly string[]> = {
@@ -35,12 +34,20 @@ const SUSPEND_FLAGS: Record<DriverId, readonly string[]> = {
   tart: ["--suspendable"],
 };
 
-const SUSPEND_COMMANDS: Record<DriverId, readonly (readonly string[])[]> = {
-  "apple-container": NO_COMMANDS,
-  firecracker: NO_COMMANDS,
-  native: NO_COMMANDS,
-  "podman-gvisor": [["checkpoint"], ["container", "checkpoint"]],
-  tart: [["suspend"]],
+const SUSPEND_COMMANDS: Record<DriverId, readonly string[]> = {
+  "apple-container": NO_FLAGS,
+  firecracker: NO_FLAGS,
+  native: NO_FLAGS,
+  "podman-gvisor": ["checkpoint"],
+  tart: ["suspend"],
+};
+
+const VIRTUALIZATION_FLAGS: Record<DriverId, readonly string[]> = {
+  "apple-container": [VIRTUALIZATION_FLAG],
+  firecracker: [VIRTUALIZATION_FLAG],
+  native: [VIRTUALIZATION_FLAG],
+  "podman-gvisor": [VIRTUALIZATION_FLAG],
+  tart: [VIRTUALIZATION_FLAG, "--nested"],
 };
 
 const ARGV_REASONS: Record<ArgvRefusalReason, string> = {
@@ -84,16 +91,14 @@ export class DestroyRefusedError extends Error {
 }
 
 export function guardArgv(driver: DriverId, args: readonly string[], jit?: StdinSecret): readonly string[] {
-  const suspend = SUSPEND_COMMANDS[driver].find((command) => command.every((word, index) => args[index] === word));
-  if (suspend) throw new ArgvRefusedError(driver, "suspend", 0, suspend.join(" "));
-
   const rules: readonly [ArgvRefusalReason, readonly string[]][] = [
     ["host-share", HOST_SHARE_FLAGS[driver]],
     ["suspend", SUSPEND_FLAGS[driver]],
-    ["virtualization", [VIRTUALIZATION_FLAG]],
+    ["virtualization", VIRTUALIZATION_FLAGS[driver]],
   ];
   for (const [index, token] of args.entries()) {
     if (jit?.contains(token)) throw new ArgvRefusedError(driver, "jit-config", index, undefined);
+    if (SUSPEND_COMMANDS[driver].includes(token)) throw new ArgvRefusedError(driver, "suspend", index, token);
     for (const [reason, flags] of rules) {
       const flag = flags.find((candidate) => matchesFlag(token, candidate));
       if (flag) throw new ArgvRefusedError(driver, reason, index, flag);
