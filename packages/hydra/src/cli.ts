@@ -1,6 +1,7 @@
 import { AbstractCLI, type ConfigManager, color, Exit, log } from "@r5n/cli-core";
 import { version } from "../package.json";
 import {
+  AlertsCommand,
   CleanupCommand,
   CreateCommand,
   DoctorCommand,
@@ -50,6 +51,7 @@ class HydraCLI extends AbstractCLI {
       new LogsCommand(),
       new DoctorCommand(),
       new DriverCommand(),
+      new AlertsCommand(),
       new MigrateCommand(),
       new ImageCommand(),
       new CleanupCommand(),

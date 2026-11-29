@@ -1,3 +1,4 @@
+export { AlertsCommand } from "./alerts";
 export { CleanupCommand } from "./cleanup";
 export { CreateCommand } from "./create";
 export { DoctorCommand } from "./doctor";

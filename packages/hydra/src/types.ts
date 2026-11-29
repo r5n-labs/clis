@@ -1,3 +1,4 @@
+import type { AlertsConfig } from "./config/alerts";
 import type { FleetConfig, PoolConfig } from "./config/pools";
 
 export type Provider = "github" | "gitlab";
@@ -54,6 +55,7 @@ export type AppCredentialsConfig = { appId: number; installationId: number; mode
 export type CredentialsConfig = AppCredentialsConfig | { mode: "gh" };
 
 export type HydraConfig = {
+  alerts?: AlertsConfig;
   cleanup?: Partial<CleanupConfig>;
   credentials?: CredentialsConfig;
   defaultProfile?: string;
