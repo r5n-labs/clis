@@ -87,6 +87,12 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
   const driversDown = new Map<DriverId, string>();
   const streaks = new Map<string, number>();
   const unreleased = new Set<string>();
+  const inherited = new Set(
+    ledger
+      .slots()
+      .filter((slot) => !isTerminal(slot.phase) || awaitsDestroy(slot))
+      .map((slot) => slot.name),
+  );
   const prefix = `hydra-${options.fleet}`;
   let stopped = false;
 
@@ -100,7 +106,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
   const ended = (record: SlotRecord, end: SlotEnd): void => {
     log(`slot ${record.name} of pool ${record.pool} ended ${end}`);
     if (end === "job-done") streaks.set(record.pool, 0);
-    if (end !== "quarantined" && end !== "undestroyed") return;
+    if ((end !== "quarantined" && end !== "undestroyed") || inherited.has(record.name)) return;
     const streak = (streaks.get(record.pool) ?? 0) + 1;
     streaks.set(record.pool, streak);
     if (streak < QUARANTINES_BEFORE_DEGRADED || degraded.has(record.pool)) return;

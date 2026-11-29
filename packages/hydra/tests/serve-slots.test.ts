@@ -278,4 +278,30 @@ describe("serve slots", () => {
     expect(releases[0]).toBe(name);
     expect(ledger.get(name)?.teardown).toBe("drained");
   });
+
+  test("slots whose guests did not survive a host restart are quarantined without degrading the pool", async () => {
+    const root = home();
+    const names = ["hydra-acme-linux-0lost1", "hydra-acme-linux-0lost2", "hydra-acme-linux-0lost3"];
+    const before = openLedger(root);
+    for (const [index, name] of names.entries()) {
+      before.request({ driver: "apple-container", name, pool: POOL });
+      before.record(name, { kind: "lease-granted", lease: new Date().toISOString() });
+      before.record(name, { kind: "prepare" });
+      before.record(name, { kind: "ready" });
+      before.record(name, { kind: "minted", runnerId: index + 1, runnerName: name });
+      before.record(name, { kind: "job-started" });
+    }
+    const ledger = openLedger(root);
+    const host = fakeHost();
+    const supervisor = await supervise({
+      driver: fakeDriver(),
+      host: host.link,
+      ledger,
+      source: fakeSource({ count: 0 }).source,
+    });
+
+    await until(() => names.every((name) => ledger.get(name)?.phase === "quarantined"), "the lost slots to end");
+    expect(supervisor.status().pools.map((pool) => pool.health)).toEqual(["serving"]);
+    await until(() => names.every((name) => host.released.includes(name)), "their leases to be returned");
+  });
 });
