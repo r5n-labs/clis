@@ -147,6 +147,8 @@ Argus extracts GDScript, TypeScript/TSX, Godot resources and gettext entries thr
 
 `.github/workflows/ci.yml` runs lint, type check (`bun check`), test, build, integration (built CLI smoke) and a release check on GitHub-hosted `macos-latest` runners; the release workflow runs there too. This repository is public, so it stays off the organisation's self-hosted fleet, which serves private repositories only. `tools/github/setup` installs Bun beneath each job's `runner.temp`. It runs on pushes to `main` and `develop` and on every pull request, including one stacked on another feature branch. Pull requests check out `github.head_ref`.
 
+`.github/workflows/scaleset-watch.yml` runs every Monday and on demand. `packages/hydra/scripts/scaleset-watch.ts` compares the `actions/scaleset` tag that Hydra's scale set client ports (`src/github/scaleset/upstream.ts`) with upstream's stable releases, with GET requests only, and opens one issue labelled `upstream` for the newest newer tag unless an open or closed issue already tracks it. Re-diff the port before moving the pin, and move the tag in `THIRD_PARTY_NOTICES.md` with it.
+
 ## Releases
 
 Sisyphus releases this repo itself:
