@@ -10,6 +10,8 @@ import {
   type GuardFinding,
   type GuardRecord,
   GuardRecordError,
+  type MintedRunners,
+  mintedRunners,
   type PoolSnapshot,
   readGuardRecord,
   scopeName,
@@ -50,15 +52,11 @@ export function readRecordOrExit(home: string): GuardRecord | undefined {
   }
 }
 
-export function mintedNames(config: ConfigManager<HydraConfig>): Set<string> {
+export function ledgerRunners(config: ConfigManager<HydraConfig>): MintedRunners {
   const home = homeOf(config);
-  if (!existsSync(ledgerPath(home))) return new Set();
+  if (!existsSync(ledgerPath(home))) return mintedRunners([]);
   try {
-    return new Set(
-      openLedger(home)
-        .slots()
-        .map((slot) => slot.name),
-    );
+    return mintedRunners(openLedger(home).slots());
   } catch (error) {
     if (error instanceof LedgerFileError)
       throw new Exit(error.message, "Repair the ledger, or restore it from a backup");

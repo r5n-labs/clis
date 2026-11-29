@@ -105,11 +105,11 @@ It writes them to `ledger/guard.json` in the [home](#hydra-home), a `0600` file 
 `hydra guard check` reads the same settings and compares them with the record. It prints each pool with `✓`, or with `✗` and every finding:
 
 - a setting that differs from the record, including a repository that may now use the runner group or no longer may, and a workflow added to or removed from its list;
-- a runner in the runner group, or registered to the repository, that is neither in the [slot ledger](#the-slot-ledger) nor accepted by the record, even when its name looks like one Hydra gives;
+- a runner in the runner group, or registered to the repository, that is neither in the [slot ledger](#the-slot-ledger) nor accepted by the record, even when its name looks like one Hydra gives or is the name of one of the fleet's slots whose runner the ledger recorded under another id;
 - a secret-bearing pool whose runner group allows public repositories or whose repository is public;
 - a pool the record does not hold, or holds with another URL or runner group.
 
-It exits with code 1 when any pool has a finding or the home has no record. Put the setting back, or run `hydra guard record` to accept the change. A runner Hydra mints is named after its slot, and the ledger records the slot before the runner is minted, so a fleet's own runners are never findings; another fleet's runners are, so give each fleet runner groups of its own. Findings name runners and repositories by id; GitHub's names for them appear only in the command's output.
+It exits with code 1 when any pool has a finding or the home has no record. Put the setting back, or run `hydra guard record` to accept the change. A runner Hydra mints is named after its slot, and the ledger records the slot before the runner is minted and the runner's id once it is, so a fleet's own runners are never findings; another fleet's runners are, so give each fleet runner groups of its own. Findings name runners and repositories by id; GitHub's names for them appear only in the command's output.
 
 Reading runner groups, their repositories and runners needs the access [GitHub credentials](#github-credentials) list for organisation runners. Reading the fork pull request policy needs the `admin:org` scope for `gh`, or a GitHub App that may read the organisation's Actions settings; for a repository pool, admin access to the repository.
 

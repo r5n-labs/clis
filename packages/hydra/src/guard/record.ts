@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { array, boolean, enums, fail, number, object, optional, record, string } from "banditypes";
 import { APPROVAL_POLICIES } from "../github/policy";
 import { LEDGER_SUBDIR } from "../supervisor/ledger";
+import { isMinted, type MintedRunners } from "./compare";
 import type { GuardRunner, OrganisationScope, PoolSnapshot, RepositoryScope } from "./snapshot";
 
 export type PoolBaseline = Omit<PoolSnapshot, "runners"> & { acceptedRunners: GuardRunner[] };
@@ -73,9 +74,9 @@ export function guardRecordPath(home: string): string {
   return join(home, LEDGER_SUBDIR, GUARD_RECORD_FILE);
 }
 
-export function baselineOf(snapshot: PoolSnapshot, minted: ReadonlySet<string>): PoolBaseline {
+export function baselineOf(snapshot: PoolSnapshot, minted: MintedRunners): PoolBaseline {
   const { runners, ...rest } = snapshot;
-  return { ...rest, acceptedRunners: runners.filter((runner) => !minted.has(runner.name)) };
+  return { ...rest, acceptedRunners: runners.filter((runner) => !isMinted(minted, runner)) };
 }
 
 export function readGuardRecord(home: string): GuardRecord | undefined {

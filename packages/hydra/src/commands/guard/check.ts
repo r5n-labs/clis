@@ -2,7 +2,7 @@ import { color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../../base-command";
 import { guardFindings } from "../../guard";
 import { homeOf } from "../../home";
-import { findingLines, guardedPools, mintedNames, readRecordOrExit, readSnapshots, snapshotLines } from "./shared";
+import { findingLines, guardedPools, ledgerRunners, readRecordOrExit, readSnapshots, snapshotLines } from "./shared";
 
 type CheckCtx = Ctx;
 
@@ -21,7 +21,7 @@ export class GuardCheckCommand extends BaseCommand {
       );
     }
     const snapshots = await readSnapshots(ctx.config, pools);
-    const minted = mintedNames(ctx.config);
+    const minted = ledgerRunners(ctx.config);
 
     const lines = [color.dim(`Guard recorded at ${record.recordedAt}`)];
     let differing = 0;

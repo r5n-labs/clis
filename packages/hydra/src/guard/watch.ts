@@ -2,7 +2,7 @@ import type { Alert } from "../alerts/types";
 import type { PoolConfig } from "../config/pools";
 import { GitHubApiError } from "../github/client";
 import { type DemandClock, SYSTEM_DEMAND_CLOCK } from "../supervisor/demand";
-import { type GuardFinding, guardFindings } from "./compare";
+import { type GuardFinding, guardFindings, type MintedRunners } from "./compare";
 import type { GuardRecord } from "./record";
 import type { GuardReader } from "./snapshot";
 
@@ -11,7 +11,7 @@ export type GuardWatchOptions = {
   clock?: DemandClock;
   intervalMs?: number;
   log(line: string): void;
-  minted(): ReadonlySet<string>;
+  minted(): MintedRunners;
   pools: Readonly<Record<string, PoolConfig>>;
   reader: GuardReader;
   record(): GuardRecord | undefined;

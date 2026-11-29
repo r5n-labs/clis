@@ -11,6 +11,7 @@ import {
   createGuardWatch,
   type GuardRecord,
   type GuardWatch,
+  mintedRunners,
   type PoolSnapshot,
 } from "../src/guard";
 import type { Lease } from "../src/host/leases";
@@ -68,7 +69,7 @@ async function guarded(options: { intervalMs?: number } = {}) {
   });
   fakes.push(fake);
   const reader = createGuardReader(createGitHubClient({ apiUrl: fake.url, auth: { token: async () => TOKEN } }));
-  const minted = new Set<string>();
+  const minted = mintedRunners([]);
   const first = await reader.snapshots({ [POOL]: CONFIG });
   const holder: { record?: GuardRecord; unreadable?: Error } = {
     record: {

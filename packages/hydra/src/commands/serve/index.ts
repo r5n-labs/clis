@@ -8,7 +8,7 @@ import { configuredSinks } from "../../config/alerts";
 import type { NetworkPool } from "../../drivers/apple-container";
 import { probeHost } from "../../drivers/host";
 import { githubConnection, resolveApiUrl } from "../../github";
-import { createGuardReader, createGuardWatch, readGuardRecord } from "../../guard";
+import { createGuardReader, createGuardWatch, mintedRunners, readGuardRecord } from "../../guard";
 import { homeOf } from "../../home";
 import { connectHost, DEFAULT_SOCKET_DIR } from "../../host";
 import { readScaleSetRecords } from "../../pools/scale-sets";
@@ -87,7 +87,7 @@ export class ServeCommand extends BaseCommand {
     const guard = createGuardWatch({
       alert,
       log,
-      minted: () => new Set(ledger.slots().map((slot) => slot.name)),
+      minted: () => mintedRunners(ledger.slots()),
       pools,
       reader: createGuardReader(github),
       record: () => readGuardRecord(home),

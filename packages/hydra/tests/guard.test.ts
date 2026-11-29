@@ -9,6 +9,7 @@ import {
   createGuardReader,
   type GuardFinding,
   guardFindings,
+  mintedRunners,
   type PoolSnapshot,
   readGuardRecord,
   writeGuardRecord,
@@ -20,6 +21,8 @@ const MODE_BITS = 0o777;
 const PRIVATE_MODE = 0o600;
 const SHARED_DIR_MODE = 0o777;
 const MINTED = "hydra-acme-linux-0aaaaa";
+const LEDGER = mintedRunners([{ name: MINTED, runner: { id: 101, name: MINTED } }]);
+const NO_LEDGER = mintedRunners([]);
 const LINUX: PoolConfig = {
   ceiling: "none",
   demand: "scaleset",
@@ -136,7 +139,7 @@ describe("guard snapshots", () => {
 describe("guard findings", () => {
   test("a pool as recorded has no findings, and the runners present when recorded are accepted", async () => {
     const fake = world();
-    const minted = new Set([MINTED]);
+    const minted = LEDGER;
     const baseline = baselineOf(await snapshot(fake), minted);
 
     expect(baseline.acceptedRunners).toEqual([{ id: 102, name: "old-runner-1" }]);
@@ -145,7 +148,7 @@ describe("guard findings", () => {
 
   test("each change to the runner group and the fork policy is a finding", async () => {
     const fake = world();
-    const minted = new Set([MINTED]);
+    const minted = LEDGER;
     const baseline = baselineOf(await snapshot(fake), minted);
     const group = fake.state.groups[1];
     if (!group) throw new Error("no group");
@@ -181,7 +184,7 @@ describe("guard findings", () => {
 
   test("repositories that gain or lose access are findings named by id", async () => {
     const fake = world();
-    const baseline = baselineOf(await snapshot(fake), new Set());
+    const baseline = baselineOf(await snapshot(fake), NO_LEDGER);
     const group = fake.state.groups[1];
     if (!group) throw new Error("no group");
     group.repositories = [
@@ -189,7 +192,7 @@ describe("guard findings", () => {
       { full_name: "acme/new", id: 13 },
     ];
 
-    const findings = guardFindings({ baseline, config: LINUX, minted: new Set(), snapshot: await snapshot(fake) });
+    const findings = guardFindings({ baseline, config: LINUX, minted: NO_LEDGER, snapshot: await snapshot(fake) });
 
     expect(details(findings)).toEqual([
       "1 repository (id 13) may now use runner group ci of acme",
@@ -200,11 +203,14 @@ describe("guard findings", () => {
 
   test("a runner Hydra did not mint is a finding that keeps its name out of the detail", async () => {
     const fake = world();
-    const minted = new Set([MINTED]);
+    const minted = LEDGER;
     const baseline = baselineOf(await snapshot(fake), minted);
     const name = "`@everyone` http://example.com";
     fake.state.groups[1]?.runners.push({ id: 103, name }, { id: 104, name: "hydra-acme-linux-0bbbbb" });
-    const later = new Set([MINTED, "hydra-acme-linux-0bbbbb"]);
+    const later = mintedRunners([
+      { name: MINTED, runner: { id: 101, name: MINTED } },
+      { name: "hydra-acme-linux-0bbbbb" },
+    ]);
 
     const findings = guardFindings({ baseline, config: LINUX, minted: later, snapshot: await snapshot(fake) });
 
@@ -219,17 +225,29 @@ describe("guard findings", () => {
 
   test("a runner named like this fleet's but missing from its ledger is a finding", async () => {
     const fake = world();
-    const baseline = baselineOf(await snapshot(fake), new Set([MINTED]));
+    const baseline = baselineOf(await snapshot(fake), LEDGER);
     fake.state.groups[1]?.runners.push({ id: 105, name: "hydra-acme-linux-0ccccc" });
 
-    const findings = guardFindings({
-      baseline,
-      config: LINUX,
-      minted: new Set([MINTED]),
-      snapshot: await snapshot(fake),
-    });
+    const findings = guardFindings({ baseline, config: LINUX, minted: LEDGER, snapshot: await snapshot(fake) });
 
     expect(findings.map((finding) => finding.kind)).toEqual(["foreign-runner"]);
+  });
+
+  test("a runner that takes the name of a slot whose runner the ledger recorded under another id is a finding", async () => {
+    const fake = world();
+    const baseline = baselineOf(await snapshot(fake), LEDGER);
+    const group = fake.state.groups[1];
+    if (group) group.runners = [{ id: 106, name: MINTED }, ...group.runners.filter((runner) => runner.id !== 101)];
+
+    const findings = guardFindings({ baseline, config: LINUX, minted: LEDGER, snapshot: await snapshot(fake) });
+
+    expect(findings).toEqual([
+      {
+        detail: "runner 106 in runner group ci of acme was not minted by this fleet",
+        kind: "foreign-runner",
+        names: [MINTED],
+      },
+    ]);
   });
 
   test("a secret-bearing pool open to public repositories is a finding even when recorded so", async () => {
@@ -238,15 +256,15 @@ describe("guard findings", () => {
     if (!group) throw new Error("no group");
     group.allows_public_repositories = true;
     const secret = { ...LINUX, secretBearing: true };
-    const baseline = baselineOf(await snapshot(fake, secret), new Set());
+    const baseline = baselineOf(await snapshot(fake, secret), NO_LEDGER);
 
     const findings = guardFindings({
       baseline,
       config: secret,
-      minted: new Set(),
+      minted: NO_LEDGER,
       snapshot: await snapshot(fake, secret),
     });
-    const plain = guardFindings({ baseline, config: LINUX, minted: new Set(), snapshot: await snapshot(fake) });
+    const plain = guardFindings({ baseline, config: LINUX, minted: NO_LEDGER, snapshot: await snapshot(fake) });
 
     expect(findings).toEqual([
       {
@@ -259,14 +277,14 @@ describe("guard findings", () => {
 
   test("a secret-bearing repository pool whose repository turned public has two findings", async () => {
     const fake = world();
-    const baseline = baselineOf(await snapshot(fake, RELEASE), new Set());
+    const baseline = baselineOf(await snapshot(fake, RELEASE), NO_LEDGER);
     const app = fake.state.repositories.app;
     if (app) app.visibility = "public";
 
     const findings = guardFindings({
       baseline,
       config: RELEASE,
-      minted: new Set(),
+      minted: NO_LEDGER,
       snapshot: await snapshot(fake, RELEASE),
     });
 
@@ -279,21 +297,21 @@ describe("guard findings", () => {
   test("a pool the record does not hold, or holds for another URL or group, is unrecorded", async () => {
     const fake = world();
     const read = await snapshot(fake);
-    const baseline = baselineOf(read, new Set());
+    const baseline = baselineOf(read, NO_LEDGER);
     const moved = { ...LINUX, runnerGroup: "Default" };
 
-    expect(guardFindings({ baseline: undefined, config: LINUX, minted: new Set(), snapshot: read })).toEqual([
+    expect(guardFindings({ baseline: undefined, config: LINUX, minted: NO_LEDGER, snapshot: read })).toEqual([
       { detail: "the guard record holds no baseline for this pool", kind: "unrecorded" },
     ]);
     expect(
-      details(guardFindings({ baseline, config: moved, minted: new Set(), snapshot: await snapshot(fake, moved) })),
+      details(guardFindings({ baseline, config: moved, minted: NO_LEDGER, snapshot: await snapshot(fake, moved) })),
     ).toEqual(["the guard record holds the pool in runner group ci"]);
     expect(
       details(
         guardFindings({
           baseline: { ...baseline, url: "https://github.com/other" },
           config: LINUX,
-          minted: new Set(),
+          minted: NO_LEDGER,
           snapshot: read,
         }),
       ),
@@ -302,15 +320,10 @@ describe("guard findings", () => {
 
   test("a deleted runner group is a finding", async () => {
     const fake = world();
-    const baseline = baselineOf(await snapshot(fake), new Set([MINTED]));
+    const baseline = baselineOf(await snapshot(fake), LEDGER);
     fake.state.groups.splice(1, 1);
 
-    const findings = guardFindings({
-      baseline,
-      config: LINUX,
-      minted: new Set([MINTED]),
-      snapshot: await snapshot(fake),
-    });
+    const findings = guardFindings({ baseline, config: LINUX, minted: LEDGER, snapshot: await snapshot(fake) });
 
     expect(details(findings)).toEqual(["runner group ci of acme no longer exists"]);
   });
@@ -322,7 +335,7 @@ describe("guard record file", () => {
     const home = mkdtempSync(join(tmpdir(), "hydra-guard-"));
     roots.push(home);
     const record = {
-      pools: { linux: baselineOf(await snapshot(fake), new Set()) },
+      pools: { linux: baselineOf(await snapshot(fake), NO_LEDGER) },
       recordedAt: "2026-01-01T00:00:00.000Z",
     };
 

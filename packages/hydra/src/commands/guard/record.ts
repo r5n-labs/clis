@@ -3,7 +3,7 @@ import { safeDetail } from "../../alerts/text";
 import { BaseCommand, type Ctx } from "../../base-command";
 import { baselineOf, type PoolBaseline, publicAccess, scopeName, settingChanges, writeGuardRecord } from "../../guard";
 import { homeOf } from "../../home";
-import { findingLines, guardedPools, mintedNames, readRecordOrExit, readSnapshots, snapshotLines } from "./shared";
+import { findingLines, guardedPools, ledgerRunners, readRecordOrExit, readSnapshots, snapshotLines } from "./shared";
 
 type RecordCtx = Ctx;
 
@@ -36,7 +36,7 @@ export class GuardRecordCommand extends BaseCommand {
       );
     }
 
-    const minted = mintedNames(ctx.config);
+    const minted = ledgerRunners(ctx.config);
     const baselines: Record<string, PoolBaseline> = {};
     const lines = [`Recorded the guard for ${Object.keys(snapshots).length} pool(s)`];
     for (const [pool, snapshot] of Object.entries(snapshots)) {

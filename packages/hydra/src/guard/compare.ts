@@ -1,16 +1,19 @@
 import type { PoolConfig } from "../config/pools";
 import type { ForkPolicy, PrivateForkSettings } from "../github/policy";
+import type { SlotRecord } from "../supervisor/slot-machine";
 import type { PoolBaseline } from "./record";
-import { type GroupState, type PoolScope, type PoolSnapshot, scopeName } from "./snapshot";
+import { type GroupState, type GuardRunner, type PoolScope, type PoolSnapshot, scopeName } from "./snapshot";
 
 export type GuardFindingKind = "changed" | "foreign-runner" | "public-access" | "unrecorded";
 
 export type GuardFinding = { detail: string; kind: GuardFindingKind; names?: string[] };
 
+export type MintedRunners = { ids: ReadonlySet<number>; names: ReadonlySet<string> };
+
 export type GuardInput = {
   baseline: PoolBaseline | undefined;
   config: PoolConfig;
-  minted: ReadonlySet<string>;
+  minted: MintedRunners;
   snapshot: PoolSnapshot;
 };
 
@@ -38,6 +41,20 @@ const PRIVATE_FORK_FLAGS: Record<keyof PrivateForkSettings, Flag> = {
   },
 };
 
+export function mintedRunners(slots: readonly Pick<SlotRecord, "name" | "runner">[]): MintedRunners {
+  const ids = new Set<number>();
+  const names = new Set<string>();
+  for (const slot of slots) {
+    if (slot.runner) ids.add(slot.runner.id);
+    else names.add(slot.name);
+  }
+  return { ids, names };
+}
+
+export function isMinted(minted: MintedRunners, runner: GuardRunner): boolean {
+  return minted.ids.has(runner.id) || minted.names.has(runner.name);
+}
+
 export function guardFindings({ baseline, config, minted, snapshot }: GuardInput): GuardFinding[] {
   const findings = publicAccess(config, snapshot.scope);
   if (!baseline) return [...findings, { detail: NO_BASELINE, kind: "unrecorded" }];
@@ -46,7 +63,7 @@ export function guardFindings({ baseline, config, minted, snapshot }: GuardInput
   findings.push(...settingChanges(baseline, snapshot));
   const accepted = new Set(baseline.acceptedRunners.map((runner) => runner.id));
   for (const runner of snapshot.runners) {
-    if (minted.has(runner.name) || accepted.has(runner.id)) continue;
+    if (isMinted(minted, runner) || accepted.has(runner.id)) continue;
     findings.push({
       detail: `runner ${runner.id} in ${scopeName(snapshot.scope)} was not minted by this fleet`,
       kind: "foreign-runner",
