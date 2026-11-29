@@ -25,6 +25,8 @@ const LABELS = ["self-hosted", "Linux", "ARM64", "acme-linux"];
 const HOUR_SECONDS = 3_600;
 const MS_PER_SECOND = 1_000;
 const MINUTE_MS = 60_000;
+const EXCHANGE_DELAY_MS = 200;
+const ABORT_AFTER_MS = 20;
 const SERVICE_UNAVAILABLE = 503;
 const BAD_GATEWAY = 502;
 const FOUND = 302;
@@ -175,6 +177,31 @@ describe("scale set admin connection", () => {
     expect((await failure(client.getRunnerGroup("Default"))).failure).toBe("unauthorized");
     await client.getRunnerGroup("Default");
     expect(fake.exchanges()).toBe(2);
+  });
+
+  test("lets other callers finish an exchange that one caller stopped", async () => {
+    let clock = Date.now();
+    let delayNext = false;
+    const { client } = setup(
+      {
+        route: async (_, url) => {
+          if (url.pathname !== "/actions/runner-registration" || !delayNext) return undefined;
+          delayNext = false;
+          await Bun.sleep(EXCHANGE_DELAY_MS);
+          return undefined;
+        },
+      },
+      { now: () => clock },
+    );
+    const { scaleSet } = await client.ensureScaleSet({ labels: LABELS, name: "acme-linux-1", runnerGroupId: 1 });
+    clock += HOUR_SECONDS * MS_PER_SECOND;
+    delayNext = true;
+
+    const stopped = failure(client.openSession(scaleSet.id, "acme-fleet/host-1", AbortSignal.timeout(ABORT_AFTER_MS)));
+    const other = client.getRunnerGroup("Default");
+
+    expect((await stopped).failure).toBe("aborted");
+    expect(await other).toMatchObject({ id: 1 });
   });
 
   test("reads the expiry of an admin token and rejects one without it", () => {

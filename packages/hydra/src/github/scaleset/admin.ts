@@ -1,6 +1,13 @@
 import { describeGitHubTarget, type GitHubTarget, parseGitHubUrl } from "../../providers/github-url";
 import { DEFAULT_API_URL, type GitHubClient } from "../client";
-import { decodeBody, expectStatus, requestFailure, type ServiceHttp, type ServiceRequest } from "./http";
+import {
+  decodeBody,
+  expectStatus,
+  requestFailure,
+  ScaleSetApiError,
+  type ServiceHttp,
+  type ServiceRequest,
+} from "./http";
 import { adminConnectionSchema, registrationTokenSchema } from "./schemas";
 
 export type AdminConnection = { expiresAt: number; serviceUrl: URL; token: string };
@@ -125,12 +132,18 @@ export function createScaleSetAdmin({
   return {
     apiUrl,
     async connection(signal?: AbortSignal): Promise<AdminConnection> {
-      if (cached && cached.expiresAt - REFRESH_MARGIN_MS > now()) return cached;
-      pending ??= exchange(signal).finally(() => {
-        pending = undefined;
-      });
-      cached = await pending;
-      return cached;
+      for (;;) {
+        if (cached && cached.expiresAt - REFRESH_MARGIN_MS > now()) return cached;
+        pending ??= exchange(signal).finally(() => {
+          pending = undefined;
+        });
+        try {
+          cached = await pending;
+          return cached;
+        } catch (error) {
+          if (signal?.aborted || !(error instanceof ScaleSetApiError) || error.failure !== "aborted") throw error;
+        }
+      }
     },
     invalidate(token: string): void {
       if (cached?.token === token) cached = undefined;
