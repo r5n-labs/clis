@@ -2,7 +2,7 @@ import { macosGuestCap } from "../drivers/select";
 import { AUTO_DRIVER, type GuestOs } from "../drivers/types";
 import { type GitHubTarget, parseGitHubUrl } from "../providers/github-url";
 import type { Profile } from "../types";
-import { MAX_POOL_NAME_LENGTH, parsePool } from "./pool-schema";
+import { MAX_POOL_NAME_LENGTH, parsePool, poolUrl } from "./pool-schema";
 import type { DemandSource, PoolConfig, PoolResources } from "./pools";
 
 export type MigratedPool = { name: string; notes: string[]; pool: PoolConfig; profile: string };
@@ -15,7 +15,6 @@ export type MigrationOptions = { arch: string; taken: readonly string[] };
 
 const DEFAULT_RUNNER_GROUP = "Default";
 const SELF_HOSTED = "self-hosted";
-const GITHUB_ORIGIN = "https://github.com";
 const LABEL_SEPARATOR = ",";
 const FALLBACK_NAME = "pool";
 const FIRST_SUFFIX = 2;
@@ -57,10 +56,10 @@ function migrateProfile(
   }
   if (settings.os === "windows") return { profile, reason: "no slot driver runs Windows guests" };
   const github = target(settings.url);
-  if (!github) return { profile, reason: `${settings.url} is not a GitHub organisation or repository URL` };
+  if (!github) return { profile, reason: "its url is not a GitHub organisation or repository URL" };
 
   const guestOs = GUEST_OS[settings.os];
-  const url = canonicalUrl(github);
+  const url = poolUrl(github);
   const name = poolName(profile, taken);
   const archLabel = Object.hasOwn(ARCH_LABELS, arch) ? ARCH_LABELS[arch] : undefined;
   const runners = settings.numberOfMachines ?? DEFAULT_RUNNERS;
@@ -90,7 +89,11 @@ function migrateProfile(
     secretBearing: true,
     url,
   };
-  return { name, notes, pool: parsePool(name, pool), profile };
+  try {
+    return { name, notes, pool: parsePool(name, pool), profile };
+  } catch (cause) {
+    return { profile, reason: `its pool would be refused: ${cause instanceof Error ? cause.message : String(cause)}` };
+  }
 }
 
 function labelsFor(custom: string | undefined, guestOs: GuestOs, archLabel: string | undefined): string[] {
@@ -127,8 +130,4 @@ function target(url: string): GitHubTarget | undefined {
   } catch {
     return undefined;
   }
-}
-
-function canonicalUrl(github: GitHubTarget): string {
-  return github.kind === "org" ? `${GITHUB_ORIGIN}/${github.org}` : `${GITHUB_ORIGIN}/${github.owner}/${github.repo}`;
 }

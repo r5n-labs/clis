@@ -13,6 +13,8 @@ const roots: string[] = [];
 
 type Json = Record<string, unknown>;
 
+type RefusedPools = [string, Record<string, Json>, string];
+
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
@@ -87,7 +89,7 @@ describe("v2 pools in config.json", () => {
     expect(config.get("pools")).toEqual(JSON.parse(JSON.stringify(pools)));
   });
 
-  test.each([
+  test.each<RefusedPools>([
     ["an unknown pool setting", { linux: linuxPool({ warm: 1 }) }, "pools.linux.warm is not a setting of a pool"],
     [
       "an unknown resource",
@@ -105,11 +107,23 @@ describe("v2 pools in config.json", () => {
       { linux: linuxPool({ url: "https://github.com/acme/app" }) },
       "pools.linux.runnerGroup does not apply: repository runners belong to no runner group",
     ],
-    [
-      "a plain http URL",
-      { linux: linuxPool({ url: "http://github.com/acme" }) },
-      "pools.linux.url must be an https URL of a GitHub organisation or repository",
-    ],
+    ...[
+      "http://github.com/acme",
+      "https://ci:secret@github.com/acme",
+      "https://github.com:8443/acme",
+      "https://www.github.com/acme",
+      "https://github.example.com/acme",
+      "https://github.com/acme/",
+      "https://github.com/acme/app.git",
+      "https://github.com/acme?tab=repositories",
+      "https://github.com/ac%20me",
+    ].map(
+      (url): RefusedPools => [
+        `the URL ${url}`,
+        { linux: linuxPool({ url }) },
+        "pools.linux.url must be https://github.com/<org> or https://github.com/<owner>/<repo>, with nothing else",
+      ],
+    ),
     [
       "an unknown demand source",
       { linux: linuxPool({ demand: "webhook" }) },
@@ -124,7 +138,27 @@ describe("v2 pools in config.json", () => {
     [
       "a label with a comma",
       { linux: linuxPool({ labels: ["self-hosted,Linux"] }) },
-      "pools.linux.labels must be a list of labels without commas or surrounding spaces",
+      "pools.linux.labels must be a list of labels without commas, control characters or surrounding spaces",
+    ],
+    [
+      "a label with a control character",
+      { linux: linuxPool({ labels: ["self-hosted", "acme\u0007linux"] }) },
+      "pools.linux.labels must be a list of labels without commas, control characters or surrounding spaces",
+    ],
+    [
+      "a runner group with a control character",
+      { linux: linuxPool({ runnerGroup: "ci\u001b[2J" }) },
+      "pools.linux.runnerGroup must be the name of the organisation's runner group",
+    ],
+    [
+      "an unknown driver",
+      { linux: linuxPool({ driver: "docker" }) },
+      "pools.linux.driver must be one of auto, apple-container, tart",
+    ],
+    [
+      "a pool name longer than 24 characters",
+      { "linux-builds-for-every-repo": linuxPool() },
+      'Pool name "linux-builds-for-every-repo" must be lowercase letters and digits',
     ],
     [
       "a label repeated in another case",
@@ -185,6 +219,7 @@ describe("v2 pools in config.json", () => {
   test("need a fleet with a short lowercase id", () => {
     expect(load({ pools: { linux: linuxPool() } }).failure?.message).toContain("pools need a fleet: add fleet.id");
     expect(load({ fleet: { id: "Acme" } }).failure?.message).toContain("fleet.id must be lowercase letters and digits");
+    expect(load({ fleet: { id: "acmebuildfleet01x" } }).failure?.message).toContain("at most 16 characters");
     expect(load({ fleet: { id: "acme", name: "x" } }).failure?.message).toContain(
       "fleet.name is not a setting of the fleet",
     );
@@ -224,6 +259,16 @@ describe("hydra migrate", () => {
       provider: "github",
       run: false,
       url: "https://github.com/acme",
+    },
+    odd: {
+      directory: "/srv/hydra/odd",
+      name: "odd",
+      numberOfMachines: 1,
+      os: "linux",
+      overwrite: false,
+      provider: "github",
+      run: false,
+      url: "https://github.com/ac me",
     },
     lab: {
       directory: "/srv/hydra/lab",
@@ -289,6 +334,7 @@ describe("hydra migrate", () => {
     expect(output).toContain("runnerGroup dropped: repository runners belong to no group");
     expect(output).toContain("windows skipped: no slot driver runs Windows guests");
     expect(output).toContain("lab skipped: pools serve GitHub only, and this profile uses gitlab");
+    expect(output).toContain("odd skipped: its pool would be refused: pools.odd.url must be https://github.com/<org>");
     expect(output).toContain("Nothing was written.");
     expect(loadPools({ linux: linuxPool(), ...printed.pools }).failure).toBeUndefined();
   });

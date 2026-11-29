@@ -245,9 +245,9 @@ A pool runs every job it takes in a fresh guest that a [slot driver](#slot-drive
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `url` | required | An `https` organisation or repository URL on github.com |
-| `runnerGroup` | required for an organisation | The organisation's runner group the pool's runners join, which decides the repositories whose jobs can reach the pool. Repository runners belong to no group, so a repository pool must not set it |
-| `labels` | required | The pool's full label set, `self-hosted` and the system and architecture labels included. Labels hold no commas or surrounding spaces and appear once each; GitHub compares them without case |
+| `url` | required | `https://github.com/<org>` or `https://github.com/<owner>/<repo>`, exactly: no credentials, port, query, trailing slash or `.git` |
+| `runnerGroup` | required for an organisation | The name of the organisation's runner group the pool's runners join, which decides the repositories whose jobs can reach the pool. It holds no control characters. Repository runners belong to no group, so a repository pool must not set it |
+| `labels` | required | The pool's full label set, `self-hosted` and the system and architecture labels included. Labels hold no commas, control characters or surrounding spaces and appear once each; GitHub compares them without case |
 | `guestOs` | required | `linux` or `macos` |
 | `driver` | required | A driver from [slot drivers](#slot-drivers), or `auto` |
 | `demand` | required | `scaleset`: the pool takes jobs from a runner scale set with its labels in its runner group, so GitHub decides which jobs reach it. `poll`: the pool looks for queued jobs that its labels match, for pools whose fixed slots share capacity, such as macOS VMs |

@@ -168,8 +168,7 @@
         },
         "url": {
           "description": "GitHub organisation URL (https://github.com/<org>) or repository URL (https://github.com/<owner>/<repo>)",
-          "format": "uri",
-          "pattern": "^https://",
+          "pattern": "^https://github\\.com/[A-Za-z0-9_-]+(?:/[A-Za-z0-9._-]+)?$",
           "type": "string"
         }
       },

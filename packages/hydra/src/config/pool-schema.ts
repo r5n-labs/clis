@@ -33,14 +33,22 @@ const POOL_KEYS = [
   "secretBearing",
   "url",
 ];
-const HTTPS = "https:";
 const LABEL_SEPARATOR = ",";
+const CONTROL_CHARACTERS = /[\p{Cc}\p{Cf}]/u;
+const GITHUB_ORIGIN = "https://github.com";
+const OWNER_PATTERN = /^[A-Za-z0-9_-]+$/;
+const REPOSITORY_PATTERN = /^[A-Za-z0-9._-]+$/;
+const URL_EXPECTED = `${GITHUB_ORIGIN}/<org> or ${GITHUB_ORIGIN}/<owner>/<repo>, with nothing else`;
 
 const wholeNumber = (minimum: number, maximum = Number.MAX_SAFE_INTEGER) =>
   number().map((value) => (Number.isSafeInteger(value) && value >= minimum && value <= maximum ? value : fail()));
-const nonEmptyString = string().map((value) => (value.trim().length > 0 ? value : fail()));
+const groupSchema = string().map((value) =>
+  value.trim().length > 0 && !CONTROL_CHARACTERS.test(value) ? value : fail(),
+);
 const labelSchema = string().map((value) =>
-  value.length > 0 && value === value.trim() && !value.includes(LABEL_SEPARATOR) ? value : fail(),
+  value.length > 0 && value === value.trim() && !value.includes(LABEL_SEPARATOR) && !CONTROL_CHARACTERS.test(value)
+    ? value
+    : fail(),
 );
 const ceilingSchema = wholeNumber(1).or(enums([NO_CEILING] as const));
 const urlSchema = string().map((value) => (githubTarget(value) ? value : fail()));
@@ -81,7 +89,7 @@ export function parsePool(name: string, value: unknown): PoolConfig {
   const fields = asFields(value, label);
   onlyKeys(fields, POOL_KEYS, label, "a pool");
 
-  required(fields.url, urlSchema, `${label}.url`, "an https URL of a GitHub organisation or repository");
+  required(fields.url, urlSchema, `${label}.url`, URL_EXPECTED);
   required(fields.guestOs, enums(GUEST_OSES), `${label}.guestOs`, "linux or macos");
   required(fields.driver, enums(DRIVER_CHOICES), `${label}.driver`, `one of ${DRIVER_CHOICES.join(", ")}`);
   required(fields.demand, enums(DEMAND_SOURCES), `${label}.demand`, "scaleset or poll");
@@ -130,7 +138,12 @@ function checkDriver(pool: PoolConfig, label: string): void {
 }
 
 function parseLabels(value: unknown, label: string): void {
-  required(value, array(labelSchema), label, "a list of labels without commas or surrounding spaces");
+  required(
+    value,
+    array(labelSchema),
+    label,
+    "a list of labels without commas, control characters or surrounding spaces",
+  );
   const labels = value as string[];
   if (labels.length === 0) throw new Error(`${label} must name at least one label`);
   const seen = new Set<string>();
@@ -143,7 +156,7 @@ function parseLabels(value: unknown, label: string): void {
 
 function parseRunnerGroup(value: unknown, target: GitHubTarget, label: string): void {
   if (target.kind === "org") {
-    required(value, nonEmptyString, label, "the organisation's runner group that the pool's runners join");
+    required(value, groupSchema, label, "the name of the organisation's runner group that the pool's runners join");
     return;
   }
   if (value !== undefined) throw new Error(`${label} does not apply: repository runners belong to no runner group`);
@@ -158,10 +171,21 @@ function parseResources(value: unknown, label: string): void {
   required(resources.diskGiB, wholeNumber(1), `${label}.diskGiB`, "a positive whole number of GiB");
 }
 
+export function poolUrl(target: GitHubTarget): string {
+  return target.kind === "org" ? `${GITHUB_ORIGIN}/${target.org}` : `${GITHUB_ORIGIN}/${target.owner}/${target.repo}`;
+}
+
 function githubTarget(value: string): GitHubTarget | undefined {
   try {
-    return new URL(value).protocol === HTTPS ? parseGitHubUrl(value) : undefined;
+    const target = parseGitHubUrl(value);
+    return poolUrl(target) === value && validNames(target) ? target : undefined;
   } catch {
     return undefined;
   }
+}
+
+function validNames(target: GitHubTarget): boolean {
+  return target.kind === "org"
+    ? OWNER_PATTERN.test(target.org)
+    : OWNER_PATTERN.test(target.owner) && REPOSITORY_PATTERN.test(target.repo);
 }
