@@ -249,6 +249,18 @@ describe("message sessions", () => {
     await expect(session.getMessage(0, capacity)).rejects.toThrow(RangeError);
   });
 
+  test("refuses message and job ids that are not whole numbers before any request", async () => {
+    const { client, fake, scaleSetId } = await setup();
+    const session = await client.openSession(scaleSetId, OWNER);
+    const before = fake.requests.length;
+
+    await expect(session.deleteMessage(-1)).rejects.toThrow(RangeError);
+    await expect(session.getMessage(Number.NaN, 1)).rejects.toThrow(RangeError);
+    await expect(session.acquireJobs([1, 2.5])).rejects.toThrow(RangeError);
+    await expect(client.openSession(scaleSetId, "")).rejects.toThrow(RangeError);
+    expect(fake.requests).toHaveLength(before);
+  });
+
   test("stops a long poll as soon as the caller aborts it", async () => {
     const { client, scaleSetId } = await setup({ holdMs: LONG_HOLD_MS });
     const session = await client.openSession(scaleSetId, OWNER);

@@ -1,5 +1,6 @@
 import type { GitHubClient } from "../client";
 import { createScaleSetAdmin } from "./admin";
+import { guardId, guardName } from "./guards";
 import { createServiceHttp, decodeBody, requestFailure, ScaleSetApiError, type ServiceHttpOptions } from "./http";
 import {
   jitRunnerSchema,
@@ -73,7 +74,15 @@ export function createScaleSetClient({ apiUrl, github, http, now, url }: ScaleSe
     throw requestFailure(answer.request, answer.response.status, "response", `found ${items.length} ${what}`);
   }
 
-  async function createScaleSet({ disableUpdate = true, labels, name, runnerGroupId }: ScaleSetSpec) {
+  function guardSpec({ labels, name, runnerGroupId }: ScaleSetSpec): void {
+    guardId(runnerGroupId, "The runner group id");
+    guardName(name, "The scale set name");
+    for (const label of labels) guardName(label, "A scale set label");
+  }
+
+  async function createScaleSet(spec: ScaleSetSpec) {
+    guardSpec(spec);
+    const { disableUpdate = true, labels, name, runnerGroupId } = spec;
     const names = labels.length > 0 ? labels : [name];
     const answer = await service.call({
       body: {
@@ -91,6 +100,8 @@ export function createScaleSetClient({ apiUrl, github, http, now, url }: ScaleSe
   }
 
   async function getScaleSet(runnerGroupId: number, name: string): Promise<RunnerScaleSet | undefined> {
+    guardId(runnerGroupId, "The runner group id");
+    guardName(name, "The scale set name");
     const answer = await service.call({
       expect: [HTTP_OK],
       method: "GET",
@@ -105,6 +116,7 @@ export function createScaleSetClient({ apiUrl, github, http, now, url }: ScaleSe
     createScaleSet,
 
     async deleteScaleSet(scaleSetId: number): Promise<ScaleSetDeletion> {
+      guardId(scaleSetId, "The scale set id");
       const { response } = await service.call({
         expect: [HTTP_NO_CONTENT, HTTP_NOT_FOUND],
         method: "DELETE",
@@ -115,6 +127,7 @@ export function createScaleSetClient({ apiUrl, github, http, now, url }: ScaleSe
     },
 
     async ensureScaleSet(spec: ScaleSetSpec): Promise<EnsuredScaleSet> {
+      guardSpec(spec);
       const existing = await getScaleSet(spec.runnerGroupId, spec.name);
       const scaleSet = existing ?? (await createScaleSet(spec));
       const labels = spec.labels.length > 0 ? spec.labels : [spec.name];
@@ -122,6 +135,7 @@ export function createScaleSetClient({ apiUrl, github, http, now, url }: ScaleSe
     },
 
     async findRunnerByName(name: string): Promise<ScaleSetRunner | undefined> {
+      guardName(name, "The runner name");
       const answer = await service.call({
         expect: [HTTP_OK],
         method: "GET",
@@ -133,6 +147,9 @@ export function createScaleSetClient({ apiUrl, github, http, now, url }: ScaleSe
     },
 
     async generateJitConfig(scaleSetId: number, { name, workFolder = DEFAULT_WORK_FOLDER }: JitRunnerSetting) {
+      guardId(scaleSetId, "The scale set id");
+      guardName(name, "The runner name");
+      guardName(workFolder, "The work folder");
       const answer = await service.call({
         body: { name, workFolder },
         expect: [HTTP_OK],
@@ -145,6 +162,7 @@ export function createScaleSetClient({ apiUrl, github, http, now, url }: ScaleSe
     },
 
     async getRunner(runnerId: number): Promise<ScaleSetRunner | undefined> {
+      guardId(runnerId, "The runner id");
       const answer = await service.call({
         expect: [HTTP_OK, HTTP_NOT_FOUND],
         method: "GET",
@@ -157,6 +175,7 @@ export function createScaleSetClient({ apiUrl, github, http, now, url }: ScaleSe
     },
 
     async getRunnerGroup(name: string): Promise<ScaleSetRunnerGroup> {
+      guardName(name, "The runner group name");
       const answer = await service.call({
         expect: [HTTP_OK],
         method: "GET",
@@ -172,6 +191,7 @@ export function createScaleSetClient({ apiUrl, github, http, now, url }: ScaleSe
     getScaleSet,
 
     async getScaleSetById(scaleSetId: number): Promise<RunnerScaleSet | undefined> {
+      guardId(scaleSetId, "The scale set id");
       const answer = await service.call({
         expect: [HTTP_OK, HTTP_NOT_FOUND],
         method: "GET",
@@ -184,6 +204,7 @@ export function createScaleSetClient({ apiUrl, github, http, now, url }: ScaleSe
     },
 
     async listScaleSets(runnerGroupId: number): Promise<RunnerScaleSet[]> {
+      guardId(runnerGroupId, "The runner group id");
       const answer = await service.call({
         expect: [HTTP_OK],
         method: "GET",
@@ -199,6 +220,7 @@ export function createScaleSetClient({ apiUrl, github, http, now, url }: ScaleSe
     },
 
     async removeRunner(runnerId: number): Promise<RunnerRemoval> {
+      guardId(runnerId, "The runner id");
       try {
         const { response } = await service.call({
           expect: [HTTP_NO_CONTENT, HTTP_NOT_FOUND],

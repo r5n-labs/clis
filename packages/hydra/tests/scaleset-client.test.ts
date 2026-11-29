@@ -7,6 +7,7 @@ import {
   jwtExpiry,
   SCALESET_UPSTREAM,
   ScaleSetApiError,
+  type ScaleSetClient,
   type ScaleSetClientOptions,
   serviceUrlProblem,
 } from "../src/github/scaleset";
@@ -245,6 +246,26 @@ describe("scale sets", () => {
 
     expect(error).toMatchObject({ failure: "not-found", status: 200 });
     expect(error.message).toContain("no runner group is named missing");
+  });
+});
+
+describe("argument guards", () => {
+  test.each([
+    ["a scale set id that is not a number", (client: ScaleSetClient) => client.deleteScaleSet(Number.NaN)],
+    ["a negative runner id", (client: ScaleSetClient) => client.removeRunner(-1)],
+    ["a fractional runner id", (client: ScaleSetClient) => client.getRunner(1.5)],
+    ["a runner group id of zero", (client: ScaleSetClient) => client.listScaleSets(0)],
+    ["an empty runner name", (client: ScaleSetClient) => client.generateJitConfig(1, { name: " " })],
+    ["a runner group name with a line break", (client: ScaleSetClient) => client.getRunnerGroup("acme\npool")],
+    [
+      "an empty scale set label",
+      (client: ScaleSetClient) => client.ensureScaleSet({ labels: ["linux", ""], name: "acme-a", runnerGroupId: 1 }),
+    ],
+  ])("refuses %s before any request", async (_, call) => {
+    const { client, fake } = setup();
+
+    await expect(call(client)).rejects.toThrow(RangeError);
+    expect(fake.requests).toHaveLength(0);
   });
 });
 

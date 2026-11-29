@@ -1,4 +1,5 @@
 import { serviceUrlProblem } from "./admin";
+import { guardId, guardIndex, guardName } from "./guards";
 import { decodeBody, expectStatus, requestFailure, ScaleSetApiError, type ServiceRequest } from "./http";
 import { acquiredJobsSchema, parseScaleSetMessage, sessionSchema } from "./schemas";
 import { SCALE_SET_ENDPOINT, type ServiceCaller } from "./service";
@@ -38,6 +39,8 @@ export async function openScaleSetSession(
   ownerName: string,
   signal?: AbortSignal,
 ): Promise<ScaleSetSession> {
+  guardId(scaleSetId, "The scale set id");
+  guardName(ownerName, "The session owner name");
   const sessionsPath = `${SCALE_SET_ENDPOINT}/${scaleSetId}/sessions`;
   const label = `the message session of scale set ${scaleSetId}`;
   let state = await establish("POST", sessionsPath, `Open ${label}`, { ownerName }, undefined, signal);
@@ -136,6 +139,7 @@ export async function openScaleSetSession(
 
   return {
     async acquireJobs(requestIds: readonly number[], abort?: AbortSignal): Promise<number[]> {
+      for (const requestId of requestIds) guardIndex(requestId, "A runner request id");
       if (requestIds.length === 0) return [];
       return withQueueToken(async (token) => {
         const { request, response } = await service.call({
@@ -157,6 +161,7 @@ export async function openScaleSetSession(
     },
 
     async deleteMessage(messageId: number): Promise<void> {
+      guardIndex(messageId, "The message id");
       await withQueueToken(async (token) => {
         const url = new URL(state.queueUrl);
         url.pathname = `${url.pathname}/${messageId}`;
@@ -167,6 +172,7 @@ export async function openScaleSetSession(
     },
 
     async getMessage(lastMessageId: number, maxCapacity: number, abort?: AbortSignal) {
+      guardIndex(lastMessageId, "The last message id");
       if (!Number.isSafeInteger(maxCapacity) || maxCapacity < 0 || maxCapacity > MAX_CAPACITY) {
         throw new RangeError(`The advertised capacity must be an integer from 0 to ${MAX_CAPACITY}`);
       }
