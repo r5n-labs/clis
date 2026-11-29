@@ -2,6 +2,7 @@ import { args, Exit, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../../base-command";
 import {
   accountUid,
+  distinctAccountUids,
   HostDaemonError,
   LeaseFileError,
   LiveReadingError,
@@ -33,7 +34,7 @@ export class HostServeCommand extends BaseCommand {
       budget,
       live: macosLiveSource(budget.disk.path),
       log: (line) => process.stdout.write(`${line}\n`),
-      uidOf: accountUid,
+      uidOf: distinctAccountUids(accountUid),
     }).catch((error: unknown) => {
       throw startFailure(error);
     });

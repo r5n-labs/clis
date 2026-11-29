@@ -166,6 +166,24 @@ describe.skipIf(process.platform !== "darwin")("host commands", () => {
     expect(output).toContain("Start the host daemon with hydra host serve, or pass --socket");
   });
 
+  test("host serve refuses fleet accounts that share a user id, and an account id prints no user id for", async () => {
+    const root = tempRoot(roots);
+    const bin = shims(root);
+    const budgetFile = join(root, "host.json");
+    writeFileSync(budgetFile, JSON.stringify(budgetJson(root, { disk: { path: root } })), { mode: 0o644 });
+
+    const shared = await run(root, bin, ["host", "serve", "--budget", budgetFile]);
+    expect(shared.exitCode).toBe(FAILURE);
+    expect(shared.output).toContain(`The accounts acme-ci and zeta-ci share the user id ${process.getuid?.()}`);
+    expect(shared.output).toContain("Give each fleet an account with its own user id");
+
+    writeFileSync(join(bin, "id"), "#!/bin/sh\nexit 0\n", { mode: EXECUTABLE_MODE });
+    const silent = await run(root, bin, ["host", "serve", "--budget", budgetFile]);
+    expect(silent.exitCode).toBe(FAILURE);
+    expect(silent.output).toContain("The account acme-ci has no user id (id printed no user id)");
+    expect(existsSync(join(root, "run", "acme.sock"))).toBe(false);
+  });
+
   test("host serve refuses a budget that names an account without a user id", async () => {
     const root = tempRoot(roots);
     const bin = join(root, "bin");

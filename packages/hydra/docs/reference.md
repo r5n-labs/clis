@@ -112,7 +112,7 @@ GitLab and Windows profiles are listed with the reason and skipped. The runner n
 
 ### host
 
-`hydra host serve` runs the [host daemon](#host-daemon), the one service that decides which guests may start on this host. It reads the [host budget](#host-budget-file) (`--budget`, default `/etc/hydra/host.json`), opens one socket per fleet and grants leases until it receives `SIGTERM` or `SIGINT`, when it closes the sockets and exits with code 0; recorded leases stay in the lease file. It runs as root on macOS, where it reads memory pressure, CPUs and load with `sysctl`, free and inactive memory with `vm_stat` and free disk space with `statfs`. It does not read `config.json`. It refuses to start, naming the fix, when the budget is invalid, a fleet's account has no user id, the live state cannot be read, a directory is writable by others, another daemon answers on a fleet's socket, or the lease file cannot be read or names a fleet the budget no longer lists.
+`hydra host serve` runs the [host daemon](#host-daemon), the one service that decides which guests may start on this host. It reads the [host budget](#host-budget-file) (`--budget`, default `/etc/hydra/host.json`), opens one socket per fleet and grants leases until it receives `SIGTERM` or `SIGINT`, when it closes the sockets and exits with code 0; recorded leases stay in the lease file. It runs as root on macOS, where it reads memory pressure, CPUs and load with `sysctl`, free and inactive memory with `vm_stat` and free disk space with `statfs`. It does not read `config.json`. It refuses to start, naming the fix, when the budget is invalid, a fleet's account has no user id, is root or shares its user id with another fleet's account, the live state cannot be read, a directory is writable by others, another daemon answers on a fleet's socket, or the lease file cannot be read or names a fleet the budget no longer lists.
 
 - `--budget <path>` read the host budget from this file
 
@@ -553,7 +553,7 @@ The budget file belongs to root and must not be writable by its group or other u
 | `disk` | as above | The volume that holds the guests and its free-space thresholds in GiB, `warnGiB` above `lowGiB` above `criticalGiB` |
 | `socketDir` | `/var/run/hydra` | Where the fleet sockets live |
 | `stateDir` | `/var/db/hydra` | Where the lease file lives |
-| `fleets.<id>.account` | required | The user the fleet runs as, which owns its socket; no two fleets share one |
+| `fleets.<id>.account` | required | The user the fleet runs as, which owns its socket; it must not be root, and no two fleets share one or its user id |
 | `fleets.<id>.ceilings` | required | The most guests of each class the fleet may hold at once, a positive whole number or `none`; a class left out cannot be leased. `macos-vm` is the fleet's share of `macosVmCap` |
 | `fleets.<id>.weight` | `1` | The fleet's share when fleets wait at the same priority, from 1 to 100 |
 | `fleets.<id>.maxPriority` | `100` | The highest priority the fleet's requests get, whatever they ask for |

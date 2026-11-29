@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import { join } from "node:path";
 import { HostClientError } from "../src/host/client";
-import { HostDaemonError, startHostDaemon } from "../src/host/daemon";
+import { distinctAccountUids, HostDaemonError, startHostDaemon } from "../src/host/daemon";
 import { LeaseFileError, leaseFilePath } from "../src/host/leases";
 import { MAX_LINE_BYTES } from "../src/host/protocol";
 import {
@@ -187,6 +187,20 @@ describe("host daemon", () => {
     ]);
     await Bun.sleep(100);
     expect(host.daemon.leases()).toEqual([]);
+  });
+
+  test("refuses fleet accounts that are root or that share a user id with another fleet's account", async () => {
+    const uids: Record<string, number> = { "acme-ci": 501, "beta-ci": 0, "zeta-ci": 501 };
+    const uidOf = distinctAccountUids(async (account) => uids[account] as number);
+
+    expect(await uidOf("acme-ci")).toBe(501);
+    expect(await uidOf("acme-ci")).toBe(501);
+    expect(await uidOf("zeta-ci").catch((error: unknown) => error)).toMatchObject({
+      message: "The accounts acme-ci and zeta-ci share the user id 501, so each could use the other's socket",
+    });
+    expect(await uidOf("beta-ci").catch((error: unknown) => error)).toMatchObject({
+      message: "The account beta-ci is root",
+    });
   });
 
   test("refuses to start from an unreadable lease file or one that names fleets the budget lost", async () => {

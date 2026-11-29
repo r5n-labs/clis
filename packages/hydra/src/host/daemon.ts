@@ -7,13 +7,15 @@ import { diskState, type LiveSource } from "./live";
 import { failed, HostProtocolError, type HostRequest, type HostStatus, parseRequest } from "./protocol";
 import { type LineConnection, type LineServer, listenLines } from "./socket";
 
+export type UidOf = (account: string) => Promise<number>;
+
 export type HostDaemonOptions = {
   budget: HostBudget;
   live: LiveSource;
   log: (line: string) => void;
   now?: () => number;
   tickMs?: number;
-  uidOf: (account: string) => Promise<number>;
+  uidOf: UidOf;
 };
 
 export type HostDaemon = { leases(): readonly Lease[]; socketPath(fleet: string): string; stop(): Promise<void> };
@@ -38,6 +40,10 @@ const SCHEDULE_DELAY_MS = 20;
 const MAX_WAITING_PER_FLEET = 1024;
 const STATE_DIR_MODE = 0o700;
 const SOCKET_DIR_MODE = 0o755;
+const ID_TIMEOUT_MS = 10_000;
+const MS_PER_SECOND = 1000;
+const ROOT_UID = 0;
+const UID_PATTERN = /^\d+$/;
 
 export function socketPath(budget: HostBudget, fleet: string): string {
   return join(budget.socketDir, `${fleet}.sock`);
@@ -293,18 +299,61 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
 }
 
 export async function accountUid(account: string): Promise<number> {
-  const proc = Bun.spawn(["id", "-u", account], { stderr: "pipe", stdin: "ignore", stdout: "pipe" });
+  const proc = spawnId(account);
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
     proc.exited,
   ]);
-  const uid = Number(stdout.trim());
-  if (exitCode === 0 && Number.isSafeInteger(uid) && uid >= 0) return uid;
+  const printed = stdout.trim();
+  if (exitCode === 0 && proc.signalCode === null && UID_PATTERN.test(printed)) return Number(printed);
   throw new HostDaemonError(
-    `The account ${account} has no user id (${stderr.trim() || `id exited with code ${exitCode}`})`,
+    `The account ${account} has no user id (${idFailure(exitCode, proc.signalCode, stderr)})`,
     "Create the fleet's account, or correct its account in the host budget",
   );
+}
+
+export function distinctAccountUids(uidOf: UidOf): UidOf {
+  const accounts = new Map<number, string>();
+  return async (account) => {
+    const uid = await uidOf(account);
+    if (uid === ROOT_UID) {
+      throw new HostDaemonError(`The account ${account} is root`, "Give each fleet its own unprivileged account");
+    }
+    const other = accounts.get(uid);
+    if (other !== undefined && other !== account) {
+      throw new HostDaemonError(
+        `The accounts ${other} and ${account} share the user id ${uid}, so each could use the other's socket`,
+        "Give each fleet an account with its own user id",
+      );
+    }
+    accounts.set(uid, account);
+    return uid;
+  };
+}
+
+function spawnId(account: string) {
+  try {
+    return Bun.spawn(["id", "-u", account], {
+      killSignal: "SIGKILL",
+      stderr: "pipe",
+      stdin: "ignore",
+      stdout: "pipe",
+      timeout: ID_TIMEOUT_MS,
+    });
+  } catch (error) {
+    throw new HostDaemonError(
+      `Could not look up the account ${account}: ${message(error)}`,
+      "Put the id tool on the daemon's PATH",
+      { cause: error },
+    );
+  }
+}
+
+function idFailure(exitCode: number, signal: string | null, stderr: string): string {
+  if (signal !== null) return `id was stopped by ${signal} after at most ${ID_TIMEOUT_MS / MS_PER_SECOND} s`;
+  if (exitCode === 0) return "id printed no user id";
+  return stderr.trim() || `id exited with code ${exitCode}`;
 }
 
 function prepareDirectory(path: string, mode: number): void {
