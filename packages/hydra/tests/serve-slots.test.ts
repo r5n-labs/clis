@@ -14,7 +14,9 @@ import {
   type HostLink,
   leaseRequest,
   openLedger,
+  type RunnerRelease,
   type SlotLedger,
+  type SlotRunner,
   type Supervisor,
   startSupervisor,
 } from "../src/supervisor";
@@ -104,7 +106,7 @@ function fakeHost(options: { unreachableFirst?: number } = {}) {
   return { grant, link, pending, released };
 }
 
-function fakeSource(desired: { count: number; state?: DemandState }) {
+function fakeSource(desired: { count: number; release?: RunnerRelease; state?: DemandState }) {
   const mints: string[] = [];
   const releases: string[] = [];
   const source: DemandSource = {
@@ -117,7 +119,7 @@ function fakeSource(desired: { count: number; state?: DemandState }) {
     pool: POOL,
     release: async (runner) => {
       releases.push(runner.name);
-      return "removed";
+      return desired.release ?? "removed";
     },
     start: async () => undefined,
     status: () => ({ demand: desired.count, kind: "scaleset", pool: POOL, state: desired.state ?? "listening" }),
@@ -132,6 +134,7 @@ async function supervise(options: {
   host: HostLink;
   ledger: SlotLedger;
   logsDir?: string;
+  runnerLeft?: (pool: string, runner: SlotRunner) => void;
   source: DemandSource;
 }): Promise<Supervisor> {
   const supervisor = await startSupervisor({
@@ -144,6 +147,7 @@ async function supervise(options: {
     log: () => undefined,
     logsDir: options.logsDir,
     pools: { [POOL]: CONFIG },
+    runnerLeft: options.runnerLeft,
     sources: { [POOL]: options.source },
     spec,
     timing: TIMING,
@@ -303,5 +307,59 @@ describe("serve slots", () => {
     await until(() => names.every((name) => ledger.get(name)?.phase === "quarantined"), "the lost slots to end");
     expect(supervisor.status().pools.map((pool) => pool.health)).toEqual(["serving"]);
     await until(() => names.every((name) => host.released.includes(name)), "their leases to be returned");
+  });
+
+  test("reconcile can retire an online slot and degrade every pool", async () => {
+    const ledger = openLedger(home());
+    const host = fakeHost();
+    const desired = { count: 1 };
+    const supervisor = await supervise({
+      driver: fakeDriver(),
+      host: host.link,
+      ledger,
+      source: fakeSource(desired).source,
+    });
+    await until(() => host.pending.size === 1, "a lease request");
+    const name = ledger.slots()[0]?.name as string;
+    host.grant(name);
+    await until(() => ledger.get(name)?.phase === "online", "the runner to come online");
+
+    supervisor.retire(name);
+    await until(() => ledger.get(name)?.phase === "verified", "the retired slot to be destroyed");
+    supervisor.degrade("found guest hydra-acme-linux-zzz999, which Hydra did not create");
+
+    expect(ledger.get(name)?.teardown).toBe("drained");
+    expect(supervisor.status().pools).toEqual([
+      expect.objectContaining({
+        detail: "found guest hydra-acme-linux-zzz999, which Hydra did not create",
+        health: "degraded",
+        pool: POOL,
+      }),
+    ]);
+  });
+
+  test("a registration GitHub still reports busy after the destroy is handed to reconcile", async () => {
+    const ledger = openLedger(home());
+    const host = fakeHost();
+    const desired: { count: number; release?: RunnerRelease } = { count: 1, release: "busy" };
+    const driver = fakeDriver();
+    const left: string[] = [];
+    await supervise({
+      driver,
+      host: host.link,
+      ledger,
+      runnerLeft: (pool, runner) => left.push(`${pool} ${runner.name}`),
+      source: fakeSource(desired).source,
+    });
+    await until(() => host.pending.size === 1, "a lease request");
+    const name = ledger.slots()[0]?.name as string;
+    host.grant(name);
+    await until(() => ledger.get(name)?.phase === "online", "the runner to come online");
+    desired.count = 0;
+
+    driver.exit({ driver: "apple-container", name, pool: POOL }, 0);
+    await until(() => ledger.get(name)?.phase === "verified", "the slot to end");
+
+    expect(left).toEqual([`${POOL} ${name}`]);
   });
 });

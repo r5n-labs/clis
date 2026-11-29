@@ -12,6 +12,7 @@ export type NetworkPoolStatus = {
   free: readonly string[];
   inUse: readonly string[];
   missing: readonly string[];
+  unplanned: readonly string[];
 };
 
 export type NetworkPrepareReport = { created: readonly string[]; findings: readonly HostFinding[] };
@@ -82,6 +83,7 @@ export function networkPool(tool: ContainerTool, fleet: string, range: NetworkRa
       free: free.filter((network) => !held.has(network.name)).map(nameOf),
       inUse: usable.filter((network) => attached.has(network.name) || held.has(network.name)).map(nameOf),
       missing: plan.filter((network) => !found.networks.has(network.name)).map(nameOf),
+      unplanned: unplannedNames(fleet, plan, found.networks),
     };
   };
 
@@ -163,21 +165,27 @@ function subnetFindings(plan: readonly PlannedNetwork[], networks: ReadonlyMap<s
   });
 }
 
+function unplannedNames(
+  fleet: string,
+  plan: readonly PlannedNetwork[],
+  networks: ReadonlyMap<string, NetworkEntry>,
+): string[] {
+  const planned = new Set(plan.map(nameOf));
+  const prefix = `hydra-${fleet}-net-`;
+  return [...networks.keys()].filter((name) => name.startsWith(prefix) && !planned.has(name));
+}
+
 function strayFindings(
   fleet: string,
   plan: readonly PlannedNetwork[],
   networks: ReadonlyMap<string, NetworkEntry>,
 ): HostFinding[] {
-  const planned = new Set(plan.map(nameOf));
-  const prefix = `hydra-${fleet}-net-`;
-  return [...networks.keys()]
-    .filter((name) => name.startsWith(prefix) && !planned.has(name))
-    .map((name) => ({
-      code: "network-unplanned",
-      detail: `Network ${name} carries the fleet's prefix but lies outside its network range; Hydra leaves it alone`,
-      fix: `Delete ${name} if nothing uses it`,
-      level: "warning",
-    }));
+  return unplannedNames(fleet, plan, networks).map((name) => ({
+    code: "network-unplanned",
+    detail: `Network ${name} carries the fleet's prefix but lies outside its network range; Hydra leaves it alone`,
+    fix: `Delete ${name} if nothing uses it`,
+    level: "warning",
+  }));
 }
 
 function unreadableFindings(containers: readonly ContainerEntry[]): HostFinding[] {
