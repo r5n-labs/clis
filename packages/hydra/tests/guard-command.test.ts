@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { openLedger } from "../src/supervisor";
@@ -140,6 +140,19 @@ test("guard record accepts the runners present, and guard check finds each later
   expect(again.output).toContain("accepted these changes since the last record");
   expect(again.output).toContain("acme/new");
   expect((await hydra(f, ["guard", "check"])).exitCode).toBe(SUCCESS);
+});
+
+test("guard check reads the slot ledger without cutting a line that serve is still writing", async () => {
+  const f = fixture();
+  expect((await hydra(f, ["guard", "record"])).exitCode).toBe(SUCCESS);
+  const ledgerFile = join(f.home, "ledger/slots.jsonl");
+  appendFileSync(ledgerFile, '{"slot":"hydra-acme-linux-0bbbbb"');
+  const before = readFileSync(ledgerFile, "utf8");
+
+  const check = await hydra(f, ["guard", "check"]);
+
+  expect(check.exitCode).toBe(SUCCESS);
+  expect(readFileSync(ledgerFile, "utf8")).toBe(before);
 });
 
 test("guard record refuses a secret-bearing pool whose runner group allows public repositories", async () => {

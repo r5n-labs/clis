@@ -18,7 +18,7 @@ import {
   visibilityText,
 } from "../../guard";
 import { homeOf } from "../../home";
-import { LedgerFileError, ledgerPath, openLedger } from "../../supervisor";
+import { LedgerFileError, ledgerPath, readLedgerSlots } from "../../supervisor";
 import type { HydraConfig } from "../../types";
 
 export const GUARD_HINT =
@@ -56,7 +56,7 @@ export function ledgerRunners(config: ConfigManager<HydraConfig>): MintedRunners
   const home = homeOf(config);
   if (!existsSync(ledgerPath(home))) return mintedRunners([]);
   try {
-    return mintedRunners(openLedger(home).slots());
+    return mintedRunners(readLedgerSlots(home));
   } catch (error) {
     if (error instanceof LedgerFileError)
       throw new Exit(error.message, "Repair the ledger, or restore it from a backup");
