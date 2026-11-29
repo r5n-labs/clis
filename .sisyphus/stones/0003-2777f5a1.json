@@ -1,0 +1,16 @@
+{
+  "commits": [
+    {
+      "body": "Pools are to replace profiles: a pool runs every job it takes in a\nfresh guest made by a slot driver, takes its demand from a runner scale\nset or from polling queued jobs, and runs at most its ceiling of jobs\nat once. config.json had nowhere to describe one.\n\nconfig.json gains a fleet, whose id names the fleet's guests and scale\nsets, and named pools. A pool names its organisation or repository URL,\nits runner group (organisations only), its full label set, its guest\nsystem, a driver or auto, its demand source, a ceiling or none, and the\nCPUs, memory and disk of each guest. Optional settings say whether its\njobs need Docker, other architectures or a desktop session, whether\nthey hold secrets, whether weaker isolation is allowed, how long a job\nmay run and the pool's priority.\n\nEvery command checks both sections when it reads config.json, as it\nchecks profiles. It refuses unknown settings, pools without a fleet,\nnames that cannot build guest and runner names, and a named driver that\nlacks what the pool needs: its guest system, Docker at the level asked\nfor, other architectures, a desktop session, or the isolation a\nsecret-bearing pool needs. A macOS pool whose guests are VMs cannot\nexceed the two macOS VMs a host may run. auto is checked against every\ndriver it could pick; which one it picks stays a decision per host.\n\nhydra migrate --dry-run prints the pools this home's 0.x profiles map\nto and writes nothing: the labels their runners registered with, the\nrunner group they joined, auto with polled demand for macOS and scale\nset demand for Linux, the runner count as the ceiling within the VM\nlimit, starting resources, and secret-bearing, because 0.x runners\nshared one host user. GitLab and Windows profiles are skipped with the\nreason.\n\nschema.json and the reference describe the new sections.",
+      "hash": "19ff700",
+      "message": "v2 config with pools, drivers, demand sources and ceilings",
+      "packages": ["@r5n/hydra"],
+      "scope": "hydra",
+      "subject": "feat(hydra): v2 config with pools, drivers, demand sources and ceilings",
+      "type": "feat"
+    }
+  ],
+  "id": "0003-2777f5a1",
+  "message": "Features",
+  "minor": ["@r5n/hydra"]
+}
