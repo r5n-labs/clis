@@ -117,6 +117,14 @@ describe("host budget", () => {
     expect(readHostBudget(path).memoryMiB).toBe(16_384);
   });
 
+  test("refuses a budget path that is not a regular file without waiting on it", () => {
+    const root = tempRoot(roots);
+    const path = join(root, "host.json");
+    expect(Bun.spawnSync(["mkfifo", path]).exitCode).toBe(SUCCESS);
+
+    expect(() => readHostBudget(path)).toThrow(`The host budget ${path} must be a file`);
+  });
+
   test("maps each pool to the class it leases", () => {
     expect(poolClass({ driver: "apple-container", guestOs: "linux" })).toBe("linux");
     expect(poolClass({ driver: "tart", guestOs: "linux" })).toBe("linux");
