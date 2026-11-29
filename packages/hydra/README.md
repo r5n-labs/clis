@@ -40,6 +40,7 @@ hydra status
 | Add, change or remove a pool and its scale set | `hydra pool add <pool>` / `hydra pool set <pool>` / `hydra pool remove <pool>` |
 | Build the pinned Linux runner image for container drivers | `hydra image build linux [--docker]` |
 | Record the pools' runner groups and fork pull request policy, or compare them with the record | `hydra guard record` / `hydra guard check` |
+| Build and promote a Tart golden for macOS VM slots | `hydra image build macos --base <image@sha256:digest>` / `hydra image promote <golden>` |
 | Run the pools: a fresh guest for each job, destroyed after it | `hydra serve` |
 | Send alerts to Discord or a fixed command, and test them | `hydra alerts set discord \| command` / `hydra alerts test [--burst <n>]` |
 | Run the host daemon that admits guests, or ask it for leases and offers | `hydra host serve` / `hydra host status` |

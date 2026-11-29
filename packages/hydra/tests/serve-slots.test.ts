@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { PoolConfig } from "../src/config/pools";
+import { BudgetUnavailableError } from "../src/drivers/budget";
 import { stdinSecret } from "../src/drivers/secret";
 import type { SlotDriver, SlotSpec } from "../src/drivers/types";
 import { HostClientError } from "../src/host";
@@ -222,6 +223,30 @@ describe("serve slots", () => {
     expect(ledger.get(name)?.teardown).toBe("not-online");
     expect(mints).toEqual([]);
     expect(host.released).toContain(name);
+  });
+
+  test("a start the host refuses for lack of room returns the lease without quarantining the slot", async () => {
+    const root = home();
+    const base = fakeDriver();
+    const driver: SlotDriver = {
+      ...base,
+      start: async (slot) => {
+        throw new BudgetUnavailableError("start", slot.name, "2 macOS VMs already run on this host");
+      },
+    };
+    const ledger = openLedger(root);
+    const host = fakeHost();
+    const { mints, source } = fakeSource({ count: 1 });
+    await supervise({ driver, host: host.link, ledger, source });
+
+    await until(() => host.pending.size === 1, "the first lease request");
+    const [name] = [...host.pending.keys()] as [string];
+    host.grant(name);
+    await until(() => ledger.get(name)?.phase === "verified", "the refused slot to end");
+    expect(ledger.get(name)).toMatchObject({ phase: "verified", teardown: "budget-unavailable" });
+    expect(ledger.get(name)?.fault).toBeUndefined();
+    expect(host.released).toContain(name);
+    expect(mints).toEqual([]);
   });
 
   test("a finished slot's runner log is copied without control characters, never through a link", async () => {

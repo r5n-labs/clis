@@ -1,4 +1,10 @@
-export type ProcessOptions = { echo?: boolean; input?: Uint8Array; maxOutputChars?: number; timeoutMs: number };
+export type ProcessOptions = {
+  echo?: boolean;
+  env?: Record<string, string | undefined>;
+  input?: Uint8Array;
+  maxOutputChars?: number;
+  timeoutMs: number;
+};
 
 export type ProcessResult = { exitCode: number; stderr: string; stdout: string; timedOut: boolean };
 
@@ -9,7 +15,12 @@ const KILLED_EXIT_CODE = 1;
 const TRIM_FACTOR = 2;
 
 export async function runProcess(argv: readonly string[], options: ProcessOptions): Promise<ProcessResult> {
-  const proc = Bun.spawn([...argv], { stderr: "pipe", stdin: options.input ?? "ignore", stdout: "pipe" });
+  const proc = Bun.spawn([...argv], {
+    env: options.env,
+    stderr: "pipe",
+    stdin: options.input ?? "ignore",
+    stdout: "pipe",
+  });
   let timedOut = false;
   const killer = setTimeout(() => {
     timedOut = true;

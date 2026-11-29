@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Alert } from "../alerts/types";
 import type { PoolConfig } from "../config/pools";
 import { guardedDestroy } from "../drivers/argv";
+import { BudgetUnavailableError } from "../drivers/budget";
 import type { SlotDriver, SlotSpec, SlotState } from "../drivers/types";
 import { HostClientError } from "../host/client";
 import { DEFAULT_POOL_PRIORITY, poolClass } from "../host/fit";
@@ -131,6 +132,11 @@ export function runSlotSteps(options: SlotStepsOptions, name: string, control: S
       await driver.create(options.spec(slot.pool, name));
       await driver.start(slot);
     } catch (error) {
+      if (error instanceof BudgetUnavailableError) {
+        log(`slot ${name} returns its lease: ${faultDetail(error)}`);
+        record({ kind: "budget-unavailable" });
+        return;
+      }
       record({ detail: faultDetail(error), kind: "failed" });
       return;
     }
