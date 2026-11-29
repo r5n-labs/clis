@@ -33,7 +33,10 @@ export function renderContainerfile(options: LinuxImageOptions): string {
     `FROM ${pins.base.image}@${pins.base.digest}`,
     "ARG DEBIAN_FRONTEND=noninteractive",
     run(["apt-get update", `${APT_INSTALL} ${BASE_PACKAGES.join(" ")}`, APT_CLEAN]),
-    run([`useradd --uid ${RUNNER_UID} --user-group --create-home --shell /bin/bash ${RUNNER_USER}`]),
+    run([
+      `groupadd --gid ${RUNNER_UID} ${RUNNER_USER}`,
+      `useradd --uid ${RUNNER_UID} --gid ${RUNNER_UID} --create-home --shell /bin/bash ${RUNNER_USER}`,
+    ]),
     run([
       ...fetch(pins.runner[arch], "/tmp/runner.tar.gz"),
       `mkdir -p ${RUNNER_DIR}`,
@@ -77,6 +80,7 @@ export function renderContainerfile(options: LinuxImageOptions): string {
       "test ! -e /usr/bin/sudo",
       "setpriv --help > /dev/null",
       `test "$(id -u ${RUNNER_USER})" = ${RUNNER_UID}`,
+      `test "$(id -g ${RUNNER_USER})" = ${RUNNER_UID}`,
     ]),
     `ENV LANG=C.UTF-8 RUNNER_TOOL_CACHE=${TOOL_CACHE_DIR} AGENT_TOOLSDIRECTORY=${TOOL_CACHE_DIR} ACTIONS_RUNNER_HOOK_JOB_STARTED=${GUEST_CANARY}`,
     `LABEL ${imageLabels(options)

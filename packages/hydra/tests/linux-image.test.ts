@@ -208,6 +208,8 @@ test.each(IMAGE_ARCHES.flatMap((arch) => [false, true].map((docker) => ({ arch, 
 
     expect(steps[0]).toMatch(/^FROM \S+@sha256:[0-9a-f]{64}$/);
     expect(containerfile).not.toMatch(/^USER /m);
+    expect(containerfile).toContain("useradd --uid 1001 --gid 1001 ");
+    expect(containerfile).toContain('test "$(id -g runner)" = 1001');
     const downloads = [...containerfile.matchAll(/--output (\S+) (\S+)/g)];
     expect(downloads.length).toBeGreaterThanOrEqual(options.docker ? 6 : 5);
     for (const [, target, url] of downloads) {
