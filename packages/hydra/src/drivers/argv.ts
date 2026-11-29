@@ -23,7 +23,17 @@ const HOST_SHARE_FLAGS: Record<DriverId, readonly string[]> = {
   firecracker: NO_FLAGS,
   native: NO_FLAGS,
   "podman-gvisor": ["-v", "--volume", "--mount", "--device", "-p", "--publish", "-P", "--publish-all"],
-  tart: ["--dir", "--disk", "--net-softnet-expose", "--net-softnet-allow", "--net-bridged", "--net-host"],
+  tart: [
+    "--dir",
+    "--disk",
+    "--net-softnet-expose",
+    "--net-softnet-allow",
+    "--net-bridged",
+    "--net-host",
+    "--vnc",
+    "--vnc-experimental",
+    "--serial-path",
+  ],
 };
 
 const SUSPEND_FLAGS: Record<DriverId, readonly string[]> = {
