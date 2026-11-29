@@ -5,4 +5,5 @@ export * from "./daemon";
 export * from "./fit";
 export * from "./leases";
 export * from "./live";
+export * from "./offers";
 export * from "./protocol";

@@ -114,7 +114,11 @@ export function orderWaiting(waiting: readonly Waiting[], budget: HostBudget, le
   });
 }
 
-export function admit(waiting: readonly Waiting[], state: AdmissionState): AdmissionPass {
+export function admit(
+  waiting: readonly Waiting[],
+  state: AdmissionState,
+  refill?: (granted: Waiting) => Waiting | undefined,
+): AdmissionPass {
   const leases = [...state.leases];
   const granted: Grant[] = [];
   const held = new Map<number, Hold>();
@@ -131,6 +135,8 @@ export function admit(waiting: readonly Waiting[], state: AdmissionState): Admis
         leases.push(lease);
         granted.push({ lease, seq: entry.seq });
         open = open.filter((other) => other.seq !== entry.seq);
+        const next = refill?.(entry);
+        if (next) open.push(next);
         progressed = true;
         break;
       }

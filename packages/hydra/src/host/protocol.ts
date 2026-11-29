@@ -5,14 +5,16 @@ import type { Totals } from "./admission";
 import { type ClassCeiling, type HostClass, wholeNumber } from "./budget";
 import { LEASE_REQUEST_FIELDS, type Lease, type LeaseRequest } from "./leases";
 import type { DiskState, LiveReading } from "./live";
+import { MAX_OFFER_POOLS, OFFER_REQUEST_FIELDS, type OfferRequest, type PoolOffer } from "./offers";
 
-export const HOST_OPERATIONS = ["lease", "net.status", "release", "report", "status"] as const;
+export const HOST_OPERATIONS = ["lease", "net.status", "offer", "release", "report", "status"] as const;
 
 export type HostOperation = (typeof HOST_OPERATIONS)[number];
 
 export type HostRequest =
   | { id: number; op: "lease"; request: LeaseRequest }
   | { id: number; op: "net.status" }
+  | { id: number; op: "offer"; pools: OfferRequest[] }
   | { id: number; op: "release"; slot: string }
   | { id: number; op: "report"; slots: LeaseRequest[] }
   | { id: number; op: "status" };
@@ -36,11 +38,13 @@ export type HostStatus = {
   };
   leases: Lease[];
   live: LiveReading;
+  offers: PoolOffer[];
   others: Totals;
   waiting: WaitingStatus[];
 };
 
 export type LeaseReply = { lease: Lease };
+export type OfferReply = { offers: PoolOffer[] };
 export type ReleaseReply = { released: boolean; withdrawn: boolean };
 export type ReportReply = { adopted: string[]; unlisted: string[] };
 export type StatusReply = { status: HostStatus };
@@ -49,6 +53,7 @@ export type NetStatusReply = { net: NetStatus };
 export type HostReplies = {
   lease: LeaseReply;
   "net.status": NetStatusReply;
+  offer: OfferReply;
   release: ReleaseReply;
   report: ReportReply;
   status: StatusReply;
@@ -75,10 +80,12 @@ const MAX_REPORTED_SLOTS = 4096;
 const requestId = wholeNumber(0);
 const leaseFields = object(LEASE_REQUEST_FIELDS);
 const reportedSlots = array(leaseFields);
+const offeredPools = array(object(OFFER_REQUEST_FIELDS));
 const LEASE_KEYS = ["id", "op", ...Object.keys(LEASE_REQUEST_FIELDS)];
 const KEYS: Record<HostOperation, readonly string[]> = {
   lease: LEASE_KEYS,
   "net.status": ["id", "op"],
+  offer: ["id", "op", "pools"],
   release: ["id", "op", "slot"],
   report: ["id", "op", "slots"],
   status: ["id", "op"],
@@ -102,6 +109,8 @@ export function parseRequest(line: string): HostRequest {
         op,
         request: attempt(() => leaseFields(fields) as LeaseRequest, id, "the lease request is invalid"),
       };
+    case "offer":
+      return { id, op, pools: parseOfferPools(fields.pools, id) };
     case "release":
       return { id, op, slot: attempt(() => LEASE_REQUEST_FIELDS.slot(fields.slot), id, "slot is not a slot name") };
     case "report": {
@@ -122,6 +131,17 @@ export function parseRequest(line: string): HostRequest {
     case "status":
       return { id, op };
   }
+}
+
+function parseOfferPools(value: unknown, id: number): OfferRequest[] {
+  if (Array.isArray(value) && value.length > MAX_OFFER_POOLS) {
+    throw new HostProtocolError(id, `an offer request lists at most ${MAX_OFFER_POOLS} pools`);
+  }
+  const pools = attempt(() => offeredPools(value) as OfferRequest[], id, "pools must list the fleet's scale-set pools");
+  if (new Set(pools.map((pool) => pool.pool)).size !== pools.length) {
+    throw new HostProtocolError(id, "an offer request lists each pool once");
+  }
+  return pools;
 }
 
 export function encodeLine(value: unknown): string {

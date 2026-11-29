@@ -1,5 +1,13 @@
 import { color } from "@r5n/cli-core";
-import { gib, HOST_CLASSES, type HostStatus, type Lease, type Totals, type WaitingStatus } from "../../host";
+import {
+  gib,
+  HOST_CLASSES,
+  type HostStatus,
+  type Lease,
+  type PoolOffer,
+  type Totals,
+  type WaitingStatus,
+} from "../../host";
 
 export function statusLines(socket: string, status: HostStatus): string[] {
   const { budget, committed, fleet, live } = status;
@@ -19,6 +27,9 @@ export function statusLines(socket: string, status: HostStatus): string[] {
     `${color.bold(`Waiting (${status.waiting.length})`)}`,
     ...(status.waiting.length === 0 ? [color.dim("  none")] : status.waiting.map(waitingLine)),
     "",
+    `${color.bold(`Offers (${status.offers.length})`)}`,
+    ...(status.offers.length === 0 ? [color.dim("  no scale-set pool has asked")] : status.offers.map(offerLine)),
+    "",
     `${color.bold("Other fleets")}  ${totalsLine(status.others)}`,
   ];
 }
@@ -31,6 +42,11 @@ function leaseLine(lease: Lease): string {
 function waitingLine(entry: WaitingStatus): string {
   const hold = entry.hold ? color.dim(` · waits for ${entry.hold}`) : "";
   return `  ${entry.slot}  ${entry.pool} · ${entry.class} · since ${entry.since}${hold}`;
+}
+
+function offerLine(entry: PoolOffer): string {
+  const share = entry.active ? "shares the headroom" : color.dim("no recent demand, so one slot at most");
+  return `  ${entry.pool}  ${entry.offer} more · ${share}`;
 }
 
 function totalsLine(totals: Totals): string {

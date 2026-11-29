@@ -136,7 +136,7 @@ GitLab and Windows profiles are listed with the reason and skipped. The runner n
 
 - `--budget <path>` read the host budget from this file
 
-`hydra host status` asks the daemon on this fleet's socket (`/var/run/hydra/<fleet id>.sock`, from `fleet.id` in `config.json`) for the budget and what it has committed, the host's live state, this fleet's weight, highest priority and ceilings, its leases, its waiting requests with what each waits for, and the totals of the other fleets without their names. It exits with code 1 when the daemon does not answer.
+`hydra host status` asks the daemon on this fleet's socket (`/var/run/hydra/<fleet id>.sock`, from `fleet.id` in `config.json`) for the budget and what it has committed, the host's live state, this fleet's weight, highest priority and ceilings, its leases, its waiting requests with what each waits for, the [offers](#offers) it makes this fleet's scale-set pools, and the totals of the other fleets without their names. It exits with code 1 when the daemon does not answer.
 
 - `--socket <path>` ask the daemon on this socket
 - `-j, --json` print the daemon's answer as JSON
@@ -565,12 +565,14 @@ The ledger, `ledger/slots.jsonl` in the [home](#hydra-home), records every chang
 
 Each pool's `demand` decides how it learns that jobs wait for it. No command runs demand sources yet; [`hydra pool`](#pool) manages the scale sets they read. A demand source says how many slots the pool wants. The pool requests only those beyond its slots that the [slot ledger](#the-slot-ledger) holds between `requested` and `busy`, so handling the same news twice never requests a slot twice. For each slot the source mints one just-in-time runner, named after the slot, which runs one job and is gone.
 
-`scaleset` pools read their [scale set](#pool), never create or delete it, and refuse to start when it is gone, carries labels other than the pool's or sits in another runner group than the one recorded. They open one message session and long-poll it, advertising how many jobs the pool can take at once, never more than its ceiling. Jobs beyond the capacity stay queued at GitHub and are not assigned to the scale set, so a capacity of 0 holds every job back. From each message they acquire the jobs offered to the scale set and take the assigned job count from its statistics, never from the jobs listed in it; the slots wanted are that count, capped by the capacity. A message is acknowledged only after it has been handled, so one handled when Hydra stopped is handled again.
+`scaleset` pools read their [scale set](#pool), never create or delete it, and refuse to start when it is gone, carries labels other than the pool's or sits in another runner group than the one recorded. They open one message session and long-poll it, advertising how many jobs the pool can take at once: its slots between `requested` and `busy` plus the host daemon's current [offer](#offers), never more than its ceiling. Jobs beyond the capacity stay queued at GitHub and are not assigned to the scale set, so a capacity of 0 holds every job back. From each message they acquire the jobs offered to the scale set and take the assigned job count from its statistics, never from the jobs listed in it; the slots wanted are that count, capped by the capacity. A message is acknowledged only after it has been handled, so one handled when Hydra stopped is handled again.
 
 - While another session holds the scale set, for example one left by a process that crashed, the source tries again every 30 seconds, alerts once after 5 minutes and then tries every 60 seconds.
 - A failed poll closes the session and opens a new one after 30 seconds. Without a session the source wants no slots; the new session's statistics bring the assigned job count back.
 - A message of a type Hydra does not know stops the source unacknowledged, marks it degraded and alerts.
 - Stopping closes the session; the scale set stays.
+
+A fleet asks the host daemon for the offers of all its `scaleset` pools every 10 seconds and after each change to its leases, sending each pool's class, priority, resources, ceiling and assigned job count. Slots requested since the last answer count against that answer's offer until the next one, so no offer is advertised twice. While the daemon does not answer, every offer is 0: running slots finish, the pools take no new jobs, and after 2 minutes the fleet alerts once (`host-daemon-unreachable`).
 
 `poll` pools count, every 20 seconds, the queued jobs of the workflow runs that are queued or in progress in the repositories they are given, keeping a job only when the pool's labels include every label it asks for. The slots wanted are the pool's busy slots plus those jobs, capped by its ceiling, so queued jobs stay visible while every slot is busy. A poll that fails counts no queued jobs, so the pool wants no new slot until a poll succeeds. They mint runners through the REST API in the pool's runner group (`Default` for a repository pool) with its labels.
 
@@ -661,6 +663,18 @@ A lease request names its pool, slot, class, priority, vCPU, memory and disk. Th
 
 Waiting requests are served by priority, highest first; at the same priority the fleet with the fewest leases at that priority per unit of weight goes first, and each fleet's own requests go in arrival order. A request that waits for memory, vCPU, the live state or disk space holds back every request behind it, so large and high-priority guests are not starved by small ones; a request held only by its own fleet's ceiling, the macOS VM cap or the disk state of its class does not. Nothing is pre-empted. The daemon checks again whenever a lease changes and every 10 seconds.
 
+### Offers
+
+A `scaleset` pool takes jobs only as fast as the host can start guests for them. It advertises its live slots plus the daemon's offer, so jobs beyond the host's headroom stay in GitHub's queue, where they wait up to 24 hours, rather than being assigned to a pool that cannot start them. A fleet's `offer` request lists its scale-set pools with their class, priority, resources, ceiling and the jobs assigned to each; the daemon answers with each pool's offer, the number of further leases of the pool's shape it could grant at once.
+
+- A pool is active when jobs were assigned to it in the last 10 minutes and, within the last 60 seconds, it requested a lease, reported more assigned jobs than before or was first listed. The active pools of every fleet share the headroom: the daemon runs [admission](#admission) on the current leases and waiting requests followed by an endless queue of requests from each active pool, so waiting requests, priorities, weighted fair share between fleets and, within a fleet, the pools in turn split it exactly as they would split real requests. A waiting request held by memory, vCPU, the live state or disk space therefore holds every offer at 0.
+- An offer never exceeds the pool's ceiling less the leases and requests it holds, the fleet's ceiling for the class, or 64.
+- A pool that is not active, or whose share is 0, is offered one slot when one lease of its shape could be granted at once. These slots may overlap the shares, by at most one per pool, so a pool without recent jobs still sees the next one: a scale set that advertises no capacity is assigned no jobs at all.
+- An offer unused for 60 seconds goes back to the other pools: the pool keeps only its one slot until it requests a lease or more jobs are assigned to it.
+- A class the fleet may not lease, a guest larger than the whole budget, and `linux` pools while the [pf anchor](#pf-anchor) does not hold are offered nothing.
+
+Offers reserve nothing: a lease request still waits for admission, so the daemon stays the only judge of what starts. Each request replaces the fleet's list, so a pool it no longer lists is forgotten.
+
 ### Leases and restarts
 
 Each lease names its fleet, pool, slot, class, priority, resources and when it was granted. The daemon writes the lease file (`<stateDir>/leases.json`, mode `0600`) before it answers a grant, and before it answers a release, so the file never holds fewer leases than the fleets do. After a restart it loads the file and admits new guests only within what those leases leave. A fleet then reports the slots it holds: the daemon adopts each slot it has no lease for, so that guest counts against the budget again, and names its leases the report left out; those end only when the fleet releases them, once it has verified the guest gone. A torn lease file stops the daemon from starting rather than letting it forget leases.
@@ -707,10 +721,11 @@ Requests and answers are JSON objects, one per line, with a numeric `id` that th
 | `lease` | `pool`, `slot`, `class`, `priority`, `cpus`, `memoryMiB`, `diskGiB` | `lease` once granted; asking again for a leased slot returns its lease |
 | `release` | `slot` | `released`, or `withdrawn` when the slot was still waiting, whose `lease` request then fails with code `withdrawn` |
 | `report` | `slots`, a list of lease requests | `adopted` and `unlisted` slot names |
+| `offer` | `pools`, at most 32, each with `pool`, `class`, `priority`, `cpus`, `memoryMiB`, `diskGiB`, `ceiling` and `assigned` | `offers`, each pool's `offer` and whether it is `active` |
 | `status` | | `status`, as `hydra host status --json` prints it |
 | `net.status` | | `net`, the [pf anchor](#pf-anchor)'s state as `hydra net verify --json` prints it, from a check made now or within the last 5 seconds |
 
-A failed request answers `{"ok": false, "error": {"code", "message"}}` with code `invalid`, `refused`, `conflict` (the slot holds a lease with other resources, or already waits), `busy` (1024 requests of the fleet already wait), `withdrawn` or `unavailable` (the lease file could not be written). A line longer than 64 KiB is answered with `invalid` and closes its connection; nothing after it is read. Each socket takes at most 64 connections at once. Closing the connection withdraws its waiting requests; granted leases stay.
+A failed request answers `{"ok": false, "error": {"code", "message"}}` with code `invalid`, `refused`, `conflict` (the slot holds a lease with other resources, or already waits), `busy` (1024 requests of the fleet already wait), `withdrawn` or `unavailable` (the lease file could not be written, or the live state could not be read for an offer). A line longer than 64 KiB is answered with `invalid` and closes its connection; nothing after it is read. Each socket takes at most 64 connections at once. Closing the connection withdraws its waiting requests; granted leases stay.
 
 ## How it works
 

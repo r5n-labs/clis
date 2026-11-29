@@ -66,6 +66,7 @@ export async function startFixture(
   budget: HostBudget,
   reading: LiveReading = CALM,
   firewall?: HostFirewall,
+  now?: () => number,
 ): Promise<HostFixture> {
   const live = { reading };
   const lines: string[] = [];
@@ -75,6 +76,7 @@ export async function startFixture(
     firewall,
     live: async () => ({ ...live.reading, readAt: Date.now() }),
     log: (line) => lines.push(line),
+    now,
     tickMs: 50,
     uidOf: async () => uid,
   });
