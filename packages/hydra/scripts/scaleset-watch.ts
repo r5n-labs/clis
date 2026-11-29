@@ -1,5 +1,5 @@
 import { boolean, fail, nullable, number, object, optional, string } from "banditypes";
-import { createGitHubClient, DEFAULT_API_URL, GitHubApiError, type GitHubClient } from "../src/github/client";
+import { createGitHubClient, GitHubApiError, type GitHubClient, resolveApiUrl } from "../src/github/client";
 import { SCALESET_UPSTREAM } from "../src/github/scaleset/upstream";
 
 type Upstream = { repository: string; tag: string };
@@ -23,7 +23,6 @@ const STABLE_TAG = /^v?(\d+)\.(\d+)\.(\d+)$/;
 const REPOSITORY_PARTS = 2;
 const REPOSITORY_PART = /^[A-Za-z0-9_.-]+$/;
 const DOTS_ONLY = /^\.+$/;
-const TRAILING_SLASHES = /\/+$/;
 const HTTP_NOT_FOUND = 404;
 const EXIT_SUCCESS = 0;
 const EXIT_FAILURE = 1;
@@ -159,9 +158,8 @@ async function main(env: Record<string, string | undefined>): Promise<number> {
     console.error("GITHUB_TOKEN is not set");
     return EXIT_FAILURE;
   }
-  const apiUrl = (env.GITHUB_API_URL || DEFAULT_API_URL).replace(TRAILING_SLASHES, "");
-  const client = createGitHubClient({ apiUrl, auth: { token: async () => token } });
   try {
+    const client = createGitHubClient({ apiUrl: resolveApiUrl(env), auth: { token: async () => token } });
     const outcome = await watch(client, SCALESET_UPSTREAM, env.GITHUB_REPOSITORY ?? "");
     console.log(describe(outcome, SCALESET_UPSTREAM));
     return EXIT_SUCCESS;

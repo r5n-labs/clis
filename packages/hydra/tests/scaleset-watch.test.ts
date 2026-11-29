@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
+import { API_URL_ENV } from "../src/github";
 import { SCALESET_UPSTREAM } from "../src/github/scaleset";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 
 type FakeRelease = { draft?: boolean; prerelease?: boolean; tag_name: string };
 type FakeIssue = { body: string; labels: string[]; number: number; state: "closed" | "open"; title: string };
 type Watch = { exitCode: number; stderr: string; stdout: string };
+type Refusals = { issues?: number | undefined; releases?: number | undefined };
 
 const SCRIPT_PATH = resolve(import.meta.dir, "../scripts/scaleset-watch.ts");
 const REPOSITORY = "acme/clis";
@@ -29,7 +31,11 @@ afterEach(async () => {
   for (const server of servers.splice(0)) await server.stop();
 });
 
-function service(initial: FakeRelease[], releaseStatus?: number) {
+function refuse(status: number): Response {
+  return Response.json({ message: `token ${TOKEN} may not do this` }, { status });
+}
+
+function service(initial: FakeRelease[], refusals: Refusals = {}) {
   const releases = [...initial];
   const issues: FakeIssue[] = [];
   const labels = new Set<string>();
@@ -39,9 +45,7 @@ function service(initial: FakeRelease[], releaseStatus?: number) {
   const github = fakeGitHub(async (request, url) => {
     const route = `${request.method} ${url.pathname}`;
     if (route === `GET ${upstream}/releases`) {
-      return releaseStatus === undefined
-        ? Response.json(releases)
-        : Response.json({ message: `token ${TOKEN} may not read this` }, { status: releaseStatus });
+      return refusals.releases === undefined ? Response.json(releases) : refuse(refusals.releases);
     }
     if (route === `GET ${own}/issues`) {
       const state = url.searchParams.get("state") ?? "open";
@@ -62,6 +66,7 @@ function service(initial: FakeRelease[], releaseStatus?: number) {
       return Response.json({ name }, { status: HTTP_CREATED });
     }
     if (route === `POST ${own}/issues`) {
+      if (refusals.issues !== undefined) return refuse(refusals.issues);
       const input = (await request.json()) as Pick<FakeIssue, "body" | "labels" | "title">;
       const issue: FakeIssue = { ...input, number: FIRST_ISSUE + issues.length, state: "open" };
       issues.push(issue);
@@ -77,11 +82,11 @@ function service(initial: FakeRelease[], releaseStatus?: number) {
 async function watch(github: FakeGitHub, env: Record<string, string> = {}): Promise<Watch> {
   const proc = Bun.spawn([process.execPath, SCRIPT_PATH], {
     env: {
-      GITHUB_API_URL: github.url,
       GITHUB_REPOSITORY: REPOSITORY,
       GITHUB_TOKEN: TOKEN,
       HOME: process.env.HOME ?? "",
       PATH: process.env.PATH ?? "",
+      [API_URL_ENV]: github.url,
       ...env,
     },
     stderr: "pipe",
@@ -129,6 +134,7 @@ describe("scale set client watch", () => {
     ]);
     expect(issue?.body).toContain(`compare/${SCALESET_UPSTREAM.tag}...${newer(10)}`);
     expect(github.requests.every((request) => request.authorization === `Bearer ${TOKEN}`)).toBe(true);
+    expect(writes(github).filter((path) => path.startsWith(`/repos/${SCALESET_UPSTREAM.repository}/`))).toEqual([]);
   });
 
   test("writes nothing while no stable release is newer than the pinned tag", async () => {
@@ -168,6 +174,7 @@ describe("scale set client watch", () => {
   test.each([
     ["without a token", { GITHUB_TOKEN: "" }, "GITHUB_TOKEN is not set"],
     ["with a repository that leaves owner/name", { GITHUB_REPOSITORY: "acme/.." }, "GITHUB_REPOSITORY must be"],
+    ["with an API root that is not https or loopback", { [API_URL_ENV]: "http://example.com" }, API_URL_ENV],
   ])("refuses to run %s and sends nothing", async (_, env, message) => {
     const { github } = service([{ tag_name: newer(1) }]);
 
@@ -179,7 +186,7 @@ describe("scale set client watch", () => {
   });
 
   test("fails the run on an API error and keeps the token out of its output", async () => {
-    const { github } = service([], HTTP_FORBIDDEN);
+    const { github } = service([], { releases: HTTP_FORBIDDEN });
 
     const result = await watch(github);
 
@@ -187,5 +194,21 @@ describe("scale set client watch", () => {
     expect(result.stderr).toContain(`List the releases of ${SCALESET_UPSTREAM.repository} failed`);
     expect(`${result.stdout}${result.stderr}`).not.toContain(TOKEN);
     expect(writes(github)).toEqual([]);
+  });
+
+  test("fails the run when the issue cannot be opened, then opens it once on a later run", async () => {
+    const refusals: Refusals = { issues: HTTP_FORBIDDEN };
+    const { github, issues } = service([{ tag_name: newer(1) }], refusals);
+
+    const result = await watch(github);
+    expect(result.exitCode).toBe(FAILURE);
+    expect(result.stderr).toContain(`Open an issue in ${REPOSITORY} failed`);
+    expect(`${result.stdout}${result.stderr}`).not.toContain(TOKEN);
+    expect(issues).toEqual([]);
+
+    refusals.issues = undefined;
+    expect((await watch(github)).exitCode).toBe(SUCCESS);
+    expect((await watch(github)).stdout).toContain(`issue #${FIRST_ISSUE} already tracks it`);
+    expect(issues).toHaveLength(1);
   });
 });
