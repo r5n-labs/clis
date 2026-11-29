@@ -11,7 +11,7 @@ export type DiskWatchOptions = {
   alert(alert: Alert): void;
   clock?: DemandClock;
   log(line: string): void;
-  prune(): Promise<PruneResult>;
+  prune(signal: AbortSignal): Promise<PruneResult>;
   read(): Promise<DiskReading>;
   timing?: Partial<DiskWatchTiming>;
 };
@@ -48,7 +48,7 @@ export function createDiskWatch(options: DiskWatchOptions): DiskWatch {
   let readFailed = false;
   let prunedAt: number | undefined;
   let checking: Promise<void> | undefined;
-  let controller: AbortController | undefined;
+  let controller = new AbortController();
   let loop: Promise<void> | undefined;
 
   const read = async (): Promise<{ reading?: DiskReading; worse: boolean }> => {
@@ -81,7 +81,7 @@ export function createDiskWatch(options: DiskWatchOptions): DiskWatch {
   const prune = async (): Promise<void> => {
     prunedAt = clock.now();
     try {
-      const result = await options.prune();
+      const result = await options.prune(controller.signal);
       if (result.images.length + result.logs.length > 0) options.log(`pruned ${pruneSummary(result)}`);
       for (const failure of result.failed) options.log(`could not prune ${failure.item}: ${failure.detail}`);
     } catch (error) {
@@ -104,19 +104,19 @@ export function createDiskWatch(options: DiskWatchOptions): DiskWatch {
     reading: () => last,
     start(): void {
       if (loop) return;
-      const next = new AbortController();
-      controller = next;
+      if (controller.signal.aborted) controller = new AbortController();
+      const { signal } = controller;
       loop = (async () => {
-        while (!next.signal.aborted) {
+        while (!signal.aborted) {
           await check();
-          await clock.sleep(timing.checkMs, next.signal);
+          await clock.sleep(timing.checkMs, signal);
         }
       })();
     },
     async stop(): Promise<void> {
-      controller?.abort();
+      controller.abort();
       await loop;
-      controller = undefined;
+      await checking;
       loop = undefined;
     },
   };

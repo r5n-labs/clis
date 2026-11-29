@@ -195,6 +195,31 @@ describe("applyPrune", () => {
     expect(existsSync(imageRecordPath(home, stuck.digest))).toBe(true);
     expect(existsSync(log)).toBe(false);
   });
+
+  test("stops between items once its signal aborts, keeping the records of images it did not reach", async () => {
+    const home = tempHome();
+    const older = image(home, "1", 40);
+    const newer = image(home, "6", 30);
+    image(home, "2", 20);
+    image(home, "3", 10);
+    const log = slotLog(home, "hydra-acme-linux-a1b2c3.log", 20);
+    const stopping = new AbortController();
+    const deleted: string[] = [];
+
+    const result = await applyPrune(
+      planPrune({ fleet: "acme", home, now: NOW, serving: [] }),
+      async (record) => {
+        deleted.push(record.reference);
+        stopping.abort();
+      },
+      stopping.signal,
+    );
+
+    expect(deleted).toEqual([newer.reference]);
+    expect(result).toEqual({ failed: [], freedBytes: 0, images: [newer.reference], logs: [] });
+    expect(existsSync(imageRecordPath(home, older.digest))).toBe(true);
+    expect(existsSync(log)).toBe(true);
+  });
 });
 
 describe("imageRemover", () => {
@@ -213,7 +238,7 @@ describe("imageRemover", () => {
     const home = tempHome();
     const container = shim(home, "container", 0);
     const podman = shim(home, "podman", 0);
-    const remove = imageRemover({ container: container.binary, podman: podman.binary });
+    const remove = imageRemover({ binaries: { container: container.binary, podman: podman.binary } });
     const built = image(home, "1", 1);
     const pulled = image(home, "2", 1, { builder: "podman" });
 
@@ -229,12 +254,35 @@ describe("imageRemover", () => {
     const container = shim(home, "container", 1);
     const record = image(home, "1", 1);
 
-    const failure = imageRemover({ container: container.binary })(record);
+    const failure = imageRemover({ binaries: { container: container.binary } })(record);
 
     await expect(failure).rejects.toBeInstanceOf(PruneError);
     await expect(failure).rejects.toThrow(
       `Could not delete the image ${record.reference}: container exited with code 1: Error: image is in use`,
     );
+  });
+
+  test("stops a tool that does not finish within its timeout", async () => {
+    const home = tempHome();
+    const binary = join(home, "container");
+    writeFileSync(binary, "#!/bin/sh\nexec sleep 30\n", { mode: EXECUTABLE });
+    const record = image(home, "1", 1);
+
+    const failure = imageRemover({ binaries: { container: binary }, timeoutMs: 200 })(record);
+
+    await expect(failure).rejects.toThrow(
+      `Could not delete the image ${record.reference}: container did not finish within 0.2 s`,
+    );
+  });
+
+  test("reports a tool that cannot start", async () => {
+    const home = tempHome();
+    const record = image(home, "1", 1);
+
+    const failure = imageRemover({ binaries: { container: join(home, "missing") } })(record);
+
+    await expect(failure).rejects.toBeInstanceOf(PruneError);
+    await expect(failure).rejects.toThrow(`Could not delete the image ${record.reference}: container could not start`);
   });
 });
 

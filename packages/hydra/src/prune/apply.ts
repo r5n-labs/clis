@@ -28,11 +28,14 @@ const MS_PER_SECOND = 1000;
 const DELETE_TIMEOUT_MS = 2 * 60 * MS_PER_SECOND;
 const STDERR_TAIL_LINES = 5;
 
-export function imageRemover(binaries: Partial<Record<ImageBuilder, string>> = {}): ImageRemover {
+export type ImageRemoverOptions = { binaries?: Partial<Record<ImageBuilder, string>>; timeoutMs?: number };
+
+export function imageRemover(options: ImageRemoverOptions = {}): ImageRemover {
+  const timeoutMs = options.timeoutMs ?? DELETE_TIMEOUT_MS;
   return async (record) => {
     const [tool, ...rest] = deleteImageArgv(record.builder, record.reference);
-    const argv = [binaries[record.builder] ?? (tool as string), ...rest];
-    const result = await runProcess(argv, { timeoutMs: DELETE_TIMEOUT_MS }).catch((error: unknown) => {
+    const argv = [options.binaries?.[record.builder] ?? (tool as string), ...rest];
+    const result = await runProcess(argv, { timeoutMs }).catch((error: unknown) => {
       throw new PruneError("delete the image", record.reference, `${tool} could not start (${message(error)})`, {
         cause: error,
       });
@@ -41,7 +44,7 @@ export function imageRemover(binaries: Partial<Record<ImageBuilder, string>> = {
       throw new PruneError(
         "delete the image",
         record.reference,
-        `${tool} did not finish within ${DELETE_TIMEOUT_MS / MS_PER_SECOND} s`,
+        `${tool} did not finish within ${timeoutMs / MS_PER_SECOND} s`,
       );
     }
     if (result.exitCode === 0) return;
@@ -54,9 +57,14 @@ export function imageRemover(binaries: Partial<Record<ImageBuilder, string>> = {
   };
 }
 
-export async function applyPrune(plan: PrunePlan, removeImage: ImageRemover): Promise<PruneResult> {
+export async function applyPrune(
+  plan: PrunePlan,
+  removeImage: ImageRemover,
+  signal?: AbortSignal,
+): Promise<PruneResult> {
   const result: PruneResult = { failed: [], freedBytes: 0, images: [], logs: [] };
   for (const { path, record } of plan.images) {
+    if (signal?.aborted) return result;
     try {
       await removeImage(record);
       unlinkRegular(path);
@@ -66,6 +74,7 @@ export async function applyPrune(plan: PrunePlan, removeImage: ImageRemover): Pr
     }
   }
   for (const log of plan.logs) {
+    if (signal?.aborted) return result;
     try {
       unlinkRegular(log.path);
       result.logs.push(log.name);

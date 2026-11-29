@@ -137,6 +137,31 @@ describe("createDiskWatch", () => {
     ]);
   });
 
+  test("aborts a running prune and waits for it when stopped", async () => {
+    const started = Promise.withResolvers<AbortSignal>();
+    let finished = false;
+    const disk = createDiskWatch({
+      alert: () => undefined,
+      clock: { now: () => 0, sleep: async () => undefined },
+      log: () => undefined,
+      prune: async (signal) => {
+        started.resolve(signal);
+        await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve()));
+        finished = true;
+        return NOTHING;
+      },
+      read: async () => ({ freeGiB: 400, state: "normal" }),
+    });
+
+    disk.start();
+    const signal = await started.promise;
+    expect(signal.aborted).toBe(false);
+    await disk.stop();
+
+    expect(signal.aborted).toBe(true);
+    expect(finished).toBe(true);
+  });
+
   test("reads the disk state the host daemon reports to the fleet", async () => {
     const root = tempRoot(roots);
     const fixture = await startFixture(budgetFor(root), { ...CALM, diskFreeGiB: 120 });

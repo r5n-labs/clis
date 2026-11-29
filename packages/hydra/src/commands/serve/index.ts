@@ -131,7 +131,8 @@ export class ServeCommand extends BaseCommand {
     const disk = createDiskWatch({
       alert,
       log,
-      prune: () => applyPrune(planPrune({ fleet: fleet.id, home, now: Date.now(), serving }), imageRemover()),
+      prune: (signal) =>
+        applyPrune(planPrune({ fleet: fleet.id, home, now: Date.now(), serving }), imageRemover(), signal),
       read: async () => {
         const status = await link.status();
         return { freeGiB: status.live.diskFreeGiB, state: status.disk };
