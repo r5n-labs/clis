@@ -36,12 +36,11 @@ export class RemoveCommand extends BaseCommand {
           profileEntries.map((e) => e.id),
         );
 
-    const provider = createProvider(profile);
+    const provider = createProvider(profile, ctx.config);
     const s = spinner();
 
     for (const id of ids) {
       s.start(`Stopping and removing ${id}...`);
-      await provider.stop([id]);
       await provider.remove([id]);
       await rm(join(profile.directory, id), { force: true, recursive: true });
       ctx.config.set(

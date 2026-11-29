@@ -173,6 +173,49 @@ describe("ConfigManager", () => {
     expect(readFileSync(path, "utf8")).toBe('{\n\t"nested": { "items": [1, 2] },\n\t"enabled": false\n}\n');
   });
 
+  test.each(["{broken", "[]"])("strict configs refuse to serve or overwrite invalid content %s", (content) => {
+    const { path } = fixture();
+    writeFileSync(path, content);
+    const config = new ConfigManager(path, { value: "default" }, { strict: true });
+
+    expect(config.failure?.message).toStartWith(`Cannot read config at ${path}: `);
+    expect(() => config.get("value")).toThrow(`Cannot read config at ${path}: `);
+    expect(() => config.getAll()).toThrow(`Cannot read config at ${path}: `);
+    expect(() => config.set("value", "changed")).toThrow(`Cannot read config at ${path}: `);
+    expect(() => config.save({ value: "changed" })).toThrow(`Cannot read config at ${path}: `);
+    expect(readFileSync(path, "utf8")).toBe(content);
+  });
+
+  test("strict configs report what parse rejects and use defaults only when the file is missing", () => {
+    const { path } = fixture();
+    const parse = (config: { value: string }) => {
+      if (config.value !== "valid") throw new Error("value must be valid");
+      return config;
+    };
+
+    const missing = new ConfigManager(path, { value: "default" }, { parse, strict: true });
+    expect(missing.failure).toBeUndefined();
+    expect(missing.get("value")).toBe("default");
+    writeFileSync(path, '{"value":"other"}');
+    expect(new ConfigManager(path, { value: "default" }, { parse, strict: true }).failure?.message).toBe(
+      `Cannot read config at ${path}: value must be valid`,
+    );
+  });
+
+  test("parse receives the merged config and its result is held without saving", () => {
+    const { path } = fixture();
+    const content = '{"directory":"relative"}';
+    writeFileSync(path, content);
+    const config = new ConfigManager(
+      path,
+      { directory: "", enabled: true },
+      { parse: (loaded) => ({ ...loaded, directory: `/base/${loaded.directory}` }) },
+    );
+
+    expect(config.getAll()).toEqual({ directory: "/base/relative", enabled: true });
+    expect(readFileSync(path, "utf8")).toBe(content);
+  });
+
   test("new config files end with a newline", () => {
     const { path } = fixture();
 

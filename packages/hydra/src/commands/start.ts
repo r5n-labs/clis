@@ -29,7 +29,7 @@ export class StartCommand extends BaseCommand {
       throw new Exit(`No runners found for profile "${profileName}"`, "Run hydra create to provision runners");
     }
 
-    const provider = createProvider(profile);
+    const provider = createProvider(profile, ctx.config);
     const s = spinner();
 
     s.start("Fetching runner status...");

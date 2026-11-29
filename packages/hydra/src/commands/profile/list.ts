@@ -22,7 +22,7 @@ export class ProfileListCommand extends BaseCommand {
 
     for (const name of profileNames) {
       const profile = profiles[name] as Profile;
-      const provider = createProvider(profile);
+      const provider = createProvider(profile, ctx.config);
       const statuses = await provider.list();
 
       const profileRunners = entries.filter((e) => e.profile === name);

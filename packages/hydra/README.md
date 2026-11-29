@@ -6,18 +6,16 @@
 
 **One machine. Many runners.**
 
-Create and manage local self-hosted GitHub Actions runners for a repository or organisation. Hydra downloads each runner version once, shares its binaries across the fleet and registers runners through your authenticated `gh` CLI.
+Create and manage local self-hosted GitHub Actions runners for a repository or organisation. Hydra downloads each runner version once, shares its binaries across the fleet and registers runners through the GitHub API, signed in with your `gh` login or a GitHub App.
 
 [![npm version](https://img.shields.io/npm/v/@r5n/hydra.svg)](https://www.npmjs.com/package/@r5n/hydra) [![License](https://img.shields.io/npm/l/@r5n/hydra.svg)](./LICENSE)
 
-Each working directory has its own fleet, with profiles and runner state in `.hydra/`.
+Hydra keeps its profiles and runner state in one home, `~/.hydra` by default, whichever directory you run it from. Set `HYDRA_HOME` or pass `--home <absolute path>` to use another one.
 
 ## Quick start
 
 ```sh
 bun add -g @r5n/hydra
-mkdir ~/runners
-cd ~/runners
 hydra init https://github.com/owner/repo -c 2
 hydra create
 hydra start
@@ -33,21 +31,24 @@ hydra status
 | Configure a repository or organisation | `hydra init [url]` |
 | Create runners up to the target count | `hydra create [profile] [count]` |
 | Start or stop runners | `hydra start [profile] [ids...]` / `hydra stop [profile] [ids...]` |
-| Inspect local runner state | `hydra status` |
+| Inspect runner state, here and on GitHub | `hydra status [--github]` |
+| Delete stale GitHub registrations of removed runners | `hydra reconcile --dry-run` / `hydra reconcile --yes` |
 | Tail the latest job log | `hydra logs [id]` |
+| Check the home, credentials, DNS and each runner's job hooks | `hydra doctor` |
 | Preview disk cleanup | `hydra cleanup --dry-run` |
-| Update shared runner binaries | `hydra update` |
+| Update runner binaries and job hooks | `hydra update` |
 | Deregister and remove runners | `hydra remove [profile] [ids...]` |
 | Manage fleet profiles | `hydra profile` |
+| Retire a 0.x fleet without cutting off a job | `hydra legacy inventory \| drain \| stop \| deregister \| wipe` |
 
-Runners are background processes; start them again after a reboot. Cleanup preserves job workspaces by default, and automatic runner updates are disabled in favour of `hydra update`.
+Runners are background processes; start them again after a reboot. Cleanup preserves job workspaces by default, and automatic runner updates are disabled in favour of `hydra update`. Every job first waits for DNS to resolve the GitHub hosts, so a brief resolver outage delays the job instead of failing its checkout. New profiles also remove each job's workspace when it finishes; runners still share one user, so keep them to private repositories you trust.
 
-See the [command and configuration reference](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md) for flags, profiles, cleanup policy and storage details.
+See the [command and configuration reference](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md) for flags, profiles, cleanup policy and storage details. Hydra 0.12 and earlier kept state in `.hydra` of the working directory; [upgrading](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md#upgrading-from-012-or-earlier) shows how to keep using such a fleet.
 
 ## Requirements
 
 - Bun, `bash`, `curl` and `tar`.
-- Authenticated `gh` (`gh auth login`). Repository runners require repository admin access; organisation runners require the `admin:org` scope. Hydra obtains registration and removal tokens through `gh api` without storing them.
+- An authenticated `gh` (`gh auth login`), or a GitHub App configured as [credentials](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md#github-credentials). Repository runners require repository admin access; organisation runners require the `admin:org` scope, or the App's Self-hosted runners permission. Hydra mints registration and removal tokens in memory and hands them to the runner's `config.sh` in its environment, never on its command line.
 - macOS on Apple Silicon or Linux on x64. Windows is not supported: registration and startup use the runner's Bash scripts.
 
 ## Licence

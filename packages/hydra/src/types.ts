@@ -2,8 +2,19 @@ export type Provider = "github" | "gitlab";
 
 export type Os = "osx" | "linux" | "windows";
 
+export type DnsHookConfig = { enabled: boolean; hosts: string[]; timeoutSeconds: number };
+
+export type WorkspaceCleanupHookConfig = { enabled: boolean; keepToolCache: boolean };
+
+export type JobHooksConfig = { dns: DnsHookConfig; workspaceCleanup: WorkspaceCleanupHookConfig };
+
+export type JobHooksSettings = {
+  [Hook in keyof JobHooksConfig]?: Partial<JobHooksConfig[Hook]>;
+};
+
 export type Profile = {
   directory: string;
+  jobHooks?: JobHooksSettings;
   labels?: string;
   name: string;
   numberOfMachines: number;
@@ -16,6 +27,7 @@ export type Profile = {
 };
 
 export type RunnerEntry = {
+  agentId?: number;
   id: string;
   name: string;
   profile: string;
@@ -35,8 +47,13 @@ export type CleanupConfig = {
   lastRun?: string;
 };
 
+export type AppCredentialsConfig = { appId: number; installationId: number; mode: "app"; privateKeyPath: string };
+
+export type CredentialsConfig = AppCredentialsConfig | { mode: "gh" };
+
 export type HydraConfig = {
   cleanup?: Partial<CleanupConfig>;
+  credentials?: CredentialsConfig;
   defaultProfile?: string;
   profiles: Record<string, Profile>;
   runners?: RunnerEntry[];

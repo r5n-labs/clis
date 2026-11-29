@@ -1,6 +1,7 @@
 import { args, color, confirm, Exit, log, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../base-command";
 import { DEFAULT_CLEANUP_OLDER_THAN_DAYS } from "../constants";
+import { homeOf, statePaths } from "../home";
 import type { CleanupReport } from "../providers";
 import { formatFileSize, isAutoCleanupDue, performCleanup, resolveCleanupConfig, totalFreedBytes } from "../providers";
 import type { CleanupTarget } from "../types";
@@ -54,6 +55,7 @@ export class CleanupCommand extends BaseCommand {
       entries: ctx.config.get("runners") ?? [],
       now: Date.now(),
       olderThanDays,
+      sharedDir: statePaths(homeOf(ctx.config)).shared,
       targets,
     });
 
@@ -113,6 +115,7 @@ export async function maybeAutoCleanup(ctx: Pick<Ctx, "config">): Promise<void> 
       entries: ctx.config.get("runners") ?? [],
       now: Date.now(),
       olderThanDays: resolved.olderThanDays,
+      sharedDir: statePaths(homeOf(ctx.config)).shared,
       targets: resolved.targets,
     });
 

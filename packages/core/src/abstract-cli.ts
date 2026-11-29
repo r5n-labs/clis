@@ -16,6 +16,12 @@ const DEFAULT_METADATA: Required<Omit<CliMetadata, "bin" | "version" | "descript
   promptMessage: "What would you like to do?",
 };
 
+export const GLOBAL_ARGS: Readonly<Record<string, ArgDefinition>> = {
+  help: { alias: "h", description: "Show help", type: "boolean" },
+  interactive: { alias: "i", description: "Open interactive mode", type: "boolean" },
+  version: { alias: "v", description: "Show version", type: "boolean" },
+};
+
 export abstract class AbstractCLI {
   protected commands: Map<string, AbstractCommand<any>> = new Map();
   protected metadata: CliMetadata;
@@ -23,11 +29,7 @@ export abstract class AbstractCLI {
   protected help: HelpFormatter;
   protected bin: string;
 
-  protected globalArgs: Record<string, ArgDefinition> = {
-    help: { alias: "h", description: "Show help", type: "boolean" },
-    interactive: { alias: "i", description: "Open interactive mode", type: "boolean" },
-    version: { alias: "v", description: "Show version", type: "boolean" },
-  };
+  protected globalArgs: Record<string, ArgDefinition> = { ...GLOBAL_ARGS };
 
   constructor(configManager: ConfigManager<any>, metadata: CliMetadata) {
     this.configManager = configManager;

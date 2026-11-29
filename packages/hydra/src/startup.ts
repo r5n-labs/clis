@@ -1,0 +1,55 @@
+import { Exit, GLOBAL_ARGS, parseGlobalArgs } from "@r5n/cli-core";
+import { HOME_ARG, HOME_ENV, HOME_FLAG, type HomeResolution, workingDirectoryHome } from "./home";
+
+export type RequestKind = "diagnose" | "help" | "read" | "write";
+
+type Request = ReturnType<typeof parseGlobalArgs>;
+
+const END_OF_OPTIONS = "--";
+const HELP_FLAGS: ReadonlySet<string> = new Set(["--help", "-h"]);
+const HELP_COMMAND = "help";
+const DIAGNOSE_COMMAND = "doctor";
+const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set(["logs", "profile list", "status"]);
+const CLI_ARGS = { ...GLOBAL_ARGS, home: HOME_ARG };
+
+export function requestKind(argv: readonly string[]): RequestKind {
+  const request = parseRequest(argv);
+  if (!request) return "write";
+
+  const { command, flags, restArgs } = request;
+  if (!command) return flags.version || !flags.interactive ? "help" : "write";
+  if (command === HELP_COMMAND) return "help";
+  if (command === DIAGNOSE_COMMAND) return "diagnose";
+  if (printsCommandHelp(Boolean(flags.help), restArgs)) return "help";
+  return READ_ONLY_COMMANDS.has(command) || READ_ONLY_COMMANDS.has(`${command} ${restArgs[0]}`) ? "read" : "write";
+}
+
+export function ignoredWorkingDirectoryHome(
+  { home, source }: HomeResolution,
+  kind: RequestKind,
+  cwd: string,
+): string | undefined {
+  if (kind === "help" || kind === "diagnose") return undefined;
+  const other = workingDirectoryHome(home, cwd);
+  if (!other || source !== "default" || kind !== "write") return other;
+
+  throw new Exit(
+    `This directory holds the Hydra home ${other}, but no home was selected, so this command would act on ${home}`,
+    `Pass ${HOME_FLAG} <path> or set ${HOME_ENV} to choose ${other} or ${home}`,
+  );
+}
+
+function parseRequest(argv: readonly string[]): Request | undefined {
+  try {
+    return parseGlobalArgs([...argv], CLI_ARGS);
+  } catch {
+    return undefined;
+  }
+}
+
+function printsCommandHelp(helpFlag: boolean, rest: readonly string[]): boolean {
+  const [next] = rest;
+  if (helpFlag && (next === undefined || next.startsWith("-"))) return true;
+  const end = rest.indexOf(END_OF_OPTIONS);
+  return (end < 0 ? rest : rest.slice(0, end)).some((token) => HELP_FLAGS.has(token));
+}

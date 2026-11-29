@@ -1,5 +1,11 @@
 # @r5n/atlas
 
+## 📦 0.6.5 (2026-11-29)
+
+### Dependency updates
+- `@r5n/cli-core` 0.5.1 → 0.6.0
+- `@r5n/hydra` 0.12.0 → 0.13.0
+
 ## 🐛 0.6.4 (2026-10-05)
 
 ### 🪨 Bug fixes

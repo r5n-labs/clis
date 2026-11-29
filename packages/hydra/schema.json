@@ -1,5 +1,5 @@
 {
-  "$comment": "Add this to your .hydra/config.json: \"$schema\": \"https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/packages/hydra/schema.json\"",
+  "$comment": "Add this to config.json in your Hydra home (~/.hydra by default): \"$schema\": \"https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/packages/hydra/schema.json\"",
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
@@ -37,16 +37,107 @@
       },
       "type": "object"
     },
+    "credentials": {
+      "description": "How Hydra authenticates to the GitHub API; the gh login when absent",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "mode": { "const": "gh", "description": "Use the operator's gh login (gh auth token)", "type": "string" }
+          },
+          "required": ["mode"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "appId": { "description": "The GitHub App's id", "minimum": 1, "type": "integer" },
+            "installationId": {
+              "description": "The id of the App's installation on the organisation or repository",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "mode": { "const": "app", "description": "Mint installation tokens as a GitHub App", "type": "string" },
+            "privateKeyPath": {
+              "description": "Absolute path to the App's PEM private key, owned by the user running Hydra with mode 0600",
+              "minLength": 1,
+              "pattern": "^/",
+              "type": "string"
+            }
+          },
+          "required": ["mode", "appId", "installationId", "privateKeyPath"],
+          "type": "object"
+        }
+      ]
+    },
     "profile": {
       "additionalProperties": false,
       "properties": {
         "directory": {
-          "default": ".hydra/runners",
-          "description": "Directory where runners will be created",
+          "description": "Directory where runners will be created; hydra init writes runners/ in the Hydra home. A relative path resolves against the home, or against the directory that holds it when the home is named .hydra",
+          "minLength": 1,
           "type": "string"
         },
+        "jobHooks": {
+          "additionalProperties": false,
+          "description": "Scripts Hydra installs as each runner's job hooks; hydra create and hydra update write them",
+          "properties": {
+            "dns": {
+              "additionalProperties": false,
+              "description": "Job-started hook that waits for DNS before every job and fails the job if it does not recover",
+              "properties": {
+                "enabled": { "default": true, "description": "Install the DNS wait hook", "type": "boolean" },
+                "hosts": {
+                  "default": [
+                    "github.com",
+                    "api.github.com",
+                    "objects.githubusercontent.com",
+                    "pipelines.actions.githubusercontent.com"
+                  ],
+                  "description": "Hosts that must all resolve before the job starts",
+                  "items": {
+                    "format": "hostname",
+                    "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$",
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "timeoutSeconds": {
+                  "default": 120,
+                  "description": "Seconds to wait for DNS before failing the job",
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "workspaceCleanup": {
+              "additionalProperties": false,
+              "description": "Job-completed hook that removes the job's workspace and _temp contents from the runner's _work directory",
+              "properties": {
+                "enabled": {
+                  "default": false,
+                  "description": "Install the cleanup hook; hydra init turns it on for new profiles",
+                  "type": "boolean"
+                },
+                "keepToolCache": {
+                  "default": true,
+                  "description": "Keep _work/_tool; set to false to empty the tool cache after every job as well",
+                  "type": "boolean"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
         "labels": { "description": "Comma-separated list of labels for the runners", "type": "string" },
-        "name": { "default": "runner", "description": "Base name for the runners", "type": "string" },
+        "name": {
+          "description": "Base name for the runners; hydra init uses runner unless --name is given",
+          "minLength": 1,
+          "type": "string"
+        },
         "numberOfMachines": {
           "default": 1,
           "description": "Number of runner machines to create",
@@ -54,15 +145,13 @@
           "type": "integer"
         },
         "os": {
-          "default": "osx",
-          "description": "Operating system for the runners",
+          "description": "Operating system for the runners; hydra init detects it from the host",
           "enum": ["osx", "linux", "windows"],
           "type": "string"
         },
         "overwrite": { "default": false, "description": "Whether to overwrite existing runners", "type": "boolean" },
         "provider": {
-          "default": "github",
-          "description": "Runner provider backing this profile",
+          "description": "Runner provider backing this profile; hydra init writes github",
           "enum": ["github", "gitlab"],
           "type": "string"
         },
@@ -78,9 +167,11 @@
         "url": {
           "description": "GitHub repository URL (https://github.com/<owner>/<repo>) or organization URL (https://github.com/<org>)",
           "format": "uri",
+          "minLength": 1,
           "type": "string"
         }
       },
+      "required": ["url", "name", "directory", "os", "provider"],
       "type": "object"
     },
     "runnerEntry": {
@@ -109,6 +200,7 @@
       "$ref": "#/definitions/cleanup",
       "description": "Disk cleanup behavior for hydra cleanup and automatic cleanup"
     },
+    "credentials": { "$ref": "#/definitions/credentials" },
     "defaultProfile": { "description": "The default profile to use when no profile is specified", "type": "string" },
     "profiles": {
       "additionalProperties": { "$ref": "#/definitions/profile" },

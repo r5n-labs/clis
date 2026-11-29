@@ -46,7 +46,7 @@ export class LogsCommand extends BaseCommand {
       throw new Exit(`Runner directory not found: ${entry.directory}`, "Run hydra create to provision this runner");
     }
 
-    const provider = createProvider(profile);
+    const provider = createProvider(profile, ctx.config);
     const files = await provider.logFiles(entry.id);
 
     if (files.length === 0) {

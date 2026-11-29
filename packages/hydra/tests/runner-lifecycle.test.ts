@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { generateKeyPairSync } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -11,17 +12,32 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { API_URL_ENV, connectGitHub } from "../src/github";
 import { GitHubRunnerProvider } from "../src/providers/GitHubRunnerProvider";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
+import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
+
+const STARTED_HOOK_KEY = "ACTIONS_RUNNER_HOOK_JOB_STARTED";
+const COMPLETED_HOOK_KEY = "ACTIONS_RUNNER_HOOK_JOB_COMPLETED";
 
 const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
+const GH_TOKEN = "gh-login-token";
+const REGISTRATION_TOKEN = "registration-secret";
+const REMOVAL_TOKEN = "removal-secret";
+const TOKEN_LIFETIME_MS = 3_600_000;
+const APP_TOKEN = "installation-secret";
+const INSTALLATION_ID = 42;
+const PRIVATE_KEY_MODE = 0o600;
 const roots: string[] = [];
+const fakes: FakeGitHub[] = [];
 const EXECUTABLE_MODE = 0o755;
 const VERSION = "1.2.3";
 const OLD_VERSION = "1.2.2";
 const TEST_TIMEOUT_MS = 5_000;
 const POLL_MS = 10;
 const SUCCESS = 0;
+const COUNT_ERROR = "Runner count must be a positive safe integer";
+const STORED_COUNT_ERROR = "profiles.default.numberOfMachines must be a positive safe integer";
 
 function script(path: string, source: string) {
   writeFileSync(path, source, { mode: EXECUTABLE_MODE });
@@ -33,7 +49,33 @@ function fixture() {
   const bin = join(root, "bin");
   mkdirSync(bin);
   mkdirSync(join(root, ".hydra"));
-  script(join(bin, "gh"), '#!/bin/sh\ncase "$*" in *releases/latest*) echo v1.2.3;; *) echo fake-token;; esac\n');
+  script(
+    join(bin, "gh"),
+    `#!/bin/sh\nif [ "$*" = "auth token --hostname github.com" ]; then echo ${GH_TOKEN}; else exit 1; fi\n`,
+  );
+  const api = fakeGitHub((request, url) => {
+    const authorization = request.headers.get("authorization") ?? "";
+    if (request.method === "POST" && url.pathname === `/app/installations/${INSTALLATION_ID}/access_tokens`) {
+      return authorization.startsWith("Bearer eyJ")
+        ? Response.json({ expires_at: new Date(Date.now() + TOKEN_LIFETIME_MS).toISOString(), token: APP_TOKEN })
+        : Response.json({ message: "A JSON web token could not be decoded" }, { status: 401 });
+    }
+    if (authorization !== `Bearer ${GH_TOKEN}` && authorization !== `Bearer ${APP_TOKEN}`) {
+      return Response.json({ message: "Bad credentials" }, { status: 401 });
+    }
+    if (url.pathname.endsWith("/refused/actions/runners/registration-token")) {
+      return Response.json({ message: "Resource not accessible by integration" }, { status: 403 });
+    }
+    if (url.pathname === "/repos/actions/runner/releases/latest") return Response.json({ tag_name: `v${VERSION}` });
+    const minted = url.pathname.match(/^\/repos\/example\/repo\/actions\/runners\/(registration|remove)-token$/)?.[1];
+    if (request.method !== "POST" || !minted) return undefined;
+    const token = minted === "registration" ? REGISTRATION_TOKEN : REMOVAL_TOKEN;
+    return Response.json(
+      { expires_at: new Date(Date.now() + TOKEN_LIFETIME_MS).toISOString(), token },
+      { status: 201 },
+    );
+  });
+  fakes.push(api);
   const profile: Profile = {
     directory: join(root, "runners"),
     name: "runner",
@@ -47,7 +89,7 @@ function fixture() {
   const configPath = join(root, ".hydra/config.json");
   const config: HydraConfig = { defaultProfile: "default", profiles: { default: profile }, runners: [] };
   writeFileSync(configPath, JSON.stringify(config));
-  return { bin, config, configPath, profile, root };
+  return { api, bin, config, configPath, profile, root };
 }
 
 function addDownload(root: string, version = VERSION) {
@@ -64,15 +106,25 @@ if [ "$(basename "$PWD")" = "$HYDRA_FAIL_ID" ]; then
   exit 1
 fi
 echo "$*" >> "$HYDRA_TEST_ROOT/config-args"
+echo "\${ACTIONS_RUNNER_INPUT_TOKEN:-none}" >> "$HYDRA_TEST_ROOT/config-tokens"
 if [ "$1" = remove ]; then
   rm .runner
 else
   echo '{"gitHubUrl":"https://github.com/example/repo","agentName":"runner"}' > .runner
+  echo 'LANG=C.UTF-8' >> .env
   if [ "$HYDRA_FAIL_AFTER_REGISTRATION" = true ]; then exit 1; fi
 fi
 `,
   );
   return directory;
+}
+
+function startedHook(directory: string) {
+  return join(directory, "hydra-hooks/job-started.sh");
+}
+
+function hookLines(directory: string) {
+  return `${STARTED_HOOK_KEY}=${startedHook(directory)}\n${COMPLETED_HOOK_KEY}=${join(directory, "hydra-hooks/job-completed.sh")}\n`;
 }
 
 function addRunner(f: ReturnType<typeof fixture>, id: string, profileName = "default", version = OLD_VERSION) {
@@ -102,7 +154,15 @@ function addRunner(f: ReturnType<typeof fixture>, id: string, profileName = "def
 async function run(f: ReturnType<typeof fixture>, args: readonly string[], env: Record<string, string> = {}) {
   const proc = Bun.spawn([process.execPath, CLI_PATH, ...args], {
     cwd: f.root,
-    env: { ...process.env, HYDRA_TEST_ROOT: f.root, PATH: `${f.bin}:${process.env.PATH}`, ...env },
+    env: {
+      ...process.env,
+      HOME: join(f.root, "user"),
+      HYDRA_GITHUB_API_URL: f.api.url,
+      HYDRA_HOME: join(f.root, ".hydra"),
+      HYDRA_TEST_ROOT: f.root,
+      PATH: `${f.bin}:${process.env.PATH}`,
+      ...env,
+    },
     stderr: "pipe",
     stdout: "pipe",
   });
@@ -114,7 +174,13 @@ async function run(f: ReturnType<typeof fixture>, args: readonly string[], env: 
   return { exitCode, output: stdout + stderr };
 }
 
-afterEach(() => {
+function provider(f: ReturnType<typeof fixture>) {
+  const github = connectGitHub(undefined, { [API_URL_ENV]: f.api.url });
+  return new GitHubRunnerProvider(f.profile, join(f.root, ".hydra/shared"), github);
+}
+
+afterEach(async () => {
+  await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
 
@@ -130,22 +196,27 @@ describe("runner lifecycle", () => {
         join(directory, "externals"),
       );
 
-      expect(await new GitHubRunnerProvider(f.profile).currentVersion("runner-1")).toBe(OLD_VERSION);
+      expect(await provider(f).currentVersion("runner-1")).toBe(OLD_VERSION);
     },
   );
 
   test.each([
-    { argv: ["init", "https://github.com/owner/repo", "--profile", "new", "--runners=2.5"] },
-    { argv: ["init", "https://github.com/owner/repo", "--profile", "new", "--runners=9007199254740992"] },
-    { argv: ["create", "default", "2junk"] },
-    { argv: ["create", "default", "2.5"] },
-    { argv: ["create", "default", ""] },
-    { argv: ["create", "default", "9007199254740992"] },
-    { argv: ["create"], storedCount: 2.5 },
-    { argv: ["create"], storedCount: 9007199254740992 },
-  ])("rejects invalid runner counts before configuration or provider effects: %j", async ({ argv, storedCount }) => {
+    { argv: ["init", "https://github.com/owner/repo", "--profile", "new", "--runners=2.5"], error: COUNT_ERROR },
+    {
+      argv: ["init", "https://github.com/owner/repo", "--profile", "new", "--runners=9007199254740992"],
+      error: COUNT_ERROR,
+    },
+    { argv: ["create", "default", "2junk"], error: COUNT_ERROR },
+    { argv: ["create", "default", "2.5"], error: COUNT_ERROR },
+    { argv: ["create", "default", ""], error: COUNT_ERROR },
+    { argv: ["create", "default", "9007199254740992"], error: COUNT_ERROR },
+    { argv: ["create"], error: STORED_COUNT_ERROR, storedCount: 2.5 },
+    { argv: ["create"], error: STORED_COUNT_ERROR, storedCount: 9007199254740992 },
+    { argv: ["create"], error: STORED_COUNT_ERROR, storedCount: "two" },
+    { argv: ["profile", "list"], error: STORED_COUNT_ERROR, storedCount: "two" },
+  ])("rejects invalid runner counts before config or provider effects: %j", async ({ argv, error, storedCount }) => {
     const f = fixture();
-    if (storedCount !== undefined) f.profile.numberOfMachines = storedCount;
+    if (storedCount !== undefined) Object.assign(f.profile, { numberOfMachines: storedCount });
     const original = JSON.stringify(f.config);
     writeFileSync(f.configPath, original);
     script(join(f.bin, "gh"), '#!/bin/sh\ntouch "$HYDRA_TEST_ROOT/provider-called"\nexit 1\n');
@@ -153,7 +224,7 @@ describe("runner lifecycle", () => {
     const result = await run(f, argv);
 
     expect(result.exitCode).not.toBe(SUCCESS);
-    expect(result.output).toContain("Runner count must be a positive safe integer");
+    expect(result.output).toContain(error);
     expect(readFileSync(f.configPath, "utf8")).toBe(original);
     expect(existsSync(join(f.root, "provider-called"))).toBe(false);
     expect(existsSync(join(f.root, ".hydra/shared"))).toBe(false);
@@ -257,13 +328,226 @@ describe("runner lifecycle", () => {
     addRunner(f, "runner-1", "default", VERSION);
     const sameProfile = addRunner(f, "runner-2");
     const otherProfile = addRunner(f, "other-1", "secondary");
+    script(join(f.bin, "gh"), `#!/bin/sh\necho "$*" >> "$HYDRA_TEST_ROOT/gh-calls"\necho ${GH_TOKEN}\n`);
 
     const result = await run(f, ["update"]);
 
     expect(result.exitCode).toBe(SUCCESS);
     expect(result.output).toContain("2 runner(s)");
+    expect(readFileSync(join(f.root, "gh-calls"), "utf8")).toBe("auth token --hostname github.com\n");
+    expect(f.api.requests.map(({ path }) => path)).toEqual([
+      "/repos/actions/runner/releases/latest",
+      "/repos/actions/runner/releases/latest",
+    ]);
     expect(readFileSync(join(sameProfile, "bin/Runner.Listener"), "utf8")).toBe(VERSION);
     expect(readFileSync(join(otherProfile, "bin/Runner.Listener"), "utf8")).toBe(VERSION);
+  });
+
+  test("hands registration and removal tokens to config.sh in its environment, never on its command line", async () => {
+    const f = fixture();
+    addDownload(f.root);
+
+    expect((await run(f, ["create", "default", "1"])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["remove", "default"])).exitCode).toBe(SUCCESS);
+
+    const argv = readFileSync(join(f.root, "config-args"), "utf8");
+    expect(argv).not.toContain("--token");
+    expect(argv).not.toContain("secret");
+    expect(readFileSync(join(f.root, "config-tokens"), "utf8")).toBe(`${REGISTRATION_TOKEN}\n${REMOVAL_TOKEN}\n`);
+    expect(f.api.requests.map(({ authorization, method, path }) => `${method} ${path} ${authorization}`)).toEqual([
+      `GET /repos/actions/runner/releases/latest Bearer ${GH_TOKEN}`,
+      `POST /repos/example/repo/actions/runners/registration-token Bearer ${GH_TOKEN}`,
+      `POST /repos/example/repo/actions/runners/remove-token Bearer ${GH_TOKEN}`,
+    ]);
+  });
+
+  test("registers with an installation token when the credentials name a GitHub App", async () => {
+    const f = fixture();
+    addDownload(f.root);
+    const keyPath = join(f.root, "app.pem");
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    writeFileSync(keyPath, privateKey.export({ format: "pem", type: "pkcs1" }), { mode: PRIVATE_KEY_MODE });
+    const credentials = { appId: 7, installationId: INSTALLATION_ID, mode: "app", privateKeyPath: keyPath } as const;
+    writeFileSync(f.configPath, JSON.stringify({ ...f.config, credentials }));
+    script(join(f.bin, "gh"), '#!/bin/sh\ntouch "$HYDRA_TEST_ROOT/gh-called"\nexit 1\n');
+
+    expect((await run(f, ["create", "default", "1"])).exitCode).toBe(SUCCESS);
+
+    expect(existsSync(join(f.root, "gh-called"))).toBe(false);
+    expect(readFileSync(join(f.root, "config-tokens"), "utf8")).toBe(`${REGISTRATION_TOKEN}\n`);
+    expect(f.api.requests.map(({ path }) => path)).toEqual([
+      `/app/installations/${INSTALLATION_ID}/access_tokens`,
+      "/repos/actions/runner/releases/latest",
+      "/repos/example/repo/actions/runners/registration-token",
+    ]);
+    expect(f.api.requests.slice(1).every(({ authorization }) => authorization === `Bearer ${APP_TOKEN}`)).toBe(true);
+  });
+
+  test.each([
+    {
+      expected: ["gh auth token failed for github.com: not logged in", "Run gh auth login"],
+      gh: '#!/bin/sh\necho "not logged in" >&2\nexit 1\n',
+      url: "https://github.com/example/repo",
+    },
+    {
+      expected: [
+        "Mint a runner registration token for example/refused failed: POST /repos/example/refused/actions/runners/registration-token returned 403 (Resource not accessible by integration)",
+        "gh needs admin access to the repository",
+      ],
+      url: "https://github.com/example/refused",
+    },
+  ])("explains why GitHub refused to mint a registration token: $url", async ({ expected, gh, url }) => {
+    const f = fixture();
+    addDownload(f.root);
+    f.profile.url = url;
+    writeFileSync(f.configPath, JSON.stringify(f.config));
+    if (gh) script(join(f.bin, "gh"), gh);
+
+    const result = await run(f, ["create", "default", "1"]);
+
+    expect(result.exitCode).not.toBe(SUCCESS);
+    for (const text of expected) expect(result.output).toContain(text);
+    expect(existsSync(join(f.profile.directory, "runner-1"))).toBe(false);
+    expect(existsSync(join(f.root, "config-args"))).toBe(false);
+  });
+
+  test("keeps a running runner when the App cannot mint the token to remove it", async () => {
+    const f = fixture();
+    const shared = addDownload(f.root);
+    const directory = addRunner(f, "runner-1", "default", VERSION);
+    writeFileSync(join(directory, "run.sh"), readFileSync(join(shared, "run.sh")), { mode: EXECUTABLE_MODE });
+    const keyPath = join(f.root, "app.pem");
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    writeFileSync(keyPath, privateKey.export({ format: "pem", type: "pkcs1" }), { mode: PRIVATE_KEY_MODE });
+    const installationId = INSTALLATION_ID + 1;
+    const credentials = { appId: 7, installationId, mode: "app", privateKeyPath: keyPath } as const;
+    writeFileSync(f.configPath, JSON.stringify({ ...f.config, credentials }));
+    const runners = provider(f);
+    await runners.start(["runner-1"]);
+    try {
+      const deadline = Date.now() + TEST_TIMEOUT_MS;
+      while (!existsSync(join(directory, "started"))) {
+        if (Date.now() >= deadline) throw new Error("Runner fixture did not start");
+        await Bun.sleep(POLL_MS);
+      }
+      const pid = Number(readFileSync(join(directory, ".pid"), "utf8"));
+
+      const result = await run(f, ["remove", "default", "runner-1"]);
+
+      expect(result.exitCode).not.toBe(SUCCESS);
+      expect(result.output).toContain(
+        `Mint an installation token for GitHub App 7 failed: POST /app/installations/${installationId}/access_tokens returned 401`,
+      );
+      expect(result.output).toContain("Check the GitHub App's id, installation id and private key in credentials");
+      expect(result.output).not.toContain("Administration");
+      expect(() => process.kill(pid, SUCCESS)).not.toThrow();
+      expect(existsSync(join(directory, ".runner"))).toBe(true);
+      expect(existsSync(join(f.root, "config-args"))).toBe(false);
+    } finally {
+      await runners.stop(["runner-1"]);
+    }
+  });
+
+  test("init enables both job hooks for new profiles", async () => {
+    const f = fixture();
+
+    expect((await run(f, ["init", "https://github.com/owner/repo", "--profile", "new"])).exitCode).toBe(SUCCESS);
+
+    const config = JSON.parse(readFileSync(f.configPath, "utf8")) as HydraConfig;
+    expect(config.profiles.new?.jobHooks).toEqual({
+      dns: {
+        enabled: true,
+        hosts: [
+          "github.com",
+          "api.github.com",
+          "objects.githubusercontent.com",
+          "pipelines.actions.githubusercontent.com",
+        ],
+        timeoutSeconds: 120,
+      },
+      workspaceCleanup: { enabled: true, keepToolCache: true },
+    });
+  });
+
+  test("writes both job hooks on register and keeps .env stable across updates", async () => {
+    const f = fixture();
+    addDownload(f.root);
+    f.profile.jobHooks = { dns: { hosts: ["example.test"], timeoutSeconds: 7 }, workspaceCleanup: { enabled: true } };
+    writeFileSync(f.configPath, JSON.stringify(f.config));
+
+    expect((await run(f, ["create", "default", "1"])).exitCode).toBe(SUCCESS);
+    const created = join(f.profile.directory, "runner-1");
+    const createdEnv = `LANG=C.UTF-8\n${hookLines(created)}`;
+    expect(readFileSync(join(created, ".env"), "utf8")).toBe(createdEnv);
+    const script = readFileSync(startedHook(created), "utf8");
+    expect(script).toContain("hosts=('example.test')\ntimeout_seconds=7\n");
+
+    const stale = addRunner(f, "runner-2");
+    writeFileSync(
+      join(stale, ".env"),
+      `LANG=C.UTF-8\n${STARTED_HOOK_KEY}=/opt/custom.sh\nhttps_proxy=http://proxy:3128\n`,
+    );
+    const current = addRunner(f, "runner-3", "default", VERSION);
+    const firstUpdate = await run(f, ["update"]);
+
+    expect(firstUpdate.exitCode).toBe(SUCCESS);
+    expect(firstUpdate.output).toContain("Updated 1 runner(s).");
+    expect(firstUpdate.output).toContain("Refreshed job hooks on 1 runner(s).");
+    expect(firstUpdate.output).not.toContain("hydra stop");
+    expect(readFileSync(join(stale, ".env"), "utf8")).toBe(
+      `LANG=C.UTF-8\n${STARTED_HOOK_KEY}=${startedHook(stale)}\nhttps_proxy=http://proxy:3128\n${COMPLETED_HOOK_KEY}=${join(stale, "hydra-hooks/job-completed.sh")}\n`,
+    );
+    expect(readFileSync(join(current, ".env"), "utf8")).toBe(hookLines(current));
+    expect(readFileSync(startedHook(current), "utf8")).toBe(script);
+
+    const envs = [created, stale, current].map((directory) => readFileSync(join(directory, ".env"), "utf8"));
+    const secondUpdate = await run(f, ["update"]);
+
+    expect(secondUpdate.exitCode).toBe(SUCCESS);
+    expect(secondUpdate.output).toContain("All runners are already on the latest version.");
+    expect(secondUpdate.output).not.toContain("Refreshed");
+    expect([created, stale, current].map((directory) => readFileSync(join(directory, ".env"), "utf8"))).toEqual(envs);
+    expect(envs[0]).toBe(createdEnv);
+  });
+
+  test("disabling the DNS hook drops only Hydra's .env line and leaves a no-op script behind", async () => {
+    const f = fixture();
+    addDownload(f.root);
+    expect((await run(f, ["create", "default", "1"])).exitCode).toBe(SUCCESS);
+    const managed = join(f.profile.directory, "runner-1");
+    f.config = JSON.parse(readFileSync(f.configPath, "utf8")) as HydraConfig;
+    const profile = f.config.profiles.default;
+    if (!profile) throw new Error("Missing test profile default");
+    profile.jobHooks = { dns: { enabled: false } };
+    const foreign = addRunner(f, "runner-2", "default", VERSION);
+    writeFileSync(join(foreign, ".env"), `${STARTED_HOOK_KEY}=/opt/custom.sh\n`);
+
+    const result = await run(f, ["update"]);
+
+    expect(result.exitCode).toBe(SUCCESS);
+    expect(readFileSync(join(managed, ".env"), "utf8")).toBe("LANG=C.UTF-8\n");
+    expect(readFileSync(join(foreign, ".env"), "utf8")).toBe(`${STARTED_HOOK_KEY}=/opt/custom.sh\n`);
+    expect(existsSync(join(foreign, "hydra-hooks"))).toBe(false);
+    const leftover = Bun.spawn(["/bin/bash", "-e", startedHook(managed)], { stderr: "pipe", stdout: "pipe" });
+    expect(await leftover.exited).toBe(SUCCESS);
+    expect(await new Response(leftover.stdout).text()).toBe("");
+  });
+
+  test("rejects invalid job hook settings before contacting GitHub or touching runners", async () => {
+    const f = fixture();
+    addDownload(f.root);
+    const directory = addRunner(f, "runner-1");
+    f.profile.jobHooks = { dns: { hosts: [] } };
+    writeFileSync(f.configPath, JSON.stringify(f.config));
+    script(join(f.bin, "gh"), '#!/bin/sh\ntouch "$HYDRA_TEST_ROOT/provider-called"\nexit 1\n');
+
+    const result = await run(f, ["update"]);
+
+    expect(result.exitCode).not.toBe(SUCCESS);
+    expect(result.output).toContain("Invalid jobHooks.dns.hosts");
+    expect(existsSync(join(f.root, "provider-called"))).toBe(false);
+    expect(readFileSync(join(directory, "bin/Runner.Listener"), "utf8")).toBe(OLD_VERSION);
+    expect(existsSync(join(directory, ".env"))).toBe(false);
   });
 
   test("profile removal preserves its failed runner and can finish on a later attempt", async () => {
@@ -318,8 +602,8 @@ describe("runner lifecycle", () => {
       mkdirSync(directory, { recursive: true });
       writeFileSync(join(directory, "run.sh"), readFileSync(join(shared, "run.sh")));
     }
-    const provider = new GitHubRunnerProvider(f.profile);
-    await provider.start(ids);
+    const runners = provider(f);
+    await runners.start(ids);
     try {
       const deadline = Date.now() + TEST_TIMEOUT_MS;
       while (!ids.every((id) => existsSync(join(f.profile.directory, id, "started")))) {
@@ -329,13 +613,13 @@ describe("runner lifecycle", () => {
       const targetPid = Number(readFileSync(join(f.profile.directory, "runner-1/.pid"), "utf8"));
       const neighbourPid = Number(readFileSync(join(f.profile.directory, "runner-10/.pid"), "utf8"));
 
-      await provider.stop(["runner-1"]);
+      await runners.stop(["runner-1"]);
 
       expect(() => process.kill(targetPid, SUCCESS)).toThrow();
       expect(() => process.kill(neighbourPid, SUCCESS)).not.toThrow();
       expect(existsSync(join(f.profile.directory, "runner-1/.pid"))).toBe(false);
     } finally {
-      await provider.stop(ids);
+      await runners.stop(ids);
     }
   });
 
@@ -358,13 +642,15 @@ cp "$HYDRA_TEST_ROOT/runner.tar.gz" "$1"
 `,
     );
     const modulePath = resolve(import.meta.dir, "../src/providers/GitHubRunnerProvider.ts");
-    const source = `import { GitHubRunnerProvider } from ${JSON.stringify(modulePath)}; await new GitHubRunnerProvider(${JSON.stringify(f.profile)}).download();`;
+    const githubPath = resolve(import.meta.dir, "../src/github/index.ts");
+    const source = `import { GitHubRunnerProvider } from ${JSON.stringify(modulePath)}; import { connectGitHub } from ${JSON.stringify(githubPath)}; await new GitHubRunnerProvider(${JSON.stringify(f.profile)}, ${JSON.stringify(join(f.root, ".hydra/shared"))}, connectGitHub(undefined, process.env)).download();`;
     const workers = ["1", "2"].map((worker) =>
       Bun.spawn([process.execPath, "--eval", source], {
         cwd: f.root,
         env: {
           ...process.env,
           HYDRA_DOWNLOAD_WORKER: worker,
+          HYDRA_GITHUB_API_URL: f.api.url,
           HYDRA_TEST_ROOT: f.root,
           PATH: `${f.bin}:${process.env.PATH}`,
         },
