@@ -22,6 +22,7 @@ const GROUP_NAME = /^[A-Za-z_][A-Za-z0-9_.-]{0,31}$/;
 const CONTROL_CHARACTERS = /\p{Cc}/u;
 const ROOT_GROUPS: ReadonlySet<string> = new Set(["wheel", "admin", "staff", "everyone"]);
 const SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
+const UNTAR = "tar --no-same-owner --no-same-permissions -xzf";
 const DIGEST_BITS: Record<ToolchainArtefact["algorithm"], number> = { sha256: 256, sha512: 512 };
 
 export function shellQuote(value: string): string {
@@ -130,7 +131,7 @@ export function renderInstallScript(
     "",
     `echo "Installing hydra ${hydra.version}"`,
     'mkdir "$work/hydra"',
-    `tar -xzf "$work/${hydra.file}" -C "$work/hydra"`,
+    `${UNTAR} "$work/${hydra.file}" -C "$work/hydra"`,
     '[ -f "$work/hydra/package/dist/cli.js" ] || fail "the hydra package holds no dist/cli.js"',
     `rm -rf "$prefix/lib/hydra/${hydra.version}"`,
     `mv "$work/hydra/package" "$prefix/lib/hydra/${hydra.version}"`,
@@ -141,7 +142,7 @@ export function renderInstallScript(
     "",
     `echo "Installing Tart ${tart.version}"`,
     'mkdir "$work/tart"',
-    `tar -xzf "$work/${tart.file}" -C "$work/tart"`,
+    `${UNTAR} "$work/${tart.file}" -C "$work/tart"`,
     '[ -x "$work/tart/tart.app/Contents/MacOS/tart" ] || fail "the Tart archive holds no tart.app"',
     'rm -rf "$prefix/tart.app"',
     'mv "$work/tart/tart.app" "$prefix/tart.app"',
@@ -153,7 +154,7 @@ export function renderInstallScript(
     "",
     `echo "Installing softnet ${softnet.version} for the group $group"`,
     'mkdir "$work/softnet"',
-    `tar -xzf "$work/${softnet.file}" -C "$work/softnet"`,
+    `${UNTAR} "$work/${softnet.file}" -C "$work/softnet"`,
     '{ [ -f "$work/softnet/softnet" ] && [ ! -L "$work/softnet/softnet" ]; } || fail "the softnet archive holds no softnet"',
     'install -o root -g "$group" -m 4750 "$work/softnet/softnet" "$prefix/bin/softnet"',
     "",

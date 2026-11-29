@@ -167,6 +167,14 @@ describe("the root install script", () => {
     expect(text).toContain('install -o root -g wheel -m 0644 "$work/manifest" "$prefix/etc/toolchain.sha256"');
   });
 
+  test("extracts every archive as root's own files, without the owners, setuid bits or attributes it carries", () => {
+    const text = renderInstallScript(options);
+    const extractions = text.split("\n").filter((line) => line.includes(" -xzf "));
+
+    expect(extractions).toHaveLength(3);
+    for (const line of extractions) expect(line).toStartWith("tar --no-same-owner --no-same-permissions -xzf ");
+  });
+
   test("stops at once when not run as root, before it reads the stage directory", async () => {
     const root = tempRoot(roots);
     const stage = join(root, "stage");
