@@ -63,7 +63,7 @@ async function until(check: () => boolean, what: string): Promise<void> {
   }
 }
 
-async function guarded(options: { intervalMs?: number } = {}) {
+async function guarded(options: { intervalMs?: number; retryMs?: number } = {}) {
   const fake = fakePolicyGitHub({
     groups: [fakeGroup({ id: 7, name: "ci", runners: [{ id: 102, name: "old-runner-1" }] })],
   });
@@ -90,6 +90,7 @@ async function guarded(options: { intervalMs?: number } = {}) {
       if (holder.unreadable) throw holder.unreadable;
       return holder.record;
     },
+    retryMs: options.retryMs,
   });
   watches.push(watch);
   return { alerts, fake, holder, lines, minted, watch };
@@ -180,10 +181,25 @@ describe("guard watch", () => {
 
   test("the loop checks again every interval", async () => {
     const { fake, watch } = await guarded({ intervalMs: 10 });
+    await watch.round();
+    expect(watch.held(POOL)).toBeUndefined();
     watch.start();
     fake.state.groups[0]?.runners.push({ id: 103, name: "stranger" });
 
     await until(() => watch.held(POOL) !== undefined, "the loop to hold the pool");
+  });
+
+  test("every pool is held until a round reads GitHub, and the loop retries sooner while reads fail", async () => {
+    const { alerts, fake, watch } = await guarded({ intervalMs: 60_000, retryMs: 10 });
+    expect(watch.held(POOL)).toBe("the guard has not yet compared the pool with its record");
+
+    fake.state.failures = 2;
+    await watch.round();
+    expect(watch.held(POOL)).toBe("the guard has not yet compared the pool with its record");
+
+    watch.start();
+    await until(() => watch.held(POOL) === undefined, "a retried round to let the pool go");
+    expect(alerts).toEqual([]);
   });
 });
 

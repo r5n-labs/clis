@@ -15,6 +15,7 @@ export type GuardWatchOptions = {
   pools: Readonly<Record<string, PoolConfig>>;
   reader: GuardReader;
   record(): GuardRecord | undefined;
+  retryMs?: number;
 };
 
 export type GuardWatch = {
@@ -25,15 +26,20 @@ export type GuardWatch = {
 };
 
 export const GUARD_INTERVAL_MS = 5 * 60_000;
+export const GUARD_RETRY_MS = 60_000;
 export const GUARD_FAILURES_BEFORE_ALERT = 3;
+
+const NOT_CHECKED = "the guard has not yet compared the pool with its record";
 
 export function createGuardWatch(options: GuardWatchOptions): GuardWatch {
   const clock = options.clock ?? SYSTEM_DEMAND_CLOCK;
   const intervalMs = options.intervalMs ?? GUARD_INTERVAL_MS;
+  const retryMs = options.retryMs ?? GUARD_RETRY_MS;
   const pools = Object.keys(options.pools);
   const held = new Map<string, string>();
   const reported = new Map<string, Set<string>>();
   let failures = 0;
+  let checked = false;
   let controller: AbortController | undefined;
   let loop: Promise<void> | undefined;
 
@@ -102,18 +108,19 @@ export function createGuardWatch(options: GuardWatchOptions): GuardWatch {
       if (findings.length === 0) clear(pool);
       else hold(pool, findings);
     }
+    checked = true;
   }
 
   async function run(signal: AbortSignal): Promise<void> {
     while (!signal.aborted) {
-      await clock.sleep(intervalMs, signal);
+      await clock.sleep(checked && failures === 0 ? intervalMs : retryMs, signal);
       if (signal.aborted) return;
       await round();
     }
   }
 
   return {
-    held: (pool) => held.get(pool),
+    held: (pool) => held.get(pool) ?? (checked ? undefined : NOT_CHECKED),
     round,
     start(): void {
       if (loop) return;
