@@ -1,8 +1,11 @@
 import type { JobHookSync } from "./job-hooks";
 
+export const UNKNOWN_RUNNER_NAME = "unknown";
+
 export type RunnerStatus = "running" | "stopped" | "registered" | "unknown";
 
 export type RunnerInfo = {
+  agentId?: number;
   id: string;
   name: string;
   directory: string;

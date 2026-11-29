@@ -27,6 +27,7 @@ export type Profile = {
 };
 
 export type RunnerEntry = {
+  agentId?: number;
   id: string;
   name: string;
   profile: string;

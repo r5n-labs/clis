@@ -84,6 +84,7 @@ function parseRunners(value: unknown, home: string): RunnerEntry[] {
       optional(entry[key], string(), `${label}.${key}`, "a string");
     }
     optional(entry.provider, providerSchema, `${label}.provider`, "github or gitlab");
+    optional(entry.agentId, positiveIdSchema, `${label}.agentId`, "a positive GitHub runner id");
 
     const typed = item as RunnerEntry;
     return { ...typed, directory: resolveStatePath(home, typed.directory) };

@@ -25,6 +25,7 @@ import {
   GitHubApiError,
   type GitHubConnection,
   type GitHubRequest,
+  runnerPermissionHint,
   tokenSchema,
 } from "../github";
 import type { JobHooksConfig, Profile } from "../types";
@@ -33,6 +34,7 @@ import { describeGitHubTarget, parseGitHubUrl } from "./github-url";
 import type { JobHookSync } from "./job-hooks";
 import { resolveJobHooks, writeJobHooks } from "./job-hooks";
 import { DIAG_DIR, discoverLogFiles } from "./log-files";
+import { readRunnerRegistration } from "./runner-file";
 import { parseExternalsVersion } from "./runner-version";
 import type { DownloadResult, RunnerInfo, RunnerLogFile, RunnerProvider } from "./types";
 
@@ -241,7 +243,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
   }
 
   private async getRunnerStatus(runnerDir: string, id: string): Promise<RunnerInfo> {
-    const name = await this.readRunnerName(runnerDir);
+    const { agentId, name } = await readRunnerRegistration(runnerDir);
     const pid = await this.readPidFile(runnerDir);
     const isRunning = pid !== null && this.isProcessRunning(pid);
 
@@ -251,7 +253,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
 
     const startedAt = isRunning ? await this.readStartTime(runnerDir) : undefined;
 
-    return { directory: runnerDir, id, name, pid: isRunning ? pid : undefined, startedAt, status };
+    return { agentId, directory: runnerDir, id, name, pid: isRunning ? pid : undefined, startedAt, status };
   }
 
   private async ensureDownloaded(): Promise<string> {
@@ -356,7 +358,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
         path: `/${scope}/actions/runners/${action}`,
         schema: runnerTokenSchema,
       },
-      permissionHint(this.github.credentials.kind, target),
+      runnerPermissionHint(this.github.credentials.kind, target),
     );
     return token;
   }
@@ -415,15 +417,6 @@ export class GitHubRunnerProvider implements RunnerProvider {
     } catch {}
   }
 
-  private async readRunnerName(runnerDir: string): Promise<string> {
-    try {
-      const content = await readFile(join(runnerDir, ".runner"), "utf-8");
-      return JSON.parse(this.stripBom(content)).agentName ?? "unknown";
-    } catch {
-      return "unknown";
-    }
-  }
-
   private async hardLinkDir(source: string, dest: string) {
     await mkdir(dest, { recursive: true });
 
@@ -480,15 +473,4 @@ export class GitHubRunnerProvider implements RunnerProvider {
 
 function runnerTokenEnv(token: string): Record<string, string | undefined> {
   return { ...process.env, [RUNNER_TOKEN_ENV]: token };
-}
-
-function permissionHint(kind: CredentialsKind, target: GitHubTarget): string {
-  switch (kind) {
-    case "app":
-      return target.kind === "repo"
-        ? "The GitHub App needs the Administration repository permission (read and write) on the repository"
-        : "The GitHub App needs the Self-hosted runners organisation permission (read and write)";
-    case "gh":
-      return target.kind === "repo" ? "gh needs admin access to the repository" : "gh needs the admin:org scope";
-  }
 }
