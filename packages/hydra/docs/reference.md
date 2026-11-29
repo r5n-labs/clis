@@ -153,6 +153,7 @@ Hydra keeps everything in one directory, the home, whichever directory it runs f
 | `shared/github/<version>/` | one extracted runner release, shared by the runners |
 | `runners/<id>/` | one directory per runner, where `hydra init` points new profiles |
 | `images/` | one record per runner image `hydra image build` built, named after its digest |
+| `ledger/slots.jsonl` | the [slot ledger](#the-slot-ledger): every change in each pool slot's life, one JSON line per change |
 
 The home is the first of:
 
@@ -372,6 +373,41 @@ Every driver filters its guests' network on the host side.
 | Linux | macOS | none: macOS guests run only on Apple hardware |
 
 `auto` never picks `native`; it has to be named. A named driver is refused when it runs on another host operating system or lacks what the job needs. A driver whose host check fails is unavailable, and Hydra never replaces it with another driver on its own.
+
+## Slot life cycle
+
+A slot is the guest that one job of a pool runs in. Whatever its driver, a slot goes through these phases:
+
+| Phase | What is happening | Holds a host lease | Watchdog |
+| --- | --- | --- | --- |
+| `requested` | demand asked for a slot; nothing exists on the host | no | none |
+| `waiting` | the host has no room; the job waits at GitHub and nothing exists on the host | no | none |
+| `admitted` | the host granted a lease; nothing exists on the host yet | yes | none |
+| `preparing` | the driver creates and starts the guest | yes | 10 minutes |
+| `registering` | Hydra mints the just-in-time runner, hands it to the guest and waits for GitHub to report it online | yes | 2 minutes |
+| `online` | the runner waits for its job | yes | none |
+| `busy` | the runner runs its job | yes | the pool's `maxJobMinutes`, 120 by default |
+| `finishing` | the runner has exited; Hydra copies its diagnostics | yes | 5 minutes |
+| `destroying` | the driver destroys the guest and Hydra verifies that it is gone | yes | 5 minutes |
+| `verified` | the guest is gone; the slot has ended | no | |
+| `withdrawn` | demand went away before the slot reached the host; the slot has ended | no | |
+| `quarantined` | the slot failed and has ended | only until its guest is verified gone | |
+
+- A drain withdraws a slot that has not reached the host and destroys one that is preparing, registering or online. It never touches a busy or finishing slot, so a job always runs to its end.
+- A failure or a watchdog timeout from `preparing` to `finishing`, or a failed job-started check, records the fault and sends the slot to `destroying`; once its guest is verified gone, the slot ends `quarantined` instead of `verified`. Two cases are not faults and end `verified`: a runner that GitHub does not report online within the watchdog is replaced, and a start that the host refuses for lack of resources returns its budget.
+- A destroy or verification that fails or times out ends the slot `quarantined` and undestroyed. It keeps its lease, and so counts against the host's budget, until a later destroy verifies the guest gone.
+- A slot takes its runner's online, busy or exited state only once it records the runner's id, so a registration can always be deleted by id.
+- `verified`, `withdrawn` and `quarantined` are final: a slot that has ended never comes back.
+
+### The slot ledger
+
+The ledger, `ledger/slots.jsonl` in the [home](#hydra-home), records every change in a slot's life as one JSON line, written and flushed to disk before Hydra acts on the change. Lines are only ever appended. Replaying the file gives each slot's phase, its lease, its runner's id, its exit code and its fault, so a restart neither forgets a guest nor repeats a step. No command starts slots yet, so no command writes the ledger.
+
+- A last line that a crash left unfinished is dropped when the ledger is opened. Any other line that is not JSON, holds an unknown change or field, or asks for a change that its slot cannot take stops Hydra with the line number.
+- A change that the slot cannot take is refused and never written. A slot name is recorded once and is lowercase letters and digits in hyphen-separated words.
+- The ledger refuses any value shaped like a secret: GitHub tokens, JSON web tokens and other base64-encoded JSON such as a just-in-time runner configuration, private keys, authorization headers, URLs with credentials, webhook URLs and long runs of letters and digits. The refusal names the field, never the value.
+- The directory is created `0700` and the file `0600`. Hydra refuses either when other users can write it or when it is a symbolic link, and refuses to append when another process has changed the file since Hydra read it.
+- Hydra destroys a guest only when the ledger records its slot as `destroying`, or as `quarantined` and not yet verified gone.
 
 ## Linux runner image
 
