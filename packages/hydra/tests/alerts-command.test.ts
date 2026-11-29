@@ -277,4 +277,16 @@ describe("hydra doctor", () => {
     expect(output).not.toContain("Pools need an alert sink");
     expectNoSecret(output);
   });
+
+  test("names the Discord API root that replaces Discord's, or why it refuses it", async () => {
+    const f = fixture();
+    f.write({ alerts: { discord: { webhookFile: f.secret("webhook", WEBHOOK_URL) } } });
+
+    const proxied = await hydra(f, ["doctor"], "https://proxy.example.com/api/v10");
+    const refused = await hydra(f, ["doctor"], "http://proxy.example.com/api/v10");
+
+    expect(proxied.output).toContain("API https://proxy.example.com/api/v10 (from HYDRA_DISCORD_API_URL");
+    expect(refused.output).toContain("HYDRA_DISCORD_API_URL is not an API root Hydra may send its Discord secrets to");
+    expectNoSecret(proxied.output);
+  });
 });

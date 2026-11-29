@@ -39,7 +39,9 @@ export class DoctorCommand extends BaseCommand {
     const failure = configFailure(ctx.config);
     const credentials = failure ? [] : await this.credentialLines(ctx.config.get("credentials"));
     const pools = failure ? false : Object.keys(ctx.config.get("pools") ?? {}).length > 0;
-    const alerts = failure ? [] : alertLines(ctx.config.get("alerts"), pools, home, Date.now());
+    const alerts = failure
+      ? []
+      : alertLines(ctx.config.get("alerts"), { env: process.env, home, now: Date.now(), pools });
     log.info([...this.homeLines(home, otherHomes), ...credentials, ...alerts].join("\n"));
     if (failure) throw failure;
     if (pools && configuredSinks(ctx.config.get("alerts")).length === 0) {
