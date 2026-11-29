@@ -20,6 +20,7 @@ const ASSETS = resolve(import.meta.dir, "../assets/guest");
 const EXECUTABLE_MODE = 0o755;
 const PERMISSION_BITS = 0o777;
 const PRIVATE_FILE = 0o600;
+const READABLE_FILE = 0o644;
 const GUEST_EXECUTABLE = 0o555;
 const SUCCESS = 0;
 const FAILURE = 1;
@@ -133,8 +134,11 @@ test("image build linux builds with Apple container from a context of the Contai
   });
 });
 
-test("image build linux --docker builds with Podman and reads the manifest digest", async () => {
+test("image build linux --docker builds with Podman, reads the manifest digest and replaces an earlier record", async () => {
   const f = fixture({ podman: { inspect: `echo ${DIGEST}` } });
+  const recordPath = join(f.home, "images", `${DIGEST.replace(":", "-")}.json`);
+  mkdirSync(join(f.home, "images"), { recursive: true });
+  writeFileSync(recordPath, "{", { mode: READABLE_FILE });
 
   const { exitCode } = await hydra(f, [
     "image",
@@ -154,6 +158,8 @@ test("image build linux --docker builds with Podman and reads the manifest diges
   expect(inspect).toBe("image inspect --format {{.Digest}} localhost/hydra/runner-linux-docker:2.338.2-amd64");
   expect(readFileSync(join(f.copy, "guest", "layout"), "utf8")).toContain("HYDRA_DOCKER='1'");
   expect(records(f)).toEqual([`${DIGEST.replace(":", "-")}.json`]);
+  expect(statSync(recordPath).mode & PERMISSION_BITS).toBe(PRIVATE_FILE);
+  expect(JSON.parse(readFileSync(recordPath, "utf8"))).toMatchObject({ builder: "podman", variant: "docker" });
 });
 
 test.each([
