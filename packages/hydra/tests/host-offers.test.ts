@@ -204,6 +204,22 @@ describe("host daemon offers", () => {
     ]);
   });
 
+  test("answers unavailable rather than an offer while the host's live state cannot be read", async () => {
+    const host = await fixture();
+    const acme = await host.connect("acme");
+    expect(await acme.offer([pool("linux")])).toEqual([{ active: true, offer: 4, pool: "linux" }]);
+
+    Object.defineProperty(host.live, "reading", {
+      get: () => {
+        throw new Error("vm_stat exited with code 1");
+      },
+    });
+    await expect(acme.offer([pool("linux")])).rejects.toMatchObject({
+      code: "unavailable",
+      message: "the host's live state cannot be read (vm_stat exited with code 1)",
+    });
+  });
+
   test("refuses an offer request that lists a pool twice, too many pools or a pool without its shape", async () => {
     const host = await fixture();
     const acme = await host.connect("acme");
