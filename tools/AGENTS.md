@@ -8,7 +8,7 @@ Run these from the repository root:
 
 | Task | Command |
 |------|---------|
-| Type-check tools and their tests | `bun --filter @r5n/tools type-check` |
+| Type-check tools and their tests | `bun check -p tools` |
 | Test the builder and scripts | `bun test tools` |
 | Check formatting without writing | `bun biome check tools` |
 | Initialise a monorepo | `bun --filter @r5n/tools setup-monorepo` |

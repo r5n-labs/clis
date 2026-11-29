@@ -1,1 +1,12 @@
-{ "extends": "./tools/typescript/base.json" }
+{
+  "extends": "./tools/typescript/base.json",
+  "files": [],
+  "references": [
+    { "path": "packages/argus" },
+    { "path": "packages/atlas" },
+    { "path": "packages/core" },
+    { "path": "packages/hydra" },
+    { "path": "packages/sisyphus" },
+    { "path": "tools" }
+  ]
+}

@@ -21,7 +21,7 @@ Run from the monorepo root:
 
 ```sh
 bun test packages/atlas/src
-bun --filter @r5n/atlas type-check
+bun check -p packages/atlas
 bun --filter @r5n/atlas build
 bun packages/atlas/dist/cli.js --help
 ```

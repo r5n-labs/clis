@@ -39,7 +39,7 @@ The TypeScript adapter uses pinned, patched TypeScript and TSX grammars checked 
 
 `TreeSitterParser.read()` owns the syntax tree for the duration of its synchronous extraction callback and deletes it before returning, including when extraction throws. Extractors must return independent data such as strings, positions and symbol records; they must not retain Tree-sitter nodes or return asynchronous work that accesses them later.
 
-Run `bun test packages/argus/tests`, `bun --filter @r5n/argus type-check` and `bun biome check packages/argus` after extending these contracts. If a real language feature needs a new capability, extend the contract and its tests before adding special cases to orchestration.
+Run `bun test packages/argus/tests`, `bun check -p packages/argus` and `bun biome check packages/argus` after extending these contracts. If a real language feature needs a new capability, extend the contract and its tests before adding special cases to orchestration.
 
 ## Model providers
 

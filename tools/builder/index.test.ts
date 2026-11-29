@@ -10,10 +10,8 @@ let fixture: string;
 beforeEach(() => {
   originalCwd = process.cwd();
   fixture = mkdtempSync(join(tmpdir(), "r5n-builder-"));
-  writeFileSync(
-    join(fixture, "package.json"),
-    JSON.stringify({ name: "builder-fixture", scripts: { "type-check": "bun --version" } }),
-  );
+  writeFileSync(join(fixture, "package.json"), JSON.stringify({ name: "builder-fixture" }));
+  writeFileSync(join(fixture, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, types: [] } }));
   writeFileSync(join(fixture, "input.ts"), 'console.log("built");\n');
   process.chdir(fixture);
 });
@@ -42,7 +40,7 @@ describe("bunPackageBuilder", () => {
   });
 
   test("lets callers handle type-check failures", async () => {
-    writeFileSync(join(fixture, "package.json"), JSON.stringify({ scripts: { "type-check": "exit 1" } }));
+    writeFileSync(join(fixture, "broken.ts"), 'export const count: number = "one";\n');
     await expect(bunPackageBuilder({ entrypoints: ["./input.ts"] })).rejects.toThrow("Type check failed");
   });
 });

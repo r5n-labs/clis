@@ -4,7 +4,7 @@ Private build, configuration and publication utilities for the R5N CLI monorepo.
 
 CLI packages import `bunPackageBuilder` from `@r5n/tools/builder`. It type-checks the package, bundles its entrypoints, enforces an optional size budget and marks CLI output executable. Explicit entrypoints work without a package `exports` field.
 
-Run `bun test tools` and `bun --filter @r5n/tools type-check` from the repository root to validate the utilities.
+Run `bun test tools` and `bun check -p tools` from the repository root to validate the utilities.
 
 The setup composite action installs Bun beneath `runner.temp`, so concurrent self-hosted jobs do not overwrite the same executable. Its optional `bun-version` input defaults to `latest`; dependency installation preserves the frozen lockfile on retries.
 

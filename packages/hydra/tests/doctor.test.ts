@@ -124,7 +124,9 @@ test("doctor names the GitHub App credentials and API root and flags a key file 
   const { output } = await hydra(root, ["doctor"], "https://ghe.example/api/v3/");
 
   expect(output).toContain(`GitHub credentials GitHub App 7, installation 42, key ${keyPath}\n`);
-  expect(output).toContain(`GitHub API https://ghe.example/api/v3 (from ${API_URL_ENV}; Hydra sends its tokens there)\n`);
+  expect(output).toContain(
+    `GitHub API https://ghe.example/api/v3 (from ${API_URL_ENV}; Hydra sends its tokens there)\n`,
+  );
   expect(output).toContain("The private key is open to its group or others (mode 0644)");
 });
 

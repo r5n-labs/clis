@@ -60,7 +60,7 @@ shasum -a 256 "$ARGUS_GRAMMAR_DIR"/*.wasm
 The native Node bindings and their install scripts are unused; grammar generation
 loads only the pinned JavaScript grammar source through Bun. Return to the
 monorepo root and run `bun test packages/argus/tests/languages`,
-`bun --filter @r5n/argus type-check`, and `bun --filter @r5n/argus build`.
+`bun check -p packages/argus`, and `bun --filter @r5n/argus build`.
 TypeScript regressions cover both dialects, preserved source and locations,
 contract evidence through plain and namespace re-exports, and rejected malformed
 exports and import types composed with arrays/indexed access. The upstream

@@ -8,7 +8,7 @@
   },
   "license": "Apache-2.0",
   "name": "r5n-clis",
-  "packageManager": "bun@1.4.2",
+  "packageManager": "bun@^1.4.5",
   "private": true,
   "scripts": {
     "build": "bun --filter '*' build",
@@ -27,8 +27,7 @@
     "atlas:dbg": "bun --inspect-brk packages/atlas/src/cli.ts",
     "argus": "bun --bun packages/argus/src/cli.ts",
     "argus:dbg": "bun --inspect-brk packages/argus/src/cli.ts",
-    "test": "bun test --timeout 30000",
-    "type-check": "bun --elide-lines=0 --filter '*' type-check"
+    "test": "bun test --timeout 30000"
   },
   "version": "0.0.0",
   "workspaces": { "packages": ["packages/*", "tools"] },

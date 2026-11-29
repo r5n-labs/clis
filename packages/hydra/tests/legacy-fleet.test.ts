@@ -559,12 +559,7 @@ describe("hydra legacy", () => {
     );
     writeFileSync(
       join(f.root, ".runner"),
-      JSON.stringify({
-        agentId: 19,
-        agentName: "runner-9",
-        disableUpdate: true,
-        gitHubUrl: "https://github.com/acme",
-      }),
+      JSON.stringify({ agentId: 19, agentName: "runner-9", disableUpdate: true, gitHubUrl: "https://github.com/acme" }),
     );
     recordRunner(f, { directory: `${join(f.root, "runners")}/..`, id: "runner-9" });
     const left = [
