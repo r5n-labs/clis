@@ -34,6 +34,8 @@ const CONFIG_FILE = "config.json";
 const PRIVATE_DIR = 0o700;
 const PRIVATE_FILE = 0o600;
 const PS_TIMEOUT_MS = 10_000;
+const EXIT_POLL_MS = 250;
+const KILL_WAIT_MS = 5000;
 const TART_OS: Record<string, GuestOs> = { darwin: "macos", linux: "linux" };
 const metaSchema = object({
   guestOs: enums(["linux", "macos"] as const),
@@ -106,6 +108,25 @@ export async function runsVm(pid: number | undefined, name: string): Promise<boo
   const result = await runProcess(["ps", "-ww", "-o", "args=", "-p", String(pid)], { timeoutMs: PS_TIMEOUT_MS });
   const args = result.stdout.trim().split(/\s+/);
   return result.exitCode === 0 && args.includes("run") && args.at(-1) === name;
+}
+
+export async function vmExited(pid: number | undefined, name: string, limitMs: number): Promise<boolean> {
+  const deadline = Date.now() + limitMs;
+  while (await runsVm(pid, name)) {
+    if (Date.now() >= deadline) return false;
+    await Bun.sleep(EXIT_POLL_MS);
+  }
+  return true;
+}
+
+export async function endVm(pid: number | undefined, name: string, graceMs: number): Promise<boolean> {
+  if (pid === undefined || (await vmExited(pid, name, graceMs))) return true;
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+  }
+  return vmExited(pid, name, KILL_WAIT_MS);
 }
 
 function alive(pid: number): boolean {

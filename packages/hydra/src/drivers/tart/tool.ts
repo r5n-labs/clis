@@ -17,6 +17,7 @@ export type TartFailure =
 export type TartLimits = {
   callMs: number;
   cloneMs: number;
+  exitMs: number;
   pollMs: number;
   readyMs: number;
   runnerMs: number;
@@ -72,6 +73,7 @@ const PRIVATE_FILE = 0o600;
 export const DEFAULT_TART_LIMITS: TartLimits = {
   callMs: MINUTE_MS,
   cloneMs: 10 * MINUTE_MS,
+  exitMs: 10 * MS_PER_SECOND,
   pollMs: 2 * MS_PER_SECOND,
   readyMs: 5 * MINUTE_MS,
   runnerMs: MINUTE_MS,

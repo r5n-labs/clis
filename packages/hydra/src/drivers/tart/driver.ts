@@ -32,7 +32,7 @@ import {
 } from "./commands";
 import { softnetFindings, storeFindings, tartVersionFindings } from "./host";
 import { softnetBlockList } from "./softnet";
-import { inStore, readStore, runsVm, type SlotMeta, slotFiles, vmDirectory } from "./store";
+import { endVm, inStore, readStore, runsVm, type SlotMeta, slotFiles, vmDirectory } from "./store";
 import {
   DEFAULT_TART_LIMITS,
   TART_TIMEOUTS_BEFORE_UNAVAILABLE,
@@ -63,8 +63,6 @@ const FLEET_ID = /^[a-z0-9]+$/;
 const MIB = 1024 * 1024;
 const GIB = 1024 * MIB;
 const MS_PER_SECOND = 1000;
-const STOPPED_WAIT_MS = 10_000;
-const STOP_POLL_MS = 250;
 const LOG_TAIL_CHARS = 2000;
 const RUNNER_LOG = "Runner.log";
 const CONTROL_CHARACTERS = /[^\P{Cc}\n\t]/gu;
@@ -216,9 +214,11 @@ export function tartDriver(options: TartOptions = {}): TartDriver {
   const destroy = async (slot: SlotHandle): Promise<void> => {
     const known = own(slot, "destroy");
     const pid = known.files.read(slot.name)?.pid;
-    if (await runsVm(pid, slot.name)) {
+    if (inStore(store, slot.name) || (await runsVm(pid, slot.name))) {
       await tool.run("stop", slot.name, stopArgs(slot.name), { check: false, timeoutMs: limits.stopMs });
-      await stopped(pid, slot.name);
+      if (!(await endVm(pid, slot.name, limits.exitMs))) {
+        throw new TartError("failed", "stop", slot.name, `its tart run process ${pid} outlived SIGKILL`);
+      }
     }
     if (inStore(store, slot.name)) await tool.run("delete", slot.name, deleteArgs(slot.name));
     known.files.remove(slot.name);
@@ -295,17 +295,6 @@ export function tartDriver(options: TartOptions = {}): TartDriver {
 function fleetOf(fleet: TartFleet): Fleet {
   if (!FLEET_ID.test(fleet.id)) throw new Error(`Invalid fleet id "${fleet.id}"`);
   return { files: slotFiles(fleet.stateDir), id: fleet.id, prefix: `hydra-${fleet.id}` };
-}
-
-async function stopped(pid: number | undefined, name: string): Promise<void> {
-  const deadline = Date.now() + STOPPED_WAIT_MS;
-  while (await runsVm(pid, name)) {
-    if (Date.now() >= deadline) {
-      process.kill(pid as number, "SIGKILL");
-      return;
-    }
-    await Bun.sleep(STOP_POLL_MS);
-  }
 }
 
 function readTail(path: string): string {

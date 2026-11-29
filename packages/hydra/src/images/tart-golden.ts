@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { majorVersion } from "../drivers/host";
 import { cloneArgs, deleteArgs, runArgs, stopArgs } from "../drivers/tart/commands";
 import { softnetBlockList } from "../drivers/tart/softnet";
-import { runsVm } from "../drivers/tart/store";
+import { endVm, runsVm, vmExited } from "../drivers/tart/store";
 import { DEFAULT_TART_LIMITS, TART_TOOL, type TartLimits, tartEnvironment, tartTool } from "../drivers/tart/tool";
 import type { GuestOs } from "../drivers/types";
 import { type GoldenRecord, goldenName, hashGolden, variantFor, writeGolden } from "./goldens";
@@ -37,7 +37,6 @@ export const DEFAULT_GOLDEN_LIMITS: GoldenLimits = {
 
 const PINNED_BASE = /^[a-z0-9][a-z0-9.-]*(?::\d+)?\/[a-z0-9._/-]+(?::[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$/;
 const LOG_TAIL_CHARS = 2000;
-const STOP_POLL_MS = 250;
 
 export function isPinnedBase(reference: string): boolean {
   return PINNED_BASE.test(reference);
@@ -81,7 +80,7 @@ export async function buildTartGolden(build: GoldenBuild): Promise<GoldenRecord>
     const provisioned = await call("provision", provisionArgs(name), limits.provisionMs, provisionScript(build));
     if (!provisioned.stdout.includes(PROVISIONED_MARKER)) throw fail("provision", "the script did not finish");
     await tool.run("stop", name, stopArgs(name), { check: false, timeoutMs: limits.stopMs });
-    await stoppedWithin(pid, name, limits.stopMs);
+    if (!(await vmExited(pid, name, limits.exitMs))) throw fail("stop", "the VM did not stop after provisioning");
     pid = undefined;
     const record: GoldenRecord = {
       base: build.base,
@@ -98,7 +97,7 @@ export async function buildTartGolden(build: GoldenBuild): Promise<GoldenRecord>
   } catch (error) {
     if (pid !== undefined && (await runsVm(pid, name))) {
       await tool.run("stop", name, stopArgs(name), { check: false, timeoutMs: limits.stopMs }).catch(() => undefined);
-      await stoppedWithin(pid, name, limits.stopMs).catch(() => undefined);
+      await endVm(pid, name, limits.exitMs).catch(() => undefined);
     }
     await tool.run("delete", name, deleteArgs(name), { check: false }).catch(() => undefined);
     if (error instanceof ImageBuildError) throw error;
@@ -137,17 +136,6 @@ async function checkGuestVersion(tool: ReturnType<typeof tartTool>, name: string
       name,
       `the guest runs macOS ${guest || "(unknown)"}, which must not be newer than the host's ${host ?? "(unknown)"}`,
     );
-  }
-}
-
-async function stoppedWithin(pid: number, name: string, limitMs: number): Promise<void> {
-  const deadline = Date.now() + limitMs;
-  while (await runsVm(pid, name)) {
-    if (Date.now() >= deadline) {
-      process.kill(pid, "SIGKILL");
-      return;
-    }
-    await Bun.sleep(STOP_POLL_MS);
   }
 }
 

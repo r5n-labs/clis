@@ -11,7 +11,7 @@ const FLEET = "acme";
 const GENERAL = "golden-macos-general-0a1b2c3d4e5f";
 const SECRET = "golden-macos-secret-0a1b2c3d4e5f";
 const JIT_VALUE = "eyJydW5uZXIiOiJtYWNvcy0xYTJiM2MiLCJ3b3JrIjoiX3dvcmsifQ==";
-const FAST: Partial<TartLimits> = { pollMs: 20, readyMs: 3000, runnerMs: 3000, stopMs: 3000 };
+const FAST: Partial<TartLimits> = { exitMs: 300, pollMs: 20, readyMs: 3000, runnerMs: 3000, stopMs: 3000 };
 const BLOCKS = ["10.0.0.0/8", "192.168.0.0/16"];
 const roots: string[] = [];
 const handles: SlotHandle[] = [];
@@ -42,14 +42,15 @@ function setup(state: Partial<FakeTartState> = {}) {
   roots.push(tool.root);
   tool.vm(GENERAL, "darwin");
   tool.vm(SECRET, "darwin");
-  const driver = tartDriver({
-    binary: tool.binary,
-    blocks: BLOCKS,
-    fleet: { id: FLEET, stateDir: join(tool.root, "state") },
-    limits: FAST,
-    store: tool.store,
-  });
-  return { driver, tool };
+  const open = () =>
+    tartDriver({
+      binary: tool.binary,
+      blocks: BLOCKS,
+      fleet: { id: FLEET, stateDir: join(tool.root, "state") },
+      limits: FAST,
+      store: tool.store,
+    });
+  return { driver: open(), open, tool };
 }
 
 async function failure(promise: Promise<unknown>): Promise<Error> {
@@ -171,6 +172,32 @@ describe("tart driver", () => {
     expect(broken.message).toContain("the disk is damaged");
     await driver.destroy(second);
     await driver.destroy(third);
+  });
+
+  test("a restarted driver adopts a running guest, and destroy kills a tart run that outlives tart stop", async () => {
+    const { driver, open, tool } = setup();
+    const slot = await driver.create(spec("hydra-acme-macos-1a2b3c"));
+    await driver.start(slot);
+    await driver.runJit(slot, stdinSecret(JIT_VALUE));
+
+    const restarted = open();
+    expect(await restarted.state(slot)).toEqual({ busy: false, kind: "runner-alive" });
+    tool.update((state) => {
+      state.fail.stop = "the guest did not answer";
+    });
+    await restarted.destroy(slot);
+
+    expect(await restarted.verifyGone(slot)).toEqual({ checked: ["store", "process"], leftovers: [] });
+    expect(tool.calls().filter((call) => call.args[0] === "delete")).toHaveLength(1);
+  });
+
+  test("deletes the clone and its record when sizing fails", async () => {
+    const { driver, tool } = setup({ fail: { set: "the disk cannot shrink" } });
+    const refused = await failure(driver.create(spec("hydra-acme-macos-1a2b3c")));
+
+    expect((refused as TartError).reason).toBe("failed");
+    expect(existsSync(join(tool.store, "vms", "hydra-acme-macos-1a2b3c"))).toBe(false);
+    expect(existsSync(join(tool.root, "state", "hydra-acme-macos-1a2b3c.json"))).toBe(false);
   });
 
   test("copies the runner log only from guests without secrets", async () => {
