@@ -263,7 +263,7 @@ A pool runs every job it takes in a fresh guest that a [slot driver](#slot-drive
 
 Hydra also refuses, naming the pool and the setting:
 
-- a fleet `id` or a pool name other than lowercase letters and digits in words joined by single hyphens, an `id` longer than 16 characters or a pool name longer than 24, and pools without a fleet;
+- a fleet `id` other than lowercase letters and digits, without hyphens so that no fleet's names begin with another fleet's prefix, or longer than 16 characters; a pool name other than lowercase letters and digits in words joined by single hyphens, or longer than 24 characters; and pools without a fleet;
 - any setting not listed here, in a pool, in its `resources` or in `fleet`;
 - a named driver that runs no guests of the pool's `guestOs` or lacks what the pool needs: Docker at the level it asks for, other architectures, a desktop session, or the isolation a secret-bearing pool needs (`native` never serves one, and `podman-gvisor` only with `allowWeakerIsolation`);
 - `allowWeakerIsolation` on a pool that is not secret-bearing;

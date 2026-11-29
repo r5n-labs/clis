@@ -220,6 +220,9 @@ describe("v2 pools in config.json", () => {
     expect(load({ pools: { linux: linuxPool() } }).failure?.message).toContain("pools need a fleet: add fleet.id");
     expect(load({ fleet: { id: "Acme" } }).failure?.message).toContain("fleet.id must be lowercase letters and digits");
     expect(load({ fleet: { id: "acmebuildfleet01x" } }).failure?.message).toContain("at most 16 characters");
+    expect(load({ fleet: { id: "acme-ci" } }).failure?.message).toContain(
+      "fleet.id must be lowercase letters and digits without hyphens",
+    );
     expect(load({ fleet: { id: "acme", name: "x" } }).failure?.message).toContain(
       "fleet.name is not a setting of the fleet",
     );

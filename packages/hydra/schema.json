@@ -75,9 +75,9 @@
       "description": "The fleet this home runs; pools need it",
       "properties": {
         "id": {
-          "description": "Names the fleet's guests and scale sets: lowercase letters and digits in hyphen-separated words",
+          "description": "Names the fleet's guests and scale sets: lowercase letters and digits, without hyphens",
           "maxLength": 16,
-          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "pattern": "^[a-z0-9]+$",
           "type": "string"
         }
       },
