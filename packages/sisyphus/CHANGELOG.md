@@ -1,5 +1,11 @@
 # @r5n/sisyphus
 
+## 📦 0.13.2 (2026-11-29)
+
+### Dependency updates
+- `@r5n/cli-core` 0.5.1 → 0.6.0
+- `@r5n/hydra` 0.12.0 → 0.13.0
+
 ## 🐛 0.13.1 (2026-10-05)
 
 ### 🪨 Bug fixes

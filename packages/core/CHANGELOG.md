@@ -1,5 +1,96 @@
 # @r5n/cli-core
 
+## ✨ 0.6.0 (2026-11-29)
+
+### 🪨 Features
+
+- [`ca3c322`](https://github.com/r5n-labs/clis/commit/ca3c322) feat(hydra): resolve state from one fixed home
+  <details>
+  <summary>Details</summary>
+
+  Hydra kept its config, shared runner binaries and runner directories in
+  .hydra of the working directory, so running it from two directories made
+  two independent fleets that could not see each other. State now lives in
+  one home resolved before the config is loaded: --home <path> anywhere on
+  the command line, then HYDRA_HOME, then ~/.hydra. Relative paths are
+  refused instead of being resolved against the working directory. hydra
+  init creates the home with mode 0700 and writes absolute runner
+  directories.
+  
+  Every command now loads the config strictly. A file that cannot be read
+  or parsed, or a profile or runner record without its identifying fields,
+  stops the command with exit code 1 and names the problem, rather than
+  falling back to an empty config that a later save could build on.
+  ConfigManager gains opt-in strict and parse options for this; other
+  CLIs keep the lenient behaviour.
+  
+  Fleets created by 0.12 or earlier keep working when HYDRA_HOME or --home
+  points at their .hydra directory: relative directories they recorded
+  resolve against the directory that holds the home, where those versions
+  ran. Commands warn when the working directory holds a .hydra home that
+  is not in use, and hydra doctor prints the home in use and every other
+  home it finds in the working directory, its parents and the default
+  location, with their profile and runner counts.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`91b8c20`](https://github.com/r5n-labs/clis/commit/91b8c20) fix(hydra): refuse to guess the fleet when the working directory holds a home
+  <details>
+  <summary>Details</summary>
+
+  With no --home and no HYDRA_HOME, a command run in the directory of a
+  0.12 fleet acted on the default ~/.hydra fleet after one warning, so a
+  command line that used to mean the old fleet could stop, deregister or
+  delete the runners of another one. resolveHome now reports whether the
+  home came from the flag, the environment or the default. When it is the
+  default and the working directory holds a different home, commands that
+  change runners or the config, and interactive mode, stop and name both
+  homes; status, logs and profile list keep the warning, and doctor lists
+  the home. With an explicit home the warning stays visible in interactive
+  mode instead of being cleared by the intro.
+  
+  A damaged config.json no longer blocks --help, --version or doctor. A
+  strict ConfigManager now records the load failure and refuses every
+  read and write instead of throwing from its constructor, so Hydra can
+  check it before any other command runs, and doctor prints the homes it
+  finds before it reports the failure. The failure is an Exit with a hint
+  to repair the file or select another home.
+  
+  A relative profile or runner directory resolves against the directory
+  that holds the home only for homes named .hydra, the 0.12 layout; in any
+  other home it resolves against the home, so it stays inside it. The
+  schema now requires the profile fields the loader requires and no longer
+  advertises defaults the loader does not apply.
+  
+  CLI tests point HOME at a fixture so doctor never reads the developer's
+  own home, and new tests cover the refusal, an explicit home, a removal
+  in a 0.12 home from another directory and an unreadable config.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`318abe3`](https://github.com/r5n-labs/clis/commit/318abe3) fix(hydra): take the request kind from cli-core's own argument parser
+  <details>
+  <summary>Details</summary>
+
+  Splitting the command line by hand still differed from mri in corner
+  cases: a boolean flag takes a following "true" or "false" as its value,
+  so hydra -i -h true has no command and opens interactive mode, while
+  the hand-written split saw the command "true" with a help flag and
+  skipped the home guard.
+  
+  cli-core now exports its global argument definitions and
+  parseGlobalArgs, and requestKind parses the command line with them and
+  the --home definition, so the command, the flags and the arguments after
+  the command are exactly what AbstractCLI routes. Help is still decided
+  the way AbstractCLI and the router decide it: version or no interactive
+  flag without a command, the help command, a help flag with no argument
+  after the command, or a help flag among the command's arguments before
+  --. A command line that fails to parse is treated as a write; unless the
+  guard refuses it, cli-core then reports the parse error.
+  </details>
+
 ## 🐛 0.5.1 (2026-10-05)
 
 ### 🪨 Tests
