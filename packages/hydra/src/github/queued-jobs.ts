@@ -14,6 +14,8 @@ export type QueuedJobCaches = { jobs: EtagCache<WorkflowJob>; runs: EtagCache<Wo
 
 export const ACTIVE_RUN_STATUSES = ["queued", "in_progress"] as const;
 
+export const QUEUED_JOB_ETAG_ENTRIES = 4096;
+
 const QUEUED = "queued";
 
 const idSchema = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
@@ -35,7 +37,7 @@ export function repositoryKey({ owner, repo }: RepositoryRef): string {
 }
 
 export function createQueuedJobCaches(): QueuedJobCaches {
-  return { jobs: createEtagCache(), runs: createEtagCache() };
+  return { jobs: createEtagCache(QUEUED_JOB_ETAG_ENTRIES), runs: createEtagCache(QUEUED_JOB_ETAG_ENTRIES) };
 }
 
 export async function queuedJobLabels(
