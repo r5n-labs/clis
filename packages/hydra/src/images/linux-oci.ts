@@ -14,7 +14,9 @@ export type ImageBuilder = (typeof IMAGE_BUILDERS)[number];
 
 export type ToolResult = { exitCode: number; stderr: string; stdout: string };
 
-type ToolOptions = { stream: boolean; timeoutMs: number };
+export type ToolOptions = { stream: boolean; timeoutMs: number };
+
+type Collector = { done: Promise<void>; stop: () => Promise<void>; text: () => string };
 
 export type LinuxImageBuild = LinuxImageOptions & { builder: ImageBuilder; home: string };
 
@@ -52,6 +54,7 @@ const BUILD_TIMEOUT_MS = 60 * 60 * 1000;
 const INSPECT_TIMEOUT_MS = 60 * 1000;
 const STDERR_TAIL_LINES = 20;
 const MS_PER_SECOND = 1000;
+const DRAIN_GRACE_MS = 2000;
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 const BUILDER_DRIVER: Record<ImageBuilder, DriverId> = { container: "apple-container", podman: "podman-gvisor" };
 const containerInspect = array(object({ configuration: object({ descriptor: object({ digest: string() }) }) }));
@@ -157,36 +160,61 @@ function failure(builder: ImageBuilder, result: ToolResult): string {
   return `${builder} exited with code ${result.exitCode}${tail ? `\n${tail}` : ""}`;
 }
 
-async function runTool(
+export async function runTool(
   argv: readonly string[],
   options: ToolOptions,
   operation: string,
   tag: string,
 ): Promise<ToolResult> {
   const proc = spawnTool(argv, options, operation, tag);
-  const [stdout, stderr, exitCode] = await Promise.all([
-    collect(proc.stdout, options.stream ? process.stdout : undefined),
-    collect(proc.stderr, options.stream ? process.stderr : undefined),
-    proc.exited,
-  ]);
-  if (proc.signalCode === null) return { exitCode, stderr, stdout };
+  const stdout = collector(proc.stdout, options.stream ? process.stdout : undefined);
+  const stderr = collector(proc.stderr, options.stream ? process.stderr : undefined);
+  const exitCode = await proc.exited;
+  if (!(await drainedWithin([stdout, stderr], DRAIN_GRACE_MS))) await Promise.all([stdout.stop(), stderr.stop()]);
+  if (proc.signalCode === null) return { exitCode, stderr: stderr.text(), stdout: stdout.text() };
   const limit = `${argv[0]} was stopped by ${proc.signalCode} after at most ${options.timeoutMs / MS_PER_SECOND} s`;
-  return { exitCode: exitCode || 1, stderr: `${stderr}\n${limit}`, stdout };
+  return { exitCode: exitCode || 1, stderr: `${stderr.text()}\n${limit}`, stdout: stdout.text() };
 }
 
-async function collect(stream: ReadableStream<Uint8Array>, echo: NodeJS.WriteStream | undefined): Promise<string> {
+async function drainedWithin(collectors: readonly Collector[], graceMs: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), graceMs);
+  });
+  try {
+    return await Promise.race([Promise.all(collectors.map((collector) => collector.done)).then(() => true), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function collector(stream: ReadableStream<Uint8Array>, echo: NodeJS.WriteStream | undefined): Collector {
+  const reader = stream.getReader();
   const decoder = new TextDecoder();
   let text = "";
-  for await (const chunk of stream) {
-    echo?.write(chunk);
-    text += decoder.decode(chunk, { stream: true });
-  }
-  return text + decoder.decode();
+  const read = async (): Promise<void> => {
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+      echo?.write(chunk.value);
+      text += decoder.decode(chunk.value, { stream: true });
+    }
+  };
+  const done = read()
+    .catch(() => undefined)
+    .then(() => {
+      text += decoder.decode();
+    });
+  return { done, stop: () => reader.cancel().catch(() => undefined), text: () => text };
 }
 
 function spawnTool(argv: readonly string[], options: ToolOptions, operation: string, tag: string) {
   try {
-    return Bun.spawn([...argv], { stderr: "pipe", stdin: "ignore", stdout: "pipe", timeout: options.timeoutMs });
+    return Bun.spawn([...argv], {
+      killSignal: "SIGKILL",
+      stderr: "pipe",
+      stdin: "ignore",
+      stdout: "pipe",
+      timeout: options.timeoutMs,
+    });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new ImageBuildError(operation, tag, `${argv[0]} could not start (${reason})`, { cause: error });

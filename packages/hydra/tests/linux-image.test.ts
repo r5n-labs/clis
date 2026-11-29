@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { renderContainerfile } from "../src/images/containerfile";
+import { runTool } from "../src/images/linux-oci";
 import { IMAGE_ARCHES } from "../src/images/pins";
 
 const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
@@ -23,6 +24,8 @@ const GUEST_EXECUTABLE = 0o555;
 const SUCCESS = 0;
 const FAILURE = 1;
 const DIGEST = `sha256:${"ab12".repeat(16)}`;
+const SHORT_TIMEOUT_MS = 200;
+const HELD_PIPE_LIMIT_MS = 4000;
 const roots: string[] = [];
 
 afterEach(() => {
@@ -218,3 +221,18 @@ test.each(IMAGE_ARCHES.flatMap((arch) => [false, true].map((docker) => ({ arch, 
     expect(dockerPackages.length).toBe(options.docker ? 4 : 0);
   },
 );
+
+test("a tool past its time limit is killed even when a child it started still holds its output open", async () => {
+  const started = Date.now();
+
+  const result = await runTool(
+    ["/bin/sh", "-c", "trap '' TERM; /bin/sleep 5 & /bin/sleep 5"],
+    { stream: false, timeoutMs: SHORT_TIMEOUT_MS },
+    "build",
+    "localhost/hydra/runner-linux:test",
+  );
+
+  expect(Date.now() - started).toBeLessThan(HELD_PIPE_LIMIT_MS);
+  expect(result.exitCode).not.toBe(SUCCESS);
+  expect(result.stderr).toContain(`/bin/sh was stopped by SIGKILL after at most ${SHORT_TIMEOUT_MS / 1000} s`);
+});
