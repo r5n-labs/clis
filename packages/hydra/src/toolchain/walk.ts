@@ -1,10 +1,16 @@
-import { lstatSync, readdirSync, readFileSync, realpathSync, type Stats } from "node:fs";
-import { dirname, join } from "node:path";
+import { lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, type Stats } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
 import { type ToolchainLayout, toolchainLayout } from "./layout";
 
 export type ToolchainFinding = { detail: string; fix: string; path: string };
 
-export type ToolchainReport = { files: number; findings: ToolchainFinding[]; installed: boolean; manifest: string };
+export type ToolchainReport = {
+  files: number;
+  findings: ToolchainFinding[];
+  installed: boolean;
+  manifest: string;
+  unreadable: string[];
+};
 
 export type WalkOptions = { layout?: ToolchainLayout; owners?: readonly number[]; pathDirs?: readonly string[] };
 
@@ -16,13 +22,16 @@ const PERMISSION_BITS = 0o7777;
 const SOFTNET_MODE = 0o4750;
 const MANIFEST_LINE = /^([0-9a-f]{64}) [ *](\/.*)$/;
 const OCTAL = 8;
+const MAX_LINKS = 32;
 const RESTORE_HINT = "Run the install script from hydra toolchain print --script again";
 
 export async function walkToolchain(options: WalkOptions = {}): Promise<ToolchainReport> {
   const layout = options.layout ?? toolchainLayout();
   const walker = pathWalker(options.owners ?? [ROOT_UID]);
   const manifest = readManifest(layout.manifest);
-  if (manifest === undefined) return { files: 0, findings: [], installed: false, manifest: layout.manifest };
+  if (manifest === undefined) {
+    return { files: 0, findings: [], installed: false, manifest: layout.manifest, unreadable: [] };
+  }
 
   walker.check(layout.manifest);
   walker.findings.push(...manifest.problems);
@@ -31,10 +40,10 @@ export async function walkToolchain(options: WalkOptions = {}): Promise<Toolchai
       walker.findings.push({ detail: "is not in the recorded checksums", fix: RESTORE_HINT, path });
     }
   }
-  const files = await checkEntries(manifest.entries, walker);
+  const { files, unreadable } = await checkEntries(manifest.entries, walker);
   softnetFindings(layout.softnet, walker);
   for (const directory of options.pathDirs ?? writablePathDirs(layout)) pathDirectory(directory, walker);
-  return { files, findings: dedupe(walker.findings), installed: true, manifest: layout.manifest };
+  return { files, findings: dedupe(walker.findings), installed: true, manifest: layout.manifest, unreadable };
 }
 
 function writablePathDirs(layout: ToolchainLayout): string[] {
@@ -52,8 +61,12 @@ function requiredFiles(layout: ToolchainLayout): string[] {
   ];
 }
 
-async function checkEntries(entries: ReadonlyMap<string, string>, walker: Walker): Promise<number> {
+async function checkEntries(
+  entries: ReadonlyMap<string, string>,
+  walker: Walker,
+): Promise<{ files: number; unreadable: string[] }> {
   let files = 0;
+  const unreadable: string[] = [];
   for (const [path, expected] of entries) {
     walker.check(path);
     const stats = lstatOrUndefined(path);
@@ -61,7 +74,12 @@ async function checkEntries(entries: ReadonlyMap<string, string>, walker: Walker
       walker.findings.push({ detail: "is missing or no longer a regular file", fix: RESTORE_HINT, path });
       continue;
     }
-    const actual = await sha256(path);
+    const actual = await sha256(path).catch((error: NodeJS.ErrnoException) => error);
+    if (actual instanceof Error) {
+      if (actual.code === "EACCES") unreadable.push(path);
+      else walker.findings.push({ detail: `cannot be read (${actual.message})`, fix: RESTORE_HINT, path });
+      continue;
+    }
     if (actual === expected) {
       files += 1;
       continue;
@@ -72,7 +90,7 @@ async function checkEntries(entries: ReadonlyMap<string, string>, walker: Walker
       path,
     });
   }
-  return files;
+  return { files, unreadable };
 }
 
 function softnetFindings(path: string, walker: Walker): void {
@@ -113,19 +131,48 @@ function pathWalker(owners: readonly number[]): Walker {
   };
 
   const check = (path: string): void => {
-    const real = resolved(path);
-    if (real === undefined) {
-      if (lstatOrUndefined(path)?.isSymbolicLink()) {
-        findings.push({ detail: "is a link to a missing file", fix: "Remove the link", path });
-      }
-      return;
-    }
-    const via = real === path ? undefined : path;
-    if (via) component(path, undefined);
-    for (const step of chain(real)) component(step, via);
+    const steps: string[] = [];
+    const { end, links } = followPath(path, steps);
+    const plain = new Set(chain(path));
+    const via = steps.some((step) => !plain.has(step)) ? path : undefined;
+    for (const step of steps) component(step, plain.has(step) ? undefined : via);
+    if (end === "loop") findings.push({ detail: "leads through too many links", fix: "Remove the link", path });
+    if (end === "missing" && links > 0)
+      findings.push({ detail: "leads through a link to a missing file", fix: "Remove the link", path });
   };
 
   return { check, findings, owners };
+}
+
+type Followed = { end: "found" | "loop" | "missing"; links: number };
+
+function followPath(path: string, steps: string[]): Followed {
+  const pending = path.split("/").filter(Boolean);
+  let current = "/";
+  let links = 0;
+  steps.push(current);
+  while (pending.length > 0) {
+    const name = pending.shift() as string;
+    if (name === "." || name === "..") {
+      current = name === ".." ? dirname(current) : current;
+      continue;
+    }
+    const next = join(current, name);
+    const stats = lstatOrUndefined(next);
+    if (!stats) return { end: "missing", links };
+    steps.push(next);
+    if (!stats.isSymbolicLink()) {
+      current = next;
+      continue;
+    }
+    links += 1;
+    if (links > MAX_LINKS) return { end: "loop", links };
+    const target = linkTarget(next);
+    if (target === undefined) return { end: "missing", links };
+    current = isAbsolute(target) ? "/" : current;
+    pending.unshift(...target.split("/").filter(Boolean));
+  }
+  return { end: "found", links };
 }
 
 function ownerProblem(stats: Stats, owners: readonly number[]): string | undefined {
@@ -146,6 +193,14 @@ function chain(path: string): string[] {
 function resolved(path: string): string | undefined {
   try {
     return realpathSync(path);
+  } catch {
+    return undefined;
+  }
+}
+
+function linkTarget(path: string): string | undefined {
+  try {
+    return readlinkSync(path);
   } catch {
     return undefined;
   }

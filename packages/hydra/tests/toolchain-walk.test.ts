@@ -9,6 +9,7 @@ const SOFTNET_MODE = 0o4750;
 const OPEN_DIRECTORY = 0o775;
 const OTHER_WRITABLE_FILE = 0o646;
 const PLAIN_MODE = 0o755;
+const UNREADABLE = 0o000;
 const roots: string[] = [];
 
 afterEach(() => removeRoots(roots));
@@ -58,7 +59,13 @@ test("an intact toolchain passes: every recorded file matches and every path is 
 
   const report = await walk(fixture);
 
-  expect(report).toEqual({ files: 6, findings: [], installed: true, manifest: fixture.layout.manifest });
+  expect(report).toEqual({
+    files: 6,
+    findings: [],
+    installed: true,
+    manifest: fixture.layout.manifest,
+    unreadable: [],
+  });
 });
 
 test("a host without the toolchain reports it as not installed", async () => {
@@ -89,6 +96,20 @@ test("a file others can write fails", async () => {
 
   expect(findings.map((finding) => finding.path)).toEqual([fixture.layout.cli]);
 });
+
+test.skipIf(process.getuid?.() === ROOT_UID)(
+  "a recorded file this account cannot read is skipped, not fatal, as softnet is for accounts outside its group",
+  async () => {
+    const fixture = installed();
+    chmodSync(fixture.layout.bun, UNREADABLE);
+
+    const report = await walk(fixture);
+
+    expect(report.files).toBe(5);
+    expect(report.unreadable).toEqual([fixture.layout.bun]);
+    expect(report.findings).toEqual([]);
+  },
+);
 
 test("a file changed after the install fails on its checksum", async () => {
   const fixture = installed();
@@ -158,9 +179,46 @@ test("a link in a directory on the service PATH that leads somewhere others can 
       path: elsewhere,
     },
     {
-      detail: "is a link to a missing file",
+      detail: "leads through a link to a missing file",
       fix: "Remove the link",
       path: join(fixture.layout.containerRoot, "bin/gone"),
     },
+  ]);
+});
+
+test("a chain of links fails when a link along the way sits where others can write, even if the target is sound", async () => {
+  const fixture = installed();
+  const target = join(fixture.layout.prefix, "lib/sound");
+  file(target, "sound");
+  const hop = join(fixture.root, "hop");
+  mkdirSync(hop);
+  chmodSync(hop, OPEN_DIRECTORY);
+  symlinkSync(target, join(hop, "middle"));
+  const link = join(fixture.layout.containerRoot, "bin/chained");
+  symlinkSync(join(hop, "middle"), link);
+
+  const { findings } = await walk(fixture);
+
+  expect(findings).toEqual([
+    {
+      detail: `is writable by its group or by other users (reached from ${link})`,
+      fix: `Make ${hop} owned by root and writable only by root, or move it out of the path Hydra runs from`,
+      path: hop,
+    },
+  ]);
+});
+
+test("a link loop on the service PATH fails instead of hanging the walk", async () => {
+  const fixture = installed();
+  const first = join(fixture.layout.containerRoot, "bin/first");
+  const second = join(fixture.layout.containerRoot, "bin/second");
+  symlinkSync(second, first);
+  symlinkSync(first, second);
+
+  const { findings } = await walk(fixture);
+
+  expect(findings).toEqual([
+    { detail: "leads through too many links", fix: "Remove the link", path: first },
+    { detail: "leads through too many links", fix: "Remove the link", path: second },
   ]);
 });

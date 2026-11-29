@@ -17,7 +17,11 @@ export function toolchainLines(report: ToolchainReport, findings: readonly Toolc
       color.dim("  Install it with the script from hydra toolchain print --script"),
     ];
   }
-  const summary = `${report.files} recorded files match their checksums`;
+  const unreadable =
+    report.unreadable.length === 0
+      ? ""
+      : `; ${report.unreadable.length} this account cannot read, so only their owners and modes were checked`;
+  const summary = `${report.files} recorded files match their checksums${unreadable}`;
   if (findings.length === 0) {
     return [
       `${color.bold("Toolchain")} ${color.green("✓")} ${summary}; every path Hydra runs from is writable only by root`,
