@@ -89,9 +89,33 @@ When `config.json` names [alert sinks](#alert-sinks), or has pools, `doctor` lis
 
 `hydra pool remove <pool>` deletes the pool's recorded scale set, its record and the pool's settings. It refuses while the [slot ledger](#the-slot-ledger) holds a slot of the pool that has not ended, including one whose guest is still being destroyed. Before it deletes, it reads the scale set by its recorded id and refuses when that id now names another scale set or another runner group. A scale set that is already gone is reported and its record removed.
 
+### guard
+
+`hydra guard record` and `hydra guard check` watch the GitHub settings that decide which jobs reach the [pools](#pools), so that a change made on GitHub cannot quietly send other jobs to them. Both read GitHub with GET requests only and change nothing there.
+
+`hydra guard record` reads, for each pool:
+
+- an organisation pool's runner group, found by name: its id, which repositories it admits (`all`, `private` or `selected`, and for `selected` the repositories by id), whether it allows public repositories, and whether it is restricted to selected workflows and which;
+- a repository pool's repository: whether it is private, internal or public;
+- the fork pull request policy: for an organisation, its settings for fork pull requests of private repositories (whether their workflows run, need approval, get write tokens, get secrets and variables) and which outside contributors need approval in public repositories; for a repository, the setting that applies to its visibility;
+- the runners in the runner group, or registered to the repository, that Hydra did not mint, which it accepts as they are, for example a 0.x fleet that [`hydra legacy`](#legacy) has not retired yet.
+
+It writes them to `ledger/guard.json` in the [home](#hydra-home), a `0600` file in a `0700` directory, replacing the earlier record, and prints what it recorded, the runners it accepted and what changed since the last record. It refuses, and writes nothing, when a pool's runner group does not exist, or when a secret-bearing pool's runner group allows public repositories or its repository is public.
+
+`hydra guard check` reads the same settings and compares them with the record. It prints each pool with `✓`, or with `✗` and every finding:
+
+- a setting that differs from the record, including a repository that may now use the runner group or no longer may, and a workflow added to or removed from its list;
+- a runner in the runner group, or registered to the repository, that is neither in the [slot ledger](#the-slot-ledger) nor accepted by the record, even when its name looks like one Hydra gives;
+- a secret-bearing pool whose runner group allows public repositories or whose repository is public;
+- a pool the record does not hold, or holds with another URL or runner group.
+
+It exits with code 1 when any pool has a finding or the home has no record. Put the setting back, or run `hydra guard record` to accept the change. A runner Hydra mints is named after its slot, and the ledger records the slot before the runner is minted, so a fleet's own runners are never findings; another fleet's runners are, so give each fleet runner groups of its own. Findings name runners and repositories by id; GitHub's names for them appear only in the command's output.
+
+Reading runner groups, their repositories and runners needs the access [GitHub credentials](#github-credentials) list for organisation runners. Reading the fork pull request policy needs the `admin:org` scope for `gh`, or a GitHub App that may read the organisation's Actions settings; for a repository pool, admin access to the repository.
+
 ### serve
 
-`hydra serve` runs this home's [pools](#pools) until it receives `SIGTERM` or `SIGINT`: it starts a fresh guest for each job their [demand sources](#demand-sources) bring and destroys it after the job, so no guest waits idle. Run one per fleet, as the fleet's account, beside the [host daemon](#host-daemon). It refuses to start without a fleet and pools, without an [alert sink](#alert-sinks), or when the [slot ledger](#the-slot-ledger) cannot be read.
+`hydra serve` runs this home's [pools](#pools) until it receives `SIGTERM` or `SIGINT`: it starts a fresh guest for each job their [demand sources](#demand-sources) bring and destroys it after the job, so no guest waits idle. Run one per fleet, as the fleet's account, beside the [host daemon](#host-daemon). It refuses to start without a fleet and pools, without an [alert sink](#alert-sinks), without a [guard record](#guard) or with one it cannot read, or when the [slot ledger](#the-slot-ledger) cannot be read.
 
 For each pool it resolves the driver, as `auto` or as named, and finds what the pool needs: the `apple-container` driver needs `fleet.networks`, and a Linux pool the newest image that [`hydra image build linux`](#image) recorded for this host's architecture, with Docker when the pool asks for it. A `scaleset` pool needs the scale set `hydra pool add` recorded; a `poll` pool must be a repository pool. A pool that lacks any of these is listed with the reason, takes no new jobs and raises `pool-unavailable`; the others are served. At start it creates the fleet's missing guest networks.
 
@@ -100,6 +124,7 @@ For each pool it resolves the driver, as `auto` or as named, and finds what the 
 - When a pool wants fewer slots than it has, it first withdraws slots that wait for a lease, newest first, and then retires online runners that have no job: it removes the runner's registration first and destroys the guest only once GitHub has let it go, so a runner that has just taken a job keeps it. A slot withdrawn after its lease was granted returns the lease. While a pool's demand source is still connecting, waits out another session or retries after an error, the pool neither starts nor retires slots, because it does not know the demand.
 - A start or a mint that fails, a guest that disappears, a runner not online within 2 minutes and a job past the pool's `maxJobMinutes` send the slot to be destroyed. A guest that cannot be destroyed or verified gone keeps its lease, raises `slot-undestroyed` and is tried again every 15 minutes. Three quarantined slots of a pool in a row mark it degraded (`pool-degraded`): it takes no new jobs until `serve` restarts. Slots carried over from before the start do not count, so guests lost to a host restart do not degrade their pool. A runner that exits asking for a newer version raises `runner-update-required`.
 - Every minute it reads each driver's health; a driver with an error takes no new guests until it recovers (`driver-unavailable`), and running guests keep their jobs.
+- Before its pools take a job, and every 5 minutes after, it runs [`hydra guard check`](#guard)'s comparison, reading the record again each time. A pool with a finding is drained: it takes no new jobs, a `scaleset` pool advertises no capacity, slots still waiting for a lease are withdrawn and online runners without a job are retired, while busy slots finish their jobs. Each new finding raises `guard-drift`, or `foreign-runner` for a runner Hydra did not mint, once; the pool takes jobs again, without an alert, once a check finds it as recorded, after the setting is put back or `hydra guard record` has accepted it. A guard record that cannot be read drains every pool. A check that cannot read GitHub changes nothing, and three in a row raise `guard-failed`.
 - The host daemon decides what starts. While it does not answer, slots wait for their lease, scale-set pools advertise no capacity and running guests continue. Each time the fleet connects it reports the slots it holds leases for, so a restarted daemon counts them again, and returns leases whose slots have ended.
 
 Every 5 minutes, starting at launch, `serve` reconciles the fleet with GitHub and the host, and acts only on positive evidence:
@@ -245,6 +270,7 @@ Hydra keeps everything in one directory, the home, whichever directory it runs f
 | `images/` | one record per runner image `hydra image build` built, named after its digest |
 | `ledger/slots.jsonl` | the [slot ledger](#the-slot-ledger): every change in each pool slot's life, one JSON line per change |
 | `ledger/scalesets.json` | the id, name, runner group and labels of each pool's scale set, written by [`hydra pool`](#pool) (`0600`) |
+| `ledger/guard.json` | each pool's runner group or repository settings, fork pull request policy and accepted runners, written by [`hydra guard record`](#guard) (`0600`) |
 | `alerts/` | `queue.json`, the alerts waiting for a sink and the state of the rate limits (directory `0700`, file `0600`) |
 
 The home is the first of:
@@ -378,7 +404,7 @@ Hydra also refuses, naming the pool and the setting:
 
 ## Alert sinks
 
-Alerts tell the operator when a pool needs a person: a quarantined slot, a degraded or unavailable pool, a guest Hydra could not destroy, free disk space leaving its normal state, a runner registration or guest Hydra did not create, a changed runner group or organisation policy, a failed driver check or reconcile, a sink that stopped, or an alert that has waited over an hour for a sink. No command runs pools yet, so for now only `hydra alerts test` sends alerts. Pools need at least one sink; [`hydra doctor`](#doctor) fails without one. The `alerts` section of `config.json` names the sinks, and [`hydra alerts set`](#alerts) writes it:
+Alerts tell the operator when a pool needs a person: a quarantined slot, a degraded or unavailable pool, a guest Hydra could not destroy, free disk space leaving its normal state, a runner registration or guest Hydra did not create, a changed runner group or organisation policy, a failed driver check, reconcile or guard check, a sink that stopped, or an alert that has waited over an hour for a sink. No command runs pools yet, so for now only `hydra alerts test` sends alerts. Pools need at least one sink; [`hydra doctor`](#doctor) fails without one. The `alerts` section of `config.json` names the sinks, and [`hydra alerts set`](#alerts) writes it:
 
 ```json
 "alerts": {
@@ -431,7 +457,7 @@ Hydra keeps alerts in `alerts/` of the [Hydra home](#hydra-home) until a sink ta
 
 ## GitHub credentials
 
-Hydra calls the GitHub REST API to read the latest runner release, to mint the short-lived registration and removal tokens that `config.sh` needs, to list and delete runner registrations for `status --github`, `reconcile` and `legacy`, and to list, create and fill the runner group `legacy drain` uses. The optional `credentials` section of `config.json` chooses how it authenticates:
+Hydra calls the GitHub REST API to read the latest runner release, to mint the short-lived registration and removal tokens that `config.sh` needs, to list and delete runner registrations for `status --github`, `reconcile` and `legacy`, to list, create and fill the runner group `legacy drain` uses, and to read the runner groups, repositories and fork pull request policy [`hydra guard`](#guard) watches. The optional `credentials` section of `config.json` chooses how it authenticates:
 
 | Mode | Token | Access needed for repository runners | Access needed for organisation runners |
 | --- | --- | --- | --- |

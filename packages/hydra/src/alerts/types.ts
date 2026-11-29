@@ -10,6 +10,7 @@ export const ALERT_REASONS = {
   "foreign-runner": "a runner registration Hydra did not mint",
   "foreign-scale-set": "a scale set Hydra did not create",
   "guard-drift": "runner group or organisation policy changed",
+  "guard-failed": "the guard could not read GitHub three times in a row",
   "host-daemon-unreachable": "the host daemon did not answer",
   "host-listener": "a host listener outside the known list",
   "native-verify-failed": "a native slot failed its verification",
