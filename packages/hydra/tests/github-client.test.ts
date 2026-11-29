@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { array, number, object, string } from "banditypes";
-import { API_URL_ENV, createGitHubClient, DEFAULT_API_URL, GitHubApiError, resolveApiUrl } from "../src/github";
+import {
+  API_URL_ENV,
+  createEtagCache,
+  createGitHubClient,
+  DEFAULT_API_URL,
+  GitHubApiError,
+  resolveApiUrl,
+} from "../src/github";
 import { droppingServer, type FakeGitHub, type FakeRoute, fakeGitHub } from "./helpers/fake-github";
 
 const TOKEN = "test-token-value";
@@ -12,6 +19,7 @@ const TOO_MANY = 429;
 const HOUR_SECONDS = 3_600;
 const MS_PER_SECOND = 1_000;
 const RETRY_ATTEMPTS = 3;
+const NOT_MODIFIED = 304;
 const idSchema = object({ id: number() });
 const fakes: FakeGitHub[] = [];
 
@@ -135,6 +143,65 @@ describe("GitHub API client", () => {
 
     const error = await failure(api.paginate({ item: idSchema, key: "runners", operation: "List", path: "/escape" }));
     expect(error.message).toContain("refused a next page outside the API root");
+  });
+
+  test("repeats a listing with the entity tag of each page and reuses a page GitHub has not modified", async () => {
+    const tags: (string | null)[] = [];
+    let changed = false;
+    const { api } = client((request, url) => {
+      const page = Number(url.searchParams.get("page") ?? "1");
+      const etag = `W/"page-${page}-${changed && page === 2 ? "b" : "a"}"`;
+      tags.push(request.headers.get("if-none-match"));
+      if (request.headers.get("if-none-match") === etag) return new Response(null, { status: NOT_MODIFIED });
+      const next = `${new URL(request.url).origin}/list?page=2`;
+      return Response.json(
+        { runners: [{ id: changed && page === 2 ? 3 : page }] },
+        { headers: { etag, ...(page === 1 ? { link: `<${next}>; rel="next"` } : {}) } },
+      );
+    });
+    const cache = createEtagCache<{ id: number }>();
+    const list = () =>
+      api.paginate({ cache, item: idSchema, key: "runners", operation: "List runners", path: "/list" });
+
+    expect(await list()).toEqual([{ id: 1 }, { id: 2 }]);
+    expect(await list()).toEqual([{ id: 1 }, { id: 2 }]);
+    changed = true;
+    expect(await list()).toEqual([{ id: 1 }, { id: 3 }]);
+
+    expect(tags).toEqual([null, null, 'W/"page-1-a"', 'W/"page-2-a"', 'W/"page-1-a"', 'W/"page-2-a"']);
+  });
+
+  test("sends no entity tag without a cache, keeps none that is malformed and reports a stray 304", async () => {
+    const tags: (string | null)[] = [];
+    let etag = '"two words"';
+    const { api } = client((request) => {
+      tags.push(request.headers.get("if-none-match"));
+      if (request.headers.get("if-none-match") !== null) return new Response(null, { status: NOT_MODIFIED });
+      return Response.json([{ id: 1 }], { headers: { etag } });
+    });
+    const cache = createEtagCache<{ id: number }>();
+
+    await api.paginate({ cache, item: idSchema, operation: "List", path: "/list" });
+    await api.paginate({ cache, item: idSchema, operation: "List", path: "/list" });
+    etag = '"good"';
+    await api.paginate({ item: idSchema, operation: "List", path: "/list" });
+    expect(tags).toEqual([null, null, null]);
+
+    const stray = client(() => new Response(null, { status: NOT_MODIFIED }));
+    const error = await failure(stray.api.request({ operation: "Read", path: "/thing", schema: idSchema }));
+    expect(error.status).toBe(NOT_MODIFIED);
+  });
+
+  test("forgets the least recently used pages beyond its limit", () => {
+    const cache = createEtagCache<number>(2);
+    cache.set("a", { etag: '"a"', items: [1] });
+    cache.set("b", { etag: '"b"', items: [2] });
+    expect(cache.get("a")?.items).toEqual([1]);
+    cache.set("c", { etag: '"c"', items: [3] });
+
+    expect(cache.get("b")).toBeUndefined();
+    expect(cache.get("a")?.etag).toBe('"a"');
+    expect(cache.get("c")?.etag).toBe('"c"');
   });
 
   test("describes a response of the wrong shape without echoing its body", async () => {

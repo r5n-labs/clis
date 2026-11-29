@@ -7,6 +7,7 @@ import { deleteRunner } from "../github/runners";
 import { type GitHubTarget, parseGitHubUrl } from "../providers/github-url";
 import {
   advertisedCapacity,
+  busySlots,
   type DemandClock,
   DemandError,
   type DemandHooks,
@@ -95,8 +96,7 @@ export function createPollDemand(options: PollDemandOptions): DemandSource {
 
   return {
     desired(): number {
-      const busy = options.slots().filter((slot) => slot.pool === pool && slot.phase === "busy").length;
-      return Math.min(advertisedCapacity(options.capacity()), busy + queued);
+      return Math.min(advertisedCapacity(options.capacity()), busySlots(options.slots(), pool) + queued);
     },
 
     kind: "poll",

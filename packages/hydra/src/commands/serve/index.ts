@@ -114,6 +114,8 @@ export class ServeCommand extends BaseCommand {
       onDemand: async () => supervisor?.tick(),
       records,
       scaleSetClient,
+      serving: (pool) =>
+        (supervisor?.status().pools.find((entry) => entry.pool === pool)?.health ?? "serving") === "serving",
     });
     const offers = hostOffersOrExit(() =>
       createHostOffers({

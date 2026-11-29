@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createGitHubClient, createQueuedJobReader, jobMatches } from "../src/github";
-import { createPollDemand, type DemandSource, missingSlots, type SlotRecord } from "../src/supervisor";
+import { createGitHubClient, jobMatches } from "../src/github";
+import {
+  createPollDemand,
+  createQueuedJobBoard,
+  type DemandSource,
+  missingSlots,
+  type SlotRecord,
+} from "../src/supervisor";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 
 const LABELS = ["self-hosted", "macOS", "ARM64", "acme-release"];
@@ -97,11 +103,19 @@ function poll(fake: FakeGitHub, slots: () => readonly SlotRecord[], runnerGroup 
     intervalMs: 10,
     labels: LABELS,
     pool: POOL,
-    reader: createQueuedJobReader({
+    reader: createQueuedJobBoard({
       client: github,
-      labels: LABELS,
-      repositories: async () => [{ owner: "acme", repo: "app" }],
-    }),
+      freshMs: 0,
+      pools: [
+        {
+          labels: LABELS,
+          pool: POOL,
+          priority: 50,
+          repositories: async () => [{ owner: "acme", repo: "app" }],
+          room: () => 2,
+        },
+      ],
+    }).reader(POOL),
     runnerGroup,
     slots,
     url: "https://github.com/acme",

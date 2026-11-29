@@ -41,6 +41,7 @@ export type DemandProblem =
   | "runner-exists"
   | "runner-group-changed"
   | "runner-group-missing"
+  | "runner-group-visibility"
   | "scale-set-missing";
 
 export const LIVE_PHASES: readonly SlotPhase[] = [
@@ -71,6 +72,10 @@ export class DemandError extends Error {
 
 export function liveSlots(slots: readonly SlotRecord[], pool: string): SlotRecord[] {
   return slots.filter((slot) => slot.pool === pool && LIVE_PHASES.includes(slot.phase));
+}
+
+export function busySlots(slots: readonly SlotRecord[], pool: string): number {
+  return slots.filter((slot) => slot.pool === pool && slot.phase === "busy").length;
 }
 
 export function missingSlots(source: Pick<DemandSource, "desired" | "pool">, slots: readonly SlotRecord[]): number {
