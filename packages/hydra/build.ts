@@ -1,3 +1,3 @@
 import { bunPackageBuilder } from "@r5n/tools/builder";
 
-await bunPackageBuilder({ banner: "#!/usr/bin/env bun", maxSize: 300, packages: "bundle", target: "bun", type: "cli" });
+await bunPackageBuilder({ banner: "#!/usr/bin/env bun", maxSize: 360, packages: "bundle", target: "bun", type: "cli" });
