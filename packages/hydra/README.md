@@ -37,6 +37,7 @@ hydra status
 | Check the home, credentials, DNS and each runner's job hooks | `hydra doctor` |
 | Show slot drivers and check this host for them | `hydra driver list` / `hydra driver check [driver]` |
 | Print v2 pools for this home's profiles | `hydra migrate --dry-run` |
+| Add, change or remove a pool and its scale set | `hydra pool add <pool>` / `hydra pool set <pool>` / `hydra pool remove <pool>` |
 | Build the pinned Linux runner image for container drivers | `hydra image build linux [--docker]` |
 | Send alerts to Discord or a fixed command, and test them | `hydra alerts set discord \| command` / `hydra alerts test [--burst <n>]` |
 | Run the host daemon that admits guests, or ask it for leases | `hydra host serve` / `hydra host status` |

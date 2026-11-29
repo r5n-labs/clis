@@ -69,6 +69,26 @@ When `config.json` names [alert sinks](#alert-sinks), or has pools, `doctor` lis
 - `hydra driver list` prints the host as Hydra sees it (`uname -s` and `uname -m`, the version from `sw_vers -productVersion` on macOS or `uname -r` on Linux, and on Linux whether `/dev/kvm` is readable and writable and whether cgroup v2 is mounted), then each driver with what it guarantees, whether this host meets its operating system, architecture and version needs, and whether this version of Hydra includes it. The last line names the driver `auto` picks on this host for Linux and for macOS guests.
 - `hydra driver check [driver]` checks one driver, or every driver for this host's operating system, and prints each finding as an `error` or a `warning` with a code and a fix. The host's platform is checked first; a driver's own checks run only on a host that meets its platform needs, and count as an error when they do not finish within a minute. The command exits with code 1 when any checked driver has an error, including a driver that this version of Hydra does not include.
 
+### pool
+
+`hydra pool add`, `set` and `remove` change the [pools](#pools) in `config.json`. They are the only commands that create or delete a pool's runner scale set; [demand sources](#demand-sources) only read it.
+
+`hydra pool add <pool>` checks the settings as `config.json` would, then writes the pool. A `scaleset` pool first gets its scale set: Hydra looks up the pool's runner group (`Default` for a repository pool), then finds or creates the scale set named `<fleet>-<pool>-<host>` in it with the pool's labels and runner updates turned off, and records its id in `ledger/scalesets.json` in the [home](#hydra-home), a `0600` file in a `0700` directory. A scale set of that name with the same labels is adopted; one with other labels is refused, because Hydra never changes a scale set's labels, and nothing is written. A `poll` pool calls no GitHub API.
+
+- `--url <url>`, `--runner-group <name>`, `--labels <a,b,…>`, `--guest-os <linux|macos>`, `--driver <driver|auto>` (default `auto`), `--demand <scaleset|poll>`, `--ceiling <n|none>` the pool's settings, as under [pools](#pools)
+- `--cpus <n>`, `--memory-mib <n>`, `--disk-gib <n>` the resources of each guest
+- `--docker <none|limited|full>`, `--foreign-arch`, `--gui-session`, `--secret-bearing`, `--allow-weaker-isolation`, `--max-job-minutes <n>`, `--priority <n>` the optional settings
+- `--fleet <id>` set the fleet id when `config.json` has none
+- `--host <id>` this host's id in the scale set's name, lowercase letters and digits, at most 16 characters (default: the first part of the host name, reduced to those)
+
+`hydra pool set <pool>` changes the pool's demand source or ceiling and checks the result. Switching to `scaleset` finds or creates the scale set as `add` does, unless one is already recorded. Switching to `poll`, the operator's fallback when the scale set service fails, keeps the scale set registered.
+
+- `--demand <scaleset|poll>` the new demand source
+- `--ceiling <n|none>` the new ceiling
+- `--host <id>` this host's id, for a scale set created now
+
+`hydra pool remove <pool>` deletes the pool's recorded scale set, its record and the pool's settings. It refuses while the [slot ledger](#the-slot-ledger) holds a slot of the pool that has not ended. A scale set that is already gone is reported and its record removed.
+
 ### alerts
 
 `hydra alerts set` chooses where Hydra sends [alerts](#alert-sinks), and `hydra alerts test` checks that they arrive.
@@ -188,6 +208,7 @@ Hydra keeps everything in one directory, the home, whichever directory it runs f
 | `runners/<id>/` | one directory per runner, where `hydra init` points new profiles |
 | `images/` | one record per runner image `hydra image build` built, named after its digest |
 | `ledger/slots.jsonl` | the [slot ledger](#the-slot-ledger): every change in each pool slot's life, one JSON line per change |
+| `ledger/scalesets.json` | the id, name, runner group and labels of each pool's scale set, written by [`hydra pool`](#pool) (`0600`) |
 | `alerts/` | `queue.json`, the alerts waiting for a sink and the state of the rate limits (directory `0700`, file `0600`) |
 
 The home is the first of:
@@ -258,7 +279,7 @@ The `url` is either a repository URL (`https://github.com/owner/repo`) or an org
 
 ### Pools
 
-A pool runs every job it takes in a fresh guest that a [slot driver](#slot-drivers) creates for that job and destroys afterwards, so no guest waits idle. Pools live in `config.json` beside a `fleet`, whose `id` names the fleet's guests and scale sets. Hydra checks both sections whenever it reads `config.json`; no command starts guests for pools yet, and the 0.x commands ignore them. [`hydra migrate --dry-run`](#migrate) prints pools for the profiles in a home.
+A pool runs every job it takes in a fresh guest that a [slot driver](#slot-drivers) creates for that job and destroys afterwards, so no guest waits idle. Pools live in `config.json` beside a `fleet`, whose `id` names the fleet's guests and scale sets. Hydra checks both sections whenever it reads `config.json`; no command starts guests for pools yet, and the 0.x commands ignore them. [`hydra pool add`](#pool) writes a pool, and [`hydra migrate --dry-run`](#migrate) prints pools for the profiles in a home.
 
 ```json
 "fleet": { "id": "acme" },
@@ -528,6 +549,21 @@ The ledger, `ledger/slots.jsonl` in the [home](#hydra-home), records every chang
 - The ledger refuses any value shaped like a secret: GitHub tokens, JSON web tokens and other base64-encoded JSON such as a just-in-time runner configuration, private keys, authorization headers, URLs with credentials, webhook URLs and long runs of letters and digits. The refusal names the field, never the value, and leaves out a slot or field name that is itself shaped like a secret.
 - The directory is created `0700` and the file `0600`. Hydra refuses either when another user owns it or can write it, or when it is a symbolic link, and refuses to append when another process has changed or replaced the file since Hydra read it.
 - Hydra destroys a guest only when the ledger records its slot as `destroying`, or as `quarantined` and not yet verified gone.
+
+## Demand sources
+
+Each pool's `demand` decides how it learns that jobs wait for it. No command runs demand sources yet; [`hydra pool`](#pool) manages the scale sets they read. A demand source says how many slots the pool wants. The pool requests only those beyond its slots that the [slot ledger](#the-slot-ledger) holds between `requested` and `busy`, so handling the same news twice never requests a slot twice. For each slot the source mints one just-in-time runner, named after the slot, which runs one job and is gone.
+
+`scaleset` pools read their [scale set](#pool), never create or delete it, and refuse to start when it is gone or carries labels other than the pool's. They open one message session and long-poll it, advertising how many jobs the pool can take at once, never more than its ceiling. Jobs beyond the capacity stay queued at GitHub and are not assigned to the scale set, so a capacity of 0 holds every job back. From each message they acquire the jobs offered to the scale set and take the assigned job count from its statistics, never from the jobs listed in it; the slots wanted are that count, capped by the capacity. A message is acknowledged only after it has been handled, so one handled when Hydra stopped is handled again.
+
+- While another session holds the scale set, for example one left by a process that crashed, the source tries again every 30 seconds, alerts once after 5 minutes and then tries every 60 seconds.
+- A failed poll closes the session and opens a new one after 30 seconds.
+- A message of a type Hydra does not know stops the source unacknowledged, marks it degraded and alerts.
+- Stopping closes the session; the scale set stays.
+
+`poll` pools count, every 20 seconds, the queued jobs of the workflow runs that are queued or in progress in the repositories they are given, keeping a job only when the pool's labels include every label it asks for. The slots wanted are the pool's busy slots plus those jobs, capped by its ceiling, so queued jobs stay visible while every slot is busy. They mint runners through the REST API in the pool's runner group (`Default` for a repository pool) with its labels.
+
+A mint that finds a runner of the slot's name, left by a crash between minting and recording it, removes that runner and mints again, but only when it belongs to the same scale set, or for `poll` carries the pool's labels, and is not running a job; otherwise the mint fails. The runner configuration travels only to the guest's standard input; it never appears in the ledger, a log or an error.
 
 ## Linux runner image
 
