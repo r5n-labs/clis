@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { enums, fail, object, optional, string } from "banditypes";
+import { TartError } from "../drivers/tart/tool";
 import type { GuestOs } from "../drivers/types";
 
 export const GOLDEN_VARIANTS = ["general", "secret"] as const;
@@ -37,6 +38,8 @@ export type GoldenRecord = {
 
 export type GoldenFailure = "approval" | "integrity" | "missing" | "state";
 
+export type GoldenCheck = (image: string, secretBearing: boolean) => Promise<void>;
+
 export class GoldenError extends Error {
   readonly _tag = "GoldenError";
 
@@ -52,6 +55,7 @@ export class GoldenError extends Error {
 
 export const GOLDENS_DIR = "goldens";
 export const GOLDEN_FILES = { config: "config.json", disk: "disk.img" } as const;
+export const GOLDEN_CHECK_MS: Record<GoldenVariant, number> = { general: 24 * 60 * 60_000, secret: 60 * 60_000 };
 
 const NAME_PATTERN = /^golden-(macos|linux)-(general|secret)-[0-9a-f]{12}$/;
 const NAME_ID_BYTES = 6;
@@ -132,6 +136,40 @@ export async function goldenIntact(store: string, record: GoldenRecord): Promise
   } catch {
     return false;
   }
+}
+
+export function goldenChecker(home: string, store: string, now: () => number = Date.now): GoldenCheck {
+  const checkedAt = new Map<string, number>();
+  const pending = new Map<string, Promise<boolean>>();
+  const refused = new Set<string>();
+  const verify = (image: string, secretBearing: boolean): Promise<boolean> => {
+    const running = pending.get(image);
+    if (running) return running;
+    const check = (async () => {
+      const record = readGoldens(home).find((golden) => golden.name === image);
+      const usable = record !== undefined && (!secretBearing || record.status === "promoted");
+      return usable && (await goldenIntact(store, record));
+    })().finally(() => pending.delete(image));
+    pending.set(image, check);
+    return check;
+  };
+  return async (image, secretBearing) => {
+    const last = checkedAt.get(image);
+    const fresh = last !== undefined && now() - last < GOLDEN_CHECK_MS[variantFor(secretBearing)];
+    if (!refused.has(image) && fresh) return;
+    if (refused.has(image) || !(await verify(image, secretBearing))) {
+      refused.add(image);
+      throw new TartError(
+        "refused-config",
+        "clone",
+        image,
+        secretBearing
+          ? "the golden is no longer promoted or its disk no longer matches the hashes recorded at build"
+          : "the golden is not recorded or its disk no longer matches the hashes recorded at build",
+      );
+    }
+    checkedAt.set(image, now());
+  };
 }
 
 export type Promotion = { approve?: string; home: string; name: string; now?: Date; store: string };

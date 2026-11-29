@@ -5,13 +5,12 @@ import { appleContainerDriver, type NetworkPool } from "../../drivers/apple-cont
 import type { HostFacts } from "../../drivers/host";
 import { resolveDriver } from "../../drivers/select";
 import { defaultTartStore, tartDriver } from "../../drivers/tart/driver";
-import { TartError } from "../../drivers/tart/tool";
 import type { DriverId, SlotDriver, SlotSpec } from "../../drivers/types";
 import type { GitHubClient } from "../../github/client";
 import { createQueuedJobReader } from "../../github/queued-jobs";
 import { createScaleSetClient, type ScaleSetClient } from "../../github/scaleset";
 import { MAX_CAPACITY } from "../../github/scaleset/session";
-import { type GoldenRecord, goldenIntact, promotedGolden, readGoldens, variantFor } from "../../images/goldens";
+import { type GoldenRecord, goldenChecker, promotedGolden, variantFor } from "../../images/goldens";
 import type { ImageArch } from "../../images/pins";
 import { latestImage } from "../../images/records";
 import type { ScaleSetRecords } from "../../pools/scale-sets";
@@ -42,7 +41,6 @@ export type DemandWiring = DemandHooks & {
 
 const HOST_ARCH: Partial<Record<string, ImageArch>> = { arm64: "arm64", x86_64: "amd64" };
 const TART_STATE_DIR = "tart";
-const SECRET_GOLDEN_CHECK_MS = 60 * 60_000;
 
 export function planPools(
   fleet: FleetConfig,
@@ -159,7 +157,8 @@ export function slotSpec(
 
 function buildDriver(id: DriverId, fleet: FleetConfig, plan: PoolPlan, home: string): SlotDriver | string {
   if (id === "tart") {
-    return tartDriver({ checkImage: goldenCheck(home), fleet: { id: fleet.id, stateDir: join(home, TART_STATE_DIR) } });
+    const checkImage = goldenChecker(home, defaultTartStore());
+    return tartDriver({ checkImage, fleet: { id: fleet.id, stateDir: join(home, TART_STATE_DIR) } });
   }
   if (id !== "apple-container") return `This version of Hydra does not include the ${id} driver`;
   if (!fleet.networks)
@@ -176,24 +175,6 @@ function tartGolden(home: string, config: PoolConfig): GoldenRecord | string {
   const kind = `${variant === "secret" ? "secret-bearing " : ""}${config.guestOs} golden`;
   const build = `hydra image build ${config.guestOs === "macos" ? "macos" : "tart-linux"}${variant === "secret" ? " --secret-bearing" : ""}`;
   return `no ${kind} is promoted; run ${build} --base <image@sha256:digest>, then hydra image promote`;
-}
-
-function goldenCheck(home: string): (image: string, secretBearing: boolean) => Promise<void> {
-  const checked = new Map<string, number>();
-  return async (image, secretBearing) => {
-    const last = checked.get(image);
-    if (!secretBearing || (last !== undefined && Date.now() - last < SECRET_GOLDEN_CHECK_MS)) return;
-    const record = readGoldens(home).find((golden) => golden.name === image && golden.status === "promoted");
-    if (!record || !(await goldenIntact(defaultTartStore(), record))) {
-      throw new TartError(
-        "refused-config",
-        "clone",
-        image,
-        "the golden is no longer promoted or its disk no longer matches the hashes recorded at build",
-      );
-    }
-    checked.set(image, Date.now());
-  };
 }
 
 function linuxImage(home: string, facts: HostFacts, config: PoolConfig) {

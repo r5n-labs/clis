@@ -2,10 +2,13 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { TartError } from "../src/drivers/tart";
 import {
   buildTartGolden,
+  GOLDEN_CHECK_MS,
   type GoldenError,
   type GoldenLimits,
+  goldenChecker,
   type ImageBuildError,
   promotedGolden,
   promoteGolden,
@@ -107,6 +110,36 @@ test("promotion checks the hashes, needs the owner's approval for secret-bearing
   const approved = await promoteGolden({ approve: secret.sha256.disk, home, name: secret.name, store: tool.store });
   expect(approved.status).toBe("promoted");
   expect(promotedGolden(home, "macos", "secret")?.name).toBe(secret.name);
+});
+
+test("serve re-checks a golden before cloning it, hourly when secret-bearing and daily otherwise, and keeps refusing a changed one", async () => {
+  const { build, home, tool } = setup();
+  const general = await build(false);
+  const secret = await build(true);
+  const unapproved = await build(true);
+  await promoteGolden({ approve: secret.sha256.disk, home, name: secret.name, store: tool.store });
+  let clock = Date.parse("2026-01-05T08:00:00Z");
+  const check = goldenChecker(home, tool.store, () => clock);
+  const disk = (name: string) => join(tool.store, "vms", name, "disk.img");
+  const reason = async (promise: Promise<void>) => ((await failure(promise)) as TartError).reason;
+
+  await check(general.name, false);
+  await check(secret.name, true);
+  expect(await reason(check(unapproved.name, true))).toBe("refused-config");
+
+  writeFileSync(disk(general.name), "changed");
+  writeFileSync(disk(secret.name), "changed");
+  clock += GOLDEN_CHECK_MS.secret - 1;
+  await check(general.name, false);
+  await check(secret.name, true);
+  clock += 1;
+  expect(await reason(check(secret.name, true))).toBe("refused-config");
+  await check(general.name, false);
+  clock += GOLDEN_CHECK_MS.general;
+  expect(await reason(check(general.name, false))).toBe("refused-config");
+
+  writeFileSync(disk(secret.name), `disk of ${secret.name}`);
+  expect(await reason(check(secret.name, true))).toBe("refused-config");
 });
 
 test("golden records another user could write are ignored", () => {
