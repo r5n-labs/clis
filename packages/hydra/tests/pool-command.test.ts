@@ -146,6 +146,8 @@ test("pool add refuses a scale set of that name with other labels and records no
 
   expect(result.exitCode).toBe(FAILURE);
   expect(result.output).toContain("already exists with other labels");
+  expect(result.output).toContain("Delete that scale set first");
+  expect(result.output).not.toContain("Check the GitHub credentials");
   expect(f.fake.scaleSets.size).toBe(1);
   expect(existsSync(join(f.home, "config.json"))).toBe(false);
   expect(existsSync(join(f.home, "ledger/scalesets.json"))).toBe(false);

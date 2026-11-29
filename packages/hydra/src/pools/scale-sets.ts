@@ -43,6 +43,20 @@ export class ScaleSetRecordsError extends Error {
   }
 }
 
+export class ScaleSetLabelsError extends Error {
+  readonly _tag = "ScaleSetLabelsError";
+
+  constructor(
+    readonly scaleSet: string,
+    readonly id: number,
+  ) {
+    super(
+      `The scale set ${scaleSet} (id ${id}) already exists with other labels; Hydra never changes a scale set's labels`,
+    );
+    this.name = "ScaleSetLabelsError";
+  }
+}
+
 export function scaleSetRecordsPath(home: string): string {
   return join(home, LEDGER_SUBDIR, SCALE_SET_RECORDS_FILE);
 }
@@ -106,9 +120,7 @@ export async function ensurePoolScaleSet(
     runnerGroupId: group.id,
   });
   if (!labelsMatch) {
-    throw new Error(
-      `The scale set ${name} (id ${scaleSet.id}) already exists with other labels; Hydra never changes a scale set's labels, so delete it first`,
-    );
+    throw new ScaleSetLabelsError(name, scaleSet.id);
   }
   return {
     adopted: !created,

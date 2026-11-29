@@ -11,6 +11,7 @@ import {
   isHostId,
   MAX_HOST_ID_LENGTH,
   readScaleSetRecords,
+  ScaleSetLabelsError,
   type ScaleSetRecord,
   scaleSetName,
   writeScaleSetRecords,
@@ -20,6 +21,8 @@ import type { HydraConfig } from "../../types";
 
 export const SCALE_SET_HINT =
   "Check the GitHub credentials: scale sets need the Self-hosted runners organisation permission (read and write)";
+
+const LABELS_HINT = "Delete that scale set first, or give this host another id with --host";
 
 export function scaleSetClient(config: ConfigManager<HydraConfig>, url: string): ScaleSetClient {
   return createScaleSetClient({ apiUrl: resolveApiUrl(process.env), github: githubConnection(config).client, url });
@@ -62,7 +65,7 @@ export async function createScaleSet(
       scaleSetName(fleet, name, host),
     ));
   } catch (error) {
-    throw new Exit((error as Error).message, SCALE_SET_HINT);
+    throw new Exit((error as Error).message, error instanceof ScaleSetLabelsError ? LABELS_HINT : SCALE_SET_HINT);
   }
   writeScaleSetRecords(home, { ...records, [name]: record });
   return `${adopted ? "Adopted" : "Created"} scale set ${record.name} (id ${record.id}) in runner group ${record.runnerGroupId}`;
