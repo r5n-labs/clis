@@ -1,0 +1,16 @@
+{
+  "commits": [
+    {
+      "body": "Pools had demand sources, a slot ledger, a host daemon that grants\nleases and drivers that start guests, but nothing joined them, so no\npool took a job.\n\nhydra serve runs one fleet's pools until SIGTERM. For each pool it\nresolves the driver, the newest recorded Linux image of the pool's\nvariant and the recorded scale set, and starts the pool's demand source;\na pool that lacks one of these is listed with the reason, alerts and\ntakes no new jobs while the others are served. Each slot asks the host\ndaemon for a lease, then the driver creates and starts the guest, Hydra\nmints the slot's just-in-time runner and hands it to the guest, follows\nthe runner through one job, copies its log for pools without secrets,\ndestroys the guest, verifies it gone, removes the registration and\nreturns the lease. Every step is written to the ledger before Hydra acts\non it.\n\nWhen demand drops, slots still waiting for a lease are withdrawn first;\nan online runner without a job is retired only after its registration\nis removed, as the actions runner controller does, so a runner that has\njust taken a job keeps it and no guest waits idle.\n\nA restart replays the ledger: a waiting slot asks again and gets the\nlease it already holds, a slot that was being prepared is destroyed, a\nslot whose runner was minted but not recorded mints again under its\nname, which removes the earlier registration of that name in the same\nscale set, and online and busy slots are adopted. Each connection to the\nhost daemon reports the slots that hold leases, so a restarted daemon\ncounts them again, and leases of ended slots are returned. Stopping\nleaves every guest running.\n\nFailures quarantine the slot; a guest that cannot be destroyed keeps its\nlease, alerts and is tried again every 15 minutes; three quarantines in\na row degrade the pool; a driver whose health check fails takes no new\nguests. serve refuses to start without an alert sink.\n\nconfig.json's fleet gains networks, the private range the Apple\ncontainer driver splits into guest networks, and dns for the guests.\n\nThe integration tests run the supervisor against the fake driver, a fake\nscale set service and a real host daemon on temporary sockets: one guest\nper assigned job, a redelivered message, an idle runner retired, a\nrestart that adopts a live slot, a crash between mint and record, an\nundestroyable guest and an unreachable host daemon.",
+      "hash": "ad6efdd",
+      "message": "serve pools from demand sources",
+      "packages": ["@r5n/hydra"],
+      "scope": "hydra",
+      "subject": "feat(hydra): serve pools from demand sources",
+      "type": "feat"
+    }
+  ],
+  "id": "0013-ff1083c3",
+  "message": "Features",
+  "minor": ["@r5n/hydra"]
+}
