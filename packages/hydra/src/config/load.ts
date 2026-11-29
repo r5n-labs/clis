@@ -1,13 +1,12 @@
 import { isAbsolute } from "node:path";
 import { ConfigManager, Exit } from "@r5n/cli-core";
-import type { Cast } from "banditypes";
 import { array, boolean, enums, fail, number, string } from "banditypes";
 import { DEFAULT_CONFIG } from "../constants";
 import { HOME_FLAG, resolveStatePath, statePaths } from "../home";
 import type { HydraConfig, Profile, RunnerEntry } from "../types";
 import { runnerCountSchema } from "../utils";
-
-type Fields = Record<string, unknown>;
+import { asFields, onlyKeys, optional, required } from "./fields";
+import { parseFleet, parsePools } from "./pool-schema";
 
 const nonEmptyString = string().map((value) => (value.trim().length > 0 ? value : fail()));
 const osSchema = enums(["osx", "linux", "windows"] as const);
@@ -41,6 +40,8 @@ function parseConfig(config: HydraConfig, home: string): HydraConfig {
   optional(fields.defaultProfile, string(), "defaultProfile", "a string");
   parseCleanup(fields.cleanup);
   parseCredentials(fields.credentials);
+  const fleet = parseFleet(fields.fleet);
+  parsePools(fields.pools, fleet);
 
   const profiles = Object.fromEntries(
     Object.entries(asFields(fields.profiles, "profiles")).map(([name, profile]) => [
@@ -106,30 +107,10 @@ function parseCredentials(value: unknown): void {
   const credentials = asFields(value, "credentials");
   required(credentials.mode, credentialsModeSchema, "credentials.mode", "app or gh");
   const mode = credentials.mode as "app" | "gh";
-  const unknown = Object.keys(credentials).find((key) => !CREDENTIAL_KEYS[mode].includes(key));
-  if (unknown) throw new Error(`credentials.${unknown} is not a setting of the ${mode} mode`);
+  onlyKeys(credentials, CREDENTIAL_KEYS[mode], "credentials", `the ${mode} mode`);
   if (mode === "gh") return;
 
   required(credentials.appId, positiveIdSchema, "credentials.appId", "a GitHub App id");
   required(credentials.installationId, positiveIdSchema, "credentials.installationId", "an installation id");
   required(credentials.privateKeyPath, absolutePathSchema, "credentials.privateKeyPath", "an absolute path");
-}
-
-function asFields(value: unknown, label: string): Fields {
-  if (typeof value === "object" && value !== null && !Array.isArray(value)) return value as Fields;
-  throw new Error(`${label} must be an object`);
-}
-
-function required<T>(value: unknown, schema: Cast<T>, label: string, expected: string): void {
-  if (value === undefined) throw new Error(`${label} is missing; expected ${expected}`);
-  optional(value, schema, label, expected);
-}
-
-function optional<T>(value: unknown, schema: Cast<T>, label: string, expected: string): void {
-  if (value === undefined) return;
-  try {
-    schema(value);
-  } catch {
-    throw new Error(`${label} must be ${expected}`);
-  }
 }

@@ -5,6 +5,7 @@ export { DriverCommand } from "./driver";
 export { InitCommand } from "./init";
 export { LegacyCommand } from "./legacy";
 export { LogsCommand } from "./logs";
+export { MigrateCommand } from "./migrate";
 export { ProfileCommand } from "./profile";
 export { ReconcileCommand } from "./reconcile";
 export { RemoveCommand } from "./remove";

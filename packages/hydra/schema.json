@@ -70,6 +70,112 @@
         }
       ]
     },
+    "fleet": {
+      "additionalProperties": false,
+      "description": "The fleet this home runs; pools need it",
+      "properties": {
+        "id": {
+          "description": "Names the fleet's guests and scale sets: lowercase letters and digits in hyphen-separated words",
+          "maxLength": 16,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string"
+        }
+      },
+      "required": ["id"],
+      "type": "object"
+    },
+    "pool": {
+      "additionalProperties": false,
+      "description": "A pool runs each job it takes in a fresh guest created for that job and destroyed afterwards",
+      "properties": {
+        "allowWeakerIsolation": {
+          "default": false,
+          "description": "Let a secret-bearing pool use a driver that isolates jobs with a user-space kernel rather than a VM",
+          "type": "boolean"
+        },
+        "ceiling": {
+          "description": "The most jobs the pool runs at once, or none; a macOS guest pool on a VM driver stays within the driver's macOS guest limit",
+          "oneOf": [{ "minimum": 1, "type": "integer" }, { "const": "none", "type": "string" }]
+        },
+        "demand": {
+          "description": "Where the pool learns about jobs: a runner scale set that GitHub fills with the jobs its labels and runner group admit, or polling for queued jobs",
+          "enum": ["scaleset", "poll"],
+          "type": "string"
+        },
+        "docker": {
+          "default": "none",
+          "description": "The Docker the pool's jobs need inside their guest",
+          "enum": ["none", "limited", "full"],
+          "type": "string"
+        },
+        "driver": {
+          "description": "The slot driver that runs the pool's guests, or auto to pick one for the host",
+          "enum": ["auto", "apple-container", "tart", "firecracker", "podman-gvisor", "native"],
+          "type": "string"
+        },
+        "foreignArch": {
+          "default": false,
+          "description": "The jobs run binaries built for another architecture, such as amd64 on arm64",
+          "type": "boolean"
+        },
+        "guestOs": {
+          "description": "The operating system of the pool's guests",
+          "enum": ["linux", "macos"],
+          "type": "string"
+        },
+        "guiSession": { "default": false, "description": "The runner needs a desktop session", "type": "boolean" },
+        "labels": {
+          "description": "The pool's full label set, self-hosted and the system and architecture labels included",
+          "items": { "minLength": 1, "pattern": "^[^,\\s](?:[^,]*[^,\\s])?$", "type": "string" },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "maxJobMinutes": {
+          "default": 120,
+          "description": "The longest a job may run, in minutes, before its guest is stopped",
+          "maximum": 7200,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "priority": {
+          "default": 50,
+          "description": "Higher priorities get capacity first when pools wait for it",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "resources": {
+          "additionalProperties": false,
+          "description": "What each guest gets",
+          "properties": {
+            "cpus": { "description": "Virtual CPUs", "minimum": 1, "type": "integer" },
+            "diskGiB": { "description": "Disk in GiB", "minimum": 1, "type": "integer" },
+            "memoryMiB": { "description": "Memory in MiB", "minimum": 1, "type": "integer" }
+          },
+          "required": ["cpus", "memoryMiB", "diskGiB"],
+          "type": "object"
+        },
+        "runnerGroup": {
+          "description": "The organisation's runner group the pool's runners join; required for an organisation URL, refused for a repository URL",
+          "minLength": 1,
+          "type": "string"
+        },
+        "secretBearing": {
+          "default": false,
+          "description": "The pool's jobs may hold secrets; drivers that run jobs as a host user never serve it",
+          "type": "boolean"
+        },
+        "url": {
+          "description": "GitHub organisation URL (https://github.com/<org>) or repository URL (https://github.com/<owner>/<repo>)",
+          "format": "uri",
+          "pattern": "^https://",
+          "type": "string"
+        }
+      },
+      "required": ["url", "guestOs", "driver", "demand", "ceiling", "labels", "resources"],
+      "type": "object"
+    },
     "profile": {
       "additionalProperties": false,
       "properties": {
@@ -202,6 +308,13 @@
     },
     "credentials": { "$ref": "#/definitions/credentials" },
     "defaultProfile": { "description": "The default profile to use when no profile is specified", "type": "string" },
+    "fleet": { "$ref": "#/definitions/fleet" },
+    "pools": {
+      "additionalProperties": { "$ref": "#/definitions/pool" },
+      "description": "Named pools; a name is lowercase letters and digits in hyphen-separated words, at most 24 characters",
+      "propertyNames": { "maxLength": 24, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+      "type": "object"
+    },
     "profiles": {
       "additionalProperties": { "$ref": "#/definitions/profile" },
       "description": "Named profiles for different runner configurations",

@@ -1,3 +1,5 @@
+import type { FleetConfig, PoolConfig } from "./config/pools";
+
 export type Provider = "github" | "gitlab";
 
 export type Os = "osx" | "linux" | "windows";
@@ -55,6 +57,8 @@ export type HydraConfig = {
   cleanup?: Partial<CleanupConfig>;
   credentials?: CredentialsConfig;
   defaultProfile?: string;
+  fleet?: FleetConfig;
+  pools?: Record<string, PoolConfig>;
   profiles: Record<string, Profile>;
   runners?: RunnerEntry[];
 };

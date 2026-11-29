@@ -36,6 +36,7 @@ hydra status
 | Tail the latest job log | `hydra logs [id]` |
 | Check the home, credentials, DNS and each runner's job hooks | `hydra doctor` |
 | Show slot drivers and check this host for them | `hydra driver list` / `hydra driver check [driver]` |
+| Print v2 pools for this home's profiles | `hydra migrate --dry-run` |
 | Preview disk cleanup | `hydra cleanup --dry-run` |
 | Update runner binaries and job hooks | `hydra update` |
 | Deregister and remove runners | `hydra remove [profile] [ids...]` |
