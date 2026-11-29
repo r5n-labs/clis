@@ -1,8 +1,8 @@
 import { closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { array, enums, fail, number, object, string } from "banditypes";
+import { array, enums, fail, object, string } from "banditypes";
 import { isFleetId, isPoolName } from "../config/pool-schema";
-import { HOST_CLASSES, type HostClass, MAX_PRIORITY } from "./budget";
+import { HOST_CLASSES, type HostClass, MAX_PRIORITY, wholeNumber } from "./budget";
 
 export type LeaseRequest = {
   class: HostClass;
@@ -37,9 +37,6 @@ const FILE_VERSION = 1;
 const PRIVATE_FILE = 0o600;
 const MAX_SLOT_LENGTH = 64;
 const SLOT_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
-export const wholeNumber = (minimum: number, maximum = Number.MAX_SAFE_INTEGER) =>
-  number().map((value) => (Number.isSafeInteger(value) && value >= minimum && value <= maximum ? value : fail()));
 
 export const LEASE_REQUEST_FIELDS = {
   class: enums(HOST_CLASSES),

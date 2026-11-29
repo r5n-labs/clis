@@ -1,8 +1,8 @@
 import { array, enums, object } from "banditypes";
 import { asFields, onlyKeys } from "../config/fields";
 import type { Totals } from "./admission";
-import type { ClassCeiling, HostClass } from "./budget";
-import { LEASE_REQUEST_FIELDS, type Lease, type LeaseRequest, wholeNumber } from "./leases";
+import { type ClassCeiling, type HostClass, wholeNumber } from "./budget";
+import { LEASE_REQUEST_FIELDS, type Lease, type LeaseRequest } from "./leases";
 import type { DiskState, LiveReading } from "./live";
 
 export const HOST_OPERATIONS = ["lease", "release", "report", "status"] as const;

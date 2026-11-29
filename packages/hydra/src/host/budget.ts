@@ -75,7 +75,7 @@ const BUDGET_KEYS = [
 const DISK_KEYS = ["criticalGiB", "lowGiB", "path", "warnGiB"];
 const FLEET_KEYS = ["account", "ceilings", "maxPriority", "weight"];
 
-const wholeNumber = (minimum: number, maximum = Number.MAX_SAFE_INTEGER) =>
+export const wholeNumber = (minimum: number, maximum = Number.MAX_SAFE_INTEGER) =>
   number().map((value) => (Number.isSafeInteger(value) && value >= minimum && value <= maximum ? value : fail()));
 const ratio = number().map((value) => (Number.isFinite(value) && value > 0 && value <= MAX_RATIO ? value : fail()));
 const absolutePath = string().map((value) => (isAbsolute(value) ? value : fail()));
