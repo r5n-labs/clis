@@ -386,6 +386,16 @@ describe("apple-container driver", () => {
     expect(tool.calls().filter((call) => call.args[0] === "logs")).toHaveLength(1);
   });
 
+  test("keeps only the tail of a guest's console output, up to the log limit", async () => {
+    const { driver } = await prepared({ logs: `${"x".repeat(200_000)}\nListening for Jobs\n` });
+    const slot = await driver.create(SPEC);
+
+    const chunks = [];
+    for await (const chunk of driver.logs(slot, { bytes: 64 })) chunks.push(chunk);
+
+    expect(chunks).toEqual([{ file: "console.log", text: `${"x".repeat(44)}\nListening for Jobs\n` }]);
+  });
+
   test("checkHost requires the pinned tool and services versions and names a missing tool", async () => {
     const cases: [Partial<FakeContainerState>, readonly string[]][] = [
       [{}, []],

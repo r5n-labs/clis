@@ -213,7 +213,7 @@ export function appleContainerDriver(options: AppleContainerOptions = {}): Apple
     own(slot, "read the logs of");
     const found = await find(slot.name);
     if (found?.labels[SECRET_BEARING_LABEL] !== "false") return;
-    const output = await tool.run("read the logs of", slot.name, logsArgs(slot.name));
+    const output = await tool.run("read the logs of", slot.name, logsArgs(slot.name), { maxOutputChars: limit.bytes });
     const text = output.stdout.replace(CONTROL_CHARACTERS, "");
     yield { file: CONSOLE_LOG, text: text.slice(Math.max(0, text.length - limit.bytes)) };
   }

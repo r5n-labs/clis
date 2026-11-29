@@ -22,7 +22,7 @@ export type AppleContainerLimits = {
   stopMs: number;
 };
 
-export type ToolCall = { check?: boolean; stdin?: StdinSecret; timeoutMs?: number };
+export type ToolCall = { check?: boolean; maxOutputChars?: number; stdin?: StdinSecret; timeoutMs?: number };
 
 export type ToolOutput = { exitCode: number; stderr: string; stdout: string };
 
@@ -55,6 +55,7 @@ export const TIMEOUTS_BEFORE_UNAVAILABLE = 3;
 const MS_PER_SECOND = 1000;
 const STDERR_TAIL_LINES = 10;
 const REDACTED = "[redacted]";
+const OUTPUT_LIMIT_CHARS = 4 * 1024 * 1024;
 
 export const DEFAULT_LIMITS: AppleContainerLimits = {
   callMs: 60 * MS_PER_SECOND,
@@ -79,7 +80,8 @@ export function containerTool(binary: string, limits: AppleContainerLimits): Con
     const timeoutMs = call.timeoutMs ?? limits.callMs;
     const input = call.stdin ? new TextEncoder().encode(call.stdin.line()) : undefined;
     try {
-      const result = await start(operation, target, [binary, ...args], { input, timeoutMs });
+      const maxOutputChars = call.maxOutputChars ?? OUTPUT_LIMIT_CHARS;
+      const result = await start(operation, target, [binary, ...args], { input, maxOutputChars, timeoutMs });
       if (result.timedOut) {
         timeoutsInARow += 1;
         unavailable ||= timeoutsInARow >= TIMEOUTS_BEFORE_UNAVAILABLE;
@@ -111,7 +113,7 @@ async function start(
   operation: string,
   target: string,
   argv: readonly string[],
-  options: { input: Uint8Array | undefined; timeoutMs: number },
+  options: { input: Uint8Array | undefined; maxOutputChars: number; timeoutMs: number },
 ) {
   try {
     return await runProcess(argv, options);

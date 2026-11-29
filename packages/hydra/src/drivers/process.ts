@@ -1,4 +1,4 @@
-export type ProcessOptions = { echo?: boolean; input?: Uint8Array; timeoutMs: number };
+export type ProcessOptions = { echo?: boolean; input?: Uint8Array; maxOutputChars?: number; timeoutMs: number };
 
 export type ProcessResult = { exitCode: number; stderr: string; stdout: string; timedOut: boolean };
 
@@ -6,6 +6,7 @@ type Collector = { done: Promise<void>; stop: () => Promise<void>; text: () => s
 
 const DRAIN_GRACE_MS = 2000;
 const KILLED_EXIT_CODE = 1;
+const TRIM_FACTOR = 2;
 
 export async function runProcess(argv: readonly string[], options: ProcessOptions): Promise<ProcessResult> {
   const proc = Bun.spawn([...argv], { stderr: "pipe", stdin: options.input ?? "ignore", stdout: "pipe" });
@@ -16,8 +17,9 @@ export async function runProcess(argv: readonly string[], options: ProcessOption
   }, options.timeoutMs);
   const abandoned = Promise.withResolvers<undefined>();
   const abandon = setTimeout(abandoned.resolve, options.timeoutMs + DRAIN_GRACE_MS);
-  const stdout = collector(proc.stdout, options.echo ? process.stdout : undefined);
-  const stderr = collector(proc.stderr, options.echo ? process.stderr : undefined);
+  const limit = options.maxOutputChars ?? Number.POSITIVE_INFINITY;
+  const stdout = collector(proc.stdout, options.echo ? process.stdout : undefined, limit);
+  const stderr = collector(proc.stderr, options.echo ? process.stderr : undefined, limit);
   try {
     const exitCode = await Promise.race([proc.exited, abandoned.promise]);
     if (!(await drainedWithin([stdout, stderr], DRAIN_GRACE_MS))) await Promise.all([stdout.stop(), stderr.stop()]);
@@ -46,7 +48,7 @@ async function drainedWithin(collectors: readonly Collector[], graceMs: number):
   }
 }
 
-function collector(stream: ReadableStream<Uint8Array>, echo: NodeJS.WriteStream | undefined): Collector {
+function collector(stream: ReadableStream<Uint8Array>, echo: NodeJS.WriteStream | undefined, limit: number): Collector {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let text = "";
@@ -54,6 +56,7 @@ function collector(stream: ReadableStream<Uint8Array>, echo: NodeJS.WriteStream 
     for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
       echo?.write(chunk.value);
       text += decoder.decode(chunk.value, { stream: true });
+      if (text.length > TRIM_FACTOR * limit) text = tail(text, limit);
     }
   };
   const done = read()
@@ -61,5 +64,9 @@ function collector(stream: ReadableStream<Uint8Array>, echo: NodeJS.WriteStream 
     .then(() => {
       text += decoder.decode();
     });
-  return { done, stop: () => reader.cancel().catch(() => undefined), text: () => text };
+  return { done, stop: () => reader.cancel().catch(() => undefined), text: () => tail(text, limit) };
+}
+
+function tail(text: string, limit: number): string {
+  return text.length > limit ? text.slice(text.length - limit) : text;
 }
