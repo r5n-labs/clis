@@ -10,6 +10,7 @@ import {
   createReconciler,
   type DemandClock,
   openLedger,
+  type PoolRegistrations,
   type ReconcileOptions,
   restRegistrations,
   type SlotLedger,
@@ -166,15 +167,23 @@ describe("reconcile of scale-set pools", () => {
     expect(setup.fake.runners.has(id)).toBe(false);
   });
 
-  test("retries a registration the slot steps handed over", async () => {
+  test("retries a registration the slot steps handed over until the service answers", async () => {
     const setup = await harness();
     const { runner } = await setup.client.generateJitConfig(setup.record.id, { name: "hydra-acme-linux-ddd444" });
-    const reconciler = createReconciler(setup.options);
+    const working = setup.options.registrations[POOL];
+    if (!working) throw new Error("the harness has no registrations");
+    let outages = 2;
+    const remove: PoolRegistrations["remove"] = async (target) => {
+      if (outages-- > 0) throw new Error("the service did not answer");
+      return working.remove(target);
+    };
+    const reconciler = createReconciler({ ...setup.options, registrations: { [POOL]: { ...working, remove } } });
 
     reconciler.left(POOL, { id: runner.id, name: runner.name });
-    await reconciler.retry();
+    for (let attempt = 0; attempt < 3; attempt++) await reconciler.retry();
 
     expect(setup.fake.runners.has(runner.id)).toBe(false);
+    expect(setup.lines.filter((line) => line.includes("the service did not answer"))).toHaveLength(1);
   });
 
   test("removes an unheld registration in its own scale set only on its second sighting", async () => {

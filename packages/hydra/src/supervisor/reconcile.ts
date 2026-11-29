@@ -43,7 +43,7 @@ type Category = "guest" | "network" | "runner" | "scale-set";
 
 type Sighting = { category: Category; detail: string; reason: AlertReason; subject: string };
 
-type Held = { alerted: boolean; pool: string; runner: SlotRunner; since: number };
+type Held = { alerted: boolean; failing: boolean; pool: string; runner: SlotRunner; since: number };
 
 type Scope = { pools: string[]; target: GitHubTarget };
 
@@ -127,7 +127,7 @@ export function createReconciler(options: ReconcileOptions): Reconciler {
   };
 
   const hold = (pool: string, runner: SlotRunner): void => {
-    if (!held.has(runner.id)) held.set(runner.id, { alerted: false, pool, runner, since: clock.now() });
+    if (!held.has(runner.id)) held.set(runner.id, { alerted: false, failing: false, pool, runner, since: clock.now() });
   };
 
   async function round(): Promise<ReconcileRound> {
@@ -343,9 +343,11 @@ export function createReconciler(options: ReconcileOptions): Reconciler {
       try {
         outcome = await pool.remove(entry.runner);
       } catch (error) {
-        log(`could not remove the runner ${entry.runner.name}: ${faultDetail(error)}`);
+        if (!entry.failing) log(`could not remove the runner ${entry.runner.name}: ${faultDetail(error)}`);
+        entry.failing = true;
         continue;
       }
+      entry.failing = false;
       if (outcome !== "busy") {
         held.delete(id);
         if (outcome === "removed") log(`removed the registration of runner ${entry.runner.name} (id ${id})`);
