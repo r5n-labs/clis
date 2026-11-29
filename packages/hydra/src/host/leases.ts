@@ -1,5 +1,5 @@
-import { closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";
-import { join } from "node:path";
+import { closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { array, enums, fail, number, object, string } from "banditypes";
 import { isFleetId, isPoolName } from "../config/pool-schema";
 import { HOST_CLASSES, type HostClass, MAX_PRIORITY } from "./budget";
@@ -87,12 +87,13 @@ export function saveLeases(path: string, leases: readonly Lease[]): void {
   try {
     const descriptor = openSync(staged, "w", PRIVATE_FILE);
     try {
-      writeSync(descriptor, `${JSON.stringify({ leases, version: FILE_VERSION }, null, 2)}\n`);
+      writeFileSync(descriptor, `${JSON.stringify({ leases, version: FILE_VERSION }, null, 2)}\n`);
       fsyncSync(descriptor);
     } finally {
       closeSync(descriptor);
     }
     renameSync(staged, path);
+    syncDirectory(dirname(path));
   } catch (error) {
     throw new LeaseFileError(path, "write", message(error), { cause: error });
   } finally {
@@ -109,6 +110,15 @@ export function sameRequest(lease: LeaseRequest, request: LeaseRequest): boolean
     lease.pool === request.pool &&
     lease.slot === request.slot
   );
+}
+
+function syncDirectory(path: string): void {
+  const descriptor = openSync(path, "r");
+  try {
+    fsyncSync(descriptor);
+  } finally {
+    closeSync(descriptor);
+  }
 }
 
 function message(error: unknown): string {

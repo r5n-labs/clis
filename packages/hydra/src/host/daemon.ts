@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { admit, cpuLimit, gib, type Hold, refusal, totals, type Waiting } from "./admission";
 import { type HostBudget, ownershipProblem } from "./budget";
@@ -364,7 +364,7 @@ function prepareDirectory(path: string, mode: number): void {
       cause: error,
     });
   }
-  const problem = ownershipProblem(path, "directory");
+  const problem = ownershipProblem(statSync(path), "directory");
   if (problem) throw new HostDaemonError(`${path} ${problem}`, `Fix the owner and mode of ${path}`);
 }
 

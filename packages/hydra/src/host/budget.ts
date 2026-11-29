@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync, type Stats } from "node:fs";
 import { isAbsolute } from "node:path";
 import { enums, fail, number, string } from "banditypes";
 import { asFields, type Fields, onlyKeys, optional, required } from "../config/fields";
@@ -84,12 +84,11 @@ const ceilingSchema = wholeNumber(1).or(enums([NO_CEILING] as const));
 export function readHostBudget(path: string): HostBudget {
   let text: string;
   try {
-    text = readFileSync(path, "utf-8");
+    text = readOwnedFile(path);
   } catch (error) {
+    if (error instanceof HostBudgetError) throw error;
     throw new HostBudgetError(path, `cannot be read (${reason(error)})`, { cause: error });
   }
-  const problem = ownershipProblem(path, "file");
-  if (problem) throw new HostBudgetError(path, problem);
   try {
     return parseHostBudget(JSON.parse(text));
   } catch (error) {
@@ -97,8 +96,18 @@ export function readHostBudget(path: string): HostBudget {
   }
 }
 
-export function ownershipProblem(path: string, kind: "directory" | "file"): string | undefined {
-  const stats = statSync(path);
+function readOwnedFile(path: string): string {
+  const descriptor = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const problem = ownershipProblem(fstatSync(descriptor), "file");
+    if (problem) throw new HostBudgetError(path, problem);
+    return readFileSync(descriptor, "utf-8");
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+export function ownershipProblem(stats: Stats, kind: "directory" | "file"): string | undefined {
   if (kind === "directory" ? !stats.isDirectory() : !stats.isFile()) return `must be a ${kind}`;
   const owner = process.geteuid?.() ?? ROOT_UID;
   if (stats.uid !== owner && stats.uid !== ROOT_UID) {
