@@ -63,9 +63,8 @@ export function scaleSetName(fleet: string, pool: string, host: string): string 
 export function readScaleSetRecords(home: string): ScaleSetRecords {
   const path = scaleSetRecordsPath(home);
   if (!existsSync(path)) return {};
-  const stats = lstatSync(path);
-  if (!stats.isFile()) throw new ScaleSetRecordsError(path, "is not a regular file");
-  if ((stats.mode & WRITABLE_BY_OTHERS) !== 0) throw new ScaleSetRecordsError(path, "can be written by other users");
+  checkPrivate(dirname(path), "directory");
+  checkPrivate(path, "file");
   try {
     return fileSchema(JSON.parse(readFileSync(path, "utf8"))).scaleSets;
   } catch {
@@ -76,6 +75,8 @@ export function readScaleSetRecords(home: string): ScaleSetRecords {
 export function writeScaleSetRecords(home: string, records: ScaleSetRecords): void {
   const path = scaleSetRecordsPath(home);
   mkdirSync(dirname(path), { mode: PRIVATE_DIR, recursive: true });
+  checkPrivate(dirname(path), "directory");
+  if (existsSync(path)) checkPrivate(path, "file");
   const staged = `${path}.${process.pid}.tmp`;
   rmSync(staged, { force: true });
   writeFileSync(staged, `${JSON.stringify({ scaleSets: records, v: RECORDS_VERSION }, null, 2)}\n`, {
@@ -83,6 +84,14 @@ export function writeScaleSetRecords(home: string, records: ScaleSetRecords): vo
     mode: PRIVATE_FILE,
   });
   renameSync(staged, path);
+}
+
+function checkPrivate(path: string, kind: "directory" | "file"): void {
+  const stats = lstatSync(path);
+  const isKind = kind === "directory" ? stats.isDirectory() : stats.isFile();
+  if (!isKind) throw new ScaleSetRecordsError(path, kind === "file" ? "is not a regular file" : "is not a directory");
+  if (stats.uid !== process.getuid?.()) throw new ScaleSetRecordsError(path, "is not owned by the user running Hydra");
+  if ((stats.mode & WRITABLE_BY_OTHERS) !== 0) throw new ScaleSetRecordsError(path, "can be written by other users");
 }
 
 export async function ensurePoolScaleSet(

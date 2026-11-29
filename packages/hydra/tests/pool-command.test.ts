@@ -1,9 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createGitHubClient } from "../src/github";
 import { createScaleSetClient } from "../src/github/scaleset";
+import { readScaleSetRecords, writeScaleSetRecords } from "../src/pools/scale-sets";
 import { openLedger } from "../src/supervisor";
 import { UNREACHABLE_API_URL } from "./helpers/fake-github";
 import { type FakeScaleSetService, fakeScaleSetService, INSTALLATION_TOKEN } from "./helpers/fake-scaleset";
@@ -12,6 +13,7 @@ const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const EXECUTABLE_MODE = 0o755;
 const PRIVATE_MODE = 0o600;
 const MODE_BITS = 0o777;
+const SHARED_DIR_MODE = 0o777;
 const SUCCESS = 0;
 const FAILURE = 1;
 const LABELS = "self-hosted,Linux,ARM64,acme-linux";
@@ -194,4 +196,17 @@ test("pool remove refuses to delete a scale set whose id now names another scale
   expect(f.fake.scaleSets.has(scaleSet.id)).toBe(true);
   expect(Object.keys(records(f))).toEqual(["linux"]);
   expect(Object.keys(config(f).pools)).toEqual(["linux"]);
+});
+
+test("scale set records are refused when other users can write their directory", () => {
+  const { home } = fixture();
+  const record = { id: 7, labels: ["acme-linux"], name: "acme-linux-build1", runnerGroupId: 1 };
+  writeScaleSetRecords(home, { linux: record });
+  expect(readScaleSetRecords(home)).toEqual({ linux: record });
+
+  chmodSync(join(home, "ledger"), SHARED_DIR_MODE);
+
+  expect(() => readScaleSetRecords(home)).toThrow("can be written by other users");
+  expect(() => writeScaleSetRecords(home, {})).toThrow("can be written by other users");
+  expect(readFileSync(join(home, "ledger/scalesets.json"), "utf8")).toContain("acme-linux-build1");
 });
