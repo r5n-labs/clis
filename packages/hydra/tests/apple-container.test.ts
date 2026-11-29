@@ -13,7 +13,7 @@ import { type FakeContainerState, fakeContainerTool } from "./helpers/fake-conta
 
 const FLEET = "acme";
 const NETWORK_COUNT = 4;
-const RANGE = { range: "192.168.128.0/22", subnetPrefix: 24 };
+const RANGE = { range: "10.20.0.0/22", subnetPrefix: 24 };
 const DIGEST = `sha256:${"cd34".repeat(16)}`;
 const IMAGE = `localhost/hydra/runner-linux@${DIGEST}`;
 const JIT_VALUE = "eyJydW5uZXIiOiJsaW51eC0xYTJiM2MiLCJ3b3JrIjoiX3dvcmsifQ==";
@@ -77,17 +77,17 @@ function stranger(id: string, network: string) {
 describe("network pool", () => {
   test("splits the fleet's range into named subnets and refuses ranges that do not fit the rules", () => {
     expect(planNetworks(FLEET, RANGE)).toEqual([
-      { name: "hydra-acme-net-1", subnet: "192.168.128.0/24" },
-      { name: "hydra-acme-net-2", subnet: "192.168.129.0/24" },
-      { name: "hydra-acme-net-3", subnet: "192.168.130.0/24" },
-      { name: "hydra-acme-net-4", subnet: "192.168.131.0/24" },
+      { name: "hydra-acme-net-1", subnet: "10.20.0.0/24" },
+      { name: "hydra-acme-net-2", subnet: "10.20.1.0/24" },
+      { name: "hydra-acme-net-3", subnet: "10.20.2.0/24" },
+      { name: "hydra-acme-net-4", subnet: "10.20.3.0/24" },
     ]);
     for (const [range, subnetPrefix, message] of [
-      ["192.168.128.1/22", 24, "without host bits"],
+      ["10.20.0.1/22", 24, "without host bits"],
       ["203.0.113.0/24", 26, "must lie inside"],
       ["10.0.0.0/8", 24, "at most 256"],
-      ["192.168.128.0/24", 22, "does not fit"],
-      ["192.168.128.0/24", 30, "from 16 to 28"],
+      ["10.20.0.0/24", 22, "does not fit"],
+      ["10.20.0.0/24", 30, "from 16 to 28"],
     ] as const) {
       expect(() => planNetworks(FLEET, { range, subnetPrefix })).toThrow(message);
     }
@@ -96,9 +96,9 @@ describe("network pool", () => {
   test("prepare creates missing networks once and leaves mismatched, overlapping and unplanned ones alone", async () => {
     const { driver, tool } = setup({
       networks: [
-        { labels: {}, name: "hydra-acme-net-2", subnet: "192.168.200.0/24" },
-        { labels: {}, name: "default", subnet: "192.168.130.0/23" },
-        { labels: {}, name: "hydra-acme-net-9", subnet: "192.168.150.0/24" },
+        { labels: {}, name: "hydra-acme-net-2", subnet: "10.30.0.0/24" },
+        { labels: {}, name: "default", subnet: "10.20.2.0/23" },
+        { labels: {}, name: "hydra-acme-net-9", subnet: "10.40.0.0/24" },
       ],
     });
 
@@ -115,15 +115,7 @@ describe("network pool", () => {
     ]);
     const creates = tool.calls().filter((call) => call.args[1] === "create");
     expect(creates.map((call) => call.args)).toEqual([
-      [
-        "network",
-        "create",
-        "--subnet",
-        "192.168.128.0/24",
-        "--label",
-        "org.r5nlabs.hydra.fleet=acme",
-        "hydra-acme-net-1",
-      ],
+      ["network", "create", "--subnet", "10.20.0.0/24", "--label", "org.r5nlabs.hydra.fleet=acme", "hydra-acme-net-1"],
     ]);
     expect(tool.calls().some((call) => call.args.includes("--internal") || call.args[1] === "delete")).toBe(false);
   });
