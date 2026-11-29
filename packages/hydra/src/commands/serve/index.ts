@@ -12,20 +12,15 @@ import { createGuardReader, createGuardWatch, mintedRunners, readGuardRecord } f
 import { homeOf } from "../../home";
 import { connectHost, DEFAULT_SOCKET_DIR } from "../../host";
 import { readScaleSetRecords } from "../../pools/scale-sets";
+import { applyPrune, imageRemover, planPrune, SLOT_LOGS_DIR, startServing, stopServing } from "../../prune";
 import {
-  applyPrune,
-  clearServingImages,
-  imageRemover,
-  planPrune,
-  SLOT_LOGS_DIR,
-  writeServingImages,
-} from "../../prune";
-import {
+  awaitsDestroy,
   createDiskWatch,
   createHostLink,
   createHostOffers,
   createReconciler,
   HostOffersError,
+  isTerminal,
   LedgerFileError,
   openLedger,
   poolRegistrations,
@@ -131,8 +126,8 @@ export class ServeCommand extends BaseCommand {
     );
 
     for (const [pool, detail] of Object.entries(plan.unavailable)) log(`pool ${pool} takes no new jobs: ${detail}`);
-    const serving = Object.values(plan.images);
-    writeServingImages(home, serving);
+    const serving = startServing(home, Object.values(plan.images), guestsLive(ledger));
+    if (!serving) log("could not read the images an earlier hydra serve started guests from; every image is kept");
     const disk = createDiskWatch({
       alert,
       log,
@@ -184,9 +179,13 @@ export class ServeCommand extends BaseCommand {
     await guard.stop();
     await disk.stop();
     await supervisor.stop();
-    clearServingImages(home);
+    stopServing(home, guestsLive(ledger));
     await queue.deliver({ flush: true }).catch(() => undefined);
   }
+}
+
+function guestsLive(ledger: SlotLedger): boolean {
+  return ledger.slots().some((slot) => !isTerminal(slot.phase) || awaitsDestroy(slot));
 }
 
 function openLedgerOrExit(home: string): SlotLedger {

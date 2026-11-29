@@ -24,8 +24,26 @@ export function writeServingImages(home: string, images: readonly string[], now 
   }
 }
 
+export function startServing(
+  home: string,
+  images: readonly string[],
+  guestsCarriedOver: boolean,
+  now = new Date(),
+): string[] | undefined {
+  const earlier = guestsCarriedOver ? readServingImages(home) : [];
+  if (earlier === undefined) return undefined;
+  const serving = [...new Set([...images, ...earlier])].sort();
+  writeServingImages(home, serving, now);
+  return serving;
+}
+
+export function stopServing(home: string, guestsRemain: boolean): void {
+  if (!guestsRemain) clearServingImages(home);
+}
+
 export function clearServingImages(home: string): void {
-  rmSync(servingPath(home), { force: true });
+  const path = servingPath(home);
+  if (lstatSync(path, { throwIfNoEntry: false })?.isFile()) rmSync(path, { force: true });
 }
 
 export function readServingImages(home: string): string[] | undefined {

@@ -23,6 +23,8 @@ import {
   readServingImages,
   SLOT_LOGS_DIR,
   servingPath,
+  startServing,
+  stopServing,
   writeServingImages,
 } from "../src/prune";
 
@@ -250,6 +252,35 @@ describe("serving images", () => {
     expect(readServingImages(home)).toEqual(["a", "b"]);
     clearServingImages(home);
     expect(readServingImages(home)).toEqual([]);
+  });
+
+  test("carries the images of an earlier serve over while its guests still run, and keeps the file for them", () => {
+    const home = tempHome();
+    writeServingImages(home, ["old"]);
+
+    expect(startServing(home, ["new"], true, new Date(NOW))).toEqual(["new", "old"]);
+    expect(readServingImages(home)).toEqual(["new", "old"]);
+    stopServing(home, true);
+    expect(readServingImages(home)).toEqual(["new", "old"]);
+
+    expect(startServing(home, ["new"], false)).toEqual(["new"]);
+    expect(readServingImages(home)).toEqual(["new"]);
+    stopServing(home, false);
+    expect(existsSync(servingPath(home))).toBe(false);
+  });
+
+  test("keeps every image when the images of an earlier serve with running guests cannot be read", () => {
+    const home = tempHome();
+    writeFileSync(servingPath(home), "not json", { mode: PRIVATE_FILE });
+
+    const serving = startServing(home, ["new"], true);
+    image(home, "1", 40);
+    image(home, "2", 20);
+    image(home, "3", 10);
+
+    expect(serving).toBeUndefined();
+    expect(readFileSync(servingPath(home), "utf8")).toBe("not json");
+    expect(planPrune({ fleet: "acme", home, now: NOW, serving }).images).toEqual([]);
   });
 
   test("reads nothing it cannot trust", () => {
