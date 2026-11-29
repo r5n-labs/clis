@@ -8,7 +8,7 @@ type Request = ReturnType<typeof parseGlobalArgs>;
 const END_OF_OPTIONS = "--";
 const HELP_FLAGS: ReadonlySet<string> = new Set(["--help", "-h"]);
 const HELP_COMMAND = "help";
-const DIAGNOSE_COMMAND = "doctor";
+const DIAGNOSE_COMMANDS: ReadonlySet<string> = new Set(["doctor", "driver"]);
 const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set(["logs", "profile list", "status"]);
 const CLI_ARGS = { ...GLOBAL_ARGS, home: HOME_ARG };
 
@@ -19,7 +19,7 @@ export function requestKind(argv: readonly string[]): RequestKind {
   const { command, flags, restArgs } = request;
   if (!command) return flags.version || !flags.interactive ? "help" : "write";
   if (command === HELP_COMMAND) return "help";
-  if (command === DIAGNOSE_COMMAND) return "diagnose";
+  if (DIAGNOSE_COMMANDS.has(command)) return "diagnose";
   if (printsCommandHelp(Boolean(flags.help), restArgs)) return "help";
   return READ_ONLY_COMMANDS.has(command) || READ_ONLY_COMMANDS.has(`${command} ${restArgs[0]}`) ? "read" : "write";
 }

@@ -60,6 +60,13 @@ Without either flag, `hydra reconcile` asks for confirmation on a terminal and r
 
 `hydra doctor` checks what the [job hooks](#job-hooks) depend on, without changing anything. It first prints the [Hydra home](#hydra-home) in use and every other home it finds, with their profile and runner counts: a `.hydra` directory holding a `config.json` in the working directory, in one of its parent directories or at the default `~/.hydra`. Unless the config cannot be read, it then names the [GitHub credentials](#github-credentials) in use and, when `HYDRA_GITHUB_API_URL` is set, the API root Hydra sends its tokens to or why it refuses that root; for a GitHub App it checks the key file's owner and mode without reading the key. When its `config.json` cannot be read, or the home in use has no profiles, it reports that and stops there. Otherwise it prints the DNS servers the host uses (`scutil --dns`, or `/etc/resolv.conf` on Linux), then for each profile times a lookup of every DNS-wait host with the same command the hook uses, and lists each runner's hooks as `configured`, `missing` or `outdated` (run `hydra update`), `off`, or `set to another script`. A running runner whose `.env` changed after it started is marked `restart`, because the runner has not loaded the change yet.
 
+### driver
+
+`hydra driver list` and `hydra driver check [driver]` describe the [slot drivers](#slot-drivers), which run each job in a guest created for it, and whether this host can run them. Neither reads `config.json`, so both work with a damaged one.
+
+- `hydra driver list` prints the host as Hydra sees it (`uname -s` and `uname -m`, the version from `sw_vers -productVersion` on macOS or `uname -r` on Linux, and on Linux whether `/dev/kvm` is readable and writable and whether cgroup v2 is mounted), then each driver with what it guarantees, whether this host meets its operating system, architecture and version needs, and whether this version of Hydra includes it. The last line names the driver `auto` picks on this host for Linux and for macOS guests.
+- `hydra driver check [driver]` checks one driver, or every driver for this host's operating system, and prints each finding as an `error` or a `warning` with a code and a fix. The host's platform is checked first; a driver's own checks run only on a host that meets its platform needs. The command exits with code 1 when any checked driver has an error, including a driver that this version of Hydra does not include.
+
 ### cleanup
 
 `hydra cleanup` frees disk space. By default it prunes `_diag` log files older than 7 days (always keeping the newest runner and worker log per runner) and removes shared runner versions no runner's `externals` link points to (the newest installed version is always kept). `_work` holds job checkouts and caches, so it is never cleaned by default — pass `-w` explicitly. Runners that are currently running are skipped for `_work` cleanup; the [workspace cleanup hook](#workspace-cleanup) clears each job's workspace while runners keep running.
@@ -252,6 +259,31 @@ The script resolves every path physically and acts only on directories strictly 
 #### Residual risk
 
 Hydra runners are plain processes that share one OS user, with no VM or container between jobs. The cleanup hook only resets the job's `_work` directories. A job can still leave processes running, change files elsewhere in the user's home directory (caches, Git and SSH configuration, keychains, `/tmp`), read or alter the other runners' directories, including their registration credentials, and affect the jobs that follow. Treat every runner on a host as one trust domain: restrict the runner group to private repositories you trust, do not run workflows from forks on it, and use ephemeral VMs for anything less trusted.
+
+## Slot drivers
+
+A slot driver runs one job in a guest that it creates for that job and destroys afterwards. Every driver offers the same operations: report its capabilities, check the host, report the capacity it has left, create and start a guest, hand the guest its just-in-time runner configuration over standard input, read the runner's diagnostics (never for pools that hold secrets), report a guest's state, destroy it, verify that the guest, its storage and its network are gone, list its own guests and report its health.
+
+| Driver | Host | Guests | Boundary | Docker | Other architectures | Pools with secrets |
+| --- | --- | --- | --- | --- | --- | --- |
+| `apple-container` | macOS 26 or later on Apple silicon | Linux | a VM per guest | yes | through Rosetta | yes |
+| `tart` | macOS 13 or later on Apple silicon | macOS, Linux | a VM per guest, with a desktop session; at most two macOS guests per host | yes | through Rosetta | yes |
+| `firecracker` | Linux on arm64 or x86_64, with a usable `/dev/kvm` and cgroup v2 | Linux | a microVM per guest | yes | through QEMU | yes |
+| `podman-gvisor` | Linux on arm64 or x86_64; without cgroup v2 it cannot enforce CPU and memory limits | Linux | a user-space kernel, not a VM | limited: no iptables, no binfmt emulation | no | only when weaker isolation is allowed |
+| `native` | macOS 13 or later on Apple silicon | macOS | a dedicated host user | no | through Rosetta | never |
+
+Every driver filters its guests' network on the host side.
+
+`auto` picks a driver from the host's operating system, the guest's operating system and what the job needs (Docker, other architectures, a desktop session, secrets). It takes the first driver in this order that runs on the host and meets those needs:
+
+| Host | Guest | Order |
+| --- | --- | --- |
+| macOS | Linux | `apple-container`, then `tart` |
+| macOS | macOS | `tart` |
+| Linux | Linux | `firecracker`, then `podman-gvisor` |
+| Linux | macOS | none: macOS guests run only on Apple hardware |
+
+`auto` never picks `native`; it has to be named. A named driver is refused when it runs on another host operating system or lacks what the job needs. A driver whose host check fails is unavailable, and Hydra never replaces it with another driver on its own.
 
 ## How it works
 

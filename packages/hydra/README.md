@@ -35,6 +35,7 @@ hydra status
 | Delete stale GitHub registrations of removed runners | `hydra reconcile --dry-run` / `hydra reconcile --yes` |
 | Tail the latest job log | `hydra logs [id]` |
 | Check the home, credentials, DNS and each runner's job hooks | `hydra doctor` |
+| Show slot drivers and check this host for them | `hydra driver list` / `hydra driver check [driver]` |
 | Preview disk cleanup | `hydra cleanup --dry-run` |
 | Update runner binaries and job hooks | `hydra update` |
 | Deregister and remove runners | `hydra remove [profile] [ids...]` |

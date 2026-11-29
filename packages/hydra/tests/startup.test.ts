@@ -20,6 +20,7 @@ const requests: { argv: string[]; kind: RequestKind }[] = [
   { argv: ["--", "stop", "--help"], kind: "help" },
   { argv: ["doctor"], kind: "diagnose" },
   { argv: ["--", "doctor"], kind: "diagnose" },
+  { argv: ["driver", "check", "tart"], kind: "diagnose" },
   { argv: ["status"], kind: "read" },
   { argv: ["logs", "default", "build-1"], kind: "read" },
   { argv: ["profile", "list"], kind: "read" },
