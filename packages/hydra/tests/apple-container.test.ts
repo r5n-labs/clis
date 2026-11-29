@@ -230,6 +230,26 @@ describe("apple-container driver", () => {
     expect(calls.some((call) => call.args.some((arg) => SHARE_FLAGS.includes(arg)))).toBe(false);
   });
 
+  test("a refused configuration is redacted from the error, and a runner that never starts fails runJit", async () => {
+    const { driver, tool } = await prepared({ processesAfterAccept: ["sh"] });
+    const slot = await driver.create(SPEC);
+    await driver.start(slot);
+    const silent = await driver.create({ ...SPEC, name: "hydra-acme-linux-0b0b0b" });
+    await driver.start(silent);
+
+    const neverStarted = await failure(driver.runJit(silent, stdinSecret(JIT_VALUE)));
+    tool.update((state) => {
+      state.fail.exec = "accept refused {stdin}";
+    });
+    const refused = await failure(driver.runJit(slot, stdinSecret(JIT_VALUE)));
+
+    expect(neverStarted.reason).toBe("not-ready");
+    expect(refused.reason).toBe("failed");
+    expect(refused.message).toContain("[redacted]");
+    expect(refused.message).not.toContain(JIT_VALUE);
+    expect(JSON.stringify(refused)).not.toContain(JIT_VALUE);
+  });
+
   test("start fails when the guest stops before its init is ready", async () => {
     const { driver, tool } = await prepared({ readyAfterStart: false });
     const slot = await driver.create(SPEC);

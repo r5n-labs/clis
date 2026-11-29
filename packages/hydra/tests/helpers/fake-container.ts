@@ -171,7 +171,7 @@ function respond(root: string, args: string[], verb: string, stdin: string): num
   const state = load(root);
   const failure = state.fail[verb];
   if (failure !== undefined) {
-    process.stderr.write(`${failure}\n`);
+    process.stderr.write(`${failure.replace("{stdin}", stdin)}\n`);
     return FAILURE;
   }
   const out = (value: unknown) => process.stdout.write(typeof value === "string" ? value : JSON.stringify(value));
