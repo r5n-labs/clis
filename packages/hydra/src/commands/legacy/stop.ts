@@ -147,7 +147,7 @@ function stopRefusal(runner: LegacyRunner, drained: boolean, group: string): str
   if (runner.process.kind === "unproven") return processText(runner.process);
   if (!runner.github) return "not registered on GitHub, so Hydra cannot prove it takes no jobs";
   if (runner.scope && !orgTarget(runner.scope.target)) {
-    return "repository runners have no runner groups; stop it with hydra stop once idle";
+    return "repository runners have no runner groups; stop it with hydra legacy halt once idle";
   }
   if (!drained) return `not in ${group}; run hydra legacy drain first`;
   return undefined;

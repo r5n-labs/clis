@@ -1,21 +1,23 @@
 import { color, Exit, log, spinner, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
-import { createProvider, resolveJobHooks } from "../providers";
+import { BaseCommand, type Ctx } from "../../base-command";
+import { warnProfilesDeprecated } from "../../legacy/deprecation";
+import { createProvider, resolveJobHooks } from "../../providers";
 import { maybeAutoCleanup } from "./cleanup";
 
 type UpdateCtx = Ctx;
 
-export class UpdateCommand extends BaseCommand {
+export class LegacyUpdateCommand extends BaseCommand {
   name = "update";
   description = "Update runner binaries and job hooks";
 
   async execute(ctx: UpdateCtx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra update --help' for supported options");
+    warnProfilesDeprecated();
+    validateKnownArgs(ctx.args, this.args, "Run 'hydra legacy update --help' for supported options");
     const profiles = ctx.config.get("profiles");
     const entries = ctx.config.get("runners") ?? [];
 
     if (entries.length === 0) {
-      throw new Exit("No runners found", "Run hydra create to provision runners");
+      throw new Exit("No runners found", "Run hydra legacy create to provision runners");
     }
 
     const s = spinner();
@@ -87,7 +89,7 @@ export class UpdateCommand extends BaseCommand {
     const lines = ["Running runners load job hook settings only when they start. Restart them once they are idle:"];
     for (const [profileName, { ids, total }] of restarts) {
       const target = ids.length === total ? profileName : `${profileName} ${ids.join(" ")}`;
-      lines.push(`  ${color.green(`hydra stop ${target} && hydra start ${target}`)}`);
+      lines.push(`  ${color.green(`hydra legacy halt ${target} && hydra legacy start ${target}`)}`);
     }
     log.warn(lines.join("\n"));
   }

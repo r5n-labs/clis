@@ -1,9 +1,10 @@
 import { args, color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
-import type { RunnerInfo } from "../providers";
-import { createProvider } from "../providers";
-import { compareFleet, comparisonLines, connectFleet, isStale } from "../reconcile";
-import type { Profile } from "../types";
+import { BaseCommand, type Ctx } from "../../base-command";
+import { warnProfilesDeprecated } from "../../legacy/deprecation";
+import type { RunnerInfo } from "../../providers";
+import { createProvider } from "../../providers";
+import { compareFleet, comparisonLines, connectFleet, isStale } from "../../reconcile";
+import type { Profile } from "../../types";
 
 const statusArgs = args({
   github: { alias: "g", default: false, description: "Compare with the runners registered on GitHub", type: "boolean" },
@@ -18,18 +19,19 @@ const STATUS_COLORS: Record<string, (text: string) => string> = {
   unknown: color.dim,
 };
 
-export class StatusCommand extends BaseCommand {
+export class LegacyStatusCommand extends BaseCommand {
   name = "status";
   description = "Show status across profiles";
   args = statusArgs;
 
   async execute(ctx: StatusCtx) {
-    validateKnownArgs(ctx.args, statusArgs, "Run 'hydra status --help' for supported options");
+    warnProfilesDeprecated();
+    validateKnownArgs(ctx.args, statusArgs, "Run 'hydra legacy status --help' for supported options");
     const profiles = ctx.config.get("profiles");
     const profileNames = Object.keys(profiles);
 
     if (profileNames.length === 0) {
-      throw new Exit("No profiles configured", "Run hydra init to set up a profile");
+      throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
     }
 
     const entries = ctx.config.get("runners") ?? [];
@@ -76,7 +78,9 @@ export class StatusCommand extends BaseCommand {
     if (stale > 0) {
       lines.push(
         "",
-        color.yellow(`Run ${color.green("hydra reconcile --dry-run")} to review ${stale} stale registration(s).`),
+        color.yellow(
+          `Run ${color.green("hydra legacy reconcile --dry-run")} to review ${stale} stale registration(s).`,
+        ),
       );
     }
     log.info(lines.join("\n"));

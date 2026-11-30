@@ -1,9 +1,9 @@
-import { BaseCommand } from "../../base-command";
+import { BaseCommand } from "../../../base-command";
 import { ProfileDefaultCommand } from "./default";
 import { ProfileListCommand } from "./list";
 import { ProfileRemoveCommand } from "./remove";
 
-export class ProfileCommand extends BaseCommand {
+export class LegacyProfileCommand extends BaseCommand {
   name = "profile";
   description = "Manage profiles";
 

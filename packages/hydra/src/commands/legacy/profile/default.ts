@@ -1,6 +1,7 @@
 import { color, Exit, log, positionals, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
-import { resolveProfile, selectProfile } from "../../utils";
+import { BaseCommand, type Ctx } from "../../../base-command";
+import { warnProfilesDeprecated } from "../../../legacy/deprecation";
+import { resolveProfile, selectProfile } from "../../../utils";
 
 const defaultPositionals = positionals({ name: { description: "Profile name to set as default" } });
 
@@ -12,11 +13,12 @@ export class ProfileDefaultCommand extends BaseCommand {
   positionals = defaultPositionals;
 
   async execute(ctx: DefaultCtx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra profile default --help' for supported options");
+    warnProfilesDeprecated();
+    validateKnownArgs(ctx.args, this.args, "Run 'hydra legacy profile default --help' for supported options");
     const profileName = ctx.interactive ? await selectProfile(ctx.config) : ctx.positionals.name;
 
     if (!profileName) {
-      throw new Exit("Profile name is required", "Usage: hydra profile default <name>");
+      throw new Exit("Profile name is required", "Usage: hydra legacy profile default <name>");
     }
 
     const { name } = resolveProfile(ctx.config, profileName);

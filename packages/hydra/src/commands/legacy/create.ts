@@ -1,10 +1,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { color, log, positionals, spinner, text, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
-import { createProvider, RUNNER_FILE, readRunnerRegistration } from "../providers";
-import type { RunnerEntry } from "../types";
-import { parseRunnerCount, resolveProfile, selectProfile, validateRunnerCount } from "../utils";
+import { BaseCommand, type Ctx } from "../../base-command";
+import { warnProfilesDeprecated } from "../../legacy/deprecation";
+import { createProvider, RUNNER_FILE, readRunnerRegistration } from "../../providers";
+import type { RunnerEntry } from "../../types";
+import { parseRunnerCount, resolveProfile, selectProfile, validateRunnerCount } from "../../utils";
 
 const createPositionals = positionals({
   profile: { description: "Profile to use" },
@@ -13,13 +14,14 @@ const createPositionals = positionals({
 
 type CreateCtx = Ctx<Record<string, never>, typeof createPositionals>;
 
-export class CreateCommand extends BaseCommand {
+export class LegacyCreateCommand extends BaseCommand {
   name = "create";
   description = "Download and register runners";
   positionals = createPositionals;
 
   async execute(ctx: CreateCtx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra create --help' for supported options");
+    warnProfilesDeprecated();
+    validateKnownArgs(ctx.args, this.args, "Run 'hydra legacy create --help' for supported options");
     const { name: profileName, profile } = ctx.interactive
       ? resolveProfile(ctx.config, await selectProfile(ctx.config))
       : resolveProfile(ctx.config, ctx.positionals.profile);
@@ -77,7 +79,7 @@ export class CreateCommand extends BaseCommand {
     const isDefault = profileName === ctx.config.get("defaultProfile");
     const profileSuffix = isDefault ? "" : ` ${profileName}`;
     log.info(
-      `${color.green("Created")} ${toCreate} runner(s) for "${profileName}". Run ${color.green(`hydra start${profileSuffix}`)} to start them.`,
+      `${color.green("Created")} ${toCreate} runner(s) for "${profileName}". Run ${color.green(`hydra legacy start${profileSuffix}`)} to start them.`,
     );
   }
 

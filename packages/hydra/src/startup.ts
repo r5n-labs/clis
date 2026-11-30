@@ -20,13 +20,19 @@ const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "guard check",
   "host status",
   "host-budget check",
-  "logs",
+  "legacy logs",
+  "legacy profile list",
+  "legacy status",
   "migrate",
-  "profile list",
   "service print",
-  "status",
 ]);
+const COMMAND_DEPTH = 3;
 const CLI_ARGS = { ...GLOBAL_ARGS, home: HOME_ARG };
+
+export function requestedCommand(argv: readonly string[]): string | undefined {
+  const request = parseRequest(argv);
+  return request?.command === HELP_COMMAND ? request.restArgs[0] : request?.command;
+}
 
 export function requestKind(argv: readonly string[]): RequestKind {
   const request = parseRequest(argv);
@@ -35,10 +41,10 @@ export function requestKind(argv: readonly string[]): RequestKind {
   const { command, flags, restArgs } = request;
   if (!command) return flags.version || !flags.interactive ? "help" : "write";
   if (command === HELP_COMMAND) return "help";
-  const subcommand = `${command} ${restArgs[0]}`;
-  if (DIAGNOSE_COMMANDS.has(command) || DIAGNOSE_COMMANDS.has(subcommand)) return "diagnose";
+  const paths = commandPaths(command, restArgs);
+  if (paths.some((path) => DIAGNOSE_COMMANDS.has(path))) return "diagnose";
   if (printsCommandHelp(Boolean(flags.help), restArgs)) return "help";
-  return READ_ONLY_COMMANDS.has(command) || READ_ONLY_COMMANDS.has(subcommand) ? "read" : "write";
+  return paths.some((path) => READ_ONLY_COMMANDS.has(path)) ? "read" : "write";
 }
 
 export function ignoredWorkingDirectoryHome(
@@ -64,9 +70,13 @@ function parseRequest(argv: readonly string[]): Request | undefined {
   }
 }
 
+function commandPaths(command: string, rest: readonly string[]): string[] {
+  const tokens = [command, ...rest.slice(0, COMMAND_DEPTH - 1)];
+  return tokens.map((_, index) => tokens.slice(0, index + 1).join(" "));
+}
+
 function printsCommandHelp(helpFlag: boolean, rest: readonly string[]): boolean {
-  const [next] = rest;
-  if (helpFlag && (next === undefined || next.startsWith("-"))) return true;
+  if (helpFlag) return true;
   const end = rest.indexOf(END_OF_OPTIONS);
   return (end < 0 ? rest : rest.slice(0, end)).some((token) => HELP_FLAGS.has(token));
 }

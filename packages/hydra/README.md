@@ -8,11 +8,15 @@
 
 Run self-hosted GitHub Actions runners on your own machine, each job in a fresh guest that Hydra creates for it and destroys afterwards. Pools take their demand from GitHub's runner scale sets, as Actions Runner Controller does, mint a just-in-time runner for every job and keep no guest waiting idle. A host daemon admits each guest against the host's memory, CPU and disk, and leaves the jobs that do not fit in GitHub's queue.
 
-Hydra's 0.x profiles, persistent runners that share one host user, still work beside pools, and [migrating from profiles](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/migrating.md) moves a fleet over without cutting off a job.
+Hydra's 0.x profiles, persistent runners that share one host user, are deprecated. They still work beside pools under `hydra legacy`, and [migrating from profiles](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/migrating.md) moves a fleet over without cutting off a job.
 
 [![npm version](https://img.shields.io/npm/v/@r5n/hydra.svg)](https://www.npmjs.com/package/@r5n/hydra) [![License](https://img.shields.io/npm/l/@r5n/hydra.svg)](./LICENSE)
 
-Hydra keeps its configuration, ledger and runner state in one home, `~/.hydra` by default, whichever directory you run it from. Set `HYDRA_HOME` or pass `--home <absolute path>` to use another one.
+```sh
+bun add -g @r5n/hydra
+```
+
+Hydra keeps its configuration, ledger and runner state in one home, `~/.hydra` by default, whichever directory you run it from. Set `HYDRA_HOME` or pass `--home <absolute path>` to use another one. `hydra -i` opens the interactive menu. Bare `hydra` prints help; `hydra <command> --help` shows that command's options.
 
 ## Pools
 
@@ -43,35 +47,27 @@ A pool is a label set and a runner group that Hydra serves with one guest per jo
 | Print the LaunchDaemons for the host daemon and this fleet | `hydra service print [--host] [--script]` |
 | Check the home, credentials, alert sinks, host toolchain, DNS and each runner's job hooks | `hydra doctor` |
 
-## Profiles
+## Profiles (deprecated)
 
 Profiles are Hydra's 0.x model: persistent runners for a repository or organisation that share one host user. Hydra downloads each runner version once, shares its binaries across the fleet and registers runners through the GitHub API.
 
-```sh
-bun add -g @r5n/hydra
-hydra init https://github.com/owner/repo -c 2
-hydra create
-hydra start
-hydra status
-```
-
-`hydra -i` opens the interactive menu. Bare `hydra` prints help; `hydra <command> --help` shows that command's options.
+Hydra 1.0 keeps the profile commands under `hydra legacy`, and each warns that profiles are deprecated when it runs: `hydra start` is now `hydra legacy start`, and so on. `hydra stop` is now `hydra legacy halt`, because `hydra legacy stop` is the retirement step that stops only drained runners once they are idle. The old names exit with code 1 and name the new ones.
 
 | Task | Command |
 | --- | --- |
-| Configure a repository or organisation | `hydra init [url]` |
-| Create runners up to the target count | `hydra create [profile] [count]` |
-| Start or stop runners | `hydra start [profile] [ids...]` / `hydra stop [profile] [ids...]` |
-| Inspect runner state, here and on GitHub | `hydra status [--github]` |
-| Delete stale GitHub registrations of removed runners | `hydra reconcile --dry-run` / `hydra reconcile --yes` |
-| Tail the latest job log | `hydra logs [id]` |
-| Preview disk cleanup | `hydra cleanup --dry-run` |
-| Update runner binaries and job hooks | `hydra update` |
-| Deregister and remove runners | `hydra remove [profile] [ids...]` |
-| Manage fleet profiles | `hydra profile` |
+| Configure a repository or organisation | `hydra legacy init [url]` |
+| Create runners up to the target count | `hydra legacy create [profile] [count]` |
+| Start or stop runners | `hydra legacy start [profile] [ids...]` / `hydra legacy halt [profile] [ids...]` |
+| Inspect runner state, here and on GitHub | `hydra legacy status [--github]` |
+| Delete stale GitHub registrations of removed runners | `hydra legacy reconcile --dry-run` / `hydra legacy reconcile --yes` |
+| Tail the latest job log | `hydra legacy logs [id]` |
+| Preview disk cleanup | `hydra legacy cleanup --dry-run` |
+| Update runner binaries and job hooks | `hydra legacy update` |
+| Deregister and remove runners | `hydra legacy remove [profile] [ids...]` |
+| Manage fleet profiles | `hydra legacy profile` |
 | Retire a 0.x fleet without cutting off a job | `hydra legacy inventory \| drain \| stop \| deregister \| wipe` |
 
-Runners are background processes; start them again after a reboot. Cleanup preserves job workspaces by default, and automatic runner updates are disabled in favour of `hydra update`. Every job first waits for DNS to resolve the GitHub hosts, so a brief resolver outage delays the job instead of failing its checkout. New profiles also remove each job's workspace when it finishes; runners still share one user, so keep them to private repositories you trust.
+Runners are background processes; start them again after a reboot. Cleanup preserves job workspaces by default, and automatic runner updates are disabled in favour of `hydra legacy update`. Every job first waits for DNS to resolve the GitHub hosts, so a brief resolver outage delays the job instead of failing its checkout. New profiles also remove each job's workspace when it finishes; runners still share one user, so keep them to private repositories you trust.
 
 See the [command and configuration reference](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md) for flags, profiles, pools, cleanup policy and storage details. Hydra 0.12 and earlier kept state in `.hydra` of the working directory; [upgrading](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md#upgrading-from-012-or-earlier) shows how to keep using such a fleet.
 

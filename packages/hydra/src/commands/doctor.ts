@@ -31,7 +31,7 @@ const NEEDS_UPDATE: ReadonlySet<JobHookState> = new Set(["missing", "outdated"])
 
 export class DoctorCommand extends BaseCommand {
   name = "doctor";
-  description = "Check the host toolchain, DNS and each runner's job hooks";
+  description = "Check the home, credentials, alert sinks and host toolchain, and each 0.x runner's DNS and job hooks";
 
   async execute(ctx: DoctorCtx) {
     validateKnownArgs(ctx.args, this.args, "Run 'hydra doctor --help' for supported options");
@@ -55,11 +55,12 @@ export class DoctorCommand extends BaseCommand {
     const profiles = ctx.config.get("profiles");
 
     if (Object.keys(profiles).length === 0) {
+      if (pools) return;
       throw new Exit(
-        "No profiles configured",
+        "No pools configured",
         otherHomes.length > 0
-          ? `Run hydra init, or pass ${HOME_FLAG} with one of the homes above`
-          : "Run hydra init to set up a profile",
+          ? `Run hydra pool add, or pass ${HOME_FLAG} with one of the homes above`
+          : "Run hydra pool add to add a pool",
       );
     }
 
@@ -86,12 +87,14 @@ export class DoctorCommand extends BaseCommand {
       needsRestart ||= report.needsRestart;
     }
 
-    if (needsUpdate) lines.push("", color.yellow(`Run ${color.green("hydra update")} to write the missing hooks.`));
+    if (needsUpdate) {
+      lines.push("", color.yellow(`Run ${color.green("hydra legacy update")} to write the missing hooks.`));
+    }
     if (needsRestart) {
       lines.push(
         "",
         color.yellow(
-          `Restart runners marked "restart" once they are idle: hydra stop <profile> && hydra start <profile>`,
+          `Restart runners marked "restart" once they are idle: hydra legacy halt <profile> && hydra legacy start <profile>`,
         ),
       );
     }

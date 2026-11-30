@@ -7,6 +7,10 @@ import { intro, log, outro } from "./prompts";
 import type { CliMetadata } from "./types";
 import { color, HelpFormatter, handleUnknownItem, logErrorCauses, parseGlobalArgs } from "./util";
 
+const END_OF_OPTIONS = "--";
+const HELP_FLAG = "--help";
+const HELP_TOKENS: ReadonlySet<string> = new Set([HELP_FLAG, "-h"]);
+
 const DEFAULT_METADATA: Required<Omit<CliMetadata, "bin" | "version" | "description" | "onError">> = {
   clearOnStart: true,
   exitHint: "Close the CLI",
@@ -123,7 +127,7 @@ export abstract class AbstractCLI {
     try {
       const env = { cli: this.metadata, config: this.configManager, formatHelp: this.help.command.bind(this.help) };
       const router = new CommandRouter(cmd, env, this.bin);
-      await router.route(argv, false);
+      await router.route(showHelp ? withHelpFlag(argv) : argv, false);
     } catch (error) {
       this.handleError(error);
     }
@@ -164,4 +168,11 @@ export abstract class AbstractCLI {
     console.error(color.red("Error:"), error);
     process.exit(1);
   }
+}
+
+function withHelpFlag(argv: string[]): string[] {
+  const end = argv.indexOf(END_OF_OPTIONS);
+  const options = end < 0 ? argv : argv.slice(0, end);
+  if (options.some((token) => HELP_TOKENS.has(token))) return argv;
+  return [...options, HELP_FLAG, ...(end < 0 ? [] : argv.slice(end))];
 }

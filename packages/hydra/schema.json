@@ -65,7 +65,7 @@
       "properties": {
         "auto": {
           "default": false,
-          "description": "Run cleanup automatically after hydra start and hydra update",
+          "description": "Run cleanup automatically after hydra legacy start and hydra legacy update",
           "type": "boolean"
         },
         "intervalHours": {
@@ -257,13 +257,13 @@
       "additionalProperties": false,
       "properties": {
         "directory": {
-          "description": "Directory where runners will be created; hydra init writes runners/ in the Hydra home. A relative path resolves against the home, or against the directory that holds it when the home is named .hydra",
+          "description": "Directory where runners will be created; hydra legacy init writes runners/ in the Hydra home. A relative path resolves against the home, or against the directory that holds it when the home is named .hydra",
           "minLength": 1,
           "type": "string"
         },
         "jobHooks": {
           "additionalProperties": false,
-          "description": "Scripts Hydra installs as each runner's job hooks; hydra create and hydra update write them",
+          "description": "Scripts Hydra installs as each runner's job hooks; hydra legacy create and hydra legacy update write them",
           "properties": {
             "dns": {
               "additionalProperties": false,
@@ -301,7 +301,7 @@
               "properties": {
                 "enabled": {
                   "default": false,
-                  "description": "Install the cleanup hook; hydra init turns it on for new profiles",
+                  "description": "Install the cleanup hook; hydra legacy init turns it on for new profiles",
                   "type": "boolean"
                 },
                 "keepToolCache": {
@@ -317,7 +317,7 @@
         },
         "labels": { "description": "Comma-separated list of labels for the runners", "type": "string" },
         "name": {
-          "description": "Base name for the runners; hydra init uses runner unless --name is given",
+          "description": "Base name for the runners; hydra legacy init uses runner unless --name is given",
           "minLength": 1,
           "type": "string"
         },
@@ -328,13 +328,13 @@
           "type": "integer"
         },
         "os": {
-          "description": "Operating system for the runners; hydra init detects it from the host",
+          "description": "Operating system for the runners; hydra legacy init detects it from the host",
           "enum": ["osx", "linux", "windows"],
           "type": "string"
         },
         "overwrite": { "default": false, "description": "Whether to overwrite existing runners", "type": "boolean" },
         "provider": {
-          "description": "Runner provider backing this profile; hydra init writes github",
+          "description": "Runner provider backing this profile; hydra legacy init writes github",
           "enum": ["github", "gitlab"],
           "type": "string"
         },
@@ -382,7 +382,7 @@
     "alerts": { "$ref": "#/definitions/alerts" },
     "cleanup": {
       "$ref": "#/definitions/cleanup",
-      "description": "Disk cleanup behavior for hydra cleanup and automatic cleanup"
+      "description": "Disk cleanup behavior for hydra legacy cleanup and automatic cleanup"
     },
     "credentials": { "$ref": "#/definitions/credentials" },
     "defaultProfile": { "description": "The default profile to use when no profile is specified", "type": "string" },
@@ -395,7 +395,7 @@
     },
     "profiles": {
       "additionalProperties": { "$ref": "#/definitions/profile" },
-      "description": "Named profiles for different runner configurations",
+      "description": "Named 0.x profiles of persistent runners, deprecated in favour of pools; the hydra legacy commands read them",
       "type": "object"
     },
     "runners": {
@@ -404,7 +404,6 @@
       "type": "array"
     }
   },
-  "required": ["profiles"],
   "title": "Hydra Configuration",
   "type": "object"
 }

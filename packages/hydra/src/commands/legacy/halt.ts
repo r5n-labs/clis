@@ -1,22 +1,24 @@
 import { color, Exit, log, multiselect, positionals, spinner, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
-import { createProvider } from "../providers";
-import { resolveProfile, resolveRunnerIds, selectProfile } from "../utils";
+import { BaseCommand, type Ctx } from "../../base-command";
+import { warnProfilesDeprecated } from "../../legacy/deprecation";
+import { createProvider } from "../../providers";
+import { resolveProfile, resolveRunnerIds, selectProfile } from "../../utils";
 
-const stopPositionals = positionals({
+const haltPositionals = positionals({
   profile: { description: "Profile to use" },
   ids: { description: "Runner IDs (all by default)", variadic: true },
 });
 
-type StopCtx = Ctx<Record<string, never>, typeof stopPositionals>;
+type HaltCtx = Ctx<Record<string, never>, typeof haltPositionals>;
 
-export class StopCommand extends BaseCommand {
-  name = "stop";
-  description = "Stop runners";
-  positionals = stopPositionals;
+export class LegacyHaltCommand extends BaseCommand {
+  name = "halt";
+  description = "Stop runners at once, without waiting for a running job";
+  positionals = haltPositionals;
 
-  async execute(ctx: StopCtx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra stop --help' for supported options");
+  async execute(ctx: HaltCtx) {
+    warnProfilesDeprecated();
+    validateKnownArgs(ctx.args, this.args, "Run 'hydra legacy halt --help' for supported options");
     const { name: profileName, profile } = ctx.interactive
       ? resolveProfile(ctx.config, await selectProfile(ctx.config))
       : resolveProfile(ctx.config, ctx.positionals.profile);
@@ -25,7 +27,7 @@ export class StopCommand extends BaseCommand {
     const profileEntries = entries.filter((e) => e.profile === profileName);
 
     if (profileEntries.length === 0) {
-      throw new Exit(`No runners found for profile "${profileName}"`, "Run hydra create to provision runners");
+      throw new Exit(`No runners found for profile "${profileName}"`, "Run hydra legacy create to provision runners");
     }
 
     const provider = createProvider(profile, ctx.config);
