@@ -334,6 +334,9 @@ Exit codes:
     [["help", "stone", "delete"]],
     [["stone", "delete", "--help"]],
     [["--help", "stone", "delete"]],
+    [["-h", "stone", "delete", "abc"]],
+    [["--help", "stone", "delete", "abc", "--", "extra"]],
+    [["--help", "--", "stone", "delete", "abc"]],
     [["stone", "-h=true", "delete"]],
   ])("resolves nested commands for help: %j", (argv) => {
     const result = demo(argv);
