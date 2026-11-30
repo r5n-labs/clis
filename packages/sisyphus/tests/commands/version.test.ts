@@ -23,6 +23,14 @@ const PROMPTS_MARKER = "PROMPTS:";
 const MESSAGE_PROMPT = "Stone message (used as commit message)";
 const DESCRIPTION_PROMPT = "Description (optional, press enter to skip)";
 const CONFIRM_PROMPT = "Create this stone?";
+const UNCONFIRMED_SELECTIONS = [
+  {
+    args: { bump: "patch", message: "release: x" },
+    error: "--bump selects every (filtered) package",
+    label: "--bump without --all or --yes",
+  },
+  { args: { all: true }, error: "--all requires a valid --bump", label: "--all without --bump or a message" },
+].flatMap((selection) => [false, true].map((interactive) => ({ ...selection, interactive })));
 
 async function runGit(cwd: string, args: string[]): Promise<string> {
   const subprocess = Bun.spawn(["git", ...args], { cwd, stderr: "pipe", stdout: "pipe" });
@@ -265,12 +273,6 @@ describe("VersionCommand non-interactive flags", () => {
     expect(readStones()).toEqual([]);
   });
 
-  test("missing message fails fast in a non-interactive session", async () => {
-    const ctx = makeCtx(config, { bump: "patch", yes: true }, { interactive: false });
-
-    await expect(runCommand(version, ctx)).rejects.toThrow("Message is required");
-  });
-
   test("missing message is prompted in a TTY session with manual selection", async () => {
     const asked = await executeInTty(root, { patch: "@fixture/foo", yes: true }, { [MESSAGE_PROMPT]: "fix: prompted" });
 
@@ -286,20 +288,13 @@ describe("VersionCommand non-interactive flags", () => {
     await expect(runCommand(version, ctx)).rejects.toThrow('Invalid bump type "dependency"');
   });
 
-  test("--bump without --all or --yes is rejected in non-interactive mode", async () => {
-    const ctx = makeCtx(config, { bump: "patch", message: "release: x" }, { interactive: false });
-
-    await expect(runCommand(version, ctx)).rejects.toThrow("--bump selects every (filtered) package");
-  });
-
-  test("--bump without --all or --yes fails fast instead of falling into the interactive prompts", async () => {
-    // Manual selection flags must route to the direct path even when ctx.interactive stays true,
-    // so `sisyphus version --bump patch --message "x"` never falls into the prompts.
-    const ctx = makeCtx(config, { bump: "patch", message: "release: x" }, { interactive: true });
-
-    await expect(runCommand(version, ctx)).rejects.toThrow("--bump selects every (filtered) package");
-    expect(readStones()).toEqual([]);
-  });
+  test.each(UNCONFIRMED_SELECTIONS)(
+    "$label is rejected without a stone when interactive is $interactive",
+    async ({ args, error, interactive }) => {
+      await expect(runCommand(version, makeCtx(config, args, { interactive }))).rejects.toThrow(error);
+      expect(readStones()).toEqual([]);
+    },
+  );
 
   test("--bump combined with per-bump lists is rejected", async () => {
     const ctx = makeCtx(config, { bump: "patch", message: "release: x", patch: "@fixture/foo", yes: true });
@@ -321,13 +316,6 @@ describe("VersionCommand non-interactive flags", () => {
     const [stone] = readStones();
     expect(stone?.message).toBe("fix: bar");
     expect(stone?.patch).toEqual(["@fixture/bar"]);
-  });
-
-  test("--all without --bump fails instead of entering interactive selection", async () => {
-    const ctx = makeCtx(config, { all: true });
-
-    await expect(runCommand(version, ctx)).rejects.toThrow("--all requires a valid --bump");
-    expect(readStones()).toEqual([]);
   });
 
   test("headless flag-only invocation without --yes creates a stone when stdout is not a TTY", async () => {
@@ -389,9 +377,9 @@ describe("VersionCommand non-interactive flags", () => {
     expect(stone?.patch).toEqual(["@fixture/foo"]);
   });
 
-  test("bump flags without a message and no TTY fail fast with the message error", async () => {
+  test.each(["--patch @fixture/foo", "--bump patch --yes"])("%s without a message or TTY fails fast", async (flags) => {
     const cliPath = join(import.meta.dir, "../../src/cli.ts");
-    const subprocess = Bun.spawn([process.execPath, cliPath, "version", "--patch", "@fixture/foo"], {
+    const subprocess = Bun.spawn([process.execPath, cliPath, "version", ...flags.split(" ")], {
       cwd: root,
       stderr: "pipe",
       stdin: "ignore",
