@@ -14,6 +14,7 @@ export class ProjectAssembler {
   constructor(
     private readonly loaded: LoadedConfig,
     private readonly analysis: AnalysisServices,
+    private readonly parsed: ReadonlyMap<string, SourceFile> = new Map(),
   ) {
     this.patterns = [
       ...loaded.config.include,
@@ -34,9 +35,12 @@ export class ProjectAssembler {
     if (source.includes("\0")) throw new Exit(`Selected file is binary: ${path}`);
     if (this.analysis.needsFile(path)) this.configuration.set(path, source);
     if (matches(path, this.patterns)) {
+      const known = this.parsed.get(path);
       this.files.set(
         path,
-        await (label ? this.parseLeniently(path, source, label) : this.analysis.parse(path, source)),
+        known?.source === source
+          ? known
+          : await (label ? this.parseLeniently(path, source, label) : this.analysis.parse(path, source)),
       );
       this.fileModes.set(path, mode);
     }

@@ -5,6 +5,8 @@ import { ARGUS_DIR } from "../constants";
 import type { ArgusConfig, LoadedConfig } from "./types";
 import { parseConfig, record } from "./validation";
 
+const FAILURE_EXIT_CODE = 1;
+
 type ConfigDocument = { path: string; source: string; document: Record<string, unknown>; config: ArgusConfig };
 
 export function readJson(path: string): unknown {
@@ -15,8 +17,8 @@ function readJsonDocument(path: string): { source: string; value: unknown } {
   try {
     const source = readFileSync(path, "utf8");
     return { source, value: JSON.parse(source) };
-  } catch {
-    throw new Exit(`Cannot read valid JSON from ${path}`);
+  } catch (cause) {
+    throw new Exit(`Cannot read valid JSON from ${path}`, undefined, FAILURE_EXIT_CODE, { cause });
   }
 }
 

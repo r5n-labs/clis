@@ -3,8 +3,19 @@ import type { Node } from "web-tree-sitter";
 import type { SourceTarget } from "../../domain/source-target";
 import { type CommentIndex, commentIndex } from "./comments";
 import { collectExports, collectImports } from "./module-symbols";
-import { bind, bindDeclaration, lookup, type ModuleSymbols, type Scope, type Unit } from "./symbols";
-import { expression, FUNCTIONS, identifiers, literal, patternNames, unwrapValue, valueWrapper } from "./syntax";
+import { SourceFacts, type UseFact } from "./source-facts";
+import {
+  type Binding,
+  bind,
+  bindDeclaration,
+  type Expression,
+  lookup,
+  type ModuleSymbols,
+  type Scope,
+  type Unit,
+  type Use,
+} from "./symbols";
+import { FUNCTIONS, literal, patternNames, unwrapValue, valueWrapper } from "./syntax";
 import { type TestCallback, testCallback } from "./test-invocations";
 import type { TestConvention } from "./testing";
 
@@ -27,7 +38,10 @@ const NAMED_DECLARATIONS = new Set([
   "abstract_class_declaration",
   "method_definition",
 ]);
+const BLOCK_SCOPES = new Set(["statement_block", "switch_body", "for_statement", "for_in_statement", "catch_clause"]);
+const NAME_RESERVING = new Set(["program", "statement_block", "class_body"]);
 const FIRST_OCCURRENCE = 1;
+const VAR = "var";
 
 export class TypeScriptExtractor {
   private readonly module: ModuleSymbols;
@@ -38,13 +52,19 @@ export class TypeScriptExtractor {
   private readonly names = new Map<string, number>();
   private readonly ids = new Set<string>();
   private readonly objects = new Map<number, Unit>();
+  private readonly namedUses = new Map<Scope, Map<Expression, Use>>();
   private readonly comments: CommentIndex = commentIndex();
+  private readonly facts: SourceFacts;
+  private members?: ReadonlyMap<string, readonly Binding[]>;
+  private declarations?: ReadonlyMap<Scope, readonly Unit[]>;
 
   constructor(
+    private readonly root: Node,
     private readonly path: string,
     private readonly source: string,
     private readonly conventions: readonly TestConvention[],
   ) {
+    this.facts = new SourceFacts(root, source);
     this.module = {
       path,
       scope: { name: basename(path), bindings: new Map(), declarationBoundary: true },
@@ -55,16 +75,16 @@ export class TypeScriptExtractor {
     };
   }
 
-  extract(root: Node): ModuleSymbols {
+  extract(): ModuleSymbols {
+    const { root } = this;
     const create = (node: Node, name: string, kind: Unit["kind"] = "import") =>
       this.unit(node, name, kind, this.module.scope);
     collectImports(root, this.module, create);
-    this.reserveVariables(root, this.module.scope);
+    this.hoistVariables(root, this.module.scope);
     this.visit(root, this.module.scope);
     collectExports(root, this.module, create);
-    this.markAssignments(root);
-    for (const [unit, node] of this.nodes)
-      for (const used of [...(this.decorators.get(unit) ?? []), node]) this.collectUses(unit, used);
+    this.markAssignments();
+    for (const [unit, node] of this.nodes) this.collectUses(unit, [...(this.decorators.get(unit) ?? []), node]);
     for (const unit of this.module.units) this.collectTarget(unit);
     const execution: Unit = {
       id: this.path,
@@ -85,44 +105,47 @@ export class TypeScriptExtractor {
     const units = [...this.module.units].sort((a, b) => a.start - b.start);
     let next = 0;
     let coveredUntil = -1;
+    const uncovered: Node[] = [];
     for (const child of root.namedChildren) {
       const { startIndex, endIndex } = child;
       for (; next < units.length && (units[next]?.start ?? Number.POSITIVE_INFINITY) <= startIndex; next++)
         coveredUntil = Math.max(coveredUntil, units[next]?.end ?? coveredUntil);
-      if (child.type === "import_statement" || coveredUntil >= endIndex) continue;
-      this.collectUses(execution, child);
+      if (coveredUntil < endIndex && child.type !== "import_statement") uncovered.push(child);
     }
+    this.collectUses(execution, uncovered);
     this.module.execution = execution;
     this.module.targets.push(this.target(execution, "files"));
     return this.module;
   }
 
-  private visit(node: Node, parent: Scope): void {
+  private visit(node: Node, parent: Scope, container?: string): void {
     this.scopes.set(node.id, parent);
-    if (node.type === "import_statement") return;
-    if (CLASS_NODES.has(node.type)) {
+    if (node.childCount === 0) return;
+    const { type } = node;
+    if (type === "import_statement") return;
+    if (CLASS_NODES.has(type)) {
       this.visitClass(node, parent);
       return;
     }
-    if (FUNCTIONS.has(node.type)) {
+    if (FUNCTIONS.has(type)) {
       this.visitFunction(node, parent);
       return;
     }
-    if (VARIABLE_NODES.has(node.type)) {
+    if (VARIABLE_NODES.has(type)) {
       this.visitVariable(node, parent);
       return;
     }
-    if (node.type === "object") {
+    if (type === "object") {
       this.visitObject(node, parent);
       return;
     }
-    if (DECLARATIONS.has(node.type)) {
+    if (DECLARATIONS.has(type)) {
       const name = node.childForFieldName("name")?.text;
       if (name)
         bindDeclaration(parent, {
           name,
           unit: this.unit(node, name, "declaration", parent),
-          overloadSignature: OVERLOAD_SIGNATURES.has(node.type),
+          overloadSignature: OVERLOAD_SIGNATURES.has(type),
         });
       this.visitType(node, parent);
       return;
@@ -131,21 +154,16 @@ export class TypeScriptExtractor {
       this.visitType(node, parent);
       return;
     }
-    if (node.type === "call_expression") {
+    if (type === "call_expression") {
       const found = testCallback(node, parent, this.path, this.conventions);
       if (found) this.callbacks.set(found.callback.id, found.metadata);
     }
-    const staticBlock = node.type === "class_static_block";
-    const moduleBoundary = MODULE_NODES.has(node.type);
+    const staticBlock = type === "class_static_block";
+    const moduleBoundary = MODULE_NODES.has(type);
     const declarationBody =
-      node.type === "statement_block" &&
-      !!node.parent &&
-      (FUNCTIONS.has(node.parent.type) || MODULE_NODES.has(node.parent.type));
+      type === "statement_block" && !!container && (FUNCTIONS.has(container) || MODULE_NODES.has(container));
     const scope: Scope =
-      staticBlock ||
-      moduleBoundary ||
-      (!declarationBody &&
-        ["statement_block", "switch_body", "for_statement", "for_in_statement", "catch_clause"].includes(node.type))
+      staticBlock || moduleBoundary || (!declarationBody && BLOCK_SCOPES.has(type))
         ? {
             name: moduleBoundary ? `${parent.name}.${node.childForFieldName("name")?.text}` : parent.name,
             parent,
@@ -154,30 +172,29 @@ export class TypeScriptExtractor {
           }
         : parent;
     this.scopes.set(node.id, scope);
-    if (staticBlock || moduleBoundary) this.reserveVariables(node, scope);
-    if (node.type === "for_in_statement" && node.childForFieldName("kind")) {
+    if (staticBlock || moduleBoundary) this.hoistVariables(node, scope);
+    if (type === "for_in_statement" && node.childForFieldName("kind")) {
       const declaration = node.childForFieldName("kind")?.text === "var" ? this.variableScope(scope) : scope;
       for (const name of patternNames(node.childForFieldName("left"))) bind(declaration, { name });
     }
-    if (["program", "statement_block", "class_body"].includes(node.type)) this.reserveNames(node, scope);
-    if (node.type === "switch_body") for (const clause of node.namedChildren) this.reserveNames(clause, scope);
-    if (node.type === "catch_clause")
+    const children = node.namedChildren;
+    if (NAME_RESERVING.has(type)) this.reserveNames(node, scope);
+    if (type === "switch_body") for (const clause of children) this.reserveNames(clause, scope);
+    if (type === "catch_clause")
       for (const name of patternNames(node.childForFieldName("parameter"))) bind(scope, { name });
-    for (const child of node.namedChildren) this.visit(child, scope);
+    for (const child of children) this.visit(child, scope, type);
   }
 
   private reserveNames(node: Node, scope: Scope): void {
     for (const child of node.namedChildren) {
       const declaration = child.type === "export_statement" ? child.childForFieldName("declaration") : child;
-      if (!declaration || declaration.type === "variable_declaration") continue;
-      const variables = declaration.type === "lexical_declaration" ? declaration.namedChildren : [declaration];
+      if (!declaration) continue;
+      const declared = declaration.type;
+      if (declared === "variable_declaration") continue;
+      const variables = declared === "lexical_declaration" ? declaration.namedChildren : [declaration];
       for (const variable of variables) {
-        if (
-          !VARIABLE_NODES.has(variable.type) &&
-          !FUNCTIONS.has(variable.type) &&
-          !CLASS_NODES.has(variable.type) &&
-          !DECLARATIONS.has(variable.type)
-        )
+        const type = variable.type;
+        if (!VARIABLE_NODES.has(type) && !FUNCTIONS.has(type) && !CLASS_NODES.has(type) && !DECLARATIONS.has(type))
           continue;
         for (const name of patternNames(variable.childForFieldName("name")))
           if (!scope.bindings.has(name)) bindDeclaration(scope, { name, reserved: true });
@@ -185,21 +202,22 @@ export class TypeScriptExtractor {
     }
   }
 
+  private hoistVariables(node: Node, scope: Scope): void {
+    if (this.source.slice(node.startIndex, node.endIndex).includes(VAR)) this.reserveVariables(node, scope);
+  }
+
   private reserveVariables(node: Node, scope: Scope): void {
     for (const child of node.namedChildren) {
-      if (
-        FUNCTIONS.has(child.type) ||
-        CLASS_NODES.has(child.type) ||
-        MODULE_NODES.has(child.type) ||
-        child.type === "class_static_block"
-      )
+      if (child.childCount === 0) continue;
+      const type = child.type;
+      if (FUNCTIONS.has(type) || CLASS_NODES.has(type) || MODULE_NODES.has(type) || type === "class_static_block")
         continue;
-      if (child.type === "variable_declaration") {
+      if (type === "variable_declaration") {
         for (const variable of child.namedChildren)
           for (const name of patternNames(variable.childForFieldName("name")))
             if (!scope.bindings.has(name)) bind(scope, { name, reserved: true });
       }
-      if (child.type === "for_in_statement" && child.childForFieldName("kind")?.text === "var")
+      if (type === "for_in_statement" && child.childForFieldName("kind")?.text === "var")
         for (const name of patternNames(child.childForFieldName("left")))
           if (!scope.bindings.has(name)) bind(scope, { name, reserved: true });
       this.reserveVariables(child, scope);
@@ -232,10 +250,12 @@ export class TypeScriptExtractor {
     const heritage = node.namedChildren.find((child) => child.type === "class_heritage");
     unit.bases =
       heritage?.namedChildren.flatMap((clause) =>
-        clause.namedChildren.filter((entry) => entry.type !== "type_arguments").map(expression),
+        clause.namedChildren
+          .filter((entry) => entry.type !== "type_arguments")
+          .map((entry) => this.facts.expressions.read(entry)),
       ) ?? [];
     const header: Scope = { name: scope.name, parent, bindings: scope.bindings };
-    for (const child of node.namedChildren) this.visit(child, child.type === "class_body" ? scope : header);
+    for (const child of node.namedChildren) this.visit(child, child.type === "class_body" ? scope : header, node.type);
   }
 
   private visitFunction(node: Node, parent: Scope): void {
@@ -246,9 +266,8 @@ export class TypeScriptExtractor {
     const unit = name ? this.unit(metadata?.call ?? node, name, "function", parent) : undefined;
     if (unit) {
       unit.role = metadata?.role;
-      unit.returnType = node.childForFieldName("return_type")
-        ? expression(node.childForFieldName("return_type"))
-        : undefined;
+      const returnType = node.childForFieldName("return_type");
+      unit.returnType = returnType ? this.facts.expressions.read(returnType) : undefined;
       if (bindingName && !metadata && (this.bindingName(node) || NAMED_DECLARATIONS.has(node.type)))
         bindDeclaration(this.declarationScope(node, parent), { name: bindingName, unit, evaluationScope: parent });
     }
@@ -276,8 +295,8 @@ export class TypeScriptExtractor {
       bindings: new Map(),
       declarationBoundary: true,
     };
-    if (body) this.reserveVariables(body, bodyScope);
-    for (const child of node.namedChildren) this.visit(child, child.id === body?.id ? bodyScope : scope);
+    if (body) this.hoistVariables(body, bodyScope);
+    for (const child of node.namedChildren) this.visit(child, child.id === body?.id ? bodyScope : scope, node.type);
   }
 
   private bindParameters(node: Node, scope: Scope): void {
@@ -286,7 +305,7 @@ export class TypeScriptExtractor {
       const pattern = parameter.childForFieldName("pattern") ?? parameter.childForFieldName("name") ?? parameter;
       const type = parameter.childForFieldName("type");
       for (const name of patternNames(pattern)) {
-        const binding = { name, type: type ? expression(type) : undefined };
+        const binding = { name, type: type ? this.facts.expressions.read(type) : undefined };
         bind(scope, binding);
         if (
           scope.owner?.name === "constructor" &&
@@ -318,11 +337,11 @@ export class TypeScriptExtractor {
         name,
         unit,
         evaluationScope: scope,
-        value: names.length === 1 && value ? expression(value) : undefined,
-        type: names.length === 1 && type ? expression(type) : undefined,
+        value: names.length === 1 && value ? this.facts.expressions.read(value) : undefined,
+        type: names.length === 1 && type ? this.facts.expressions.read(type) : undefined,
       });
     if (initializer?.type === "object" && unit) this.objects.set(initializer.id, unit);
-    for (const child of node.namedChildren) this.visit(child, scope);
+    for (const child of node.namedChildren) this.visit(child, scope, node.type);
   }
 
   private visitObject(node: Node, parent: Scope): void {
@@ -333,7 +352,7 @@ export class TypeScriptExtractor {
     const scope: Scope = { name: `${parent.name}.${unit.name}`, parent, owner: unit, bindings: new Map() };
     unit.members = scope;
     this.scopes.set(node.id, scope);
-    for (const child of node.namedChildren) this.visit(child, scope);
+    for (const child of node.namedChildren) this.visit(child, scope, node.type);
   }
 
   private bindingName(node: Node): string | undefined {
@@ -360,6 +379,8 @@ export class TypeScriptExtractor {
   }
 
   private visitType(node: Node, parent: Scope): void {
+    this.scopes.set(node.id, parent);
+    if (node.childCount === 0) return;
     const scope: Scope = node.childForFieldName("type_parameters")
       ? { name: parent.name, parent, bindings: new Map() }
       : parent;
@@ -370,20 +391,21 @@ export class TypeScriptExtractor {
 
   private unit(node: Node, name: string, kind: Unit["kind"], scope: Scope): Unit {
     let wrapper = valueWrapper(node);
-    if (wrapper.parent && [...VARIABLE_NODES, "pair"].includes(wrapper.parent.type)) wrapper = wrapper.parent;
+    let parent = wrapper.parent;
+    const wrap = (next: Node) => {
+      wrapper = next;
+      parent = next.parent;
+    };
+    if (parent && (VARIABLE_NODES.has(parent.type) || parent.type === "pair")) wrap(parent);
     if (
-      wrapper.parent &&
-      ["lexical_declaration", "variable_declaration"].includes(wrapper.parent.type) &&
-      wrapper.parent.namedChildren.length === 1
+      parent &&
+      (parent.type === "lexical_declaration" || parent.type === "variable_declaration") &&
+      parent.namedChildCount === 1
     )
-      wrapper = wrapper.parent;
-    if (wrapper.parent?.type === "export_statement") wrapper = wrapper.parent;
-    if (
-      wrapper.type === "call_expression" &&
-      wrapper.parent?.type === "expression_statement" &&
-      wrapper.parent.namedChildren.length === 1
-    )
-      wrapper = wrapper.parent;
+      wrap(parent);
+    if (parent?.type === "export_statement") wrap(parent);
+    if (wrapper.type === "call_expression" && parent?.type === "expression_statement" && parent.namedChildCount === 1)
+      wrap(parent);
     const decorators = this.comments.decorators(wrapper);
     const first = decorators[0] ?? wrapper;
     const key = `${kind}:${scope.name}.${name}`;
@@ -409,9 +431,7 @@ export class TypeScriptExtractor {
       header: this.source.slice(first.startIndex, body ? body.startIndex : wrapper.endIndex).trimEnd(),
       comments: [
         leading,
-        ...[...decorators, wrapper].flatMap((entry) =>
-          entry.descendantsOfType("comment").map((comment) => comment.text),
-        ),
+        ...[...decorators, wrapper].flatMap((entry) => this.facts.comments(entry)),
         ...trailing.map((entry) => entry.text),
       ]
         .filter(Boolean)
@@ -430,13 +450,8 @@ export class TypeScriptExtractor {
     return unit;
   }
 
-  private markAssignments(root: Node): void {
-    for (const assignment of root.descendantsOfType([
-      "assignment_expression",
-      "augmented_assignment_expression",
-      "update_expression",
-      "for_in_statement",
-    ])) {
+  private markAssignments(): void {
+    for (const assignment of this.facts.assignments) {
       const node = assignment.childForFieldName("left") ?? assignment.childForFieldName("argument");
       if (!node) continue;
       const scope = this.scopes.get(assignment.id) ?? this.module.scope;
@@ -445,15 +460,15 @@ export class TypeScriptExtractor {
   }
 
   private markAssignmentTarget(node: Node, scope: Scope): void {
-    const value = expression(node);
+    const value = this.facts.expressions.read(node);
     if (value.kind === "name") {
       for (const binding of lookup(scope, value.name) ?? []) binding.reassigned = true;
       return;
     }
     if (value.kind === "member" || node.type === "subscript_expression") {
-      for (const unit of this.module.units)
-        for (const [name, bindings] of unit.members?.bindings ?? [])
-          if (value.kind !== "member" || name === value.name) for (const binding of bindings) binding.reassigned = true;
+      const members = this.memberBindings();
+      const bindings = value.kind === "member" ? (members.get(value.name) ?? []) : [...members.values()].flat();
+      for (const binding of bindings) binding.reassigned = true;
       return;
     }
     if (["assignment_pattern", "object_assignment_pattern", "pair_pattern"].includes(node.type)) {
@@ -473,38 +488,63 @@ export class TypeScriptExtractor {
       for (const child of node.namedChildren) this.markAssignmentTarget(child, scope);
   }
 
-  private collectUses(unit: Unit, node: Node): void {
-    if (unit.kind === "import") return;
-    const types = [
-      "call_expression",
-      "new_expression",
-      "member_expression",
-      "subscript_expression",
-      "identifier",
-      "type_identifier",
-      "nested_type_identifier",
-      "shorthand_property_identifier",
-    ];
-    for (const item of [node, ...node.descendantsOfType(types)]) {
-      if (!types.includes(item.type)) continue;
-      const parent = item.parent;
-      if (
-        ["identifier", "type_identifier"].includes(item.type) &&
-        parent &&
-        ["name", "pattern", "parameter"].some((field) => parent.childForFieldName(field)?.id === item.id)
-      )
-        continue;
-      if (parent?.type === "import_statement") continue;
-      unit.uses.push({
-        expression:
-          item.type === "shorthand_property_identifier" ? { kind: "name", name: item.text } : expression(item),
-        scope: this.scopes.get(item.id) ?? unit.scope,
-        text: item.text,
-        reportUnresolved: ["call_expression", "new_expression", "member_expression", "subscript_expression"].includes(
-          item.type,
-        ),
-      });
+  private memberBindings(): ReadonlyMap<string, readonly Binding[]> {
+    if (!this.members) {
+      const members = new Map<string, Binding[]>();
+      for (const unit of this.module.units)
+        for (const [name, bindings] of unit.members?.bindings ?? []) {
+          const known = members.get(name);
+          if (known) known.push(...bindings);
+          else members.set(name, [...bindings]);
+        }
+      this.members = members;
     }
+    return this.members;
+  }
+
+  private collectUses(unit: Unit, nodes: readonly Node[]): void {
+    if (unit.kind === "import") return;
+    const uses = new Set<Use>();
+    for (const node of nodes) for (const fact of this.facts.uses(node)) uses.add(this.use(fact, unit.scope));
+    unit.uses = [...uses];
+  }
+
+  private use(fact: UseFact, fallback: Scope): Use {
+    if (fact.shared) return fact.shared;
+    const scope = this.scopes.get(fact.nodeId);
+    const { expression, unresolved } = fact;
+    if (!scope) return { expression, scope: fallback, unresolved };
+    if (unresolved !== undefined) {
+      fact.shared = { expression, scope, unresolved };
+      return fact.shared;
+    }
+    const uses = this.usesIn(scope);
+    fact.shared = uses.get(expression) ?? { expression, scope };
+    uses.set(expression, fact.shared);
+    return fact.shared;
+  }
+
+  private usesIn(scope: Scope): Map<Expression, Use> {
+    const known = this.namedUses.get(scope);
+    if (known) return known;
+    const uses = new Map<Expression, Use>();
+    this.namedUses.set(scope, uses);
+    return uses;
+  }
+
+  private declarationsIn(scope: Scope | undefined): readonly Unit[] {
+    if (!scope) return [];
+    if (!this.declarations) {
+      const declarations = new Map<Scope, Unit[]>();
+      for (const unit of this.module.units) {
+        if (unit.kind !== "declaration") continue;
+        const known = declarations.get(unit.scope);
+        if (known) known.push(unit);
+        else declarations.set(unit.scope, [unit]);
+      }
+      this.declarations = declarations;
+    }
+    return this.declarations.get(scope) ?? [];
   }
 
   private collectTarget(unit: Unit): void {
@@ -530,27 +570,10 @@ export class TypeScriptExtractor {
       leadingComments: unit.documentation,
       documentation: unit.scope.owner?.kind === "class" ? unit.scope.owner.documentation : undefined,
       declarations:
-        unit.kind === "class"
-          ? [
-              unit.header,
-              ...this.module.units
-                .filter((entry) => entry.scope === unit.members && entry.kind === "declaration")
-                .map((entry) => entry.source),
-            ]
-          : [],
-      references: node ? identifiers(node) : [],
-      calls:
-        node
-          ?.descendantsOfType(["call_expression", "new_expression"])
-          .map(
-            (entry) =>
-              (entry.childForFieldName("function") ?? entry.childForFieldName("constructor"))?.text ?? "<dynamic>",
-          ) ?? [],
-      strings:
-        node?.descendantsOfType(["string", "template_string"]).flatMap((entry) => {
-          const value = literal(entry);
-          return value === undefined ? [] : [value];
-        }) ?? [],
+        unit.kind === "class" ? [unit.header, ...this.declarationsIn(unit.members).map((entry) => entry.source)] : [],
+      references: node ? this.facts.references(node) : [],
+      calls: node ? this.facts.calls(node) : [],
+      strings: node ? this.facts.strings(node) : [],
     };
   }
 }

@@ -23,7 +23,7 @@ export class TypeScriptAdapter extends SourceAdapter {
   async parse(path: string, source: string): Promise<SourceFile> {
     const parser = await typescriptParser(path);
     return parser.read(path, source, (root) => {
-      const symbols = new TypeScriptExtractor(path, source, this.conventions).extract(root);
+      const symbols = new TypeScriptExtractor(root, path, source, this.conventions).extract();
       const file = this.sourceFile({
         path,
         source,

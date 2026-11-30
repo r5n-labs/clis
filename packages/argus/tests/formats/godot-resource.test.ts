@@ -1,13 +1,22 @@
-import { beforeAll, expect, test } from "bun:test";
+import { beforeAll, expect, spyOn, test } from "bun:test";
+import { Node } from "web-tree-sitter";
 import { createAnalysis } from "../../src/composition/analysis";
 import { parseQuestion } from "../../src/config/validation";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import { GodotResourceAdapter } from "../../src/formats/godot-resource/GodotResourceAdapter";
-import { attribute, loadResourceParser, parseResource } from "../../src/formats/godot-resource/parser";
+import {
+  attribute,
+  loadResourceParser,
+  parseResource,
+  resourceSections,
+} from "../../src/formats/godot-resource/parser";
 import { attachedScript, autoloads } from "../../src/frameworks/godot/project-links";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { TreeSitterParser } from "../../src/syntax/TreeSitterParser";
 import { fixture } from "../helpers";
+
+const SCENE_NODES = 10;
+const GROWTH = 4;
 
 beforeAll(loadResourceParser);
 
@@ -244,4 +253,24 @@ test("each resource and scene is parsed once per scan and reused by later eviden
   } finally {
     TreeSitterParser.prototype.read = read;
   }
+});
+
+test("a scene is searched for strings and references once however many properties it holds", async () => {
+  const searches = async (nodes: number) => {
+    const sections = Array.from(
+      { length: nodes },
+      (_, index) =>
+        `[node name="N${index}" type="Label" parent="."]\ntext = "label ${index}"\nstyle = SubResource("s${index}")\n`,
+    );
+    const search = spyOn(Node.prototype, "descendantsOfType");
+    try {
+      const file = await new GodotResourceAdapter().parse("scene.tscn", `[gd_scene format=3]\n${sections.join("\n")}`);
+      expect(resourceSections(file).flatMap((section) => section.strings)).toContain(`label ${nodes - 1}`);
+      expect(resourceSections(file).flatMap((section) => section.references)).toHaveLength(nodes);
+      return search.mock.calls.length;
+    } finally {
+      search.mockRestore();
+    }
+  };
+  expect(await searches(SCENE_NODES * GROWTH)).toBe(await searches(SCENE_NODES));
 });

@@ -9,6 +9,7 @@ import { CACHE_VERSION, JSON_INDENT } from "../constants";
 import type { Evaluation } from "../domain/evaluation";
 import type { ReviewItem } from "../domain/review-plan";
 import { parseAnswer } from "../providers/systemone/schemas";
+import { writeCompactJson } from "./compact-json";
 
 const HASH_PATTERN = /^[a-f0-9]{64}$/;
 const PRIVATE_MODE = 0o600;
@@ -55,6 +56,15 @@ function createLock(path: string, owner: string): boolean {
   }
 }
 
+function holdsLock(path: string, owner: string): boolean {
+  try {
+    return readFileSync(path, "utf8") === owner;
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") return false;
+    throw error;
+  }
+}
+
 function replaceStaleLock(path: string, owner: string): boolean {
   if (!isStaleLock(path)) return false;
   const guard = `${path}.reclaim`;
@@ -81,9 +91,9 @@ export type JsonLayout = "pretty" | "compact";
 export function writeJson(path: string, value: unknown, layout: JsonLayout = "pretty"): void {
   mkdirSync(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
   const temporary = `${path}.${crypto.randomUUID()}.tmp`;
-  const text = layout === "compact" ? JSON.stringify(value) : JSON.stringify(value, null, JSON_INDENT);
   try {
-    writeFileSync(temporary, `${text}\n`, { flag: "wx", mode: PRIVATE_MODE });
+    if (layout === "compact") writeCompactJson(temporary, value, PRIVATE_MODE);
+    else writeFileSync(temporary, `${JSON.stringify(value, null, JSON_INDENT)}\n`, { flag: "wx", mode: PRIVATE_MODE });
     renameSync(temporary, path);
   } finally {
     if (existsSync(temporary)) unlinkSync(temporary);
@@ -174,18 +184,18 @@ export class EvaluationStore {
       started: new Date().toISOString(),
       token: crypto.randomUUID(),
     });
-    if (!createLock(path, owner) && !replaceStaleLock(path, owner))
-      throw new Exit(`Argus cache is locked: ${path}`, LOCKED_HINT);
     const onSignal = (signal: NodeJS.Signals) => {
       release();
       process.kill(process.pid, signal);
     };
     const release = () => {
       for (const signal of RELEASE_SIGNALS) process.off(signal, onSignal);
-      if (existsSync(path) && readFileSync(path, "utf8") === owner) unlinkSync(path);
+      if (holdsLock(path, owner)) unlinkSync(path);
     };
     for (const signal of RELEASE_SIGNALS) process.once(signal, onSignal);
     try {
+      if (!createLock(path, owner) && !replaceStaleLock(path, owner))
+        throw new Exit(`Argus cache is locked: ${path}`, LOCKED_HINT);
       this.restorePending();
     } catch (error) {
       release();

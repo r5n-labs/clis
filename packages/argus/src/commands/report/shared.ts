@@ -10,6 +10,7 @@ import { htmlReport } from "../../reports/html";
 import { ReviewCatalogue } from "../../reports/ReviewCatalogue";
 import type { Report } from "../../reports/report-data";
 import { ReviewSnapshotStore, type TemplateSelection } from "../../verification/ReviewSnapshotStore";
+import type { SnapshotIndex } from "../../verification/snapshot-index";
 import { validateStringOptions } from "../options";
 
 const PRIVATE_FILE_MODE = 0o600;
@@ -44,6 +45,11 @@ export function openSnapshot(
   const report = snapshots.read(options.snapshot);
   snapshots.attachTemplate(report, selection ?? (options.includeVerified ? "all-candidates" : "candidates"));
   return { loaded, report, catalogue: new ReviewCatalogue(report, options.includeVerified) };
+}
+
+export function openIndex(options: SnapshotOptions): SnapshotIndex {
+  validateStringOptions(options, ["config", "snapshot"]);
+  return new ReviewSnapshotStore(loadConfig(options.config)).readIndex(options.snapshot);
 }
 
 export function selectedQueue(value?: string): ReviewQueue | undefined {

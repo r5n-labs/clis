@@ -6,18 +6,12 @@ export type ResolutionEvidence = (unit: Unit) => void;
 export type UseResolution = Readonly<{ resolved: Resolved | undefined; included: readonly Unit[] }>;
 
 export class SymbolResolver {
-  private readonly uses = new WeakMap<Use, UseResolution>();
-
   constructor(private readonly index: ModuleIndex) {}
 
   resolveUse(use: Use): UseResolution {
-    const cached = this.uses.get(use);
-    if (cached) return cached;
     const included: Unit[] = [];
     const expression = use.expression.kind === "call" ? use.expression.callee : use.expression;
-    const resolution = { resolved: this.resolve(expression, use.scope, (unit) => included.push(unit)), included };
-    this.uses.set(use, resolution);
-    return resolution;
+    return { resolved: this.resolve(expression, use.scope, (unit) => included.push(unit)), included };
   }
 
   resolve(

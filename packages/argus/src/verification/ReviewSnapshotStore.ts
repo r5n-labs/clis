@@ -20,6 +20,7 @@ import { hashProjectText, projectPaths, UNREADABLE_FILE_TAG } from "../services/
 import { writeJson } from "../storage/EvaluationStore";
 import { fingerprint } from "../storage/fingerprints";
 import { hashValue, parseVerificationImport, type VerificationImport } from "./schema";
+import { parseSnapshotIndex, type SnapshotIndex, snapshotIndex } from "./snapshot-index";
 import { parseSubmission } from "./submission";
 import { verdictTemplate } from "./template";
 
@@ -32,6 +33,9 @@ type SnapshotIdentity = {
   files: Record<string, string>;
 };
 
+const FAILURE_EXIT_CODE = 1;
+const INDEX_HINT =
+  "Run 'argus report create' and list the snapshot it saves; show, batch and export still read this one without its index";
 const TEMPLATE_FILE_MODE = 0o600;
 const TEMPLATE_SUFFIXES = {
   candidates: "verdicts",
@@ -85,6 +89,7 @@ export class ReviewSnapshotStore {
         "compact",
       );
     }
+    writeJson(this.indexPath(id), snapshotIndex(id, report), "compact");
     report.snapshotId = id;
     writeJson(join(this.directory, "latest.json"), { snapshotId: id });
   }
@@ -141,18 +146,48 @@ export class ReviewSnapshotStore {
   }
 
   read(id?: string): Report {
-    if (!id && !existsSync(join(this.directory, "latest.json")))
-      throw new Exit("No review snapshot found", "Run 'argus report create' first");
-    const snapshotId =
-      id ?? hashValue(record(readJson(join(this.directory, "latest.json")), "latest snapshot").snapshotId);
+    const snapshotId = this.resolveId(id);
     const saved = this.load(snapshotId);
     const report = parseReport(saved.report);
     report.snapshotId = snapshotId;
     return report;
   }
 
+  readIndex(id?: string): SnapshotIndex {
+    const snapshotId = this.resolveId(id);
+    this.requireSnapshot(snapshotId);
+    const path = this.indexPath(snapshotId);
+    if (!existsSync(path)) throw new Exit(`Review snapshot ${snapshotId} has no candidate index`, INDEX_HINT);
+    let index: SnapshotIndex;
+    try {
+      index = parseSnapshotIndex(readJson(path));
+    } catch (cause) {
+      throw new Exit(`Cannot read review snapshot index: ${path}`, INDEX_HINT, FAILURE_EXIT_CODE, { cause });
+    }
+    if (index.snapshotId !== snapshotId || index.root !== this.loaded.root || index.protocol !== REVIEW_PROTOCOL)
+      throw new Exit("Review snapshot does not match this project or review protocol");
+    return index;
+  }
+
   location(id: string): string {
     return this.path(id);
+  }
+
+  private resolveId(id?: string): string {
+    if (id !== undefined) return id;
+    const latest = join(this.directory, "latest.json");
+    if (!existsSync(latest)) throw new Exit("No review snapshot found", "Run 'argus report create' first");
+    return hashValue(record(readJson(latest), "latest snapshot").snapshotId);
+  }
+
+  private requireSnapshot(id: string): string {
+    const path = this.path(id);
+    if (!existsSync(path))
+      throw new Exit(
+        "Review snapshot not found",
+        "Use the same Argus config that exported the report, or export a fresh report",
+      );
+    return path;
   }
 
   templates(): VerdictTemplateSummary[] {
@@ -179,12 +214,7 @@ export class ReviewSnapshotStore {
   }
 
   private load(id: string): { identity: SnapshotIdentity; report: Record<string, unknown> } {
-    const path = this.path(id);
-    if (!existsSync(path))
-      throw new Exit(
-        "Review snapshot not found",
-        "Use the same Argus config that exported the report, or export a fresh report",
-      );
+    const path = this.requireSnapshot(id);
     const raw = closed(readJson(path), "review snapshot", ["identity", "report", "evidence"]);
     const identity = object<SnapshotIdentity>({
       version: (v) => {
@@ -210,6 +240,10 @@ export class ReviewSnapshotStore {
 
   private path(id: string): string {
     return join(this.directory, `${hashValue(id)}.json`);
+  }
+
+  private indexPath(id: string): string {
+    return join(this.directory, `${hashValue(id)}.index.json`);
   }
 }
 

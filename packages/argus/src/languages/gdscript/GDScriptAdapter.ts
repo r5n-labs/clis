@@ -91,7 +91,7 @@ export class GDScriptAdapter extends SourceAdapter {
         basename(path, ".gd");
       const targets: SourceTarget[] = [];
       const symbols: ClassSymbols[] = [];
-      const layout = sourceLayout(source);
+      const layout = sourceLayout(source, root);
       this.visitScope({ scope: root, owner, path, layout, targets, headers: [], symbols });
       targets.push({ ...this.target(root, { path, owner, layout, group: "files", name: basename(path) }), source });
       const file = this.sourceFile({ path, source, references: layout.facts(root).references, targets });
@@ -141,7 +141,7 @@ export class GDScriptAdapter extends SourceAdapter {
           binding: ["variable_statement", "const_statement"].includes(node.type)
             ? node.childForFieldName("name")?.text
             : undefined,
-          uses: node.descendantsOfType("identifier").map((identifier) => identifier.text),
+          uses: layout.identifiers(node),
         }),
       ),
     ];

@@ -6,6 +6,16 @@ import { REVIEW_PROTOCOL } from "./review-protocol";
 import { selectCandidate } from "./selection";
 import { verificationSummary } from "./verification-summary";
 
+function ownContext(context: ReviewContext): ReviewContext {
+  const { related, unresolved, notes } = context;
+  return {
+    ...context,
+    related: related.map((entry) => ({ ...entry })),
+    ...(unresolved && { unresolved: unresolved.map((gap) => ({ ...gap, expressions: [...gap.expressions] })) }),
+    ...(notes && { notes: [...notes] }),
+  };
+}
+
 type QuestionIds = { definitionId: string; reviewDefinitionId: string };
 
 function questionIds(question: Question): QuestionIds {
@@ -19,7 +29,7 @@ export function reportData(plan: ReviewPlan, requests: number) {
   const identities = new Map<Question, QuestionIds>();
   const results = plan.items.map((item) => {
     const contextId = contextFingerprint(item.context);
-    contexts[contextId] ??= structuredClone(item.context);
+    contexts[contextId] ??= ownContext(item.context);
     const ids = identities.get(item.question) ?? questionIds(item.question);
     identities.set(item.question, ids);
     const { definitionId } = ids;

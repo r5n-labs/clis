@@ -1,5 +1,6 @@
 import type { Node } from "web-tree-sitter";
 import type { SourceFile } from "../../domain/source-target";
+import { nodeGroups } from "../../syntax/node-index";
 import { nodePosition, syntaxNotUnderstood } from "../../syntax/syntax-error";
 import { lazyParser, type TreeSitterParser } from "../../syntax/TreeSitterParser";
 
@@ -40,6 +41,7 @@ function parser(): TreeSitterParser {
 export function parseResource(path: string, source: string): readonly ResourceSection[] {
   return parser().read(path, source, (root) => {
     const sections = root.namedChildren.filter((node) => node.type === "section");
+    const groups = nodeGroups(root, { strings: ["string"], constructors: ["constructor"] });
     return sections.map((node, index) => {
       const headerEnd = node.children.find((child) => child.type === "]")?.endIndex;
       const kind = node.namedChildren.find((child) => child.type === "identifier")?.text;
@@ -55,10 +57,10 @@ export function parseResource(path: string, source: string): readonly ResourceSe
         ),
         properties: values(path, properties),
         strings: properties.flatMap((property) =>
-          property.descendantsOfType("string").map((string) => stringValue(path, string)),
+          groups.strings.within(property).map((string) => stringValue(path, string.node)),
         ),
-        references: node.descendantsOfType("constructor").flatMap((child) => {
-          const reference = resourceReference(path, child);
+        references: groups.constructors.within(node).flatMap((child) => {
+          const reference = resourceReference(path, child.node);
           return reference ? [reference] : [];
         }),
       };
