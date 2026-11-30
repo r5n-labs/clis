@@ -6,6 +6,7 @@ import { connectHost, type HostClient } from "../../src/host/client";
 import { type HostDaemon, startHostDaemon } from "../../src/host/daemon";
 import type { LeaseRequest } from "../../src/host/leases";
 import type { LiveReading } from "../../src/host/live";
+import type { HostFirewall } from "../../src/net/pf-firewall";
 
 export type Json = Record<string, unknown>;
 
@@ -21,8 +22,8 @@ export const CALM: LiveReading = {
 export function budgetJson(root: string, overrides: Json = {}): Json {
   return {
     fleets: {
-      acme: { account: "acme-ci", ceilings: { linux: "none", "macos-vm": 2 }, weight: 3 },
-      zeta: { account: "zeta-ci", ceilings: { linux: 8, "macos-vm": 2 }, weight: 1 },
+      acme: { account: "acme-ci", ceilings: { linux: "none", "macos-vm": 2 }, guestRange: "10.64.0.0/18", weight: 3 },
+      zeta: { account: "zeta-ci", ceilings: { linux: 8, "macos-vm": 2 }, guestRange: "10.80.0.0/20", weight: 1 },
     },
     memoryMiB: 16_384,
     socketDir: join(root, "run"),
@@ -61,12 +62,17 @@ export type HostFixture = {
   live: { reading: LiveReading };
 };
 
-export async function startFixture(budget: HostBudget, reading: LiveReading = CALM): Promise<HostFixture> {
+export async function startFixture(
+  budget: HostBudget,
+  reading: LiveReading = CALM,
+  firewall?: HostFirewall,
+): Promise<HostFixture> {
   const live = { reading };
   const lines: string[] = [];
   const uid = process.getuid?.() ?? 0;
   const daemon = await startHostDaemon({
     budget,
+    firewall,
     live: async () => ({ ...live.reading, readAt: Date.now() }),
     log: (line) => lines.push(line),
     tickMs: 50,

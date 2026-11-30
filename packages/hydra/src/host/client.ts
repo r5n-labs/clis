@@ -1,4 +1,5 @@
 import { createConnection, type Socket } from "node:net";
+import type { NetStatus } from "../net/pf-firewall";
 import type { Lease, LeaseRequest } from "./leases";
 import {
   encodeLine,
@@ -30,6 +31,7 @@ export class HostClientError extends Error {
 export type HostClient = {
   close(): void;
   lease(request: LeaseRequest): Promise<Lease>;
+  netStatus(): Promise<NetStatus>;
   release(slot: string): Promise<ReleaseReply>;
   report(slots: readonly LeaseRequest[]): Promise<ReportReply>;
   status(): Promise<HostStatus>;
@@ -105,6 +107,7 @@ export async function connectHost(path: string, timeoutMs = DEFAULT_TIMEOUT_MS):
   return {
     close: () => socket.end(),
     lease: async (request) => (await call("lease", request, true)).lease,
+    netStatus: async () => (await call("net.status", {}, false)).net,
     release: (slot) => call("release", { slot }, false),
     report: (slots) => call("report", { slots }, false),
     status: async () => (await call("status", {}, false)).status,

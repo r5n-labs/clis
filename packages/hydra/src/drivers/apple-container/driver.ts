@@ -1,6 +1,7 @@
 import { statfsSync } from "node:fs";
 import { availableParallelism, freemem, homedir } from "node:os";
 import { GUEST_RUN_DIR } from "../../images/guest";
+import { isPublicIpv4 } from "../../net/ipv4";
 import { isFleetSlotName } from "../argv";
 import { DRIVERS } from "../catalogue";
 import type {
@@ -30,7 +31,7 @@ import {
   WORKER_PROCESS,
 } from "./commands";
 import { type ContainerEntry, readContainers, readVersions } from "./inventory";
-import { FLEET_LABEL, isPublicIpv4, type NetworkPool, type NetworkRange, networkPool } from "./networks";
+import { FLEET_LABEL, type NetworkPool, type NetworkRange, networkPool } from "./networks";
 import {
   APPLE_CONTAINER_TOOL,
   AppleContainerError,

@@ -4,6 +4,7 @@ import { userInfo } from "node:os";
 import { join, resolve } from "node:path";
 import { connectHost } from "../src/host/client";
 import { LiveReadingError, macosLiveSource } from "../src/host/live";
+import { fakePfctl } from "./helpers/fake-pfctl";
 import { budgetJson, linuxRequest, removeRoots, tempRoot } from "./helpers/host";
 
 const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
@@ -37,6 +38,7 @@ function shims(root: string, options: Shims = {}): string {
   writeFileSync(join(bin, "id"), `#!/bin/sh\n[ "$1" = -u ] && echo ${process.getuid?.() ?? 0}\n`, {
     mode: EXECUTABLE_MODE,
   });
+  fakePfctl(bin);
   return bin;
 }
 
@@ -115,7 +117,9 @@ describe.skipIf(process.platform !== "darwin")("host commands", () => {
     const bin = shims(root);
     const budget = budgetJson(root, {
       disk: { path: root },
-      fleets: { acme: { account: userInfo().username, ceilings: { linux: "none" }, weight: 3 } },
+      fleets: {
+        acme: { account: userInfo().username, ceilings: { linux: "none" }, guestRange: "10.64.0.0/18", weight: 3 },
+      },
     });
     const budgetFile = join(root, "host.json");
     writeFileSync(budgetFile, JSON.stringify(budget), { mode: 0o644 });
@@ -143,13 +147,21 @@ describe.skipIf(process.platform !== "darwin")("host commands", () => {
 
       const json = await run(root, bin, ["host", "status", "--socket", socket, "--json"]);
       expect(JSON.parse(json.stdout)).toMatchObject({ committed: { leases: 1 }, fleet: { id: "acme" } });
+
+      const verify = await run(root, bin, ["net", "verify", "--socket", socket]);
+      expect(verify.exitCode).toBe(SUCCESS);
+      expect(verify.output).toContain("pf anchor  com.apple/hydra · holds · enable reference held");
+
+      const print = await run(root, bin, ["net", "print", "--budget", budgetFile]);
+      expect(print.exitCode).toBe(SUCCESS);
+      expect(print.stdout).toStartWith("table <hydra_guests> const { 10.64.0.0/18 }\n");
     } finally {
       serve.kill("SIGTERM");
     }
     expect(await serve.exited).toBe(SUCCESS);
-    expect(await new Response(serve.stdout).text()).toContain(
-      "granted acme/linux-1a2b3c (linux, linux, 2 vCPU, 4.0 GiB, 30 GiB disk)",
-    );
+    const served = await new Response(serve.stdout).text();
+    expect(served).toContain("loaded the pf anchor com.apple/hydra: first load since the daemon started");
+    expect(served).toContain("granted acme/linux-1a2b3c (linux, linux, 2 vCPU, 4.0 GiB, 30 GiB disk)");
     expect(existsSync(socket)).toBe(false);
   });
 
