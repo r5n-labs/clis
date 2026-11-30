@@ -1,18 +1,15 @@
 import { closest } from "fastest-levenshtein";
-import { color } from "./color";
+import { UsageError } from "../exit";
 
-export function handleUnknownItem(type: string, name: string, available: string[], helpPath: string): never {
-  const suggestion = closest(name, available);
-
-  console.error(color.red(`Unknown ${type}: ${name}`));
-  if (suggestion) console.error(color.yellow(`Did you mean "${suggestion}"?`));
-  console.error(`\nRun "${helpPath} --help" for usage.`);
-  process.exit(1);
+export function unknownCommand(name: string, available: readonly string[], helpPath: string): UsageError {
+  const suggestion = available.length > 0 ? closest(name, [...available]) : undefined;
+  const usage = `Run "${helpPath} --help" for usage.`;
+  return new UsageError(`Unknown command: ${name}`, suggestion ? `Did you mean "${suggestion}"? ${usage}` : usage);
 }
 
-export function deepMerge<T>(target: any, source: any): T {
+export function deepMerge<T>(target: unknown, source: unknown): T {
   if (Array.isArray(source)) return [...source] as T;
-  if (!isRecord(target) || !isRecord(source)) return source;
+  if (!isRecord(target) || !isRecord(source)) return source as T;
 
   return Object.fromEntries([
     ...Object.entries(target),

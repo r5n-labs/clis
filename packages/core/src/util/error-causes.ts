@@ -1,20 +1,20 @@
 import { Exit } from "../exit";
-import { log } from "../prompts";
-import { color } from "./color";
 
 const MAX_ERROR_CAUSE_DEPTH = 4;
 
-export function logErrorCauses(error: Error, depth = 0): void {
-  if (depth >= MAX_ERROR_CAUSE_DEPTH) return;
+export type ErrorCause = { message: string; hint?: string };
 
-  const nested = [
-    ...(error instanceof AggregateError ? error.errors : []),
-    ...(error.cause !== undefined ? [error.cause] : []),
-  ];
+export function collectCauses(error: Error, depth = 0): ErrorCause[] {
+  if (depth >= MAX_ERROR_CAUSE_DEPTH) return [];
 
-  for (const item of nested) {
-    log.info(color.dim(`caused by: ${item instanceof Error ? item.message : String(item)}`));
-    if (item instanceof Exit && item.hint) log.info(color.dim(`  ${item.hint}`));
-    if (item instanceof Error) logErrorCauses(item, depth + 1);
-  }
+  const members: unknown[] = error instanceof AggregateError ? error.errors : [];
+  const nested = [...members, ...(error.cause !== undefined ? [error.cause] : [])];
+
+  return nested.flatMap((item) => [
+    {
+      hint: item instanceof Exit ? item.hint : undefined,
+      message: item instanceof Error ? item.message : String(item),
+    },
+    ...(item instanceof Error ? collectCauses(item, depth + 1) : []),
+  ]);
 }
