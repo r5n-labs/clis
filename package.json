@@ -1,10 +1,10 @@
 {
   "devDependencies": {
-    "@biomejs/biome": "2.5.4",
-    "@clack/prompts": "1.7.0",
-    "@types/bun": "1.4.2",
-    "lefthook": "2.1.10",
-    "typescript": "7.0.2"
+    "@biomejs/biome": "catalog:",
+    "@clack/prompts": "catalog:",
+    "@types/bun": "catalog:",
+    "lefthook": "catalog:",
+    "typescript": "catalog:"
   },
   "license": "Apache-2.0",
   "name": "r5n-clis",
@@ -23,13 +23,35 @@
     "sis:dbg": "bun --inspect-brk packages/sisyphus/src/cli.ts",
     "hydra": "bun --bun packages/hydra/src/cli.ts",
     "hydra:dbg": "bun --inspect-brk packages/hydra/src/cli.ts",
-    "atlas": "bun --bun packages/atlas/src/cli.ts",
+    "atlas": "bun --bun --no-env-file packages/atlas/src/cli.ts",
     "atlas:dbg": "bun --inspect-brk packages/atlas/src/cli.ts",
     "argus": "bun --bun packages/argus/src/cli.ts",
     "argus:dbg": "bun --inspect-brk packages/argus/src/cli.ts",
     "test": "bun test --timeout 30000"
   },
   "version": "0.0.0",
-  "workspaces": { "packages": ["packages/*", "tools"] },
-  "patchedDependencies": { "gettext-parser@9.1.1": "patches/gettext-parser@9.1.1.patch" }
+  "workspaces": {
+    "packages": ["packages/*", "tools"],
+    "catalog": {
+      "@biomejs/biome": "2.6.9",
+      "@clack/prompts": "1.9.0",
+      "@types/bun": "1.4.5",
+      "@types/gettext-parser": "9.0.0",
+      "@types/prismjs": "1.26.6",
+      "@types/react": "19.3.3",
+      "@types/react-dom": "19.3.0",
+      "banditypes": "0.3.0",
+      "fastest-levenshtein": "1.0.16",
+      "gettext-parser": "10.0.0",
+      "lefthook": "2.2.4",
+      "mri": "1.2.0",
+      "prismjs": "1.30.0",
+      "react": "19.3.1",
+      "react-dom": "19.3.1",
+      "tree-sitter-wasm": "2.0.4",
+      "typescript": "7.0.2",
+      "web-tree-sitter": "0.27.2"
+    }
+  },
+  "patchedDependencies": { "gettext-parser@10.0.0": "patches/gettext-parser@10.0.0.patch" }
 }

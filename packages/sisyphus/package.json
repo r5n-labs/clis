@@ -2,10 +2,10 @@
   "bin": { "sis": "dist/cli.js", "sisyphus": "dist/cli.js" },
   "description": "Sisyphus CLI - A tool for versioning and publishing packages",
   "devDependencies": {
-    "@clack/prompts": "1.7.0",
+    "@clack/prompts": "catalog:",
     "@r5n/cli-core": "workspace:*",
     "@r5n/tools": "workspace:*",
-    "banditypes": "0.3.0"
+    "banditypes": "catalog:"
   },
   "files": ["dist", "schema.json", "LICENSE"],
   "license": "Apache-2.0",
@@ -22,6 +22,5 @@
     "package:publish": "bun ../../tools/scripts/publish-package.ts ."
   },
   "type": "module",
-  "types": "src/cli.ts",
   "version": "0.13.3"
 }

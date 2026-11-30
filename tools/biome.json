@@ -57,12 +57,13 @@
       "nursery": {
         "noFloatingPromises": "on",
         "useExplicitType": "off",
-        "useSortedClasses": { "fix": "safe", "level": "warn", "options": {} }
+        "useTailwindSortedClasses": { "fix": "safe", "level": "warn", "options": {} }
       },
       "performance": { "noBarrelFile": "off" },
       "preset": "recommended",
       "style": {
         "noDefaultExport": "off",
+        "noDescendingSpecificity": "off",
         "noImplicitBoolean": "off",
         "noInferrableTypes": "error",
         "noParameterAssign": "error",
@@ -70,6 +71,7 @@
         "noUselessElse": "error",
         "useAsConstAssertion": "error",
         "useBlockStatements": "off",
+        "useConsistentTestIt": { "level": "on", "options": { "function": "test", "withinDescribe": "test" } },
         "useDefaultParameterLast": "error",
         "useEnumInitializers": "error",
         "useFilenamingConvention": "off",
@@ -78,7 +80,12 @@
         "useSelfClosingElements": "error",
         "useSingleVarDeclarator": "error"
       },
-      "suspicious": { "noExplicitAny": "off", "noImportCycles": "on", "noReactSpecificProps": "off" }
+      "suspicious": {
+        "noConditionalExpect": "off",
+        "noExplicitAny": "off",
+        "noImportCycles": "on",
+        "noReactSpecificProps": "off"
+      }
     }
   },
   "root": false
