@@ -4,13 +4,13 @@
 
 **Greek myths. Everyday tools.**
 
-Release packages, run your own CI, compose environments and review code.
+Release packages, run your own CI, compose environments, review code and keep coding agents on contract.
 
 [![CI](https://github.com/r5n-labs/clis/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/r5n-labs/clis/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE) [![Runtime](https://img.shields.io/badge/runtime-bun-f9f1e1.svg)](https://bun.sh)
 
 </div>
 
-Four command-line tools built with TypeScript and [Bun](https://bun.sh). Each bundles its runtime dependencies into one executable file, with scriptable commands and an interactive menu (`-i`).
+Five command-line tools built with TypeScript and [Bun](https://bun.sh). Each bundles its runtime dependencies into one executable file, with scriptable commands, an interactive menu (`-i`), a global `--json` mode that writes exactly one JSON document to stdout, and `--help --json` self-description for scripts and agents. Exit code 2 always means a usage error.
 
 ## Choose a tool
 
@@ -20,6 +20,7 @@ Four command-line tools built with TypeScript and [Bun](https://bun.sh). Each bu
 | <img src="packages/hydra/assets/logo.svg" width="48" alt="Hydra: three serpent heads"> | [**Hydra**](packages/hydra) | Create and manage a fleet of self-hosted GitHub Actions runners. | [npm](https://www.npmjs.com/package/@r5n/hydra) |
 | <img src="packages/atlas/assets/logo.svg" width="48" alt="Atlas: a globe held aloft"> | [**Atlas**](packages/atlas) | Combine environment profiles and pass them to a command or dotenv file. | [npm](https://www.npmjs.com/package/@r5n/atlas) |
 | <img src="packages/argus/assets/logo.svg" width="48" alt="Argus: a watchful eye"> | [**Argus**](packages/argus) | Review code incrementally with configurable questions, cached model answers and independent verdicts. | [npm](https://www.npmjs.com/package/@r5n/argus) |
+| <img src="packages/ariadne/assets/logo.svg" width="48" alt="Ariadne: a thread through a labyrinth"> | [**Ariadne**](packages/ariadne) | Give coding agents task contracts, gates the CLI evaluates, and memory that stays small. Works with any agent; hooks for Claude Code, Codex CLI and Gemini CLI. | Unreleased: run from source |
 
 ## Get started
 
@@ -45,12 +46,13 @@ cd clis
 bun install
 bun atlas --help
 bun argus --help
+bun ari --help
 ```
 
 | Task | Command |
 | --- | --- |
-| Run a CLI from source | `bun sis`, `bun hydra`, `bun atlas`, `bun argus` |
-| Run tests | `bun test` |
+| Run a CLI from source | `bun sis`, `bun hydra`, `bun atlas`, `bun argus`, `bun ari` |
+| Run tests | `bun run test` |
 | Check formatting | `bun biome check` |
 | Apply formatting | `bun lint` |
 | Check types | `bun check` |
