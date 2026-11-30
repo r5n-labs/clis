@@ -1,3 +1,15 @@
 import { bunPackageBuilder } from "@r5n/tools/builder";
 
-await bunPackageBuilder({ banner: "#!/usr/bin/env bun", maxSize: 440, packages: "bundle", target: "bun", type: "cli" });
+const MAX_CLI_SIZE_KB = 440;
+const MAX_STARTUP_MS = 80;
+const MAX_RSS_MB = 50;
+
+await bunPackageBuilder({
+  entrypoints: ["./src/cli.ts"],
+  maxRssMb: MAX_RSS_MB,
+  maxSize: MAX_CLI_SIZE_KB,
+  maxStartupMs: MAX_STARTUP_MS,
+  packages: "bundle",
+  target: "bun",
+  type: "cli",
+});

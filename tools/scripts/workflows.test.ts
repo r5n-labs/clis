@@ -2,16 +2,24 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { MINIMUM_BUN_VERSION } from "../builder";
 
-type WorkflowStep = { if?: string; name?: string; run?: string; with?: Record<string, string> };
-type ReleaseWorkflow = { jobs: { release: { steps: WorkflowStep[] } } };
+type WorkflowStep = { if?: string; name?: string; run?: string; uses?: string; with?: Record<string, string> };
+type Workflow = {
+  concurrency: { group: string };
+  env: { BUN_VERSION: string };
+  jobs: Record<string, { if?: string; steps: WorkflowStep[] }>;
+};
 type SetupAction = { runs: { steps: WorkflowStep[] } };
 
 const EXECUTABLE_MODE = 0o755;
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
-const releaseWorkflow = Bun.YAML.parse(
-  readFileSync(join(REPOSITORY_ROOT, ".github/workflows/release.yml"), "utf8"),
-) as ReleaseWorkflow;
+const SMOKE_TESTED_CLIS = ["hydra", "sisyphus", "atlas", "argus"];
+const readYaml = (path: string) => Bun.YAML.parse(readFileSync(join(REPOSITORY_ROOT, path), "utf8"));
+const releaseWorkflow = readYaml(".github/workflows/release.yml") as Workflow;
+const ciWorkflow = readYaml(".github/workflows/ci.yml") as Workflow;
+const releaseSteps = releaseWorkflow.jobs.release?.steps ?? [];
+const findStep = (steps: WorkflowStep[], name: string) => steps.find((step) => step.name === name);
 const setupAction = Bun.YAML.parse(
   readFileSync(join(REPOSITORY_ROOT, "tools/github/setup/action.yml"), "utf8"),
 ) as SetupAction;
@@ -50,9 +58,9 @@ describe("repository release workflow", () => {
     { active: true, pending: true, stones: [] },
     { active: false, pending: true, stones: [{ name: "fix" }] },
   ])("detects pending work for %j", async ({ active, pending, stones }) => {
-    const resetStep = releaseWorkflow.jobs.release.steps.find((step) => step.name === "Reset release state");
-    const checkStep = releaseWorkflow.jobs.release.steps.find((step) => step.name === "Check for pending stones");
-    const rollStep = releaseWorkflow.jobs.release.steps.find((step) => step.name === "Roll release");
+    const resetStep = findStep(releaseSteps, "Reset release state");
+    const checkStep = findStep(releaseSteps, "Check for pending stones");
+    const rollStep = findStep(releaseSteps, "Roll release");
     expect(rollStep?.if).toBe("env.RELEASE_PENDING == 'true'");
     if (!resetStep?.run) throw new Error("Missing release state reset script");
     if (!checkStep?.run) throw new Error("Missing release check script");
@@ -74,6 +82,78 @@ describe("repository release workflow", () => {
     });
     expect(result.exitCode).toBe(0);
     expect(readFileSync(envFile, "utf8")).toContain(`RELEASE_PENDING=${pending}\n`);
+  });
+});
+
+describe("repository release workflow safeguards", () => {
+  test("lints and tests before rolling, under the same condition as the roll", () => {
+    const rollIndex = releaseSteps.findIndex((step) => step.name === "Roll release");
+    const rollCondition = releaseSteps[rollIndex]?.if;
+    for (const command of ["bun biome check", "bun run test"]) {
+      const gateIndex = releaseSteps.findIndex((step) => step.run === command);
+      expect(gateIndex, command).toBeGreaterThanOrEqual(0);
+      expect(gateIndex, command).toBeLessThan(rollIndex);
+      expect(releaseSteps[gateIndex]?.if, command).toBe(rollCondition);
+    }
+  });
+
+  test("skips only its own release commits, not commits that mention one", () => {
+    expect(releaseWorkflow.jobs.release?.if).toBe("!startsWith(github.event.head_commit.message, 'release(🎉):')");
+  });
+
+  test("queues releases per branch and resumes a ledger saved by an earlier run on that branch", () => {
+    expect(releaseWorkflow.concurrency.group).toContain("github.ref");
+    const restore = findStep(releaseSteps, "Restore release state")?.with;
+    const save = findStep(releaseSteps, "Save release state")?.with;
+    expect(restore?.["restore-keys"]).toMatch(/^sisyphus-release-\$\{\{ github\.ref_name \}\}-$/);
+    expect(restore?.key).toBe(save?.key);
+    expect(save?.key?.startsWith(restore?.["restore-keys"] ?? "<missing>")).toBe(true);
+  });
+
+  test.each([
+    [".github/workflows/ci.yml", ciWorkflow],
+    [".github/workflows/release.yml", releaseWorkflow],
+  ])("%s installs a Bun that satisfies the builder floor and packageManager range", (_path, workflow) => {
+    const { packageManager } = JSON.parse(readFileSync(join(REPOSITORY_ROOT, "package.json"), "utf8"));
+    expect(Bun.semver.satisfies(workflow.env.BUN_VERSION, `>=${MINIMUM_BUN_VERSION}`)).toBe(true);
+    expect(Bun.semver.satisfies(workflow.env.BUN_VERSION, packageManager.replace(/^bun@/, ""))).toBe(true);
+  });
+
+  test("updates the Bun lockfile with dependency bumps", () => {
+    const dependabot = readYaml(".github/dependabot.yml") as { updates: { "package-ecosystem": string }[] };
+    expect(dependabot.updates.map((update) => update["package-ecosystem"])).toContain("bun");
+    expect(dependabot.updates.map((update) => update["package-ecosystem"])).not.toContain("npm");
+  });
+});
+
+describe("repository CI workflow", () => {
+  test("fails on formatting and lint drift instead of rewriting it", () => {
+    const lint = findStep(ciWorkflow.jobs.lint?.steps ?? [], "Run linter");
+    expect(lint?.run).toBe("bun biome check");
+  });
+
+  test.each(Object.keys(ciWorkflow.jobs))("%s checks out the pull request's own head commit", (job) => {
+    const checkout = ciWorkflow.jobs[job]?.steps.find((step) => step.uses?.startsWith("actions/checkout"))?.with;
+    expect(checkout?.ref).toMatch(/^\$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}$/);
+    expect(checkout?.repository).toMatch(
+      /^\$\{\{ github\.event\.pull_request\.head\.repo\.full_name \|\| github\.repository \}\}$/,
+    );
+  });
+
+  test.each([
+    { described: SMOKE_TESTED_CLIS, exitCode: 0 },
+    { described: SMOKE_TESTED_CLIS.slice(1), exitCode: 1 },
+  ])("requires every CLI to describe its commands as JSON (%j)", async ({ described, exitCode }) => {
+    const step = findStep(ciWorkflow.jobs.integration?.steps ?? [], "Check CLI self-descriptions");
+    if (!step?.run) throw new Error("Missing CLI self-description step");
+    for (const cli of SMOKE_TESTED_CLIS) {
+      const executable = join(fixture, "packages", cli, "dist/cli.js");
+      mkdirSync(join(executable, ".."), { recursive: true });
+      const document = described.includes(cli) ? '{"commands":[]}' : '{"name":"legacy"}';
+      writeFileSync(executable, `#!/bin/sh\ntest "$*" = "--help --json" && printf '%s\\n' '${document}'\n`);
+      chmodSync(executable, EXECUTABLE_MODE);
+    }
+    expect((await runShell(step.run)).exitCode).toBe(exitCode);
   });
 });
 
