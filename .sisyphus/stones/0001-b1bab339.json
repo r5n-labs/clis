@@ -1,0 +1,16 @@
+{
+  "commits": [
+    {
+      "body": "Pools are to start a fresh guest for every job and keep none waiting,\nso several fleets on one host can ask for more guests than its memory,\nCPUs and disk hold. Something with a view of the whole host has to\ndecide which guest starts, and that decision must survive restarts\nwithout letting more guests in than the host can carry.\n\nhydra host serve is that service. It reads a root-owned host budget\nfile: the memory guests may commit, the vCPU each core may carry, the\nfree memory to keep, the load and disk thresholds, the host's macOS VM\ncap, and per fleet its account, weight, highest priority and a ceiling\nper guest class (linux, macos-vm, native). It opens one socket per\nfleet, owned by the fleet's account with mode 0600, so the socket is\nthe fleet's identity, and answers JSON lines: lease, release, report\nand status.\n\nA lease is refused at once when the fleet may not lease its class or\none guest needs more than the whole budget. Otherwise it waits until\nthe fleet is below its ceiling, the VM cap holds, committed memory and\nvCPU fit, the kernel reports normal memory pressure, free and inactive\nmemory covers it after the reserve and recent grants, the load average\nis low enough and the disk state allows its class; low disk stops new\nmacOS VMs and halves the budget for the rest, critical disk stops all.\nWaiting requests go by priority, then by weighted fair share between\nfleets, then in arrival order. A request held by shared resources holds\nback the ones behind it, so large and high-priority guests are not\nstarved; one held only by its own ceiling does not. Nothing is\npre-empted.\n\nEvery grant and release is written to a private lease file before it\nis answered. After a restart the daemon reloads it, adopts slots a\nfleet reports without a lease, names leases the report leaves out and\nends them only when the fleet releases them, and refuses to start from\na torn file or one naming a fleet the budget lost.\n\nhydra host status shows a fleet its leases, its waiting requests and\nwhat each waits for, the budget and the live state, with other fleets\nonly as totals. hydra host-budget print and check show and validate\nthe budget, and check that the home's pools fit their fleet's share.\nThe live readings come from sysctl, vm_stat and statfs on macOS.\nTests use an in-memory live source, tool shims and temporary sockets.",
+      "hash": "55c7f99",
+      "message": "host daemon with leases and admission",
+      "packages": ["@r5n/hydra"],
+      "scope": "hydra",
+      "subject": "feat(hydra): host daemon with leases and admission",
+      "type": "feat"
+    }
+  ],
+  "id": "0001-b1bab339",
+  "message": "Features",
+  "minor": ["@r5n/hydra"]
+}

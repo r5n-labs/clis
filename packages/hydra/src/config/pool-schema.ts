@@ -5,7 +5,7 @@ import { type GitHubTarget, parseGitHubUrl } from "../providers/github-url";
 import { asFields, onlyKeys, optional, required } from "./fields";
 import { type Ceiling, DEMAND_SOURCES, type FleetConfig, NO_CEILING, type PoolConfig, poolNeeds } from "./pools";
 
-const MAX_FLEET_ID_LENGTH = 16;
+export const MAX_FLEET_ID_LENGTH = 16;
 export const MAX_POOL_NAME_LENGTH = 24;
 const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const FLEET_ID_PATTERN = /^[a-z0-9]+$/;
@@ -54,17 +54,19 @@ const labelSchema = string().map((value) =>
 const ceilingSchema = wholeNumber(1).or(enums([NO_CEILING] as const));
 const urlSchema = string().map((value) => (githubTarget(value) ? value : fail()));
 
-function isPoolName(name: string): boolean {
+export function isPoolName(name: string): boolean {
   return name.length <= MAX_POOL_NAME_LENGTH && NAME_PATTERN.test(name);
+}
+
+export function isFleetId(text: string): boolean {
+  return text.length <= MAX_FLEET_ID_LENGTH && FLEET_ID_PATTERN.test(text);
 }
 
 export function parseFleet(value: unknown): FleetConfig | undefined {
   if (value === undefined) return undefined;
   const fleet = asFields(value, "fleet");
   onlyKeys(fleet, FLEET_KEYS, "fleet", "the fleet");
-  const id = string().map((text) =>
-    text.length <= MAX_FLEET_ID_LENGTH && FLEET_ID_PATTERN.test(text) ? text : fail(),
-  );
+  const id = string().map((text) => (isFleetId(text) ? text : fail()));
   required(
     fleet.id,
     id,

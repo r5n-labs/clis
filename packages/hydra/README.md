@@ -39,6 +39,8 @@ hydra status
 | Print v2 pools for this home's profiles | `hydra migrate --dry-run` |
 | Build the pinned Linux runner image for container drivers | `hydra image build linux [--docker]` |
 | Send alerts to Discord or a fixed command, and test them | `hydra alerts set discord \| command` / `hydra alerts test [--burst <n>]` |
+| Run the host daemon that admits guests, or ask it for leases | `hydra host serve` / `hydra host status` |
+| Print or check the host budget | `hydra host-budget print` / `hydra host-budget check` |
 | Preview disk cleanup | `hydra cleanup --dry-run` |
 | Update runner binaries and job hooks | `hydra update` |
 | Deregister and remove runners | `hydra remove [profile] [ids...]` |

@@ -3,6 +3,8 @@ export { CleanupCommand } from "./cleanup";
 export { CreateCommand } from "./create";
 export { DoctorCommand } from "./doctor";
 export { DriverCommand } from "./driver";
+export { HostCommand } from "./host";
+export { HostBudgetCommand } from "./host-budget";
 export { ImageCommand } from "./image";
 export { InitCommand } from "./init";
 export { LegacyCommand } from "./legacy";
