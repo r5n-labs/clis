@@ -1,0 +1,16 @@
+{
+  "commits": [
+    {
+      "body": "A scale set is assigned as many jobs as the capacity its listener\nadvertises, and a job assigned to a pool that cannot start a guest for it\nwaits for a lease on the host, where it is cancelled and requeued if it\nwaits too long. Scale-set pools must therefore take jobs only as fast as\nthe host can start guests, and leave the rest in GitHub's queue.\n\nThe host daemon gains an offer operation. A fleet lists its scale-set\npools with their class, priority, resources, ceiling and assigned jobs;\nthe daemon answers with each pool's offer, the leases of the pool's\nshape it could grant at once. It runs its own admission over the current\nleases and waiting requests followed by an endless queue of requests\nfrom every active pool, so priorities and weighted fair share between\nfleets split the headroom exactly as they would split real requests, and\na request that waits for memory holds every offer at 0. A pool is active\nwhile jobs were assigned to it in the last 10 minutes and it requested a\nlease, gained assigned jobs or was first listed in the last 60 seconds,\nso an offer left unused goes back to the other pools. Every pool that\ncould start one guest at once is offered at least one slot, overlapping\nthe shares by at most one per pool, because a scale set that advertises\nno capacity is assigned no jobs at all. Offers stay within the pool's\nand the fleet's ceilings, reserve nothing, and appear in hydra host\nstatus.\n\nOn the fleet side, createHostOffers asks for the offers every 10 seconds\nand on request, and gives each scale-set pool a capacity of its slots\nbetween requested and busy plus the current offer, within its ceiling.\nSlots requested since the last answer use up that answer's offer, so no\noffer is advertised twice. While the daemon does not answer every offer\nis 0, so running slots finish and no new job is taken, and the fleet\nalerts once after two minutes.\n\nAdmission takes an optional refill so that the offer pass reuses it\nunchanged. The tests drive the split directly and through the daemon's\nsockets, and run a scale set demand source end to end against the daemon\nand a fake scale set service, which is assigned only the jobs the host\ncan start.",
+      "hash": "7cf2d72",
+      "message": "advertise capacity from host offers",
+      "packages": ["@r5n/hydra"],
+      "scope": "hydra",
+      "subject": "feat(hydra): advertise capacity from host offers",
+      "type": "feat"
+    }
+  ],
+  "id": "0012-43278078",
+  "message": "Features",
+  "minor": ["@r5n/hydra"]
+}

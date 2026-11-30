@@ -135,6 +135,10 @@ describe.skipIf(process.platform !== "darwin")("host commands", () => {
       await waitFor(socket);
       const client = await connectHost(socket);
       await client.lease(linuxRequest("linux-1a2b3c"));
+      const small = { assigned: 1, ceiling: "none", class: "linux", cpus: 1, diskGiB: 1, memoryMiB: 1024 } as const;
+      expect(await client.offer([{ ...small, pool: "small", priority: 50 }])).toEqual([
+        { active: true, offer: 2, pool: "small" },
+      ]);
       client.close();
 
       const { exitCode, output } = await run(root, bin, ["host", "status", "--socket", socket]);
@@ -144,6 +148,8 @@ describe.skipIf(process.platform !== "darwin")("host commands", () => {
       expect(output).toContain("normal memory pressure · 8.0 GiB free and inactive · load 3.20 on 16 cores");
       expect(output).toContain("Fleet  acme · weight 3 · highest priority 100 · ceilings linux none");
       expect(output).toContain("linux-1a2b3c  linux · linux · 2 vCPU · 4.0 GiB · 30 GiB disk");
+      expect(output).toContain("Offers (1)");
+      expect(output).toContain("small  2 more · shares the headroom");
 
       const json = await run(root, bin, ["host", "status", "--socket", socket, "--json"]);
       expect(JSON.parse(json.stdout)).toMatchObject({ committed: { leases: 1 }, fleet: { id: "acme" } });

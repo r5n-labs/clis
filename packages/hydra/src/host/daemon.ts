@@ -5,6 +5,7 @@ import { admit, cpuLimit, gib, type Hold, refusal, totals, type Waiting } from "
 import { type HostBudget, ownershipProblem } from "./budget";
 import { type Lease, type LeaseRequest, leaseFilePath, loadLeases, sameRequest, saveLeases } from "./leases";
 import { diskState, type LiveReading, type LiveSource } from "./live";
+import { createOfferBook, type OfferRequest, type PoolOffer } from "./offers";
 import { failed, HostProtocolError, type HostRequest, type HostStatus, parseRequest } from "./protocol";
 import { type LineConnection, type LineServer, listenLines } from "./socket";
 
@@ -87,6 +88,7 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
   for (const [id, fleet] of Object.entries(budget.fleets)) uids.push([id, await options.uidOf(fleet.account)]);
 
   const waiting: Pending[] = [];
+  const offerBook = createOfferBook();
   const reported = new Set<string>();
   let holds = new Map<number, Hold>();
   let sequence = 0;
@@ -175,6 +177,22 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
     schedule();
   };
 
+  const offersOf = (fleet: string): PoolOffer[] => {
+    const open = fenceReason() ? (request: LeaseRequest) => request.class !== FENCED_CLASS : undefined;
+    return offerBook.offers({ fleet, open, state: { budget, leases, live, now: now() }, waiting });
+  };
+
+  const offer = async (fleet: string, connection: LineConnection, id: number, pools: readonly OfferRequest[]) => {
+    offerBook.report(fleet, pools, now());
+    try {
+      await readLive();
+    } catch (error) {
+      connection.send(failed(id, "unavailable", `the host's live state cannot be read (${message(error)})`));
+      return;
+    }
+    connection.send({ id, offers: offersOf(fleet), ok: true });
+  };
+
   const netStatus = async (connection: LineConnection, id: number) => {
     const net = firewall
       ? await firewall.check(NET_STATUS_MAX_AGE_MS)
@@ -206,6 +224,7 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
       connection.send(failed(id, "busy", `fleet ${fleet} already has ${MAX_WAITING_PER_FLEET} requests waiting`));
       return;
     }
+    offerBook.claim(fleet, request.pool, now());
     waiting.push({ connection, fleet, replyId: id, request, seq: sequence++, since: now() });
     schedule();
   };
@@ -275,6 +294,7 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
       fleet: { ...config, id: fleet, reported: reported.has(fleet) },
       leases: leases.filter((other) => other.fleet === fleet),
       live,
+      offers: offersOf(fleet),
       others: totals(leases.filter((other) => other.fleet !== fleet)),
       waiting: waiting
         .filter((entry) => entry.fleet === fleet)
@@ -302,6 +322,10 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
         return lease(fleet, connection, request.id, request.request);
       case "net.status":
         return netStatus(connection, request.id).catch((error: unknown) =>
+          connection.send(failed(request.id, "unavailable", message(error))),
+        );
+      case "offer":
+        return offer(fleet, connection, request.id, request.pools).catch((error: unknown) =>
           connection.send(failed(request.id, "unavailable", message(error))),
         );
       case "release":

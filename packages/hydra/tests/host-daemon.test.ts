@@ -197,7 +197,7 @@ describe("host daemon", () => {
     expect(replies).toEqual([
       { error: { code: "invalid", message: "a request must be one JSON object per line" }, id: null, ok: false },
       {
-        error: { code: "invalid", message: "op must be one of lease, net.status, release, report, status" },
+        error: { code: "invalid", message: "op must be one of lease, net.status, offer, release, report, status" },
         id: 7,
         ok: false,
       },

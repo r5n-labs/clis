@@ -40,7 +40,7 @@ hydra status
 | Add, change or remove a pool and its scale set | `hydra pool add <pool>` / `hydra pool set <pool>` / `hydra pool remove <pool>` |
 | Build the pinned Linux runner image for container drivers | `hydra image build linux [--docker]` |
 | Send alerts to Discord or a fixed command, and test them | `hydra alerts set discord \| command` / `hydra alerts test [--burst <n>]` |
-| Run the host daemon that admits guests, or ask it for leases | `hydra host serve` / `hydra host status` |
+| Run the host daemon that admits guests, or ask it for leases and offers | `hydra host serve` / `hydra host status` |
 | Print or check the host budget | `hydra host-budget print` / `hydra host-budget check` |
 | Print the pf anchor for container guests, or verify the loaded one | `hydra net print` / `hydra net verify` |
 | Preview disk cleanup | `hydra cleanup --dry-run` |
