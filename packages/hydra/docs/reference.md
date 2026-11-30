@@ -2,6 +2,8 @@
 
 [Hydra](../README.md) / Command and configuration reference
 
+[How pools work](pools.md) explains the model behind pools: drivers, demand sources, admission and isolation. [Migrating from profiles](migrating.md) sets a host up step by step.
+
 ## Commands
 
 ### init
@@ -168,7 +170,7 @@ Stopping leaves every guest running and closes each scale set's session; the sca
 - `resources` start at 2 CPUs, 4096 MiB and 30 GiB for Linux and at 4 CPUs, 8192 MiB and 60 GiB for macOS;
 - every pool is secret-bearing, because 0.x runners share one host user, so any job could read what another left behind.
 
-GitLab and Windows profiles are listed with the reason and skipped. The runner name prefix, `directory`, `jobHooks`, `overwrite` and `run` have no pool equivalent, because every job gets a fresh guest. The printed pools pass the checks `config.json` gets once a [`fleet`](#pools) is set.
+GitLab and Windows profiles are listed with the reason and skipped. The runner name prefix, `directory`, `jobHooks`, `overwrite` and `run` have no pool equivalent, because every job gets a fresh guest. The printed pools pass the checks `config.json` gets once a [`fleet`](#pools) is set. [Migrating from profiles](migrating.md) covers what to review in them and the steps that follow.
 
 - `-n, --dry-run` print the pools, write nothing
 
@@ -287,7 +289,7 @@ Passing any of `-l`/`-w`/`-s` cleans only those targets; with none, the targets 
 
 ### legacy
 
-`hydra legacy` retires a fleet of persistent runners created by Hydra 0.x, one step at a time, without cutting off a job. Select the fleet's home with `--home` or `HYDRA_HOME` (see [upgrading](#upgrading-from-012-or-earlier)). Each step acts only on runners it can prove belong to that home and checks that the step before it has finished:
+`hydra legacy` retires a fleet of persistent runners created by Hydra 0.x, one step at a time, without cutting off a job, once [pools](migrating.md) serve its jobs. Select the fleet's home with `--home` or `HYDRA_HOME` (see [upgrading](#upgrading-from-012-or-earlier)). Each step acts only on runners it can prove belong to that home and checks that the step before it has finished:
 
 1. `hydra legacy inventory` lists every runner the home records and every directory in a profile's `directory`, with its process state, GitHub's state (`online` or `offline`, `idle` or `busy`, its id and whether it is drained) and its binaries: `shared <version>` for Hydra's shared layout, `self-updated <version>` for a runner that replaced its own `bin` and `externals`, and `updates itself` when its `.runner` file does not disable updates. It changes nothing.
 2. `hydra legacy drain` moves the runners into a runner group that no repository may use, so GitHub assigns them no new jobs. A job a runner is running keeps running.
@@ -574,7 +576,7 @@ The script resolves every path physically and acts only on directories strictly 
 
 #### Residual risk
 
-Hydra runners are plain processes that share one OS user, with no VM or container between jobs. The cleanup hook only resets the job's `_work` directories. A job can still leave processes running, change files elsewhere in the user's home directory (caches, Git and SSH configuration, keychains, `/tmp`), read or alter the other runners' directories, including their registration credentials, and affect the jobs that follow. Treat every runner on a host as one trust domain: restrict the runner group to private repositories you trust, do not run workflows from forks on it, and use ephemeral VMs for anything less trusted.
+Hydra runners are plain processes that share one OS user, with no VM or container between jobs. The cleanup hook only resets the job's `_work` directories. A job can still leave processes running, change files elsewhere in the user's home directory (caches, Git and SSH configuration, keychains, `/tmp`), read or alter the other runners' directories, including their registration credentials, and affect the jobs that follow. Treat every runner on a host as one trust domain: restrict the runner group to private repositories you trust, do not run workflows from forks on it, and use [pools](pools.md), which give each job a fresh VM, for anything less trusted.
 
 ## Slot drivers
 
@@ -601,7 +603,7 @@ Every driver filters its guests' network on the host side.
 
 `auto` never picks `native`; it has to be named. A named driver is refused when it runs on another host operating system or lacks what the job needs. A driver whose host check fails is unavailable, and Hydra never replaces it with another driver on its own.
 
-This version of Hydra includes the `apple-container` and `tart` drivers; `hydra driver list` marks the others as not in this version.
+This version of Hydra includes the `apple-container` and `tart` drivers; `hydra driver list` marks the others as not in this version. [What each driver guarantees](pools.md#what-each-driver-guarantees) compares their kernel, network, file and service boundaries.
 
 ### Apple container
 
