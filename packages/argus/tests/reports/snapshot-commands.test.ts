@@ -3,6 +3,7 @@ import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseConfig, parseQuestion } from "../../src/config/validation";
 import { reportData } from "../../src/reports/report-data";
+import type { ReportIndex } from "../../src/reports/report-index";
 import { runSummary } from "../../src/reports/terminal";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewRunner } from "../../src/services/ReviewRunner";
@@ -156,7 +157,7 @@ test("run ends with a compact summary and a fresh report command, including afte
   expect(run.stdout).toContain(f.loaded.path);
   expect(run.stdout).not.toContain("example.gd:");
   expect(run.stdout.split("\n").length).toBeLessThan(10);
-  const json = JSON.parse((await f.command(["run", "--json"])).stdout);
+  const json: ReportIndex = JSON.parse((await f.command(["run", "--json"])).stdout);
   expect(json.results).toHaveLength(6);
   expect(json.results.every((item) => item.verification?.verdict === "false_positive")).toBe(true);
 });
@@ -185,19 +186,20 @@ test("unknown IDs, malformed options and missing snapshots fail clearly", async 
   expect(missing.code).toBe(1);
   expect(missing.stdout + missing.stderr).toContain("Run 'argus report create' first");
   const reviewedFixture = await reviewed();
-  for (const args of [
-    ["show", "unknown"],
-    ["evidence", "constructor"],
-    ["list", "--queue", "unknown"],
-    ["list", "--page", "0"],
-    ["list", "--page", "999"],
-    ["batch", "1.5"],
-    ["batch", "999"],
-    ["list", "--snapshot", "../outside"],
-    ["list", "extra"],
-    ["export", "--typo"],
-  ])
-    expect((await reviewedFixture.command(["report", ...args])).code).toBe(1);
+  for (const [args, code] of [
+    [["show", "unknown"], 1],
+    [["evidence", "constructor"], 1],
+    [["list", "--queue", "unknown"], 1],
+    [["list", "--page", "0"], 2],
+    [["list", "--page", "999"], 1],
+    [["batch", "1.5"], 2],
+    [["batch", "999"], 1],
+    [["list", "--snapshot", "../outside"], 1],
+    [["list", "extra"], 2],
+    [["export", "--typo"], 2],
+    [["export", "--json"], 2],
+  ] as const)
+    expect((await reviewedFixture.command(["report", ...args])).code).toBe(code);
 });
 
 test("snapshot reader supports previous inline evidence and detects tampered fragments", async () => {

@@ -7,6 +7,39 @@ import type { ModuleSymbols, Scope, Unit } from "./symbols";
 const DEFAULT_SOURCE_BYTES = 65_000;
 const DIAGNOSTIC_BYTES = 8_000;
 const DEFAULT_DEPTH = 1;
+const BISECT = 2;
+
+type Range = Readonly<{ start: number; end: number }>;
+
+function renderedRanges() {
+  const paths = new Map<string, Range[]>();
+  const after = (ranges: readonly Range[], start: number) => {
+    let low = 0;
+    let high = ranges.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / BISECT);
+      if ((ranges[middle]?.start ?? start) <= start) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
+  return {
+    covers(path: string, range: Range): boolean {
+      const ranges = paths.get(path) ?? [];
+      const container = ranges[after(ranges, range.start) - 1];
+      return !!container && container.end >= range.end;
+    },
+    add(path: string, range: Range): void {
+      const ranges = paths.get(path) ?? [];
+      let first = after(ranges, range.start);
+      while (first > 0 && (ranges[first - 1]?.start ?? -1) >= range.start) first--;
+      let last = first;
+      while (last < ranges.length && (ranges[last]?.end ?? Number.POSITIVE_INFINITY) <= range.end) last++;
+      ranges.splice(first, last - first, { start: range.start, end: range.end });
+      paths.set(path, ranges);
+    },
+  };
+}
 
 export class ReferenceSelection {
   private readonly resolver: SymbolResolver;
@@ -99,7 +132,8 @@ export class ReferenceSelection {
     );
     const local: string[] = [];
     const related = new Map<string, string>();
-    const rendered: Unit[] = [];
+    const rendered = renderedRanges();
+    const moduleEnd = this.module.units.reduce((end, item) => Math.max(end, item.end), 0);
     const units = [...this.selected].sort(
       ([a, left], [b, right]) =>
         left.depth - right.depth ||
@@ -111,13 +145,8 @@ export class ReferenceSelection {
       if (
         unit === root ||
         unit === this.module.execution ||
-        rendered.some(
-          (container) =>
-            this.index.owner(container).path === path && unit.start >= container.start && unit.end <= container.end,
-        ) ||
-        (path === this.target.path &&
-          unit.start >= (root?.start ?? 0) &&
-          unit.end <= (root?.end ?? this.module.units.reduce((end, item) => Math.max(end, item.end), 0)))
+        rendered.covers(path, unit) ||
+        (path === this.target.path && unit.start >= (root?.start ?? 0) && unit.end <= (root?.end ?? moduleEnd))
       )
         continue;
       const source = full ? [unit.documentation, unit.source].filter(Boolean).join("\n") : this.classContract(unit);
@@ -127,7 +156,7 @@ export class ReferenceSelection {
         continue;
       }
       remaining -= bytes;
-      if (full) rendered.push(unit);
+      if (full) rendered.add(path, unit);
       if (path === this.target.path) local.push(source);
       else related.set(path, [related.get(path), source].filter(Boolean).join("\n\n"));
     }

@@ -43,6 +43,7 @@ export function reportData(plan: ReviewPlan, requests: number) {
       },
       ...selectCandidate(item.question, item.evaluation?.answer),
       evaluation: item.evaluation ?? null,
+      initialEvaluation: item.evaluation ? null : (item.initialEvaluation ?? null),
     };
   });
   return {

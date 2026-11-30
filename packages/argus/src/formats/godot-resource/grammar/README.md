@@ -4,7 +4,7 @@
 [`tree-sitter-godot-resource` revision `302c1895f54bf74d53a08572f7b26a6614209adc`](https://github.com/PrestonKnopp/tree-sitter-godot-resource/tree/302c1895f54bf74d53a08572f7b26a6614209adc),
 with the adjacent `compatibility.patch`. Upstream supplies StringName syntax; the patch adds trailing commas in arrays and dictionaries, and dotted property paths for project-setting feature overrides. No source-text rewriting or error suppression is involved.
 
-The published `0.7.0` grammar used by `tree-sitter-wasm@1.1.2` predates StringName support. Keep this asset until a published WASM dependency passes the resource regression tests with these forms. Normal Argus builds embed this file and require no compiler or network access.
+The published `0.7.0` grammar shipped by `tree-sitter-wasm` (still `0.7.0` in `2.0.4`) predates StringName support. Keep this asset until a published WASM dependency passes the resource regression tests with these forms. Normal Argus builds embed this file and require no compiler or network access.
 
 Build tools: Tree-sitter CLI **0.25.10**, Emscripten **4.0.15**, Bun **1.3.10**; language ABI **15**. The build was produced on macOS arm64. The resulting WASM is platform independent.
 

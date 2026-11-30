@@ -1,14 +1,16 @@
-import { Exit, text } from "@r5n/cli-core";
+import { text, UsageError } from "@r5n/cli-core";
 import type { LoadedConfig } from "../config/types";
 
 export function requireInteractive(interactive: boolean, usage: string): void {
-  if (!interactive || process.stdin.isTTY !== true || process.stdout.isTTY !== true)
-    throw new Exit(usage, "Supply the required input or run this command in a terminal");
+  if (!interactive) throw new UsageError(usage, "Supply the required input or run this command in a terminal");
 }
 
-export async function reviewBase(loaded: LoadedConfig, base: string | undefined, interactive: boolean) {
+export async function reviewBase(
+  loaded: LoadedConfig,
+  base: string | undefined,
+  interactive: boolean,
+): Promise<string | undefined> {
   if (base || !loaded.config.questions.changes.length || !interactive) return base;
-  requireInteractive(interactive, "Change questions require --base <git-revision>");
   return (
     await text({
       message: "Git base revision for change questions",

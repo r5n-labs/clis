@@ -1,4 +1,3 @@
-import { Exit } from "@r5n/cli-core";
 import type { Node } from "web-tree-sitter";
 import { ONE_BASED_LINE } from "../../constants";
 
@@ -43,6 +42,14 @@ export function stringValue(node: Node): string {
   });
 }
 
-function invalidLiteral(node: Node): Exit {
-  return new Exit(`Unsupported GDScript string literal at line ${node.startPosition.row + ONE_BASED_LINE}`);
+export class InvalidLiteral extends Error {
+  readonly _tag = "InvalidLiteral";
+
+  constructor(readonly line: number) {
+    super(`Unsupported GDScript string literal at line ${line}`);
+  }
+}
+
+function invalidLiteral(node: Node): InvalidLiteral {
+  return new InvalidLiteral(node.startPosition.row + ONE_BASED_LINE);
 }

@@ -34,6 +34,7 @@ function result(options: {
     status,
     reason: status === "blocked" ? "Context too large" : null,
     flagged: options.flagged ?? false,
+    initialEvaluation: null,
     evaluation:
       status === "checked"
         ? {

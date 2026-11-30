@@ -152,7 +152,8 @@ test("TypeScript report evidence is exactly the evaluated context and respects e
   ).toBe(true);
   expect(JSON.stringify(item?.context.unresolved)).toContain("secret()");
   const report = reportData(checked, 0);
-  expect(Object.values(report.contexts)).toContainEqual(item?.context);
+  if (!item) throw new Error("Missing price review");
+  expect(Object.values(report.contexts)).toContainEqual(item.context);
   expect(JSON.stringify(report.contexts)).not.toContain("EXCLUDED_EVIDENCE");
   expect(JSON.stringify(item?.context)).not.toMatch(/Godot|GDScript|res:\/\//);
 });

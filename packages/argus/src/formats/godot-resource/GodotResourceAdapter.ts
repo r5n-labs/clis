@@ -2,7 +2,7 @@ import type { SourceCapabilities } from "../../analysis/contracts";
 import { SourceAdapter } from "../../analysis/contracts";
 import type { Project, SourceFile, SourceTarget } from "../../domain/source-target";
 import { GodotResourceContext } from "./GodotResourceContext";
-import { parseResource } from "./parser";
+import { loadResourceParser, parseResource, rememberSections } from "./parser";
 
 export class GodotResourceAdapter extends SourceAdapter {
   readonly id = "godot-resource";
@@ -13,6 +13,7 @@ export class GodotResourceAdapter extends SourceAdapter {
   }
 
   async parse(path: string, source: string): Promise<SourceFile> {
+    await loadResourceParser();
     const sections = parseResource(path, source);
     const references = [
       ...new Set(
@@ -38,7 +39,9 @@ export class GodotResourceAdapter extends SourceAdapter {
       references,
       calls: [],
     };
-    return this.sourceFile({ path, source, references, targets: [target] });
+    const file = this.sourceFile({ path, source, references, targets: [target] });
+    rememberSections(file, sections);
+    return file;
   }
 
   createContext(project: Project): SourceCapabilities {

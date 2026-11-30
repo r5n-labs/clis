@@ -25,7 +25,7 @@ The registry rejects duplicate adapter IDs, overlapping file ownership, conflict
 
 Translation evidence consumes message identities and literal-usage capabilities. Gettext parsing belongs to the gettext adapter; resource record selection belongs to its format adapter. A different catalogue format can contribute the same semantic identity without reproducing gettext names or syntax. Future metadata normalisation must stay with the owning adapter and review policy; generic hashing must not strip language-specific text.
 
-The pinned gettext parser has a [tracked Bun patch](../../patches/gettext-parser@9.1.1.patch) for own-key duplicate detection and rejection of unfinished strings at end of input. Frozen installs apply the patch before Argus bundles it; the copied-executable smoke includes a message ID that depends on this correction.
+The pinned gettext parser has a [tracked Bun patch](../../patches/gettext-parser@10.0.0.patch) for own-key duplicate detection, so message IDs such as `constructor` are not mistaken for duplicates. Version 10 rejects unfinished strings at end of input itself when validation is on. Frozen installs apply the patch before Argus bundles it; the copied-executable smoke includes a message ID that depends on this correction.
 
 ## Enforcement
 

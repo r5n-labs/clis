@@ -89,3 +89,29 @@ test.each(["\n", "\r\n"])("gettext preserves source locations across blank separ
   }
   expect(() => translationTargets("bad.po", lines.slice(0, 5).concat("broken").join(newline))).toThrow("bad.po:6");
 });
+
+test("volatile catalogue headers do not change entry sources", () => {
+  const catalogue = (revision: string) =>
+    `msgid ""\nmsgstr ""\n"PO-Revision-Date: ${revision}\\n"\n"Last-Translator: Someone\\n"\n"X-Generator: Poedit\\n"\n"Language: pl\\n"\n"Plural-Forms: nplurals=3; plural=(n != 1);\\n"\n\nmsgid "Hello"\nmsgstr "Cześć"\n`;
+  const before = translationTargets("pl.po", catalogue("2024-01-01 10:00+0000"));
+  const after = translationTargets("pl.po", catalogue("2025-06-30 12:00+0000"));
+  expect(after[0]?.source).toBe(before[0]?.source ?? "");
+  expect(after[0]?.source).toBe(
+    'Language: pl\nPlural-Forms: nplurals=3; plural=(n != 1);\n\nmsgid "Hello"\nmsgstr "Cześć"',
+  );
+});
+
+test.each([
+  [
+    "a duplicate msgid",
+    'msgid "First"\nmsgstr "A"\n\nmsgid "Twice"\nmsgstr "B"\n\nmsgid "Twice"\nmsgstr "C"\n',
+    "dup.po:7",
+  ],
+  [
+    "a plural form count mismatch",
+    'msgid ""\nmsgstr "Plural-Forms: nplurals=3; plural=(n != 1);\\n"\n\nmsgid "Fine"\nmsgstr "A"\n\nmsgid "One"\nmsgid_plural "Many"\nmsgstr[0] "X"\nmsgstr[1] "Y"\n',
+    "dup.po:7",
+  ],
+])("gettext validation errors name the offending entry's line for %s", (_case, source, location) => {
+  expect(() => translationTargets("dup.po", source)).toThrow(location);
+});

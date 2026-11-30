@@ -1,16 +1,22 @@
 import { Exit } from "@r5n/cli-core";
 import { po } from "gettext-parser";
 import type { SourceTarget } from "../../domain/source-target";
-import { entryRanges } from "./source-ranges";
+import { entryRanges, type SourceRange } from "./source-ranges";
+
+const SEMANTIC_HEADERS = ["Language", "Plural-Forms"];
+const FIRST_LINE = 1;
 
 export function translationTargets(path: string, source: string): SourceTarget[] {
   const ranges = [...entryRanges(path, source)];
-  const catalogue = parseCatalogue(path, source, true);
-  const metadata = catalogue.translations[""]?.[""]?.msgstr[0] ?? "";
+  const catalogue = validatedCatalogue(path, source, ranges);
+  const headers: Partial<Record<string, string>> = catalogue.headers ?? {};
+  const metadata = SEMANTIC_HEADERS.flatMap((name) => {
+    const value = headers[name];
+    return value === undefined ? [] : [`${name}: ${value}\n`];
+  }).join("");
   const targets: SourceTarget[] = [];
   for (const range of ranges) {
-    const entries = Object.values(parseCatalogue(path, range.source, false).translations).flatMap(Object.values);
-    const translations = entries.filter((entry) => entry.msgid !== "");
+    const translations = rangeEntries(path, range).filter((entry) => entry.msgid !== "");
     if (!translations.length) continue;
     if (translations.length !== 1) throw new Exit(`Cannot locate gettext entry in ${path}:${range.line}`);
     const entry = translations[0];
@@ -35,13 +41,53 @@ export function translationTargets(path: string, source: string): SourceTarget[]
   return targets;
 }
 
-function parseCatalogue(path: string, source: string, validation: boolean) {
+function rangeEntries(path: string, range: SourceRange) {
+  return Object.values(parseCatalogue(path, range.source, false, range.line).translations).flatMap(Object.values);
+}
+
+function validatedCatalogue(path: string, source: string, ranges: readonly SourceRange[]) {
+  try {
+    return po.parse(source, { validation: true });
+  } catch (error) {
+    throw invalidCatalogue(path, error, lineNumber(error) ?? failingLine(path, ranges) ?? FIRST_LINE);
+  }
+}
+
+function failingLine(path: string, ranges: readonly SourceRange[]): number | undefined {
+  const header = ranges.find((range) => rangeEntries(path, range).some((entry) => entry.msgid === ""));
+  const seen = new Set<string>();
+  for (const range of ranges) {
+    if (range === header) continue;
+    for (const entry of rangeEntries(path, range)) {
+      const key = JSON.stringify([entry.msgctxt ?? "", entry.msgid]);
+      if (seen.has(key)) return range.line;
+      seen.add(key);
+    }
+    try {
+      po.parse([header?.source, range.source].filter(Boolean).join("\n\n"), { validation: true });
+    } catch {
+      return range.line;
+    }
+  }
+  return undefined;
+}
+
+function parseCatalogue(path: string, source: string, validation: boolean, firstLine = FIRST_LINE) {
   try {
     return po.parse(source, { validation });
   } catch (error) {
-    const line =
-      error instanceof Error && "lineNumber" in error && typeof error.lineNumber === "number" ? error.lineNumber : 1;
-    const reason = error instanceof Error ? error.message : "Invalid catalogue";
-    throw new Exit(`Unsupported or invalid gettext syntax in ${path}:${line}`, reason);
+    const line = lineNumber(error);
+    throw invalidCatalogue(path, error, line === undefined ? firstLine : firstLine + line - FIRST_LINE);
   }
+}
+
+function lineNumber(error: unknown): number | undefined {
+  return error instanceof Error && "lineNumber" in error && typeof error.lineNumber === "number"
+    ? error.lineNumber
+    : undefined;
+}
+
+function invalidCatalogue(path: string, error: unknown, line: number): Exit {
+  const reason = error instanceof Error ? error.message : "Invalid catalogue";
+  return new Exit(`Unsupported or invalid gettext syntax in ${path}:${line}`, reason);
 }

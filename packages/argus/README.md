@@ -26,10 +26,11 @@ argus check --config /path/to/reviews/config.json
 
 ```sh
 argus run --limit 5 --config /path/to/reviews/config.json
-argus report create --html --config /path/to/reviews/config.json
+argus report create --config /path/to/reviews/config.json
+argus report html --config /path/to/reviews/config.json
 ```
 
-The report command prints the saved HTML path. Open it locally; it includes its own data, source viewer and scripts. Repeating `run` resumes missing answers.
+`report html` prints the saved HTML path. Open it locally; it includes its own data, source viewer and scripts. Repeating `run` resumes missing answers.
 
 To switch from the default Jev model to Cloudflare Clef:
 
@@ -63,6 +64,20 @@ Model answers are candidates for review. Reports retain the evidence, probabilit
 | Import completed verdicts | `argus verify --import <verdicts.json>` |
 
 Add `--config <path>` when using an external configuration. Change questions require `--base <revision>` on `check`, `run`, `report create` and verification where applicable. `--preset naming` is the initial default; `all` adds comments, architecture, tests, translations and change checks. Use `argus -i` for the interactive menu or append `--help` to a command.
+
+## Scripts and agents
+
+`--json` (or `-j`) is a global flag, accepted before or after the command. In JSON mode stdout carries exactly one JSON document and all progress goes to stderr. `init`, `check`, `run`, `verify`, `config show`, `report create`, `report list`, `report show`, `report evidence` and `report html` support it; any other command rejects it as a usage error. A failure writes `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }`.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | Failure, including `check` and `run` when a check is blocked |
+| 2 | Usage error: unknown command or option, surplus argument, missing or empty option value, unsupported `--json`, a missing `--base` for change questions, or input that needs a terminal |
+
+`argus --help --json` describes every command, option and positional; `argus <command> --help --json` describes one. `argus --version --json` prints the name, binary and version.
+
+`check --json`, `run --json` and `report create --json` print a compact index: summary, model and one entry per check with its status, answer, verification and context notes. Source, rubrics and per-check instructions stay out of it; fetch them from the saved snapshot with `report show` and `report evidence`. `report create --json` saves the snapshot and template like the text form and adds `snapshotId`, `snapshotPath` and `verdictFile`. `init --json` returns the created config path and the `next` command to run.
 
 ## Guides
 

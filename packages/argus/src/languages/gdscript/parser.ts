@@ -1,11 +1,9 @@
-import { grammarBytes, TreeSitterParser } from "../../syntax/TreeSitterParser";
+import { lazyParser } from "../../syntax/TreeSitterParser";
 
 declare const ARGUS_GDSCRIPT_WASM: string | undefined;
 
-export const gdscriptParser = await TreeSitterParser.load({
+export const gdscriptParser = lazyParser({
   label: "GDScript",
-  bytes: grammarBytes(
-    "tree-sitter-wasm/gdscript/tree-sitter-gdscript.wasm",
-    typeof ARGUS_GDSCRIPT_WASM === "string" ? ARGUS_GDSCRIPT_WASM : undefined,
-  ),
+  specifier: "tree-sitter-wasm/gdscript/tree-sitter-gdscript.wasm",
+  embedded: typeof ARGUS_GDSCRIPT_WASM === "string" ? ARGUS_GDSCRIPT_WASM : undefined,
 });

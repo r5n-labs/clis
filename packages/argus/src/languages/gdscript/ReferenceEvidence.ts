@@ -6,6 +6,13 @@ import type { DeclarationSymbols, MethodSymbols, SourceExpression } from "./symb
 
 const SELECTED_SOURCE_BYTES = 65_000;
 const UNRESOLVED_BYTES = 8_000;
+const TARGET_RANK = 0;
+const DIRECT_RANK = 1;
+const HELPER_RANK = 2;
+
+function serialisedBytes(source: string): number {
+  return Buffer.byteLength(JSON.stringify(source));
+}
 
 export class ReferenceEvidence {
   private selected = new Map<IndexedClass, Map<string, MethodSymbols>>();
@@ -21,7 +28,7 @@ export class ReferenceEvidence {
   ) {}
 
   build(isMethod: boolean) {
-    const source = isMethod ? this.renderClass(this.owner) : this.target.source;
+    const source = isMethod ? this.renderOwner() : this.target.source;
     const related = this.relatedSource(source, isMethod);
     return { source, related, unresolved: this.unresolvedEvidence(related) };
   }
@@ -147,7 +154,39 @@ export class ReferenceEvidence {
     return result;
   }
 
-  private renderClass(owner: IndexedClass, selected = this.selected.get(owner)): string {
+  private renderOwner(): string {
+    const selected = [...(this.selected.get(this.owner)?.values() ?? [])];
+    const rank = (method: MethodSymbols) =>
+      method.name === this.target.name ? TARGET_RANK : this.direct.has(method) ? DIRECT_RANK : HELPER_RANK;
+    const sources = new Map(
+      this.owner.file.targets
+        .filter((entry) => entry.group === "methods" && entry.owner === this.owner.symbols.owner)
+        .map((entry) => [entry.name, [entry.comments, entry.source].filter(Boolean).join("\n\n")]),
+    );
+    const accepted = new Map<string, MethodSymbols>();
+    let remaining =
+      (this.options.sourceBytes ?? SELECTED_SOURCE_BYTES) -
+      serialisedBytes(this.renderClass(this.owner, new Map(), this.selected.get(this.owner)));
+    for (const method of selected.sort((a, b) => rank(a) - rank(b))) {
+      const bytes = serialisedBytes(sources.get(method.name) ?? "");
+      if (accepted.size && bytes > remaining) {
+        this.recordUnresolvedNote(
+          this.target.path,
+          `Omitted by context allowance: ${this.owner.file.path}:${this.owner.symbols.owner}.${method.name}`,
+        );
+        continue;
+      }
+      remaining -= bytes;
+      accepted.set(method.name, method);
+    }
+    return this.renderClass(this.owner, accepted);
+  }
+
+  private renderClass(
+    owner: IndexedClass,
+    selected = this.selected.get(owner),
+    declared: ReadonlyMap<string, MethodSymbols> | undefined = selected,
+  ): string {
     const methods = owner.file.targets.filter(
       (entry) => entry.group === "methods" && entry.owner === owner.symbols.owner && selected?.has(entry.name),
     );
@@ -155,14 +194,17 @@ export class ReferenceEvidence {
     return [
       `Owner: ${owner.symbols.owner} (selected methods and declarations; other methods omitted)`,
       owner.target.documentation,
-      ...this.declarations(owner, selected),
+      ...this.declarations(owner, declared),
       ...methods.flatMap((method) => [method.comments, method.source]),
     ]
       .filter(Boolean)
       .join("\n\n");
   }
 
-  private declarations(owner: IndexedClass, methods = this.selected.get(owner)): string[] {
+  private declarations(
+    owner: IndexedClass,
+    methods: ReadonlyMap<string, MethodSymbols> | undefined = this.selected.get(owner),
+  ): string[] {
     const used = new Set([
       ...(this.usedBindings.get(owner) ?? []),
       ...[...(methods?.values() ?? [])].flatMap((method) =>

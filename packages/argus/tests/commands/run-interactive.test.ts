@@ -53,7 +53,7 @@ test.each(["check", "run"])("direct %s cancellation leaves review state untouche
   expect(existsSync(join(f.loaded.root, ".argus", "cache"))).toBe(false);
   expect(existsSync(join(f.loaded.root, ".argus", "reports"))).toBe(false);
   const headless = await cli(f.loaded.root, [command]);
-  expect(headless.code).toBe(1);
+  expect(headless.code).toBe(2);
   expect(headless.stdout + headless.stderr).toContain("Change questions require --base");
 });
 

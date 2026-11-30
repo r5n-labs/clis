@@ -105,6 +105,7 @@ export class ContextBuilder {
   ): void {
     if (!target.changeContext) return;
     for (const [version, project] of Object.entries(target.changeContext)) {
+      notes.push(...(project.notes ?? []));
       const file = project.files.get(target.path);
       const root = file?.targets.find((entry) => entry.group === "files" || entry.group === "resources");
       if (!root) continue;

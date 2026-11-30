@@ -4,14 +4,20 @@ import { resolveModel } from "./models";
 import type { ClientOptions } from "./systemone/SystemOneClient";
 import { TypeSafeClient } from "./typesafe/TypeSafeClient";
 
-export function createEvaluator(model: string, options: ClientOptions = {}): Evaluator {
+type Environment = Record<string, string | undefined>;
+
+function firstValue(...values: (string | undefined)[]): string {
+  return values.map((value) => value?.trim() ?? "").find(Boolean) ?? "";
+}
+
+export function createEvaluator(model: string, options: ClientOptions = {}, env: Environment = process.env): Evaluator {
   switch (resolveModel(model).provider) {
     case "typesafe":
-      return new TypeSafeClient(process.env.TYPESAFE_API_KEY?.trim() ?? "", fetch, options);
+      return new TypeSafeClient(firstValue(env.TYPESAFE_API_KEY), fetch, options);
     case "cloudflare":
       return new CloudflareClient(
-        process.env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "",
-        (process.env.CLOUDFLARE_API_TOKEN ?? process.env.CLOUDFLARE_AUTH_TOKEN)?.trim() ?? "",
+        firstValue(env.CLOUDFLARE_ACCOUNT_ID),
+        firstValue(env.CLOUDFLARE_API_TOKEN, env.CLOUDFLARE_AUTH_TOKEN),
         fetch,
         options,
       );

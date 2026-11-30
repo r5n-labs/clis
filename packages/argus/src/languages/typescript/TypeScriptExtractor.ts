@@ -41,6 +41,7 @@ const FIRST_OCCURRENCE = 1;
 export class TypeScriptExtractor {
   private readonly module: ModuleSymbols;
   private readonly nodes = new Map<Unit, Node>();
+  private readonly decorators = new Map<Unit, readonly Node[]>();
   private readonly scopes = new Map<number, Scope>();
   private readonly callbacks = new Map<number, TestCallback>();
   private readonly names = new Map<string, number>();
@@ -70,7 +71,8 @@ export class TypeScriptExtractor {
     this.visit(root, this.module.scope);
     collectExports(root, this.module, create);
     this.markAssignments(root);
-    for (const [unit, node] of this.nodes) this.collectUses(unit, node);
+    for (const [unit, node] of this.nodes)
+      for (const used of [...(this.decorators.get(unit) ?? []), node]) this.collectUses(unit, used);
     for (const unit of this.module.units) this.collectTarget(unit);
     const execution: Unit = {
       id: this.path,
@@ -88,12 +90,14 @@ export class TypeScriptExtractor {
       uses: [],
       bases: [],
     };
+    const units = [...this.module.units].sort((a, b) => a.start - b.start);
+    let next = 0;
+    let coveredUntil = -1;
     for (const child of root.namedChildren) {
-      if (
-        child.type === "import_statement" ||
-        this.module.units.some((unit) => unit.start <= child.startIndex && unit.end >= child.endIndex)
-      )
-        continue;
+      const { startIndex, endIndex } = child;
+      for (; next < units.length && (units[next]?.start ?? Number.POSITIVE_INFINITY) <= startIndex; next++)
+        coveredUntil = Math.max(coveredUntil, units[next]?.end ?? coveredUntil);
+      if (child.type === "import_statement" || coveredUntil >= endIndex) continue;
       this.collectUses(execution, child);
     }
     this.module.execution = execution;
@@ -385,6 +389,19 @@ export class TypeScriptExtractor {
     )
       wrapper = wrapper.parent;
     if (wrapper.parent?.type === "export_statement") wrapper = wrapper.parent;
+    if (
+      wrapper.type === "call_expression" &&
+      wrapper.parent?.type === "expression_statement" &&
+      wrapper.parent.namedChildren.length === 1
+    )
+      wrapper = wrapper.parent;
+    const decorators: Node[] = [];
+    let previous = wrapper.previousNamedSibling;
+    while (previous?.type === "decorator") {
+      decorators.unshift(previous);
+      previous = previous.previousNamedSibling;
+    }
+    const first = decorators[0] ?? wrapper;
     const key = `${kind}:${scope.name}.${name}`;
     let occurrence = (this.names.get(key) ?? 0) + FIRST_OCCURRENCE;
     let uniqueName = occurrence === FIRST_OCCURRENCE ? name : `${name} #${occurrence}`;
@@ -396,7 +413,7 @@ export class TypeScriptExtractor {
     const id = `${this.path}:${kind}:${scope.name}.${uniqueName}`;
     this.ids.add(id);
     const body = node.childForFieldName("body");
-    const leading = leadingComments(wrapper);
+    const leading = leadingComments(first);
     const trailing = trailingComments(wrapper);
     const end = trailing.at(-1) ?? wrapper;
     const unit: Unit = {
@@ -404,25 +421,28 @@ export class TypeScriptExtractor {
       name: uniqueName,
       kind,
       scope,
-      source: this.source.slice(wrapper.startIndex, end.endIndex),
-      header: body ? this.source.slice(wrapper.startIndex, body.startIndex).trimEnd() : wrapper.text,
+      source: this.source.slice(first.startIndex, end.endIndex),
+      header: this.source.slice(first.startIndex, body ? body.startIndex : wrapper.endIndex).trimEnd(),
       comments: [
         leading,
-        ...wrapper.descendantsOfType("comment").map((entry) => entry.text),
+        ...[...decorators, wrapper].flatMap((entry) =>
+          entry.descendantsOfType("comment").map((comment) => comment.text),
+        ),
         ...trailing.map((entry) => entry.text),
       ]
         .filter(Boolean)
         .join("\n"),
       documentation: leading,
-      line: wrapper.startPosition.row + 1,
+      line: first.startPosition.row + 1,
       endLine: end.endPosition.row + 1,
-      start: wrapper.startIndex,
+      start: first.startIndex,
       end: end.endIndex,
       uses: [],
       bases: [],
     };
     this.module.units.push(unit);
     this.nodes.set(unit, node);
+    if (decorators.length) this.decorators.set(unit, decorators);
     return unit;
   }
 

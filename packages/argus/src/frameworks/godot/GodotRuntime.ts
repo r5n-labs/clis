@@ -1,4 +1,5 @@
 import type { Project } from "../../domain/source-target";
+import { loadResourceParser } from "../../formats/godot-resource/parser";
 import type { RuntimeResource, ScriptRuntime } from "../../languages/gdscript/runtime";
 import { attachedScript, autoloads, scenesForScript } from "./project-links";
 
@@ -7,6 +8,10 @@ const RESOURCE_PREFIX = "res://";
 
 export class GodotRuntime implements ScriptRuntime {
   private readonly singletons: Record<string, string>;
+
+  static prepare(): Promise<void> {
+    return loadResourceParser();
+  }
 
   constructor(private readonly project: Project) {
     this.singletons = autoloads(project.configuration.get(PROJECT_FILE) ?? "");

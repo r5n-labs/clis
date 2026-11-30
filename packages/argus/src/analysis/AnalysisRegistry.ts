@@ -61,6 +61,10 @@ export class AnalysisRegistry implements AnalysisServices {
     return file;
   }
 
+  async parseText(path: string, source: string): Promise<SourceFile> {
+    return this.fallback.parse(path, source);
+  }
+
   context(project: Project, path: string): SourceCapabilities {
     const id = project.files.get(path)?.adapterId;
     if (!id) return {};

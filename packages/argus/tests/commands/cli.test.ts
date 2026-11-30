@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAnalysis } from "../../src/composition/analysis";
 import { parseConfig, parseQuestion } from "../../src/config/validation";
@@ -10,6 +10,10 @@ import { TypeSafeClient } from "../../src/providers/typesafe/TypeSafeClient";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { cli, fixture, response } from "../helpers";
+
+const PERMISSION_BITS = 0o777;
+const PRIVATE_FILE_MODE = 0o600;
+const PRIVATE_DIRECTORY_MODE = 0o700;
 
 test("report only groups subcommands and shows help without loading a project or creating a snapshot", async () => {
   const f = fixture();
@@ -32,7 +36,7 @@ test.each([
 ])("run rejects invalid %s %s before loading a project", async (flag, value) => {
   const f = fixture();
   const result = await cli(f.loaded.root, ["run", `${flag}=${value}`]);
-  expect(result.code).toBe(1);
+  expect(result.code).toBe(2);
   expect(result.stdout + result.stderr).toContain(`${flag} must be an integer`);
   expect(existsSync(f.store.directory)).toBe(false);
 });
@@ -50,12 +54,12 @@ test("CLI initialises external config, previews JSON without writes, rejects typ
   expect(JSON.parse(preview.stdout).summary.pending).toBe(1);
   expect(existsSync(f.store.directory)).toBe(false);
   expect(existsSync(join(f.loaded.root, ".argus"))).toBe(false);
-  expect((await cli(f.directory, ["run", "--config", f.loaded.path, "--limti", "1"])).code).toBe(1);
+  expect((await cli(f.directory, ["run", "--config", f.loaded.path, "--limti", "1"])).code).toBe(2);
   expect((await cli(f.directory, ["run", "--config", f.loaded.path])).code).toBe(1);
   expect(existsSync(join(f.store.directory, "run.lock"))).toBe(false);
 });
 
-test.each([false, true])("bare --html creates a report beside the config (external: %s)", async (external) => {
+test.each([false, true])("report html writes a private report beside the config (external: %s)", async (external) => {
   const f = fixture();
   f.write("example.gd", "func value():\n    return 1\n");
   const configArgs = external ? ["--config", f.loaded.path] : [];
@@ -63,11 +67,11 @@ test.each([false, true])("bare --html creates a report beside the config (extern
   const reports = join(external ? f.loaded.stateDir : join(f.loaded.root, ".argus"), "reports");
   expect((await cli(f.loaded.root, ["report", "create", ...configArgs])).code).toBe(0);
   expect(existsSync(reports)).toBe(false);
-  const conflict = await cli(f.loaded.root, ["report", "create", ...configArgs, "--html", "--json"]);
-  expect(conflict.code).toBe(1);
-  expect(conflict.stdout + conflict.stderr).toContain("Choose either --json or --html");
+  const conflict = await cli(f.loaded.root, ["report", "create", ...configArgs, "--html", "out.html", "--json"]);
+  expect(conflict.code).toBe(2);
+  expect(JSON.parse(conflict.stdout).error.message).toBe("Choose either --json or --html");
   expect(existsSync(reports)).toBe(false);
-  const result = await cli(f.loaded.root, ["report", "create", ...configArgs, "--html"]);
+  const result = await cli(f.loaded.root, ["report", "html", ...configArgs]);
   expect(result.code).toBe(0);
   const files = readdirSync(reports);
   expect(files).toHaveLength(1);
@@ -77,19 +81,27 @@ test.each([false, true])("bare --html creates a report beside the config (extern
   const path = join(reports, filename);
   expect(realpathSync(result.stdout.trim().replace(/^Report: /, ""))).toBe(realpathSync(path));
   expect(readFileSync(path, "utf8")).toContain('<script id="argus-report-data"');
+  expect(statSync(path).mode & PERMISSION_BITS).toBe(PRIVATE_FILE_MODE);
+  expect(statSync(reports).mode & PERMISSION_BITS).toBe(PRIVATE_DIRECTORY_MODE);
+  const json = await cli(f.loaded.root, ["report", "html", ...configArgs, join(reports, "agent.html"), "--json"]);
+  expect(json.code).toBe(0);
+  expect(JSON.parse(json.stdout)).toEqual({ path: join(reports, "agent.html") });
 });
 
-test.each([["--no-html"], ["--html", "   "]])("invalid HTML options preserve review state: %j", async (...args) => {
-  const f = fixture();
-  f.write("example.gd", "func value():\n    return 1\n");
-  expect((await cli(f.loaded.root, ["init", "--config", f.loaded.path])).code).toBe(0);
-  const original = readFileSync(f.loaded.path, "utf8");
-  const result = await cli(f.loaded.root, ["report", "create", "--config", f.loaded.path, ...args]);
-  expect(result.code).toBe(1);
-  expect(result.stdout + result.stderr).toContain("--html requires a path");
-  expect(readdirSync(f.loaded.stateDir)).toEqual(["config.json"]);
-  expect(readFileSync(f.loaded.path, "utf8")).toBe(original);
-});
+test.each([[["--no-html"]], [["--html"]], [["--html", "   "]]])(
+  "invalid HTML options preserve review state: %j",
+  async (args) => {
+    const f = fixture();
+    f.write("example.gd", "func value():\n    return 1\n");
+    expect((await cli(f.loaded.root, ["init", "--config", f.loaded.path])).code).toBe(0);
+    const original = readFileSync(f.loaded.path, "utf8");
+    const result = await cli(f.loaded.root, ["report", "create", "--config", f.loaded.path, ...args]);
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain("--html needs a value");
+    expect(readdirSync(f.loaded.stateDir)).toEqual(["config.json"]);
+    expect(readFileSync(f.loaded.path, "utf8")).toBe(original);
+  },
+);
 
 test("--html creates explicit parent directories and preserves existing reports", async () => {
   const f = fixture();

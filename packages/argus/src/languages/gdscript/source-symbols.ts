@@ -5,6 +5,7 @@ import type { ClassSymbols, DeclarationSymbols, MethodSymbols, SourceBinding, So
 
 const METHODS = new Set(["function_definition", "constructor_definition"]);
 const BINDINGS = new Set(["variable_statement", "const_statement"]);
+const SELF_PREFIX = "self.";
 
 export function classSymbols({
   scope,
@@ -132,23 +133,27 @@ function binding(node: Node): SourceBinding {
 }
 
 function invalidateAssignments(bindings: SourceBinding[], nodes: Node[], locals: SourceBinding[]): void {
+  const scopeKey = (entry: SourceBinding) => JSON.stringify([entry.name, entry.scope?.start, entry.scope?.end]);
+  const counts = new Map<string, number>();
+  for (const entry of bindings) counts.set(scopeKey(entry), (counts.get(scopeKey(entry)) ?? 0) + 1);
+  const selfAssigned = new Set<string>();
+  const assignedNames = new Map<string, number[]>();
+  for (const node of nodes) {
+    if (node.type !== "assignment" && node.type !== "augmented_assignment") continue;
+    const left = node.childForFieldName("left");
+    if (!left) continue;
+    const text = left.text;
+    if (text.startsWith(SELF_PREFIX)) selfAssigned.add(text.slice(SELF_PREFIX.length));
+    if (left.type === "identifier") assignedNames.set(text, [...(assignedNames.get(text) ?? []), left.startIndex]);
+  }
   for (const entry of bindings) {
-    const duplicates =
-      bindings.filter(
-        (other) =>
-          other.name === entry.name &&
-          other.scope?.start === entry.scope?.start &&
-          other.scope?.end === entry.scope?.end,
-      ).length > 1;
-    const assigned = nodes.some((node) => {
-      if (node.type !== "assignment" && node.type !== "augmented_assignment") return false;
-      const left = node.childForFieldName("left");
-      if (!left) return false;
-      if (left.text === `self.${entry.name}`) return !entry.scope;
-      if (left.type !== "identifier" || left.text !== entry.name) return false;
-      const local = localBinding({ kind: "name", name: left.text, position: left.startIndex }, locals);
-      return entry.scope ? local === entry : !local;
-    });
+    const duplicates = (counts.get(scopeKey(entry)) ?? 0) > 1;
+    const assigned =
+      (!entry.scope && selfAssigned.has(entry.name)) ||
+      (assignedNames.get(entry.name) ?? []).some((position) => {
+        const local = localBinding({ kind: "name", name: entry.name, position }, locals);
+        return entry.scope ? local === entry : !local;
+      });
     if (duplicates || (!entry.typed && assigned)) entry.value = unknown(`Ambiguous binding: ${entry.name}`);
   }
 }

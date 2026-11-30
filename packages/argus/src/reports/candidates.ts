@@ -10,6 +10,7 @@ export function isReviewCandidate(
     item.flagged ||
     item.status === "blocked" ||
     choice === "insufficient_context" ||
+    item.initialEvaluation?.answer.choice === "insufficient_context" ||
     (!!choice && questions[item.definitionId]?.reviewQueues?.[choice] === "context");
   const settled = item.verification && item.verification.verdict !== "uncertain";
   return candidate && (includeVerified || !settled);

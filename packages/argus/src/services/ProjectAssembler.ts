@@ -9,6 +9,7 @@ export class ProjectAssembler {
   private readonly files = new Map<string, SourceFile>();
   private readonly fileModes = new Map<string, FileMode>();
   private readonly configuration = new Map<string, string>();
+  private readonly notes: string[] = [];
 
   constructor(
     private readonly loaded: LoadedConfig,
@@ -28,13 +29,26 @@ export class ProjectAssembler {
     );
   }
 
-  async add(path: string, source: string, mode: FileMode = "100644"): Promise<void> {
+  async add(path: string, source: string, mode: FileMode = "100644", label?: string): Promise<void> {
     if (!this.accepts(path)) return;
     if (source.includes("\0")) throw new Exit(`Selected file is binary: ${path}`);
     if (this.analysis.needsFile(path)) this.configuration.set(path, source);
     if (matches(path, this.patterns)) {
-      this.files.set(path, await this.analysis.parse(path, source));
+      this.files.set(
+        path,
+        await (label ? this.parseLeniently(path, source, label) : this.analysis.parse(path, source)),
+      );
       this.fileModes.set(path, mode);
+    }
+  }
+
+  private async parseLeniently(path: string, source: string, label: string) {
+    try {
+      return await this.analysis.parse(path, source);
+    } catch (error) {
+      if (!(error instanceof Exit)) throw error;
+      this.notes.push(`${label}:${path} could not be parsed (${error.message}); it is supplied as plain text.`);
+      return this.analysis.parseText(path, source);
     }
   }
 
@@ -51,6 +65,7 @@ export class ProjectAssembler {
       targets,
       analysis: this.analysis,
       configuration: this.configuration,
+      ...(this.notes.length ? { notes: this.notes } : {}),
     };
   }
 }
