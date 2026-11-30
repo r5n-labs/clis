@@ -5,12 +5,16 @@ import {
   checkDriver,
   DRIVER_IDS,
   type DriverId,
+  type DriverReport,
   describeHost,
   driversFor,
+  type HostFacts,
   isDriverId,
   probeHost,
 } from "../../drivers";
 import { reportLines } from "./format";
+
+export type DriverCheck = { drivers: DriverReport[]; host: HostFacts; ok: boolean };
 
 const checkPositionals = positionals({
   driver: { description: "Driver to check (default: every driver for this host)" },
@@ -20,6 +24,8 @@ export const driverCheck = defineCommand({
   name: "check",
   description: "Check whether this host can run a slot driver, with a fix for each finding",
   positionals: checkPositionals,
+  json: true,
+  examples: ["hydra driver check", "hydra driver check tart --json"],
   run: async (ctx) => {
     const requested = ctx.positionals.driver;
     if (requested !== undefined && !isDriverId(requested)) {
@@ -31,12 +37,14 @@ export const driverCheck = defineCommand({
     if (ids.length === 0) throw new Exit(`Hydra has no slot driver for ${facts.osName} hosts`);
 
     const drivers = builtInDrivers();
-    const reports = [];
+    const reports: DriverReport[] = [];
     for (const id of ids) reports.push(await checkDriver(id, facts, drivers));
-    log.info([`${color.bold("Host")} ${describeHost(facts)}`, "", ...reports.flatMap(reportLines)].join("\n"));
-
     const unavailable = reports.filter((report) => report.status === "unavailable");
-    if (unavailable.length === 0) return;
+    const check: DriverCheck = { drivers: reports, host: facts, ok: unavailable.length === 0 };
+    if (!ctx.json) log.info(checkText(check));
+    ctx.output.result(check);
+
+    if (check.ok) return;
     throw new Exit(
       requested
         ? `${requested} is unavailable on this host`
@@ -45,3 +53,7 @@ export const driverCheck = defineCommand({
     );
   },
 });
+
+function checkText(check: DriverCheck): string {
+  return [`${color.bold("Host")} ${describeHost(check.host)}`, "", ...check.drivers.flatMap(reportLines)].join("\n");
+}

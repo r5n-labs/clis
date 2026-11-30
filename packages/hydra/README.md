@@ -18,7 +18,7 @@ bun add -g @r5n/hydra
 
 Hydra keeps its configuration, ledger and runner state in one home, `~/.hydra` by default, whichever directory you run it from. Set `HYDRA_HOME` or pass `--home <absolute path>` to use another one. `hydra -i` opens the interactive menu. Bare `hydra` prints help; `hydra <command> --help` shows that command's options.
 
-Commands that report something, among them `doctor`, `migrate`, `host status`, `net verify` and every `legacy` command, take the global `--json` and then write one JSON document to stdout, with logs on stderr. Hydra exits 0 on success, 1 on failure and 2 on a usage error, including a step that needs `--yes` when no terminal can confirm it; it never waits on a prompt in a script. `hydra --help --json` describes every command. See [output, exit codes and scripting](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md#output-exit-codes-and-scripting).
+Commands that report something, among them `doctor`, `driver list` and `check`, `guard check`, `image list`, `prune`, `host status`, `host-budget check`, `net verify`, `toolchain verify` and every `legacy` command, take the global `--json` and then write one JSON document to stdout, with logs on stderr; a failing check still writes its document before it exits 1. Hydra exits 0 on success, 1 on failure and 2 on a usage error, including a step that needs `--yes` when no terminal can confirm it; it never waits on a prompt in a script. `hydra --help --json` describes every command. See [output, exit codes and scripting](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md#output-exit-codes-and-scripting).
 
 ## Pools
 

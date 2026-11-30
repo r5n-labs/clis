@@ -19,6 +19,7 @@ const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "guard check",
   "host status",
   "host-budget check",
+  "image list",
   "legacy logs",
   "legacy profile list",
   "legacy status",

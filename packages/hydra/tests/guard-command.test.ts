@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import type { GuardCheck } from "../src/commands/guard/check";
 import { openLedger } from "../src/supervisor";
 import { closedForks, type FakePolicyGitHub, fakeGroup, fakePolicyGitHub } from "./helpers/fake-policy";
 
@@ -95,14 +96,14 @@ async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
   ]);
-  return { exitCode, output: `${stdout}${stderr}` };
+  return { exitCode, output: `${stdout}${stderr}`, stderr, stdout };
 }
 
 function recorded(f: ReturnType<typeof fixture>) {
   return JSON.parse(readFileSync(join(f.home, "ledger/guard.json"), "utf8"));
 }
 
-test("guard record accepts the runners present, and guard check finds each later change until recorded again", async () => {
+test("guard record accepts the runners present, and guard check finds each later change until recorded again, also in JSON", async () => {
   const f = fixture();
 
   const record = await hydra(f, ["guard", "record"]);
@@ -124,6 +125,23 @@ test("guard record accepts the runners present, and guard check finds each later
   expect(clean.output).toContain("✓ linux");
   expect(clean.output).toContain("✓ release");
   expect(clean.exitCode).toBe(SUCCESS);
+  const cleanJson = await hydra(f, ["guard", "check", "--json"]);
+  expect(cleanJson.exitCode).toBe(SUCCESS);
+  const passed = JSON.parse(cleanJson.stdout) as GuardCheck;
+  expect(Object.keys(passed).sort()).toEqual(["ok", "pools", "recordedAt"]);
+  expect(passed.ok).toBe(true);
+  expect(Date.parse(passed.recordedAt)).not.toBeNaN();
+  expect(passed.pools.map(({ findings, ok, pool }) => ({ findings, ok, pool }))).toEqual([
+    { findings: [], ok: true, pool: "linux" },
+    { findings: [], ok: true, pool: "release" },
+  ]);
+  expect(Object.keys(passed.pools[0] ?? {}).sort()).toEqual(["findings", "forkPolicy", "ok", "pool", "scope", "url"]);
+  expect(passed.pools[0]?.scope).toMatchObject({ group: { id: 7, name: "ci" }, kind: "org", org: "acme" });
+  expect(passed.pools[1]).toMatchObject({
+    forkPolicy: { privateRepositories: { runWorkflows: false } },
+    scope: { kind: "repo", repository: "acme/app", visibility: "private" },
+    url: "https://github.com/acme/app",
+  });
 
   f.fake.state.groups[0]?.repositories.push({ full_name: "acme/new", id: 13 });
   f.fake.state.groups[0]?.runners.push({ id: 103, name: "stranger" });
@@ -134,6 +152,23 @@ test("guard record accepts the runners present, and guard check finds each later
   expect(changed.output).toContain("runner 103 in runner group ci of acme was not minted by this fleet");
   expect(changed.output).toContain("stranger");
   expect(changed.output).toContain("1 pool(s) differ from the guard record");
+  const changedJson = await hydra(f, ["guard", "check", "--json"]);
+  expect(changedJson.exitCode).toBe(FAILURE);
+  const differs = JSON.parse(changedJson.stdout) as GuardCheck;
+  expect(differs.ok).toBe(false);
+  expect(differs.pools.map(({ ok, pool }) => ({ ok, pool }))).toEqual([
+    { ok: false, pool: "linux" },
+    { ok: true, pool: "release" },
+  ]);
+  expect(differs.pools[0]?.findings).toEqual([
+    { detail: "1 repository (id 13) may now use runner group ci of acme", kind: "changed", names: ["acme/new"] },
+    {
+      detail: "runner 103 in runner group ci of acme was not minted by this fleet",
+      kind: "foreign-runner",
+      names: ["stranger"],
+    },
+  ]);
+  expect(changedJson.stderr).toContain("1 pool(s) differ from the guard record");
 
   const again = await hydra(f, ["guard", "record"]);
   expect(again.exitCode).toBe(SUCCESS);

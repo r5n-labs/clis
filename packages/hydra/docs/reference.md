@@ -8,7 +8,7 @@
 
 ### Output, exit codes and scripting
 
-Commands that report something accept the global `-j, --json`, before or after the command name: `doctor`, `migrate`, `host status`, `host-budget print`, `net verify` and every `legacy` command. With it, stdout carries exactly one JSON document, the command's result or, on failure, `{"error": {"_tag", "message", "hint", "exitCode", "causes"}}`; progress, warnings and summaries go to stderr. `--json` on any other command is a usage error. `hydra --help --json` describes every command, `hydra <command> --help --json` one command, and `hydra --version --json` prints the version.
+Commands that report something accept the global `-j, --json`, before or after the command name: `doctor`, `driver list`, `driver check`, `guard check`, `migrate`, `image list`, `prune`, `host status`, `host-budget print`, `host-budget check`, `net verify`, `toolchain verify` and every `legacy` command. With it, stdout carries exactly one JSON document, the command's result or, on failure, `{"error": {"_tag", "message", "hint", "exitCode", "causes"}}`; progress, warnings and summaries go to stderr. A check that finds a problem still writes its result and then exits with code 1, as it does without `--json`: `driver check`, `guard check`, `host-budget check` and `toolchain verify` with `ok` false, `net verify` with `state` other than `ok` or `enforced` false, and `prune --yes` with the items it could not remove in `removed.failed`. `--json` on any other command is a usage error. `hydra --help --json` describes every command, `hydra <command> --help --json` one command, and `hydra --version --json` prints the version.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -32,6 +32,8 @@ When `config.json` names [alert sinks](#alert-sinks), or has pools, `doctor` lis
 
 - `hydra driver list` prints the host as Hydra sees it (`uname -s` and `uname -m`, the version from `sw_vers -productVersion` on macOS or `uname -r` on Linux, and on Linux whether `/dev/kvm` is readable and writable and whether cgroup v2 is mounted), then each driver with what it guarantees, whether this host meets its operating system, architecture and version needs, and whether this version of Hydra includes it. The last line names the driver `auto` picks on this host for Linux and for macOS guests.
 - `hydra driver check [driver]` checks one driver, or every driver for this host's operating system, and prints each finding as an `error` or a `warning` with a code and a fix. The host's platform is checked first; a driver's own checks run only on a host that meets its platform needs, and count as an error when they do not finish within a minute. The command exits with code 1 when any checked driver has an error, including a driver that this version of Hydra does not include.
+
+With `--json`, `driver list` writes `{"host", "drivers", "auto"}`: `host` holds the facts above (`os`, `osName`, `version`, `arch`, `kvm`, `cgroupV2`); each entry of `drivers` holds `id`, its `capabilities`, whether this version `included` it, whether it `fitsHost` and, when it does not, the `blocker` finding; and `auto` maps `linux` and `macos` to the driver `auto` picks, or `null`. `driver check --json` writes `{"host", "drivers", "ok"}`, each entry `{"driver", "status", "findings"}` with `status` `available` or `unavailable` and each finding as `{"code", "level", "detail", "fix"}`. An unknown driver, or a host without drivers, gives the error document instead.
 
 ### pool
 
@@ -74,6 +76,8 @@ It writes them to `ledger/guard.json` in the [home](#hydra-home), a `0600` file 
 - a pool the record does not hold, or holds with another URL or runner group.
 
 It exits with code 1 when any pool has a finding or the home has no record. Put the setting back, or run `hydra guard record` to accept the change. A runner Hydra mints is named after its slot, and the ledger records the slot before the runner is minted and the runner's id once it is, so a fleet's own runners are never findings; another fleet's runners are, so give each fleet runner groups of its own. Findings name runners and repositories by id; GitHub's names for them appear only in the command's output.
+
+With `--json`, `guard check` writes `{"recordedAt", "ok", "pools"}`, each pool as `{"pool", "ok", "url", "scope", "forkPolicy", "findings"}`: `scope` is the runner group (`kind` `org`) or repository (`kind` `repo`) as read now, and each finding carries its `kind` (`changed`, `foreign-runner`, `public-access` or `unrecorded`), its `detail` and the GitHub `names` it concerns. A home without a record, or a GitHub refusal, gives the error document instead.
 
 Reading runner groups, their repositories and runners needs the access [GitHub credentials](#github-credentials) list for organisation runners. Reading the fork pull request policy needs the `admin:org` scope for `gh`, or a GitHub App that may read the organisation's Actions settings; for a repository pool, admin access to the repository.
 
@@ -147,7 +151,7 @@ GitLab and Windows profiles are listed with the reason and skipped. The runner n
 
 `hydra image build macos --base <image@sha256:digest>` and `hydra image build tart-linux --base <image@sha256:digest>` build a [Tart golden](#tart-goldens), the VM the `tart` driver clones for each guest, and record it as a candidate in `goldens/` of the home. The base must be a registry reference pinned by its `sha256` digest. `--secret-bearing` builds the golden for secret-bearing pools, with RAM disks for the runner's home and temporary files; `-n, --dry-run` prints the provisioning script and the commands and clones nothing.
 
-`hydra image list` prints each recorded golden with its state (`candidate`, `promoted` or `previous`), guest, variant, base and the SHA-256 of its disk.
+`hydra image list` prints each recorded golden with its state (`candidate`, `promoted` or `previous`), guest, variant, base and the SHA-256 of its disk. With `--json`, stdout carries `{"goldens": [...]}`, newest first, each golden as its record in `goldens/`: `name`, `status`, `guestOs`, `variant`, `base`, `runner`, `builtAt`, `promotedAt` once promoted, and `sha256` with the `disk` and `config` hashes.
 
 `hydra image promote <golden>` makes a candidate the golden that new guests of its pools start from, after it hashes the golden's disk and configuration again and finds them equal to the hashes recorded at build; the golden it replaces becomes `previous`. A golden for secret-bearing pools is promoted only with `--approve <sha256>`, the SHA-256 of its disk that `hydra image list` shows, so it changes only when its owner has looked at it. Hydra never promotes a golden on its own.
 
@@ -163,6 +167,8 @@ GitLab and Windows profiles are listed with the reason and skipped. The runner n
 It prints what it removed and each item it could not remove, and exits with code 1 when any item could not be removed.
 
 - `-y, --yes` remove what the dry run lists
+
+With `--json`, stdout carries `{"images", "logs", "kept", "notes"}`: each listed image as `{"path", "record"}`, its record file and the image record; each listed slot log as `{"name", "path", "bytes", "modifiedAt"}`; each kept image as `{"reason", "record"}`, with `reason` `current`, `previous`, `serving` or `serving-unknown`; and `notes` for what was left alone. With `--yes` it adds `removed`, `{"images", "logs", "freedBytes", "failed"}`, each failure as `{"item", "detail"}`.
 
 ### host
 
@@ -182,6 +188,8 @@ With the global `--json`, stdout carries the daemon's answer as one JSON documen
 
 - `--budget <path>` read the host budget from this file
 
+With `--json`, `check` writes `{"path", "budget", "cores", "cpuLimit", "fleet", "pools", "findings", "ok"}`: the budget with its defaults, this host's cores and the vCPU they allow, the fleet and its pool names when `config.json` names a fleet (otherwise no `fleet` and no pools), and each finding as `{"level", "detail"}` with `level` `error` or `warning`. A budget file that cannot be read gives the error document instead.
+
 ### net
 
 `hydra net print` prints the [pf anchor](#pf-anchor) rendered from the [host budget](#host-budget-file) (`--budget`, default `/etc/hydra/host.json`) and this host's current interfaces, exactly as the host daemon would load it. It needs no root, changes nothing, and its output can be checked with `pfctl -nf`.
@@ -192,7 +200,7 @@ With the global `--json`, stdout carries the daemon's answer as one JSON documen
 
 - `--socket <path>` ask the daemon on this socket (default `/var/run/hydra/<fleet id>.sock`)
 
-With the global `--json`, stdout carries the daemon's answer as one JSON document, and the exit code is the same as without it.
+With the global `--json`, stdout carries the daemon's answer as one JSON document, `{"anchor", "state", "enforced", "reference", "bridges", "checkedAt", "loadedAt", "lastDrift", "findings"}` with `state` `ok`, `failing` or `off`, and the exit code is the same as without it.
 
 ### toolchain
 
@@ -212,6 +220,8 @@ With `--script` it prints the install script for root instead. Review it, then r
 - `--group <name>` with `--script`: the group that may run softnet, the own group of the fleet account that runs macOS VMs; `wheel`, `admin`, `staff` and `everyone` are refused
 
 `hydra toolchain verify` reads `/opt/hydra/etc/toolchain.sha256` and checks that every recorded file still has its checksum, that Hydra's wrapper, Bun, softnet, Tart, this version of Hydra and Apple container's `container` are recorded, and that every one of them, and every directory above it, is owned by root and writable by no other user, following every link to its target and checking each link and directory on the way. Softnet must be owned by root with mode `4750`. It applies the same check to everything in `/opt/hydra/bin` and `/usr/local/bin`, the directories of the services' `PATH` outside the sealed system volume, so a link there into a directory another account can write (a Homebrew prefix, an application its admin installed) fails, and to every `org.r5nlabs.hydra.*.plist` in `/Library/LaunchDaemons`, which must also carry no `com.apple.quarantine`. It prints each problem with its fix and exits with code 1 when there is one, or when no toolchain is installed.
+
+With `--json`, stdout carries `{"prefix", "installed", "manifest", "files", "unreadable", "findings", "ok"}`, even when no toolchain is installed: `files` counts the recorded files that match, `unreadable` lists those this account could only check by owner and mode, and each finding, the LaunchDaemons' included, is `{"path", "detail", "fix"}`.
 
 ### service
 
