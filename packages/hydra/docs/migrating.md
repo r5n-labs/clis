@@ -10,7 +10,7 @@ Both models can share a home: the profile commands ignore pools, and `hydra serv
 
 - **A macOS host on Apple silicon.** This version includes the [`apple-container`](reference.md#apple-container) driver for Linux guests, on macOS 26 or later, and the [`tart`](reference.md#tart) driver for macOS guests, on macOS 13 or later. `hydra driver list` shows what this host can run.
 - **An account for the fleet.** Run the pools as a standard account used for nothing else, whose `~/.hydra` becomes the fleet's home. The host daemon refuses root, and one account per fleet keeps each fleet's guests, sockets and leases apart.
-- **GitHub access for scale sets.** A GitHub App with the Self-hosted runners organisation permission (read and write), or a `gh` login with the `admin:org` scope, as [GitHub credentials](reference.md#github-credentials) describes. `poll` pools also read workflow runs and jobs, and [`hydra guard`](reference.md#guard) reads the runner groups and the fork pull request policy.
+- **GitHub access for scale sets.** A GitHub App with the Self-hosted runners organisation permission (read and write), or a `gh` login with the `admin:org` scope, as [GitHub credentials](reference.md#github-credentials) describes. `poll` pools also read workflow runs and jobs, which needs the App's Actions repository permission (read) or the `repo` scope, and [`hydra guard`](reference.md#guard) reads the runner groups and the fork pull request policy.
 - **A sink for alerts.** Pools refuse to run without one.
 
 ## 1. See what your profiles become
@@ -48,8 +48,10 @@ From here on, run Hydra as the fleet's account through `/opt/hydra/bin/hydra`.
 As the fleet's account, write the reviewed pools into its `config.json` with a `fleet`, and give Linux guests their networks:
 
 ```json
-"fleet": { "id": "acme", "networks": { "range": "10.64.0.0/22", "subnetPrefix": 24 } }
+"fleet": { "id": "acme", "networks": { "range": "10.64.0.0/19", "subnetPrefix": 24 } }
 ```
+
+Each running Linux guest takes a network of its own, so these 32 networks run at most 32 Linux guests at once.
 
 Then let each `scaleset` pool find or create its scale set, which `hydra serve` needs:
 
@@ -57,7 +59,7 @@ Then let each `scaleset` pool find or create its scale set, which `hydra serve` 
 hydra pool set linux --demand scaleset
 ```
 
-[`hydra pool add`](reference.md#pool) does both at once for a new pool, from flags. Either way Hydra adopts a scale set of the same name with the same labels and refuses one with other labels, because it never changes a scale set's labels.
+For a new pool, [`hydra pool add`](reference.md#pool) writes the pool and finds or creates its scale set at once, from flags; `fleet.networks` is still set by hand. Either way Hydra adopts a scale set of the same name with the same labels and refuses one with other labels, because it never changes a scale set's labels.
 
 ## 4. Write the host budget and start the host daemon (root)
 

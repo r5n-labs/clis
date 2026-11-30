@@ -4,7 +4,7 @@
 
 A pool serves the jobs that ask for its labels, each in a fresh guest that Hydra creates for that job and destroys afterwards. No runner waits idle: a pool with no jobs has no guests, and a guest exists only while its job needs it. This page explains the model: the [slot drivers](#drivers) that create guests, the [demand sources](#demand) that tell a pool how many it needs, the [host daemon](#admission) that decides what starts, and what keeps jobs apart ([isolation](#isolation)). The [reference](reference.md) has every command, setting and limit.
 
-Hydra follows the model of GitHub's [Actions Runner Controller](https://github.com/actions/actions-runner-controller): runner scale sets bring the demand, every runner is a just-in-time runner registered for one job, and each pool scales from zero to its ceiling. Hydra needs no Kubernetes cluster and no public endpoint: it runs on the host itself, starts a VM rather than a pod for each job, and asks the host whether the guest fits before it starts one.
+Hydra follows the model of GitHub's [Actions Runner Controller](https://github.com/actions/actions-runner-controller): runner scale sets bring the demand, every runner is a just-in-time runner registered for one job, and each pool scales from zero to its ceiling. Hydra needs no Kubernetes cluster and, like ARC's listener, no public endpoint: it runs on the host itself, starts a VM rather than a pod for each job, and asks the host whether the guest fits before it starts one.
 
 ## A job's path
 
@@ -101,7 +101,7 @@ The [host budget file](reference.md#host-budget-file), owned by root, sets the m
 - the free disk space allows the class: no macOS VM below `lowGiB`, no guest at all below `criticalGiB`, and the guest's disk leaves at least `criticalGiB` free;
 - for a Linux guest on macOS, the pf anchor holds.
 
-The memory and vCPU are the pool's `resources`, committed in full for the guest's whole life, because a guest VM may keep memory its job has freed until it ends. As committed-memory arithmetic only: in a budget of 48 GiB, a 10 GiB and an 8 GiB macOS VM leave 30 GiB, room for six 5 GiB Linux guests; the live checks may admit fewer.
+The memory and vCPU are the pool's `resources`, committed in full for the guest's whole life, because a guest VM may keep memory its job has freed until it ends. As committed-memory arithmetic only: in a budget of 40 GiB, a 12 GiB and an 8 GiB macOS VM leave 20 GiB, room for five 4 GiB Linux guests; the live checks may admit fewer.
 
 ### Who goes first
 
@@ -124,15 +124,15 @@ Each boundary, and what holds it:
 | one job and the next | a fresh guest per job, destroyed and verified gone; a runner registered for one job only; a job-started check that fails the job when the guest has started a job before, its workspace is not empty or the runner configuration is still on it, and in guests from the Linux runner image when the home differs from the image's |
 | a job and the host | the guest's own kernel in a VM; no host file, socket or port shared into the guest; a host-side network filter; a hard time limit on every tool call |
 | a job and the networks around it | the [pf anchor](reference.md#pf-anchor) or softnet: guests reach public addresses only, not the host, the local network, other guests or link-local addresses such as cloud metadata |
-| a job and its runner's credentials | the just-in-time configuration travels on standard input, lives in a root-only file on a RAM disk until the runner starts, and never appears on a command line, in a log, in the ledger or in an error; the ledger refuses any value shaped like a secret |
-| pools with secrets and pools without | `secretBearing` pools run only on drivers with a VM boundary (`podman-gvisor` only with `allowWeakerIsolation`, `native` never), give no runner logs, and on `tart` start from a secret-bearing golden that only an approved promotion changes, with RAM disks for the runner's home and temporary files, and fail a job that leaves key files outside them; the guard refuses a runner group that admits public repositories to them |
+| a job and its runner's credentials | the just-in-time configuration travels on standard input, lives in a `0600` file on the guest's RAM disk only until the runner starts and deletes it, and never appears on a command line, in a log, in the ledger or in an error; the ledger refuses any value shaped like a secret |
+| pools with secrets and pools without | `secretBearing` pools run only on drivers with a VM boundary, or on `podman-gvisor` with `allowWeakerIsolation`, and never on `native`. They give no runner logs, on `tart` start from a secret-bearing golden that only an approved promotion changes, with RAM disks for the runner's home and temporary files, and fail a job that leaves key files outside them; the guard refuses a runner group that admits public repositories to them |
 | repositories and pools | GitHub's runner group policy decides which repositories' jobs reach a pool; [`hydra guard`](reference.md#guard) records that policy, the fork pull request settings and the runners in each group, and drains a pool when any of them changes or a runner appears that Hydra did not mint |
 | fleets on one host | an account, a socket, ceilings, a weight and a guest network range per fleet; a fleet sees and releases only its own leases |
 
 What the model does not cover:
 
 - **The internet.** Guests reach public addresses, so a job can send out anything it can read, its own secrets included. Decide what reaches a pool with runner groups, environments and the fork pull request policy.
-- **Root inside the guest.** The boundaries Hydra relies on are the VM and the host-side filter, not the guest's own settings. A Docker pool's runner controls Docker Engine, and macOS guests run the runner as the image's administrator, so a job may change its guest's DNS servers or turn IPv6 back on in a Tart guest; the VM and the filter around it still hold.
+- **Root inside the guest.** The boundaries Hydra relies on are the VM and the host-side filter, not the guest's own settings. A Docker pool's runner controls Docker Engine, and macOS guests run the runner as the image's administrator, so a job may change its guest's DNS servers or network settings. The VM and the host-side IPv4 filter still hold, but a Tart guest keeps IPv6 off only through its golden's settings, which such a job can undo.
 - **A VM escape.** A job that escapes its VM lands in the process that runs the VM on the host, Apple container's services or `tart run`, as the fleet's account. Use each fleet's account for that fleet only, and keep the account's home free of anything a job must not reach.
 - **The repositories you admit.** Pools without secrets still run code from every repository their runner group admits. GitHub advises that self-hosted runners [should almost never be used for public repositories](https://docs.github.com/en/actions/reference/security/secure-use).
 - **0.x profiles.** Runners created from profiles are persistent processes sharing one host user, with none of these boundaries; see their [residual risk](reference.md#residual-risk) and [migrating from profiles](migrating.md).
@@ -144,20 +144,20 @@ An organisation `acme` runs Linux checks, Linux builds with Docker, general macO
 ```sh
 hydra pool add linux --fleet acme --url https://github.com/acme --runner-group ci \
   --labels self-hosted,Linux,ARM64,acme-linux --guest-os linux --driver apple-container \
-  --demand scaleset --ceiling none --cpus 2 --memory-mib 3072 --disk-gib 30
+  --demand scaleset --ceiling none --cpus 2 --memory-mib 4096 --disk-gib 30
 hydra pool add linux-docker --url https://github.com/acme --runner-group ci \
   --labels self-hosted,Linux,ARM64,acme-linux-docker --guest-os linux --driver apple-container \
-  --docker full --foreign-arch --demand scaleset --ceiling none --cpus 4 --memory-mib 5120 --disk-gib 60
+  --docker full --foreign-arch --demand scaleset --ceiling none --cpus 4 --memory-mib 8192 --disk-gib 80
 hydra pool add macos --url https://github.com/acme --runner-group ci \
   --labels self-hosted,macOS,ARM64,acme-macos --guest-os macos --driver tart \
-  --demand poll --ceiling 2 --cpus 8 --memory-mib 8192 --disk-gib 60
+  --demand poll --ceiling 2 --cpus 4 --memory-mib 8192 --disk-gib 60
 hydra pool add release --url https://github.com/acme --runner-group release \
   --labels self-hosted,macOS,ARM64,acme-release --guest-os macos --driver tart --secret-bearing \
-  --demand poll --ceiling 2 --priority 100 --max-job-minutes 150 --cpus 8 --memory-mib 10240 --disk-gib 60
+  --demand poll --ceiling 2 --priority 90 --max-job-minutes 180 --cpus 6 --memory-mib 12288 --disk-gib 80
 ```
 
-- The Linux pools scale from zero with no ceiling of their own; the host budget and the daemon's live checks decide how many run at once.
+- The Linux pools scale from zero with no ceiling of their own; the fleet's free networks, the host budget and the daemon's live checks decide how many run at once.
 - The two macOS pools share the host's two VMs. When both wait, `release` takes the next free VM, and a job whose labels both pools match counts for one of them only, `release` while it has room.
 - `release` has a runner group of its own, open to selected repositories only. The guard drains the pool when the group's repositories change, and refuses it when the group allows public repositories.
-- `fleet.networks` in `config.json`, for example `{ "range": "10.64.0.0/22", "subnetPrefix": 24 }`, gives the Apple container guests their networks.
+- `fleet.networks` in `config.json`, for example `{ "range": "10.64.0.0/19", "subnetPrefix": 24 }`, gives the Apple container guests 32 networks, so at most 32 Linux guests run at once.
 - The host budget gives fleet `acme` the `linux` and `macos-vm` classes, for example `"ceilings": { "linux": "none", "macos-vm": 2 }`, and a `guestRange` that holds the range in `fleet.networks`, so the pf anchor covers every Linux guest.
