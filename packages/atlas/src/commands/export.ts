@@ -1,45 +1,54 @@
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
-import { args, color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
+import { args, color, Exit, log, UsageError } from "@r5n/cli-core";
+import { defineCommand } from "../define-command";
 import { loadAtlasConfig, resolveAtlasEnv } from "../services/config";
-import { serializeDotenv } from "../services/dotenv";
+import { DotenvUnrepresentableValueError, serializeDotenv } from "../services/dotenv";
 import { writePrivateFile } from "../services/file-output";
-import { parseProfileOption, resolvePath, validatePathOption } from "../utils";
+import { parseProfileOption, resolvePath, resolveWorkingDirectory, validatePathOption } from "../utils";
 
 const PROFILE_USAGE = "Usage: atlas export --profile <name,...>";
+const CWD_USAGE = "Usage: atlas export --cwd <dir>";
+const OUT_USAGE = "Usage: atlas export --out <path>";
 
-const exportArgs = args({
-  cwd: { description: "Working directory override", type: "string" },
-  force: { alias: "f", default: false, description: "Overwrite an existing file", type: "boolean" },
-  out: { alias: "o", description: "Output .env path", type: "string" },
-  profile: { alias: "p", description: "Comma-separated profiles to apply", type: "string" },
-  stdout: { default: false, description: "Print to stdout instead of writing a file", type: "boolean" },
-});
+export type ExportReport = { path: string; profiles: string[]; keys: string[] };
 
-type ExportCtx = Ctx<typeof exportArgs>;
-
-export class ExportCommand extends BaseCommand {
-  name = "export";
-  description = "Export resolved Atlas env to a dotenv file";
-  args = exportArgs;
-
-  async execute(ctx: ExportCtx): Promise<void> {
-    validateKnownArgs(ctx.args, exportArgs, "Run 'atlas export --help' for supported options");
+export const exportEnv = defineCommand({
+  args: args({
+    cwd: { description: "Working directory override", type: "string" },
+    force: { alias: "f", default: false, description: "Overwrite an existing file", type: "boolean" },
+    out: { alias: "o", description: "Output .env path", type: "string" },
+    profile: { alias: "p", description: "Comma-separated profiles to apply", type: "string" },
+    stdout: { default: false, description: "Print to stdout instead of writing a file", type: "boolean" },
+  }),
+  description: "Export resolved Atlas env to a dotenv file",
+  examples: [
+    "atlas export --profile app:web,env:dev --out .env.local",
+    "atlas export --profile env:dev --stdout",
+    "atlas export --profile env:dev --json",
+  ],
+  json: true,
+  name: "export",
+  run: async (ctx) => {
     if (ctx.args.stdout && ctx.args.out !== undefined) {
-      throw new Exit(
+      throw new UsageError(
         "--stdout cannot be combined with --out",
         "Use --stdout to print, or --out <path> to write a file",
       );
     }
+    if (ctx.args.stdout && ctx.json) {
+      throw new UsageError(
+        "--stdout cannot be combined with --json",
+        "Use --stdout for the dotenv body, or --json for a summary of the written file",
+      );
+    }
 
-    validatePathOption(ctx.args.cwd, "cwd", "Usage: atlas export --cwd <dir>");
-    validatePathOption(ctx.args.out, "out", "Usage: atlas export --out <path>");
+    validatePathOption(ctx.args.out, "out", OUT_USAGE);
+    const cwd = resolveWorkingDirectory(ctx.args.cwd, CWD_USAGE);
     const profiles = parseProfileOption(ctx.args.profile, PROFILE_USAGE);
-    const cwd = ctx.args.cwd ?? process.cwd();
     const loaded = loadAtlasConfig({ cwd });
     const resolved = resolveAtlasEnv(loaded, { profiles });
-    const body = serializeDotenv(resolved.env);
+    const body = serialiseForExport(resolved.env);
 
     if (ctx.args.stdout) {
       process.stdout.write(body);
@@ -47,9 +56,29 @@ export class ExportCommand extends BaseCommand {
     }
 
     const outputPath = ctx.args.out !== undefined ? resolvePath(ctx.args.out, loaded.cwd) : resolved.exportFile;
-
     await mkdir(dirname(outputPath), { recursive: true });
     await writePrivateFile(outputPath, body, ctx.args.force);
-    log.success(`Wrote ${color.green(outputPath)} using ${resolved.profiles.length} profile(s)`);
+
+    const applied = resolved.profiles.length > 0 ? resolved.profiles.join(", ") : "no profiles";
+    log.success(`Wrote ${color.green(outputPath)} using ${applied}`);
+    ctx.output.result<ExportReport>({
+      keys: Object.keys(resolved.env).sort(),
+      path: outputPath,
+      profiles: resolved.profiles,
+    });
+  },
+});
+
+function serialiseForExport(env: Record<string, string>): string {
+  try {
+    return serializeDotenv(env);
+  } catch (error) {
+    if (!(error instanceof DotenvUnrepresentableValueError)) throw error;
+    throw new Exit(
+      error.message,
+      `Change the value of ${error.key}, or pass it with 'atlas run', which needs no dotenv file`,
+      undefined,
+      { tag: error._tag },
+    );
   }
 }

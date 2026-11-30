@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseDotenv, serializeDotenv } from "./dotenv";
+import { DotenvUnrepresentableValueError, parseDotenv, serializeDotenv } from "./dotenv";
 
 describe("parseDotenv", () => {
   test("parses comments, export prefixes, quoted values, empty values, and inline comments", () => {
@@ -67,6 +67,17 @@ BACKSLASH_QUOTE="literal\\\"quote"
 
   test("preserves hashes without preceding whitespace in the bounded grammar", () => {
     expect(parseDotenv("TOKEN=abc#fragment\n")).toEqual({ TOKEN: "abc#fragment" });
+  });
+
+  test.each([
+    { expected: "", line: "A= #c" },
+    { expected: "", line: "A=\t#c" },
+    { expected: "", line: "export A = # fill me in" },
+    { expected: "#c", line: "A=#c" },
+    { expected: "x #y", line: "A= 'x #y'" },
+    { expected: "v", line: "A=v # c" },
+  ])("treats a # after whitespace following = as a comment: $line", ({ expected, line }) => {
+    expect(parseDotenv(`${line}\n`)).toEqual({ A: expected });
   });
 
   test("matches Bun for a double-quoted value spanning two lines", () => {
@@ -269,6 +280,18 @@ describe("serializeDotenv", () => {
       expect(message).not.toContain(key);
       expect(message).not.toContain(secretValue);
     }
+  });
+
+  test("throws a tagged error that carries only the key", () => {
+    let caught: unknown;
+    try {
+      serializeDotenv({ SECRET: 'line one\nsay "hidden"' });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(DotenvUnrepresentableValueError);
+    expect(caught).toMatchObject({ _tag: "DotenvUnrepresentableValue", key: "SECRET" });
   });
 
   test("rejects NUL and values outside the minimal representable grammar", () => {

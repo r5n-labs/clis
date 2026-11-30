@@ -1,24 +1,24 @@
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, parse, resolve } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { boolean, object, optional, string } from "banditypes";
-import { ATLAS_CONFIG_FILE, ATLAS_DIR, DEFAULT_EXPORT_FILE } from "../constants";
+import { DEFAULT_EXPORT_FILE } from "../constants";
 import type {
   AtlasConfig,
   AtlasDefaults,
+  ConfigLayer,
   LoadedAtlasConfig,
   ProfileConfig,
+  ProfileSource,
   ResolvedAtlasEnv,
   SecretRef,
 } from "../types";
-import { homeDirectory, resolvePath } from "../utils";
+import { resolvePath } from "../utils";
+import { type DiscoveryOptions, discoverAtlasConfig } from "./config-discovery";
 import { ENV_KEY_PATTERN, parseDotenv } from "./dotenv";
-
-type DiscoveryOptions = { cwd?: string; home?: string };
 
 type ResolveOptions = { env?: Record<string, string | undefined>; profiles?: string[] };
 
-type RawConfigLoad = { config: AtlasConfig; path: string; rootDir: string } | undefined;
+type RawConfigLoad = { config: AtlasConfig; layer: ConfigLayer; path: string; rootDir: string } | undefined;
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -27,35 +27,29 @@ const PROTOTYPE_SENSITIVE_PROFILE_NAMES = new Set(Object.getOwnPropertyNames(Obj
 const optionalBooleanSchema = boolean().or(optional());
 const optionalStringSchema = string().or(optional());
 const stringSchema = string();
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+const NUL_CHARACTER = "\0";
+const NUL_VALUE_TAG = "AtlasNulValue";
+const INVALID_ENCODING_TAG = "AtlasInvalidEncoding";
 
 class AtlasConfigValidationError extends Error {
   readonly _tag = "AtlasConfigValidationError";
 }
 
-function discoverAtlasConfig(options: DiscoveryOptions = {}) {
-  const cwd = resolve(options.cwd ?? process.cwd());
-  const home = resolve(options.home ?? homeDirectory());
-  const globalCandidate = join(home, ATLAS_DIR, ATLAS_CONFIG_FILE);
-  const globalPath = existsSync(globalCandidate) ? globalCandidate : undefined;
-  const projectPath = findProjectConfig(cwd, globalPath);
-  const projectRoot = projectPath ? dirname(dirname(projectPath)) : undefined;
-
-  return { cwd, globalPath, home, projectPath, projectRoot };
-}
-
 export function loadAtlasConfig(options: DiscoveryOptions = {}): LoadedAtlasConfig {
   const discovered = discoverAtlasConfig(options);
-  const global = loadConfig(discovered.globalPath, discovered.home);
-  const project = loadConfig(discovered.projectPath, discovered.projectRoot);
+  const global = loadConfig(discovered.globalPath, discovered.home, "global");
+  const project = loadConfig(discovered.projectPath, discovered.projectRoot, "project");
 
-  const profileSources = createRecord<string>();
+  const profileSources = createRecord<ProfileSource>();
   const profiles = createRecord<ProfileConfig>();
 
   for (const item of [global, project]) {
     if (!item) continue;
     for (const [name, profile] of Object.entries(item.config.profiles)) {
+      const shadows = Object.hasOwn(profileSources, name) ? profileSources[name]?.path : undefined;
       profiles[name] = profile;
-      profileSources[name] = item.rootDir;
+      profileSources[name] = { layer: item.layer, path: item.path, rootDir: item.rootDir, shadows };
     }
   }
 
@@ -100,17 +94,18 @@ export function resolveAtlasEnv(loaded: LoadedAtlasConfig, options: ResolveOptio
     }
 
     const profileSource = Object.hasOwn(loaded.profileSources, name) ? loaded.profileSources[name] : undefined;
-    const baseDir = profileSource ?? loaded.projectRoot ?? loaded.cwd;
+    const baseDir = profileSource?.rootDir ?? loaded.projectRoot ?? loaded.cwd;
 
     for (const envFile of profile.envFiles ?? []) {
-      Object.assign(env, readEnvFile(resolvePath(envFile, baseDir)));
+      const path = resolvePath(envFile, baseDir);
+      assignValues(env, readEnvFile(path), `env file ${path}`);
     }
 
-    Object.assign(env, profile.vars ?? {});
+    assignValues(env, profile.vars ?? {}, `the vars of profile ${name}`);
 
     for (const [key, ref] of Object.entries(profile.secrets ?? {})) {
       const secret = resolveSecret(key, ref, baseDir, sourceEnv);
-      if (secret !== undefined) env[key] = secret;
+      if (secret !== undefined) assignValues(env, { [key]: secret }, `the secrets of profile ${name}`);
     }
 
     appliedSet.add(name);
@@ -121,26 +116,28 @@ export function resolveAtlasEnv(loaded: LoadedAtlasConfig, options: ResolveOptio
     applyProfile(name, []);
   }
 
-  const exportFile = resolvePath(
-    loaded.config.defaults?.exportFile ?? DEFAULT_EXPORT_FILE,
-    loaded.projectRoot ?? loaded.cwd,
-  );
-  return { env, exportFile, profiles: applied };
+  return { env, exportFile: resolveExportFile(loaded), profiles: applied };
 }
 
-function findProjectConfig(cwd: string, excludedPath: string | undefined): string | undefined {
-  let current = resolve(cwd);
-  const root = parse(current).root;
+export function resolveExportFile(loaded: LoadedAtlasConfig): string {
+  return resolvePath(loaded.config.defaults?.exportFile ?? DEFAULT_EXPORT_FILE, loaded.projectRoot ?? loaded.cwd);
+}
 
-  while (true) {
-    const candidate = join(current, ATLAS_DIR, ATLAS_CONFIG_FILE);
-    if (existsSync(candidate) && candidate !== excludedPath) return candidate;
-    if (current === root) return undefined;
-    current = dirname(current);
+function assignValues(env: Record<string, string>, values: Record<string, string>, source: string): void {
+  for (const [key, value] of Object.entries(values)) {
+    if (value.includes(NUL_CHARACTER)) {
+      throw new Exit(
+        `Value of ${key} from ${source} contains a NUL byte`,
+        "Environment values cannot hold NUL bytes; remove it from the source",
+        undefined,
+        { tag: NUL_VALUE_TAG },
+      );
+    }
+    env[key] = value;
   }
 }
 
-function loadConfig(path: string | undefined, rootDir: string | undefined): RawConfigLoad {
+function loadConfig(path: string | undefined, rootDir: string | undefined, layer: ConfigLayer): RawConfigLoad {
   if (!path || !rootDir) return undefined;
 
   let parsed: unknown;
@@ -155,7 +152,7 @@ function loadConfig(path: string | undefined, rootDir: string | undefined): RawC
   }
 
   try {
-    return { config: parseAtlasConfig(parsed), path, rootDir };
+    return { config: parseAtlasConfig(parsed), layer, path, rootDir };
   } catch (error) {
     const reason = error instanceof AtlasConfigValidationError ? error.message : "config failed validation";
     throw new Exit(`Invalid Atlas config at ${path}: ${reason}`);
@@ -355,7 +352,7 @@ function readEnvFile(path: string): Record<string, string> {
     throw new Exit(`Atlas env file not found: ${path}`, "Create the file or remove it from the profile's envFiles");
   }
 
-  const content = readTextFile(path, `Atlas env file ${path}`);
+  const content = readUtf8File(path, `Atlas env file ${path}`);
   try {
     return parseDotenv(content);
   } catch (error) {
@@ -389,7 +386,7 @@ function resolveSecret(
         "Create the file or mark the secret optional",
       );
     }
-    const value = readTextFile(filePath, `secret file ${filePath} for ${key}`);
+    const value = readUtf8File(filePath, `secret file ${filePath} for ${key}`);
     return ref.trim === false ? value : value.trim();
   }
 
@@ -397,12 +394,27 @@ function resolveSecret(
   throw new Exit(`Missing required secret ${key}: secret ref must define env or file`);
 }
 
-function readTextFile(path: string, description: string): string {
+function readUtf8File(path: string, description: string): string {
+  const bytes = readFile(path, description);
   try {
-    return readFileSync(path, "utf8");
+    return strictUtf8.decode(bytes);
+  } catch {
+    throw new Exit(`Failed to read ${description}: it is not valid UTF-8`, "Save the file as UTF-8 text", undefined, {
+      tag: INVALID_ENCODING_TAG,
+    });
+  }
+}
+
+function readTextFile(path: string, description: string): string {
+  return readFile(path, description).toString("utf8");
+}
+
+function readFile(path: string, description: string): Buffer {
+  try {
+    return readFileSync(path);
   } catch (error) {
-    const exit = new Exit(`Failed to read ${description}`, "Check that the path is a readable file");
-    exit.cause = error;
-    throw exit;
+    throw new Exit(`Failed to read ${description}`, "Check that the path is a readable file", undefined, {
+      cause: error,
+    });
   }
 }

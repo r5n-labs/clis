@@ -1,4 +1,4 @@
-export { ExportCommand } from "./export";
-export { InitCommand } from "./init";
-export { ProfilesCommand } from "./profiles";
-export { RunCommand } from "./run";
+export * from "./export";
+export * from "./init";
+export * from "./profiles";
+export * from "./run";
