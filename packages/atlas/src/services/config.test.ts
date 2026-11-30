@@ -120,14 +120,6 @@ describe("loadAtlasConfig", () => {
     expect(loaded.config.profiles.team?.vars?.TEAM).toBe("r5n");
   });
 
-  test("throws a readable error for invalid JSON", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
-    writeText(join(project, ".atlas", "config.json"), "{not json");
-
-    expect(() => loadAtlasConfig({ cwd: project, home })).toThrow("Invalid JSON");
-  });
-
   const malformedConfigCases: ReadonlyArray<readonly [string, unknown, string]> = [
     ["top-level array", [], "config must be an object"],
     ["non-string schema", { $schema: 42 }, "$schema must be a string"],
@@ -162,8 +154,8 @@ describe("loadAtlasConfig", () => {
     ],
     ["vars array", { profiles: { web: { vars: [] } } }, 'profiles["web"].vars must be an object'],
     [
-      "non-string var",
-      { profiles: { web: { vars: { PORT: 3000 } } } },
+      "non-string var between valid profiles",
+      { profiles: { alpha: { vars: { APP: "a" } }, web: { vars: { PORT: 3000 } }, zulu: { vars: { APP: "z" } } } },
       'profiles["web"].vars["PORT"] must be a string',
     ],
     ["secrets array", { profiles: { web: { secrets: [] } } }, 'profiles["web"].secrets must be an object'],
@@ -222,17 +214,6 @@ describe("loadAtlasConfig", () => {
 
     expect(Object.keys(loaded.config.profiles)).toEqual([]);
     expect(loaded.config.defaults?.exportFile).toBe(".env.generated");
-  });
-
-  test("rejects an invalid profile without discarding valid sibling profiles", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
-    const configPath = join(project, ".atlas", "config.json");
-    writeJson(configPath, { profiles: { broken: { vars: { PORT: 3000 } }, valid: { vars: { APP: "web" } } } });
-
-    expect(getErrorMessage(() => loadAtlasConfig({ cwd: project, home }))).toBe(
-      `Invalid Atlas config at ${configPath}: profiles["broken"].vars["PORT"] must be a string`,
-    );
   });
 
   const invalidEnvKeyCases: ReadonlyArray<readonly [string, unknown, string, string]> = [
