@@ -48,7 +48,7 @@ export const actionsInit = defineCommand({
     const sisyphusVersion = ctx.cli.version;
     if (!sisyphusVersion) throw new Error("The Sisyphus version is required to pin generated workflows");
 
-    const provider = await detectProvider();
+    const provider = await detectProvider(ctx.config.get("provider"));
     const generator = createCiGenerator(provider, sisyphusVersion);
 
     log.info(`Detected ${color.bold(PROVIDER_LABELS[provider])} repository\n`);

@@ -6,6 +6,7 @@ import type { GitProvider } from "../../src/providers";
 import { getReleaseMetadataPaths, hashReleaseSource } from "../../src/services/ReleaseSource";
 import { StoneManager } from "../../src/services/StoneManager";
 import { runCommand } from "../helpers/context";
+import { findPromptingCalls, routeThroughRecordingSsh } from "../helpers/recording-ssh";
 import {
   type Fixture,
   gitText,
@@ -81,6 +82,23 @@ describe("release PR checkout state", () => {
     await Bun.$`git push origin HEAD:main`.quiet();
   }
 
+  test("loads the provider with the configured provider settings", async () => {
+    const config = makeConfig(fixture.root);
+    config.set("provider", { host: "git.example.test", type: "gitlab" });
+    await pushFixture();
+    const received: unknown[] = [];
+
+    await runCommand(
+      createReleasePrCommand(async (settings) => {
+        received.push(settings);
+        return fakeProvider();
+      }),
+      { args: { dryRun: true }, config, positionals: {} },
+    );
+
+    expect(received).toEqual([{ host: "git.example.test", type: "gitlab" }]);
+  });
+
   test("keeps uncommitted work on its branch without silently stashing it", async () => {
     writeFileSync(join(fixture.root, "unrelated.txt"), "uncommitted edits\n");
     writeFileSync(join(fixture.root, "untracked.txt"), "untracked work\n");
@@ -153,6 +171,19 @@ describe("release PR checkout state", () => {
     expect(providerCalls).toEqual(["find", "label", "create"]);
     expect(await gitText(fixture.root, ["branch", "--show-current"])).toBe("feature");
     expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
+  });
+
+  test("fetches and pushes without prompting when the run cannot ask for credentials", async () => {
+    const ssh = await routeThroughRecordingSsh(fixture.root, fixture.remote);
+
+    await releasePr(false);
+
+    expect(ssh.calls()).toContainEqual(expect.stringContaining("git-upload-pack"));
+    expect(ssh.calls()).toContainEqual(expect.stringContaining("git-receive-pack"));
+    expect(findPromptingCalls(ssh.calls())).toEqual([]);
+    expect(await gitText(fixture.root, ["--git-dir", fixture.remote, "rev-parse", RELEASE_BRANCH])).toBe(
+      await gitText(fixture.root, ["rev-parse", RELEASE_BRANCH]),
+    );
   });
 
   test("builds the release from the base branch config and records the cut commit as the baseline", async () => {

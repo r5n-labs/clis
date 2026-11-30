@@ -10,7 +10,13 @@ const SUMMARY_PREVIEW_LENGTH = 60;
 
 type PlannedStone = { filename: string; data: StoneData };
 
-type MigrateResult = { dryRun: boolean; created: string[]; alreadyMigrated: string[]; planned: string[] };
+type MigrateResult = {
+  dryRun: boolean;
+  created: string[];
+  alreadyMigrated: string[];
+  planned: string[];
+  skipped: string[];
+};
 
 export const migrate = defineCommand({
   name: "migrate",
@@ -27,8 +33,11 @@ export const migrate = defineCommand({
       throw new Exit("No .changeset directory found", "This command migrates existing changesets to sisyphus stones");
     }
 
-    const { changesets, config, errors } = await analyzeChangesets(parser);
+    const { changesets, config, empty: skipped, errors } = await analyzeChangesets(parser);
     displayChangesets(changesets);
+    if (skipped.length > 0) {
+      log.info(color.dim(`Skipping empty changesets without package bumps: ${skipped.join(", ")}`));
+    }
     if (config) displayConfigMapping(config);
 
     if (errors.length > 0) {
@@ -52,13 +61,13 @@ export const migrate = defineCommand({
     const plannedNames = fresh.map((entry) => entry.filename);
     if (ctx.args.dryRun) {
       note("No changes made", color.yellow("Dry run"));
-      ctx.output.result<MigrateResult>({ alreadyMigrated, created: [], dryRun: true, planned: plannedNames });
+      ctx.output.result<MigrateResult>({ alreadyMigrated, created: [], dryRun: true, planned: plannedNames, skipped });
       return;
     }
 
     if (fresh.length === 0) {
       note("Every changeset already has a pending stone", color.yellow("Nothing to migrate"));
-      ctx.output.result<MigrateResult>({ alreadyMigrated, created: [], dryRun: false, planned: [] });
+      ctx.output.result<MigrateResult>({ alreadyMigrated, created: [], dryRun: false, planned: [], skipped });
       return;
     }
 
@@ -78,7 +87,7 @@ export const migrate = defineCommand({
     const created = await createStones(manager, fresh);
     if (config) applyConfigMigration(ctx.config, config);
     displaySuccess(created);
-    ctx.output.result<MigrateResult>({ alreadyMigrated, created, dryRun: false, planned: plannedNames });
+    ctx.output.result<MigrateResult>({ alreadyMigrated, created, dryRun: false, planned: plannedNames, skipped });
   },
 });
 
@@ -90,7 +99,8 @@ async function analyzeChangesets(parser: ChangesetParser) {
 
   if (result.changesets.length === 0 && result.errors.length === 0) {
     s.stop("No changesets found");
-    throw new Exit("No changeset files to migrate");
+    const hint = result.empty.length > 0 ? `Every changeset is empty: ${result.empty.join(", ")}` : undefined;
+    throw new Exit("No changeset files to migrate", hint, 1, { tag: "NoChangesets" });
   }
 
   if (result.errors.length > 0) {

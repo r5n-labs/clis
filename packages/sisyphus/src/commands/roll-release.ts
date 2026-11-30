@@ -3,7 +3,7 @@ import { color } from "@r5n/cli-core";
 import { CLI_BIN } from "../constants";
 import type { Package, Stone } from "../domain";
 import { awaitNpmVisibility, describeNpmVisibility, ReleaseOrchestrator, StoneManager } from "../services";
-import { emitReport, type RollReporter, type RollState, recordWarning } from "./roll-output";
+import { emitReport, type RollReporter, type RollState, recordWarning, resolveRollRuntime } from "./roll-output";
 
 export type RollOptions = {
   changelog: boolean;
@@ -24,7 +24,7 @@ export async function executeRelease(
   options: RollOptions,
 ): Promise<void> {
   const { config } = state.ctx;
-  const orchestrator = new ReleaseOrchestrator(config, options);
+  const orchestrator = new ReleaseOrchestrator(config, options, resolveRollRuntime(state.ctx));
   const previousLastStone = { ...config.get("lastStone") };
   const configPath = config.path;
   const previousConfigText = (await Bun.file(configPath).exists()) ? await Bun.file(configPath).text() : null;

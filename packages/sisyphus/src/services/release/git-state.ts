@@ -5,6 +5,9 @@ import { Exit } from "@r5n/cli-core";
 import { isEscapingPath, validateReleaseCheckout } from "../ReleaseSource";
 import { runInContext } from "./run";
 
+const STATUS_PATH_OFFSET = 3;
+const RENAME_STATUS = /^[RC]|^.[RC]/;
+
 export function toLiteralPathspec(path: string): string {
   return `:(top,literal)${path}`;
 }
@@ -99,6 +102,32 @@ export async function getPublishSourceStatus(repositoryRoot: string): Promise<Bu
     "Failed to inspect release source files",
   );
   return result.stdout;
+}
+
+export async function listUncommittedSources(
+  repositoryRoot: string,
+  excludedPaths: readonly string[],
+): Promise<string[]> {
+  const exclusions = excludedPaths.map((path) => `:(exclude,top,literal)${path}`);
+  const result = await runInContext(
+    () =>
+      Bun.$`git status --porcelain=v1 -z --untracked-files=all --ignore-submodules=none -- ${":/"} ${exclusions}`
+        .cwd(repositoryRoot)
+        .quiet(),
+    "Failed to inspect release source files",
+  );
+  return parseStatusPaths(result.stdout);
+}
+
+function parseStatusPaths(output: Buffer): string[] {
+  const records = output.toString().split("\0").filter(Boolean);
+  const paths: string[] = [];
+  for (let index = 0; index < records.length; index += 1) {
+    const record = records[index] ?? "";
+    paths.push(record.slice(STATUS_PATH_OFFSET));
+    if (RENAME_STATUS.test(record)) index += 1;
+  }
+  return paths;
 }
 
 export async function updateRollbackRefs(

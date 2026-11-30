@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-type GitLabJob = { before_script: string[]; script: string[] };
+type GitLabJob = { before_script: string[]; resource_group?: string; script: string[] };
 const TEMPLATE_PATH = join(import.meta.dir, "../../src/commands/actions/templates/gitlab/sis-create-stone.yml");
 const jobs = Bun.YAML.parse(await Bun.file(TEMPLATE_PATH).text()) as Record<string, GitLabJob>;
 const PROJECT_PATH = "group/subgroup/project";
@@ -149,5 +149,35 @@ describe("GitLab create-stone status handling", () => {
       "chore: add stone from MR !7",
     );
     rmSync(repo.remote, { force: true, recursive: true });
+  });
+
+  test("a created stone is rebased onto a default branch that moved after the pipeline started", async () => {
+    if (!stoneScript) throw new Error("Expected a stone creation script");
+    const repo = await prepareRepository('{"status":"created","stoneId":"0002-bbbbbbbb"}', 0);
+    const other = mkdtempSync(join(tmpdir(), "gitlab-template-other-"));
+    await Bun.$`git clone -q --branch main ${repo.remote} ${other}`.quiet();
+    await Bun.$`git -c user.name=Other -c user.email=other@example.com commit -q --allow-empty -m "chore: add stone from MR !6"`
+      .cwd(other)
+      .quiet();
+    await Bun.$`git push -q origin HEAD:main`.cwd(other).quiet();
+
+    const result = await runScript(stoneScript, repo.env);
+
+    expect(result.exitCode).toBe(0);
+    expect(repo.calls()).toEqual([expect.stringMatching(/^pr /), "actions release-pr"]);
+    expect((await Bun.$`git --git-dir ${repo.remote} log -2 --format=%s main`.text()).trim()).toBe(
+      "chore: add stone from MR !7\nchore: add stone from MR !6",
+    );
+    rmSync(other, { force: true, recursive: true });
+    rmSync(repo.remote, { force: true, recursive: true });
+  });
+});
+
+describe("GitLab create-stone serialisation", () => {
+  test("stone and release MR jobs queue on one resource group instead of racing", () => {
+    const group = jobs["handle-merge"]?.resource_group;
+
+    expect(group).toBeString();
+    expect(jobs["handle-push"]?.resource_group).toBe(group);
   });
 });

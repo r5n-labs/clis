@@ -68,6 +68,10 @@ export type UpdateInternalPolicy = "always" | "outOfRange";
 
 export type DependentsConfig = { kinds: DependencyKind[]; updateInternal: UpdateInternalPolicy };
 
+export type ProviderType = "github" | "gitlab";
+
+export type ProviderConfig = { type: ProviderType; host?: string; apiUrl?: string };
+
 export type SisyphusConfig = {
   $schema: string;
   changelog: ChangelogConfig;
@@ -80,6 +84,7 @@ export type SisyphusConfig = {
   lastStone: LastStone;
   plugins: string[];
   pr: PrConfig;
+  provider?: ProviderConfig;
   release: ReleaseConfig;
   scripts: ScriptsConfig;
   single: boolean;

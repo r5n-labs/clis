@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { link, lstat, mkdir, open, readFile, realpath, rename, rm, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isEscapingPath } from "../ReleaseSource";
-import type { LedgerPaths, ReleaseLedgerData } from "./types";
+import type { LedgerPaths, ReleaseLedgerArtifact, ReleaseLedgerData } from "./types";
 import { errorDetail, FULL_GIT_OID_PATTERN, isErrorCode, ReleaseLedgerError, validateReleaseId } from "./types";
 import { acquireLedgerWriteLock, releaseLedgerWriteLock, syncPath } from "./write-lock";
 
@@ -84,12 +84,21 @@ export async function ensureHistoryDirectory(paths: LedgerPaths): Promise<void> 
 
 export async function validateArtifactFiles(data: ReleaseLedgerData, paths: LedgerPaths): Promise<void> {
   for (const [packageName, artifact] of Object.entries(data.artifacts)) {
-    const artifactPath = resolve(paths.releaseDirectory, artifact.path);
-    await assertArtifactPathSafe(paths, data.id, artifactPath);
-    const integrity = await calculateIntegrity(artifactPath);
-    if (integrity !== artifact.integrity) {
-      throw new ReleaseLedgerError(`Invalid release ledger artifact for ${packageName}: sha512 integrity mismatch`);
-    }
+    await validateArtifactFile(paths, data.id, packageName, artifact);
+  }
+}
+
+export async function validateArtifactFile(
+  paths: LedgerPaths,
+  id: string,
+  packageName: string,
+  artifact: ReleaseLedgerArtifact,
+): Promise<void> {
+  const artifactPath = resolve(paths.releaseDirectory, artifact.path);
+  await assertArtifactPathSafe(paths, id, artifactPath);
+  const integrity = await calculateIntegrity(artifactPath);
+  if (integrity !== artifact.integrity) {
+    throw new ReleaseLedgerError(`Invalid release ledger artifact for ${packageName}: sha512 integrity mismatch`);
   }
 }
 

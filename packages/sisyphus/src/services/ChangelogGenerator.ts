@@ -1,9 +1,10 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import type { ConfigManager } from "@r5n/cli-core";
 import { BULLET_POINT, COMMIT_TYPE_ORDER, COMMIT_TYPE_ORDER_FALLBACK } from "../constants";
 import type { CommitInfo, Package, Stone } from "../domain";
 import { BUMP_EMOJI, DEPENDENCY_KINDS } from "../domain";
-import type { ChangelogConfig, DependencyKind } from "../types";
+import type { ChangelogConfig, DependencyKind, ProviderConfig, SisyphusConfig } from "../types";
 import { GitRemoteParser } from "./GitRemoteParser";
 
 const TITLE_PATTERN = /^#\s/;
@@ -14,17 +15,23 @@ function isTitleLine(line: string): boolean {
   return TITLE_PATTERN.test(line) && !RELEASE_HEADING_PATTERN.test(line);
 }
 
+export function createChangelogGenerator(config: ConfigManager<SisyphusConfig>): ChangelogGenerator {
+  return new ChangelogGenerator(config.get("changelog"), config.get("dependents").kinds, config.get("provider"));
+}
+
 export class ChangelogGenerator {
   private config: ChangelogConfig;
   private originals = new Map<string, string | null>();
-  private remoteParser = new GitRemoteParser();
+  private remoteParser: GitRemoteParser;
   private commitUrlFn: ((hash: string) => string) | null = null;
 
   constructor(
     config: ChangelogConfig,
     private readonly dependencyKinds: readonly DependencyKind[] = DEPENDENCY_KINDS,
+    provider?: ProviderConfig,
   ) {
     this.config = config;
+    this.remoteParser = new GitRemoteParser(provider);
   }
 
   async generate(stones: Stone[], packages: Package[]) {
@@ -82,17 +89,17 @@ export class ChangelogGenerator {
     const changelogPath = join(dirname(pkg.file), this.config.filename);
     const entry = this.formatEntry(stones, pkg, bumpedDependencies);
 
-    await this.prependToChangelog(changelogPath, entry, pkg.name);
+    await this.writeEntry(changelogPath, entry, pkg.name);
   }
 
   private async generateRoot(stones: Stone[], packages: Package[]) {
     const changelogPath = this.config.filename;
     const entry = this.formatRootEntry(stones, packages);
 
-    await this.prependToChangelog(changelogPath, entry, "Changelog");
+    await this.writeEntry(changelogPath, entry, "Changelog");
   }
 
-  private async prependToChangelog(path: string, entry: string, defaultTitle: string) {
+  private async writeEntry(path: string, entry: string, defaultTitle: string) {
     const existing = await this.readExisting(path);
     if (!this.originals.has(path)) {
       this.originals.set(path, existing);
@@ -100,9 +107,9 @@ export class ChangelogGenerator {
 
     const title = existing ? this.extractTitle(existing, defaultTitle) : `# ${defaultTitle}`;
     const rest = existing ? this.extractRest(existing) : "";
+    const entries = this.config.append ? [rest, entry] : [entry, rest];
 
-    const newContent = `${title}\n\n${entry}${rest ? `\n\n${rest}` : ""}\n`;
-    await writeFile(path, newContent, "utf-8");
+    await writeFile(path, `${[title, ...entries.filter(Boolean)].join("\n\n")}\n`, "utf-8");
   }
 
   private async readExisting(path: string): Promise<string | null> {

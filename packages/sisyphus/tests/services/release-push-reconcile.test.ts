@@ -116,7 +116,7 @@ describe.each([false, true])("interrupted branch pushes with tags=%s", (tags) =>
     expect(await ReleaseLedger.loadActive()).toBeNull();
   });
 
-  test("preserves a divergent remote branch and keeps the recovery ledger", async () => {
+  test("records a push to a divergent remote branch as not applied and keeps the recovery ledger", async () => {
     const other = join(fixture.root, ".git/other-checkout");
     await Bun.$`git clone -q --branch main ${fixture.remote} ${other}`.quiet();
     expect(await gitText(other, ["rev-parse", "HEAD"])).toBe(baseCommit);
@@ -127,24 +127,50 @@ describe.each([false, true])("interrupted branch pushes with tags=%s", (tags) =>
     const divergent = await gitText(other, ["rev-parse", "HEAD"]);
 
     await expect(ReleaseOrchestrator.resume(makeConfig(fixture.root))).rejects.toThrow(
-      "Cannot safely resume remote push",
+      "Remote refs diverged from the release: refs/heads/main; no release ref reached origin",
     );
 
     expect(await gitText(fixture.root, ["ls-remote", fixture.remote, "refs/heads/main"])).toContain(divergent);
-    expect((await ReleaseLedger.loadActive())?.data.operations.push?.state).toBe("started");
+    const active = await ReleaseLedger.loadActive();
+    expect(active?.data.operations.push?.state).toBe("pending");
+    expect(active?.hasExternalProgress()).toBe(false);
   });
 
-  test.skipIf(!tags)("preserves a conflicting remote tag without pushing the pending branch", async () => {
+  test.skipIf(!tags)("records a conflicting remote tag as not applied without pushing the pending branch", async () => {
     await Bun.$`git --git-dir ${fixture.remote} update-ref ${`refs/tags/${RELEASE_TAG}`} ${baseCommit}`.quiet();
 
     await expect(ReleaseOrchestrator.resume(makeConfig(fixture.root))).rejects.toThrow(
-      "Cannot safely resume remote push",
+      `Remote refs diverged from the release: refs/tags/${RELEASE_TAG}; no release ref reached origin`,
     );
 
     expect(await gitText(fixture.root, ["ls-remote", fixture.remote, "refs/heads/main"])).toContain(baseCommit);
     expect(await gitText(fixture.root, ["ls-remote", fixture.remote, `refs/tags/${RELEASE_TAG}`])).toContain(
       baseCommit,
     );
+    expect((await ReleaseLedger.loadActive())?.data.operations.push?.state).toBe("pending");
+  });
+
+  test("keeps a started push that partly reached the remote out of abort", async () => {
+    await Bun.$`git push -q origin ${`${releaseCommit}:refs/heads/main`}`.quiet();
+    if (tags)
+      await Bun.$`git --git-dir ${fixture.remote} update-ref ${`refs/tags/${RELEASE_TAG}`} ${baseCommit}`.quiet();
+
+    await expect(ReleaseOrchestrator.abort()).rejects.toThrow("already performed external operations");
+
     expect((await ReleaseLedger.loadActive())?.data.operations.push?.state).toBe("started");
+  });
+
+  test("aborts a started push that never reached the remote", async () => {
+    const other = join(fixture.root, ".git/other-checkout");
+    await Bun.$`git clone -q --branch main ${fixture.remote} ${other}`.quiet();
+    await Bun.$`git -c user.name=Test -c user.email=test@example.com -c commit.gpgsign=false commit --allow-empty -qm divergent`
+      .cwd(other)
+      .quiet();
+    await Bun.$`git push origin HEAD`.cwd(other).quiet();
+
+    const outcome = await ReleaseOrchestrator.abort();
+
+    expect(outcome.ledger.id).toBe(ledger.id);
+    expect(await ReleaseLedger.loadActive()).toBeNull();
   });
 });

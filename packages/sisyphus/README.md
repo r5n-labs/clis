@@ -54,7 +54,7 @@ Configuration has an [editor schema](https://github.com/r5n-labs/clis/blob/devel
 ## Requirements
 
 - Bun and Git; a root `workspaces` field unless using `single` mode.
-- Authenticated `gh` for GitHub pull requests and releases. GitLab operations use `GITLAB_TOKEN` or `glab`.
+- Authenticated `gh` for GitHub pull requests and releases. GitLab operations use `GITLAB_TOKEN` or `glab`. GitHub Enterprise, self-managed GitLab and SSH host aliases need the [`provider` setting](https://github.com/r5n-labs/clis/blob/develop/packages/sisyphus/docs/configuration.md#self-hosted-providers).
 
 ## Licence
 

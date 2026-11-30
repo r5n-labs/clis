@@ -93,6 +93,40 @@ describe("GitHubProvider", () => {
     }
   });
 
+  test("targets a GitHub Enterprise host in every gh call", async () => {
+    const { root, shim } = fixture();
+    shim.rules([
+      { contains: ["gh", "pr", "list"], stdout: "[]" },
+      { contains: ["gh", "api", "repos/current/project"], stdout: "develop\n" },
+    ]);
+
+    const run = await runProviderCall(
+      root,
+      shim.env,
+      "github",
+      `await provider.ensureAvailable();
+       await provider.getDefaultBranch();
+       await provider.findPr({ head: "sisyphus/release" });
+       await provider.updatePr(9, { title: "release" });
+       await provider.ensureLabelExists("sisyphus-release");
+       await provider.deleteRelease("pkg@1.0.0");
+       await provider.createRelease({ notes: "n", tag: "pkg@1.0.0", title: "t" });
+       await provider.getRelease("pkg@1.0.0").catch(() => null);`,
+      { host: "github.example.com" },
+    );
+
+    expect(run.error).toBeUndefined();
+    const calls = shim.calls().filter((call) => call[1] !== "--version" && !(call[0] === "gh" && call[1] === "auth"));
+    expect(calls).toHaveLength(7);
+    for (const call of calls) {
+      const args = call.join(" ");
+      expect(
+        args.includes("--repo github.example.com/current/project") || args.includes("--hostname github.example.com"),
+      ).toBe(true);
+    }
+    expect(shim.calls()).toContainEqual(["gh", "auth", "status", "--hostname", "github.example.com"]);
+  });
+
   test("checks authentication for github.com only", async () => {
     const { root, shim } = fixture();
 
@@ -208,6 +242,45 @@ describe("GitLabProvider", () => {
 
     expect(run.result).toBe("develop");
     expect(authorizations).toEqual(["Bearer right-token"]);
+  });
+
+  test("uses the configured API URL before CI_API_V4_URL and the remote host", async () => {
+    const { root, shim } = fixture();
+    const paths: string[] = [];
+    using server = Bun.serve({
+      fetch(request) {
+        paths.push(new URL(request.url).pathname);
+        return Response.json({ default_branch: "develop" });
+      },
+      port: 0,
+    });
+    const apiUrl = `${String(server.url).replace(/\/$/, "")}/custom/api/v4`;
+    const env = { ...shim.env, CI_API_V4_URL: "http://127.0.0.1:9/api/v4", GITLAB_TOKEN: "synthetic" };
+
+    const run = await runProviderCall(
+      root,
+      env,
+      "gitlab",
+      "await provider.ensureAvailable(); return provider.getDefaultBranch();",
+      { apiUrl, host: "gitlab.example.com" },
+    );
+
+    expect(run.result).toBe("develop");
+    expect(paths).toEqual(["/custom/api/v4/projects/current%2Fproject"]);
+  });
+
+  test("derives the API host from a self-managed remote when nothing else names it", async () => {
+    const { root, shim } = fixture();
+    shim.rules([{ contains: ["glab", "--hostname", "gitlab.example.com"], stderr: "  ✓ Token found: host-token\n" }]);
+    const env: NodeJS.ProcessEnv = { ...shim.env, CI_JOB_TOKEN: "", GITLAB_TOKEN: "" };
+    delete env.CI_API_V4_URL;
+
+    const run = await runProviderCall(root, env, "gitlab", "return provider.ensureAvailable();", {
+      host: "gitlab.example.com",
+    });
+
+    expect(run.error).toBeUndefined();
+    expect(shim.calls()).toEqual([["glab", "auth", "status", "--hostname", "gitlab.example.com", "--show-token"]]);
   });
 
   test("a failed default-branch lookup fails instead of guessing main", async () => {
