@@ -6,6 +6,7 @@ export * from "./host-link";
 export * from "./host-offers";
 export * from "./ledger";
 export * from "./ledger-schema";
+export * from "./poll-board";
 export * from "./reconcile";
 export * from "./registrations";
 export * from "./secret-shape";

@@ -1,5 +1,6 @@
 import { Exit } from "@r5n/cli-core";
 import type { Cast } from "banditypes";
+import { type EtagCache, isEntityTag } from "./etag-cache";
 
 export type HttpMethod = "DELETE" | "GET" | "PATCH" | "POST" | "PUT";
 
@@ -14,7 +15,13 @@ export type GitHubRequest<T> = {
   schema: Cast<T>;
 };
 
-export type GitHubPageRequest<T> = { item: Cast<T>; key?: string; operation: string; path: string };
+export type GitHubPageRequest<T> = {
+  cache?: EtagCache<T>;
+  item: Cast<T>;
+  key?: string;
+  operation: string;
+  path: string;
+};
 
 export type GitHubClient = {
   paginate<T>(request: GitHubPageRequest<T>): Promise<T[]>;
@@ -39,6 +46,7 @@ const MAX_DETAIL_LENGTH = 200;
 const HTTP_FORBIDDEN = 403;
 const HTTP_TOO_MANY_REQUESTS = 429;
 const HTTP_NO_CONTENT = 204;
+const HTTP_NOT_MODIFIED = 304;
 const HTTP_SERVER_ERROR = 500;
 const REDACTED = "[redacted]";
 const IDEMPOTENT_METHODS: ReadonlySet<HttpMethod> = new Set(["DELETE", "GET", "PUT"]);
@@ -94,6 +102,7 @@ export function createGitHubClient({ apiUrl, auth }: GitHubClientOptions): GitHu
     operation: string,
     body: unknown,
     idempotent: boolean,
+    etag?: string,
   ): Promise<Response> {
     const path = displayPath(url);
 
@@ -104,7 +113,7 @@ export function createGitHubClient({ apiUrl, auth }: GitHubClientOptions): GitHu
       try {
         response = await fetch(url, {
           body: body === undefined ? undefined : JSON.stringify(body),
-          headers: requestHeaders(token, body !== undefined),
+          headers: requestHeaders(token, body !== undefined, etag),
           method,
           redirect: "manual",
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -117,7 +126,7 @@ export function createGitHubClient({ apiUrl, auth }: GitHubClientOptions): GitHu
         throw new GitHubApiError(operation, method, path, undefined, scrub(networkFailure(error), token));
       }
 
-      if (response.ok) return response;
+      if (response.ok || (etag !== undefined && response.status === HTTP_NOT_MODIFIED)) return response;
 
       const wait = rateLimitWait(response);
       if (wait !== undefined && retry && wait <= MAX_RATE_LIMIT_WAIT_MS) {
@@ -172,7 +181,7 @@ export function createGitHubClient({ apiUrl, auth }: GitHubClientOptions): GitHu
   }
 
   return {
-    async paginate<T>({ item, key, operation, path }: GitHubPageRequest<T>): Promise<T[]> {
+    async paginate<T>({ cache, item, key, operation, path }: GitHubPageRequest<T>): Promise<T[]> {
       const items: T[] = [];
       const first = resolve(path);
       if (!first.searchParams.has("per_page")) first.searchParams.set("per_page", String(PAGE_SIZE));
@@ -182,9 +191,17 @@ export function createGitHubClient({ apiUrl, auth }: GitHubClientOptions): GitHu
         if (page > MAX_PAGES) {
           throw new GitHubApiError(operation, "GET", path, undefined, `stopped after ${MAX_PAGES} pages`);
         }
-        const response = await send("GET", next, operation, undefined, true);
+        const url: URL = next;
+        const cached = cache?.get(url.href);
+        const response = await send("GET", url, operation, undefined, true, cached?.etag);
+        if (cached && response.status === HTTP_NOT_MODIFIED) {
+          await response.body?.cancel();
+          items.push(...cached.items);
+          next = cached.next === undefined ? undefined : new URL(cached.next);
+          continue;
+        }
         const link = response.headers.get("link");
-        const data = await decode(response, pageSchema(item, key), operation, "GET", next);
+        const data = await decode(response, pageSchema(item, key), operation, "GET", url);
         items.push(...data);
 
         const target = link?.match(NEXT_LINK)?.[1];
@@ -192,6 +209,8 @@ export function createGitHubClient({ apiUrl, auth }: GitHubClientOptions): GitHu
         if (next && !insideRoot(next)) {
           throw new GitHubApiError(operation, "GET", path, response.status, "refused a next page outside the API root");
         }
+        const etag = response.headers.get("etag");
+        if (cache && etag !== null && isEntityTag(etag)) cache.set(url.href, { etag, items: data, next: next?.href });
       }
       return items;
     },
@@ -229,13 +248,14 @@ function pageSchema<T>(item: Cast<T>, key: string | undefined): Cast<T[]> {
   };
 }
 
-function requestHeaders(token: string, json: boolean): Record<string, string> {
+function requestHeaders(token: string, json: boolean, etag: string | undefined): Record<string, string> {
   return {
     Accept: "application/vnd.github+json",
     Authorization: `Bearer ${token}`,
     "User-Agent": USER_AGENT,
     "X-GitHub-Api-Version": API_VERSION,
     ...(json ? { "Content-Type": "application/json" } : {}),
+    ...(etag === undefined ? {} : { "If-None-Match": etag }),
   };
 }
 

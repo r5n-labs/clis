@@ -1,0 +1,16 @@
+{
+  "commits": [
+    {
+      "body": "Pools whose fixed slots share the host's macOS VMs take demand by\npolling queued jobs, because a scale set that advertises no capacity\nsees none. Until now hydra serve polled only repository pools, so an\norganisation pool could not use polled demand at all, every poll read\nits lists afresh against the rate limit, and two pools whose labels\nboth matched a job each started a VM for it.\n\nAn organisation pool now polls the repositories its runner group\nadmits: the selected ones, the organisation's private ones, or all of\nits repositories, by the group's visibility, without archived\nrepositories and without public ones unless the group allows them. The\ngroup and its repositories are read again every 5 minutes, and a group\nthat is missing or admits repositories in a way Hydra does not know\nfails only its own pool.\n\nListings are conditional: the client repeats each page's entity tag in\nIf-None-Match and reuses the page on a 304, which GitHub does not count\nagainst the primary rate limit. Entity tags are kept per URL in a\nbounded cache, and a malformed one is never stored.\n\nAll poll pools of a fleet share one reading, so each repository is read\nonce a round, and each queued job counts for one pool only: the\nhighest-priority pool that matches it, admits its repository and takes\nnew jobs with room below its ceiling, or the highest-priority match\nwhen none has room. Their slots wait for leases at the host daemon,\nwhich grants a freed VM to the waiting request with the highest\npriority, so a priority pool takes the next free VM even when another\npool asked first. Nothing running is pre-empted.\n\nThe tests run the client against conditional answers, the shared\nreading against a fake GitHub API, and two macOS pools against a real\nhost daemon on temporary sockets, where a VM freed while both pools\nwait goes to the priority pool.",
+      "hash": "0cde44d",
+      "message": "share macOS VMs by priority with polled demand",
+      "packages": ["@r5n/hydra"],
+      "scope": "hydra",
+      "subject": "feat(hydra): share macOS VMs by priority with polled demand",
+      "type": "feat"
+    }
+  ],
+  "id": "0019-47a8aaf6",
+  "message": "Features",
+  "minor": ["@r5n/hydra"]
+}

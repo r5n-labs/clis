@@ -7,19 +7,22 @@ import { resolveDriver } from "../../drivers/select";
 import { defaultTartStore, tartDriver } from "../../drivers/tart/driver";
 import type { DriverId, SlotDriver, SlotSpec } from "../../drivers/types";
 import type { GitHubClient } from "../../github/client";
-import { createQueuedJobReader } from "../../github/queued-jobs";
 import { createScaleSetClient, type ScaleSetClient } from "../../github/scaleset";
 import { MAX_CAPACITY } from "../../github/scaleset/session";
+import { DEFAULT_POOL_PRIORITY } from "../../host/fit";
 import { type GoldenRecord, goldenChecker, promotedGolden, variantFor } from "../../images/goldens";
 import type { ImageArch } from "../../images/pins";
 import { latestImage } from "../../images/records";
 import type { ScaleSetRecords } from "../../pools/scale-sets";
-import { parseGitHubUrl } from "../../providers/github-url";
 import {
+  busySlots,
   createPollDemand,
+  createPoolRepositories,
+  createQueuedJobBoard,
   createScaleSetDemand,
   type DemandHooks,
   type DemandSource,
+  type PolledPool,
   type SlotLedger,
 } from "../../supervisor";
 
@@ -37,6 +40,7 @@ export type DemandWiring = DemandHooks & {
   ledger: SlotLedger;
   records: ScaleSetRecords;
   scaleSetClient?(url: string): ScaleSetClient;
+  serving?(pool: string): boolean;
 };
 
 const HOST_ARCH: Partial<Record<string, ImageArch>> = { arm64: "arm64", x86_64: "amd64" };
@@ -77,6 +81,7 @@ export function demandSources(
   wiring: DemandWiring,
 ): Record<string, DemandSource> {
   const scaleSetClient = wiring.scaleSetClient ?? scaleSetClients(wiring.apiUrl, wiring.github);
+  const board = createQueuedJobBoard({ client: wiring.github, pools: polledPools(pools, plan, wiring) });
   const sources: Record<string, DemandSource> = {};
   for (const [pool, config] of Object.entries(pools)) {
     if (plan.unavailable[pool] !== undefined) continue;
@@ -100,27 +105,45 @@ export function demandSources(
       });
       continue;
     }
-    const target = parseGitHubUrl(config.url);
-    if (target.kind === "org") {
-      plan.unavailable[pool] = "Hydra polls the queued jobs of repository pools only; give it scale-set demand";
-      continue;
-    }
     sources[pool] = createPollDemand({
       ...hooks,
-      capacity: () => (config.ceiling === NO_CEILING ? MAX_CAPACITY : config.ceiling),
+      capacity: () => pollCapacity(config),
       github: wiring.github,
       labels: config.labels,
       pool,
-      reader: createQueuedJobReader({
-        client: wiring.github,
-        labels: config.labels,
-        repositories: async () => [{ owner: target.owner, repo: target.repo }],
-      }),
+      reader: board.reader(pool),
+      runnerGroup: config.runnerGroup,
       slots: () => wiring.ledger.slots(),
       url: config.url,
     });
   }
   return sources;
+}
+
+function polledPools(
+  pools: Readonly<Record<string, PoolConfig>>,
+  plan: PoolPlan,
+  wiring: Pick<DemandWiring, "github" | "ledger" | "serving">,
+): PolledPool[] {
+  return Object.entries(pools)
+    .filter(([pool, config]) => config.demand === "poll" && plan.unavailable[pool] === undefined)
+    .map(([pool, config]) => ({
+      labels: config.labels,
+      pool,
+      priority: config.priority ?? DEFAULT_POOL_PRIORITY,
+      repositories: createPoolRepositories({
+        github: wiring.github,
+        pool,
+        runnerGroup: config.runnerGroup,
+        url: config.url,
+      }),
+      room: () =>
+        (wiring.serving?.(pool) ?? true) ? pollCapacity(config) - busySlots(wiring.ledger.slots(), pool) : 0,
+    }));
+}
+
+function pollCapacity(config: PoolConfig): number {
+  return config.ceiling === NO_CEILING ? MAX_CAPACITY : config.ceiling;
 }
 
 export function scaleSetClients(apiUrl: string, github: GitHubClient): (url: string) => ScaleSetClient {

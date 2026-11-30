@@ -1,5 +1,6 @@
 import { boolean, fail, number, object, optional, string } from "banditypes";
 import type { GitHubClient } from "./client";
+import type { EtagCache } from "./etag-cache";
 import { type GitHubRunner, githubRunnerSchema } from "./runners";
 
 export type RunnerGroup = {
@@ -35,8 +36,13 @@ export function runnerGroupsPath(org: string): string {
   return `/orgs/${encodeURIComponent(org)}/actions/runner-groups`;
 }
 
-export async function listRunnerGroups(client: GitHubClient, org: string): Promise<RunnerGroup[]> {
+export async function listRunnerGroups(
+  client: GitHubClient,
+  org: string,
+  cache?: EtagCache<RunnerGroup>,
+): Promise<RunnerGroup[]> {
   return client.paginate({
+    cache,
     item: groupSchema,
     key: "runner_groups",
     operation: `List the runner groups of ${org}`,
@@ -48,8 +54,9 @@ export async function findRunnerGroup(
   client: GitHubClient,
   org: string,
   name: string,
+  cache?: EtagCache<RunnerGroup>,
 ): Promise<RunnerGroup | undefined> {
-  const groups = await listRunnerGroups(client, org);
+  const groups = await listRunnerGroups(client, org, cache);
   return groups.find((group) => group.name.toLowerCase() === name.toLowerCase());
 }
 
