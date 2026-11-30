@@ -12,16 +12,20 @@ Requires [Bun](https://bun.sh) and git.
 
 ## Quick start
 
-Ariadne is not on npm yet. Build it from this repository and link the single-file CLI onto your `PATH`, then initialise it in a repository that has at least one commit:
+Install it with Bun, then initialise it in a repository that has at least one commit:
+
+```sh
+bun add -g @r5n/ariadne
+ari init --agents claude --git-hooks
+```
+
+To try an unreleased change, build it from this repository and link the single-file CLI onto your `PATH` instead:
 
 ```sh
 bun install
 bun --filter @r5n/ariadne build
 ln -s "$PWD/packages/ariadne/dist/cli.js" ~/.local/bin/ari
-ari init --agents claude --git-hooks
 ```
-
-Once it is released, `bun add -g @r5n/ariadne` installs it.
 
 `ari init` creates `.ari/config.json`, writes a short managed block into `AGENTS.md` that teaches any agent the loop below, and installs the hooks you ask for. Running it again changes nothing.
 

@@ -41,7 +41,7 @@ packages/
   hydra/     @r5n/hydra     published: self-hosted GitHub Actions runner fleet manager
   atlas/     @r5n/atlas     published: profile-based env composition (init, profiles, run, export)
   argus/     @r5n/argus     published: incremental syntax-aware reviews with decision models
-  ariadne/   @r5n/ariadne   private until its first npm release: task contracts, CLI-evaluated gates and tiered memory for coding agents (bins: ari, ariadne)
+  ariadne/   @r5n/ariadne   published: task contracts, CLI-evaluated gates and tiered memory for coding agents (bins: ari, ariadne)
 tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, shared tsconfig/biome, CI composite action
 ```
 
@@ -171,6 +171,7 @@ Sisyphus releases this repo itself:
 - Conventional commits become stones: `bun sis version --fromCommits -y` (stones live in `.sisyphus/stones/`; `bun sis check --json` lists them).
 - Pushing pending stones to `develop` triggers `.github/workflows/release.yml`: it runs `bun biome check` and `bun run test`, then rolls with `bun sis roll --json --yes` (or `--resume --json` when `.git/sisyphus/release/active.json` exists), prints the JSON report, exposes `published` and `publishedPackages` as job outputs and exits with the roll's status. The workflow skips its own `release(🎉):` commits.
 - npm auth is trusted publishing (OIDC): `id-token: write`, npm 11 bootstrapped in the workflow, `NPM_CONFIG_PROVENANCE=false`: provenance stayed off while releases ran on the self-hosted runner, which cannot sign it; GitHub-hosted runners can, so it can be turned on once each published package's `repository` field matches this repository.
-- `private: true` packages (core, tools, and ariadne until its first release) get version bumps and tags but are never published. Before a package's first release, publish it once by hand through `package:publish` and configure its npm trusted publisher, then drop `private`; trusted publishing cannot create a package.
+- `private: true` packages (core and tools) get version bumps and tags but are never published.
+- Trusted publishing cannot create a package. A new published package (Ariadne at the time of writing) must be published once by hand through `bun --filter <name> package:publish` and have its npm trusted publisher configured before the first `sis roll` that includes it; otherwise the roll fails at that package after publishing the others and has to be resumed.
 - `.sisyphus/config.json` declares the release build (`bun run build`, outputs `packages/*/dist/**`); undeclared gitignored files block `roll --npm` and `package:dryRun`, so run those from a pristine `git worktree add` when the checkout carries `dist/`, `.DS_Store` or `CLAUDE.md`.
 - Manual per-package publishing goes through `package:publish` / `package:dryRun`, which use `tools/scripts/publish-package.ts` to resolve `workspace:` and `catalog:` protocols, pack an immutable artifact and restore `package.json` even on failure. The pure manifest logic is in `tools/scripts/publish-manifest.ts` (tested).
