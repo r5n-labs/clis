@@ -55,8 +55,7 @@ Tests live in `packages/<name>/tests/` for core, sisyphus, hydra and argus, colo
 | Where | Value |
 |-------|-------|
 | `package.json` `packageManager` | `bun@^1.4.5` |
-| `.github/workflows/ci.yml` and `release.yml` `BUN_VERSION` | `1.4.5` (exact: `tools/github/setup` installs one `bun-v<version>` tag and takes no range) |
-| `.github/workflows/scaleset-watch.yml` `BUN_VERSION` | `1.4.2` |
+| `.github/workflows/ci.yml`, `release.yml` and `scaleset-watch.yml` `BUN_VERSION` | `1.4.5` (exact: `tools/github/setup` installs one `bun-v<version>` tag and takes no range) |
 | `tools/builder/index.ts` Bun floor | `>=1.4.5` |
 | `@types/bun` | `1.4.2` |
 | Release workflow | `npm@11` bootstrapped into `$RUNNER_TEMP` |
