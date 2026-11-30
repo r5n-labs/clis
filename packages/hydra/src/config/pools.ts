@@ -10,7 +10,9 @@ export type Ceiling = number | typeof NO_CEILING;
 
 export type PoolResources = { cpus: number; diskGiB: number; memoryMiB: number };
 
-export type FleetConfig = { id: string };
+export type FleetNetworks = { range: string; subnetPrefix: number };
+
+export type FleetConfig = { dns?: string[]; id: string; networks?: FleetNetworks };
 
 export type PoolConfig = {
   allowWeakerIsolation?: boolean;

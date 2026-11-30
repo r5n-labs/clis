@@ -212,3 +212,22 @@ test("scale set records are refused when other users can write their directory",
   expect(() => writeScaleSetRecords(home, {})).toThrow("can be written by other users");
   expect(readFileSync(join(home, "ledger/scalesets.json"), "utf8")).toContain("acme-linux-build1");
 });
+
+test("serve refuses to run pools that no alert sink would report on", async () => {
+  const f = fixture();
+  expect((await hydra(f, ADD)).exitCode).toBe(SUCCESS);
+
+  const result = await hydra(f, ["serve"]);
+
+  expect(result.exitCode).toBe(FAILURE);
+  expect(result.output).toContain("Pools need an alert sink");
+});
+
+test("serve refuses a home without pools", async () => {
+  const f = fixture();
+
+  const result = await hydra(f, ["serve"]);
+
+  expect(result.exitCode).toBe(FAILURE);
+  expect(result.output).toContain("This home has no pools to serve");
+});

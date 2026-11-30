@@ -131,11 +131,32 @@
       "additionalProperties": false,
       "description": "The fleet this home runs; pools need it",
       "properties": {
+        "dns": {
+          "description": "Public IPv4 DNS servers for the fleet's Linux guests (default 1.1.1.1)",
+          "items": { "type": "string" },
+          "minItems": 1,
+          "type": "array"
+        },
         "id": {
           "description": "Names the fleet's guests and scale sets: lowercase letters and digits, without hyphens",
           "maxLength": 16,
           "pattern": "^[a-z0-9]+$",
           "type": "string"
+        },
+        "networks": {
+          "additionalProperties": false,
+          "description": "The private IPv4 range split into the persistent network pool of the fleet's container guests",
+          "properties": {
+            "range": { "description": "A private IPv4 CIDR block, such as 10.64.0.0/22", "type": "string" },
+            "subnetPrefix": {
+              "description": "The prefix length of each guest network",
+              "maximum": 28,
+              "minimum": 16,
+              "type": "integer"
+            }
+          },
+          "required": ["range", "subnetPrefix"],
+          "type": "object"
         }
       },
       "required": ["id"],

@@ -1,9 +1,19 @@
 import { array, boolean, enums, fail, number, string } from "banditypes";
+import { planNetworks } from "../drivers/apple-container/networks";
 import { macosGuestCap, needsRefusals } from "../drivers/select";
 import { AUTO_DRIVER, DRIVER_IDS, type DriverChoice, type GuestOs } from "../drivers/types";
+import { isPublicIpv4 } from "../net/ipv4";
 import { type GitHubTarget, parseGitHubUrl } from "../providers/github-url";
 import { asFields, onlyKeys, optional, required } from "./fields";
-import { type Ceiling, DEMAND_SOURCES, type FleetConfig, NO_CEILING, type PoolConfig, poolNeeds } from "./pools";
+import {
+  type Ceiling,
+  DEMAND_SOURCES,
+  type FleetConfig,
+  type FleetNetworks,
+  NO_CEILING,
+  type PoolConfig,
+  poolNeeds,
+} from "./pools";
 
 export const MAX_FLEET_ID_LENGTH = 16;
 export const MAX_POOL_NAME_LENGTH = 24;
@@ -15,7 +25,8 @@ const MAX_PRIORITY = 100;
 const GUEST_OSES: readonly GuestOs[] = ["linux", "macos"];
 const DRIVER_CHOICES: readonly DriverChoice[] = [AUTO_DRIVER, ...DRIVER_IDS];
 const DOCKER_LEVELS = ["none", "limited", "full"] as const;
-const FLEET_KEYS = ["id"];
+const FLEET_KEYS = ["dns", "id", "networks"];
+const NETWORK_KEYS = ["range", "subnetPrefix"];
 const RESOURCE_KEYS = ["cpus", "diskGiB", "memoryMiB"];
 const POOL_KEYS = [
   "allowWeakerIsolation",
@@ -52,6 +63,7 @@ const labelSchema = string().map((value) =>
     : fail(),
 );
 const ceilingSchema = wholeNumber(1).or(enums([NO_CEILING] as const));
+const dnsSchema = string().map((value) => (isPublicIpv4(value) ? value : fail()));
 const urlSchema = string().map((value) => (githubTarget(value) ? value : fail()));
 
 export function isPoolName(name: string): boolean {
@@ -73,7 +85,23 @@ export function parseFleet(value: unknown): FleetConfig | undefined {
     "fleet.id",
     `lowercase letters and digits without hyphens, at most ${MAX_FLEET_ID_LENGTH} characters, so no fleet's name prefix starts another's`,
   );
+  optional(fleet.dns, array(dnsSchema), "fleet.dns", "a list of public IPv4 addresses");
+  if (Array.isArray(fleet.dns) && fleet.dns.length === 0) throw new Error("fleet.dns must name at least one server");
+  parseNetworks(fleet.networks, fleet.id as string);
   return fleet as FleetConfig;
+}
+
+function parseNetworks(value: unknown, fleet: string): void {
+  if (value === undefined) return;
+  const networks = asFields(value, "fleet.networks");
+  onlyKeys(networks, NETWORK_KEYS, "fleet.networks", "the fleet's networks");
+  required(networks.range, string(), "fleet.networks.range", "a private IPv4 CIDR block");
+  required(networks.subnetPrefix, wholeNumber(0), "fleet.networks.subnetPrefix", "a whole number");
+  try {
+    planNetworks(fleet, networks as FleetNetworks);
+  } catch (error) {
+    throw new Error(`fleet.networks: ${(error as Error).message}`);
+  }
 }
 
 export function parsePools(value: unknown, fleet: FleetConfig | undefined): void {

@@ -227,6 +227,23 @@ describe("v2 pools in config.json", () => {
       "fleet.name is not a setting of the fleet",
     );
   });
+
+  test("take the fleet's guest networks and public DNS servers", () => {
+    const networks = { range: "10.20.0.0/22", subnetPrefix: 24 };
+    expect(load({ fleet: { dns: ["1.1.1.1"], id: "acme", networks } }).failure).toBeUndefined();
+    expect(
+      load({ fleet: { id: "acme", networks: { range: "203.0.113.0/24", subnetPrefix: 26 } } }).failure?.message,
+    ).toContain("fleet.networks: The network range 203.0.113.0/24 must lie inside");
+    expect(load({ fleet: { id: "acme", networks: { range: "10.20.0.0/22" } } }).failure?.message).toContain(
+      "fleet.networks.subnetPrefix is missing",
+    );
+    expect(load({ fleet: { dns: ["192.168.1.1"], id: "acme" } }).failure?.message).toContain(
+      "fleet.dns must be a list of public IPv4 addresses",
+    );
+    expect(load({ fleet: { dns: [], id: "acme" } }).failure?.message).toContain(
+      "fleet.dns must name at least one server",
+    );
+  });
 });
 
 describe("hydra migrate", () => {
