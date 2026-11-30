@@ -67,6 +67,23 @@ Without either flag, `hydra reconcile` asks for confirmation on a terminal and r
 - `hydra driver list` prints the host as Hydra sees it (`uname -s` and `uname -m`, the version from `sw_vers -productVersion` on macOS or `uname -r` on Linux, and on Linux whether `/dev/kvm` is readable and writable and whether cgroup v2 is mounted), then each driver with what it guarantees, whether this host meets its operating system, architecture and version needs, and whether this version of Hydra includes it. The last line names the driver `auto` picks on this host for Linux and for macOS guests.
 - `hydra driver check [driver]` checks one driver, or every driver for this host's operating system, and prints each finding as an `error` or a `warning` with a code and a fix. The host's platform is checked first; a driver's own checks run only on a host that meets its platform needs, and count as an error when they do not finish within a minute. The command exits with code 1 when any checked driver has an error, including a driver that this version of Hydra does not include.
 
+### migrate
+
+`hydra migrate --dry-run` prints the [pools](#pools) that the 0.x profiles in this home map to, as a `pools` object for `config.json`, and writes nothing. Without `--dry-run` it refuses. Each GitHub profile for macOS or Linux becomes one pool:
+
+- its name is the profile's name in lowercase words joined by hyphens, with `-2`, `-3` and so on added when `config.json` already has a pool of that name;
+- its URL is written as `https://github.com/<org>` or `https://github.com/<owner>/<repo>`;
+- its labels are the ones a 0.x runner registered with: `self-hosted`, the system (`macOS` or `Linux`) and this host's architecture (`ARM64` or `X64`), then the profile's labels, each once;
+- an organisation profile keeps its runner group, or gets `Default`, the group its runners joined without one; a repository profile drops it;
+- `driver` is `auto`, and `demand` is `poll` for macOS guests and `scaleset` for Linux guests;
+- the ceiling is the profile's runner count, but at most 2 for macOS guests, which `auto` puts in VMs;
+- `resources` start at 2 CPUs, 4096 MiB and 30 GiB for Linux and at 4 CPUs, 8192 MiB and 60 GiB for macOS;
+- every pool is secret-bearing, because 0.x runners share one host user, so any job could read what another left behind.
+
+GitLab and Windows profiles are listed with the reason and skipped. The runner name prefix, `directory`, `jobHooks`, `overwrite` and `run` have no pool equivalent, because every job gets a fresh guest. The printed pools pass the checks `config.json` gets once a [`fleet`](#pools) is set.
+
+- `-n, --dry-run` print the pools, write nothing
+
 ### cleanup
 
 `hydra cleanup` frees disk space. By default it prunes `_diag` log files older than 7 days (always keeping the newest runner and worker log per runner) and removes shared runner versions no runner's `externals` link points to (the newest installed version is always kept). `_work` holds job checkouts and caches, so it is never cleaned by default — pass `-w` explicitly. Runners that are currently running are skipped for `_work` cleanup; the [workspace cleanup hook](#workspace-cleanup) clears each job's workspace while runners keep running.
@@ -123,7 +140,7 @@ Hydra keeps everything in one directory, the home, whichever directory it runs f
 
 | Path | Contents |
 | --- | --- |
-| `config.json` | profiles, Hydra's record of its runners and the cleanup settings |
+| `config.json` | profiles, Hydra's record of its runners, the cleanup settings, and the fleet and its pools |
 | `shared/github/<version>/` | one extracted runner release, shared by the runners |
 | `runners/<id>/` | one directory per runner, where `hydra init` points new profiles |
 
@@ -135,9 +152,9 @@ The home is the first of:
 
 The path must be absolute. Hydra refuses a relative one rather than resolving it against the working directory.
 
-Every command reads `config.json` strictly. If the file cannot be read or is not valid JSON, if a profile lacks its `url`, `name`, `directory`, `os` or `provider`, if a runner record lacks its `id`, `profile` or `directory`, or if a known field has the wrong type, the command stops with exit code 1 and names the problem. The settings inside a profile's `jobHooks` are checked when a command installs or reports the hooks. Hydra never falls back to an empty configuration, so it cannot overwrite a damaged file or lose track of registered runners. `--help` and `--version` still work, and `hydra doctor` still lists the homes it finds before it reports the problem.
+Every command reads `config.json` strictly. If the file cannot be read or is not valid JSON, if a profile lacks its `url`, `name`, `directory`, `os` or `provider`, if a runner record lacks its `id`, `profile` or `directory`, or if a known field has the wrong type, the command stops with exit code 1 and names the problem. A `fleet` or `pools` section that breaks a rule in [pools](#pools) stops every command the same way. The settings inside a profile's `jobHooks` are checked when a command installs or reports the hooks. Hydra never falls back to an empty configuration, so it cannot overwrite a damaged file or lose track of registered runners. `--help` and `--version` still work, and `hydra doctor` still lists the homes it finds before it reports the problem.
 
-When the working directory holds a `.hydra` directory with a `config.json` that is not the home in use, and neither `--home` nor `HYDRA_HOME` selects a home, Hydra cannot tell which fleet you mean. Commands that change runners or the configuration (`init`, `create`, `start`, `stop`, `update`, `remove`, `cleanup`, `profile remove`, `profile default`, and interactive mode) refuse to run and name both homes. Help and `--version` work anywhere, but `--help` placed before a command that has arguments, as in `hydra --help stop default`, runs the command, so that is refused too. `status`, `logs` and `profile list` run against the home in use and warn that they are ignoring the other one, and `hydra doctor` lists it. Once a home is selected explicitly, every command runs and warns about the ignored one.
+When the working directory holds a `.hydra` directory with a `config.json` that is not the home in use, and neither `--home` nor `HYDRA_HOME` selects a home, Hydra cannot tell which fleet you mean. Commands that change runners or the configuration (`init`, `create`, `start`, `stop`, `update`, `remove`, `cleanup`, `profile remove`, `profile default`, and interactive mode) refuse to run and name both homes. Help and `--version` work anywhere, but `--help` placed before a command that has arguments, as in `hydra --help stop default`, runs the command, so that is refused too. `status`, `logs`, `profile list` and `migrate` run against the home in use and warn that they are ignoring the other one, and `hydra doctor` lists it. Once a home is selected explicitly, every command runs and warns about the ignored one.
 
 ### Upgrading from 0.12 or earlier
 
@@ -192,6 +209,67 @@ An optional `cleanup` section controls `hydra cleanup` and automatic cleanup:
 All fields are optional; the values above (with `auto: false`) are the defaults. With `auto` enabled, `hydra start` and `hydra update` run a cleanup afterwards whenever the last run is more than `intervalHours` ago. Automatic runs never prompt and only touch the configured `targets` — `work` only if you list it explicitly. Hydra records `lastRun` itself; leave it alone.
 
 The `url` is either a repository URL (`https://github.com/owner/repo`) or an organisation URL (`https://github.com/org`). Repository URLs mint tokens from the repository endpoint and organisation URLs from the organisation endpoint; [GitHub credentials](#github-credentials) lists the access each needs.
+
+### Pools
+
+A pool runs every job it takes in a fresh guest that a [slot driver](#slot-drivers) creates for that job and destroys afterwards, so no guest waits idle. Pools live in `config.json` beside a `fleet`, whose `id` names the fleet's guests and scale sets. Hydra checks both sections whenever it reads `config.json`; no command starts guests for pools yet, and the 0.x commands ignore them. [`hydra migrate --dry-run`](#migrate) prints pools for the profiles in a home.
+
+```json
+"fleet": { "id": "acme" },
+"pools": {
+  "linux": {
+    "url": "https://github.com/acme",
+    "runnerGroup": "ci",
+    "labels": ["self-hosted", "Linux", "ARM64", "acme-linux"],
+    "guestOs": "linux",
+    "driver": "apple-container",
+    "demand": "scaleset",
+    "ceiling": "none",
+    "resources": { "cpus": 2, "memoryMiB": 3072, "diskGiB": 30 }
+  },
+  "release": {
+    "url": "https://github.com/acme",
+    "runnerGroup": "release",
+    "labels": ["self-hosted", "macOS", "ARM64", "acme-release"],
+    "guestOs": "macos",
+    "driver": "tart",
+    "demand": "poll",
+    "ceiling": 2,
+    "resources": { "cpus": 8, "memoryMiB": 10240, "diskGiB": 60 },
+    "secretBearing": true,
+    "maxJobMinutes": 150,
+    "priority": 100
+  }
+}
+```
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `url` | required | `https://github.com/<org>` or `https://github.com/<owner>/<repo>`, exactly: no credentials, port, query, trailing slash or `.git` |
+| `runnerGroup` | required for an organisation | The name of the organisation's runner group the pool's runners join, which decides the repositories whose jobs can reach the pool. It holds no control characters. Repository runners belong to no group, so a repository pool must not set it |
+| `labels` | required | The pool's full label set, `self-hosted` and the system and architecture labels included. Labels hold no commas, control characters or surrounding spaces and appear once each; GitHub compares them without case |
+| `guestOs` | required | `linux` or `macos` |
+| `driver` | required | A driver from [slot drivers](#slot-drivers), or `auto` |
+| `demand` | required | `scaleset`: the pool takes jobs from a runner scale set with its labels in its runner group, so GitHub decides which jobs reach it. `poll`: the pool looks for queued jobs that its labels match, for pools whose fixed slots share capacity, such as macOS VMs |
+| `ceiling` | required | The most jobs the pool runs at once, a positive whole number, or `none` for no limit of its own; the host may admit fewer |
+| `resources` | required | `cpus`, `memoryMiB` and `diskGiB` for each guest, positive whole numbers |
+| `docker` | `none` | The Docker the jobs need in their guest: `none`, `limited` (no iptables, no binfmt emulation) or `full` |
+| `foreignArch` | `false` | The jobs run binaries built for another architecture, such as amd64 on arm64 |
+| `guiSession` | `false` | The runner needs a desktop session |
+| `secretBearing` | `false` | The jobs may hold secrets |
+| `allowWeakerIsolation` | `false` | Lets a secret-bearing pool use a driver that isolates jobs with a user-space kernel rather than a VM |
+| `maxJobMinutes` | `120` | The longest a job may run, from 1 to 7200 minutes (GitHub's limit for a self-hosted job is five days) |
+| `priority` | `50` | From 0 to 100; pools with a higher priority get capacity first when several wait for it |
+
+Hydra also refuses, naming the pool and the setting:
+
+- a fleet `id` other than lowercase letters and digits, without hyphens so that no fleet's names begin with another fleet's prefix, or longer than 16 characters; a pool name other than lowercase letters and digits in words joined by single hyphens, or longer than 24 characters; and pools without a fleet;
+- any setting not listed here, in a pool, in its `resources` or in `fleet`;
+- a named driver that runs no guests of the pool's `guestOs` or lacks what the pool needs: Docker at the level it asks for, other architectures, a desktop session, or the isolation a secret-bearing pool needs (`native` never serves one, and `podman-gvisor` only with `allowWeakerIsolation`);
+- `allowWeakerIsolation` on a pool that is not secret-bearing;
+- a macOS guest pool whose driver puts each guest in a VM (`tart`, or `auto`, which picks `tart` for macOS guests) with no ceiling or a ceiling above 2, the macOS VMs a host may run at once.
+
+`auto` takes the first driver for the host that meets the pool's needs, in the order under [slot drivers](#slot-drivers). Whether a host can run a driver depends on the host, so `hydra driver list` names what `auto` picks there and `hydra driver check` reports what a driver still needs.
 
 ## GitHub credentials
 

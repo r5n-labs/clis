@@ -8,6 +8,7 @@ import {
   type DriverChoice,
   type DriverId,
   type DriverSet,
+  type GuestOs,
   type HostFinding,
   type HostOs,
   type PoolNeeds,
@@ -29,6 +30,8 @@ export type Resolution =
   | { driver: DriverId; kind: "resolved"; passedOver: readonly Refusal[] }
   | { kind: "refused"; refusals: readonly Refusal[] };
 
+export type MacosGuestCap = { driver: DriverId; guests: number };
+
 export type DriverStatus = "available" | "unavailable";
 
 export type DriverReport = { driver: DriverId; findings: readonly HostFinding[]; status: DriverStatus };
@@ -38,6 +41,7 @@ export const HOST_CHECK_TIMEOUT_MS = 60_000;
 const MS_PER_SECOND = 1000;
 const DOCKER_LEVELS: readonly DockerSupport[] = ["none", "limited", "full"];
 const LIST_HINT = "pick another driver from hydra driver list";
+const HOST_OSES = Object.keys(AUTO_ORDER) as HostOs[];
 
 export function driversFor(os: HostOs): DriverId[] {
   return DRIVER_IDS.filter((id) => DRIVERS[id].capabilities.hostOs === os);
@@ -45,6 +49,22 @@ export function driversFor(os: HostOs): DriverId[] {
 
 export function resolveDriver(choice: DriverChoice, needs: PoolNeeds, facts: HostFacts): Resolution {
   return choice === AUTO_DRIVER ? resolveAuto(needs, facts) : resolveNamed(choice, needs, facts);
+}
+
+export function needsRefusals(choice: DriverChoice, needs: PoolNeeds): Refusal[] {
+  if (choice !== AUTO_DRIVER) return capabilityRefusals(DRIVERS[choice].capabilities, needs);
+  const refusals = autoCandidates(needs.guestOs).map((id) => capabilityRefusals(DRIVERS[id].capabilities, needs));
+  return refusals.some((list) => list.length === 0) ? [] : refusals.flat();
+}
+
+export function macosGuestCap(choice: DriverChoice, guestOs: GuestOs): MacosGuestCap | undefined {
+  if (guestOs !== "macos") return undefined;
+  const ids = choice === AUTO_DRIVER ? autoCandidates(guestOs) : [choice];
+  const caps = ids.flatMap((driver) => {
+    const guests = DRIVERS[driver].capabilities.maxMacosGuests;
+    return guests === undefined ? [] : [{ driver, guests }];
+  });
+  return caps.sort((a, b) => a.guests - b.guests)[0];
 }
 
 export function platformFindings(id: DriverId, facts: HostFacts): HostFinding[] {
@@ -121,6 +141,10 @@ function resolveAuto(needs: PoolNeeds, facts: HostFacts): Resolution {
     passedOver.push(...refusals);
   }
   return { kind: "refused", refusals: passedOver };
+}
+
+function autoCandidates(guestOs: GuestOs): DriverId[] {
+  return [...new Set(HOST_OSES.flatMap((os) => AUTO_ORDER[os][guestOs]))];
 }
 
 function capabilityRefusals(capabilities: DriverCapabilities, needs: PoolNeeds): Refusal[] {

@@ -9,7 +9,7 @@ const END_OF_OPTIONS = "--";
 const HELP_FLAGS: ReadonlySet<string> = new Set(["--help", "-h"]);
 const HELP_COMMAND = "help";
 const DIAGNOSE_COMMANDS: ReadonlySet<string> = new Set(["doctor", "driver"]);
-const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set(["logs", "profile list", "status"]);
+const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set(["logs", "migrate", "profile list", "status"]);
 const CLI_ARGS = { ...GLOBAL_ARGS, home: HOME_ARG };
 
 export function requestKind(argv: readonly string[]): RequestKind {

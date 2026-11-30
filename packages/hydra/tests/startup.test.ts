@@ -24,6 +24,7 @@ const requests: { argv: string[]; kind: RequestKind }[] = [
   { argv: ["status"], kind: "read" },
   { argv: ["logs", "default", "build-1"], kind: "read" },
   { argv: ["profile", "list"], kind: "read" },
+  { argv: ["migrate", "--dry-run"], kind: "read" },
   { argv: ["--help", "profile", "list"], kind: "read" },
   { argv: ["--", "status"], kind: "read" },
   { argv: ["--interactive"], kind: "write" },
