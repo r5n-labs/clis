@@ -11,6 +11,7 @@ export {
   GitProvider,
   type GitRelease,
   type MergeMethod,
+  PROVIDER_REQUEST_FAILED,
   type Provider,
   type PrUrlInfo,
   type PullRequest,

@@ -1,6 +1,17 @@
-import { args, color, confirm, Exit, log, multiselect, note, positionals, text } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
+import {
+  args,
+  type CommandContext,
+  color,
+  confirm,
+  Exit,
+  log,
+  multiselect,
+  note,
+  positionals,
+  text,
+} from "@r5n/cli-core";
 import { CLI_BIN } from "../constants";
+import { defineCommand } from "../define-command";
 import { BUMP_COLORS, BumpType, nonEmpty, Package, Stone, type StoneData } from "../domain";
 import { requirePrereleaseTag } from "../domain/prerelease-tag";
 import {
@@ -11,6 +22,7 @@ import {
   StoneManager,
   WorkspaceScanner,
 } from "../services";
+import type { SisyphusConfig } from "../types";
 
 const versionPositionals = positionals({
   message: { description: "Stone message (commit message)" },
@@ -31,7 +43,11 @@ const versionArgs = args({
   yes: { alias: "y", default: false, description: "Skip confirmation prompts", type: "boolean" },
 });
 
-type VersionCtx = Ctx<typeof versionArgs, typeof versionPositionals>;
+type VersionContext = CommandContext<SisyphusConfig, typeof versionArgs, typeof versionPositionals>;
+
+type VersionStone = StoneData & { id?: string };
+
+type VersionResult = { dryRun: boolean; stones: VersionStone[] };
 
 type PackageSelection = { major: string[]; minor: string[]; patch: string[] };
 
@@ -46,425 +62,429 @@ type NormalizedVersionInput = {
   tag?: string;
 };
 
-export class VersionCommand extends BaseCommand {
-  name = "version";
-  description = "Create a new version stone";
-  positionals = versionPositionals;
-  args = versionArgs;
-  prompts = true;
+export const version = defineCommand({
+  name: "version",
+  description: "Create a new version stone",
+  args: versionArgs,
+  positionals: versionPositionals,
+  prompts: true,
+  json: true,
+  examples: [
+    "sis version",
+    'sis version --bump minor --all --message "feat: update everything" --yes',
+    'sis version --minor @org/core --patch @org/utils --message "feat: update core" --yes --json',
+    "sis version --from-commits --dry-run",
+  ],
+  run: async (ctx) => {
+    const input = normalizeInput(ctx);
+    validateFromCommitsInput(ctx, input);
+    if (!ctx.args.fromCommits) validateManualSelectionInput(ctx, input);
 
-  async execute(ctx: VersionCtx) {
-    const input = this.normalizeInput(ctx);
-    this.validateFromCommitsInput(ctx, input);
-    if (!ctx.args.fromCommits) this.validateManualSelectionInput(ctx, input);
+    const created = ctx.args.fromCommits
+      ? await executeFromCommits(ctx, input)
+      : ctx.interactive && !input.hasManualSelection
+        ? await executeInteractive(ctx, input)
+        : await executeDirect(ctx, input);
+    ctx.output.result<VersionResult>({ dryRun: ctx.args.dryRun, stones: created });
+  },
+});
 
-    if (ctx.args.fromCommits) {
-      await this.executeFromCommits(ctx, input);
-    } else if (this.isInteractiveSession(ctx) && !input.hasManualSelection) {
-      await this.executeInteractive(ctx, input);
-    } else {
-      await this.executeDirect(ctx, input);
-    }
+function normalizeInput(ctx: VersionContext): NormalizedVersionInput {
+  const packageSelectionSupplied =
+    ctx.args.major !== undefined || ctx.args.minor !== undefined || ctx.args.patch !== undefined;
+  const packageSelection: PackageSelection = {
+    major: parsePackageList(ctx.args.major, "--major"),
+    minor: parsePackageList(ctx.args.minor, "--minor"),
+    patch: parsePackageList(ctx.args.patch, "--patch"),
+  };
+  validateExclusiveBumpGroups(packageSelection);
+
+  const positionalMessageSupplied = ctx.positionals.message !== undefined;
+  const flagMessageSupplied = ctx.args.message !== undefined;
+  if (positionalMessageSupplied && flagMessageSupplied) {
+    throw new Exit("Message cannot be provided both positionally and with --message");
   }
 
-  private isInteractiveSession(ctx: VersionCtx): boolean {
-    return ctx.interactive && process.stdout.isTTY === true;
+  const messageSource = positionalMessageSupplied ? ctx.positionals.message : ctx.args.message;
+  const bump = normalizeNonEmptyValue(ctx.args.bump, "--bump");
+  const filter = normalizeNonEmptyValue(ctx.args.filter, "--filter");
+
+  return {
+    bump,
+    description: ctx.positionals.description?.trim() || undefined,
+    filter,
+    hasManualSelection: bump !== undefined || packageSelectionSupplied || ctx.args.all,
+    message: normalizeNonEmptyValue(messageSource, "Message"),
+    packageSelection,
+    packageSelectionSupplied,
+    tag: normalizeTag(ctx.args.tag),
+  };
+}
+
+function normalizeNonEmptyValue(value: string | undefined, label: string): string | undefined {
+  if (value === undefined) return undefined;
+
+  const normalized = value.trim();
+  if (!normalized) throw new Exit(`${label} cannot be empty`);
+  return normalized;
+}
+
+function normalizeTag(value: string | undefined): string | undefined {
+  const tag = normalizeNonEmptyValue(value, "--tag");
+  if (tag === undefined) return undefined;
+  return requirePrereleaseTag(tag, "--tag must be a supported prerelease identifier");
+}
+
+function parsePackageList(value: string | undefined, flag: string): string[] {
+  if (value === undefined) return [];
+
+  const packageNames = value.split(",").map((name) => name.trim());
+  if (packageNames.some((name) => !name)) {
+    throw new Exit(`${flag} must contain one or more non-empty package names`);
   }
 
-  private normalizeInput(ctx: VersionCtx): NormalizedVersionInput {
-    const packageSelectionSupplied =
-      ctx.args.major !== undefined || ctx.args.minor !== undefined || ctx.args.patch !== undefined;
-    const packageSelection: PackageSelection = {
-      major: this.parsePackageList(ctx.args.major, "--major"),
-      minor: this.parsePackageList(ctx.args.minor, "--minor"),
-      patch: this.parsePackageList(ctx.args.patch, "--patch"),
-    };
-    this.validateExclusiveBumpGroups(packageSelection);
+  return [...new Set(packageNames)];
+}
 
-    const positionalMessageSupplied = ctx.positionals.message !== undefined;
-    const flagMessageSupplied = ctx.args.message !== undefined;
-    if (positionalMessageSupplied && flagMessageSupplied) {
-      throw new Exit("Message cannot be provided both positionally and with --message");
-    }
+function validateExclusiveBumpGroups(selection: PackageSelection): void {
+  const assignedGroups = new Map<string, keyof PackageSelection>();
+  const groups: Array<[keyof PackageSelection, string[]]> = [
+    ["major", selection.major],
+    ["minor", selection.minor],
+    ["patch", selection.patch],
+  ];
 
-    const messageSource = positionalMessageSupplied ? ctx.positionals.message : ctx.args.message;
-    const bump = this.normalizeNonEmptyValue(ctx.args.bump, "--bump");
-    const filter = this.normalizeNonEmptyValue(ctx.args.filter, "--filter");
-
-    return {
-      bump,
-      description: ctx.positionals.description?.trim() || undefined,
-      filter,
-      hasManualSelection: bump !== undefined || packageSelectionSupplied || ctx.args.all,
-      message: this.normalizeNonEmptyValue(messageSource, "Message"),
-      packageSelection,
-      packageSelectionSupplied,
-      tag: this.normalizeTag(ctx.args.tag),
-    };
-  }
-
-  private normalizeNonEmptyValue(value: string | undefined, label: string): string | undefined {
-    if (value === undefined) return undefined;
-
-    const normalized = value.trim();
-    if (!normalized) throw new Exit(`${label} cannot be empty`);
-    return normalized;
-  }
-
-  private normalizeTag(value: string | undefined): string | undefined {
-    const tag = this.normalizeNonEmptyValue(value, "--tag");
-    if (tag === undefined) return undefined;
-    return requirePrereleaseTag(tag, "--tag must be a supported prerelease identifier");
-  }
-
-  private parsePackageList(value: string | undefined, flag: string): string[] {
-    if (value === undefined) return [];
-
-    const packageNames = value.split(",").map((name) => name.trim());
-    if (packageNames.some((name) => !name)) {
-      throw new Exit(`${flag} must contain one or more non-empty package names`);
-    }
-
-    return [...new Set(packageNames)];
-  }
-
-  private validateExclusiveBumpGroups(selection: PackageSelection): void {
-    const assignedGroups = new Map<string, keyof PackageSelection>();
-    const groups: Array<[keyof PackageSelection, string[]]> = [
-      ["major", selection.major],
-      ["minor", selection.minor],
-      ["patch", selection.patch],
-    ];
-
-    for (const [group, packageNames] of groups) {
-      for (const packageName of packageNames) {
-        const assignedGroup = assignedGroups.get(packageName);
-        if (assignedGroup) {
-          throw new Exit(`Package "${packageName}" cannot be assigned to both --${assignedGroup} and --${group}`);
-        }
-        assignedGroups.set(packageName, group);
+  for (const [group, packageNames] of groups) {
+    for (const packageName of packageNames) {
+      const assignedGroup = assignedGroups.get(packageName);
+      if (assignedGroup) {
+        throw new Exit(`Package "${packageName}" cannot be assigned to both --${assignedGroup} and --${group}`);
       }
+      assignedGroups.set(packageName, group);
     }
   }
+}
 
-  private validateFromCommitsInput(ctx: VersionCtx, input: NormalizedVersionInput): void {
-    if (!ctx.args.fromCommits) return;
-    if (!input.hasManualSelection && input.message === undefined) return;
+function validateFromCommitsInput(ctx: VersionContext, input: NormalizedVersionInput): void {
+  if (!ctx.args.fromCommits) return;
+  if (!input.hasManualSelection && input.message === undefined) return;
 
-    throw new Exit("--fromCommits cannot be combined with --bump, --all, --major, --minor, --patch, or a message");
+  throw new Exit("--fromCommits cannot be combined with --bump, --all, --major, --minor, --patch, or a message");
+}
+
+function validateManualSelectionInput(ctx: VersionContext, input: NormalizedVersionInput): void {
+  if (ctx.args.all && input.bump === undefined) {
+    throw new Exit("--all requires a valid --bump", "Use --bump major, --bump minor, or --bump patch");
   }
 
-  private validateManualSelectionInput(ctx: VersionCtx, input: NormalizedVersionInput): void {
-    if (ctx.args.all && input.bump === undefined) {
-      throw new Exit("--all requires a valid --bump", "Use --bump major, --bump minor, or --bump patch");
-    }
-
-    if (input.bump !== undefined && input.packageSelectionSupplied) {
-      throw new Exit("--bump cannot be combined with --major, --minor, or --patch");
-    }
-
-    if (
-      input.bump !== undefined &&
-      input.bump !== BumpType.Major &&
-      input.bump !== BumpType.Minor &&
-      input.bump !== BumpType.Patch
-    ) {
-      throw new Exit(`Invalid bump type "${input.bump}"`, "Use major, minor, or patch");
-    }
+  if (input.bump !== undefined && input.packageSelectionSupplied) {
+    throw new Exit("--bump cannot be combined with --major, --minor, or --patch");
   }
 
-  private async scanPackages(ctx: VersionCtx, filter: string | undefined) {
-    const scan = await WorkspaceScanner.scan({ filter, single: ctx.config.get("single") });
-    const ignore = ctx.config.get("ignore") ?? [];
-    const packageNames = scan.packageNames.filter((name) => !isIgnoredPackage(name, ignore));
+  if (
+    input.bump !== undefined &&
+    input.bump !== BumpType.Major &&
+    input.bump !== BumpType.Minor &&
+    input.bump !== BumpType.Patch
+  ) {
+    throw new Exit(`Invalid bump type "${input.bump}"`, "Use major, minor, or patch");
+  }
+}
 
-    if (packageNames.length === 0) {
-      throw new Exit("No packages found matching the criteria");
-    }
+async function scanPackages(ctx: VersionContext, filter: string | undefined) {
+  const scan = await WorkspaceScanner.scan({ filter, single: ctx.config.get("single") });
+  const ignore = ctx.config.get("ignore") ?? [];
+  const packageNames = scan.packageNames.filter((name) => !isIgnoredPackage(name, ignore));
 
-    return { packageNames, packages: scan.packages };
+  if (packageNames.length === 0) {
+    throw new Exit("No packages found matching the criteria");
   }
 
-  private async executeInteractive(ctx: VersionCtx, input: NormalizedVersionInput) {
-    const { packages, packageNames } = await this.scanPackages(ctx, input.filter);
-    const selection = await this.selectPackagesInteractive(packages, packageNames, input.tag);
-    const message = input.message ?? (await this.promptMessage());
-    const description = input.description ?? (await this.promptDescription());
+  return { packageNames, packages: scan.packages };
+}
 
-    const stoneData = this.buildStoneData({ ctx, description, message, packages, selection, tag: input.tag });
-    await this.createStone(ctx, stoneData, packages);
+async function executeInteractive(ctx: VersionContext, input: NormalizedVersionInput): Promise<VersionStone[]> {
+  const { packages, packageNames } = await scanPackages(ctx, input.filter);
+  const selection = await selectPackagesInteractive(packages, packageNames, input.tag);
+  const message = input.message ?? (await promptMessage());
+  const description = input.description ?? (await promptDescription());
+
+  const stoneData = buildStoneData({ ctx, description, message, packages, selection, tag: input.tag });
+  return createStone(ctx, stoneData, packages);
+}
+
+async function executeDirect(ctx: VersionContext, input: NormalizedVersionInput): Promise<VersionStone[]> {
+  const message = input.message ?? (ctx.interactive ? await promptMessage() : undefined);
+  if (!message) {
+    throw new Exit("Message is required", 'Pass --message "..." or a positional message');
   }
 
-  private async executeDirect(ctx: VersionCtx, input: NormalizedVersionInput) {
-    const message = input.message ?? (this.isInteractiveSession(ctx) ? await this.promptMessage() : undefined);
-    if (!message) {
-      throw new Exit("Message is required", 'Pass --message "..." or a positional message');
-    }
+  const { packages, packageNames } = await scanPackages(ctx, input.filter);
+  const selection = resolveSelection(ctx, input, packageNames);
+  validatePackages(selection, packages, packageNames, ctx.config.get("ignore") ?? [], input.filter);
 
-    const { packages, packageNames } = await this.scanPackages(ctx, input.filter);
-    const selection = this.resolveSelection(ctx, input, packageNames);
-    this.validatePackages(selection, packages, packageNames, ctx.config.get("ignore") ?? [], input.filter);
+  const stoneData = buildStoneData({
+    ctx,
+    description: input.description,
+    message,
+    packages,
+    selection,
+    tag: input.tag,
+  });
+  return createStone(ctx, stoneData, packages);
+}
 
-    const stoneData = this.buildStoneData({
-      ctx,
-      description: input.description,
-      message,
-      packages,
-      selection,
-      tag: input.tag,
-    });
-    await this.createStone(ctx, stoneData, packages);
+function resolveSelection(
+  ctx: VersionContext,
+  input: NormalizedVersionInput,
+  packageNames: readonly string[],
+): PackageSelection {
+  const bump = input.bump;
+  if (!bump) {
+    return requirePackageSelection(input.packageSelection);
   }
 
-  private resolveSelection(
-    ctx: VersionCtx,
-    input: NormalizedVersionInput,
-    packageNames: readonly string[],
-  ): PackageSelection {
-    const bump = input.bump;
-    if (!bump) {
-      return this.requirePackageSelection(input.packageSelection);
-    }
-
-    if (!ctx.args.all && !ctx.args.yes) {
-      throw new Exit("--bump selects every (filtered) package", "Confirm the selection with --all or --yes");
-    }
-
-    const names = [...packageNames];
-    if (bump === BumpType.Major) return { major: names, minor: [], patch: [] };
-    if (bump === BumpType.Minor) return { major: [], minor: names, patch: [] };
-    return { major: [], minor: [], patch: names };
+  if (!ctx.args.all && !ctx.args.yes) {
+    throw new Exit("--bump selects every (filtered) package", "Confirm the selection with --all or --yes");
   }
 
-  private requirePackageSelection(selection: PackageSelection): PackageSelection {
-    const hasPackages = selection.major.length > 0 || selection.minor.length > 0 || selection.patch.length > 0;
-    if (!hasPackages) {
-      throw new Exit(
-        "At least one of --major (-M), --minor (-m), or --patch (-p) is required",
-        "Or use --bump <type> with --all to select every package",
-      );
-    }
+  const names = [...packageNames];
+  if (bump === BumpType.Major) return { major: names, minor: [], patch: [] };
+  if (bump === BumpType.Minor) return { major: [], minor: names, patch: [] };
+  return { major: [], minor: [], patch: names };
+}
 
-    return selection;
-  }
-
-  private validatePackages(
-    selection: PackageSelection,
-    packages: Map<string, Package>,
-    allowedPackageNames: readonly string[],
-    ignore: readonly string[],
-    filter?: string,
-  ): void {
-    const allSelected = [...selection.major, ...selection.minor, ...selection.patch];
-    const unknownPackages = allSelected.filter((name) => !packages.has(name));
-    if (unknownPackages.length > 0) {
-      throw new Exit(`Unknown packages: ${unknownPackages.join(", ")}`);
-    }
-
-    const ignoredPackages = allSelected.filter((name) => isIgnoredPackage(name, ignore));
-    if (ignoredPackages.length > 0) {
-      throw new Exit(
-        `Packages are excluded by config.ignore: ${ignoredPackages.join(", ")}`,
-        "Remove them from ignore before releasing them",
-      );
-    }
-
-    const allowedPackages = new Set(allowedPackageNames);
-    const filteredPackages = allSelected.filter((name) => !allowedPackages.has(name));
-    if (filteredPackages.length > 0) {
-      throw new Exit(`Packages do not match --filter "${filter}": ${filteredPackages.join(", ")}`);
-    }
-  }
-
-  private async executeFromCommits(ctx: VersionCtx, input: NormalizedVersionInput) {
-    if (!ctx.config.get("lastStone")?.commit) {
-      throw new Exit(
-        "No release baseline recorded",
-        `Set lastStone.commit (run ${CLI_BIN} init in an existing repo, or complete one release) before using --fromCommits`,
-      );
-    }
-
-    const analyzer = new CommitAnalyzer(ctx.config);
-    const commitGroups = await analyzer.analyze({ filter: input.filter, single: ctx.config.get("single") });
-
-    if (commitGroups.length === 0) {
-      log.info("No conventional commits found since last release");
-      return;
-    }
-
-    const { packages } = await this.scanPackages(ctx, input.filter);
-
-    log.info(`Found ${color.bold(String(commitGroups.length))} commit group(s) to process`);
-
-    const manager = new StoneManager(ctx.config);
-    let createdCount = 0;
-
-    for (const group of commitGroups) {
-      const stoneData = CommitAnalyzer.buildStoneData(group, packages, dependentsOptions(ctx.config, input.tag));
-
-      if (ctx.args.dryRun) {
-        this.logPreview(ctx, stoneData, packages);
-      } else {
-        const stone = await manager.create(stoneData);
-        createdCount++;
-        log.success(`Created stone: ${color.bold(stone.id)}`);
-      }
-    }
-
-    if (!ctx.args.dryRun && createdCount > 0) {
-      note(
-        `Created ${color.bold(String(createdCount))} stone(s) from commits.\n` +
-          `Run ${color.green(`${CLI_BIN} check`)} to see what will be released.`,
-        color.green("Success"),
-      );
-    }
-  }
-
-  private async selectPackagesInteractive(
-    packages: Map<string, Package>,
-    packageNames: readonly string[],
-    tag?: string,
-  ): Promise<PackageSelection> {
-    const selected: string[] = [];
-    const result: PackageSelection = { major: [], minor: [], patch: [] };
-
-    for (const bumpType of [BumpType.Major, BumpType.Minor, BumpType.Patch]) {
-      const available = packageNames.filter((name) => !selected.includes(name));
-      if (available.length === 0) break;
-
-      const choices = await this.promptPackages(bumpType, available, packages, tag);
-      selected.push(...choices);
-
-      if (bumpType === BumpType.Major) result.major = choices;
-      else if (bumpType === BumpType.Minor) result.minor = choices;
-      else result.patch = choices;
-    }
-
-    if (selected.length === 0) {
-      throw new Exit("No packages selected");
-    }
-
-    return result;
-  }
-
-  private async promptPackages(
-    bump: BumpType,
-    available: readonly string[],
-    packages: Map<string, Package>,
-    tag?: string,
-  ): Promise<string[]> {
-    const colorFn = BUMP_COLORS[bump];
-    const options = available.map((name) => {
-      const pkg = packages.get(name);
-      const label = pkg ? this.safeLabel(pkg, bump, tag) : name;
-      return { label, value: name };
-    });
-
-    return multiselect({ message: `Select packages for ${color.bold(colorFn(bump))} bump`, options, required: false });
-  }
-
-  private safeLabel(pkg: Package, bump: BumpType, tag?: string): string {
-    try {
-      return pkg.withBump(bump, tag).label;
-    } catch (error) {
-      if (error instanceof Exit) return pkg.name;
-      throw error;
-    }
-  }
-
-  private async promptMessage(): Promise<string> {
-    const message = await text({
-      message: "Stone message (used as commit message)",
-      placeholder: "feat: add new feature",
-      validate: (value) => (value?.trim() ? undefined : "Message is required"),
-    });
-    return message.trim();
-  }
-
-  private async promptDescription(): Promise<string | undefined> {
-    const result = await text({
-      message: "Description (optional, press enter to skip)",
-      placeholder: "Additional details about this change...",
-    });
-
-    return result?.trim() || undefined;
-  }
-
-  private buildStoneData(opts: {
-    ctx: VersionCtx;
-    selection: PackageSelection;
-    message: string;
-    packages: Map<string, Package>;
-    tag?: string;
-    description?: string;
-  }): StoneData {
-    const { ctx, selection, message, packages, tag, description } = opts;
-    const seeds = [
-      ...selection.major.map((name) => ({ bump: BumpType.Major, name })),
-      ...selection.minor.map((name) => ({ bump: BumpType.Minor, name })),
-      ...selection.patch.map((name) => ({ bump: BumpType.Patch, name })),
-    ];
-    const dependencyPackages = collectDependents(seeds, packages, dependentsOptions(ctx.config, tag));
-
-    return {
-      dependency: nonEmpty(dependencyPackages),
-      description,
-      major: nonEmpty(selection.major),
-      message,
-      minor: nonEmpty(selection.minor),
-      patch: nonEmpty(selection.patch),
-      tag,
-    };
-  }
-
-  private async createStone(ctx: VersionCtx, data: StoneData, packages: Map<string, Package>) {
-    const manager = new StoneManager(ctx.config);
-
-    this.logPreview(ctx, data, packages);
-
-    if (ctx.args.dryRun) {
-      return;
-    }
-
-    if (!ctx.args.yes && this.isInteractiveSession(ctx)) {
-      const confirmed = await confirm({ initialValue: true, message: "Create this stone?" });
-      if (!confirmed) return;
-    }
-
-    const stone = await manager.create(data);
-
-    note(
-      `Run ${color.green(`${CLI_BIN} roll`)} to release packages\n` +
-        `or create another stone with ${color.green(`${CLI_BIN} version`)}`,
-      `Stone ${color.bold(stone.id)} ${color.green("created")}`,
+function requirePackageSelection(selection: PackageSelection): PackageSelection {
+  const hasPackages = selection.major.length > 0 || selection.minor.length > 0 || selection.patch.length > 0;
+  if (!hasPackages) {
+    throw new Exit(
+      "At least one of --major (-M), --minor (-m), or --patch (-p) is required",
+      "Or use --bump <type> with --all to select every package",
     );
   }
 
-  private logPreview(ctx: VersionCtx, data: StoneData, packages: Map<string, Package>) {
-    const lines: string[] = [];
+  return selection;
+}
 
-    if (ctx.args.dryRun) {
-      lines.push(color.bold(color.yellow("[dry-run]")));
-    }
-
-    lines.push(`${color.dim("Stone:")} ${color.bold(data.message)}`);
-    if (data.tag) lines.push(`${color.dim("Tag:")} ${data.tag}`);
-
-    for (const label of this.previewLabels(ctx, data, packages)) {
-      lines.push(`  ${label}`);
-    }
-
-    log.step(lines.join("\n"));
+function validatePackages(
+  selection: PackageSelection,
+  packages: Map<string, Package>,
+  allowedPackageNames: readonly string[],
+  ignore: readonly string[],
+  filter?: string,
+): void {
+  const allSelected = [...selection.major, ...selection.minor, ...selection.patch];
+  const unknownPackages = allSelected.filter((name) => !packages.has(name));
+  if (unknownPackages.length > 0) {
+    throw new Exit(`Unknown packages: ${unknownPackages.join(", ")}`);
   }
 
-  private previewLabels(ctx: VersionCtx, data: StoneData, packages: Map<string, Package>): string[] {
-    const stone = Stone.create(data);
+  const ignoredPackages = allSelected.filter((name) => isIgnoredPackage(name, ignore));
+  if (ignoredPackages.length > 0) {
+    throw new Exit(
+      `Packages are excluded by config.ignore: ${ignoredPackages.join(", ")}`,
+      "Remove them from ignore before releasing them",
+    );
+  }
 
-    try {
-      return Package.applyStone(stone, packages, dependentsOptions(ctx.config).kinds).map((pkg) => pkg.label);
-    } catch (error) {
-      if (error instanceof Exit) return stone.allPackages.filter((name) => packages.has(name));
-      throw error;
+  const allowedPackages = new Set(allowedPackageNames);
+  const filteredPackages = allSelected.filter((name) => !allowedPackages.has(name));
+  if (filteredPackages.length > 0) {
+    throw new Exit(`Packages do not match --filter "${filter}": ${filteredPackages.join(", ")}`);
+  }
+}
+
+async function executeFromCommits(ctx: VersionContext, input: NormalizedVersionInput): Promise<VersionStone[]> {
+  if (!ctx.config.get("lastStone")?.commit) {
+    throw new Exit(
+      "No release baseline recorded",
+      `Set lastStone.commit (run ${CLI_BIN} init in an existing repo, or complete one release) before using --fromCommits`,
+    );
+  }
+
+  const analyzer = new CommitAnalyzer(ctx.config);
+  const commitGroups = await analyzer.analyze({ filter: input.filter, single: ctx.config.get("single") });
+
+  if (commitGroups.length === 0) {
+    log.info("No conventional commits found since last release");
+    return [];
+  }
+
+  const { packages } = await scanPackages(ctx, input.filter);
+
+  log.info(`Found ${color.bold(String(commitGroups.length))} commit group(s) to process`);
+
+  const manager = new StoneManager(ctx.config);
+  const stones: VersionStone[] = [];
+
+  for (const group of commitGroups) {
+    const stoneData = CommitAnalyzer.buildStoneData(group, packages, dependentsOptions(ctx.config, input.tag));
+
+    if (ctx.args.dryRun) {
+      logPreview(ctx, stoneData, packages);
+      stones.push({ ...stoneData });
+    } else {
+      const stone = await manager.create(stoneData);
+      stones.push({ ...stoneData, id: stone.id });
+      log.success(`Created stone: ${color.bold(stone.id)}`);
     }
+  }
+
+  if (!ctx.args.dryRun && stones.length > 0) {
+    note(
+      `Created ${color.bold(String(stones.length))} stone(s) from commits.\n` +
+        `Run ${color.green(`${CLI_BIN} check`)} to see what will be released.`,
+      color.green("Success"),
+    );
+  }
+
+  return stones;
+}
+
+async function selectPackagesInteractive(
+  packages: Map<string, Package>,
+  packageNames: readonly string[],
+  tag?: string,
+): Promise<PackageSelection> {
+  const selected: string[] = [];
+  const result: PackageSelection = { major: [], minor: [], patch: [] };
+
+  for (const bumpType of [BumpType.Major, BumpType.Minor, BumpType.Patch]) {
+    const available = packageNames.filter((name) => !selected.includes(name));
+    if (available.length === 0) break;
+
+    const choices = await promptPackages(bumpType, available, packages, tag);
+    selected.push(...choices);
+
+    if (bumpType === BumpType.Major) result.major = choices;
+    else if (bumpType === BumpType.Minor) result.minor = choices;
+    else result.patch = choices;
+  }
+
+  if (selected.length === 0) {
+    throw new Exit("No packages selected");
+  }
+
+  return result;
+}
+
+async function promptPackages(
+  bump: BumpType,
+  available: readonly string[],
+  packages: Map<string, Package>,
+  tag?: string,
+): Promise<string[]> {
+  const colorFn = BUMP_COLORS[bump];
+  const options = available.map((name) => {
+    const pkg = packages.get(name);
+    const label = pkg ? safeLabel(pkg, bump, tag) : name;
+    return { label, value: name };
+  });
+
+  return multiselect({ message: `Select packages for ${color.bold(colorFn(bump))} bump`, options, required: false });
+}
+
+function safeLabel(pkg: Package, bump: BumpType, tag?: string): string {
+  try {
+    return pkg.withBump(bump, tag).label;
+  } catch (error) {
+    if (error instanceof Exit) return pkg.name;
+    throw error;
+  }
+}
+
+async function promptMessage(): Promise<string> {
+  const message = await text({
+    message: "Stone message (used as commit message)",
+    placeholder: "feat: add new feature",
+    validate: (value) => (value?.trim() ? undefined : "Message is required"),
+  });
+  return message.trim();
+}
+
+async function promptDescription(): Promise<string | undefined> {
+  const result = await text({
+    message: "Description (optional, press enter to skip)",
+    placeholder: "Additional details about this change...",
+  });
+
+  return result?.trim() || undefined;
+}
+
+function buildStoneData(opts: {
+  ctx: VersionContext;
+  selection: PackageSelection;
+  message: string;
+  packages: Map<string, Package>;
+  tag?: string;
+  description?: string;
+}): StoneData {
+  const { ctx, selection, message, packages, tag, description } = opts;
+  const seeds = [
+    ...selection.major.map((name) => ({ bump: BumpType.Major, name })),
+    ...selection.minor.map((name) => ({ bump: BumpType.Minor, name })),
+    ...selection.patch.map((name) => ({ bump: BumpType.Patch, name })),
+  ];
+  const dependencyPackages = collectDependents(seeds, packages, dependentsOptions(ctx.config, tag));
+
+  return {
+    dependency: nonEmpty(dependencyPackages),
+    description,
+    major: nonEmpty(selection.major),
+    message,
+    minor: nonEmpty(selection.minor),
+    patch: nonEmpty(selection.patch),
+    tag,
+  };
+}
+
+async function createStone(
+  ctx: VersionContext,
+  data: StoneData,
+  packages: Map<string, Package>,
+): Promise<VersionStone[]> {
+  logPreview(ctx, data, packages);
+
+  if (ctx.args.dryRun) return [{ ...data }];
+
+  if (!ctx.args.yes && ctx.interactive && !(await confirm({ initialValue: true, message: "Create this stone?" }))) {
+    return [];
+  }
+
+  const stone = await new StoneManager(ctx.config).create(data);
+
+  note(
+    `Run ${color.green(`${CLI_BIN} roll`)} to release packages\n` +
+      `or create another stone with ${color.green(`${CLI_BIN} version`)}`,
+    `Stone ${color.bold(stone.id)} ${color.green("created")}`,
+  );
+  return [{ ...data, id: stone.id }];
+}
+
+function logPreview(ctx: VersionContext, data: StoneData, packages: Map<string, Package>) {
+  const lines: string[] = [];
+
+  if (ctx.args.dryRun) {
+    lines.push(color.bold(color.yellow("[dry-run]")));
+  }
+
+  lines.push(`${color.dim("Stone:")} ${color.bold(data.message)}`);
+  if (data.tag) lines.push(`${color.dim("Tag:")} ${data.tag}`);
+
+  for (const label of previewLabels(ctx, data, packages)) {
+    lines.push(`  ${label}`);
+  }
+
+  log.step(lines.join("\n"));
+}
+
+function previewLabels(ctx: VersionContext, data: StoneData, packages: Map<string, Package>): string[] {
+  const stone = Stone.create(data);
+
+  try {
+    return Package.applyStone(stone, packages, dependentsOptions(ctx.config).kinds).map((pkg) => pkg.label);
+  } catch (error) {
+    if (error instanceof Exit) return stone.allPackages.filter((name) => packages.has(name));
+    throw error;
   }
 }

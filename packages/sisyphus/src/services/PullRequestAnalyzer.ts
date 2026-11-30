@@ -1,7 +1,7 @@
 import type { ConfigManager } from "@r5n/cli-core";
 import { Exit } from "@r5n/cli-core";
-import { OTHER_COMMIT_TYPE, SHORT_HASH_LENGTH, UNKNOWN_HASH } from "../constants";
-import { BumpType, Commit, type CommitInfo } from "../domain";
+import { OTHER_COMMIT_TYPE, SHORT_HASH_LENGTH } from "../constants";
+import { BumpType, Commit, type CommitInfo, higherBump } from "../domain";
 import {
   createGitProvider,
   type GitProvider,
@@ -16,6 +16,12 @@ import { buildPackagePathMap, findAffectedPackages } from "../utils";
 import { WorkspaceScanner } from "./WorkspaceScanner";
 
 type AnalysisContext = { provider: GitProvider; packagePaths: Map<string, string>; isSinglePackage: boolean };
+
+type AnalysedCommits = { commits: CommitInfo[]; affectedPackages: Set<string> };
+
+const IDENTITY_FORMAT = "%an%x00%ae%x00%aI%x00%s";
+const MERGE_PARENT_COUNT = 2;
+const FEATURE_COMMIT_TYPE = "feat";
 
 export type PullRequestInfo = {
   number: number;
@@ -62,18 +68,12 @@ export class PullRequestAnalyzer {
     return { commits, packages: affectedPackages, pr, suggestedBump };
   }
 
-  private async analyzeBeforeMerge(
-    pr: PullRequestInfo,
-    ctx: AnalysisContext,
-  ): Promise<{ commits: CommitInfo[]; affectedPackages: Set<string> }> {
+  private async analyzeBeforeMerge(pr: PullRequestInfo, ctx: AnalysisContext): Promise<AnalysedCommits> {
     const parsedCommits = await Commit.inRange(pr.baseBranch, pr.branch);
     return this.processCommits(parsedCommits, ctx);
   }
 
-  private async analyzeAfterMerge(
-    pr: PullRequestInfo,
-    ctx: AnalysisContext,
-  ): Promise<{ commits: CommitInfo[]; affectedPackages: Set<string> }> {
+  private async analyzeAfterMerge(pr: PullRequestInfo, ctx: AnalysisContext): Promise<AnalysedCommits> {
     const mergeMethod = await this.detectMergeMethod(pr.mergeCommitSha);
 
     if (mergeMethod === "squash") {
@@ -83,14 +83,14 @@ export class PullRequestAnalyzer {
     return this.analyzeMergeCommit(pr, ctx);
   }
 
-  private async analyzeSquashMerge(
-    pr: PullRequestInfo,
-    ctx: AnalysisContext,
-  ): Promise<{ commits: CommitInfo[]; affectedPackages: Set<string> }> {
+  private async analyzeSquashMerge(pr: PullRequestInfo, ctx: AnalysisContext): Promise<AnalysedCommits> {
     const hashes = await ctx.provider.getPrCommits(pr.number);
-    if (pr.mergeCommitSha && hashes.includes(pr.mergeCommitSha)) {
-      const parsedCommits = await Promise.all(hashes.map((hash) => Commit.fromHash(hash)));
-      if (parsedCommits.every((commit) => commit !== null)) return this.processCommits(parsedCommits, ctx);
+    if (pr.mergeCommitSha) {
+      const landed = hashes.includes(pr.mergeCommitSha)
+        ? hashes
+        : await this.findRebasedCommits(pr.mergeCommitSha, hashes);
+      const parsedCommits = landed ? await Promise.all(landed.map((hash) => Commit.fromHash(hash))) : [];
+      if (landed && parsedCommits.every((commit) => commit !== null)) return this.processCommits(parsedCommits, ctx);
     }
     const files = await ctx.provider.getPrFiles(pr.number);
     if (files.length === 0)
@@ -99,10 +99,11 @@ export class PullRequestAnalyzer {
         "Check provider access and retry the analysis",
       );
     const affectedPackages = findAffectedPackages(files, ctx.packagePaths, ctx.isSinglePackage);
+    if (!pr.mergeCommitSha) return { affectedPackages, commits: [] };
 
     const commit: CommitInfo = {
       body: pr.body || undefined,
-      hash: pr.mergeCommitSha?.slice(0, SHORT_HASH_LENGTH) ?? UNKNOWN_HASH,
+      hash: pr.mergeCommitSha.slice(0, SHORT_HASH_LENGTH),
       message: pr.title,
       packages: [...affectedPackages],
       subject: pr.title,
@@ -112,10 +113,31 @@ export class PullRequestAnalyzer {
     return { affectedPackages, commits: [commit] };
   }
 
-  private async analyzeMergeCommit(
-    pr: PullRequestInfo,
-    ctx: AnalysisContext,
-  ): Promise<{ commits: CommitInfo[]; affectedPackages: Set<string> }> {
+  private async findRebasedCommits(mergeCommitSha: string, originals: readonly string[]): Promise<string[] | null> {
+    if (originals.length === 0) return null;
+
+    const walk =
+      await Bun.$`git rev-list --first-parent --no-merges ${`--max-count=${originals.length}`} ${mergeCommitSha}`
+        .quiet()
+        .nothrow();
+    const rebased = walk.exitCode === 0 ? walk.stdout.toString().split("\n").filter(Boolean).reverse() : [];
+    if (rebased.length !== originals.length) return null;
+
+    const [rebasedIdentities, originalIdentities] = await Promise.all([
+      this.readIdentities(rebased),
+      this.readIdentities(originals),
+    ]);
+    return rebasedIdentities !== null && rebasedIdentities === originalIdentities ? rebased : null;
+  }
+
+  private async readIdentities(hashes: readonly string[]): Promise<string | null> {
+    const result = await Bun.$`git show --no-patch --no-walk=unsorted ${`--format=${IDENTITY_FORMAT}`} ${hashes}`
+      .quiet()
+      .nothrow();
+    return result.exitCode === 0 ? result.stdout.toString() : null;
+  }
+
+  private async analyzeMergeCommit(pr: PullRequestInfo, ctx: AnalysisContext): Promise<AnalysedCommits> {
     if (!pr.mergeCommitSha) {
       return { affectedPackages: new Set(), commits: [] };
     }
@@ -124,10 +146,7 @@ export class PullRequestAnalyzer {
     return this.processCommits(parsedCommits, ctx);
   }
 
-  private processCommits(
-    parsedCommits: Commit[],
-    ctx: AnalysisContext,
-  ): { commits: CommitInfo[]; affectedPackages: Set<string> } {
+  private processCommits(parsedCommits: Commit[], ctx: AnalysisContext): AnalysedCommits {
     const commits: CommitInfo[] = [];
     const affectedPackages = new Set<string>();
 
@@ -150,7 +169,7 @@ export class PullRequestAnalyzer {
 
     const parentCount = await this.getCommitParentCount(mergeCommitSha);
 
-    if (parentCount === 2) return "merge";
+    if (parentCount === MERGE_PARENT_COUNT) return "merge";
     return "squash";
   }
 
@@ -218,35 +237,24 @@ export class PullRequestAnalyzer {
 
   inferBumpFromLabels(labels: string[]): BumpType | null {
     const mapping = this.config.get("pr").labelMapping;
+    let suggested: BumpType | null = null;
 
     for (const label of labels) {
       const labelLower = label.toLowerCase();
 
       for (const [key, bump] of Object.entries(mapping)) {
-        if (labelLower === key.toLowerCase()) {
-          return bump as BumpType;
-        }
+        if (labelLower !== key.toLowerCase()) continue;
+        suggested = suggested ? higherBump(suggested, bump as BumpType) : (bump as BumpType);
       }
     }
 
-    return null;
+    return suggested;
   }
 
   inferBumpFromTitle(title: string): BumpType | null {
-    const titleLower = title.toLowerCase();
-
-    if (titleLower.includes("breaking") || title.includes("!:")) {
-      return BumpType.Major;
-    }
-
-    if (titleLower.includes("feat") || titleLower.includes("feature")) {
-      return BumpType.Minor;
-    }
-
-    if (titleLower.includes("fix") || titleLower.includes("bug")) {
-      return BumpType.Patch;
-    }
-
-    return null;
+    const commit = Commit.parse("", title, "");
+    if (commit.breaking) return BumpType.Major;
+    if (commit.type === OTHER_COMMIT_TYPE) return null;
+    return commit.type === FEATURE_COMMIT_TYPE ? BumpType.Minor : BumpType.Patch;
   }
 }

@@ -240,7 +240,7 @@ describe("ReleaseOrchestrator release flow", () => {
 
     const committed = await gitText(root, ["show", "--name-status", "--pretty=format:", "HEAD"]);
     expect(committed).toContain(`D\t${customStoneFile}`);
-    expect(committed).toContain("M\t.sisyphus/config.json");
+    expect(committed).not.toContain(".sisyphus/config.json");
     expect(committed).not.toContain(STONE_FILE);
   });
 

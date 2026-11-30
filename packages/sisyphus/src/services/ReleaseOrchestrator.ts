@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { type ConfigManager, Exit } from "@r5n/cli-core";
@@ -10,8 +10,8 @@ import {
   type WorkspaceVersionMap,
 } from "@r5n/tools/scripts/publish-manifest";
 import { DEFAULT_CONFIG_DIR, DEFAULT_CONFIG_FILE, DEFAULT_NPM_TAG } from "../constants";
-import { Package, Stone } from "../domain";
-import { createGitProvider, type GitProvider } from "../providers";
+import { isPrerelease, Package, parseSemver, Stone } from "../domain";
+import { createGitProvider, type GitProvider, PROVIDER_REQUEST_FAILED } from "../providers";
 import type { SisyphusConfig } from "../types";
 import { ChangelogGenerator } from "./ChangelogGenerator";
 import { createCommitUrl, GitRemoteParser } from "./GitRemoteParser";
@@ -55,7 +55,7 @@ import {
   validateExistingPackInputs,
   validateRepositoryIgnoredInputs,
 } from "./release/npm-pack";
-import { reconcileNpmPublication } from "./release/npm-reconcile";
+import { assertVersionNotPublishedElsewhere, reconcileNpmPublication } from "./release/npm-reconcile";
 import {
   getPublishablePackages,
   getScopeRegistryArgs,
@@ -99,6 +99,10 @@ type PreparedNpmPackage = { artifactPath: string; pkg: Package };
 type PreparedNpmPublish = { key: string; packages: PreparedNpmPackage[] };
 type ResumeResult = { ledger: ReleaseLedgerData | null; packages: Package[]; stones: Stone[] };
 
+function isReconcileRefusal(error: unknown): error is Exit {
+  return error instanceof Exit && error._tag !== PROVIDER_REQUEST_FAILED;
+}
+
 export class ReleaseOrchestrator {
   private packageUpdater = new PackageUpdater();
   private changelogGenerator: ChangelogGenerator;
@@ -127,12 +131,12 @@ export class ReleaseOrchestrator {
     options: ReleaseOptions,
   ) {
     this.options = options;
-    this.changelogGenerator = new ChangelogGenerator(this.config.get("changelog"));
+    this.changelogGenerator = new ChangelogGenerator(this.config.get("changelog"), this.config.get("dependents").kinds);
     this.stoneManager = new StoneManager(this.config);
   }
 
   static async assertNoActiveRelease(): Promise<void> {
-    const activeLedger = await ReleaseLedger.loadActive();
+    const activeLedger = await ReleaseLedger.loadActive(process.cwd(), { verifyFiles: false });
     if (!activeLedger) return;
     throw new Exit(`Release ${activeLedger.id} is incomplete`, "Run sis roll --resume before starting another release");
   }
@@ -180,7 +184,7 @@ export class ReleaseOrchestrator {
       await orchestrator.resumeExternalOperations(packages, stones);
       return { ledger: orchestrator.getLedgerSnapshot(), packages, stones };
     } catch (error) {
-      if (error instanceof Exit || !orchestrator.hasCrossedIrreversibleBoundary()) throw error;
+      if (isReconcileRefusal(error) || !orchestrator.hasCrossedIrreversibleBoundary()) throw error;
       throw orchestrator.createIncompleteReleaseError(error);
     }
   }
@@ -249,6 +253,8 @@ export class ReleaseOrchestrator {
     if (this.options.dryRun) return;
 
     await ReleaseOrchestrator.assertNoActiveRelease();
+    await this.assertRunningFromRepositoryRoot();
+    if (this.options.npm) this.buildConfig ??= resolveBuildConfig(this.config.get("release")?.build);
 
     const ownedPaths = await this.getOwnedPaths(packages, stones);
     await validateOwnedPaths(ownedPaths, await this.getRepositoryRoot());
@@ -383,12 +389,21 @@ export class ReleaseOrchestrator {
         }
         const artifactPath = ledger.resolveArtifactPath(pkg.name);
         resolveNpmAccess(await readPackedManifest(artifactPath));
+        await this.assertRegistryAcceptsVersion(ledger, pkg);
         preparedPackages.push({ artifactPath, pkg });
       }
     } finally {
       await rm(tempDir, { force: true, recursive: true });
     }
     this.preparedNpmPublish = { key, packages: preparedPackages };
+  }
+
+  private async assertRegistryAcceptsVersion(ledger: ReleaseLedger, pkg: Package): Promise<void> {
+    if (ledger.data.operations.npm[pkg.name]?.state !== "pending") return;
+    const registry = ledger.data.operations.npmRegistries[pkg.name];
+    const integrity = ledger.data.artifacts[pkg.name]?.integrity;
+    if (!registry || !integrity) return;
+    await assertVersionNotPublishedElsewhere(pkg, registry, integrity);
   }
 
   async publishToNpm(packages: Package[]): Promise<void> {
@@ -430,7 +445,8 @@ export class ReleaseOrchestrator {
 
     for (const pkg of packages) {
       const release = getProviderRelease(stones, pkg, this.commitUrlFn);
-      await this.createProviderRelease(provider, pkg.name, release);
+      const version = parseSemver(pkg.newVersion ?? pkg.version);
+      await this.createProviderRelease(provider, pkg.name, release, version !== null && isPrerelease(version));
     }
   }
 
@@ -708,6 +724,7 @@ export class ReleaseOrchestrator {
     provider: GitProvider,
     packageName: string,
     release: { notes: string; tag: string; title: string },
+    prerelease: boolean,
   ): Promise<void> {
     const ledger = this.requireLedger(`create the provider release for ${release.tag}`);
     const operation = ledger.data.operations.providerReleases[packageName];
@@ -722,7 +739,10 @@ export class ReleaseOrchestrator {
     await ledger.setPhase("external");
     await ledger.markProviderRelease(packageName, "started");
     this.crossIrreversibleBoundary(`git provider release creation for ${release.tag}`);
-    await runInContext(() => provider.createRelease(release), `Failed to create release for ${release.tag}`);
+    await runInContext(
+      () => provider.createRelease({ ...release, prerelease }),
+      `Failed to create release for ${release.tag}`,
+    );
     await ledger.markProviderRelease(packageName, "completed");
   }
 
@@ -777,6 +797,14 @@ export class ReleaseOrchestrator {
 
     this.ownedPaths = normalized;
     return normalized;
+  }
+
+  private async assertRunningFromRepositoryRoot(): Promise<void> {
+    const root = await this.getRepositoryRoot();
+    if ((await realpath(process.cwd())) === (await realpath(root))) return;
+    throw new Exit(`Releases must run from the Git repository root (${root})`, undefined, 1, {
+      tag: "NotRepositoryRoot",
+    });
   }
 
   private async getRepositoryRoot(): Promise<string> {

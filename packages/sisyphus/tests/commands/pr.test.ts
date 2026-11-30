@@ -224,3 +224,51 @@ describe("PR persisted commit selection", () => {
     ]);
   });
 });
+
+describe("PR skips", () => {
+  for (const provider of ["github", "gitlab"] as const) {
+    test(`${provider} reports a merged root-only PR as skipped with exit 0`, async () => {
+      const f = await fixture(provider);
+      f.response.files = [{ filename: "README.md", status: "modified" }];
+      f.response.changes = [{ new_path: "README.md", old_path: "README.md", renamed_file: false }];
+
+      const result = await runPr(f, ["--json"]);
+
+      expect(result.exitCode).toBe(0);
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        pr: { number: 7 },
+        reason: { code: "no-affected-packages" },
+        status: "skipped",
+      });
+      expect(result.stones).toEqual([]);
+    });
+  }
+
+  test("an explicit package filter on a root-only PR still fails", async () => {
+    const f = await fixture();
+    f.response.files = [{ filename: "README.md", status: "modified" }];
+
+    const result = await runPr(f, ["--packages", "@fixture/foo"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain("No packages affected by this PR");
+    expect(result.stones).toEqual([]);
+  });
+
+  test("reports a label skip and a created stone as distinct JSON statuses", async () => {
+    const skipped = await fixture();
+    skipped.response.pr.labels = [{ name: "skip-stone" }];
+    const created = await fixture();
+
+    const skippedResult = await runPr(skipped, ["--json", "--bump", "patch"]);
+    const createdResult = await runPr(created, ["--json", "--bump", "patch"]);
+
+    expect(skippedResult.exitCode).toBe(0);
+    expect(JSON.parse(skippedResult.stdout)).toMatchObject({ reason: { code: "skip-label" }, status: "skipped" });
+    expect(skippedResult.stones).toEqual([]);
+    expect(createdResult.exitCode).toBe(0);
+    const document = JSON.parse(createdResult.stdout);
+    expect(document.status).toBe("created");
+    expect(createdResult.stones.map((stone) => stone.id)).toEqual([document.stoneId]);
+  });
+});

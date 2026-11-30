@@ -9,6 +9,7 @@ import { collectTrackedPaths, listIgnoredInputs, parseIndexRecords } from "./npm
 
 const SUBMODULE_MODE = "160000";
 const RELATIVE_PREFIX = "./";
+const BUILD_OUTPUT_TAIL_LINES = 50;
 
 export type ResolvedBuildConfig = {
   command: readonly string[];
@@ -96,8 +97,9 @@ export async function runBuildCommand(argv: readonly string[], cwd: string, cont
 
   let exitCode: number;
   let stderr: string;
+  let stdout: string;
   try {
-    [exitCode, stderr] = await Promise.all([
+    [exitCode, stderr, stdout] = await Promise.all([
       subprocess.exited,
       new Response(subprocess.stderr).text(),
       new Response(subprocess.stdout).text(),
@@ -108,8 +110,14 @@ export async function runBuildCommand(argv: readonly string[], cwd: string, cont
   }
 
   if (exitCode !== 0) {
-    throw new Error(`${context}: ${stderr.trim() || `${argv[0]} exited with code ${exitCode}`}`);
+    const output = tailLines([stderr.trim(), stdout.trim()].filter(Boolean).join("\n"), BUILD_OUTPUT_TAIL_LINES);
+    const summary = `${argv.join(" ")} exited with code ${exitCode} in ${cwd}`;
+    throw new Error(`${context}: ${summary}${output ? `\n${output}` : ""}`);
   }
+}
+
+function tailLines(text: string, count: number): string {
+  return text.split("\n").slice(-count).join("\n");
 }
 
 function spawnBuildCommand(argv: readonly string[], cwd: string, context: string) {

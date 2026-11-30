@@ -92,7 +92,10 @@ export class Commit {
       if (commits) return commits;
     }
 
-    return [];
+    throw new Exit(
+      `Commits between ${base} and ${head} are not available locally`,
+      `Run: git fetch origin ${base} ${head}`,
+    );
   }
 
   static async fromHash(hash: string): Promise<Commit | null> {
@@ -105,14 +108,16 @@ export class Commit {
   }
 
   static async fromMerge(mergeCommitSha: string): Promise<Commit[]> {
-    try {
-      const result = await Bun.$`git rev-parse ${mergeCommitSha}^2`.quiet();
-      const branchTip = result.stdout.toString().trim();
-      if (!branchTip) return [];
+    const result = await Bun.$`git rev-parse --verify --quiet ${`${mergeCommitSha}^2`}`.quiet().nothrow();
+    const branchTip = result.exitCode === 0 ? result.stdout.toString().trim() : "";
+    if (!branchTip) return [];
 
-      return Commit.fetchFromRange(`${mergeCommitSha}^1..${branchTip}`);
-    } catch {
-      return [];
+    try {
+      return await Commit.fetchFromRange(`${mergeCommitSha}^1..${branchTip}`);
+    } catch (error) {
+      throw new Exit(`Failed to read the commits merged by ${mergeCommitSha}`, "Run: git fetch --unshallow", 1, {
+        cause: error,
+      });
     }
   }
 

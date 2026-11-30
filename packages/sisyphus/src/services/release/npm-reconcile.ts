@@ -3,10 +3,33 @@ import { Exit } from "@r5n/cli-core";
 import type { Package } from "../../domain";
 import type { ReleaseLedger } from "../release-ledger";
 import { calculateIntegrity } from "../release-ledger/storage";
-import { getScopeRegistryArgs, readPublishedPackage } from "./npm-registry";
+import { getScopeRegistryArgs, parseJson, readPublishedPackage } from "./npm-registry";
 
 const MISSING_FROM_REGISTRY = /\bE404\b/;
 const PUBLISH_CONFLICT = /cannot publish over|EPUBLISHCONFLICT/i;
+
+function viewPublished(pkg: Package, registry: string) {
+  const version = pkg.newVersion ?? pkg.version;
+  const packageSpec = `${pkg.name}@${version}`;
+  const view = Bun.$`npm view ${packageSpec} --json --registry ${registry} ${getScopeRegistryArgs(pkg.name, registry)}`
+    .cwd(dirname(pkg.file))
+    .quiet()
+    .nothrow();
+  return { packageSpec, version, view };
+}
+
+export async function assertVersionNotPublishedElsewhere(
+  pkg: Package,
+  registry: string,
+  integrity: string,
+): Promise<void> {
+  const { packageSpec, version, view } = viewPublished(pkg, registry);
+  const result = await view;
+  if (result.exitCode !== 0) return;
+  const published = readPublishedPackage(parseJson(result.stdout.toString()));
+  if (published?.version !== version || published.name !== pkg.name || published.integrity === integrity) return;
+  throw new Exit(`${packageSpec} is already published on ${registry} with a different artifact`);
+}
 
 export async function reconcileNpmPublication(
   ledger: ReleaseLedger,
@@ -17,13 +40,8 @@ export async function reconcileNpmPublication(
   if (!artifact) throw new Error(`Release artifact is missing for ${pkg.name}`);
   const registry = ledger.data.operations.npmRegistries[pkg.name];
   if (!registry) throw new Error(`Npm registry is not configured for ${pkg.name}`);
-  const version = pkg.newVersion ?? pkg.version;
-  const packageSpec = `${pkg.name}@${version}`;
-  const scopeRegistryArgs = getScopeRegistryArgs(pkg.name, registry);
-  const result = await Bun.$`npm view ${packageSpec} --json --registry ${registry} ${scopeRegistryArgs}`
-    .cwd(dirname(pkg.file))
-    .quiet()
-    .nothrow();
+  const { packageSpec, version, view } = viewPublished(pkg, registry);
+  const result = await view;
 
   if (result.exitCode !== 0) {
     if (!MISSING_FROM_REGISTRY.test(`${result.stdout.toString()}\n${result.stderr.toString()}`)) {

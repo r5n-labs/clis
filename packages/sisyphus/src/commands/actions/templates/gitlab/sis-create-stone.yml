@@ -12,7 +12,7 @@ handle-merge:
       git remote set-url origin "${CI_SERVER_URL}/${CI_PROJECT_PATH}.git"
       git config credential.helper ''
       git config --add credential.helper '!f() { echo "username=oauth2"; echo "password=${SIS_PUSH_TOKEN}"; }; f'
-    - bun add --global @r5n/sisyphus
+    - bun add --global @r5n/sisyphus@__SISYPHUS_VERSION__
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_TITLE =~ /^Merge branch/ && $CI_COMMIT_TITLE !~ /sisyphus\/release/
   script:
@@ -35,14 +35,12 @@ handle-merge:
     - git config user.email "r5n-bot[bot]@users.noreply.gitlab.com"
     - bun install
     - |
-      OUTPUT=$(sis pr --url "$CI_PROJECT_URL/-/merge_requests/$MR_IID" --yes 2>&1) && EXIT_CODE=0 || EXIT_CODE=$?
-      echo "$OUTPUT"
-      if echo "$OUTPUT" | grep -q "Skipping:"; then
+      RESULT=$(sis pr --url "$CI_PROJECT_URL/-/merge_requests/$MR_IID" --yes --json) || exit $?
+      STATUS=$(printf '%s' "$RESULT" | bun -e 'console.log(JSON.parse(await Bun.stdin.text()).status)')
+      echo "Stone status: $STATUS"
+      if [ "$STATUS" != "created" ]; then
         echo "Stone creation skipped"
         exit 0
-      fi
-      if [ $EXIT_CODE -ne 0 ]; then
-        exit $EXIT_CODE
       fi
       git add .sisyphus/
       git diff --cached --quiet || git commit -m 'chore: add stone from MR !'"$MR_IID"

@@ -13,6 +13,8 @@ const LEDGER_DIRECTORY = ".git/sisyphus/release";
 const RELEASE_DIR_EXPRESSION = "$" + "{{ env.SIS_RELEASE_DIR }}";
 const RUN_ID_EXPRESSION = "$" + "{{ github.run_id }}";
 const RUN_ATTEMPT_EXPRESSION = "$" + "{{ github.run_attempt }}";
+const REF_EXPRESSION = "$" + "{{ github.ref }}";
+const REF_NAME_EXPRESSION = "$" + "{{ github.ref_name }}";
 
 type WorkflowStep = { id?: string; if?: string; run?: string; uses?: string; with?: Record<string, string> };
 type GitLabReleaseJob = {
@@ -37,9 +39,23 @@ const githubLedgerCases = githubWorkflows.flatMap(({ name, path }) =>
   ledgerStates.map((state) => ({ ...state, path, workflow: name })),
 );
 
+type ReleaseWorkflow = {
+  concurrency: { group: string; "cancel-in-progress": boolean };
+  jobs: { release: { steps: WorkflowStep[] } };
+};
+
+async function readReleaseWorkflow(path: string): Promise<ReleaseWorkflow> {
+  return Bun.YAML.parse(await Bun.file(path).text()) as ReleaseWorkflow;
+}
+
 async function readReleaseSteps(path: string): Promise<WorkflowStep[]> {
-  const workflow = Bun.YAML.parse(await Bun.file(path).text()) as { jobs: { release: { steps: WorkflowStep[] } } };
-  return workflow.jobs.release.steps;
+  return (await readReleaseWorkflow(path)).jobs.release.steps;
+}
+
+async function readLedgerCacheKeys(path: string): Promise<{ key: string; restorePrefix: string }> {
+  const steps = await readReleaseSteps(path);
+  const restoreStep = findStep(steps, usesAction("actions/cache/restore@"));
+  return { key: restoreStep.with?.key ?? "", restorePrefix: restoreStep.with?.["restore-keys"] ?? "" };
 }
 
 function findStepIndex(steps: WorkflowStep[], predicate: (step: WorkflowStep) => boolean): number {
@@ -101,7 +117,7 @@ describe("release workflow templates", () => {
   test("GitHub provisions npm 11 and npm authentication", async () => {
     const template = await readFile(GITHUB_RELEASE_TEMPLATE, "utf-8");
 
-    expect(template).toContain("npm@11.5.1");
+    expect(template).toContain("npm@11.21.3");
     expect(template).toContain("NODE_AUTH_TOKEN: $" + "{{ secrets.NPM_TOKEN }}");
     expect(template).toContain("id-token: write");
     expect(template).toContain("sis roll --resume");
@@ -110,7 +126,7 @@ describe("release workflow templates", () => {
   });
 
   test.each(githubWorkflows)(
-    "$name keeps the release ledger for re-runs of the same workflow run",
+    "$name restores the release ledger before resuming and saves it under a per-attempt key",
     async ({ path }) => {
       const steps = await readReleaseSteps(path);
       const checkout = findStepIndex(steps, usesAction("actions/checkout@"));
@@ -135,7 +151,6 @@ describe("release workflow templates", () => {
       expect(key).toContain(RUN_ID_EXPRESSION);
       expect(key).toContain(RUN_ATTEMPT_EXPRESSION);
       expect(key.startsWith(restorePrefix)).toBe(true);
-      expect(restorePrefix).toContain(RUN_ID_EXPRESSION);
       expect(restorePrefix).not.toContain(RUN_ATTEMPT_EXPRESSION);
       expect(await readFile(path, "utf-8")).not.toContain(LEDGER_DIRECTORY);
 
@@ -144,6 +159,25 @@ describe("release workflow templates", () => {
       expect(findStep(steps, (step) => step.id === inspectId).if).toBe("always()");
     },
   );
+
+  test("repository workflow resumes an unfinished release on a later run of the same branch", async () => {
+    const workflow = await readReleaseWorkflow(REPOSITORY_RELEASE_WORKFLOW);
+    const { key, restorePrefix } = await readLedgerCacheKeys(REPOSITORY_RELEASE_WORKFLOW);
+
+    expect(restorePrefix).toBe(`sisyphus-release-${REF_NAME_EXPRESSION}-`);
+    expect(key).toBe(`${restorePrefix}${RUN_ID_EXPRESSION}-${RUN_ATTEMPT_EXPRESSION}`);
+    expect(workflow.concurrency.group).toContain(REF_EXPRESSION);
+    expect(workflow.concurrency["cancel-in-progress"]).toBe(false);
+  });
+
+  test("GitHub template keeps the release ledger for re-runs of the same workflow run", async () => {
+    const workflow = await readReleaseWorkflow(GITHUB_RELEASE_TEMPLATE);
+    const { key, restorePrefix } = await readLedgerCacheKeys(GITHUB_RELEASE_TEMPLATE);
+
+    expect(restorePrefix).toBe(`sisyphus-release-${RUN_ID_EXPRESSION}-`);
+    expect(key).toBe(`${restorePrefix}${RUN_ATTEMPT_EXPRESSION}`);
+    expect(workflow.concurrency["cancel-in-progress"]).toBe(false);
+  });
 
   test.each(githubWorkflows)(
     "$name resets the ledger directory that Sisyphus resolves in a linked worktree",
@@ -193,7 +227,7 @@ describe("release workflow templates", () => {
     const template = await readFile(GITLAB_RELEASE_TEMPLATE, "utf-8");
 
     expect(template).toContain("apk add --no-cache git nodejs npm");
-    expect(template).toContain("npm@11.5.1");
+    expect(template).toContain("npm@11.21.3");
     expect(template).toContain('if [ -n "$NPM_TOKEN" ]; then');
     expect(template).toContain("npm config set //registry.npmjs.org/:_authToken");
     expect(template).toContain("NPM_TOKEN is not set");

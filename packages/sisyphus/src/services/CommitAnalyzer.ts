@@ -1,4 +1,4 @@
-import { type ConfigManager, color, log } from "@r5n/cli-core";
+import { type ConfigManager, Exit } from "@r5n/cli-core";
 import { COMMIT_TYPE_ORDER, COMMIT_TYPE_ORDER_FALLBACK, SISYPHUS_DEFAULT_CONFIG } from "../constants";
 import {
   BumpType,
@@ -9,7 +9,7 @@ import {
   type Package,
   type StoneData,
 } from "../domain";
-import type { CommitsSkipConfig, SisyphusConfig } from "../types";
+import type { SisyphusConfig } from "../types";
 import { buildPackagePathMap, findAffectedPackages } from "../utils";
 import { collectDependents, type DependentsOptions, isIgnoredPackage } from "./dependency-graph";
 import { StoneManager } from "./StoneManager";
@@ -29,6 +29,32 @@ const COMMIT_TYPE_TO_BUMP: Record<string, BumpType> = {
   [OTHER_COMMIT_TYPE]: BumpType.Patch,
 };
 
+const TEMPLATE_PLACEHOLDER = /\{message\}|\{packages\}/;
+const REGEXP_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/g;
+const RELEASE_COMMIT_BODY = /^- \S+@\S+(?:\n- \S+@\S+)*$/;
+
+type SkipRules = { authors: readonly string[]; patterns: readonly RegExp[]; releaseSubject: RegExp };
+
+function escapeRegExp(text: string): string {
+  return text.replace(REGEXP_SPECIAL_CHARACTERS, "\\$&");
+}
+
+function releaseSubjectPattern(template: string): RegExp {
+  return new RegExp(`^${template.split(TEMPLATE_PLACEHOLDER).map(escapeRegExp).join(".+")}$`);
+}
+
+function compileSkipPatterns(patterns: readonly string[]): RegExp[] {
+  return patterns.map((pattern) => {
+    try {
+      return new RegExp(pattern, "i");
+    } catch (error) {
+      throw new Exit(`Invalid regex pattern in commits.skip.messagePatterns: "${pattern}"`, undefined, 1, {
+        cause: error,
+      });
+    }
+  });
+}
+
 export type CommitGroup = { message: string; bump: BumpType; packages: Set<string>; commits: CommitInfo[] };
 
 export type AnalyzeOptions = { filter?: string; single?: boolean };
@@ -41,29 +67,27 @@ export class CommitAnalyzer {
   }
 
   async analyze(options: AnalyzeOptions = {}): Promise<CommitGroup[]> {
+    const skipConfig = this.config.get("commits")?.skip ?? SISYPHUS_DEFAULT_CONFIG.commits.skip;
+    const rules: SkipRules = {
+      authors: skipConfig.authors,
+      patterns: compileSkipPatterns(skipConfig.messagePatterns),
+      releaseSubject: releaseSubjectPattern(this.config.get("commit").message),
+    };
+
     let commits = await this.getCommitsSinceLastRelease();
     if (commits.length === 0) return [];
 
-    const skipConfig = this.config.get("commits")?.skip ?? SISYPHUS_DEFAULT_CONFIG.commits.skip;
-    commits = commits.filter((c) => !this.shouldSkipCommit(c, skipConfig));
+    commits = commits.filter((c) => !this.shouldSkipCommit(c, rules));
     if (commits.length === 0) return [];
 
     const trackedPackages = await this.stoneManager.getTrackedCommitPackages();
     return this.groupByPackage(commits, options, trackedPackages);
   }
 
-  private shouldSkipCommit(commit: Commit, skip: CommitsSkipConfig): boolean {
-    if (skip.authors.includes(commit.author)) return true;
-
-    for (const pattern of skip.messagePatterns) {
-      try {
-        if (new RegExp(pattern, "i").test(commit.subject)) return true;
-      } catch {
-        log.warn(color.yellow(`Invalid regex pattern in commits.skip.messagePatterns: "${pattern}"`));
-      }
-    }
-
-    return false;
+  private shouldSkipCommit(commit: Commit, rules: SkipRules): boolean {
+    if (rules.authors.includes(commit.author)) return true;
+    if (rules.patterns.some((pattern) => pattern.test(commit.subject))) return true;
+    return rules.releaseSubject.test(commit.subject) && RELEASE_COMMIT_BODY.test(commit.body ?? "");
   }
 
   private async getCommitsSinceLastRelease(): Promise<Commit[]> {

@@ -1,8 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { record, string } from "banditypes";
-import { nonEmpty, type StoneData } from "../domain";
+import { array, boolean, type Cast, enums, objectLoose, record, string, unknown } from "banditypes";
+import { BumpType, nonEmpty, type Package, type StoneData } from "../domain";
+import { collectDependents, type DependentsOptions } from "./dependency-graph";
 
 const CHANGESET_DIR = ".changeset";
 const CONFIG_FILE = "config.json";
@@ -10,22 +11,49 @@ const changesetPackagesSchema = record(string());
 const FRONTMATTER_START = 0;
 const FRONTMATTER_CONTENT = 1;
 
+function field<T>(name: string, cast: Cast<T>): Cast<T | undefined> {
+  return (value) => {
+    if (value === undefined) return undefined;
+    try {
+      return cast(value);
+    } catch {
+      throw new ChangesetConfigError(`${name} has an unsupported value`);
+    }
+  };
+}
+
+class ChangesetConfigError extends Error {}
+
+const packageGroups = array(array(string()));
+const changesetConfigSchema = objectLoose<ChangesetConfig>({
+  access: field("access", enums(["restricted", "public"] as const)),
+  baseBranch: field("baseBranch", string()),
+  changelog: field(
+    "changelog",
+    string()
+      .or(array(unknown()))
+      .or(enums([false] as const)),
+  ),
+  commit: field("commit", boolean().or(string()).or(array(unknown()))),
+  fixed: field("fixed", packageGroups),
+  ignore: field("ignore", array(string())),
+  linked: field("linked", packageGroups),
+  updateInternalDependencies: field("updateInternalDependencies", enums(["patch", "minor"] as const)),
+});
+
+export type StoneDataContext = { packages: ReadonlyMap<string, Package>; dependents: DependentsOptions };
+
 export type ChangesetContent = { packages: Record<string, string>; summary: string; filename: string };
 
 export type ChangesetConfig = {
-  changelog?: string | [string, unknown] | false;
-  commit?: boolean | string | [string, unknown];
+  changelog?: string | unknown[] | false;
+  commit?: boolean | string | unknown[];
   fixed?: string[][];
   linked?: string[][];
   access?: "restricted" | "public";
   baseBranch?: string;
   ignore?: string[];
   updateInternalDependencies?: "patch" | "minor";
-  bumpVersionsWithWorkspaceProtocolOnly?: boolean;
-  privatePackages?: { tag?: boolean; version?: boolean } | false;
-  snapshot?: { useCalculatedVersion?: boolean; prereleaseTemplate?: string };
-  prettier?: boolean;
-  changedFilePatterns?: string[];
 };
 
 export type ParseResult = { changesets: ChangesetContent[]; config: ChangesetConfig | null; errors: string[] };
@@ -61,7 +89,7 @@ export class ChangesetParser {
       }
     }
 
-    const config = await this.parseConfig();
+    const config = await this.parseConfig(errors);
 
     return { changesets, config, errors };
   }
@@ -106,17 +134,27 @@ export class ChangesetParser {
     }
   }
 
-  private async parseConfig(): Promise<ChangesetConfig | null> {
+  private async parseConfig(errors: string[]): Promise<ChangesetConfig | null> {
+    const configPath = join(this.changesetDir, CONFIG_FILE);
+    let content: string;
     try {
-      const configPath = join(this.changesetDir, CONFIG_FILE);
-      const content = await readFile(configPath, "utf-8");
-      return JSON.parse(content) as ChangesetConfig;
-    } catch {
+      content = await readFile(configPath, "utf-8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      errors.push(`Failed to read ${configPath}: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
+
+    try {
+      return changesetConfigSchema(JSON.parse(content));
+    } catch (error) {
+      const reason = error instanceof ChangesetConfigError ? error.message : "it must be a JSON object";
+      errors.push(`Invalid ${configPath}: ${reason}`);
       return null;
     }
   }
 
-  toStoneData(changeset: ChangesetContent): StoneData {
+  toStoneData(changeset: ChangesetContent, context?: StoneDataContext): StoneData {
     const major: string[] = [];
     const minor: string[] = [];
     const patch: string[] = [];
@@ -145,11 +183,28 @@ export class ChangesetParser {
       );
     }
 
+    const unknownPackages = context
+      ? Object.keys(changeset.packages).filter((name) => !context.packages.has(name))
+      : [];
+    if (unknownPackages.length > 0) {
+      throw new Exit(
+        `Changeset ${changeset.filename}: ${unknownPackages.join(", ")} ${unknownPackages.length === 1 ? "is" : "are"} not a workspace package`,
+        "Fix the package names in the changeset before migrating",
+      );
+    }
+    const seeds = [
+      ...major.map((name) => ({ bump: BumpType.Major, name })),
+      ...minor.map((name) => ({ bump: BumpType.Minor, name })),
+      ...patch.map((name) => ({ bump: BumpType.Patch, name })),
+    ];
+    const dependency = context ? nonEmpty(collectDependents(seeds, context.packages, context.dependents)) : undefined;
+
     const lines = changeset.summary.split("\n");
     const firstLine = lines[0]?.trim() || "Migrated from changeset";
     const restOfSummary = lines.slice(1).join("\n").trim();
 
     return {
+      dependency,
       description: restOfSummary || undefined,
       major: nonEmpty(major),
       message: firstLine,

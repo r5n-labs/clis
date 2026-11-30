@@ -1,168 +1,142 @@
-import { args, color, log, note } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
+import { args, color } from "@r5n/cli-core";
+import { defineCommand } from "../define-command";
 import type { Package, Stone } from "../domain";
-import { BUMP_COLORS, BUMP_EMOJI } from "../domain";
-import { dependentsOptions, isIgnoredPackage, predictStoneVersions, StoneManager, WorkspaceScanner } from "../services";
+import { BUMP_COLORS, BUMP_EMOJI, Stone as StoneModel } from "../domain";
+import {
+  dependentsOptions,
+  isIgnoredPackage,
+  predictStoneVersions,
+  StoneManager,
+  type StoneVersionPrediction,
+  stripIgnoredFromStones,
+  WorkspaceScanner,
+} from "../services";
 import type { DependencyKind } from "../types";
 
-const checkArgs = args({
-  config: { alias: "c", default: false, description: "Include config in output", type: "boolean" },
-  json: { alias: "j", default: false, description: "Output as JSON", type: "boolean" },
-});
+type CheckStone = { id: string; message: string; tag?: string; invalid?: string; packages: StoneVersionPrediction[] };
 
-type CheckCtx = Ctx<typeof checkArgs>;
+type CheckRelease = { releasable: boolean; errors: string[]; packages: StoneVersionPrediction[] };
 
-type JsonOutput = {
+type CheckReport = {
   config?: object;
   root: { name: string; version: string };
   packages: { name: string; version: string }[];
-  stones: JsonStone[];
+  stones: CheckStone[];
+  release: CheckRelease;
 };
 
-type JsonStone = {
-  id: string;
-  message: string;
-  tag?: string;
-  invalid?: string;
-  packages: { name: string; version: string; bump: string; newVersion: string }[];
-};
+type PlanInput = { packages: Map<string, Package>; ignore: readonly string[]; kinds: readonly DependencyKind[] };
 
-type CheckData = {
-  root: Package | undefined;
-  packages: Map<string, Package>;
-  packageNames: readonly string[];
-  stones: Stone[];
-  ignore: readonly string[];
-  kinds: readonly DependencyKind[];
-  config?: object;
-};
+const DEFAULT_VERSION = "0.0.0";
 
-export class CheckCommand extends BaseCommand {
-  name = "check";
-  description = "Show workspace packages and pending stones";
-  args = checkArgs;
-
-  async execute(ctx: CheckCtx) {
-    const data = await this.gatherData(ctx);
-
-    if (ctx.args.json) {
-      this.printJson(data);
-    } else {
-      this.printFormatted(data);
-    }
-  }
-
-  private async gatherData(ctx: CheckCtx): Promise<CheckData> {
-    const isSingle = ctx.config.get("single");
+export const check = defineCommand({
+  name: "check",
+  description: "Show workspace packages, pending stones and the combined release",
+  args: args({ config: { alias: "c", default: false, description: "Include config in output", type: "boolean" } }),
+  json: true,
+  examples: ["sis check", "sis check --json"],
+  run: async (ctx) => {
+    const single = ctx.config.get("single");
     const ignore = ctx.config.get("ignore") ?? [];
-    const scan = await WorkspaceScanner.scan({ single: isSingle });
-    const packages = scan.packages;
-    const packageNames = scan.packageNames.filter((name) => !isIgnoredPackage(name, ignore));
+    const scan = await WorkspaceScanner.scan({ single });
+    const rootScan = single ? null : await WorkspaceScanner.scan({ single: true });
+    const root = rootScan?.packages.values().next().value ?? scan.packages.values().next().value;
+    const stones = await new StoneManager(ctx.config).list();
+    const plan: PlanInput = { ignore, kinds: dependentsOptions(ctx.config).kinds, packages: scan.packages };
 
-    const rootResult = isSingle ? null : await WorkspaceScanner.scan({ single: true });
-    const root = rootResult?.packages.values().next().value ?? packages.values().next().value;
-
-    const manager = new StoneManager(ctx.config);
-    const stones = await manager.list();
-
-    return {
+    const report: CheckReport = {
       config: ctx.args.config ? ctx.config.getAll() : undefined,
-      ignore,
-      kinds: dependentsOptions(ctx.config).kinds,
-      packageNames,
-      packages,
-      root,
-      stones,
+      packages: scan.packageNames
+        .filter((name) => !isIgnoredPackage(name, ignore))
+        .map((name) => ({ name, version: scan.packages.get(name)?.version ?? DEFAULT_VERSION })),
+      release: planCombinedRelease(stones, plan),
+      root: { name: root?.name ?? "", version: root?.version ?? DEFAULT_VERSION },
+      stones: stones.map((stone) => predictStone(stone, plan)),
+    };
+
+    ctx.output.result(report, renderReport);
+  },
+});
+
+function predictStone(stone: Stone, plan: PlanInput): CheckStone {
+  const prediction = predictStoneVersions(stone, plan.packages, plan.ignore, plan.kinds);
+
+  if (prediction.kind === "invalid") {
+    return { id: stone.id, invalid: prediction.message, message: stone.message, packages: [], tag: stone.tag };
+  }
+
+  return { id: stone.id, message: stone.message, packages: prediction.packages, tag: stone.tag };
+}
+
+function planCombinedRelease(stones: Stone[], plan: PlanInput): CheckRelease {
+  if (stones.length === 0) return { errors: [], packages: [], releasable: false };
+
+  const { stones: planned } = stripIgnoredFromStones(stones, plan.ignore);
+  const merged = StoneModel.merge(planned, planned.map((stone) => stone.message).join("; "));
+  if (merged.errors.length > 0) {
+    return {
+      errors: ["Pending stones conflict and cannot be released together", ...merged.errors],
+      packages: [],
+      releasable: false,
     };
   }
 
-  private printJson(data: CheckData) {
-    const output: JsonOutput = {
-      config: data.config,
-      packages: data.packageNames.map((name) => ({ name, version: data.packages.get(name)?.version ?? "0.0.0" })),
-      root: { name: data.root?.name ?? "", version: data.root?.version ?? "0.0.0" },
-      stones: data.stones.map((stone) => this.stoneToJson(stone, data)),
-    };
+  const prediction = predictStoneVersions(merged.stone, plan.packages, plan.ignore, plan.kinds);
+  if (prediction.kind === "invalid") return { errors: [prediction.message], packages: [], releasable: false };
 
-    console.log(JSON.stringify(output, null, 2));
+  const packages = prediction.packages.filter((pkg) => !isIgnoredPackage(pkg.name, plan.ignore));
+  return { errors: [], packages, releasable: packages.length > 0 };
+}
+
+function renderReport(report: CheckReport): string {
+  const sections = [
+    `${color.bold(color.green("Root package:"))} ${color.cyan(report.root.name)}${color.dim(`@${report.root.version}`)}`,
+    [
+      color.bold(color.green("Packages:")),
+      ...report.packages.map((pkg) => ` ${color.dim("•")} ${color.cyan(pkg.name)}${color.dim(`@${pkg.version}`)}`),
+    ].join("\n"),
+  ];
+
+  if (report.stones.length > 0) {
+    sections.push(`${color.bold(color.green("Stones:"))}\n\n${report.stones.map(renderStone).join("\n\n")}`);
+    sections.push(renderRelease(report.release));
   }
 
-  private stoneToJson(stone: Stone, data: CheckData): JsonStone {
-    const prediction = predictStoneVersions(stone, data.packages, data.ignore, data.kinds);
-
-    if (prediction.kind === "invalid") {
-      return { id: stone.id, invalid: prediction.message, message: stone.message, packages: [], tag: stone.tag };
-    }
-
-    return { id: stone.id, message: stone.message, packages: prediction.packages, tag: stone.tag };
+  if (report.config) {
+    sections.push(`${color.bold(color.green("Config:"))}\n${color.dim(JSON.stringify(report.config, null, 2))}`);
   }
 
-  private printFormatted(data: CheckData) {
-    this.printRootInfo(data.root);
-    this.printPackages(data);
+  sections.push(color.green("Sisyphus check complete."));
+  return sections.join("\n\n");
+}
 
-    if (data.stones.length > 0) {
-      this.printStones(data);
-    }
+function renderStone(stone: CheckStone): string {
+  const lines = [`${color.bold("Stone:")} ${color.cyan(stone.id)}`];
+  if (stone.tag) lines.push(`${color.dim("Tag:")} ${stone.tag}`);
+  lines.push(`${color.dim("Message:")} ${stone.message}`, color.bold("Packages:"));
 
-    if (data.config) {
-      this.printConfig(data.config);
-    }
-
-    note(color.green("Sisyphus check complete."));
-  }
-
-  private printConfig(config: object) {
-    const configJson = color.dim(JSON.stringify(config, null, 2));
-    log.step(`${color.bold(color.green("Config:"))}\n${configJson}`);
-  }
-
-  private printRootInfo(root: Package | undefined) {
-    if (!root) return;
-
-    const version = root.version ? color.dim(`@${root.version}`) : "";
-    log.step(`${color.bold(color.green("Root package:"))} ${color.cyan(root.name)}${version}`);
-  }
-
-  private printPackages(data: CheckData) {
-    const lines = [`${color.bold(color.green("Packages:"))}`];
-
-    for (const name of data.packageNames) {
-      const pkg = data.packages.get(name);
-      const version = pkg?.version ? color.dim(`@${pkg.version}`) : "";
-      lines.push(` ${color.dim("•")} ${color.cyan(name)}${version}`);
-    }
-
-    log.step(lines.join("\n"));
-  }
-
-  private printStones(data: CheckData) {
-    const allStones = data.stones.map((stone) => this.formatStone(stone, data)).join("\n\n");
-    log.step(`${color.bold(color.green("Stones:"))}\n\n${allStones}`);
-  }
-
-  private formatStone(stone: Stone, data: CheckData): string {
-    const lines: string[] = [];
-
-    lines.push(`${color.bold("Stone:")} ${color.cyan(stone.id)}`);
-    if (stone.tag) lines.push(`${color.dim("Tag:")} ${stone.tag}`);
-    lines.push(`${color.dim("Message:")} ${stone.message}`);
-    lines.push(`${color.bold("Packages:")}`);
-
-    const prediction = predictStoneVersions(stone, data.packages, data.ignore, data.kinds);
-
-    if (prediction.kind === "invalid") {
-      lines.push(`  ${color.yellow(`invalid: ${prediction.message}`)}`);
-      return lines.join("\n");
-    }
-
-    for (const pkg of prediction.packages) {
-      const colorFn = BUMP_COLORS[pkg.bump];
-      const emoji = BUMP_EMOJI[pkg.bump];
-
-      lines.push(`  ${emoji} ${color.cyan(pkg.name)}@${colorFn(pkg.newVersion)} ${color.dim(`(${pkg.bump})`)}`);
-    }
-
+  if (stone.invalid) {
+    lines.push(`  ${color.yellow(`invalid: ${stone.invalid}`)}`);
     return lines.join("\n");
   }
+
+  lines.push(...stone.packages.map(renderPrediction));
+  return lines.join("\n");
+}
+
+function renderRelease(release: CheckRelease): string {
+  const title = color.bold(color.green("Combined release:"));
+
+  if (release.errors.length > 0) {
+    return [title, ...release.errors.map((error) => `  ${color.yellow(error)}`)].join("\n");
+  }
+
+  if (!release.releasable) return `${title}\n  ${color.dim("No releasable packages")}`;
+
+  return [title, ...release.packages.map(renderPrediction)].join("\n");
+}
+
+function renderPrediction(pkg: StoneVersionPrediction): string {
+  const colorFn = BUMP_COLORS[pkg.bump];
+  return `  ${BUMP_EMOJI[pkg.bump]} ${color.cyan(pkg.name)}@${colorFn(pkg.newVersion)} ${color.dim(`(${pkg.bump})`)}`;
 }

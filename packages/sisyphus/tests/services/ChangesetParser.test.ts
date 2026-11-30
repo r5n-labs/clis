@@ -2,7 +2,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type ChangesetContent, ChangesetParser } from "../../src/services/ChangesetParser";
+import { Package } from "../../src/domain/Package";
+import { type ChangesetConfig, type ChangesetContent, ChangesetParser } from "../../src/services/ChangesetParser";
 
 const roots: string[] = [];
 
@@ -81,5 +82,64 @@ More details after the rule.
     },
   ])("rejects every unsupported bump in one error instead of dropping packages: $error", ({ error, packages }) => {
     expect(() => new ChangesetParser().toStoneData(changeset(packages, "Summary"))).toThrow(error);
+  });
+
+  describe("config.json", () => {
+    function withConfig(config: unknown) {
+      const parser = fixture('---\n"@fixture/core": patch\n---\nSummary\n');
+      writeFileSync(join(roots.at(-1) ?? "", ".changeset/config.json"), JSON.stringify(config));
+      return parser;
+    }
+
+    test("reports a wrongly typed field with the file instead of migrating it character by character", async () => {
+      const result = await withConfig({ ignore: "@acme/docs" }).parse();
+
+      expect(result.config).toBeNull();
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors[0]).toContain(".changeset/config.json: ignore has an unsupported value");
+    });
+
+    test("accepts a valid changesets config", async () => {
+      const config: ChangesetConfig = {
+        access: "public",
+        changelog: ["@changesets/cli/changelog", {}],
+        commit: false,
+        ignore: ["@acme/docs"],
+      };
+
+      const result = await withConfig(config).parse();
+
+      expect(result.errors).toEqual([]);
+      expect(result.config).toEqual(config);
+    });
+  });
+
+  describe("workspace context", () => {
+    const packages = new Map([
+      ["lib", new Package({ file: "packages/lib/package.json", name: "lib", version: "1.0.0" })],
+      [
+        "app",
+        new Package({
+          file: "packages/app/package.json",
+          name: "app",
+          version: "1.0.0",
+          workspaceDependencies: [{ kind: "dependencies", name: "lib", specifier: "workspace:*" }],
+        }),
+      ],
+    ]);
+    const dependents = { kinds: ["dependencies" as const], updateInternal: "always" as const };
+
+    test("adds the workspace dependents a migrated bump requires", () => {
+      const data = new ChangesetParser().toStoneData(changeset({ lib: "patch" }, "Fix lib"), { dependents, packages });
+
+      expect(data.patch).toEqual(["lib"]);
+      expect(data.dependency).toEqual(["app"]);
+    });
+
+    test("rejects a package that is not in the workspace", () => {
+      expect(() =>
+        new ChangesetParser().toStoneData(changeset({ missing: "patch" }, "Fix"), { dependents, packages }),
+      ).toThrow("Changeset change.md: missing is not a workspace package");
+    });
   });
 });

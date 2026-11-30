@@ -22,6 +22,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.base.ref }}
 
       - uses: oven-sh/setup-bun@v2
 
@@ -29,7 +30,7 @@ jobs:
         run: bun install
 
       - name: Install Sisyphus
-        run: bun add --global @r5n/sisyphus
+        run: bun add --global @r5n/sisyphus@__SISYPHUS_VERSION__
 
       - name: Configure git
         run: |
@@ -39,27 +40,26 @@ jobs:
       - name: Create stone from PR
         id: stone
         run: |
-          OUTPUT=$(sis pr --url "${{ github.event.pull_request.html_url }}" --yes 2>&1) && EXIT_CODE=0 || EXIT_CODE=$?
-          echo "$OUTPUT"
-          if echo "$OUTPUT" | grep -q "Skipping:"; then
-            echo "skipped=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skipped=false" >> "$GITHUB_OUTPUT"
-            if [ "$EXIT_CODE" -ne 0 ]; then
-              exit "$EXIT_CODE"
-            fi
-          fi
+          RESULT=$(sis pr --url "$PR_URL" --yes --json) || exit $?
+          STATUS=$(printf '%s' "$RESULT" | bun -e 'console.log(JSON.parse(await Bun.stdin.text()).status)')
+          echo "Stone status: $STATUS"
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
 
       - name: Commit and push stone
-        if: steps.stone.outputs.skipped == 'false'
+        if: steps.stone.outputs.status == 'created'
         run: |
           git add .sisyphus/
-          git diff --cached --quiet || (git commit -m "chore: add stone from PR #${{ github.event.pull_request.number }}" && git push)
+          git diff --cached --quiet || git commit -m "chore: add stone from PR #$PR_NUMBER"
+          git push origin "HEAD:$BASE_REF"
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
 
       - name: Create or update release PR
-        if: steps.stone.outputs.skipped == 'false'
+        if: steps.stone.outputs.status == 'created'
         run: sis actions release-pr
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -81,7 +81,7 @@ jobs:
         run: bun install
 
       - name: Install Sisyphus
-        run: bun add --global @r5n/sisyphus
+        run: bun add --global @r5n/sisyphus@__SISYPHUS_VERSION__
 
       - name: Configure git
         run: |

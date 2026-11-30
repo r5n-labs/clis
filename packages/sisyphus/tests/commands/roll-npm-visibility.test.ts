@@ -1,9 +1,8 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ConfigManager } from "@r5n/cli-core";
-import { RollCommand } from "../../src/commands/roll";
-import { hashReleasePlan, hashReleaseSource, StoneManager } from "../../src/services";
+import { hashReleasePlan, hashReleaseSource, type ReleaseReport, StoneManager } from "../../src/services";
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import type { SisyphusConfig } from "../../src/types";
 import { type FakeNpmRegistry, type PackumentView, startFakeNpmRegistry } from "../helpers/npm-registry";
@@ -16,7 +15,7 @@ import {
   PACKAGE_NAME,
   setupReleaseFixture,
 } from "../helpers/release-orchestrator";
-import { makeCtx, type RollCtx } from "../helpers/roll";
+import { type RollArgs, runRoll, runRollJson } from "../helpers/roll";
 
 const RELEASED_VERSION = "1.0.1";
 const RELEASED_SPEC = `${PACKAGE_NAME}@${RELEASED_VERSION}`;
@@ -79,17 +78,13 @@ const cases: VisibilityCase[] = [
 
 const invalidTimeouts: unknown[] = [-1, "300"];
 
-async function rollJson(config: ConfigManager<SisyphusConfig>, args: Partial<RollCtx["args"]>) {
-  const logged: string[] = [];
-  const consoleLog = spyOn(console, "log").mockImplementation((value) => {
-    logged.push(String(value));
-  });
-  try {
-    await new RollCommand().execute(makeCtx(config, { ...args, json: true }));
-  } finally {
-    consoleLog.mockRestore();
-  }
-  return JSON.parse(logged.at(-1) as string);
+async function rollJson(config: ConfigManager<SisyphusConfig>, args: Partial<RollArgs>) {
+  const { error, reports } = await runRollJson(config, args);
+  if (error) throw error;
+  expect(reports).toHaveLength(1);
+  const [report] = reports as ReleaseReport[];
+  if (!report) throw new Error("Expected a release report");
+  return report;
 }
 
 describe("RollCommand npm visibility", () => {
@@ -148,7 +143,7 @@ describe("RollCommand npm visibility", () => {
 
     expect(report.status).toBe("completed");
     expect(report.publishedPackages).toEqual([{ name: PACKAGE_NAME, version: RELEASED_VERSION }]);
-    expect(report.packages[0].visible).toBe(visible);
+    expect(report.packages[0]?.visible).toBe(visible);
     expect(report.warnings).toHaveLength(warnings.length > 0 ? 1 : 0);
     for (const fragment of warnings) expect(report.warnings[0]).toContain(fragment);
     expect(registry.published).toEqual([PACKAGE_NAME]);
@@ -164,7 +159,7 @@ describe("RollCommand npm visibility", () => {
     expect(report.mode).toBe("publish-only");
     expect(report.status).toBe("completed");
     expect(report.publishedPackages).toEqual([{ name: PACKAGE_NAME, version: RELEASED_VERSION }]);
-    expect(report.packages[0].visible).toBe(true);
+    expect(report.packages[0]?.visible).toBe(true);
     expect(registry.readsAfterPublish.length > 0).toBe(true);
   });
 
@@ -172,9 +167,7 @@ describe("RollCommand npm visibility", () => {
     const { config, registry, root } = await prepareRelease(serveAsPublished, timeout);
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
 
-    await expect(new RollCommand().execute(makeCtx(config, NPM_RELEASE))).rejects.toThrow(
-      "Invalid release.npmVisibilityTimeout",
-    );
+    await expect(runRoll(config, NPM_RELEASE)).rejects.toThrow("Invalid release.npmVisibilityTimeout");
 
     expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
     expect(await ReleaseLedger.loadActive(root)).toBeNull();
@@ -188,9 +181,7 @@ describe("RollCommand npm visibility", () => {
       HTTP_SERVER_ERROR,
     );
 
-    await expect(new RollCommand().execute(makeCtx(config, NPM_RELEASE))).rejects.toThrow(
-      "Release incomplete after npm publication began",
-    );
+    await expect(runRoll(config, NPM_RELEASE)).rejects.toThrow("Release incomplete after npm publication began");
     expect((await ReleaseLedger.loadActive(root))?.data.operations.npm[PACKAGE_NAME]?.state).toBe("started");
 
     const report = await rollJson(config, { resume: true });
@@ -198,7 +189,7 @@ describe("RollCommand npm visibility", () => {
     expect(report.mode).toBe("resume");
     expect(report.status).toBe("completed");
     expect(report.publishedPackages).toEqual([{ name: PACKAGE_NAME, version: RELEASED_VERSION }]);
-    expect(report.packages[0].visible).toBe(true);
+    expect(report.packages[0]?.visible).toBe(true);
     expect(report.warnings).toEqual([]);
     expect(registry.published).toEqual([PACKAGE_NAME]);
     expect(await ReleaseLedger.loadActive(root)).toBeNull();

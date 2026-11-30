@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { Package } from "../../src/domain/Package";
+import { readPackedManifest } from "../../src/services/release/npm-pack";
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import { type NpmRegistryServer, serveNpmRegistry } from "../helpers/npm-registry";
 import {
@@ -114,6 +115,52 @@ describe("ReleaseOrchestrator npm publication", () => {
 
     expect(published).toEqual(["@fixture/restricted"]);
     expect(accessLevels).toEqual(["restricted"]);
+  });
+
+  test("packs catalogue dependencies at their exact root catalogue versions", async () => {
+    fixture = await setupReleaseFixture(false);
+    const { root } = fixture;
+    process.chdir(root);
+    const published = startRegistry();
+    const rootManifestPath = join(root, "package.json");
+    const rootManifest = JSON.parse(readFileSync(rootManifestPath, "utf8"));
+    writeFileSync(
+      rootManifestPath,
+      `${JSON.stringify({
+        ...rootManifest,
+        workspaces: {
+          catalog: { "left-pad": "1.3.0", typescript: "7.0.2" },
+          catalogs: { react19: { react: "19.3.1" } },
+          packages: ["packages/*"],
+        },
+      })}\n`,
+    );
+    const pkg = makePublishPackage(root, "packages/public", "@fixture/public");
+    const manifestPath = join(root, pkg.file);
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    writeFileSync(
+      manifestPath,
+      `${JSON.stringify({
+        ...manifest,
+        dependencies: { "left-pad": "catalog:", react: "catalog:react19" },
+        devDependencies: { typescript: "catalog:" },
+      })}\n`,
+    );
+    await Bun.$`git add package.json packages/public`.quiet();
+    await Bun.$`git commit -q -m "add catalogue package"`.quiet();
+    const orchestrator = makeOrchestrator(root, { changelog: false, npm: true, tags: false });
+    await orchestrator.initializeExternalRelease([pkg], [], true);
+    await orchestrator.finalizeExternalRelease([pkg], []);
+
+    await orchestrator.publishToNpm([pkg]);
+
+    const ledger = await ReleaseLedger.loadActive(root);
+    if (!ledger) throw new Error("Expected an active release ledger");
+    const packedText = await readPackedManifest(ledger.resolveArtifactPath(pkg.name));
+    expect(JSON.parse(packedText)).toMatchObject({ dependencies: { "left-pad": "1.3.0", react: "19.3.1" } });
+    expect(JSON.parse(packedText)).not.toHaveProperty("devDependencies");
+    expect(packedText).not.toContain("catalog:");
+    expect(published).toEqual(["@fixture/public"]);
   });
 
   test("does not cross the npm boundary when all packages are private", async () => {
