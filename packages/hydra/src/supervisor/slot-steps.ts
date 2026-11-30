@@ -12,7 +12,14 @@ import type { HostLink } from "./host-link";
 import type { SlotLedger } from "./ledger";
 import { MAX_DETAIL_LENGTH } from "./ledger-schema";
 import { looksLikeSecret } from "./secret-shape";
-import { awaitsDestroy, DEFAULT_MAX_JOB_MINUTES, deadline, isTerminal, type SlotRecord } from "./slot-machine";
+import {
+  awaitsDestroy,
+  DEFAULT_MAX_JOB_MINUTES,
+  deadline,
+  isTerminal,
+  type SlotRecord,
+  type SlotRunner,
+} from "./slot-machine";
 
 export type SlotTiming = { pollMs: number; retryMs: number; undestroyedRetryMs: number };
 
@@ -34,6 +41,7 @@ export type SlotStepsOptions = {
   pools: Readonly<Record<string, PoolConfig>>;
   protectedNames: readonly string[];
   released(slot: string, done: boolean): void;
+  runnerLeft?(pool: string, runner: SlotRunner): void;
   signal: AbortSignal;
   source(pool: string): DemandSource | undefined;
   spec(pool: string, name: string): SlotSpec;
@@ -274,13 +282,16 @@ export function runSlotSteps(options: SlotStepsOptions, name: string, control: S
 
   async function releaseRunner(slot: SlotRecord): Promise<void> {
     const source = options.source(slot.pool);
-    if (!slot.runner || !source) return;
+    const runner = slot.runner;
+    if (!runner || !source) return;
     try {
-      const outcome = await source.release(slot.runner);
-      if (outcome === "busy") log(`GitHub still shows the runner of ${name} as busy; reconcile removes it later`);
+      const outcome = await source.release(runner);
+      if (outcome !== "busy") return;
+      log(`GitHub still shows the runner of ${name} as busy; reconcile removes it later`);
     } catch (error) {
       log(`could not remove the runner registration of ${name}: ${faultDetail(error)}`);
     }
+    options.runnerLeft?.(slot.pool, runner);
   }
 
   async function releaseLease(): Promise<void> {

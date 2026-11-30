@@ -5,6 +5,8 @@ export * from "./host-link";
 export * from "./host-offers";
 export * from "./ledger";
 export * from "./ledger-schema";
+export * from "./reconcile";
+export * from "./registrations";
 export * from "./secret-shape";
 export * from "./serve";
 export * from "./slot-machine";

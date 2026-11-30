@@ -14,16 +14,18 @@ import { readScaleSetRecords } from "../../pools/scale-sets";
 import {
   createHostLink,
   createHostOffers,
+  createReconciler,
   HostOffersError,
   LedgerFileError,
   openLedger,
+  poolRegistrations,
   type SlotLedger,
   type Supervisor,
   slotRequests,
   startSupervisor,
 } from "../../supervisor";
 import { NO_SINK_HINT } from "../alerts/report";
-import { demandSources, planPools, slotSpec } from "./pools";
+import { demandSources, planPools, scaleSetClients, slotSpec } from "./pools";
 
 const serveArgs = args({
   socket: {
@@ -80,14 +82,19 @@ export class ServeCommand extends BaseCommand {
       reported: (reply) => supervisor?.reported(reply),
       slots: () => slotRequests(ledger, pools),
     });
+    const apiUrl = resolveApiUrl(process.env);
+    const github = githubConnection(ctx.config).client;
+    const scaleSetClient = scaleSetClients(apiUrl, github);
+    const records = readScaleSetRecords(home);
     const sources = demandSources(pools, plan, {
       alert,
-      apiUrl: resolveApiUrl(process.env),
+      apiUrl,
       capacity: (pool) => offers.capacity(pool),
-      github: githubConnection(ctx.config).client,
+      github,
       ledger,
       onDemand: async () => supervisor?.tick(),
-      records: readScaleSetRecords(home),
+      records,
+      scaleSetClient,
     });
     const offers = hostOffersOrExit(() =>
       createHostOffers({
@@ -101,6 +108,19 @@ export class ServeCommand extends BaseCommand {
 
     for (const [pool, detail] of Object.entries(plan.unavailable)) log(`pool ${pool} takes no new jobs: ${detail}`);
     await prepareNetworks(plan.networks, log);
+    const reconciler = createReconciler({
+      alert,
+      degrade: (detail) => supervisor?.degrade(detail),
+      drivers: plan.drivers,
+      fleet: fleet.id,
+      github,
+      ledger,
+      log,
+      networks: plan.networks,
+      records: () => readScaleSetRecords(home),
+      registrations: poolRegistrations(pools, records, { github, scaleSetClient }),
+      retire: (slot) => supervisor?.retire(slot),
+    });
     supervisor = await startSupervisor({
       alert,
       drivers: plan.drivers,
@@ -111,14 +131,17 @@ export class ServeCommand extends BaseCommand {
       logsDir: join(home, SLOT_LOGS_DIR),
       offers,
       pools,
+      runnerLeft: reconciler.left,
       sources,
       spec: slotSpec(pools, plan.images),
       unavailable: plan.unavailable,
     });
+    reconciler.start();
     const delivery = setInterval(deliver, DELIVER_EVERY_MS);
     await stopSignal();
     clearInterval(delivery);
     log("stopping; running guests keep their jobs");
+    await reconciler.stop();
     await supervisor.stop();
     await queue.deliver({ flush: true }).catch(() => undefined);
   }

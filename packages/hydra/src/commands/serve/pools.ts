@@ -33,6 +33,7 @@ export type DemandWiring = DemandHooks & {
   github: GitHubClient;
   ledger: SlotLedger;
   records: ScaleSetRecords;
+  scaleSetClient?(url: string): ScaleSetClient;
 };
 
 const HOST_ARCH: Partial<Record<string, ImageArch>> = { arm64: "arm64", x86_64: "amd64" };
@@ -71,14 +72,7 @@ export function demandSources(
   plan: PoolPlan,
   wiring: DemandWiring,
 ): Record<string, DemandSource> {
-  const clients = new Map<string, ScaleSetClient>();
-  const scaleSetClient = (url: string): ScaleSetClient => {
-    const known = clients.get(url);
-    if (known) return known;
-    const client = createScaleSetClient({ apiUrl: wiring.apiUrl, github: wiring.github, url });
-    clients.set(url, client);
-    return client;
-  };
+  const scaleSetClient = wiring.scaleSetClient ?? scaleSetClients(wiring.apiUrl, wiring.github);
   const sources: Record<string, DemandSource> = {};
   for (const [pool, config] of Object.entries(pools)) {
     if (plan.unavailable[pool] !== undefined) continue;
@@ -123,6 +117,17 @@ export function demandSources(
     });
   }
   return sources;
+}
+
+export function scaleSetClients(apiUrl: string, github: GitHubClient): (url: string) => ScaleSetClient {
+  const clients = new Map<string, ScaleSetClient>();
+  return (url) => {
+    const known = clients.get(url);
+    if (known) return known;
+    const client = createScaleSetClient({ apiUrl, github, url });
+    clients.set(url, client);
+    return client;
+  };
 }
 
 export function slotSpec(

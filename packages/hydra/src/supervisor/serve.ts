@@ -14,7 +14,7 @@ import {
 import type { HostLink } from "./host-link";
 import type { HostOffers } from "./host-offers";
 import type { SlotLedger } from "./ledger";
-import { awaitsDestroy, holdsLease, isTerminal, type SlotRecord } from "./slot-machine";
+import { awaitsDestroy, holdsLease, isTerminal, type SlotRecord, type SlotRunner } from "./slot-machine";
 import {
   faultDetail,
   leaseRequest,
@@ -45,6 +45,7 @@ export type SupervisorOptions = {
   offers?: HostOffers;
   pools: Readonly<Record<string, PoolConfig>>;
   protectedNames?: readonly string[];
+  runnerLeft?(pool: string, runner: SlotRunner): void;
   sources: Readonly<Record<string, DemandSource>>;
   spec(pool: string, name: string): SlotSpec;
   timing?: Partial<SupervisorTiming>;
@@ -52,7 +53,9 @@ export type SupervisorOptions = {
 };
 
 export type Supervisor = {
+  degrade(detail: string): void;
   reported(reply: ReportReply): void;
+  retire(slot: string): void;
   settle(): Promise<void>;
   status(): SupervisorStatus;
   stop(): Promise<void>;
@@ -140,6 +143,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
       if (done) unreleased.delete(slot);
       else unreleased.add(slot);
     },
+    runnerLeft: options.runnerLeft,
     signal: controller.signal,
     source: (pool: string) => options.sources[pool],
     spec: options.spec,
@@ -279,7 +283,20 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
   log(`serving ${Object.keys(options.pools).length} pools of fleet ${options.fleet}`);
 
   return {
+    degrade(detail: string): void {
+      for (const pool of Object.keys(options.pools)) {
+        if (degraded.has(pool)) continue;
+        degraded.set(pool, detail);
+        log(`pool ${pool} is degraded: ${detail}`);
+      }
+    },
+
     reported,
+
+    retire(slot: string): void {
+      const task = tasks.get(slot);
+      if (task) task.control.retire = true;
+    },
 
     async settle(): Promise<void> {
       while (tasks.size > 0) await Promise.allSettled([...tasks.values()].map((task) => task.done));
