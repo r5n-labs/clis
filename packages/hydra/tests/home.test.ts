@@ -265,7 +265,7 @@ describe("Hydra home", () => {
     { argv: ["legacy", "profile", "remove", "default"] },
     { argv: ["legacy", "init", URL, "--force"] },
     { argv: ["--interactive"] },
-    { argv: ["--help", "legacy", "remove", "default"] },
+    { argv: ["legacy", "halt", "default", "--", "--help"] },
     { argv: ["--", "legacy", "halt", "default", "build-1"] },
   ])("refuses $argv in a directory with its own home when no home is selected", async ({ argv }) => {
     const { root, user } = fixture();
@@ -353,6 +353,12 @@ describe("Hydra home", () => {
     { argv: ["--version"], exitCode: SUCCESS, expected: ["HYDRA"] },
     { argv: ["--help"], exitCode: SUCCESS, expected: ["doctor"] },
     { argv: ["legacy", "status", "--help"], exitCode: SUCCESS, expected: ["status"] },
+    { argv: ["--help", "legacy", "halt"], exitCode: SUCCESS, expected: ["hydra legacy halt [profile] [ids...]"] },
+    {
+      argv: ["-h", "legacy", "remove", "default", "build-1"],
+      exitCode: SUCCESS,
+      expected: ["hydra legacy remove [profile] [ids...]"],
+    },
     {
       argv: ["legacy", "status"],
       exitCode: FAILURE,

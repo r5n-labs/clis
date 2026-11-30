@@ -76,8 +76,7 @@ function commandPaths(command: string, rest: readonly string[]): string[] {
 }
 
 function printsCommandHelp(helpFlag: boolean, rest: readonly string[]): boolean {
-  const [next] = rest;
-  if (helpFlag && (next === undefined || next.startsWith("-"))) return true;
+  if (helpFlag) return true;
   const end = rest.indexOf(END_OF_OPTIONS);
   return (end < 0 ? rest : rest.slice(0, end)).some((token) => HELP_FLAGS.has(token));
 }
