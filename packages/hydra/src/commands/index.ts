@@ -14,6 +14,7 @@ export { MigrateCommand } from "./migrate";
 export { NetCommand } from "./net";
 export { PoolCommand } from "./pool";
 export { ProfileCommand } from "./profile";
+export { PruneCommand } from "./prune";
 export { ReconcileCommand } from "./reconcile";
 export { RemoveCommand } from "./remove";
 export { ServeCommand } from "./serve";

@@ -1,6 +1,7 @@
 export * from "./demand";
 export * from "./demand-poll";
 export * from "./demand-scaleset";
+export * from "./disk-watch";
 export * from "./host-link";
 export * from "./host-offers";
 export * from "./ledger";

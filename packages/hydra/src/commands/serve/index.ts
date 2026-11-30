@@ -12,11 +12,15 @@ import { createGuardReader, createGuardWatch, mintedRunners, readGuardRecord } f
 import { homeOf } from "../../home";
 import { connectHost, DEFAULT_SOCKET_DIR } from "../../host";
 import { readScaleSetRecords } from "../../pools/scale-sets";
+import { applyPrune, imageRemover, planPrune, SLOT_LOGS_DIR, startServing, stopServing } from "../../prune";
 import {
+  awaitsDestroy,
+  createDiskWatch,
   createHostLink,
   createHostOffers,
   createReconciler,
   HostOffersError,
+  isTerminal,
   LedgerFileError,
   openLedger,
   poolRegistrations,
@@ -41,7 +45,6 @@ type ServeCtx = Ctx<typeof serveArgs>;
 
 const STOP_SIGNALS = ["SIGINT", "SIGTERM"] as const;
 const DELIVER_EVERY_MS = 30_000;
-const SLOT_LOGS_DIR = "slot-logs";
 
 export class ServeCommand extends BaseCommand {
   name = "serve";
@@ -123,6 +126,18 @@ export class ServeCommand extends BaseCommand {
     );
 
     for (const [pool, detail] of Object.entries(plan.unavailable)) log(`pool ${pool} takes no new jobs: ${detail}`);
+    const serving = startServing(home, Object.values(plan.images), guestsLive(ledger));
+    if (!serving) log("could not read the images an earlier hydra serve started guests from; every image is kept");
+    const disk = createDiskWatch({
+      alert,
+      log,
+      prune: (signal) =>
+        applyPrune(planPrune({ fleet: fleet.id, home, now: Date.now(), serving }), imageRemover(), signal),
+      read: async () => {
+        const status = await link.status();
+        return { freeGiB: status.live.diskFreeGiB, state: status.disk };
+      },
+    });
     await prepareNetworks(plan.networks, log);
     const reconciler = createReconciler({
       alert,
@@ -156,15 +171,22 @@ export class ServeCommand extends BaseCommand {
     });
     reconciler.start();
     guard.start();
+    disk.start();
     const delivery = setInterval(deliver, DELIVER_EVERY_MS);
     await stopSignal();
     clearInterval(delivery);
     log("stopping; running guests keep their jobs");
     await reconciler.stop();
     await guard.stop();
+    await disk.stop();
     await supervisor.stop();
+    stopServing(home, guestsLive(ledger));
     await queue.deliver({ flush: true }).catch(() => undefined);
   }
+}
+
+function guestsLive(ledger: SlotLedger): boolean {
+  return ledger.slots().some((slot) => !isTerminal(slot.phase) || awaitsDestroy(slot));
 }
 
 function openLedgerOrExit(home: string): SlotLedger {

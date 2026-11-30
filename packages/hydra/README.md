@@ -42,6 +42,7 @@ hydra status
 | Record the pools' runner groups and fork pull request policy, or compare them with the record | `hydra guard record` / `hydra guard check` |
 | Build and promote a Tart golden for macOS VM slots | `hydra image build macos --base <image@sha256:digest>` / `hydra image promote <golden>` |
 | Run the pools: a fresh guest for each job, destroyed after it | `hydra serve` |
+| List, or remove, the runner images and slot logs Hydra no longer needs | `hydra prune [--yes]` |
 | Send alerts to Discord or a fixed command, and test them | `hydra alerts set discord \| command` / `hydra alerts test [--burst <n>]` |
 | Run the host daemon that admits guests, or ask it for leases and offers | `hydra host serve` / `hydra host status` |
 | Print or check the host budget | `hydra host-budget print` / `hydra host-budget check` |

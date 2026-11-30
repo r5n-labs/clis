@@ -92,6 +92,7 @@ function fakeHost(options: { unreachableFirst?: number } = {}) {
       released.push(slot);
       return { released: false, withdrawn: false };
     },
+    status: () => Promise.reject(new HostClientError("", "unreachable", "This fake host has no status")),
   };
   const grant = (slot: string): void => {
     const request = pending.get(slot);

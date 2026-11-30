@@ -6,6 +6,8 @@ import { IMAGE_ARCHES, type ImageArch } from "./pins";
 
 export type ImageVariant = ImageRecord["variant"];
 
+export type RecordedImage = { path: string; record: ImageRecord };
+
 export const IMAGES_DIR = "images";
 
 const RECORD_SUFFIX = ".json";
@@ -25,21 +27,27 @@ const recordSchema = object({
 });
 
 export function latestImage(home: string, arch: ImageArch, variant: ImageVariant): ImageRecord | undefined {
-  const directory = join(home, IMAGES_DIR);
-  if (!existsSync(directory) || !trusted(directory, "directory")) return undefined;
-  const records = readdirSync(directory)
-    .filter((name) => name.endsWith(RECORD_SUFFIX))
-    .flatMap((name) => readRecord(join(directory, name)))
-    .filter((record) => record.arch === arch && record.variant === variant);
-  return records.sort((a, b) => Date.parse(b.builtAt) - Date.parse(a.builtAt))[0];
+  return imageRecords(home)
+    .map((image) => image.record)
+    .filter((record) => record.arch === arch && record.variant === variant)
+    .sort((a, b) => Date.parse(b.builtAt) - Date.parse(a.builtAt))[0];
 }
 
-function readRecord(path: string): ImageRecord[] {
+export function imageRecords(home: string): RecordedImage[] {
+  const directory = join(home, IMAGES_DIR);
+  if (!existsSync(directory) || !trusted(directory, "directory")) return [];
+  return readdirSync(directory)
+    .filter((name) => name.endsWith(RECORD_SUFFIX))
+    .sort()
+    .flatMap((name) => readRecord(join(directory, name)));
+}
+
+function readRecord(path: string): RecordedImage[] {
   if (!trusted(path, "file")) return [];
   try {
     const record = recordSchema(JSON.parse(readFileSync(path, "utf8"))) as ImageRecord;
     const pinned = DIGEST_REFERENCE.test(record.reference) && record.reference.endsWith(`@${record.digest}`);
-    return pinned && !Number.isNaN(Date.parse(record.builtAt)) ? [record] : [];
+    return pinned && !Number.isNaN(Date.parse(record.builtAt)) ? [{ path, record }] : [];
   } catch {
     return [];
   }

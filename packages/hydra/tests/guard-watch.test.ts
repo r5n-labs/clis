@@ -14,6 +14,7 @@ import {
   mintedRunners,
   type PoolSnapshot,
 } from "../src/guard";
+import { HostClientError } from "../src/host";
 import type { Lease } from "../src/host/leases";
 import {
   type DemandSource,
@@ -228,6 +229,7 @@ function grantingHost(): HostLink {
     }),
     offer: async () => [],
     release: async () => ({ released: true, withdrawn: false }),
+    status: () => Promise.reject(new HostClientError("", "unreachable", "This fake host has no status")),
   };
 }
 
