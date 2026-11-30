@@ -1,0 +1,16 @@
+{
+  "commits": [
+    {
+      "body": "The reference documents every pool command and setting, but nothing\nexplained how the parts fit together: what a driver guarantees beyond\nits capability flags, why some pools take demand from a scale set and\nothers poll, how the host daemon decides what starts, or what keeps\njobs apart and what does not. Nor did anything show an operator how to\nmove a 0.x fleet onto pools without cutting off a job.\n\nHow pools work follows a job from GitHub's queue to its verified\ndestruction, compares the kernel, network, file and service boundaries\nof the two included drivers and lists the three that this version only\ndescribes, sets the two demand sources side by side and explains why\npools that share macOS VMs poll, walks through leases, priorities, fair\nshare and offers, and lists each isolation boundary with what holds it\nand what the model does not cover. It ends with an example layout for\none Mac host.\n\nMigrating from profiles covers the review of what hydra migrate\nprints, the root-owned toolchain, the fleet and its scale sets, the\nhost budget and daemon, images, alerts and the guard, serving the\npools, and retiring the old runners with hydra legacy once the pools\ntake their jobs.\n\nThe README now leads with pools and keeps the profile commands under\ntheir own heading. A test checks that every relative link, anchor and\nrepository link in the README and the docs resolves to a file and a\nheading that exist, reading anchors the way GitHub renders them.",
+      "hash": "1b602b5",
+      "message": "drivers, demand sources, admission and isolation model",
+      "packages": ["@r5n/hydra"],
+      "scope": "hydra",
+      "subject": "docs(hydra): drivers, demand sources, admission and isolation model",
+      "type": "docs"
+    }
+  ],
+  "id": "0020-f1bc8aa0",
+  "message": "Documentation",
+  "patch": ["@r5n/hydra"]
+}
