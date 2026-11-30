@@ -2,6 +2,7 @@ export { CleanupCommand } from "./cleanup";
 export { CreateCommand } from "./create";
 export { DoctorCommand } from "./doctor";
 export { DriverCommand } from "./driver";
+export { ImageCommand } from "./image";
 export { InitCommand } from "./init";
 export { LegacyCommand } from "./legacy";
 export { LogsCommand } from "./logs";

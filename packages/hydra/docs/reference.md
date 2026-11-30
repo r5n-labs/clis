@@ -84,6 +84,15 @@ GitLab and Windows profiles are listed with the reason and skipped. The runner n
 
 - `-n, --dry-run` print the pools, write nothing
 
+### image
+
+`hydra image build linux` builds the [Linux runner image](#linux-runner-image) that container drivers start guests from, then records its digest in `images/` of the [Hydra home](#hydra-home). It writes the Containerfile and the guest files to a private temporary directory, builds them with `container build` on macOS or `podman build` on Linux, removes the directory and reads the image's digest with `image inspect`. The build may run for up to an hour and the inspect for up to a minute; a tool that runs longer is stopped. On success it prints the digest-pinned reference, for example `localhost/hydra/runner-linux@sha256:…`, and writes a `0600` record named after the digest with the tag, architecture, variant, builder and runner version. A failed build or an image without a `sha256` digest records nothing and exits with code 1.
+
+- `--docker` add Docker Engine and buildx for jobs that need Docker; the tag becomes `runner-linux-docker`
+- `--arch <arm64|amd64>` the image's architecture (default: this host's)
+- `--builder <container|podman>` the build tool (default: `container` on macOS, `podman` on Linux)
+- `-n, --dry-run` print the Containerfile and the build command, build and record nothing
+
 ### cleanup
 
 `hydra cleanup` frees disk space. By default it prunes `_diag` log files older than 7 days (always keeping the newest runner and worker log per runner) and removes shared runner versions no runner's `externals` link points to (the newest installed version is always kept). `_work` holds job checkouts and caches, so it is never cleaned by default — pass `-w` explicitly. Runners that are currently running are skipped for `_work` cleanup; the [workspace cleanup hook](#workspace-cleanup) clears each job's workspace while runners keep running.
@@ -143,6 +152,7 @@ Hydra keeps everything in one directory, the home, whichever directory it runs f
 | `config.json` | profiles, Hydra's record of its runners, the cleanup settings, and the fleet and its pools |
 | `shared/github/<version>/` | one extracted runner release, shared by the runners |
 | `runners/<id>/` | one directory per runner, where `hydra init` points new profiles |
+| `images/` | one record per runner image `hydra image build` built, named after its digest |
 
 The home is the first of:
 
@@ -362,6 +372,27 @@ Every driver filters its guests' network on the host side.
 | Linux | macOS | none: macOS guests run only on Apple hardware |
 
 `auto` never picks `native`; it has to be named. A named driver is refused when it runs on another host operating system or lacks what the job needs. A driver whose host check fails is unavailable, and Hydra never replaces it with another driver on its own.
+
+## Linux runner image
+
+One OCI image serves every Linux driver; `hydra image build linux` builds it. Its inputs are pinned in Hydra's source, so a given version of Hydra always builds from the same inputs:
+
+- the base is `ubuntu:24.04`, pinned by its index digest;
+- the GitHub Actions runner, Bun and the Node.js LTS lines each come from a fixed HTTPS URL and are checked against a recorded SHA-256 before use; the runner's own `installdependencies.sh` adds its libraries;
+- Node.js is unpacked into `/opt/hostedtoolcache`, where `actions/setup-node` finds it without a download;
+- the Docker variant adds Docker Engine, containerd and buildx at pinned versions from Docker's signed apt repository, whose key file is checked against a recorded SHA-256;
+- other system packages come from Ubuntu's signed archive.
+
+The image has no `sudo` and no service manager. The runner lives in `/opt/actions-runner` and runs as the user `runner`, uid and gid 1001, with its home in `/home/runner`. Hydra's guest files are root-owned and read-only under `/opt/hydra-guest`:
+
+| File | Runs as | What it does |
+| --- | --- | --- |
+| `init` | root, as the guest's first process | in the Docker variant starts `dockerd` and waits until it answers; reports ready; waits up to 15 minutes for the runner configuration; deletes it; starts `Runner.Listener run` as uid 1001 through `setpriv` with no inheritable capabilities and no new privileges, the configuration in `ACTIONS_RUNNER_INPUT_JITCONFIG`; passes `SIGTERM` on and exits with the runner's exit code |
+| `accept` | root, through the driver's exec with standard input | reads exactly one line of base64 from standard input and stores it as a `0600` file in `/run/hydra`, which the driver mounts as a RAM disk; refuses it unless `init` is running and waiting, and refuses a second configuration, empty input, more than one line and anything that is not base64; prints nothing on success |
+| `ready` | root, through the driver's exec | succeeds while `init` is running and waiting for a configuration |
+| `canary.sh` | uid 1001, as the runner's job-started hook | fails the job when the configuration file still exists, when the guest has already started a job, when the workspace is not empty or when the home differs from the image's |
+
+The configuration never appears on a command line, in a log or in an error: it travels on standard input, lives in a root-only file on the RAM disk until `init` reads it, and reaches the runner only through its environment. `init` needs the `SETUID` and `SETGID` capabilities to change user; the job itself runs without capabilities.
 
 ## How it works
 
