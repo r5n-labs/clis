@@ -5,6 +5,7 @@ import { DEFAULT_CONFIG } from "../constants";
 import { HOME_FLAG, resolveStatePath, statePaths } from "../home";
 import type { HydraConfig, Profile, RunnerEntry } from "../types";
 import { runnerCountSchema } from "../utils";
+import { parseAlerts } from "./alert-schema";
 import { asFields, onlyKeys, optional, required } from "./fields";
 import { parseFleet, parsePools } from "./pool-schema";
 
@@ -40,6 +41,7 @@ function parseConfig(config: HydraConfig, home: string): HydraConfig {
   optional(fields.defaultProfile, string(), "defaultProfile", "a string");
   parseCleanup(fields.cleanup);
   parseCredentials(fields.credentials);
+  parseAlerts(fields.alerts);
   const fleet = parseFleet(fields.fleet);
   parsePools(fields.pools, fleet);
 

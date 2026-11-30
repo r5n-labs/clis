@@ -3,6 +3,63 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
+    "alerts": {
+      "additionalProperties": false,
+      "description": "Where Hydra sends alerts; pools need at least one sink",
+      "minProperties": 1,
+      "properties": {
+        "command": {
+          "additionalProperties": false,
+          "description": "Run a fixed command, without a shell, with the alert on standard input",
+          "properties": {
+            "argv": {
+              "description": "The program and its arguments; the first is an absolute path",
+              "items": { "maxLength": 1024, "type": "string" },
+              "maxItems": 32,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": ["argv"],
+          "type": "object"
+        },
+        "discord": {
+          "description": "Post alerts to Discord through a webhook, or as a bot to a channel",
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "webhookFile": {
+                  "description": "Absolute path of a 0600 file holding the webhook URL",
+                  "pattern": "^/",
+                  "type": "string"
+                }
+              },
+              "required": ["webhookFile"],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "botTokenFile": {
+                  "description": "Absolute path of a 0600 file holding the bot token",
+                  "pattern": "^/",
+                  "type": "string"
+                },
+                "channelId": {
+                  "description": "The channel the bot posts to",
+                  "pattern": "^[1-9][0-9]{15,19}$",
+                  "type": "string"
+                }
+              },
+              "required": ["botTokenFile", "channelId"],
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
     "cleanup": {
       "additionalProperties": false,
       "properties": {
@@ -301,6 +358,7 @@
   "description": "Configuration for Hydra GitHub self-hosted runner manager",
   "properties": {
     "$schema": { "description": "JSON Schema reference for IDE support", "type": "string" },
+    "alerts": { "$ref": "#/definitions/alerts" },
     "cleanup": {
       "$ref": "#/definitions/cleanup",
       "description": "Disk cleanup behavior for hydra cleanup and automatic cleanup"

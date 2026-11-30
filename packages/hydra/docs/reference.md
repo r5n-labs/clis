@@ -60,12 +60,29 @@ Without either flag, `hydra reconcile` asks for confirmation on a terminal and r
 
 `hydra doctor` checks what the [job hooks](#job-hooks) depend on, without changing anything. It first prints the [Hydra home](#hydra-home) in use and every other home it finds, with their profile and runner counts: a `.hydra` directory holding a `config.json` in the working directory, in one of its parent directories or at the default `~/.hydra`. Unless the config cannot be read, it then names the [GitHub credentials](#github-credentials) in use and, when `HYDRA_GITHUB_API_URL` is set, the API root Hydra sends its tokens to or why it refuses that root; for a GitHub App it checks the key file's owner and mode without reading the key. When its `config.json` cannot be read, or the home in use has no profiles, it reports that and stops there. Otherwise it prints the DNS servers the host uses (`scutil --dns`, or `/etc/resolv.conf` on Linux), then for each profile times a lookup of every DNS-wait host with the same command the hook uses, and lists each runner's hooks as `configured`, `missing` or `outdated` (run `hydra update`), `off`, or `set to another script`. A running runner whose `.env` changed after it started is marked `restart`, because the runner has not loaded the change yet.
 
+When `config.json` names [alert sinks](#alert-sinks), or has pools, `doctor` lists the sinks after the credentials. It checks each Discord secret file's owner and mode without reading it, names the API root from `HYDRA_DISCORD_API_URL` when it is set, or why it refuses that root, and reports a sink that Discord stopped and alerts that have waited over an hour for a sink. With pools and no sink it stops there and exits with code 1, because nothing would hear about a pool's trouble.
+
 ### driver
 
 `hydra driver list` and `hydra driver check [driver]` describe the [slot drivers](#slot-drivers), which run each job in a guest created for it, and whether this host can run them. Neither reads `config.json`, so both work with a damaged one.
 
 - `hydra driver list` prints the host as Hydra sees it (`uname -s` and `uname -m`, the version from `sw_vers -productVersion` on macOS or `uname -r` on Linux, and on Linux whether `/dev/kvm` is readable and writable and whether cgroup v2 is mounted), then each driver with what it guarantees, whether this host meets its operating system, architecture and version needs, and whether this version of Hydra includes it. The last line names the driver `auto` picks on this host for Linux and for macOS guests.
 - `hydra driver check [driver]` checks one driver, or every driver for this host's operating system, and prints each finding as an `error` or a `warning` with a code and a fix. The host's platform is checked first; a driver's own checks run only on a host that meets its platform needs, and count as an error when they do not finish within a minute. The command exits with code 1 when any checked driver has an error, including a driver that this version of Hydra does not include.
+
+### alerts
+
+`hydra alerts set` chooses where Hydra sends [alerts](#alert-sinks), and `hydra alerts test` checks that they arrive.
+
+- `hydra alerts set discord --webhook-file <path>` sends alerts through a Discord webhook whose URL the file holds.
+- `hydra alerts set discord --bot-token-file <path> --channel-id <id>` posts them as a Discord bot, whose token the file holds, to the channel with that id.
+- `hydra alerts set command --argv <json>` runs a fixed command for each alert, given as a JSON array such as `'["/usr/local/bin/notify", "--from", "hydra"]'`.
+
+`set` checks the secret file's owner and mode and that it holds a webhook URL or a bot token, or that the command's program is an executable file, then writes the sink to `config.json` beside the other one. It never prints a secret. Setting the Discord sink replaces the webhook or bot set before.
+
+`hydra alerts test` sends one test alert to each sink and prints, per sink, the HTTP status and Discord's message id, or the command's exit code. It exits with code 1 when any sink did not take the alert. It writes nothing and leaves the [alert queue](#delivery) alone.
+
+- `--sink <discord|command>` test only that sink
+- `--burst <n>` raise n test alerts, up to 50, each for a pool of its own, through the [rate limits](#rate-limits); Discord receives at most 10 of them and one digest of the rest, which `test` sends at once rather than at the end of the window
 
 ### migrate
 
@@ -149,11 +166,12 @@ Hydra keeps everything in one directory, the home, whichever directory it runs f
 
 | Path | Contents |
 | --- | --- |
-| `config.json` | profiles, Hydra's record of its runners, the cleanup settings, and the fleet and its pools |
+| `config.json` | profiles, Hydra's record of its runners, the cleanup settings, the fleet and its pools, and the alert sinks |
 | `shared/github/<version>/` | one extracted runner release, shared by the runners |
 | `runners/<id>/` | one directory per runner, where `hydra init` points new profiles |
 | `images/` | one record per runner image `hydra image build` built, named after its digest |
 | `ledger/slots.jsonl` | the [slot ledger](#the-slot-ledger): every change in each pool slot's life, one JSON line per change |
+| `alerts/` | `queue.json`, the alerts waiting for a sink and the state of the rate limits (directory `0700`, file `0600`) |
 
 The home is the first of:
 
@@ -163,7 +181,7 @@ The home is the first of:
 
 The path must be absolute. Hydra refuses a relative one rather than resolving it against the working directory.
 
-Every command reads `config.json` strictly. If the file cannot be read or is not valid JSON, if a profile lacks its `url`, `name`, `directory`, `os` or `provider`, if a runner record lacks its `id`, `profile` or `directory`, or if a known field has the wrong type, the command stops with exit code 1 and names the problem. A `fleet` or `pools` section that breaks a rule in [pools](#pools) stops every command the same way. The settings inside a profile's `jobHooks` are checked when a command installs or reports the hooks. Hydra never falls back to an empty configuration, so it cannot overwrite a damaged file or lose track of registered runners. `--help` and `--version` still work, and `hydra doctor` still lists the homes it finds before it reports the problem.
+Every command reads `config.json` strictly. If the file cannot be read or is not valid JSON, if a profile lacks its `url`, `name`, `directory`, `os` or `provider`, if a runner record lacks its `id`, `profile` or `directory`, or if a known field has the wrong type, the command stops with exit code 1 and names the problem. A `fleet` or `pools` section that breaks a rule in [pools](#pools), or an `alerts` section that breaks one in [alert sinks](#alert-sinks), stops every command the same way. The settings inside a profile's `jobHooks` are checked when a command installs or reports the hooks. Hydra never falls back to an empty configuration, so it cannot overwrite a damaged file or lose track of registered runners. `--help` and `--version` still work, and `hydra doctor` still lists the homes it finds before it reports the problem.
 
 When the working directory holds a `.hydra` directory with a `config.json` that is not the home in use, and neither `--home` nor `HYDRA_HOME` selects a home, Hydra cannot tell which fleet you mean. Commands that change runners or the configuration (`init`, `create`, `start`, `stop`, `update`, `remove`, `cleanup`, `profile remove`, `profile default`, and interactive mode) refuse to run and name both homes. Help and `--version` work anywhere, but `--help` placed before a command that has arguments, as in `hydra --help stop default`, runs the command, so that is refused too. `status`, `logs`, `profile list` and `migrate` run against the home in use and warn that they are ignoring the other one, and `hydra doctor` lists it. Once a home is selected explicitly, every command runs and warns about the ignored one.
 
@@ -281,6 +299,59 @@ Hydra also refuses, naming the pool and the setting:
 - a macOS guest pool whose driver puts each guest in a VM (`tart`, or `auto`, which picks `tart` for macOS guests) with no ceiling or a ceiling above 2, the macOS VMs a host may run at once.
 
 `auto` takes the first driver for the host that meets the pool's needs, in the order under [slot drivers](#slot-drivers). Whether a host can run a driver depends on the host, so `hydra driver list` names what `auto` picks there and `hydra driver check` reports what a driver still needs.
+
+## Alert sinks
+
+Alerts tell the operator when a pool needs a person: a quarantined slot, a degraded or unavailable pool, a guest Hydra could not destroy, free disk space leaving its normal state, a runner registration or guest Hydra did not create, a changed runner group or organisation policy, a failed driver check or reconcile, a sink that stopped, or an alert that has waited over an hour for a sink. No command runs pools yet, so for now only `hydra alerts test` sends alerts. Pools need at least one sink; [`hydra doctor`](#doctor) fails without one. The `alerts` section of `config.json` names the sinks, and [`hydra alerts set`](#alerts) writes it:
+
+```json
+"alerts": {
+  "discord": { "webhookFile": "/home/ci/.hydra/credentials/discord-webhook" },
+  "command": { "argv": ["/usr/local/bin/notify", "--from", "hydra"] }
+}
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `discord.webhookFile` | Absolute path of a file holding a Discord webhook URL, `https://discord.com/api/webhooks/<id>/<token>` |
+| `discord.botTokenFile` and `discord.channelId` | Absolute path of a file holding a Discord bot token, and the id of the channel the bot posts to, as a string of digits. They replace `webhookFile` |
+| `command.argv` | A program and its arguments, 1 to 32 strings without control characters, the first an absolute path |
+
+The section must name at least one sink and nothing else. With both sinks, every alert goes to both.
+
+### Discord
+
+The webhook or bot token file holds one line and is a secret: it must be a regular file, not a link, owned by the user running Hydra, with mode `0600`. Hydra reads it for each message and never prints, logs or puts its content in an error. Webhook messages go to the webhook's execute URL with `?wait=true`; bot messages go to `POST /channels/<id>/messages` with the token in the `Authorization` header. Every message sets `allowed_mentions` to `{"parse": []}`, so no alert can ping anyone, and puts the text in a code block, so nothing in it renders as a link or markup.
+
+Discord's API root is `https://discord.com/api/v10`. `HYDRA_DISCORD_API_URL` replaces it, for example with a proxy; Hydra sends the webhook token or the bot token there. It refuses a root with credentials, a query or a fragment, and a plain `http` root unless the host is `127.0.0.1` or `[::1]`.
+
+### Command
+
+Hydra runs the command directly, without a shell, with the alert on standard input and only `PATH` (`/usr/bin:/bin:/usr/sbin:/sbin`) and `HOME` in its environment. Exit code 0 means delivered. Any other exit code, or a command still running after 30 seconds, which Hydra then kills, counts as a failed delivery to retry.
+
+### Text
+
+An alert is plain text of at most 1,500 characters in a fixed format: the reason code and what it means, the fleet, pool and slot, a repository name when GitHub named one, Hydra's own detail, how many times it happened since when, and the time:
+
+```
+[hydra] slot-quarantined: a slot was quarantined
+fleet acme · pool linux · slot acme-linux-0007
+detail the guest outlived its job
+count 3 since 2026-01-01T11:47:00Z
+time 2026-01-01T12:00:00Z
+```
+
+Names keep letters, digits, `.`, `_` and `-`; a repository name that is not `<owner>/<repo>` in those characters is not shown. No other text from GitHub reaches an alert.
+
+### Rate limits
+
+- **Per reason:** one message per pool and reason in 15 minutes. Repeats in that time are counted, and the count goes out when the 15 minutes end, or with the next alert of that pool and reason.
+- **Per sink:** at most 10 messages per sink in a 10-minute window, which starts with the sink's first message after the last window ended. Alerts beyond that wait for the window to end and then go out together as one digest, which names each reason and pool with its count.
+- **Discord's limits:** when Discord reports no requests left in its bucket (`X-RateLimit-Remaining: 0`), Hydra waits `X-RateLimit-Reset-After` before the next request. A 429 waits for its `retry_after` and tries again, up to three attempts; a wait longer than 30 seconds goes back to the queue. A 401, 403 or 404 stops the sink at once, because Discord counts refused requests against a limit of its own and a deleted webhook stays deleted; the other sink hears about it. A stopped sink stays stopped until its settings or its secret file change.
+
+### Delivery
+
+Hydra keeps alerts in `alerts/` of the [Hydra home](#hydra-home) until a sink takes them, so they survive a restart. A failed delivery is retried after 30 seconds, then after twice as long each time, up to 30 minutes apart. While a failed alert waits for its retry, the other alerts for that sink wait too. Alerts are never dropped: once 100 wait for one sink, they are folded into one digest, which keeps the wait of the alerts in it. An alert that has waited over an hour is reported through the other sink and by `hydra doctor`. Alerts left for a sink removed from `config.json` stay in the queue, unreported, until that sink is set again.
 
 ## GitHub credentials
 

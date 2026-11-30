@@ -38,6 +38,7 @@ hydra status
 | Show slot drivers and check this host for them | `hydra driver list` / `hydra driver check [driver]` |
 | Print v2 pools for this home's profiles | `hydra migrate --dry-run` |
 | Build the pinned Linux runner image for container drivers | `hydra image build linux [--docker]` |
+| Send alerts to Discord or a fixed command, and test them | `hydra alerts set discord \| command` / `hydra alerts test [--burst <n>]` |
 | Preview disk cleanup | `hydra cleanup --dry-run` |
 | Update runner binaries and job hooks | `hydra update` |
 | Deregister and remove runners | `hydra remove [profile] [ids...]` |

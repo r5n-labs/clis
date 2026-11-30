@@ -1,5 +1,6 @@
 import { type ConfigManager, color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../base-command";
+import { configuredSinks } from "../config/alerts";
 import { configFailure } from "../config/load";
 import { API_URL_ENV, describeCredentials, privateKeyProblem, resolveApiUrl } from "../github";
 import { findOtherHomes, HOME_ENV, HOME_FLAG, homeOf, type OtherHome } from "../home";
@@ -13,6 +14,7 @@ import {
   resolveJobHooks,
 } from "../providers";
 import type { CredentialsConfig, DnsHookConfig, HydraConfig, JobHooksConfig, Profile, RunnerEntry } from "../types";
+import { alertLines, NO_SINK_HINT } from "./alerts/report";
 
 type DoctorCtx = Ctx;
 
@@ -36,8 +38,15 @@ export class DoctorCommand extends BaseCommand {
     const otherHomes = findOtherHomes(home, process.cwd(), process.env);
     const failure = configFailure(ctx.config);
     const credentials = failure ? [] : await this.credentialLines(ctx.config.get("credentials"));
-    log.info([...this.homeLines(home, otherHomes), ...credentials].join("\n"));
+    const pools = failure ? false : Object.keys(ctx.config.get("pools") ?? {}).length > 0;
+    const alerts = failure
+      ? []
+      : alertLines(ctx.config.get("alerts"), { env: process.env, home, now: Date.now(), pools });
+    log.info([...this.homeLines(home, otherHomes), ...credentials, ...alerts].join("\n"));
     if (failure) throw failure;
+    if (pools && configuredSinks(ctx.config.get("alerts")).length === 0) {
+      throw new Exit("Pools need an alert sink", NO_SINK_HINT);
+    }
     const profiles = ctx.config.get("profiles");
 
     if (Object.keys(profiles).length === 0) {
