@@ -58,7 +58,7 @@ Without either flag, `hydra reconcile` asks for confirmation on a terminal and r
 
 ### doctor
 
-`hydra doctor` checks what the [job hooks](#job-hooks) depend on, without changing anything. It first prints the [Hydra home](#hydra-home) in use and every other home it finds, with their profile and runner counts: a `.hydra` directory holding a `config.json` in the working directory, in one of its parent directories or at the default `~/.hydra`. Unless the config cannot be read, it then names the [GitHub credentials](#github-credentials) in use and, when `HYDRA_GITHUB_API_URL` is set, the API root Hydra sends its tokens to or why it refuses that root; for a GitHub App it checks the key file's owner and mode without reading the key. When its `config.json` cannot be read, or the home in use has no profiles, it reports that and stops there. Otherwise it prints the DNS servers the host uses (`scutil --dns`, or `/etc/resolv.conf` on Linux), then for each profile times a lookup of every DNS-wait host with the same command the hook uses, and lists each runner's hooks as `configured`, `missing` or `outdated` (run `hydra update`), `off`, or `set to another script`. A running runner whose `.env` changed after it started is marked `restart`, because the runner has not loaded the change yet.
+`hydra doctor` checks what the [job hooks](#job-hooks) depend on, without changing anything. It first prints the [Hydra home](#hydra-home) in use and every other home it finds, with their profile and runner counts: a `.hydra` directory holding a `config.json` in the working directory, in one of its parent directories or at the default `~/.hydra`. Unless the config cannot be read, it then names the [GitHub credentials](#github-credentials) in use and, when `HYDRA_GITHUB_API_URL` is set, the API root Hydra sends its tokens to or why it refuses that root; for a GitHub App it checks the key file's owner and mode without reading the key. When the [host toolchain](#host-toolchain) is installed, it walks it as `hydra toolchain verify` does and exits with code 1 on any problem, after the alert sink check. When its `config.json` cannot be read, or the home in use has no profiles, it reports that and stops there. Otherwise it prints the DNS servers the host uses (`scutil --dns`, or `/etc/resolv.conf` on Linux), then for each profile times a lookup of every DNS-wait host with the same command the hook uses, and lists each runner's hooks as `configured`, `missing` or `outdated` (run `hydra update`), `off`, or `set to another script`. A running runner whose `.env` changed after it started is marked `restart`, because the runner has not loaded the change yet.
 
 When `config.json` names [alert sinks](#alert-sinks), or has pools, `doctor` lists the sinks after the credentials. It checks each Discord secret file's owner and mode without reading it, names the API root from `HYDRA_DISCORD_API_URL` when it is set, or why it refuses that root, and reports a sink that Discord stopped and alerts that have waited over an hour for a sink. With pools and no sink it stops there and exits with code 1, because nothing would hear about a pool's trouble.
 
@@ -207,6 +207,36 @@ GitLab and Windows profiles are listed with the reason and skipped. The runner n
 
 - `--socket <path>` ask the daemon on this socket (default `/var/run/hydra/<fleet id>.sock`)
 - `-j, --json` print the daemon's answer as JSON
+
+### toolchain
+
+`hydra toolchain print --integrity <sha512-…>` lists the artefacts of the [host toolchain](#host-toolchain) to download, one per line as `<file> <algorithm> <digest> <url>`: Bun, Apple container's signed installer package, Tart and softnet from their GitHub releases, pinned by SHA-256, and this version of Hydra from the npm registry, checked by the sha512 integrity the registry publishes for it. Hydra cannot pin its own tarball, so `--integrity` is required: read it with `npm view @r5n/hydra@<version> dist.integrity`. Download them as an unprivileged account and check each digest:
+
+```sh
+hydra toolchain print --integrity "$integrity" | while read -r file algorithm digest url; do
+  curl -fsSL -o "$file" "$url" && echo "$digest  $file" | shasum -a "${algorithm#sha}" -c - || exit 1
+done
+```
+
+With `--script` it prints the install script for root instead. Review it, then run it with `sudo sh`. It changes nothing unless it runs as root on macOS on Apple silicon, the group exists, the stage directory is a directory rather than a link, and `/opt`, `/opt/hydra` and `/usr/local`, where they exist, are directories owned by root that only root can write. It refuses a staged file that carries `com.apple.quarantine`, copies each file into a private directory under the prefix and checks its digest there, and accepts the Apple container package only when `pkgutil --check-signature` reports it signed for distribution by Apple's container team. It then installs Bun, Hydra, the `hydra` wrapper and Tart under `/opt/hydra` owned by `root:wheel` and writable only by root, removes any access control lists there, installs softnet setuid root and runnable only by `--group`, installs Apple container under `/usr/local`, refuses a quarantined file under the prefix and records the SHA-256 of every installed file in `/opt/hydra/etc/toolchain.sha256`. Hydra never runs it and never upgrades itself or its tools: a new version is a new list, a new script and a new review.
+
+- `--integrity <sha512-…>` the npm registry's integrity of this Hydra version's tarball
+- `--script` print the install script for root
+- `--stage <path>` with `--script`: the absolute path of the directory holding the downloads
+- `--group <name>` with `--script`: the group that may run softnet, the own group of the fleet account that runs macOS VMs; `wheel`, `admin`, `staff` and `everyone` are refused
+
+`hydra toolchain verify` reads `/opt/hydra/etc/toolchain.sha256` and checks that every recorded file still has its checksum, that Hydra's wrapper, Bun, softnet, Tart, this version of Hydra and Apple container's `container` are recorded, and that every one of them, and every directory above it, is owned by root and writable by no other user, following every link to its target and checking each link and directory on the way. Softnet must be owned by root with mode `4750`. It applies the same check to everything in `/opt/hydra/bin` and `/usr/local/bin`, the directories of the services' `PATH` outside the sealed system volume, so a link there into a directory another account can write (a Homebrew prefix, an application its admin installed) fails, and to every `org.r5nlabs.hydra.*.plist` in `/Library/LaunchDaemons`, which must also carry no `com.apple.quarantine`. It prints each problem with its fix and exits with code 1 when there is one, or when no toolchain is installed.
+
+### service
+
+`hydra service print` prints the LaunchDaemon property list that runs `hydra serve` for this home's fleet. It needs `fleet.id` in `config.json` and refuses to run as root. The job runs as the account that printed it (`UserName`, read from the account's directory entry, never from the caller's environment) with only `PATH`, `HOME` from the directory entry, `HYDRA_HOME` and `TART_NO_AUTO_PRUNE=1` in its environment. `hydra service print --host` prints the one for `hydra host serve`, which runs as root with only `PATH` and `HOME=/var/root`. See [services](#services) for every key.
+
+- `--host` print the host daemon's property list
+- `--budget <path>` with `--host`: pass this host budget file to the daemon
+- `--socket <path>` for a fleet: pass this host daemon socket to `hydra serve`
+- `--script --stage <path>` print the root script that installs the reviewed property list from the stage directory and loads it
+
+The script refuses the staged file when it carries `com.apple.quarantine` (launchd refuses such property lists) or when its SHA-256 differs from the property list this Hydra renders, then checks it with `plutil -lint`, stops a loaded job of the same label and waits up to 90 seconds for it to go, installs it as `root:wheel` `0644` in `/Library/LaunchDaemons`, checks the installed copy for the attribute again and loads it with `launchctl bootstrap system`.
 
 ### cleanup
 
@@ -779,6 +809,43 @@ Requests and answers are JSON objects, one per line, with a numeric `id` that th
 | `net.status` | | `net`, the [pf anchor](#pf-anchor)'s state as `hydra net verify --json` prints it, from a check made now or within the last 5 seconds |
 
 A failed request answers `{"ok": false, "error": {"code", "message"}}` with code `invalid`, `refused`, `conflict` (the slot holds a lease with other resources, or already waits), `busy` (1024 requests of the fleet already wait), `withdrawn` or `unavailable` (the lease file could not be written, or the live state could not be read for an offer). A line longer than 64 KiB is answered with `invalid` and closes its connection; nothing after it is read. Each socket takes at most 64 connections at once. Closing the connection withdraws its waiting requests; granted leases stay.
+
+## Host toolchain
+
+Everything Hydra runs on a macOS host comes from pinned artefacts in paths only root can write, so no account a job or an operator uses can change what the root host daemon or a fleet executes.
+
+| Path | Holds |
+| --- | --- |
+| `/opt/hydra/bin/hydra` | the wrapper the operator runs as a fleet's account |
+| `/opt/hydra/bin/bun` | the pinned Bun |
+| `/opt/hydra/lib/hydra/<version>/` | the npm package of that Hydra version; its single bundled `dist/cli.js` needs no other package |
+| `/opt/hydra/tart.app`, `/opt/hydra/bin/tart` | Tart, and a link to its executable |
+| `/opt/hydra/bin/softnet` | softnet, setuid root, mode `4750`, group of the fleet that runs macOS VMs |
+| `/opt/hydra/etc/toolchain.sha256` | the SHA-256 of every installed file, in `shasum` format |
+| `/usr/local/bin/container` and the rest of its package | Apple container, from its signed installer package |
+
+The wrapper refuses root, reads the calling account's home from its directory entry, changes to `/` and runs `/opt/hydra/bin/bun --no-env-file --no-install` on that version's `dist/cli.js` with only `PATH`, `HOME`, `HYDRA_HOME=<home>/.hydra`, `TART_NO_AUTO_PRUNE=1` and `TERM` in its environment, so no `.env` file, `bunfig.toml` or package installation can change what runs. Give an operator access through `sudoers` with one rule that lets them run `/opt/hydra/bin/hydra` as the fleet's account.
+
+`PATH` is `/opt/hydra/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin` for the wrapper and both services; no Homebrew, Docker CLI or `gh` is on it.
+
+### Services
+
+The property lists `hydra service print` renders:
+
+| Key | Host daemon (`org.r5nlabs.hydra.host`) | Fleet (`org.r5nlabs.hydra.fleet.<fleet id>`) |
+| --- | --- | --- |
+| `UserName` | absent: the daemon runs as root | the fleet's account |
+| `ProgramArguments` | `/opt/hydra/bin/bun --no-env-file --no-install /opt/hydra/lib/hydra/<version>/dist/cli.js host serve`, plus `--budget` | the same with `serve`, plus `--socket` |
+| `EnvironmentVariables` | `PATH`, `HOME=/var/root` | `PATH`, `HOME`, `HYDRA_HOME`, `TART_NO_AUTO_PRUNE=1` |
+| `WorkingDirectory` | `/` | `/` |
+| `Umask` | `022`, so fleets can reach the socket directory | `077` |
+| `RunAtLoad`, `KeepAlive` | true | true |
+| `ThrottleInterval` | 30 s | 30 s |
+| `ExitTimeOut` | 30 s | 60 s |
+| `AbandonProcessGroup` | false | true: guests keep running when `hydra serve` restarts |
+| `StandardOutPath`, `StandardErrorPath` | `/var/log/hydra-host.log` | `serve.log` in the Hydra home |
+
+The paths name the Hydra version, so an upgrade installs the new version beside the old one, then prints and installs both property lists again. launchd starts both daemons at boot, before anyone logs in.
 
 ## How it works
 

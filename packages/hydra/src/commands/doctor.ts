@@ -15,6 +15,7 @@ import {
 } from "../providers";
 import type { CredentialsConfig, DnsHookConfig, HydraConfig, JobHooksConfig, Profile, RunnerEntry } from "../types";
 import { alertLines, NO_SINK_HINT } from "./alerts/report";
+import { checkToolchain, toolchainFailure } from "./toolchain/format";
 
 type DoctorCtx = Ctx;
 
@@ -30,7 +31,7 @@ const NEEDS_UPDATE: ReadonlySet<JobHookState> = new Set(["missing", "outdated"])
 
 export class DoctorCommand extends BaseCommand {
   name = "doctor";
-  description = "Check DNS and each runner's job hooks";
+  description = "Check the host toolchain, DNS and each runner's job hooks";
 
   async execute(ctx: DoctorCtx) {
     validateKnownArgs(ctx.args, this.args, "Run 'hydra doctor --help' for supported options");
@@ -42,10 +43,14 @@ export class DoctorCommand extends BaseCommand {
     const alerts = failure
       ? []
       : alertLines(ctx.config.get("alerts"), { env: process.env, home, now: Date.now(), pools });
-    log.info([...this.homeLines(home, otherHomes), ...credentials, ...alerts].join("\n"));
+    const toolchain = await checkToolchain();
+    log.info([...this.homeLines(home, otherHomes), ...credentials, ...alerts, ...toolchain.lines].join("\n"));
     if (failure) throw failure;
     if (pools && configuredSinks(ctx.config.get("alerts")).length === 0) {
       throw new Exit("Pools need an alert sink", NO_SINK_HINT);
+    }
+    if (toolchain.findings.length > 0) {
+      throw new Exit(toolchainFailure(toolchain.findings), "Fix each path above, then run hydra toolchain verify");
     }
     const profiles = ctx.config.get("profiles");
 
