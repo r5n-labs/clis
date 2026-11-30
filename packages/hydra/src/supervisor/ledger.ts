@@ -198,6 +198,21 @@ function problemText(problem: EntryProblem): string {
     : `has an invalid ${problem.field}`;
 }
 
+export function readLedgerSlots(home: string): readonly SlotRecord[] {
+  const path = ledgerPath(home);
+  const directory = dirname(path);
+  checkPrivate(directory, lstatSync(directory), "directory");
+  const fd = openFile(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    checkPrivate(path, fstatSync(fd), "file");
+    const content = readFileSync(fd);
+    const size = content.lastIndexOf(LINE_FEED) + 1;
+    return [...replay(path, content.subarray(0, size).toString("utf-8")).values()];
+  } finally {
+    closeSync(fd);
+  }
+}
+
 function load(path: string): { droppedBytes: number; mark: FileMark; text: string } {
   const directory = dirname(path);
   mkdirSync(directory, { mode: PRIVATE_DIR, recursive: true });

@@ -27,7 +27,7 @@ import {
 
 export type SupervisorTiming = SlotTiming & { healthMs: number; stopMs: number; tickMs: number };
 
-export type PoolHealth = "degraded" | "serving" | "unavailable";
+export type PoolHealth = "degraded" | "drained" | "serving" | "unavailable";
 
 export type PoolStatus = { demand?: DemandStatus; detail?: string; health: PoolHealth; live: number; pool: string };
 
@@ -38,6 +38,7 @@ export type SupervisorOptions = {
   clock?: DemandClock;
   drivers: Readonly<Record<string, SlotDriver>>;
   fleet: string;
+  held?(pool: string): string | undefined;
   host: HostLink;
   ledger: SlotLedger;
   log(line: string): void;
@@ -172,7 +173,7 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
   };
 
   const servable = (pool: string): boolean =>
-    !unavailable.has(pool) && !degraded.has(pool) && driverOf(pool) !== undefined;
+    !unavailable.has(pool) && !degraded.has(pool) && driverOf(pool) !== undefined && options.held?.(pool) === undefined;
 
   const withdraw = (slots: readonly SlotRecord[], count: number, retireIdle: boolean): void => {
     const newest = (phases: readonly SlotRecord["phase"][]) =>
@@ -201,7 +202,8 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     const wanted = serving ? source.desired() : 0;
     const leaving = live.filter((slot) => tasks.get(slot.name)?.control.withdraw).length;
     if (wanted < live.length) {
-      if (wanted < live.length - leaving) withdraw(live, live.length - leaving - wanted, serving);
+      const retireIdle = serving || options.held?.(pool) !== undefined;
+      if (wanted < live.length - leaving) withdraw(live, live.length - leaving - wanted, retireIdle);
       return;
     }
     const driver = options.drivers[pool];
@@ -305,8 +307,8 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
     status(): SupervisorStatus {
       const slots = ledger.slots();
       const pools = Object.keys(options.pools).map((pool): PoolStatus => {
-        const detail = unavailable.get(pool) ?? degraded.get(pool) ?? driverDownDetail(pool);
-        const health: PoolHealth = degraded.has(pool) ? "degraded" : servable(pool) ? "serving" : "unavailable";
+        const detail = unavailable.get(pool) ?? degraded.get(pool) ?? options.held?.(pool) ?? driverDownDetail(pool);
+        const health = poolHealth(pool);
         const demand = options.sources[pool]?.status();
         return {
           ...(demand ? { demand } : {}),
@@ -332,6 +334,12 @@ export async function startSupervisor(options: SupervisorOptions): Promise<Super
 
     tick,
   };
+
+  function poolHealth(pool: string): PoolHealth {
+    if (degraded.has(pool)) return "degraded";
+    if (options.held?.(pool) !== undefined) return "drained";
+    return servable(pool) ? "serving" : "unavailable";
+  }
 
   function driverDownDetail(pool: string): string | undefined {
     const id = options.drivers[pool]?.capabilities().id;

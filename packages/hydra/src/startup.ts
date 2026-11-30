@@ -11,6 +11,7 @@ const HELP_COMMAND = "help";
 const DIAGNOSE_COMMANDS: ReadonlySet<string> = new Set(["doctor", "driver", "host serve", "host-budget print"]);
 const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "alerts test",
+  "guard check",
   "host status",
   "host-budget check",
   "logs",

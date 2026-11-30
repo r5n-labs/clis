@@ -8,6 +8,7 @@ import { configuredSinks } from "../../config/alerts";
 import type { NetworkPool } from "../../drivers/apple-container";
 import { probeHost } from "../../drivers/host";
 import { githubConnection, resolveApiUrl } from "../../github";
+import { createGuardReader, createGuardWatch, mintedRunners, readGuardRecord } from "../../guard";
 import { homeOf } from "../../home";
 import { connectHost, DEFAULT_SOCKET_DIR } from "../../host";
 import { readScaleSetRecords } from "../../pools/scale-sets";
@@ -25,6 +26,7 @@ import {
   startSupervisor,
 } from "../../supervisor";
 import { NO_SINK_HINT } from "../alerts/report";
+import { readRecordOrExit } from "../guard/shared";
 import { demandSources, planPools, scaleSetClients, slotSpec } from "./pools";
 
 const serveArgs = args({
@@ -56,6 +58,12 @@ export class ServeCommand extends BaseCommand {
     const alerts = ctx.config.get("alerts");
     if (configuredSinks(alerts).length === 0) throw new Exit("Pools need an alert sink", NO_SINK_HINT);
     const home = homeOf(ctx.config);
+    if (!readRecordOrExit(home)) {
+      throw new Exit(
+        "Pools need a guard record",
+        "Run hydra guard record once the runner groups and policies are as they should be",
+      );
+    }
     const ledger = openLedgerOrExit(home);
     const log = (line: string) => process.stdout.write(`${new Date().toISOString()} ${line}\n`);
 
@@ -75,6 +83,15 @@ export class ServeCommand extends BaseCommand {
       deliver();
     };
 
+    const github = githubConnection(ctx.config).client;
+    const guard = createGuardWatch({
+      alert,
+      log,
+      minted: () => mintedRunners(ledger.slots()),
+      pools,
+      reader: createGuardReader(github),
+      record: () => readGuardRecord(home),
+    });
     const plan = planPools(fleet, pools, await probeHost(), home);
     let supervisor: Supervisor | undefined;
     const link = createHostLink({
@@ -83,13 +100,12 @@ export class ServeCommand extends BaseCommand {
       slots: () => slotRequests(ledger, pools),
     });
     const apiUrl = resolveApiUrl(process.env);
-    const github = githubConnection(ctx.config).client;
     const scaleSetClient = scaleSetClients(apiUrl, github);
     const records = readScaleSetRecords(home);
     const sources = demandSources(pools, plan, {
       alert,
       apiUrl,
-      capacity: (pool) => offers.capacity(pool),
+      capacity: (pool) => (guard.held(pool) === undefined ? offers.capacity(pool) : 0),
       github,
       ledger,
       onDemand: async () => supervisor?.tick(),
@@ -121,10 +137,12 @@ export class ServeCommand extends BaseCommand {
       registrations: poolRegistrations(pools, records, { github, scaleSetClient }),
       retire: (slot) => supervisor?.retire(slot),
     });
+    await guard.round();
     supervisor = await startSupervisor({
       alert,
       drivers: plan.drivers,
       fleet: fleet.id,
+      held: guard.held,
       host: link,
       ledger,
       log,
@@ -137,11 +155,13 @@ export class ServeCommand extends BaseCommand {
       unavailable: plan.unavailable,
     });
     reconciler.start();
+    guard.start();
     const delivery = setInterval(deliver, DELIVER_EVERY_MS);
     await stopSignal();
     clearInterval(delivery);
     log("stopping; running guests keep their jobs");
     await reconciler.stop();
+    await guard.stop();
     await supervisor.stop();
     await queue.deliver({ flush: true }).catch(() => undefined);
   }
