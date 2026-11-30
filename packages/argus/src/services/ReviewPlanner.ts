@@ -1,10 +1,10 @@
 import type { ArgusConfig } from "../config/types";
 import { ContextBuilder } from "../contexts/ContextBuilder";
-import type { ApiQuestion } from "../domain/question";
+import type { ApiQuestion, Question } from "../domain/question";
 import type { ReviewItem, ReviewPlan } from "../domain/review-plan";
 import type { Project } from "../domain/source-target";
 import { resolveModel } from "../providers/models";
-import { serialisePayload } from "../providers/systemone/payload";
+import { payloadBytes } from "../providers/systemone/payload";
 import type { EvaluationStore } from "../storage/EvaluationStore";
 import { fingerprint, inputFingerprint, questionFingerprint } from "../storage/fingerprints";
 import { matches } from "./project-files";
@@ -22,6 +22,7 @@ export class ReviewPlanner {
     this.store.recover();
     const builder = new ContextBuilder(project, config.maxRequestBytes);
     const items: ReviewItem[] = [];
+    const questionHashes = new Map<Question, string>();
     for (const target of project.targets) {
       for (const question of config.questions[target.group]) {
         if (!matches(target.path, question.include) || (question.hasComments && !target.comments)) continue;
@@ -34,31 +35,32 @@ export class ReviewPlanner {
           apiQuestion,
           context,
           inputHash: inputFingerprint(project.root, target, context),
-          questionHash: questionFingerprint(question, config.model),
+          questionHash: questionHashes.get(question) ?? questionFingerprint(question, config.model),
         };
+        questionHashes.set(question, item.questionHash);
         item.evaluation = this.store.find(item);
-        const requestBytes = Buffer.byteLength(
-          serialisePayload({ model: config.model, state: context, questions: { q0: apiQuestion } }),
-        );
+        const requestBytes = payloadBytes(config.model, context, [apiQuestion]);
         if (!item.evaluation && requestBytes > config.maxRequestBytes)
           item.blocked = `Context requires ${requestBytes} bytes; request limit is ${config.maxRequestBytes}`;
         items.push(item);
       }
     }
-    this.refresh(items, builder, project, config);
+    this.expand(items, builder, project, config);
     return {
       root: project.root,
       model: config.model,
       items,
       files: project.files.size,
       targets: new Set(items.map((item) => item.target.id)).size,
-      refresh: () => this.refresh(items, builder, project, config),
+      refresh: () => {
+        for (const item of items) item.evaluation = this.store.find(item);
+        this.expand(items, builder, project, config);
+      },
     };
   }
 
-  private refresh(items: ReviewItem[], builder: ContextBuilder, project: Project, config: ArgusConfig): void {
+  private expand(items: ReviewItem[], builder: ContextBuilder, project: Project, config: ArgusConfig): void {
     for (const item of items) {
-      item.evaluation = this.store.find(item);
       if (item.expanded || item.evaluation?.answer.choice !== "insufficient_context") continue;
       const context = builder.build(item.target, item.question, true);
       const evidence = (value: typeof context) => fingerprint({ source: value.source, related: value.related });
@@ -66,9 +68,7 @@ export class ReviewPlanner {
         item.contextNote = "No additional static evidence found; no follow-up request is scheduled.";
         continue;
       }
-      const bytes = Buffer.byteLength(
-        serialisePayload({ model: config.model, state: context, questions: { q0: item.apiQuestion } }),
-      );
+      const bytes = payloadBytes(config.model, context, [item.apiQuestion]);
       if (bytes > config.maxRequestBytes) {
         item.contextNote = `Expanded context requires ${bytes} bytes; limit is ${config.maxRequestBytes}. The initial insufficient-context answer is retained without a follow-up request.`;
         continue;

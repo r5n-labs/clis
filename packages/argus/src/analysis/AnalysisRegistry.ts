@@ -13,6 +13,13 @@ import type {
   TargetContextPolicy,
 } from "./contracts";
 
+type LiteralSource = (literal: string) => readonly LiteralUsage[];
+type LiteralLookup = {
+  targets: number;
+  sources: readonly LiteralSource[];
+  positions: ReadonlyMap<string, number>;
+  results: Map<string, readonly LiteralUsage[]>;
+};
 type Registration = {
   adapters: readonly SourceAdapter[];
   fallback: SourceAdapter;
@@ -28,6 +35,7 @@ export class AnalysisRegistry implements AnalysisServices {
   private readonly reviews: readonly ReviewContextContributor[];
   private readonly policies: readonly TargetContextPolicy[];
   private readonly contexts = new WeakMap<Project, Map<string, SourceCapabilities>>();
+  private readonly literals = new WeakMap<Project, LiteralLookup>();
 
   constructor(registration: Registration) {
     this.adapters = [...registration.adapters];
@@ -83,15 +91,35 @@ export class AnalysisRegistry implements AnalysisServices {
   }
 
   literalUsages(project: Project, literal: string): readonly LiteralUsage[] {
-    const visited = new Set<string>();
-    const usages: LiteralUsage[] = [];
+    const lookup = this.literalLookup(project);
+    const cached = lookup.results.get(literal);
+    if (cached) return cached;
+    const usages = lookup.sources
+      .flatMap((source) => source(literal))
+      .sort((a, b) => (lookup.positions.get(a.target.id) ?? 0) - (lookup.positions.get(b.target.id) ?? 0));
+    lookup.results.set(literal, usages);
+    return usages;
+  }
+
+  private literalLookup(project: Project): LiteralLookup {
+    const cached = this.literals.get(project);
+    if (cached?.targets === project.targets.length) return cached;
+    const adapters = new Set<string>();
+    const sources: LiteralSource[] = [];
     for (const file of project.files.values()) {
-      if (visited.has(file.adapterId)) continue;
-      visited.add(file.adapterId);
-      usages.push(...(this.context(project, file.path).literalUsages?.(literal) ?? []));
+      if (adapters.has(file.adapterId)) continue;
+      adapters.add(file.adapterId);
+      const source = this.context(project, file.path).literalUsages;
+      if (source) sources.push(source);
     }
-    const positions = new Map(project.targets.map((target, index) => [target.id, index]));
-    return usages.sort((a, b) => (positions.get(a.target.id) ?? 0) - (positions.get(b.target.id) ?? 0));
+    const lookup: LiteralLookup = {
+      targets: project.targets.length,
+      sources,
+      positions: new Map(project.targets.map((target, index) => [target.id, index])),
+      results: new Map(),
+    };
+    this.literals.set(project, lookup);
+    return lookup;
   }
 
   prepareTarget(project: Project, target: SourceTarget, mode: ContextMode, budget: number): PreparedTarget {

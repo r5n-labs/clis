@@ -1,7 +1,6 @@
-import { Exit } from "@r5n/cli-core";
 import type { Node } from "web-tree-sitter";
-import { ONE_BASED_LINE } from "../../constants";
 import type { SourceFile } from "../../domain/source-target";
+import { nodePosition, syntaxNotUnderstood } from "../../syntax/syntax-error";
 import { lazyParser, type TreeSitterParser } from "../../syntax/TreeSitterParser";
 
 declare const ARGUS_GODOT_RESOURCE_WASM: string | undefined;
@@ -44,7 +43,7 @@ export function parseResource(path: string, source: string): readonly ResourceSe
     return sections.map((node, index) => {
       const headerEnd = node.children.find((child) => child.type === "]")?.endIndex;
       const kind = node.namedChildren.find((child) => child.type === "identifier")?.text;
-      if (!headerEnd || !kind) throw new Exit(`Incomplete resource section in ${path}`);
+      if (!headerEnd || !kind) throw syntaxNotUnderstood("Incomplete Godot resource section", path, nodePosition(node));
       const properties = node.namedChildren.filter((child) => child.type === "property");
       return {
         kind,
@@ -88,7 +87,7 @@ function values(path: string, nodes: readonly Node[]): ReadonlyMap<string, Resou
   const result = new Map<string, ResourceValue>();
   for (const node of nodes) {
     const [name, value] = node.namedChildren.filter((child) => child.type !== "comment");
-    if (!name || !value) throw new Exit(`Incomplete Godot resource property: ${location(path, node)}`);
+    if (!name || !value) throw syntaxNotUnderstood("Incomplete Godot resource property", path, nodePosition(node));
     result.set(name.text, {
       text: value.text,
       string: ["string", "string_name"].includes(value.type) ? stringValue(path, value) : undefined,
@@ -114,16 +113,12 @@ function resourceReference(path: string, node: Node): ResourceReference | undefi
 
 function stringValue(path: string, node: Node): string {
   const literal = node.type === "string_name" ? node.children.find((child) => child.type === "string") : node;
-  if (!literal) throw new Exit(`Incomplete Godot resource string: ${location(path, node)}`);
+  if (!literal) throw syntaxNotUnderstood("Incomplete Godot resource string", path, nodePosition(node));
   return literal.text.slice(1, -1).replace(/\\(u[\da-fA-F]{4}|U[\da-fA-F]{6}|[\s\S])/g, (_, sequence: string) => {
     if (!/^[uU]/.test(sequence)) return ESCAPES[sequence] ?? sequence;
     const codePoint = Number.parseInt(sequence.slice(1), HEX_RADIX);
     if (!Number.isFinite(codePoint) || codePoint > MAX_CODE_POINT)
-      throw new Exit(`Malformed Godot string escape \\${sequence}: ${location(path, literal)}`);
+      throw syntaxNotUnderstood(`Malformed Godot string escape \\${sequence}`, path, nodePosition(literal));
     return String.fromCodePoint(codePoint);
   });
-}
-
-function location(path: string, node: Node): string {
-  return `${path}:${node.startPosition.row + ONE_BASED_LINE}`;
 }

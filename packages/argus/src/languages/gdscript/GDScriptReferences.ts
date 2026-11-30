@@ -31,9 +31,7 @@ export class GDScriptReferences implements ReferenceProvider {
       this.callers = new Map();
       for (const owner of this.index.classes) {
         for (const method of owner.symbols.methods) {
-          const caller = owner.file.targets.find(
-            (entry) => entry.group === "methods" && entry.owner === owner.symbols.owner && entry.name === method.name,
-          );
+          const caller = owner.methods.get(method.name)?.[0];
           if (!caller) continue;
           const selection = new ReferenceSelection(this.index, owner, caller, {});
           for (const key of selection.directCalls(method)) {

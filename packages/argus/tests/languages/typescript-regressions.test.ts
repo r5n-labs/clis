@@ -63,6 +63,42 @@ test.each(["ts", "tsx"])("import types compose with arrays and indexed types in 
     await expect(adapter.parse(`invalid.${extension}`, invalid)).rejects.toThrow("syntax not understood");
 });
 
+test.each(["ts", "tsx"])("variance annotations and auto-accessor modifiers parse in %s", async (extension) => {
+  const source = [
+    "export interface Source<out T> { get(): T }",
+    "export interface Sink<in T> { put(value: T): void }",
+    "export type Cell<in out T, const in U, out> = [T, U, out];",
+    "export abstract class Store<in out T> {",
+    "  static accessor count = 0;",
+    "  override accessor label = '';",
+    "  private static accessor hidden = 1;",
+    "  abstract accessor value: T;",
+    "  accessor = 2;",
+    "  accessor() { return Store.count; }",
+    "}",
+  ].join("\n");
+  const parsed = await new TypeScriptAdapter().parse(`modern.${extension}`, source);
+  expect(parsed.source).toBe(source);
+  const store = parsed.targets.find((entry) => entry.group === "classes" && entry.name === "Store");
+  expect(store?.declarations).toEqual([
+    "export abstract class Store<in out T>",
+    "static accessor count = 0",
+    "override accessor label = ''",
+    "private static accessor hidden = 1",
+    "abstract accessor value: T",
+    "accessor = 2",
+  ]);
+  expect(parsed.targets.find((entry) => entry.group === "methods" && entry.name === "accessor")?.line).toBe(10);
+});
+
+test("grammar rejections say the syntax is not understood rather than invalid", async () => {
+  await expect(new TypeScriptAdapter().parse("broken.ts", "export const = ;")).rejects.toMatchObject({
+    _tag: "SyntaxNotUnderstood",
+    message: "TypeScript syntax not understood: broken.ts:1:8",
+    hint: expect.stringContaining("valid code that Argus's TypeScript grammar does not support"),
+  });
+});
+
 test.each(['export function run() { if (true) { var helper = () => "INNER_RIGHT"; } return helper(); }'])(
   "nested var binds to its declaration owner: %s",
   async (body) => {

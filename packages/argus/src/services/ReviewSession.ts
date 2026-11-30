@@ -5,13 +5,18 @@ import type { ReviewRunner } from "./ReviewRunner";
 
 export const DEFAULT_FOLLOW_UP_LIMIT = 10;
 type SessionOptions = { limit: number; followUpLimit: number };
+type Progress = (completed: number, total: number) => void;
+
+function isFollowUp(batch: RequestBatch): boolean {
+  return batch.items.some((item) => item.expanded);
+}
 
 export function selectRequests(batches: RequestBatch[], options: SessionOptions): RequestBatch[] {
   const selected: RequestBatch[] = [];
   let followUps = 0;
   for (const batch of batches) {
     if (options.limit && selected.length >= options.limit) break;
-    if (batch.items.some((item) => item.expanded)) {
+    if (isFollowUp(batch)) {
       if (followUps >= options.followUpLimit) continue;
       followUps++;
     }
@@ -21,34 +26,37 @@ export function selectRequests(batches: RequestBatch[], options: SessionOptions)
 }
 
 export class ReviewSession {
-  constructor(private readonly runner: ReviewRunner) {}
+  constructor(
+    private readonly runner: ReviewRunner,
+    private readonly batcher = new RequestBatcher(),
+  ) {}
 
   async run(
     plan: ReviewPlan,
     config: ArgusConfig,
     options: SessionOptions,
-    progress: (completed: number, total: number) => void,
-  ): Promise<void> {
+    progress: Progress,
+    pending: RequestBatch[] = this.batcher.batches(plan, config),
+  ): Promise<RequestBatch[]> {
+    const initial = selectRequests(pending, options);
+    if (!initial.length) return pending;
+    const initialFollowUps = initial.filter(isFollowUp).length;
     let completed = 0;
-    const batcher = new RequestBatcher();
-    const initial = selectRequests(batcher.batches(plan, config), options);
-    const initialFollowUps = initial.filter((batch) => batch.items.some((item) => item.expanded)).length;
-    const initialTotal = initial.length;
     await this.runner.run(plan, initial, (done) => {
       completed = done;
-      progress(completed, initialTotal);
+      progress(completed, initial.length);
     });
-    if (options.limit && completed >= options.limit) return;
+    const refreshed = this.batcher.batches(plan, config);
+    if (options.limit && completed >= options.limit) return refreshed;
     const expanded = selectRequests(
-      batcher.batches(plan, config).filter((batch) => batch.items.every((item) => item.expanded)),
+      refreshed.filter((batch) => batch.items.every((item) => item.expanded)),
       { limit: options.limit ? options.limit - completed : 0, followUpLimit: options.followUpLimit - initialFollowUps },
     );
-    const finalTotal = completed + expanded.length;
-    progress(completed, finalTotal);
+    if (!expanded.length) return refreshed;
     const offset = completed;
-    await this.runner.run(plan, expanded, (done) => {
-      completed = offset + done;
-      progress(completed, finalTotal);
-    });
+    const total = offset + expanded.length;
+    progress(completed, total);
+    await this.runner.run(plan, expanded, (done) => progress(offset + done, total));
+    return this.batcher.batches(plan, config);
   }
 }

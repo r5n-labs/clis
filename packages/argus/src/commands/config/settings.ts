@@ -1,7 +1,7 @@
-import { Exit, select } from "@r5n/cli-core";
+import { confirm, Exit, select } from "@r5n/cli-core";
 import { SETTINGS, type Setting } from "../../config/ConfigEditor";
 import type { ArgusConfig } from "../../config/types";
-import { positiveInteger } from "../../config/validation";
+import { positiveInteger, runReportLimit } from "../../config/validation";
 import { promptList, promptNumber, promptText } from "./prompt-values";
 
 export function settingName(value: string): Setting {
@@ -19,7 +19,14 @@ export function parseSettingValue(key: Setting, value: string): unknown {
     }
   }
   if (key === "maxQuestions" || key === "maxRequestBytes") return positiveInteger(Number(value));
+  if (key === "keepRunReports") return runReportLimit(Number(value));
+  if (key === "keepRequestPayloads") return booleanSetting(key, value);
   return value;
+}
+
+function booleanSetting(key: Setting, value: string): boolean {
+  if (value === "true" || value === "false") return value === "true";
+  throw new Exit(`${key} must be true or false`, `Example: argus config set ${key} true`);
 }
 
 export async function promptSetting(config: ArgusConfig, key?: Setting): Promise<{ key: Setting; value: unknown }> {
@@ -36,5 +43,15 @@ export async function promptSetting(config: ArgusConfig, key?: Setting): Promise
     case "maxQuestions":
     case "maxRequestBytes":
       return { key: field, value: await promptNumber(field, config[field], positiveInteger) };
+    case "keepRunReports":
+      return { key: field, value: await promptNumber(field, config[field], runReportLimit) };
+    case "keepRequestPayloads":
+      return {
+        key: field,
+        value: await confirm({
+          message: "Keep raw request payloads after answers are saved?",
+          initialValue: config[field],
+        }),
+      };
   }
 }

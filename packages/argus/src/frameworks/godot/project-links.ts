@@ -1,5 +1,9 @@
 import type { Project, SourceFile } from "../../domain/source-target";
+import { GODOT_RESOURCE_ADAPTER_ID } from "../../formats/godot-resource/GodotResourceAdapter";
 import { attribute, parseResource, resourceSections } from "../../formats/godot-resource/parser";
+
+const SCENE_EXTENSION = ".tscn";
+const sceneIndexes = new WeakMap<Project, ReadonlyMap<string, readonly SourceFile[]>>();
 
 export function autoloads(source: string): Record<string, string> {
   const section = parseResource("project.godot", source).find((entry) => entry.kind === "autoload");
@@ -20,8 +24,7 @@ export function attachedScript(
   if (visited.has(key)) return undefined;
   visited.add(key);
   const file = project.files.get(path);
-  if (!file) return undefined;
-  if (!file.path.endsWith(".tscn") && !file.path.endsWith(".tres")) return undefined;
+  if (file?.adapterId !== GODOT_RESOURCE_ADAPTER_ID) return undefined;
   const records = resourceSections(file);
   const nodes = records.filter((entry) => entry.kind === "node" || entry.kind === "resource");
   const matches = nodes.filter((entry) => {
@@ -48,8 +51,24 @@ export function attachedScript(
   return scriptId ? resourcePath : attachedScript(project, resourcePath, ".", visited);
 }
 
-export function scenesForScript(project: Project, script: string): SourceFile[] {
-  return [...project.files.values()].filter(
-    (file) => file.path.endsWith(".tscn") && attachedScript(project, file.path) === script,
-  );
+export function scenesForScript(project: Project, script: string): readonly SourceFile[] {
+  let index = sceneIndexes.get(project);
+  if (!index) {
+    index = sceneIndex(project);
+    sceneIndexes.set(project, index);
+  }
+  return index.get(script) ?? [];
+}
+
+function sceneIndex(project: Project): ReadonlyMap<string, readonly SourceFile[]> {
+  const scenes = new Map<string, SourceFile[]>();
+  for (const file of project.files.values()) {
+    if (!file.path.endsWith(SCENE_EXTENSION)) continue;
+    const script = attachedScript(project, file.path);
+    if (script === undefined) continue;
+    const attached = scenes.get(script);
+    if (attached) attached.push(file);
+    else scenes.set(script, [file]);
+  }
+  return scenes;
 }

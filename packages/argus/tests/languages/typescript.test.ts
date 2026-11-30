@@ -252,8 +252,8 @@ test("literal usage enables format-independent translation evidence", async () =
   const f = await analysed({ "view.ts": 'export function title() { return translate("screen.title"); }' });
   const usages = f.project.analysis.literalUsages(f.project, "screen.title");
   expect(usages).toHaveLength(1);
-  expect(usages[0]?.containsLiteral("screen.title")).toBe(true);
-  expect(usages[0]?.containsLiteral("unrelated")).toBe(false);
+  expect(usages[0]?.evidence().strings.has("screen.title")).toBe(true);
+  expect(usages[0]?.evidence().strings.has("unrelated")).toBe(false);
 });
 
 test("named default exports and overload signatures keep both implementation and contract", async () => {

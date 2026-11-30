@@ -33,7 +33,10 @@ const configSet = defineCommand({
   description: "Edit a project setting",
   args: configArgs,
   positionals: positionals({
-    key: { description: "root, model, include, exclude, maxQuestions or maxRequestBytes" },
+    key: {
+      description:
+        "root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports or keepRequestPayloads",
+    },
     value: { description: "New value; include/exclude take a quoted JSON array" },
   }),
   prompts: true,

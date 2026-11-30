@@ -1,5 +1,5 @@
 import { Exit } from "@r5n/cli-core";
-import { boolean, number, object, string } from "banditypes";
+import { boolean, fail, number, object, string } from "banditypes";
 import { DEFAULT_EXCLUDE, DEFAULT_INCLUDE } from "../composition/scan-profile";
 import { CONFIG_VERSION, CONTEXT_MODES, DEFAULT_MODEL, GROUPS, MAX_QUESTIONS, MAX_REQUEST_BYTES } from "../constants";
 import type { ContextMode, Question } from "../domain/question";
@@ -8,6 +8,10 @@ import { withReviewQueues } from "../presets/review-queues";
 import { upgradeBundledQuestion } from "../presets/upgrades";
 import { resolveModel } from "../providers/models";
 import type { ArgusConfig } from "./types";
+
+export const DEFAULT_KEEP_RUN_REPORTS = 20;
+export const MAX_KEEP_RUN_REPORTS = 1000;
+const MIN_KEEP_RUN_REPORTS = 1;
 
 export function record(value: unknown, label: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Exit(`${label} must be an object`);
@@ -38,6 +42,18 @@ export function positiveInteger(value: unknown): number {
   const parsed = number()(value);
   if (!Number.isSafeInteger(parsed) || parsed <= 0) throw new Exit("Expected a positive integer");
   return parsed;
+}
+
+const runReportLimitSchema = number().map((value) =>
+  Number.isSafeInteger(value) && value >= MIN_KEEP_RUN_REPORTS && value <= MAX_KEEP_RUN_REPORTS ? value : fail(),
+);
+
+export function runReportLimit(value: unknown): number {
+  try {
+    return runReportLimitSchema(value);
+  } catch {
+    throw new Exit(`keepRunReports must be an integer between ${MIN_KEEP_RUN_REPORTS} and ${MAX_KEEP_RUN_REPORTS}`);
+  }
 }
 
 export function probability(value: unknown): number {
@@ -119,6 +135,8 @@ export function parseConfig(value: unknown): ArgusConfig {
     "exclude",
     "maxQuestions",
     "maxRequestBytes",
+    "keepRunReports",
+    "keepRequestPayloads",
     "questions",
   ]);
   const questions = closed(raw.questions, "questions", GROUPS);
@@ -134,6 +152,8 @@ export function parseConfig(value: unknown): ArgusConfig {
     exclude: (v) => strings(v ?? DEFAULT_EXCLUDE),
     maxQuestions: (v) => positiveInteger(v ?? MAX_QUESTIONS),
     maxRequestBytes: (v) => positiveInteger(v ?? MAX_REQUEST_BYTES),
+    keepRunReports: (v) => runReportLimit(v ?? DEFAULT_KEEP_RUN_REPORTS),
+    keepRequestPayloads: (v) => boolean()(v ?? false),
     questions: () =>
       Object.fromEntries(
         GROUPS.map((group) => {

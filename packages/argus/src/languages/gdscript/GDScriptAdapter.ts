@@ -1,36 +1,44 @@
 import { basename } from "node:path";
-import { Exit } from "@r5n/cli-core";
 import type { Node } from "web-tree-sitter";
 import type { SourceCapabilities } from "../../analysis/contracts";
 import { SourceAdapter } from "../../analysis/contracts";
+import { targetLiteralUsages } from "../../analysis/literal-index";
 import { ONE_BASED_LINE } from "../../constants";
 import type { Project, SourceFile, SourceTarget } from "../../domain/source-target";
+import { syntaxNotUnderstood } from "../../syntax/syntax-error";
 import type { TreeSitterParser } from "../../syntax/TreeSitterParser";
 import { GDScriptReferences } from "./GDScriptReferences";
 import { gdscriptParser } from "./parser";
 import type { ScriptRuntime } from "./runtime";
 import { StandaloneRuntime } from "./runtime";
+import { memberAnnotation, type SourceLayout, sourceLayout } from "./source-layout";
 import { classSymbols } from "./source-symbols";
-import { InvalidLiteral, stringLiterals } from "./string-literals";
+import { InvalidLiteral } from "./string-literals";
 import type { ClassSymbols, DeclarationSymbols } from "./symbols";
 
 const CLASS_STATEMENT = "class_name_statement";
 const FUNCTION = "function_definition";
 const CONSTRUCTOR = "constructor_definition";
 const CLASS = "class_definition";
-const ANNOTATION = "annotation";
-const SCRIPT_ANNOTATION = /^@(?:tool|icon|static_unload)\b/;
 type Scope = {
   scope: Node;
   definition?: Node;
   owner: string;
   path: string;
-  source: string;
+  layout: SourceLayout;
   targets: SourceTarget[];
   headers: string[];
   symbols: ClassSymbols[];
 };
-type Declarations = { symbols: DeclarationSymbols[]; references: string[] };
+type Declarations = { symbols: DeclarationSymbols[]; sources: string[]; references: string[] };
+type TargetOptions = {
+  path: string;
+  owner: string;
+  layout: SourceLayout;
+  group: SourceTarget["group"];
+  name: string;
+  parent?: Node;
+};
 
 export class GDScriptAdapter extends SourceAdapter {
   readonly id = "gdscript";
@@ -54,25 +62,14 @@ export class GDScriptAdapter extends SourceAdapter {
       (file) => this.parsedSymbols.get(file) ?? [],
       this.runtime(project),
     );
-    let literals: ReadonlyMap<string, readonly SourceTarget[]> | undefined;
-    const literalTargets = () => {
-      literals ??= literalIndex(
-        project.targets.filter(
-          (target) => project.files.get(target.path)?.adapterId === this.id && target.group === "methods",
-        ),
-      );
-      return literals;
-    };
     return {
       references,
       declarations: (path) => references.resourceSchema(path),
-      literalUsages: (literal) =>
-        (literalTargets().get(literal) ?? []).map((target) => ({
-          target,
-          source: target.source,
-          containsLiteral: (value) => target.strings?.includes(value) ?? false,
-          related: [],
-        })),
+      literalUsages: targetLiteralUsages(() =>
+        project.targets.filter(
+          (target) => target.group === "methods" && project.files.get(target.path)?.adapterId === this.id,
+        ),
+      ),
     };
   }
 
@@ -82,7 +79,7 @@ export class GDScriptAdapter extends SourceAdapter {
       return this.extract(parser, path, source);
     } catch (error) {
       if (error instanceof InvalidLiteral)
-        throw new Exit(`Unsupported GDScript string literal: ${path}:${error.line}`, "Fix or exclude this file");
+        throw syntaxNotUnderstood("Unsupported GDScript string literal", path, error.position);
       throw error;
     }
   }
@@ -94,23 +91,24 @@ export class GDScriptAdapter extends SourceAdapter {
         basename(path, ".gd");
       const targets: SourceTarget[] = [];
       const symbols: ClassSymbols[] = [];
-      this.visitScope({ scope: root, owner, path, source, targets, headers: [], symbols });
-      targets.push({ ...this.target(root, { path, owner, source, group: "files", name: basename(path) }), source });
-      const file = this.sourceFile({ path, source, references: references(root), targets });
+      const layout = sourceLayout(source);
+      this.visitScope({ scope: root, owner, path, layout, targets, headers: [], symbols });
+      targets.push({ ...this.target(root, { path, owner, layout, group: "files", name: basename(path) }), source });
+      const file = this.sourceFile({ path, source, references: layout.facts(root).references, targets });
       this.parsedSymbols.set(file, symbols);
       return file;
     });
   }
 
   private visitScope(options: Scope): void {
-    const { scope, owner, path, source, targets } = options;
+    const { scope, owner, path, layout, targets } = options;
     const declarations = this.collectDeclarations(options);
     options.symbols.push(
       classSymbols({ scope, owner, declarations: declarations.symbols, definition: options.definition }),
     );
     targets.push({
-      ...this.target(options.definition ?? scope, { path, owner, source, group: "classes", name: owner }),
-      declarations: declarations.symbols.map((declaration) => declaration.source),
+      ...this.target(options.definition ?? scope, { path, owner, layout, group: "classes", name: owner }),
+      declarations: declarations.sources,
       documentation: this.classDocumentation(options),
     });
     for (const node of scope.namedChildren) {
@@ -119,8 +117,8 @@ export class GDScriptAdapter extends SourceAdapter {
     }
   }
 
-  private classDocumentation({ scope, definition }: Scope): string {
-    const documentation = definition ? leadingContext(definition).comments : [];
+  private classDocumentation({ scope, definition, layout }: Scope): string {
+    const documentation = definition ? layout.leadingContext(definition).comments : [];
     for (const node of scope.namedChildren) {
       if (
         [FUNCTION, CONSTRUCTOR, CLASS, "variable_statement", "const_statement", "signal_statement"].includes(node.type)
@@ -131,24 +129,26 @@ export class GDScriptAdapter extends SourceAdapter {
     return documentation.join("\n");
   }
 
-  private collectDeclarations({ scope, headers }: Scope): Declarations {
+  private collectDeclarations({ scope, headers, layout }: Scope): Declarations {
     const nodes = scope.namedChildren.filter(
       (node) => ![FUNCTION, CONSTRUCTOR, CLASS, "comment"].includes(node.type) && !memberAnnotation(node),
     );
+    const symbols: DeclarationSymbols[] = [
+      ...headers.map((source) => ({ source, uses: [] })),
+      ...nodes.map(
+        (node): DeclarationSymbols => ({
+          source: layout.declarationSource(node, scope),
+          binding: ["variable_statement", "const_statement"].includes(node.type)
+            ? node.childForFieldName("name")?.text
+            : undefined,
+          uses: node.descendantsOfType("identifier").map((identifier) => identifier.text),
+        }),
+      ),
+    ];
     return {
-      symbols: [
-        ...headers.map((source) => ({ source, uses: [] })),
-        ...nodes.map(
-          (node): DeclarationSymbols => ({
-            source: declarationSource(node),
-            binding: ["variable_statement", "const_statement"].includes(node.type)
-              ? node.childForFieldName("name")?.text
-              : undefined,
-            uses: node.descendantsOfType("identifier").map((identifier) => identifier.text),
-          }),
-        ),
-      ],
-      references: nodes.flatMap(references),
+      symbols,
+      sources: symbols.map((declaration) => declaration.source),
+      references: nodes.flatMap((node) => layout.facts(node).references),
     };
   }
 
@@ -168,24 +168,22 @@ export class GDScriptAdapter extends SourceAdapter {
   private collectMethod(node: Node, scope: Scope, declarations: Declarations): void {
     const name = node.type === CONSTRUCTOR ? "_init" : node.childForFieldName("name")?.text;
     if (!name) return;
-    const { path, owner, source, targets } = scope;
+    const { path, owner, layout, targets } = scope;
     const method = {
-      ...this.target(node, { path, owner, source, group: "methods", name }),
-      declarations: declarations.symbols.map((declaration) => declaration.source),
-      references: [...new Set([...references(node), ...declarations.references])],
+      ...this.target(node, { path, owner, layout, group: "methods", name, parent: scope.scope }),
+      declarations: declarations.sources,
+      references: [...new Set([...layout.facts(node).references, ...declarations.references])],
     };
     targets.push(method);
     if (name.startsWith("test_")) targets.push({ ...method, group: "tests", id: `tests:${path}:${owner}.${name}` });
   }
 
-  private target(
-    node: Node,
-    options: { path: string; owner: string; source: string; group: SourceTarget["group"]; name: string },
-  ): SourceTarget {
-    const { path, owner, source, group, name } = options;
-    const { start, comments: leading } = leadingContext(node);
+  private target(node: Node, options: TargetOptions): SourceTarget {
+    const { path, owner, layout, group, name, parent } = options;
+    const { start, comments: leading } = layout.leadingContext(node, parent);
     const body = node.text.trimEnd();
     const endLine = node.startPosition.row + body.split("\n").length;
+    const facts = layout.facts(node);
     return {
       id: `${group}:${path}:${owner}.${name}`,
       group,
@@ -194,85 +192,12 @@ export class GDScriptAdapter extends SourceAdapter {
       name,
       line: start.startPosition.row + ONE_BASED_LINE,
       endLine,
-      source: source.split("\n").slice(start.startPosition.row, endLine).join("\n").trimEnd(),
-      comments: [...leading, ...node.descendantsOfType("comment").map((comment) => comment.text)].join("\n"),
-      strings: stringLiterals(node),
+      source: layout.lines(start.startPosition.row, endLine).trimEnd(),
+      comments: [...leading, ...facts.comments].join("\n"),
+      strings: facts.strings,
       declarations: [],
-      references: references(node),
-      calls: [
-        ...new Set(
-          node
-            .descendantsOfType("call")
-            .map((call) => call.namedChildren[0]?.text)
-            .filter((name): name is string => Boolean(name)),
-        ),
-      ],
+      references: facts.references,
+      calls: facts.calls,
     };
   }
-}
-
-function literalIndex(targets: readonly SourceTarget[]): ReadonlyMap<string, readonly SourceTarget[]> {
-  const index = new Map<string, SourceTarget[]>();
-  for (const target of targets)
-    for (const literal of new Set(target.strings)) {
-      const entries = index.get(literal) ?? [];
-      entries.push(target);
-      index.set(literal, entries);
-    }
-  return index;
-}
-
-function references(node: Node): string[] {
-  return [
-    ...new Set([
-      ...node.descendantsOfType("identifier").map((item) => item.text),
-      ...stringLiterals(node).filter((item) => item.startsWith("res://")),
-    ]),
-  ];
-}
-
-function memberAnnotation(node: Node): boolean {
-  return node.type === ANNOTATION && !SCRIPT_ANNOTATION.test(node.text);
-}
-
-function annotatedStart(node: Node): Node {
-  let start = node;
-  while (start.previousNamedSibling && memberAnnotation(start.previousNamedSibling)) start = start.previousNamedSibling;
-  return start;
-}
-
-function trailingComment(comment: Node): boolean {
-  const previous = comment.previousNamedSibling;
-  return !!previous && previous.type !== "comment" && previous.endPosition.row === comment.startPosition.row;
-}
-
-function leadingContext(node: Node): { start: Node; comments: string[] } {
-  const start = annotatedStart(node);
-  const comments: string[] = [];
-  let previous = start.previousNamedSibling;
-  while (previous?.type === "comment" && !trailingComment(previous)) {
-    comments.unshift(previous.text);
-    previous = previous.previousNamedSibling;
-  }
-  return { start, comments };
-}
-
-function declarationSource(node: Node): string {
-  const start = annotatedStart(node);
-  const annotations: string[] = [];
-  for (let entry: Node | null = start; entry && entry.id !== node.id; entry = entry.nextNamedSibling)
-    annotations.push(entry.text);
-  const leading: string[] = [];
-  let previous = start.previousNamedSibling;
-  let startRow = start.startPosition.row;
-  while (
-    previous?.type === "comment" &&
-    previous.endPosition.row + ONE_BASED_LINE === startRow &&
-    !trailingComment(previous)
-  ) {
-    leading.unshift(previous.text);
-    startRow = previous.startPosition.row;
-    previous = previous.previousNamedSibling;
-  }
-  return [...leading, ...annotations, node.text.trimEnd()].join("\n");
 }

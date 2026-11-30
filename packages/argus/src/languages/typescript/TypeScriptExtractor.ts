@@ -1,19 +1,10 @@
 import { basename } from "node:path";
 import type { Node } from "web-tree-sitter";
 import type { SourceTarget } from "../../domain/source-target";
+import { type CommentIndex, commentIndex } from "./comments";
 import { collectExports, collectImports } from "./module-symbols";
 import { bind, bindDeclaration, lookup, type ModuleSymbols, type Scope, type Unit } from "./symbols";
-import {
-  expression,
-  FUNCTIONS,
-  identifiers,
-  leadingComments,
-  literal,
-  patternNames,
-  trailingComments,
-  unwrapValue,
-  valueWrapper,
-} from "./syntax";
+import { expression, FUNCTIONS, identifiers, literal, patternNames, unwrapValue, valueWrapper } from "./syntax";
 import { type TestCallback, testCallback } from "./test-invocations";
 import type { TestConvention } from "./testing";
 
@@ -47,6 +38,7 @@ export class TypeScriptExtractor {
   private readonly names = new Map<string, number>();
   private readonly ids = new Set<string>();
   private readonly objects = new Map<number, Unit>();
+  private readonly comments: CommentIndex = commentIndex();
 
   constructor(
     private readonly path: string,
@@ -177,12 +169,9 @@ export class TypeScriptExtractor {
   private reserveNames(node: Node, scope: Scope): void {
     for (const child of node.namedChildren) {
       const declaration = child.type === "export_statement" ? child.childForFieldName("declaration") : child;
-      if (!declaration) continue;
-      const variables = ["lexical_declaration", "variable_declaration"].includes(declaration.type)
-        ? declaration.namedChildren
-        : [declaration];
+      if (!declaration || declaration.type === "variable_declaration") continue;
+      const variables = declaration.type === "lexical_declaration" ? declaration.namedChildren : [declaration];
       for (const variable of variables) {
-        if (variable.parent?.type === "variable_declaration") continue;
         if (
           !VARIABLE_NODES.has(variable.type) &&
           !FUNCTIONS.has(variable.type) &&
@@ -395,12 +384,7 @@ export class TypeScriptExtractor {
       wrapper.parent.namedChildren.length === 1
     )
       wrapper = wrapper.parent;
-    const decorators: Node[] = [];
-    let previous = wrapper.previousNamedSibling;
-    while (previous?.type === "decorator") {
-      decorators.unshift(previous);
-      previous = previous.previousNamedSibling;
-    }
+    const decorators = this.comments.decorators(wrapper);
     const first = decorators[0] ?? wrapper;
     const key = `${kind}:${scope.name}.${name}`;
     let occurrence = (this.names.get(key) ?? 0) + FIRST_OCCURRENCE;
@@ -413,8 +397,8 @@ export class TypeScriptExtractor {
     const id = `${this.path}:${kind}:${scope.name}.${uniqueName}`;
     this.ids.add(id);
     const body = node.childForFieldName("body");
-    const leading = leadingComments(first);
-    const trailing = trailingComments(wrapper);
+    const leading = this.comments.leadingComments(first);
+    const trailing = this.comments.trailingComments(wrapper);
     const end = trailing.at(-1) ?? wrapper;
     const unit: Unit = {
       id,

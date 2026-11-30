@@ -1,6 +1,7 @@
-import { Exit } from "@r5n/cli-core";
+import type { Exit } from "@r5n/cli-core";
 import { po } from "gettext-parser";
 import type { SourceTarget } from "../../domain/source-target";
+import { syntaxNotUnderstood } from "../../syntax/syntax-error";
 import { entryRanges, type SourceRange } from "./source-ranges";
 
 const SEMANTIC_HEADERS = ["Language", "Plural-Forms"];
@@ -18,7 +19,7 @@ export function translationTargets(path: string, source: string): SourceTarget[]
   for (const range of ranges) {
     const translations = rangeEntries(path, range).filter((entry) => entry.msgid !== "");
     if (!translations.length) continue;
-    if (translations.length !== 1) throw new Exit(`Cannot locate gettext entry in ${path}:${range.line}`);
+    if (translations.length !== 1) throw syntaxNotUnderstood("Cannot locate gettext entry", path, { line: range.line });
     const entry = translations[0];
     if (!entry) continue;
     const name = `${entry.msgctxt ?? ""}:${entry.msgid}`;
@@ -89,5 +90,5 @@ function lineNumber(error: unknown): number | undefined {
 
 function invalidCatalogue(path: string, error: unknown, line: number): Exit {
   const reason = error instanceof Error ? error.message : "Invalid catalogue";
-  return new Exit(`Unsupported or invalid gettext syntax in ${path}:${line}`, reason);
+  return syntaxNotUnderstood("Unsupported or invalid gettext syntax", path, { line }, reason);
 }
