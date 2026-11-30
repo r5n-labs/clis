@@ -462,6 +462,38 @@ Every driver filters its guests' network on the host side.
 
 `auto` never picks `native`; it has to be named. A named driver is refused when it runs on another host operating system or lacks what the job needs. A driver whose host check fails is unavailable, and Hydra never replaces it with another driver on its own.
 
+This version of Hydra includes the `apple-container` driver; `hydra driver list` marks the others as not in this version.
+
+### Apple container
+
+The `apple-container` driver runs each Linux job in its own Apple container VM, from the [Linux runner image](#linux-runner-image). It runs the `container` command found on `PATH` as the fleet's user, and its host check, beyond macOS 26 or later on Apple silicon, requires:
+
+- `container system version` to report the pinned version, 1.7.1, for the command (`tool-version`, or `tool-missing` when it cannot run);
+- the container services to answer for this user (`services`) at the same version (`services-version`).
+
+Every guest gets a network of its own from a persistent pool. The fleet's network range, an IPv4 block inside 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16, is split into subnets of one prefix length from /16 to /28, at most 256 of them, named `hydra-<fleet>-net-1`, `hydra-<fleet>-net-2` and so on. For example, `10.20.0.0/22` in /24 subnets gives four networks, `10.20.0.0/24` to `10.20.3.0/24`. Hydra creates the missing ones with `container network create --subnet` and the fleet's label, never with `--internal`, and keeps them: it deletes no network. It reports, and never touches, a network of the pool whose subnet differs from the plan, a planned subnet that overlaps another container network, and a network with the fleet's prefix outside the plan. A guest takes the first network that no container, Hydra's or another, is attached to and that no other guest has taken; when none is free, or `container list` does not show the networks of every container, no guest starts.
+
+Each guest is created as:
+
+```sh
+container create --name hydra-<fleet>-<pool>-<id> --network hydra-<fleet>-net-<n> \
+  --cpus <cpus> --memory <memoryMiB>M --dns 1.1.1.1 \
+  --label org.r5nlabs.hydra.fleet=<fleet> --label org.r5nlabs.hydra.pool=<pool> \
+  --label org.r5nlabs.hydra.secret-bearing=<true|false> \
+  --cap-drop ALL --cap-add SETGID --cap-add SETUID --tmpfs /run/hydra \
+  <image>@sha256:<digest> /opt/hydra-guest/init
+```
+
+- The image must be pinned by its `sha256` digest, and the guest's name must carry the fleet's prefix.
+- The guest's DNS servers, `1.1.1.1` unless the fleet names others, must be public IPv4 addresses: Hydra refuses private, shared (`100.64.0.0/10`), loopback, link-local, documentation, multicast and reserved addresses.
+- `SETGID` and `SETUID` let `init` switch to the runner's user; the job runs without capabilities. A pool with `docker` instead adds the fixed list Docker Engine needs: `AUDIT_WRITE`, `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `FSETID`, `KILL`, `MKNOD`, `NET_ADMIN`, `NET_BIND_SERVICE`, `NET_RAW`, `SETFCAP`, `SETGID`, `SETPCAP`, `SETUID`, `SYS_ADMIN`, `SYS_CHROOT` and `SYS_PTRACE`. Only a pool with `foreignArch` gets `--rosetta`.
+- No command Hydra runs carries a volume, mount, published port or socket, SSH agent forwarding or nested virtualisation, nor the runner configuration. After create Hydra reads the guest's configuration back, and deletes and refuses a guest that mounts anything besides its `/run/hydra` RAM disk, publishes a port or socket, forwards the SSH agent, has nested virtualisation or sits on any network besides its own. A guest whose configuration does not show all of these fields is refused the same way.
+- Apple container has no per-guest disk limit, so `diskGiB` is not passed to it.
+
+The driver then starts the guest and waits up to five minutes for `/opt/hydra-guest/ready` to succeed through `container exec`, failing early when the guest stops. It hands over the runner configuration with `container exec --interactive <guest> /opt/hydra-guest/accept` on standard input and waits up to a minute for `Runner.Listener` to run. A guest's state comes from `container list --all` and, while it runs, from the process names in its `/proc`: `Runner.Listener` means the runner is alive and `Runner.Worker` that it is busy. Apple container does not report a stopped guest's exit status, so a guest that stopped after it started reads as exited with code -1. The runner's console output, from `container logs` with control characters removed and only its tail up to the requested size kept, is read only for guests labelled as not secret-bearing. Destroy stops the guest, giving it 30 seconds before `SIGKILL`, and deletes it; the guest is gone once `container list --all` no longer shows it, and its network goes back to the pool once nothing is attached to it.
+
+Every `container` command runs under a hard time limit: 10 minutes for create, which may unpack the image, 2 minutes for stop and a minute for anything else. On expiry Hydra kills only that command's own process. Of each command's output Hydra keeps at most the last 4 MiB. After three time-outs in a row the driver starts no new guests and reports itself `unresponsive`; running guests keep their jobs, and a host check that finds the command answering lifts the stop.
+
 ## Slot life cycle
 
 A slot is the guest that one job of a pool runs in. Whatever its driver, a slot goes through these phases:
