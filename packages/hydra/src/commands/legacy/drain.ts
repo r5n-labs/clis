@@ -39,7 +39,9 @@ export class LegacyDrainCommand extends BaseCommand {
         continue;
       }
       if (!orgTarget(runner.scope.target)) {
-        lines.push(leaveLine(runner, "repository runners have no runner groups; stop it with hydra stop once idle"));
+        lines.push(
+          leaveLine(runner, "repository runners have no runner groups; stop it with hydra legacy halt once idle"),
+        );
         continue;
       }
       if (groups.get(runner.scope.key)?.members.has(runner.github.id)) {

@@ -1,7 +1,7 @@
 {
   "author": "@ice-chillios",
   "bin": { "hydra": "dist/cli.js" },
-  "description": "A tool for spawning multiple local GitHub self-hosted runners",
+  "description": "Self-hosted GitHub Actions runners that run each job in a fresh guest",
   "devDependencies": {
     "@clack/prompts": "1.7.0",
     "@r5n/cli-core": "workspace:*",

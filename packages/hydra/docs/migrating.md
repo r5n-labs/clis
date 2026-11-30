@@ -2,9 +2,9 @@
 
 [Hydra](../README.md) / Migrating from profiles to pools
 
-Profiles keep persistent runners that share one host user, so every job can read what the jobs before it left behind. [Pools](pools.md) run each job in a fresh guest that Hydra destroys afterwards. This guide moves a fleet from one to the other without cutting off a job: the pools take jobs first, and only then does [`hydra legacy`](reference.md#legacy) retire the old runners.
+Profiles keep persistent runners that share one host user, so every job can read what the jobs before it left behind. [Pools](pools.md) run each job in a fresh guest that Hydra destroys afterwards. This guide moves a fleet from one to the other without cutting off a job: the pools take jobs first, and only then do the [retirement steps](reference.md#retiring-a-0x-fleet) of `hydra legacy` retire the old runners.
 
-Both models can share a home: the profile commands ignore pools, and `hydra serve` ignores profiles. Each step below says which account runs it. Steps marked root need it once: Hydra prints a script for you to review and run with `sudo sh`, and never runs one itself. On a host without a 0.x fleet, skip steps 1 and 8 and write the pools with [`hydra pool add`](reference.md#pool).
+Both models can share a home: the profile commands ignore pools, and `hydra serve` ignores profiles. Hydra 1.0 keeps the profile commands under [`hydra legacy`](reference.md#legacy): `hydra start` is now `hydra legacy start`, `hydra stop` is now `hydra legacy halt`, and so on. Each step below says which account runs it. Steps marked root need it once: Hydra prints a script for you to review and run with `sudo sh`, and never runs one itself. On a host without a 0.x fleet, skip steps 1 and 8 and write the pools with [`hydra pool add`](reference.md#pool).
 
 ## Before you start
 
@@ -129,7 +129,7 @@ hydra legacy deregister --yes
 hydra legacy wipe --yes
 ```
 
-`drain` moves the old runners into a runner group that no repository may use, so GitHub sends every new job to the pools, and a job already running finishes. Each later step acts only on runners it can prove belong to that home, once the step before it has finished. Runners of a repository profile belong to no group and cannot be drained: stop them with `hydra stop` once they are idle. Once the old home records no runners, `hydra profile remove` removes its profiles.
+`drain` moves the old runners into a runner group that no repository may use, so GitHub sends every new job to the pools, and a job already running finishes. Each later step acts only on runners it can prove belong to that home, once the step before it has finished. Runners of a repository profile belong to no group and cannot be drained: stop them with `hydra legacy halt` once they are idle. Once the old home records no runners, `hydra legacy profile remove` removes its profiles.
 
 ## Going back
 

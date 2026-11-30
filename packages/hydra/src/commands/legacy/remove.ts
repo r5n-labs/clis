@@ -1,9 +1,10 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { color, Exit, log, multiselect, positionals, spinner, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
-import { createProvider } from "../providers";
-import { resolveProfile, resolveRunnerIds, selectProfile } from "../utils";
+import { BaseCommand, type Ctx } from "../../base-command";
+import { warnProfilesDeprecated } from "../../legacy/deprecation";
+import { createProvider } from "../../providers";
+import { resolveProfile, resolveRunnerIds, selectProfile } from "../../utils";
 
 const removePositionals = positionals({
   profile: { description: "Profile to use" },
@@ -12,13 +13,14 @@ const removePositionals = positionals({
 
 type RemoveCtx = Ctx<Record<string, never>, typeof removePositionals>;
 
-export class RemoveCommand extends BaseCommand {
+export class LegacyRemoveCommand extends BaseCommand {
   name = "remove";
   description = "Deregister and delete runners";
   positionals = removePositionals;
 
   async execute(ctx: RemoveCtx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra remove --help' for supported options");
+    warnProfilesDeprecated();
+    validateKnownArgs(ctx.args, this.args, "Run 'hydra legacy remove --help' for supported options");
     const { name: profileName, profile } = ctx.interactive
       ? resolveProfile(ctx.config, await selectProfile(ctx.config))
       : resolveProfile(ctx.config, ctx.positionals.profile);
@@ -26,7 +28,7 @@ export class RemoveCommand extends BaseCommand {
     const entries = ctx.config.get("runners") ?? [];
     const profileEntries = entries.filter((e) => e.profile === profileName);
     if (profileEntries.length === 0) {
-      throw new Exit(`No runners found for profile "${profileName}"`, "Run hydra create to provision runners");
+      throw new Exit(`No runners found for profile "${profileName}"`, "Run hydra legacy create to provision runners");
     }
 
     const ids = ctx.interactive

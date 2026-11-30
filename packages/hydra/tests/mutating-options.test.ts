@@ -22,37 +22,47 @@ afterEach(() => {
 
 describe("Hydra mutating command option validation", () => {
   test.each([
-    { argv: ["create", "--dry-run"], exitCode: 1, existingRunner: true, output: "Unknown option: --dry-run" },
-    { argv: ["remove", "--dry-run"], exitCode: 1, existingRunner: false, output: "Unknown option: --dry-run" },
-    { argv: ["start", "--dry-rum"], exitCode: 1, existingRunner: false, output: "Unknown option: --dry-rum" },
-    { argv: ["stop", "--dry-rum"], exitCode: 1, existingRunner: false, output: "Unknown option: --dry-rum" },
-    { argv: ["update", "--dry-run"], exitCode: 1, existingRunner: false, output: "Unknown option: --dry-run" },
+    { argv: ["legacy", "create", "--dry-run"], exitCode: 1, existingRunner: true, output: "Unknown option: --dry-run" },
     {
-      argv: ["init", "https://github.com/owner/repo", "--force", "--gloabl"],
+      argv: ["legacy", "remove", "--dry-run"],
       exitCode: 1,
       existingRunner: false,
-      output: "Unknown option: --gloabl",
+      output: "Unknown option: --dry-run",
     },
+    { argv: ["legacy", "start", "--dry-rum"], exitCode: 1, existingRunner: false, output: "Unknown option: --dry-rum" },
+    { argv: ["legacy", "halt", "--dry-rum"], exitCode: 1, existingRunner: false, output: "Unknown option: --dry-rum" },
     {
-      argv: ["profile", "default", "other", "--dry-run"],
+      argv: ["legacy", "update", "--dry-run"],
       exitCode: 1,
       existingRunner: false,
       output: "Unknown option: --dry-run",
     },
     {
-      argv: ["profile", "remove", "other", "--froce"],
+      argv: ["legacy", "init", "https://github.com/owner/repo", "--force", "--gloabl"],
+      exitCode: 1,
+      existingRunner: false,
+      output: "Unknown option: --gloabl",
+    },
+    {
+      argv: ["legacy", "profile", "default", "other", "--dry-run"],
+      exitCode: 1,
+      existingRunner: false,
+      output: "Unknown option: --dry-run",
+    },
+    {
+      argv: ["legacy", "profile", "remove", "other", "--froce"],
       exitCode: 1,
       existingRunner: false,
       output: "Unknown option: --froce",
     },
     {
-      argv: ["cleanup", "--work", "--yes", "--dry-rum"],
+      argv: ["legacy", "cleanup", "--work", "--yes", "--dry-rum"],
       exitCode: 1,
       existingRunner: true,
       output: "Unknown option: --dry-rum",
     },
     {
-      argv: ["cleanup", "--work", "--yes", "--dry-run"],
+      argv: ["legacy", "cleanup", "--work", "--yes", "--dry-run"],
       exitCode: 0,
       existingRunner: true,
       output: "would remove 1 item(s)",

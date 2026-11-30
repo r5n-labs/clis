@@ -201,19 +201,22 @@ describe("runner lifecycle", () => {
   );
 
   test.each([
-    { argv: ["init", "https://github.com/owner/repo", "--profile", "new", "--runners=2.5"], error: COUNT_ERROR },
     {
-      argv: ["init", "https://github.com/owner/repo", "--profile", "new", "--runners=9007199254740992"],
+      argv: ["legacy", "init", "https://github.com/owner/repo", "--profile", "new", "--runners=2.5"],
       error: COUNT_ERROR,
     },
-    { argv: ["create", "default", "2junk"], error: COUNT_ERROR },
-    { argv: ["create", "default", "2.5"], error: COUNT_ERROR },
-    { argv: ["create", "default", ""], error: COUNT_ERROR },
-    { argv: ["create", "default", "9007199254740992"], error: COUNT_ERROR },
-    { argv: ["create"], error: STORED_COUNT_ERROR, storedCount: 2.5 },
-    { argv: ["create"], error: STORED_COUNT_ERROR, storedCount: 9007199254740992 },
-    { argv: ["create"], error: STORED_COUNT_ERROR, storedCount: "two" },
-    { argv: ["profile", "list"], error: STORED_COUNT_ERROR, storedCount: "two" },
+    {
+      argv: ["legacy", "init", "https://github.com/owner/repo", "--profile", "new", "--runners=9007199254740992"],
+      error: COUNT_ERROR,
+    },
+    { argv: ["legacy", "create", "default", "2junk"], error: COUNT_ERROR },
+    { argv: ["legacy", "create", "default", "2.5"], error: COUNT_ERROR },
+    { argv: ["legacy", "create", "default", ""], error: COUNT_ERROR },
+    { argv: ["legacy", "create", "default", "9007199254740992"], error: COUNT_ERROR },
+    { argv: ["legacy", "create"], error: STORED_COUNT_ERROR, storedCount: 2.5 },
+    { argv: ["legacy", "create"], error: STORED_COUNT_ERROR, storedCount: 9007199254740992 },
+    { argv: ["legacy", "create"], error: STORED_COUNT_ERROR, storedCount: "two" },
+    { argv: ["legacy", "profile", "list"], error: STORED_COUNT_ERROR, storedCount: "two" },
   ])("rejects invalid runner counts before config or provider effects: %j", async ({ argv, error, storedCount }) => {
     const f = fixture();
     if (storedCount !== undefined) Object.assign(f.profile, { numberOfMachines: storedCount });
@@ -240,7 +243,7 @@ describe("runner lifecycle", () => {
   ])("roundtrips an own profile name through real init/default/remove: %j", async ({ name, fresh }) => {
     const f = fixture();
     if (fresh) rmSync(f.configPath);
-    const argv = ["init", "https://github.com/owner/repo", "--profile", name];
+    const argv = ["legacy", "init", "https://github.com/owner/repo", "--profile", name];
 
     expect((await run(f, argv)).exitCode).toBe(SUCCESS);
     const initial = JSON.parse(readFileSync(f.configPath, "utf8")) as HydraConfig;
@@ -248,9 +251,9 @@ describe("runner lifecycle", () => {
     expect(initial.profiles[name]?.url).toBe("https://github.com/owner/repo");
     expect((await run(f, argv)).output).toContain("already exists");
     expect((await run(f, [...argv, "--force"])).exitCode).toBe(SUCCESS);
-    expect((await run(f, ["profile", "default", name])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["legacy", "profile", "default", name])).exitCode).toBe(SUCCESS);
     expect(JSON.parse(readFileSync(f.configPath, "utf8")).defaultProfile).toBe(name);
-    expect((await run(f, ["profile", "remove", name])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["legacy", "profile", "remove", name])).exitCode).toBe(SUCCESS);
     const final = JSON.parse(readFileSync(f.configPath, "utf8")) as HydraConfig;
     expect(Object.hasOwn(final.profiles, name)).toBe(false);
     expect(final.defaultProfile).toBe(fresh ? undefined : "default");
@@ -262,7 +265,7 @@ describe("runner lifecycle", () => {
       const f = fixture();
       const original = readFileSync(f.configPath, "utf8");
 
-      const result = await run(f, ["profile", "default", name]);
+      const result = await run(f, ["legacy", "profile", "default", name]);
 
       expect(result.exitCode).not.toBe(SUCCESS);
       expect(result.output).toContain(`Profile "${name}" not found`);
@@ -274,7 +277,7 @@ describe("runner lifecycle", () => {
     const f = fixture();
     addDownload(f.root);
 
-    const failed = await run(f, ["create", "default", "2"], { HYDRA_FAIL_ID: "runner-2" });
+    const failed = await run(f, ["legacy", "create", "default", "2"], { HYDRA_FAIL_ID: "runner-2" });
 
     expect(failed.exitCode).not.toBe(SUCCESS);
     expect(JSON.parse(readFileSync(f.configPath, "utf8")).runners.map((entry: RunnerEntry) => entry.id)).toEqual([
@@ -283,7 +286,7 @@ describe("runner lifecycle", () => {
     expect(existsSync(join(f.profile.directory, "runner-2"))).toBe(false);
     expect(readFileSync(join(f.root, "config-args"), "utf8")).toContain("--disableupdate");
 
-    const retried = await run(f, ["create", "default", "2"]);
+    const retried = await run(f, ["legacy", "create", "default", "2"]);
     expect(retried.exitCode).toBe(SUCCESS);
     expect(JSON.parse(readFileSync(f.configPath, "utf8")).runners).toHaveLength(2);
   });
@@ -294,7 +297,7 @@ describe("runner lifecycle", () => {
     addRunner(f, "runner-1");
     const failedDirectory = addRunner(f, "runner-2");
 
-    const result = await run(f, ["remove", "default"], { HYDRA_FAIL_ID: "runner-2" });
+    const result = await run(f, ["legacy", "remove", "default"], { HYDRA_FAIL_ID: "runner-2" });
 
     expect(result.exitCode).not.toBe(SUCCESS);
     expect(result.output).toContain("registration service unavailable");
@@ -309,14 +312,14 @@ describe("runner lifecycle", () => {
     const f = fixture();
     addDownload(f.root);
 
-    const result = await run(f, ["create", "default", "1"], { HYDRA_FAIL_AFTER_REGISTRATION: "true" });
+    const result = await run(f, ["legacy", "create", "default", "1"], { HYDRA_FAIL_AFTER_REGISTRATION: "true" });
 
     expect(result.exitCode).not.toBe(SUCCESS);
     expect(JSON.parse(readFileSync(f.configPath, "utf8")).runners.map((entry: RunnerEntry) => entry.id)).toEqual([
       "runner-1",
     ]);
     expect(existsSync(join(f.profile.directory, "runner-1/.runner"))).toBe(true);
-    expect((await run(f, ["remove", "default"])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["legacy", "remove", "default"])).exitCode).toBe(SUCCESS);
     expect(JSON.parse(readFileSync(f.configPath, "utf8")).runners).toEqual([]);
   });
 
@@ -330,7 +333,7 @@ describe("runner lifecycle", () => {
     const otherProfile = addRunner(f, "other-1", "secondary");
     script(join(f.bin, "gh"), `#!/bin/sh\necho "$*" >> "$HYDRA_TEST_ROOT/gh-calls"\necho ${GH_TOKEN}\n`);
 
-    const result = await run(f, ["update"]);
+    const result = await run(f, ["legacy", "update"]);
 
     expect(result.exitCode).toBe(SUCCESS);
     expect(result.output).toContain("2 runner(s)");
@@ -347,8 +350,8 @@ describe("runner lifecycle", () => {
     const f = fixture();
     addDownload(f.root);
 
-    expect((await run(f, ["create", "default", "1"])).exitCode).toBe(SUCCESS);
-    expect((await run(f, ["remove", "default"])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["legacy", "create", "default", "1"])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["legacy", "remove", "default"])).exitCode).toBe(SUCCESS);
 
     const argv = readFileSync(join(f.root, "config-args"), "utf8");
     expect(argv).not.toContain("--token");
@@ -371,7 +374,7 @@ describe("runner lifecycle", () => {
     writeFileSync(f.configPath, JSON.stringify({ ...f.config, credentials }));
     script(join(f.bin, "gh"), '#!/bin/sh\ntouch "$HYDRA_TEST_ROOT/gh-called"\nexit 1\n');
 
-    expect((await run(f, ["create", "default", "1"])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["legacy", "create", "default", "1"])).exitCode).toBe(SUCCESS);
 
     expect(existsSync(join(f.root, "gh-called"))).toBe(false);
     expect(readFileSync(join(f.root, "config-tokens"), "utf8")).toBe(`${REGISTRATION_TOKEN}\n`);
@@ -403,7 +406,7 @@ describe("runner lifecycle", () => {
     writeFileSync(f.configPath, JSON.stringify(f.config));
     if (gh) script(join(f.bin, "gh"), gh);
 
-    const result = await run(f, ["create", "default", "1"]);
+    const result = await run(f, ["legacy", "create", "default", "1"]);
 
     expect(result.exitCode).not.toBe(SUCCESS);
     for (const text of expected) expect(result.output).toContain(text);
@@ -432,7 +435,7 @@ describe("runner lifecycle", () => {
       }
       const pid = Number(readFileSync(join(directory, ".pid"), "utf8"));
 
-      const result = await run(f, ["remove", "default", "runner-1"]);
+      const result = await run(f, ["legacy", "remove", "default", "runner-1"]);
 
       expect(result.exitCode).not.toBe(SUCCESS);
       expect(result.output).toContain(
@@ -451,7 +454,9 @@ describe("runner lifecycle", () => {
   test("init enables both job hooks for new profiles", async () => {
     const f = fixture();
 
-    expect((await run(f, ["init", "https://github.com/owner/repo", "--profile", "new"])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["legacy", "init", "https://github.com/owner/repo", "--profile", "new"])).exitCode).toBe(
+      SUCCESS,
+    );
 
     const config = JSON.parse(readFileSync(f.configPath, "utf8")) as HydraConfig;
     expect(config.profiles.new?.jobHooks).toEqual({
@@ -475,7 +480,7 @@ describe("runner lifecycle", () => {
     f.profile.jobHooks = { dns: { hosts: ["example.test"], timeoutSeconds: 7 }, workspaceCleanup: { enabled: true } };
     writeFileSync(f.configPath, JSON.stringify(f.config));
 
-    expect((await run(f, ["create", "default", "1"])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["legacy", "create", "default", "1"])).exitCode).toBe(SUCCESS);
     const created = join(f.profile.directory, "runner-1");
     const createdEnv = `LANG=C.UTF-8\n${hookLines(created)}`;
     expect(readFileSync(join(created, ".env"), "utf8")).toBe(createdEnv);
@@ -488,12 +493,12 @@ describe("runner lifecycle", () => {
       `LANG=C.UTF-8\n${STARTED_HOOK_KEY}=/opt/custom.sh\nhttps_proxy=http://proxy:3128\n`,
     );
     const current = addRunner(f, "runner-3", "default", VERSION);
-    const firstUpdate = await run(f, ["update"]);
+    const firstUpdate = await run(f, ["legacy", "update"]);
 
     expect(firstUpdate.exitCode).toBe(SUCCESS);
     expect(firstUpdate.output).toContain("Updated 1 runner(s).");
     expect(firstUpdate.output).toContain("Refreshed job hooks on 1 runner(s).");
-    expect(firstUpdate.output).not.toContain("hydra stop");
+    expect(firstUpdate.output).not.toContain("hydra legacy halt");
     expect(readFileSync(join(stale, ".env"), "utf8")).toBe(
       `LANG=C.UTF-8\n${STARTED_HOOK_KEY}=${startedHook(stale)}\nhttps_proxy=http://proxy:3128\n${COMPLETED_HOOK_KEY}=${join(stale, "hydra-hooks/job-completed.sh")}\n`,
     );
@@ -501,7 +506,7 @@ describe("runner lifecycle", () => {
     expect(readFileSync(startedHook(current), "utf8")).toBe(script);
 
     const envs = [created, stale, current].map((directory) => readFileSync(join(directory, ".env"), "utf8"));
-    const secondUpdate = await run(f, ["update"]);
+    const secondUpdate = await run(f, ["legacy", "update"]);
 
     expect(secondUpdate.exitCode).toBe(SUCCESS);
     expect(secondUpdate.output).toContain("All runners are already on the latest version.");
@@ -513,7 +518,7 @@ describe("runner lifecycle", () => {
   test("disabling the DNS hook drops only Hydra's .env line and leaves a no-op script behind", async () => {
     const f = fixture();
     addDownload(f.root);
-    expect((await run(f, ["create", "default", "1"])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["legacy", "create", "default", "1"])).exitCode).toBe(SUCCESS);
     const managed = join(f.profile.directory, "runner-1");
     f.config = JSON.parse(readFileSync(f.configPath, "utf8")) as HydraConfig;
     const profile = f.config.profiles.default;
@@ -522,7 +527,7 @@ describe("runner lifecycle", () => {
     const foreign = addRunner(f, "runner-2", "default", VERSION);
     writeFileSync(join(foreign, ".env"), `${STARTED_HOOK_KEY}=/opt/custom.sh\n`);
 
-    const result = await run(f, ["update"]);
+    const result = await run(f, ["legacy", "update"]);
 
     expect(result.exitCode).toBe(SUCCESS);
     expect(readFileSync(join(managed, ".env"), "utf8")).toBe("LANG=C.UTF-8\n");
@@ -541,7 +546,7 @@ describe("runner lifecycle", () => {
     writeFileSync(f.configPath, JSON.stringify(f.config));
     script(join(f.bin, "gh"), '#!/bin/sh\ntouch "$HYDRA_TEST_ROOT/provider-called"\nexit 1\n');
 
-    const result = await run(f, ["update"]);
+    const result = await run(f, ["legacy", "update"]);
 
     expect(result.exitCode).not.toBe(SUCCESS);
     expect(result.output).toContain("Invalid jobHooks.dns.hosts");
@@ -556,16 +561,16 @@ describe("runner lifecycle", () => {
     addRunner(f, "runner-1");
     addRunner(f, "runner-2");
 
-    const unconfirmed = await run(f, ["profile", "remove", "default"]);
+    const unconfirmed = await run(f, ["legacy", "profile", "remove", "default"]);
     expect(unconfirmed.exitCode).not.toBe(SUCCESS);
     expect(unconfirmed.output).toContain("Pass --yes");
-    const failed = await run(f, ["profile", "remove", "default", "--yes"], { HYDRA_FAIL_ID: "runner-2" });
+    const failed = await run(f, ["legacy", "profile", "remove", "default", "--yes"], { HYDRA_FAIL_ID: "runner-2" });
     expect(failed.exitCode).not.toBe(SUCCESS);
     const remaining = JSON.parse(readFileSync(f.configPath, "utf8")) as HydraConfig;
     expect(remaining.runners?.map((entry) => entry.id)).toEqual(["runner-2"]);
     expect(remaining.profiles.default).toBeDefined();
 
-    const retried = await run(f, ["profile", "remove", "default", "--yes"]);
+    const retried = await run(f, ["legacy", "profile", "remove", "default", "--yes"]);
     expect(retried.exitCode).toBe(SUCCESS);
     expect(JSON.parse(readFileSync(f.configPath, "utf8"))).toEqual({ profiles: {}, runners: [] });
   });
@@ -580,7 +585,7 @@ describe("runner lifecycle", () => {
     mkdirSync(shared);
     script(join(f.bin, "curl"), "#!/bin/sh\nexit 22\n");
 
-    const failed = await run(f, ["create", "default", "1"]);
+    const failed = await run(f, ["legacy", "create", "default", "1"]);
 
     expect(failed.exitCode).not.toBe(SUCCESS);
     expect(readdirSync(join(f.root, ".hydra/shared/github"))).toEqual([VERSION]);
@@ -588,7 +593,7 @@ describe("runner lifecycle", () => {
       join(f.bin, "curl"),
       '#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\nshift\ncp "$HYDRA_TEST_ROOT/runner.tar.gz" "$1"\n',
     );
-    const retried = await run(f, ["create", "default", "1"]);
+    const retried = await run(f, ["legacy", "create", "default", "1"]);
     expect(retried.exitCode).toBe(SUCCESS);
     expect(existsSync(join(f.profile.directory, "runner-1/.runner"))).toBe(true);
   });

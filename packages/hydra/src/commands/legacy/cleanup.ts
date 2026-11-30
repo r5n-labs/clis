@@ -1,10 +1,17 @@
 import { args, color, confirm, Exit, log, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
-import { DEFAULT_CLEANUP_OLDER_THAN_DAYS } from "../constants";
-import { homeOf, statePaths } from "../home";
-import type { CleanupReport } from "../providers";
-import { formatFileSize, isAutoCleanupDue, performCleanup, resolveCleanupConfig, totalFreedBytes } from "../providers";
-import type { CleanupTarget } from "../types";
+import { BaseCommand, type Ctx } from "../../base-command";
+import { DEFAULT_CLEANUP_OLDER_THAN_DAYS } from "../../constants";
+import { homeOf, statePaths } from "../../home";
+import { warnProfilesDeprecated } from "../../legacy/deprecation";
+import type { CleanupReport } from "../../providers";
+import {
+  formatFileSize,
+  isAutoCleanupDue,
+  performCleanup,
+  resolveCleanupConfig,
+  totalFreedBytes,
+} from "../../providers";
+import type { CleanupTarget } from "../../types";
 
 const DAYS_UNSET = 0;
 
@@ -27,17 +34,18 @@ const cleanupArgs = args({
 
 type CleanupCtx = Ctx<typeof cleanupArgs>;
 
-export class CleanupCommand extends BaseCommand {
+export class LegacyCleanupCommand extends BaseCommand {
   name = "cleanup";
   description = "Remove logs, workspaces, and old runner versions";
   args = cleanupArgs;
 
   async execute(ctx: CleanupCtx) {
-    validateKnownArgs(ctx.args, cleanupArgs, "Run 'hydra cleanup --help' for supported options");
+    warnProfilesDeprecated();
+    validateKnownArgs(ctx.args, cleanupArgs, "Run 'hydra legacy cleanup --help' for supported options");
     const profiles = ctx.config.get("profiles");
 
     if (Object.keys(profiles).length === 0) {
-      throw new Exit("No profiles configured", "Run hydra init to set up a profile");
+      throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
     }
 
     const resolved = resolveCleanupConfig(ctx.config.get("cleanup"));

@@ -1,10 +1,11 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { args, color, confirm, Exit, log, positionals, spinner, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
-import { createProvider } from "../../providers";
-import type { Profile } from "../../types";
-import { resolveProfile, selectProfile } from "../../utils";
+import { BaseCommand, type Ctx } from "../../../base-command";
+import { warnProfilesDeprecated } from "../../../legacy/deprecation";
+import { createProvider } from "../../../providers";
+import type { Profile } from "../../../types";
+import { resolveProfile, selectProfile } from "../../../utils";
 
 const removePositionals = positionals({ name: { description: "Profile name to remove" } });
 const removeArgs = args({
@@ -20,11 +21,12 @@ export class ProfileRemoveCommand extends BaseCommand {
   args = removeArgs;
 
   async execute(ctx: RemoveCtx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra profile remove --help' for supported options");
+    warnProfilesDeprecated();
+    validateKnownArgs(ctx.args, this.args, "Run 'hydra legacy profile remove --help' for supported options");
     const profileName = ctx.interactive ? await selectProfile(ctx.config) : ctx.positionals.name;
 
     if (!profileName) {
-      throw new Exit("Profile name is required", "Usage: hydra profile remove <name>");
+      throw new Exit("Profile name is required", "Usage: hydra legacy profile remove <name>");
     }
 
     const { profile } = resolveProfile(ctx.config, profileName);

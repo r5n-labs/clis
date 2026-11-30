@@ -1,11 +1,12 @@
 import { mkdir } from "node:fs/promises";
 import { args, Cancel, color, confirm, Exit, group, note, positionals, text, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
-import { CLI_BIN, DEFAULT_PROFILE } from "../constants";
-import { homeOf, type StatePaths, statePaths } from "../home";
-import { newProfileJobHooks, parseGitHubUrl } from "../providers";
-import type { Profile } from "../types";
-import { parseRunnerCount, validateRunnerCount } from "../utils";
+import { BaseCommand, type Ctx } from "../../base-command";
+import { CLI_BIN, DEFAULT_PROFILE } from "../../constants";
+import { homeOf, type StatePaths, statePaths } from "../../home";
+import { warnProfilesDeprecated } from "../../legacy/deprecation";
+import { newProfileJobHooks, parseGitHubUrl } from "../../providers";
+import type { Profile } from "../../types";
+import { parseRunnerCount, validateRunnerCount } from "../../utils";
 
 const DEFAULT_RUNNER_COUNT = 1;
 const PRIVATE_DIRECTORY_MODE = 0o700;
@@ -22,7 +23,7 @@ const initArgs = args({
 
 type InitCtx = Ctx<typeof initArgs, typeof initPositionals>;
 
-export class InitCommand extends BaseCommand {
+export class LegacyInitCommand extends BaseCommand {
   name = "init";
   description = "Set up a runner profile";
   positionals = initPositionals;
@@ -30,7 +31,8 @@ export class InitCommand extends BaseCommand {
   prompts = true;
 
   async execute(ctx: InitCtx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra init --help' for supported options");
+    warnProfilesDeprecated();
+    validateKnownArgs(ctx.args, this.args, "Run 'hydra legacy init --help' for supported options");
     const profileName = ctx.interactive ? await this.promptProfileName(ctx) : (ctx.args.profile ?? DEFAULT_PROFILE);
 
     const isNewInit = !ctx.config.exists();
@@ -67,7 +69,7 @@ export class InitCommand extends BaseCommand {
         `${color.dim("Name:")} ${profile.name}`,
         profile.labels ? `${color.dim("Labels:")} ${profile.labels}` : "",
         "",
-        `Run ${color.green(`${CLI_BIN} create${profileName !== ctx.config.get("defaultProfile") ? ` ${profileName}` : ""}`)} to provision runners.`,
+        `Run ${color.green(`${CLI_BIN} legacy create${profileName !== ctx.config.get("defaultProfile") ? ` ${profileName}` : ""}`)} to provision runners.`,
       ]
         .filter(Boolean)
         .join("\n"),
@@ -136,7 +138,7 @@ export class InitCommand extends BaseCommand {
 
   private buildProfileFromArgs(ctx: InitCtx, directory: string): Profile {
     if (!ctx.positionals.url) {
-      throw new Exit("URL is required", "Usage: hydra init <url>");
+      throw new Exit("URL is required", "Usage: hydra legacy init <url>");
     }
 
     this.validateUrl(ctx.positionals.url);

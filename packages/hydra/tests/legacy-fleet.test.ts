@@ -287,7 +287,7 @@ async function waitForListener(directory: string) {
 async function start(f: Fixture, id: keyof Fixture["directories"], job = false) {
   const directory = f.directories[id];
   started.push(directory);
-  const result = await run(f, ["start", "default", id], job ? { HYDRA_TEST_JOB: "1" } : {});
+  const result = await run(f, ["legacy", "start", "default", id], job ? { HYDRA_TEST_JOB: "1" } : {});
   expect(result.exitCode).toBe(SUCCESS);
   await waitForListener(directory);
   return Number(readFileSync(join(directory, ".pid"), "utf8"));
@@ -630,7 +630,7 @@ describe("hydra legacy", () => {
 
       expect(result.exitCode).toBe(SUCCESS);
       expect(result.output).toContain(
-        "  leave runner-2 · its directory is missing but GitHub lists id 12; run hydra reconcile\n",
+        "  leave runner-2 · its directory is missing but GitHub lists id 12; run hydra legacy reconcile\n",
       );
       expect(result.output).toContain("  drop runner-5 · its directory is missing, so only its record is left\n");
       expect(result.output).toContain("runner-5 · record dropped\n");

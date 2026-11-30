@@ -1,7 +1,8 @@
 import { color, Exit, log, multiselect, positionals, spinner, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
-import { createProvider } from "../providers";
-import { resolveProfile, resolveRunnerIds, selectProfile } from "../utils";
+import { BaseCommand, type Ctx } from "../../base-command";
+import { warnProfilesDeprecated } from "../../legacy/deprecation";
+import { createProvider } from "../../providers";
+import { resolveProfile, resolveRunnerIds, selectProfile } from "../../utils";
 import { maybeAutoCleanup } from "./cleanup";
 
 const startPositionals = positionals({
@@ -11,13 +12,14 @@ const startPositionals = positionals({
 
 type StartCtx = Ctx<Record<string, never>, typeof startPositionals>;
 
-export class StartCommand extends BaseCommand {
+export class LegacyStartCommand extends BaseCommand {
   name = "start";
   description = "Start runners";
   positionals = startPositionals;
 
   async execute(ctx: StartCtx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra start --help' for supported options");
+    warnProfilesDeprecated();
+    validateKnownArgs(ctx.args, this.args, "Run 'hydra legacy start --help' for supported options");
     const { name: profileName, profile } = ctx.interactive
       ? resolveProfile(ctx.config, await selectProfile(ctx.config))
       : resolveProfile(ctx.config, ctx.positionals.profile);
@@ -26,7 +28,7 @@ export class StartCommand extends BaseCommand {
     const profileEntries = entries.filter((e) => e.profile === profileName);
 
     if (profileEntries.length === 0) {
-      throw new Exit(`No runners found for profile "${profileName}"`, "Run hydra create to provision runners");
+      throw new Exit(`No runners found for profile "${profileName}"`, "Run hydra legacy create to provision runners");
     }
 
     const provider = createProvider(profile, ctx.config);

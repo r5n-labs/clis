@@ -43,7 +43,7 @@ export function resolveProfile(
   const profiles = config.get("profiles");
 
   if (Object.keys(profiles).length === 0) {
-    throw new Exit("No profiles configured", "Run hydra init to set up a profile");
+    throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
   }
 
   const name = positionalProfile ?? config.get("defaultProfile") ?? DEFAULT_PROFILE;
@@ -61,7 +61,7 @@ export async function selectProfile(config: ConfigManager<HydraConfig>): Promise
   const names = Object.keys(profiles);
 
   if (names.length === 0) {
-    throw new Exit("No profiles configured", "Run hydra init to set up a profile");
+    throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
   }
 
   if (names.length === 1) return names[0] as string;

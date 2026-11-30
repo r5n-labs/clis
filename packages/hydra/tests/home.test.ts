@@ -216,8 +216,8 @@ describe("Hydra home", () => {
     const second = directory(root, "second");
     const home = join(user, ".hydra");
 
-    expect((await run(["init", URL], first, { HOME: user })).exitCode).toBe(SUCCESS);
-    const listed = await run(["profile", "list"], second, { HOME: user });
+    expect((await run(["legacy", "init", URL], first, { HOME: user })).exitCode).toBe(SUCCESS);
+    const listed = await run(["legacy", "profile", "list"], second, { HOME: user });
 
     expect(listed.exitCode).toBe(SUCCESS);
     expect(listed.output).toContain(URL);
@@ -234,7 +234,10 @@ describe("Hydra home", () => {
     const legacy = legacyHome(directory(root, "fleet"));
     const original = readFileSync(legacy.config, "utf8");
 
-    const status = await run(["status"], directory(root, "elsewhere"), { HOME: user, HYDRA_HOME: legacy.home });
+    const status = await run(["legacy", "status"], directory(root, "elsewhere"), {
+      HOME: user,
+      HYDRA_HOME: legacy.home,
+    });
 
     expect(status.exitCode).toBe(SUCCESS);
     expect(status.output).toMatch(/runner-1\s+registered/);
@@ -247,7 +250,7 @@ describe("Hydra home", () => {
     const legacy = legacyHome(fleet);
     const original = readFileSync(legacy.config, "utf8");
 
-    const status = await run(["status"], fleet, { HOME: user });
+    const status = await run(["legacy", "status"], fleet, { HOME: user });
 
     expect(status.exitCode).toBe(FAILURE);
     expect(status.output).toContain(`Ignoring ${legacy.home}: Hydra keeps its state in ${join(user, ".hydra")}`);
@@ -257,13 +260,13 @@ describe("Hydra home", () => {
   });
 
   test.each([
-    { argv: ["stop", "default", "build-1"] },
-    { argv: ["remove", "default", "build-1"] },
-    { argv: ["profile", "remove", "default"] },
-    { argv: ["init", URL, "--force"] },
+    { argv: ["legacy", "halt", "default", "build-1"] },
+    { argv: ["legacy", "remove", "default", "build-1"] },
+    { argv: ["legacy", "profile", "remove", "default"] },
+    { argv: ["legacy", "init", URL, "--force"] },
     { argv: ["--interactive"] },
-    { argv: ["--help", "remove", "default"] },
-    { argv: ["--", "stop", "default", "build-1"] },
+    { argv: ["--help", "legacy", "remove", "default"] },
+    { argv: ["--", "legacy", "halt", "default", "build-1"] },
   ])("refuses $argv in a directory with its own home when no home is selected", async ({ argv }) => {
     const { root, user } = fixture();
     const fleet = directory(root, "old-fleet");
@@ -293,7 +296,7 @@ describe("Hydra home", () => {
     const legacy = legacyHome(fleet);
     const current = userHomeWithRunningRunner(user);
 
-    const stopped = await run(["stop", "default", "build-1", "--home", current.home], fleet, { HOME: user });
+    const stopped = await run(["legacy", "halt", "default", "build-1", "--home", current.home], fleet, { HOME: user });
 
     expect(stopped.exitCode).toBe(SUCCESS);
     expect(stopped.output).toContain(`Ignoring ${legacy.home}: Hydra keeps its state in ${current.home}`);
@@ -328,7 +331,7 @@ describe("Hydra home", () => {
       `#!/bin/sh\necho "$PWD $1 $ACTIONS_RUNNER_INPUT_TOKEN" >> ${JSON.stringify(calls)}\n`,
     );
 
-    const removed = await run(["remove", "default", "runner-1", "--home", legacy.home], elsewhere, {
+    const removed = await run(["legacy", "remove", "default", "runner-1", "--home", legacy.home], elsewhere, {
       [API_URL_ENV]: api.url,
       HOME: user,
       PATH: `${bin}:${baseEnv.PATH}`,
@@ -349,9 +352,9 @@ describe("Hydra home", () => {
   test.each([
     { argv: ["--version"], exitCode: SUCCESS, expected: ["HYDRA"] },
     { argv: ["--help"], exitCode: SUCCESS, expected: ["doctor"] },
-    { argv: ["status", "--help"], exitCode: SUCCESS, expected: ["status"] },
+    { argv: ["legacy", "status", "--help"], exitCode: SUCCESS, expected: ["status"] },
     {
-      argv: ["status"],
+      argv: ["legacy", "status"],
       exitCode: FAILURE,
       expected: ["Cannot read config at", "or select another home with --home; hydra doctor lists the homes it finds"],
     },
@@ -399,7 +402,7 @@ describe("Hydra home", () => {
     const home = directory(root, "state");
     writeFileSync(join(home, "config.json"), content);
 
-    const result = await run(["init", URL, "--force"], root, { HOME: user, HYDRA_HOME: home });
+    const result = await run(["legacy", "init", URL, "--force"], root, { HOME: user, HYDRA_HOME: home });
 
     expect(result.exitCode).toBe(FAILURE);
     expect(result.output).toContain(message);
@@ -411,14 +414,14 @@ describe("Hydra home", () => {
   test("a relative HYDRA_HOME stops the CLI before it reads any state", async () => {
     const { root, user } = fixture();
 
-    const result = await run(["status"], root, { HOME: user, HYDRA_HOME: "state" });
+    const result = await run(["legacy", "status"], root, { HOME: user, HYDRA_HOME: "state" });
 
     expect(result.exitCode).toBe(FAILURE);
     expect(result.output).toContain("HYDRA_HOME must be an absolute path: state");
     expect(existsSync(join(root, "state"))).toBe(false);
   });
 
-  test("doctor lists other homes around the working directory before any profile exists", async () => {
+  test("doctor lists other homes around the working directory before any pool or profile exists", async () => {
     const { root, user } = fixture();
     const workspace = directory(root, "workspace");
     const project = directory(workspace, "project");
@@ -431,6 +434,6 @@ describe("Hydra home", () => {
     expect(result.output).toContain(`Home ${join(user, ".hydra")}\n`);
     expect(result.output).toContain(`${join(project, ".hydra")}  unreadable config\n`);
     expect(result.output).toContain(`${join(workspace, ".hydra")}  1 profile, 1 runner\n`);
-    expect(result.output).toContain("Run hydra init, or pass --home with one of the homes above");
+    expect(result.output).toContain("Run hydra pool add, or pass --home with one of the homes above");
   });
 });

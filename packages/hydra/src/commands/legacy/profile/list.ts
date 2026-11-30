@@ -1,7 +1,8 @@
 import { color, Exit, log, note } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
-import { createProvider } from "../../providers";
-import type { Profile } from "../../types";
+import { BaseCommand, type Ctx } from "../../../base-command";
+import { warnProfilesDeprecated } from "../../../legacy/deprecation";
+import { createProvider } from "../../../providers";
+import type { Profile } from "../../../types";
 
 type ListCtx = Ctx;
 
@@ -10,11 +11,12 @@ export class ProfileListCommand extends BaseCommand {
   description = "List profiles";
 
   async execute(ctx: ListCtx) {
+    warnProfilesDeprecated();
     const profiles = ctx.config.get("profiles");
     const profileNames = Object.keys(profiles);
 
     if (profileNames.length === 0) {
-      throw new Exit("No profiles configured", "Run hydra init to set up a profile");
+      throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
     }
 
     const entries = ctx.config.get("runners") ?? [];

@@ -1,6 +1,7 @@
 import { args, color, confirm, Exit, log, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
-import type { GitHubConnection } from "../github";
+import { BaseCommand, type Ctx } from "../../base-command";
+import type { GitHubConnection } from "../../github";
+import { warnProfilesDeprecated } from "../../legacy/deprecation";
 import {
   compareFleet,
   connectFleet,
@@ -14,7 +15,7 @@ import {
   type ScopeComparison,
   type StaleOutcome,
   scopeHeading,
-} from "../reconcile";
+} from "../../reconcile";
 
 const reconcileArgs = args({
   dryRun: { alias: "n", default: false, description: "List what would be deleted, delete nothing", type: "boolean" },
@@ -36,16 +37,17 @@ const OUTCOME_TEXT: Record<ReconcileOutcome, string> = {
   returned: "kept: its directory in this home holds a runner again",
 };
 
-export class ReconcileCommand extends BaseCommand {
+export class LegacyReconcileCommand extends BaseCommand {
   name = "reconcile";
   description = "Delete stale GitHub registrations of this home's runners";
   args = reconcileArgs;
 
   async execute(ctx: ReconcileCtx) {
-    validateKnownArgs(ctx.args, reconcileArgs, "Run 'hydra reconcile --help' for supported options");
+    warnProfilesDeprecated();
+    validateKnownArgs(ctx.args, reconcileArgs, "Run 'hydra legacy reconcile --help' for supported options");
     if (ctx.args.dryRun && ctx.args.yes) throw new Exit("Pass either --dry-run or --yes, not both");
     if (Object.keys(ctx.config.get("profiles")).length === 0) {
-      throw new Exit("No profiles configured", "Run hydra init to set up a profile");
+      throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
     }
 
     const github = connectFleet(ctx.config);
@@ -61,7 +63,7 @@ export class ReconcileCommand extends BaseCommand {
     if (scopes.some((scope) => scope.rows.some(isBlocked))) {
       throw new Exit(
         "Not deleting: another Hydra home may record these runners",
-        "Repair or move the home named above, then run hydra reconcile again",
+        "Repair or move the home named above, then run hydra legacy reconcile again",
       );
     }
     if (stale.length === 0) {
@@ -70,7 +72,7 @@ export class ReconcileCommand extends BaseCommand {
     }
     if (ctx.args.dryRun) {
       log.info(
-        `Would delete ${stale.length} registration(s). Run ${color.green("hydra reconcile --yes")} to delete them.`,
+        `Would delete ${stale.length} registration(s). Run ${color.green("hydra legacy reconcile --yes")} to delete them.`,
       );
       return;
     }

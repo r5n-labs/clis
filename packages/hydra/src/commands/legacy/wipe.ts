@@ -49,7 +49,7 @@ export class LegacyWipeCommand extends BaseCommand {
         const listed = listedRegistration(runner);
         if (listed) {
           lines.push(
-            leaveLine(runner, `its directory is missing but GitHub lists id ${listed.id}; run hydra reconcile`),
+            leaveLine(runner, `its directory is missing but GitHub lists id ${listed.id}; run hydra legacy reconcile`),
           );
           continue;
         }

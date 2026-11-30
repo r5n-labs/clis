@@ -1,10 +1,11 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { args, color, Exit, log, positionals, select } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
-import type { RunnerLogFile } from "../providers";
-import { createProvider, formatFileSize, pickLogFile, tailLines } from "../providers";
-import type { RunnerEntry } from "../types";
+import { BaseCommand, type Ctx } from "../../base-command";
+import { warnProfilesDeprecated } from "../../legacy/deprecation";
+import type { RunnerLogFile } from "../../providers";
+import { createProvider, formatFileSize, pickLogFile, tailLines } from "../../providers";
+import type { RunnerEntry } from "../../types";
 
 const DEFAULT_TAIL_LINES = 100;
 
@@ -21,17 +22,18 @@ const logsPositionals = positionals({ id: { description: "Runner ID" } });
 
 type LogsCtx = Ctx<typeof logsArgs, typeof logsPositionals>;
 
-export class LogsCommand extends BaseCommand {
+export class LegacyLogsCommand extends BaseCommand {
   name = "logs";
   description = "Show recent runner logs";
   args = logsArgs;
   positionals = logsPositionals;
 
   async execute(ctx: LogsCtx) {
+    warnProfilesDeprecated();
     const entries = ctx.config.get("runners") ?? [];
 
     if (entries.length === 0) {
-      throw new Exit("No runners found", "Run hydra create to provision runners");
+      throw new Exit("No runners found", "Run hydra legacy create to provision runners");
     }
 
     const entry = await this.resolveEntry(ctx, entries);
@@ -39,11 +41,17 @@ export class LogsCommand extends BaseCommand {
     const profile = Object.hasOwn(profiles, entry.profile) ? profiles[entry.profile] : undefined;
 
     if (!profile) {
-      throw new Exit(`Profile "${entry.profile}" not found for runner "${entry.id}"`, "Run hydra init to set it up");
+      throw new Exit(
+        `Profile "${entry.profile}" not found for runner "${entry.id}"`,
+        "Run hydra legacy init to set it up",
+      );
     }
 
     if (!existsSync(entry.directory)) {
-      throw new Exit(`Runner directory not found: ${entry.directory}`, "Run hydra create to provision this runner");
+      throw new Exit(
+        `Runner directory not found: ${entry.directory}`,
+        "Run hydra legacy create to provision this runner",
+      );
     }
 
     const provider = createProvider(profile, ctx.config);
@@ -91,7 +99,7 @@ export class LogsCommand extends BaseCommand {
 
     throw new Exit(
       "Multiple runners found",
-      `Pass a runner id: hydra logs <id> (${entries.map((e) => e.id).join(", ")})`,
+      `Pass a runner id: hydra legacy logs <id> (${entries.map((e) => e.id).join(", ")})`,
     );
   }
 
@@ -99,7 +107,7 @@ export class LogsCommand extends BaseCommand {
     if (ctx.args.runner) {
       const runnerLog = files.find((file) => file.type === "runner");
       if (!runnerLog) {
-        throw new Exit(`No runner daemon logs found for "${entry.id}"`, "Start the runner first: hydra start");
+        throw new Exit(`No runner daemon logs found for "${entry.id}"`, "Start the runner first: hydra legacy start");
       }
       return runnerLog;
     }
@@ -118,7 +126,10 @@ export class LogsCommand extends BaseCommand {
   }
 
   private noLogs(id: string): never {
-    throw new Exit(`No logs found for runner "${id}"`, "Logs appear once the runner has started; run hydra start");
+    throw new Exit(
+      `No logs found for runner "${id}"`,
+      "Logs appear once the runner has started; run hydra legacy start",
+    );
   }
 
   private printList(entry: RunnerEntry, files: RunnerLogFile[]) {
