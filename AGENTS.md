@@ -130,8 +130,22 @@ export const check = defineCommand({
 
 - `domain/`: `semver` (strict parser and `inc`), `BumpType`, `Commit`, `Package` (workspace edges, `applyStone` with prerelease graduation), `Stone` (parse, serialise, merge, tag homogeneity).
 - `services/`: `StoneManager` (stones in `.sisyphus/stones/`, archived on roll), `VersionCalculator`, `dependency-graph` (transitive dependents, `config.ignore`, topological order, cycle breaking), `release-plan`, `release-report` (the `roll --json` document), `ChangelogGenerator`, `CommitAnalyzer`, `PullRequestAnalyzer`, `PublishManifest` (adapts workspace packages for `@r5n/tools/scripts/publish-manifest` and turns its `PublishManifestError` into `Exit`).
-- `services/ReleaseOrchestrator.ts` plus `services/release/*` run the roll: verified release commit, tags, root and per-package build with declared outputs, immutable `npm pack` artifacts in a staging directory, atomic push, `npm publish --ignore-scripts`, optional provider release. npm access defaults to public and honours `publishConfig.access` from the packed manifest. Every irreversible step is recorded in a ledger under `.git/sisyphus/release/` (`services/release-ledger/*`) so `sis roll --resume` and `--abort` can reconcile.
+- `services/ReleaseOrchestrator.ts` is a thin facade over `services/release/session.ts` (shared state and the irreversible-boundary flag) and one module per step: `preflight`, `ledger-plan`, `local-release` (commit and tags), `npm-artifacts`, `npm-publish`, `release-push` with `push-reconcile`, `provider-release`, `resume`, `abort` and `rollback`.
+- The roll covers:
+  - a verified release commit and tags;
+  - a root and per-package build with declared outputs;
+  - immutable `npm pack` artifacts in a staging directory;
+  - an atomic push;
+  - `npm publish --ignore-scripts`;
+  - an optional provider release.
+- npm access defaults to public and honours `publishConfig.access` from the packed manifest.
+- Every irreversible step is recorded in a ledger under `.git/sisyphus/release/` (`services/release-ledger/*`), so `sis roll --resume` and `--abort` can reconcile. `--abort` discards the release commit (`git reset --keep`) and its tags while nothing external has happened. A push the remote rejected before any ref landed is recorded as not applied (`_tag ReleasePushNotApplied`), so it can be resumed or aborted.
+- `preflight` runs every read-only check before the first file changes: author, build config, release tags, push destination, provider, registry and source cleanliness. `roll --dry-run` runs the same checks through `inspectPreflight`; when one fails it reports `status: "blocked"` and exits 1.
+- All network Git (push, fetch, `ls-remote`) in `roll` and `actions release-pr` goes through `services/release/remote-git.ts` `runRemoteGit`, and nothing calls those commands directly. When the run cannot prompt (`--json`, `--yes`, CI or no TTY), it sets `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=never` and adds SSH `BatchMode=yes`.
 - `providers/`: GitHub via `gh`, GitLab via `GITLAB_TOKEN` or `glab`, Bitbucket unsupported.
+  - github.com and gitlab.com are detected automatically.
+  - Other hosts (self-managed GitLab, GitHub Enterprise, SSH host aliases) come from the banditypes-validated `provider` config (`{ type: "github" | "gitlab", host?, apiUrl? }`) or from the CI server host (`CI_SERVER_HOST`, `GITHUB_SERVER_URL`).
+  - Code that creates a provider, parses a remote or builds commit links passes `config.get("provider")`. Changelogs come from `createChangelogGenerator(config)`.
 - `commands/actions/templates/` ships the GitHub and GitLab CI workflows that `sis actions init` installs; `build.ts` copies them into `dist/templates`.
 
 ## Ariadne Internals
@@ -145,12 +159,15 @@ export const check = defineCommand({
 
 Test at the public boundary: spawn the CLI or call `cli.run(argv)`; call `command.run(ctx)` directly only for focused logic.
 
-Argus extracts GDScript, TypeScript/TSX, Godot resources and gettext entries through parser adapters. `argus check` plans without API calls, `run` evaluates missing answers, `report create` saves a review snapshot, report retrieval commands read that snapshot, and `verify --import` saves independently reviewed verdicts. Use an external `--config` to keep state outside the reviewed project; change questions require `--base <revision>`. Model flags are candidates, not verified defects. Its single-file build embeds all grammar WASM and HTML viewer assets; `bun packages/argus/scripts/smoke.ts` checks a copied build without adjacent assets or API calls.
+Argus extracts GDScript, TypeScript/TSX, Godot resources and gettext entries through parser adapters. `argus check` plans without API calls, `run` evaluates missing answers, `report create` saves a review snapshot, report retrieval commands read that snapshot, and `verify --import` saves independently reviewed verdicts. Use an external `--config` to keep state outside the reviewed project; change questions require `--base <revision>`. Model flags are candidates, not verified defects. `report create` always saves a snapshot. Agents fetch one handoff part with `argus report batch N --snapshot <id>`, which numbers batches the same way as `report create --llm`. Run reports in `<state>/reports/` are compact result indexes kept to the newest `keepRunReports`. `cache/requests/` holds receipts (status, timings, usage), and keeps payloads only with `keepRequestPayloads: true`.
+
+Argus performance tests pin structural counters (navigation getter calls, resolver calls, batching passes), never wall-clock budgets, and each one must fail on the previous code. web-tree-sitter's `parent` and sibling getters cost O(index in parent), so use `src/syntax/sibling-index.ts` instead of walking them. The TypeScript and TSX grammar WASM is rebuilt from a patched upstream; `packages/argus/src/languages/typescript/grammar/README.md` holds the patch, toolchain versions and checksums. Its single-file build embeds all grammar WASM and HTML viewer assets; `bun packages/argus/scripts/smoke.ts` checks a copied build without adjacent assets or API calls.
 
 - `bun run test` runs everything sequentially; many sisyphus tests call `process.chdir` and mutate `process.env`, so never use `--concurrent`.
 - Filesystem tests build fixtures with `mkdtempSync(join(tmpdir(), "<prefix>-"))` and remove them in `afterEach`. Sisyphus release tests create real git repositories, a fake npm registry via `Bun.serve({ port: 0 })`, and spawn `bun` and `npm` subprocesses. Helpers live in `packages/sisyphus/tests/helpers/`.
 - Release tests need a 30 s per-test timeout. `bunfig.toml` preloads `test-setup.ts`, which sets it through `bun:test`, but Bun applies that only to the first file of a multi-file run and ignores the TOML `test.timeout` setting, so `bun run test` and CI pass `--timeout 30000`; add it to any multi-file `bun test` invocation.
 - Prerequisites on PATH: `git`, `npm` (11 or 12). Provider tests use local command shims; they never contact real GitHub or GitLab services.
+- `packages/sisyphus/tests/helpers/recording-ssh.ts` routes `origin` through a recording SSH shim to assert that network Git never prompts.
 - Pass command shims through a subprocess `env` (see `packages/sisyphus/tests/helpers/pull-request.ts`), never by changing `process.env.PATH` in the test process: Bun before 1.4 resolves `Bun.$` commands from the `PATH` it started with, so the real `gh` would run on an older runtime. Isolate global Git config (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`) whenever a test uses a real host URL such as `github.com`.
 - Prefer integration tests over broad mocking; pin every bug fix with a regression test that fails on the previous behaviour.
 
