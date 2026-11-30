@@ -1,5 +1,1089 @@
 # Changelog
 
+## 2026-11-30 - @r5n/argus@0.3.6, @r5n/atlas@0.6.6, @r5n/cli-core@0.6.1, @r5n/hydra@1.0.0, @r5n/sisyphus@0.13.3
+
+**Packages**
+- 📦 `@r5n/argus` 0.3.5 → 0.3.6
+- 📦 `@r5n/atlas` 0.6.5 → 0.6.6
+- 🐛 `@r5n/cli-core` 0.6.0 → 0.6.1
+- 🚨 `@r5n/hydra` 0.13.0 → 1.0.0
+- 📦 `@r5n/sisyphus` 0.13.2 → 0.13.3
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`2e82c8b`](https://github.com/r5n-labs/clis/commit/2e82c8b) feat(hydra): runner scale set client
+  <details>
+  <summary>Details</summary>
+
+  Pools are to take demand the way Actions Runner Controller does: from a
+  runner scale set, which GitHub fills with the jobs its labels and runner
+  group admit, so no repository has to be polled and no runner has to
+  wait idle. Hydra had no client for that API.
+  
+  src/github/scaleset is a TypeScript port of the calls and the listener
+  contract of the MIT-licensed actions/scaleset Go client at v0.5.0:
+  
+  - exchange a registration token, minted with the App or gh credentials,
+    for an Actions service URL and admin token through RemoteAuth, and
+    exchange again a minute before the admin token expires;
+  - get a runner group by name, and get, create, list and delete scale
+    sets in it; a scale set is created with its full label set and runner
+    updates disabled, and a label change is reported rather than patched;
+  - open, refresh and close the one message session a scale set allows,
+    long-poll its queue with the advertised capacity, acknowledge
+    messages, acquire jobs and generate just-in-time runner
+    configurations;
+  - read, find by name and remove runner registrations, reporting a
+    runner that still runs a job as busy;
+  - run the listener loop: the session statistics first, then every poll,
+    with a message acknowledged only after its handler succeeds.
+  
+  Its own fetch layer never follows a redirect, bounds each poll attempt
+  at two minutes, retries reads and rate limits but never a create, and
+  keeps every token out of its errors. It refuses an Actions service or
+  message queue URL that is not https on *.actions.githubusercontent.com,
+  or on the configured API host, before it sends a token there. A
+  just-in-time configuration is held behind a value that prints as
+  [redacted].
+  
+  THIRD_PARTY_NOTICES.md carries the upstream licence and ships in the
+  package. The tests run against a fake scale set service only: long-poll
+  holds, queue token refresh, session conflicts, redelivery of messages
+  that were not acknowledged, 50-job bodies with authoritative
+  statistics, cancelled reassignments and refused service hosts.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`cc87ace`](https://github.com/r5n-labs/clis/commit/cc87ace) feat(hydra): Linux slots with Apple container on macOS
+  <details>
+  <summary>Details</summary>
+
+  Pools on a Mac need a driver that runs every Linux job in a guest made
+  for it and destroys the guest afterwards, without giving the job any way
+  back to the host. Apple container gives each container its own VM, but
+  its networks share bridges when they are created and deleted under churn,
+  and its commands can block indefinitely, so the driver must keep its
+  networks and bound every call.
+  
+  The apple-container driver creates each guest from the Linux runner
+  image pinned by digest, named with the fleet's prefix and labelled with
+  its fleet, pool and whether it holds secrets. Guests run with every
+  capability dropped except SETGID and SETUID, which init needs to switch
+  to the runner's user; Docker pools get a fixed list instead, and only
+  pools that ask for other architectures get Rosetta. Every argument list
+  passes the shared guard, so no call carries a host share, nested
+  virtualisation or the runner configuration, and after create the driver
+  reads the guest's configuration back and deletes any guest that mounts,
+  publishes or forwards anything.
+  
+  Each guest takes a network from a persistent per-fleet pool: the fleet's
+  private range split into named subnets that the driver creates once,
+  never with --internal, and never deletes. A network that any container
+  is attached to is never reused, and mismatched, overlapping or unplanned
+  networks are reported and left alone.
+  
+  The driver starts the guest, waits for its init, hands the configuration
+  over standard input through accept and waits for the runner, reads state
+  from the container list and the guest's process names, reads console
+  logs only from pools without secrets, and stops and deletes the guest on
+  destroy. Every container call has a hard time limit and kills only its
+  own process; three time-outs in a row stop new guests until a host check
+  finds the tool answering. The host check requires the pinned version of
+  the command and of its services.
+  
+  The process runner of the image build moves to a shared module that also
+  feeds standard input and bounds the wait for a killed process. The tests
+  drive the driver and hydra driver check against a fake container tool.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`d702a3f`](https://github.com/r5n-labs/clis/commit/d702a3f) feat(hydra): slot driver interface and host checks
+  <details>
+  <summary>Details</summary>
+
+  Pools are to run every job in a guest created for that job and
+  destroyed afterwards, with whatever isolation the host offers: Apple
+  container or Tart VMs on macOS, Firecracker microVMs or rootless Podman
+  with gVisor on Linux, or a dedicated host user for macOS jobs that hold
+  no secrets. The supervisor, the scheduler and reconcile need one
+  contract for all of them, and one place that decides which driver a
+  pool may use.
+  
+  The driver interface covers capabilities, the host check, the capacity
+  left, create, start, the just-in-time hand-over over stdin, runner
+  diagnostics, state, destroy, verify-gone, list and health. One catalogue
+  holds each driver's capabilities (guest systems, isolation boundary,
+  Docker, other architectures, desktop session, network filter, whether it
+  may serve secret-bearing pools) and its platform needs.
+  
+  auto takes the first driver, in a fixed order per host and guest system,
+  that runs on this host and meets the pool's needs; it never takes the
+  native driver. A named driver on the wrong host system, or without what
+  the pool needs, is refused. podman-gvisor serves a secret-bearing pool
+  only when weaker isolation is allowed, and native never does. The host
+  check reads the system, architecture, macOS version, /dev/kvm access and
+  cgroup v2 first, and runs a driver's own checks only on a host that
+  meets them. A driver whose check fails is unavailable; nothing falls back
+  to another driver.
+  
+  Every driver argument list passes one guard that refuses host shares,
+  suspend options, --virtualization and any argument holding the
+  just-in-time configuration. That configuration is wrapped so that it
+  never prints, serialises or lands in an error message. Every destroy
+  passes one guard too: the slot must be the driver's own, carry the fleet
+  prefix, not be protected and be recorded.
+  
+  hydra driver list shows each driver, whether this host meets its needs,
+  whether this version includes it and what auto picks here. hydra driver
+  check prints each finding with its fix and exits with code 1 while a
+  checked driver is unavailable. Neither reads config.json. No driver is
+  built in yet, so check reports each as not included until the drivers
+  land. An in-memory driver backs the tests.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`be9b5b5`](https://github.com/r5n-labs/clis/commit/be9b5b5) feat(hydra): pf anchor for container networks on macOS
+  <details>
+  <summary>Details</summary>
+
+  Apple container gives every Linux guest its own VM, but the guest's
+  network still reaches the host's own addresses, the LAN, other guest
+  networks and link-local services such as cloud metadata. On macOS 27
+  every container command can also hang while no process holds a pf
+  enable reference. The host daemon is the one root process Hydra has, so
+  it now owns both.
+  
+  hydra host serve renders an anchor, com.apple/hydra, under the
+  anchor "com.apple/*" point that the system's pf.conf already evaluates,
+  so pf.conf and the main ruleset are never edited. Its IPv4 rules match
+  only packets from the fleets' guest ranges: they drop traffic to the
+  host's own addresses and to private, shared, loopback, link-local,
+  multicast and reserved ranges, pass TCP, UDP and ICMP to everything else,
+  and drop all IPv6 that arrives on a bridge whose address lies in a guest
+  range.
+  
+  At start the daemon takes a pf enable reference with pfctl -E, records
+  its token in a private file and releases the token an earlier run
+  recorded only once it holds the new one; it never releases its own, so
+  pf stays enabled for the guests it protects. It loads the anchor from a
+  private file and reads it back. Every 60 seconds it checks again: it
+  takes a new reference when pf was disabled, reloads an anchor changed
+  outside the daemon and records what changed, re-renders when a guest
+  bridge or a host address appears, and reports a missing anchor point
+  instead of fixing it. Every pfctl call has a hard time limit. While the
+  anchor does not hold, the daemon admits no new linux guest.
+  
+  The host budget gains each fleet's guestRange, required for fleets that
+  may lease linux guests, inside the private IPv4 blocks and never
+  overlapping another fleet's. The fleet sockets gain net.status, hydra
+  net print renders the anchor without root, and hydra net verify asks the
+  daemon for a fresh check and exits with code 1 unless the anchor holds.
+  
+  The IPv4 helpers of the Apple container network pool move to src/net so
+  the budget and the anchor share them. The tests run the daemon and the
+  anchor against a fake pfctl.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`cb85eb2`](https://github.com/r5n-labs/clis/commit/cb85eb2) feat(hydra): Linux runner image for container drivers
+  <details>
+  <summary>Details</summary>
+
+  Container drivers are to start every Linux job in a fresh guest made
+  from one image, hand that guest a just-in-time runner configuration and
+  destroy it after the job. They need an image whose inputs are pinned, and
+  guest files that keep the configuration off every command line and log
+  and never run the job as root.
+  
+  hydra image build linux renders a Containerfile and the guest files into
+  a private temporary directory, builds them with container on macOS or
+  podman on Linux under a time limit, reads the image's digest and records
+  it, with the tag, architecture, variant and runner version, in a 0600
+  file under images/ in the home. --docker adds Docker Engine, containerd
+  and buildx; --arch, --builder and --dry-run choose the architecture, the
+  tool and a print-only run.
+  
+  The image starts from ubuntu:24.04 pinned by digest. The runner, Bun and
+  the Node.js LTS lines come from fixed HTTPS URLs checked against recorded
+  SHA-256 sums, Node.js into the tool cache setup-node reads, and Docker's
+  packages at pinned versions from its signed apt repository behind a
+  checksummed key. There is no sudo and no service manager.
+  
+  Under /opt/hydra-guest, root-owned and read-only:
+  
+  - init, the guest's first process, starts dockerd in the Docker variant,
+    reports ready, waits for the configuration, deletes it and runs
+    Runner.Listener as uid 1001 through setpriv without inheritable
+    capabilities or new privileges, with the configuration only in its
+    environment, then exits with the runner's code;
+  - accept reads exactly one line of base64 from standard input into a
+    0600 file on the RAM disk and refuses a second one;
+  - ready reports whether init is waiting;
+  - canary.sh, the job-started hook, fails a job on a guest that kept the
+    configuration, already started a job, has a non-empty workspace or a
+    home that differs from the image's.
+  
+  The tests run the guest scripts with command shims that record every
+  argument and check that the configuration never reaches one, and run the
+  command against fake container and podman tools.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`55c7f99`](https://github.com/r5n-labs/clis/commit/55c7f99) feat(hydra): host daemon with leases and admission
+  <details>
+  <summary>Details</summary>
+
+  Pools are to start a fresh guest for every job and keep none waiting,
+  so several fleets on one host can ask for more guests than its memory,
+  CPUs and disk hold. Something with a view of the whole host has to
+  decide which guest starts, and that decision must survive restarts
+  without letting more guests in than the host can carry.
+  
+  hydra host serve is that service. It reads a root-owned host budget
+  file: the memory guests may commit, the vCPU each core may carry, the
+  free memory to keep, the load and disk thresholds, the host's macOS VM
+  cap, and per fleet its account, weight, highest priority and a ceiling
+  per guest class (linux, macos-vm, native). It opens one socket per
+  fleet, owned by the fleet's account with mode 0600, so the socket is
+  the fleet's identity, and answers JSON lines: lease, release, report
+  and status.
+  
+  A lease is refused at once when the fleet may not lease its class or
+  one guest needs more than the whole budget. Otherwise it waits until
+  the fleet is below its ceiling, the VM cap holds, committed memory and
+  vCPU fit, the kernel reports normal memory pressure, free and inactive
+  memory covers it after the reserve and recent grants, the load average
+  is low enough and the disk state allows its class; low disk stops new
+  macOS VMs and halves the budget for the rest, critical disk stops all.
+  Waiting requests go by priority, then by weighted fair share between
+  fleets, then in arrival order. A request held by shared resources holds
+  back the ones behind it, so large and high-priority guests are not
+  starved; one held only by its own ceiling does not. Nothing is
+  pre-empted.
+  
+  Every grant and release is written to a private lease file before it
+  is answered. After a restart the daemon reloads it, adopts slots a
+  fleet reports without a lease, names leases the report leaves out and
+  ends them only when the fleet releases them, and refuses to start from
+  a torn file or one naming a fleet the budget lost.
+  
+  hydra host status shows a fleet its leases, its waiting requests and
+  what each waits for, the budget and the live state, with other fleets
+  only as totals. hydra host-budget print and check show and validate
+  the budget, and check that the home's pools fit their fleet's share.
+  The live readings come from sysctl, vm_stat and statfs on macOS.
+  Tests use an in-memory live source, tool shims and temporary sockets.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`590b96f`](https://github.com/r5n-labs/clis/commit/590b96f) feat(hydra): demand sources for pools
+  <details>
+  <summary>Details</summary>
+
+  Pools start a fresh guest for each job and keep none waiting, so they
+  need to learn how many jobs wait for them without a guest to ask. Elastic
+  pools should let GitHub route jobs to them through a runner scale set, as
+  the Actions Runner Controller does; pools of fixed slots that share
+  capacity by priority must keep seeing queued jobs while every slot is
+  busy, which a scale set advertising no capacity cannot show.
+  
+  A demand source says how many slots a pool wants and mints one
+  just-in-time runner per slot. The scale set source opens one message
+  session, long-polls it with the pool's capacity, acquires the jobs it is
+  offered and wants the assigned job count capped by that capacity. It
+  acknowledges a message only after handling it, backs off every 30
+  seconds while another session holds the scale set and alerts after five
+  minutes, closes the session on stop, and degrades and alerts on a
+  message type it does not know. The poll source counts the queued jobs a
+  pool's labels match in the active runs of the repositories it is given
+  and wants its busy slots plus those jobs, capped by its capacity; it
+  mints through the REST API in the pool's runner group.
+  
+  Wanted slots are counted against the pool's live slots in the ledger,
+  so a redelivered message never requests a slot twice. A mint that finds
+  a runner of the slot's name, left by a crash between minting and
+  recording it, removes it and mints again only when it belongs to the
+  same scale set or carries the pool's labels and runs no job.
+  
+  Sources never create or delete scale sets. hydra pool add finds or
+  creates a scale-set pool's scale set in its runner group, refuses one
+  with other labels and records its id; hydra pool set switches the demand
+  source or ceiling, and hydra pool remove deletes the scale set once the
+  pool has no live slots.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`19ff700`](https://github.com/r5n-labs/clis/commit/19ff700) feat(hydra): v2 config with pools, drivers, demand sources and ceilings
+  <details>
+  <summary>Details</summary>
+
+  Pools are to replace profiles: a pool runs every job it takes in a
+  fresh guest made by a slot driver, takes its demand from a runner scale
+  set or from polling queued jobs, and runs at most its ceiling of jobs
+  at once. config.json had nowhere to describe one.
+  
+  config.json gains a fleet, whose id names the fleet's guests and scale
+  sets, and named pools. A pool names its organisation or repository URL,
+  its runner group (organisations only), its full label set, its guest
+  system, a driver or auto, its demand source, a ceiling or none, and the
+  CPUs, memory and disk of each guest. Optional settings say whether its
+  jobs need Docker, other architectures or a desktop session, whether
+  they hold secrets, whether weaker isolation is allowed, how long a job
+  may run and the pool's priority.
+  
+  Every command checks both sections when it reads config.json, as it
+  checks profiles. It refuses unknown settings, pools without a fleet,
+  names that cannot build guest and runner names, and a named driver that
+  lacks what the pool needs: its guest system, Docker at the level asked
+  for, other architectures, a desktop session, or the isolation a
+  secret-bearing pool needs. A macOS pool whose guests are VMs cannot
+  exceed the two macOS VMs a host may run. auto is checked against every
+  driver it could pick; which one it picks stays a decision per host.
+  
+  hydra migrate --dry-run prints the pools this home's 0.x profiles map
+  to and writes nothing: the labels their runners registered with, the
+  runner group they joined, auto with polled demand for macOS and scale
+  set demand for Linux, the runner count as the ceiling within the VM
+  limit, starting resources, and secret-bearing, because 0.x runners
+  shared one host user. GitLab and Windows profiles are skipped with the
+  reason.
+  
+  schema.json and the reference describe the new sections.
+  </details>
+
+</details>
+
+### 🪨 CI
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`4929105`](https://github.com/r5n-labs/clis/commit/4929105) ci: watch upstream scale set client releases
+  <details>
+  <summary>Details</summary>
+
+  Hydra's runner scale set client is a port of the actions/scaleset Go
+  client, pinned to one tag in src/github/scaleset/upstream.ts and in
+  THIRD_PARTY_NOTICES.md. The protocol behind it is a public preview and
+  upstream is still at v0, so a new release can change calls the port
+  mirrors; nothing told maintainers when one appeared.
+  
+  A weekly workflow, also run on demand, reads upstream's releases with
+  GET requests only and compares the newest stable tag (drafts,
+  prereleases and other tag shapes are ignored, versions compare
+  numerically) with the pinned one. When it is newer, the workflow opens
+  one issue labelled upstream that lists every newer release, links the
+  comparison from the pinned tag and names the upstream files to re-diff
+  before the pin moves. An open or closed issue that already tracks the
+  tag stops a second one, and the label is created on first use. The job
+  can read contents and write issues and nothing else.
+  
+  The script reuses Hydra's GitHub client, so retries, rate limits and
+  token scrubbing behave as in the CLI, and it is not part of the
+  published bundle. Its tests run the script against a fake GitHub API.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`71ceb6e`](https://github.com/r5n-labs/clis/commit/71ceb6e) feat(hydra): slot state machine and ledger
+  <details>
+  <summary>Details</summary>
+
+  Pools are to start one guest per job, from nothing, and destroy it
+  after the job. The supervisor that will run them needs one life cycle
+  for every driver, and a record of each slot that survives a crash or a
+  restart, so that it never forgets a guest, never mints a second runner
+  for a slot it already holds and never destroys a guest it did not
+  create.
+  
+  src/supervisor/slot-machine.ts is that life cycle, as a pure function
+  from a slot's record and an event to its next record. A slot is
+  requested, waits while the host has no room, is admitted with a lease,
+  then prepares, registers its just-in-time runner, comes online, runs
+  its job, finishes, and is destroyed and verified gone:
+  
+  - nothing exists on the host before preparing, so a drain withdraws
+    such a slot; it destroys a preparing, registering or online slot, but
+    never a busy or finishing one;
+  - a failure or watchdog timeout from preparing to finishing, or a
+    failed job-started check, records the fault and destroys the guest,
+    and the slot ends quarantined instead of verified; a runner that does
+    not come online in time and a start the host refuses for lack of
+    resources are not faults;
+  - a destroy or verification that fails ends the slot quarantined and
+    undestroyed, holding its lease until a later destroy verifies the
+    guest gone;
+  - verified, withdrawn and quarantined are final;
+  - runner events count only once the runner's id is recorded, so a
+    registration can always be deleted by id;
+  - every phase that can hang has a watchdog: ten minutes to prepare, two
+    to come online, the pool's job limit (120 minutes by default) to run,
+    five to finish and five to destroy.
+  
+  src/supervisor/ledger.ts appends each change as one JSON line to
+  ledger/slots.jsonl in the home, flushes it to disk before it returns,
+  and replays the file when opened. A change the life cycle refuses is
+  never written, and every line is checked with banditypes both when it
+  is written and when it is replayed. A last line cut short by a crash is
+  dropped; any other bad line stops the replay with its line number. The
+  ledger refuses values shaped like secrets (GitHub tokens, base64-encoded
+  JSON such as a JSON web token or a just-in-time configuration, private
+  keys, authorization headers, URLs with credentials, webhook URLs and
+  long runs of letters and digits) and names the field, never the value.
+  Its directory is 0700 and its file 0600; it refuses either when other
+  users can write it or when it is a symbolic link, and refuses to append
+  once another process has changed the file. destroyable() answers the
+  destroy guard: only a slot recorded as destroying, or as quarantined
+  and undestroyed, may be destroyed.
+  
+  The reference describes the phases and the ledger. No command starts
+  slots yet, so nothing writes the ledger.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`aea4cbb`](https://github.com/r5n-labs/clis/commit/aea4cbb) feat(hydra): alert sinks for Discord and a fixed command, with rate limits
+  <details>
+  <summary>Details</summary>
+
+  Pools run unattended, so a quarantined slot, a degraded pool or a guest
+  that could not be destroyed has to reach a person. Hydra had no way to
+  say anything outside its own output, and the service that runs pools
+  must not start without somewhere to send such news.
+  
+  config.json gains an alerts section naming at least one sink:
+  
+  - discord posts through a webhook, or as a bot to a channel. The webhook
+    URL or bot token lives in a file that must be a regular 0600 file
+    owned by the user running Hydra; it is read for each message and never
+    printed, logged or put in an error. Every message disables mentions
+    and wraps the text in a code block, so no alert can ping anyone or
+    render a link.
+  - command runs a fixed argv without a shell, with the alert on standard
+    input and only PATH and HOME in its environment, and stops it after
+    30 seconds.
+  
+  Alerts use a fixed text format of at most 1,500 characters: reason
+  code, fleet, pool, slot, a sanitised repository name, Hydra's detail,
+  the repeat count and the time.
+  
+  A delivery queue keeps alerts in alerts/queue.json in the home until a
+  sink takes them. It allows one message per pool and reason in 15
+  minutes and counts repeats into the next one, sends at most 10 messages
+  per sink in a 10-minute window and folds the rest into one digest when
+  the window ends, retries failures with backoff up to 30 minutes, and
+  folds a backlog of 100 into a digest rather than dropping anything. The
+  Discord sink waits out X-RateLimit-Reset-After when a bucket is empty
+  and retry_after on a 429, hands long waits back to the queue, and stops
+  on 401, 403 or 404 until its settings or secret file change; the other
+  sink hears about a stopped sink and about alerts that waited an hour.
+  
+  hydra alerts set discord or command checks and records a sink, and
+  hydra alerts test sends a test alert to each sink and prints only the
+  HTTP status and message id or the exit code; --burst n pushes n alerts
+  through the limits and sends the held ones as one digest at once.
+  hydra doctor lists the sinks, flags a secret file with the wrong mode,
+  a stopped sink and alerts waiting over an hour, and fails for pools
+  without a sink. HYDRA_DISCORD_API_URL replaces Discord's API root under
+  the same rules as the GitHub one.
+  
+  The tests run the Discord sink and the CLI against a fake Discord on a
+  loopback port and the command sink against shell scripts.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`7cf2d72`](https://github.com/r5n-labs/clis/commit/7cf2d72) feat(hydra): advertise capacity from host offers
+  <details>
+  <summary>Details</summary>
+
+  A scale set is assigned as many jobs as the capacity its listener
+  advertises, and a job assigned to a pool that cannot start a guest for it
+  waits for a lease on the host, where it is cancelled and requeued if it
+  waits too long. Scale-set pools must therefore take jobs only as fast as
+  the host can start guests, and leave the rest in GitHub's queue.
+  
+  The host daemon gains an offer operation. A fleet lists its scale-set
+  pools with their class, priority, resources, ceiling and assigned jobs;
+  the daemon answers with each pool's offer, the leases of the pool's
+  shape it could grant at once. It runs its own admission over the current
+  leases and waiting requests followed by an endless queue of requests
+  from every active pool, so priorities and weighted fair share between
+  fleets split the headroom exactly as they would split real requests, and
+  a request that waits for memory holds every offer at 0. A pool is active
+  while jobs were assigned to it in the last 10 minutes and it requested a
+  lease, gained assigned jobs or was first listed in the last 60 seconds,
+  so an offer left unused goes back to the other pools. Every pool that
+  could start one guest at once is offered at least one slot, overlapping
+  the shares by at most one per pool, because a scale set that advertises
+  no capacity is assigned no jobs at all. Offers stay within the pool's
+  and the fleet's ceilings, reserve nothing, and appear in hydra host
+  status.
+  
+  On the fleet side, createHostOffers asks for the offers every 10 seconds
+  and on request, and gives each scale-set pool a capacity of its slots
+  between requested and busy plus the current offer, within its ceiling.
+  Slots requested since the last answer use up that answer's offer, so no
+  offer is advertised twice. While the daemon does not answer every offer
+  is 0, so running slots finish and no new job is taken, and the fleet
+  alerts once after two minutes.
+  
+  Admission takes an optional refill so that the offer pass reuses it
+  unchanged. The tests drive the split directly and through the daemon's
+  sockets, and run a scale set demand source end to end against the daemon
+  and a fake scale set service, which is assigned only the jobs the host
+  can start.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`ad6efdd`](https://github.com/r5n-labs/clis/commit/ad6efdd) feat(hydra): serve pools from demand sources
+  <details>
+  <summary>Details</summary>
+
+  Pools had demand sources, a slot ledger, a host daemon that grants
+  leases and drivers that start guests, but nothing joined them, so no
+  pool took a job.
+  
+  hydra serve runs one fleet's pools until SIGTERM. For each pool it
+  resolves the driver, the newest recorded Linux image of the pool's
+  variant and the recorded scale set, and starts the pool's demand source;
+  a pool that lacks one of these is listed with the reason, alerts and
+  takes no new jobs while the others are served. Each slot asks the host
+  daemon for a lease, then the driver creates and starts the guest, Hydra
+  mints the slot's just-in-time runner and hands it to the guest, follows
+  the runner through one job, copies its log for pools without secrets,
+  destroys the guest, verifies it gone, removes the registration and
+  returns the lease. Every step is written to the ledger before Hydra acts
+  on it.
+  
+  When demand drops, slots still waiting for a lease are withdrawn first;
+  an online runner without a job is retired only after its registration
+  is removed, as the actions runner controller does, so a runner that has
+  just taken a job keeps it and no guest waits idle.
+  
+  A restart replays the ledger: a waiting slot asks again and gets the
+  lease it already holds, a slot that was being prepared is destroyed, a
+  slot whose runner was minted but not recorded mints again under its
+  name, which removes the earlier registration of that name in the same
+  scale set, and online and busy slots are adopted. Each connection to the
+  host daemon reports the slots that hold leases, so a restarted daemon
+  counts them again, and leases of ended slots are returned. Stopping
+  leaves every guest running.
+  
+  Failures quarantine the slot; a guest that cannot be destroyed keeps its
+  lease, alerts and is tried again every 15 minutes; three quarantines in
+  a row degrade the pool; a driver whose health check fails takes no new
+  guests. serve refuses to start without an alert sink.
+  
+  config.json's fleet gains networks, the private range the Apple
+  container driver splits into guest networks, and dns for the guests.
+  
+  The integration tests run the supervisor against the fake driver, a fake
+  scale set service and a real host daemon on temporary sockets: one guest
+  per assigned job, a redelivered message, an idle runner retired, a
+  restart that adopts a live slot, a crash between mint and record, an
+  undestroyable guest and an unreachable host daemon.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`40a6eda`](https://github.com/r5n-labs/clis/commit/40a6eda) feat(hydra): pinned host toolchain and launchd services
+  <details>
+  <summary>Details</summary>
+
+  The host daemon runs as root and each fleet's supervisor runs as its
+  own account, so whatever binary they execute is only as trustworthy as
+  the least trusted account that can change it. A toolchain taken from an
+  admin's Homebrew, a PATH inherited from a login shell or a daemon that
+  reads .env files from its working directory would let a job, or anyone
+  with that admin account, run code as the fleet or as root. Nothing
+  restarted the supervisors after a reboot either.
+  
+  hydra toolchain print lists the pinned artefacts to download: Bun,
+  Apple container's signed installer package, Tart and softnet by SHA-256,
+  and this version of Hydra from the npm registry by the sha512 integrity
+  the registry publishes, which the operator passes with --integrity
+  because no release can pin its own tarball. The published package needs
+  nothing else: its build bundles every dependency, and a test keeps the
+  manifest free of runtime dependencies. With --script it prints the
+  install script for root. The script stops unless it runs as root on
+  macOS on Apple silicon and the group and the parents of the prefix are
+  sound, refuses a staged file that carries com.apple.quarantine, copies
+  each file into a private directory and checks its digest there, accepts
+  the container package only when Apple's container team signed it for
+  distribution, installs everything under /opt/hydra owned by root and
+  writable only by root, makes softnet setuid root for one group, and
+  records the SHA-256 of every installed file. Hydra never runs it and
+  never upgrades itself.
+  
+  The bin/hydra wrapper refuses root, reads the account's home from its
+  directory entry, changes to / and runs the pinned Bun with
+  --no-env-file and --no-install and a fixed environment.
+  
+  hydra toolchain verify, and doctor once a toolchain is installed, walk
+  every recorded file and every directory above it, following links,
+  and fail on a file whose checksum changed, a binary Hydra needs that is
+  not recorded, anything owned by another user or writable by its group
+  or others, softnet without mode 4750, or anything in /opt/hydra/bin or
+  /usr/local/bin that leads somewhere another account can write. They
+  also check Hydra's installed LaunchDaemons for an owner other than root,
+  a writable mode and the quarantine attribute, which launchd on macOS 27
+  refuses to load.
+  
+  hydra service print renders the LaunchDaemon for this fleet's hydra
+  serve, with UserName and HOME from the directory entry rather than the
+  caller's environment and only PATH, HOME, HYDRA_HOME and
+  TART_NO_AUTO_PRUNE set, AbandonProcessGroup so guests outlive a restart;
+  --host renders the root host daemon's, without UserName. Both use
+  absolute paths under /opt/hydra, / as the working directory, KeepAlive
+  and RunAtLoad. --script prints the root script that installs a reviewed
+  property list only when it carries no quarantine attribute and matches
+  the SHA-256 of what Hydra renders, then loads it.
+  
+  Tests check the pins, the scripts' shell syntax and early refusal when
+  not run as root, the property lists through plutil, the walk against
+  fixture trees, and the quarantine check with a real extended attribute.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`da91069`](https://github.com/r5n-labs/clis/commit/da91069) feat(hydra): reconcile scale sets and their runners
+  <details>
+  <summary>Details</summary>
+
+  hydra serve removed a slot's runner registration once, right after it
+  destroyed the guest. A registration GitHub still reported busy, one
+  left by a crash between minting and recording, or one whose guest
+  vanished stayed registered, and nothing noticed scale sets, guests or
+  networks that carried the fleet's prefix without Hydra creating them.
+  
+  Every 5 minutes serve now lists the runners of each organisation or
+  repository its pools use and deletes, by id, a registration whose slot
+  has ended in the ledger. When the slot recorded no runner or another
+  id, a scale-set pool first checks that the registration is in its own
+  scale set. A registration named like one of a pool's slots that the
+  ledger does not hold is deleted only when it is offline, idle and in
+  the pool's own scale set on two rounds in a row; every other name is
+  reported once and left alone.
+  
+  A registration GitHub reports busy, whether found by a round or handed
+  over when a slot was destroyed, is retried every 30 seconds and raises
+  registration-refused once after 15 minutes. An online slot whose runner
+  two lookups by id at least 3 minutes apart find gone is retired through
+  the existing drain, so a busy slot is never touched and a failed lookup
+  changes nothing.
+  
+  Each round also lists the scale sets in the runner groups of the
+  recorded scale sets, each driver's guests and the fleet's guest
+  networks. An unrecorded scale set named for this host, a guest the
+  ledger does not hold or whose slot has ended, and a network outside the
+  fleet's range raise foreign-scale-set, foreign-guest or foreign-network
+  once seen on two rounds in a row, mark every pool degraded and are left
+  alone. Three failed rounds in a row raise reconcile-failed.
+  
+  The tests run the reconciler against a fake scale set service that
+  also answers the REST runner list, the fake driver and a real ledger.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`ebe13e4`](https://github.com/r5n-labs/clis/commit/ebe13e4) feat(hydra): macOS VM slots with Tart and a two-VM cap
+  <details>
+  <summary>Details</summary>
+
+  macOS jobs need a macOS guest, which Apple container cannot run, and
+  jobs that hold signing material need a VM that dies with the job. Pools
+  could name the tart driver, but this version of Hydra did not include it.
+  
+  The tart driver clones each guest from a promoted golden, sizes it with
+  tart set and starts it detached with tart run behind softnet, whose block
+  list covers private, shared, loopback, link-local, multicast and reserved
+  IPv4 ranges and the host's own addresses. It waits for the guest's ready
+  script, hands over the just-in-time configuration on stdin through
+  tart exec -i, and reads the guest's state from the store, the tart run
+  process it started and the runner's exit code in the guest. It lists
+  guests from the store's vms directory rather than tart list, which leaks
+  kernel APFS objects on recent macOS. Argument guards now also refuse
+  softnet allow lists and bridged or host networks.
+  
+  At most two macOS VMs run per host. Beside the host daemon's cap, the
+  driver refuses a third macOS guest from its own store and turns
+  Virtualization.framework's VM limit error into a budget refusal, which
+  the slot steps now record as budget-unavailable: the lease goes back
+  and the slot ends verified instead of quarantined.
+  
+  hydra image build macos and tart-linux clone a digest-pinned base,
+  refuse a macOS guest newer than the host, provision the runner and
+  Hydra's guest files as root over stdin, and record a candidate with the
+  SHA-256 of its disk and configuration. The secret-bearing variant mounts
+  RAM disks at the runner's home and temporary directory, and its
+  job-completed hook fails a job that leaves signing material elsewhere.
+  hydra image promote re-checks the hashes and needs --approve with the
+  disk hash for secret-bearing goldens, so they change only after their
+  owner has looked; serve re-checks a secret-bearing golden at most an
+  hour before cloning it. Linux guests use the same driver as a fallback.
+  
+  The tests run the driver and the golden build against a fake tart that
+  keeps a real store directory.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`acdd0b9`](https://github.com/r5n-labs/clis/commit/acdd0b9) feat(hydra): guard runner groups and organisation policy
+  <details>
+  <summary>Details</summary>
+
+  A pool's runner group decides which repositories' jobs reach its
+  guests, and the fork pull request policy decides what those jobs carry.
+  Both live on GitHub, where an organisation owner, or anything holding a
+  credential that may edit runner groups, can open a group to more
+  repositories, to public repositories or to other workflows, let fork
+  pull requests run with secrets, or register a runner beside Hydra's.
+  Nothing in Hydra noticed.
+  
+  hydra guard record reads, with GET requests only, each pool's runner
+  group (its id, visibility, the repositories of a selected group, public
+  repository access, workflow restriction and its workflows) or, for a
+  repository pool, the repository's visibility; the fork pull request
+  policy of the organisation or repository; and the runners there that
+  the slot ledger does not hold, by the id it recorded at mint, which it
+  accepts as they are. It writes
+  them to ledger/guard.json (0600) and refuses a missing runner group or
+  a secret-bearing pool open to public repositories.
+  
+  hydra guard check compares the same reads with the record and exits 1
+  on any difference, on a runner neither minted nor accepted, on a
+  secret-bearing pool open to public repositories and on a pool the
+  record does not hold.
+  
+  hydra serve refuses to start without a record and runs the comparison
+  before its pools take a job and every 5 minutes. A pool with a finding
+  is drained: it takes no new jobs, a scale-set pool advertises no
+  capacity, waiting slots are withdrawn and idle runners retired, and
+  busy slots finish their jobs. Each new finding alerts once
+  (guard-drift, or foreign-runner); the pool serves again once a check
+  finds it as recorded. An unreadable record drains every pool, and so
+  does serve until its first check has read GitHub; a later check that
+  cannot read GitHub changes nothing, is retried after a minute and
+  alerts after three rounds in a row (guard-failed). Findings name runners and repositories by id,
+  so no text GitHub chose reaches an alert.
+  
+  The tests read a fake GitHub API: each change to a group and to the
+  fork policy, foreign runners, the public-access rule, the record file's
+  modes, the watch's alerts, failures and recovery, the supervisor
+  draining a held pool, and both commands end to end.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`619c37c`](https://github.com/r5n-labs/clis/commit/619c37c) feat(hydra): disk thresholds and scoped clean-up
+  <details>
+  <summary>Details</summary>
+
+  The host daemon already admits guests by the free space on the guests'
+  volume, but nothing gave that space back: every rebuilt runner image
+  stayed in the builder's store with its record, and every slot log stayed
+  in the home, so a busy host drifted towards the low and critical states,
+  where macOS VMs and then every guest stop starting.
+  
+  hydra serve now asks the host daemon for the disk state every minute.
+  It prunes when it starts and once a day, at once when the state gets
+  worse than normal and hourly while it stays there, and raises
+  disk-pressure each time the state gets worse. While the daemon does not
+  answer, the daily prune continues.
+  
+  A prune removes only what Hydra recorded. Runner images come from the
+  records hydra image build wrote: a record must be a regular file owned
+  by the user and writable by no one else, and its digest-pinned reference
+  must name Hydra's runner image. Of each builder, architecture and
+  variant the newest two are kept, and so is every image a running hydra
+  serve starts guests from, which serve writes to serving.json in the
+  home. A restart carries the earlier run's images over while its guests
+  remain, and a stop removes the file only when no guest is left; when the
+  file cannot be read, every image is kept. An image is deleted by its
+  pinned reference with the tool that built it, and its record goes only
+  after the tool succeeds, so an image the tool keeps is tried again next
+  time. Each delete times out after two minutes, and a stopping serve
+  finishes the item in hand and prunes no further. Slot logs go when they
+  are this fleet's, regular files in a directory only the user can write,
+  and older than 14 days. Nothing is followed through a link.
+  
+  hydra prune lists what a prune would remove and why each image is kept;
+  with --yes it removes them and exits with code 1 when any item stays.
+  
+  The tests plan and apply prunes against temporary homes and tool shims,
+  drive the disk watch with a fake clock through each state, read the
+  state through a real host daemon on a temporary socket, and run the
+  command end to end.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`0cde44d`](https://github.com/r5n-labs/clis/commit/0cde44d) feat(hydra): share macOS VMs by priority with polled demand
+  <details>
+  <summary>Details</summary>
+
+  Pools whose fixed slots share the host's macOS VMs take demand by
+  polling queued jobs, because a scale set that advertises no capacity
+  sees none. Until now hydra serve polled only repository pools, so an
+  organisation pool could not use polled demand at all, every poll read
+  its lists afresh against the rate limit, and two pools whose labels
+  both matched a job each started a VM for it.
+  
+  An organisation pool now polls the repositories its runner group
+  admits: the selected ones, the organisation's private ones, or all of
+  its repositories, by the group's visibility, without archived
+  repositories and without public ones unless the group allows them. The
+  group and its repositories are read again every 5 minutes, and a group
+  that is missing or admits repositories in a way Hydra does not know
+  fails only its own pool.
+  
+  Listings are conditional: the client repeats each page's entity tag in
+  If-None-Match and reuses the page on a 304, which GitHub does not count
+  against the primary rate limit. Entity tags are kept per URL in a
+  bounded cache, and a malformed one is never stored.
+  
+  All poll pools of a fleet share one reading, so each repository is read
+  once a round, and each queued job counts for one pool only: the
+  highest-priority pool that matches it, admits its repository and takes
+  new jobs with room below its ceiling, or the highest-priority match
+  when none has room. Their slots wait for leases at the host daemon,
+  which grants a freed VM to the waiting request with the highest
+  priority, so a priority pool takes the next free VM even when another
+  pool asked first. Nothing running is pre-empted.
+  
+  The tests run the client against conditional answers, the shared
+  reading against a fake GitHub API, and two macOS pools against a real
+  host daemon on temporary sockets, where a VM freed while both pools
+  wait goes to the priority pool.
+  </details>
+
+</details>
+
+### 🪨 Documentation
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`1b602b5`](https://github.com/r5n-labs/clis/commit/1b602b5) docs(hydra): drivers, demand sources, admission and isolation model
+  <details>
+  <summary>Details</summary>
+
+  The reference documents every pool command and setting, but nothing
+  explained how the parts fit together: what a driver guarantees beyond
+  its capability flags, why some pools take demand from a scale set and
+  others poll, how the host daemon decides what starts, or what keeps
+  jobs apart and what does not. Nor did anything show an operator how to
+  move a 0.x fleet onto pools without cutting off a job.
+  
+  How pools work follows a job from GitHub's queue to its verified
+  destruction, compares the kernel, network, file and service boundaries
+  of the two included drivers and lists the three that this version only
+  describes, sets the two demand sources side by side and explains why
+  pools that share macOS VMs poll, walks through leases, priorities, fair
+  share and offers, and lists each isolation boundary with what holds it
+  and what the model does not cover. It ends with an example layout for
+  one Mac host.
+  
+  Migrating from profiles covers the review of what hydra migrate
+  prints, the root-owned toolchain, the fleet and its scale sets, the
+  host budget and daemon, images, alerts and the guard, serving the
+  pools, and retiring the old runners with hydra legacy once the pools
+  take their jobs.
+  
+  The README now leads with pools and keeps the profile commands under
+  their own heading. A test checks that every relative link, anchor and
+  repository link in the README and the docs resolves to a file and a
+  heading that exist, reading anchors the way GitHub renders them.
+  </details>
+
+</details>
+
+### 🪨 Breaking changes
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`2730435`](https://github.com/r5n-labs/clis/commit/2730435) feat(hydra)!: make pools the default model
+  <details>
+  <summary>Details</summary>
+
+  Pools now carry a fleet: a fresh guest for every job, demand from a
+  runner scale set or from polled queued jobs, and admission by the host
+  daemon. The 0.x profile commands still sat at the top level beside
+  them, so hydra start and hydra status read as the way to use Hydra, and
+  a home with pools but no profiles failed hydra doctor.
+  
+  The profile commands now live under hydra legacy, beside the steps that
+  retire a 0.x fleet: init, create, start, status, reconcile, logs,
+  cleanup, update, remove and profile keep their names there. The 0.x
+  stop becomes hydra legacy halt, because hydra legacy stop is already
+  the retirement step that stops only drained runners once they are idle;
+  one name that either waits for a job or cuts it off would be a trap.
+  Each profile command warns that profiles are deprecated and links the
+  migration guide. An old top-level name, or help for one, exits with
+  code 1 and names the new command before Hydra reads config.json, so a
+  script that still calls it fails loudly instead of doing something
+  else.
+  
+  hydra doctor passes a home with pools and no profiles, and points a
+  home with neither at hydra pool add. Help and the interactive menu list
+  the pool commands first, and the startup check that decides which
+  commands may run beside another home reads three-word commands such as
+  legacy profile list. The README, the reference, the migration guide
+  and the JSON schema follow; the schema no longer requires a profiles
+  section, which the loader never did.
+  
+  BREAKING CHANGE: the 0.x commands moved under hydra legacy, and hydra
+  stop is now hydra legacy halt.
+  </details>
+
+</details>
+
+### 🪨 Bug fixes
+**Packages:** `@r5n/cli-core` · `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`94bb142`](https://github.com/r5n-labs/clis/commit/94bb142) fix(core): show a subcommand's help for a help flag before the command
+  <details>
+  <summary>Details</summary>
+
+  cli-core read a help flag placed before the command as a global flag
+  and dropped it once the command had arguments, so the router ran the
+  subcommand instead of printing its help. Hydra 1.0 moves every 0.x
+  command one level down under hydra legacy, so hydra --help legacy halt
+  now reached that path: it stopped the default profile's runners at once
+  and cut off any running job, where hydra --help stop used to print help.
+  
+  The router now receives the help flag after the command path and before
+  any --, so the deepest command it names prints its help and nothing
+  runs. Hydra's request classification follows: a help flag anywhere
+  before -- is a help request, which skips the home guard and the strict
+  config check as a help flag after the command already did. The
+  reference no longer warns that such a command line runs the command.
+  </details>
+
+</details>
+
 ## 2026-11-29 - @r5n/argus@0.3.5, @r5n/atlas@0.6.5, @r5n/cli-core@0.6.0, @r5n/hydra@0.13.0, @r5n/sisyphus@0.13.2
 
 **Packages**

@@ -1,5 +1,28 @@
 # @r5n/cli-core
 
+## 🐛 0.6.1 (2026-11-30)
+
+### 🪨 Bug fixes
+
+- [`94bb142`](https://github.com/r5n-labs/clis/commit/94bb142) fix(core): show a subcommand's help for a help flag before the command
+  <details>
+  <summary>Details</summary>
+
+  cli-core read a help flag placed before the command as a global flag
+  and dropped it once the command had arguments, so the router ran the
+  subcommand instead of printing its help. Hydra 1.0 moves every 0.x
+  command one level down under hydra legacy, so hydra --help legacy halt
+  now reached that path: it stopped the default profile's runners at once
+  and cut off any running job, where hydra --help stop used to print help.
+  
+  The router now receives the help flag after the command path and before
+  any --, so the deepest command it names prints its help and nothing
+  runs. Hydra's request classification follows: a help flag anywhere
+  before -- is a help request, which skips the home guard and the strict
+  config check as a help flag after the command already did. The
+  reference no longer warns that such a command line runs the command.
+  </details>
+
 ## ✨ 0.6.0 (2026-11-29)
 
 ### 🪨 Features
