@@ -1,0 +1,107 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/r5n-labs/clis/develop/packages/ariadne/assets/logo.svg" width="128" alt="Ariadne logo: a thread winding through a labyrinth to its centre">
+</p>
+
+# Ariadne
+
+**Give coding agents a thread through every task.**
+
+Ariadne (`ari`) gives each task a contract that says what "done" means, gates that the CLI evaluates itself, and a memory that stays small as the project grows. An agent never closes a task by describing it: `ari done` runs the contract's checks, compares the diff with the declared scope and records the evidence, and CI can verify that evidence later. It works with any agent that can run a shell command, and with people.
+
+Requires [Bun](https://bun.sh) and git.
+
+## Quick start
+
+Ariadne is not on npm yet. Build it from this repository and link the single-file CLI onto your `PATH`, then initialise it in a repository that has at least one commit:
+
+```sh
+bun install
+bun --filter @r5n/ariadne build
+ln -s "$PWD/packages/ariadne/dist/cli.js" ~/.local/bin/ari
+ari init --agents claude --git-hooks
+```
+
+Once it is released, `bun add -g @r5n/ariadne` installs it.
+
+`ari init` creates `.ari/config.json`, writes a short managed block into `AGENTS.md` that teaches any agent the loop below, and installs the hooks you ask for. Running it again changes nothing.
+
+Create a task and write its contract:
+
+```sh
+ari new "Add profile inheritance" --scope "src/profiles/**"
+```
+
+Edit `.ari/tasks/add-profile-inheritance.md`: list acceptance criteria, bind each one to a check command, and optionally lock files that must not change. Then:
+
+```sh
+ari ready add-profile-inheritance
+ari start add-profile-inheritance
+```
+
+## The loop
+
+| Step | Command | What happens |
+| --- | --- | --- |
+| Ask what to do | `ari next` | Prints exactly one next action, from the records alone |
+| Work | | Change only files inside the task's `scope` |
+| Check | `ari check` | Evaluates the current stage's gates without recording an attempt |
+| Finish the stage | `ari done` | Records evidence and advances, or prints every failing gate with its output and exits 1 |
+| Ask a human | `ari block <id> --reason <question>` | A person answers with `ari resolve <id> --answer <text>` |
+| Remember | `ari note "<text>"` | Adds a task note; `--global` adds project knowledge |
+| Reload context | `ari context` | Prints the task's context pack within a token budget |
+
+After a failed `ari done` the task keeps its attempt; when the attempt budget (3 by default) is spent, the task is blocked for a human. A changed contract needs `ari amend <id> --reason <text>`, and `ari approve <id>` records a human approval for stages that need one.
+
+## Packs
+
+A pack is a methodology written as data: an ordered list of stages, each with an instruction and gates.
+
+| Pack | Stages |
+| --- | --- |
+| `basic` | implement |
+| `sdlc` | design (needs a design document and an approval), implement, review |
+| `tdd` | red (the checks must fail), green, refactor (tests unchanged) |
+| `bugfix` | reproduce, fix (a regression check fails on the base commit and passes now) |
+| `spec-driven` | specify (approved), implement |
+| `refactor` | refactor (tests unchanged) |
+| `spike` | explore (a write-up in `.ari/designs/`) |
+
+Choose the default with `ari init --pack tdd`, or per task with `ari new --pack bugfix`. A project can add its own packs in `.ari/packs/<name>.yaml`.
+
+## Memory
+
+Memory is tiered by how often it changes:
+
+| Tier | Where | Lifetime |
+| --- | --- | --- |
+| Journal | the worktree's git directory (untracked) | until the task is done and consolidated |
+| Task notes | the task record | with the task |
+| Knowledge | `.ari/knowledge/*.md` | until archived |
+
+`ari sleep` consolidates memory: it runs after every finished task and before an agent compacts its context. It prunes journals, archives duplicates and stale entries, keeps the knowledge within its byte budget and reports what needs judgement.
+
+## Integrations
+
+| Layer | Works with | Set up with |
+| --- | --- | --- |
+| Instructions | every agent that reads `AGENTS.md` | `ari init` |
+| Self-description | every agent with a shell | `ari --help --json` |
+| Git hooks | every agent and person | `ari hooks install --agent git` (`pre-commit` runs `ari scope --staged`, `pre-push` runs `ari verify`) |
+| CI | everything merged | `ari verify --base <ref>` as a required check |
+| Agent hooks | Claude Code, Codex CLI, Gemini CLI; Cursor and GitHub Copilot CLI in part | `ari hooks install --agent <name>` |
+| Headless runs | agents with a non-interactive mode | `ari run --agent <name>` with `agents.<name>.command` in `.ari/config.json` |
+
+Agent hooks give early feedback: they deny edits outside the scope, inside locked files or to ari's own records, refuse `ari approve` and `git commit --no-verify`, keep the agent working until `ari done` has passed, and load the context pack when a session starts. Authority stays with git hooks and CI. Ariadne never adds permission-bypass flags to an agent command.
+
+Every command that reports data accepts the global `--json` flag and then writes exactly one JSON document to stdout. Exit code 1 means a failure, including failing gates; exit code 2 means a usage error such as an unknown option.
+
+## Documentation
+
+- [Command reference](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md): every command, its options, JSON output, exit codes and the hook adapters
+- [Design](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md): contracts, gates, packs, memory and verification in detail
+
+Checks, invariants and review commands are shell commands from the repository, run with the same trust as package scripts. Review a repository's `.ari/` before running `ari done` inside it.
+
+## Licence
+
+[Apache 2.0](LICENSE).

@@ -1,0 +1,132 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, lstatSync, statSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
+import { ari, ariJson, expectOk } from "../helpers/cli";
+import { createRepo, type TestRepo } from "../helpers/git-repo";
+
+type InitResult = {
+  config: string;
+  pack: string;
+  agentsMd: { path: string; action: string };
+  hooks: { agent: string; action: string }[];
+};
+
+const BEGIN = "<!-- ari:begin -->";
+const PERMISSION_BITS = 0o777;
+const GROUP_WRITABLE = 0o664;
+const END = "<!-- ari:end -->";
+
+let repo: TestRepo;
+
+beforeEach(async () => {
+  repo = await createRepo({ initialise: false });
+});
+
+afterEach(() => {
+  repo.dispose();
+});
+
+describe("ari init", () => {
+  test("creates the config and an agent-neutral AGENTS.md block that describes the loop", async () => {
+    const result = await ariJson<InitResult>(repo, ["init"]);
+
+    expect(result).toMatchObject({
+      agentsMd: { action: "created", path: "AGENTS.md" },
+      config: "created",
+      pack: "basic",
+    });
+    expect(JSON.parse(repo.read(".ari/config.json")).pack).toBe("basic");
+    const agents = repo.read("AGENTS.md");
+    expect(agents.startsWith(`${BEGIN}\n`)).toBe(true);
+    expect(agents.endsWith(`${END}\n`)).toBe(true);
+    for (const command of ["ari next", "ari check", "ari done", "ari note", "ari context"]) {
+      expect(agents).toContain(command);
+    }
+  });
+
+  test("is idempotent: a second run changes no byte", async () => {
+    await expectOk(repo, ["init", "--agents", "claude"]);
+    const agents = repo.read("AGENTS.md");
+    const settings = repo.read(".claude/settings.json");
+    const config = repo.read(".ari/config.json");
+
+    const again = await ariJson<InitResult>(repo, ["init", "--agents", "claude"]);
+
+    expect(again).toMatchObject({ agentsMd: { action: "unchanged" }, config: "unchanged" });
+    expect(again.hooks).toEqual([expect.objectContaining({ action: "unchanged", agent: "claude" })]);
+    expect(repo.read("AGENTS.md")).toBe(agents);
+    expect(repo.read(".claude/settings.json")).toBe(settings);
+    expect(repo.read(".ari/config.json")).toBe(config);
+  });
+
+  test("updates an existing block in place and keeps the rest of AGENTS.md", async () => {
+    repo.write("AGENTS.md", `# Project rules\n\nUse tabs.\n\n${BEGIN}\nstale text\n${END}\n\n## Footer\n`);
+
+    const result = await ariJson<InitResult>(repo, ["init"]);
+
+    expect(result.agentsMd.action).toBe("updated");
+    const agents = repo.read("AGENTS.md");
+    expect(agents.startsWith("# Project rules\n\nUse tabs.\n\n<!-- ari:begin -->\n## Ariadne")).toBe(true);
+    expect(agents.endsWith(`${END}\n\n## Footer\n`)).toBe(true);
+    expect(agents).not.toContain("stale text");
+  });
+
+  test("appends the block to an AGENTS.md without one", async () => {
+    repo.write("AGENTS.md", "# Project rules");
+    await expectOk(repo, ["init"]);
+    expect(repo.read("AGENTS.md").startsWith(`# Project rules\n\n${BEGIN}\n`)).toBe(true);
+  });
+
+  test("writes the block through a symlinked AGENTS.md and keeps the link", async () => {
+    repo.write("CLAUDE.md", "# Claude rules\n");
+    symlinkSync("CLAUDE.md", join(repo.root, "AGENTS.md"));
+
+    expect((await ariJson<InitResult>(repo, ["init"])).agentsMd.action).toBe("updated");
+
+    expect(lstatSync(join(repo.root, "AGENTS.md")).isSymbolicLink()).toBe(true);
+    expect(repo.read("CLAUDE.md").startsWith(`# Claude rules\n\n${BEGIN}\n`)).toBe(true);
+  });
+
+  test("keeps the permission bits of AGENTS.md and the config when it rewrites them", async () => {
+    await expectOk(repo, ["init"]);
+    repo.write("AGENTS.md", "# Project rules\n");
+    chmodSync(join(repo.root, "AGENTS.md"), GROUP_WRITABLE);
+    chmodSync(join(repo.root, ".ari/config.json"), GROUP_WRITABLE);
+
+    await expectOk(repo, ["init", "--pack", "tdd"]);
+
+    expect(statSync(join(repo.root, "AGENTS.md")).mode & PERMISSION_BITS).toBe(GROUP_WRITABLE);
+    expect(statSync(join(repo.root, ".ari/config.json")).mode & PERMISSION_BITS).toBe(GROUP_WRITABLE);
+  });
+
+  test("refuses to guess with a damaged block", async () => {
+    repo.write("AGENTS.md", `${END}\nrules\n${BEGIN}\n`);
+    const result = await ari(repo, ["init"]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("damaged ari block");
+    expect(repo.read("AGENTS.md")).toBe(`${END}\nrules\n${BEGIN}\n`);
+  });
+
+  test("--pack sets the default pack, and an unknown pack is refused", async () => {
+    expect((await ariJson<InitResult>(repo, ["init", "--pack", "tdd"])).pack).toBe("tdd");
+    expect(JSON.parse(repo.read(".ari/config.json")).pack).toBe("tdd");
+
+    const unknown = await ari(repo, ["init", "--pack", "waterfall"]);
+    expect(unknown.exitCode).toBe(1);
+    expect(JSON.parse(repo.read(".ari/config.json")).pack).toBe("tdd");
+  });
+
+  test("an unknown pack on a fresh repository writes nothing", async () => {
+    const result = await ari(repo, ["init", "--pack", "waterfall"]);
+    expect(result.exitCode).toBe(1);
+    expect(existsSync(join(repo.root, ".ari"))).toBe(false);
+  });
+
+  test("an unknown agent is a usage error and writes nothing", async () => {
+    const result = await ari(repo, ["init", "--agents", "claude,bogus"]);
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain('Unknown agent "bogus"');
+    expect(existsSync(join(repo.root, ".ari"))).toBe(false);
+    expect(existsSync(join(repo.root, ".claude"))).toBe(false);
+  });
+});

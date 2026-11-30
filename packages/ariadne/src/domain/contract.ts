@@ -1,0 +1,201 @@
+import { joinFrontMatter, normaliseLineEndings, splitFrontMatter, yamlString } from "./front-matter";
+import { globProblem } from "./glob";
+import { sha256Hex } from "./hash";
+import type { AriConfig, CheckExpectation, CheckSpec, Contract, Criterion, Pack } from "./types";
+import {
+  childPath,
+  readEnum,
+  readList,
+  readMap,
+  readObject,
+  readOptionalYaml,
+  readPositiveInteger,
+  readPositiveNumber,
+  readRequired,
+  readString,
+  readStringList,
+  ValidationError,
+  withValidation,
+} from "./validate";
+
+export const DEFAULT_ATTEMPT_BUDGET = 3;
+
+const CRITERIA_EXEMPT_PACK = "spike";
+const CHECK_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9._-]*$/;
+const CHECK_EXPECTATIONS: readonly CheckExpectation[] = ["pass", "fail", "regression"];
+const CONTRACT_KEYS = ["title", "pack", "scope", "lock", "depends", "criteria", "checks", "invariants", "budget"];
+const TEMPLATE_CRITERION_ID = "AC-1";
+const TEMPLATE_BODY = "Describe the change, its constraints and how a reviewer can verify it.";
+
+type ContractDefaults = Pick<AriConfig, "pack" | "checkTimeoutSeconds">;
+
+export function parseContract(id: string, text: string, config: ContractDefaults): Contract {
+  return withValidation(`contract "${id}"`, `Fix the front matter of .ari/tasks/${id}.md`, () =>
+    readContract(id, text, config),
+  );
+}
+
+export function hashContract(text: string): string {
+  return sha256Hex(normaliseLineEndings(text));
+}
+
+export function contractTemplate(title: string, pack: string): string {
+  const criteria =
+    pack === CRITERIA_EXEMPT_PACK
+      ? ["criteria: []"]
+      : ["criteria:", `  - id: ${yamlString(TEMPLATE_CRITERION_ID)}`, '    text: ""', "    checks: []"];
+  const fields = [
+    `title: ${yamlString(title)}`,
+    `pack: ${yamlString(pack)}`,
+    "scope: []",
+    "lock: []",
+    "depends: []",
+    ...criteria,
+    "checks: {}",
+    "invariants: []",
+    "budget:",
+    `  attempts: ${DEFAULT_ATTEMPT_BUDGET}`,
+  ];
+  return joinFrontMatter(fields, `${TEMPLATE_BODY}\n`);
+}
+
+export function contractProblems(contract: Contract, packs: readonly Pack[]): string[] {
+  const pack = packs.find((candidate) => candidate.name === contract.pack);
+  return [
+    ...titleProblems(contract),
+    ...packProblems(contract, pack, packs),
+    ...globProblems("scope", contract.scope, true),
+    ...globProblems("lock", contract.lock, false),
+    ...dependencyProblems(contract),
+    ...criteriaRequirementProblems(contract),
+    ...criteriaProblems(contract),
+    ...checkProblems(contract),
+    ...invariantProblems(contract),
+  ];
+}
+
+export function criteriaProblems(contract: Contract): string[] {
+  const names = new Set(contract.checks.map((check) => check.name));
+  return contract.criteria.flatMap((criterion) => {
+    if (criterion.checks.length === 0) return [`criterion ${criterion.id} must name at least one check`];
+    return criterion.checks
+      .filter((name) => !names.has(name))
+      .map((name) => `criterion ${criterion.id} names unknown check "${name}"`);
+  });
+}
+
+function readContract(id: string, text: string, config: ContractDefaults): Contract {
+  const { body, data } = splitFrontMatter(text);
+  const raw = readObject(data, "front matter", CONTRACT_KEYS);
+  return {
+    body: body.trim(),
+    budget: readOptionalYaml(raw.budget, { attempts: DEFAULT_ATTEMPT_BUDGET }, readBudget),
+    checks: readOptionalYaml(raw.checks, [], (field) => readChecks(field, config.checkTimeoutSeconds)),
+    criteria: readOptionalYaml(raw.criteria, [], (field) => readList(field, "criteria", readCriterion)),
+    depends: readOptionalYaml(raw.depends, [], (field) => readStringList(field, "depends")),
+    id,
+    invariants: readOptionalYaml(raw.invariants, [], (field) => readStringList(field, "invariants")),
+    lock: readOptionalYaml(raw.lock, [], (field) => readStringList(field, "lock")),
+    pack: readOptionalYaml(raw.pack, config.pack, (field) => readString(field, "pack")),
+    scope: readRequired(raw.scope, "scope", readStringList),
+    title: readRequired(raw.title, "title", readString),
+  };
+}
+
+function readBudget(value: unknown): Contract["budget"] {
+  const raw = readObject(value, "budget", ["attempts"]);
+  return {
+    attempts: readOptionalYaml(raw.attempts, DEFAULT_ATTEMPT_BUDGET, (field) =>
+      readPositiveInteger(field, "budget.attempts"),
+    ),
+  };
+}
+
+function readCriterion(value: unknown, path: string): Criterion {
+  const raw = readObject(value, path, ["id", "text", "checks"]);
+  return {
+    checks: readOptionalYaml(raw.checks, [], (field) => readStringList(field, childPath(path, "checks"))),
+    id: readRequired(raw.id, childPath(path, "id"), readString),
+    text: readRequired(raw.text, childPath(path, "text"), readString),
+  };
+}
+
+function readChecks(value: unknown, defaultTimeoutSeconds: number): CheckSpec[] {
+  return readMap(value, "checks", (item, path, name) => {
+    if (!CHECK_NAME_PATTERN.test(name)) {
+      throw new ValidationError(`${path} must be named with a letter followed by letters, digits, ".", "_" or "-"`);
+    }
+    const raw = readObject(item, path, ["run", "expect", "timeout"]);
+    return {
+      expect: readOptionalYaml(raw.expect, "pass", (field) =>
+        readEnum(CHECK_EXPECTATIONS, field, childPath(path, "expect")),
+      ),
+      name,
+      run: readRequired(raw.run, childPath(path, "run"), readString),
+      timeoutSeconds: readOptionalYaml(raw.timeout, defaultTimeoutSeconds, (field) =>
+        readPositiveNumber(field, childPath(path, "timeout")),
+      ),
+    };
+  }).map(([, check]) => check);
+}
+
+function titleProblems(contract: Contract): string[] {
+  return contract.title.trim().length === 0 ? ["title must not be empty"] : [];
+}
+
+function packProblems(contract: Contract, pack: Pack | undefined, packs: readonly Pack[]): string[] {
+  if (!pack) {
+    const names = packs.map((candidate) => candidate.name).join(", ");
+    return [`pack "${contract.pack}" is not a built-in or project pack (available: ${names})`];
+  }
+  const needsRegression = pack.stages.some((stage) =>
+    stage.gates.some(
+      (gate) => gate.kind === "regression" || (gate.kind === "checks" && gate.select === "expect:regression"),
+    ),
+  );
+  const hasRegression = contract.checks.some((check) => check.expect === "regression");
+  return needsRegression && !hasRegression
+    ? [`pack "${pack.name}" needs at least one check with expect: regression`]
+    : [];
+}
+
+function globProblems(field: string, globs: readonly string[], requireOne: boolean): string[] {
+  const empty = requireOne && globs.length === 0 ? [`${field} must list at least one glob`] : [];
+  const invalid = globs.flatMap((glob) => {
+    const problem = globProblem(glob);
+    return problem === null ? [] : [`${field} glob ${JSON.stringify(glob)} ${problem}`];
+  });
+  return [...empty, ...invalid];
+}
+
+function dependencyProblems(contract: Contract): string[] {
+  return contract.depends.flatMap((dependency) => {
+    if (dependency.trim().length === 0) return ["depends must not contain an empty task id"];
+    return dependency === contract.id ? [`depends must not name the task itself ("${contract.id}")`] : [];
+  });
+}
+
+function criteriaRequirementProblems(contract: Contract): string[] {
+  const required = contract.pack !== CRITERIA_EXEMPT_PACK && contract.criteria.length === 0;
+  const missing = required ? [`criteria must list at least one criterion for pack "${contract.pack}"`] : [];
+  const ids = contract.criteria.map((criterion) => criterion.id);
+  const shape = contract.criteria.flatMap((criterion, index) => {
+    if (criterion.id.trim().length === 0) return [`criteria[${index}] must have an id`];
+    const repeated = ids.indexOf(criterion.id) < index ? [`criterion id "${criterion.id}" is used more than once`] : [];
+    const blank = criterion.text.trim().length === 0 ? [`criterion ${criterion.id} must have text`] : [];
+    return [...repeated, ...blank];
+  });
+  return [...missing, ...shape];
+}
+
+function checkProblems(contract: Contract): string[] {
+  return contract.checks
+    .filter((check) => check.run.trim().length === 0)
+    .map((check) => `check ${check.name} must have a run command`);
+}
+
+function invariantProblems(contract: Contract): string[] {
+  return contract.invariants.some((invariant) => invariant.trim().length === 0)
+    ? ["invariants must not contain an empty command"]
+    : [];
+}

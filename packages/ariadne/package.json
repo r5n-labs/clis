@@ -1,0 +1,29 @@
+{
+  "author": "@ice-chillios",
+  "bin": { "ari": "dist/cli.js", "ariadne": "dist/cli.js" },
+  "description": "Ariadne CLI - Task contracts, CLI-evaluated gates and tiered memory for coding agents",
+  "devDependencies": {
+    "@r5n/cli-core": "workspace:*",
+    "@r5n/tools": "workspace:*",
+    "banditypes": "catalog:",
+    "fastest-levenshtein": "catalog:"
+  },
+  "files": ["dist", "LICENSE"],
+  "keywords": ["cli", "agents", "ai", "contracts", "gates", "tdd", "workflow", "memory"],
+  "license": "Apache-2.0",
+  "main": "dist/cli.js",
+  "name": "@r5n/ariadne",
+  "private": true,
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "repository": { "type": "git", "url": "git+https://github.com/r5n-labs/clis.git" },
+  "scripts": {
+    "build": "rm -rf dist && bun build.ts",
+    "clean": "rm -rf dist node_modules",
+    "dev": "bun --bun src/cli.ts",
+    "package:dryRun": "bun ../../tools/scripts/publish-package.ts . --dry-run",
+    "package:prepare": "NODE_ENV=production bun run build && bun ../../tools/scripts/prepare-publish.ts .",
+    "package:publish": "bun ../../tools/scripts/publish-package.ts ."
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
