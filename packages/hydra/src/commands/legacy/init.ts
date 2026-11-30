@@ -1,44 +1,51 @@
 import { mkdir } from "node:fs/promises";
-import { args, Cancel, color, confirm, Exit, group, note, positionals, text, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { args, Cancel, color, confirm, Exit, group, note, positionals, text, UsageError } from "@r5n/cli-core";
 import { CLI_BIN, DEFAULT_PROFILE } from "../../constants";
+import { defineCommand } from "../../define-command";
 import { homeOf, type StatePaths, statePaths } from "../../home";
 import { warnProfilesDeprecated } from "../../legacy/deprecation";
 import { newProfileJobHooks, parseGitHubUrl } from "../../providers";
-import type { Profile } from "../../types";
-import { parseRunnerCount, validateRunnerCount } from "../../utils";
+import type { Os, Profile } from "../../types";
+import { parseRunnerCount, parseRunnerNamePrefix, validateRunnerCount, validateRunnerNamePrefix } from "../../utils";
 
 const DEFAULT_RUNNER_COUNT = 1;
+const DEFAULT_NAME_PREFIX = "runner";
 const PRIVATE_DIRECTORY_MODE = 0o700;
+const URL_FORMAT = "https://github.com/<owner>/<repo> or https://github.com/<org>";
 
-const initPositionals = positionals({ url: { description: "GitHub repository or organization URL" } });
+export type InitResult = { created: boolean; profile: string; settings: Profile };
 
-const initArgs = args({
-  force: { alias: "f", default: false, description: "Overwrite an existing profile", type: "boolean" },
-  labels: { alias: "l", description: "Set comma-separated runner labels", type: "string" },
-  name: { alias: "n", description: "Set the runner name prefix", type: "string" },
-  profile: { alias: "p", description: "Set the profile name", type: "string" },
-  runners: { alias: "c", description: "Set the runner count", type: "number" },
-});
-
-type InitCtx = Ctx<typeof initArgs, typeof initPositionals>;
-
-export class LegacyInitCommand extends BaseCommand {
-  name = "init";
-  description = "Set up a runner profile";
-  positionals = initPositionals;
-  args = initArgs;
-  prompts = true;
-
-  async execute(ctx: InitCtx) {
+export const legacyInit = defineCommand({
+  name: "init",
+  description: "Set up a runner profile",
+  args: args({
+    force: { alias: "f", default: false, description: "Overwrite an existing profile", type: "boolean" },
+    labels: { alias: "l", description: "Set comma-separated runner labels", type: "string" },
+    name: {
+      alias: "n",
+      description: "Set the runner name prefix",
+      displayDefault: DEFAULT_NAME_PREFIX,
+      type: "string",
+    },
+    profile: { alias: "p", description: "Set the profile name", displayDefault: DEFAULT_PROFILE, type: "string" },
+    runners: { alias: "c", description: "Set the runner count", displayDefault: "1", type: "number" },
+  }),
+  positionals: positionals({ url: { description: "GitHub repository or organisation URL" } }),
+  prompts: true,
+  json: true,
+  examples: [
+    "hydra legacy init https://github.com/owner/repo -c 2",
+    "hydra legacy init https://github.com/org --profile org",
+  ],
+  run: async (ctx) => {
     warnProfilesDeprecated();
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra legacy init --help' for supported options");
-    const profileName = ctx.interactive ? await this.promptProfileName(ctx) : (ctx.args.profile ?? DEFAULT_PROFILE);
+    const profileName = ctx.interactive
+      ? await text({ initialValue: ctx.args.profile ?? DEFAULT_PROFILE, message: "Profile name", validate: blankName })
+      : parseProfileName(ctx.args.profile ?? DEFAULT_PROFILE);
 
     const isNewInit = !ctx.config.exists();
-
-    const profileExists = !isNewInit && Object.hasOwn(ctx.config.get("profiles"), profileName);
-    if (profileExists && !ctx.args.force) {
+    const existing = isNewInit ? undefined : ownProfile(ctx.config.get("profiles"), profileName);
+    if (existing && !ctx.args.force) {
       if (!ctx.interactive) {
         throw new Exit(`Profile "${profileName}" already exists. Use --force to overwrite.`);
       }
@@ -50,10 +57,11 @@ export class LegacyInitCommand extends BaseCommand {
     }
 
     const paths = statePaths(homeOf(ctx.config));
+    const directory = existing?.directory ?? paths.runners;
     const profile = ctx.interactive
-      ? await this.runInitForm(paths.runners)
-      : this.buildProfileFromArgs(ctx, paths.runners);
-    await this.ensureDirectories(paths);
+      ? await runInitForm(directory)
+      : profileFromArgs(ctx.positionals.url, ctx.args, directory);
+    await ensureDirectories(paths);
     const profiles = { ...(isNewInit ? {} : ctx.config.get("profiles")), [profileName]: profile };
 
     ctx.config.set("profiles", profiles);
@@ -75,103 +83,124 @@ export class LegacyInitCommand extends BaseCommand {
         .join("\n"),
       color.green(isNewInit ? "Hydra initialized" : `Profile "${profileName}" added`),
     );
-  }
+    ctx.output.result<InitResult>({ created: isNewInit, profile: profileName, settings: profile });
+  },
+});
 
-  private async promptProfileName(ctx: InitCtx): Promise<string> {
-    return text({ initialValue: ctx.args.profile ?? DEFAULT_PROFILE, message: "Profile name" });
-  }
+type InitArgs = { labels?: string; name?: string; runners?: number };
 
-  private async ensureDirectories(paths: StatePaths) {
-    await mkdir(paths.home, { mode: PRIVATE_DIRECTORY_MODE, recursive: true });
-    await mkdir(paths.shared, { recursive: true });
-    await mkdir(paths.runners, { recursive: true });
-  }
+function ownProfile(profiles: Record<string, Profile>, name: string): Profile | undefined {
+  return Object.hasOwn(profiles, name) ? profiles[name] : undefined;
+}
 
-  private async runInitForm(directory: string): Promise<Profile> {
-    const values = await group(
-      {
-        url: () =>
-          text({
-            message: "GitHub repository or organization URL",
-            placeholder: "https://github.com/owner/repo",
-            validate: (v): string | undefined => {
-              if (!v) return "URL is required";
-              try {
-                parseGitHubUrl(v);
-              } catch {
-                return "Must be a GitHub repository or organization URL (https://github.com/<owner>/<repo> or https://github.com/<org>)";
-              }
-              return undefined;
-            },
-          }),
-        name: () => text({ initialValue: "runner", message: "Base name for runners", placeholder: "runner" }),
-        runners: () =>
-          text({
-            initialValue: String(DEFAULT_RUNNER_COUNT),
-            message: "Number of runners",
-            placeholder: "1",
-            validate: validateRunnerCount,
-          }),
-        labels: () =>
-          text({ message: "Additional labels (comma-separated, optional)", placeholder: "self-hosted,macOS,ARM64" }),
+function blankName(value: string | undefined): string | undefined {
+  return value?.trim() ? undefined : "Profile name is required";
+}
+
+function parseProfileName(value: string): string {
+  const problem = blankName(value);
+  if (problem) throw new UsageError(problem, "Pass --profile <name>");
+  return value;
+}
+
+async function ensureDirectories(paths: StatePaths): Promise<void> {
+  await mkdir(paths.home, { mode: PRIVATE_DIRECTORY_MODE, recursive: true });
+  await mkdir(paths.shared, { recursive: true });
+  await mkdir(paths.runners, { recursive: true });
+}
+
+async function runInitForm(directory: string): Promise<Profile> {
+  const values = await group(
+    {
+      url: () =>
+        text({
+          message: "GitHub repository or organisation URL",
+          placeholder: "https://github.com/owner/repo",
+          validate: (value): string | undefined => {
+            if (!value) return "URL is required";
+            try {
+              parseGitHubUrl(value);
+            } catch {
+              return `Must be a GitHub repository or organisation URL (${URL_FORMAT})`;
+            }
+            return undefined;
+          },
+        }),
+      name: () =>
+        text({
+          initialValue: DEFAULT_NAME_PREFIX,
+          message: "Base name for runners",
+          placeholder: DEFAULT_NAME_PREFIX,
+          validate: validateRunnerNamePrefix,
+        }),
+      runners: () =>
+        text({
+          initialValue: String(DEFAULT_RUNNER_COUNT),
+          message: "Number of runners",
+          placeholder: "1",
+          validate: validateRunnerCount,
+        }),
+      labels: () =>
+        text({ message: "Additional labels (comma-separated, optional)", placeholder: "self-hosted,macOS,ARM64" }),
+    },
+    {
+      onCancel: () => {
+        throw new Cancel();
       },
-      {
-        onCancel: () => {
-          throw new Cancel();
-        },
-      },
+    },
+  );
+
+  return newProfile(directory, {
+    labels: values.labels || undefined,
+    name: values.name,
+    numberOfMachines: parseRunnerCount(values.runners),
+    url: values.url,
+  });
+}
+
+function profileFromArgs(url: string | undefined, values: InitArgs, directory: string): Profile {
+  if (!url) throw new UsageError("URL is required", "Usage: hydra legacy init <url>");
+  validateUrl(url);
+
+  return newProfile(directory, {
+    labels: values.labels,
+    name: parseRunnerNamePrefix(values.name ?? DEFAULT_NAME_PREFIX),
+    numberOfMachines: parseRunnerCount(values.runners ?? DEFAULT_RUNNER_COUNT),
+    url,
+  });
+}
+
+function newProfile(
+  directory: string,
+  values: { labels: string | undefined; name: string; numberOfMachines: number; url: string },
+): Profile {
+  return {
+    directory,
+    jobHooks: newProfileJobHooks(),
+    labels: values.labels,
+    name: values.name,
+    numberOfMachines: values.numberOfMachines,
+    os: detectOs(),
+    overwrite: false,
+    provider: "github",
+    run: false,
+    url: values.url,
+  };
+}
+
+function validateUrl(url: string): void {
+  try {
+    parseGitHubUrl(url);
+  } catch (error) {
+    throw new UsageError(
+      error instanceof Error ? error.message : `Invalid GitHub URL: ${url}`,
+      `Expected ${URL_FORMAT}`,
     );
-
-    return {
-      directory,
-      jobHooks: newProfileJobHooks(),
-      labels: values.labels || undefined,
-      name: values.name,
-      numberOfMachines: parseRunnerCount(values.runners),
-      os: this.detectOs(),
-      overwrite: false,
-      provider: "github",
-      run: false,
-      url: values.url,
-    };
   }
+}
 
-  private buildProfileFromArgs(ctx: InitCtx, directory: string): Profile {
-    if (!ctx.positionals.url) {
-      throw new Exit("URL is required", "Usage: hydra legacy init <url>");
-    }
-
-    this.validateUrl(ctx.positionals.url);
-
-    return {
-      directory,
-      jobHooks: newProfileJobHooks(),
-      labels: ctx.args.labels,
-      name: ctx.args.name ?? "runner",
-      numberOfMachines: parseRunnerCount(ctx.args.runners ?? DEFAULT_RUNNER_COUNT),
-      os: this.detectOs(),
-      overwrite: false,
-      provider: "github",
-      run: false,
-      url: ctx.positionals.url,
-    };
-  }
-
-  private validateUrl(url: string) {
-    try {
-      parseGitHubUrl(url);
-    } catch (error) {
-      throw new Exit(
-        error instanceof Error ? error.message : `Invalid GitHub URL: ${url}`,
-        "Expected https://github.com/<owner>/<repo> or https://github.com/<org>",
-      );
-    }
-  }
-
-  private detectOs() {
-    const platform = process.platform;
-    if (platform === "darwin") return "osx" as const;
-    if (platform === "win32") return "windows" as const;
-    return "linux" as const;
-  }
+function detectOs(): Os {
+  if (process.platform === "darwin") return "osx";
+  if (process.platform === "win32") return "windows";
+  return "linux";
 }

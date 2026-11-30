@@ -19,6 +19,7 @@ import { type FakeGitHub, fakeGitHub, UNREACHABLE_API_URL } from "./helpers/fake
 const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const SUCCESS = 0;
 const FAILURE = 1;
+const USAGE = 2;
 const MODE_MASK = 0o777;
 const EXECUTABLE_MODE = 0o755;
 const SLEEP_SECONDS = "60";
@@ -290,6 +291,25 @@ describe("Hydra home", () => {
     expect(readFileSync(legacy.config, "utf8")).toBe(legacyContent);
   });
 
+  test.each([
+    { argv: ["--help", "legacy", "remove", "default"], command: "legacy remove" },
+    { argv: ["-h", "legacy", "halt", "default", "build-1"], command: "legacy halt" },
+  ])("prints help for $argv in a directory with its own home when no home is selected", async ({ argv, command }) => {
+    const { root, user } = fixture();
+    const fleet = directory(root, "old-fleet");
+    legacyHome(fleet);
+    const current = userHomeWithRunningRunner(user);
+    const currentContent = readFileSync(current.config, "utf8");
+
+    const help = await run(argv, fleet, { HOME: user });
+
+    expect(help.exitCode).toBe(SUCCESS);
+    expect(help.output).toContain(`  hydra ${command} [profile] [ids...] [options]`);
+    expect(help.output).not.toContain("but no home was selected");
+    expect(isAlive(current.pid)).toBe(true);
+    expect(readFileSync(current.config, "utf8")).toBe(currentContent);
+  });
+
   test("an explicit home lets a command run from a directory with another home", async () => {
     const { root, user } = fixture();
     const fleet = directory(root, "old-fleet");
@@ -304,7 +324,7 @@ describe("Hydra home", () => {
     expect(isAlive(current.pid)).toBe(false);
   });
 
-  test("a mutating command on a 0.x home acts on its own runners and saves absolute directories", async () => {
+  test("a mutating command on a 0.x home acts on its own runners and leaves the profiles it does not change", async () => {
     const { root, user } = fixture();
     const fleet = directory(root, "fleet");
     const legacy = legacyHome(fleet);
@@ -345,7 +365,7 @@ describe("Hydra home", () => {
     expect(existsSync(runner)).toBe(false);
     expect(existsSync(decoy)).toBe(true);
     const saved = JSON.parse(readFileSync(legacy.config, "utf8")) as HydraConfig;
-    expect(saved.profiles.default?.directory).toBe(join(legacy.home, "runners"));
+    expect(saved.profiles.default?.directory).toBe(".hydra/runners");
     expect(saved.runners).toEqual([]);
   });
 
@@ -422,7 +442,7 @@ describe("Hydra home", () => {
 
     const result = await run(["legacy", "status"], root, { HOME: user, HYDRA_HOME: "state" });
 
-    expect(result.exitCode).toBe(FAILURE);
+    expect(result.exitCode).toBe(USAGE);
     expect(result.output).toContain("HYDRA_HOME must be an absolute path: state");
     expect(existsSync(join(root, "state"))).toBe(false);
   });

@@ -221,6 +221,7 @@ describe("performCleanup", () => {
       entries: [entry, emptyEntry, missingEntry],
       now: NOW,
       olderThanDays: 7,
+      profileDirectories: [],
       sharedDir: join(root, "shared"),
       targets: ["logs"],
     });
@@ -242,6 +243,7 @@ describe("performCleanup", () => {
       entries: [entry],
       now: NOW,
       olderThanDays: RETENTION_DAYS,
+      profileDirectories: [],
       sharedDir: join(root, "shared"),
       targets: ["logs"],
     });
@@ -263,6 +265,7 @@ describe("performCleanup", () => {
       entries: [entry],
       now: NOW,
       olderThanDays: 7,
+      profileDirectories: [],
       sharedDir: join(root, "shared"),
       targets: ["logs"],
     });
@@ -286,6 +289,7 @@ describe("performCleanup", () => {
       entries: [stoppedEntry, runningEntry],
       now: NOW,
       olderThanDays: 7,
+      profileDirectories: [],
       sharedDir: join(root, "shared"),
       targets: ["work"],
     });
@@ -317,6 +321,7 @@ describe("performCleanup", () => {
           entries: [entry],
           now: NOW,
           olderThanDays: 7,
+          profileDirectories: [],
           sharedDir: join(root, "shared"),
           targets: ["work"],
         });
@@ -352,6 +357,7 @@ describe("performCleanup", () => {
           entries: [entry],
           now: NOW,
           olderThanDays: 7,
+          profileDirectories: [],
           sharedDir: join(root, "shared"),
           targets: ["work"],
         });
@@ -385,6 +391,7 @@ describe("performCleanup", () => {
         entries: [refEntry, danglingEntry, noLinkEntry],
         now: NOW,
         olderThanDays: 7,
+        profileDirectories: [],
         sharedDir,
         targets: ["shared"],
       });
@@ -403,6 +410,7 @@ describe("performCleanup", () => {
       entries: [],
       now: NOW,
       olderThanDays: 7,
+      profileDirectories: [],
       sharedDir: join(root, "does-not-exist"),
       targets: ["shared"],
     });

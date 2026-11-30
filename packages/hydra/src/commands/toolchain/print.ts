@@ -1,5 +1,5 @@
-import { args, Exit, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { args, Exit } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import {
   artefactLines,
   HYDRA_PACKAGE,
@@ -28,15 +28,11 @@ const printArgs = args({
   stage: { description: "With --script: the directory holding the downloaded artefacts", type: "string" },
 });
 
-type PrintCtx = Ctx<typeof printArgs>;
-
-export class ToolchainPrintCommand extends BaseCommand {
-  name = "print";
-  description = "Print the pinned artefacts to download, or with --script the install script for root";
-  args = printArgs;
-
-  async execute(ctx: PrintCtx) {
-    validateKnownArgs(ctx.args, printArgs, "Run 'hydra toolchain print --help' for supported options");
+export const toolchainPrint = defineCommand({
+  name: "print",
+  description: "Print the pinned artefacts to download, or with --script the install script for root",
+  args: printArgs,
+  run: async (ctx) => {
     const pins = pinsOrExit(ctx.args.integrity);
     if (!ctx.args.script) {
       if (ctx.args.stage !== undefined || ctx.args.group !== undefined) {
@@ -52,8 +48,8 @@ export class ToolchainPrintCommand extends BaseCommand {
       );
     }
     process.stdout.write(scriptOrExit(pins, ctx.args.stage, ctx.args.group));
-  }
-}
+  },
+});
 
 function pinsOrExit(integrity: string | undefined): ToolchainPins {
   const hint = `Read it with npm view ${HYDRA_PACKAGE}@${HYDRA_VERSION} dist.integrity`;

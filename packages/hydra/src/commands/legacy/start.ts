@@ -1,81 +1,62 @@
-import { color, Exit, log, multiselect, positionals, spinner, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { color, Exit, log, positionals, spinner } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import { warnProfilesDeprecated } from "../../legacy/deprecation";
 import { createProvider } from "../../providers";
-import { resolveProfile, resolveRunnerIds, selectProfile } from "../../utils";
+import { assertRecordedDirectory } from "../../runner-records";
+import type { RunnerEntry } from "../../types";
+import { resolveProfile, resolveRunnerIds } from "../../utils";
 import { maybeAutoCleanup } from "./cleanup";
+import { batchFailure, failureLine, type RunnerFailure, runnerFailure } from "./runner-failures";
 
-const startPositionals = positionals({
-  profile: { description: "Profile to use" },
-  ids: { description: "Runner IDs (all by default)", variadic: true },
-});
+export type StartCommandResult = { failed: RunnerFailure[]; profile: string; running: string[]; started: string[] };
 
-type StartCtx = Ctx<Record<string, never>, typeof startPositionals>;
-
-export class LegacyStartCommand extends BaseCommand {
-  name = "start";
-  description = "Start runners";
-  positionals = startPositionals;
-
-  async execute(ctx: StartCtx) {
+export const legacyStart = defineCommand({
+  name: "start",
+  description: "Start runners in the background; exits 1 when any runner could not start",
+  positionals: positionals({
+    profile: { description: "Profile to use" },
+    ids: { description: "Runner IDs (all by default)", variadic: true },
+  }),
+  json: true,
+  examples: ["hydra legacy start", "hydra legacy start default runner-1"],
+  run: async (ctx) => {
     warnProfilesDeprecated();
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra legacy start --help' for supported options");
-    const { name: profileName, profile } = ctx.interactive
-      ? resolveProfile(ctx.config, await selectProfile(ctx.config))
-      : resolveProfile(ctx.config, ctx.positionals.profile);
-
-    const entries = ctx.config.get("runners") ?? [];
-    const profileEntries = entries.filter((e) => e.profile === profileName);
-
+    const { name: profileName, profile } = resolveProfile(ctx.config, ctx.positionals.profile);
+    const profileEntries = (ctx.config.get("runners") ?? []).filter((entry) => entry.profile === profileName);
     if (profileEntries.length === 0) {
       throw new Exit(`No runners found for profile "${profileName}"`, "Run hydra legacy create to provision runners");
     }
 
+    const ids = resolveRunnerIds(
+      ctx.positionals.ids ?? [],
+      profileEntries.map((entry) => entry.id),
+    );
     const provider = createProvider(profile, ctx.config);
+    const result: StartCommandResult = { failed: [], profile: profileName, running: [], started: [] };
     const s = spinner();
 
-    s.start("Fetching runner status...");
-    const statuses = await provider.list();
-    s.stop("Runner status fetched");
-
-    const runningIds = new Set(statuses.filter((r) => r.status === "running").map((r) => r.id));
-    const stoppedIds = profileEntries.map((e) => e.id).filter((id) => !runningIds.has(id));
-
-    const ids = ctx.interactive
-      ? await this.promptRunnerSelection(stoppedIds)
-      : resolveRunnerIds(
-          ctx.positionals.ids ?? [],
-          profileEntries.map((e) => e.id),
-        );
-
-    let started = 0;
     for (const id of ids) {
-      if (runningIds.has(id)) {
-        s.start("");
-        s.stop(`${color.dim("●")} ${id} ${color.dim("already running")}`);
-        continue;
-      }
-
       s.start(`Starting ${id}...`);
-      await provider.start([id]);
-      s.stop(`${color.green("▶")} ${id}`);
-      started++;
+      try {
+        assertRecordedDirectory(profile, profileEntries.find((entry) => entry.id === id) as RunnerEntry);
+        const [outcome] = await provider.start([id]);
+        if (outcome === "running") {
+          result.running.push(id);
+          s.stop(`${color.dim("●")} ${id} ${color.dim("already running")}`);
+          continue;
+        }
+        result.started.push(id);
+        s.stop(`${color.green("▶")} ${id}`);
+      } catch (error) {
+        const failure = runnerFailure(id, error);
+        result.failed.push(failure);
+        s.stop(failureLine(failure));
+      }
     }
 
-    log.info(`${color.green("Started")} ${started} runner(s).`);
-
-    await maybeAutoCleanup(ctx);
-  }
-
-  private async promptRunnerSelection(ids: string[]): Promise<string[]> {
-    if (ids.length === 0) {
-      throw new Exit("All runners are already running");
-    }
-
-    return multiselect({
-      message: "Select runners to start",
-      options: ids.map((id) => ({ label: id, value: id })),
-      required: true,
-    });
-  }
-}
+    log.info(`${color.green("Started")} ${result.started.length} runner(s).`);
+    await maybeAutoCleanup(ctx.config);
+    ctx.output.result(result);
+    if (result.failed.length > 0) throw batchFailure("Some runners did not start", result.failed, "RunnersNotStarted");
+  },
+});

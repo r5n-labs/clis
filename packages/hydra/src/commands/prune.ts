@@ -1,5 +1,5 @@
-import { args, color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
+import { args, color, Exit, log } from "@r5n/cli-core";
+import { defineCommand } from "../define-command";
 import { homeOf } from "../home";
 import { formatFileSize } from "../providers";
 import {
@@ -18,8 +18,6 @@ const pruneArgs = args({
   yes: { alias: "y", default: false, description: "Remove what the dry run lists", type: "boolean" },
 });
 
-type PruneCtx = Ctx<typeof pruneArgs>;
-
 const KEPT_TEXT: Record<KeptReason, string> = {
   current: "the newest of its kind",
   previous: "the one before the newest",
@@ -29,13 +27,11 @@ const KEPT_TEXT: Record<KeptReason, string> = {
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-export class PruneCommand extends BaseCommand {
-  name = "prune";
-  description = "List, or with --yes remove, the runner images and slot logs Hydra recorded and no longer needs";
-  args = pruneArgs;
-
-  async execute(ctx: PruneCtx) {
-    validateKnownArgs(ctx.args, pruneArgs, "Run 'hydra prune --help' for supported options");
+export const prune = defineCommand({
+  name: "prune",
+  description: "List, or with --yes remove, the runner images and slot logs Hydra recorded and no longer needs",
+  args: pruneArgs,
+  run: async (ctx) => {
     const home = homeOf(ctx.config);
     const now = Date.now();
     const plan = planPrune({ fleet: ctx.config.get("fleet")?.id, home, now, serving: readServingImages(home) });
@@ -53,8 +49,8 @@ export class PruneCommand extends BaseCommand {
         "Each item above that could not be removed stays listed; fix its problem and run hydra prune --yes again",
       );
     }
-  }
-}
+  },
+});
 
 function describePlan(plan: PrunePlan, now: number): string {
   const lines = [

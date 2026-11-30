@@ -31,6 +31,8 @@ const FORBIDDEN = 403;
 const UNPROCESSABLE = 422;
 const PAGE_ONE_SIZE = 3;
 const SUCCESS = 0;
+const USAGE = 2;
+const TERMINAL_COLUMNS = 200;
 const ORG_RUNNERS = "/orgs/acme/actions/runners";
 const UNRECORDED = "not recorded in this home";
 const UNREADABLE_HOME = "{ not json";
@@ -141,7 +143,65 @@ function fixture(options: FixtureOptions = {}) {
   const onList = options.returning
     ? () => registration(join(profile.directory, "runner-3"), { agentId: 13, agentName: "runner-3" })
     : undefined;
-  return { api: fakeApi({ ...options, onList }), bin, root, user };
+  return { api: fakeApi({ ...options, onList }), bin, config, root, user };
+}
+
+function addSharedProfile(f: ReturnType<typeof fixture>, url: string) {
+  const directory = join(f.root, "runners");
+  for (const id of ["app-1", "app-9"]) {
+    mkdirSync(join(directory, id));
+    writeFileSync(join(directory, id, ".runner"), JSON.stringify({ agentName: id, gitHubUrl: url }));
+  }
+  const base = f.config.profiles.default as Profile;
+  f.config.profiles.app = { ...base, name: "app", url };
+  f.config.runners?.push({
+    createdAt: new Date().toISOString(),
+    directory: join(directory, "app-1"),
+    id: "app-1",
+    name: "app-1",
+    profile: "app",
+    provider: "github",
+    url,
+  });
+  writeFileSync(join(f.root, ".hydra/config.json"), JSON.stringify(f.config));
+}
+
+async function localIdsByScope(f: ReturnType<typeof fixture>): Promise<Record<string, string[]>> {
+  const result = await run(f, ["legacy", "status", "--github", "--json"]);
+  expect(result.exitCode).toBe(SUCCESS);
+  const report = JSON.parse(result.stdout) as {
+    github: { scopes: { rows: { local?: { id: string } }[]; scope: string }[] };
+  };
+  return Object.fromEntries(
+    report.github.scopes.map(({ rows, scope }) => [
+      scope,
+      rows.flatMap((row) => (row.local ? [row.local.id] : [])).sort(),
+    ]),
+  );
+}
+
+async function runOnTerminal(f: ReturnType<typeof fixture>, args: readonly string[]) {
+  const chunks: string[] = [];
+  const decoder = new TextDecoder();
+  const proc = Bun.spawn([process.execPath, CLI_PATH, ...args], {
+    cwd: f.root,
+    env: {
+      ...process.env,
+      HOME: f.user,
+      HYDRA_GITHUB_API_URL: f.api.url,
+      HYDRA_HOME: join(f.root, ".hydra"),
+      PATH: `${f.bin}:${process.env.PATH}`,
+    },
+    terminal: {
+      cols: TERMINAL_COLUMNS,
+      data: (_terminal, data) => {
+        chunks.push(decoder.decode(data));
+      },
+    },
+  });
+  const exitCode = await proc.exited;
+  proc.terminal?.close();
+  return { exitCode, output: chunks.join("") };
 }
 
 async function run(f: ReturnType<typeof fixture>, args: readonly string[]) {
@@ -162,7 +222,7 @@ async function run(f: ReturnType<typeof fixture>, args: readonly string[]) {
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
   ]);
-  return { exitCode, output: stdout + stderr };
+  return { exitCode, output: stdout + stderr, stdout };
 }
 
 function deletions(api: FakeGitHub): string[] {
@@ -204,6 +264,25 @@ describe("runners compared with GitHub", () => {
     ]);
   });
 
+  test("profiles of different scopes that share a runners directory each show only their own runners", async () => {
+    const f = fixture({ runners: [] });
+    addSharedProfile(f, "https://github.com/example/repo");
+
+    expect(await localIdsByScope(f)).toEqual({
+      acme: ["runner-1", "runner-2", "runner-3", "runner-7", "runner-8"],
+      "example/repo": ["app-1", "app-9", "runner-7"],
+    });
+  });
+
+  test("profiles of one scope that share a runners directory list each runner once", async () => {
+    const f = fixture({ runners: [] });
+    addSharedProfile(f, "https://github.com/acme");
+
+    expect(await localIdsByScope(f)).toEqual({
+      acme: ["app-1", "app-9", "runner-1", "runner-2", "runner-3", "runner-7", "runner-8"],
+    });
+  });
+
   test("lists a repository's runners from the repository endpoint", async () => {
     const f = fixture({ url: "https://github.com/example/repo" });
 
@@ -227,6 +306,17 @@ describe("runners compared with GitHub", () => {
     expect(result.output).toContain("  runner-2 is in this home but not registered on GitHub\n");
     expect(result.output).toContain("Would delete 1 registration(s). Run hydra legacy reconcile --yes to delete them.");
     expect(f.api.requests.every((request) => request.method === "GET" && request.path.includes("per_page"))).toBe(true);
+  });
+
+  test("reconcile --json on a terminal refuses without prompting and names --yes", async () => {
+    const f = fixture();
+
+    const result = await runOnTerminal(f, ["legacy", "reconcile", "--json"]);
+
+    expect(result.exitCode).toBe(USAGE);
+    expect(result.output).toContain("Deleting registrations requires confirmation");
+    expect(result.output).toContain("Pass --yes to go ahead");
+    expect(f.api.requests.some((request) => request.method !== "GET")).toBe(false);
   });
 
   test("reconcile --yes deletes only a recorded registration without a runner, after reading it again", async () => {

@@ -1,4 +1,6 @@
+import type { RunnerEntry } from "../types";
 import type { JobHookSync } from "./job-hooks";
+import type { StartResult, StopResult } from "./runner-process";
 
 export const UNKNOWN_RUNNER_NAME = "unknown";
 
@@ -23,9 +25,11 @@ export type RunnerLogFile = { type: LogFileType; name: string; path: string; mti
 export interface RunnerProvider {
   download(): Promise<DownloadResult>;
   create(ids: string[]): Promise<RunnerInfo[]>;
-  remove(ids: string[]): Promise<void>;
-  start(ids: string[]): Promise<void>;
-  stop(ids: string[]): Promise<void>;
+  remove(entries: readonly RunnerEntry[]): Promise<void>;
+  start(ids: string[]): Promise<StartResult[]>;
+  stop(ids: string[]): Promise<StopResult[]>;
+  busy(id: string): Promise<boolean>;
+  registered(id: string): boolean;
   list(): Promise<RunnerInfo[]>;
   currentVersion(id: string): Promise<string | null>;
   update(ids: string[]): Promise<void>;

@@ -438,7 +438,7 @@ function spawnId(account: string) {
   }
 }
 
-function idFailure(exitCode: number, signal: string | null, stderr: string): string {
+function idFailure(exitCode: number, signal: NodeJS.Signals | number | null, stderr: string): string {
   if (signal !== null) return `id was stopped by ${signal} after at most ${ID_TIMEOUT_MS / MS_PER_SECOND} s`;
   if (exitCode === 0) return "id printed no user id";
   return stderr.trim() || `id exited with code ${exitCode}`;

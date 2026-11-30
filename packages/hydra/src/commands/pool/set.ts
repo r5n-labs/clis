@@ -1,6 +1,6 @@
-import { args, color, Exit, log, positionals, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { args, color, Exit, log, positionals } from "@r5n/cli-core";
 import { NO_CEILING } from "../../config/pools";
+import { defineCommand } from "../../define-command";
 import { createScaleSet, hostIdFrom, validPool } from "./shared";
 
 const setArgs = args({
@@ -11,18 +11,14 @@ const setArgs = args({
 
 const setPositionals = positionals({ pool: { description: "Pool to change", required: true } });
 
-type SetCtx = Ctx<typeof setArgs, typeof setPositionals>;
-
 const HELP = "Run 'hydra pool set --help' for the settings it changes";
 
-export class PoolSetCommand extends BaseCommand {
-  name = "set";
-  description = "Change a pool's demand source or ceiling";
-  args = setArgs;
-  positionals = setPositionals;
-
-  async execute(ctx: SetCtx) {
-    validateKnownArgs(ctx.args, setArgs, HELP);
+export const poolSet = defineCommand({
+  name: "set",
+  description: "Change a pool's demand source or ceiling",
+  args: setArgs,
+  positionals: setPositionals,
+  run: async (ctx) => {
     const name = ctx.positionals.pool;
     const pools = ctx.config.get("pools") ?? {};
     const current = pools[name];
@@ -49,5 +45,5 @@ export class PoolSetCommand extends BaseCommand {
     }
     ctx.config.set("pools", { ...pools, [name]: pool });
     log.success(lines.join("\n"));
-  }
-}
+  },
+});

@@ -1,14 +1,12 @@
-import { color, log, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { color, log } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import { homeOf } from "../../home";
 import { readGoldens } from "../../images";
 
-export class ImageListCommand extends BaseCommand {
-  name = "list";
-  description = "List the Tart goldens this home recorded, with their state and disk hash";
-
-  async execute(ctx: Ctx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra image list --help' for supported options");
+export const imageList = defineCommand({
+  name: "list",
+  description: "List the Tart goldens this home recorded, with their state and disk hash",
+  run: async (ctx) => {
     const goldens = readGoldens(homeOf(ctx.config));
     if (goldens.length === 0) {
       log.info("No Tart goldens are recorded; build one with hydra image build macos --base <image@sha256:digest>");
@@ -25,5 +23,5 @@ export class ImageListCommand extends BaseCommand {
       ].join("\n"),
     );
     log.info(lines.join("\n\n"));
-  }
-}
+  },
+});

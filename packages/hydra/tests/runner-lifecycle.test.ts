@@ -1,188 +1,38 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { generateKeyPairSync } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { API_URL_ENV, connectGitHub } from "../src/github";
-import { GitHubRunnerProvider } from "../src/providers/GitHubRunnerProvider";
-import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
-import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
+import type { HydraConfig, RunnerEntry } from "../src/types";
+import {
+  APP_TOKEN,
+  addDownload,
+  addRunner,
+  COMPLETED_HOOK_KEY,
+  cleanupFleets,
+  EXECUTABLE_MODE,
+  fixture,
+  GH_TOKEN,
+  hookLines,
+  INSTALLATION_ID,
+  OLD_VERSION,
+  provider,
+  REGISTRATION_TOKEN,
+  REMOVAL_TOKEN,
+  run,
+  STARTED_HOOK_KEY,
+  SUCCESS,
+  script,
+  startedHook,
+  VERSION,
+} from "./helpers/runner-fleet";
 
-const STARTED_HOOK_KEY = "ACTIONS_RUNNER_HOOK_JOB_STARTED";
-const COMPLETED_HOOK_KEY = "ACTIONS_RUNNER_HOOK_JOB_COMPLETED";
-
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
-const GH_TOKEN = "gh-login-token";
-const REGISTRATION_TOKEN = "registration-secret";
-const REMOVAL_TOKEN = "removal-secret";
-const TOKEN_LIFETIME_MS = 3_600_000;
-const APP_TOKEN = "installation-secret";
-const INSTALLATION_ID = 42;
 const PRIVATE_KEY_MODE = 0o600;
-const roots: string[] = [];
-const fakes: FakeGitHub[] = [];
-const EXECUTABLE_MODE = 0o755;
-const VERSION = "1.2.3";
-const OLD_VERSION = "1.2.2";
 const TEST_TIMEOUT_MS = 5_000;
 const POLL_MS = 10;
-const SUCCESS = 0;
 const COUNT_ERROR = "Runner count must be a positive safe integer";
 const STORED_COUNT_ERROR = "profiles.default.numberOfMachines must be a positive safe integer";
 
-function script(path: string, source: string) {
-  writeFileSync(path, source, { mode: EXECUTABLE_MODE });
-}
-
-function fixture() {
-  const root = mkdtempSync(join(tmpdir(), "hydra-lifecycle-"));
-  roots.push(root);
-  const bin = join(root, "bin");
-  mkdirSync(bin);
-  mkdirSync(join(root, ".hydra"));
-  script(
-    join(bin, "gh"),
-    `#!/bin/sh\nif [ "$*" = "auth token --hostname github.com" ]; then echo ${GH_TOKEN}; else exit 1; fi\n`,
-  );
-  const api = fakeGitHub((request, url) => {
-    const authorization = request.headers.get("authorization") ?? "";
-    if (request.method === "POST" && url.pathname === `/app/installations/${INSTALLATION_ID}/access_tokens`) {
-      return authorization.startsWith("Bearer eyJ")
-        ? Response.json({ expires_at: new Date(Date.now() + TOKEN_LIFETIME_MS).toISOString(), token: APP_TOKEN })
-        : Response.json({ message: "A JSON web token could not be decoded" }, { status: 401 });
-    }
-    if (authorization !== `Bearer ${GH_TOKEN}` && authorization !== `Bearer ${APP_TOKEN}`) {
-      return Response.json({ message: "Bad credentials" }, { status: 401 });
-    }
-    if (url.pathname.endsWith("/refused/actions/runners/registration-token")) {
-      return Response.json({ message: "Resource not accessible by integration" }, { status: 403 });
-    }
-    if (url.pathname === "/repos/actions/runner/releases/latest") return Response.json({ tag_name: `v${VERSION}` });
-    const minted = url.pathname.match(/^\/repos\/example\/repo\/actions\/runners\/(registration|remove)-token$/)?.[1];
-    if (request.method !== "POST" || !minted) return undefined;
-    const token = minted === "registration" ? REGISTRATION_TOKEN : REMOVAL_TOKEN;
-    return Response.json(
-      { expires_at: new Date(Date.now() + TOKEN_LIFETIME_MS).toISOString(), token },
-      { status: 201 },
-    );
-  });
-  fakes.push(api);
-  const profile: Profile = {
-    directory: join(root, "runners"),
-    name: "runner",
-    numberOfMachines: 1,
-    os: "osx",
-    overwrite: false,
-    provider: "github",
-    run: false,
-    url: "https://github.com/example/repo",
-  };
-  const configPath = join(root, ".hydra/config.json");
-  const config: HydraConfig = { defaultProfile: "default", profiles: { default: profile }, runners: [] };
-  writeFileSync(configPath, JSON.stringify(config));
-  return { api, bin, config, configPath, profile, root };
-}
-
-function addDownload(root: string, version = VERSION) {
-  const directory = join(root, ".hydra/shared/github", version);
-  mkdirSync(join(directory, "bin"), { recursive: true });
-  mkdirSync(join(directory, "externals"));
-  writeFileSync(join(directory, "bin/Runner.Listener"), version);
-  script(join(directory, "run.sh"), "#!/bin/sh\necho ready > started\nwhile true; do sleep 1; done\n");
-  script(
-    join(directory, "config.sh"),
-    `#!/bin/sh
-if [ "$(basename "$PWD")" = "$HYDRA_FAIL_ID" ]; then
-  echo "registration service unavailable" >&2
-  exit 1
-fi
-echo "$*" >> "$HYDRA_TEST_ROOT/config-args"
-echo "\${ACTIONS_RUNNER_INPUT_TOKEN:-none}" >> "$HYDRA_TEST_ROOT/config-tokens"
-if [ "$1" = remove ]; then
-  rm .runner
-else
-  echo '{"gitHubUrl":"https://github.com/example/repo","agentName":"runner"}' > .runner
-  echo 'LANG=C.UTF-8' >> .env
-  if [ "$HYDRA_FAIL_AFTER_REGISTRATION" = true ]; then exit 1; fi
-fi
-`,
-  );
-  return directory;
-}
-
-function startedHook(directory: string) {
-  return join(directory, "hydra-hooks/job-started.sh");
-}
-
-function hookLines(directory: string) {
-  return `${STARTED_HOOK_KEY}=${startedHook(directory)}\n${COMPLETED_HOOK_KEY}=${join(directory, "hydra-hooks/job-completed.sh")}\n`;
-}
-
-function addRunner(f: ReturnType<typeof fixture>, id: string, profileName = "default", version = OLD_VERSION) {
-  const profile = f.config.profiles[profileName];
-  if (!profile) throw new Error(`Missing test profile ${profileName}`);
-  const directory = join(profile.directory, id);
-  mkdirSync(join(directory, "bin"), { recursive: true });
-  writeFileSync(join(directory, "bin/Runner.Listener"), version);
-  const shared = join(f.root, ".hydra/shared/github", version);
-  symlinkSync(join(shared, "externals"), join(directory, "externals"));
-  writeFileSync(join(directory, ".runner"), JSON.stringify({ agentName: id, gitHubUrl: profile.url }));
-  writeFileSync(join(directory, "config.sh"), readFileSync(join(f.root, ".hydra/shared/github", VERSION, "config.sh")));
-  const entry: RunnerEntry = {
-    createdAt: new Date().toISOString(),
-    directory,
-    id,
-    name: id,
-    profile: profileName,
-    provider: "github",
-    url: profile.url,
-  };
-  f.config.runners?.push(entry);
-  writeFileSync(f.configPath, JSON.stringify(f.config));
-  return directory;
-}
-
-async function run(f: ReturnType<typeof fixture>, args: readonly string[], env: Record<string, string> = {}) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...args], {
-    cwd: f.root,
-    env: {
-      ...process.env,
-      HOME: join(f.root, "user"),
-      HYDRA_GITHUB_API_URL: f.api.url,
-      HYDRA_HOME: join(f.root, ".hydra"),
-      HYDRA_TEST_ROOT: f.root,
-      PATH: `${f.bin}:${process.env.PATH}`,
-      ...env,
-    },
-    stderr: "pipe",
-    stdout: "pipe",
-  });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: stdout + stderr };
-}
-
-function provider(f: ReturnType<typeof fixture>) {
-  const github = connectGitHub(undefined, { [API_URL_ENV]: f.api.url });
-  return new GitHubRunnerProvider(f.profile, join(f.root, ".hydra/shared"), github);
-}
-
-afterEach(async () => {
-  await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+afterEach(cleanupFleets);
 
 describe("runner lifecycle", () => {
   test.each(["github/fleet", "notgithub/fleet"])(
@@ -280,6 +130,8 @@ describe("runner lifecycle", () => {
     const failed = await run(f, ["legacy", "create", "default", "2"], { HYDRA_FAIL_ID: "runner-2" });
 
     expect(failed.exitCode).not.toBe(SUCCESS);
+    expect(failed.output).toContain("Failed to register runner runner-2 with https://github.com/example/repo");
+    expect(failed.output).toContain("registration service unavailable");
     expect(JSON.parse(readFileSync(f.configPath, "utf8")).runners.map((entry: RunnerEntry) => entry.id)).toEqual([
       "runner-1",
     ]);
@@ -297,7 +149,7 @@ describe("runner lifecycle", () => {
     addRunner(f, "runner-1");
     const failedDirectory = addRunner(f, "runner-2");
 
-    const result = await run(f, ["legacy", "remove", "default"], { HYDRA_FAIL_ID: "runner-2" });
+    const result = await run(f, ["legacy", "remove", "default", "--yes"], { HYDRA_FAIL_ID: "runner-2" });
 
     expect(result.exitCode).not.toBe(SUCCESS);
     expect(result.output).toContain("registration service unavailable");
@@ -319,7 +171,7 @@ describe("runner lifecycle", () => {
       "runner-1",
     ]);
     expect(existsSync(join(f.profile.directory, "runner-1/.runner"))).toBe(true);
-    expect((await run(f, ["legacy", "remove", "default"])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["legacy", "remove", "default", "--yes"])).exitCode).toBe(SUCCESS);
     expect(JSON.parse(readFileSync(f.configPath, "utf8")).runners).toEqual([]);
   });
 
@@ -351,7 +203,7 @@ describe("runner lifecycle", () => {
     addDownload(f.root);
 
     expect((await run(f, ["legacy", "create", "default", "1"])).exitCode).toBe(SUCCESS);
-    expect((await run(f, ["legacy", "remove", "default"])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["legacy", "remove", "default", "--yes"])).exitCode).toBe(SUCCESS);
 
     const argv = readFileSync(join(f.root, "config-args"), "utf8");
     expect(argv).not.toContain("--token");
@@ -583,11 +435,13 @@ describe("runner lifecycle", () => {
     expect(await packed.exited).toBe(SUCCESS);
     rmSync(shared, { recursive: true });
     mkdirSync(shared);
-    script(join(f.bin, "curl"), "#!/bin/sh\nexit 22\n");
+    script(join(f.bin, "curl"), "#!/bin/sh\necho 'curl: (22) The requested URL returned error: 404' >&2\nexit 22\n");
 
     const failed = await run(f, ["legacy", "create", "default", "1"]);
 
     expect(failed.exitCode).not.toBe(SUCCESS);
+    expect(failed.output).toContain(`Download actions/runner v${VERSION} from https://github.com/actions/runner`);
+    expect(failed.output).toContain("The requested URL returned error: 404");
     expect(readdirSync(join(f.root, ".hydra/shared/github"))).toEqual([VERSION]);
     script(
       join(f.bin, "curl"),
@@ -605,6 +459,7 @@ describe("runner lifecycle", () => {
     for (const id of ids) {
       const directory = join(f.profile.directory, id);
       mkdirSync(directory, { recursive: true });
+      writeFileSync(join(directory, ".runner"), JSON.stringify({ agentName: id, gitHubUrl: f.profile.url }));
       writeFileSync(join(directory, "run.sh"), readFileSync(join(shared, "run.sh")));
     }
     const runners = provider(f);

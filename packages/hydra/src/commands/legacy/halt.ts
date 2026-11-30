@@ -1,78 +1,76 @@
-import { color, Exit, log, multiselect, positionals, spinner, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { color, Exit, log, positionals, spinner } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import { warnProfilesDeprecated } from "../../legacy/deprecation";
-import { createProvider } from "../../providers";
-import { resolveProfile, resolveRunnerIds, selectProfile } from "../../utils";
+import { createProvider, type StopResult } from "../../providers";
+import { assertRecordedDirectory } from "../../runner-records";
+import type { RunnerEntry } from "../../types";
+import { resolveProfile, resolveRunnerIds } from "../../utils";
+import { batchFailure, failureLine, type RunnerFailure, runnerFailure } from "./runner-failures";
 
-const haltPositionals = positionals({
-  profile: { description: "Profile to use" },
-  ids: { description: "Runner IDs (all by default)", variadic: true },
-});
+export type StopCommandResult = {
+  failed: RunnerFailure[];
+  notRunning: string[];
+  profile: string;
+  stalePidFiles: string[];
+  stopped: string[];
+};
 
-type HaltCtx = Ctx<Record<string, never>, typeof haltPositionals>;
+const OUTCOME_LINES: Record<StopResult, (id: string) => string> = {
+  "not-running": (id) => `${color.dim("●")} ${id} ${color.dim("not running")}`,
+  "stale-pid": (id) =>
+    `${color.dim("●")} ${id} ${color.dim("not running; removed a .pid file naming another process")}`,
+  stopped: (id) => `${color.red("■")} ${id}`,
+};
 
-export class LegacyHaltCommand extends BaseCommand {
-  name = "halt";
-  description = "Stop runners at once, without waiting for a running job";
-  positionals = haltPositionals;
-
-  async execute(ctx: HaltCtx) {
+export const legacyHalt = defineCommand({
+  name: "halt",
+  description: "Stop runners at once, without waiting for a running job, and wait for their processes to exit",
+  positionals: positionals({
+    profile: { description: "Profile to use" },
+    ids: { description: "Runner IDs (all by default)", variadic: true },
+  }),
+  json: true,
+  examples: ["hydra legacy halt", "hydra legacy halt default runner-1"],
+  run: async (ctx) => {
     warnProfilesDeprecated();
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra legacy halt --help' for supported options");
-    const { name: profileName, profile } = ctx.interactive
-      ? resolveProfile(ctx.config, await selectProfile(ctx.config))
-      : resolveProfile(ctx.config, ctx.positionals.profile);
-
-    const entries = ctx.config.get("runners") ?? [];
-    const profileEntries = entries.filter((e) => e.profile === profileName);
-
+    const { name: profileName, profile } = resolveProfile(ctx.config, ctx.positionals.profile);
+    const profileEntries = (ctx.config.get("runners") ?? []).filter((entry) => entry.profile === profileName);
     if (profileEntries.length === 0) {
       throw new Exit(`No runners found for profile "${profileName}"`, "Run hydra legacy create to provision runners");
     }
 
+    const ids = resolveRunnerIds(
+      ctx.positionals.ids ?? [],
+      profileEntries.map((entry) => entry.id),
+    );
     const provider = createProvider(profile, ctx.config);
+    const result: StopCommandResult = {
+      failed: [],
+      notRunning: [],
+      profile: profileName,
+      stalePidFiles: [],
+      stopped: [],
+    };
     const s = spinner();
 
-    s.start("Fetching runner status...");
-    const statuses = await provider.list();
-    s.stop("Runner status fetched");
-
-    const runningIds = new Set(statuses.filter((r) => r.status === "running").map((r) => r.id));
-    const activeIds = profileEntries.map((e) => e.id).filter((id) => runningIds.has(id));
-
-    const ids = ctx.interactive
-      ? await this.promptRunnerSelection(activeIds)
-      : resolveRunnerIds(
-          ctx.positionals.ids ?? [],
-          profileEntries.map((e) => e.id),
-        );
-
-    let stopped = 0;
     for (const id of ids) {
-      if (!runningIds.has(id)) {
-        s.start("");
-        s.stop(`${color.dim("●")} ${id} ${color.dim("not running")}`);
-        continue;
-      }
-
       s.start(`Stopping ${id}...`);
-      await provider.stop([id]);
-      s.stop(`${color.red("■")} ${id}`);
-      stopped++;
+      try {
+        assertRecordedDirectory(profile, profileEntries.find((entry) => entry.id === id) as RunnerEntry);
+        const [outcome = "not-running"] = await provider.stop([id]);
+        const bucket =
+          outcome === "stopped" ? result.stopped : outcome === "stale-pid" ? result.stalePidFiles : result.notRunning;
+        bucket.push(id);
+        s.stop(OUTCOME_LINES[outcome](id));
+      } catch (error) {
+        const failure = runnerFailure(id, error);
+        result.failed.push(failure);
+        s.stop(failureLine(failure));
+      }
     }
 
-    log.info(`${color.green("Stopped")} ${stopped} runner(s).`);
-  }
-
-  private async promptRunnerSelection(ids: string[]): Promise<string[]> {
-    if (ids.length === 0) {
-      throw new Exit("No runners are currently running");
-    }
-
-    return multiselect({
-      message: "Select runners to stop",
-      options: ids.map((id) => ({ label: id, value: id })),
-      required: true,
-    });
-  }
-}
+    log.info(`${color.green("Stopped")} ${result.stopped.length} runner(s).`);
+    ctx.output.result(result);
+    if (result.failed.length > 0) throw batchFailure("Some runners did not stop", result.failed, "RunnersNotStopped");
+  },
+});

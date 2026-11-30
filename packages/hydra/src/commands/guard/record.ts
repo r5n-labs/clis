@@ -1,19 +1,15 @@
-import { color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
+import { color, Exit, log } from "@r5n/cli-core";
 import { safeDetail } from "../../alerts/text";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { defineCommand } from "../../define-command";
 import { baselineOf, type PoolBaseline, publicAccess, scopeName, settingChanges, writeGuardRecord } from "../../guard";
 import { homeOf } from "../../home";
 import { findingLines, guardedPools, ledgerRunners, readRecordOrExit, readSnapshots, snapshotLines } from "./shared";
 
-type RecordCtx = Ctx;
-
-export class GuardRecordCommand extends BaseCommand {
-  name = "record";
-  description =
-    "Record each pool's runner group or repository, the fork pull request policy and the runners Hydra did not mint";
-
-  async execute(ctx: RecordCtx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra guard record --help' for supported options");
+export const guardRecord = defineCommand({
+  name: "record",
+  description:
+    "Record each pool's runner group or repository, the fork pull request policy and the runners Hydra did not mint",
+  run: async (ctx) => {
     const pools = guardedPools(ctx.config);
     const home = homeOf(ctx.config);
     const previous = readRecordOrExit(home);
@@ -48,8 +44,8 @@ export class GuardRecordCommand extends BaseCommand {
     }
     writeGuardRecord(home, { pools: baselines, recordedAt: new Date().toISOString() });
     log.success(lines.join("\n"));
-  }
-}
+  },
+});
 
 function acceptedLines(baseline: PoolBaseline): string[] {
   const runners = baseline.acceptedRunners;

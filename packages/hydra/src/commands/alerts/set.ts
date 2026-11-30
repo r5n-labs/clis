@@ -1,9 +1,9 @@
 import { accessSync, constants, statSync } from "node:fs";
-import { args, color, Exit, log, positionals, validateKnownArgs } from "@r5n/cli-core";
+import { args, color, Exit, log, positionals } from "@r5n/cli-core";
 import { describeCommand, describeDiscord, readDiscordTarget, SECRET_FILE_HINT, SecretFileError } from "../../alerts";
-import { BaseCommand, type Ctx } from "../../base-command";
 import { ARGV_EXPECTED, parseCommandSink, parseDiscordSink } from "../../config/alert-schema";
 import { type CommandSinkConfig, type DiscordSinkConfig, isSinkName, SINK_NAMES } from "../../config/alerts";
+import { defineCommand, type HydraContext } from "../../define-command";
 
 const setArgs = args({
   argv: { description: "The command sink's program and arguments, as a JSON array", type: "string" },
@@ -14,19 +14,17 @@ const setArgs = args({
 
 const setPositionals = positionals({ sink: { description: "Sink to set: discord or command" } });
 
-type SetCtx = Ctx<typeof setArgs, typeof setPositionals>;
+type SetCtx = HydraContext<typeof setArgs, typeof setPositionals>;
 
 const DISCORD_USAGE = "Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>";
 const COMMAND_USAGE = `Use --argv '["/usr/local/bin/notify", "--from", "hydra"]'`;
 
-export class AlertsSetCommand extends BaseCommand {
-  name = "set";
-  description = "Send alerts to Discord or to a fixed command";
-  args = setArgs;
-  positionals = setPositionals;
-
-  async execute(ctx: SetCtx) {
-    validateKnownArgs(ctx.args, setArgs, "Run 'hydra alerts set --help' for supported options");
+export const alertsSet = defineCommand({
+  name: "set",
+  description: "Send alerts to Discord or to a fixed command",
+  args: setArgs,
+  positionals: setPositionals,
+  run: async (ctx) => {
     const sink = ctx.positionals.sink;
     if (sink === undefined || !isSinkName(sink)) {
       throw new Exit(`Unknown alert sink "${sink ?? ""}"`, `Choose one of: ${SINK_NAMES.join(", ")}`);
@@ -42,8 +40,8 @@ export class AlertsSetCommand extends BaseCommand {
     const command = commandSettings(ctx.args);
     ctx.config.set("alerts", { ...alerts, command });
     done(describeCommand(command), sink);
-  }
-}
+  },
+});
 
 async function discordSettings(options: SetCtx["args"]): Promise<DiscordSinkConfig> {
   if (options.argv !== undefined) throw new Exit("--argv applies to the command sink", DISCORD_USAGE);

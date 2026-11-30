@@ -1,10 +1,10 @@
 import { join } from "node:path";
-import { args, Exit, validateKnownArgs } from "@r5n/cli-core";
+import { args, Exit } from "@r5n/cli-core";
 import { version } from "../../../package.json";
 import { createAlertQueue, createSinks, fileAlertStore } from "../../alerts";
 import type { Alert } from "../../alerts/types";
-import { BaseCommand, type Ctx } from "../../base-command";
 import { configuredSinks } from "../../config/alerts";
+import { defineCommand } from "../../define-command";
 import type { NetworkPool } from "../../drivers/apple-container";
 import { probeHost } from "../../drivers/host";
 import { githubConnection, resolveApiUrl } from "../../github";
@@ -41,18 +41,14 @@ const serveArgs = args({
   },
 });
 
-type ServeCtx = Ctx<typeof serveArgs>;
-
 const STOP_SIGNALS = ["SIGINT", "SIGTERM"] as const;
 const DELIVER_EVERY_MS = 30_000;
 
-export class ServeCommand extends BaseCommand {
-  name = "serve";
-  description = "Run this fleet's pools: start a fresh guest for each job their demand sources bring, until stopped";
-  args = serveArgs;
-
-  async execute(ctx: ServeCtx) {
-    validateKnownArgs(ctx.args, serveArgs, "Run 'hydra serve --help' for supported options");
+export const serve = defineCommand({
+  name: "serve",
+  description: "Run this fleet's pools: start a fresh guest for each job their demand sources bring, until stopped",
+  args: serveArgs,
+  run: async (ctx) => {
     const fleet = ctx.config.get("fleet");
     const pools = ctx.config.get("pools") ?? {};
     if (!fleet || Object.keys(pools).length === 0) {
@@ -184,8 +180,8 @@ export class ServeCommand extends BaseCommand {
     await supervisor.stop();
     stopServing(home, guestsLive(ledger));
     await queue.deliver({ flush: true }).catch(() => undefined);
-  }
-}
+  },
+});
 
 function guestsLive(ledger: SlotLedger): boolean {
   return ledger.slots().some((slot) => !isTerminal(slot.phase) || awaitsDestroy(slot));

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-export type HostLookup = { addresses: string[]; durationMs: number; host: string };
+export type HostLookup = { addresses: string[]; durationMs: number; host: string; timedOut: boolean };
 
 const LOOKUP_TIMEOUT_MS = 10_000;
 const RESOLV_CONF = "/etc/resolv.conf";
@@ -11,7 +11,7 @@ const GETENT_ADDRESS = /^(\S+)\s/gm;
 
 export async function listDnsServers(): Promise<string[]> {
   const [output, pattern] = Bun.which("scutil")
-    ? [await capture(["scutil", "--dns"]), SCUTIL_NAMESERVER]
+    ? [(await capture(["scutil", "--dns"])).output, SCUTIL_NAMESERVER]
     : [await readResolvConf(), RESOLV_CONF_NAMESERVER];
   return unique(matches(output, pattern));
 }
@@ -25,14 +25,20 @@ export async function lookupHost(host: string): Promise<HostLookup> {
     ? [["dscacheutil", "-q", "host", "-a", "name", host], DSCACHEUTIL_ADDRESS]
     : [["getent", "hosts", host], GETENT_ADDRESS];
   const started = performance.now();
-  const output = await capture(command);
-  return { addresses: unique(matches(output, pattern)), durationMs: Math.round(performance.now() - started), host };
+  const { output, timedOut } = await capture(command);
+  const durationMs = Math.round(performance.now() - started);
+  return { addresses: unique(matches(output, pattern)), durationMs, host, timedOut };
 }
 
-async function capture(command: string[]): Promise<string> {
+export async function lookupHosts(hosts: Iterable<string>): Promise<Map<string, HostLookup>> {
+  const lookups = await Promise.all(unique([...hosts]).map(lookupHost));
+  return new Map(lookups.map((lookup) => [lookup.host, lookup]));
+}
+
+async function capture(command: string[]): Promise<{ output: string; timedOut: boolean }> {
   const proc = Bun.spawn(command, { stderr: "ignore", stdin: "ignore", stdout: "pipe", timeout: LOOKUP_TIMEOUT_MS });
   const [output] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
-  return output;
+  return { output, timedOut: proc.signalCode !== null };
 }
 
 async function readResolvConf(): Promise<string> {

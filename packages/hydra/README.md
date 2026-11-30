@@ -18,6 +18,8 @@ bun add -g @r5n/hydra
 
 Hydra keeps its configuration, ledger and runner state in one home, `~/.hydra` by default, whichever directory you run it from. Set `HYDRA_HOME` or pass `--home <absolute path>` to use another one. `hydra -i` opens the interactive menu. Bare `hydra` prints help; `hydra <command> --help` shows that command's options.
 
+Commands that report something, among them `doctor`, `migrate`, `host status`, `net verify` and every `legacy` command, take the global `--json` and then write one JSON document to stdout, with logs on stderr. Hydra exits 0 on success, 1 on failure and 2 on a usage error, including a step that needs `--yes` when no terminal can confirm it; it never waits on a prompt in a script. `hydra --help --json` describes every command. See [output, exit codes and scripting](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md#output-exit-codes-and-scripting).
+
 ## Pools
 
 A pool is a label set and a runner group that Hydra serves with one guest per job:
@@ -45,7 +47,7 @@ A pool is a label set and a runner group that Hydra serves with one guest per jo
 | Print the pf anchor for container guests, or verify the loaded one | `hydra net print` / `hydra net verify` |
 | Print the pinned host toolchain and its root install script, or verify the installed one | `hydra toolchain print [--script]` / `hydra toolchain verify` |
 | Print the LaunchDaemons for the host daemon and this fleet | `hydra service print [--host] [--script]` |
-| Check the home, credentials, alert sinks, host toolchain, DNS and each runner's job hooks | `hydra doctor` |
+| Check the home, credentials, alert sinks, host toolchain, DNS and each runner's job hooks (exits 1 on a failed check) | `hydra doctor` |
 
 ## Profiles (deprecated)
 
@@ -63,11 +65,11 @@ Hydra 1.0 keeps the profile commands under `hydra legacy`, and each warns that p
 | Tail the latest job log | `hydra legacy logs [id]` |
 | Preview disk cleanup | `hydra legacy cleanup --dry-run` |
 | Update runner binaries and job hooks | `hydra legacy update` |
-| Deregister and remove runners | `hydra legacy remove [profile] [ids...]` |
+| Deregister and remove runners (all of a profile needs `--yes`) | `hydra legacy remove [profile] [ids...]` / `hydra legacy remove --dry-run` |
 | Manage fleet profiles | `hydra legacy profile` |
 | Retire a 0.x fleet without cutting off a job | `hydra legacy inventory \| drain \| stop \| deregister \| wipe` |
 
-Runners are background processes; start them again after a reboot. Cleanup preserves job workspaces by default, and automatic runner updates are disabled in favour of `hydra legacy update`. Every job first waits for DNS to resolve the GitHub hosts, so a brief resolver outage delays the job instead of failing its checkout. New profiles also remove each job's workspace when it finishes; runners still share one user, so keep them to private repositories you trust.
+Runners are background processes with a minimal environment, so secrets in your shell do not reach jobs; start them again after a reboot. Cleanup preserves job workspaces by default, and automatic runner updates are disabled in favour of `hydra legacy update`. Every job first waits for DNS to resolve the GitHub hosts, so a brief resolver outage delays the job instead of failing its checkout. New profiles also remove each job's workspace when it finishes; runners still share one user, so keep them to private repositories you trust.
 
 See the [command and configuration reference](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md) for flags, profiles, pools, cleanup policy and storage details. Hydra 0.12 and earlier kept state in `.hydra` of the working directory; [upgrading](https://github.com/r5n-labs/clis/blob/develop/packages/hydra/docs/reference.md#upgrading-from-012-or-earlier) shows how to keep using such a fleet.
 

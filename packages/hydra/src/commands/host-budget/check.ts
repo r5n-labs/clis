@@ -1,19 +1,15 @@
 import { availableParallelism } from "node:os";
-import { color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { color, Exit, log } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import { cpuLimit, fleetFindings, gib, HOST_CLASSES, type HostBudget } from "../../host";
 import { budgetPath, readBudgetOrExit } from "../host/budget-file";
 import { budgetArgs } from "./print";
 
-type CheckCtx = Ctx<typeof budgetArgs>;
-
-export class HostBudgetCheckCommand extends BaseCommand {
-  name = "check";
-  description = "Check the host budget, and that this home's pools fit its fleet's share";
-  args = budgetArgs;
-
-  async execute(ctx: CheckCtx) {
-    validateKnownArgs(ctx.args, budgetArgs, "Run 'hydra host-budget check --help' for supported options");
+export const hostBudgetCheck = defineCommand({
+  name: "check",
+  description: "Check the host budget, and that this home's pools fit its fleet's share",
+  args: budgetArgs,
+  run: async (ctx) => {
     const path = budgetPath(ctx.args.budget);
     const budget = readBudgetOrExit(path);
     const cores = availableParallelism();
@@ -35,8 +31,8 @@ export class HostBudgetCheckCommand extends BaseCommand {
 
     const errors = findings.filter((finding) => finding.level === "error").length;
     if (errors > 0) throw new Exit(`${errors} pool${errors === 1 ? "" : "s"} cannot run within the host budget`);
-  }
-}
+  },
+});
 
 function summary(budget: HostBudget, cores: number): string[] {
   const { disk } = budget;

@@ -4,10 +4,16 @@ import { type ConfigManager, Exit } from "@r5n/cli-core";
 import { type GitHubConnection, type GitHubRunner, listRunners } from "../github";
 import { HOME_ENV, HOME_FLAG } from "../home";
 import { type GitHubTarget, parseGitHubUrl } from "../providers/github-url";
+import {
+  type HostProcess,
+  type ProcessState,
+  processSnapshot,
+  readPid,
+  runnerProcessState,
+} from "../providers/processes";
 import { connectFleet, guarded, profileTarget, scopeKey } from "../reconcile/fleet";
 import type { HydraConfig, Profile, RunnerEntry } from "../types";
 import { type Registration, type RunnerLayout, readRegistration, runnerLayout } from "./layout";
-import { type HostProcess, type ProcessState, processSnapshot, readPid, runnerProcessState } from "./processes";
 
 export type LegacyScope = { key: string; registered: Map<number, GitHubRunner>; target: GitHubTarget };
 

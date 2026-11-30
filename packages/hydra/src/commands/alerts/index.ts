@@ -1,12 +1,9 @@
-import { BaseCommand } from "../../base-command";
-import { AlertsSetCommand } from "./set";
-import { AlertsTestCommand } from "./test";
+import { defineCommand } from "../../define-command";
+import { alertsSet } from "./set";
+import { alertsTest } from "./test";
 
-export class AlertsCommand extends BaseCommand {
-  name = "alerts";
-  description = "Choose where Hydra sends alerts and test it";
-
-  init() {
-    this.registerSubcommands([new AlertsSetCommand(), new AlertsTestCommand()]);
-  }
-}
+export const alerts = defineCommand({
+  name: "alerts",
+  description: "Choose where Hydra sends alerts and test it",
+  subcommands: [alertsSet, alertsTest],
+});
