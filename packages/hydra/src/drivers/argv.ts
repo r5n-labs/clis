@@ -23,7 +23,17 @@ const HOST_SHARE_FLAGS: Record<DriverId, readonly string[]> = {
   firecracker: NO_FLAGS,
   native: NO_FLAGS,
   "podman-gvisor": ["-v", "--volume", "--mount", "--device", "-p", "--publish", "-P", "--publish-all"],
-  tart: ["--dir", "--disk", "--net-softnet-expose"],
+  tart: [
+    "--dir",
+    "--disk",
+    "--net-softnet-expose",
+    "--net-softnet-allow",
+    "--net-bridged",
+    "--net-host",
+    "--vnc",
+    "--vnc-experimental",
+    "--serial-path",
+  ],
 };
 
 const SUSPEND_FLAGS: Record<DriverId, readonly string[]> = {
@@ -51,7 +61,7 @@ const VIRTUALIZATION_FLAGS: Record<DriverId, readonly string[]> = {
 };
 
 const ARGV_REASONS: Record<ArgvRefusalReason, string> = {
-  "host-share": "it would share a host path, socket or port with the guest",
+  "host-share": "it would share a host path, socket, port or network with the guest",
   "jit-config": "it holds the just-in-time runner configuration, which goes over stdin only",
   suspend: "it would write the guest's memory to disk",
   virtualization: "it would give the guest nested virtualisation",

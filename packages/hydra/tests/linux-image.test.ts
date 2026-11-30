@@ -194,7 +194,9 @@ test("image build linux --dry-run prints the Containerfile and runs no tool", as
 });
 
 test.each([
-  [["image", "build", "macos"], 'Unknown image "macos"'],
+  [["image", "build", "windows"], 'Unknown image "windows"'],
+  [["image", "build", "macos"], "A Tart golden needs --base <registry image@sha256:digest>"],
+  [["image", "build", "macos", "--base", "ghcr.io/acme/macos-base:latest"], "A Tart golden needs --base"],
   [["image", "build", "linux", "--arch", "riscv64"], 'Unknown architecture "riscv64"'],
   [["image", "build", "linux", "--builder", "docker"], 'Unknown image builder "docker"'],
 ])("image build refuses %p", async (argv, message) => {

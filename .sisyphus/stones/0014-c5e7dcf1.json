@@ -1,0 +1,16 @@
+{
+  "commits": [
+    {
+      "body": "macOS jobs need a macOS guest, which Apple container cannot run, and\njobs that hold signing material need a VM that dies with the job. Pools\ncould name the tart driver, but this version of Hydra did not include it.\n\nThe tart driver clones each guest from a promoted golden, sizes it with\ntart set and starts it detached with tart run behind softnet, whose block\nlist covers private, shared, loopback, link-local, multicast and reserved\nIPv4 ranges and the host's own addresses. It waits for the guest's ready\nscript, hands over the just-in-time configuration on stdin through\ntart exec -i, and reads the guest's state from the store, the tart run\nprocess it started and the runner's exit code in the guest. It lists\nguests from the store's vms directory rather than tart list, which leaks\nkernel APFS objects on recent macOS. Argument guards now also refuse\nsoftnet allow lists and bridged or host networks.\n\nAt most two macOS VMs run per host. Beside the host daemon's cap, the\ndriver refuses a third macOS guest from its own store and turns\nVirtualization.framework's VM limit error into a budget refusal, which\nthe slot steps now record as budget-unavailable: the lease goes back\nand the slot ends verified instead of quarantined.\n\nhydra image build macos and tart-linux clone a digest-pinned base,\nrefuse a macOS guest newer than the host, provision the runner and\nHydra's guest files as root over stdin, and record a candidate with the\nSHA-256 of its disk and configuration. The secret-bearing variant mounts\nRAM disks at the runner's home and temporary directory, and its\njob-completed hook fails a job that leaves signing material elsewhere.\nhydra image promote re-checks the hashes and needs --approve with the\ndisk hash for secret-bearing goldens, so they change only after their\nowner has looked; serve re-checks a secret-bearing golden at most an\nhour before cloning it. Linux guests use the same driver as a fallback.\n\nThe tests run the driver and the golden build against a fake tart that\nkeeps a real store directory.",
+      "hash": "ebe13e4",
+      "message": "macOS VM slots with Tart and a two-VM cap",
+      "packages": ["@r5n/hydra"],
+      "scope": "hydra",
+      "subject": "feat(hydra): macOS VM slots with Tart and a two-VM cap",
+      "type": "feat"
+    }
+  ],
+  "id": "0014-c5e7dcf1",
+  "message": "Features",
+  "minor": ["@r5n/hydra"]
+}

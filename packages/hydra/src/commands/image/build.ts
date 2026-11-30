@@ -1,9 +1,13 @@
 import { args, color, Exit, log, positionals, validateKnownArgs } from "@r5n/cli-core";
 import { BaseCommand, type Ctx } from "../../base-command";
+import { DEFAULT_GUEST_DNS } from "../../drivers/apple-container/driver";
+import { probeHost } from "../../drivers/host";
+import { defaultTartStore } from "../../drivers/tart/driver";
 import { homeOf } from "../../home";
 import {
   buildArgv,
   buildLinuxImage,
+  buildTartGolden,
   IMAGE_ARCHES,
   IMAGE_BUILDERS,
   type ImageArch,
@@ -11,14 +15,18 @@ import {
   type ImageBuilder,
   imageRecordPath,
   isImageArch,
+  isPinnedBase,
   LINUX_IMAGE_PINS,
   type LinuxImageOptions,
   linuxImageTag,
+  provisionArgs,
+  provisionScript,
   renderContainerfile,
 } from "../../images";
 
 const buildArgs = args({
   arch: { description: "Build for this architecture", displayDefault: "this host's", type: "string" },
+  base: { description: "Clone a Tart golden from this registry image, pinned by its sha256 digest", type: "string" },
   builder: {
     description: "Build with this tool",
     displayDefault: "container on macOS, podman on Linux",
@@ -31,18 +39,24 @@ const buildArgs = args({
     description: "Print the Containerfile and the build command, build nothing",
     type: "boolean",
   },
+  secretBearing: {
+    default: false,
+    description:
+      "Build a Tart golden for secret-bearing pools, with RAM disks for the runner's home and temporary files",
+    type: "boolean",
+  },
 });
 
-const buildPositionals = positionals({ kind: { description: "Image to build: linux" } });
+const buildPositionals = positionals({ kind: { description: "Image to build: linux, macos or tart-linux" } });
 
 type BuildCtx = Ctx<typeof buildArgs, typeof buildPositionals>;
 
-const IMAGE_KINDS = ["linux"];
+const IMAGE_KINDS = ["linux", "macos", "tart-linux"];
 const HOST_ARCH: Partial<Record<NodeJS.Architecture, ImageArch>> = { arm64: "arm64", x64: "amd64" };
 
 export class ImageBuildCommand extends BaseCommand {
   name = "build";
-  description = "Build the pinned Linux runner image and record its digest";
+  description = "Build the pinned Linux runner image, or a Tart golden VM, and record it";
   args = buildArgs;
   positionals = buildPositionals;
 
@@ -51,6 +65,10 @@ export class ImageBuildCommand extends BaseCommand {
     const kind = ctx.positionals.kind;
     if (kind === undefined || !IMAGE_KINDS.includes(kind)) {
       throw new Exit(`Unknown image "${kind ?? ""}"`, `Choose one of: ${IMAGE_KINDS.join(", ")}`);
+    }
+    if (kind !== "linux") {
+      await buildGolden(ctx, kind === "macos" ? "macos" : "linux");
+      return;
     }
     const options: LinuxImageOptions = { arch: imageArch(ctx.args.arch), docker: ctx.args.docker };
     const builder = imageBuilder(ctx.args.builder);
@@ -78,6 +96,56 @@ export class ImageBuildCommand extends BaseCommand {
       ].join("\n"),
     );
   }
+}
+
+async function buildGolden(ctx: BuildCtx, guestOs: "linux" | "macos"): Promise<void> {
+  const base = ctx.args.base;
+  if (!base || !isPinnedBase(base)) {
+    throw new Exit(
+      "A Tart golden needs --base <registry image@sha256:digest>",
+      "Pin the base image by its digest, for example ghcr.io/acme/macos-base:26@sha256:<64 hex digits>",
+    );
+  }
+  const plan = {
+    dns: ctx.config.get("fleet")?.dns ?? DEFAULT_GUEST_DNS,
+    guestOs,
+    secretBearing: ctx.args.secretBearing,
+  };
+  if (ctx.args.dryRun) {
+    process.stdout.write(provisionScript(plan));
+    log.info(
+      [
+        `tart clone ${base} <golden>`,
+        `tart ${provisionArgs("<golden>").join(" ")} < the script above`,
+        color.dim("Nothing was cloned or recorded."),
+      ].join("\n"),
+    );
+    return;
+  }
+  const home = homeOf(ctx.config);
+  const facts = await probeHost();
+  log.info(`Building a ${ctx.args.secretBearing ? "secret-bearing " : ""}${guestOs} golden from ${base}`);
+  const record = await buildTartGolden({
+    ...plan,
+    base,
+    home,
+    hostVersion: facts.version,
+    store: defaultTartStore(),
+  }).catch((error: unknown) => {
+    if (error instanceof ImageBuildError) throw new Exit(error.message, "Fix the build error above and run it again");
+    throw error;
+  });
+  log.success(
+    [
+      `${color.bold(record.name)} is a candidate`,
+      `disk sha256 ${record.sha256.disk}`,
+      color.dim(
+        record.variant === "secret"
+          ? `Promote it after review with hydra image promote ${record.name} --approve ${record.sha256.disk}`
+          : `Promote it with hydra image promote ${record.name}`,
+      ),
+    ].join("\n"),
+  );
 }
 
 function imageArch(value: string | undefined): ImageArch {

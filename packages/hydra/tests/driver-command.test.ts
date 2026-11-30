@@ -66,7 +66,7 @@ test("driver list shows what each driver guarantees, whether this host fits it a
   expect(exitCode).toBe(SUCCESS);
   expect(output).toContain("Host macOS 27.2.1 · arm64");
   expect(output).toContain("apple-container  ✓ this host\n");
-  expect(output).toContain("tart  ✓ this host · not in this version");
+  expect(output).toContain("tart  ✓ this host\n");
   expect(output).toContain("Linux guests on macOS, a VM each · Docker · other architectures through Rosetta");
   expect(output).toContain("at most 2 macOS guests per host");
   expect(output).toContain("firecracker  ✗ firecracker runs on Linux hosts; this host runs macOS");
@@ -84,7 +84,8 @@ test("driver check reports each driver for this host with fixes and fails while 
   expect(output).toContain("✗ apple-container  unavailable");
   expect(output).toContain("error os-version: apple-container needs macOS 26 or later; this host runs 15.6");
   expect(output).toContain("Fix: Upgrade macOS to 26 or later");
-  expect(output).toContain("error not-included: This version of Hydra does not include the tart driver");
+  expect(output).toContain("✗ tart  unavailable");
+  expect(output).toContain("error tool-missing: Could not read the version of tart: tart could not start");
   expect(output).toContain("✗ native  unavailable");
   expect(output).not.toContain("firecracker");
   expect(output).toContain("3 of 3 drivers are unavailable on this host");

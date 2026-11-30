@@ -117,7 +117,7 @@ Reading runner groups, their repositories and runners needs the access [GitHub c
 
 `hydra serve` runs this home's [pools](#pools) until it receives `SIGTERM` or `SIGINT`: it starts a fresh guest for each job their [demand sources](#demand-sources) bring and destroys it after the job, so no guest waits idle. Run one per fleet, as the fleet's account, beside the [host daemon](#host-daemon). It refuses to start without a fleet and pools, without an [alert sink](#alert-sinks), without a [guard record](#guard) or with one it cannot read, or when the [slot ledger](#the-slot-ledger) cannot be read.
 
-For each pool it resolves the driver, as `auto` or as named, and finds what the pool needs: the `apple-container` driver needs `fleet.networks`, and a Linux pool the newest image that [`hydra image build linux`](#image) recorded for this host's architecture, with Docker when the pool asks for it. A `scaleset` pool needs the scale set `hydra pool add` recorded; a `poll` pool must be a repository pool. A pool that lacks any of these is listed with the reason, takes no new jobs and raises `pool-unavailable`; the others are served. At start it creates the fleet's missing guest networks.
+For each pool it resolves the driver, as `auto` or as named, and finds what the pool needs: the `apple-container` driver needs `fleet.networks`, a `tart` pool the promoted [golden](#tart-goldens) of its guest and variant, and any other Linux pool the newest image that [`hydra image build linux`](#image) recorded for this host's architecture, with Docker when the pool asks for it. A `scaleset` pool needs the scale set `hydra pool add` recorded; a `poll` pool must be a repository pool. A pool that lacks any of these is listed with the reason, takes no new jobs and raises `pool-unavailable`; the others are served. At start it creates the fleet's missing guest networks.
 
 - Each slot asks the host daemon for a lease of the pool's class, priority and resources, and starts nothing until it has one. Then the driver creates and starts the guest, Hydra mints the slot's just-in-time runner and hands its configuration to the guest, and the slot follows the guest's runner through its job. After the job it copies the runner's log, at most 5 MiB, to `slot-logs/<slot>.log` in the home (`0600`, never for a secret-bearing pool), destroys the guest, checks that it is gone, removes the runner's registration and returns the lease. Every step but the mint is in the ledger before Hydra acts on it, through the [slot life cycle](#slot-life-cycle); the runner a mint returns is recorded right after it, and a crash in between is recovered on the next start.
 - Guests are named `hydra-<fleet>-<pool>-<id>`, with six random lowercase letters and digits, and their runners take the same name.
@@ -179,6 +179,12 @@ GitLab and Windows profiles are listed with the reason and skipped. The runner n
 - `--arch <arm64|amd64>` the image's architecture (default: this host's)
 - `--builder <container|podman>` the build tool (default: `container` on macOS, `podman` on Linux)
 - `-n, --dry-run` print the Containerfile and the build command, build and record nothing
+
+`hydra image build macos --base <image@sha256:digest>` and `hydra image build tart-linux --base <image@sha256:digest>` build a [Tart golden](#tart-goldens), the VM the `tart` driver clones for each guest, and record it as a candidate in `goldens/` of the home. The base must be a registry reference pinned by its `sha256` digest. `--secret-bearing` builds the golden for secret-bearing pools, with RAM disks for the runner's home and temporary files; `-n, --dry-run` prints the provisioning script and the commands and clones nothing.
+
+`hydra image list` prints each recorded golden with its state (`candidate`, `promoted` or `previous`), guest, variant, base and the SHA-256 of its disk.
+
+`hydra image promote <golden>` makes a candidate the golden that new guests of its pools start from, after it hashes the golden's disk and configuration again and finds them equal to the hashes recorded at build; the golden it replaces becomes `previous`. A golden for secret-bearing pools is promoted only with `--approve <sha256>`, the SHA-256 of its disk that `hydra image list` shows, so it changes only when its owner has looked at it. Hydra never promotes a golden on its own.
 
 ### host
 
@@ -298,6 +304,8 @@ Hydra keeps everything in one directory, the home, whichever directory it runs f
 | `shared/github/<version>/` | one extracted runner release, shared by the runners |
 | `runners/<id>/` | one directory per runner, where `hydra init` points new profiles |
 | `images/` | one record per runner image `hydra image build` built, named after its digest |
+| `goldens/` | one record per [Tart golden](#tart-goldens): its base, variant, state and the SHA-256 of its disk and configuration (`0600`) |
+| `tart/` | the `tart` driver's record of each guest it created (pool, guest, secrecy, the `tart run` process) and that process's output (`0600`) |
 | `ledger/slots.jsonl` | the [slot ledger](#the-slot-ledger): every change in each pool slot's life, one JSON line per change |
 | `ledger/scalesets.json` | the id, name, runner group and labels of each pool's scale set, written by [`hydra pool`](#pool) (`0600`) |
 | `ledger/guard.json` | each pool's runner group or repository settings, fork pull request policy and accepted runners, written by [`hydra guard record`](#guard) (`0600`) |
@@ -577,7 +585,7 @@ Every driver filters its guests' network on the host side.
 
 `auto` never picks `native`; it has to be named. A named driver is refused when it runs on another host operating system or lacks what the job needs. A driver whose host check fails is unavailable, and Hydra never replaces it with another driver on its own.
 
-This version of Hydra includes the `apple-container` driver; `hydra driver list` marks the others as not in this version.
+This version of Hydra includes the `apple-container` and `tart` drivers; `hydra driver list` marks the others as not in this version.
 
 ### Apple container
 
@@ -608,6 +616,42 @@ container create --name hydra-<fleet>-<pool>-<id> --network hydra-<fleet>-net-<n
 The driver then starts the guest and waits up to five minutes for `/opt/hydra-guest/ready` to succeed through `container exec`, failing early when the guest stops. It hands over the runner configuration with `container exec --interactive <guest> /opt/hydra-guest/accept` on standard input and waits up to a minute for `Runner.Listener` to run. A guest's state comes from `container list --all` and, while it runs, from the process names in its `/proc`: `Runner.Listener` means the runner is alive and `Runner.Worker` that it is busy. Apple container does not report a stopped guest's exit status, so a guest that stopped after it started reads as exited with code -1. The runner's console output, from `container logs` with control characters removed and only its tail up to the requested size kept, is read only for guests labelled as not secret-bearing. Destroy stops the guest, giving it 30 seconds before `SIGKILL`, and deletes it; the guest is gone once `container list --all` no longer shows it, and its network goes back to the pool once nothing is attached to it.
 
 Every `container` command runs under a hard time limit: 10 minutes for create, which may unpack the image, 2 minutes for stop and a minute for anything else. On expiry Hydra kills only that command's own process. Of each command's output Hydra keeps at most the last 4 MiB. After three time-outs in a row the driver starts no new guests and reports itself `unresponsive`; running guests keep their jobs, and a host check that finds the command answering lifts the stop.
+
+### Tart
+
+The `tart` driver runs each macOS job, and Linux jobs where Apple container cannot, in its own [Tart](https://github.com/openai/tart) VM, cloned from a promoted [golden](#tart-goldens). It runs the `tart` command found on `PATH` as the fleet's user, with `TART_NO_AUTO_PRUNE=1` and the store in `TART_HOME` (default `~/.tart`), and its host check, beyond macOS 13 or later on Apple silicon, requires:
+
+- `tart --version` to report the pinned version, 2.42.0 (`tool-version`, or `tool-missing` when it cannot run);
+- `softnet` on `PATH`, owned by root and setuid (`softnet-setuid`), writable by nobody else (`softnet-writable`), and runnable only by its group (`softnet-open`, a warning), so Tart filters guest traffic without `sudo`;
+- the store to be a directory that the fleet's user owns and nobody else can write (`store`).
+
+Each guest is a clone of the golden, sized and started detached:
+
+```sh
+tart clone <golden> hydra-<fleet>-<pool>-<id>
+tart set hydra-<fleet>-<pool>-<id> --cpu <cpus> --memory <memoryMiB> --disk-size <diskGiB>
+tart run --no-graphics --no-audio --net-softnet --net-softnet-block=<blocks> hydra-<fleet>-<pool>-<id>
+```
+
+- The golden must be a promoted golden of the pool's guest, for secret-bearing pools its secret-bearing variant and for other pools the general one, and must be in the store. Before it clones a golden for the first time after it starts, `serve` hashes the golden's disk and configuration again, and repeats that before a clone once the last check is a day old, or an hour for a secret-bearing golden, which must also still be promoted. A golden whose hashes changed is refused until `serve` restarts.
+- `<blocks>` is softnet's block list: `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.0.0.0/24`, `192.168.0.0/16`, `198.18.0.0/15`, `224.0.0.0/4` and `240.0.0.0/4`, plus each IPv4 address of the host outside those ranges. Guests reach the internet but not the host, its networks or each other; the goldens turn IPv6 off and point DNS at public resolvers.
+- No command Hydra runs carries a directory share, an extra disk, an exposed or allowed softnet port or range, a bridged or host network, a VNC server, a serial console path, nested virtualisation, `--suspendable` or `tart suspend`, nor the runner configuration. A Linux guest of a pool with `foreignArch` gets `--rosetta`.
+- At most two macOS VMs run per host. The host daemon holds the cap across fleets; the driver also refuses to start a third macOS guest from its own store, and treats Virtualization.framework's VM limit error as the host's refusal: the slot returns its lease and ends `verified`, not quarantined.
+
+The driver waits up to five minutes for `/opt/hydra-guest/ready` to succeed through `tart exec`, failing early when the VM stops, hands over the runner configuration with `tart exec -i <guest> /opt/hydra-guest/accept` on standard input and waits up to a minute for `Runner.Listener` to run. A guest's state comes from the store and the `tart run` process the driver started, and while it runs from the guest's process names and the runner's exit code, which the guest writes to its RAM disk. Hydra lists guests from the store's `vms/` directory and never calls `tart list`. Only guests of pools without secrets give their newest `_diag/Runner_*.log`. Destroy stops the VM, giving it 30 seconds, kills its `tart run` process if it is still alive 10 seconds later, and deletes it; the guest is gone once its directory is out of the store and its `tart run` process has ended. Every `tart` command runs under a time limit: 10 minutes for a clone, 2 minutes for stop and a minute for anything else; after three time-outs in a row the driver starts no new guests until a host check finds `tart` answering.
+
+### Tart goldens
+
+A golden is a Tart VM that `hydra image build macos` or `tart-linux` clones from a digest-pinned base and provisions through `tart exec`, then stops and records. Goldens are named `golden-<macos|linux>-<general|secret>-<id>`, so no fleet's guests share their names. The build boots the clone behind the same softnet block list, refuses a macOS guest newer than the host, and provisions it as root with a script on standard input that:
+
+- installs the GitHub Actions runner from a fixed HTTPS URL, checked against a recorded SHA-256, in `/opt/actions-runner`, with Hydra's job-started and job-completed hooks;
+- installs Hydra's guest files, root-owned and read-only, in `/opt/hydra-guest`: `accept`, `ready`, `runner`, `ramdisks`, `canary`, `completed` and their `layout`;
+- runs the runner as a launchd agent in the desktop session of the guest's user on macOS, and as a systemd service of the user `runner` (uid 1001) on Linux;
+- mounts a RAM disk at `/var/run/hydra` at every boot, where `accept` stores the configuration for the runner to read and delete;
+- for the secret-bearing variant also mounts RAM disks at the runner's home (2 GiB, filled from a copy taken at build) and at `_work/_temp` (4 GiB), and the job-completed hook fails a job that leaves a `.p8`, `.p12`, `.keychain-db`, `.mobileprovision` or `.jks` file outside them;
+- turns IPv6, Remote Login and Spotlight off on macOS and points DNS at the fleet's resolvers.
+
+The record holds the base, the runner version and the SHA-256 of the golden's disk and configuration. A failed build deletes the clone and records nothing.
 
 ## Slot life cycle
 

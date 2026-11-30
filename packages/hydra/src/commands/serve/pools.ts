@@ -1,13 +1,16 @@
+import { join } from "node:path";
 import type { FleetConfig, PoolConfig } from "../../config/pools";
 import { NO_CEILING, poolNeeds } from "../../config/pools";
 import { appleContainerDriver, type NetworkPool } from "../../drivers/apple-container";
 import type { HostFacts } from "../../drivers/host";
 import { resolveDriver } from "../../drivers/select";
+import { defaultTartStore, tartDriver } from "../../drivers/tart/driver";
 import type { DriverId, SlotDriver, SlotSpec } from "../../drivers/types";
 import type { GitHubClient } from "../../github/client";
 import { createQueuedJobReader } from "../../github/queued-jobs";
 import { createScaleSetClient, type ScaleSetClient } from "../../github/scaleset";
 import { MAX_CAPACITY } from "../../github/scaleset/session";
+import { type GoldenRecord, goldenChecker, promotedGolden, variantFor } from "../../images/goldens";
 import type { ImageArch } from "../../images/pins";
 import { latestImage } from "../../images/records";
 import type { ScaleSetRecords } from "../../pools/scale-sets";
@@ -37,6 +40,7 @@ export type DemandWiring = DemandHooks & {
 };
 
 const HOST_ARCH: Partial<Record<string, ImageArch>> = { arm64: "arm64", x86_64: "amd64" };
+const TART_STATE_DIR = "tart";
 
 export function planPools(
   fleet: FleetConfig,
@@ -53,16 +57,16 @@ export function planPools(
       continue;
     }
     const id = resolution.driver;
-    if (!built.has(id)) built.set(id, buildDriver(id, fleet, plan));
+    if (!built.has(id)) built.set(id, buildDriver(id, fleet, plan, home));
     const driver = built.get(id);
     if (typeof driver === "string") {
       plan.unavailable[pool] = driver;
       continue;
     }
     if (driver) plan.drivers[pool] = driver;
-    const image = config.guestOs === "linux" ? linuxImage(home, facts, config) : undefined;
-    if (typeof image === "object") plan.images[pool] = image.reference;
-    else plan.unavailable[pool] = image ?? `Hydra builds no ${config.guestOs} guest images yet`;
+    const image = id === "tart" ? tartGolden(home, config) : linuxImage(home, facts, config);
+    if (typeof image === "object") plan.images[pool] = "reference" in image ? image.reference : image.name;
+    else plan.unavailable[pool] = image;
   }
   return plan;
 }
@@ -151,13 +155,26 @@ export function slotSpec(
   };
 }
 
-function buildDriver(id: DriverId, fleet: FleetConfig, plan: PoolPlan): SlotDriver | string {
+function buildDriver(id: DriverId, fleet: FleetConfig, plan: PoolPlan, home: string): SlotDriver | string {
+  if (id === "tart") {
+    const checkImage = goldenChecker(home, defaultTartStore());
+    return tartDriver({ checkImage, fleet: { id: fleet.id, stateDir: join(home, TART_STATE_DIR) } });
+  }
   if (id !== "apple-container") return `This version of Hydra does not include the ${id} driver`;
   if (!fleet.networks)
     return "fleet.networks is not set, and the apple-container driver takes its guests' networks from it";
   const driver = appleContainerDriver({ fleet: { dns: fleet.dns, id: fleet.id, networks: fleet.networks } });
   plan.networks.push(driver.networks());
   return driver;
+}
+
+function tartGolden(home: string, config: PoolConfig): GoldenRecord | string {
+  const variant = variantFor(config.secretBearing ?? false);
+  const golden = promotedGolden(home, config.guestOs, variant);
+  if (golden) return golden;
+  const kind = `${variant === "secret" ? "secret-bearing " : ""}${config.guestOs} golden`;
+  const build = `hydra image build ${config.guestOs === "macos" ? "macos" : "tart-linux"}${variant === "secret" ? " --secret-bearing" : ""}`;
+  return `no ${kind} is promoted; run ${build} --base <image@sha256:digest>, then hydra image promote`;
 }
 
 function linuxImage(home: string, facts: HostFacts, config: PoolConfig) {

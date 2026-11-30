@@ -78,6 +78,11 @@ export const LINUX_IMAGE_PINS = {
   },
 } as const;
 
+export const MACOS_RUNNER_PIN: PinnedDownload = {
+  sha256: "25a065af409ffa317ab4d5a3b614dd15fc9c40f2172bc1b35a1b1258e919a388",
+  url: `${RUNNER_RELEASES}/actions-runner-osx-arm64-${RUNNER_VERSION}.tar.gz`,
+};
+
 export function isImageArch(value: string): value is ImageArch {
   return (IMAGE_ARCHES as readonly string[]).includes(value);
 }
