@@ -1,0 +1,17 @@
+{
+  "commits": [
+    {
+      "body": "cli-core read a help flag placed before the command as a global flag\nand dropped it once the command had arguments, so the router ran the\nsubcommand instead of printing its help. Hydra 1.0 moves every 0.x\ncommand one level down under hydra legacy, so hydra --help legacy halt\nnow reached that path: it stopped the default profile's runners at once\nand cut off any running job, where hydra --help stop used to print help.\n\nThe router now receives the help flag after the command path and before\nany --, so the deepest command it names prints its help and nothing\nruns. Hydra's request classification follows: a help flag anywhere\nbefore -- is a help request, which skips the home guard and the strict\nconfig check as a help flag after the command already did. The\nreference no longer warns that such a command line runs the command.",
+      "hash": "94bb142",
+      "message": "show a subcommand's help for a help flag before the command",
+      "packages": ["@r5n/cli-core", "@r5n/hydra"],
+      "scope": "core",
+      "subject": "fix(core): show a subcommand's help for a help flag before the command",
+      "type": "fix"
+    }
+  ],
+  "dependency": ["@r5n/argus", "@r5n/atlas", "@r5n/sisyphus"],
+  "id": "0022-dfee4f1b",
+  "message": "Bug fixes",
+  "patch": ["@r5n/cli-core", "@r5n/hydra"]
+}
