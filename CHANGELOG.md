@@ -1,5 +1,223 @@
 # Changelog
 
+## 2026-12-01 - @r5n/argus@0.4.1, @r5n/ariadne@0.3.0, @r5n/atlas@0.7.1, @r5n/cli-core@0.7.1, @r5n/hydra@1.1.1, @r5n/sisyphus@0.15.0, @r5n/tools@0.5.0
+
+**Packages**
+- 📦 `@r5n/argus` 0.4.0 → 0.4.1
+- ✨ `@r5n/ariadne` 0.2.0 → 0.3.0
+- 📦 `@r5n/atlas` 0.7.0 → 0.7.1
+- 📦 `@r5n/cli-core` 0.7.0 → 0.7.1
+- 📦 `@r5n/hydra` 1.1.0 → 1.1.1
+- ✨ `@r5n/sisyphus` 0.14.0 → 0.15.0
+- ✨ `@r5n/tools` 0.4.0 → 0.5.0
+
+### 🪨 Features
+**Packages:** `@r5n/ariadne` · `@r5n/sisyphus` · `@r5n/tools`
+
+<details>
+<summary>Commits (2)</summary>
+
+- [`a8a757f`](https://github.com/r5n-labs/clis/commit/a8a757f) feat(ariadne): add an MCP server, skills, agent routing, cross-model review and a guided install (#92)
+  <details>
+  <summary>Details</summary>
+
+  * feat(ariadne): serve the task loop to agents over MCP
+  
+  Agents that speak the Model Context Protocol had to drive ari through a
+  shell. 'ari mcp serve' is a hand-written stdio server that exposes the
+  loop as tools: next, list, show, new, ready, start, check, done, note,
+  context, block and knowledge search. Approve, amend and resolve stay
+  human-only, as the hook policy already demands.
+  
+  The server is dual-era. Modern clients (protocol 2026-07-28) send their
+  version and capabilities in every request's _meta and may call
+  server/discover; legacy clients negotiate 2025-11-25 down to 2024-11-05
+  through initialize. Unsupported versions get the supported list.
+  
+  Each tool returns the same JSON document as the matching --json command
+  and sets isError where the command would exit non-zero, so the command
+  results are now built in one place, services/documents.ts, for both.
+  Tool calls run one at a time, find the repository from the client's
+  working directory, and stdout carries only protocol messages.
+  
+  * feat(ariadne): register the MCP server with agents
+  
+  Adding ari's server to an agent meant editing a different file in a
+  different format for each one. 'ari mcp install --agent <name>' writes
+  the entry for Claude Code (.mcp.json), Codex CLI (.codex/config.toml in
+  the project or home), Gemini CLI (.gemini/settings.json) and Cursor
+  (.cursor/mcp.json), and 'ari init --mcp' does the same at set-up.
+  
+  It gives the same guarantees as 'ari hooks install': it merges into the
+  existing file, a second run changes no byte, and uninstall restores the
+  original bytes from a receipt or, after later edits, removes only ari's
+  entry. Codex's TOML is edited as a marked block that is parsed with
+  Bun.TOML before it is written, so ari refuses rather than corrupts a
+  file it cannot extend. A server named "ari" that ari did not write is
+  never replaced. Claude Code keeps user-scope servers in its own state
+  file, so that scope is left to 'claude mcp add'.
+  
+  The receipts and file plumbing from the hook installer are generalised
+  so the skills installer can share them.
+  
+  * feat(ariadne): install an ariadne skill for agents
+  
+  The AGENTS.md block teaches the loop in eight lines, which is all a
+  file read on every turn can afford. Agents that load skills on demand
+  can carry more: 'ari skills install --agent <name>' writes an ariadne
+  SKILL.md that also covers writing a contract, what each gate means, the
+  memory commands and what only people may do, and its description
+  triggers whenever the repository has an .ari/ directory.
+  
+  The skill goes where each agent documents that it looks: Claude Code's
+  .claude/skills, Codex CLI's .agents/skills, Gemini CLI's .gemini/skills
+  and Cursor's .cursor/skills, in the project or the home directory.
+  'ari init --skills' installs it at set-up. The text comes from one
+  template module, and a test fails when it names a command or an option
+  that the CLI does not have.
+  
+  Install and uninstall share the MCP installer's command factory and
+  receipts: a second install changes nothing, an edited copy is brought
+  back to the current text, a skill of the same name that ari did not
+  write is refused, and uninstall removes the file and the directories it
+  leaves empty.
+  
+  * feat(ariadne): add agent presets and route stages to agents
+  
+  'ari run' needed a hand-written agent command in .ari/config.json and
+  one agent for every stage. 'ari agents add claude|codex|gemini' writes
+  an entry with each agent's documented least-privilege, non-interactive
+  flags (acceptEdits, workspace-write, auto_edit, and read-only variants
+  for reviewers), never a permission-bypass flag, and validates the whole
+  configuration first while keeping its other keys, formatting and
+  $schema. 'ari agents list', 'remove' and 'detect' complete the group;
+  detect runs nothing but '<binary> --version'.
+  
+  An agent entry may now carry a model (substituted for {model} or passed
+  through its modelFlag), an allow-list of environment variable names, a
+  timeout that stops its process group, a separate reviewCommand, and
+  roles. A new routing section picks the agent and model per stage, so
+  'ari run' without --agent can let one agent write the failing tests and
+  another make them pass; --agent and --model still override it. Unknown
+  agents and agents without the needed role are validation errors that
+  name the path, and ari checks every routed command before it starts a
+  task. Each turn of the run report now names its agent, model and
+  whether it timed out.
+  
+  * feat(ariadne): review a task's change with an agent
+  
+  A review gate could only run a shell command, so teams that wanted a
+  second model to judge an agent's work had to script it themselves and
+  had no guarantee that the reviewer left the change alone.
+  
+  'ari review' and 'review.agent' run a configured agent's read-only
+  review command in a temporary worktree at a snapshot of the working
+  tree, with the contract and the diff since the task's base in the
+  prompt. The agent must answer one strict JSON verdict. The review fails
+  closed on a non-zero exit, a timeout, oversized or malformed output, a
+  pass with blocking findings, or any change to the copy or the real
+  tree, and the gate records the findings and the run in the evidence.
+  
+  review.command and review.agent are alternatives, and the gates hash
+  covers the reviewer's configuration only when review.agent is set, so
+  records frozen before review agents existed keep their hashes. An
+  agent's env allow-list no longer lets git's location variables
+  through, since they would point a reviewer back at the real
+  repository. The bundle budget grows to 265 KB for the new commands.
+  
+  * docs(ariadne): document the MCP server, skill, agents and review
+  
+  The new commands and configuration keys only help if people and agents
+  can find them and trust what they do. The reference describes every
+  command, flag, JSON document and file format with the agents and the
+  documents each format was checked against; the design records how the
+  MCP server, the installers' receipts, routing and the fail-closed
+  review fit the existing principles; the README shows a realistic set-up
+  in which Claude Code implements, Codex reviews on another model and
+  Gemini CLI gives a second opinion.
+  
+  * feat(ariadne): add a guided 'ari install'
+  
+  Setting ari up took five commands (init, hooks, mcp, skills, agents)
+  and knowledge of which agents read each other's files. 'ari install'
+  does it in one step: it shows what is already installed, finds the
+  agents on PATH, asks what to install, warns before anything would run
+  twice or clash with a git hook manager, shows every file it will
+  create or update, and writes only after one confirmation.
+  
+  A pure planner turns the detected state and the answers into ordered
+  targets, so the warnings and defaults are tested without a terminal.
+  Every target is first applied to an in-memory copy of its files, so a
+  failure that can be predicted writes nothing; then the existing
+  installers write in a fixed order and stop at the first failure,
+  keeping their receipts so the uninstall commands still restore bytes.
+  A self-check starts 'ari mcp serve' and reads each file back.
+  
+  Without a terminal it never asks: flags answer every step, --yes takes
+  the recommended defaults, and missing flags are a usage error that
+  names them. The bundle budget rises to 315 KB because the command
+  brings in the prompt helpers.
+  
+  * docs(ariadne): document 'ari install'
+  
+  The quick start now begins with the guided setup, and the reference
+  describes its steps, flags, the meaning of --yes, the failure rules
+  and the JSON report, so scripts can rely on them. 'ari init' and the
+  per-target commands stay documented as the building blocks.
+  </details>
+- [`0c698fe`](https://github.com/r5n-labs/clis/commit/0c698fe) feat(sisyphus): describe every release and publish it through a reviewed pull request (#91)
+  <details>
+  <summary>Details</summary>
+
+  * feat(sisyphus): describe every release in its commit and pull request
+  
+  The release commit subject joined the stone titles, so a release of seven
+  packages read "Breaking changes; Breaking changes; Features; Bug fixes;
+  Tests" and said nothing about what shipped.
+  
+  The subject template gains {versions} (name@version for up to three
+  packages, public ones and the largest bumps first, then "+N more") and
+  that is now the default. The body keeps the package list that release
+  detection relies on and adds the changes grouped under the changelog
+  headings, breaking changes first. A new release summary module builds the
+  digest once, so the roll commit, the release PR title and commit, and the
+  PR body cannot drift apart.
+  
+  The release PR body now opens with a plan table (old and new version,
+  bump and why each package is released), then the changes by group with
+  the BREAKING CHANGE notes, what the merge will do, and the stones. The
+  branch commit carries the PR title and the same body, because GitHub
+  squashes a single-commit PR under that commit's message.
+  
+  Release commits with the longer body are still skipped by
+  version --from-commits, as are the old ones.
+  
+  * ci: release through a reviewable pull request
+  
+  Releases ran on every push to develop and bumped, tagged and published in
+  one step, so nobody could see what a release contained before it shipped.
+  
+  release-pr.yml now keeps one release PR up to date from the conventional
+  commits on develop. Its diff holds every version bump, changelog and
+  archived stone, and its body holds the plan table and the changes by
+  group. Merging it runs release.yml, which stays under its file name
+  because npm trusted publishing is configured per workflow file. The job
+  builds, lints and tests the merge commit, then publishes with
+  roll --publish-only, which tags that commit and adds nothing to develop.
+  
+  The ledger cache is now keyed by the base branch because a merge_ref
+  differs for every pull request. The release commit template changes to
+  chore(release): {versions}; the old release(🎉): subject stays in the skip
+  patterns so that the last release commit is not analysed again.
+  
+  * build(sisyphus): raise the size budget for the release summary
+  
+  The release summary module adds about a kilobyte to the single-file CLI,
+  which was already at its budget, so the build failed in CI.
+  </details>
+
+</details>
+
 ## 2026-12-01 - @r5n/argus@0.4.0, @r5n/ariadne@0.2.0, @r5n/atlas@0.7.0, @r5n/cli-core@0.7.0, @r5n/hydra@1.1.0, @r5n/sisyphus@0.14.0, @r5n/tools@0.4.0
 
 **Packages**
