@@ -60,6 +60,25 @@ describe("ari replay", () => {
     expect(data.tasks).not.toContainEqual(expect.objectContaining({ task: docs }));
   });
 
+  test("expects what the final gates required of a check, whatever the contract says about it", async () => {
+    const id = await activeTask(
+      repo,
+      basicTask("Declare a failing check", {
+        checks: { works: { expect: "fail", run: "test -f docs/readme.md" } },
+        scope: ["docs/**"],
+      }),
+    );
+    await finishActive(repo);
+    const finished = await repo.commitAll("finish the task");
+    repo.write("docs/guide.md", "# Guide\n");
+
+    const { data, exitCode } = ariJson<ReplayReport>(repo, "replay", "--since", finished);
+
+    expect(exitCode).toBe(0);
+    const task = data.tasks.find((candidate) => candidate.task === id);
+    expect(task?.checks.map((check) => [check.name, check.expect, check.ok])).toEqual([["works", "pass", true]]);
+  });
+
   test("passes when the affected tasks still pass, and fails on a reference that names no commit", async () => {
     repo.write("docs/guide.md", "# Guide\n");
     await repo.commitAll("more docs");

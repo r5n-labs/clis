@@ -1,8 +1,17 @@
 import { Exit, UsageError } from "@r5n/cli-core";
-import { HOOK_ADAPTERS } from "./adapters";
-import { GIT_HOOK_NAMES, gitHooksInstalled, type InstalledGitHooks, installGitHooks } from "./git";
-import { agentHooksInstalled, type InstalledHooks, implementedEvents, installAgentHooks } from "./install";
-import { evaluateHook, type HookOptions } from "./policy";
+import { stateDirectory } from "../store";
+import { HOOK_ADAPTERS, renderDecision } from "./adapters";
+import { GIT_HOOK_NAMES, gitHooksInstalled, type InstalledGitHooks, installGitHooks, uninstallGitHooks } from "./git";
+import {
+  agentHooksInstalled,
+  type InstalledHooks,
+  implementedEvents,
+  installAgentHooks,
+  type UninstalledHooks,
+  uninstallAgentHooks,
+} from "./install";
+import { evaluateHook } from "./policy";
+import { isJsonObject } from "./settings-file";
 import {
   type AgentSupport,
   HOOK_EVENTS,
@@ -10,9 +19,10 @@ import {
   type HookEvent,
   type HookPayload,
   isHookEvent,
+  PERMISSION_EVENTS,
 } from "./types";
 
-export type HookResponse = { stdout: string; warning: string | null };
+export type HookResponse = { stdout: string; expired: boolean; warning: string | null };
 export type AgentSummary = {
   agent: string;
   label: string;
@@ -55,7 +65,12 @@ export function requireHookAgent(name: string): void {
 
 export async function installHooks(root: string, agent: string): Promise<InstalledHooks | InstalledGitHooks> {
   if (agent === GIT_AGENT) return installGitHooks(root);
-  return installAgentHooks(root, hookAdapter(agent));
+  return installAgentHooks(root, hookAdapter(agent), await stateDirectory(root));
+}
+
+export async function uninstallHooks(root: string, agent: string): Promise<UninstalledHooks | InstalledGitHooks> {
+  if (agent === GIT_AGENT) return uninstallGitHooks(root);
+  return uninstallAgentHooks(root, hookAdapter(agent), await stateDirectory(root));
 }
 
 export async function listHookAgents(root: string): Promise<AgentSummary[]> {
@@ -80,18 +95,17 @@ export async function listHookAgents(root: string): Promise<AgentSummary[]> {
   ];
 }
 
-export async function respondToHook(
-  agent: string,
-  event: string,
-  stdin: string,
-  cwd: string,
-  options: HookOptions = {},
-): Promise<HookResponse> {
+export async function respondToHook(agent: string, event: string, stdin: string, cwd: string): Promise<HookResponse> {
   const adapter = hookAdapter(agent);
   const hookEvent = requireEvent(adapter, event);
-  const input = adapter.parse(hookEvent, parsePayload(stdin), cwd);
-  const outcome = await evaluateHook(input, options);
-  return { stdout: adapter.render(hookEvent, outcome.decision), warning: outcome.warning };
+  try {
+    const { decision, expired, warning } = await evaluateHook(adapter.parse(hookEvent, parsePayload(stdin), cwd));
+    return { expired, stdout: renderDecision(adapter, hookEvent, decision), warning };
+  } catch (error) {
+    if (!PERMISSION_EVENTS.has(hookEvent)) throw error;
+    const reason = `ari could not check this ${hookEvent} event: ${error instanceof Error ? error.message : String(error)}`;
+    return { expired: false, stdout: renderDecision(adapter, hookEvent, { kind: "deny", reason }), warning: reason };
+  }
 }
 
 function requireEvent(adapter: HookAdapter, event: string): HookEvent {
@@ -107,16 +121,10 @@ function requireEvent(adapter: HookAdapter, event: string): HookEvent {
 
 function parsePayload(stdin: string): HookPayload {
   if (stdin.trim().length === 0) return {};
-  let value: unknown;
+  let value: unknown = null;
   try {
     value = JSON.parse(stdin);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Exit(
-      `The hook payload on stdin is not valid JSON (${reason})`,
-      "Agents call 'ari hook' with a JSON payload",
-    );
-  }
-  if (typeof value === "object" && value !== null && !Array.isArray(value)) return value as HookPayload;
+  } catch {}
+  if (isJsonObject(value)) return value;
   throw new Exit("The hook payload on stdin is not a JSON object", "Agents call 'ari hook' with a JSON object");
 }

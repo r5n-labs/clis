@@ -13,10 +13,10 @@ const DESIGN_TABLE = {
   sdlc: [
     "design: artifact(.ari/designs/{id}.md, 200), approval",
     "implement: criteria, checks(all, pass), invariants, scope, locked",
-    "review: review, scope",
+    "review: review, checks(all, pass), invariants, scope, locked",
   ],
   "spec-driven": ["specify: criteria, approval", "implement: checks(all, pass), invariants, scope, locked"],
-  spike: ["explore: artifact(.ari/designs/{id}.md, 200), scope"],
+  spike: ["explore: artifact(.ari/designs/{id}.md, 200), scope, locked"],
   tdd: [
     "red: criteria, checks(criteria, fail), scope",
     "green: checks(all, pass), tests-unchanged, invariants, scope, locked",

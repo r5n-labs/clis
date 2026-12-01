@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import type { GateKind, GateResult } from "../../src/domain/types";
 import { contractFile, listKnowledge } from "../../src/services/store";
 import { amendTask, completeStage, startTask } from "../../src/services/workflow";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
-import { type ContractFields, clock, contractText, readyContract } from "../helpers/tasks";
+import { type CheckFields, type ContractFields, clock, contractText, readyContract } from "../helpers/tasks";
 
 const GREETING_TEST = "grep -q hello src/greeting.txt\n";
 const CRITERIA = [{ checks: ["probe"], id: "AC-1", text: "The behaviour is proven by its check" }];
@@ -115,10 +115,21 @@ describe("tdd pack edge cases", () => {
     expect(green.outcome).toBe("advanced");
   });
 
-  test("a check that times out never counts as the failure red expects", async () => {
+  test.each<[string, CheckFields, RegExp]>([
+    ["times out", { run: "sleep 5", timeout: 0.2 }, /^probe should fail but timed out after \d+ ms$/],
+    ["is not installed", { run: "ari-missing-command" }, /^probe should fail but could not run \(exit code 127\)$/],
+    ["is not executable", { run: "./src/app.txt" }, /^probe should fail but could not run \(exit code 126\)$/],
+    ["crashes", { run: "exec perl -e 'kill 9, $$; sleep 5'" }, /^probe should fail but was killed by a signal$/],
+    [
+      "crashes as a part of its command",
+      { run: "true && perl -e 'kill 11, $$; sleep 5'; exit $?" },
+      /^probe should fail but was killed by a signal \(exit code 139\)$/,
+    ],
+  ])("a check that %s never counts as the failure red expects", async (_name, probe, problem) => {
+    repo.write("src/app.txt", "not a program\n");
     await repo.commitAll("base");
     const id = await readyContract(repo, {
-      checks: { probe: { run: "sleep 5", timeout: 0.2 } },
+      checks: { probe },
       criteria: CRITERIA,
       pack: "tdd",
       scope: ["src/**"],
@@ -129,9 +140,7 @@ describe("tdd pack edge cases", () => {
     const red = await completeStage(repo.root, { clock });
 
     expect(red.outcome).toBe("failed");
-    expect(gate(red.gates, "checks").details).toEqual([
-      expect.stringMatching(/^probe should fail but timed out after \d+ ms$/),
-    ]);
+    expect(gate(red.gates, "checks").details).toEqual([expect.stringMatching(problem)]);
   });
 });
 
@@ -281,6 +290,46 @@ describe("bugfix pack", () => {
     repo.write("src/app.txt", "fixed\n");
 
     expect((await completeStage(repo.root, { clock })).outcome).toBe("done");
+  });
+
+  test("the regression gate applies test files that replace links and files of the base commit", async () => {
+    const outside = join(repo.parent, "outside");
+    mkdirSync(join(outside, "directory"), { recursive: true });
+    const kept = ["copied.sh", "deleted.sh", "directory/copied.sh", "directory/deleted.sh"];
+    for (const path of kept) writeFileSync(join(outside, path), "outside the repository\n");
+    repo.write("src/app.txt", "broken\n");
+    repo.write("tests/parser", "a file that becomes a directory\n");
+    repo.write("tests/reader/old.sh", "a directory that becomes a file\n");
+    repo.write("tests/kept.sh", "true\n");
+    for (const path of ["copied.sh", "deleted.sh", "directory"])
+      symlinkSync(join(outside, path), join(repo.root, "tests", path));
+    await repo.commitAll("base");
+    const id = await readyContract(repo, {
+      checks: { probe: { expect: "regression", run: "sh tests/parser/app.sh" } },
+      criteria: CRITERIA,
+      pack: "bugfix",
+      scope: ["src/**", "tests/**"],
+      title: "Replace the linked tests",
+    });
+    await startTask(repo.root, id, { clock });
+    for (const path of ["copied.sh", "deleted.sh", "directory", "parser", "reader"]) {
+      rmSync(join(repo.root, "tests", path), { recursive: true });
+    }
+    for (const path of ["copied.sh", "directory/copied.sh", "reader"]) repo.write(`tests/${path}`, "true\n");
+    repo.write(
+      "tests/parser/app.sh",
+      "test ! -L tests/directory && test ! -e tests/deleted.sh && test -f tests/reader || exit 0\ngrep -q fixed src/app.txt\n",
+    );
+    expect((await completeStage(repo.root, { clock })).outcome).toBe("advanced");
+    repo.write("src/app.txt", "fixed\n");
+
+    const fixed = await completeStage(repo.root, { clock });
+
+    expect(gate(fixed.gates, "regression").details).toEqual([]);
+    expect(fixed.outcome).toBe("done");
+    expect(kept.map((path) => readFileSync(join(outside, path), "utf8"))).toEqual(
+      kept.map(() => "outside the repository\n"),
+    );
   });
 
   test("the scope gate sees files that invariants write after the regression gate ran", async () => {

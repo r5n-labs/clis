@@ -84,7 +84,11 @@ export type HistoryEvent = {
   by: string | null;
 };
 
-export type Approval = { stage: string; at: string; by: string };
+export type ReviewedState = { treeHash: string | null; artifactHashes: Record<string, string> };
+
+export type Approval = ReviewedState & { stage: string; at: string; by: string };
+
+export type ApprovedStage = Omit<Approval, "at">;
 
 export type Note = { at: string; text: string; promoted: boolean };
 
@@ -94,6 +98,7 @@ export type TaskRecord = {
   stage: number;
   base: string | null;
   contractHash: string | null;
+  gatesHash: string | null;
   lockHashes: Record<string, string>;
   stageTestHashes: Record<string, string>;
   attempts: number;

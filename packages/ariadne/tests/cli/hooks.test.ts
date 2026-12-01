@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { ari, ariJson, expectOk, startedTask } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
@@ -8,6 +17,8 @@ type Expectation = { stdout: string } | { json: Record<string, unknown> } | { co
 type HookCase = { name: string; agent: string; event: string; payload: (root: string) => object; expect: Expectation };
 
 const TASK = "add-the-feature";
+const MANY_FILES = 60;
+const GIT_CALL_LIMIT = 20;
 const PATCH_OUTSIDE = "*** Begin Patch\n*** Add File: docs/notes.md\n+hi\n*** End Patch\n";
 const TWO_STAGE_PACK = [
   "name: twice",
@@ -21,6 +32,8 @@ const TWO_STAGE_PACK = [
   "    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]",
   "",
 ].join("\n");
+const PATCH_INDENTED =
+  "*** Begin Patch\n*** Update File: src/app.ts\n@@\n-a\n+b\n  *** Add File: docs/notes.md\n+hi\n*** End Patch\n";
 const PATCH_INSIDE = "*** Begin Patch\n*** Update File: src/app.ts\n@@\n-a\n+b\n*** End Patch\n";
 
 let repo: TestRepo;
@@ -119,9 +132,13 @@ const DECISIONS: HookCase[] = [
   {
     agent: "claude",
     event: "before-shell",
-    expect: denial("'ari approve' records a human approval"),
-    name: "Claude Code may not approve its own stage through a shell wrapper",
-    payload: (root) => ({ cwd: root, tool_input: { command: `bash -c 'ari approve ${TASK}'` }, tool_name: "Bash" }),
+    expect: { stdout: "" },
+    name: "Claude Code may write to its own streams",
+    payload: (root) => ({
+      cwd: root,
+      tool_input: { command: "bun test 2> /dev/stdout | tee /dev/stderr > /dev/fd/2; echo x > /dev/tty" },
+      tool_name: "Bash",
+    }),
   },
   {
     agent: "claude",
@@ -139,10 +156,56 @@ const DECISIONS: HookCase[] = [
     event: "before-shell",
     expect: { stdout: "" },
     name: "Claude Code may run ordinary commands",
+    payload: (root) => ({ cwd: root, tool_input: { command: "git commit -m wip" }, tool_name: "Bash" }),
+  },
+  {
+    agent: "claude",
+    event: "before-edit",
+    expect: denial("docs/notes.ipynb is outside the scope"),
+    name: "Claude Code may not edit a notebook outside the scope",
     payload: (root) => ({
       cwd: root,
-      tool_input: { command: 'git commit -m "-n is not a flag here"' },
-      tool_name: "Bash",
+      tool_input: { new_source: "x", notebook_path: join(root, "docs/notes.ipynb") },
+      tool_name: "NotebookEdit",
+    }),
+  },
+  {
+    agent: "claude",
+    event: "before-shell",
+    expect: denial("docs/notes.md is outside the scope"),
+    name: "Claude Code may not write outside the scope from its Monitor tool",
+    payload: (root) => ({ cwd: root, tool_input: { command: "echo x > docs/notes.md" }, tool_name: "Monitor" }),
+  },
+  {
+    agent: "claude",
+    event: "before-shell",
+    expect: denial('"permissionDecision":"ask"'),
+    name: "Claude Code asks the user about a command ari does not resolve",
+    payload: (root) => ({ cwd: root, tool_input: { command: "bash -c 'rm -rf .ari'" }, tool_name: "Bash" }),
+  },
+  {
+    agent: "codex",
+    event: "before-shell",
+    expect: denial('"permissionDecision":"deny"'),
+    name: "Codex refuses a command ari does not resolve, because it does not support asking",
+    payload: (root) => ({ cwd: root, tool_input: { command: "bash -c 'rm -rf .ari'" }, tool_name: "Bash" }),
+  },
+  {
+    agent: "claude",
+    event: "before-edit",
+    expect: denial('"permissionDecision":"ask"'),
+    name: "Claude Code asks about an edit payload without a path",
+    payload: (root) => ({ cwd: root, tool_input: {}, tool_name: "Edit" }),
+  },
+  {
+    agent: "gemini",
+    event: "before-shell",
+    expect: denial('{"decision":"deny","reason":"docs/notes.md is outside the scope'),
+    name: "Gemini CLI shell commands run in the payload's dir_path",
+    payload: (root) => ({
+      cwd: root,
+      tool_input: { command: "echo x > notes.md", dir_path: "docs" },
+      tool_name: "run_shell_command",
     }),
   },
   {
@@ -151,6 +214,13 @@ const DECISIONS: HookCase[] = [
     expect: denial('"permissionDecision":"deny"'),
     name: "Codex may not add a file outside the scope through apply_patch",
     payload: (root) => ({ cwd: root, tool_input: { command: PATCH_OUTSIDE }, tool_name: "apply_patch" }),
+  },
+  {
+    agent: "codex",
+    event: "before-edit",
+    expect: denial('"permissionDecision":"deny"'),
+    name: "Codex may not indent a patch's file header past the scope check",
+    payload: (root) => ({ cwd: root, tool_input: { command: PATCH_INDENTED }, tool_name: "apply_patch" }),
   },
   {
     agent: "codex",
@@ -222,6 +292,27 @@ describe("hook decisions with an active task", () => {
     if ("stdout" in entry.expect) expect(result.stdout).toBe(entry.expect.stdout);
     if ("json" in entry.expect) expect(JSON.parse(result.stdout)).toEqual(entry.expect.json);
     if ("contains" in entry.expect) expect(result.stdout).toContain(entry.expect.contains);
+  });
+});
+
+describe("a command that writes many ignored files", () => {
+  test("starts git a bounded number of times", async () => {
+    const log = join(repo.parent, "git.log");
+    const bin = join(repo.parent, "counted");
+    const git = Bun.which("git") ?? "git";
+    const files = Array.from({ length: MANY_FILES }, (_, file) => `dist/file-${file}.js`).join(" ");
+    repo.write(".gitignore", "dist/\n");
+    await startTask();
+    mkdirSync(bin);
+    writeFileSync(join(bin, "git"), `#!/bin/sh\necho >> "${log}"\nexec "${git}" "$@"\n`);
+    chmodSync(join(bin, "git"), 0o755);
+    const counted = { ...repo, env: { ...repo.env, PATH: `${bin}:${repo.env.PATH ?? ""}` } };
+    const payload = { cwd: repo.root, tool_input: { command: `touch ${files} && rm ${files}` }, tool_name: "Bash" };
+
+    const result = await ari(counted, ["hook", "claude", "before-shell"], { stdin: JSON.stringify(payload) });
+
+    expect(result).toMatchObject({ exitCode: 0, stdout: "" });
+    expect(readFileSync(log, "utf8").split("\n").length).toBeLessThan(GIT_CALL_LIMIT);
   });
 });
 
@@ -315,6 +406,12 @@ describe("other events", () => {
     }
   });
 
+  test("a payload ari cannot read denies edits and commands instead of failing open", async () => {
+    const result = await ari(repo, ["hook", "claude", "before-shell"], { stdin: "not json" });
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ hookSpecificOutput: { permissionDecision: "deny" } });
+  });
+
   test("unknown events and events an adapter lacks are usage errors", async () => {
     expect((await hook("claude", "before-lunch", {})).exitCode).toBe(2);
     expect((await hook("copilot", "before-edit", {})).exitCode).toBe(2);
@@ -337,16 +434,19 @@ describe("ari hooks install", () => {
     expect(settings.model).toBe("opus");
     expect(settings.hooks.PreToolUse).toEqual([
       userHook,
-      { hooks: [{ command: "ari hook claude before-edit", timeout: 30, type: "command" }], matcher: "Edit|Write" },
       {
-        hooks: [{ command: "ari hook claude before-shell", timeout: 30, type: "command" }],
-        matcher: "Bash|PowerShell",
+        hooks: [{ command: "ari hook claude before-edit", onFailure: "block", timeout: 30, type: "command" }],
+        matcher: "Edit|Write|NotebookEdit",
+      },
+      {
+        hooks: [{ command: "ari hook claude before-shell", onFailure: "block", timeout: 30, type: "command" }],
+        matcher: "Bash|PowerShell|Monitor",
       },
     ]);
     expect(settings.hooks.PostToolUse).toEqual([
       {
         hooks: [{ command: "ari hook claude after-tool", timeout: 30, type: "command" }],
-        matcher: "Edit|Write|Bash|PowerShell",
+        matcher: "Edit|Write|NotebookEdit|Bash|PowerShell|Monitor",
       },
     ]);
 
@@ -410,13 +510,90 @@ describe("ari hooks install", () => {
   });
 
   test.each([
-    ["cursor", ".cursor/hooks.json", "beforeShellExecution", "command"],
-    ["copilot", ".github/hooks/ari.json", "preToolUse", "bash"],
-  ] as const)("writes the flat version 1 format for %s", async (agent, file, event, key) => {
+    ["cursor", ".cursor/hooks.json", "beforeShellExecution", "command", { failClosed: true }],
+    ["copilot", ".github/hooks/ari.json", "preToolUse", "bash", {}],
+  ] as const)("writes the flat version 1 format for %s", async (agent, file, event, key, failure) => {
     await expectOk(repo, ["hooks", "install", "--agent", agent]);
     const settings = JSON.parse(repo.read(file));
     expect(settings.version).toBe(1);
-    expect(settings.hooks[event]).toEqual([expect.objectContaining({ [key]: `ari hook ${agent} before-shell` })]);
+    expect(settings.hooks[event]).toEqual([
+      expect.objectContaining({ [key]: `ari hook ${agent} before-shell`, ...failure }),
+    ]);
+  });
+
+  const COMMENTED = [
+    "{",
+    "  // the team's theme",
+    '  "theme": "GitHub", // dark',
+    '  "hooks": {',
+    '    "BeforeTool": [',
+    '      { "matcher": "write_file", "hooks": [{ "type": "command", "command": "./guard.sh" }] } // ours',
+    "    ]",
+    "    /* more to come */",
+    "  },",
+    '  "url": "https://example.com/*not-a-comment*/"',
+    "}",
+    "",
+  ].join("\n");
+
+  test.each([
+    [
+      "claude",
+      ".claude/settings.json",
+      `${JSON.stringify({ hooks: { Stop: [{ hooks: [{ command: "./s", type: "command" }] }] }, model: "opus" }, null, 2)}\n`,
+    ],
+    ["claude", ".claude/settings.json", '{"model":"opus"}\n'],
+    ["claude", ".claude/settings.json", "{}\n"],
+    ["claude", ".claude/settings.json", '{ "hooks": {} }'],
+    ["claude", ".claude/settings.json", '{"hooks":{"Stop":[],"PreToolUse":[]}}\n'],
+    ["cursor", ".cursor/hooks.json", '{ "version": 1 }\n'],
+    ["cursor", ".cursor/hooks.json", '{\n\t"version": 1,\n\t"hooks": {\n\t\t"stop": [{ "command": "./x" }]\n\t}\n}\n'],
+    ["gemini", ".gemini/settings.json", COMMENTED],
+  ])("%s: uninstall gives the settings back byte for byte", async (agent, file, original) => {
+    repo.write(file, original);
+    await expectOk(repo, ["hooks", "install", "--agent", agent]);
+    const installed = repo.read(file);
+    for (const line of original.split("\n").filter((text) => text.includes("//") || text.includes("/*"))) {
+      expect(installed).toContain(line.slice(line.search(/\/[/*]/)));
+    }
+    expect(await ariJson<object>(repo, ["hooks", "install", "--agent", agent])).toMatchObject({ action: "unchanged" });
+
+    expect(await ariJson<object>(repo, ["hooks", "uninstall", "--agent", agent])).toEqual({
+      action: "updated",
+      agent,
+      file,
+    });
+
+    expect(repo.read(file)).toBe(original);
+    expect(await ariJson<object>(repo, ["hooks", "uninstall", "--agent", agent])).toMatchObject({
+      action: "unchanged",
+    });
+  });
+
+  test("uninstall keeps what changed after install, and the comments", async () => {
+    const file = ".gemini/settings.json";
+    const own = '{ "hooks": [{ "type": "command", "command": "./mine.sh" }] } // mine';
+    repo.write(file, COMMENTED);
+    await expectOk(repo, ["hooks", "install", "--agent", "gemini"]);
+    const changed = repo.read(file).replace('"GitHub", // dark', '"Ayu", // light');
+    repo.write(file, changed.replace(/(?<="AfterAgent": \[.*?\n {6}\})(?=\n)/s, `,\n      ${own}`));
+    await expectOk(repo, ["hooks", "install", "--agent", "gemini"]);
+
+    await expectOk(repo, ["hooks", "uninstall", "--agent", "gemini"]);
+
+    const kept = COMMENTED.replace('"GitHub", // dark', '"Ayu", // light');
+    const event = `"AfterAgent": [\n      ${own}\n    ]`;
+    expect(repo.read(file)).toBe(
+      kept.replace("    ]\n    /* more to come */", `    ],\n    /* more to come */\n    ${event}`),
+    );
+  });
+
+  test("uninstall removes a settings file that holds nothing but ari's hooks", async () => {
+    await expectOk(repo, ["hooks", "install", "--agent", "copilot"]);
+    expect(await ariJson<object>(repo, ["hooks", "uninstall", "--agent", "copilot"])).toMatchObject({
+      action: "removed",
+    });
+    expect(existsSync(join(repo.root, ".github/hooks/ari.json"))).toBe(false);
   });
 
   test("refuses agents whose hooks are in-process plugins", async () => {
@@ -444,6 +621,37 @@ describe("git hooks", () => {
     expect(readFileSync(join(repo.root, ".git/hooks/pre-push"), "utf8")).toContain("exec ari verify");
     const second = await ariJson<{ files: { action: string }[] }>(repo, ["hooks", "install", "--agent", "git"]);
     expect(second.files.map(({ action }) => action)).toEqual(["unchanged", "unchanged"]);
+  });
+
+  test("a managed hook that lost its executable bit is not installed, and install repairs it", async () => {
+    await expectOk(repo, ["hooks", "install", "--agent", "git"]);
+    chmodSync(preCommit(), 0o644);
+    const { agents } = await ariJson<{ agents: { agent: string; installed: boolean }[] }>(repo, ["hooks", "list"]);
+    expect(agents.find((agent) => agent.agent === "git")?.installed).toBe(false);
+
+    const again = await ariJson<{ files: { action: string }[] }>(repo, ["hooks", "install", "--agent", "git"]);
+
+    expect(again.files.map(({ action }) => action)).toEqual(["updated", "unchanged"]);
+    expect(statSync(preCommit()).mode & 0o111).toBe(0o111);
+  });
+
+  test("uninstall removes ari's own hooks and no others", async () => {
+    await expectOk(repo, ["hooks", "install", "--agent", "git"]);
+    repo.write(".git/hooks/pre-commit", "#!/bin/sh\nmake lint\n");
+
+    const result = await ariJson<{ files: { hook: string; action: string }[] }>(repo, [
+      "hooks",
+      "uninstall",
+      "--agent",
+      "git",
+    ]);
+
+    expect(result.files.map(({ action, hook: name }) => [name, action])).toEqual([
+      ["pre-commit", "unchanged"],
+      ["pre-push", "removed"],
+    ]);
+    expect(readFileSync(preCommit(), "utf8")).toBe("#!/bin/sh\nmake lint\n");
+    expect(existsSync(join(repo.root, ".git/hooks/pre-push"))).toBe(false);
   });
 
   test("refuses beside lefthook and shows the lines to add", async () => {

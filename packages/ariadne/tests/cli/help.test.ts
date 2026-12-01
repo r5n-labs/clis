@@ -51,7 +51,7 @@ test("--help --json describes every workflow and integration command for agents"
   );
   expect(reporting.filter((command) => !command.json).map((command) => command.name)).toEqual(["hook"]);
   expect(description.commands.find((command) => command.name === "hooks")?.commands.map((child) => child.name)).toEqual(
-    ["install", "list"],
+    ["install", "uninstall", "list"],
   );
 });
 

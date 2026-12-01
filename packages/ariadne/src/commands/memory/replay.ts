@@ -1,7 +1,7 @@
 import { args } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
 import { DEFAULT_REPLAY_SINCE, type ReplayReport, replay as replayTasks } from "../../services/replay";
-import { repositoryRoot } from "../../services/repo";
+import { projectRoot } from "../shared";
 
 const FAILURE_EXIT_CODE = 1;
 
@@ -12,7 +12,7 @@ export const replay = defineCommand({
   json: true,
   examples: ["ari replay", "ari replay --since origin/develop --json"],
   run: async (ctx) => {
-    const report = await replayTasks(await repositoryRoot(process.cwd()), { since: ctx.args.since });
+    const report = await replayTasks(await projectRoot(), { since: ctx.args.since });
     ctx.output.result(report, renderReplay);
     return report.regressed.length === 0 ? undefined : FAILURE_EXIT_CODE;
   },

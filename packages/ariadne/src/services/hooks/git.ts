@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { gitPath, runGit } from "../repo";
@@ -13,22 +13,16 @@ type HookManager = { name: string; hint: string };
 
 const MANAGED_MARKER = "# ari:managed";
 const EXECUTABLE_MODE = 0o755;
+const OWNER_EXECUTE = 0o100;
 const CONFIG_UNSET = 1;
 const SUCCESS = 0;
 const GIT_HOOKS: readonly GitHook[] = [
   { command: "ari scope --staged", name: "pre-commit" },
   { command: "ari verify", name: "pre-push" },
 ];
-const LEFTHOOK_FILES = [
-  "lefthook.yml",
-  "lefthook.yaml",
-  "lefthook.json",
-  "lefthook.toml",
-  ".lefthook.yml",
-  ".lefthook.yaml",
-  ".lefthook.json",
-  ".lefthook.toml",
-];
+const LEFTHOOK_FILES = ["", "."].flatMap((prefix) =>
+  ["yml", "yaml", "json", "toml"].map((extension) => `${prefix}lefthook.${extension}`),
+);
 const HUSKY_DIRECTORY = ".husky";
 const YAML_FILE = /\.ya?ml$/;
 
@@ -36,7 +30,10 @@ export const GIT_HOOK_NAMES: readonly string[] = GIT_HOOKS.map((hook) => hook.na
 
 export async function gitHooksInstalled(root: string): Promise<boolean> {
   const directory = await gitPath(root, "hooks");
-  return GIT_HOOKS.every((hook) => isManagedHook(join(directory, hook.name)));
+  return GIT_HOOKS.every(({ name }) => {
+    const path = join(directory, name);
+    return isManagedHook(path) && isExecutable(path);
+  });
 }
 
 export async function installGitHooks(root: string): Promise<InstalledGitHooks> {
@@ -52,26 +49,37 @@ export async function installGitHooks(root: string): Promise<InstalledGitHooks> 
   const unmanaged = planned.filter(({ path }) => existsSync(path) && !isManagedHook(path));
   if (unmanaged.length > 0) {
     const names = unmanaged.map(({ hook }) => hook.name).join(", ");
-    throw new Exit(
-      `Unmanaged git hooks already exist: ${names}`,
-      `Add these lines to them instead: ${GIT_HOOKS.map((hook) => `${hook.name}: ${hook.command}`).join("; ")}`,
-    );
+    throw new Exit(`Unmanaged git hooks already exist: ${names}`, hookLines(""));
   }
   const files = planned.map(({ hook, path, script }): GitHookFile => {
     const shown = relative(root, path);
-    if (!existsSync(path)) {
-      writeAtomically(path, script, EXECUTABLE_MODE);
-      return { action: "created", hook: hook.name, path: shown };
+    const exists = existsSync(path);
+    if (exists && readFileSync(path, "utf8") === script && isExecutable(path)) {
+      return { action: "unchanged", hook: hook.name, path: shown };
     }
-    if (readFileSync(path, "utf8") === script) return { action: "unchanged", hook: hook.name, path: shown };
     writeAtomically(path, script, EXECUTABLE_MODE);
-    return { action: "updated", hook: hook.name, path: shown };
+    return { action: exists ? "updated" : "created", hook: hook.name, path: shown };
+  });
+  return { agent: "git", files };
+}
+
+export async function uninstallGitHooks(root: string): Promise<InstalledGitHooks> {
+  const directory = await gitPath(root, "hooks");
+  const files = GIT_HOOKS.map(({ name }): GitHookFile => {
+    const path = join(directory, name);
+    const managed = isManagedHook(path);
+    if (managed) rmSync(path);
+    return { action: managed ? "removed" : "unchanged", hook: name, path: relative(root, path) };
   });
   return { agent: "git", files };
 }
 
 function isManagedHook(path: string): boolean {
   return existsSync(path) && readFileSync(path, "utf8").includes(MANAGED_MARKER);
+}
+
+function isExecutable(path: string): boolean {
+  return (statSync(path).mode & OWNER_EXECUTE) !== 0;
 }
 
 function hookScript(hook: GitHook): string {

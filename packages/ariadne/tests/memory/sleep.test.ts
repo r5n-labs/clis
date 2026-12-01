@@ -127,6 +127,21 @@ describe("sleep: deterministic pass", () => {
     expect(report.archived).toEqual([{ id: "stale-fact", reason: "decay", supersededBy: null }]);
   });
 
+  test("credits the uses of an archived duplicate to the entry that replaced it", async () => {
+    configure({ decayAfterTasks: 1 });
+    addEntries(
+      repo,
+      entry({ created: "2026-01-01", id: "build-a", text: "The build uses Bun 1.4." }),
+      entry({ created: "2026-02-01", id: "build-b", text: "the  build uses bun 1.4." }),
+    );
+    await doneTask("Use the newer copy", "src/one.txt", ["build-b"]);
+
+    expect((await sleep(repo.root)).archived).toEqual([
+      { id: "build-b", reason: "duplicate", supersededBy: "build-a" },
+    ]);
+    expect((await sleep(repo.root)).archived).toEqual([]);
+  });
+
   test("archives the least used, then oldest, entries until the budget holds", async () => {
     configure({ maxBytes: 60, maxEntryBytes: 40 });
     addEntries(

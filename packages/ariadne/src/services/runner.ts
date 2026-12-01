@@ -1,4 +1,7 @@
 import type { CommandOutcome } from "../domain/types";
+import { DETACHED_GIT_ENVIRONMENT } from "./git-environment";
+import { onInterrupt } from "./interrupts";
+import { signalGroup } from "./process-group";
 
 export type RunOptions = { cwd: string; timeoutSeconds: number };
 
@@ -11,20 +14,38 @@ const OUTPUT_GRACE_MS = 1000;
 const MERGE_STDERR_INTO_STDOUT = "exec 2>&1\n";
 const UTF8_CONTINUATION_MASK = 0xc0;
 const UTF8_CONTINUATION_BYTE = 0x80;
-const NO_SUCH_PROCESS = "ESRCH";
 const LINE_BREAK = "\n";
+const UNRUNNABLE_EXIT_CODES: readonly number[] = [126, 127];
+const SIGNAL_EXIT_BASE = 128;
+const LAST_SIGNAL = 31;
 
 type Capture = { hasher: Bun.CryptoHasher; window: Uint8Array };
+type CheckProcess = Bun.Subprocess<"ignore", "pipe", "pipe">;
 
 export async function runCommand(command: string, options: RunOptions): Promise<CommandOutcome> {
   const started = performance.now();
   const child = Bun.spawn(["sh", "-c", `${MERGE_STDERR_INTO_STDOUT}${command}`], {
     cwd: options.cwd,
     detached: true,
+    env: { ...process.env, ...DETACHED_GIT_ENVIRONMENT },
     stderr: "pipe",
     stdin: "ignore",
     stdout: "pipe",
   });
+  const release = onInterrupt(() => killGroup(child.pid));
+  try {
+    return await outcomeOf(child, command, options, started);
+  } finally {
+    release();
+  }
+}
+
+async function outcomeOf(
+  child: CheckProcess,
+  command: string,
+  options: RunOptions,
+  started: number,
+): Promise<CommandOutcome> {
   const capture: Capture = { hasher: new Bun.CryptoHasher("sha256"), window: new Uint8Array() };
   const readers = [child.stdout.getReader(), child.stderr.getReader()];
   const reading = Promise.all(readers.map((reader) => drain(reader, capture)));
@@ -58,7 +79,16 @@ export function commandPassed(outcome: CommandOutcome): boolean {
 }
 
 export function commandFailed(outcome: CommandOutcome): boolean {
-  return outcome.exitCode !== null && outcome.exitCode !== 0 && !outcome.timedOut;
+  return outcome.exitCode !== 0 && !outcome.timedOut && !commandKilled(outcome) && !commandUnrunnable(outcome);
+}
+
+export function commandKilled(outcome: CommandOutcome): boolean {
+  const { exitCode } = outcome;
+  return exitCode === null || (exitCode > SIGNAL_EXIT_BASE && exitCode <= SIGNAL_EXIT_BASE + LAST_SIGNAL);
+}
+
+export function commandUnrunnable(outcome: CommandOutcome): boolean {
+  return outcome.exitCode !== null && !outcome.timedOut && UNRUNNABLE_EXIT_CODES.includes(outcome.exitCode);
 }
 
 async function drain(reader: ReadableStreamDefaultReader<Uint8Array>, capture: Capture): Promise<void> {
@@ -81,11 +111,7 @@ async function settlesWithin(work: Promise<unknown>, milliseconds: number): Prom
 }
 
 function killGroup(pid: number): void {
-  try {
-    process.kill(-pid, "SIGKILL");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== NO_SUCH_PROCESS) throw error;
-  }
+  signalGroup(pid, "SIGKILL");
 }
 
 function outputTail(window: Uint8Array): string {

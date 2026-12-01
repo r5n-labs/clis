@@ -1,9 +1,10 @@
-import { copyFileSync, lstatSync, mkdirSync, readlinkSync, rmSync, symlinkSync } from "node:fs";
+import { copyFileSync, mkdirSync, readlinkSync, rmSync, symlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { matchesAny } from "../domain/glob";
 import type { AriConfig, CheckEvidence, Contract, GateResult } from "../domain/types";
+import { withBaseWorktree } from "./base-worktree";
 import { type CommandSpec, failingChecks, gateResult, plural, runSpecs } from "./evidence";
-import { withBaseWorktree } from "./repo";
+import { entryAt, throughLink } from "./paths";
 import { outsideAri } from "./store";
 
 export type RegressionInput = {
@@ -64,18 +65,31 @@ function setupSpecs(config: AriConfig): CommandSpec[] {
 function applyFile(root: string, directory: string, path: string): void {
   const source = join(root, path);
   const target = join(directory, path);
-  const stats = lstatSync(source, { throwIfNoEntry: false });
-  if (stats === undefined) {
-    rmSync(target, { force: true });
+  const stats = throughLink(root, path) ? null : entryAt(source);
+  if (stats === null) {
+    removeFile(directory, path);
     return;
   }
-  if (stats.isSymbolicLink()) {
-    rmSync(target, { force: true, recursive: true });
-    mkdirSync(dirname(target), { recursive: true });
-    symlinkSync(readlinkSync(source), target);
-    return;
-  }
-  if (!stats.isFile()) return;
-  mkdirSync(dirname(target), { recursive: true });
-  copyFileSync(source, target);
+  if (!stats.isFile() && !stats.isSymbolicLink()) return;
+  makeParent(directory, path);
+  rmSync(target, { force: true, recursive: true });
+  if (stats.isFile()) copyFileSync(source, target);
+  else symlinkSync(readlinkSync(source), target);
+}
+
+function removeFile(directory: string, path: string): void {
+  const target = join(directory, path);
+  if (throughLink(directory, path) || entryAt(target)?.isDirectory() !== false) return;
+  rmSync(target, { force: true });
+}
+
+function makeParent(directory: string, path: string): void {
+  const parent = dirname(path);
+  if (parent === ".") return;
+  makeParent(directory, parent);
+  const target = join(directory, parent);
+  const stats = entryAt(target);
+  if (stats?.isDirectory()) return;
+  if (stats !== null) rmSync(target, { force: true });
+  mkdirSync(target);
 }

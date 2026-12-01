@@ -89,6 +89,23 @@ export function allocateId(draft: EntryDraft, taken: Set<string>): string {
   return id;
 }
 
+export function createEntry(
+  root: string,
+  draft: EntryDraft,
+  origin: Omit<EntryOrigin, "id">,
+  taken: Set<string>,
+): KnowledgeEntry {
+  for (;;) {
+    const entry = entryFrom(draft, { ...origin, id: allocateId(draft, taken) });
+    try {
+      writeKnowledgeEntry(root, entry);
+      return entry;
+    } catch (error) {
+      if (!knowledgeIds(root).includes(entry.id)) throw error;
+    }
+  }
+}
+
 export function archived(entry: KnowledgeEntry, supersededBy: string | null): KnowledgeEntry {
   return { ...entry, status: "archived", supersededBy };
 }
@@ -164,11 +181,9 @@ export function addKnowledge(root: string, input: EntryDraft, options: AddOption
   const draft = withValidation("note", "Shorten the text or fix the --kind and --scope values", () =>
     readDraft(input, "note", config.knowledge.maxEntryBytes),
   );
-  const id = allocateId(draft, new Set(knowledgeIds(root)));
   const created = dateOf((options.clock ?? systemClock)());
-  const entry = entryFrom(draft, { created, id, sources: [...(options.sources ?? [])], supersedes: [] });
-  writeKnowledgeEntry(root, entry);
-  return entry;
+  const origin = { created, sources: [...(options.sources ?? [])], supersedes: [] };
+  return createEntry(root, draft, origin, new Set(knowledgeIds(root)));
 }
 
 export async function addGlobalNote(

@@ -54,7 +54,7 @@ ari start add-profile-inheritance
 | Remember | `ari note "<text>"` | Adds a task note; `--global` adds project knowledge |
 | Reload context | `ari context` | Prints the task's context pack within a token budget |
 
-After a failed `ari done` the task keeps its attempt; when the attempt budget (3 by default) is spent, the task is blocked for a human. A changed contract needs `ari amend <id> --reason <text>`, and `ari approve <id>` records a human approval for stages that need one.
+After a failed `ari done` the task keeps its attempt; when the attempt budget (3 by default) is spent, the task is blocked for a human. A changed contract, pack or gate configuration needs `ari amend <id> --reason <text>`. `ari approve <id>` records a human approval for stages that need one; it holds for the working tree the person approved, so a later change needs a new approval, whether a person, an agent or a check makes it.
 
 ## Packs
 
@@ -63,7 +63,7 @@ A pack is a methodology written as data: an ordered list of stages, each with an
 | Pack | Stages |
 | --- | --- |
 | `basic` | implement |
-| `sdlc` | design (needs a design document and an approval), implement, review |
+| `sdlc` | design (needs a design document and an approval), implement, review (which runs every check again) |
 | `tdd` | red (the checks must fail), green, refactor (tests unchanged) |
 | `bugfix` | reproduce, fix (a regression check fails on the base commit and passes now) |
 | `spec-driven` | specify (approved), implement |
@@ -91,11 +91,11 @@ Memory is tiered by how often it changes:
 | Instructions | every agent that reads `AGENTS.md` | `ari init` |
 | Self-description | every agent with a shell | `ari --help --json` |
 | Git hooks | every agent and person | `ari hooks install --agent git` (`pre-commit` runs `ari scope --staged`, `pre-push` runs `ari verify`) |
-| CI | everything merged | `ari verify --base <ref>` as a required check |
+| CI | everything merged | `ari verify --base <ref>` as a required check, on a checkout with the full history |
 | Agent hooks | Claude Code, Codex CLI, Gemini CLI; Cursor and GitHub Copilot CLI in part | `ari hooks install --agent <name>` |
 | Headless runs | agents with a non-interactive mode | `ari run --agent <name>` with `agents.<name>.command` in `.ari/config.json` |
 
-Agent hooks give early feedback: they deny edits outside the scope, inside locked files or to ari's own records, refuse `ari approve` and `git commit --no-verify`, keep the agent working until `ari done` has passed, and load the context pack when a session starts. Authority stays with git hooks and CI. Ariadne never adds permission-bypass flags to an agent command.
+Agent hooks give early feedback: they deny edits and plain shell writes outside the scope, inside locked files or to ari's own records, refuse `ari approve` and commits that skip git hooks, keep the agent working until `ari done` has passed, and load the context pack when a session starts. The shell hook catches common mistakes. It [does not resolve shell code](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#what-the-shell-hook-is-for), so an agent can get past it; `ari done`, `ari verify`, the git hooks and CI decide. `ari hooks uninstall --agent <name>` removes the hooks again. Ariadne never adds permission-bypass flags to an agent command.
 
 Every command that reports data accepts the global `--json` flag and then writes exactly one JSON document to stdout. Exit code 1 means a failure, including failing gates; exit code 2 means a usage error such as an unknown option.
 

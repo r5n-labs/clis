@@ -15,15 +15,28 @@ import {
   resolve,
   start,
 } from "../../src/domain/record";
-import type { FailedAttempt, GateResult, StageEvidence, TaskRecord, TaskStatus } from "../../src/domain/types";
+import type {
+  ApprovedStage,
+  FailedAttempt,
+  GateResult,
+  StageEvidence,
+  TaskRecord,
+  TaskStatus,
+} from "../../src/domain/types";
 import { exitFrom } from "../helpers/errors";
 
 const AT = "2026-11-29T10:00:00.000Z";
 const LATER = "2026-11-29T11:00:00.000Z";
 const BASE = "a".repeat(40);
 const CONTRACT_HASH = "c".repeat(64);
+const GATES_HASH = "7".repeat(64);
 const LOCKS = { "src/locked.ts": "1".repeat(64) };
 const TESTS = { "src/a.test.ts": "2".repeat(64) };
+const FROZEN = { contractHash: CONTRACT_HASH, gatesHash: GATES_HASH, lockHashes: LOCKS, stageTestHashes: TESTS };
+
+function approved(stage: string): ApprovedStage {
+  return { artifactHashes: {}, by: "Ice", stage, treeHash: "4".repeat(40) };
+}
 
 function gate(kind: GateResult["gate"], ok: boolean): GateResult {
   return { checks: [], details: [], gate: kind, ok, summary: ok ? "passed" : "failed" };
@@ -43,13 +56,14 @@ function failure(stage: string): FailedAttempt {
 }
 
 function active(): TaskRecord {
-  return deepFreeze(start(markReady(newRecord("task", AT), AT), BASE, CONTRACT_HASH, LOCKS, TESTS, AT));
+  return deepFreeze(start(markReady(newRecord("task", AT), AT), BASE, FROZEN, AT));
 }
 
 function amendment(overrides: Partial<Amendment> = {}): Amendment {
   return {
     base: null,
     contractHash: CONTRACT_HASH,
+    gatesHash: GATES_HASH,
     lockHashes: {},
     reason: "Why",
     stage: null,
@@ -66,7 +80,7 @@ describe("lifecycle", () => {
   test("moves a task from draft through every stage to done", () => {
     const draft = deepFreeze(newRecord("task", AT));
     const ready = deepFreeze(markReady(draft, AT));
-    const started = deepFreeze(start(ready, BASE, CONTRACT_HASH, LOCKS, TESTS, AT));
+    const started = deepFreeze(start(ready, BASE, FROZEN, AT));
     const advanced = deepFreeze(recordStageSuccess(started, evidence("red"), 2, { "src/a.test.ts": "3".repeat(64) }));
     const done = recordStageSuccess(advanced, evidence("green"), 2, {});
 
@@ -75,6 +89,7 @@ describe("lifecycle", () => {
     expect(started).toMatchObject({
       base: BASE,
       contractHash: CONTRACT_HASH,
+      gatesHash: GATES_HASH,
       lockHashes: LOCKS,
       stage: 0,
       stageTestHashes: TESTS,
@@ -102,7 +117,7 @@ describe("lifecycle", () => {
 
     recordFailure(record, failure("implement"), 3);
     amend(record, amendment({ contractHash: "d".repeat(64), reason: "Scope grew" }), LATER);
-    addNote(approve(record, "implement", "Ice", LATER), "Remember the cache", LATER);
+    addNote(approve(record, approved("implement"), LATER), "Remember the cache", LATER);
 
     expect(record).toEqual(snapshot);
   });
@@ -112,14 +127,14 @@ describe("lifecycle", () => {
     [
       "start",
       "draft",
-      (record) => start(record, BASE, CONTRACT_HASH, {}, {}, AT),
+      (record) => start(record, BASE, FROZEN, AT),
       "start",
       "Complete the contract, then run 'ari ready task'",
     ],
     [
       "start",
       "blocked",
-      (record) => start(record, BASE, CONTRACT_HASH, {}, {}, AT),
+      (record) => start(record, BASE, FROZEN, AT),
       "start",
       "Run 'ari resolve task --answer <text>'",
     ],
@@ -155,7 +170,7 @@ describe("lifecycle", () => {
     [
       "approve",
       "blocked",
-      (record) => approve(record, "design", "Ice", AT),
+      (record) => approve(record, approved("design"), AT),
       "approve",
       "Run 'ari resolve task --answer <text>'",
     ],
@@ -215,6 +230,7 @@ describe("amend", () => {
     const tests = { "src/b.test.ts": "8".repeat(64) };
     const change = {
       contractHash: "d".repeat(64),
+      gatesHash: "e".repeat(64),
       lockHashes: locks,
       reason: "  Scope grew  ",
       stageTestHashes: tests,
@@ -224,6 +240,7 @@ describe("amend", () => {
     expect(amended).toMatchObject({
       base: BASE,
       contractHash: "d".repeat(64),
+      gatesHash: "e".repeat(64),
       lockHashes: locks,
       stageTestHashes: tests,
       status: "active",
@@ -231,18 +248,18 @@ describe("amend", () => {
     const digests = `locks ${sha256Hex(stableStringify(locks))}, tests ${sha256Hex(stableStringify(tests))}`;
     expect(amended.history.at(-1)).toMatchObject({
       at: LATER,
-      detail: `Scope grew (contract ${"d".repeat(64)}, ${digests})`,
+      detail: `Scope grew (contract ${"d".repeat(64)}, gates ${"e".repeat(64)}, ${digests})`,
       type: "amended",
     });
   });
 
   test("withdraws only the approvals of the amended stage and records a moved base", () => {
-    const approved = approve(approve(active(), "design", "Ice", AT), "implement", "Ice", AT);
+    const both = approve(approve(active(), approved("design"), AT), approved("implement"), AT);
     const moved = "b".repeat(40);
 
-    const amended = amend(approved, amendment({ base: moved, stage: "implement" }), LATER);
+    const amended = amend(both, amendment({ base: moved, stage: "implement" }), LATER);
 
-    expect(amended.approvals).toEqual([{ at: AT, by: "Ice", stage: "design" }]);
+    expect(amended.approvals).toEqual([{ at: AT, ...approved("design") }]);
     expect(amended.base).toBe(moved);
     expect(amended.history.at(-1)?.detail).toEndWith(`, base ${BASE} -> ${moved})`);
   });
@@ -284,10 +301,10 @@ describe("block and resolve", () => {
 
 describe("approve", () => {
   test("records who approved which stage", () => {
-    const approved = approve(active(), "design", "Ice", LATER);
+    const record = approve(active(), approved("design"), LATER);
 
-    expect(approved.approvals).toEqual([{ at: LATER, by: "Ice", stage: "design" }]);
-    expect(approved.history.at(-1)).toEqual({ at: LATER, by: "Ice", detail: null, stage: "design", type: "approved" });
+    expect(record.approvals).toEqual([{ at: LATER, ...approved("design") }]);
+    expect(record.history.at(-1)).toEqual({ at: LATER, by: "Ice", detail: null, stage: "design", type: "approved" });
   });
 });
 

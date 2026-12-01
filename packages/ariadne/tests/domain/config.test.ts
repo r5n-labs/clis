@@ -18,7 +18,18 @@ const DESIGN_DEFAULTS = {
   regression: { setup: [] },
   requireTask: false,
   review: { command: null },
-  testGlobs: ["**/*.test.*", "**/*.spec.*", "**/*_test.*", "**/tests/**", "**/__tests__/**"],
+  testGlobs: [
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/*_test.*",
+    "**/*-test.{js,cjs,mjs,ts,cts,mts}",
+    "**/test-*.{js,cjs,mjs,ts,cts,mts}",
+    "**/test.{js,cjs,mjs,ts,cts,mts}",
+    "**/test_*.py",
+    "**/test/**",
+    "**/tests/**",
+    "**/__tests__/**",
+  ],
 };
 
 describe("DEFAULT_CONFIG", () => {
@@ -69,6 +80,7 @@ describe("parseConfig", () => {
     [{ pack: "Basic Pack" }, "pack must be lower-case letters and digits separated by single hyphens"],
     [{ testGlobs: ["/etc/**"] }, "testGlobs[0] must be relative to the repository root"],
     [{ testGlobs: "**/*.test.*" }, "testGlobs must be a list"],
+    [{ testGlobs: ["src/checks/"] }, "testGlobs[0] ends with /, so it matches no file; use a pattern such as dir/**"],
     [{ regression: { setup: [""] } }, "regression.setup[0] must not be empty"],
     [{ review: { command: "  " } }, "review.command must be a command or null"],
     [{ context: { journalTail: -1 } }, "context.journalTail must be a non-negative integer"],

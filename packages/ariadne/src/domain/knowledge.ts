@@ -40,7 +40,7 @@ export function serialiseEntry(entry: KnowledgeEntry): string {
 }
 
 export function normaliseText(text: string): string {
-  return text.toLowerCase().replace(WHITE_SPACE, " ").trim();
+  return text.normalize("NFC").toLowerCase().replace(WHITE_SPACE, " ").trim();
 }
 
 function readEntry(id: string, text: string): KnowledgeEntry {

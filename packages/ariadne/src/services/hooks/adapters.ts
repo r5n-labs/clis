@@ -1,84 +1,65 @@
-import { firstString, hookInput, json, objectField, patchPaths, payloadCwd, stringField } from "./payload";
-import type { HookAdapter, HookDecision, HookEvent, HookInput, HookPayload, HookRegistration } from "./types";
+import { resolve } from "node:path";
+import { fieldOf, hookInput, patchPaths, payloadCwd, stringField } from "./payload";
+import {
+  type HookAdapter,
+  type HookDecision,
+  type HookEvent,
+  type HookInput,
+  type HookPayload,
+  type HookRegistration,
+  PERMISSION_EVENTS,
+} from "./types";
 
 const QUICK_TIMEOUT_SECONDS = 30;
 const SLOW_TIMEOUT_SECONDS = 120;
+const SLOW_EVENTS: ReadonlySet<HookEvent> = new Set(["stop", "pre-compact"]);
 const MILLISECONDS_PER_SECOND = 1000;
 const CODEX_PATCH_TOOL = "apply_patch";
-const CLAUDE_EDIT_TOOLS = new Set(["Edit", "Write"]);
-const GEMINI_EDIT_TOOLS = new Set(["write_file", "replace"]);
-const PERMISSION_EVENTS: ReadonlySet<HookEvent> = new Set(["before-edit", "before-shell"]);
+const GEMINI_SHELL_TOOL = "run_shell_command";
 
-function registration(
-  event: HookEvent,
-  agentEvent: string,
-  matcher: string | null,
-  timeoutSeconds = QUICK_TIMEOUT_SECONDS,
-): HookRegistration {
+function registration(event: HookEvent, agentEvent: string, matcher: string | null = null): HookRegistration {
+  const timeoutSeconds = SLOW_EVENTS.has(event) ? SLOW_TIMEOUT_SECONDS : QUICK_TIMEOUT_SECONDS;
   return { agentEvent, event, matcher, timeoutSeconds };
 }
 
-function toolInput(payload: HookPayload): Record<string, unknown> | null {
-  return objectField(payload, "tool_input");
+const LIFECYCLE = [
+  registration("stop", "Stop"),
+  registration("pre-compact", "PreCompact", "manual|auto"),
+  registration("session-start", "SessionStart", "startup|resume|clear|compact|fork"),
+];
+
+function block(reason: string): object {
+  return { decision: "block", reason };
 }
 
-function preToolDenial(reason: string): string {
-  return json({
-    hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason },
+function preToolAnswer(permissionDecision: "ask" | "deny"): (reason: string) => object {
+  return (permissionDecisionReason) => ({
+    hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason },
   });
 }
 
-function claudeStyleRender(stopAllow: string): (event: HookEvent, decision: HookDecision) => string {
-  return (event, decision) => {
-    switch (decision.kind) {
-      case "deny":
-        return preToolDenial(decision.reason);
-      case "block":
-        return json({ decision: "block", reason: decision.reason });
-      case "context":
-        return decision.text;
-      case "allow":
-        return event === "stop" ? stopAllow : "";
-    }
-  };
-}
-
-function claudeParse(event: HookEvent, payload: HookPayload, fallbackCwd: string): HookInput {
-  const cwd = payloadCwd(payload, fallbackCwd);
+function editorParse(event: HookEvent, payload: HookPayload, fallbackCwd: string): HookInput {
+  const input = fieldOf(payload, "tool_input");
+  const path = stringField(input, "file_path") ?? stringField(input, "notebook_path");
+  const command = stringField(input, "command");
   const tool = stringField(payload, "tool_name");
-  const input = toolInput(payload);
-  const path = stringField(input, "file_path");
-  const editing = tool === null ? event === "before-edit" : CLAUDE_EDIT_TOOLS.has(tool);
-  return hookInput(event, cwd, {
-    command: stringField(input, "command"),
-    paths: editing && path !== null ? [path] : [],
+  const directory = tool === GEMINI_SHELL_TOOL ? stringField(input, "dir_path") : null;
+  return hookInput(event, resolve(payloadCwd(payload, fallbackCwd), directory ?? ""), {
+    command,
+    paths: path === null ? [] : [path],
     tool,
   });
 }
 
 function codexParse(event: HookEvent, payload: HookPayload, fallbackCwd: string): HookInput {
-  const cwd = payloadCwd(payload, fallbackCwd);
   const tool = stringField(payload, "tool_name");
-  const command = stringField(toolInput(payload), "command");
-  if (tool === CODEX_PATCH_TOOL) return hookInput(event, cwd, { paths: patchPaths(command ?? ""), tool });
-  return hookInput(event, cwd, { command, tool });
-}
-
-function geminiParse(event: HookEvent, payload: HookPayload, fallbackCwd: string): HookInput {
-  const cwd = payloadCwd(payload, fallbackCwd);
-  const tool = stringField(payload, "tool_name");
-  const input = toolInput(payload);
-  const path = stringField(input, "file_path");
-  const editing = tool === null ? event === "before-edit" : GEMINI_EDIT_TOOLS.has(tool);
-  return hookInput(event, cwd, {
-    command: stringField(input, "command"),
-    paths: editing && path !== null ? [path] : [],
-    tool,
-  });
+  const command = stringField(fieldOf(payload, "tool_input"), "command");
+  const patched = tool === CODEX_PATCH_TOOL ? { paths: patchPaths(command ?? "") } : { command };
+  return hookInput(event, payloadCwd(payload, fallbackCwd), { ...patched, tool });
 }
 
 function cursorParse(event: HookEvent, payload: HookPayload, fallbackCwd: string): HookInput {
-  const cwd = stringField(payload, "cwd") ?? firstString(payload, "workspace_roots") ?? fallbackCwd;
+  const cwd = stringField(payload, "cwd") ?? stringField(fieldOf(payload, "workspace_roots"), "0") ?? fallbackCwd;
   const path = stringField(payload, "file_path");
   return hookInput(event, cwd, {
     command: stringField(payload, "command"),
@@ -87,43 +68,70 @@ function cursorParse(event: HookEvent, payload: HookPayload, fallbackCwd: string
 }
 
 function copilotParse(event: HookEvent, payload: HookPayload, fallbackCwd: string): HookInput {
-  const cwd = payloadCwd(payload, fallbackCwd);
-  return hookInput(event, cwd, {
+  return hookInput(event, payloadCwd(payload, fallbackCwd), {
     command: stringField(copilotToolArgs(payload), "command"),
     tool: stringField(payload, "toolName"),
   });
 }
 
-function copilotToolArgs(payload: HookPayload): unknown {
-  const raw = payload.toolArgs;
-  if (typeof raw !== "string") return raw;
+function copilotToolArgs({ toolArgs }: HookPayload): unknown {
+  if (typeof toolArgs !== "string") return toolArgs;
   try {
-    return JSON.parse(raw);
+    return JSON.parse(toolArgs);
   } catch {
     return null;
   }
 }
 
-export const claudeAdapter: HookAdapter = {
+export function renderDecision({ answers }: HookAdapter, event: HookEvent, decision: HookDecision): string {
+  const answer = answerOf(answers, event, decision);
+  return typeof answer === "string" ? answer : JSON.stringify(answer);
+}
+
+function answerOf(answers: HookAdapter["answers"], event: HookEvent, decision: HookDecision): object | string {
+  switch (decision.kind) {
+    case "allow":
+      return answers.allow?.(event) ?? "";
+    case "context":
+      return answers.context(decision.text);
+    case "ask":
+      return (answers.ask ?? answers.deny)(decision.reason);
+    case "block":
+      return answers.block(decision.reason);
+    case "deny":
+      return answers.deny(decision.reason);
+  }
+}
+
+const claudeAdapter: HookAdapter = {
+  answers: { ask: preToolAnswer("ask"), block, context: (text) => text, deny: preToolAnswer("deny") },
   file: ".claude/settings.json",
-  handler: (command, { timeoutSeconds }) => ({ command, timeout: timeoutSeconds, type: "command" }),
+  handler: (command, { event, timeoutSeconds }) => ({
+    command,
+    ...(PERMISSION_EVENTS.has(event) ? { onFailure: "block" } : {}),
+    timeout: timeoutSeconds,
+    type: "command",
+  }),
   label: "Claude Code",
   layout: "grouped",
   name: "claude",
-  parse: claudeParse,
+  parse: editorParse,
   registrations: [
-    registration("before-edit", "PreToolUse", "Edit|Write"),
-    registration("before-shell", "PreToolUse", "Bash|PowerShell"),
-    registration("after-tool", "PostToolUse", "Edit|Write|Bash|PowerShell"),
-    registration("stop", "Stop", null, SLOW_TIMEOUT_SECONDS),
-    registration("pre-compact", "PreCompact", "manual|auto", SLOW_TIMEOUT_SECONDS),
-    registration("session-start", "SessionStart", "startup|resume|clear|compact"),
+    registration("before-edit", "PreToolUse", "Edit|Write|NotebookEdit"),
+    registration("before-shell", "PreToolUse", "Bash|PowerShell|Monitor"),
+    registration("after-tool", "PostToolUse", "Edit|Write|NotebookEdit|Bash|PowerShell|Monitor"),
+    ...LIFECYCLE,
   ],
-  render: claudeStyleRender(""),
   support: "verified",
 };
 
-export const codexAdapter: HookAdapter = {
+const codexAdapter: HookAdapter = {
+  answers: {
+    allow: (event) => (event === "stop" ? {} : ""),
+    block,
+    context: (text) => text,
+    deny: preToolAnswer("deny"),
+  },
   file: ".codex/hooks.json",
   handler: (command, { event, timeoutSeconds }) => ({
     command,
@@ -139,15 +147,17 @@ export const codexAdapter: HookAdapter = {
     registration("before-edit", "PreToolUse", "^apply_patch$"),
     registration("before-shell", "PreToolUse", "^Bash$"),
     registration("after-tool", "PostToolUse", "^(Bash|apply_patch)$"),
-    registration("stop", "Stop", null, SLOW_TIMEOUT_SECONDS),
-    registration("pre-compact", "PreCompact", "manual|auto", SLOW_TIMEOUT_SECONDS),
-    registration("session-start", "SessionStart", "startup|resume|clear|compact"),
+    ...LIFECYCLE,
   ],
-  render: claudeStyleRender("{}"),
   support: "verified",
 };
 
-export const geminiAdapter: HookAdapter = {
+const geminiAdapter: HookAdapter = {
+  answers: {
+    block: (reason) => ({ decision: "deny", reason }),
+    context: (additionalContext) => ({ hookSpecificOutput: { additionalContext } }),
+    deny: (reason) => ({ decision: "deny", reason }),
+  },
   file: ".gemini/settings.json",
   handler: (command, { event, timeoutSeconds }) => ({
     command,
@@ -158,59 +168,52 @@ export const geminiAdapter: HookAdapter = {
   label: "Gemini CLI",
   layout: "grouped",
   name: "gemini",
-  parse: geminiParse,
+  parse: editorParse,
   registrations: [
     registration("before-edit", "BeforeTool", "write_file|replace"),
-    registration("before-shell", "BeforeTool", "run_shell_command"),
+    registration("before-shell", "BeforeTool", GEMINI_SHELL_TOOL),
     registration("after-tool", "AfterTool", "write_file|replace|run_shell_command"),
-    registration("stop", "AfterAgent", "*", SLOW_TIMEOUT_SECONDS),
-    registration("pre-compact", "PreCompress", "*", SLOW_TIMEOUT_SECONDS),
+    registration("stop", "AfterAgent", "*"),
+    registration("pre-compact", "PreCompress", "*"),
     registration("session-start", "SessionStart", "*"),
   ],
-  render: (_event, decision) => {
-    switch (decision.kind) {
-      case "deny":
-      case "block":
-        return json({ decision: "deny", reason: decision.reason });
-      case "context":
-        return json({ hookSpecificOutput: { additionalContext: decision.text } });
-      case "allow":
-        return "";
-    }
-  },
   support: "verified",
 };
 
-export const cursorAdapter: HookAdapter = {
+const cursorAdapter: HookAdapter = {
+  answers: {
+    allow: (event) => (PERMISSION_EVENTS.has(event) ? { permission: "allow" } : {}),
+    block: (reason) => ({ followup_message: reason }),
+    context: (text) => ({ additional_context: text }),
+    deny: (reason) => ({ agent_message: reason, permission: "deny", user_message: reason }),
+  },
   file: ".cursor/hooks.json",
-  handler: (command, { timeoutSeconds }) => ({ command, timeout: timeoutSeconds }),
+  handler: (command, { event, timeoutSeconds }) => ({
+    command,
+    ...(PERMISSION_EVENTS.has(event) ? { failClosed: true } : {}),
+    timeout: timeoutSeconds,
+  }),
   label: "Cursor",
   layout: "flat",
   name: "cursor",
   parse: cursorParse,
   registrations: [
-    registration("before-shell", "beforeShellExecution", null),
-    registration("after-tool", "afterFileEdit", null),
-    registration("stop", "stop", null, SLOW_TIMEOUT_SECONDS),
-    registration("pre-compact", "preCompact", null, SLOW_TIMEOUT_SECONDS),
-    registration("session-start", "sessionStart", null),
+    registration("before-shell", "beforeShellExecution"),
+    registration("after-tool", "afterFileEdit"),
+    registration("stop", "stop"),
+    registration("pre-compact", "preCompact"),
+    registration("session-start", "sessionStart"),
   ],
-  render: (event, decision) => {
-    switch (decision.kind) {
-      case "deny":
-        return json({ agent_message: decision.reason, permission: "deny", user_message: decision.reason });
-      case "block":
-        return json({ followup_message: decision.reason });
-      case "context":
-        return json({ additional_context: decision.text });
-      case "allow":
-        return PERMISSION_EVENTS.has(event) ? json({ permission: "allow" }) : "{}";
-    }
-  },
   support: "partial",
 };
 
-export const copilotAdapter: HookAdapter = {
+const copilotAdapter: HookAdapter = {
+  answers: {
+    allow: (event) => (PERMISSION_EVENTS.has(event) ? { permissionDecision: "allow" } : ""),
+    block,
+    context: (additionalContext) => ({ additionalContext }),
+    deny: (permissionDecisionReason) => ({ permissionDecision: "deny", permissionDecisionReason }),
+  },
   file: ".github/hooks/ari.json",
   handler: (command, { matcher, timeoutSeconds }) => ({
     bash: command,
@@ -225,22 +228,10 @@ export const copilotAdapter: HookAdapter = {
   parse: copilotParse,
   registrations: [
     registration("before-shell", "preToolUse", "bash|powershell"),
-    registration("stop", "agentStop", null, SLOW_TIMEOUT_SECONDS),
-    registration("pre-compact", "preCompact", null, SLOW_TIMEOUT_SECONDS),
-    registration("session-start", "sessionStart", null),
+    registration("stop", "agentStop"),
+    registration("pre-compact", "preCompact"),
+    registration("session-start", "sessionStart"),
   ],
-  render: (event, decision) => {
-    switch (decision.kind) {
-      case "deny":
-        return json({ permissionDecision: "deny", permissionDecisionReason: decision.reason });
-      case "block":
-        return json({ decision: "block", reason: decision.reason });
-      case "context":
-        return json({ additionalContext: decision.text });
-      case "allow":
-        return PERMISSION_EVENTS.has(event) ? json({ permissionDecision: "allow" }) : "";
-    }
-  },
   support: "partial",
 };
 

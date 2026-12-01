@@ -1,30 +1,37 @@
 import { args, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
+import type { InstalledGitHooks } from "../services/hooks/git";
+import type { InstalledHooks, UninstalledHooks } from "../services/hooks/install";
 import {
   type AgentSummary,
   hookAgentNames,
   installHooks,
   listHookAgents,
   respondToHook,
+  uninstallHooks,
 } from "../services/hooks/registry";
 import { projectRoot, requireText } from "./shared";
 
-const hooksInstall = defineCommand({
-  args: args({ agent: { description: `Agent: ${hookAgentNames().join(", ")}`, type: "string" } }),
-  description: "Install ari hooks into an agent's project settings or into git",
-  examples: ["ari hooks install --agent claude", "ari hooks install --agent git"],
-  json: true,
-  name: "install",
-  run: async (ctx) => {
-    const agent = requireText(ctx.args.agent, "--agent", "ari hooks install --agent <name>");
-    const installed = await installHooks(await projectRoot(), agent);
-    ctx.output.result(installed, (result) =>
-      "files" in result
-        ? result.files.map((file) => `git ${file.hook}: ${file.action} (${file.path})`).join("\n")
-        : `${result.agent} hooks ${result.action} in ${result.file}: ${result.events.join(", ")}`,
-    );
-  },
-});
+type HooksChange = InstalledHooks | UninstalledHooks | InstalledGitHooks;
+
+function hooksCommand(
+  name: string,
+  description: string,
+  change: (root: string, agent: string) => Promise<HooksChange>,
+) {
+  const command = `ari hooks ${name} --agent`;
+  return defineCommand({
+    args: args({ agent: { description: `Agent: ${hookAgentNames().join(", ")}`, type: "string" } }),
+    description,
+    examples: [`${command} claude`, `${command} git`],
+    json: true,
+    name,
+    run: async (ctx) => {
+      const agent = requireText(ctx.args.agent, "--agent", `${command} <name>`);
+      ctx.output.result(await change(await projectRoot(), agent), renderChange);
+    },
+  });
+}
 
 const hooksList = defineCommand({
   description: "List the agents ari has hook adapters for and whether they are installed here",
@@ -38,9 +45,17 @@ const hooksList = defineCommand({
 });
 
 export const hooks = defineCommand({
-  description: "Install and list agent and git hook integrations",
+  description: "Install, uninstall and list agent and git hook integrations",
   name: "hooks",
-  subcommands: [hooksInstall, hooksList],
+  subcommands: [
+    hooksCommand("install", "Install ari hooks into an agent's project settings or into git", installHooks),
+    hooksCommand(
+      "uninstall",
+      "Remove ari hooks from an agent's project settings or from git, and nothing else",
+      uninstallHooks,
+    ),
+    hooksList,
+  ],
 });
 
 export const hook = defineCommand({
@@ -56,8 +71,22 @@ export const hook = defineCommand({
     const response = await respondToHook(ctx.positionals.agent, ctx.positionals.event, stdin, process.cwd());
     if (response.warning !== null) process.stderr.write(`${response.warning}\n`);
     if (response.stdout.length > 0) process.stdout.write(`${response.stdout}\n`);
+    if (response.expired) await stopPendingChecks();
   },
 });
+
+async function stopPendingChecks(): Promise<never> {
+  await new Promise<void>((resolve) => process.stdout.write("", () => resolve()));
+  return process.exit();
+}
+
+function renderChange(result: HooksChange): string {
+  if ("files" in result) {
+    return result.files.map((file) => `git ${file.hook}: ${file.action} (${file.path})`).join("\n");
+  }
+  const events = "events" in result ? `: ${result.events.join(", ")}` : "";
+  return `${result.agent} hooks ${result.action} in ${result.file}${events}`;
+}
 
 function renderAgent(agent: AgentSummary): string {
   const state = agent.installed ? "installed" : "not installed";

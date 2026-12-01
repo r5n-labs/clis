@@ -1,38 +1,51 @@
-import { statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
-import { criteriaProblems } from "../domain/contract";
+import { criteriaProblems, selectChecks } from "../domain/contract";
 import { matchesAny } from "../domain/glob";
+import { sha256Hex } from "../domain/hash";
 import type {
+  Approval,
   AriConfig,
-  CheckExpectation,
   CheckSelection,
-  CheckSpec,
   Contract,
   Gate,
   GateResult,
   Pack,
+  ReviewedState,
   Stage,
   Task,
 } from "../domain/types";
 import { type CommandSpec, failingChecks, gateResult, plural, runSpecs, type StageExpectation } from "./evidence";
+import { targetAt } from "./paths";
 import { evaluateRegression } from "./regression";
-import { changedFilesSince, fileHashes } from "./repo";
+import { changedFilesSince, fileHashes, treeHash } from "./repo";
 import { isAriPath, outsideAri } from "./store";
 
 export type StageInput = { root: string; task: Task; pack: Pack; config: AriConfig };
 
 type GateContext = StageInput & { stage: Stage; changedFiles: () => Promise<string[]> };
+type ReviewKind = Extract<Gate["kind"], "approval" | "review">;
+type Recheck = { index: number; result: () => Promise<GateResult> };
 
 const TASK_ID_PLACEHOLDER = "{id}";
+const OUTSIDE_APPROVAL = [".ari/tasks/**", ".ari/knowledge/**"];
 
 export async function evaluateStage(input: StageInput): Promise<GateResult[]> {
   const stage = currentStage(input.task, input.pack);
   const changedFiles = (): Promise<string[]> => changedFilesSince(input.root, requireBase(input.task));
   const context: GateContext = { ...input, changedFiles, stage };
   const results: GateResult[] = [];
-  for (const gate of stage.gates) results.push(await evaluateGate(gate, context));
+  const rechecks: Recheck[] = [];
+  for (const [index, gate] of stage.gates.entries()) {
+    const result = await evaluateGate(gate, context);
+    results.push(result);
+    if (result.ok && isReview(gate) && index < stage.gates.length - 1) {
+      rechecks.push({ index, result: await recheckOf(gate.kind, result, context) });
+    }
+  }
+  for (const recheck of rechecks) results[recheck.index] = await recheck.result();
   return results;
 }
 
@@ -54,6 +67,15 @@ export async function scopedTestHashes(
   return Object.fromEntries(
     Object.entries(hashes).filter(([path]) => !isAriPath(path) && matchesAny(path, contract.scope)),
   );
+}
+
+export async function reviewedState(root: string, stage: Stage, id: string): Promise<ReviewedState> {
+  const artifacts = stage.gates.flatMap((gate) => (gate.kind === "artifact" ? [artifactFile(gate.path, id)] : []));
+  const hashes = artifacts.flatMap((path) => {
+    const file = join(root, path);
+    return targetAt(file)?.isFile() ? [[path, sha256Hex(readFileSync(file))]] : [];
+  });
+  return { artifactHashes: Object.fromEntries(hashes), treeHash: await treeHash(root, OUTSIDE_APPROVAL) };
 }
 
 export function hashDifferences(expected: Record<string, string>, actual: Record<string, string>): string[] {
@@ -119,27 +141,6 @@ async function checksGate(select: CheckSelection, expect: StageExpectation, cont
   return gateResult("checks", failing.length === 0, summary, failing, evidence);
 }
 
-function selectChecks(contract: Contract, select: CheckSelection): CheckSpec[] {
-  switch (select) {
-    case "all":
-      return contract.checks;
-    case "criteria": {
-      const bound = new Set(contract.criteria.flatMap((criterion) => criterion.checks));
-      return contract.checks.filter((check) => bound.has(check.name));
-    }
-    case "expect:pass":
-      return checksExpecting(contract, "pass");
-    case "expect:fail":
-      return checksExpecting(contract, "fail");
-    case "expect:regression":
-      return checksExpecting(contract, "regression");
-  }
-}
-
-function checksExpecting(contract: Contract, expectation: CheckExpectation): CheckSpec[] {
-  return contract.checks.filter((check) => check.expect === expectation);
-}
-
 async function invariantsGate(context: GateContext): Promise<GateResult> {
   const specs: CommandSpec[] = context.task.contract.invariants.map((run, index) => ({
     name: `invariants[${index}]`,
@@ -185,8 +186,8 @@ async function testsUnchangedGate(context: GateContext): Promise<GateResult> {
 }
 
 function artifactGate(path: string, minBytes: number, context: GateContext): GateResult {
-  const relative = path.replaceAll(TASK_ID_PLACEHOLDER, context.task.contract.id);
-  const stats = statSync(join(context.root, relative), { throwIfNoEntry: false });
+  const relative = artifactFile(path, context.task.contract.id);
+  const stats = targetAt(join(context.root, relative));
   if (!stats?.isFile()) return gateResult("artifact", false, `${relative} does not exist`);
   const ok = stats.size >= minBytes;
   const summary = ok
@@ -195,14 +196,46 @@ function artifactGate(path: string, minBytes: number, context: GateContext): Gat
   return gateResult("artifact", ok, summary);
 }
 
-function approvalGate(kind: "approval" | "review", context: GateContext): GateResult {
-  const approvals = context.task.record.approvals.filter((approval) => approval.stage === context.stage.name);
-  if (approvals.length === 0) {
-    const hint = `a human runs 'ari approve ${context.task.contract.id}'`;
-    return gateResult(kind, false, `stage ${context.stage.name} has no approval; ${hint}`);
-  }
-  const names = [...new Set(approvals.map((approval) => approval.by))].join(", ");
-  return gateResult(kind, true, `stage ${context.stage.name} approved by ${names}`);
+function artifactFile(path: string, id: string): string {
+  return path.replaceAll(TASK_ID_PLACEHOLDER, id);
+}
+
+function isReview(gate: Gate): gate is Gate & { kind: ReviewKind } {
+  return gate.kind === "approval" || gate.kind === "review";
+}
+
+async function recheckOf(kind: ReviewKind, passed: GateResult, context: GateContext): Promise<Recheck["result"]> {
+  if (kind === "approval" || context.config.review.command === null) return () => approvalGate(kind, context);
+  const reviewed = await currentState(context);
+  return async () => {
+    if (sameState(reviewed, await currentState(context))) return passed;
+    const summary = "the working tree changed while the gates after the review ran";
+    return gateResult(kind, false, summary, [], passed.checks);
+  };
+}
+
+function currentState(context: GateContext): Promise<ReviewedState> {
+  return reviewedState(context.root, context.stage, context.task.contract.id);
+}
+
+function sameState(left: ReviewedState, right: ReviewedState): boolean {
+  return left.treeHash === right.treeHash && hashDifferences(left.artifactHashes, right.artifactHashes).length === 0;
+}
+
+async function approvalGate(kind: ReviewKind, context: GateContext): Promise<GateResult> {
+  const stage = context.stage.name;
+  const approve = `a human runs 'ari approve ${context.task.contract.id}'`;
+  const approvals = context.task.record.approvals.filter((approval) => approval.stage === stage);
+  if (approvals.length === 0) return gateResult(kind, false, `stage ${stage} has no approval; ${approve}`);
+  const state = await currentState(context);
+  const current = approvals.filter((approval) => sameState(approval, state));
+  if (current.length > 0) return gateResult(kind, true, `stage ${stage} approved by ${approvers(current)}`);
+  const stale = `the working tree changed after ${approvers(approvals)} approved stage ${stage}`;
+  return gateResult(kind, false, `${stale}; ${approve} again`);
+}
+
+function approvers(approvals: readonly Approval[]): string {
+  return [...new Set(approvals.map((approval) => approval.by))].join(", ");
 }
 
 async function reviewGate(context: GateContext): Promise<GateResult> {

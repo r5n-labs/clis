@@ -3,6 +3,7 @@ import { compareStrings } from "./compare";
 import { sha256Hex } from "./hash";
 import { stableStringify } from "./json";
 import type {
+  ApprovedStage,
   FailedAttempt,
   HistoryEvent,
   HistoryType,
@@ -15,14 +16,14 @@ import type {
 export const BUDGET_EXHAUSTED = "attempt budget exhausted";
 export const FAILED_ATTEMPTS_STAT = "failedAttempts";
 
-export type Amendment = {
-  reason: string;
+export type FrozenHashes = {
   contractHash: string;
+  gatesHash: string | null;
   lockHashes: Record<string, string>;
   stageTestHashes: Record<string, string>;
-  stage: string | null;
-  base: string | null;
 };
+
+export type Amendment = FrozenHashes & { reason: string; stage: string | null; base: string | null };
 
 type EventDetails = { stage?: string | null; detail?: string | null; by?: string | null };
 
@@ -45,6 +46,7 @@ export function newRecord(id: string, at: string): TaskRecord {
     base: null,
     contractHash: null,
     evidence: [],
+    gatesHash: null,
     history: [historyEvent("created", at)],
     id,
     journalStats: null,
@@ -59,29 +61,25 @@ export function newRecord(id: string, at: string): TaskRecord {
   };
 }
 
+export function isUntouched(record: TaskRecord): boolean {
+  const created = record.history[0]?.at ?? "";
+  return stableStringify(record) === stableStringify(newRecord(record.id, created));
+}
+
 export function markReady(record: TaskRecord, at: string): TaskRecord {
   requireStatus(record, ["draft"], "mark ready");
   return { ...record, history: [...record.history, historyEvent("ready", at)], status: "ready" };
 }
 
-export function start(
-  record: TaskRecord,
-  base: string,
-  contractHash: string,
-  lockHashes: Record<string, string>,
-  stageTestHashes: Record<string, string>,
-  at: string,
-): TaskRecord {
+export function start(record: TaskRecord, base: string, frozen: FrozenHashes, at: string): TaskRecord {
   requireStatus(record, ["ready"], "start");
   return {
     ...record,
     attempts: 0,
+    ...frozenCopy(frozen),
     base,
-    contractHash,
     history: [...record.history, historyEvent("started", at, { detail: base })],
-    lockHashes: { ...lockHashes },
     stage: 0,
-    stageTestHashes: { ...stageTestHashes },
     status: "active",
   };
 }
@@ -136,17 +134,15 @@ export function amend(record: TaskRecord, amendment: Amendment, at: string): Tas
   const moved = amendment.base !== null && amendment.base !== record.base;
   if (moved) requireStatus(record, ["active", "blocked"], "move the base of");
   const base = moved ? amendment.base : record.base;
-  const digests = `locks ${digest(amendment.lockHashes)}, tests ${digest(amendment.stageTestHashes)}`;
+  const digests = `gates ${amendment.gatesHash}, locks ${digest(amendment.lockHashes)}, tests ${digest(amendment.stageTestHashes)}`;
   const rebased = moved ? `, base ${record.base} -> ${base}` : "";
   const detail = `${why} (contract ${amendment.contractHash}, ${digests}${rebased})`;
   return {
     ...record,
+    ...frozenCopy(amendment),
     approvals: record.approvals.filter((approval) => approval.stage !== amendment.stage),
     base,
-    contractHash: amendment.contractHash,
     history: [...record.history, historyEvent("amended", at, { detail })],
-    lockHashes: { ...amendment.lockHashes },
-    stageTestHashes: { ...amendment.stageTestHashes },
   };
 }
 
@@ -174,17 +170,18 @@ export function resolve(record: TaskRecord, answer: string, at: string): TaskRec
   };
 }
 
-export function approve(record: TaskRecord, stage: string, by: string, at: string): TaskRecord {
+export function approve(record: TaskRecord, approved: ApprovedStage, at: string): TaskRecord {
   requireStatus(record, ["active"], "approve");
-  const approver = requireText(
-    by,
+  const { artifactHashes, stage, treeHash } = approved;
+  const by = requireText(
+    approved.by,
     "An approval needs the approver's name",
     "Set git user.name so the approval records who gave it",
   );
   return {
     ...record,
-    approvals: [...record.approvals, { at, by: approver, stage }],
-    history: [...record.history, historyEvent("approved", at, { by: approver, stage })],
+    approvals: [...record.approvals, { artifactHashes: { ...artifactHashes }, at, by, stage, treeHash }],
+    history: [...record.history, historyEvent("approved", at, { by, stage })],
   };
 }
 
@@ -219,6 +216,10 @@ export function markNotesPromoted(record: TaskRecord, indices: readonly number[]
     ...record,
     notes: record.notes.map((note, index) => (promoted.has(index) ? { ...note, promoted: true } : note)),
   };
+}
+
+function frozenCopy({ contractHash, gatesHash, lockHashes, stageTestHashes }: FrozenHashes): FrozenHashes {
+  return { contractHash, gatesHash, lockHashes: { ...lockHashes }, stageTestHashes: { ...stageTestHashes } };
 }
 
 function digest(hashes: Record<string, string>): string {

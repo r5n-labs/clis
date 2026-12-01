@@ -17,6 +17,7 @@ Every command runs inside a git working tree and finds the repository root itsel
 | 0 | Success |
 | 1 | Failure: failing gates, a refused transition, an invalid contract, or an unexpected error |
 | 2 | Usage error: unknown command or option, a missing required option, a surplus positional, or `--json` on a command without JSON output |
+| 129, 130, 143 | Stopped by SIGHUP, SIGINT or SIGTERM; running checks and the agent of `ari run` are stopped with every process of their group, temporary worktrees and indexes are removed, and nothing is recorded |
 
 In JSON mode a failure before the result is written as `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }`. Commands that exit 1 because of failing gates (`check`, `done`, `scope`, `run`, `verify`, `replay`) write their normal result first.
 
@@ -78,7 +79,7 @@ Text outside the block is kept, line endings follow the file, and a second run c
 
 ### `ari new <title> [--pack <name>] [--scope <globs>]` (JSON)
 
-Creates `.ari/tasks/<id>.md` from a template, with an id slugged from the title. `--scope` fills the contract's scope.
+Creates `.ari/tasks/<id>.md` from a template, with an id slugged from the title and numbered when a task, or a record whose contract is missing, already has it. `--scope` fills the contract's scope.
 
 ```json
 { "contractPath": ".ari/tasks/add-the-feature.md", "id": "add-the-feature", "pack": "basic", "status": "draft", "title": "Add the feature" }
@@ -106,7 +107,7 @@ Validates a draft's contract, its pack and its dependencies, and marks it ready:
 
 ### `ari start <id>` (JSON)
 
-Starts a ready task in this worktree, or adopts an active or blocked task that no worktree holds. Starting needs finished dependencies, no other task in this worktree, no uncommitted changes outside `.ari/` and every lock glob matching a file.
+Starts a ready task in this worktree, or adopts an active or blocked task that no worktree holds. Starting needs finished dependencies, no other task in this worktree, no uncommitted changes outside `.ari/` and every lock glob matching a file. Edits that `git update-index --skip-worktree` or `--assume-unchanged` hides count as uncommitted changes, and the hint names them.
 
 ```json
 { "base": "<commit>", "id": "…", "instruction": "…", "stage": "implement" }
@@ -114,7 +115,7 @@ Starts a ready task in this worktree, or adopts an active or blocked task that n
 
 ### `ari next` (JSON)
 
-Prints the one next action. `action` is `continue`, `resolve`, `start`, `fix`, `ready` or `new`.
+Prints the one next action. `action` is `continue`, `resolve`, `start`, `fix`, `ready` or `new`. It never offers to start a task that cannot start: a contract that cannot, or a held stage that its pack no longer has, is a `fix`.
 
 ```json
 { "action": "continue", "task": "…", "stage": "implement", "instruction": "…", "commands": ["ari check", "ari done"] }
@@ -122,10 +123,10 @@ Prints the one next action. `action` is `continue`, `resolve`, `start`, `fix`, `
 
 ### `ari check` (JSON)
 
-Evaluates the active task's current stage without recording an attempt. Exits 1 when a gate fails.
+Evaluates the active task's current stage without recording an attempt. Exits 1 when a gate fails. `contractChanged` and `gatesChanged` say that the contract, or the pack and gate configuration, differ from what was frozen; `ari done` then refuses until `ari amend`.
 
 ```json
-{ "task": "…", "stage": "implement", "ok": false, "contractChanged": false, "gates": [] }
+{ "task": "…", "stage": "implement", "ok": false, "contractChanged": false, "gatesChanged": false, "gates": [] }
 ```
 
 ### `ari done` (JSON)
@@ -149,7 +150,7 @@ Evaluates the current stage, records the evidence and advances. When the last st
 
 ### `ari amend <id> --reason <text> [--onto <ref>]` (JSON)
 
-Accepts a changed contract: re-freezes its hash, the lock hashes and the current stage's test hashes, and withdraws the stage's approvals. `--onto` moves the base after a rebase or merge. `--reason` is required (exit 2 without it).
+Accepts a changed contract or changed gates: re-freezes their hashes, the lock hashes and the current stage's test hashes, and withdraws the stage's approvals. Once stages have passed, another pack must start with the same stages. `--onto` moves the base after a rebase or merge. `--reason` is required (exit 2 without it).
 
 ```json
 { "base": "<commit>", "id": "…", "reason": "…", "status": "active" }
@@ -165,7 +166,7 @@ Answers a blocked task, records the answer as a task note and a `decision` knowl
 
 ### `ari approve <id>` (JSON)
 
-Records a human approval of the current stage, signed with git `user.name` (exit 1 when it is unset): `{ "by", "id", "stage" }`. Agent hooks refuse this command.
+Records a human approval of the current stage, signed with git `user.name` (exit 1 when it is unset): `{ "by", "id", "stage" }`. It holds for the working tree and the stage's artifacts at that moment, so a later change needs a new approval, also one that a check of the same stage makes; it is refused while the contract or the gates differ from the frozen ones. Agent hooks refuse this command.
 
 ### `ari scope [--staged]` (JSON)
 
@@ -186,14 +187,14 @@ Checks that changed files lie inside the active task's scope; it is the `pre-com
 | `ari knowledge show <id>` | One entry and how many done tasks used it |
 | `ari knowledge archive <id> [--force]` | Archives an entry; `constraint` and `decision` entries need `--force` |
 | `ari sleep [--apply <file>] [--force]` | Runs the deterministic consolidation pass: `{ pruned, archived, activeBytes, maxBytes, candidates }`; `--apply` applies an agent's validated proposal |
-| `ari replay [--since <ref>]` | Re-runs the checks of done tasks whose scope changed since `<ref>` (default `HEAD~1`); exits 1 when a task regressed |
-| `ari verify [--base <ref>] [--all]` | Re-evaluates the reproducible gates of done tasks against their evidence; exits 1 when a task fails. `--base` is the CI mode |
+| `ari replay [--since <ref>]` | Re-runs the checks of done tasks whose scope changed since `<ref>` (default `HEAD~1`), with the expectations of their final evidence; exits 1 when a task regressed |
+| `ari verify [--base <ref>] [--all]` | Re-evaluates the reproducible gates of done tasks against their evidence, and checks the record against its pack and contract (`problems`); exits 1 when a task fails. `--base` is the CI mode: it covers tasks whose record changed and done tasks whose contract did. It needs the history back to each task's base, so check out the full history in CI |
 
 ## Integrations
 
 ### `ari hooks install --agent <name>` (JSON)
 
-Installs hooks into a project-scope settings file, merging with what is there: existing keys and other hooks stay, earlier ari entries are replaced in place, and a second run reports `unchanged` and changes no byte. A file that is not a JSON object is refused. `--agent` is required.
+Installs hooks into a project-scope settings file, merging with what is there: existing keys, comments and other hooks stay, earlier ari entries are replaced in place, and a second run reports `unchanged` and changes no byte. A file that is not a JSON object is refused. `--agent` is required.
 
 ```json
 { "agent": "claude", "file": ".claude/settings.json", "action": "updated", "events": ["before-edit", "before-shell", "after-tool", "stop", "pre-compact", "session-start"] }
@@ -201,10 +202,12 @@ Installs hooks into a project-scope settings file, merging with what is there: e
 
 Every hook runs `ari hook <agent> <event>`, so `ari` must be on the agent's `PATH`. Agents ask you to trust new project hooks: Codex CLI and Gemini CLI skip them until you do.
 
+A hook that cannot run, crashes or times out blocks the edit or the command in Claude Code 2.1.295 or later ([`onFailure: "block"`](https://code.claude.com/docs/en/hooks)), Cursor (`failClosed`) and GitHub Copilot CLI. Earlier versions of Claude Code, Codex CLI and Gemini CLI let it go ahead.
+
 | Agent | Support | File | ari event: agent event (matcher) |
 | --- | --- | --- | --- |
-| `claude` (Claude Code) | verified | `.claude/settings.json` | before-edit: `PreToolUse` (`Edit\|Write`); before-shell: `PreToolUse` (`Bash\|PowerShell`); after-tool: `PostToolUse` (`Edit\|Write\|Bash\|PowerShell`); stop: `Stop`; pre-compact: `PreCompact` (`manual\|auto`); session-start: `SessionStart` (`startup\|resume\|clear\|compact`) |
-| `codex` (Codex CLI) | verified | `.codex/hooks.json` | before-edit: `PreToolUse` (`^apply_patch$`); before-shell: `PreToolUse` (`^Bash$`); after-tool: `PostToolUse` (`^(Bash\|apply_patch)$`); stop: `Stop`; pre-compact: `PreCompact` (`manual\|auto`); session-start: `SessionStart` (`startup\|resume\|clear\|compact`) |
+| `claude` (Claude Code) | verified | `.claude/settings.json` | before-edit: `PreToolUse` (`Edit\|Write\|NotebookEdit`); before-shell: `PreToolUse` (`Bash\|PowerShell\|Monitor`); after-tool: `PostToolUse` (`Edit\|Write\|NotebookEdit\|Bash\|PowerShell\|Monitor`); stop: `Stop`; pre-compact: `PreCompact` (`manual\|auto`); session-start: `SessionStart` (`startup\|resume\|clear\|compact\|fork`) |
+| `codex` (Codex CLI) | verified | `.codex/hooks.json` | before-edit: `PreToolUse` (`^apply_patch$`); before-shell: `PreToolUse` (`^Bash$`); after-tool: `PostToolUse` (`^(Bash\|apply_patch)$`); stop: `Stop`; pre-compact: `PreCompact` (`manual\|auto`); session-start: `SessionStart` (`startup\|resume\|clear\|compact\|fork`) |
 | `gemini` (Gemini CLI) | verified | `.gemini/settings.json` | before-edit: `BeforeTool` (`write_file\|replace`); before-shell: `BeforeTool` (`run_shell_command`); after-tool: `AfterTool` (`write_file\|replace\|run_shell_command`); stop: `AfterAgent`; pre-compact: `PreCompress`; session-start: `SessionStart` |
 | `cursor` (Cursor) | partial | `.cursor/hooks.json` | before-shell: `beforeShellExecution`; after-tool: `afterFileEdit`; stop: `stop`; pre-compact: `preCompact`; session-start: `sessionStart` |
 | `copilot` (GitHub Copilot CLI) | partial | `.github/hooks/ari.json` | before-shell: `preToolUse` (`bash\|powershell`); stop: `agentStop`; pre-compact: `preCompact`; session-start: `sessionStart` |
@@ -223,6 +226,14 @@ Partial support means ari implements only what the agent documents precisely:
 { "agent": "git", "files": [{ "hook": "pre-commit", "path": ".git/hooks/pre-commit", "action": "created" }, { "hook": "pre-push", "path": ".git/hooks/pre-push", "action": "created" }] }
 ```
 
+### `ari hooks uninstall --agent <name>` (JSON)
+
+Removes ari's hooks and nothing else. When nothing has changed the settings file since `ari hooks install`, it gives back the file that install found, byte for byte, or removes the file that install created (`removed`). Otherwise it removes ari's handlers and the event lists that they leave empty, and keeps the file. With `--agent git` it removes the git hooks marked `# ari:managed`.
+
+```json
+{ "agent": "claude", "file": ".claude/settings.json", "action": "updated" }
+```
+
 ### `ari hooks list` (JSON)
 
 ```json
@@ -231,18 +242,18 @@ Partial support means ari implements only what the agent documents precisely:
 
 ### `ari hook <agent> <event>`
 
-Called by an agent: reads the agent's JSON payload on stdin, normalises it into one of six events and prints the decision in the agent's own format. It has no `--json` mode. An unknown agent or event, or an event the agent's adapter lacks, is a usage error (exit 2); a payload that is not a JSON object exits 1.
+Called by an agent: reads the agent's JSON payload on stdin, normalises it into one of six events and prints the decision in the agent's own format. It has no `--json` mode. An unknown agent or event, or an event the agent's adapter lacks, is a usage error (exit 2). A payload that is not a JSON object denies `before-edit` and `before-shell`, and exits 1 for the other events.
 
 | Event | Decision |
 | --- | --- |
-| `before-edit` | Deny a path outside the active task's scope, inside its `lock`, or under `.ari/` other than task contracts (`.ari/tasks/*.md`) and designs (`.ari/designs/**`). Paths resolve against the payload's `cwd`; paths outside the repository are allowed |
-| `before-shell` | Deny a command that runs `ari approve` or `git commit --no-verify` (also `-n` and abbreviations), including inside `sh -c`, `bash -c`, `eval`, a script fed to a shell as a here-document, or a command substitution; a command name that comes from a substitution or a variable counts as `ari` and `git`; otherwise allow |
+| `before-edit` | Deny a path outside the active task's scope, inside its `lock`, under `.ari/` other than task contracts (`.ari/tasks/*.md`) and designs (`.ari/designs/**`), or in the parts of `.git` that hold hooks, configuration, refs and ari's state. Paths resolve against the payload's `cwd` and through links; the project that holds the path decides, and a path outside every ari project is allowed |
+| `before-shell` | Deny a command that runs in an ari project, or names a path in one, and in which `ari approve`, `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words; deny a plain write that `before-edit` would deny; ask when a command mentions `.ari` or a locked file and can write in a way that ari does not resolve; otherwise allow. It is early feedback for common mistakes and does not resolve shell code, so an agent can get past it: `ari done`, `ari verify`, the git hooks and CI decide. [The design](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#what-the-shell-hook-is-for) lists the rules and what they do not analyse |
 | `after-tool` | Append an `edit`, `shell` or `tool` event to the task's journal; never blocks |
 | `stop` | Block while the current tree differs from the tree of the task's last passing evidence, telling the agent to run `ari check` and `ari done`; never block twice in a row for the same tree |
 | `pre-compact` | Run the sleep pass |
 | `session-start` | Give the agent the task's context pack |
 
-Without an active task every event allows, except that edits to ari's records and the two refused commands are always denied. When ari itself fails (a damaged record, for example) the hook allows and writes a warning to stderr: authority stays with git hooks and CI.
+Without an active task, `before-edit` and `before-shell` only protect ari's records and state and refuse `ari approve` and commits that skip git hooks; the other events allow. A contract that changed after its approval, or a project that ari cannot read, denies edits and plain writes until it is amended or repaired. `before-edit` and `before-shell` deny when ari itself fails, and ask when ari has no answer after 20 seconds. The other events allow then, and write a warning to stderr.
 
 | Agent | Deny | Block at stop | Context |
 | --- | --- | --- | --- |
@@ -251,11 +262,13 @@ Without an active task every event allows, except that edits to ari's records an
 | Cursor | `{"permission":"deny","user_message":"…","agent_message":"…"}` | `{"followup_message":"…"}` | `{"additional_context":"…"}` |
 | GitHub Copilot CLI | `{"permissionDecision":"deny","permissionDecisionReason":"…"}` | `{"decision":"block","reason":"…"}` | `{"additionalContext":"…"}` |
 
+Claude Code receives an ask as the same document with `"permissionDecision":"ask"`. The other agents have no ask decision that ari can use, so they receive a deny.
+
 An allow prints nothing, except `{}` for a Codex CLI or Cursor stop and other Cursor events, `{"permission":"allow"}` for Cursor's shell hook and `{"permissionDecision":"allow"}` for Copilot's tool hook. Every decision exits 0.
 
 ### `ari run --agent <name> [--task <id>]` (JSON)
 
-Drives a task headlessly. It starts the task when needed (the given ready task, else the active one, else the next startable one), runs the agent with the context pack, the current instruction and, after a failure, the failing gates, waits for it to exit, runs `ari done`, and repeats until the task is done or blocked. The attempt budget bounds the failures. Exits 1 unless the task is done. In JSON mode the agent's stdout goes to stderr.
+Drives a task headlessly. It starts the task when needed (the given ready task, else the active one, else the next startable one), runs the agent with the context pack, the current instruction and, after a failure, the failing gates, waits for it to exit, runs `ari done`, and repeats until the task is done or blocked. When the agent ran `ari done` itself, that result counts and no second attempt is made; when it blocked the task, the run ends as `blocked`. The attempt budget bounds the failures. The agent runs in its own process group, without a terminal, and stops with ari when ari is interrupted. Exits 1 unless the task is done. In JSON mode the agent's stdout goes to stderr.
 
 The command comes from `.ari/config.json`; ari replaces `{prompt}` in each argument and never adds permission-bypass flags. Choose the least privilege the agent needs, for example:
 

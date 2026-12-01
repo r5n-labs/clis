@@ -16,30 +16,27 @@ import {
   type UnknownRecord,
   withValidation,
 } from "../domain/validate";
+import { journalBatches, journalTail } from "./journal";
 import {
-  allocateId,
   archived,
+  createEntry,
   dateOf,
   type EntryDraft,
-  entryFrom,
   isProtected,
   readDraft,
   repositoryFiles,
   rewriteEntry,
   scopesOverlap,
-  usageCounts,
 } from "./knowledge";
 import {
   CONTEXT_IDS_KEY,
   knowledgeIds,
   listKnowledge,
   readConfig,
-  readJournal,
   removeJournal,
   stateDirectory,
   listTasks as storedTasks,
-  writeKnowledgeEntry,
-  writeRecord,
+  updateRecord,
 } from "./store";
 import type { Clock } from "./workflow";
 
@@ -85,13 +82,19 @@ export async function sleep(root: string): Promise<SleepReport> {
   const { tasks: listed } = storedTasks(root, config);
   const pruned: PrunedJournal[] = [];
   const tasks = listed.map((task) => {
-    if (task.record.status !== "done") return task;
-    const journal = readJournal(state, task.contract.id);
-    if (journal.length === 0) return task;
-    const record = consolidated(task.record, journal);
-    writeRecord(root, record);
-    removeJournal(state, task.contract.id);
-    pruned.push({ events: journal.length, task: task.contract.id });
+    const { id } = task.contract;
+    if (task.record.status !== "done" || journalTail(state, id, 1).length === 0) return task;
+    let events = 0;
+    const record = updateRecord(root, state, id, (fresh) => {
+      let consolidating = fresh;
+      for (const batch of journalBatches(state, id)) {
+        consolidating = consolidated(consolidating, batch);
+        events += batch.length;
+      }
+      return consolidating;
+    });
+    removeJournal(state, id);
+    pruned.push({ events, task: id });
     return { contract: task.contract, record };
   });
 
@@ -130,6 +133,7 @@ export function readProposalFile(path: string, config: AriConfig): Proposal {
 
 export async function applyProposal(root: string, file: string, options: ApplyOptions = {}): Promise<AppliedProposal> {
   const config = readConfig(root);
+  const state = await stateDirectory(root);
   const proposal = readProposalFile(file, config);
   const entries = new Map(listKnowledge(root).map((entry) => [entry.id, entry]));
   const { tasks } = storedTasks(root, config);
@@ -142,23 +146,18 @@ export async function applyProposal(root: string, file: string, options: ApplyOp
 
   const created = dateOf((options.clock ?? systemClock)());
   const taken = new Set(knowledgeIds(root));
-  const newEntries: KnowledgeEntry[] = [];
   const retired: KnowledgeEntry[] = [];
   const createdView: CreatedEntry[] = [];
   for (const merge of proposal.merges) {
     const replaced = merge.replace.map((id) => entries.get(id)).filter((entry) => entry !== undefined);
     const sources = [...new Set(replaced.flatMap((entry) => entry.sources))].sort(compareStrings);
-    const id = allocateId(merge.entry, taken);
-    newEntries.push(entryFrom(merge.entry, { created, id, sources, supersedes: [...merge.replace] }));
+    const { id } = createEntry(root, merge.entry, { created, sources, supersedes: [...merge.replace] }, taken);
     retired.push(...replaced.map((entry) => archived(entry, id)));
     createdView.push({ id, kind: merge.entry.kind, origin: "merge" });
   }
-  const promotedRecords = new Map<string, TaskRecord>();
   for (const promotion of proposal.promotions) {
-    const id = allocateId(promotion.entry, taken);
-    newEntries.push(entryFrom(promotion.entry, { created, id, sources: [promotion.task], supersedes: [] }));
-    const record = promotedRecords.get(promotion.task) ?? records.get(promotion.task);
-    if (record !== undefined) promotedRecords.set(promotion.task, markNotesPromoted(record, promotion.notes));
+    const origin = { created, sources: [promotion.task], supersedes: [] };
+    const { id } = createEntry(root, promotion.entry, origin, taken);
     createdView.push({ id, kind: promotion.entry.kind, origin: "promotion" });
   }
   for (const id of proposal.archive) {
@@ -166,9 +165,10 @@ export async function applyProposal(root: string, file: string, options: ApplyOp
     if (entry !== undefined) retired.push(archived(entry, null));
   }
 
-  for (const entry of newEntries) writeKnowledgeEntry(root, entry);
   for (const entry of retired) rewriteEntry(root, entry);
-  for (const record of promotedRecords.values()) writeRecord(root, record);
+  for (const { notes: indices, task } of proposal.promotions) {
+    updateRecord(root, state, task, (fresh) => markNotesPromoted(fresh, indices));
+  }
   return {
     archived: retired.map((entry) => ({ id: entry.id, supersededBy: entry.supersededBy })),
     created: createdView,
@@ -221,7 +221,7 @@ function deduplicate(entries: Map<string, KnowledgeEntry>, config: AriConfig): A
 function decay(entries: Map<string, KnowledgeEntry>, tasks: readonly Task[], config: AriConfig): ArchivedEntry[] {
   const window = doneTasks(tasks).slice(0, config.knowledge.decayAfterTasks);
   if (window.length < config.knowledge.decayAfterTasks) return [];
-  const used = new Set(window.flatMap((task) => task.record.knowledgeUsed));
+  const used = new Set(window.flatMap((task) => creditedUses(task, entries)));
   const oldest = window.map((task) => dateOf(task.record.history[0]?.at ?? "")).sort(compareStrings)[0] ?? "";
   return activeEntries(entries).flatMap((entry) => {
     if (!DECAYING_KINDS.includes(entry.kind) || used.has(entry.id)) return [];
@@ -236,7 +236,10 @@ function enforceBudget(
   tasks: readonly Task[],
   config: AriConfig,
 ): ArchivedEntry[] {
-  const uses = usageCounts(tasks);
+  const uses = new Map<string, number>();
+  for (const id of doneTasks(tasks).flatMap((task) => creditedUses(task, entries))) {
+    uses.set(id, (uses.get(id) ?? 0) + 1);
+  }
   const eligible = activeEntries(entries)
     .filter((entry) => !isProtected(entry))
     .sort((left, right) => (uses.get(left.id) ?? 0) - (uses.get(right.id) ?? 0) || byAge(left, right));
@@ -249,6 +252,21 @@ function enforceBudget(
     result.push({ id: entry.id, reason: "budget", supersededBy: null });
   }
   return result;
+}
+
+function creditedUses(task: Task, entries: ReadonlyMap<string, KnowledgeEntry>): string[] {
+  return [...new Set(task.record.knowledgeUsed.map((id) => successor(id, entries)))];
+}
+
+function successor(id: string, entries: ReadonlyMap<string, KnowledgeEntry>): string {
+  const seen = new Set([id]);
+  let current = id;
+  for (;;) {
+    const next = entries.get(current)?.supersededBy ?? null;
+    if (next === null || seen.has(next) || !entries.has(next)) return current;
+    seen.add(next);
+    current = next;
+  }
 }
 
 function doneTasks(tasks: readonly Task[]): Task[] {

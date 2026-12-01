@@ -19,8 +19,10 @@ import { stableStringify } from "../domain/json";
 import { parseEntry, serialiseEntry } from "../domain/knowledge";
 import type { InvalidTask } from "../domain/next";
 import { parsePack } from "../domain/packs";
+import { isUntouched } from "../domain/record";
 import type { ActivePointer, AriConfig, JournalEvent, KnowledgeEntry, Pack, Task, TaskRecord } from "../domain/types";
 import { readObject, readString, ValidationError, withValidation } from "../domain/validate";
+import { withRecordLock } from "./record-lock";
 import { parseJournalEvent, parseRecord } from "./record-schema";
 import { gitPath } from "./repo";
 
@@ -29,10 +31,11 @@ export type TaskListing = { tasks: Task[]; invalid: InvalidTask[] };
 
 export const ARI_DIRECTORY = ".ari";
 export const RECORD_GLOB = ".ari/tasks/*.json";
+export const CONTRACT_GLOB = ".ari/tasks/*.md";
+export const CONFIG_PATH = ".ari/config.json";
 export const CONTEXT_IDS_KEY = "ids";
 
 const ARI_PREFIX = `${ARI_DIRECTORY}/`;
-const CONFIG_FILE = "config.json";
 const TASKS_DIRECTORY = "tasks";
 const KNOWLEDGE_DIRECTORY = "knowledge";
 const PACKS_DIRECTORY = "packs";
@@ -51,6 +54,8 @@ const TEMPORARY_EXTENSION = ".tmp";
 const NOT_FOUND = "ENOENT";
 const ALREADY_EXISTS = "EEXIST";
 const LINK_UNSUPPORTED = new Set(["EPERM", "ENOTSUP", "ENOSYS", "EXDEV"]);
+const LOCK_DIRECTORY = "locks";
+const LOCK_EXTENSION = ".lock";
 
 export function isAriPath(path: string): boolean {
   return path === ARI_DIRECTORY || path.startsWith(ARI_PREFIX);
@@ -66,7 +71,7 @@ export function requireInitialised(root: string): void {
 }
 
 export function initialiseStore(root: string): boolean {
-  const path = join(root, ARI_DIRECTORY, CONFIG_FILE);
+  const path = join(root, CONFIG_PATH);
   if (existsSync(path)) return false;
   writeAtomically(path, stableStringify(DEFAULT_CONFIG));
   return true;
@@ -74,13 +79,17 @@ export function initialiseStore(root: string): boolean {
 
 export function readConfig(root: string): AriConfig {
   requireInitialised(root);
-  const path = join(root, ARI_DIRECTORY, CONFIG_FILE);
+  const path = join(root, CONFIG_PATH);
   if (!existsSync(path)) return parseConfig({});
-  return parseConfig(readJson(path, `${ARI_DIRECTORY}/${CONFIG_FILE}`, "Fix the JSON syntax of .ari/config.json"));
+  return parseConfig(readJson(path, CONFIG_PATH, "Fix the JSON syntax of .ari/config.json"));
+}
+
+export function isTaskId(id: string): boolean {
+  return ID_PATTERN.test(id);
 }
 
 export function requireTaskId(id: string): string {
-  if (ID_PATTERN.test(id)) return id;
+  if (isTaskId(id)) return id;
   throw new Exit(`"${id}" is not a task id`, "Task ids are lower-case words joined by hyphens; run 'ari list'");
 }
 
@@ -92,9 +101,18 @@ export function recordFile(id: string): string {
   return `${ARI_DIRECTORY}/${TASKS_DIRECTORY}/${requireTaskId(id)}${RECORD_EXTENSION}`;
 }
 
+export function packFile(name: string): string {
+  return `${ARI_DIRECTORY}/${PACKS_DIRECTORY}/${name}${PACK_EXTENSION}`;
+}
+
 export function taskIds(root: string): string[] {
   requireInitialised(root);
   return idsWithExtension(join(root, ARI_DIRECTORY, TASKS_DIRECTORY), CONTRACT_EXTENSION);
+}
+
+export function recordIds(root: string): string[] {
+  requireInitialised(root);
+  return idsWithExtension(join(root, ARI_DIRECTORY, TASKS_DIRECTORY), RECORD_EXTENSION);
 }
 
 export function readTask(root: string, id: string, config: AriConfig): StoredTask {
@@ -120,20 +138,44 @@ export function listTasks(root: string, config: AriConfig): TaskListing {
   return listing;
 }
 
-export function writeContract(root: string, id: string, text: string): void {
+export function createTaskFiles(root: string, state: string, record: TaskRecord, contractText: string): void {
+  const { id } = record;
   const file = contractFile(id);
-  writeExclusively(join(root, file), text, () => new Exit(`Task "${id}" already exists at ${file}`, "Run 'ari list'"));
+  const exists = (): Exit => new Exit(`Task "${id}" already exists at ${file}`, "Run 'ari list'");
+  withRecordLock(lockPath(state, id), id, () => {
+    if (existsSync(join(root, file)) || !isReusableRecord(root, id)) throw exists();
+    writeRecord(root, record);
+    writeExclusively(join(root, file), contractText, exists);
+  });
+}
+
+export function takenTaskIds(root: string): string[] {
+  const contracts = taskIds(root);
+  return [...contracts, ...recordIds(root).filter((id) => !contracts.includes(id) && !isReusableRecord(root, id))];
 }
 
 export function writeRecord(root: string, record: TaskRecord): void {
   writeAtomically(join(root, recordFile(record.id)), stableStringify(record));
 }
 
+export function updateRecord(
+  root: string,
+  state: string,
+  id: string,
+  change: (record: TaskRecord) => TaskRecord,
+): TaskRecord {
+  return withRecordLock(lockPath(state, id), id, () => {
+    const record = change(readRecord(root, id));
+    writeRecord(root, record);
+    return record;
+  });
+}
+
 export function listProjectPacks(root: string): Pack[] {
   requireInitialised(root);
   const directory = join(root, ARI_DIRECTORY, PACKS_DIRECTORY);
   return idsWithExtension(directory, PACK_EXTENSION).map((name) => {
-    const file = `${ARI_DIRECTORY}/${PACKS_DIRECTORY}/${name}${PACK_EXTENSION}`;
+    const file = packFile(name);
     const pack = parsePack(readFileSync(join(root, file), "utf8"), file);
     if (pack.name === name) return pack;
     throw new Exit(
@@ -217,7 +259,7 @@ function journalPath(state: string, id: string): string {
   return join(state, JOURNAL_DIRECTORY, `${requireTaskId(id)}${JOURNAL_EXTENSION}`);
 }
 
-function readRecord(root: string, id: string): TaskRecord {
+export function readRecord(root: string, id: string): TaskRecord {
   const file = recordFile(id);
   const path = join(root, file);
   if (!existsSync(path)) {
@@ -227,6 +269,20 @@ function readRecord(root: string, id: string): TaskRecord {
     );
   }
   return parseRecord(id, readJson(path, file, `Restore ${file} from git; only ari writes it`));
+}
+
+function isReusableRecord(root: string, id: string): boolean {
+  if (!existsSync(join(root, recordFile(id)))) return true;
+  try {
+    return isUntouched(readRecord(root, id));
+  } catch (error) {
+    if (error instanceof Exit) return false;
+    throw error;
+  }
+}
+
+function lockPath(state: string, id: string): string {
+  return join(state, LOCK_DIRECTORY, `${requireTaskId(id)}${LOCK_EXTENSION}`);
 }
 
 function knowledgePath(root: string, id: string): string {

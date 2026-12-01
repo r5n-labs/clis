@@ -1,25 +1,15 @@
 import type { HookEvent, HookInput, HookPayload } from "./types";
 
-const PATCH_PATH_PREFIXES = ["*** Add File: ", "*** Update File: ", "*** Delete File: ", "*** Move to: "];
+const PATCH_PATH = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)/;
+const LINE_BREAK = /\r?\n/;
+
+export function fieldOf(record: unknown, key: string): unknown {
+  return typeof record === "object" && record !== null ? (record as Record<string, unknown>)[key] : undefined;
+}
 
 export function stringField(record: unknown, key: string): string | null {
-  if (typeof record !== "object" || record === null) return null;
-  const value = (record as Record<string, unknown>)[key];
+  const value = fieldOf(record, key);
   return typeof value === "string" ? value : null;
-}
-
-export function objectField(record: unknown, key: string): Record<string, unknown> | null {
-  if (typeof record !== "object" || record === null) return null;
-  const value = (record as Record<string, unknown>)[key];
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
-}
-
-export function firstString(record: unknown, key: string): string | null {
-  if (typeof record !== "object" || record === null) return null;
-  const value = (record as Record<string, unknown>)[key];
-  return Array.isArray(value) && typeof value[0] === "string" ? value[0] : null;
 }
 
 export function payloadCwd(payload: HookPayload, fallbackCwd: string): string {
@@ -27,17 +17,9 @@ export function payloadCwd(payload: HookPayload, fallbackCwd: string): string {
 }
 
 export function patchPaths(patch: string): string[] {
-  return patch.split(/\r?\n/).flatMap((line) => {
-    const prefix = PATCH_PATH_PREFIXES.find((candidate) => line.startsWith(candidate));
-    const path = prefix === undefined ? "" : line.slice(prefix.length).trim();
-    return path.length > 0 ? [path] : [];
-  });
+  return patch.split(LINE_BREAK).flatMap((line) => PATCH_PATH.exec(line.trim())?.[1]?.trim() ?? []);
 }
 
 export function hookInput(event: HookEvent, cwd: string, fields: Partial<Omit<HookInput, "event" | "cwd">>): HookInput {
   return { command: fields.command ?? null, cwd, event, paths: fields.paths ?? [], tool: fields.tool ?? null };
-}
-
-export function json(value: unknown): string {
-  return JSON.stringify(value);
 }

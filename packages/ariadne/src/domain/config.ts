@@ -3,7 +3,7 @@ import type { AgentConfig, AriConfig } from "./types";
 import {
   childPath,
   readBoolean,
-  readGlobList,
+  readFileGlobList,
   readList,
   readMap,
   readName,
@@ -30,7 +30,18 @@ const DEFAULT_MAX_KNOWLEDGE_BYTES = 60_000;
 const DEFAULT_DECAY_AFTER_TASKS = 25;
 const DEFAULT_DUPLICATE_SIMILARITY = 0.95;
 const DEFAULT_MERGE_SIMILARITY = 0.75;
-const DEFAULT_TEST_GLOBS = ["**/*.test.*", "**/*.spec.*", "**/*_test.*", "**/tests/**", "**/__tests__/**"];
+const DEFAULT_TEST_GLOBS = [
+  "**/*.test.*",
+  "**/*.spec.*",
+  "**/*_test.*",
+  "**/*-test.{js,cjs,mjs,ts,cts,mts}",
+  "**/test-*.{js,cjs,mjs,ts,cts,mts}",
+  "**/test.{js,cjs,mjs,ts,cts,mts}",
+  "**/test_*.py",
+  "**/test/**",
+  "**/tests/**",
+  "**/__tests__/**",
+];
 
 const CONFIG_HINT = "Fix the reported value in .ari/config.json";
 const ROOT_KEYS = [
@@ -85,7 +96,7 @@ function readConfig(value: unknown): AriConfig {
       readBoolean(field, "requireTask"),
     ),
     review: readOptional(raw.review, DEFAULT_CONFIG.review, readReview),
-    testGlobs: readOptional(raw.testGlobs, DEFAULT_CONFIG.testGlobs, (field) => readGlobList(field, "testGlobs")),
+    testGlobs: readOptional(raw.testGlobs, DEFAULT_CONFIG.testGlobs, (field) => readFileGlobList(field, "testGlobs")),
   };
 }
 

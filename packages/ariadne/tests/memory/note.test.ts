@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { listKnowledge, readConfig, readTask } from "../../src/services/store";
+import { ari as spawnAri } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 import { activeTask, ari, ariJson, basicTask } from "./helpers";
+
+const CONCURRENT_WRITERS = 8;
 
 let repo: TestRepo;
 
@@ -61,6 +64,19 @@ describe("ari note", () => {
         text: "Profile resolution stays synchronous",
       },
     ]);
+  });
+
+  test("keeps every entry that concurrent writers add under one slug", async () => {
+    const writers = Array.from({ length: CONCURRENT_WRITERS }, () =>
+      spawnAri(repo, ["note", "--global", "Same words"]),
+    );
+
+    expect((await Promise.all(writers)).map((run) => [run.exitCode, run.stderr])).toEqual(writers.map(() => [0, ""]));
+    expect(
+      listKnowledge(repo.root)
+        .map((entry) => entry.id)
+        .sort(),
+    ).toEqual(writers.map((_, index) => (index === 0 ? "same-words" : `same-words-${index + 1}`)));
   });
 
   test("rejects knowledge options without --global, unknown kinds, invalid globs and oversized entries", async () => {
