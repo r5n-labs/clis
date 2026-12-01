@@ -12,9 +12,15 @@ export type ArgDefinition = {
 
 type ArgTypeMap = { string: string; boolean: boolean; number: number };
 
-export type InferArgs<T extends Record<string, ArgDefinition>> = {
-  [K in keyof T]: ArgTypeMap[T[K]["type"]];
-};
+type Defaulted = { default: ArgValue };
+
+type Simplify<T> = { [K in keyof T]: T[K] };
+
+export type InferArgs<T extends Record<string, ArgDefinition>> = Simplify<
+  { [K in keyof T as T[K] extends Defaulted ? K : never]: ArgTypeMap[T[K]["type"]] } & {
+    [K in keyof T as T[K] extends Defaulted ? never : K]?: ArgTypeMap[T[K]["type"]];
+  }
+>;
 
 export function args<const T extends Record<string, ArgDefinition>>(defs: T): T {
   return defs;

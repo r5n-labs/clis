@@ -1,6 +1,6 @@
 # Embedded dependency licences
 
-## web-tree-sitter 0.27.0
+## web-tree-sitter 0.27.2
 
 https://github.com/tree-sitter/tree-sitter
 
@@ -52,7 +52,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## tree-sitter-wasm 1.1.2 distribution
+## tree-sitter-wasm 2.0.4 distribution
 
 https://github.com/Crysthamus/tree-sitter-wasm
 
@@ -78,7 +78,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## React and React DOM 19.3.0 (report viewer)
+## React and React DOM 19.3.1 (report viewer)
 
 https://github.com/facebook/react
 
@@ -158,7 +158,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## gettext-parser 9.1.1
+## gettext-parser 10.0.0
 
 Copyright (c) 2014-2015 Andris Reinman
 

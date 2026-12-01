@@ -1,9 +1,9 @@
-import { Exit, log, select, text } from "@r5n/cli-core";
+import { Exit, log, select, text, UsageError } from "@r5n/cli-core";
 import { textValue } from "../../config/validation";
 
 export function requireTerminal(): void {
   if (process.stdin.isTTY !== true || process.stdout.isTTY !== true)
-    throw new Exit(
+    throw new UsageError(
       "Interactive configuration requires a terminal",
       "Use explicit arguments; question add/edit also accept --file <json-path>",
     );

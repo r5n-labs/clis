@@ -1,9 +1,18 @@
 export const ENV_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+export class DotenvUnrepresentableValueError extends Error {
+  readonly _tag = "DotenvUnrepresentableValue";
+
+  constructor(readonly key: string) {
+    super(`Unrepresentable dotenv value for key ${key}`);
+  }
+}
+
 const ESCAPE_PAIR_SIZE = 2;
 const FIRST_VALUE_CHARACTER_INDEX = 1;
 const NOT_FOUND_INDEX = -1;
 const QUOTE_CHARACTERS = ['"', "'", "`"] as const;
+const LEADING_COMMENT_PATTERN = /^\s+#/;
 
 type QuoteCharacter = (typeof QUOTE_CHARACTERS)[number];
 
@@ -30,7 +39,13 @@ export function parseDotenv(input: string): Record<string, string> {
       throw new Error(`Invalid dotenv key at line ${lineNumber}`);
     }
 
-    const value = body.slice(equalsIndex + 1).trim();
+    const rawValue = body.slice(equalsIndex + 1);
+    if (LEADING_COMMENT_PATTERN.test(rawValue)) {
+      env[key] = "";
+      continue;
+    }
+
+    const value = rawValue.trim();
     const multiline = readMultilineQuotedValue(value, rawLine, lines, index);
     if (multiline) {
       env[key] = multiline.value;
@@ -56,7 +71,7 @@ export function serializeDotenv(env: Record<string, string>): string {
       const value = env[key] ?? "";
       const formattedValue = formatValue(value, key);
       if (parseValue(formattedValue) !== value) {
-        throw new Error(`Unrepresentable dotenv value for key ${key}`);
+        throw new DotenvUnrepresentableValueError(key);
       }
 
       return `${key}=${formattedValue}`;
@@ -202,7 +217,7 @@ function decodeDollarEscapes(value: string): string {
 
 function formatValue(value: string, key: string): string {
   if (value.includes("\0")) {
-    throw new Error(`Unrepresentable dotenv value for key ${key}`);
+    throw new DotenvUnrepresentableValueError(key);
   }
 
   if (value === "") return "";
@@ -218,7 +233,7 @@ function formatValue(value: string, key: string): string {
     return `"${formatDoubleQuotedValue(value)}"`;
   }
 
-  throw new Error(`Unrepresentable dotenv value for key ${key}`);
+  throw new DotenvUnrepresentableValueError(key);
 }
 
 function canUseUnquotedValue(value: string): boolean {

@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ActionsReleasePrCommand } from "../../src/commands/actions/release-pr";
+import { createReleasePrCommand } from "../../src/commands/actions/release-pr";
+import type { GitProvider } from "../../src/providers";
+import { getReleaseMetadataPaths, hashReleaseSource } from "../../src/services/ReleaseSource";
 import { StoneManager } from "../../src/services/StoneManager";
+import { runCommand } from "../helpers/context";
+import { findPromptingCalls, routeThroughRecordingSsh } from "../helpers/recording-ssh";
 import {
   type Fixture,
   gitText,
@@ -33,12 +37,22 @@ describe("release PR checkout state", () => {
     rmSync(fixture.remote, { force: true, recursive: true });
   });
 
-  async function releasePr(dryRun = true) {
-    const command = new ActionsReleasePrCommand();
-    Reflect.set(command, "provider", {
+  function fakeProvider(): GitProvider {
+    const provider: Pick<GitProvider, "createPr" | "ensureLabelExists" | "findPr" | "getDefaultBranch" | "updatePr"> = {
       createPr: async () => {
         providerCalls.push("create");
-        return { number: 42, url: "https://example.invalid/pull/42" };
+        return {
+          author: "sisyphus",
+          baseBranch: "main",
+          body: "",
+          headBranch: RELEASE_BRANCH,
+          labels: [],
+          mergeCommitSha: null,
+          merged: false,
+          number: 42,
+          title: "release",
+          url: "https://example.invalid/pull/42",
+        };
       },
       ensureLabelExists: async () => {
         providerCalls.push("label");
@@ -48,14 +62,18 @@ describe("release PR checkout state", () => {
         return null;
       },
       getDefaultBranch: async () => "main",
-    });
-    await command.execute({
-      args: { dryRun },
-      cli: { name: "SISYPHUS" },
-      config: makeConfig(fixture.root),
-      interactive: false,
-      positionals: {},
-    } as Parameters<ActionsReleasePrCommand["execute"]>[0]);
+      updatePr: async () => {
+        providerCalls.push("update");
+      },
+    };
+    return provider as GitProvider;
+  }
+
+  async function releasePr(dryRun = true): Promise<unknown[]> {
+    return runCommand(
+      createReleasePrCommand(async () => fakeProvider()),
+      { args: { dryRun }, config: makeConfig(fixture.root), positionals: {} },
+    );
   }
 
   async function pushFixture() {
@@ -63,6 +81,23 @@ describe("release PR checkout state", () => {
     await Bun.$`git commit -qm "configure fixture"`.quiet();
     await Bun.$`git push origin HEAD:main`.quiet();
   }
+
+  test("loads the provider with the configured provider settings", async () => {
+    const config = makeConfig(fixture.root);
+    config.set("provider", { host: "git.example.test", type: "gitlab" });
+    await pushFixture();
+    const received: unknown[] = [];
+
+    await runCommand(
+      createReleasePrCommand(async (settings) => {
+        received.push(settings);
+        return fakeProvider();
+      }),
+      { args: { dryRun: true }, config, positionals: {} },
+    );
+
+    expect(received).toEqual([{ host: "git.example.test", type: "gitlab" }]);
+  });
 
   test("keeps uncommitted work on its branch without silently stashing it", async () => {
     writeFileSync(join(fixture.root, "unrelated.txt"), "uncommitted edits\n");
@@ -138,24 +173,102 @@ describe("release PR checkout state", () => {
     expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
   });
 
+  test("fetches and pushes without prompting when the run cannot ask for credentials", async () => {
+    const ssh = await routeThroughRecordingSsh(fixture.root, fixture.remote);
+
+    await releasePr(false);
+
+    expect(ssh.calls()).toContainEqual(expect.stringContaining("git-upload-pack"));
+    expect(ssh.calls()).toContainEqual(expect.stringContaining("git-receive-pack"));
+    expect(findPromptingCalls(ssh.calls())).toEqual([]);
+    expect(await gitText(fixture.root, ["--git-dir", fixture.remote, "rev-parse", RELEASE_BRANCH])).toBe(
+      await gitText(fixture.root, ["rev-parse", RELEASE_BRANCH]),
+    );
+  });
+
+  test("builds the release from the base branch config and records the cut commit as the baseline", async () => {
+    const config = makeConfig(fixture.root);
+    config.set("changelog", { ...config.get("changelog"), filename: "HISTORY.md" });
+    await pushFixture();
+    const cut = await gitText(fixture.root, ["rev-parse", "origin/main"]);
+    config.set("changelog", { ...config.get("changelog"), filename: "CHANGES.md" });
+    await Bun.$`git commit -qam "rename history on the feature branch"`.quiet();
+
+    await releasePr(false);
+
+    const releaseFiles = (await gitText(fixture.root, ["ls-tree", "-r", "--name-only", RELEASE_BRANCH])).split("\n");
+    expect(releaseFiles).toContain("packages/foo/HISTORY.md");
+    expect(releaseFiles).not.toContain("packages/foo/CHANGES.md");
+    const prepared = JSON.parse(await gitText(fixture.root, ["show", `${RELEASE_BRANCH}:.sisyphus/config.json`]));
+    expect(prepared.changelog.filename).toBe("HISTORY.md");
+    expect(prepared.lastStone.commit).toBe(cut);
+    expect(JSON.parse(readFileSync(join(fixture.root, ".sisyphus/config.json"), "utf8")).changelog.filename).toBe(
+      "CHANGES.md",
+    );
+  });
+
+  test("commits the config and stone moves when sisyphusDir and stonesPath are relocated", async () => {
+    const config = makeConfig(fixture.root);
+    config.set("sisyphusDir", "release-meta");
+    config.set("stonesPath", "release/stones");
+    mkdirSync(join(fixture.root, "release/stones"), { recursive: true });
+    renameSync(join(fixture.root, STONE_FILE), join(fixture.root, "release/stones/0001-testtest.json"));
+    await pushFixture();
+
+    await releasePr(false);
+
+    const releaseFiles = (await gitText(fixture.root, ["ls-tree", "-r", "--name-only", RELEASE_BRANCH])).split("\n");
+    const prepared = JSON.parse(await gitText(fixture.root, ["show", `${RELEASE_BRANCH}:.sisyphus/config.json`]));
+    expect(prepared.currentRelease.stoneIds).toEqual(["0001-testtest"]);
+    expect(releaseFiles).not.toContain("release/stones/0001-testtest.json");
+    expect(releaseFiles).toContain(`release-meta/released/${prepared.currentRelease.timestamp}/0001-testtest.json`);
+    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
+
+    await Bun.$`git checkout -q ${RELEASE_BRANCH}`.quiet();
+    expect(await hashReleaseSource(...getReleaseMetadataPaths(makeConfig(fixture.root)))).toBe(
+      prepared.currentRelease.sourceHash,
+    );
+  });
+
   test("staging failure prevents a release commit, push, and provider progression", async () => {
     writeFileSync(join(fixture.root, ".gitignore"), "CHANGELOG.md\n");
     await pushFixture();
     const base = await gitText(fixture.root, ["rev-parse", "HEAD"]);
     const remoteRefs = await gitText(fixture.root, ["ls-remote", "--heads", "origin"]);
+    const stonesBefore = readdirSync(join(fixture.root, ".sisyphus/stones"));
     const failure = await releasePr(false).then(
       () => null,
       (error: unknown) => error,
     );
-    expect(failure).not.toBeNull();
-    expect((failure as { stderr: Buffer }).stderr.toString()).toContain("ignored by one of your .gitignore files");
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toContain("ignored by one of your .gitignore files");
     expect(await gitText(fixture.root, ["rev-parse", RELEASE_BRANCH])).toBe(base);
     expect(await gitText(fixture.root, ["ls-remote", "--heads", "origin"])).toBe(remoteRefs);
     expect(providerCalls).toEqual([]);
-    expect(readFileSync(join(fixture.root, "packages/foo/CHANGELOG.md"), "utf8")).toContain("1.0.1");
+    expect(await gitText(fixture.root, ["branch", "--show-current"])).toBe("feature");
+    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
+    expect(readdirSync(join(fixture.root, ".sisyphus/stones"))).toEqual(stonesBefore);
   });
 
-  test("the GitHub stone commit includes the config required by the clean-tree precondition", async () => {
+  test("failed preparation removes the files it created and keeps files ignored only on the user's branch", async () => {
+    writeFileSync(join(fixture.root, ".gitignore"), "CHANGELOG.md\n");
+    await pushFixture();
+    writeFileSync(join(fixture.root, ".gitignore"), "CHANGELOG.md\nlocal-data/\n");
+    await Bun.$`git commit -qam "ignore local data on the feature branch"`.quiet();
+    mkdirSync(join(fixture.root, "local-data"));
+    writeFileSync(join(fixture.root, "local-data/notes.txt"), "irreplaceable\n");
+    const stonesBefore = readdirSync(join(fixture.root, ".sisyphus/stones"));
+
+    await expect(releasePr(false)).rejects.toThrow("ignored by one of your .gitignore files");
+
+    expect(await gitText(fixture.root, ["branch", "--show-current"])).toBe("feature");
+    expect(readFileSync(join(fixture.root, "local-data/notes.txt"), "utf8")).toBe("irreplaceable\n");
+    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
+    expect(readdirSync(join(fixture.root, ".sisyphus/stones"))).toEqual(stonesBefore);
+    expect(existsSync(join(fixture.root, ".sisyphus/released"))).toBe(false);
+  });
+
+  test("the GitHub stone commit pushes only the new stone to the base branch from a detached checkout", async () => {
     const templatePath = join(import.meta.dir, "../../src/commands/actions/templates/github/sis-create-stone.yml");
     const workflow = Bun.YAML.parse(await Bun.file(templatePath).text()) as {
       jobs: { "handle-merge": { steps: { name?: string; run?: string }[] } };
@@ -166,10 +279,23 @@ describe("release PR checkout state", () => {
     const stone = await manager.create({ message: "release fixture", patch: ["@fixture/foo"] });
     await Bun.$`git push -u origin feature`.quiet();
 
-    const script = commitStep.run.replaceAll(/\$\{\{\s*github\.event\.pull_request\.number\s*\}\}/g, "42");
-    await Bun.$`bash -e -c ${script}`.quiet();
+    await Bun.$`git checkout -q --detach`.quiet();
+
+    await Bun.$`bash -e -c ${commitStep.run}`.env({ ...process.env, BASE_REF: "feature", PR_NUMBER: "42" }).quiet();
 
     expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
-    expect(await gitText(fixture.root, ["show", "HEAD:.sisyphus/config.json"])).toContain(stone.id);
+    expect(await gitText(fixture.root, ["rev-parse", "origin/feature"])).toBe(
+      await gitText(fixture.root, ["rev-parse", "HEAD"]),
+    );
+    expect(await gitText(fixture.root, ["log", "-1", "--format=%s", "origin/feature"])).toBe(
+      "chore: add stone from PR #42",
+    );
+    expect(await gitText(fixture.root, ["diff", "--name-status", "HEAD^", "HEAD"])).toBe(
+      `A\t.sisyphus/stones/${stone.id}.json`,
+    );
+    expect(JSON.parse(await gitText(fixture.root, ["show", `HEAD:.sisyphus/stones/${stone.id}.json`])).id).toBe(
+      stone.id,
+    );
+    expect(await gitText(fixture.root, ["show", "HEAD:.sisyphus/config.json"])).not.toContain(stone.id);
   });
 });

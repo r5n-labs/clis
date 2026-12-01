@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -14,20 +15,21 @@ import {
 import { type FileHandle, open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type ConfigManager, Exit } from "@r5n/cli-core";
-import type { AtlasConfig } from "../types";
-import { ExportCommand } from "./export";
+import { Exit, UsageError } from "@r5n/cli-core";
+import { caught, spawnAtlas, stateConfig, testContext, writeJson } from "../testing/helpers";
+import { exportEnv } from "./export";
 
 const PRIVATE_FILE_MODE = 0o600;
 const PUBLIC_FILE_MODE = 0o644;
 const PERMISSIONS_MASK = 0o777;
 const RESTRICTIVE_UMASK = 0o777;
+const USAGE_EXIT_CODE = 2;
 
 const originalHome = process.env.HOME;
 let tmpRoot: string;
 
 beforeEach(() => {
-  tmpRoot = mkdtempSync(join(tmpdir(), "atlas-export-"));
+  tmpRoot = realpathSync(mkdtempSync(join(tmpdir(), "atlas-export-")));
   process.env.HOME = join(tmpRoot, "home");
 });
 
@@ -37,44 +39,28 @@ afterEach(() => {
   rmSync(tmpRoot, { force: true, recursive: true });
 });
 
-class FakeConfigManager {
-  exists(): boolean {
-    return false;
-  }
-  get<K extends keyof AtlasConfig>(_key: K): AtlasConfig[K] {
-    throw new Error("unused");
-  }
-  getAll(): AtlasConfig {
-    throw new Error("unused");
-  }
-  set<K extends keyof AtlasConfig>(_key: K, _value: AtlasConfig[K]): void {}
-  save(_config?: AtlasConfig): void {}
-}
-
-function writeJson(path: string, data: unknown): void {
-  mkdirSync(join(path, ".."), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`, "utf8");
-}
-
-type ExportCtx = Parameters<ExportCommand["execute"]>[0];
-
-function ctx(args: { cwd: string; force?: boolean; out?: string; profile?: string; stdout?: boolean }): ExportCtx {
-  return {
+async function runExport(input: {
+  cwd: string;
+  force?: boolean;
+  out?: string;
+  profile?: string;
+  stdout?: boolean;
+}): Promise<unknown> {
+  const { ctx } = testContext(exportEnv, {
     args: {
-      cwd: args.cwd,
-      force: args.force ?? false,
-      out: args.out,
-      profile: args.profile,
-      stdout: args.stdout ?? false,
+      cwd: input.cwd,
+      force: input.force ?? false,
+      out: input.out,
+      profile: input.profile,
+      stdout: input.stdout ?? false,
     },
-    cli: {} as never,
-    config: new FakeConfigManager() as unknown as ConfigManager<AtlasConfig>,
-    interactive: false,
+    config: stateConfig(tmpRoot),
     positionals: {},
-  } as unknown as ExportCtx;
+  });
+  return await exportEnv.run?.(ctx);
 }
 
-describe("ExportCommand", () => {
+describe("atlas export", () => {
   test("writes resolved env to the configured output file", async () => {
     const project = join(tmpRoot, "repo");
     writeJson(join(project, ".atlas", "config.json"), {
@@ -82,7 +68,7 @@ describe("ExportCommand", () => {
       profiles: { "app:web": { vars: { APP: "web", MODE: "test" } } },
     });
 
-    await new ExportCommand().execute(ctx({ cwd: project }));
+    await runExport({ cwd: project });
 
     expect(readFileSync(join(project, ".env.generated"), "utf8")).toBe("APP=web\nMODE=test\n");
   });
@@ -95,7 +81,7 @@ describe("ExportCommand", () => {
     });
     writeFileSync(join(project, ".env.generated"), "EXISTING=1\n", "utf8");
 
-    await expect(new ExportCommand().execute(ctx({ cwd: project }))).rejects.toThrow(Exit);
+    await expect(runExport({ cwd: project })).rejects.toThrow(Exit);
     expect(readFileSync(join(project, ".env.generated"), "utf8")).toBe("EXISTING=1\n");
   });
 
@@ -107,10 +93,7 @@ describe("ExportCommand", () => {
       profiles: { "app:web": { vars: { APP: "web" } } },
     });
 
-    const outcomes = await Promise.allSettled([
-      new ExportCommand().execute(ctx({ cwd: project })),
-      new ExportCommand().execute(ctx({ cwd: project })),
-    ]);
+    const outcomes = await Promise.allSettled([runExport({ cwd: project }), runExport({ cwd: project })]);
     const fulfilled = outcomes.filter((outcome) => outcome.status === "fulfilled");
     const rejected = outcomes.filter((outcome) => outcome.status === "rejected");
 
@@ -130,7 +113,7 @@ describe("ExportCommand", () => {
     const previousUmask = process.umask(RESTRICTIVE_UMASK);
 
     try {
-      await new ExportCommand().execute(ctx({ cwd: project }));
+      await runExport({ cwd: project });
     } finally {
       process.umask(previousUmask);
     }
@@ -148,7 +131,7 @@ describe("ExportCommand", () => {
     const previousUmask = process.umask(RESTRICTIVE_UMASK);
 
     try {
-      await new ExportCommand().execute(ctx({ cwd: project, force: true }));
+      await runExport({ cwd: project, force: true });
     } finally {
       process.umask(previousUmask);
     }
@@ -167,7 +150,7 @@ describe("ExportCommand", () => {
     writeFileSync(outputPath, "EXISTING=1\n", "utf8");
     chmodSync(outputPath, PUBLIC_FILE_MODE);
 
-    await new ExportCommand().execute(ctx({ cwd: project, force: true }));
+    await runExport({ cwd: project, force: true });
 
     expect(readFileSync(outputPath, "utf8")).toBe("APP=web\n");
     expect(statSync(outputPath).mode & PERMISSIONS_MASK).toBe(PRIVATE_FILE_MODE);
@@ -188,7 +171,7 @@ describe("ExportCommand", () => {
     const chmodSpy = spyOn(fileHandlePrototype, "chmod").mockRejectedValue(new Error("chmod failed"));
 
     try {
-      await expect(new ExportCommand().execute(ctx({ cwd: project, force: true }))).rejects.toThrow("chmod failed");
+      await expect(runExport({ cwd: project, force: true })).rejects.toThrow("chmod failed");
     } finally {
       chmodSpy.mockRestore();
     }
@@ -208,12 +191,12 @@ describe("ExportCommand", () => {
     await probe.close();
     const chmodSpy = spyOn(prototype, "chmod").mockRejectedValue(new Error("chmod failed"));
     try {
-      await expect(new ExportCommand().execute(ctx({ cwd: project }))).rejects.toThrow("chmod failed");
+      await expect(runExport({ cwd: project })).rejects.toThrow("chmod failed");
     } finally {
       chmodSpy.mockRestore();
     }
     expect(existsSync(outputPath)).toBe(false);
-    await new ExportCommand().execute(ctx({ cwd: project }));
+    await runExport({ cwd: project });
     expect(readFileSync(outputPath, "utf8")).toBe("APP=web\n");
   });
 
@@ -228,7 +211,7 @@ describe("ExportCommand", () => {
     writeFileSync(targetPath, "TARGET=preserved\n", "utf8");
     symlinkSync(targetPath, outputPath);
 
-    await new ExportCommand().execute(ctx({ cwd: project, force: true }));
+    await runExport({ cwd: project, force: true });
 
     expect(lstatSync(outputPath).isSymbolicLink()).toBe(false);
     expect(readFileSync(outputPath, "utf8")).toBe("APP=web\n");
@@ -241,7 +224,7 @@ describe("ExportCommand", () => {
       profiles: { "app:web": { vars: { APP: "web" } }, "env:prod": { vars: { MODE: "production" } } },
     });
 
-    await new ExportCommand().execute(ctx({ cwd: project, out: ".env.prod", profile: "app:web,env:prod" }));
+    await runExport({ cwd: project, out: ".env.prod", profile: "app:web,env:prod" });
 
     expect(readFileSync(join(project, ".env.prod"), "utf8")).toBe("APP=web\nMODE=production\n");
   });
@@ -255,7 +238,7 @@ describe("ExportCommand", () => {
     });
     mkdirSync(nested, { recursive: true });
 
-    await new ExportCommand().execute(ctx({ cwd: nested, out: "out.env" }));
+    await runExport({ cwd: nested, out: "out.env" });
 
     expect(readFileSync(join(nested, "out.env"), "utf8")).toBe("APP=web\n");
     expect(existsSync(join(project, "out.env"))).toBe(false);
@@ -268,58 +251,125 @@ describe("ExportCommand", () => {
       profiles: { "app:web": { vars: { APP: "web" } } },
     });
 
-    await expect(new ExportCommand().execute(ctx({ cwd: project, profile }))).rejects.toThrow(
-      "--profile must include at least one profile",
-    );
+    await expect(runExport({ cwd: project, profile })).rejects.toThrow("--profile must include at least one profile");
     expect(existsSync(join(project, ".env.generated"))).toBe(false);
   });
 
-  test("rejects --stdout combined with an explicit --out", async () => {
+  test("rejects --stdout with --out before writing a file", async () => {
     const project = join(tmpRoot, "repo");
     writeJson(join(project, ".atlas", "config.json"), {
       defaults: { profiles: ["app:web"] },
       profiles: { "app:web": { vars: { APP: "web" } } },
     });
 
-    const error = await new ExportCommand().execute(ctx({ cwd: project, out: ".env.prod", stdout: true })).then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
+    const error = await caught(runExport({ cwd: project, out: ".env.prod", stdout: true }));
 
-    expect(error).toBeInstanceOf(Exit);
-    expect((error as Exit).message).toBe("--stdout cannot be combined with --out");
+    expect(error).toBeInstanceOf(UsageError);
+    expect((error as UsageError).message).toBe("--stdout cannot be combined with --out");
     expect(existsSync(join(project, ".env.prod"))).toBe(false);
   });
 
-  test("writes raw dotenv content to stdout", async () => {
+  test("reports an unrepresentable value as a tagged user error without the value or a file", async () => {
+    const project = join(tmpRoot, "repo");
+    writeJson(join(project, ".atlas", "config.json"), {
+      defaults: { exportFile: ".env.generated", profiles: ["app"] },
+      profiles: { app: { vars: { GREETING: 'line one\nsay "unrepresentable"' } } },
+    });
+
+    const error = await caught(runExport({ cwd: project }));
+
+    expect(error).toBeInstanceOf(Exit);
+    expect((error as Exit)._tag).toBe("DotenvUnrepresentableValue");
+    expect((error as Exit).message).toBe("Unrepresentable dotenv value for key GREETING");
+    expect((error as Exit).hint).toContain("atlas run");
+    expect(JSON.stringify(error)).not.toContain("unrepresentable");
+    expect(existsSync(join(project, ".env.generated"))).toBe(false);
+  });
+
+  test.each([
+    { name: "a missing directory", setup: (path: string) => path },
+    {
+      name: "a regular file",
+      setup: (path: string) => {
+        writeFileSync(path, "");
+        return path;
+      },
+    },
+  ])("refuses --cwd that is $name before resolving or writing anything", async ({ setup }) => {
+    const project = join(tmpRoot, "repo");
+    writeJson(join(project, ".atlas", "config.json"), {
+      defaults: { exportFile: ".env.generated", profiles: ["app"] },
+      profiles: { app: { vars: { APP: "web" } } },
+    });
+    const cwd = setup(join(project, "apps-typo"));
+
+    const error = await caught(runExport({ cwd, out: "out.env" }));
+
+    expect(error).toBeInstanceOf(UsageError);
+    expect((error as UsageError).message).toBe(`Working directory is not a directory: ${cwd}`);
+    expect(existsSync(join(cwd, "out.env"))).toBe(false);
+    expect(existsSync(join(project, ".env.generated"))).toBe(false);
+  });
+});
+
+describe("atlas export through the CLI", () => {
+  test("prints exactly the dotenv body with --stdout", async () => {
     const project = join(tmpRoot, "repo");
     writeJson(join(project, ".atlas", "config.json"), {
       defaults: { profiles: ["app:web"] },
       profiles: { "app:web": { vars: { APP: "web" } } },
     });
 
-    const output = await captureStdout(() => new ExportCommand().execute(ctx({ cwd: project, stdout: true })));
+    const result = await spawnAtlas(["export", "--stdout"], { cwd: project, home: join(tmpRoot, "home") });
 
-    expect(output).toBe("APP=web\n");
+    expect(result).toEqual({ exitCode: 0, stderr: "", stdout: "APP=web\n" });
+  });
+
+  test.each([
+    { argv: ["export", "--stdout", "-p", "broken"], message: "Atlas env file not found" },
+    { argv: ["export", "--stdout", "--cwd", "missing"], message: "Working directory is not a directory" },
+  ])("keeps stdout empty when --stdout fails: $message", async ({ argv, message }) => {
+    const project = join(tmpRoot, "repo");
+    writeJson(join(project, ".atlas", "config.json"), {
+      profiles: { broken: { envFiles: ["missing.env"] }, ok: { vars: { SECRET: "value" } } },
+    });
+
+    const result = await spawnAtlas(argv, { cwd: project, home: join(tmpRoot, "home") });
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain(message);
+  });
+
+  test("writes one JSON document describing the export with --json", async () => {
+    const project = join(tmpRoot, "repo");
+    writeJson(join(project, ".atlas", "config.json"), {
+      defaults: { exportFile: ".env.generated", profiles: ["app"] },
+      profiles: { app: { vars: { MODE: "test", APP: "web" } } },
+    });
+
+    const result = await spawnAtlas(["export", "--json"], { cwd: project, home: join(tmpRoot, "home") });
+
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({
+      keys: ["APP", "MODE"],
+      path: join(project, ".env.generated"),
+      profiles: ["app"],
+    });
+    expect(readFileSync(join(project, ".env.generated"), "utf8")).toBe("APP=web\nMODE=test\n");
+  });
+
+  test("rejects --stdout with --json as a usage error document", async () => {
+    const project = join(tmpRoot, "repo");
+    writeJson(join(project, ".atlas", "config.json"), { profiles: {} });
+
+    const result = await spawnAtlas(["export", "--stdout", "--json"], { cwd: project, home: join(tmpRoot, "home") });
+
+    expect(result.exitCode).toBe(USAGE_EXIT_CODE);
+    expect(JSON.parse(result.stdout).error).toMatchObject({
+      _tag: "UsageError",
+      exitCode: USAGE_EXIT_CODE,
+      message: "--stdout cannot be combined with --json",
+    });
   });
 });
-
-async function captureStdout(run: () => Promise<void>): Promise<string> {
-  let output = "";
-  const originalWrite = process.stdout.write;
-
-  process.stdout.write = ((chunk, encodingOrCallback, callback) => {
-    const encoding = typeof encodingOrCallback === "string" ? encodingOrCallback : "utf8";
-    output += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString(encoding);
-    const cb = typeof encodingOrCallback === "function" ? encodingOrCallback : callback;
-    cb?.();
-    return true;
-  }) as typeof process.stdout.write;
-
-  try {
-    await run();
-    return output;
-  } finally {
-    process.stdout.write = originalWrite;
-  }
-}

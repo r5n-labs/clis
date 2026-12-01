@@ -19,23 +19,29 @@ const makeReleasedPackage = (name: string, version: string, newVersion: string) 
   new Package({ file: `packages/${name}/package.json`, name, newVersion, version });
 
 describe("stripIgnoredFromStones", () => {
-  test("strips ignored packages from every stone and reports them once", () => {
-    const stones = [
-      Stone.create({ message: "a", patch: ["@app/core", "@internal/x"] }),
-      Stone.create({ dependency: ["@internal/x"], message: "b", minor: ["@app/cli"] }),
-    ];
+  const core = Stone.create({
+    commits: [{ hash: "abc1234", message: "fix: core", packages: ["@app/core"], subject: "core", type: "fix" }],
+    description: "Why core changed",
+    message: "a",
+    patch: ["@app/core", "@internal/x"],
+  });
+  const cli = Stone.create({ dependency: ["@internal/x"], message: "b", minor: ["@app/cli"] });
 
-    const plan = stripIgnoredFromStones(stones, ["@internal/*"]);
+  test("strips only the ignored packages from every stone and reports them once", () => {
+    const plan = stripIgnoredFromStones([core, cli], ["@internal/*"]);
 
     expect(plan.skipped).toEqual(["@internal/x"]);
-    expect(plan.stones[0]?.patch).toEqual(["@app/core"]);
-    expect(plan.stones[1]?.dependency).toEqual([]);
+    expect(plan.stones.map((stone) => stone.toJson())).toEqual([
+      { ...core.toJson(), patch: ["@app/core"] },
+      { ...cli.toJson(), dependency: undefined },
+    ]);
   });
 
-  test("returns stones untouched with an empty ignore list", () => {
-    const stones = [Stone.create({ message: "a", patch: ["@app/core"] })];
+  test("leaves every stone as it was when nothing is ignored", () => {
+    const plan = stripIgnoredFromStones([core, cli], []);
 
-    expect(stripIgnoredFromStones(stones, []).stones[0]).toBe(stones[0] as Stone);
+    expect(plan.skipped).toEqual([]);
+    expect(plan.stones.map((stone) => stone.toJson())).toEqual([core.toJson(), cli.toJson()]);
   });
 });
 

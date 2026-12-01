@@ -9,7 +9,16 @@ import { loadConfigDocument } from "./loader";
 import type { ArgusConfig } from "./types";
 import { parseConfig, parseQuestion, record } from "./validation";
 
-export const SETTINGS = ["root", "model", "include", "exclude", "maxQuestions", "maxRequestBytes"] as const;
+export const SETTINGS = [
+  "root",
+  "model",
+  "include",
+  "exclude",
+  "maxQuestions",
+  "maxRequestBytes",
+  "keepRunReports",
+  "keepRequestPayloads",
+] as const;
 export type Setting = (typeof SETTINGS)[number];
 
 export class ConfigEditor {

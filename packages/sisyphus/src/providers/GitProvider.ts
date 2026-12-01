@@ -1,3 +1,5 @@
+export const PROVIDER_REQUEST_FAILED = "ProviderRequestFailed";
+
 export type MergeMethod = "merge" | "squash" | "rebase";
 
 export type PullRequest = {
@@ -21,25 +23,41 @@ export type FindPrOptions = { head?: string; label?: string };
 
 export type CreateLabelOptions = { description?: string; color?: string };
 
-export type CreateReleaseOptions = { tag: string; title: string; notes: string };
+export type CreateReleaseOptions = { tag: string; title: string; notes: string; prerelease?: boolean };
 
 export type GitRelease = { draft: boolean; tag: string; title: string; notes: string };
 
 export type Provider = "github" | "gitlab" | "bitbucket";
 
-export type RemoteInfo = { provider: Provider; owner: string; repo: string };
+export type RemoteInfo = { provider: Provider; owner: string; repo: string; host?: string; apiUrl?: string };
 
-export type PrUrlInfo = { provider: Provider; owner: string; repo: string; number: number };
+export type PrUrlInfo = { provider: Provider; host: string; owner: string; repo: string; number: number };
+
+export const PUBLIC_HOSTS: Readonly<Record<Provider, string>> = {
+  bitbucket: "bitbucket.org",
+  github: "github.com",
+  gitlab: "gitlab.com",
+};
+
+export function remoteHost(info: RemoteInfo): string {
+  return info.host ?? PUBLIC_HOSTS[info.provider];
+}
 
 export abstract class GitProvider {
   abstract readonly name: Provider;
 
   protected owner: string;
   protected repo: string;
+  protected readonly remote: RemoteInfo;
 
   constructor(info: RemoteInfo) {
     this.owner = info.owner;
     this.repo = info.repo;
+    this.remote = info;
+  }
+
+  protected get host(): string {
+    return remoteHost(this.remote);
   }
 
   abstract ensureAvailable(): Promise<void>;

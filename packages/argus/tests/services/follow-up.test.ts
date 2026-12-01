@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
 import type { ApiPayload } from "../../src/domain/review-plan";
+import { reviewCandidates } from "../../src/reports/llm";
+import { reviewQueue } from "../../src/reports/queues";
+import { reportData } from "../../src/reports/report-data";
+import { parseReport } from "../../src/reports/schema";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewRunner } from "../../src/services/ReviewRunner";
 import { ReviewSession } from "../../src/services/ReviewSession";
@@ -86,6 +90,29 @@ test("follow-up limit zero disables extra billing while retaining the pending ex
   expect(plan.items[0]?.evaluation).toBeUndefined();
   await session.run(await f.plan(), f.loaded.config, { limit: 0, followUpLimit: 0 }, () => {});
   expect(calls).toBe(1);
+});
+
+test("a pending follow-up keeps the initial insufficient answer as a context review candidate", async () => {
+  const f = prepared();
+  const session = new ReviewSession(
+    new ReviewRunner(f.store, {
+      async evaluate(payload) {
+        return insufficient(payload);
+      },
+    }),
+  );
+  await session.run(await f.plan(), f.loaded.config, { limit: 0, followUpLimit: 0 }, () => {});
+  const report = reportData(await f.plan(), 1);
+  const [result] = report.results;
+  if (!result) throw new Error("Missing pending follow-up");
+  expect(result.status).toBe("pending");
+  expect(result.evaluation).toBeNull();
+  expect(result.initialEvaluation?.answer.choice).toBe("insufficient_context");
+  expect(reviewCandidates(report).map((item) => item.reviewId)).toEqual([result.reviewId]);
+  expect(reviewQueue(report, result)).toBe("context");
+  expect(parseReport(JSON.parse(JSON.stringify(report))).results[0]?.initialEvaluation).toEqual(
+    result.initialEvaluation,
+  );
 });
 
 test("initial questions sharing expanded evidence remain eligible when follow-ups are disabled", async () => {

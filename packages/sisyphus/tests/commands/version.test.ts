@@ -2,25 +2,35 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigManager } from "@r5n/cli-core";
-import { VersionCommand } from "../../src/commands/version";
+import { version } from "../../src/commands/version";
 import { SISYPHUS_DEFAULT_CONFIG } from "../../src/constants";
 import type { StoneJson } from "../../src/domain/Stone";
 import type { SisyphusConfig } from "../../src/types";
+import { runCommand } from "../helpers/context";
 import { createWorkspaceFixture } from "../helpers/workspace";
 
-type ExecuteCtx = Parameters<VersionCommand["execute"]>[0];
-type CtxArgs = Record<string, string | boolean | undefined>;
-type CtxPositionals = Record<string, string | undefined>;
+type VersionContext = Parameters<NonNullable<typeof version.run>>[0];
+type CtxArgs = Partial<VersionContext["args"]>;
+type CtxPositionals = Partial<VersionContext["positionals"]>;
 type AskedPrompts = { confirm: string[]; multiselect: string[][]; text: string[] };
 
 const PACKAGE_ROOT = join(import.meta.dir, "../..");
 const VERSION_PATH = join(PACKAGE_ROOT, "src/commands/version.ts");
 const CONFIG_HELPER_PATH = join(import.meta.dir, "../helpers/release-orchestrator.ts");
+const CONTEXT_HELPER_PATH = join(import.meta.dir, "../helpers/context.ts");
 const PROMPTS_PATH = Bun.resolveSync("@clack/prompts", PACKAGE_ROOT);
 const PROMPTS_MARKER = "PROMPTS:";
 const MESSAGE_PROMPT = "Stone message (used as commit message)";
 const DESCRIPTION_PROMPT = "Description (optional, press enter to skip)";
 const CONFIRM_PROMPT = "Create this stone?";
+const UNCONFIRMED_SELECTIONS = [
+  {
+    args: { bump: "patch", message: "release: x" },
+    error: "--bump selects every (filtered) package",
+    label: "--bump without --all or --yes",
+  },
+  { args: { all: true }, error: "--all requires a valid --bump", label: "--all without --bump or a message" },
+].flatMap((selection) => [false, true].map((interactive) => ({ ...selection, interactive })));
 
 async function runGit(cwd: string, args: string[]): Promise<string> {
   const subprocess = Bun.spawn(["git", ...args], { cwd, stderr: "pipe", stdout: "pipe" });
@@ -38,14 +48,13 @@ function makeCtx(
   config: ConfigManager<SisyphusConfig>,
   args: CtxArgs,
   options: { interactive?: boolean; positionals?: CtxPositionals } = {},
-): ExecuteCtx {
+) {
   return {
     args: { all: false, dryRun: false, fromCommits: false, yes: false, ...args },
-    cli: { name: "SISYPHUS" },
     config,
-    interactive: options.interactive ?? true,
-    positionals: options.positionals ?? {},
-  } as ExecuteCtx;
+    interactive: options.interactive ?? false,
+    positionals: { description: undefined, message: undefined, ...options.positionals },
+  };
 }
 
 async function executeInTty(root: string, args: CtxArgs, textAnswers: Record<string, string> = {}) {
@@ -70,12 +79,14 @@ async function executeInTty(root: string, args: CtxArgs, textAnswers: Record<str
         return textAnswers[message] ?? "";
       },
     }));
+    Object.defineProperty(process.stdin, "isTTY", { value: true });
     Object.defineProperty(process.stdout, "isTTY", { value: true });
-    const { VersionCommand } = await import(${JSON.stringify(VERSION_PATH)});
+    const { version } = await import(${JSON.stringify(VERSION_PATH)});
+    const { runCommand } = await import(${JSON.stringify(CONTEXT_HELPER_PATH)});
     const { makeConfig } = await import(${JSON.stringify(CONFIG_HELPER_PATH)});
-    await new VersionCommand().execute({
+    await runCommand(version, {
       args: ${JSON.stringify({ all: false, dryRun: false, fromCommits: false, yes: false, ...args })},
-      cli: { name: "SISYPHUS" }, config: makeConfig(process.cwd()), interactive: true, positionals: {},
+      config: makeConfig(process.cwd()), interactive: true, positionals: {},
     });
     process.stdout.write(${JSON.stringify(PROMPTS_MARKER)} + JSON.stringify(asked) + "\\n");
   `;
@@ -126,7 +137,7 @@ describe("VersionCommand non-interactive flags", () => {
   test("--bump patch --yes --message creates a stone for every package without prompting", async () => {
     const ctx = makeCtx(config, { bump: "patch", message: "release: everything", yes: true });
 
-    await new VersionCommand().execute(ctx);
+    await runCommand(version, ctx);
 
     const [stone] = readStones();
     expect(stone?.message).toBe("release: everything");
@@ -136,7 +147,7 @@ describe("VersionCommand non-interactive flags", () => {
   test("--bump minor --all --filter selects only matching packages", async () => {
     const ctx = makeCtx(config, { all: true, bump: "minor", filter: "foo", message: "feat: foo", yes: true });
 
-    await new VersionCommand().execute(ctx);
+    await runCommand(version, ctx);
 
     const [stone] = readStones();
     expect(stone?.minor).toEqual(["@fixture/foo"]);
@@ -146,7 +157,7 @@ describe("VersionCommand non-interactive flags", () => {
   test("per-bump package lists with --message route past the interactive prompts", async () => {
     const ctx = makeCtx(config, { message: "fix: foo", patch: "@fixture/foo", yes: true });
 
-    await new VersionCommand().execute(ctx);
+    await runCommand(version, ctx);
 
     const [stone] = readStones();
     expect(stone?.message).toBe("fix: foo");
@@ -156,7 +167,7 @@ describe("VersionCommand non-interactive flags", () => {
   test("--dryRun writes no stone", async () => {
     const ctx = makeCtx(config, { bump: "patch", dryRun: true, message: "release: dry", yes: true });
 
-    await new VersionCommand().execute(ctx);
+    await runCommand(version, ctx);
 
     expect(readStones()).toEqual([]);
   });
@@ -169,7 +180,7 @@ describe("VersionCommand non-interactive flags", () => {
       yes: true,
     });
 
-    await new VersionCommand().execute(persistedCtx);
+    await runCommand(version, persistedCtx);
 
     const [stone] = readStones();
     expect(stone?.tag).toBe("beta");
@@ -255,17 +266,11 @@ describe("VersionCommand non-interactive flags", () => {
       for (const [tag, message] of cases) {
         const ctx = makeCtx(config, { dryRun, message: "release: invalid tag", patch: "@fixture/foo", tag, yes: true });
 
-        await expect(new VersionCommand().execute(ctx)).rejects.toThrow(message);
+        await expect(runCommand(version, ctx)).rejects.toThrow(message);
       }
     }
 
     expect(readStones()).toEqual([]);
-  });
-
-  test("missing message fails fast in a non-interactive session", async () => {
-    const ctx = makeCtx(config, { bump: "patch", yes: true }, { interactive: false });
-
-    await expect(new VersionCommand().execute(ctx)).rejects.toThrow("Message is required");
   });
 
   test("missing message is prompted in a TTY session with manual selection", async () => {
@@ -280,28 +285,21 @@ describe("VersionCommand non-interactive flags", () => {
   test("invalid --bump type fails with a clear error", async () => {
     const ctx = makeCtx(config, { all: true, bump: "dependency", message: "release: x", yes: true });
 
-    await expect(new VersionCommand().execute(ctx)).rejects.toThrow('Invalid bump type "dependency"');
+    await expect(runCommand(version, ctx)).rejects.toThrow('Invalid bump type "dependency"');
   });
 
-  test("--bump without --all or --yes is rejected in non-interactive mode", async () => {
-    const ctx = makeCtx(config, { bump: "patch", message: "release: x" }, { interactive: false });
-
-    await expect(new VersionCommand().execute(ctx)).rejects.toThrow("--bump selects every (filtered) package");
-  });
-
-  test("--bump without --all or --yes fails fast instead of falling into the interactive prompts", async () => {
-    // Manual selection flags must route to the direct path even when ctx.interactive stays true,
-    // so `sisyphus version --bump patch --message "x"` never falls into the prompts.
-    const ctx = makeCtx(config, { bump: "patch", message: "release: x" }, { interactive: true });
-
-    await expect(new VersionCommand().execute(ctx)).rejects.toThrow("--bump selects every (filtered) package");
-    expect(readStones()).toEqual([]);
-  });
+  test.each(UNCONFIRMED_SELECTIONS)(
+    "$label is rejected without a stone when interactive is $interactive",
+    async ({ args, error, interactive }) => {
+      await expect(runCommand(version, makeCtx(config, args, { interactive }))).rejects.toThrow(error);
+      expect(readStones()).toEqual([]);
+    },
+  );
 
   test("--bump combined with per-bump lists is rejected", async () => {
     const ctx = makeCtx(config, { bump: "patch", message: "release: x", patch: "@fixture/foo", yes: true });
 
-    await expect(new VersionCommand().execute(ctx)).rejects.toThrow(
+    await expect(runCommand(version, ctx)).rejects.toThrow(
       "--bump cannot be combined with --major, --minor, or --patch",
     );
   });
@@ -313,18 +311,11 @@ describe("VersionCommand non-interactive flags", () => {
       { interactive: false, positionals: { message: "fix: bar" } },
     );
 
-    await new VersionCommand().execute(ctx);
+    await runCommand(version, ctx);
 
     const [stone] = readStones();
     expect(stone?.message).toBe("fix: bar");
     expect(stone?.patch).toEqual(["@fixture/bar"]);
-  });
-
-  test("--all without --bump fails instead of entering interactive selection", async () => {
-    const ctx = makeCtx(config, { all: true });
-
-    await expect(new VersionCommand().execute(ctx)).rejects.toThrow("--all requires a valid --bump");
-    expect(readStones()).toEqual([]);
   });
 
   test("headless flag-only invocation without --yes creates a stone when stdout is not a TTY", async () => {
@@ -386,9 +377,9 @@ describe("VersionCommand non-interactive flags", () => {
     expect(stone?.patch).toEqual(["@fixture/foo"]);
   });
 
-  test("bump flags without a message and no TTY fail fast with the message error", async () => {
+  test.each(["--patch @fixture/foo", "--bump patch --yes"])("%s without a message or TTY fails fast", async (flags) => {
     const cliPath = join(import.meta.dir, "../../src/cli.ts");
-    const subprocess = Bun.spawn([process.execPath, cliPath, "version", "--patch", "@fixture/foo"], {
+    const subprocess = Bun.spawn([process.execPath, cliPath, "version", ...flags.split(" ")], {
       cwd: root,
       stderr: "pipe",
       stdin: "ignore",
@@ -431,14 +422,14 @@ describe("VersionCommand non-interactive flags", () => {
     ];
 
     for (const [args, message] of cases) {
-      await expect(new VersionCommand().execute(makeCtx(config, args))).rejects.toThrow(message);
+      await expect(runCommand(version, makeCtx(config, args))).rejects.toThrow(message);
     }
   });
 
   test("deduplicates repeated packages within a bump list", async () => {
     const ctx = makeCtx(config, { message: "fix: foo", patch: " @fixture/foo, @fixture/foo ", yes: true });
 
-    await new VersionCommand().execute(ctx);
+    await runCommand(version, ctx);
 
     const [stone] = readStones();
     expect(stone?.patch).toEqual(["@fixture/foo"]);
@@ -447,7 +438,7 @@ describe("VersionCommand non-interactive flags", () => {
   test("rejects packages assigned to more than one bump group", async () => {
     const ctx = makeCtx(config, { major: "@fixture/foo", message: "release: foo", patch: "@fixture/foo", yes: true });
 
-    await expect(new VersionCommand().execute(ctx)).rejects.toThrow(
+    await expect(runCommand(version, ctx)).rejects.toThrow(
       'Package "@fixture/foo" cannot be assigned to both --major and --patch',
     );
     expect(readStones()).toEqual([]);
@@ -462,9 +453,7 @@ describe("VersionCommand non-interactive flags", () => {
     ];
 
     for (const args of conflictingArgs) {
-      await expect(new VersionCommand().execute(makeCtx(config, args))).rejects.toThrow(
-        "--fromCommits cannot be combined",
-      );
+      await expect(runCommand(version, makeCtx(config, args))).rejects.toThrow("--fromCommits cannot be combined");
     }
 
     const positionalMessageCtx = makeCtx(
@@ -472,15 +461,13 @@ describe("VersionCommand non-interactive flags", () => {
       { fromCommits: true },
       { interactive: false, positionals: { message: "release: x" } },
     );
-    await expect(new VersionCommand().execute(positionalMessageCtx)).rejects.toThrow(
-      "--fromCommits cannot be combined",
-    );
+    await expect(runCommand(version, positionalMessageCtx)).rejects.toThrow("--fromCommits cannot be combined");
   });
 
   test("accepts --fromCommits with filter, normalized tag, dryRun, and yes, then fails fast without a baseline", async () => {
     const ctx = makeCtx(config, { dryRun: true, filter: "foo", fromCommits: true, tag: " beta ", yes: true });
 
-    await expect(new VersionCommand().execute(ctx)).rejects.toThrow("No release baseline recorded");
+    await expect(runCommand(version, ctx)).rejects.toThrow("No release baseline recorded");
     expect(readStones()).toEqual([]);
   });
 
@@ -495,7 +482,7 @@ describe("VersionCommand non-interactive flags", () => {
 
     const ctx = makeCtx(config, { fromCommits: true, yes: true });
 
-    await expect(new VersionCommand().execute(ctx)).resolves.toBeUndefined();
+    await expect(runCommand(version, ctx)).resolves.toEqual([{ dryRun: false, stones: [] }]);
     expect(readStones()).toEqual([]);
   });
 
@@ -506,7 +493,7 @@ describe("VersionCommand non-interactive flags", () => {
       { interactive: false, positionals: { description: "  More detail  ", message: "  fix: foo  " } },
     );
 
-    await new VersionCommand().execute(ctx);
+    await runCommand(version, ctx);
 
     const [stone] = readStones();
     expect(stone?.message).toBe("fix: foo");
@@ -520,7 +507,7 @@ describe("VersionCommand non-interactive flags", () => {
       { interactive: false, positionals: { description: "   ", message: "fix: foo" } },
     );
 
-    await new VersionCommand().execute(ctx);
+    await runCommand(version, ctx);
 
     const [stone] = readStones();
     expect(stone?.description).toBeUndefined();
@@ -528,7 +515,7 @@ describe("VersionCommand non-interactive flags", () => {
 
   test("rejects whitespace messages and simultaneous positional and flag messages", async () => {
     await expect(
-      new VersionCommand().execute(makeCtx(config, { message: "   ", patch: "@fixture/foo", yes: true })),
+      runCommand(version, makeCtx(config, { message: "   ", patch: "@fixture/foo", yes: true })),
     ).rejects.toThrow("Message cannot be empty");
 
     const duplicateMessageCtx = makeCtx(
@@ -536,7 +523,7 @@ describe("VersionCommand non-interactive flags", () => {
       { message: "flag message", patch: "@fixture/foo", yes: true },
       { interactive: false, positionals: { message: "positional message" } },
     );
-    await expect(new VersionCommand().execute(duplicateMessageCtx)).rejects.toThrow(
+    await expect(runCommand(version, duplicateMessageCtx)).rejects.toThrow(
       "Message cannot be provided both positionally and with --message",
     );
   });
@@ -544,9 +531,7 @@ describe("VersionCommand non-interactive flags", () => {
   test("filter constrains explicit per-package selections", async () => {
     const ctx = makeCtx(config, { filter: "foo", message: "fix: bar", patch: "@fixture/bar", yes: true });
 
-    await expect(new VersionCommand().execute(ctx)).rejects.toThrow(
-      'Packages do not match --filter "foo": @fixture/bar',
-    );
+    await expect(runCommand(version, ctx)).rejects.toThrow('Packages do not match --filter "foo": @fixture/bar');
     expect(readStones()).toEqual([]);
   });
 
@@ -558,7 +543,7 @@ describe("VersionCommand non-interactive flags", () => {
       message: "release: x",
       yes: true,
     });
-    await expect(new VersionCommand().execute(emptyFilterCtx)).rejects.toThrow("--filter cannot be empty");
+    await expect(runCommand(version, emptyFilterCtx)).rejects.toThrow("--filter cannot be empty");
 
     const mismatchCtx = makeCtx(config, {
       all: true,
@@ -567,7 +552,7 @@ describe("VersionCommand non-interactive flags", () => {
       message: "release: x",
       yes: true,
     });
-    await expect(new VersionCommand().execute(mismatchCtx)).rejects.toThrow("No packages found matching the criteria");
+    await expect(runCommand(version, mismatchCtx)).rejects.toThrow("No packages found matching the criteria");
   });
 
   test("plain interactive mode applies filter choices and preserves tag", async () => {

@@ -9,12 +9,18 @@ import { JSON_INDENT } from "../constants";
 import { reviewCandidates } from "../reports/llm";
 import type { Report } from "../reports/report-data";
 import { REVIEW_PROTOCOL } from "../reports/review-protocol";
-import { restoreEvidence, SharedEvidence } from "../reports/SharedEvidence";
+import {
+  compactContextReviews,
+  restoreContextReviews,
+  restoreEvidence,
+  SharedEvidence,
+} from "../reports/SharedEvidence";
 import { parseReport } from "../reports/schema";
-import { projectPaths, readProjectBytes } from "../services/project-files";
+import { hashProjectText, projectPaths, UNREADABLE_FILE_TAG } from "../services/project-files";
 import { writeJson } from "../storage/EvaluationStore";
-import { checksum, fingerprint } from "../storage/fingerprints";
+import { fingerprint } from "../storage/fingerprints";
 import { hashValue, parseVerificationImport, type VerificationImport } from "./schema";
+import { parseSnapshotIndex, type SnapshotIndex, snapshotIndex } from "./snapshot-index";
 import { parseSubmission } from "./submission";
 import { verdictTemplate } from "./template";
 
@@ -27,8 +33,10 @@ type SnapshotIdentity = {
   files: Record<string, string>;
 };
 
+const FAILURE_EXIT_CODE = 1;
+const INDEX_HINT =
+  "Run 'argus report create' and list the snapshot it saves; show, batch and export still read this one without its index";
 const TEMPLATE_FILE_MODE = 0o600;
-const NUL_BYTE = 0;
 const TEMPLATE_SUFFIXES = {
   candidates: "verdicts",
   "all-candidates": "all-verdicts",
@@ -55,8 +63,8 @@ export class ReviewSnapshotStore {
     const exclude = [...config.exclude, ".git", ...statePaths];
     const files = new Map<string, string>();
     for (const path of projectPaths(root, exclude)) {
-      const source = readProjectBytes(root, path);
-      if (!source.includes(NUL_BYTE)) files.set(path, checksum(source));
+      const sha256 = textChecksum(root, path);
+      if (sha256) files.set(path, sha256);
     }
     return Object.fromEntries(files);
   }
@@ -74,8 +82,14 @@ export class ReviewSnapshotStore {
     const path = this.path(id);
     if (!existsSync(path)) {
       const shared = new SharedEvidence(report.contexts);
-      writeJson(path, { identity, report: { ...report, contexts: shared.contexts }, evidence: shared.fragments });
+      const results = compactContextReviews(report.results);
+      writeJson(
+        path,
+        { identity, report: { ...report, results, contexts: shared.contexts }, evidence: shared.fragments },
+        "compact",
+      );
     }
+    writeJson(this.indexPath(id), snapshotIndex(id, report), "compact");
     report.snapshotId = id;
     writeJson(join(this.directory, "latest.json"), { snapshotId: id });
   }
@@ -105,8 +119,7 @@ export class ReviewSnapshotStore {
 
   saveTemplate(report: Report, selection: TemplateSelection = "candidates"): string {
     if (!report.snapshotId) throw new Exit("Save the review snapshot before creating a verdict template");
-    const suffix = TEMPLATE_SUFFIXES[selection];
-    const path = join(this.directory, `${hashValue(report.snapshotId)}.${suffix}.json`);
+    const path = this.templatePath(report.snapshotId, selection);
     const selected =
       selection === "all-checks" ? report.results : reviewCandidates(report, selection === "all-candidates");
     const ids = selected.map((item) => item.reviewId);
@@ -122,19 +135,59 @@ export class ReviewSnapshotStore {
     return path;
   }
 
+  attachTemplate(report: Report, selection: TemplateSelection = "candidates"): void {
+    if (!report.snapshotId) return;
+    const path = this.templatePath(report.snapshotId, selection);
+    if (existsSync(path)) report.verdictFile = path;
+  }
+
+  private templatePath(snapshotId: string, selection: TemplateSelection): string {
+    return join(this.directory, `${hashValue(snapshotId)}.${TEMPLATE_SUFFIXES[selection]}.json`);
+  }
+
   read(id?: string): Report {
-    if (!id && !existsSync(join(this.directory, "latest.json")))
-      throw new Exit("No review snapshot found", "Run 'argus report create' first");
-    const snapshotId =
-      id ?? hashValue(record(readJson(join(this.directory, "latest.json")), "latest snapshot").snapshotId);
+    const snapshotId = this.resolveId(id);
     const saved = this.load(snapshotId);
     const report = parseReport(saved.report);
     report.snapshotId = snapshotId;
     return report;
   }
 
+  readIndex(id?: string): SnapshotIndex {
+    const snapshotId = this.resolveId(id);
+    this.requireSnapshot(snapshotId);
+    const path = this.indexPath(snapshotId);
+    if (!existsSync(path)) throw new Exit(`Review snapshot ${snapshotId} has no candidate index`, INDEX_HINT);
+    let index: SnapshotIndex;
+    try {
+      index = parseSnapshotIndex(readJson(path));
+    } catch (cause) {
+      throw new Exit(`Cannot read review snapshot index: ${path}`, INDEX_HINT, FAILURE_EXIT_CODE, { cause });
+    }
+    if (index.snapshotId !== snapshotId || index.root !== this.loaded.root || index.protocol !== REVIEW_PROTOCOL)
+      throw new Exit("Review snapshot does not match this project or review protocol");
+    return index;
+  }
+
   location(id: string): string {
     return this.path(id);
+  }
+
+  private resolveId(id?: string): string {
+    if (id !== undefined) return id;
+    const latest = join(this.directory, "latest.json");
+    if (!existsSync(latest)) throw new Exit("No review snapshot found", "Run 'argus report create' first");
+    return hashValue(record(readJson(latest), "latest snapshot").snapshotId);
+  }
+
+  private requireSnapshot(id: string): string {
+    const path = this.path(id);
+    if (!existsSync(path))
+      throw new Exit(
+        "Review snapshot not found",
+        "Use the same Argus config that exported the report, or export a fresh report",
+      );
+    return path;
   }
 
   templates(): VerdictTemplateSummary[] {
@@ -161,12 +214,7 @@ export class ReviewSnapshotStore {
   }
 
   private load(id: string): { identity: SnapshotIdentity; report: Record<string, unknown> } {
-    const path = this.path(id);
-    if (!existsSync(path))
-      throw new Exit(
-        "Review snapshot not found",
-        "Use the same Argus config that exported the report, or export a fresh report",
-      );
+    const path = this.requireSnapshot(id);
     const raw = closed(readJson(path), "review snapshot", ["identity", "report", "evidence"]);
     const identity = object<SnapshotIdentity>({
       version: (v) => {
@@ -182,8 +230,9 @@ export class ReviewSnapshotStore {
     })(closed(raw.identity, "snapshot identity", ["version", "root", "protocol", "reportHash", "reviewIds", "files"]));
     if (fingerprint(identity) !== id || identity.root !== this.loaded.root || identity.protocol !== REVIEW_PROTOCOL)
       throw new Exit("Review snapshot does not match this project or review protocol");
-    const report =
-      raw.evidence === undefined ? record(raw.report, "snapshot report") : restoreEvidence(raw.report, raw.evidence);
+    const report = restoreContextReviews(
+      raw.evidence === undefined ? record(raw.report, "snapshot report") : restoreEvidence(raw.report, raw.evidence),
+    );
     if (identity.reportHash !== snapshotReportHash(report))
       throw new Exit("Saved review report does not match its snapshot");
     return { identity, report };
@@ -191,6 +240,19 @@ export class ReviewSnapshotStore {
 
   private path(id: string): string {
     return join(this.directory, `${hashValue(id)}.json`);
+  }
+
+  private indexPath(id: string): string {
+    return join(this.directory, `${hashValue(id)}.index.json`);
+  }
+}
+
+function textChecksum(root: string, path: string): string | undefined {
+  try {
+    return hashProjectText(root, path);
+  } catch (error) {
+    if (error instanceof Exit && error._tag === UNREADABLE_FILE_TAG) return undefined;
+    throw error;
   }
 }
 

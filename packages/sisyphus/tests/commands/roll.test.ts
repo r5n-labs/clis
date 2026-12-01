@@ -3,7 +3,6 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigManager } from "@r5n/cli-core";
-import { RollCommand } from "../../src/commands/roll";
 import { SISYPHUS_DEFAULT_CONFIG } from "../../src/constants";
 import { Package, Stone } from "../../src/domain";
 import {
@@ -17,7 +16,7 @@ import {
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import type { SisyphusConfig } from "../../src/types";
 import { type NpmRegistryServer, serveNpmRegistry } from "../helpers/npm-registry";
-import { makeCtx, type RollCtx } from "../helpers/roll";
+import { type RollArgs, runRoll, runRollJson } from "../helpers/roll";
 
 const PACKAGE_NAME = "@fixture/foo";
 const PACKAGE_FILE = "packages/foo/package.json";
@@ -38,6 +37,38 @@ async function rejectEveryRequest(request: Request): Promise<Response> {
   return Response.json({ ok: false }, { status: HTTP_SERVER_ERROR });
 }
 
+const CLI_PATH = join(import.meta.dir, "../../src/cli.ts");
+
+async function runCli(cwd: string, args: string[]) {
+  const child = Bun.spawn([process.execPath, CLI_PATH, ...args], {
+    cwd,
+    stderr: "pipe",
+    stdin: "ignore",
+    stdout: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  return { exitCode, stderr, stdout };
+}
+
+function tagReleaseAfterCommit(root: string): void {
+  const hooksDirectory = join(root, ".git/no-hooks");
+  const hookPath = join(hooksDirectory, "post-commit");
+  mkdirSync(hooksDirectory, { recursive: true });
+  writeFileSync(hookPath, `#!/bin/sh\ngit tag '${RELEASE_TAG}' HEAD~1\n`);
+  chmodSync(hookPath, 0o755);
+}
+
+async function addPushRemote(root: string): Promise<string> {
+  const remote = mkdtempSync(join(tmpdir(), "sisyphus-roll-command-remote-"));
+  await Bun.$`git init -q --bare`.cwd(remote).quiet();
+  await Bun.$`git remote add origin ${remote}`.cwd(root).quiet();
+  return remote;
+}
+
 function writeLedgerSentinel(root: string): string {
   const releaseDirectory = join(root, ".git/sisyphus/release");
   const activeLedger = join(releaseDirectory, "active.json");
@@ -50,6 +81,7 @@ describe("RollCommand release metadata", () => {
   const originalCwd = process.cwd();
   let config: ConfigManager<SisyphusConfig>;
   let registry: NpmRegistryServer | undefined;
+  let remotes: string[] = [];
   let root: string;
 
   beforeEach(async () => {
@@ -90,6 +122,8 @@ describe("RollCommand release metadata", () => {
     registry = undefined;
     process.chdir(originalCwd);
     rmSync(root, { force: true, recursive: true });
+    for (const remote of remotes) rmSync(remote, { force: true, recursive: true });
+    remotes = [];
   });
 
   test("preserves JSON formatting in the release commit without Git hooks", async () => {
@@ -105,7 +139,7 @@ describe("RollCommand release metadata", () => {
     await Bun.$`git commit -q -m "format release config"`.quiet();
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
 
-    await new RollCommand().execute(makeCtx(config));
+    await runRoll(config);
 
     const committed = (await Bun.$`git show HEAD:.sisyphus/config.json`.quiet()).stdout.toString();
     const released = JSON.parse(committed) as SisyphusConfig;
@@ -123,7 +157,7 @@ describe("RollCommand release metadata", () => {
   test("commits the pre-release baseline marker and leaves the exact config clean", async () => {
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
 
-    await new RollCommand().execute(makeCtx(config));
+    await runRoll(config);
 
     const releaseHead = await gitText(root, ["rev-parse", "HEAD"]);
     const configText = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
@@ -140,15 +174,13 @@ describe("RollCommand release metadata", () => {
   });
 
   test("restores the exact previous marker, stones, files, and clean index on reversible failure", async () => {
-    await Bun.$`git tag ${RELEASE_TAG}`.cwd(root).quiet();
+    tagReleaseAfterCommit(root);
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
     const originalConfig = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
     const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
     const originalStone = readFileSync(join(root, STONE_FILE), "utf-8");
 
-    await expect(new RollCommand().execute(makeCtx(config, { tags: true }))).rejects.toThrow(
-      `Failed to create tag ${RELEASE_TAG}`,
-    );
+    await expect(runRoll(config, { tags: true })).rejects.toThrow(`Failed to create tag ${RELEASE_TAG}`);
 
     expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
     expect(readFileSync(join(root, ".sisyphus/config.json"), "utf-8")).toBe(originalConfig);
@@ -163,12 +195,13 @@ describe("RollCommand release metadata", () => {
     mkdirSync(hooksDirectory, { recursive: true });
     writeFileSync(hookPath, "#!/bin/sh\nexit 1\n");
     chmodSync(hookPath, 0o755);
+    remotes.push(await addPushRemote(root));
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
     const originalConfig = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
     const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
     const originalStone = readFileSync(join(root, STONE_FILE), "utf-8");
 
-    await expect(new RollCommand().execute(makeCtx(config, { push: true }))).rejects.toThrow("Failed to create commit");
+    await expect(runRoll(config, { push: true })).rejects.toThrow("Failed to create commit");
 
     expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
     expect(readFileSync(join(root, ".sisyphus/config.json"), "utf-8")).toBe(originalConfig);
@@ -184,8 +217,9 @@ describe("RollCommand release metadata", () => {
     mkdirSync(hooksDirectory, { recursive: true });
     writeFileSync(hookPath, `#!/bin/sh\nprintf '\\nHOOK_EDIT\\n' >> ${PACKAGE_FILE}\nexit 1\n`);
     chmodSync(hookPath, 0o755);
+    remotes.push(await addPushRemote(root));
 
-    await expect(new RollCommand().execute(makeCtx(config, { push: true }))).rejects.toThrow(
+    await expect(runRoll(config, { push: true })).rejects.toThrow(
       "Release failed and rollback could not be completed; local release state was preserved",
     );
 
@@ -194,7 +228,7 @@ describe("RollCommand release metadata", () => {
   });
 
   test("no-commit release leaves lastStone metadata unchanged", async () => {
-    await new RollCommand().execute(makeCtx(config, { noCommit: true }));
+    await runRoll(config, { noCommit: true });
 
     const releasedConfig = JSON.parse(readFileSync(join(root, ".sisyphus/config.json"), "utf-8")) as SisyphusConfig;
     expect(releasedConfig.lastStone).toEqual(PREVIOUS_LAST_STONE);
@@ -220,9 +254,7 @@ describe("RollCommand release metadata", () => {
 
     registry = serveNpmRegistry(root, rejectEveryRequest);
 
-    await expect(new RollCommand().execute(makeCtx(config, { npm: true }))).rejects.toThrow(
-      "Release incomplete after npm publication began",
-    );
+    await expect(runRoll(config, { npm: true })).rejects.toThrow("Release incomplete after npm publication began");
 
     const releaseHead = await gitText(root, ["rev-parse", "HEAD"]);
     const configText = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
@@ -255,7 +287,7 @@ describe("RollCommand release metadata", () => {
     await Bun.$`git commit -q -m "make package move head"`.cwd(root).quiet();
     registry = serveNpmRegistry(root, rejectEveryRequest);
 
-    await expect(new RollCommand().execute(makeCtx(config, { npm: true }))).rejects.toThrow(
+    await expect(runRoll(config, { npm: true })).rejects.toThrow(
       "Release failed and rollback could not be completed; local release state was preserved",
     );
 
@@ -276,7 +308,7 @@ describe("RollCommand release metadata", () => {
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
     const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
 
-    await expect(new RollCommand().execute(makeCtx(config))).rejects.toThrow('Invalid stone ID ".."');
+    await expect(runRoll(config)).rejects.toThrow('Invalid stone ID ".."');
 
     expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
     expect(readFileSync(join(root, PACKAGE_FILE), "utf-8")).toBe(originalPackage);
@@ -288,7 +320,7 @@ describe("RollCommand release metadata", () => {
     await Bun.$`git add .sisyphus/config.json`.cwd(root).quiet();
     await Bun.$`git commit -q -m "configure invalid npm tag"`.cwd(root).quiet();
 
-    await expect(new RollCommand().execute(makeCtx(config, { npm: true }))).rejects.toThrow("Invalid npm dist-tag");
+    await expect(runRoll(config, { npm: true })).rejects.toThrow("Invalid npm dist-tag");
 
     expect(await ReleaseLedger.loadActive(root)).toBeNull();
     expect(existsSync(join(root, STONE_FILE))).toBe(true);
@@ -296,9 +328,9 @@ describe("RollCommand release metadata", () => {
   });
 
   test("rejects normal-roll-only flags in publish-only mode before checking the ledger", async () => {
-    const cases: Array<[Partial<RollCtx["args"]>, string]> = [
+    const cases: Array<[Partial<RollArgs>, string]> = [
       [{ changelog: true }, "--changelog"],
-      [{ noCommit: true }, "--noCommit"],
+      [{ noCommit: true }, "--no-commit"],
       [{ preview: true }, "--preview"],
       [{ push: true }, "--push"],
     ];
@@ -307,8 +339,8 @@ describe("RollCommand release metadata", () => {
 
     try {
       for (const [args, flag] of cases) {
-        await expect(new RollCommand().execute(makeCtx(config, { ...args, publishOnly: true }))).rejects.toThrow(
-          `--publishOnly cannot be combined with ${flag}`,
+        await expect(runRoll(config, { ...args, publishOnly: true })).rejects.toThrow(
+          `--publish-only cannot be combined with ${flag}`,
         );
       }
 
@@ -325,15 +357,15 @@ describe("RollCommand release metadata", () => {
     const cases: Array<[string, string]> = [
       ["--changelog", "--changelog"],
       ["--no-changelog", "--changelog"],
-      ["--create-release", "--createRelease"],
-      ["--no-create-release", "--createRelease"],
-      ["--dry-run", "--dryRun"],
-      ["--no-dry-run", "--dryRun"],
-      ["--noCommit", "--noCommit"],
+      ["--create-release", "--create-release"],
+      ["--no-create-release", "--create-release"],
+      ["--dry-run", "--dry-run"],
+      ["--no-dry-run", "--dry-run"],
+      ["--noCommit", "--no-commit"],
       ["--npm", "--npm"],
       ["--no-npm", "--npm"],
       ["--preview", "--preview"],
-      ["--publish-only", "--publishOnly"],
+      ["--publish-only", "--publish-only"],
       ["--push", "--push"],
       ["--no-push", "--push"],
       ["--tags", "--tags"],
@@ -367,7 +399,7 @@ describe("RollCommand release metadata", () => {
     }
   });
 
-  test("publish-only binds currentRelease packages to the complete archived release plan", async () => {
+  async function preparePublishOnlyRelease(): Promise<void> {
     const manager = new StoneManager(config);
     const stones = await manager.list();
     const timestamp = await manager.archive(stones);
@@ -391,12 +423,16 @@ describe("RollCommand release metadata", () => {
     });
     await Bun.$`git add -A`.cwd(root).quiet();
     await Bun.$`git commit -q -m "prepare publish-only release"`.cwd(root).quiet();
+  }
 
-    await expect(
-      new RollCommand().execute(makeCtx(config, { dryRun: true, publishOnly: true, tags: true })),
-    ).resolves.toBeUndefined();
+  test("publish-only binds currentRelease packages to the complete archived release plan", async () => {
+    await preparePublishOnlyRelease();
 
-    await expect(new RollCommand().execute(makeCtx(config, { dryRun: true, publishOnly: true }))).rejects.toThrow(
+    await expect(runRoll(config, { dryRun: true, publishOnly: true, tags: true })).resolves.toBe(1);
+    remotes.push(await addPushRemote(root));
+    await expect(runRoll(config, { dryRun: true, publishOnly: true, tags: true })).resolves.toBeUndefined();
+
+    await expect(runRoll(config, { dryRun: true, publishOnly: true })).rejects.toThrow(
       "Nothing to publish: npm, tags, and provider release are all disabled",
     );
 
@@ -404,9 +440,9 @@ describe("RollCommand release metadata", () => {
     if (!currentRelease) throw new Error("Expected currentRelease");
     config.set("currentRelease", { ...currentRelease, packages: {} });
 
-    await expect(
-      new RollCommand().execute(makeCtx(config, { dryRun: true, publishOnly: true, tags: true })),
-    ).rejects.toThrow("Prepared release plan has changed");
+    await expect(runRoll(config, { dryRun: true, publishOnly: true, tags: true })).rejects.toThrow(
+      "Prepared release plan has changed",
+    );
   });
 
   test("publish-only preserves workspace edges when validating archived prerelease graduation", async () => {
@@ -455,10 +491,9 @@ describe("RollCommand release metadata", () => {
     config.set("currentRelease", { ...plan, planHash: hashReleasePlan(plan, [stone.toJson()]) });
     await Bun.$`git add -A`.cwd(root).quiet();
     await Bun.$`git commit -q -m "prepare graduating release"`.cwd(root).quiet();
+    remotes.push(await addPushRemote(root));
 
-    await expect(
-      new RollCommand().execute(makeCtx(config, { dryRun: true, publishOnly: true, tags: true })),
-    ).resolves.toBeUndefined();
+    await expect(runRoll(config, { dryRun: true, publishOnly: true, tags: true })).resolves.toBeUndefined();
     expect(await gitText(root, ["status", "--porcelain"])).toBe("");
   });
 
@@ -471,40 +506,40 @@ describe("RollCommand release metadata", () => {
     await Bun.$`git commit -q -m "record stale package reference"`.cwd(root).quiet();
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
 
-    await expect(new RollCommand().execute(makeCtx(config))).rejects.toThrow(
-      "Pending stones reference unknown packages: @fixture/gone",
-    );
+    await expect(runRoll(config)).rejects.toThrow("Pending stones reference unknown packages: @fixture/gone");
     expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
     expect(await gitText(root, ["status", "--porcelain"])).toBe("");
     expect(existsSync(join(root, STONE_FILE))).toBe(true);
   });
 
-  test("non-TTY roll without --yes proceeds without prompting", async () => {
+  test("non-TTY roll without --yes refuses before changing anything", async () => {
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
-    const cliPath = join(import.meta.dir, "../../src/cli.ts");
-    const subprocess = Bun.spawn([process.execPath, cliPath, "roll"], {
-      cwd: root,
-      stderr: "pipe",
-      stdin: "ignore",
-      stdout: "pipe",
-    });
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(subprocess.stdout).text(),
-      new Response(subprocess.stderr).text(),
-      subprocess.exited,
-    ]);
+    const result = await runCli(root, ["roll"]);
 
-    expect(exitCode).toBe(0);
-    expect(`${stdout}\n${stderr}`).not.toContain("Proceed with release?");
-    expect(await gitText(root, ["rev-parse", "HEAD"])).not.toBe(baseline);
-    expect(existsSync(join(root, STONE_FILE))).toBe(false);
-  }, 20000);
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("A non-interactive release requires --yes");
+    expect(result.stderr).not.toContain("Proceed with release?");
+    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
+    expect(existsSync(join(root, STONE_FILE))).toBe(true);
+  });
+
+  test("non-TTY publish-only without --yes refuses before creating tags", async () => {
+    await preparePublishOnlyRelease();
+    remotes.push(await addPushRemote(root));
+    await expect(runRoll(config, { dryRun: true, publishOnly: true, tags: true })).resolves.toBeUndefined();
+
+    const result = await runCli(root, ["roll", "--publish-only", "--tags"]);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("A non-interactive release requires --yes");
+    expect(await gitText(root, ["tag", "--list"])).toBe("");
+  });
 
   test("rejects preview combined with dryRun before touching the workspace", async () => {
     const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
 
-    await expect(new RollCommand().execute(makeCtx(config, { dryRun: true, preview: true }))).rejects.toThrow(
-      "--preview cannot be combined with --dryRun",
+    await expect(runRoll(config, { dryRun: true, preview: true })).rejects.toThrow(
+      "--preview cannot be combined with --dry-run",
     );
 
     expect(readFileSync(join(root, PACKAGE_FILE), "utf-8")).toBe(originalPackage);
@@ -512,15 +547,28 @@ describe("RollCommand release metadata", () => {
   });
 
   test("rejects explicit release flags combined with --noCommit", async () => {
-    await expect(
-      new RollCommand().execute(makeCtx(config, { createRelease: true, noCommit: true, push: true, tags: true })),
-    ).rejects.toThrow("--noCommit cannot be combined with --createRelease, --push, --tags");
-    await expect(new RollCommand().execute(makeCtx(config, { noCommit: true, tags: true }))).rejects.toThrow(
-      "--noCommit cannot be combined with --tags",
+    await expect(runRoll(config, { createRelease: true, noCommit: true, push: true, tags: true })).rejects.toThrow(
+      "--no-commit cannot be combined with --create-release, --push, --tags",
+    );
+    await expect(runRoll(config, { noCommit: true, tags: true })).rejects.toThrow(
+      "--no-commit cannot be combined with --tags",
     );
     expect(existsSync(join(root, STONE_FILE))).toBe(true);
 
-    await expect(new RollCommand().execute(makeCtx(config, { noCommit: true, tags: false }))).resolves.toBeUndefined();
+    await expect(runRoll(config, { noCommit: true, tags: false })).resolves.toBeUndefined();
+  });
+
+  test("--json failure after a rollback does not report the discarded commit or ledger", async () => {
+    tagReleaseAfterCommit(root);
+    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+
+    const { error, reports } = await runRollJson(config, { tags: true });
+
+    expect(error).toBeInstanceOf(Error);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({ releaseCommit: null, releaseId: null, status: "failed" });
+    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
+    expect(await ReleaseLedger.loadActive(root)).toBeNull();
   });
 
   test("restores hand-formatted config and stone bytes exactly on reversible failure", async () => {
@@ -533,13 +581,11 @@ describe("RollCommand release metadata", () => {
     writeFileSync(stonePath, customStoneText);
     await Bun.$`git add -A`.cwd(root).quiet();
     await Bun.$`git commit -q -m "hand-format sisyphus metadata"`.cwd(root).quiet();
-    await Bun.$`git tag ${RELEASE_TAG}`.cwd(root).quiet();
+    tagReleaseAfterCommit(root);
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
     const handFormattedConfig = new ConfigManager<SisyphusConfig>(configPath, structuredClone(SISYPHUS_DEFAULT_CONFIG));
 
-    await expect(new RollCommand().execute(makeCtx(handFormattedConfig, { tags: true }))).rejects.toThrow(
-      `Failed to create tag ${RELEASE_TAG}`,
-    );
+    await expect(runRoll(handFormattedConfig, { tags: true })).rejects.toThrow(`Failed to create tag ${RELEASE_TAG}`);
 
     expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
     expect(readFileSync(configPath, "utf-8")).toBe(customConfigText);
@@ -548,21 +594,21 @@ describe("RollCommand release metadata", () => {
   });
 
   test("rejects abort combined with any other release flag", async () => {
-    const cases: Array<[Partial<RollCtx["args"]>, string]> = [
+    const cases: Array<[Partial<RollArgs>, string]> = [
       [{ changelog: true }, "--changelog"],
-      [{ createRelease: false }, "--createRelease"],
-      [{ dryRun: true }, "--dryRun"],
-      [{ noCommit: true }, "--noCommit"],
+      [{ createRelease: false }, "--create-release"],
+      [{ dryRun: true }, "--dry-run"],
+      [{ noCommit: true }, "--no-commit"],
       [{ npm: true }, "--npm"],
       [{ preview: true }, "--preview"],
-      [{ publishOnly: true }, "--publishOnly"],
+      [{ publishOnly: true }, "--publish-only"],
       [{ push: false }, "--push"],
       [{ resume: true }, "--resume"],
       [{ tags: true }, "--tags"],
     ];
 
     for (const [args, flag] of cases) {
-      await expect(new RollCommand().execute(makeCtx(config, { ...args, abort: true }))).rejects.toThrow(
+      await expect(runRoll(config, { ...args, abort: true })).rejects.toThrow(
         `--abort cannot be combined with ${flag}`,
       );
     }
@@ -571,9 +617,7 @@ describe("RollCommand release metadata", () => {
   });
 
   test("abort without an incomplete release fails closed", async () => {
-    await expect(new RollCommand().execute(makeCtx(config, { abort: true }))).rejects.toThrow(
-      "No incomplete release found",
-    );
+    await expect(runRoll(config, { abort: true })).rejects.toThrow("No incomplete release found");
   });
 
   test("abort removes a planned ledger with no external progress", async () => {
@@ -594,7 +638,7 @@ describe("RollCommand release metadata", () => {
     expect(ledger.phase).toBe("planned");
     expect(await ReleaseLedger.loadActive(root)).not.toBeNull();
 
-    await new RollCommand().execute(makeCtx(config, { abort: true }));
+    await runRoll(config, { abort: true });
 
     expect(await ReleaseLedger.loadActive(root)).toBeNull();
   });
@@ -621,9 +665,7 @@ describe("RollCommand release metadata", () => {
     await ledger.setArtifact(PACKAGE_NAME, artifactPath);
     await ledger.markNpm(PACKAGE_NAME, "started");
 
-    await expect(new RollCommand().execute(makeCtx(config, { abort: true }))).rejects.toThrow(
-      "already performed external operations",
-    );
+    await expect(runRoll(config, { abort: true })).rejects.toThrow("already performed external operations");
 
     expect(await ReleaseLedger.loadActive(root)).not.toBeNull();
   });
@@ -632,7 +674,7 @@ describe("RollCommand release metadata", () => {
     config.set("ignore", [PACKAGE_NAME]);
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
 
-    await expect(new RollCommand().execute(makeCtx(config))).resolves.toBeUndefined();
+    await expect(runRoll(config)).resolves.toBeUndefined();
 
     expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
     expect(existsSync(join(root, STONE_FILE))).toBe(true);
@@ -641,21 +683,14 @@ describe("RollCommand release metadata", () => {
 
   test("--json reports an ignored-only release as planned with the warning", async () => {
     config.set("ignore", [PACKAGE_NAME]);
-    const logged: string[] = [];
-    const consoleLog = spyOn(console, "log").mockImplementation((value) => {
-      logged.push(String(value));
-    });
 
-    try {
-      await expect(new RollCommand().execute(makeCtx(config, { json: true }))).resolves.toBeUndefined();
-    } finally {
-      consoleLog.mockRestore();
-    }
+    const { error, reports } = await runRollJson(config);
 
-    const report = JSON.parse(logged[0] as string);
-    expect(report).toMatchObject({ packages: [], published: false, status: "planned", stones: [STONE_ID] });
-    expect(report.warnings).toContain("Pending stones reference only ignored packages");
-    expect(report.warnings).toContain(`Excluded by config.ignore: ${PACKAGE_NAME}`);
+    expect(error).toBeNull();
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({ packages: [], published: false, status: "planned", stones: [STONE_ID] });
+    expect(reports[0]?.warnings).toContain("Pending stones reference only ignored packages");
+    expect(reports[0]?.warnings).toContain(`Excluded by config.ignore: ${PACKAGE_NAME}`);
     expect(existsSync(join(root, STONE_FILE))).toBe(true);
   });
 
@@ -669,7 +704,7 @@ describe("RollCommand release metadata", () => {
     await Bun.$`git commit -q -m "add ignored stone"`.cwd(root).quiet();
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
 
-    await expect(new RollCommand().execute(makeCtx(config))).resolves.toBeUndefined();
+    await expect(runRoll(config)).resolves.toBeUndefined();
 
     expect(await gitText(root, ["rev-parse", "HEAD"])).not.toBe(baseline);
     expect(JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8")).version).toBe("1.0.1");
@@ -682,61 +717,32 @@ describe("RollCommand release metadata", () => {
     const manager = new StoneManager(config);
     await manager.save(Stone.fromJson({ id: "0003-ghost", message: "feat: ghost", patch: ["@fixture/ghost"] }));
 
-    await expect(new RollCommand().execute(makeCtx(config))).rejects.toThrow(
-      "Pending stones reference unknown packages: @fixture/ghost",
-    );
+    await expect(runRoll(config)).rejects.toThrow("Pending stones reference unknown packages: @fixture/ghost");
 
     expect(JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8")).version).toBe("1.0.0");
   });
 
-  test("--json in a TTY refuses to release without --yes", async () => {
-    const descriptor = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
-    Object.defineProperty(process.stdout, "isTTY", { configurable: true, value: true });
+  test("--json refuses to release without --yes and reports the refusal", async () => {
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
-    const logged: string[] = [];
-    const consoleLog = spyOn(console, "log").mockImplementation((value) => {
-      logged.push(String(value));
-    });
-    const consoleError = spyOn(console, "error").mockImplementation(() => undefined);
-    const exit = spyOn(process, "exit").mockImplementation(((code?: number) => {
-      throw new Error(`exit:${code}`);
-    }) as never);
 
-    try {
-      await expect(new RollCommand().execute(makeCtx(config, { json: true, yes: false }))).rejects.toThrow("exit:1");
-    } finally {
-      consoleLog.mockRestore();
-      consoleError.mockRestore();
-      exit.mockRestore();
-      if (descriptor) Object.defineProperty(process.stdout, "isTTY", descriptor);
-    }
+    const result = await runCli(root, ["roll", "--json"]);
 
-    const report = JSON.parse(logged[0] as string);
+    expect(result.exitCode).toBe(2);
+    const report = JSON.parse(result.stdout);
     expect(report.status).toBe("failed");
-    expect(report.error.message).toBe("--json requires --yes in an interactive terminal");
+    expect(report.error.message).toBe("--json requires --yes");
     expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
     expect(existsSync(join(root, STONE_FILE))).toBe(true);
     expect(JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8")).version).toBe("1.0.0");
   });
 
-  test("--json in a TTY proceeds with --yes", async () => {
-    const descriptor = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
-    Object.defineProperty(process.stdout, "isTTY", { configurable: true, value: true });
+  test("--json --yes releases and prints exactly the report on stdout", async () => {
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
-    const logged: string[] = [];
-    const consoleLog = spyOn(console, "log").mockImplementation((value) => {
-      logged.push(String(value));
-    });
 
-    try {
-      await expect(new RollCommand().execute(makeCtx(config, { json: true, yes: true }))).resolves.toBeUndefined();
-    } finally {
-      consoleLog.mockRestore();
-      if (descriptor) Object.defineProperty(process.stdout, "isTTY", descriptor);
-    }
+    const result = await runCli(root, ["roll", "--json", "--yes"]);
 
-    const report = JSON.parse(logged[0] as string);
-    expect(report.status).toBe("completed");
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout).status).toBe("completed");
     expect(await gitText(root, ["rev-parse", "HEAD"])).not.toBe(baseline);
     expect(existsSync(join(root, STONE_FILE))).toBe(false);
   });
@@ -749,24 +755,17 @@ describe("RollCommand release metadata", () => {
     await manager.save(
       Stone.fromJson({ id: "0004-mixed", message: "fix: mixed", patch: [PACKAGE_NAME, "@fixture/ghost"] }),
     );
-    const logged: string[] = [];
-    const consoleLog = spyOn(console, "log").mockImplementation((value) => {
-      logged.push(String(value));
-    });
+    await Bun.$`git add -A`.cwd(root).quiet();
+    await Bun.$`git commit -q -m "record mixed stone"`.cwd(root).quiet();
+    const { reports } = await runRollJson(config, { dryRun: true });
+    const report = reports[0] as { status: string; warnings: string[]; packages: { name: string }[] };
 
-    try {
-      await new RollCommand().execute(makeCtx(config, { dryRun: true, json: true }));
-    } finally {
-      consoleLog.mockRestore();
-    }
-
-    const report = JSON.parse(logged[0] as string);
     expect(report.status).toBe("planned");
     expect(report.warnings).toEqual(["Excluded by config.ignore: @fixture/ghost"]);
     expect(report.packages.map((pkg: { name: string }) => pkg.name)).toEqual([PACKAGE_NAME]);
   });
 
-  test("--json dry-run of a mixed-channel release reports the plan plus a warning", async () => {
+  test("--json dry-run of a mixed-channel release reports the plan as blocked with the reason", async () => {
     writeFileSync(
       join(root, PACKAGE_FILE),
       `${JSON.stringify({ name: PACKAGE_NAME, private: false, version: "1.0.0" }, null, 2)}\n`,
@@ -787,42 +786,32 @@ describe("RollCommand release metadata", () => {
         snapshot: ["@fixture/bar"],
       }),
     );
-    const logged: string[] = [];
-    const consoleLog = spyOn(console, "log").mockImplementation((value) => {
-      logged.push(String(value));
-    });
+    await Bun.$`git add -A`.cwd(root).quiet();
+    await Bun.$`git commit -q -m "split release channels"`.cwd(root).quiet();
+    const { error, reports } = await runRollJson(config, { dryRun: true, npm: true });
+    const report = reports[0] as {
+      blockers: { message: string; hint?: string }[];
+      status: string;
+      warnings: string[];
+      packages: unknown[];
+      operations: { npmTag: string };
+    };
 
-    try {
-      await new RollCommand().execute(makeCtx(config, { dryRun: true, json: true, npm: true }));
-    } finally {
-      consoleLog.mockRestore();
-    }
-
-    const report = JSON.parse(logged[0] as string);
-    expect(report.status).toBe("planned");
+    expect(error).toBeNull();
+    expect(report.status).toBe("blocked");
     expect(report.operations.npmTag).toBe("latest");
     expect(report.warnings.join("\n")).toContain("Npm publication would fail: Release mixes npm dist-tags");
+    expect(report.blockers[0]?.message).toBe("Release mixes npm dist-tags (latest, nightly)");
     expect(report.packages).toHaveLength(2);
   });
 
-  test("--json emits exactly one document and no clack output", async () => {
-    const logged: string[] = [];
-    const consoleLog = spyOn(console, "log").mockImplementation((value) => {
-      logged.push(String(value));
-    });
-    const stdoutWrite = spyOn(process.stdout, "write").mockImplementation(() => true);
+  test("--json emits exactly one document on stdout", async () => {
+    const result = await runCli(root, ["roll", "--dry-run", "--json", "--tags"]);
 
-    try {
-      await new RollCommand().execute(makeCtx(config, { dryRun: true, json: true, tags: true }));
-    } finally {
-      consoleLog.mockRestore();
-      stdoutWrite.mockRestore();
-    }
-
-    expect(logged).toHaveLength(1);
-    expect(stdoutWrite).not.toHaveBeenCalled();
-
-    const report = JSON.parse(logged[0] as string);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.trim().startsWith("{")).toBe(true);
+    expect(result.stdout.trim().endsWith("}")).toBe(true);
+    const report = JSON.parse(result.stdout);
     expect(report).toMatchObject({
       command: "roll",
       mode: "dry-run",
@@ -853,54 +842,42 @@ describe("RollCommand release metadata", () => {
 
   test("--json reports a failure on stdout and exits non-zero", async () => {
     rmSync(join(root, STONE_FILE));
-    const logged: string[] = [];
-    const consoleLog = spyOn(console, "log").mockImplementation((value) => {
-      logged.push(String(value));
-    });
-    const errors: string[] = [];
-    const consoleError = spyOn(console, "error").mockImplementation((value) => {
-      errors.push(String(value));
-    });
-    const exit = spyOn(process, "exit").mockImplementation(((code?: number) => {
-      throw new Error(`exit:${code}`);
-    }) as never);
 
-    try {
-      await expect(new RollCommand().execute(makeCtx(config, { json: true }))).rejects.toThrow("exit:1");
-    } finally {
-      consoleLog.mockRestore();
-      consoleError.mockRestore();
-      exit.mockRestore();
-    }
+    const result = await runCli(root, ["roll", "--json", "--yes"]);
 
-    const report = JSON.parse(logged[0] as string);
+    expect(result.exitCode).toBe(1);
+    const report = JSON.parse(result.stdout);
     expect(report).toMatchObject({ published: false, status: "failed" });
     expect(report.error.message).toBe("No pending stones found");
-    expect(errors).toContain("No pending stones found");
+    expect(result.stderr).toContain("No pending stones found");
+  });
+
+  test("--json keeps the failed release report when the config is wrongly typed", async () => {
+    const configPath = join(root, ".sisyphus/config.json");
+    const broken = JSON.parse(readFileSync(configPath, "utf-8"));
+    broken.release.tags = "yes";
+    writeFileSync(configPath, `${JSON.stringify(broken, null, 2)}\n`);
+
+    const result = await runCli(root, ["roll", "--json", "--yes"]);
+
+    expect(result.exitCode).toBe(1);
+    const report = JSON.parse(result.stdout);
+    expect(report).toMatchObject({ command: "roll", published: false, status: "failed", tags: [] });
+    expect(report.error.message).toContain("release.tags must be a boolean");
   });
 
   test("--json is accepted alongside every mode flag", async () => {
-    const logged: string[] = [];
-    const consoleLog = spyOn(console, "log").mockImplementation((value) => {
-      logged.push(String(value));
-    });
-    const consoleError = spyOn(console, "error").mockImplementation(() => undefined);
-    const exit = spyOn(process, "exit").mockImplementation(((code?: number) => {
-      throw new Error(`exit:${code}`);
-    }) as never);
-
-    try {
-      for (const args of [{ abort: true }, { resume: true }, { publishOnly: true }]) {
-        await expect(new RollCommand().execute(makeCtx(config, { json: true, ...args }))).rejects.toThrow("exit:1");
-      }
-    } finally {
-      consoleLog.mockRestore();
-      consoleError.mockRestore();
-      exit.mockRestore();
+    const outcomes = [];
+    for (const args of [{ abort: true }, { resume: true }, { publishOnly: true }]) {
+      outcomes.push(await runRollJson(config, args));
     }
 
-    const modes = logged.map((entry) => JSON.parse(entry).mode);
-    expect(modes).toEqual(["abort", "resume", "publish-only"]);
-    expect(logged.every((entry) => JSON.parse(entry).status === "failed")).toBe(true);
+    expect(outcomes.every((outcome) => outcome.error !== null)).toBe(true);
+    expect(outcomes.map((outcome) => outcome.reports.map((report) => report.mode))).toEqual([
+      ["abort"],
+      ["resume"],
+      ["publish-only"],
+    ]);
+    expect(outcomes.every((outcome) => outcome.reports[0]?.status === "failed")).toBe(true);
   });
 });

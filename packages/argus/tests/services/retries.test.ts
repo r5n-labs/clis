@@ -1,11 +1,16 @@
 import { expect, test } from "bun:test";
+import { Exit } from "@r5n/cli-core";
 import { parseQuestion } from "../../src/config/validation";
+import { createEvaluator } from "../../src/providers/create-evaluator";
 import { RequestScheduler } from "../../src/providers/RequestScheduler";
-import type { RetryNotice } from "../../src/providers/retries";
+import { MAX_RETRY_AFTER_MS, type RetryNotice } from "../../src/providers/retries";
 import { TypeSafeClient } from "../../src/providers/typesafe/TypeSafeClient";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewRunner } from "../../src/services/ReviewRunner";
 import { fixture, response } from "../helpers";
+
+const ACCOUNT = "0123456789abcdef0123456789abcdef";
+const MILLISECONDS_PER_SECOND = 1000;
 
 function scheduler() {
   let now = 0;
@@ -53,7 +58,7 @@ test.each([
   const time = scheduler();
   const notices: RetryNotice[] = [];
   let calls = 0;
-  const transport = (async () => {
+  const transport = async () => {
     calls++;
     if (calls > 1) {
       expect((await f.plan()).items.every((item) => !item.evaluation)).toBe(true);
@@ -69,7 +74,7 @@ test.each([
       return Response.json(invalid);
     }
     return new Response("unavailable", { status: failure });
-  }) as typeof fetch;
+  };
   const client = new TypeSafeClient("test-key", transport, {
     scheduler: time.clock,
     onRetry: (notice) => notices.push(notice),
@@ -101,7 +106,7 @@ test.each(["constructor", "__proto__"])("accepts and caches the declared answer 
   const batches = new RequestBatcher().batches(plan, f.loaded.config);
   const payload = batches[0]?.payload;
   if (!payload) throw new Error("Missing request");
-  const client = new TypeSafeClient("test-key", (async () => Response.json(response(payload))) as typeof fetch);
+  const client = new TypeSafeClient("test-key", async () => Response.json(response(payload)));
   await new ReviewRunner(f.store, client).run(plan, batches);
   const answer = (await f.plan()).items[0]?.evaluation?.answer;
   expect(answer?.choice).toBe(choice);
@@ -119,10 +124,10 @@ test.each(["invalid response", "HTTP 520"])(
       const notices: RetryNotice[] = [];
       const client = new TypeSafeClient(
         "test-key",
-        (async () => {
+        async () => {
           calls++;
           return failure === "HTTP 520" ? new Response("unavailable", { status: 520 }) : Response.json({});
-        }) as typeof fetch,
+        },
         { retries, scheduler: time.clock, onRetry: (notice) => notices.push(notice) },
       );
       await expect(new ReviewRunner(f.store, client).run(f.reviewPlan, f.batches)).rejects.toThrow(failure);
@@ -143,10 +148,10 @@ test.each([400, 401, 403, 404, 422])("does not retry permanent HTTP %s failures"
   const time = scheduler();
   const client = new TypeSafeClient(
     "test-key",
-    (async () => {
+    async () => {
       calls++;
       return new Response("error", { status });
-    }) as typeof fetch,
+    },
     { scheduler: time.clock },
   );
   await expect(client.evaluate(f.payload)).rejects.toThrow(`HTTP ${status}`);
@@ -160,12 +165,12 @@ test.each(["5", "Thu, 01 Jan 1970 00:00:05 GMT"])("honours Retry-After %s", asyn
   let calls = 0;
   const client = new TypeSafeClient(
     "test-key",
-    (async () => {
+    async () => {
       calls++;
       return calls === 1
         ? new Response("slow down", { status: 429, headers: { "Retry-After": header } })
         : Response.json(response(f.payload));
-    }) as typeof fetch,
+    },
     { scheduler: time.clock },
   );
   await client.evaluate(f.payload);
@@ -192,4 +197,99 @@ test("large requests share a rolling byte budget and oversized requests cannot d
   expect(time.clock.now()).toBe(2000);
   await time.clock.acquire(1000);
   expect(time.clock.now()).toBe(4000);
+});
+
+async function failure(promise: Promise<unknown>): Promise<Exit> {
+  try {
+    await promise;
+  } catch (error) {
+    if (error instanceof Exit) return error;
+    throw error;
+  }
+  throw new Error("Expected the request to fail");
+}
+
+test.each([401, 403])("HTTP %s points to the credentials instead of suggesting a rerun", async (status) => {
+  const f = await requestFixture();
+  const client = new TypeSafeClient("test-key", async () => new Response("denied", { status }), {
+    scheduler: scheduler().clock,
+  });
+  const error = await failure(client.evaluate(f.payload));
+  expect(error.message).toBe(`TypeSafe HTTP ${status}`);
+  expect(error.hint).toContain("Check TYPESAFE_API_KEY");
+  expect(error.hint).not.toContain("Rerun to resume");
+});
+
+test("an invalid response keeps the validation reason as the failure cause", async () => {
+  const f = await requestFixture();
+  const client = new TypeSafeClient("test-key", async () => Response.json({}), {
+    retries: 0,
+    scheduler: scheduler().clock,
+  });
+  const error = await failure(client.evaluate(f.payload));
+  expect(error.message).toBe("TypeSafe returned an invalid response");
+  expect(error.cause).toBeInstanceOf(Error);
+  expect(error.hint).toContain("Rerun to resume");
+});
+
+test.each(["86400", "Thu, 01 Jan 2099 00:00:00 GMT"])(
+  "a Retry-After beyond the bound fails fast instead of pausing every worker: %s",
+  async (header) => {
+    const f = await requestFixture();
+    const time = scheduler();
+    let calls = 0;
+    const client = new TypeSafeClient(
+      "test-key",
+      async () => {
+        calls++;
+        return new Response("slow down", { status: 429, headers: { "Retry-After": header } });
+      },
+      { scheduler: time.clock },
+    );
+    const error = await failure(client.evaluate(f.payload));
+    expect(calls).toBe(1);
+    expect(time.waits).toEqual([]);
+    expect(error.message).toContain("TypeSafe HTTP 429 asked to retry after");
+    expect(error.hint).toContain("Rerun after that wait");
+  },
+);
+
+test("a Retry-After within the bound is still honoured", async () => {
+  const f = await requestFixture();
+  const time = scheduler();
+  let calls = 0;
+  const client = new TypeSafeClient(
+    "test-key",
+    async () => {
+      calls++;
+      return calls === 1
+        ? new Response("slow down", {
+            status: 429,
+            headers: { "Retry-After": String(MAX_RETRY_AFTER_MS / MILLISECONDS_PER_SECOND) },
+          })
+        : Response.json(response(f.payload));
+    },
+    { scheduler: time.clock },
+  );
+  await client.evaluate(f.payload);
+  expect(time.waits).toEqual([MAX_RETRY_AFTER_MS]);
+});
+
+test.each([
+  [{ CLOUDFLARE_API_TOKEN: "", CLOUDFLARE_AUTH_TOKEN: "fallback-token" }],
+  [{ CLOUDFLARE_API_TOKEN: "   ", CLOUDFLARE_AUTH_TOKEN: "fallback-token" }],
+  [{ CLOUDFLARE_AUTH_TOKEN: "fallback-token" }],
+  [{ CLOUDFLARE_API_TOKEN: " primary-token " }],
+])("Cloudflare credentials fall back past empty values: %j", (tokens) => {
+  expect(() => createEvaluator("clef", {}, { CLOUDFLARE_ACCOUNT_ID: ACCOUNT, ...tokens })).not.toThrow();
+});
+
+test("Cloudflare still rejects a missing token", () => {
+  expect(() =>
+    createEvaluator(
+      "clef",
+      {},
+      { CLOUDFLARE_ACCOUNT_ID: ACCOUNT, CLOUDFLARE_API_TOKEN: " ", CLOUDFLARE_AUTH_TOKEN: "" },
+    ),
+  ).toThrow("Set CLOUDFLARE_API_TOKEN");
 });

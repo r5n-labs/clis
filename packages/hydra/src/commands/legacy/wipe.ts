@@ -1,9 +1,9 @@
 import { readdir, rm, rmdir } from "node:fs/promises";
 import { join } from "node:path";
-import { args, type ConfigManager, color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { type ConfigManager, color, Exit, log } from "@r5n/cli-core";
+import { checkConsentArgs, consentArgs, consented } from "../../consent";
+import { defineCommand } from "../../define-command";
 import { type GitHubConnection, getRunner } from "../../github";
-import { checkConsentArgs, consentArgs, consented } from "../../legacy/consent";
 import { actionLine, leaveLine, processHint, processText } from "../../legacy/format";
 import {
   directoryKind,
@@ -18,24 +18,21 @@ import {
 import { runnerEntries, unexpectedEntries } from "../../legacy/layout";
 import { RUNNER_FILE } from "../../providers";
 import { guarded } from "../../reconcile/fleet";
+import { dropRunnerRecords } from "../../runner-records";
 import type { HydraConfig, RunnerEntry } from "../../types";
-
-const wipeArgs = args({ ...consentArgs });
-
-type WipeCtx = Ctx<typeof wipeArgs>;
 
 const READ_HINT = "Nothing more was wiped; run hydra legacy wipe again";
 const RETRY_HINT = "Its .runner file is kept; fix the cause, then run hydra legacy wipe again";
 const RECORD_HINT = "Delete what is left of the directory, then run hydra legacy wipe again to drop its record";
 const CLEAR_PASSES = 2;
 
-export class LegacyWipeCommand extends BaseCommand {
-  name = "wipe";
-  description = "Delete the directories and records of stopped, deregistered 0.x runners";
-  args = wipeArgs;
-
-  async execute(ctx: WipeCtx) {
-    validateKnownArgs(ctx.args, wipeArgs, "Run 'hydra legacy wipe --help' for supported options");
+export const legacyWipe = defineCommand({
+  name: "wipe",
+  description: "Delete the directories and records of stopped, deregistered 0.x runners",
+  args: consentArgs,
+  json: true,
+  examples: ["hydra legacy wipe --dry-run", "hydra legacy wipe --yes"],
+  run: async (ctx) => {
     checkConsentArgs(ctx.args);
     const { github, inventory } = await openFleet(ctx.config);
     const verb = (action: string) => color.red(ctx.args.dryRun ? `would ${action}` : action);
@@ -49,7 +46,7 @@ export class LegacyWipeCommand extends BaseCommand {
         const listed = listedRegistration(runner);
         if (listed) {
           lines.push(
-            leaveLine(runner, `its directory is missing but GitHub lists id ${listed.id}; run hydra reconcile`),
+            leaveLine(runner, `its directory is missing but GitHub lists id ${listed.id}; run hydra legacy reconcile`),
           );
           continue;
         }
@@ -80,26 +77,32 @@ export class LegacyWipeCommand extends BaseCommand {
       );
     }
     const total = plan.length + records.length;
+    const result = {
+      dryRun: ctx.args.dryRun,
+      planned: [...plan, ...records].map((runner) => runner.name),
+      wiped: [] as string[],
+    };
     if (total === 0) {
       log.info(color.dim("Nothing to wipe."));
+      ctx.output.result(result);
       return;
     }
     if (ctx.args.dryRun) {
       log.info(`Would wipe ${total} runner(s). Run ${color.green("hydra legacy wipe --yes")} to do it.`);
+      ctx.output.result(result);
       return;
     }
-    if (!(await consented(ctx.args, `Delete ${plan.length} runner directory(ies) and ${total} record(s)?`))) return;
+    if (!(await consented(ctx, `Delete ${plan.length} runner directory(ies) and ${total} record(s)?`))) return;
 
-    let wiped = 0;
     for (const runner of plan) {
-      const kept = await this.keepReason(github, runner);
+      const kept = await keepReason(github, runner);
       if (kept) {
         log.info(`${runner.name} · ${color.yellow(`kept: ${kept}`)}`);
         continue;
       }
       await wipeDirectory(runner);
-      dropRecord(ctx.config, runner.entry);
-      wiped++;
+      await dropRecord(ctx.config, runner.entry);
+      result.wiped.push(runner.name);
       log.info(`${runner.name} · ${color.green("wiped")}`);
     }
     for (const runner of records) {
@@ -108,25 +111,26 @@ export class LegacyWipeCommand extends BaseCommand {
         log.info(`${runner.name} · ${color.yellow(`kept: ${kept}`)}`);
         continue;
       }
-      dropRecord(ctx.config, runner.entry);
-      wiped++;
+      await dropRecord(ctx.config, runner.entry);
+      result.wiped.push(runner.name);
       log.info(`${runner.name} · ${color.green("record dropped")}`);
     }
-    log.info(`${color.green("Wiped")} ${wiped} of ${total} runner(s).`);
-  }
+    log.info(`${color.green("Wiped")} ${result.wiped.length} of ${total} runner(s).`);
+    ctx.output.result(result);
+  },
+});
 
-  private async keepReason(github: GitHubConnection, runner: OwnRunner): Promise<string | undefined> {
-    const state = await refreshProcess(runner);
-    if (state.kind !== "stopped") return processText(state);
-    const agentId = runner.registration?.agentId;
-    if (agentId === undefined) return "its .runner file records no runner id";
-    const registered = await guarded(github, runner.scope.target, READ_HINT, () =>
-      getRunner(github.client, runner.scope.target, agentId),
-    );
-    if (registered) return `GitHub lists it again as id ${agentId}`;
-    const unexpected = await fsStep(runner, RETRY_HINT, () => unexpectedEntries(runner.directory));
-    return unexpected.length > 0 ? `unexpected entries: ${unexpected.join(", ")}` : undefined;
-  }
+async function keepReason(github: GitHubConnection, runner: OwnRunner): Promise<string | undefined> {
+  const state = await refreshProcess(runner);
+  if (state.kind !== "stopped") return processText(state);
+  const agentId = runner.registration?.agentId;
+  if (agentId === undefined) return "its .runner file records no runner id";
+  const registered = await guarded(github, runner.scope.target, READ_HINT, () =>
+    getRunner(github.client, runner.scope.target, agentId),
+  );
+  if (registered) return `GitHub lists it again as id ${agentId}`;
+  const unexpected = await fsStep(runner, RETRY_HINT, () => unexpectedEntries(runner.directory));
+  return unexpected.length > 0 ? `unexpected entries: ${unexpected.join(", ")}` : undefined;
 }
 
 async function recordKeepReason(runner: LeftoverRecord): Promise<string | undefined> {
@@ -155,9 +159,6 @@ async function fsStep<T>(runner: OwnRunner, hint: string, step: () => Promise<T>
   }
 }
 
-function dropRecord(config: ConfigManager<HydraConfig>, entry: RunnerEntry): void {
-  config.set(
-    "runners",
-    (config.get("runners") ?? []).filter((other) => other.id !== entry.id || other.profile !== entry.profile),
-  );
+async function dropRecord(config: ConfigManager<HydraConfig>, entry: RunnerEntry): Promise<void> {
+  await dropRunnerRecords(config, entry.profile, [entry.id]);
 }

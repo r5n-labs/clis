@@ -2,7 +2,9 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Exit } from "@r5n/cli-core";
 import { parseRemoteUrl, type RemoteInfo } from "../../providers";
+import type { ProviderConfig } from "../../types";
 import type { ReleaseLedgerPushOperation, ReleaseLedgerRemoteDestination } from "../release-ledger";
+import { type RemoteGitContext, runRemoteGit } from "./remote-git";
 import { runInContext } from "./run";
 
 export type PushTarget = { branch: string; remote: string };
@@ -10,8 +12,9 @@ export type PushTarget = { branch: string; remote: string };
 export async function resolveRemoteDestination(
   rawUrl: string,
   repositoryRoot: () => Promise<string>,
+  settings?: ProviderConfig,
 ): Promise<ReleaseLedgerRemoteDestination> {
-  const info = parseRemoteUrl(rawUrl);
+  const info = parseRemoteUrl(rawUrl, settings);
   return {
     canonicalUrl: await canonicalizeRemoteUrl(rawUrl, repositoryRoot),
     ...(info ? { owner: info.owner, provider: info.provider, repo: info.repo } : {}),
@@ -46,9 +49,13 @@ async function canonicalizeRemoteUrl(rawUrl: string, repositoryRoot: () => Promi
 
 export function getDestinationProvider(
   destination: ReleaseLedgerRemoteDestination | undefined,
+  settings?: ProviderConfig,
 ): RemoteInfo | undefined {
   if (!destination?.provider || !destination.owner || !destination.repo) return undefined;
-  return { owner: destination.owner, provider: destination.provider, repo: destination.repo };
+  const { owner, provider, repo } = destination;
+  const parsed = parseRemoteUrl(destination.canonicalUrl, settings);
+  const matches = parsed?.provider === provider && parsed.owner === owner && parsed.repo === repo;
+  return matches ? parsed : { owner, provider, repo };
 }
 
 export async function getSinglePushUrl(remote: string): Promise<string> {
@@ -73,8 +80,7 @@ export async function getValidatedPushUrl(
   repositoryRoot: () => Promise<string>,
 ): Promise<string> {
   const pushUrl = await getSinglePushUrl(operation.remote);
-  const current = await resolveRemoteDestination(pushUrl, repositoryRoot);
-  if (JSON.stringify(current) !== JSON.stringify(operation.destination)) {
+  if ((await canonicalizeRemoteUrl(pushUrl, repositoryRoot)) !== operation.destination.canonicalUrl) {
     throw new Exit(
       `Push remote ${operation.remote} no longer matches the recorded release destination`,
       "Restore the original remote before resuming the release",
@@ -103,22 +109,23 @@ export async function validatePushSources(
 
 export async function performAtomicPush(
   operation: ReleaseLedgerPushOperation,
-  repositoryRoot: () => Promise<string>,
+  remote: RemoteGitContext,
 ): Promise<void> {
-  const pushUrl = await getValidatedPushUrl(operation, repositoryRoot);
+  const pushUrl = await getValidatedPushUrl(operation, remote.repositoryRoot);
   const refspecs = operation.refs.map((ref) => `${ref.oid}:${ref.destination}`);
-  await runInContext(
-    () => Bun.$`git push --atomic ${pushUrl} ${refspecs}`.quiet(),
+  await runRemoteGit(
+    ["push", "--atomic", pushUrl, ...refspecs],
+    { interactive: remote.interactive },
     "Failed to atomically push release refs",
   );
 }
 
 export async function verifyRemoteRefs(
   operation: ReleaseLedgerPushOperation,
-  repositoryRoot: () => Promise<string>,
+  remote: RemoteGitContext,
   refs: ReleaseLedgerPushOperation["refs"] = operation.refs,
 ): Promise<void> {
-  const remoteRefs = await readRemoteRefs(operation, refs, repositoryRoot);
+  const remoteRefs = await readRemoteRefs(operation, refs, remote);
   const mismatch = refs.find((ref) => remoteRefs.get(ref.destination) !== ref.oid);
   if (mismatch) {
     throw new Exit(
@@ -131,12 +138,13 @@ export async function verifyRemoteRefs(
 export async function readRemoteRefs(
   operation: ReleaseLedgerPushOperation,
   refs: ReleaseLedgerPushOperation["refs"],
-  repositoryRoot: () => Promise<string>,
+  remote: RemoteGitContext,
 ): Promise<Map<string, string>> {
-  const pushUrl = await getValidatedPushUrl(operation, repositoryRoot);
+  const pushUrl = await getValidatedPushUrl(operation, remote.repositoryRoot);
   const destinations = refs.map((ref) => ref.destination);
-  const result = await runInContext(
-    () => Bun.$`git ls-remote --refs ${pushUrl} ${destinations}`.quiet(),
+  const result = await runRemoteGit(
+    ["ls-remote", "--refs", pushUrl, ...destinations],
+    { interactive: remote.interactive },
     "Failed to inspect remote release refs",
   );
   return new Map(

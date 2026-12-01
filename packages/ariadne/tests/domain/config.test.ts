@@ -1,0 +1,108 @@
+import { describe, expect, test } from "bun:test";
+import { Exit } from "@r5n/cli-core";
+import { DEFAULT_CONFIG, parseConfig } from "../../src/domain/config";
+import { exitFrom } from "../helpers/errors";
+
+const DESIGN_DEFAULTS = {
+  agents: {},
+  checkTimeoutSeconds: 300,
+  context: { budget: 6000, journalTail: 20 },
+  knowledge: {
+    decayAfterTasks: 25,
+    duplicateSimilarity: 0.95,
+    maxBytes: 60000,
+    maxEntryBytes: 1200,
+    mergeSimilarity: 0.75,
+  },
+  pack: "basic",
+  regression: { setup: [] },
+  requireTask: false,
+  review: { command: null },
+  testGlobs: [
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/*_test.*",
+    "**/*-test.{js,cjs,mjs,ts,cts,mts}",
+    "**/test-*.{js,cjs,mjs,ts,cts,mts}",
+    "**/test.{js,cjs,mjs,ts,cts,mts}",
+    "**/test_*.py",
+    "**/test/**",
+    "**/tests/**",
+    "**/__tests__/**",
+  ],
+};
+
+describe("DEFAULT_CONFIG", () => {
+  test("matches the configuration documented in the design", () => {
+    expect(DEFAULT_CONFIG).toEqual(DESIGN_DEFAULTS);
+  });
+});
+
+describe("parseConfig", () => {
+  test("returns an independent copy of the defaults for an empty object", () => {
+    const config = parseConfig({});
+    config.testGlobs.push("extra/**");
+    config.knowledge.maxBytes = 1;
+
+    expect(parseConfig({})).toEqual(DESIGN_DEFAULTS);
+  });
+
+  test("merges nested sections over the defaults and replaces lists", () => {
+    const config = parseConfig({
+      $schema: "./schema.json",
+      agents: { claude: { command: ["claude", "-p", "{prompt}"] } },
+      context: { budget: 2000 },
+      knowledge: { maxBytes: 9000 },
+      regression: { setup: ["bun install"] },
+      requireTask: true,
+      review: { command: "bun run review" },
+      testGlobs: ["spec/**"],
+    });
+
+    expect(config).toEqual({
+      ...DESIGN_DEFAULTS,
+      agents: { claude: { command: ["claude", "-p", "{prompt}"] } },
+      context: { budget: 2000, journalTail: 20 },
+      knowledge: { ...DESIGN_DEFAULTS.knowledge, maxBytes: 9000 },
+      regression: { setup: ["bun install"] },
+      requireTask: true,
+      review: { command: "bun run review" },
+      testGlobs: ["spec/**"],
+    });
+  });
+
+  test.each([
+    [[], "config must be an object"],
+    [{ chekTimeoutSeconds: 10 }, 'config has unknown key "chekTimeoutSeconds"'],
+    [{ checkTimeoutSeconds: 0 }, "checkTimeoutSeconds must be a positive number"],
+    [{ checkTimeoutSeconds: "300" }, "checkTimeoutSeconds must be a positive number"],
+    [{ requireTask: "yes" }, "requireTask must be true or false"],
+    [{ pack: "Basic Pack" }, "pack must be lower-case letters and digits separated by single hyphens"],
+    [{ testGlobs: ["/etc/**"] }, "testGlobs[0] must be relative to the repository root"],
+    [{ testGlobs: "**/*.test.*" }, "testGlobs must be a list"],
+    [{ testGlobs: ["src/checks/"] }, "testGlobs[0] ends with /, so it matches no file; use a pattern such as dir/**"],
+    [{ regression: { setup: [""] } }, "regression.setup[0] must not be empty"],
+    [{ review: { command: "  " } }, "review.command must be a command or null"],
+    [{ context: { journalTail: -1 } }, "context.journalTail must be a non-negative integer"],
+    [{ context: { budget: 1.5 } }, "context.budget must be a positive integer"],
+    [{ knowledge: { duplicateSimilarity: 1.5 } }, "knowledge.duplicateSimilarity must be a number greater than 0"],
+    [
+      { knowledge: { mergeSimilarity: 0.99 } },
+      "knowledge.mergeSimilarity must not exceed knowledge.duplicateSimilarity",
+    ],
+    [{ knowledge: { maxEntryBytes: 70000 } }, "knowledge.maxEntryBytes must not exceed knowledge.maxBytes"],
+    [{ agents: { claude: { command: [] } } }, "agents.claude.command must not be empty"],
+    [
+      { agents: { Claude: { command: ["claude"] } } },
+      'agent name must be lower-case letters and digits separated by single hyphens, got "Claude"',
+    ],
+    [{ agents: { claude: { cmd: ["claude"] } } }, 'agents.claude has unknown key "cmd"'],
+  ])("rejects %j with a clear message", (value, message) => {
+    expect(() => parseConfig(value)).toThrow(Exit);
+    expect(() => parseConfig(value)).toThrow(`Invalid config: ${message}`);
+  });
+
+  test("points the user at the config file", () => {
+    expect(exitFrom(() => parseConfig({ pack: 1 })).hint).toContain(".ari/config.json");
+  });
+});

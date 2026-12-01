@@ -84,3 +84,27 @@ describe("runBuildCommand", () => {
     ).rejects.toThrow(/^Failed to build @fixture\/foo: /);
   });
 });
+
+describe("runBuildCommand failures", () => {
+  test("keeps diagnostics a build printed on stdout", async () => {
+    const script = 'console.log("src/index.ts(1,7): error TS2322"); process.exit(2);';
+
+    await expect(
+      runBuildCommand([process.execPath, "-e", script], process.cwd(), "Failed to build @fixture/foo"),
+    ).rejects.toThrow(
+      /^Failed to build @fixture\/foo: .* exited with code 2 in .*\nsrc\/index\.ts\(1,7\): error TS2322$/,
+    );
+  });
+
+  test("bounds the reported output to the last lines", async () => {
+    const script = 'for (let i = 0; i < 500; i++) console.error("line " + i); process.exit(1);';
+
+    const error = await runBuildCommand([process.execPath, "-e", script], process.cwd(), "Failed to build").catch(
+      (cause: unknown) => cause,
+    );
+
+    if (!(error instanceof Error)) throw new Error("Expected the build to fail");
+    expect(error.message).toContain("line 499");
+    expect(error.message).not.toContain("line 400\n");
+  });
+});

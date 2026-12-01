@@ -28,7 +28,7 @@ The short and canonical Cloudflare names share a cache identity. Different model
 
 ## Credentials
 
-Provide credentials through the process environment. For Cloudflare, use your account ID and a token permitted to run Workers AI models; [Cloudflare's REST API setup guide](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) describes how to obtain them. `CLOUDFLARE_AUTH_TOKEN` is also accepted when `CLOUDFLARE_API_TOKEN` is unset.
+Provide credentials through the process environment. For Cloudflare, use your account ID and a token permitted to run Workers AI models; [Cloudflare's REST API setup guide](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) describes how to obtain them. `CLOUDFLARE_AUTH_TOKEN` is also accepted when `CLOUDFLARE_API_TOKEN` is unset, empty or only whitespace.
 
 For Jev, supply `TYPESAFE_API_KEY`. [TypeSafe's documentation](https://docs.typesafe.ai/primitives) describes its question API.
 

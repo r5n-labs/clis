@@ -1,7 +1,7 @@
 import type { ReferenceOptions, ReferenceProvider } from "../../analysis/contracts";
 import type { Project, SourceFile, SourceTarget } from "../../domain/source-target";
 import { ReferenceSelection } from "./ReferenceSelection";
-import { type ReferenceIndex, referenceIndex } from "./reference-index";
+import { classesNamed, type ReferenceIndex, referenceIndex, scriptClass } from "./reference-index";
 import type { ScriptRuntime } from "./runtime";
 import type { ClassSymbols } from "./symbols";
 
@@ -14,9 +14,7 @@ export class GDScriptReferences implements ReferenceProvider {
   }
 
   select(target: SourceTarget, options: ReferenceOptions = {}) {
-    const owner = this.index.classes.find(
-      (entry) => entry.file.path === target.path && entry.symbols.owner === target.owner,
-    );
+    const owner = classesNamed(this.index, target.path, target.owner)[0];
     if (!owner) return undefined;
     const selection = new ReferenceSelection(this.index, owner, target, options).build();
     return {
@@ -33,9 +31,7 @@ export class GDScriptReferences implements ReferenceProvider {
       this.callers = new Map();
       for (const owner of this.index.classes) {
         for (const method of owner.symbols.methods) {
-          const caller = owner.file.targets.find(
-            (entry) => entry.group === "methods" && entry.owner === owner.symbols.owner && entry.name === method.name,
-          );
+          const caller = owner.methods.get(method.name)?.[0];
           if (!caller) continue;
           const selection = new ReferenceSelection(this.index, owner, caller, {});
           for (const key of selection.directCalls(method)) {
@@ -50,7 +46,7 @@ export class GDScriptReferences implements ReferenceProvider {
   }
 
   resourceSchema(path: string): string | undefined {
-    const owner = this.index.classes.find((entry) => entry.file.path === path);
+    const owner = scriptClass(this.index, path);
     if (!owner) return undefined;
     return [
       "Resource script declarations (method implementations omitted):",

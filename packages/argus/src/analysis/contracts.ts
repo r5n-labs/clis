@@ -20,12 +20,8 @@ export interface ReferenceProvider {
   usages(target: SourceTarget): readonly SourceTarget[];
 }
 
-export type LiteralUsage = {
-  target: SourceTarget;
-  source: string;
-  containsLiteral(literal: string): boolean;
-  related: readonly EvidenceSource[];
-};
+export type LiteralEvidence = { source: string; strings: ReadonlySet<string>; related: readonly EvidenceSource[] };
+export type LiteralUsage = { target: SourceTarget; evidence(): LiteralEvidence };
 export type SourceCapabilities = {
   references?: ReferenceProvider;
   literalUsages?: (literal: string) => readonly LiteralUsage[];
@@ -64,6 +60,7 @@ export interface TargetContextPolicy {
 export interface AnalysisServices {
   needsFile(path: string): boolean;
   parse(path: string, source: string): Promise<SourceFile>;
+  parseText(path: string, source: string): Promise<SourceFile>;
   context(project: Project, path: string): SourceCapabilities;
   prepareTarget(project: Project, target: SourceTarget, mode: ContextMode, budget: number): PreparedTarget;
   literalUsages(project: Project, literal: string): readonly LiteralUsage[];

@@ -95,6 +95,31 @@ describe("StoneManager safe IDs", () => {
       'Stone file ID mismatch: expected "0001-safe", found "0002-other"',
     );
     await expect(manager.list()).rejects.toThrow("Stone file ID mismatch");
+    await expect(manager.get("0001-safe")).rejects.toBeInstanceOf(Exit);
+  });
+
+  test("rejects a stone file that holds JSON null with the file path", async () => {
+    writeFileSync(join(stonesDir, "0001-null.json"), "null\n");
+
+    const error = await manager.get("0001-null").catch((cause: unknown) => cause);
+    if (!(error instanceof Exit)) throw new Error("Expected an Exit error for a null stone file");
+    expect(error.message).toContain("0001-null.json");
+  });
+
+  test("rejects a stone whose commits lack package lists before analysis reads them", async () => {
+    writeFileSync(
+      join(stonesDir, "0001-partial.json"),
+      JSON.stringify({
+        commits: [{ hash: "abc1234", message: "x", subject: "fix: x", type: "fix" }],
+        id: "0001-partial",
+        message: "Bug fixes",
+        patch: ["@fixture/foo"],
+      }),
+    );
+
+    const error = await manager.getTrackedCommitPackages().catch((cause: unknown) => cause);
+    if (!(error instanceof Exit)) throw new Error("Expected an Exit error for malformed stone commits");
+    expect(error.message).toBe("Invalid commits in stone 0001-partial");
   });
 
   test("rejects traversal-shaped released timestamps", async () => {
@@ -134,6 +159,48 @@ describe("StoneManager safe IDs", () => {
     writeFileSync(join(archive, "0002-extra.json"), '{"id":"0002-extra","message":"extra"}\n');
 
     await expect(manager.getReleasedStones(timestamp, ["0001-safe"])).rejects.toThrow("does not match currentRelease");
+  });
+});
+
+describe("StoneManager storage", () => {
+  const originalCwd = process.cwd();
+  let root: string;
+  let configPath: string;
+  let manager: StoneManager;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "sisyphus-storage-"));
+    configPath = join(root, ".sisyphus/config.json");
+    process.chdir(root);
+    const config = new ConfigManager<SisyphusConfig>(configPath, SISYPHUS_DEFAULT_CONFIG);
+    config.save();
+    manager = new StoneManager(config);
+  });
+
+  afterEach(() => {
+    process.chdir(originalCwd);
+    rmSync(root, { force: true, recursive: true });
+  });
+
+  test("listing a repository without a stones directory reads nothing and creates nothing", async () => {
+    await expect(manager.list()).resolves.toEqual([]);
+    await expect(manager.listIds()).resolves.toEqual([]);
+    expect(existsSync(join(root, ".sisyphus/stones"))).toBe(false);
+
+    await manager.create({ message: "Bug fixes", patch: ["@fixture/foo"] });
+    expect(await manager.listIds()).toHaveLength(1);
+  });
+
+  test("creating, deleting and archiving stones leaves the tracked config untouched", async () => {
+    const before = readFileSync(configPath);
+
+    const first = await manager.create({ message: "Bug fixes", patch: ["@fixture/foo"] });
+    const second = await manager.create({ message: "Features", minor: ["@fixture/bar"] });
+    expect(readFileSync(configPath).equals(before)).toBe(true);
+
+    await manager.delete(first.id);
+    await manager.archive([second]);
+    expect(readFileSync(configPath).equals(before)).toBe(true);
   });
 });
 

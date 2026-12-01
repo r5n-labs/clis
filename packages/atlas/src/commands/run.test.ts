@@ -1,112 +1,67 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { type ConfigManager, Exit } from "@r5n/cli-core";
+import { Exit, UsageError } from "@r5n/cli-core";
+import { CLI_SHEBANG } from "@r5n/tools/builder";
 import { version } from "../../package.json";
-import type { AtlasConfig } from "../types";
-import { RunCommand } from "./run";
+import {
+  CLI_ENTRY,
+  caught,
+  cliEnv,
+  spawnAtlas,
+  stateConfig,
+  testContext,
+  writeJson,
+  writeText,
+} from "../testing/helpers";
+import { run } from "./run";
 
-const ATLAS_ROOT = join(import.meta.dir, "../..");
 const CHILD_KEEPALIVE_INTERVAL_MS = 1_000;
+const EXECUTABLE_FILE_MODE = 0o755;
 const FILE_POLL_INTERVAL_MS = 10;
 const SIGNAL_EXIT_CODE = 42;
+const CHILD_EXIT_CODE = 7;
+const SECOND_SIGNAL_GRACE_MS = 300;
 const TEST_TIMEOUT_MS = 5_000;
+const USAGE_EXIT_CODE = 2;
+const TERMINAL_COLUMNS = 80;
+const TERMINAL_ROWS = 24;
 
-const originalHome = process.env.HOME;
 let tmpRoot: string;
+let home: string;
+let project: string;
 
 beforeEach(() => {
-  tmpRoot = mkdtempSync(join(tmpdir(), "atlas-run-"));
-  process.env.HOME = join(tmpRoot, "home");
+  tmpRoot = realpathSync(mkdtempSync(join(tmpdir(), "atlas-run-")));
+  home = join(tmpRoot, "home");
+  project = join(tmpRoot, "repo");
+  writeJson(join(project, ".atlas", "config.json"), { profiles: {} });
 });
 
 afterEach(() => {
-  if (originalHome === undefined) delete process.env.HOME;
-  else process.env.HOME = originalHome;
   rmSync(tmpRoot, { force: true, recursive: true });
 });
 
-function writeJson(path: string, data: unknown): void {
-  mkdirSync(join(path, ".."), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`, "utf8");
-}
-
-class FakeConfigManager {
-  exists(): boolean {
-    return false;
-  }
-  get<K extends keyof AtlasConfig>(_key: K): AtlasConfig[K] {
-    throw new Error("unused");
-  }
-  getAll(): AtlasConfig {
-    throw new Error("unused");
-  }
-  set<K extends keyof AtlasConfig>(_key: K, _value: AtlasConfig[K]): void {}
-  save(_config?: AtlasConfig): void {}
-}
-
-type RunCtx = Parameters<RunCommand["execute"]>[0];
-
-function ctx(args: { command: string[]; cwd?: string; extraArgs?: Record<string, unknown>; profile?: string }): RunCtx {
-  return {
-    args: { cwd: args.cwd, profile: args.profile, ...args.extraArgs },
-    cli: {} as never,
-    config: new FakeConfigManager() as unknown as ConfigManager<AtlasConfig>,
-    interactive: false,
-    positionals: { command: args.command },
-  } as unknown as RunCtx;
-}
-
-function isolatedEnv(overrides: Record<string, string> = {}): Record<string, string | undefined> {
-  return { ...process.env, HOME: join(tmpRoot, "home"), ...overrides };
-}
-
-function spawnAtlas(args: string[]) {
-  return Bun.spawn([process.execPath, "src/cli.ts", ...args], {
-    cwd: ATLAS_ROOT,
-    env: isolatedEnv(),
-    stderr: "ignore",
-    stdin: "ignore",
-    stdout: "ignore",
+function runContext(input: { command: string[]; cwd?: string; profile?: string }) {
+  return testContext(run, {
+    args: { cwd: input.cwd, profile: input.profile },
+    config: stateConfig(tmpRoot),
+    positionals: { command: input.command },
   });
 }
 
-async function runAtlas(
-  args: string[],
-  envOverrides: Record<string, string> = {},
-): Promise<{ exitCode: number; stdout: string }> {
-  const child = Bun.spawn([process.execPath, "src/cli.ts", ...args], {
-    cwd: ATLAS_ROOT,
-    env: isolatedEnv(envOverrides),
-    stderr: "ignore",
-    stdin: "ignore",
-    stdout: "pipe",
-  });
-  const [stdout, exitCode] = await Promise.all([new Response(child.stdout).text(), child.exited]);
-
-  return { exitCode, stdout };
+function writerCommand(path: string, body = "spawned"): string[] {
+  return [process.execPath, "-e", `await Bun.write(${JSON.stringify(path)}, ${JSON.stringify(body)})`];
 }
 
-function isProcessAlive(pid: number): boolean {
-  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function waitForPid(path: string): Promise<number> {
+async function waitForFile(path: string): Promise<string> {
   const deadline = Date.now() + TEST_TIMEOUT_MS;
   while (!existsSync(path)) {
     if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${path}`);
     await Bun.sleep(FILE_POLL_INTERVAL_MS);
   }
-  const pid = Number(readFileSync(path, "utf8"));
-  if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error(`Invalid child PID in ${path}`);
-  return pid;
+  return readFileSync(path, "utf8");
 }
 
 async function withTimeout<T>(promise: Promise<T>): Promise<T> {
@@ -114,7 +69,6 @@ async function withTimeout<T>(promise: Promise<T>): Promise<T> {
   const timeout = new Promise<never>((_resolve, reject) => {
     timeoutId = setTimeout(() => reject(new Error("Timed out waiting for process exit")), TEST_TIMEOUT_MS);
   });
-
   try {
     return await Promise.race([promise, timeout]);
   } finally {
@@ -122,33 +76,69 @@ async function withTimeout<T>(promise: Promise<T>): Promise<T> {
   }
 }
 
-describe("RunCommand", () => {
-  test("normalizes a relative requested cwd before spawning the command", async () => {
-    const project = join(tmpRoot, "repo");
-    const output = join(tmpRoot, "pwd.txt");
-    mkdirSync(project, { recursive: true });
-    writeJson(join(project, ".atlas", "config.json"), { profiles: {} });
-    const requestedCwd = relative(process.cwd(), project);
-    const sigintListeners = process.listenerCount("SIGINT");
-    const sigtermListeners = process.listenerCount("SIGTERM");
+function signalRecorder(signal: string, log: string, ready: string): string {
+  return [
+    'import { appendFileSync, renameSync, writeFileSync } from "node:fs";',
+    `process.on(${JSON.stringify(signal)}, () => {`,
+    `  appendFileSync(${JSON.stringify(log)}, ${JSON.stringify(`${signal}\n`)});`,
+    `  setTimeout(() => process.exit(${SIGNAL_EXIT_CODE}), ${SECOND_SIGNAL_GRACE_MS});`,
+    "});",
+    `writeFileSync(${JSON.stringify(`${ready}.pending`)}, String(process.pid));`,
+    `renameSync(${JSON.stringify(`${ready}.pending`)}, ${JSON.stringify(ready)});`,
+    `setInterval(() => {}, ${CHILD_KEEPALIVE_INTERVAL_MS});`,
+  ].join("\n");
+}
 
-    await new RunCommand().execute(
-      ctx({
-        command: [process.execPath, "-e", `await Bun.write(${JSON.stringify(output)}, process.cwd())`],
-        cwd: requestedCwd,
-      }),
-    );
+describe("atlas run in process", () => {
+  test("returns the child's exit code instead of exiting the process", async () => {
+    const { ctx } = runContext({ command: [process.execPath, "-e", `process.exit(${CHILD_EXIT_CODE})`], cwd: project });
 
-    expect(realpathSync(readFileSync(output, "utf8").trim())).toBe(realpathSync(project));
-    expect(process.listenerCount("SIGINT")).toBe(sigintListeners);
-    expect(process.listenerCount("SIGTERM")).toBe(sigtermListeners);
+    expect(await run.run?.(ctx)).toBe(CHILD_EXIT_CODE);
   });
 
+  test("normalises a relative cwd and removes its signal handlers afterwards", async () => {
+    const output = join(tmpRoot, "pwd.txt");
+    const listeners = ["SIGINT", "SIGTERM", "SIGHUP"].map((signal) => process.listenerCount(signal));
+    const { ctx } = runContext({
+      command: [process.execPath, "-e", `await Bun.write(${JSON.stringify(output)}, process.cwd())`],
+      cwd: relative(process.cwd(), project),
+    });
+
+    expect(await run.run?.(ctx)).toBe(0);
+    expect(realpathSync(readFileSync(output, "utf8").trim())).toBe(project);
+    expect(["SIGINT", "SIGTERM", "SIGHUP"].map((signal) => process.listenerCount(signal))).toEqual(listeners);
+  });
+
+  test("rejects an explicitly empty profile value as a usage error before spawning", async () => {
+    const output = join(tmpRoot, "spawned.txt");
+    const { ctx } = runContext({ command: writerCommand(output), cwd: project, profile: "" });
+
+    const error = await caught(run.run?.(ctx) ?? Promise.resolve());
+
+    expect(error).toBeInstanceOf(UsageError);
+    expect((error as UsageError).message).toBe("--profile must include at least one profile");
+    expect(existsSync(output)).toBe(false);
+  });
+
+  test("does not echo argument contents when the child cannot be started", async () => {
+    const secret = "argument-secret-value";
+    const { ctx } = runContext({ command: ["echo", `${secret}\0tail`], cwd: project });
+
+    const error = await caught(run.run?.(ctx) ?? Promise.resolve());
+
+    expect(error).toBeInstanceOf(Exit);
+    expect((error as Exit)._tag).toBe("AtlasSpawnFailed");
+    expect((error as Exit).message).toStartWith("Failed to start command: echo");
+    expect((error as Exit).message).not.toContain(secret);
+    expect((error as Exit).cause).toBeUndefined();
+  });
+});
+
+describe("atlas run through the CLI", () => {
   test.each([
     { expected: "default", selection: [] },
     { expected: "selected", selection: ["--profile", "selected"] },
-  ])("delivers inherited and composed profile values to the CLI child: $expected", async ({ expected, selection }) => {
-    const project = join(tmpRoot, "repo");
+  ])("delivers inherited and composed profile values to the child: $expected", async ({ expected, selection }) => {
     writeJson(join(project, ".atlas", "config.json"), {
       defaults: { profiles: ["default"] },
       profiles: {
@@ -158,158 +148,212 @@ describe("RunCommand", () => {
     });
     const childScript =
       "console.log(JSON.stringify([process.env.ATLAS_TEST_KEEP, process.env.ATLAS_TEST_OVERLAP, process.env.ATLAS_TEST_DEFAULT]))";
-    const { exitCode, stdout } = await runAtlas(
+
+    const result = await spawnAtlas(
       ["run", "--cwd", project, ...selection, "--", process.execPath, "-e", childScript],
-      { ATLAS_TEST_KEEP: "inherited", ATLAS_TEST_OVERLAP: "process" },
+      { cwd: tmpRoot, env: { ATLAS_TEST_KEEP: "inherited", ATLAS_TEST_OVERLAP: "process" }, home },
     );
-    expect(exitCode).toBe(0);
-    expect(JSON.parse(stdout)).toEqual(["inherited", expected, "applied"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual(["inherited", expected, "applied"]);
   });
 
-  test.each(["", "   ", ",", " , , "])("rejects an explicitly empty profile value %j", async (profile) => {
-    const project = join(tmpRoot, "repo");
-    const output = join(tmpRoot, "spawned.txt");
-    mkdirSync(join(project, ".atlas"), { recursive: true });
-    writeFileSync(join(project, ".atlas", "config.json"), "{", "utf8");
+  test("passes the child's exit code through", async () => {
+    const result = await spawnAtlas(["run", "--", process.execPath, "-e", `process.exit(${CHILD_EXIT_CODE})`], {
+      cwd: project,
+      home,
+    });
 
-    const execution = new RunCommand().execute(
-      ctx({
-        command: [process.execPath, "-e", `await Bun.write(${JSON.stringify(output)}, "spawned")`],
-        cwd: project,
-        profile,
-      }),
-    );
-
-    await expect(execution).rejects.toThrow("--profile must include at least one profile");
-    expect(existsSync(output)).toBe(false);
+    expect(result.exitCode).toBe(CHILD_EXIT_CODE);
   });
 
-  test.each(["", "   "])("rejects an explicitly blank cwd %j before falling back or spawning", async (cwd) => {
-    const output = join(tmpRoot, "spawned.txt");
-    const execution = new RunCommand().execute(
-      ctx({ command: [process.execPath, "-e", `await Bun.write(${JSON.stringify(output)}, "spawned")`], cwd }),
-    );
+  test("passes child flags through unchanged after --", async () => {
+    const result = await spawnAtlas(["run", "--cwd", project, "--", "echo", "a", "--version", "-h", "b"], {
+      cwd: tmpRoot,
+      home,
+    });
 
-    await expect(execution).rejects.toThrow("--cwd must not be empty");
-    expect(existsSync(output)).toBe(false);
-  });
-
-  test("rejects unknown flags before -- with a passthrough hint instead of spawning", async () => {
-    const output = join(tmpRoot, "spawned.txt");
-    const execution = new RunCommand().execute(
-      ctx({
-        command: [process.execPath, "-e", `await Bun.write(${JSON.stringify(output)}, "spawned")`],
-        extraArgs: { watch: true },
-      }),
-    );
-
-    const error = await execution.then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
-
-    expect(error).toBeInstanceOf(Exit);
-    expect((error as Exit).message).toBe("Unknown option: --watch");
-    expect((error as Exit).hint).toContain("after --");
-    expect(existsSync(output)).toBe(false);
-  });
-
-  test("returns nonzero from the CLI for unknown flags placed before --", async () => {
-    const child = spawnAtlas(["run", "--watch", "--", process.execPath, "-e", ""]);
-
-    expect(await child.exited).toBe(1);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe("a --version -h b\n");
   });
 
   test.each([
-    ["version", "Unknown option: --version"],
-    ["v", "Unknown option: -v"],
-    ["interactive", "Unknown option: --interactive"],
-    ["i", "Unknown option: -i"],
-  ])("rejects the global %s flag consumed from the child argv instead of dropping it", async (flag, message) => {
+    { childArgs: ["--cwd", "sub"] },
+    { childArgs: ["-p", "dev"] },
+    { childArgs: ["--profile=dev"] },
+    { childArgs: ["-h"] },
+    { childArgs: ["--help"] },
+    { childArgs: ["--json"] },
+    { childArgs: ["-v"] },
+    { childArgs: ["--watch"] },
+    { childArgs: ["--", "x"] },
+  ])("passes $childArgs after the command to the child unchanged without --", async ({ childArgs }) => {
+    const result = await spawnAtlas(["run", "--cwd", project, "echo", "a", ...childArgs], { cwd: tmpRoot, home });
+
+    expect(result).toMatchObject({ exitCode: 0, stderr: "", stdout: `a ${childArgs.join(" ")}\n` });
+  });
+
+  test("applies the Atlas options before the command and leaves the same flags after it to the child", async () => {
+    writeJson(join(project, ".atlas", "config.json"), {
+      profiles: { atlas: { vars: { ATLAS_TEST_PROFILE: "atlas" } }, child: { vars: { ATLAS_TEST_PROFILE: "child" } } },
+    });
+    const script = join(tmpRoot, "child.ts");
+    writeText(script, "console.log(JSON.stringify([process.env.ATLAS_TEST_PROFILE, process.argv.slice(2)]));");
+
+    const result = await spawnAtlas(
+      ["run", "-p", "atlas", process.execPath, script, "--profile", "child", "-h", "--", "-p"],
+      { cwd: project, home },
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual(["atlas", ["--profile", "child", "-h", "--", "-p"]]);
+  });
+
+  test("shows the passthrough usage in run help", async () => {
+    const result = await spawnAtlas(["run", "--help"], { cwd: project, home });
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("atlas run [options] [--] <command...>");
+  });
+
+  test("rejects unknown options before -- as a usage error", async () => {
     const output = join(tmpRoot, "spawned.txt");
-    const execution = new RunCommand().execute(
-      ctx({
-        command: [process.execPath, "-e", `await Bun.write(${JSON.stringify(output)}, "spawned")`],
-        extraArgs: { [flag]: true },
-      }),
-    );
+    const result = await spawnAtlas(["run", "--watch", "--", ...writerCommand(output)], { cwd: project, home });
 
-    const error = await execution.then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
-
-    expect(error).toBeInstanceOf(Exit);
-    expect((error as Exit).message).toBe(message);
-    expect((error as Exit).hint).toContain("after --");
+    expect(result.exitCode).toBe(USAGE_EXIT_CODE);
+    expect(result.stderr).toContain("--watch");
     expect(existsSync(output)).toBe(false);
   });
 
-  test("returns nonzero from the CLI when a global flag precedes the child command", async () => {
-    const child = spawnAtlas(["run", "echo", "a", "--version", "b"]);
+  test("rejects --json because the child owns stdout", async () => {
+    const output = join(tmpRoot, "spawned.txt");
+    const result = await spawnAtlas(["run", "--json", "--", ...writerCommand(output)], { cwd: project, home });
 
-    expect(await child.exited).toBe(1);
+    expect(result.exitCode).toBe(USAGE_EXIT_CODE);
+    expect(JSON.parse(result.stdout).error).toMatchObject({ _tag: "UsageError", exitCode: USAGE_EXIT_CODE });
+    expect(existsSync(output)).toBe(false);
   });
 
-  test("keeps the global version flag working without positionals", async () => {
-    const { exitCode, stdout } = await runAtlas(["-v"]);
+  test("keeps the global version flag working", async () => {
+    const result = await spawnAtlas(["-v"], { cwd: project, home });
 
-    expect(exitCode).toBe(0);
-    expect(stdout).toContain(version);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(version);
   });
 
-  test("passes child flags through unchanged after the -- delimiter", async () => {
-    const project = join(tmpRoot, "repo");
-    writeJson(join(project, ".atlas", "config.json"), { profiles: {} });
+  test.each([
+    { body: "TOKEN=nul-secret\0tail\n", file: "nul.env", profile: "envfile", source: "env file" },
+    { body: "nul-secret\0tail", file: "nul.secret", profile: "secret", source: "the secrets of profile secret" },
+  ])("refuses a NUL byte from the $source without printing the value", async ({ body, file, profile, source }) => {
+    writeText(join(project, file), body);
+    writeJson(join(project, ".atlas", "config.json"), {
+      profiles: { envfile: { envFiles: ["nul.env"] }, secret: { secrets: { TOKEN: { file: "nul.secret" } } } },
+    });
+    const output = join(tmpRoot, "spawned.txt");
 
-    const { exitCode, stdout } = await runAtlas(["run", "--cwd", project, "--", "echo", "a", "--version", "b"]);
+    const result = await spawnAtlas(["run", "-p", profile, "--", ...writerCommand(output)], { cwd: project, home });
 
-    expect(exitCode).toBe(0);
-    expect(stdout.trim()).toBe("a --version b");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(`Value of TOKEN from ${source}`);
+    expect(result.stderr).toContain("contains a NUL byte");
+    expect(result.stdout + result.stderr).not.toContain("nul-secret");
+    expect(existsSync(output)).toBe(false);
   });
+});
 
-  test.each(["SIGTERM", "SIGINT"] as const)(
-    "forwards %s to the direct child and preserves its exit code",
+describe("atlas run signal handling", () => {
+  test.each(["SIGTERM", "SIGINT", "SIGHUP"] as const)(
+    "forwards a %s sent to atlas to the child and returns the child's exit code",
     async (signal) => {
-      const project = join(tmpRoot, "repo");
-      const ready = join(tmpRoot, "ready.txt");
-      const pending = join(tmpRoot, "ready-pending.txt");
-      const forwarded = join(tmpRoot, "forwarded.txt");
-      mkdirSync(project, { recursive: true });
-      writeJson(join(project, ".atlas", "config.json"), { profiles: {} });
-      const childScript = [
-        'import { renameSync, writeFileSync } from "node:fs";',
-        `process.on(${JSON.stringify(signal)}, () => {`,
-        `  writeFileSync(${JSON.stringify(forwarded)}, ${JSON.stringify(signal)});`,
-        `  process.exit(${SIGNAL_EXIT_CODE});`,
-        "});",
-        `writeFileSync(${JSON.stringify(pending)}, String(process.pid));`,
-        `renameSync(${JSON.stringify(pending)}, ${JSON.stringify(ready)});`,
-        `setInterval(() => {}, ${CHILD_KEEPALIVE_INTERVAL_MS});`,
-      ].join("\n");
-      const atlas = spawnAtlas(["run", "--cwd", project, "--", process.execPath, "-e", childScript]);
-      let childPid: number | undefined;
-      let lifecycleCompleted = false;
+      const ready = join(tmpRoot, "ready");
+      const log = join(tmpRoot, "signals.log");
+      const atlas = Bun.spawn(
+        [
+          process.execPath,
+          "--no-env-file",
+          CLI_ENTRY,
+          "run",
+          "--",
+          process.execPath,
+          "-e",
+          signalRecorder(signal, log, ready),
+        ],
+        { cwd: project, env: cliEnv(home), stderr: "ignore", stdin: "ignore", stdout: "ignore" },
+      );
 
       try {
-        const reportedChildPid = await waitForPid(ready);
-        childPid = reportedChildPid;
-
+        const childPid = Number(await waitForFile(ready));
         atlas.kill(signal);
-        const exitCode = await withTimeout(atlas.exited);
 
-        expect(exitCode).toBe(SIGNAL_EXIT_CODE);
-        expect(readFileSync(forwarded, "utf8")).toBe(signal);
-        expect(() => process.kill(reportedChildPid, 0)).toThrow();
-        lifecycleCompleted = true;
+        expect(await withTimeout(atlas.exited)).toBe(SIGNAL_EXIT_CODE);
+        expect(readFileSync(log, "utf8")).toBe(`${signal}\n`);
+        expect(() => process.kill(childPid, 0)).toThrow();
       } finally {
-        if (!lifecycleCompleted) {
-          if (childPid !== undefined && isProcessAlive(childPid)) process.kill(childPid, "SIGKILL");
-          if (atlas.exitCode === null) atlas.kill("SIGKILL");
-          await withTimeout(atlas.exited).catch(() => undefined);
-        }
+        if (atlas.exitCode === null) atlas.kill("SIGKILL");
       }
     },
     TEST_TIMEOUT_MS * 2,
   );
+
+  test(
+    "delivers a terminal interrupt to the child once instead of forwarding a second SIGINT",
+    async () => {
+      const ready = join(tmpRoot, "ready");
+      const log = join(tmpRoot, "signals.log");
+      const terminal = new Bun.Terminal({ cols: TERMINAL_COLUMNS, data: () => undefined, rows: TERMINAL_ROWS });
+      const atlas = Bun.spawn(
+        [
+          process.execPath,
+          "--no-env-file",
+          CLI_ENTRY,
+          "run",
+          "--",
+          process.execPath,
+          "-e",
+          signalRecorder("SIGINT", log, ready),
+        ],
+        { cwd: project, detached: true, env: cliEnv(home), terminal },
+      );
+
+      try {
+        await waitForFile(ready);
+        process.kill(-atlas.pid, "SIGINT");
+
+        expect(await withTimeout(atlas.exited)).toBe(SIGNAL_EXIT_CODE);
+        expect(readFileSync(log, "utf8")).toBe("SIGINT\n");
+      } finally {
+        if (atlas.exitCode === null) process.kill(-atlas.pid, "SIGKILL");
+        terminal.close();
+      }
+    },
+    TEST_TIMEOUT_MS * 2,
+  );
+});
+
+describe("atlas run ignores the caller's dotenv files", () => {
+  test("an executable with the published shebang keeps .env values out of the child and secrets", async () => {
+    const caller = join(tmpRoot, "caller");
+    const entry = join(tmpRoot, "atlas-bin");
+    writeText(join(caller, ".env"), "ATLAS_LEAKED=from-dotenv\nATLAS_SECRET_SOURCE=from-dotenv\n");
+    writeText(join(caller, ".env.local"), "ATLAS_LEAKED_LOCAL=from-dotenv-local\n");
+    writeJson(join(caller, ".atlas", "config.json"), {
+      profiles: { leak: {}, secret: { secrets: { TOKEN: { env: "ATLAS_SECRET_SOURCE" } } } },
+    });
+    writeText(entry, `${CLI_SHEBANG}\nimport ${JSON.stringify(CLI_ENTRY)};\n`);
+    chmodSync(entry, EXECUTABLE_FILE_MODE);
+    const childScript =
+      "console.log(JSON.stringify([process.env.ATLAS_LEAKED ?? null, process.env.ATLAS_LEAKED_LOCAL ?? null]))";
+    const options = { cwd: caller, env: cliEnv(home), stderr: "pipe", stdin: "ignore", stdout: "pipe" } as const;
+
+    const leak = Bun.spawnSync(
+      [entry, "run", "-p", "leak", "--", process.execPath, "--no-env-file", "-e", childScript],
+      options,
+    );
+    const secret = Bun.spawnSync([entry, "run", "-p", "secret", "--", process.execPath, "-e", ""], options);
+
+    expect(leak.exitCode).toBe(0);
+    expect(JSON.parse(leak.stdout.toString())).toEqual([null, null]);
+    expect(secret.exitCode).toBe(1);
+    expect(secret.stderr.toString()).toContain("Missing required secret TOKEN: env ATLAS_SECRET_SOURCE is not set");
+  });
 });

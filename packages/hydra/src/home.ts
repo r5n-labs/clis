@@ -2,7 +2,7 @@ import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { ArgDefinition, ConfigManager } from "@r5n/cli-core";
-import { Exit } from "@r5n/cli-core";
+import { UsageError } from "@r5n/cli-core";
 import type { HydraConfig } from "./types";
 
 export const HOME_DIR_NAME = ".hydra";
@@ -97,10 +97,10 @@ function extractHomeFlag(argv: readonly string[]): { flag: string | undefined; r
       continue;
     }
 
-    if (flag !== undefined) throw new Exit(`${HOME_FLAG} can only be provided once`);
+    if (flag !== undefined) throw new UsageError(`${HOME_FLAG} can only be provided once`);
     const value = inline ? token.slice(HOME_FLAG.length + 1) : argv[index + 1];
     if (!value || (!inline && value.startsWith("-"))) {
-      throw new Exit(`${HOME_FLAG} needs a directory`, `Use ${HOME_FLAG} <absolute path>`);
+      throw new UsageError(`${HOME_FLAG} needs a directory`, `Use ${HOME_FLAG} <absolute path>`);
     }
     flag = value;
     if (!inline) index++;
@@ -110,7 +110,7 @@ function extractHomeFlag(argv: readonly string[]): { flag: string | undefined; r
 }
 
 function absoluteHome(value: string, source: string): string {
-  if (!isAbsolute(value)) throw new Exit(`${source} must be an absolute path: ${value}`, HOME_HINT);
+  if (!isAbsolute(value)) throw new UsageError(`${source} must be an absolute path: ${value}`, HOME_HINT);
   return resolve(value);
 }
 

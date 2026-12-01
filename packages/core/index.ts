@@ -1,19 +1,26 @@
-export * from "./src/abstract-cli";
 export { Cancel } from "./src/cancel";
+export * from "./src/cli";
 export {
-  AbstractCommand,
   type ArgDefinition,
+  type ArgDefinitions,
   type ArgType,
+  type ArgValue,
   args,
-  type BaseCtx,
+  type CliInfo,
+  type Command,
   type CommandContext,
+  type CommandDefinition,
+  type CommandFactory,
+  createCommandFactory,
   type InferArgs,
   type InferPositionals,
+  type Output,
   type PositionalDefinition,
+  type PositionalDefinitions,
   positionals,
 } from "./src/command";
 export * from "./src/config-manager";
-export { Exit } from "./src/exit";
+export { Exit, type ExitOptions, UsageError } from "./src/exit";
 export {
   cancel,
   confirm,
@@ -27,7 +34,8 @@ export {
   spinner,
   text,
 } from "./src/prompts";
+export { canPrompt } from "./src/runtime";
 export { color } from "./src/util/color";
 export { deepMerge } from "./src/util/index";
 export { updateJson } from "./src/util/json-format";
-export { parseGlobalArgs, validateKnownArgs } from "./src/util/mri-utils";
+export { parseGlobalArgs } from "./src/util/mri-utils";

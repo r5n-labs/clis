@@ -1,5 +1,11 @@
+import { posix, sep } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { Package, type PackageJson } from "../domain";
+
+const NEGATION_PREFIX = "!";
+const RELATIVE_PREFIX = "./";
+const NODE_MODULES = "node_modules";
+const PACKAGE_JSON = "package.json";
 
 export type ScanOptions = { filter?: string; single?: boolean };
 
@@ -61,16 +67,42 @@ export class WorkspaceScanner {
   private static async scanWorkspaces(workspaces: string[]): Promise<Map<string, Package>> {
     const packages = new Map<string, Package>();
 
-    for (const workspace of workspaces) {
-      const files = new Bun.Glob(`${workspace}/package.json`).scanSync({ cwd: process.cwd() });
-
-      for (const file of files) {
-        const json: PackageJson = await Bun.file(file).json();
-        const pkg = Package.fromJson(json, file);
-        packages.set(pkg.name, pkg);
+    for (const file of WorkspaceScanner.expandWorkspaces(workspaces)) {
+      const json: PackageJson = await Bun.file(file).json();
+      const pkg = Package.fromJson(json, file);
+      const existing = packages.get(pkg.name);
+      if (existing) {
+        throw new Exit(`Duplicate workspace package ${pkg.name}: ${existing.file} and ${file}`);
       }
+      packages.set(pkg.name, pkg);
     }
 
     return packages;
   }
+
+  private static expandWorkspaces(workspaces: string[]): string[] {
+    const exclusions = workspaces
+      .filter((pattern) => pattern.startsWith(NEGATION_PREFIX))
+      .map((pattern) => new Bun.Glob(stripRelativePrefix(pattern.slice(NEGATION_PREFIX.length))));
+    const files = new Set<string>();
+
+    for (const pattern of workspaces) {
+      if (pattern.startsWith(NEGATION_PREFIX)) continue;
+      const glob = new Bun.Glob(`${stripRelativePrefix(pattern)}/${PACKAGE_JSON}`);
+
+      for (const match of glob.scanSync({ cwd: process.cwd() })) {
+        const file = stripRelativePrefix(match.split(sep).join("/"));
+        if (file.split("/").includes(NODE_MODULES)) continue;
+        const directory = posix.dirname(file);
+        if (exclusions.some((exclusion) => exclusion.match(directory) || exclusion.match(file))) continue;
+        files.add(file);
+      }
+    }
+
+    return [...files];
+  }
+}
+
+function stripRelativePrefix(path: string): string {
+  return path.startsWith(RELATIVE_PREFIX) ? path.slice(RELATIVE_PREFIX.length) : path;
 }

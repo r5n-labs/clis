@@ -1,0 +1,182 @@
+export type CheckExpectation = "pass" | "fail" | "regression";
+
+export type CheckSpec = { name: string; run: string; expect: CheckExpectation; timeoutSeconds: number };
+
+export type Criterion = { id: string; text: string; checks: string[] };
+
+export type Contract = {
+  id: string;
+  title: string;
+  pack: string;
+  scope: string[];
+  lock: string[];
+  depends: string[];
+  criteria: Criterion[];
+  checks: CheckSpec[];
+  invariants: string[];
+  budget: { attempts: number };
+  body: string;
+};
+
+export type TaskStatus = "draft" | "ready" | "active" | "blocked" | "done";
+
+export type CheckSelection = "all" | "criteria" | `expect:${CheckExpectation}`;
+
+export type Gate =
+  | { kind: "criteria" }
+  | { kind: "checks"; select: CheckSelection; expect: "pass" | "fail" }
+  | { kind: "invariants" }
+  | { kind: "scope" }
+  | { kind: "locked" }
+  | { kind: "tests-unchanged" }
+  | { kind: "regression" }
+  | { kind: "artifact"; path: string; minBytes: number }
+  | { kind: "approval" }
+  | { kind: "review" }
+  | { kind: "command"; run: string };
+
+export type GateKind = Gate["kind"];
+
+export type Stage = { name: string; instruction: string; gates: Gate[] };
+
+export type Pack = { name: string; description: string; stages: Stage[] };
+
+export type CommandOutcome = {
+  command: string;
+  exitCode: number | null;
+  timedOut: boolean;
+  durationMs: number;
+  outputSha256: string;
+  outputTail: string;
+};
+
+export type CheckEvidence = CommandOutcome & { name: string; expect: "pass" | "fail"; ok: boolean };
+
+export type GateResult = { gate: GateKind; ok: boolean; summary: string; details: string[]; checks: CheckEvidence[] };
+
+export type StageEvidence = {
+  stage: string;
+  at: string;
+  treeHash: string;
+  gates: GateResult[];
+  testHashes: Record<string, string>;
+};
+
+export type FailedAttempt = { stage: string; at: string; treeHash: string; gates: GateResult[] };
+
+export type HistoryType =
+  | "created"
+  | "ready"
+  | "started"
+  | "advanced"
+  | "done"
+  | "failed"
+  | "amended"
+  | "blocked"
+  | "resolved"
+  | "approved";
+
+export type HistoryEvent = {
+  at: string;
+  type: HistoryType;
+  stage: string | null;
+  detail: string | null;
+  by: string | null;
+};
+
+export type ReviewedState = { treeHash: string | null; artifactHashes: Record<string, string> };
+
+export type Approval = ReviewedState & { stage: string; at: string; by: string };
+
+export type ApprovedStage = Omit<Approval, "at">;
+
+export type Note = { at: string; text: string; promoted: boolean };
+
+export type TaskRecord = {
+  id: string;
+  status: TaskStatus;
+  stage: number;
+  base: string | null;
+  contractHash: string | null;
+  gatesHash: string | null;
+  lockHashes: Record<string, string>;
+  stageTestHashes: Record<string, string>;
+  attempts: number;
+  approvals: Approval[];
+  evidence: StageEvidence[];
+  lastFailure: FailedAttempt | null;
+  notes: Note[];
+  knowledgeUsed: string[];
+  journalStats: Record<string, number> | null;
+  question: string | null;
+  history: HistoryEvent[];
+};
+
+export type Task = { contract: Contract; record: TaskRecord };
+
+export type KnowledgeKind = "fact" | "decision" | "constraint" | "pattern" | "gotcha";
+
+export type KnowledgeStatus = "active" | "archived";
+
+export type KnowledgeEntry = {
+  id: string;
+  kind: KnowledgeKind;
+  scope: string[];
+  sources: string[];
+  status: KnowledgeStatus;
+  supersedes: string[];
+  supersededBy: string | null;
+  created: string;
+  text: string;
+};
+
+export type AgentConfig = { command: string[] };
+
+export type AriConfig = {
+  pack: string;
+  requireTask: boolean;
+  checkTimeoutSeconds: number;
+  testGlobs: string[];
+  regression: { setup: string[] };
+  review: { command: string | null };
+  context: { budget: number; journalTail: number };
+  knowledge: {
+    maxEntryBytes: number;
+    maxBytes: number;
+    decayAfterTasks: number;
+    duplicateSimilarity: number;
+    mergeSimilarity: number;
+  };
+  agents: Record<string, AgentConfig>;
+};
+
+export type JournalEventType =
+  | "edit"
+  | "shell"
+  | "tool"
+  | "check"
+  | "done"
+  | "context"
+  | "note"
+  | "stop"
+  | "compact"
+  | "session";
+
+export type JournalEvent = {
+  at: string;
+  type: JournalEventType;
+  task: string;
+  detail: Record<string, string | number | boolean | string[]>;
+};
+
+export type ActivePointer = { task: string; since: string };
+
+export type NextActionKind = "continue" | "resolve" | "start" | "fix" | "ready" | "new";
+
+export type NextAction = {
+  action: NextActionKind;
+  task: string | null;
+  stage: string | null;
+  instruction: string;
+  commands: string[];
+};

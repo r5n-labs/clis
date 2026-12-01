@@ -1,0 +1,32 @@
+# Sisyphus - Agent Guidelines
+
+The root [`AGENTS.md`](../../AGENTS.md) applies here. User-facing behaviour is in [`README.md`](README.md) and [`docs/`](docs).
+
+## Layout
+
+- `domain/`: `semver` (strict parser and `inc`), `BumpType`, `Commit`, `Package` (workspace edges, `applyStone` with prerelease graduation), `Stone` (parse, serialise, merge, tag homogeneity). Stones and tags are validated with banditypes.
+- `services/`: `StoneManager` (stones in `.sisyphus/stones/`, archived on roll), `VersionCalculator`, `dependency-graph` (transitive dependents, `config.ignore`, topological order, cycle breaking), `release-plan`, `release-report` (the `roll --json` document), `ChangelogGenerator`, `CommitAnalyzer`, `PullRequestAnalyzer`, `PublishManifest` (adapts workspace packages for `@r5n/tools/scripts/publish-manifest` and turns its `PublishManifestError` into `Exit`).
+- `commands/actions/templates/` ships the GitHub and GitLab CI workflows that `sis actions init` installs; `build.ts` copies them into `dist/templates`.
+
+## Release path
+
+`services/ReleaseOrchestrator.ts` is a thin facade over `services/release/session.ts` (shared state and the irreversible-boundary flag) and one module per step: `preflight`, `ledger-plan`, `local-release` (commit and tags), `npm-artifacts`, `npm-publish`, `release-push` with `push-reconcile`, `provider-release`, `resume`, `abort` and `rollback`.
+
+The roll makes a verified release commit and tags, a root and per-package build with declared outputs, immutable `npm pack` artifacts in a staging directory, an atomic push, `npm publish --ignore-scripts` and an optional provider release. npm access defaults to public and honours `publishConfig.access` from the packed manifest.
+
+- Every irreversible step is recorded in a ledger under `.git/sisyphus/release/` (`services/release-ledger/*`), so `sis roll --resume` and `--abort` can reconcile. `--abort` discards the release commit (`git reset --keep`) and its tags while nothing external has happened. A push the remote rejected before any ref landed is recorded as not applied (`_tag ReleasePushNotApplied`), so it can be resumed or aborted.
+- `preflight` runs every read-only check before the first file changes: author, build config, release tags, push destination, provider, registry and source cleanliness. `roll --dry-run` runs the same checks through `inspectPreflight`; when one fails it reports `status: "blocked"` and exits 1.
+- All network Git (push, fetch, `ls-remote`) in `roll` and `actions release-pr` goes through `services/release/remote-git.ts` `runRemoteGit`, and nothing calls those commands directly. When the run cannot prompt (`--json`, `--yes`, CI or no TTY), it sets `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=never` and adds SSH `BatchMode=yes`.
+- The npm modules (`services/release/npm-*.ts`) and `tools/scripts/package-artifact.ts` parse both the npm 11 and npm 12 output shapes: `npm pack --json` (array or object keyed by name) and `npm view <name@version> --json` (object or one-element array).
+
+## Providers
+
+GitHub goes through `gh`, GitLab through `GITLAB_TOKEN` or `glab`, and Bitbucket is unsupported.
+
+- github.com and gitlab.com are detected automatically.
+- Other hosts (self-managed GitLab, GitHub Enterprise, SSH host aliases) come from the banditypes-validated `provider` config (`{ type: "github" | "gitlab", host?, apiUrl? }`) or from the CI server host (`CI_SERVER_HOST`, `GITHUB_SERVER_URL`).
+- Code that creates a provider, parses a remote or builds commit links passes `config.get("provider")`. Changelogs come from `createChangelogGenerator(config)`.
+
+## Tests
+
+Release tests create real git repositories, a fake npm registry through `Bun.serve({ port: 0 })`, and spawn `bun` and `npm`. Helpers live in `tests/helpers/`; `recording-ssh.ts` routes `origin` through a recording SSH shim to assert that network Git never prompts, and `pull-request.ts` shows how to pass command shims through a subprocess `env`.

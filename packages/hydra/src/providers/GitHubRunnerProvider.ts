@@ -1,5 +1,3 @@
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { existsSync } from "node:fs";
 import {
   cp,
@@ -14,9 +12,8 @@ import {
   stat,
   symlink,
   unlink,
-  writeFile,
 } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { object, string } from "banditypes";
 import {
@@ -25,26 +22,37 @@ import {
   GitHubApiError,
   type GitHubConnection,
   type GitHubRequest,
+  getRunner,
+  listRunners,
   runnerPermissionHint,
   tokenSchema,
 } from "../github";
-import type { JobHooksConfig, Profile } from "../types";
+import type { JobHooksConfig, Profile, RunnerEntry } from "../types";
 import type { GitHubTarget } from "./github-url";
 import { describeGitHubTarget, parseGitHubUrl } from "./github-url";
 import type { JobHookSync } from "./job-hooks";
 import { resolveJobHooks, writeJobHooks } from "./job-hooks";
 import { DIAG_DIR, discoverLogFiles } from "./log-files";
-import { readRunnerRegistration } from "./runner-file";
+import { processSnapshot } from "./processes";
+import { RUNNER_FILE, readRunnerRegistration } from "./runner-file";
+import {
+  notProvisioned,
+  provisioningProblem,
+  runnerBusy,
+  runningPid,
+  type StartResult,
+  type StopResult,
+  startRunnerProcess,
+  stopRunnerProcess,
+} from "./runner-process";
 import { parseExternalsVersion } from "./runner-version";
+import { outputTail } from "./subprocess";
 import type { DownloadResult, RunnerInfo, RunnerLogFile, RunnerProvider } from "./types";
 
 const RUNNER_REPO = "actions/runner";
 const PLATFORM_MAP = { linux: "linux-x64", osx: "osx-arm64", windows: "win-x64" } as const;
 const HARDLINK_DIRS = ["bin"];
 const SYMLINK_DIRS = ["externals"];
-const FIRST_PROCESS_ID = 1;
-const STOP_TIMEOUT_MS = 5_000;
-const STOP_POLL_MS = 50;
 const DOWNLOAD_LOCK_TIMEOUT_MS = 5_000;
 const DOWNLOAD_LOCK_POLL_MS = 50;
 const RUNNER_TOKEN_ENV = "ACTIONS_RUNNER_INPUT_TOKEN";
@@ -94,8 +102,16 @@ export class GitHubRunnerProvider implements RunnerProvider {
     const downloadUrl = `https://github.com/${RUNNER_REPO}/releases/download/v${version}/${tarball}`;
 
     try {
-      await Bun.$`curl --fail --silent --show-error --location -o ${tarballPath} ${downloadUrl}`;
-      await Bun.$`tar xzf ${tarballPath} -C ${stagingDir}`;
+      await subprocess(
+        Bun.$`curl --fail --silent --show-error --location -o ${tarballPath} ${downloadUrl}`.quiet().nothrow(),
+        `Download actions/runner v${version} from ${downloadUrl}`,
+        "RunnerDownloadFailed",
+      );
+      await subprocess(
+        Bun.$`tar xzf ${tarballPath} -C ${stagingDir}`.quiet().nothrow(),
+        `Unpack ${tarball}`,
+        "RunnerDownloadFailed",
+      );
       await unlink(tarballPath);
       if (!(await this.isCompleteDownload(stagingDir))) {
         throw new Exit(`Runner v${version} archive is incomplete`);
@@ -115,7 +131,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
     const runners: RunnerInfo[] = [];
 
     for (const id of ids) {
-      const runnerDir = join(this.profile.directory, id);
+      const runnerDir = this.runnerDirectory(id);
       if (existsSync(runnerDir)) {
         throw new Exit(
           `Runner directory already exists: ${runnerDir}`,
@@ -137,65 +153,47 @@ export class GitHubRunnerProvider implements RunnerProvider {
     return runners;
   }
 
-  async remove(ids: string[]): Promise<void> {
-    for (const id of ids) {
-      const runnerDir = join(this.profile.directory, id);
-      if (!existsSync(join(runnerDir, ".runner"))) {
-        await this.stop([id]);
+  async remove(entries: readonly RunnerEntry[]): Promise<void> {
+    for (const entry of entries) {
+      const runnerDir = this.runnerDirectory(entry.id);
+      if (!existsSync(join(runnerDir, RUNNER_FILE))) {
+        await this.refuseListedRegistration(entry);
+        await this.stop([entry.id]);
         continue;
       }
 
       const token = await this.fetchRemovalToken(runnerDir);
-      await this.stop([id]);
+      await this.stop([entry.id]);
       const result = await Bun.$`bash ./config.sh remove`.cwd(runnerDir).env(runnerTokenEnv(token)).quiet().nothrow();
       if (result.exitCode !== 0) {
         throw new Exit(
-          `Failed to deregister runner ${id}`,
-          result.stderr.toString().trim() || "Runner files have been preserved; retry removal",
+          `Failed to deregister runner ${entry.id}`,
+          outputTail(result, [token]) ?? "Runner files have been preserved; retry removal",
+          undefined,
+          { tag: "RunnerDeregistrationFailed" },
         );
       }
     }
   }
 
-  async start(ids: string[]): Promise<void> {
-    for (const id of ids) {
-      const runnerDir = join(this.profile.directory, id);
-      const existingPid = await this.readPidFile(runnerDir);
-      if (existingPid && this.isProcessRunning(existingPid)) continue;
-
-      const proc = spawn("bash", ["./run.sh"], { cwd: resolve(runnerDir), detached: true, stdio: "ignore" });
-      await once(proc, "spawn");
-      if (proc.pid === undefined) throw new Exit(`Failed to start runner ${id}`);
-      proc.unref();
-      await this.writePidFile(runnerDir, proc.pid);
-    }
+  async start(ids: string[]): Promise<StartResult[]> {
+    const results: StartResult[] = [];
+    for (const id of ids) results.push(await startRunnerProcess(id, this.runnerDirectory(id)));
+    return results;
   }
 
-  async stop(ids: string[]): Promise<void> {
-    for (const id of ids) {
-      const runnerDir = join(this.profile.directory, id);
-      const pid = await this.readPidFile(runnerDir);
-      if (pid && this.isProcessRunning(pid)) {
-        try {
-          process.kill(-pid, "SIGTERM");
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
-          try {
-            process.kill(pid, "SIGTERM");
-          } catch (cause) {
-            if ((cause as NodeJS.ErrnoException).code !== "ESRCH") throw cause;
-          }
-        }
-        const deadline = Date.now() + STOP_TIMEOUT_MS;
-        while (this.isProcessRunning(pid)) {
-          if (Date.now() >= deadline)
-            throw new Exit(`Runner ${id} did not stop`, "Wait for its current job to finish and retry");
-          await Bun.sleep(STOP_POLL_MS);
-        }
-      }
+  async stop(ids: string[]): Promise<StopResult[]> {
+    const results: StopResult[] = [];
+    for (const id of ids) results.push(await stopRunnerProcess(id, this.runnerDirectory(id)));
+    return results;
+  }
 
-      await this.removePidFile(runnerDir);
-    }
+  async busy(id: string): Promise<boolean> {
+    return runnerBusy(this.runnerDirectory(id), await processSnapshot());
+  }
+
+  registered(id: string): boolean {
+    return existsSync(join(this.runnerDirectory(id), RUNNER_FILE));
   }
 
   async list(): Promise<RunnerInfo[]> {
@@ -203,24 +201,24 @@ export class GitHubRunnerProvider implements RunnerProvider {
     if (!existsSync(runnersDir)) return [];
 
     const entries = await readdir(runnersDir, { withFileTypes: true });
+    const processes = await processSnapshot();
     const runners: RunnerInfo[] = [];
 
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
       const runnerDir = join(runnersDir, entry.name);
-      runners.push(await this.getRunnerStatus(runnerDir, entry.name));
+      runners.push(await this.getRunnerStatus(runnerDir, entry.name, processes));
     }
 
     return runners;
   }
 
   async currentVersion(id: string): Promise<string | null> {
-    const runnerDir = join(this.profile.directory, id);
-    return this.detectVersion(runnerDir);
+    return this.detectVersion(this.runnerDirectory(id));
   }
 
   async logFiles(id: string): Promise<RunnerLogFile[]> {
-    return discoverLogFiles(join(this.profile.directory, id, DIAG_DIR));
+    return discoverLogFiles(join(this.runnerDirectory(id), DIAG_DIR));
   }
 
   async update(ids: string[]): Promise<void> {
@@ -228,7 +226,11 @@ export class GitHubRunnerProvider implements RunnerProvider {
     const sharedPath = await this.ensureDownloaded();
 
     for (const id of ids) {
-      const runnerDir = join(this.profile.directory, id);
+      const runnerDir = this.runnerDirectory(id);
+      const problem = provisioningProblem(runnerDir);
+      if (problem === "missing-directory" || problem === "unregistered") {
+        throw notProvisioned(id, runnerDir, problem, "update");
+      }
       await this.removeRunnerBinaries(runnerDir);
       await this.setupRunnerDir(sharedPath, runnerDir);
       await writeJobHooks(runnerDir, hooks);
@@ -237,23 +239,66 @@ export class GitHubRunnerProvider implements RunnerProvider {
 
   async configureJobHooks(id: string): Promise<JobHookSync> {
     const hooks = resolveJobHooks(this.profile.jobHooks);
-    const runnerDir = join(this.profile.directory, id);
-    if (!existsSync(join(runnerDir, ".runner"))) return { envChanged: false, scriptsChanged: false };
+    const runnerDir = this.runnerDirectory(id);
+    if (!existsSync(join(runnerDir, RUNNER_FILE))) return { envChanged: false, scriptsChanged: false };
     return writeJobHooks(runnerDir, hooks);
   }
 
-  private async getRunnerStatus(runnerDir: string, id: string): Promise<RunnerInfo> {
+  private async getRunnerStatus(
+    runnerDir: string,
+    id: string,
+    processes: Awaited<ReturnType<typeof processSnapshot>>,
+  ): Promise<RunnerInfo> {
     const { agentId, name } = await readRunnerRegistration(runnerDir);
-    const pid = await this.readPidFile(runnerDir);
-    const isRunning = pid !== null && this.isProcessRunning(pid);
+    const pid = await runningPid(runnerDir, processes);
+    const registered = existsSync(join(runnerDir, RUNNER_FILE));
+    const status: RunnerInfo["status"] = pid !== undefined ? "running" : registered ? "registered" : "unknown";
+    const startedAt = pid !== undefined ? await this.readStartTime(runnerDir) : undefined;
 
-    let status: RunnerInfo["status"] = "unknown";
-    if (isRunning) status = "running";
-    else if (existsSync(join(runnerDir, ".runner"))) status = "registered";
+    return { agentId, directory: runnerDir, id, name, pid, startedAt, status };
+  }
 
-    const startedAt = isRunning ? await this.readStartTime(runnerDir) : undefined;
+  private runnerDirectory(id: string): string {
+    const root = resolve(this.profile.directory);
+    const directory = resolve(root, id);
+    const inside = relative(root, directory);
+    if (inside === "" || inside.startsWith(`..${sep}`) || inside === ".." || inside.includes(sep)) {
+      throw new Exit(
+        `Runner id ${JSON.stringify(id)} leaves the runners directory ${root}`,
+        "Repair config.json",
+        undefined,
+        { tag: "RunnerIdInvalid" },
+      );
+    }
+    return join(this.profile.directory, id);
+  }
 
-    return { agentId, directory: runnerDir, id, name, pid: isRunning ? pid : undefined, startedAt, status };
+  private async refuseListedRegistration(entry: RunnerEntry): Promise<void> {
+    const target = parseGitHubUrl(entry.url || this.profile.url);
+    const hint = runnerPermissionHint(this.github.credentials.kind, target);
+    const { agentId } = entry;
+    const name = (entry.name || entry.id).toLowerCase();
+    const listed =
+      agentId === undefined
+        ? (await this.guard(hint, () => listRunners(this.github.client, target))).find(
+            (runner) => runner.name.toLowerCase() === name,
+          )
+        : await this.guard(hint, () => getRunner(this.github.client, target, agentId));
+    if (!listed) return;
+    throw new Exit(
+      `Runner ${entry.id} has no .runner file here, but GitHub still lists it as id ${listed.id}`,
+      "Its record is kept; run hydra legacy reconcile to delete the registration once it is offline, then run hydra legacy remove again",
+      undefined,
+      { tag: "RunnerStillRegistered" },
+    );
+  }
+
+  private async guard<T>(hint: string, call: () => Promise<T>): Promise<T> {
+    try {
+      return await call();
+    } catch (error) {
+      throw error instanceof GitHubApiError ? new Exit(error.message, hint) : error;
+    }
   }
 
   private async ensureDownloaded(): Promise<string> {
@@ -331,7 +376,20 @@ export class GitHubRunnerProvider implements RunnerProvider {
     if (this.profile.labels) configArgs.push("--labels", this.profile.labels);
     if (this.profile.runnerGroup) configArgs.push("--runnergroup", this.profile.runnerGroup);
 
-    await Bun.$`bash ./config.sh ${configArgs}`.cwd(runnerDir).env(runnerTokenEnv(token)).quiet();
+    const result = await Bun.$`bash ./config.sh ${configArgs}`
+      .cwd(runnerDir)
+      .env(runnerTokenEnv(token))
+      .quiet()
+      .nothrow();
+    if (result.exitCode !== 0) {
+      const detail = outputTail(result, [token]);
+      throw new Exit(
+        `Failed to register runner ${name} with ${this.profile.url}${this.profile.runnerGroup ? ` in runner group ${this.profile.runnerGroup}` : ""}`,
+        [detail, "The partial runner directory was removed"].filter(Boolean).join("\n"),
+        undefined,
+        { tag: "RunnerRegistrationFailed" },
+      );
+    }
     await writeJobHooks(runnerDir, hooks);
   }
 
@@ -378,29 +436,11 @@ export class GitHubRunnerProvider implements RunnerProvider {
   }
 
   private async callGitHub<T>(request: GitHubRequest<T>, hint: string): Promise<T> {
-    try {
-      return await this.github.client.request(request);
-    } catch (error) {
-      throw error instanceof GitHubApiError ? new Exit(error.message, hint) : error;
-    }
+    return this.guard(hint, () => this.github.client.request(request));
   }
 
   private pidFilePath(runnerDir: string) {
     return resolve(runnerDir, ".pid");
-  }
-
-  private async writePidFile(runnerDir: string, pid: number) {
-    await writeFile(this.pidFilePath(runnerDir), String(pid));
-  }
-
-  private async readPidFile(runnerDir: string): Promise<number | null> {
-    try {
-      const content = await readFile(this.pidFilePath(runnerDir), "utf-8");
-      const pid = Number(content.trim());
-      return Number.isSafeInteger(pid) && pid > FIRST_PROCESS_ID ? pid : null;
-    } catch {
-      return null;
-    }
   }
 
   private async readStartTime(runnerDir: string): Promise<Date | undefined> {
@@ -409,12 +449,6 @@ export class GitHubRunnerProvider implements RunnerProvider {
     } catch {
       return undefined;
     }
-  }
-
-  private async removePidFile(runnerDir: string) {
-    try {
-      await unlink(this.pidFilePath(runnerDir));
-    } catch {}
   }
 
   private async hardLinkDir(source: string, dest: string) {
@@ -460,15 +494,16 @@ export class GitHubRunnerProvider implements RunnerProvider {
   private stripBom(content: string) {
     return content.replace(/^\uFEFF/, "");
   }
+}
 
-  private isProcessRunning(pid: number): boolean {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch (error) {
-      return (error as NodeJS.ErrnoException).code === "EPERM";
-    }
-  }
+async function subprocess(
+  pending: Promise<{ exitCode: number; stderr: Buffer; stdout: Buffer }>,
+  operation: string,
+  tag: string,
+): Promise<void> {
+  const result = await pending;
+  if (result.exitCode === 0) return;
+  throw new Exit(`${operation} failed with exit code ${result.exitCode}`, outputTail(result), undefined, { tag });
 }
 
 function runnerTokenEnv(token: string): Record<string, string | undefined> {

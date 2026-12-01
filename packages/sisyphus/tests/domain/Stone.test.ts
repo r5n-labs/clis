@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { CommitInfo } from "../../src/domain/Commit";
-import type { StoneData } from "../../src/domain/Stone";
+import type { StoneData, StoneJson } from "../../src/domain/Stone";
 import { Stone } from "../../src/domain/Stone";
 
 const makeCommit = (hash: string, message: string): CommitInfo => ({
@@ -106,6 +106,26 @@ describe("Stone.fromJson() / toJson()", () => {
       snapshot: [],
       tag: undefined,
     });
+  });
+});
+
+describe("Stone.fromJson() validation", () => {
+  test("rejects a stone without a message instead of releasing 'undefined'", () => {
+    const json = { id: "0001-nomsg", patch: ["pkg-a"] } as unknown as StoneJson;
+
+    expect(() => Stone.fromJson(json)).toThrow("Invalid message in stone 0001-nomsg");
+  });
+
+  test("rejects commits that are not commit records", () => {
+    const json = { commits: [{ hash: "abc1234" }], id: "0001-commits", message: "fix" } as unknown as StoneJson;
+
+    expect(() => Stone.fromJson(json)).toThrow("Invalid commits in stone 0001-commits");
+  });
+
+  test("rejects a description that is not a string", () => {
+    const json = { description: 42, id: "0001-desc", message: "fix" } as unknown as StoneJson;
+
+    expect(() => Stone.fromJson(json)).toThrow("Invalid description in stone 0001-desc");
   });
 });
 

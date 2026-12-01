@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Exit } from "@r5n/cli-core";
-import { array, string } from "banditypes";
+import { array, type Cast, fail, objectLoose, optional, string } from "banditypes";
 import { SHORT_UUID_LENGTH, STONE_ID_PAD_LENGTH } from "../constants";
 import { BUMP_ORDER, BumpType, higherBump } from "./BumpType";
 import type { CommitInfo } from "./Commit";
@@ -8,6 +8,27 @@ import { nonEmpty } from "./helpers";
 import { requirePrereleaseTag } from "./prerelease-tag";
 
 const packageNamesSchema = array(string());
+const messageSchema = string().map((message) => (message.trim().length > 0 ? message : fail()));
+const optionalTextSchema = string().or(optional());
+const commitsSchema = array(
+  objectLoose<CommitInfo>({
+    body: optionalTextSchema,
+    hash: string().map((hash) => (hash.length > 0 ? hash : fail())),
+    message: string(),
+    packages: packageNamesSchema,
+    scope: optionalTextSchema,
+    subject: string(),
+    type: string(),
+  }),
+).or(optional());
+
+function validateStoneField<T>(id: string, field: string, expected: string, cast: Cast<T>, value: unknown): T {
+  try {
+    return cast(value);
+  } catch {
+    throw new Exit(`Invalid ${field} in stone ${id}`, `Expected ${expected}`);
+  }
+}
 
 export type StoneData = {
   message: string;
@@ -201,10 +222,10 @@ export class Stone {
     }
 
     return new Stone({
-      commits: data.commits,
-      description: data.description,
+      commits: validateStoneField(id, "commits", "commit records with a packages array", commitsSchema, data.commits),
+      description: validateStoneField(id, "description", "a string", optionalTextSchema, data.description),
       id,
-      message: data.message,
+      message: validateStoneField(id, "message", "a non-empty string", messageSchema, data.message),
       packages,
       tag: data.tag,
     });

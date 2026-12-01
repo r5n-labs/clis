@@ -32,7 +32,7 @@ export function unwrapValue(node: Node): Node {
 
 export function valueWrapper(node: Node): Node {
   let current = node;
-  while (current.parent && VALUE_WRAPPERS.has(current.parent.type)) current = current.parent;
+  for (let parent = node.parent; parent && VALUE_WRAPPERS.has(parent.type); parent = parent.parent) current = parent;
   return current;
 }
 
@@ -60,87 +60,83 @@ export function literal(node: Node | null): string | undefined {
     );
 }
 
-export function expression(node: Node | null): Expression {
-  if (!node) return { kind: "unknown", text: "Missing expression" };
-  switch (node.type) {
-    case "identifier":
-    case "this":
-    case "super":
-      return { kind: "name", name: node.text };
-    case "type_identifier":
-      return { kind: "name", name: node.text, typePosition: true };
-    case "member_expression":
-    case "nested_type_identifier": {
-      const receiver = node.childForFieldName("object") ?? node.childForFieldName("module");
-      const name = node.childForFieldName("property") ?? node.childForFieldName("name");
-      if (receiver && name) return { kind: "member", receiver: expression(receiver), name: name.text };
-      break;
-    }
-    case "subscript_expression": {
-      const name = literal(node.childForFieldName("index"));
-      if (name !== undefined) return { kind: "member", receiver: expression(node.childForFieldName("object")), name };
-      break;
-    }
-    case "call_expression":
-    case "new_expression":
-      return {
-        kind: node.type === "new_expression" ? "new" : "call",
-        callee: expression(node.childForFieldName("function") ?? node.childForFieldName("constructor")),
-      };
-    case "type_annotation":
-    case "parenthesized_expression":
-    case "non_null_expression":
-    case "await_expression":
-    case "parenthesized_type":
-    case "satisfies_expression":
-      return expression(node.namedChildren[0] ?? null);
-    case "as_expression":
-      return expression(node.namedChildren.at(-1) ?? null);
-    case "type_assertion":
-      return expression(node.namedChildren[0]?.namedChildren[0] ?? null);
-    case "generic_type":
-      return expression(node.childForFieldName("name"));
+const MISSING: Expression = { kind: "unknown" };
+
+export class ExpressionReader {
+  private readonly known = new Map<number, Expression>();
+  private readonly names = new Map<string, Expression>();
+  private readonly types = new Map<string, Expression>();
+
+  constructor(private readonly source: string) {}
+
+  text(node: Node): string {
+    return this.source.slice(node.startIndex, node.endIndex);
   }
-  return { kind: "unknown", text: node.text };
-}
 
-export function leadingComments(node: Node): string {
-  const comments: string[] = [];
-  let previous = node.previousNamedSibling;
-  while (previous?.type === "comment") {
-    if (trailingCommentOwner(previous)) break;
-    comments.unshift(previous.text);
-    previous = previous.previousNamedSibling;
+  read(node: Node | null): Expression {
+    if (!node) return MISSING;
+    const known = this.known.get(node.id);
+    if (known) return known;
+    const expression = this.interpret(node);
+    this.known.set(node.id, expression);
+    return expression;
   }
-  return comments.join("\n");
-}
 
-export function trailingComments(node: Node): Node[] {
-  const comments: Node[] = [];
-  let next = node.nextSibling;
-  while (next) {
-    if ([",", ";", "empty_statement"].includes(next.type)) {
-      next = next.nextSibling;
-      continue;
+  name(name: string): Expression {
+    return interned(this.names, name, () => ({ kind: "name", name }));
+  }
+
+  private interpret(node: Node): Expression {
+    switch (node.type) {
+      case "identifier":
+      case "this":
+      case "super":
+        return this.name(this.text(node));
+      case "type_identifier": {
+        const name = this.text(node);
+        return interned(this.types, name, () => ({ kind: "name", name, typePosition: true }));
+      }
+      case "member_expression":
+      case "nested_type_identifier": {
+        const receiver = node.childForFieldName("object") ?? node.childForFieldName("module");
+        const name = node.childForFieldName("property") ?? node.childForFieldName("name");
+        return receiver && name ? { kind: "member", receiver: this.read(receiver), name: this.text(name) } : MISSING;
+      }
+      case "subscript_expression": {
+        const name = literal(node.childForFieldName("index"));
+        return name === undefined
+          ? MISSING
+          : { kind: "member", receiver: this.read(node.childForFieldName("object")), name };
+      }
+      case "call_expression":
+      case "new_expression":
+        return {
+          kind: node.type === "new_expression" ? "new" : "call",
+          callee: this.read(node.childForFieldName("function") ?? node.childForFieldName("constructor")),
+        };
+      case "type_annotation":
+      case "parenthesized_expression":
+      case "non_null_expression":
+      case "await_expression":
+      case "parenthesized_type":
+      case "satisfies_expression":
+        return this.read(node.namedChildren[0] ?? null);
+      case "as_expression":
+        return this.read(node.namedChildren.at(-1) ?? null);
+      case "type_assertion":
+        return this.read(node.namedChildren[0]?.namedChildren[0] ?? null);
+      case "generic_type":
+        return this.read(node.childForFieldName("name"));
+      default:
+        return MISSING;
     }
-    if (next.type !== "comment" || trailingCommentOwner(next)?.id !== node.id) break;
-    comments.push(next);
-    next = next.nextSibling;
   }
-  return comments;
 }
 
-function trailingCommentOwner(comment: Node): Node | undefined {
-  let next = comment.nextNamedSibling;
-  while (next?.type === "comment") next = next.nextNamedSibling;
-  if (comment.text.startsWith("/*") && next?.startPosition.row === comment.endPosition.row) return undefined;
-  let previous = comment.previousNamedSibling;
-  while (previous && ["comment", "empty_statement"].includes(previous.type)) previous = previous.previousNamedSibling;
-  return previous?.endPosition.row === comment.startPosition.row ? previous : undefined;
-}
-
-export function identifiers(node: Node): string[] {
-  return [...new Set(node.descendantsOfType(["identifier", "type_identifier"]).map((entry) => entry.text))];
+function interned(known: Map<string, Expression>, name: string, create: () => Expression): Expression {
+  const expression = known.get(name) ?? create();
+  known.set(name, expression);
+  return expression;
 }
 
 export function patternNames(node: Node | null): string[] {

@@ -1,0 +1,263 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { Exit } from "@r5n/cli-core";
+import type { ReleaseBuildConfig } from "../../src/types";
+import {
+  CHANGELOG_FILE,
+  type Fixture,
+  gitText,
+  makeConfig,
+  PACKAGE_FILE,
+  PACKAGE_NAME,
+  RELEASE_TAG,
+  STONE_FILE,
+  setupReleaseFixture,
+} from "../helpers/release-orchestrator";
+import { type RollArgs, runRollJson } from "../helpers/roll";
+
+const ORIGINAL_CHANGELOG = "# Changelog\n";
+const RELEASE_ARGS = { changelog: true, createRelease: false, npm: false, push: true, tags: true };
+const NPM_RELEASE_ARGS = { ...RELEASE_ARGS, npm: true };
+const UNREACHABLE_REGISTRY = "http://127.0.0.1:9/";
+const STRAY_IGNORED_FILE = ".DS_Store";
+const TRACKED_OUTPUT = "packages/foo/index.js";
+const STRAY_IGNORED_MESSAGE = "Repository contains 1 ignored build input(s) outside node_modules";
+const TRACKED_OUTPUT_MESSAGE = `Declared build output ${TRACKED_OUTPUT} is tracked by Git`;
+const ACTIVE_LEDGER = ".git/sisyphus/release/active.json";
+const COMMIT_MARKER = ".git/release-commit-attempted";
+const EXECUTABLE_MODE = 0o755;
+
+function recordCommitAttempts(root: string): void {
+  const hooks = join(root, ".git/no-hooks");
+  mkdirSync(hooks, { recursive: true });
+  writeFileSync(join(hooks, "pre-commit"), `#!/bin/sh\ntouch '${join(root, COMMIT_MARKER)}'\n`);
+  chmodSync(join(hooks, "pre-commit"), EXECUTABLE_MODE);
+}
+
+async function makePackagePublic(root: string, build: Partial<ReleaseBuildConfig> = {}): Promise<void> {
+  const manifest = { name: PACKAGE_NAME, publishConfig: { registry: UNREACHABLE_REGISTRY }, version: "1.0.0" };
+  writeFileSync(join(root, PACKAGE_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
+  writeFileSync(join(root, ".gitignore"), `${STRAY_IGNORED_FILE}\n`);
+  writeFileSync(join(root, TRACKED_OUTPUT), "export {};\n");
+  const config = makeConfig(root);
+  config.set("release", { ...config.get("release"), build: { ...config.get("release").build, ...build } });
+  await Bun.$`git add -A`.cwd(root).quiet();
+  await Bun.$`git commit -q --no-verify -m "publish the package"`.cwd(root).quiet();
+}
+
+type Snapshot = { files: Record<string, string>; head: string; status: string; tags: string };
+
+describe("roll runs every read-only check before changing anything", () => {
+  const originalCwd = process.cwd();
+  let fixture: Fixture;
+
+  beforeEach(async () => {
+    fixture = await setupReleaseFixture(true);
+    recordCommitAttempts(fixture.root);
+    process.chdir(fixture.root);
+  });
+
+  afterEach(() => {
+    process.chdir(originalCwd);
+    rmSync(fixture.root, { force: true, recursive: true });
+    rmSync(fixture.remote, { force: true, recursive: true });
+  });
+
+  async function snapshot(): Promise<Snapshot> {
+    const files = Object.fromEntries(
+      [CHANGELOG_FILE, PACKAGE_FILE, STONE_FILE, ".sisyphus/config.json"].map((file) => [
+        file,
+        readFileSync(join(fixture.root, file), "utf-8"),
+      ]),
+    );
+    return {
+      files,
+      head: await gitText(fixture.root, ["rev-parse", "HEAD"]),
+      status: await gitText(fixture.root, ["status", "--porcelain"]),
+      tags: await gitText(fixture.root, ["tag", "--list"]),
+    };
+  }
+
+  async function expectUnchanged(before: Snapshot): Promise<void> {
+    expect(await snapshot()).toEqual(before);
+    expect(existsSync(join(fixture.root, ACTIVE_LEDGER))).toBe(false);
+    expect(existsSync(join(fixture.root, COMMIT_MARKER))).toBe(false);
+  }
+
+  const refusals: Array<{ name: string; args: Partial<RollArgs>; prepare: () => Promise<void>; message: string }> = [
+    {
+      args: RELEASE_ARGS,
+      message: `Release tags already exist: ${RELEASE_TAG}`,
+      name: "an existing release tag",
+      prepare: async () => void (await Bun.$`git tag ${RELEASE_TAG}`.quiet()),
+    },
+    {
+      args: RELEASE_ARGS,
+      message: "No push remote is configured for branch main",
+      name: "a missing push remote",
+      prepare: async () => {
+        await Bun.$`git config --unset branch.main.remote`.quiet();
+        await Bun.$`git remote rename origin upstream`.quiet();
+      },
+    },
+    {
+      args: RELEASE_ARGS,
+      message: "Cannot push a release from detached HEAD",
+      name: "a detached HEAD",
+      prepare: async () => void (await Bun.$`git checkout -q --detach`.quiet()),
+    },
+    {
+      args: { ...RELEASE_ARGS, npm: true, push: false, tags: false },
+      message: "Repository has uncommitted changes outside the release files",
+      name: "an untracked source in an npm release",
+      prepare: async () => writeFileSync(join(fixture.root, "packages/foo/untracked.ts"), "export {};\n"),
+    },
+    {
+      args: NPM_RELEASE_ARGS,
+      message: STRAY_IGNORED_MESSAGE,
+      name: "a stray ignored file in an npm release",
+      prepare: async () => {
+        await makePackagePublic(fixture.root);
+        writeFileSync(join(fixture.root, STRAY_IGNORED_FILE), "finder\n");
+      },
+    },
+    {
+      args: NPM_RELEASE_ARGS,
+      message: TRACKED_OUTPUT_MESSAGE,
+      name: "a declared build output that Git tracks in an npm release",
+      prepare: () => makePackagePublic(fixture.root, { outputs: [TRACKED_OUTPUT] }),
+    },
+  ];
+
+  test.each(refusals)("refuses $name before bumping, committing or tagging", async ({ args, message, prepare }) => {
+    await prepare();
+    const before = await snapshot();
+
+    const { error, reports } = await runRollJson(makeConfig(fixture.root), args);
+
+    if (!(error instanceof Exit)) throw new Error(`Expected an Exit, got ${String(error)}`);
+    expect(error.message).toBe(message);
+    expect(reports[0]).toMatchObject({ error: { message }, releaseCommit: null, status: "failed" });
+    await expectUnchanged(before);
+  });
+
+  test("a dry run reports every failing check as a blocker and exits 1", async () => {
+    await Bun.$`git tag ${RELEASE_TAG}`.quiet();
+    await Bun.$`git checkout -q --detach`.quiet();
+    const before = await snapshot();
+
+    const { error, exitCode, reports } = await runRollJson(makeConfig(fixture.root), { ...RELEASE_ARGS, dryRun: true });
+
+    expect(error).toBeNull();
+    expect(exitCode).toBe(1);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({
+      blockers: [
+        { hint: expect.any(String), message: `Release tags already exist: ${RELEASE_TAG}` },
+        { hint: expect.any(String), message: "Cannot push a release from detached HEAD" },
+      ],
+      mode: "dry-run",
+      status: "blocked",
+    });
+    await expectUnchanged(before);
+  });
+
+  test("a dry run of an npm release reports ignored build inputs and tracked build outputs", async () => {
+    await makePackagePublic(fixture.root, { outputs: [TRACKED_OUTPUT] });
+    writeFileSync(join(fixture.root, STRAY_IGNORED_FILE), "finder\n");
+    const before = await snapshot();
+
+    const { error, exitCode, reports } = await runRollJson(makeConfig(fixture.root), {
+      ...NPM_RELEASE_ARGS,
+      dryRun: true,
+    });
+
+    expect(error).toBeNull();
+    expect(exitCode).toBe(1);
+    expect(reports[0]).toMatchObject({
+      blockers: [
+        { hint: expect.any(String), message: TRACKED_OUTPUT_MESSAGE },
+        { hint: expect.stringContaining(STRAY_IGNORED_FILE), message: STRAY_IGNORED_MESSAGE },
+      ],
+      mode: "dry-run",
+      status: "blocked",
+    });
+    await expectUnchanged(before);
+  });
+
+  test("a dry run reports a blocker shared by several checks once", async () => {
+    await makePackagePublic(fixture.root, { command: [], outputs: [TRACKED_OUTPUT] });
+
+    const { exitCode, reports } = await runRollJson(makeConfig(fixture.root), { ...NPM_RELEASE_ARGS, dryRun: true });
+
+    expect(exitCode).toBe(1);
+    expect(reports[0]?.blockers).toEqual([
+      { hint: expect.any(String), message: "release.build.outputs is declared but no build command runs" },
+    ]);
+  });
+
+  test("a dry run whose checks pass is planned and exits 0", async () => {
+    const before = await snapshot();
+
+    const { error, exitCode, reports } = await runRollJson(makeConfig(fixture.root), { ...RELEASE_ARGS, dryRun: true });
+
+    expect(error).toBeNull();
+    expect(exitCode).toBeUndefined();
+    expect(reports[0]).toMatchObject({ mode: "dry-run", status: "planned" });
+    expect(reports[0]?.blockers).toBeUndefined();
+    await expectUnchanged(before);
+  });
+});
+
+describe("roll --preview", () => {
+  const originalCwd = process.cwd();
+  let fixture: Fixture;
+
+  beforeEach(async () => {
+    fixture = await setupReleaseFixture(true);
+    process.chdir(fixture.root);
+  });
+
+  afterEach(() => {
+    process.chdir(originalCwd);
+    rmSync(fixture.root, { force: true, recursive: true });
+    rmSync(fixture.remote, { force: true, recursive: true });
+  });
+
+  test("reports the generated changelog text and that the files were reverted", async () => {
+    const { error, reports } = await runRollJson(makeConfig(fixture.root), { preview: true });
+
+    expect(error).toBeNull();
+    const report = reports[0] as { preview: { changelogs: { content: string; file: string }[]; kept: boolean } };
+    expect(report).toMatchObject({ mode: "preview", status: "previewed" });
+    expect(report.preview.kept).toBe(false);
+    expect(report.preview.changelogs.map((changelog) => changelog.file)).toContain(CHANGELOG_FILE);
+    const generated = report.preview.changelogs.find((changelog) => changelog.file === CHANGELOG_FILE);
+    expect(generated?.content).toContain("1.0.1");
+    expect(generated?.content).not.toBe(ORIGINAL_CHANGELOG);
+    expect(readFileSync(join(fixture.root, CHANGELOG_FILE), "utf-8")).toBe(ORIGINAL_CHANGELOG);
+    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
+  });
+
+  test("--keep leaves the reported changelogs on disk without prompting", async () => {
+    const { error, reports } = await runRollJson(makeConfig(fixture.root), { keep: true, preview: true, yes: false });
+
+    expect(error).toBeNull();
+    const report = reports[0] as { preview: { changelogs: { content: string; file: string }[]; kept: boolean } };
+    expect(report.preview.kept).toBe(true);
+    for (const changelog of report.preview.changelogs) {
+      expect(readFileSync(join(fixture.root, changelog.file), "utf-8")).toBe(changelog.content);
+    }
+    expect(readFileSync(join(fixture.root, CHANGELOG_FILE), "utf-8")).toContain("1.0.1");
+    expect(readFileSync(join(fixture.root, PACKAGE_FILE), "utf-8")).toContain('"version": "1.0.0"');
+  });
+
+  test("--keep without --preview is refused", async () => {
+    const { error } = await runRollJson(makeConfig(fixture.root), { keep: true });
+
+    if (!(error instanceof Exit)) throw new Error(`Expected an Exit, got ${String(error)}`);
+    expect(error.message).toBe("--keep requires --preview");
+    expect(readFileSync(join(fixture.root, CHANGELOG_FILE), "utf-8")).toBe(ORIGINAL_CHANGELOG);
+  });
+});

@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { createAnalysis } from "../../src/composition/analysis";
 import { ConfigEditor } from "../../src/config/ConfigEditor";
 import { loadConfig } from "../../src/config/loader";
-import { parseConfig } from "../../src/config/validation";
+import { parseConfig, parseQuestion } from "../../src/config/validation";
 import { presetQuestions } from "../../src/presets";
 import previousArchitecture from "../../src/presets/architecture-v1.json";
 import previousComments from "../../src/presets/comments-v1.json";
@@ -160,47 +160,63 @@ test("settings accept strings, positive integers and JSON glob lists", async () 
     ["include", '["**/{one,two}.gd"]', ["**/{one,two}.gd"]],
     ["exclude", "[]", []],
     ["root", "../project", "../project"],
+    ["keepRunReports", "50", 50],
+    ["keepRequestPayloads", "true", true],
+    ["keepRequestPayloads", "false", false],
   ] as const) {
     expect((await f.command("set", key, input)).code).toBe(0);
-    expect(f.config()[key]).toEqual(expected);
+    expect<unknown>(f.config()[key]).toEqual(expected);
   }
 });
 
 test.each([
-  ["set", "maxQuestions", "0"],
-  ["set", "maxQuestions", "1.5"],
-  ["set", "maxQuestions", "NaN"],
-  ["set", "include", "not-json"],
-  ["set", "exclude", "[1]"],
-  ["set", "root", "missing"],
-  ["set", "version", "2"],
-  ["set", "maxQuestions", "16", "unexpected"],
-  ["set", "maxQuestions", "16", "--typo"],
-  ["question", "remove", "invalid", "naming-accuracy"],
-  ["question", "remove", "methods", "naming-accuracy", "unexpected"],
-  ["question", "add", "methods", "--file"],
-])("invalid config command leaves the file unchanged: %j", async (...args) => {
+  [["set", "maxQuestions", "0"], 1],
+  [["set", "maxQuestions", "1.5"], 1],
+  [["set", "maxQuestions", "NaN"], 1],
+  [["set", "keepRunReports", "0"], 1],
+  [["set", "keepRunReports", "1001"], 1],
+  [["set", "keepRunReports", "2.5"], 1],
+  [["set", "keepRequestPayloads", "yes"], 1],
+  [["set", "include", "not-json"], 1],
+  [["set", "exclude", "[1]"], 1],
+  [["set", "root", "missing"], 1],
+  [["set", "version", "2"], 1],
+  [["set", "maxQuestions", "16", "unexpected"], 2],
+  [["set", "maxQuestions", "16", "--typo"], 2],
+  [["question", "remove", "invalid", "naming-accuracy"], 1],
+  [["question", "remove", "methods", "naming-accuracy", "unexpected"], 2],
+  [["question", "add", "methods", "--file"], 2],
+  [["show", "--json", "unexpected"], 2],
+  [["set", "maxQuestions", "16", "--json"], 2],
+])("invalid config command leaves the file unchanged: %j", async (args, code) => {
   const f = await configuredFixture();
   const original = f.source();
-  expect((await f.command(...args)).code).toBe(1);
+  expect((await f.command(...args)).code).toBe(code);
   expect(f.source()).toBe(original);
   expect(readdirSync(f.loaded.stateDir)).toEqual(["config.json"]);
 });
 
 test.each([
-  [],
-  ["preset", "add"],
-  ["question", "add", "methods"],
-  ["question", "edit", "methods", "naming-accuracy"],
-  ["question", "remove"],
-  ["set"],
-])("prompts fail clearly without a terminal: %j", async (...args) => {
+  [[]],
+  [["preset", "add"]],
+  [["question", "add", "methods"]],
+  [["question", "edit", "methods", "naming-accuracy"]],
+  [["question", "remove"]],
+  [["set"]],
+])("prompts fail clearly without a terminal: %j", async (args) => {
   const f = await configuredFixture();
   const original = f.source();
   const result = await f.command(...args);
-  expect(result.code).toBe(1);
+  expect(result.code).toBe(2);
   expect(result.stdout + result.stderr).toContain("requires a terminal");
   expect(f.source()).toBe(original);
+});
+
+test("config show supports the global JSON contract", async () => {
+  const f = await configuredFixture();
+  const result = await f.command("show", "--json");
+  expect(result.code).toBe(0);
+  expect(JSON.parse(result.stdout)).toEqual(f.config());
 });
 
 test("configuration edits preserve cached naming answers and schedule only added or changed questions", async () => {
@@ -269,12 +285,28 @@ test.each([
   const config = { ...f.loaded.config, questions: { [group]: [{ ...previous, minConfidence: 0.8 }] } };
   const upgraded = parseConfig(config).questions[group][0];
   const current = presetQuestions([preset])[0]?.question;
+  if (!upgraded || !current) throw new Error("Missing upgraded question");
   expect(upgraded).toEqual({ ...current, minConfidence: 0.8 });
-  if (!upgraded) throw new Error("Missing upgraded question");
   expect(questionFingerprint(upgraded, config.model)).not.toBe(
-    questionFingerprint({ ...upgraded, ...previous }, config.model),
+    questionFingerprint(parseQuestion({ ...previous, minConfidence: upgraded.minConfidence }), config.model),
   );
   const custom = { ...previous, instructions: "My project-specific rubric" };
   const preserved = parseConfig({ ...config, questions: { [group]: [custom] } }).questions[group][0];
   expect(preserved).toMatchObject(custom);
+});
+
+test("run report retention and request payload retention are validated with safe defaults", () => {
+  const f = fixture();
+  const { keepRunReports: _keep, keepRequestPayloads: _payloads, ...older } = f.loaded.config;
+  expect(parseConfig(older)).toMatchObject({ keepRunReports: 20, keepRequestPayloads: false });
+  expect(parseConfig({ ...older, keepRunReports: 1000, keepRequestPayloads: true })).toMatchObject({
+    keepRunReports: 1000,
+    keepRequestPayloads: true,
+  });
+  expect(parseConfig({ ...older, keepRunReports: 1 })).toMatchObject({ keepRunReports: 1 });
+  for (const keepRunReports of [0, -1, 1001, 2.5, "5", true, Number.NaN, Number.POSITIVE_INFINITY])
+    expect(() => parseConfig({ ...older, keepRunReports })).toThrow(
+      "keepRunReports must be an integer between 1 and 1000",
+    );
+  expect(() => parseConfig({ ...older, keepRequestPayloads: "true" })).toThrow();
 });

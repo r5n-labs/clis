@@ -1,25 +1,44 @@
 import type { Question } from "../domain/question";
 import type { ReviewContext, ReviewPlan } from "../domain/review-plan";
-import { fingerprint } from "../storage/fingerprints";
+import { contextFingerprint, fingerprint } from "../storage/fingerprints";
 import type { Verification } from "../verification/schema";
 import { REVIEW_PROTOCOL } from "./review-protocol";
 import { selectCandidate } from "./selection";
 import { verificationSummary } from "./verification-summary";
 
+function ownContext(context: ReviewContext): ReviewContext {
+  const { related, unresolved, notes } = context;
+  return {
+    ...context,
+    related: related.map((entry) => ({ ...entry })),
+    ...(unresolved && { unresolved: unresolved.map((gap) => ({ ...gap, expressions: [...gap.expressions] })) }),
+    ...(notes && { notes: [...notes] }),
+  };
+}
+
+type QuestionIds = { definitionId: string; reviewDefinitionId: string };
+
+function questionIds(question: Question): QuestionIds {
+  const { reviewQueues: _reviewQueues, ...definition } = question;
+  return { definitionId: fingerprint(question), reviewDefinitionId: fingerprint(definition) };
+}
+
 export function reportData(plan: ReviewPlan, requests: number) {
   const contexts: Record<string, ReviewContext> = {};
   const questions: Record<string, Question> = {};
+  const identities = new Map<Question, QuestionIds>();
   const results = plan.items.map((item) => {
-    const contextId = fingerprint(item.context);
-    contexts[contextId] ??= structuredClone(item.context);
-    const { reviewQueues: _reviewQueues, ...definition } = item.question;
-    const definitionId = fingerprint(item.question);
+    const contextId = contextFingerprint(item.context);
+    contexts[contextId] ??= ownContext(item.context);
+    const ids = identities.get(item.question) ?? questionIds(item.question);
+    identities.set(item.question, ids);
+    const { definitionId } = ids;
     questions[definitionId] ??= structuredClone(item.question);
     return {
       reviewId: fingerprint({
         protocol: REVIEW_PROTOCOL,
         input: item.inputHash,
-        definitionId: fingerprint(definition),
+        definitionId: ids.reviewDefinitionId,
         evaluation: item.evaluation ?? null,
       }),
       definitionId,
@@ -43,6 +62,7 @@ export function reportData(plan: ReviewPlan, requests: number) {
       },
       ...selectCandidate(item.question, item.evaluation?.answer),
       evaluation: item.evaluation ?? null,
+      initialEvaluation: item.evaluation ? null : (item.initialEvaluation ?? null),
     };
   });
   return {

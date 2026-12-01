@@ -1,103 +1,88 @@
 import { Exit, log, positionals, select } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
-import { PresetCommand } from "./preset";
+import { JSON_INDENT } from "../../constants";
+import { defineCommand } from "../../define-command";
+import type { ConfigActions } from "./ConfigActions";
+import { preset } from "./preset";
 import { requireTerminal } from "./prompt-values";
-import { QuestionCommand } from "./question";
-import { configActions, configArgs, rejectExtraArguments } from "./shared";
+import { question } from "./question";
+import { configActions, configArgs } from "./shared";
 
-const noPositionals = positionals({ extra: { variadic: true } });
-const setPositionals = positionals({
-  key: { description: "root, model, include, exclude, maxQuestions or maxRequestBytes" },
-  value: { description: "New value; include/exclude take a quoted JSON array" },
-  extra: { variadic: true },
+const MENU_ACTIONS = [
+  { label: "Show configuration", value: "show" },
+  { label: "Add presets", value: "preset" },
+  { label: "Add question", value: "add" },
+  { label: "Edit question", value: "edit" },
+  { label: "Remove question", value: "remove" },
+  { label: "Edit settings", value: "set" },
+  { label: "Done", value: "done" },
+] as const;
+type MenuAction = Exclude<(typeof MENU_ACTIONS)[number]["value"], "done">;
+
+const configShow = defineCommand({
+  name: "show",
+  description: "Print the effective configuration as JSON",
+  args: configArgs,
+  json: true,
+  run: async (ctx) => {
+    ctx.output.result(configActions(ctx.args).config(), (config) => JSON.stringify(config, null, JSON_INDENT));
+  },
 });
 
-export class ConfigCommand extends BaseCommand {
-  name = "config";
-  description = "Manage project settings, presets and questions";
-  args = configArgs;
-  positionals = noPositionals;
-  prompts = true;
+const configSet = defineCommand({
+  name: "set",
+  description: "Edit a project setting",
+  args: configArgs,
+  positionals: positionals({
+    key: {
+      description:
+        "root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports or keepRequestPayloads",
+    },
+    value: { description: "New value; include/exclude take a quoted JSON array" },
+  }),
+  prompts: true,
+  examples: ["argus config set maxQuestions 16", `argus config set include '["src/**"]'`],
+  run: async (ctx) => {
+    await configActions(ctx.args).set(ctx.positionals.key, ctx.positionals.value);
+  },
+});
 
-  init(): void {
-    this.registerSubcommands([
-      new ConfigShowCommand(),
-      new PresetCommand(),
-      new QuestionCommand(),
-      new ConfigSetCommand(),
-    ]);
+async function perform(actions: ConfigActions, action: MenuAction): Promise<void> {
+  switch (action) {
+    case "show":
+      console.log(JSON.stringify(actions.config(), null, JSON_INDENT));
+      return;
+    case "preset":
+      return actions.addPresets();
+    case "add":
+      return actions.addQuestion();
+    case "edit":
+      return actions.editQuestion();
+    case "remove":
+      return actions.removeQuestion();
+    case "set":
+      return actions.set();
   }
+}
 
-  async execute(ctx: Ctx<typeof configArgs, typeof noPositionals>): Promise<void> {
-    rejectExtraArguments(ctx.positionals.extra);
-    configActions(ctx.args, this.args);
+export const config = defineCommand({
+  name: "config",
+  description: "Manage project settings, presets and questions",
+  args: configArgs,
+  subcommands: [configShow, preset, question, configSet],
+  prompts: true,
+  run: async (ctx) => {
+    configActions(ctx.args);
     requireTerminal();
     while (true) {
-      const action = await select({
-        message: "Argus configuration",
-        options: [
-          { label: "Show configuration", value: "show" },
-          { label: "Add presets", value: "preset" },
-          { label: "Add question", value: "add" },
-          { label: "Edit question", value: "edit" },
-          { label: "Remove question", value: "remove" },
-          { label: "Edit settings", value: "set" },
-          { label: "Done", value: "done" },
-        ],
-      });
+      const action = await select({ message: "Argus configuration", options: [...MENU_ACTIONS] });
       if (action === "done") return;
       try {
-        const actions = configActions(ctx.args, this.args);
-        switch (action) {
-          case "show":
-            actions.show();
-            break;
-          case "preset":
-            await actions.addPresets();
-            break;
-          case "add":
-            await actions.addQuestion();
-            break;
-          case "edit":
-            await actions.editQuestion();
-            break;
-          case "remove":
-            await actions.removeQuestion();
-            break;
-          case "set":
-            await actions.set();
-            break;
-        }
+        await perform(configActions(ctx.args), action);
       } catch (error) {
         if (!(error instanceof Exit)) throw error;
         log.warn(error.message);
         if (error.hint) log.info(error.hint);
       }
     }
-  }
-}
-
-class ConfigShowCommand extends BaseCommand {
-  name = "show";
-  description = "Print the effective configuration as JSON";
-  args = configArgs;
-  positionals = noPositionals;
-
-  async execute(ctx: Ctx<typeof configArgs, typeof noPositionals>): Promise<void> {
-    rejectExtraArguments(ctx.positionals.extra);
-    configActions(ctx.args, this.args).show();
-  }
-}
-
-class ConfigSetCommand extends BaseCommand {
-  name = "set";
-  description = "Edit a project setting";
-  args = configArgs;
-  positionals = setPositionals;
-  prompts = true;
-
-  async execute(ctx: Ctx<typeof configArgs, typeof setPositionals>): Promise<void> {
-    rejectExtraArguments(ctx.positionals.extra);
-    await configActions(ctx.args, this.args).set(ctx.positionals.key, ctx.positionals.value);
-  }
-}
+  },
+});

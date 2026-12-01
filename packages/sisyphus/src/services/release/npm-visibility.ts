@@ -1,14 +1,24 @@
 import { dirname } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import type { ReleaseLedgerData } from "../release-ledger";
-import { getScopeRegistryArgs, readPublishedPackage } from "./npm-registry";
+import { getScopeRegistryArgs, parseJson, readPublishedPackage } from "./npm-registry";
 
 const MILLISECONDS_PER_SECOND = 1000;
 const POLL_INTERVAL_MS = 5000;
+const MIN_PROBE_TIMEOUT_MS = 5000;
+const NOT_FOUND_CODE = "E404";
 
-export type NpmVisibilityState = "mismatch" | "pending" | "visible";
+export type NpmVisibilityState = "error" | "mismatch" | "pending" | "visible";
 
-export type NpmVisibility = { name: string; registry: string; state: NpmVisibilityState; version: string };
+export type NpmVisibility = {
+  name: string;
+  registry: string;
+  state: NpmVisibilityState;
+  version: string;
+  detail?: string;
+};
+
+type ProbeResult = { state: NpmVisibilityState; detail?: string };
 
 type VisibilityTarget = { cwd: string; integrity: string; name: string; registry: string; version: string };
 
@@ -26,22 +36,24 @@ export async function awaitNpmVisibility(ledger: ReleaseLedgerData, timeoutSecon
   if (targets.length === 0) return [];
 
   const deadline = Date.now() + timeoutSeconds * MILLISECONDS_PER_SECOND;
-  const states = new Map<string, NpmVisibilityState>();
+  const results = new Map<string, ProbeResult>();
   let pending = targets;
   while (pending.length > 0) {
-    for (const target of pending) states.set(target.name, await probe(target));
-    pending = pending.filter((target) => states.get(target.name) === "pending");
+    const probes = await Promise.all(pending.map((target) => probe(target, deadline)));
+    for (const [index, target] of pending.entries()) {
+      const result = probes[index];
+      if (result) results.set(target.name, result);
+    }
+    pending = pending.filter((target) => results.get(target.name)?.state === "pending");
     const remaining = deadline - Date.now();
     if (pending.length === 0 || remaining <= 0) break;
     await Bun.sleep(Math.min(POLL_INTERVAL_MS, remaining));
   }
 
-  return targets.map(({ name, registry, version }) => ({
-    name,
-    registry,
-    state: states.get(name) ?? "pending",
-    version,
-  }));
+  return targets.map(({ name, registry, version }) => {
+    const result = results.get(name) ?? { state: "pending" };
+    return { name, registry, version, ...result };
+  });
 }
 
 export function describeNpmVisibility(results: readonly NpmVisibility[], timeoutSeconds: number): string[] {
@@ -49,9 +61,11 @@ export function describeNpmVisibility(results: readonly NpmVisibility[], timeout
     .filter((result) => result.state !== "visible")
     .map((result) => {
       const spec = `${result.name}@${result.version}`;
-      return result.state === "mismatch"
-        ? `${spec} on ${result.registry} does not match the integrity of the published artifact`
-        : `${spec} is not visible on ${result.registry} after ${timeoutSeconds}s; npm may still be processing or holding it`;
+      if (result.state === "mismatch") {
+        return `${spec} on ${result.registry} does not match the integrity of the published artifact`;
+      }
+      if (result.state === "error") return `${spec} could not be checked on ${result.registry}: ${result.detail}`;
+      return `${spec} is not visible on ${result.registry} after ${timeoutSeconds}s; npm may still be processing or holding it`;
     });
 }
 
@@ -66,24 +80,37 @@ function collectTargets(ledger: ReleaseLedgerData): VisibilityTarget[] {
   });
 }
 
-async function probe(target: VisibilityTarget): Promise<NpmVisibilityState> {
+async function probe(target: VisibilityTarget, deadline: number): Promise<ProbeResult> {
   const spec = `${target.name}@${target.version}`;
-  const scopeRegistryArgs = getScopeRegistryArgs(target.name, target.registry);
-  const result = await Bun.$`npm view ${spec} --json --prefer-online --registry ${target.registry} ${scopeRegistryArgs}`
-    .cwd(target.cwd)
-    .quiet()
-    .nothrow();
-  if (result.exitCode !== 0) return "pending";
-
-  const published = readPublishedPackage(parseJson(result.stdout.toString()));
-  if (!published || published.name !== target.name || published.version !== target.version) return "pending";
-  return published.integrity === target.integrity ? "visible" : "mismatch";
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
+  const timeout = Math.max(deadline - Date.now(), MIN_PROBE_TIMEOUT_MS);
+  const subprocess = Bun.spawn(
+    [
+      "npm",
+      "view",
+      spec,
+      "--json",
+      "--prefer-online",
+      "--registry",
+      target.registry,
+      ...getScopeRegistryArgs(target.name, target.registry),
+      `--fetch-timeout=${timeout}`,
+      "--fetch-retries=0",
+    ],
+    { cwd: target.cwd, stderr: "pipe", stdin: "ignore", stdout: "pipe", timeout },
+  );
+  const [exitCode, stdout, stderr] = await Promise.all([
+    subprocess.exited,
+    new Response(subprocess.stdout).text(),
+    new Response(subprocess.stderr).text(),
+  ]);
+  if (subprocess.signalCode || (exitCode !== 0 && `${stdout}${stderr}`.includes(NOT_FOUND_CODE))) {
+    return { state: "pending" };
   }
+  if (exitCode !== 0) return { detail: stderr.trim().split("\n")[0] || `exit ${exitCode}`, state: "error" };
+
+  const published = readPublishedPackage(parseJson(stdout));
+  if (!published || published.name !== target.name || published.version !== target.version) {
+    return { state: "pending" };
+  }
+  return { state: published.integrity === target.integrity ? "visible" : "mismatch" };
 }

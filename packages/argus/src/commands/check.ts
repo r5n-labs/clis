@@ -1,31 +1,27 @@
-import { validateKnownArgs } from "@r5n/cli-core";
-import type { Ctx } from "../base-command";
-import { BaseCommand } from "../base-command";
-import { JSON_INDENT } from "../constants";
+import { defineCommand } from "../define-command";
 import { reportData } from "../reports/report-data";
+import { reportIndex } from "../reports/report-index";
 import { terminalReport } from "../reports/terminal";
 import { RequestBatcher } from "../services/RequestBatcher";
-import { noPositionals, rejectExtraArguments, validateStringOptions } from "./options";
 import { reviewBase } from "./prompts";
 import { loadReview, prepareReview, reviewArgs } from "./shared";
 
-export class CheckCommand extends BaseCommand {
-  name = "check";
-  description = "Preview pending checks and request count without calling a model";
-  args = reviewArgs;
-  positionals = noPositionals;
-  prompts = true;
+const BLOCKED_EXIT_CODE = 1;
 
-  async execute(ctx: Ctx<typeof reviewArgs, typeof noPositionals>): Promise<void> {
-    validateKnownArgs(ctx.args, reviewArgs, "Run 'argus check --help'");
-    rejectExtraArguments(ctx.positionals.extra);
-    validateStringOptions(ctx.args, ["config", "base"]);
-    const { loaded, store } = loadReview(ctx.args.config);
+export const check = defineCommand({
+  name: "check",
+  description: "Preview pending checks and request count without calling a model",
+  args: reviewArgs,
+  json: true,
+  prompts: true,
+  examples: ["argus check", "argus check --base HEAD --json"],
+  run: async (ctx) => {
+    const { loaded, store } = loadReview(ctx.args);
     const base = await reviewBase(loaded, ctx.args.base, ctx.interactive);
     const plan = await prepareReview(loaded, store, base);
     const batches = new RequestBatcher().batches(plan, loaded.config);
     const report = reportData(plan, batches.length);
-    if (report.summary.blocked) process.exitCode = 1;
-    console.log(ctx.args.json ? JSON.stringify(report, null, JSON_INDENT) : terminalReport(report, false));
-  }
-}
+    ctx.output.result(reportIndex(report), () => terminalReport(report, false));
+    return report.summary.blocked ? BLOCKED_EXIT_CODE : undefined;
+  },
+});

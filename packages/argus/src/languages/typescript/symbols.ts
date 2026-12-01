@@ -5,7 +5,7 @@ export type Expression =
   | { kind: "name"; name: string; typePosition?: boolean }
   | { kind: "member"; receiver: Expression; name: string }
   | { kind: "call" | "new"; callee: Expression }
-  | { kind: "unknown"; text: string };
+  | { kind: "unknown" };
 
 export type Binding = {
   name: string;
@@ -30,7 +30,7 @@ export type Scope = {
   thisOwner?: Unit;
   declarationBoundary?: boolean;
 };
-export type Use = { expression: Expression; scope: Scope; text: string; reportUnresolved: boolean };
+export type Use = { expression: Expression; scope: Scope; unresolved?: string };
 export type Unit = {
   id: string;
   name: string;

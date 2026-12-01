@@ -20,7 +20,7 @@ export async function acquireLedgerWriteLock(directory: string): Promise<LedgerW
   const lockPath = join(directory, ".write.lock");
 
   for (let attempt = 0; attempt < WRITE_LOCK_ACQUIRE_ATTEMPTS; attempt += 1) {
-    const processStartedAt = getProcessStartedAt(process.pid);
+    const processStartedAt = getOwnProcessStartedAt();
     if (!processStartedAt) {
       throw new ReleaseLedgerError("Failed to identify the release ledger lock owner process");
     }
@@ -299,6 +299,13 @@ function getProcessLiveness(metadata: WriteLockMetadata): "alive" | "dead" | "un
   if (!processStartedAt) return "unknown";
   if (processStartedAt.split(":", 1)[0] !== metadata.processStartedAt.split(":", 1)[0]) return "unknown";
   return processStartedAt === metadata.processStartedAt ? "alive" : "dead";
+}
+
+let ownProcessStartedAt: string | null = null;
+
+function getOwnProcessStartedAt(): string | null {
+  ownProcessStartedAt ??= getProcessStartedAt(process.pid);
+  return ownProcessStartedAt;
 }
 
 function getProcessStartedAt(pid: number): string | null {

@@ -61,6 +61,7 @@ const parseResult = object<Report["results"][number]>({
   concernProbability: number(),
   selectionReason: nullable(string()),
   evaluation: nullable(parseEvaluation),
+  initialEvaluation: (value) => (value === undefined ? null : nullable(parseEvaluation)(value)),
 });
 
 export function parseReport(value: unknown): Report {

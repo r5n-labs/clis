@@ -8,8 +8,10 @@ import {
   type FindPrOptions,
   GitProvider,
   type GitRelease,
+  PROVIDER_REQUEST_FAILED,
   type PullRequest,
   type RemoteInfo,
+  remoteHost,
   type UpdatePrOptions,
 } from "./GitProvider";
 
@@ -28,8 +30,8 @@ type GitLabMrResponse = {
 
 type GitLabReleaseResponse = { tag_name: string; name: string; description: string | null };
 
-const DEFAULT_API_URL = "https://gitlab.com/api/v4";
 const HTTP_NOT_FOUND = 404;
+const TOKEN_PATTERN = /Token found:\s*(\S+)/;
 const filePathSchema = string().map((path) => (path.length > 0 ? path : fail()));
 const gitlabChangesSchema = object({
   changes: array(object({ new_path: filePathSchema, old_path: filePathSchema })),
@@ -45,7 +47,7 @@ export class GitLabProvider extends GitProvider {
 
   constructor(info: RemoteInfo) {
     super(info);
-    this.apiUrl = process.env.CI_API_V4_URL ?? DEFAULT_API_URL;
+    this.apiUrl = info.apiUrl ?? process.env.CI_API_V4_URL ?? `https://${remoteHost(info)}/api/v4`;
     this.projectPath = encodeURIComponent(`${this.owner}/${this.repo}`);
   }
 
@@ -57,24 +59,35 @@ export class GitLabProvider extends GitProvider {
     try {
       const data = await this.api<{ default_branch: string }>(`/projects/${this.projectPath}`);
       return data.default_branch || DEFAULT_BRANCH;
-    } catch {
-      return DEFAULT_BRANCH;
+    } catch (error) {
+      throw this.requestFailed("read the default branch", error);
     }
   }
 
   async findPr(options: FindPrOptions): Promise<PullRequest | null> {
+    const params = new URLSearchParams({ per_page: "1", state: "opened" });
+    if (options.head) params.set("source_branch", options.head);
+    if (options.label) params.set("labels", options.label);
+
+    let mrs: GitLabMrResponse[];
     try {
-      const params = new URLSearchParams({ per_page: "1", state: "opened" });
-      if (options.head) params.set("source_branch", options.head);
-      if (options.label) params.set("labels", options.label);
-
-      const mrs = await this.api<GitLabMrResponse[]>(`/projects/${this.projectPath}/merge_requests?${params}`);
-
-      if (!mrs[0]) return null;
-      return this.mapMrResponse(mrs[0]);
-    } catch {
-      return null;
+      mrs = await this.api<GitLabMrResponse[]>(`/projects/${this.projectPath}/merge_requests?${params}`);
+    } catch (error) {
+      throw this.requestFailed("list merge requests", error);
     }
+
+    const [mr] = mrs;
+    return mr ? this.mapMrResponse(mr) : null;
+  }
+
+  private requestFailed(operation: string, error: unknown): Exit {
+    const detail = error instanceof Error ? error.message : String(error);
+    return new Exit(
+      `Failed to ${operation} on ${this.owner}/${this.repo}: ${detail}`,
+      "Check GitLab access and retry",
+      1,
+      { cause: error, tag: PROVIDER_REQUEST_FAILED },
+    );
   }
 
   async createPr(options: CreatePrOptions): Promise<PullRequest> {
@@ -202,17 +215,23 @@ export class GitLabProvider extends GitProvider {
     if (process.env.GITLAB_TOKEN) return { "PRIVATE-TOKEN": process.env.GITLAB_TOKEN };
     if (process.env.CI_JOB_TOKEN) return { "JOB-TOKEN": process.env.CI_JOB_TOKEN };
 
-    try {
-      const result = await Bun.$`glab auth status --show-token`.quiet();
-      const output = result.stdout.toString() + result.stderr.toString();
-      const match = output.match(/Token found:\s*(\S+)/);
-      if (match?.[1]) return { Authorization: `Bearer ${match[1]}` };
-    } catch {}
+    const token = await this.readGlabToken(new URL(this.apiUrl).hostname);
+    if (token) return { Authorization: `Bearer ${token}` };
 
     throw new Exit(
       "GitLab token not found",
       "Set GITLAB_TOKEN environment variable or install glab CLI and run: glab auth login",
     );
+  }
+
+  private async readGlabToken(host: string): Promise<string | undefined> {
+    try {
+      const result = await Bun.$`glab auth status --hostname ${host} --show-token`.quiet().nothrow();
+      if (result.exitCode !== 0) return undefined;
+      return (result.stdout.toString() + result.stderr.toString()).match(TOKEN_PATTERN)?.[1];
+    } catch {
+      return undefined;
+    }
   }
 
   private async api<T>(path: string, options?: RequestInit): Promise<T>;

@@ -1,0 +1,58 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { ConfigManager, defineCli } from "@r5n/cli-core";
+import { version } from "../package.json";
+import {
+  amend,
+  approve,
+  block,
+  check,
+  done,
+  hook,
+  hooks,
+  init,
+  list,
+  newTask,
+  next,
+  ready,
+  resolve,
+  run,
+  scope,
+  show,
+  start,
+} from "./commands";
+import { memoryCommands } from "./commands/memory";
+import type { AriadneState } from "./define-command";
+
+const STATE_DIRECTORY = ".ari";
+const STATE_FILE = "cli-state.json";
+
+const cli = defineCli({
+  bin: "ari",
+  commands: [
+    init,
+    newTask,
+    list,
+    show,
+    ready,
+    start,
+    next,
+    check,
+    done,
+    amend,
+    block,
+    resolve,
+    approve,
+    scope,
+    ...memoryCommands,
+    hooks,
+    hook,
+    run,
+  ],
+  config: new ConfigManager<AriadneState>(join(homedir(), STATE_DIRECTORY, STATE_FILE), {}),
+  description: "Task contracts, CLI-evaluated gates and tiered memory for coding agents",
+  name: "Ariadne",
+  version,
+});
+
+void cli.main();

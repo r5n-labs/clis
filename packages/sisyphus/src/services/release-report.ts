@@ -7,7 +7,7 @@ const RELEASE_REPORT_SCHEMA_VERSION = 1 as const;
 
 export type ReleaseReportMode = "abort" | "dry-run" | "preview" | "publish-only" | "release" | "resume";
 
-export type ReleaseReportStatus = "aborted" | "completed" | "failed" | "planned" | "previewed";
+export type ReleaseReportStatus = "aborted" | "blocked" | "completed" | "failed" | "planned" | "previewed";
 
 export type ReleaseReportPackage = {
   name: string;
@@ -20,6 +20,14 @@ export type ReleaseReportPackage = {
   integrity: string | null;
   visible: boolean | null;
 };
+
+export type ReleaseReportIssue = { message: string; hint?: string };
+
+export type ReleaseReportChangelog = { file: string; content: string };
+
+export type ReleaseReportPreview = { kept: boolean; changelogs: ReleaseReportChangelog[] };
+
+export type ReleaseReportAbort = { commitDiscarded: boolean; deletedTags: string[] };
 
 export type ReleaseReport = {
   schemaVersion: typeof RELEASE_REPORT_SCHEMA_VERSION;
@@ -36,12 +44,16 @@ export type ReleaseReport = {
   stones: string[];
   operations: { npmTag: string; pushed: boolean; providerReleases: boolean };
   warnings: string[];
-  changelogFiles?: string[];
+  abort?: ReleaseReportAbort;
+  blockers?: ReleaseReportIssue[];
+  preview?: ReleaseReportPreview;
   error?: { message: string; hint?: string; causes?: string[] };
 };
 
 export type ReleaseReportInput = {
-  changelogFiles?: readonly string[];
+  abort?: ReleaseReportAbort;
+  blockers?: readonly ReleaseReportIssue[];
+  preview?: ReleaseReportPreview;
   error?: unknown;
   ledger: ReleaseLedgerData | null;
   releaseCommit?: string;
@@ -74,16 +86,27 @@ export function buildReleaseReport(input: ReleaseReportInput): ReleaseReport {
     packages,
     published: publishedPackages.length > 0,
     publishedPackages,
-    releaseCommit: ledger?.releaseCommit ?? input.releaseCommit ?? null,
+    releaseCommit: input.abort?.commitDiscarded ? null : (ledger?.releaseCommit ?? input.releaseCommit ?? null),
     releaseId: ledger?.id ?? null,
     schemaVersion: RELEASE_REPORT_SCHEMA_VERSION,
     status: input.status,
     stones: ledger ? ledger.stones.map((stone) => stone.id) : input.stones.map((stone) => stone.id),
-    tags: ledger ? (ledger.tagsReady ? [...ledger.releaseTags] : []) : predictTags(input.packages, input.tagsEnabled),
+    tags: withoutDeletedTags(
+      ledger ? (ledger.tagsReady ? [...ledger.releaseTags] : []) : predictTags(input.packages, input.tagsEnabled),
+      input.abort,
+    ),
     warnings: [...(input.warnings ?? [])],
   };
 
-  if (input.changelogFiles) report.changelogFiles = [...input.changelogFiles];
+  if (input.abort)
+    report.abort = { commitDiscarded: input.abort.commitDiscarded, deletedTags: [...input.abort.deletedTags] };
+  if (input.blockers) report.blockers = input.blockers.map((issue) => ({ ...issue }));
+  if (input.preview) {
+    report.preview = {
+      changelogs: input.preview.changelogs.map((changelog) => ({ ...changelog })),
+      kept: input.preview.kept,
+    };
+  }
   if (input.error !== undefined) report.error = describeError(input.error);
 
   return report;
@@ -131,6 +154,10 @@ function fromPlan(packages: readonly Package[]): ReleaseReportPackage[] {
 function predictTags(packages: readonly Package[], tagsEnabled: boolean): string[] {
   if (!tagsEnabled) return [];
   return packages.map((pkg) => formatReleaseTag(pkg.name, pkg.newVersion ?? pkg.version)).sort();
+}
+
+function withoutDeletedTags(tags: string[], abort: ReleaseReportAbort | undefined): string[] {
+  return abort ? tags.filter((tag) => !abort.deletedTags.includes(tag)) : tags;
 }
 
 function hasCompletedProviderReleases(ledger: ReleaseLedgerData | null): boolean {

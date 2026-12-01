@@ -1,4 +1,5 @@
 import { SourceAdapter, type SourceCapabilities } from "../../analysis/contracts";
+import { targetLiteralUsages } from "../../analysis/literal-index";
 import type { Project, SourceFile } from "../../domain/source-target";
 import { typescriptParser } from "./parser";
 import type { ModuleSymbols } from "./symbols";
@@ -22,7 +23,7 @@ export class TypeScriptAdapter extends SourceAdapter {
   async parse(path: string, source: string): Promise<SourceFile> {
     const parser = await typescriptParser(path);
     return parser.read(path, source, (root) => {
-      const symbols = new TypeScriptExtractor(path, source, this.conventions).extract(root);
+      const symbols = new TypeScriptExtractor(root, path, source, this.conventions).extract();
       const file = this.sourceFile({
         path,
         source,
@@ -53,17 +54,9 @@ export class TypeScriptAdapter extends SourceAdapter {
     return {
       references,
       declarations: (path) => references.declarations(path),
-      literalUsages: (literal) =>
-        modules.flatMap((module) =>
-          module.targets
-            .filter((target) => target.group === "methods" && target.strings?.includes(literal))
-            .map((target) => ({
-              target,
-              source: target.source,
-              containsLiteral: (value: string) => target.strings?.includes(value) ?? false,
-              related: [],
-            })),
-        ),
+      literalUsages: targetLiteralUsages(() =>
+        modules.flatMap((module) => module.targets.filter((target) => target.group === "methods")),
+      ),
     };
   }
 }

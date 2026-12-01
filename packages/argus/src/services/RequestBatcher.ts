@@ -2,48 +2,56 @@ import { Exit } from "@r5n/cli-core";
 import type { ArgusConfig } from "../config/types";
 import type { ApiPayload, RequestBatch, ReviewItem, ReviewPlan } from "../domain/review-plan";
 import { resolveModel } from "../providers/models";
-import { serialisePayload } from "../providers/systemone/payload";
-import { fingerprint } from "../storage/fingerprints";
+import { envelopeBytes, questionBytes, questionKey } from "../providers/systemone/payload";
+import { contextFingerprint, fingerprint } from "../storage/fingerprints";
 
 type BatchLimits = Pick<ArgusConfig, "maxQuestions" | "maxRequestBytes">;
+type PendingGroup = { items: ReviewItem[]; identities: Set<string> };
 
 export class RequestBatcher {
   batches(plan: ReviewPlan, limits: BatchLimits): RequestBatch[] {
-    const groups = this.groupPendingQuestions(plan.items);
     const model = resolveModel(plan.model);
     const effectiveLimits = {
       maxQuestions: Math.min(limits.maxQuestions, model.maxQuestions),
       maxRequestBytes: Math.min(limits.maxRequestBytes, model.maxRequestBytes),
     };
-    return groups.flatMap((items) => this.splitGroup(model.id, items, effectiveLimits));
+    return this.groupPendingQuestions(plan.items).flatMap((items) => this.splitGroup(model.id, items, effectiveLimits));
   }
 
   private groupPendingQuestions(items: ReviewItem[]): ReviewItem[][] {
-    const groups = new Map<string, ReviewItem[]>();
+    const groups = new Map<string, PendingGroup>();
     for (const item of items) {
       if (item.evaluation || item.blocked) continue;
-      const key = fingerprint({ context: item.context, expanded: !!item.expanded });
-      const group = groups.get(key) ?? [];
-      if (
-        !group.some((existing) => existing.inputHash === item.inputHash && existing.questionHash === item.questionHash)
-      )
-        group.push(item);
+      const key = `${item.expanded ? "expanded" : "initial"}:${contextFingerprint(item.context)}`;
+      const group = groups.get(key) ?? { items: [], identities: new Set<string>() };
       groups.set(key, group);
+      const identity = `${item.inputHash}:${item.questionHash}`;
+      if (group.identities.has(identity)) continue;
+      group.identities.add(identity);
+      group.items.push(item);
     }
-    return [...groups.values()];
+    return [...groups.values()].map((group) => group.items);
   }
 
   private splitGroup(model: string, items: ReviewItem[], limits: BatchLimits): RequestBatch[] {
+    const first = items[0];
+    if (!first) return [];
+    const envelope = envelopeBytes(model, first.context);
     const batches: RequestBatch[] = [];
     let current: ReviewItem[] = [];
+    let bytes = envelope;
     for (const item of items) {
-      const next = [...current, item];
-      if (current.length && this.exceedsLimits(model, next, limits)) {
+      const exceeds =
+        current.length + 1 > limits.maxQuestions ||
+        bytes + questionBytes(current.length, item.apiQuestion) > limits.maxRequestBytes;
+      if (current.length && exceeds) {
         batches.push(this.batch(model, current));
         current = [];
+        bytes = envelope;
       }
+      bytes += questionBytes(current.length, item.apiQuestion);
       current.push(item);
-      if (this.bytes(this.payload(model, current)) > limits.maxRequestBytes)
+      if (bytes > limits.maxRequestBytes)
         throw new Exit(
           `Context too large: ${item.target.path} / ${item.question.id}`,
           "Narrow contextFiles or choose a smaller context mode; Argus never truncates source",
@@ -53,26 +61,22 @@ export class RequestBatcher {
     return batches;
   }
 
-  private exceedsLimits(model: string, items: ReviewItem[], limits: BatchLimits): boolean {
-    return items.length > limits.maxQuestions || this.bytes(this.payload(model, items)) > limits.maxRequestBytes;
-  }
-
-  private payload(model: string, items: ReviewItem[]): ApiPayload {
+  private batch(model: string, items: ReviewItem[]): RequestBatch {
     const first = items[0];
     if (!first) throw new Error("Cannot batch an empty request");
-    return {
+    const payload: ApiPayload = {
       model,
       state: first.context,
-      questions: Object.fromEntries(items.map((item, index) => [`q${index}`, item.apiQuestion])),
+      questions: Object.fromEntries(items.map((item, index) => [questionKey(index), item.apiQuestion])),
     };
-  }
-
-  private batch(model: string, items: ReviewItem[]): RequestBatch {
-    const payload = this.payload(model, items);
-    return { id: fingerprint(payload), items, payload };
-  }
-
-  private bytes(payload: ApiPayload): number {
-    return Buffer.byteLength(serialisePayload(payload));
+    let id: string | undefined;
+    return {
+      get id() {
+        id ??= fingerprint({ model, questions: payload.questions, state: contextFingerprint(first.context) });
+        return id;
+      },
+      items,
+      payload,
+    };
   }
 }

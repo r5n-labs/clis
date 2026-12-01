@@ -24,6 +24,12 @@ on:
   pull_request:
     branches: [main, develop]
 
+permissions:
+  contents: read
+
+env:
+  BUN_VERSION: "${Bun.version}"
+
 jobs:
   lint-and-type-check:
     name: Lint
@@ -32,11 +38,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: \${{ github.head_ref }}
+          persist-credentials: false
+          ref: \${{ github.event.pull_request.head.sha || github.sha }}
+          repository: \${{ github.event.pull_request.head.repo.full_name || github.repository }}
           submodules: recursive
 
       - name: Setup bun & install dependencies
         uses: ./tools/github/setup
+        with:
+          bun-version: \${{ env.BUN_VERSION }}
 
       - name: Run linter
         run: bun lint:ci
@@ -48,11 +58,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: \${{ github.head_ref }}
+          persist-credentials: false
+          ref: \${{ github.event.pull_request.head.sha || github.sha }}
+          repository: \${{ github.event.pull_request.head.repo.full_name || github.repository }}
           submodules: recursive
 
       - name: Setup bun & install dependencies
         uses: ./tools/github/setup
+        with:
+          bun-version: \${{ env.BUN_VERSION }}
 
       - name: Run tests
         run: bun test
@@ -70,7 +84,8 @@ out/
 *.log
 
 # Environment variables
-*.env
+.env
+.env.*
 !.env.example
 
 # OS
@@ -100,7 +115,7 @@ const LEFTHOOK_CONTENT = `pre-commit:
 
     typecheck:
       glob: "*.{ts,tsx}"
-      run: bun type-check
+      run: bun run typecheck
       fail_text: "TypeScript errors found. Fix them before committing."
 
 skip_output:
@@ -190,7 +205,7 @@ async function runSetupCommands() {
       description: "Install dependencies and development tools",
     },
     lint: { command: "bun biome check --write --unsafe", description: "Run linting with --unsafe for initial setup" },
-    typecheck: { command: "bun type-check", description: "Run type-checking for initial setup" },
+    typecheck: { command: "bun run typecheck", description: "Run type-checking for initial setup" },
   };
 
   for (const [key, { command, description }] of Object.entries(commands)) {
@@ -215,7 +230,7 @@ async function main() {
     "lint:ci": "bun biome check",
     postinstall: "bun lefthook install",
     test: "bun test",
-    "type-check": "bun --elide-lines=0 --filter '*' type-check",
+    typecheck: "bun check",
   };
 
   const updatedPackageJson = {

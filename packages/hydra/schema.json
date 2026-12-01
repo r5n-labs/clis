@@ -3,12 +3,69 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
+    "alerts": {
+      "additionalProperties": false,
+      "description": "Where Hydra sends alerts; pools need at least one sink",
+      "minProperties": 1,
+      "properties": {
+        "command": {
+          "additionalProperties": false,
+          "description": "Run a fixed command, without a shell, with the alert on standard input",
+          "properties": {
+            "argv": {
+              "description": "The program and its arguments; the first is an absolute path",
+              "items": { "maxLength": 1024, "type": "string" },
+              "maxItems": 32,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": ["argv"],
+          "type": "object"
+        },
+        "discord": {
+          "description": "Post alerts to Discord through a webhook, or as a bot to a channel",
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "webhookFile": {
+                  "description": "Absolute path of a 0600 file holding the webhook URL",
+                  "pattern": "^/",
+                  "type": "string"
+                }
+              },
+              "required": ["webhookFile"],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "botTokenFile": {
+                  "description": "Absolute path of a 0600 file holding the bot token",
+                  "pattern": "^/",
+                  "type": "string"
+                },
+                "channelId": {
+                  "description": "The channel the bot posts to",
+                  "pattern": "^[1-9][0-9]{15,19}$",
+                  "type": "string"
+                }
+              },
+              "required": ["botTokenFile", "channelId"],
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
     "cleanup": {
       "additionalProperties": false,
       "properties": {
         "auto": {
           "default": false,
-          "description": "Run cleanup automatically after hydra start and hydra update",
+          "description": "Run cleanup automatically after hydra legacy start and hydra legacy update",
           "type": "boolean"
         },
         "intervalHours": {
@@ -70,17 +127,143 @@
         }
       ]
     },
+    "fleet": {
+      "additionalProperties": false,
+      "description": "The fleet this home runs; pools need it",
+      "properties": {
+        "dns": {
+          "description": "Public IPv4 DNS servers for the fleet's Linux guests (default 1.1.1.1)",
+          "items": { "type": "string" },
+          "minItems": 1,
+          "type": "array"
+        },
+        "id": {
+          "description": "Names the fleet's guests and scale sets: lowercase letters and digits, without hyphens",
+          "maxLength": 16,
+          "pattern": "^[a-z0-9]+$",
+          "type": "string"
+        },
+        "networks": {
+          "additionalProperties": false,
+          "description": "The private IPv4 range split into the persistent network pool of the fleet's container guests",
+          "properties": {
+            "range": { "description": "A private IPv4 CIDR block, such as 10.64.0.0/22", "type": "string" },
+            "subnetPrefix": {
+              "description": "The prefix length of each guest network",
+              "maximum": 28,
+              "minimum": 16,
+              "type": "integer"
+            }
+          },
+          "required": ["range", "subnetPrefix"],
+          "type": "object"
+        }
+      },
+      "required": ["id"],
+      "type": "object"
+    },
+    "pool": {
+      "additionalProperties": false,
+      "description": "A pool runs each job it takes in a fresh guest created for that job and destroyed afterwards",
+      "properties": {
+        "allowWeakerIsolation": {
+          "default": false,
+          "description": "Let a secret-bearing pool use a driver that isolates jobs with a user-space kernel rather than a VM",
+          "type": "boolean"
+        },
+        "ceiling": {
+          "description": "The most jobs the pool runs at once, or none; a macOS guest pool on a VM driver stays within the driver's macOS guest limit",
+          "oneOf": [{ "minimum": 1, "type": "integer" }, { "const": "none", "type": "string" }]
+        },
+        "demand": {
+          "description": "Where the pool learns about jobs: a runner scale set that GitHub fills with the jobs its labels and runner group admit, or polling for queued jobs",
+          "enum": ["scaleset", "poll"],
+          "type": "string"
+        },
+        "docker": {
+          "default": "none",
+          "description": "The Docker the pool's jobs need inside their guest",
+          "enum": ["none", "limited", "full"],
+          "type": "string"
+        },
+        "driver": {
+          "description": "The slot driver that runs the pool's guests, or auto to pick one for the host",
+          "enum": ["auto", "apple-container", "tart", "firecracker", "podman-gvisor", "native"],
+          "type": "string"
+        },
+        "foreignArch": {
+          "default": false,
+          "description": "The jobs run binaries built for another architecture, such as amd64 on arm64",
+          "type": "boolean"
+        },
+        "guestOs": {
+          "description": "The operating system of the pool's guests",
+          "enum": ["linux", "macos"],
+          "type": "string"
+        },
+        "guiSession": { "default": false, "description": "The runner needs a desktop session", "type": "boolean" },
+        "labels": {
+          "description": "The pool's full label set, self-hosted and the system and architecture labels included",
+          "items": { "minLength": 1, "pattern": "^[^,\\s](?:[^,]*[^,\\s])?$", "type": "string" },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "maxJobMinutes": {
+          "default": 120,
+          "description": "The longest a job may run, in minutes, before its guest is stopped",
+          "maximum": 7200,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "priority": {
+          "default": 50,
+          "description": "Higher priorities get capacity first when pools wait for it",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "resources": {
+          "additionalProperties": false,
+          "description": "What each guest gets",
+          "properties": {
+            "cpus": { "description": "Virtual CPUs", "minimum": 1, "type": "integer" },
+            "diskGiB": { "description": "Disk in GiB", "minimum": 1, "type": "integer" },
+            "memoryMiB": { "description": "Memory in MiB", "minimum": 1, "type": "integer" }
+          },
+          "required": ["cpus", "memoryMiB", "diskGiB"],
+          "type": "object"
+        },
+        "runnerGroup": {
+          "description": "The organisation's runner group the pool's runners join; required for an organisation URL, refused for a repository URL",
+          "minLength": 1,
+          "type": "string"
+        },
+        "secretBearing": {
+          "default": false,
+          "description": "The pool's jobs may hold secrets; drivers that run jobs as a host user never serve it",
+          "type": "boolean"
+        },
+        "url": {
+          "description": "GitHub organisation URL (https://github.com/<org>) or repository URL (https://github.com/<owner>/<repo>)",
+          "pattern": "^https://github\\.com/[A-Za-z0-9_-]+(?:/[A-Za-z0-9._-]+)?$",
+          "type": "string"
+        }
+      },
+      "required": ["url", "guestOs", "driver", "demand", "ceiling", "labels", "resources"],
+      "type": "object"
+    },
     "profile": {
       "additionalProperties": false,
       "properties": {
         "directory": {
-          "description": "Directory where runners will be created; hydra init writes runners/ in the Hydra home. A relative path resolves against the home, or against the directory that holds it when the home is named .hydra",
+          "description": "Directory where runners will be created; hydra legacy init writes runners/ in the Hydra home. A relative path resolves against the home, or against the directory that holds it when the home is named .hydra",
           "minLength": 1,
           "type": "string"
         },
         "jobHooks": {
           "additionalProperties": false,
-          "description": "Scripts Hydra installs as each runner's job hooks; hydra create and hydra update write them",
+          "description": "Scripts Hydra installs as each runner's job hooks; hydra legacy create and hydra legacy update write them",
           "properties": {
             "dns": {
               "additionalProperties": false,
@@ -118,7 +301,7 @@
               "properties": {
                 "enabled": {
                   "default": false,
-                  "description": "Install the cleanup hook; hydra init turns it on for new profiles",
+                  "description": "Install the cleanup hook; hydra legacy init turns it on for new profiles",
                   "type": "boolean"
                 },
                 "keepToolCache": {
@@ -134,7 +317,7 @@
         },
         "labels": { "description": "Comma-separated list of labels for the runners", "type": "string" },
         "name": {
-          "description": "Base name for the runners; hydra init uses runner unless --name is given",
+          "description": "Base name for the runners; hydra legacy init uses runner unless --name is given",
           "minLength": 1,
           "type": "string"
         },
@@ -145,13 +328,13 @@
           "type": "integer"
         },
         "os": {
-          "description": "Operating system for the runners; hydra init detects it from the host",
+          "description": "Operating system for the runners; hydra legacy init detects it from the host",
           "enum": ["osx", "linux", "windows"],
           "type": "string"
         },
         "overwrite": { "default": false, "description": "Whether to overwrite existing runners", "type": "boolean" },
         "provider": {
-          "description": "Runner provider backing this profile; hydra init writes github",
+          "description": "Runner provider backing this profile; hydra legacy init writes github",
           "enum": ["github", "gitlab"],
           "type": "string"
         },
@@ -196,15 +379,23 @@
   "description": "Configuration for Hydra GitHub self-hosted runner manager",
   "properties": {
     "$schema": { "description": "JSON Schema reference for IDE support", "type": "string" },
+    "alerts": { "$ref": "#/definitions/alerts" },
     "cleanup": {
       "$ref": "#/definitions/cleanup",
-      "description": "Disk cleanup behavior for hydra cleanup and automatic cleanup"
+      "description": "Disk cleanup behavior for hydra legacy cleanup and automatic cleanup"
     },
     "credentials": { "$ref": "#/definitions/credentials" },
     "defaultProfile": { "description": "The default profile to use when no profile is specified", "type": "string" },
+    "fleet": { "$ref": "#/definitions/fleet" },
+    "pools": {
+      "additionalProperties": { "$ref": "#/definitions/pool" },
+      "description": "Named pools; a name is lowercase letters and digits in hyphen-separated words, at most 24 characters",
+      "propertyNames": { "maxLength": 24, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+      "type": "object"
+    },
     "profiles": {
       "additionalProperties": { "$ref": "#/definitions/profile" },
-      "description": "Named profiles for different runner configurations",
+      "description": "Named 0.x profiles of persistent runners, deprecated in favour of pools; the hydra legacy commands read them",
       "type": "object"
     },
     "runners": {
@@ -213,7 +404,6 @@
       "type": "array"
     }
   },
-  "required": ["profiles"],
   "title": "Hydra Configuration",
   "type": "object"
 }

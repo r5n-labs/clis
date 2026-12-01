@@ -3,17 +3,8 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { mkdir, readdir, readFile, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  isAutoCleanupDue,
-  newestVersion,
-  performCleanup,
-  resolveCleanupConfig,
-  selectPrunableLogFiles,
-  selectRemovableVersions,
-  totalFreedBytes,
-} from "../src/providers/cleanup";
+import { isAutoCleanupDue, performCleanup, resolveCleanupConfig, totalFreedBytes } from "../src/providers/cleanup";
 import { parseExternalsVersion } from "../src/providers/runner-version";
-import type { RunnerLogFile } from "../src/providers/types";
 import type { RunnerEntry } from "../src/types";
 
 const HOUR_MS = 3_600_000;
@@ -23,15 +14,6 @@ const SYNTHETIC_PID = 123456789;
 const RETENTION_DAYS = 7;
 const RETAINED_LOG_AGE_DAYS = 3;
 const EXPIRED_LOG_AGE_DAYS = 8;
-
-const makeLogFile = (overrides: Partial<RunnerLogFile>): RunnerLogFile => ({
-  mtime: new Date("2026-01-01T00:00:00Z"),
-  name: "Worker_20260101-000000-utc.log",
-  path: "/tmp/Worker_20260101-000000-utc.log",
-  size: 0,
-  type: "worker",
-  ...overrides,
-});
 
 const makeEntry = (id: string, directory: string): RunnerEntry => ({
   createdAt: "2026-01-01T00:00:00Z",
@@ -91,76 +73,6 @@ describe("isAutoCleanupDue", () => {
   });
 });
 
-describe("selectPrunableLogFiles", () => {
-  const cutoff = NOW - 7 * DAY_MS;
-
-  test("selects only files older than the cutoff", () => {
-    const oldWorker = makeLogFile({ mtime: new Date(NOW - 10 * DAY_MS), path: "/w-old" });
-    const newWorker = makeLogFile({ mtime: new Date(NOW - DAY_MS), path: "/w-new" });
-    const midWorker = makeLogFile({ mtime: new Date(NOW - 8 * DAY_MS), path: "/w-mid" });
-
-    const prunable = selectPrunableLogFiles([oldWorker, newWorker, midWorker], cutoff);
-
-    expect(prunable.map((f) => f.path).sort()).toEqual(["/w-mid", "/w-old"]);
-  });
-
-  test("keeps the newest runner and newest worker log regardless of age", () => {
-    const files = [
-      makeLogFile({ mtime: new Date(NOW - 30 * DAY_MS), path: "/w-1" }),
-      makeLogFile({ mtime: new Date(NOW - 20 * DAY_MS), path: "/w-2" }),
-      makeLogFile({ mtime: new Date(NOW - 40 * DAY_MS), path: "/r-1", type: "runner" }),
-      makeLogFile({ mtime: new Date(NOW - 25 * DAY_MS), path: "/r-2", type: "runner" }),
-    ];
-
-    const prunable = selectPrunableLogFiles(files, cutoff);
-
-    expect(prunable.map((f) => f.path).sort()).toEqual(["/r-1", "/w-1"]);
-  });
-
-  test("never selects anything from a single-file-per-type set", () => {
-    const files = [
-      makeLogFile({ mtime: new Date(NOW - 100 * DAY_MS), path: "/w" }),
-      makeLogFile({ mtime: new Date(NOW - 100 * DAY_MS), path: "/r", type: "runner" }),
-    ];
-
-    expect(selectPrunableLogFiles(files, cutoff)).toEqual([]);
-  });
-
-  test("returns empty for no files", () => {
-    expect(selectPrunableLogFiles([], cutoff)).toEqual([]);
-  });
-});
-
-describe("newestVersion", () => {
-  test("compares versions numerically per segment", () => {
-    expect(newestVersion(["2.9.0", "2.10.1", "2.10.0"])).toBe("2.10.1");
-  });
-
-  test("returns null for empty input", () => {
-    expect(newestVersion([])).toBeNull();
-  });
-});
-
-describe("selectRemovableVersions", () => {
-  const installed = ["2.316.0", "2.317.0", "2.318.0"];
-
-  test("removes orphans, keeps referenced and newest", () => {
-    expect(selectRemovableVersions(installed, ["2.317.0"])).toEqual(["2.316.0"]);
-  });
-
-  test("keeps the newest version even when unreferenced", () => {
-    expect(selectRemovableVersions(installed, ["2.316.0"])).toEqual(["2.317.0"]);
-  });
-
-  test("ignores references to versions that are not installed", () => {
-    expect(selectRemovableVersions(installed, ["9.9.9"])).toEqual(["2.316.0", "2.317.0"]);
-  });
-
-  test("returns empty when nothing is installed", () => {
-    expect(selectRemovableVersions([], ["2.317.0"])).toEqual([]);
-  });
-});
-
 describe("parseExternalsVersion", () => {
   test("extracts the version from an externals target", () => {
     expect(parseExternalsVersion("/repo/.hydra/shared/github/2.317.0/externals")).toBe("2.317.0");
@@ -212,8 +124,10 @@ describe("performCleanup", () => {
     const { entry: emptyEntry } = await makeRunner("mac-2");
     const missingEntry = makeEntry("mac-3", join(root, "runners", "mac-3"));
 
-    await writeAged(join(dir, "_diag", "Worker_20260501-000000-utc.log"), 30 * DAY_MS, "old-worker");
+    await writeAged(join(dir, "_diag", "Worker_20260501-000000-utc.log"), 30 * DAY_MS, "oldest-worker");
+    await writeAged(join(dir, "_diag", "Worker_20260515-000000-utc.log"), 25 * DAY_MS, "old-worker");
     await writeAged(join(dir, "_diag", "Worker_20260601-000000-utc.log"), 20 * DAY_MS, "kept-worker");
+    await writeAged(join(dir, "_diag", "Runner_20260301-000000-utc.log"), 50 * DAY_MS, "old-runner");
     await writeAged(join(dir, "_diag", "Runner_20260401-000000-utc.log"), 40 * DAY_MS, "kept-runner");
 
     const report = await performCleanup({
@@ -221,12 +135,13 @@ describe("performCleanup", () => {
       entries: [entry, emptyEntry, missingEntry],
       now: NOW,
       olderThanDays: 7,
+      profileDirectories: [],
       sharedDir: join(root, "shared"),
       targets: ["logs"],
     });
 
-    expect(report.logs?.removed).toBe(1);
-    expect(report.logs?.freedBytes).toBe("old-worker".length);
+    expect(report.logs?.removed).toBe(3);
+    expect(report.logs?.freedBytes).toBe("oldest-worker".length + "old-worker".length + "old-runner".length);
     const remaining = await readdir(join(dir, "_diag"));
     expect(remaining.sort()).toEqual(["Runner_20260401-000000-utc.log", "Worker_20260601-000000-utc.log"]);
   });
@@ -242,6 +157,7 @@ describe("performCleanup", () => {
       entries: [entry],
       now: NOW,
       olderThanDays: RETENTION_DAYS,
+      profileDirectories: [],
       sharedDir: join(root, "shared"),
       targets: ["logs"],
     });
@@ -263,6 +179,7 @@ describe("performCleanup", () => {
       entries: [entry],
       now: NOW,
       olderThanDays: 7,
+      profileDirectories: [],
       sharedDir: join(root, "shared"),
       targets: ["logs"],
     });
@@ -286,6 +203,7 @@ describe("performCleanup", () => {
       entries: [stoppedEntry, runningEntry],
       now: NOW,
       olderThanDays: 7,
+      profileDirectories: [],
       sharedDir: join(root, "shared"),
       targets: ["work"],
     });
@@ -317,6 +235,7 @@ describe("performCleanup", () => {
           entries: [entry],
           now: NOW,
           olderThanDays: 7,
+          profileDirectories: [],
           sharedDir: join(root, "shared"),
           targets: ["work"],
         });
@@ -352,6 +271,7 @@ describe("performCleanup", () => {
           entries: [entry],
           now: NOW,
           olderThanDays: 7,
+          profileDirectories: [],
           sharedDir: join(root, "shared"),
           targets: ["work"],
         });
@@ -362,48 +282,55 @@ describe("performCleanup", () => {
     },
   );
 
-  test.each(["", "github/fleet", "notgithub/fleet"])(
-    "shared: preserves referenced and newest versions beneath %j",
-    async (ancestor) => {
+  test.each([
+    { ancestor: "", kept: ["2.10.1", "2.9.0"], linked: ["2.9.0"], removed: 2 },
+    { ancestor: "", kept: ["2.10.1"], linked: ["9.9.9"], removed: 3 },
+    { ancestor: "github/fleet", kept: ["2.10.1", "2.9.0"], linked: ["2.9.0", "9.9.9"], removed: 2 },
+    { ancestor: "notgithub/fleet", kept: ["2.10.1", "2.9.0"], linked: ["2.9.0", "9.9.9"], removed: 2 },
+  ])(
+    "shared: keeps only referenced and newest versions, with links to $linked beneath '$ancestor'",
+    async ({ ancestor, kept, linked, removed }) => {
       const sharedDir = join(root, ancestor, "shared");
       const versionsDir = join(sharedDir, "github");
-      for (const version of ["2.316.0", "2.317.0", "2.318.0"]) {
+      for (const version of ["2.8.0", "2.9.0", "2.10.0", "2.10.1"]) {
         await mkdir(join(versionsDir, version), { recursive: true });
         await writeFile(join(versionsDir, version, "runner.bin"), "bin");
       }
 
-      const { dir: refDir, entry: refEntry } = await makeRunner("mac-1");
-      await symlink(join(versionsDir, "2.317.0", "externals"), join(refDir, "externals"));
-
-      const { dir: danglingDir, entry: danglingEntry } = await makeRunner("mac-2");
-      await symlink(join(root, "shared", "github", "9.9.9", "externals"), join(danglingDir, "externals"));
-
-      const { entry: noLinkEntry } = await makeRunner("mac-3");
+      const { entry: noLinkEntry } = await makeRunner("mac-0");
+      const entries = [noLinkEntry];
+      for (const version of linked) {
+        const { dir, entry } = await makeRunner(`mac-${version}`);
+        await symlink(join(versionsDir, version, "externals"), join(dir, "externals"));
+        entries.push(entry);
+      }
 
       const report = await performCleanup({
         dryRun: false,
-        entries: [refEntry, danglingEntry, noLinkEntry],
+        entries,
         now: NOW,
         olderThanDays: 7,
+        profileDirectories: [],
         sharedDir,
         targets: ["shared"],
       });
 
-      expect(report.shared?.removed).toBe(1);
-      expect(report.shared?.freedBytes).toBe(3);
-      expect(existsSync(join(versionsDir, "2.316.0"))).toBe(false);
-      expect(existsSync(join(versionsDir, "2.317.0"))).toBe(true);
-      expect(existsSync(join(versionsDir, "2.318.0"))).toBe(true);
+      expect(report.shared).toEqual({ freedBytes: removed * "bin".length, removed, skipped: [] });
+      expect((await readdir(versionsDir)).sort()).toEqual([...kept]);
     },
   );
 
-  test("shared: missing shared directory is a no-op", async () => {
+  test.each(["missing", "empty"])("shared: a version directory that is %s is a no-op", async (state) => {
+    const sharedDir = join(root, "shared");
+    if (state === "empty") await mkdir(join(sharedDir, "github"), { recursive: true });
+
     const report = await performCleanup({
       dryRun: false,
       entries: [],
       now: NOW,
       olderThanDays: 7,
-      sharedDir: join(root, "does-not-exist"),
+      profileDirectories: [],
+      sharedDir,
       targets: ["shared"],
     });
 

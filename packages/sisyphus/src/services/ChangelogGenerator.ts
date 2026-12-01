@@ -1,19 +1,37 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import type { ConfigManager } from "@r5n/cli-core";
 import { BULLET_POINT, COMMIT_TYPE_ORDER, COMMIT_TYPE_ORDER_FALLBACK } from "../constants";
 import type { CommitInfo, Package, Stone } from "../domain";
-import { BUMP_EMOJI } from "../domain";
-import type { ChangelogConfig } from "../types";
+import { BUMP_EMOJI, DEPENDENCY_KINDS } from "../domain";
+import type { ChangelogConfig, DependencyKind, ProviderConfig, SisyphusConfig } from "../types";
 import { GitRemoteParser } from "./GitRemoteParser";
+
+const TITLE_PATTERN = /^#\s/;
+const RELEASE_HEADING_PATTERN = /^#{1,6}\s+\[?v?\d+\.\d+\.\d+/;
+const CARRIAGE_RETURN_SUFFIX = /\r$/;
+
+function isTitleLine(line: string): boolean {
+  return TITLE_PATTERN.test(line) && !RELEASE_HEADING_PATTERN.test(line);
+}
+
+export function createChangelogGenerator(config: ConfigManager<SisyphusConfig>): ChangelogGenerator {
+  return new ChangelogGenerator(config.get("changelog"), config.get("dependents").kinds, config.get("provider"));
+}
 
 export class ChangelogGenerator {
   private config: ChangelogConfig;
   private originals = new Map<string, string | null>();
-  private remoteParser = new GitRemoteParser();
+  private remoteParser: GitRemoteParser;
   private commitUrlFn: ((hash: string) => string) | null = null;
 
-  constructor(config: ChangelogConfig) {
+  constructor(
+    config: ChangelogConfig,
+    private readonly dependencyKinds: readonly DependencyKind[] = DEPENDENCY_KINDS,
+    provider?: ProviderConfig,
+  ) {
     this.config = config;
+    this.remoteParser = new GitRemoteParser(provider);
   }
 
   async generate(stones: Stone[], packages: Package[]) {
@@ -22,7 +40,7 @@ export class ChangelogGenerator {
 
     for (const pkg of packages) {
       const relevantStones = this.filterStonesForPackage(stones, pkg.name);
-      const bumpedDeps = this.getBumpedDependencies(stones, pkg.name, packageMap);
+      const bumpedDeps = this.getBumpedDependencies(pkg, packageMap);
       await this.generateForPackage(relevantStones, pkg, bumpedDeps);
     }
 
@@ -36,18 +54,16 @@ export class ChangelogGenerator {
     this.commitUrlFn = remoteInfo?.commitUrl ?? null;
   }
 
-  private getBumpedDependencies(stones: Stone[], packageName: string, packages: Map<string, Package>): Package[] {
-    const dependencyNames = new Set<string>();
+  private getBumpedDependencies(pkg: Package, packages: Map<string, Package>): Package[] {
+    const dependencyNames = new Set(
+      pkg.workspaceDependencies
+        .filter((dependency) => this.dependencyKinds.includes(dependency.kind))
+        .map((dependency) => dependency.name),
+    );
 
-    for (const stone of stones) {
-      if (!stone.dependency.includes(packageName)) continue;
-
-      for (const dep of [...stone.major, ...stone.minor, ...stone.patch]) {
-        dependencyNames.add(dep);
-      }
-    }
-
-    return [...dependencyNames].map((name) => packages.get(name)).filter((p): p is Package => p !== undefined);
+    return [...dependencyNames]
+      .map((name) => packages.get(name))
+      .filter((dependency): dependency is Package => dependency?.newVersion !== undefined);
   }
 
   private filterStonesForPackage(stones: Stone[], packageName: string): Stone[] {
@@ -73,27 +89,27 @@ export class ChangelogGenerator {
     const changelogPath = join(dirname(pkg.file), this.config.filename);
     const entry = this.formatEntry(stones, pkg, bumpedDependencies);
 
-    await this.prependToChangelog(changelogPath, entry, pkg.name);
+    await this.writeEntry(changelogPath, entry, pkg.name);
   }
 
   private async generateRoot(stones: Stone[], packages: Package[]) {
     const changelogPath = this.config.filename;
     const entry = this.formatRootEntry(stones, packages);
 
-    await this.prependToChangelog(changelogPath, entry, "Changelog");
+    await this.writeEntry(changelogPath, entry, "Changelog");
   }
 
-  private async prependToChangelog(path: string, entry: string, defaultTitle: string) {
+  private async writeEntry(path: string, entry: string, defaultTitle: string) {
     const existing = await this.readExisting(path);
     if (!this.originals.has(path)) {
       this.originals.set(path, existing);
     }
 
-    const title = existing ? this.extractTitle(existing) : `# ${defaultTitle}`;
+    const title = existing ? this.extractTitle(existing, defaultTitle) : `# ${defaultTitle}`;
     const rest = existing ? this.extractRest(existing) : "";
+    const entries = this.config.append ? [rest, entry] : [entry, rest];
 
-    const newContent = `${title}\n\n${entry}${rest ? `\n\n${rest}` : ""}\n`;
-    await writeFile(path, newContent, "utf-8");
+    await writeFile(path, `${[title, ...entries.filter(Boolean)].join("\n\n")}\n`, "utf-8");
   }
 
   private async readExisting(path: string): Promise<string | null> {
@@ -105,15 +121,18 @@ export class ChangelogGenerator {
     }
   }
 
-  private extractTitle(content: string): string {
-    const firstLine = content.split("\n")[0] ?? "";
-    return firstLine.startsWith("#") ? firstLine : "# Changelog";
+  private firstLine(content: string): string {
+    return (content.split("\n")[0] ?? "").replace(CARRIAGE_RETURN_SUFFIX, "");
+  }
+
+  private extractTitle(content: string, defaultTitle: string): string {
+    const firstLine = this.firstLine(content);
+    return isTitleLine(firstLine) ? firstLine : `# ${defaultTitle}`;
   }
 
   private extractRest(content: string): string {
     const lines = content.split("\n");
-    const firstLine = lines[0] ?? "";
-    if (!firstLine.startsWith("#")) return content;
+    if (!isTitleLine(this.firstLine(content))) return content.trim();
 
     let startIndex = 1;
     while (startIndex < lines.length && lines[startIndex]?.trim() === "") {

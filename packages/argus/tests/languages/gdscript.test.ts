@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
+import { createAnalysis } from "../../src/composition/analysis";
 import { GDScriptAdapter } from "../../src/languages/gdscript/GDScriptAdapter";
+import { ProjectScanner } from "../../src/services/ProjectScanner";
+import { fixture } from "../helpers";
 
 test.each([
   ['&"ui.title"', "ui.title"],
@@ -84,4 +87,51 @@ test("nested classes retain their header without treating outer instance fields 
   const method = file.targets.find((target) => target.group === "methods");
   expect(method?.declarations.join("\n")).toContain("extends RefCounted");
   expect(method?.declarations.join("\n")).not.toContain("outer_state");
+});
+
+test("a predecessor's inline comment does not document the next method", async () => {
+  const file = await new GDScriptAdapter().parse(
+    "mover.gd",
+    "var speed = 10 # PIXELS_PER_SECOND\nfunc move():\n\tpass\n\nvar limit = 3 # LIMIT_NOTE\nvar other = 4\n",
+  );
+  expect(file.targets.find((entry) => entry.name === "move")?.comments).toBe("");
+  const declarations = file.targets.find((entry) => entry.group === "classes")?.declarations;
+  expect(declarations).toContain("var other = 4");
+});
+
+test("member annotations stay with the documented member they annotate", async () => {
+  const file = await new GDScriptAdapter().parse(
+    "sync.gd",
+    '@tool\nextends Node\n## SYNC_DOC\n@rpc("any_peer")\nfunc sync_state():\n\tpass\n\n## RANGE_DOC\n@export_range(0, 10)\nvar strength = 1\n\n## INNER_DOC\n@warning_ignore("unused")\nclass Inner:\n\tvar value = 1\n',
+  );
+  const method = file.targets.find((entry) => entry.name === "sync_state");
+  expect(method?.comments).toBe("## SYNC_DOC");
+  expect(method?.source).toBe('@rpc("any_peer")\nfunc sync_state():\n\tpass');
+  expect(method?.line).toBe(4);
+  const owner = file.targets.find((entry) => entry.group === "classes" && entry.name === "sync");
+  expect(owner?.declarations).toContain("## RANGE_DOC\n@export_range(0, 10)\nvar strength = 1");
+  expect(owner?.declarations).toContain("@tool");
+  expect(owner?.declarations).not.toContain('@rpc("any_peer")');
+  const inner = file.targets.find((entry) => entry.group === "classes" && entry.name === "sync.Inner");
+  expect(inner?.documentation).toBe("## INNER_DOC");
+  expect(inner?.source.startsWith('@warning_ignore("unused")\nclass Inner:')).toBe(true);
+});
+
+test("local GDScript contracts stay within the context allowance and keep the target with its direct calls", async () => {
+  const f = fixture();
+  const helpers = Array.from(
+    { length: 6 },
+    (_, index) => `func step${index}():\n\treturn step${index + 1}() # ${"x".repeat(200)}\n`,
+  ).join("\n");
+  f.write("chain.gd", `extends Node\nfunc start():\n\treturn step0()\n\n${helpers}\nfunc step6():\n\treturn 0\n`);
+  const project = await new ProjectScanner(createAnalysis()).scan(f.loaded);
+  const target = project.targets.find((entry) => entry.group === "methods" && entry.name === "start");
+  if (!target) throw new Error("Missing start target");
+  const selection = project.analysis
+    .context(project, "chain.gd")
+    .references?.select(target, { depth: 0, sourceBytes: 900 });
+  expect(selection?.source).toContain("func start()");
+  expect(selection?.source).toContain("func step0()");
+  expect(selection?.source).not.toContain("func step5()");
+  expect(JSON.stringify(selection?.unresolved)).toContain("Omitted by context allowance: chain.gd:chain.step5");
 });

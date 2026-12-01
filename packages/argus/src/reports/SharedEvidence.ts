@@ -15,6 +15,7 @@ const parseFragment = object<EvidenceFragment>({ path: textValue, source: string
 export class SharedEvidence {
   readonly fragments: Record<string, EvidenceFragment> = {};
   readonly contexts: Record<string, ReferencedContext>;
+  private readonly identities = new Map<string, Map<string, string>>();
 
   constructor(contexts: Report["contexts"]) {
     this.contexts = Object.fromEntries(
@@ -29,22 +30,63 @@ export class SharedEvidence {
     );
   }
 
-  private add(fragment: EvidenceFragment): string {
-    const id = fingerprint(fragment);
-    this.fragments[id] ??= fragment;
+  private add({ path, source }: EvidenceFragment): string {
+    const paths = this.identities.get(source) ?? new Map<string, string>();
+    this.identities.set(source, paths);
+    const known = paths.get(path);
+    if (known) return known;
+    const id = fingerprint({ path, source });
+    paths.set(path, id);
+    this.fragments[id] ??= { path, source };
     return id;
   }
+}
+
+export function compactContextReviews(results: Report["results"]) {
+  return results.map(({ contextReview, ...result }) => ({
+    ...result,
+    contextReview: { expanded: contextReview.expanded, note: contextReview.note },
+  }));
+}
+
+export function restoreContextReviews(report: Record<string, unknown>): Record<string, unknown> {
+  const contexts = record(report.contexts, "snapshot contexts");
+  if (!Array.isArray(report.results)) throw new Exit("Invalid snapshot results");
+  const results = report.results.map((value) => {
+    const result = record(value, "snapshot result");
+    const id = textValue(result.contextId);
+    if (!Object.hasOwn(contexts, id)) return result;
+    const context = record(contexts[id], "context");
+    return {
+      ...result,
+      contextReview: {
+        ...record(result.contextReview, "context review"),
+        unresolved: context.unresolved ?? [],
+        notes: context.notes ?? [],
+      },
+    };
+  });
+  return { ...report, results };
 }
 
 export function restoreEvidence(value: unknown, evidence: unknown): Record<string, unknown> {
   const report = record(value, "snapshot report");
   const fragments = record(evidence, "snapshot evidence");
+  const verified = new Map<string, EvidenceFragment>();
+  const fragment = (key: string): EvidenceFragment => {
+    const known = verified.get(key);
+    if (known) return known;
+    if (!Object.hasOwn(fragments, key)) throw new Exit(`Missing snapshot evidence: ${key}`);
+    const parsed = parseFragment(fragments[key]);
+    if (fingerprint(parsed) !== key) throw new Exit(`Invalid snapshot evidence: ${key}`);
+    verified.set(key, parsed);
+    return parsed;
+  };
   const resolve = (id: unknown, path: unknown): string => {
     const key = textValue(id);
-    if (!Object.hasOwn(fragments, key)) throw new Exit(`Missing snapshot evidence: ${key}`);
-    const fragment = parseFragment(fragments[key]);
-    if (fragment.path !== path || fingerprint(fragment) !== key) throw new Exit(`Invalid snapshot evidence: ${key}`);
-    return fragment.source;
+    const { path: saved, source } = fragment(key);
+    if (saved !== path) throw new Exit(`Invalid snapshot evidence: ${key}`);
+    return source;
   };
   const contexts = Object.fromEntries(
     Object.entries(record(report.contexts, "snapshot contexts")).map(([id, value]) => {

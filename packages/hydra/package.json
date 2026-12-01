@@ -1,14 +1,14 @@
 {
   "author": "@ice-chillios",
   "bin": { "hydra": "dist/cli.js" },
-  "description": "A tool for spawning multiple local GitHub self-hosted runners",
+  "description": "Self-hosted GitHub Actions runners that run each job in a fresh guest",
   "devDependencies": {
-    "@clack/prompts": "1.7.0",
+    "@clack/prompts": "catalog:",
     "@r5n/cli-core": "workspace:*",
     "@r5n/tools": "workspace:*",
-    "banditypes": "0.3.0"
+    "banditypes": "catalog:"
   },
-  "files": ["dist", "schema.json", "LICENSE"],
+  "files": ["dist", "schema.json", "LICENSE", "THIRD_PARTY_NOTICES.md"],
   "keywords": ["github", "runner", "self-hosted", "ci", "cd", "automation"],
   "license": "Apache-2.0",
   "main": "dist/cli.js",
@@ -21,10 +21,8 @@
     "dev": "bun --bun src/cli.ts",
     "package:dryRun": "bun ../../tools/scripts/publish-package.ts . --dry-run",
     "package:prepare": "NODE_ENV=production bun run build && bun ../../tools/scripts/prepare-publish.ts .",
-    "package:publish": "bun ../../tools/scripts/publish-package.ts .",
-    "type-check": "bun --bun tsc --noEmit"
+    "package:publish": "bun ../../tools/scripts/publish-package.ts ."
   },
   "type": "module",
-  "types": "src/cli.ts",
-  "version": "0.13.0"
+  "version": "1.0.0"
 }

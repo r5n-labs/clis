@@ -1,36 +1,30 @@
 import { args, color, Exit, log, positionals, text } from "@r5n/cli-core";
-import type { Ctx } from "../../base-command";
-import { StoneManager } from "../../services";
-import { StoneBaseCommand } from "./base";
+import { defineCommand } from "../../define-command";
+import { openStoneManager, resolveStone } from "./resolve-stone";
 
-const editPositionals = positionals({ id: { description: "Stone ID to edit" } });
+export const stoneEdit = defineCommand({
+  name: "edit",
+  description: "Edit a pending stone",
+  args: args({ message: { alias: "m", description: "New commit message", type: "string" } }),
+  positionals: positionals({ id: { description: "Stone ID to edit" } }),
+  prompts: true,
+  json: true,
+  examples: ['sis stone edit 0001-abcdefgh -m "fix: clearer message"'],
+  run: async (ctx) => {
+    const manager = openStoneManager(ctx.config);
+    const stone = await resolveStone("edit", ctx.positionals.id, manager, ctx.interactive);
+    const message = await resolveMessage(ctx.args.message, ctx.interactive, stone.message);
 
-const editArgs = args({ message: { alias: "m", description: "New commit message", type: "string" } });
-
-type EditCtx = Ctx<typeof editArgs, typeof editPositionals>;
-
-export class StoneEditCommand extends StoneBaseCommand {
-  name = "edit";
-  description = "Edit a pending stone";
-  positionals = editPositionals;
-  args = editArgs;
-  prompts = true;
-
-  async execute(ctx: EditCtx) {
-    const manager = new StoneManager(ctx.config);
-    const stone = await this.resolveStone(ctx.positionals.id, manager, ctx.interactive);
-    const message = await this.resolveMessage(ctx, stone.message);
-
-    const updated = stone.withMessage(message);
-    await manager.save(updated);
+    await manager.save(stone.withMessage(message));
     log.success(`Updated commit message for stone '${color.bold(stone.id)}'`);
-  }
+    ctx.output.result({ id: stone.id, message });
+  },
+});
 
-  private async resolveMessage(ctx: EditCtx, currentMessage: string): Promise<string> {
-    if (ctx.args.message) return ctx.args.message;
+async function resolveMessage(message: string | undefined, interactive: boolean, current: string): Promise<string> {
+  if (message) return message;
 
-    if (!ctx.interactive) throw new Exit("--message is required in non-interactive mode");
+  if (!interactive) throw new Exit("--message is required in non-interactive mode");
 
-    return text({ initialValue: currentMessage, message: "Commit message", placeholder: currentMessage });
-  }
+  return text({ initialValue: current, message: "Commit message", placeholder: current });
 }

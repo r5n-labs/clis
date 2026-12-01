@@ -1,23 +1,99 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { array, object } from "banditypes";
 import { readJson } from "../config/loader";
-import { textValue } from "../config/validation";
+import { record, textValue } from "../config/validation";
 import { CACHE_VERSION, JSON_INDENT } from "../constants";
 import type { Evaluation } from "../domain/evaluation";
 import type { ReviewItem } from "../domain/review-plan";
 import { parseAnswer } from "../providers/systemone/schemas";
+import { writeCompactJson } from "./compact-json";
 
 const HASH_PATTERN = /^[a-f0-9]{64}$/;
 const PRIVATE_MODE = 0o600;
 const DIRECTORY_MODE = 0o700;
+const RELEASE_SIGNALS = ["SIGINT", "SIGTERM"] as const;
+const LOCKED_HINT = "If a previous run was terminated, verify it is no longer running before removing run.lock";
+const RECLAIMING_HINT =
+  "Another Argus process is replacing a stale run.lock; retry, or remove run.lock.reclaim if no Argus process is running";
 
-export function writeJson(path: string, value: unknown): void {
+function errorCode(error: unknown): unknown {
+  return error instanceof Error && "code" in error ? error.code : undefined;
+}
+
+function processExists(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return errorCode(error) !== "ESRCH";
+  }
+}
+
+function isStaleLock(path: string): boolean {
+  try {
+    const owner = record(JSON.parse(readFileSync(path, "utf8")), "cache lock");
+    return owner.host === hostname() && Number.isSafeInteger(owner.pid) && !processExists(Number(owner.pid));
+  } catch {
+    return false;
+  }
+}
+
+function createLock(path: string, owner: string): boolean {
+  try {
+    writeFileSync(path, owner, { flag: "wx", mode: PRIVATE_MODE });
+    return true;
+  } catch (error) {
+    if (errorCode(error) === "EEXIST") return false;
+    throw new Exit(
+      `Cannot create Argus cache lock: ${path}`,
+      "Check permissions and free space in the cache directory",
+      1,
+      { cause: error },
+    );
+  }
+}
+
+function holdsLock(path: string, owner: string): boolean {
+  try {
+    return readFileSync(path, "utf8") === owner;
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") return false;
+    throw error;
+  }
+}
+
+function replaceStaleLock(path: string, owner: string): boolean {
+  if (!isStaleLock(path)) return false;
+  const guard = `${path}.reclaim`;
+  if (!createLock(guard, owner)) throw new Exit(`Argus cache is locked: ${path}`, RECLAIMING_HINT);
+  try {
+    if (!isStaleLock(path)) return createLock(path, owner);
+    const retired = `${path}.${crypto.randomUUID()}.stale`;
+    try {
+      renameSync(path, retired);
+    } catch (error) {
+      if (errorCode(error) === "ENOENT") return createLock(path, owner);
+      throw error;
+    }
+    unlinkSync(retired);
+    console.error(`Removed stale Argus cache lock left by a terminated process: ${path}`);
+    return createLock(path, owner);
+  } finally {
+    unlinkSync(guard);
+  }
+}
+
+export type JsonLayout = "pretty" | "compact";
+
+export function writeJson(path: string, value: unknown, layout: JsonLayout = "pretty"): void {
   mkdirSync(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
   const temporary = `${path}.${crypto.randomUUID()}.tmp`;
   try {
-    writeFileSync(temporary, `${JSON.stringify(value, null, JSON_INDENT)}\n`, { flag: "wx", mode: PRIVATE_MODE });
+    if (layout === "compact") writeCompactJson(temporary, value, PRIVATE_MODE);
+    else writeFileSync(temporary, `${JSON.stringify(value, null, JSON_INDENT)}\n`, { flag: "wx", mode: PRIVATE_MODE });
     renameSync(temporary, path);
   } finally {
     if (existsSync(temporary)) unlinkSync(temporary);
@@ -69,9 +145,18 @@ export class EvaluationStore {
       .filter((name) => name.endsWith(".json"))
       .sort()) {
       const path = join(directory, name);
+      let source: string;
+      try {
+        source = readFileSync(path, "utf8");
+      } catch (error) {
+        if (errorCode(error) === "ENOENT") continue;
+        throw new Exit(`Cannot read evaluation journal: ${path}`, "Check permissions on the cache directory", 1, {
+          cause: error,
+        });
+      }
       let evaluations: Evaluation[];
       try {
-        evaluations = array((value) => parseEvaluation(value))(readJson(path));
+        evaluations = array((value) => parseEvaluation(value))(JSON.parse(source));
         for (const evaluation of evaluations) this.path(evaluation.inputHash, evaluation.questionHash);
       } catch {
         throw new Exit(`Invalid evaluation journal: ${path}`, "Restore or remove the damaged entry before continuing");
@@ -93,19 +178,24 @@ export class EvaluationStore {
   lock(): () => void {
     mkdirSync(this.directory, { recursive: true, mode: DIRECTORY_MODE });
     const path = join(this.directory, "run.lock");
-    const owner = JSON.stringify({ pid: process.pid, started: new Date().toISOString(), token: crypto.randomUUID() });
-    try {
-      writeFileSync(path, owner, { flag: "wx", mode: PRIVATE_MODE });
-    } catch {
-      throw new Exit(
-        `Argus cache is locked: ${path}`,
-        "If a previous run was terminated, verify it is no longer running before removing run.lock",
-      );
-    }
-    const release = () => {
-      if (existsSync(path) && readFileSync(path, "utf8") === owner) unlinkSync(path);
+    const owner = JSON.stringify({
+      pid: process.pid,
+      host: hostname(),
+      started: new Date().toISOString(),
+      token: crypto.randomUUID(),
+    });
+    const onSignal = (signal: NodeJS.Signals) => {
+      release();
+      process.kill(process.pid, signal);
     };
+    const release = () => {
+      for (const signal of RELEASE_SIGNALS) process.off(signal, onSignal);
+      if (holdsLock(path, owner)) unlinkSync(path);
+    };
+    for (const signal of RELEASE_SIGNALS) process.once(signal, onSignal);
     try {
+      if (!createLock(path, owner) && !replaceStaleLock(path, owner))
+        throw new Exit(`Argus cache is locked: ${path}`, LOCKED_HINT);
       this.restorePending();
     } catch (error) {
       release();

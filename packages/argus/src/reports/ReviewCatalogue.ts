@@ -26,20 +26,6 @@ export class ReviewCatalogue {
     );
   }
 
-  entry(item: Result) {
-    return {
-      reviewId: item.reviewId,
-      queue: reviewQueue(this.report, item),
-      path: item.path,
-      line: item.line,
-      target: item.target,
-      question: item.question,
-      answer: item.evaluation?.answer.choice ?? item.status,
-      confidence: item.evaluation?.answer.confidence ?? null,
-      verification: item.verification?.verdict ?? null,
-    };
-  }
-
   show(id: string) {
     const item = this.report.results.find((entry) => entry.reviewId === id);
     if (!item) throw new Exit(`Unknown review ID in this snapshot: ${id}`);

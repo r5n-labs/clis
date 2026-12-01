@@ -24,6 +24,10 @@ export class StoneManager {
     return join(this.sisyphusDir, DEFAULT_RELEASED_DIR);
   }
 
+  getStoragePaths(): [string, string] {
+    return [this.sisyphusDir, this.stonesPath];
+  }
+
   async list(): Promise<Stone[]> {
     const ids = await this.listIds();
     const stones: Stone[] = [];
@@ -37,9 +41,7 @@ export class StoneManager {
   }
 
   async listIds(): Promise<string[]> {
-    await this.ensureStorageExists();
-
-    const files = await readdir(this.stonesPath);
+    const files = await this.readStoneFiles();
     return files
       .filter((file) => file.endsWith(".json"))
       .map((file) => this.toStoneId(file))
@@ -55,17 +57,34 @@ export class StoneManager {
 
     const content = await readFile(filePath, "utf-8");
     const json = this.parseStoneJson(content, filePath);
-    if (json.id !== id) {
-      throw new Error(`Stone file ID mismatch: expected "${id}", found "${String(json.id)}"`);
-    }
+    this.assertStoneId(json, id, filePath);
     return Stone.fromJson(json);
   }
 
   private parseStoneJson(content: string, filePath: string): StoneJson {
+    let json: unknown;
     try {
-      return JSON.parse(content);
+      json = JSON.parse(content);
     } catch {
       throw new Exit(`Failed to parse stone file ${filePath}`, "Remove or fix the file");
+    }
+    if (typeof json !== "object" || json === null || Array.isArray(json)) {
+      throw new Exit(`Stone file ${filePath} is not a JSON object`, "Remove or fix the file");
+    }
+    return json as StoneJson;
+  }
+
+  private assertStoneId(json: StoneJson, id: string, filePath: string): void {
+    if (json.id === id) return;
+    throw new Exit(`Stone file ID mismatch: expected "${id}", found "${String(json.id)}"`, `Fix ${filePath}`);
+  }
+
+  private async readStoneFiles(): Promise<string[]> {
+    try {
+      return await readdir(this.stonesPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw error;
     }
   }
 
@@ -76,7 +95,6 @@ export class StoneManager {
     const content = JSON.stringify(stone.toJson(), null, 2);
 
     await writeFile(filePath, content, "utf-8");
-    this.addToConfigStones(stone.id);
   }
 
   async delete(id: string): Promise<boolean> {
@@ -87,7 +105,6 @@ export class StoneManager {
     }
 
     await unlink(filePath);
-    this.removeFromConfigStones(id);
     return true;
   }
 
@@ -123,7 +140,6 @@ export class StoneManager {
       if (existsSync(sourcePath)) {
         await writeFile(destPath, JSON.stringify(stone.toJson(), null, 2), "utf-8");
         await unlink(sourcePath);
-        this.removeFromConfigStones(stone.id);
       }
     }
 
@@ -151,9 +167,7 @@ export class StoneManager {
         const stonePath = join(archiveDir, file);
         const content = await readFile(stonePath, "utf-8");
         const json = this.parseStoneJson(content, stonePath);
-        if (json.id !== fileId) {
-          throw new Error(`Stone file ID mismatch: expected "${fileId}", found "${String(json.id)}"`);
-        }
+        this.assertStoneId(json, fileId, stonePath);
         stones.push(Stone.fromJson(json));
       } catch (error) {
         if (expectedIds) throw error;
@@ -248,21 +262,6 @@ export class StoneManager {
   private async ensureStorageExists(): Promise<void> {
     if (!existsSync(this.stonesPath)) {
       await mkdir(this.stonesPath, { recursive: true });
-    }
-  }
-
-  private addToConfigStones(id: string): void {
-    const cfg = this.config.getAll();
-    if (!cfg.stones.includes(id)) {
-      this.config.set("stones", [...cfg.stones, id]);
-    }
-  }
-
-  private removeFromConfigStones(id: string): void {
-    const cfg = this.config.getAll();
-    const filtered = cfg.stones.filter((s) => s !== id);
-    if (filtered.length !== cfg.stones.length) {
-      this.config.set("stones", filtered);
     }
   }
 }

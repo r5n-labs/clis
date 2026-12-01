@@ -10,6 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { Exit } from "@r5n/cli-core";
 import { BumpType } from "../../src/domain/BumpType";
 import { Package } from "../../src/domain/Package";
 import { ReleaseOrchestrator } from "../../src/services/ReleaseOrchestrator";
@@ -240,7 +241,7 @@ describe("ReleaseOrchestrator release flow", () => {
 
     const committed = await gitText(root, ["show", "--name-status", "--pretty=format:", "HEAD"]);
     expect(committed).toContain(`D\t${customStoneFile}`);
-    expect(committed).toContain("M\t.sisyphus/config.json");
+    expect(committed).not.toContain(".sisyphus/config.json");
     expect(committed).not.toContain(STONE_FILE);
   });
 
@@ -355,7 +356,7 @@ describe("ReleaseOrchestrator release flow", () => {
     expect(await gitText(root, ["log", "-1", "--pretty=%an <%ae>"])).toBe("r5n-bot <r5n-bot@users.noreply.github.com>");
   });
 
-  test("rejects an incomplete custom author before staging release paths", async () => {
+  test("rejects an incomplete custom author in preflight before changing release paths", async () => {
     fixture = await setupReleaseFixture(false);
     const { root } = fixture;
     process.chdir(root);
@@ -373,17 +374,15 @@ describe("ReleaseOrchestrator release flow", () => {
     const orchestrator = makeOrchestrator(root, { changelog: false });
     const pkg = makePackage();
     const stone = makePendingStone();
-    await orchestrator.preflight([pkg], [stone]);
-    await orchestrator.updatePackageVersions([pkg]);
-    rmSync(join(root, STONE_FILE));
 
-    await expect(orchestrator.createCommit(stone, [pkg], [stone])).rejects.toThrow("Invalid release commit author");
+    await expect(orchestrator.preflight([pkg], [stone])).rejects.toThrow("Invalid release commit author");
 
+    expect(JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8")).version).toBe("1.0.0");
     const stagedPaths = (await gitText(root, ["diff", "--cached", "--name-only"])).split("\n").filter(Boolean);
     expect(stagedPaths).toEqual(["unrelated.txt"]);
   });
 
-  test("uses an atomic push so a rejected release tag cannot update the branch", async () => {
+  test("records a rejected atomic push as not applied and keeps the release abortable", async () => {
     fixture = await setupReleaseFixture(false);
     const { root, remote } = fixture;
     process.chdir(root);
@@ -405,12 +404,25 @@ describe("ReleaseOrchestrator release flow", () => {
     await orchestrator.createGitTags([pkg]);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
 
-    await expect(orchestrator.pushRelease()).rejects.toThrow("Failed to atomically push release refs");
+    const error = await orchestrator.pushRelease().then(
+      () => null,
+      (failure: unknown) => failure,
+    );
 
+    if (!(error instanceof Exit)) throw new Error(`Expected an Exit, got ${String(error)}`);
+    expect(error.message).toBe("Remote origin rejected the release push; no release ref reached origin");
+    expect(error._tag).toBe("ReleasePushNotApplied");
+    expect(error.hint).toContain("sis roll --abort");
+    expect(error.hint).toContain("sis roll --resume");
+    expect(String((error.cause as Error).message)).toContain("Failed to atomically push release refs");
+    expect(orchestrator.createIncompleteReleaseError(error)).toBe(error);
     const remoteHead = (await gitText(root, ["ls-remote", remote, "refs/heads/main"])).split("\t")[0]?.trim();
     expect(remoteHead).toBe(initialRemoteHead);
     expect(await gitText(root, ["ls-remote", remote, `refs/tags/${RELEASE_TAG}`])).toBe("");
     expect(await orchestrator.rollback()).toBe(false);
+    const ledger = await ReleaseLedger.loadActive(root);
+    expect(ledger?.data.operations.push?.state).toBe("pending");
+    expect(ledger?.hasExternalProgress()).toBe(false);
     expect(await gitText(root, ["tag", "--list", RELEASE_TAG])).toBe(RELEASE_TAG);
     expect(existsSync(join(root, STONE_FILE))).toBe(false);
   });

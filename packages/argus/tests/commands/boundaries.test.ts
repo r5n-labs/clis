@@ -16,8 +16,8 @@ test.each(["check", "run", "verify"])("%s rejects explicit invalid config before
   for (const invalid of INVALID_CONFIG_ARGS) {
     const args = command === "verify" ? [command, "--import", join(f.directory, "absent.json")] : [command];
     const result = await cli(f.loaded.root, [...args, ...invalid, "--json"]);
-    expect(result.code).toBe(1);
-    expect(result.stdout + result.stderr).toContain("--config requires");
+    expect(result.code).toBe(2);
+    expect(JSON.parse(result.stdout).error).toMatchObject({ _tag: "UsageError", message: "--config needs a value" });
     expect(readFileSync(path, "utf8")).toBe(original);
     expect(existsSync(join(state, "cache"))).toBe(false);
     expect(existsSync(join(state, "reports"))).toBe(false);
@@ -27,35 +27,59 @@ test.each(["check", "run", "verify"])("%s rejects explicit invalid config before
 });
 
 test.each([
-  ["check", "../other"],
-  ["run", "limit", "1"],
-  ["run", "--", "../other"],
-  ["init", "../other"],
-  ["verify", "../verdict.json"],
-  ["config", "preset", "upgrade", "extra"],
-])("rejects unsupported positional arguments: %j", async (...args) => {
+  [["check", "../other"], "../other"],
+  [["run", "limit", "1"], "limit"],
+  [["run", "--", "../other"], "../other"],
+  [["init", "../other"], "../other"],
+  [["verify", "../verdict.json"], "../verdict.json"],
+  [["config", "preset", "upgrade", "extra"], "extra"],
+  [["report", "list", "extra"], "extra"],
+  [["report", "show", "first", "second"], "second"],
+  [["report", "html", "first.html", "second.html"], "second.html"],
+])("rejects unsupported positional arguments: %j", async (args, surplus) => {
   const f = fixture();
   const result = await cli(f.loaded.root, args);
-  expect(result.code).toBe(1);
-  expect(result.stdout + result.stderr).toContain("Unexpected arguments:");
+  expect(result.code).toBe(2);
+  expect(result.stderr).toContain(`Unexpected argument: ${surplus}`);
   expect(existsSync(join(f.loaded.root, ".argus"))).toBe(false);
 });
 
 test.each([
-  ["check", "--base", ""],
-  ["run", "--no-base"],
-  ["verify", "--import", ""],
-  ["verify", "--no-import"],
-  ["init", "--root", ""],
-  ["init", "--no-root"],
-  ["init", "--config", ""],
-  ["init", "--no-config"],
-  ["report", "create", "--base", ""],
-])("rejects explicit empty path or revision options: %j", async (...args) => {
+  [["check", "--base", ""], "--base"],
+  [["check", "--base", "  "], "--base"],
+  [["run", "--no-base"], "--base"],
+  [["verify", "--import", ""], "--import"],
+  [["verify", "--import", "  "], "--import"],
+  [["verify", "--no-import"], "--import"],
+  [["init", "--root", ""], "--root"],
+  [["init", "--no-root"], "--root"],
+  [["init", "--config", ""], "--config"],
+  [["init", "--config", "  "], "--config"],
+  [["init", "--no-config"], "--config"],
+  [["report", "create", "--base", ""], "--base"],
+  [["report", "create", "--html", "  "], "--html"],
+  [["report", "list", "--snapshot", "  "], "--snapshot"],
+  [["config", "question", "add", "methods", "--file", "  "], "--file"],
+])("rejects explicit empty path or revision options: %j", async (args, flag) => {
   const f = fixture();
   const result = await cli(f.loaded.root, args);
-  expect(result.code).toBe(1);
-  expect(result.stdout + result.stderr).toContain("requires a value");
+  expect(result.code).toBe(2);
+  expect(result.stderr).toContain(`${flag} needs a value`);
+  expect(existsSync(join(f.loaded.root, ".argus"))).toBe(false);
+});
+
+test.each([
+  [["check", "--limti", "1"]],
+  [["run", "--json-output"]],
+  [["report", "create", "--llm", "--batch", "1"]],
+  [["report", "list", "--include-verfied"]],
+  [["report", "export", "--typo"]],
+  [["init", "--force"]],
+])("rejects unknown options before side effects: %j", async (args) => {
+  const f = fixture();
+  const result = await cli(f.loaded.root, args);
+  expect(result.code).toBe(2);
+  expect(result.stderr).toContain("Unknown option");
   expect(existsSync(join(f.loaded.root, ".argus"))).toBe(false);
 });
 

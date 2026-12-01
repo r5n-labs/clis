@@ -3,13 +3,17 @@ import type { GitSnapshot } from "../domain/source-target";
 
 const GIT_SUCCESS = 0;
 export const GIT_DIFFERENCES = 1;
+const LINE_FEED = 0x0a;
+const BLOB_HEADER = /^([a-f0-9]+) (\w+) (\d+)$/;
+const DECIMAL_RADIX = 10;
+const GIT_ENV = { GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" };
 
 async function executeGit(root: string, args: string[]) {
   const result = Bun.spawn(["git", ...args], {
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" },
+    env: { ...process.env, ...GIT_ENV },
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(result.stdout).text(),
@@ -23,6 +27,40 @@ export async function git(root: string, args: string[], acceptedCode = GIT_SUCCE
   const { stdout, stderr, code } = await executeGit(root, args);
   if (code !== GIT_SUCCESS && code !== acceptedCode) throw new Exit(`Cannot collect changes: ${stderr.trim()}`);
   return stdout;
+}
+
+export async function readBlobs(root: string, ids: readonly string[]): Promise<Map<string, string>> {
+  const blobs = new Map<string, string>();
+  if (!ids.length) return blobs;
+  const child = Bun.spawn(["git", "cat-file", "--batch"], {
+    cwd: root,
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, ...GIT_ENV },
+  });
+  const finished = Promise.all([
+    new Response(child.stdout).arrayBuffer(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  child.stdin.write(`${ids.join("\n")}\n`);
+  await child.stdin.end();
+  const [output, stderr, code] = await finished;
+  if (code !== GIT_SUCCESS) throw new Exit(`Cannot read baseline files: ${stderr.trim()}`);
+  const bytes = Buffer.from(output);
+  let offset = 0;
+  for (const id of ids) {
+    const end = bytes.indexOf(LINE_FEED, offset);
+    const header = BLOB_HEADER.exec(bytes.toString("utf8", offset, end < 0 ? bytes.length : end));
+    if (end < 0 || header?.[1] !== id || header[2] !== "blob")
+      throw new Exit(`Cannot read baseline blob ${id}`, "Check that the base revision is complete in this clone");
+    const start = end + 1;
+    const size = Number.parseInt(header[3] ?? "", DECIMAL_RADIX);
+    blobs.set(id, bytes.toString("utf8", start, start + size));
+    offset = start + size + 1;
+  }
+  return blobs;
 }
 
 export async function captureGitSnapshot(root: string, base: string): Promise<GitSnapshot> {

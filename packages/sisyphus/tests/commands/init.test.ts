@@ -7,6 +7,7 @@ import { SISYPHUS_DEFAULT_CONFIG } from "../../src/constants";
 const PACKAGE_ROOT = resolve(import.meta.dir, "../..");
 const INIT_PATH = resolve(PACKAGE_ROOT, "src/commands/init.ts");
 const CONFIG_HELPER_PATH = resolve(import.meta.dir, "../helpers/release-orchestrator.ts");
+const CONTEXT_HELPER_PATH = resolve(import.meta.dir, "../helpers/context.ts");
 const PROMPTS_PATH = Bun.resolveSync("@clack/prompts", PACKAGE_ROOT);
 const SHOWN_MARKER = "SHOWN:";
 const COMMIT_ANSWERS = {
@@ -45,11 +46,13 @@ describe("Sisyphus initialisation prompts", () => {
           return answers[message] ?? initialValue ?? "";
         },
       }));
-      const { InitCommand } = await import(${JSON.stringify(INIT_PATH)});
+      Object.defineProperty(process.stdin, "isTTY", { value: true });
+      Object.defineProperty(process.stdout, "isTTY", { value: true });
+      const { init } = await import(${JSON.stringify(INIT_PATH)});
+      const { runCommand } = await import(${JSON.stringify(CONTEXT_HELPER_PATH)});
       const { makeConfig } = await import(${JSON.stringify(CONFIG_HELPER_PATH)});
-      await new InitCommand().execute({
-        args: { default: false, force: false }, cli: { name: "SISYPHUS" },
-        config: makeConfig(process.cwd()), interactive: true, positionals: {},
+      await runCommand(init, {
+        args: { default: false, force: false }, config: makeConfig(process.cwd()), interactive: true, positionals: {},
       });
       process.stdout.write(${JSON.stringify(SHOWN_MARKER)} + JSON.stringify(shown) + "\\n");
     `;

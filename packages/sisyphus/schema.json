@@ -98,7 +98,11 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "append": { "type": "boolean" },
+        "append": {
+          "type": "boolean",
+          "default": false,
+          "description": "false writes each release entry above the previous ones (newest first); true writes it after them (oldest first). The title line stays at the top either way."
+        },
         "filename": { "type": "string", "minLength": 1 },
         "generate": { "type": "boolean" },
         "packageHeader": { "type": "string" },
@@ -163,6 +167,27 @@
           }
         }
       }
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "description": "The git hosting provider of the origin remote. Only needed when origin is not on github.com, gitlab.com or bitbucket.org, or uses an SSH host alias; GitLab CI and GitHub Actions also recognise their own server host without it.",
+      "properties": {
+        "type": { "enum": ["github", "gitlab"] },
+        "host": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?$",
+          "description": "Web host of the provider, with an optional port, such as github.example.com. Defaults to the host of the origin remote, so set it for an SSH host alias."
+        },
+        "apiUrl": {
+          "type": "string",
+          "pattern": "^https?://",
+          "description": "GitLab only: REST API base URL. Defaults to CI_API_V4_URL, then https://<host>/api/v4. GitHub uses gh, which derives the API from host."
+        }
+      },
+      "if": { "properties": { "type": { "const": "github" } } },
+      "then": { "not": { "required": ["apiUrl"] } }
     },
     "currentRelease": {
       "type": "object",

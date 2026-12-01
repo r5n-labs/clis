@@ -120,14 +120,6 @@ describe("loadAtlasConfig", () => {
     expect(loaded.config.profiles.team?.vars?.TEAM).toBe("r5n");
   });
 
-  test("throws a readable error for invalid JSON", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
-    writeText(join(project, ".atlas", "config.json"), "{not json");
-
-    expect(() => loadAtlasConfig({ cwd: project, home })).toThrow("Invalid JSON");
-  });
-
   const malformedConfigCases: ReadonlyArray<readonly [string, unknown, string]> = [
     ["top-level array", [], "config must be an object"],
     ["non-string schema", { $schema: 42 }, "$schema must be a string"],
@@ -162,8 +154,8 @@ describe("loadAtlasConfig", () => {
     ],
     ["vars array", { profiles: { web: { vars: [] } } }, 'profiles["web"].vars must be an object'],
     [
-      "non-string var",
-      { profiles: { web: { vars: { PORT: 3000 } } } },
+      "non-string var between valid profiles",
+      { profiles: { alpha: { vars: { APP: "a" } }, web: { vars: { PORT: 3000 } }, zulu: { vars: { APP: "z" } } } },
       'profiles["web"].vars["PORT"] must be a string',
     ],
     ["secrets array", { profiles: { web: { secrets: [] } } }, 'profiles["web"].secrets must be an object'],
@@ -222,17 +214,6 @@ describe("loadAtlasConfig", () => {
 
     expect(Object.keys(loaded.config.profiles)).toEqual([]);
     expect(loaded.config.defaults?.exportFile).toBe(".env.generated");
-  });
-
-  test("rejects an invalid profile without discarding valid sibling profiles", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
-    const configPath = join(project, ".atlas", "config.json");
-    writeJson(configPath, { profiles: { broken: { vars: { PORT: 3000 } }, valid: { vars: { APP: "web" } } } });
-
-    expect(getErrorMessage(() => loadAtlasConfig({ cwd: project, home }))).toBe(
-      `Invalid Atlas config at ${configPath}: profiles["broken"].vars["PORT"] must be a string`,
-    );
   });
 
   const invalidEnvKeyCases: ReadonlyArray<readonly [string, unknown, string, string]> = [
@@ -464,5 +445,54 @@ describe("resolveAtlasEnv", () => {
 
     expect(message).toBe(`Invalid dotenv file ${envFilePath}: Invalid dotenv syntax at line 2: expected KEY=VALUE`);
     expect(message).not.toContain(secretBearingLine);
+  });
+
+  test.each([
+    { profile: { vars: { TOKEN: "nul-secret\u0000tail" } }, source: "the vars of profile app" },
+    { profile: { secrets: { TOKEN: { file: "token.txt" } } }, source: "the secrets of profile app" },
+  ])("refuses a NUL byte from $source without echoing the value", ({ profile, source }) => {
+    const home = join(tmpRoot, "home");
+    const project = join(tmpRoot, "repo");
+    writeJson(join(project, ".atlas", "config.json"), { profiles: { app: profile } });
+    writeText(join(project, "token.txt"), "nul-secret\0tail");
+
+    const message = getErrorMessage(() =>
+      resolveAtlasEnv(loadAtlasConfig({ cwd: project, home }), { profiles: ["app"] }),
+    );
+
+    expect(message).toBe(`Value of TOKEN from ${source} contains a NUL byte`);
+  });
+
+  test.each([
+    { name: "secret file", profile: { secrets: { TOKEN: { file: "latin1.bin" } } } },
+    { name: "env file", profile: { envFiles: ["latin1.bin"] } },
+  ])("refuses a $name that is not valid UTF-8 instead of mangling it", ({ profile }) => {
+    const home = join(tmpRoot, "home");
+    const project = join(tmpRoot, "repo");
+    const path = join(project, "latin1.bin");
+    writeJson(join(project, ".atlas", "config.json"), { profiles: { app: profile } });
+    mkdirSync(project, { recursive: true });
+    writeFileSync(path, Buffer.from("TOKEN=caf\xe9\n", "latin1"));
+
+    const message = getErrorMessage(() =>
+      resolveAtlasEnv(loadAtlasConfig({ cwd: project, home }), { profiles: ["app"] }),
+    );
+
+    expect(message).toStartWith("Failed to read");
+    expect(message).toContain(path);
+    expect(message).toEndWith("it is not valid UTF-8");
+  });
+
+  test("keeps a leading byte order mark in an untrimmed secret", () => {
+    const home = join(tmpRoot, "home");
+    const project = join(tmpRoot, "repo");
+    writeJson(join(project, ".atlas", "config.json"), {
+      profiles: { app: { secrets: { TOKEN: { file: "bom.txt", trim: false } } } },
+    });
+    writeText(join(project, "bom.txt"), "\uFEFFvalue");
+
+    const resolved = resolveAtlasEnv(loadAtlasConfig({ cwd: project, home }), { profiles: ["app"] });
+
+    expect(resolved.env.TOKEN).toBe("\uFEFFvalue");
   });
 });

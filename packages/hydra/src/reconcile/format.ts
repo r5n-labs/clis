@@ -70,3 +70,33 @@ function summary(rows: RunnerRow[]): string {
     `${both} in both, ${recorded} recorded without a runner, ${local} only here, ${github} only on GitHub, ${stale} stale`,
   ].join(" ");
 }
+
+export type RowDocument = {
+  github?: GitHubRunner;
+  keep?: KeepReason[];
+  local?: { directory: string; id: string; status: string };
+  name: string;
+  placement: RunnerRow["placement"];
+  stale: boolean;
+};
+
+export type ScopeDocument = { rows: RowDocument[]; scope: string };
+
+export function scopeDocument(scope: ScopeComparison): ScopeDocument {
+  return { rows: scope.rows.map(rowDocument), scope: describeGitHubTarget(scope.target) };
+}
+
+function rowDocument(row: RunnerRow): RowDocument {
+  const local =
+    row.placement === "github"
+      ? undefined
+      : { directory: row.local.directory, id: row.local.id, status: localState(row.local) };
+  return {
+    ...(row.placement === "local" ? {} : { github: row.github }),
+    ...("keep" in row ? { keep: row.keep } : {}),
+    ...(local ? { local } : {}),
+    name: row.placement === "github" ? row.github.name : row.local.name,
+    placement: row.placement,
+    stale: isStale(row),
+  };
+}

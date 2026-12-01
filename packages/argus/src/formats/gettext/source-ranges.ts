@@ -1,7 +1,7 @@
-import { Exit } from "@r5n/cli-core";
 import { ONE_BASED_LINE } from "../../constants";
+import { syntaxNotUnderstood, textPosition } from "../../syntax/syntax-error";
 
-type SourceRange = { source: string; line: number; endLine: number };
+export type SourceRange = { source: string; line: number; endLine: number };
 
 export function* entryRanges(path: string, source: string): Generator<SourceRange> {
   const lines = source.replaceAll("\r\n", "\n").split("\n");
@@ -25,7 +25,7 @@ export function* entryRanges(path: string, source: string): Generator<SourceRang
       continue;
     }
     if (!/^(?:"|msg(?:ctxt|id(?:_plural)?|str(?:\[\d+\])?)\s)/.test(text))
-      throw new Exit(`Unsupported or invalid gettext syntax in ${path}:${index + ONE_BASED_LINE}`);
+      throw syntaxNotUnderstood("Unsupported or invalid gettext syntax", path, textPosition(index, line));
     const beginsEntry = /^msg(?:ctxt|id)\s/.test(text);
     if (beginsEntry && hasId) {
       const end = prefix ?? index;

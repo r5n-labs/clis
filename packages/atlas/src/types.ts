@@ -12,12 +12,18 @@ export type AtlasDefaults = { profiles?: string[]; exportFile?: string };
 
 export type AtlasConfig = { $schema?: string; defaults?: AtlasDefaults; profiles: Record<string, ProfileConfig> };
 
+export type AtlasCliState = Record<string, never>;
+
+export type ConfigLayer = "global" | "project";
+
+export type ProfileSource = { layer: ConfigLayer; path: string; rootDir: string; shadows?: string };
+
 export type LoadedAtlasConfig = {
   config: AtlasConfig;
   cwd: string;
   globalPath?: string;
   home: string;
-  profileSources: Record<string, string>;
+  profileSources: Record<string, ProfileSource>;
   projectPath?: string;
   projectRoot?: string;
 };

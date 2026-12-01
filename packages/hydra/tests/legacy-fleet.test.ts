@@ -170,7 +170,7 @@ function runnerBinaries(directory: string) {
     join(directory, "Runner.Listener"),
     `#!/bin/sh
 root="$(cd -P "$(dirname "$0")/.." && pwd)"
-if [ -n "$HYDRA_TEST_JOB" ]; then "$root/bin/Runner.Worker" spawnclient & fi
+if [ -f "$root/_diag/job" ]; then "$root/bin/Runner.Worker" spawnclient & fi
 touch "$root/_diag/listening"
 while true; do sleep 1; done
 `,
@@ -273,7 +273,7 @@ async function run(f: Fixture, args: readonly string[], env: Record<string, stri
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
   ]);
-  return { exitCode, output: stdout + stderr };
+  return { exitCode, output: stdout + stderr, stdout };
 }
 
 async function waitForListener(directory: string) {
@@ -287,7 +287,8 @@ async function waitForListener(directory: string) {
 async function start(f: Fixture, id: keyof Fixture["directories"], job = false) {
   const directory = f.directories[id];
   started.push(directory);
-  const result = await run(f, ["start", "default", id], job ? { HYDRA_TEST_JOB: "1" } : {});
+  if (job) writeFileSync(join(directory, "_diag/job"), "");
+  const result = await run(f, ["legacy", "start", "default", id]);
   expect(result.exitCode).toBe(SUCCESS);
   await waitForListener(directory);
   return Number(readFileSync(join(directory, ".pid"), "utf8"));
@@ -421,6 +422,36 @@ describe("hydra legacy", () => {
     expect(alive(busy)).toBe(true);
     expect(alive(undrained)).toBe(true);
     expect(calls(f.api, "POST", "PUT", "DELETE")).toEqual([]);
+  });
+
+  test("stop --json reports the planned, stopped, busy and left runners as one document", async () => {
+    const f = fixture({ members: [11, 12] });
+    await start(f, "runner-1");
+    await start(f, "runner-2", true);
+    await start(f, "runner-5");
+
+    const preview = await run(f, ["legacy", "stop", "--json", "--dry-run"]);
+
+    expect(preview.exitCode).toBe(SUCCESS);
+    expect(JSON.parse(preview.stdout)).toEqual({
+      busy: [],
+      dryRun: true,
+      left: ["runner-5"],
+      planned: ["runner-1", "runner-2"],
+      stopped: [],
+    });
+
+    const result = await run(f, ["legacy", "stop", "--json", "--yes"]);
+
+    expect(result.exitCode).not.toBe(SUCCESS);
+    expect(JSON.parse(result.stdout)).toEqual({
+      busy: ["runner-2"],
+      dryRun: false,
+      left: ["runner-5"],
+      planned: ["runner-1", "runner-2"],
+      stopped: ["runner-1"],
+    });
+    expect(result.output).toContain("2 runner(s) are still running");
   });
 
   test("stop --wait stops a busy runner once GitHub reports its job finished", async () => {
@@ -559,12 +590,7 @@ describe("hydra legacy", () => {
     );
     writeFileSync(
       join(f.root, ".runner"),
-      JSON.stringify({
-        agentId: 19,
-        agentName: "runner-9",
-        disableUpdate: true,
-        gitHubUrl: "https://github.com/acme",
-      }),
+      JSON.stringify({ agentId: 19, agentName: "runner-9", disableUpdate: true, gitHubUrl: "https://github.com/acme" }),
     );
     recordRunner(f, { directory: `${join(f.root, "runners")}/..`, id: "runner-9" });
     const left = [
@@ -635,7 +661,7 @@ describe("hydra legacy", () => {
 
       expect(result.exitCode).toBe(SUCCESS);
       expect(result.output).toContain(
-        "  leave runner-2 · its directory is missing but GitHub lists id 12; run hydra reconcile\n",
+        "  leave runner-2 · its directory is missing but GitHub lists id 12; run hydra legacy reconcile\n",
       );
       expect(result.output).toContain("  drop runner-5 · its directory is missing, so only its record is left\n");
       expect(result.output).toContain("runner-5 · record dropped\n");

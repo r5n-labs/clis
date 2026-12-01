@@ -30,6 +30,8 @@ export type PrFixtureResponse = {
   };
 };
 
+export type PrFixtureOptions = { remote?: string; url?: string };
+
 export type PrFixture = {
   root: string;
   response: PrFixtureResponse;
@@ -78,7 +80,10 @@ if (args[0] === "pr") {
   );
 }
 
-export async function createPrFixture(provider: ProviderName = "github"): Promise<PrFixture> {
+export async function createPrFixture(
+  provider: ProviderName = "github",
+  options: PrFixtureOptions = {},
+): Promise<PrFixture> {
   const root = createWorkspaceFixture([{ name: "@fixture/foo" }, { name: "@fixture/bar" }], "sisyphus-pr-command-");
   mkdirSync(join(root, ".sisyphus"));
   writeFileSync(join(root, ".sisyphus/config.json"), '{"stones":[]}\n');
@@ -87,11 +92,12 @@ export async function createPrFixture(provider: ProviderName = "github"): Promis
   await prGit(root, ["config", "user.email", "fixture@example.com"]);
   await prGit(root, ["config", "commit.gpgsign", "false"]);
   await prGit(root, ["config", "core.hooksPath", join(root, ".git/no-hooks")]);
-  await prGit(root, ["remote", "add", "origin", `https://${provider}.com/current/project.git`]);
+  await prGit(root, ["remote", "add", "origin", options.remote ?? `https://${provider}.com/current/project.git`]);
   await prGit(root, ["add", "."]);
   await prGit(root, ["commit", "-m", "chore: initial"]);
 
-  const url = `https://${provider}.com/current/project/${provider === "github" ? "pull" : "-/merge_requests"}/7`;
+  const url =
+    options.url ?? `https://${provider}.com/current/project/${provider === "github" ? "pull" : "-/merge_requests"}/7`;
   const paths = ["packages/foo/index.ts", "packages/bar/index.ts"];
   const response: PrFixtureResponse = {
     changes: paths.map((path) => ({ new_path: path, old_path: path, renamed_file: false })),
@@ -159,7 +165,7 @@ export async function createPrFixture(provider: ProviderName = "github"): Promis
 export async function runPr(
   fixture: PrFixture,
   args: string[] = [],
-): Promise<{ exitCode: number; output: string; stones: StoneJson[] }> {
+): Promise<{ exitCode: number; output: string; stdout: string; stones: StoneJson[] }> {
   writeFileSync(join(fixture.root, "response.json"), JSON.stringify(fixture.response));
   const child = Bun.spawn([process.execPath, CLI_PATH, "pr", "--url", fixture.response.pr.html_url, "--yes", ...args], {
     cwd: fixture.root,
@@ -179,5 +185,5 @@ export async function runPr(
         .filter((name) => name.endsWith(".json"))
         .map((name): StoneJson => JSON.parse(readFileSync(join(directory, name), "utf8")))
     : [];
-  return { exitCode, output: stdout + stderr, stones };
+  return { exitCode, output: stdout + stderr, stdout, stones };
 }

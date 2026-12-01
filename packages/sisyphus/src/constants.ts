@@ -47,7 +47,7 @@ export const SISYPHUS_DEFAULT_CONFIG: SisyphusConfig = {
   $schema: "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/packages/sisyphus/schema.json",
 
   changelog: {
-    append: true,
+    append: false,
     filename: DEFAULT_CHANGELOG_FILE,
     generate: true,
     packageHeader: "{emoji} {version} ({date})",

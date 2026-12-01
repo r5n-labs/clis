@@ -1,6 +1,7 @@
+import { existsSync, writeFileSync } from "node:fs";
 import { lstat, readlink, realpath, rename, rm } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import { $ } from "bun";
+import { $, type Subprocess } from "bun";
 import { resolveNpmAccess } from "./npm-access";
 import { parseNpmPackOutput } from "./npm-pack-output";
 import { inferNpmPrereleaseTag } from "./npm-tag";
@@ -8,6 +9,8 @@ import { inferNpmPrereleaseTag } from "./npm-tag";
 type PublishArtifactOptions = { cwd?: string; dryRun?: boolean };
 
 type PackageSourceState = { commit: string; manifestPath: string; repositoryRoot: string };
+
+type IndexedFile = { absolutePath: string; mode: string; objectId: string; path: string; workingMode: string };
 
 type ManifestRestoration = {
   manifestPath: string;
@@ -26,6 +29,10 @@ const TAR_SIZE_LENGTH = 12;
 const TAR_PREFIX_OFFSET = 345;
 const TAR_PREFIX_LENGTH = 155;
 const PACKED_MANIFEST_PATH = "package/package.json";
+const EXECUTABLE_BITS = 0o111;
+const STDIN_PATH_UNSAFE_PATTERN = /^"|[\n\r]/;
+const INTERRUPT_EXIT_CODES = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 } as const;
+const PREPARE_STOP_GRACE_MS = 5_000;
 
 export async function preparePackageArtifact(packageDir: string, artifactPath: string): Promise<void> {
   const pkgDir = await realpath(resolve(packageDir));
@@ -41,9 +48,20 @@ export async function preparePackageArtifact(packageDir: string, artifactPath: s
   let artifactCreated = false;
   let preparedManifest: string | null = null;
   let preparationError: unknown;
+  const prepare = Bun.spawn(["bun", "run", "package:prepare"], {
+    cwd: pkgDir,
+    detached: true,
+    stdio: ["ignore", "inherit", "inherit"],
+  });
+  const releaseInterruptHandlers = restoreManifestOnInterrupt(pkgJsonPath, originalManifest, prepare);
 
   try {
-    await $`bun run package:prepare`.cwd(pkgDir);
+    const prepareExitCode = await prepare.exited;
+    if (prepareExitCode !== 0) {
+      throw Object.assign(new Error(`package:prepare failed in ${pkgDir} with exit code ${prepareExitCode}`), {
+        exitCode: prepareExitCode,
+      });
+    }
     preparedManifest = await Bun.file(pkgJsonPath).text();
     const preparedIdentity = readPackageIdentity(preparedManifest, packageDir);
     if (preparedIdentity.name !== originalIdentity.name || preparedIdentity.version !== originalIdentity.version) {
@@ -97,8 +115,13 @@ export async function preparePackageArtifact(packageDir: string, artifactPath: s
     packageDir,
     preparedManifest,
   });
+  releaseInterruptHandlers();
+  const outputCleanupError = await removeGeneratedBuildOutputs(sourceState.repositoryRoot).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
 
-  if (preparationError === undefined && restorationError === undefined) return;
+  if (preparationError === undefined && restorationError === undefined && outputCleanupError === undefined) return;
 
   let cleanupError: unknown;
   if (artifactCreated) {
@@ -109,9 +132,58 @@ export async function preparePackageArtifact(packageDir: string, artifactPath: s
     }
   }
 
-  const failures = [preparationError, restorationError, cleanupError].filter((failure) => failure !== undefined);
+  const failures = [preparationError, restorationError, outputCleanupError, cleanupError].filter(
+    (failure) => failure !== undefined,
+  );
   if (failures.length === 1) throw failures[0];
   throw new AggregateError(failures, `Failed to prepare and restore ${packageDir}`);
+}
+
+function restoreManifestOnInterrupt(manifestPath: string, originalManifest: string, prepare: Subprocess): () => void {
+  let interrupted = false;
+  const handlers = Object.entries(INTERRUPT_EXIT_CODES).map(([signal, exitCode]) => {
+    const handler = () => {
+      if (interrupted) return;
+      interrupted = true;
+      void stopPreparation(prepare, signal as NodeJS.Signals)
+        .catch((error: unknown) => {
+          console.error(`Failed to stop package:prepare (pid ${prepare.pid}) after ${signal}`);
+          console.error(error);
+        })
+        .finally(() => {
+          try {
+            writeFileSync(manifestPath, originalManifest);
+          } catch (error) {
+            console.error(
+              `Failed to restore ${manifestPath} after ${signal}; recover it with: git restore -- ${manifestPath}`,
+            );
+            console.error(error);
+          }
+          process.exit(exitCode);
+        });
+    };
+    process.on(signal, handler);
+    return { handler, signal };
+  });
+  return () => {
+    for (const { handler, signal } of handlers) process.off(signal, handler);
+  };
+}
+
+async function stopPreparation(prepare: Subprocess, signal: NodeJS.Signals): Promise<void> {
+  if (prepare.exitCode !== null || prepare.signalCode !== null) return;
+  signalProcessGroup(prepare.pid, signal);
+  await Promise.race([prepare.exited, Bun.sleep(PREPARE_STOP_GRACE_MS)]);
+  signalProcessGroup(prepare.pid, "SIGKILL");
+  await prepare.exited;
+}
+
+function signalProcessGroup(processGroupId: number, signal: NodeJS.Signals): void {
+  try {
+    process.kill(-processGroupId, signal);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+  }
 }
 
 async function restorePackageManifest(restoration: ManifestRestoration): Promise<unknown> {
@@ -208,7 +280,7 @@ async function readCleanPackageSource(packageDirectory: string, manifestPath: st
   return { commit, manifestPath: repositoryRelativeManifest.split(sep).join("/"), repositoryRoot };
 }
 
-async function validateIgnoredBuildInputs(repositoryRoot: string, prefix = ""): Promise<void> {
+async function listIgnoredBuildInputs(repositoryRoot: string, prefix = ""): Promise<string[]> {
   const [ignoredResult, indexResult] = await Promise.all([
     $`git ls-files --others --ignored --exclude-standard -z`.cwd(repositoryRoot).quiet(),
     $`git ls-files --stage -z --cached`.cwd(repositoryRoot).quiet(),
@@ -217,23 +289,34 @@ async function validateIgnoredBuildInputs(repositoryRoot: string, prefix = ""): 
     .toString()
     .split("\0")
     .filter(Boolean)
-    .filter((path) => !path.split("/").includes("node_modules"));
-  if (ignoredInputs.length > 0) {
-    throw new Error(
-      [
-        "Repository contains ignored build inputs outside node_modules:",
-        ...ignoredInputs.map((path) => `  ${prefix}${path}`),
-        "Remove them or publish from a pristine worktree (git worktree add ../publish)",
-      ].join("\n"),
-    );
-  }
+    .filter((path) => !path.split("/").includes("node_modules"))
+    .map((path) => `${prefix}${path}`);
 
   for (const record of indexResult.stdout.toString().split("\0").filter(Boolean)) {
     const { mode, path } = parseIndexRecord(record);
-    if (mode === GITLINK_MODE) {
-      await validateIgnoredBuildInputs(resolve(repositoryRoot, path), `${prefix}${path}/`);
+    const nestedRepository = resolve(repositoryRoot, path);
+    if (mode === GITLINK_MODE && existsSync(resolve(nestedRepository, ".git"))) {
+      ignoredInputs.push(...(await listIgnoredBuildInputs(nestedRepository, `${prefix}${path}/`)));
     }
   }
+  return ignoredInputs;
+}
+
+async function validateIgnoredBuildInputs(repositoryRoot: string): Promise<void> {
+  const ignoredInputs = await listIgnoredBuildInputs(repositoryRoot);
+  if (ignoredInputs.length === 0) return;
+  throw new Error(
+    [
+      "Repository contains ignored build inputs outside node_modules:",
+      ...ignoredInputs.map((path) => `  ${path}`),
+      "Remove them or publish from a pristine worktree (git worktree add ../publish)",
+    ].join("\n"),
+  );
+}
+
+async function removeGeneratedBuildOutputs(repositoryRoot: string): Promise<void> {
+  const generatedPaths = await listIgnoredBuildInputs(repositoryRoot);
+  await Promise.all(generatedPaths.map((path) => rm(resolve(repositoryRoot, path), { force: true })));
 }
 
 async function validatePreparedPackageSource(source: PackageSourceState): Promise<void> {
@@ -313,6 +396,8 @@ async function validateRepositoryCheckout(
     $`git ls-files -v -z --cached`.cwd(repositoryRoot).quiet(),
   ]);
   const flags = new Map<string, string>();
+  const indexedFiles: IndexedFile[] = [];
+  const nestedRepositories: { absolutePath: string; prefixedPath: string }[] = [];
 
   for (const record of flagsResult.stdout.toString().split("\0").filter(Boolean)) {
     const flag = record.slice(0, 1);
@@ -348,9 +433,8 @@ async function validateRepositoryCheckout(
       if (!pathStat.isFile() || pathStat.isSymbolicLink()) {
         throw new Error(`Repository path is not a regular file: ${path}`);
       }
-      const hash = await readGitText(repositoryRoot, ["hash-object", `--path=${path}`, absolutePath]);
-      const workingMode = pathStat.mode & 0o111 ? "100755" : "100644";
-      if (hash !== objectId || workingMode !== mode) throw new Error(`Repository path differs from Git index: ${path}`);
+      const workingMode = pathStat.mode & EXECUTABLE_BITS ? "100755" : "100644";
+      indexedFiles.push({ absolutePath, mode, objectId, path, workingMode });
       continue;
     }
 
@@ -398,8 +482,38 @@ async function validateRepositoryCheckout(
       .cwd(absolutePath)
       .quiet();
     if (status.stdout.length > 0) throw new Error(`Repository gitlink is dirty: ${path}`);
+    nestedRepositories.push({ absolutePath, prefixedPath });
+  }
+
+  const hashes = await hashWorkingFiles(repositoryRoot, indexedFiles);
+  for (const [index, file] of indexedFiles.entries()) {
+    if (hashes[index] !== file.objectId || file.workingMode !== file.mode) {
+      throw new Error(`Repository path differs from Git index: ${file.path}`);
+    }
+  }
+  for (const { absolutePath, prefixedPath } of nestedRepositories) {
     await validateRepositoryCheckout(absolutePath, allowedChanges, `${prefixedPath}/`);
   }
+}
+
+async function hashWorkingFiles(repositoryRoot: string, files: readonly IndexedFile[]): Promise<(string | null)[]> {
+  const batchable = files.filter((file) => !STDIN_PATH_UNSAFE_PATTERN.test(file.path));
+  const batchInput = batchable.map((file) => `${file.path}\n`).join("");
+  const batchResult = batchInput
+    ? await $`git hash-object --stdin-paths < ${Buffer.from(batchInput)}`.cwd(repositoryRoot).quiet()
+    : null;
+  const batchHashes = batchResult?.stdout.toString().split("\n").filter(Boolean) ?? [];
+  if (batchHashes.length !== batchable.length) {
+    throw new Error(`git hash-object returned ${batchHashes.length} hashes for ${batchable.length} repository files`);
+  }
+  const hashesByPath = new Map(batchable.map((file, index) => [file.path, batchHashes[index] ?? null]));
+  return Promise.all(
+    files.map((file) =>
+      hashesByPath.has(file.path)
+        ? (hashesByPath.get(file.path) ?? null)
+        : readGitText(repositoryRoot, ["hash-object", `--path=${file.path}`, file.absolutePath]),
+    ),
+  );
 }
 
 function parseIndexRecord(record: string): { mode: string; objectId: string; path: string; stage: string } {

@@ -2,14 +2,42 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Exit } from "@r5n/cli-core";
 import { Language, type Node, Parser, type Tree } from "web-tree-sitter";
-import { ONE_BASED_LINE } from "../constants";
+import { nodePosition, syntaxNotUnderstood } from "./syntax-error";
 
 declare const ARGUS_RUNTIME_WASM: string | undefined;
+
+export type Grammar = Readonly<{ label: string; specifier: string; embedded?: string }>;
 
 let runtime: Promise<void> | undefined;
 
 export function grammarBytes(specifier: string, embedded?: string): Uint8Array {
-  return embedded ? Buffer.from(embedded, "base64") : readFileSync(fileURLToPath(import.meta.resolve(specifier)));
+  return embedded
+    ? Bun.zstdDecompressSync(Buffer.from(embedded, "base64"))
+    : readFileSync(fileURLToPath(import.meta.resolve(specifier)));
+}
+
+function initialiseRuntime(): Promise<void> {
+  runtime ??= Parser.init({
+    wasmBinary: grammarBytes(
+      "web-tree-sitter/web-tree-sitter.wasm",
+      typeof ARGUS_RUNTIME_WASM === "string" ? ARGUS_RUNTIME_WASM : undefined,
+    ),
+  }).catch((error: unknown) => {
+    runtime = undefined;
+    throw error;
+  });
+  return runtime;
+}
+
+export function lazyParser(grammar: Grammar): () => Promise<TreeSitterParser> {
+  let parser: Promise<TreeSitterParser> | undefined;
+  return () => {
+    parser ??= TreeSitterParser.load(grammar).catch((error: unknown) => {
+      parser = undefined;
+      throw error;
+    });
+    return parser;
+  };
 }
 
 export class TreeSitterParser {
@@ -18,15 +46,9 @@ export class TreeSitterParser {
     private readonly label: string,
   ) {}
 
-  static async load(options: { bytes: Uint8Array; label: string }): Promise<TreeSitterParser> {
-    runtime ??= Parser.init({
-      wasmBinary: grammarBytes(
-        "web-tree-sitter/web-tree-sitter.wasm",
-        typeof ARGUS_RUNTIME_WASM === "string" ? ARGUS_RUNTIME_WASM : undefined,
-      ),
-    });
-    await runtime;
-    return new TreeSitterParser(await Language.load(options.bytes), options.label);
+  static async load(grammar: Grammar): Promise<TreeSitterParser> {
+    await initialiseRuntime();
+    return new TreeSitterParser(await Language.load(grammarBytes(grammar.specifier, grammar.embedded)), grammar.label);
   }
 
   read<T>(path: string, source: string, extract: (root: Node) => T): T {
@@ -35,17 +57,27 @@ export class TreeSitterParser {
     try {
       tree = parser.parse(source);
       if (!tree) throw new Exit(`Cannot parse ${path}`);
-      if (tree.rootNode.hasError) {
-        const error = tree.rootNode.descendantsOfType("ERROR")[0];
-        throw new Exit(
-          `${this.label} syntax not understood: ${path}:${(error?.startPosition.row ?? 0) + ONE_BASED_LINE}`,
-          "Fix the syntax or exclude this file; Argus will not silently omit evidence",
+      if (tree.rootNode.hasError)
+        throw syntaxNotUnderstood(
+          `${this.label} syntax not understood`,
+          path,
+          nodePosition(firstError(tree.rootNode)),
+          `Fix invalid syntax, or exclude the file if it is valid code that Argus's ${this.label} grammar does not support; Argus will not silently omit evidence`,
         );
-      }
       return extract(tree.rootNode);
     } finally {
       tree?.delete();
       parser.delete();
     }
   }
+}
+
+function firstError(root: Node): Node {
+  let node = root;
+  while (node.type !== "ERROR" && !node.isMissing) {
+    const next = node.children.find((child) => child.hasError || child.isMissing);
+    if (!next) return node;
+    node = next;
+  }
+  return node;
 }

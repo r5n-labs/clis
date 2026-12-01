@@ -16,7 +16,7 @@ test("interactive config menu adds presets and edits a setting", async () => {
       { prompt: "Argus configuration", keys: [DOWN, ENTER] },
       { prompt: "Add presets", keys: [DOWN, " ", ENTER] },
       { prompt: "Argus configuration", keys: [UP, UP, ENTER] },
-      { prompt: "Setting", keys: [UP, UP, ENTER] },
+      { prompt: "Setting", keys: [UP, UP, UP, UP, ENTER] },
       { prompt: "maxQuestions", keys: ["\u007f", "\u007f", "16", ENTER] },
       { prompt: "Argus configuration", keys: [UP, ENTER] },
     ],

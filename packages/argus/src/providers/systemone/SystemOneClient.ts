@@ -3,18 +3,31 @@ import { REQUEST_TIMEOUT_MS } from "../../constants";
 import type { ApiPayload } from "../../domain/review-plan";
 import type { Evaluator } from "../Evaluator";
 import { RequestScheduler } from "../RequestScheduler";
-import { DEFAULT_RETRIES, httpFailure, MAX_RETRIES, RequestFailure, type RetryNotice, retryDelay } from "../retries";
+import {
+  DEFAULT_RETRIES,
+  failureHint,
+  httpFailure,
+  MAX_RETRIES,
+  RequestFailure,
+  type RetryNotice,
+  retryDelay,
+} from "../retries";
 import { serialisePayload } from "./payload";
 import type { ApiResponse } from "./schemas";
 import { parseResponse } from "./schemas";
+
+const FAILURE_EXIT_CODE = 1;
 
 export type ClientOptions = { retries?: number; scheduler?: RequestScheduler; onRetry?: (notice: RetryNotice) => void };
 type Provider = {
   name: string;
   key: string;
+  credentials: string;
   endpoint: (payload: ApiPayload) => string;
   unwrap: (value: unknown, payload: ApiPayload) => unknown;
 };
+
+export type Transport = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
 export class SystemOneClient implements Evaluator {
   private readonly scheduler: RequestScheduler;
@@ -22,7 +35,7 @@ export class SystemOneClient implements Evaluator {
 
   constructor(
     private readonly provider: Provider,
-    private readonly transport: typeof fetch = fetch,
+    private readonly transport: Transport = fetch,
     private readonly options: ClientOptions = {},
   ) {
     this.scheduler = options.scheduler ?? new RequestScheduler();
@@ -42,10 +55,10 @@ export class SystemOneClient implements Evaluator {
       } catch (error) {
         if (!(error instanceof RequestFailure)) throw error;
         if (!error.retryable || attempt >= this.retries)
-          throw new Exit(
-            error.message,
-            "Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume.",
-          );
+          throw new Exit(error.message, failureHint(error, this.provider.credentials), FAILURE_EXIT_CODE, {
+            tag: "RequestFailure",
+            cause: error.cause,
+          });
         const delayMs = retryDelay(attempt, error);
         this.scheduler.pause(delayMs);
         this.options.onRetry?.({ reason: error.message, retry: attempt + 1, retries: this.retries, delayMs });
@@ -79,7 +92,7 @@ export class SystemOneClient implements Evaluator {
       return parseResponse(this.provider.unwrap(await response.json(), payload), payload);
     } catch (error) {
       if (error instanceof RequestFailure) throw error;
-      throw new RequestFailure(`${this.provider.name} returned an invalid response`, true);
+      throw new RequestFailure(`${this.provider.name} returned an invalid response`, true, 0, { cause: error });
     }
   }
 }

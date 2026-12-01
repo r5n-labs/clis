@@ -2,12 +2,20 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 const SIZE_BUDGETS_KB = { l: 500, m: 200, s: 100, xl: 1000, xs: 50 };
+const BYTES_PER_KB = 1024;
+const BYTES_PER_MB = BYTES_PER_KB * BYTES_PER_KB;
+const STARTUP_SAMPLES = 5;
+const STARTUP_PRECISION = 1;
+export const MINIMUM_BUN_VERSION = "1.4.5";
+export const CLI_SHEBANG = "#!/usr/bin/env -S bun --no-env-file --config=/dev/null";
 
 type SizeBudget = keyof typeof SIZE_BUDGETS_KB | number;
 
 interface BuilderOptions {
   entrypoints: string[];
+  maxRssMb?: number;
   maxSize?: SizeBudget;
+  maxStartupMs?: number;
   name?: string;
   packages?: "bundle" | "external";
   updateReadme?: boolean;
@@ -41,8 +49,55 @@ async function updateReadmeBadge(sizeKB: number, packageDir: string) {
   console.info(`   📝 Updated README.md badge to ${sizeKB}KB`);
 }
 
+type StartupMeasurement = { rssMb: number; startupMs: number };
+
+function cliBanner(banner: string | undefined): string {
+  if (!banner) return CLI_SHEBANG;
+  const [firstLine = "", ...rest] = banner.split("\n");
+  return firstLine.startsWith("#!") ? [CLI_SHEBANG, ...rest].join("\n") : `${CLI_SHEBANG}\n${banner}`;
+}
+
+function measureStartup(main: string): StartupMeasurement {
+  const samples = Array.from({ length: STARTUP_SAMPLES }, () => {
+    const started = performance.now();
+    const result = Bun.spawnSync([process.execPath, main, "--version"], { stderr: "pipe", stdout: "pipe" });
+    const startupMs = performance.now() - started;
+    if (!result.success) {
+      throw new Error(
+        `Startup check failed: bun ${main} --version exited with ${result.exitCode}\n${result.stderr.toString()}`,
+      );
+    }
+    return { rssMb: result.resourceUsage.maxRSS / BYTES_PER_MB, startupMs };
+  });
+  return {
+    rssMb: Math.min(...samples.map((sample) => sample.rssMb)),
+    startupMs: Math.min(...samples.map((sample) => sample.startupMs)),
+  };
+}
+
+function enforceStartupBudgets(
+  packageName: string,
+  main: string,
+  { maxRssMb, maxStartupMs }: Pick<BuilderOptions, "maxRssMb" | "maxStartupMs">,
+): void {
+  const { rssMb, startupMs } = measureStartup(main);
+  const startup = startupMs.toFixed(STARTUP_PRECISION);
+  const rss = rssMb.toFixed(STARTUP_PRECISION);
+  console.info(`   ⏱️  ${packageName} --version: ${startup} ms, ${rss} MB peak RSS (best of ${STARTUP_SAMPLES})`);
+
+  const failures = [
+    maxStartupMs !== undefined && startupMs > maxStartupMs ? `startup ${startup} ms > ${maxStartupMs} ms` : undefined,
+    maxRssMb !== undefined && rssMb > maxRssMb ? `peak RSS ${rss} MB > ${maxRssMb} MB` : undefined,
+  ].filter((failure) => failure !== undefined);
+  if (failures.length > 0) {
+    throw new Error(`❌ ${packageName} exceeds startup budget: ${failures.join(", ")}`);
+  }
+}
+
 export async function bunPackageBuilder({
+  maxRssMb,
   maxSize,
+  maxStartupMs,
   type,
   packages = "external",
   updateReadme = false,
@@ -52,8 +107,20 @@ export async function bunPackageBuilder({
   type?: "cli";
   entrypoints?: string[];
 }): Promise<boolean> {
+  // The repository requires Bun ^1.4.5. `bun check`, Bun's built-in type checker, first shipped in 1.4.3.
+  if (!Bun.semver.satisfies(Bun.version, `>=${MINIMUM_BUN_VERSION}`)) {
+    throw new Error(
+      `Build needs Bun ${MINIMUM_BUN_VERSION} or newer, including \`bun check\`; running ${Bun.version}. Aborting build.`,
+    );
+  }
+
+  const hasStartupBudget = maxStartupMs !== undefined || maxRssMb !== undefined;
+  if (hasStartupBudget && type !== "cli") {
+    throw new Error('Startup budgets need type: "cli" so the build has an executable to measure');
+  }
+
   try {
-    await Bun.$`bun run type-check`;
+    await Bun.$`bun check`;
   } catch (cause) {
     throw new Error("Type check failed. Aborting build.", { cause });
   }
@@ -89,6 +156,7 @@ export async function bunPackageBuilder({
     sourcemap: "none",
     throw: false,
     ...options,
+    banner: type === "cli" ? cliBanner(options.banner) : options.banner,
   });
 
   if (!build.success) {
@@ -101,12 +169,12 @@ export async function bunPackageBuilder({
   }
 
   const totalSize = build.outputs.reduce((sum, output) => sum + (output.size || 0), 0);
-  const sizeInKB = (totalSize / 1024).toFixed(2);
-  const roundedSizeKB = Math.round(totalSize / 1024);
+  const sizeInKB = (totalSize / BYTES_PER_KB).toFixed(2);
+  const roundedSizeKB = Math.round(totalSize / BYTES_PER_KB);
 
   if (maxSize) {
     const budgetKB = typeof maxSize === "number" ? maxSize : SIZE_BUDGETS_KB[maxSize];
-    const actualKB = totalSize / 1024;
+    const actualKB = totalSize / BYTES_PER_KB;
 
     if (actualKB > budgetKB) {
       const overBy = (actualKB - budgetKB).toFixed(2);
@@ -124,6 +192,10 @@ export async function bunPackageBuilder({
 
   if (process.platform !== "win32" && type === "cli") {
     await Bun.$`chmod +x ./${pkgJson.main}`.quiet();
+  }
+
+  if (hasStartupBudget) {
+    enforceStartupBudgets(packageName, pkgJson.main, { maxRssMb, maxStartupMs });
   }
 
   return true;

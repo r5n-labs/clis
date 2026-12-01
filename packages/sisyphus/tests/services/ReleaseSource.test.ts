@@ -2,7 +2,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { hashReleasePlan, hashReleaseSource } from "../../src/services/ReleaseSource";
+import { ConfigManager } from "@r5n/cli-core";
+import { SISYPHUS_DEFAULT_CONFIG } from "../../src/constants";
+import { getReleaseMetadataPaths, hashReleasePlan, hashReleaseSource } from "../../src/services/ReleaseSource";
+import type { SisyphusConfig } from "../../src/types";
 
 describe("hashReleaseSource", () => {
   const originalCwd = process.cwd();
@@ -35,6 +38,44 @@ describe("hashReleaseSource", () => {
     writeFileSync(join(root, "source.ts"), "export const value = 1;\n");
     chmodSync(join(root, "source.ts"), 0o755);
     expect(await hashReleaseSource(".sisyphus")).not.toBe(initial);
+  });
+
+  test("excludes a relocated Sisyphus directory, stones directory and config from the release source", async () => {
+    const root = mkdtempSync(join(tmpdir(), "sisyphus-relocated-source-"));
+    roots.push(root);
+    mkdirSync(join(root, ".sisyphus"), { recursive: true });
+    mkdirSync(join(root, "release/stones"), { recursive: true });
+    mkdirSync(join(root, "release-meta/released"), { recursive: true });
+    writeFileSync(join(root, "source.ts"), "export const value = 1;\n");
+    writeFileSync(join(root, "release/stones/0001-pending.json"), '{"id":"0001-pending"}\n');
+    const config = new ConfigManager<SisyphusConfig>(join(root, ".sisyphus/config.json"), SISYPHUS_DEFAULT_CONFIG);
+    config.set("sisyphusDir", "release-meta");
+    config.set("stonesPath", "release/stones");
+    await Bun.$`git init -q -b main`.cwd(root).quiet();
+    await Bun.$`git add -A`.cwd(root).quiet();
+    process.chdir(root);
+
+    const metadataPaths = getReleaseMetadataPaths(config);
+    const initial = await hashReleaseSource(...metadataPaths);
+    rmSync(join(root, "release/stones/0001-pending.json"));
+    writeFileSync(join(root, "release-meta/released/0001-pending.json"), '{"id":"0001-pending"}\n');
+    config.set("lastStone", { commit: "abc", date: "2026-01-01T00:00:00.000Z" });
+    const metadataChanged = await hashReleaseSource(...metadataPaths);
+    writeFileSync(join(root, "source.ts"), "export const value = 2;\n");
+
+    expect(metadataChanged).toBe(initial);
+    expect(await hashReleaseSource(...metadataPaths)).not.toBe(initial);
+  });
+
+  test("rejects release metadata outside the repository", async () => {
+    const root = mkdtempSync(join(tmpdir(), "sisyphus-outside-source-"));
+    roots.push(root);
+    await Bun.$`git init -q -b main`.cwd(root).quiet();
+    process.chdir(root);
+
+    await expect(hashReleaseSource(".sisyphus", "../stones")).rejects.toThrow(
+      "Release metadata path is outside the repository: ../stones",
+    );
   });
 
   test("hashes new files as tracked once staged, matching the committed state", async () => {

@@ -3,7 +3,7 @@ import { parseQuestion } from "../../src/config/validation";
 import type { ContextMode } from "../../src/domain/question";
 import { fixture } from "../helpers";
 
-const MODES = ["class", "references"] as const;
+const MODES: ContextMode[] = ["class", "references"];
 
 function inheritedFixture(mode: ContextMode, source = "func enabled():\n    return flag\n") {
   const f = fixture();

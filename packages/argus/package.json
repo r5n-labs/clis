@@ -4,17 +4,17 @@
   "devDependencies": {
     "@r5n/cli-core": "workspace:*",
     "@r5n/tools": "workspace:*",
-    "@types/gettext-parser": "9.0.0",
-    "@types/prismjs": "1.26.6",
-    "@types/react": "19.2.17",
-    "@types/react-dom": "19.2.3",
-    "banditypes": "0.3.0",
-    "gettext-parser": "9.1.1",
-    "prismjs": "1.30.0",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "tree-sitter-wasm": "1.1.2",
-    "web-tree-sitter": "0.27.0"
+    "@types/gettext-parser": "catalog:",
+    "@types/prismjs": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "banditypes": "catalog:",
+    "gettext-parser": "catalog:",
+    "prismjs": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tree-sitter-wasm": "catalog:",
+    "web-tree-sitter": "catalog:"
   },
   "files": ["dist", "schema.json", "LICENSE", "THIRD_PARTY_NOTICES.md"],
   "license": "Apache-2.0",
@@ -29,9 +29,8 @@
     "dev": "bun --bun src/cli.ts",
     "package:dryRun": "bun ../../tools/scripts/publish-package.ts . --dry-run",
     "package:prepare": "NODE_ENV=production bun run build && bun ../../tools/scripts/prepare-publish.ts .",
-    "package:publish": "bun ../../tools/scripts/publish-package.ts .",
-    "type-check": "bun --bun tsc --noEmit"
+    "package:publish": "bun ../../tools/scripts/publish-package.ts ."
   },
   "type": "module",
-  "version": "0.3.5"
+  "version": "0.3.6"
 }

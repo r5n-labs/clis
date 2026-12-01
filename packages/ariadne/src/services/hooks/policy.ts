@@ -1,0 +1,138 @@
+import { join, resolve } from "node:path";
+import { Exit } from "@r5n/cli-core";
+import { object, string } from "banditypes";
+import type { JournalEvent } from "../../domain/types";
+import { buildContext } from "../context";
+import { treeHash } from "../repo";
+import { sleep } from "../sleep";
+import { appendJournal, RECORD_GLOB } from "../store";
+import type { ActiveWorkspace } from "./active";
+import { canonicalPath, faultOf, inside, type ProjectFinder, projectFinder } from "./projects";
+import { readState, writeAtomically } from "./settings-file";
+import { shellDecision } from "./shell-policy";
+import { type HookDecision, type HookInput, type HookOutcome, PERMISSION_EVENTS } from "./types";
+import { editProblem } from "./write-policy";
+
+type StopMarker = { task: string; tree: string };
+
+const STOP_MARKER_FILE = "stop.json";
+const JOURNAL_COMMAND_LIMIT = 500;
+const DECISION_LIMIT_MILLISECONDS = 20_000;
+const ALLOW: HookDecision = { kind: "allow" };
+const UNDECIDED: HookOutcome = {
+  decision: {
+    kind: "ask",
+    reason: "ari could not check this in time; write a simpler command, or ask a person to run it",
+  },
+  expired: true,
+  warning: "ari hook ran out of time",
+};
+const stopMarkerSchema = object({ task: string(), tree: string() });
+
+export async function evaluateHook(input: HookInput): Promise<HookOutcome> {
+  const projects = projectFinder();
+  if (PERMISSION_EVENTS.has(input.event)) return inTime(permissionDecision(projects, input));
+  const project = await projects.at(input.cwd);
+  if (project === null) return decided(ALLOW);
+  if (project.workspace === null) return skipped(input, project.fault ?? "");
+  try {
+    return decided(await decide(input, project.workspace));
+  } catch (error) {
+    if (!(error instanceof Exit)) throw error;
+    return skipped(input, faultOf(error));
+  }
+}
+
+function skipped({ event }: HookInput, fault: string): HookOutcome {
+  return { ...decided(ALLOW), warning: `ari hook skipped ${event}: ${fault}` };
+}
+
+async function inTime(decision: Promise<HookDecision>): Promise<HookOutcome> {
+  const limit = Promise.withResolvers<HookOutcome>();
+  const timer = setTimeout(limit.resolve, DECISION_LIMIT_MILLISECONDS, UNDECIDED);
+  try {
+    return await Promise.race([limit.promise, decision.then(decided)]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function decided(decision: HookDecision): HookOutcome {
+  return { decision, expired: false, warning: null };
+}
+
+async function permissionDecision(projects: ProjectFinder, input: HookInput): Promise<HookDecision> {
+  const { command, cwd, event, paths } = input;
+  const home = await projects.at(cwd);
+  if (event === "before-shell" && command !== null) return shellDecision(projects, command, cwd);
+  if (event === "before-edit" && paths.length > 0) return editDecision(projects, input);
+  if (home === null) return ALLOW;
+  return { kind: "ask", reason: `ari found no ${event === "before-edit" ? "path" : "command"} in the hook payload` };
+}
+
+async function editDecision(projects: ProjectFinder, input: HookInput): Promise<HookDecision> {
+  const problems: string[] = [];
+  for (const path of input.paths) {
+    const problem = await editProblem(projects, resolve(input.cwd, path));
+    if (problem !== null) problems.push(problem);
+  }
+  return problems.length === 0 ? ALLOW : { kind: "deny", reason: problems.join("; ") };
+}
+
+async function decide(input: HookInput, workspace: ActiveWorkspace): Promise<HookDecision> {
+  switch (input.event) {
+    case "before-edit":
+    case "before-shell":
+      return ALLOW;
+    case "after-tool":
+      journal(workspace, toolEvent(input, workspace));
+      return ALLOW;
+    case "stop":
+      return stopDecision(workspace);
+    case "pre-compact":
+      journal(workspace, { detail: {}, type: "compact" });
+      await sleep(workspace.root);
+      return ALLOW;
+    case "session-start":
+      return sessionDecision(workspace);
+  }
+}
+
+function toolEvent(input: HookInput, workspace: ActiveWorkspace): Omit<JournalEvent, "at" | "task"> {
+  const root = canonicalPath(workspace.root);
+  const paths = input.paths.flatMap((path) => inside(root, canonicalPath(resolve(input.cwd, path))) ?? []);
+  if (paths.length > 0) return { detail: { paths }, type: "edit" };
+  if (input.command !== null) {
+    return { detail: { command: input.command.slice(0, JOURNAL_COMMAND_LIMIT) }, type: "shell" };
+  }
+  return { detail: input.tool === null ? {} : { tool: input.tool }, type: "tool" };
+}
+
+async function stopDecision(workspace: ActiveWorkspace): Promise<HookDecision> {
+  const { task } = workspace;
+  if (task === null || task.record.status !== "active") return ALLOW;
+  const id = task.contract.id;
+  const tree = await treeHash(workspace.root, [RECORD_GLOB]);
+  if (task.record.evidence.at(-1)?.treeHash === tree) return ALLOW;
+  const path = join(workspace.state, STOP_MARKER_FILE);
+  const marker = readState<StopMarker | null>(path, stopMarkerSchema, null);
+  if (marker?.task === id && marker.tree === tree) return ALLOW;
+  writeAtomically(path, `${JSON.stringify({ task: id, tree })}\n`);
+  journal(workspace, { detail: { blocked: true }, type: "stop" });
+  return {
+    kind: "block",
+    reason: `Task "${id}" has changes that no gate has passed yet. Run 'ari check', fix what it reports, then 'ari done'. If you are stuck, run 'ari block ${id} --reason <question>' for a human.`,
+  };
+}
+
+async function sessionDecision(workspace: ActiveWorkspace): Promise<HookDecision> {
+  if (workspace.task === null) return ALLOW;
+  journal(workspace, { detail: {}, type: "session" });
+  const { text } = await buildContext(workspace.root, { id: workspace.task.contract.id });
+  return text.trim().length === 0 ? ALLOW : { kind: "context", text };
+}
+
+function journal(workspace: ActiveWorkspace, event: Omit<JournalEvent, "at" | "task">): void {
+  if (workspace.task === null) return;
+  appendJournal(workspace.state, { ...event, at: new Date().toISOString(), task: workspace.task.contract.id });
+}

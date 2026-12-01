@@ -73,9 +73,13 @@ export class TypeScriptFixtureAdapter extends SourceAdapter {
           .filter((entry) => entry.group === "methods" && entry.source.includes(JSON.stringify(literal)))
           .map((entry) => ({
             target: entry,
-            source: entry.source,
-            containsLiteral: (value) => entry.source.includes(JSON.stringify(value)),
-            related: [],
+            evidence: () => ({
+              source: entry.source,
+              strings: new Set(
+                [...entry.source.matchAll(/"([^"]*)"/g)].flatMap((match) => (match[1] === undefined ? [] : [match[1]])),
+              ),
+              related: [],
+            }),
           })),
     };
   }

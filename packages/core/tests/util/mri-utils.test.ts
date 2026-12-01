@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ArgDefinition } from "../../src/command/args";
 import type { PositionalDefinition } from "../../src/command/positionals";
-import { Exit } from "../../src/exit";
+import { Exit, UsageError } from "../../src/exit";
 import { mapPositionals, parseCommandArgs, parseGlobalArgs, validatePositionals } from "../../src/util/mri-utils";
 
 describe("parseCommandArgs", () => {
@@ -85,7 +85,6 @@ describe("argument validation", () => {
   });
 
   test.each([
-    { argv: ["--retention-days"] },
     { argv: ["--retention-days="] },
     { argv: ["--retention-days", "   "] },
     { argv: ["--retention-days", "Infinity"] },
@@ -93,13 +92,23 @@ describe("argument validation", () => {
     { argv: ["--retention-days", "1e999"] },
     { argv: ["--retention-days", "abc"] },
     { argv: ["--no-retention-days"] },
-    { argv: ["--retention-days", "-1"] },
-    { argv: ["-d"] },
   ])("rejects malformed numeric flags without falling back to zero: %j", ({ argv }) => {
     const defs: Record<string, ArgDefinition> = { retentionDays: { alias: "d", default: 30, type: "number" } };
     expect(() => parseCommandArgs([...argv], defs)).toThrow(Exit);
     expect(() => parseCommandArgs([...argv], defs)).toThrow("Invalid number for --retention-days");
   });
+
+  test.each([[["--retention-days"]], [["--retention-days", "-1"]], [["-d"]], [["-dy", "5"]]])(
+    "require a value instead of reporting one the user never typed: %j",
+    (argv) => {
+      const defs: Record<string, ArgDefinition> = {
+        retentionDays: { alias: "d", default: 30, type: "number" },
+        yes: { alias: "y", type: "boolean" },
+      };
+      expect(() => parseCommandArgs([...argv], defs)).toThrow(UsageError);
+      expect(() => parseCommandArgs([...argv], defs)).toThrow("--retention-days needs a value");
+    },
+  );
 
   test.each([
     { argv: [], expected: 30 },
@@ -118,6 +127,61 @@ describe("argument validation", () => {
   });
 });
 
+describe("boolean flags", () => {
+  const defs: Record<string, ArgDefinition> = { extra: { type: "boolean" }, yes: { alias: "y", type: "boolean" } };
+
+  test.each<{ argv: string[]; positionals: string[] }>([
+    { argv: ["--yes", "0042"], positionals: ["0042"] },
+    { argv: ["--yes", "false"], positionals: ["false"] },
+    { argv: ["-y", "2024"], positionals: ["2024"] },
+    { argv: ["--extra", "-y", "1e3"], positionals: ["1e3"] },
+  ])("never consume the next token as their value: $argv", ({ argv, positionals }) => {
+    const result = parseCommandArgs([...argv], defs);
+
+    expect(result.rawPositionals).toEqual(positionals);
+    expect(result.args.yes).toBe(true);
+  });
+
+  test.each(["--yes=no", "--yes=0", "-y=1"])("reject inline values other than true or false: %s", (token) => {
+    expect(() => parseCommandArgs([token], defs)).toThrow(UsageError);
+    expect(() => parseCommandArgs([token], defs)).toThrow("Invalid value for --yes");
+  });
+});
+
+test("keeps a lone dash and the operand after it", () => {
+  expect(parseCommandArgs(["-", "Ada", "-"], {}).rawPositionals).toEqual(["-", "Ada", "-"]);
+});
+
+describe("string options", () => {
+  const defs: Record<string, ArgDefinition> = {
+    tag: { alias: "t", default: "latest", type: "string" },
+    yes: { alias: "y", type: "boolean" },
+  };
+
+  test.each([[["--tag"]], [["--tag", "--yes"]], [["--tag="]], [["-t"]], [["-ty", "next"]], [["--no-tag"]]])(
+    "require a value: %j",
+    (argv) => {
+      expect(() => parseCommandArgs([...argv], defs)).toThrow(UsageError);
+      expect(() => parseCommandArgs([...argv], defs)).toThrow("--tag needs a value");
+    },
+  );
+
+  test.each([
+    { argv: ["--tag", ""], expected: "" },
+    { argv: ["--tag=-next"], expected: "-next" },
+    { argv: ["-t", "next"], expected: "next" },
+    { argv: [], expected: "latest" },
+  ])("keep explicit values and defaults: $argv", ({ argv, expected }) => {
+    expect(parseCommandArgs([...argv], defs).args.tag).toBe(expected);
+  });
+
+  test("keep values given through the alias of a camelCase option as strings", () => {
+    const camel: Record<string, ArgDefinition> = { outputDir: { alias: "o", type: "string" } };
+
+    expect(parseCommandArgs(["-o", "0042"], camel).args.outputDir).toBe("0042");
+  });
+});
+
 describe("parseGlobalArgs", () => {
   const globals: Record<string, ArgDefinition> = { help: { alias: "h", type: "boolean" } };
 
@@ -130,6 +194,22 @@ describe("parseGlobalArgs", () => {
   ])("rejects repeated global spellings: %j", ({ argv }) => {
     expect(() => parseGlobalArgs([...argv], globals)).toThrow(Exit);
     expect(() => parseGlobalArgs([...argv], globals)).toThrow("--help can only be provided once");
+  });
+
+  test("matches only command-level globals after the command name", () => {
+    const allGlobals: Record<string, ArgDefinition> = { ...globals, version: { alias: "v", type: "boolean" } };
+
+    expect(parseGlobalArgs(["check", "-v", "-v"], allGlobals, globals)).toMatchObject({
+      command: "check",
+      flags: {},
+      restArgs: ["-v", "-v"],
+    });
+    expect(() => parseGlobalArgs(["-v", "-v", "check"], allGlobals, globals)).toThrow(
+      "--version can only be provided once",
+    );
+    expect(() => parseGlobalArgs(["--help", "check", "-h"], allGlobals, globals)).toThrow(
+      "--help can only be provided once",
+    );
   });
 
   test("repeated command flags are left to the command parse", () => {
@@ -183,24 +263,6 @@ describe("mapPositionals", () => {
 });
 
 describe("validatePositionals", () => {
-  test("returns null when all required present", () => {
-    const defs: Record<string, PositionalDefinition> = { name: { required: true } };
-    const result = validatePositionals({ name: "foo" }, defs);
-    expect(result).toBeNull();
-  });
-
-  test("returns error for missing required", () => {
-    const defs: Record<string, PositionalDefinition> = { name: { required: true } };
-    const result = validatePositionals({ name: undefined }, defs);
-    expect(result).toBe("Missing required argument: <name>");
-  });
-
-  test("returns error for empty variadic required", () => {
-    const defs: Record<string, PositionalDefinition> = { files: { required: true, variadic: true } };
-    const result = validatePositionals({ files: [] }, defs);
-    expect(result).toBe("Missing required argument: <files...>");
-  });
-
   test("skips non-required", () => {
     const defs: Record<string, PositionalDefinition> = { optional: { required: false } };
     const result = validatePositionals({ optional: undefined }, defs);

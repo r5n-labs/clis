@@ -112,9 +112,7 @@ test.each([
   snapshots.save(report, snapshots.captureFiles());
   const catalogue = new ReviewCatalogue(snapshots.read());
   expect(catalogue.candidates(queue).map((item) => item.question)).toEqual([choice]);
-  const item = catalogue.candidates()[0];
-  if (!item) throw new Error("Missing review candidate");
-  expect(JSON.parse(JSON.stringify(catalogue.entry(item))).queue).toBe(queue);
+  expect(snapshots.readIndex().candidates.map((item) => item.queue)).toEqual([queue]);
 });
 
 test("Needs review uses the same outstanding candidates as handoff, including custom context answers", async () => {

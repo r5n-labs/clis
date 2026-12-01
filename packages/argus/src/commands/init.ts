@@ -1,33 +1,36 @@
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { args, Exit, validateKnownArgs } from "@r5n/cli-core";
-import type { Ctx } from "../base-command";
-import { BaseCommand } from "../base-command";
+import { args, Exit, UsageError } from "@r5n/cli-core";
 import { ARGUS_DIR, JSON_INDENT } from "../constants";
+import { defineCommand } from "../define-command";
 import { defaultConfig } from "../presets";
 import { shellArgument } from "../reports/llm-summary";
-import { noPositionals, rejectExtraArguments, validateStringOptions } from "./options";
+import { validateStringOptions } from "./options";
 
-const initArgs = args({
-  config: { type: "string", description: "Where to create config.json" },
-  root: { type: "string", description: "Project to review (defaults to current directory)" },
-  preset: { type: "string", default: "naming", description: "naming or all" },
-});
+const PRESETS = ["naming", "all"] as const;
+type InitPreset = (typeof PRESETS)[number];
 
-export class InitCommand extends BaseCommand {
-  name = "init";
-  description = "Create an Argus project config";
-  args = initArgs;
-  positionals = noPositionals;
+function initPreset(value: string): InitPreset {
+  const preset = PRESETS.find((entry) => entry === value);
+  if (!preset) throw new UsageError("Preset must be naming or all", "Use --preset naming or --preset all");
+  return preset;
+}
 
-  async execute(ctx: Ctx<typeof initArgs, typeof noPositionals>): Promise<void> {
-    validateKnownArgs(ctx.args, initArgs, "Run 'argus init --help'");
-    rejectExtraArguments(ctx.positionals.extra);
+export const init = defineCommand({
+  name: "init",
+  description: "Create an Argus project config",
+  args: args({
+    config: { type: "string", description: "Where to create config.json" },
+    root: { type: "string", description: "Project to review (defaults to current directory)" },
+    preset: { type: "string", default: "naming", description: "naming or all" },
+  }),
+  json: true,
+  examples: ["argus init", "argus init --root ../game --config ../game-review/config.json --preset all"],
+  run: async (ctx) => {
     validateStringOptions(ctx.args, ["config", "root"]);
-    const { preset } = ctx.args;
-    if (preset !== "naming" && preset !== "all") throw new Exit("Preset must be naming or all");
-    const path = resolve(ctx.args.config || join(ARGUS_DIR, "config.json"));
-    const root = resolve(ctx.args.root || process.cwd());
+    const preset = initPreset(ctx.args.preset);
+    const path = resolve(ctx.args.config ?? join(ARGUS_DIR, "config.json"));
+    const root = resolve(ctx.args.root ?? process.cwd());
     try {
       if (!statSync(root).isDirectory()) throw new Error("Not a directory");
     } catch {
@@ -40,6 +43,13 @@ export class InitCommand extends BaseCommand {
     } catch {
       throw new Exit(`Cannot create ${path}`, "Choose a new config path; existing files are never overwritten");
     }
-    console.log(`Created ${path}\nPreview requests:\nargus check --config ${shellArgument(path)}`);
-  }
-}
+    const next = [
+      "argus",
+      "check",
+      "--config",
+      shellArgument(path),
+      ...(config.questions.changes.length ? ["--base", "HEAD"] : []),
+    ].join(" ");
+    ctx.output.result({ config: path, root, preset, next }, () => `Created ${path}\nPreview requests:\n${next}`);
+  },
+});
