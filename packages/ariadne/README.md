@@ -12,11 +12,11 @@ Requires [Bun](https://bun.sh) and git.
 
 ## Quick start
 
-Install it with Bun, then initialise it in a repository that has at least one commit:
+Install it with Bun, then run the guided setup in a repository that has at least one commit:
 
 ```sh
 bun add -g @r5n/ariadne
-ari init --agents claude --git-hooks
+ari install
 ```
 
 To try an unreleased change, build it from this repository and link the single-file CLI onto your `PATH` instead:
@@ -27,7 +27,15 @@ bun --filter @r5n/ariadne build
 ln -s "$PWD/packages/ariadne/dist/cli.js" ~/.local/bin/ari
 ```
 
-`ari init` creates `.ari/config.json`, writes a short managed block into `AGENTS.md` that teaches any agent the loop below, and installs the hooks you ask for. `--mcp claude` also registers ari's MCP server with the agent, and `--skills claude` installs the `ariadne` skill. Running it again changes nothing.
+`ari install` shows what is already set up, finds the agents on your `PATH` and asks what to install for each: `.ari/config.json` and a short managed block in `AGENTS.md` that teaches any agent the loop below, agent hooks, the MCP server, the `ariadne` skill, git hooks and, optionally, which agents implement and review tasks. It warns before anything would run twice or clash with lefthook or husky, shows every file it will create or update, writes only after you confirm, then checks the result by starting `ari mcp serve`. Running it again is a status screen: when everything is current it asks nothing.
+
+Without a terminal, or in a script, pass the choices as flags; `--yes` takes the recommended defaults and `--dry-run` prints the plan without writing:
+
+```sh
+ari install --init --agent claude,codex --yes
+```
+
+`ari install` is built from smaller commands you can also run yourself: `ari init` creates the configuration and the `AGENTS.md` block, and `ari hooks install`, `ari mcp install`, `ari skills install` and `ari agents add` set up one target each.
 
 Create a task and write its contract:
 
@@ -88,6 +96,7 @@ Memory is tiered by how often it changes:
 
 | Layer | Works with | Set up with |
 | --- | --- | --- |
+| Everything below at once | the agents you choose | `ari install` |
 | Instructions | every agent that reads `AGENTS.md` | `ari init` |
 | Self-description | every agent with a shell | `ari --help --json` |
 | Git hooks | every agent and person | `ari hooks install --agent git` (`pre-commit` runs `ari scope --staged`, `pre-push` runs `ari verify`) |

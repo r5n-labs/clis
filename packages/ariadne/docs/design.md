@@ -257,6 +257,8 @@ The record itself must be plausible as well: one evidence entry per passed stage
 
 ## Integration
 
+`ari install` sets up the layers below in one guided step. It is a thin orchestration over the per-layer installers: a pure planner turns the detected state and the answers into an ordered list of targets, every target is first applied to an in-memory copy of the files it touches (so a failure that can be predicted writes nothing), and only then do the installers write, in a fixed order, stopping at the first failure. Each layer keeps its own command for scripts and repairs.
+
 | Layer | Works with | Provided by |
 |---|---|---|
 | Instructions | every agent that reads `AGENTS.md` | `ari init` writes a managed block between `<!-- ari:begin -->` and `<!-- ari:end -->` |
