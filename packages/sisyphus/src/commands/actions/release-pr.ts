@@ -5,8 +5,8 @@ import { defineCommand } from "../../define-command";
 import { Package, Stone } from "../../domain";
 import { createGitProvider, type GitProvider } from "../../providers";
 import {
-  ChangelogGenerator,
   CommitAnalyzer,
+  createChangelogGenerator,
   dependentsOptions,
   explainEmptyRelease,
   getReleaseMetadataPaths,
@@ -19,8 +19,9 @@ import {
   WorkspaceScanner,
 } from "../../services";
 import { getChangelogFiles } from "../../services/release/commit-meta";
+import { canPromptForCredentials, runRemoteGit } from "../../services/release/remote-git";
 import { runInContext } from "../../services/release/run";
-import type { PackageRelease, SisyphusConfig } from "../../types";
+import type { PackageRelease, ProviderConfig, SisyphusConfig } from "../../types";
 import { createSisyphusConfig } from "../config";
 import { buildReleasePrBody, buildReleasePrTitle, RELEASE_BRANCH, RELEASE_PR_TITLE_PREFIX } from "./release-pr-body";
 
@@ -28,12 +29,13 @@ const RELEASE_LABEL = "sisyphus-release";
 const RELEASE_LABEL_DESCRIPTION = "Sisyphus release PR";
 const RELEASE_LABEL_COLOR = "6f42c1";
 
-type ProviderLoader = () => Promise<GitProvider>;
+type ProviderLoader = (settings?: ProviderConfig) => Promise<GitProvider>;
 
 type ReleaseCheckout = {
   originalRef: string;
   baseBranch: string;
   cutCommit: string;
+  interactive: boolean;
   root: string;
   untracked: ReadonlySet<string>;
 };
@@ -48,7 +50,9 @@ type ReleasePrResult = {
   pr?: { number: number; url: string };
 };
 
-export function createReleasePrCommand(loadProvider: ProviderLoader = createGitProvider) {
+export function createReleasePrCommand(
+  loadProvider: ProviderLoader = (settings) => createGitProvider(undefined, settings),
+) {
   return defineCommand({
     name: "release-pr",
     description: "Create or update a release PR from pending stones",
@@ -58,9 +62,9 @@ export function createReleasePrCommand(loadProvider: ProviderLoader = createGitP
     json: true,
     examples: ["sis actions release-pr --dry-run", "sis actions release-pr --json"],
     run: async (ctx) => {
-      const provider = await loadProvider();
+      const provider = await loadProvider(ctx.config.get("provider"));
       const dryRun = ctx.args.dryRun;
-      const checkout = await checkoutReleaseBranch(provider, dryRun);
+      const checkout = await checkoutReleaseBranch(provider, dryRun, canPromptForCredentials(ctx, false));
 
       let result: ReleasePrResult;
       try {
@@ -113,12 +117,16 @@ async function prepareRelease(
   const manager = new StoneManager(config);
   for (const stone of generated) await manager.save(stone);
 
-  await commitAndPushChanges(config, stones, packages, checkout.cutCommit);
+  await commitAndPushChanges(config, stones, packages, checkout.cutCommit, checkout.interactive);
   const { pr, status } = await createOrUpdatePr(provider, checkout.baseBranch, title, body);
   return { ...summary, pr, status };
 }
 
-async function checkoutReleaseBranch(provider: GitProvider, dryRun: boolean): Promise<ReleaseCheckout> {
+async function checkoutReleaseBranch(
+  provider: GitProvider,
+  dryRun: boolean,
+  interactive: boolean,
+): Promise<ReleaseCheckout> {
   const status = await Bun.$`git status --porcelain=v1 --untracked-files=all`.quiet();
   if (status.stdout.length > 0) {
     throw new Exit(
@@ -132,7 +140,7 @@ async function checkoutReleaseBranch(provider: GitProvider, dryRun: boolean): Pr
   const baseBranch = await provider.getDefaultBranch();
   const base = `origin/${baseBranch}`;
 
-  await runInContext(() => Bun.$`git fetch origin ${baseBranch}`.quiet(), `Failed to fetch ${base}`);
+  await runRemoteGit(["fetch", "origin", baseBranch], { interactive }, `Failed to fetch ${base}`);
   if (dryRun) {
     await runInContext(() => Bun.$`git checkout --detach ${base}`.quiet(), `Failed to check out ${base}`);
   } else {
@@ -145,7 +153,7 @@ async function checkoutReleaseBranch(provider: GitProvider, dryRun: boolean): Pr
   const cutCommit = (await Bun.$`git rev-parse HEAD`.quiet()).stdout.toString().trim();
   const root = (await Bun.$`git rev-parse --show-toplevel`.quiet()).stdout.toString().trim();
   const untracked = new Set(await listUntrackedFiles(root));
-  return { baseBranch, cutCommit, originalRef, root, untracked };
+  return { baseBranch, cutCommit, interactive, originalRef, root, untracked };
 }
 
 async function listUntrackedFiles(root: string): Promise<string[]> {
@@ -221,6 +229,7 @@ async function commitAndPushChanges(
   stones: Stone[],
   packages: Package[],
   cutCommit: string,
+  interactive: boolean,
 ): Promise<void> {
   const s = spinner();
   s.start("Applying release changes...");
@@ -240,8 +249,9 @@ async function commitAndPushChanges(
       );
     }
 
-    await runInContext(
-      () => Bun.$`git push origin ${RELEASE_BRANCH} --force`.quiet(),
+    await runRemoteGit(
+      ["push", "origin", RELEASE_BRANCH, "--force"],
+      { interactive },
       `Failed to push ${RELEASE_BRANCH} to origin`,
     );
     s.stop("Release branch ready");
@@ -305,7 +315,7 @@ async function generateChangelogs(
   const changelogConfig = config.get("changelog");
   if (!changelogConfig.generate) return [];
 
-  await new ChangelogGenerator(changelogConfig).generate(stones, packages);
+  await createChangelogGenerator(config).generate(stones, packages);
   return getChangelogFiles(changelogConfig, packages);
 }
 

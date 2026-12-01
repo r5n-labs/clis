@@ -60,11 +60,12 @@ export async function runProviderCall(
   env: NodeJS.ProcessEnv,
   provider: "github" | "gitlab",
   call: string,
+  remote: { host?: string; apiUrl?: string } = {},
 ): Promise<ProviderRun> {
   const source = `
 import { Exit } from ${JSON.stringify(CORE_PATH)};
 import { GitHubProvider, GitLabProvider } from ${JSON.stringify(PROVIDERS_PATH)};
-const info = { owner: "current", provider: ${JSON.stringify(provider)}, repo: "project" };
+const info = { owner: "current", provider: ${JSON.stringify(provider)}, repo: "project", ...${JSON.stringify(remote)} };
 const provider = ${provider === "github" ? "new GitHubProvider(info)" : "new GitLabProvider(info)"};
 try {
   const result = await (async () => { ${call} })();

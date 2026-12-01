@@ -6,13 +6,14 @@ import {
   boolean,
   type Cast,
   enums,
+  fail,
   number,
   objectLoose,
   record,
   string,
 } from "banditypes";
 import { DEFAULT_CONFIG_DIR, DEFAULT_CONFIG_FILE, SISYPHUS_DEFAULT_CONFIG } from "../constants";
-import type { SisyphusConfig } from "../types";
+import type { ProviderConfig, SisyphusConfig } from "../types";
 
 const CONFIG_HINT = "Fix the file so it matches the schema.json shipped with @r5n/sisyphus, then run the command again";
 const INVALID_CONFIG_TAG = "InvalidConfig";
@@ -35,6 +36,37 @@ const maybe = <T>(cast: Cast<T>) => banditype((raw) => (raw === undefined ? unde
 const optionalText = (path: string) => maybe(text(path));
 const section = <T extends Record<string, unknown>>(path: string, schema: { [K in keyof T]-?: Cast<T[K]> }) =>
   field(path, "an object", objectLoose<T>(schema));
+
+const HOST_PATTERN = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/;
+const WEB_PROTOCOLS: ReadonlySet<string> = new Set(["http:", "https:"]);
+const TRAILING_SLASHES = /\/+$/;
+
+const hostName = string().map((raw) => {
+  const host = raw.trim().toLowerCase();
+  return HOST_PATTERN.test(host) ? host : fail();
+});
+
+const webUrl = string().map((raw) => {
+  const url = URL.parse(raw);
+  if (!url || !WEB_PROTOCOLS.has(url.protocol) || url.username || url.password || url.search || url.hash) {
+    return fail();
+  }
+  return url.href.replace(TRAILING_SLASHES, "");
+});
+
+const providerSchema = section<ProviderConfig>("provider", {
+  apiUrl: maybe(field("provider.apiUrl", "an http(s) URL without credentials, query or fragment", webUrl)),
+  host: maybe(field("provider.host", "a host name such as git.example.com, optionally with a port", hostName)),
+  type: field("provider.type", '"github" or "gitlab"', enums(["github", "gitlab"] as const)),
+}).map((provider) => {
+  if (provider.type !== "github" || provider.apiUrl === undefined) return provider;
+  throw new Exit(
+    "provider.apiUrl is only used with GitLab",
+    "Remove it; gh derives the GitHub API from provider.host",
+    1,
+    { tag: INVALID_CONFIG_TAG },
+  );
+});
 
 const packageRelease = section("currentRelease.packages.*", {
   newVersion: text("currentRelease.packages.*.newVersion"),
@@ -96,6 +128,7 @@ const configSchema = section("config", {
       titlePatterns: texts("pr.skip.titlePatterns"),
     }),
   }),
+  provider: maybe(providerSchema),
   release: section("release", {
     build: section("release.build", {
       command: texts("release.build.command"),

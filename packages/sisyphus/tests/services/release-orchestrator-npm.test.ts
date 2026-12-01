@@ -21,6 +21,8 @@ import {
   setupReleaseFixture,
 } from "../helpers/release-orchestrator";
 
+const FASTEST_GZIP_LEVEL = 1;
+
 async function captureExit(operation: () => Promise<void>): Promise<Exit> {
   try {
     await operation();
@@ -228,6 +230,34 @@ describe("ReleaseOrchestrator npm publication", () => {
     expect(readFileSync(join(root, "packages/public/build-count.txt"), "utf-8")).toBe("1");
     expect(published).toEqual(["@fixture/public"]);
     expect(orchestrator.hasCrossedIrreversibleBoundary()).toBe(true);
+  });
+
+  test("refuses to publish a prepared artefact that changed after it was recorded", async () => {
+    fixture = await setupReleaseFixture(false);
+    const { root } = fixture;
+    process.chdir(root);
+    const published = startRegistry();
+    const pkg = makePublishPackage(root, "packages/public", "@fixture/public");
+    await Bun.$`git add packages/public`.quiet();
+    await Bun.$`git commit -q -m "add public package"`.quiet();
+    const orchestrator = makeOrchestrator(root, { changelog: false, npm: true, tags: false });
+    await orchestrator.initializeExternalRelease([pkg], [], true);
+    await orchestrator.finalizeExternalRelease([pkg], []);
+    await orchestrator.prepareNpmPublish([pkg]);
+    const artifactPath = (await ReleaseLedger.loadActive(root))?.resolveArtifactPath(pkg.name);
+    if (!artifactPath) throw new Error("Expected a recorded artefact");
+    const recorded = readFileSync(artifactPath);
+    const repacked = Bun.gzipSync(Bun.gunzipSync(recorded), { level: FASTEST_GZIP_LEVEL });
+    expect(Buffer.from(repacked).equals(recorded)).toBe(false);
+    writeFileSync(artifactPath, repacked);
+
+    await expect(orchestrator.publishToNpm([pkg])).rejects.toThrow(
+      `Invalid release ledger artifact for ${pkg.name}: sha512 integrity mismatch`,
+    );
+
+    expect(published).toEqual([]);
+    expect(orchestrator.hasCrossedIrreversibleBoundary()).toBe(false);
+    expect(orchestrator.getLedgerSnapshot()?.operations.npm[pkg.name]?.state).toBe("pending");
   });
 
   test("fails closed on an unreadable package manifest before publication", async () => {

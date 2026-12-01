@@ -187,3 +187,48 @@ describe("ChangelogGenerator dependency updates", () => {
     );
   });
 });
+
+describe("ChangelogGenerator entry order", () => {
+  const originalCwd = process.cwd();
+  const existing = "# Changelog\n\n## 1.0.0\n\n- first release\n";
+  let root: string | undefined;
+
+  afterEach(() => {
+    process.chdir(originalCwd);
+    if (root) rmSync(root, { force: true, recursive: true });
+    root = undefined;
+  });
+
+  async function generateWith(append: boolean): Promise<{ pkg: string; root: string }> {
+    root = mkdtempSync(join(tmpdir(), "sisyphus-changelog-order-"));
+    process.chdir(root);
+    mkdirSync("pkg");
+    writeFileSync("CHANGELOG.md", existing);
+    writeFileSync("pkg/CHANGELOG.md", existing);
+    const config = { ...SISYPHUS_DEFAULT_CONFIG.changelog, append, packageHeader: "{version}", root: true };
+    const pkg = new Package({ bump: BumpType.Patch, file: "pkg/package.json", name: "fixture", version: "1.0.0" });
+    const stone = Stone.fromJson({ id: "0001-testtest", message: "ship it", patch: ["fixture"] });
+    await new ChangelogGenerator(config).generate([stone], [pkg.withVersions("1.0.0", "1.0.1")]);
+    return { pkg: readFileSync("pkg/CHANGELOG.md", "utf-8"), root: readFileSync("CHANGELOG.md", "utf-8") };
+  }
+
+  test("writes the newest entry first by default", async () => {
+    expect(SISYPHUS_DEFAULT_CONFIG.changelog.append).toBe(false);
+
+    const output = await generateWith(SISYPHUS_DEFAULT_CONFIG.changelog.append);
+
+    expect(output.pkg.startsWith("# Changelog\n\n## 1.0.1\n")).toBe(true);
+    expect(output.pkg.endsWith("## 1.0.0\n\n- first release\n")).toBe(true);
+    expect(output.root.indexOf("fixture@1.0.1")).toBeLessThan(output.root.indexOf("## 1.0.0"));
+  });
+
+  test("append puts the new entry after the existing entries in package and root changelogs", async () => {
+    const output = await generateWith(true);
+
+    expect(output.pkg.startsWith("# Changelog\n\n## 1.0.0\n\n- first release\n\n## 1.0.1\n")).toBe(true);
+    expect(output.pkg.endsWith("\n")).toBe(true);
+    expect(output.pkg.match(/^# /gm)).toHaveLength(1);
+    expect(output.root.startsWith("# Changelog\n\n## 1.0.0\n\n- first release\n\n## ")).toBe(true);
+    expect(output.root.indexOf("## 1.0.0")).toBeLessThan(output.root.indexOf("fixture@1.0.1"));
+  });
+});

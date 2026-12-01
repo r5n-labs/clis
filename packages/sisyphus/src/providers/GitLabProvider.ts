@@ -11,6 +11,7 @@ import {
   PROVIDER_REQUEST_FAILED,
   type PullRequest,
   type RemoteInfo,
+  remoteHost,
   type UpdatePrOptions,
 } from "./GitProvider";
 
@@ -29,7 +30,6 @@ type GitLabMrResponse = {
 
 type GitLabReleaseResponse = { tag_name: string; name: string; description: string | null };
 
-const DEFAULT_API_URL = "https://gitlab.com/api/v4";
 const HTTP_NOT_FOUND = 404;
 const TOKEN_PATTERN = /Token found:\s*(\S+)/;
 const filePathSchema = string().map((path) => (path.length > 0 ? path : fail()));
@@ -47,7 +47,7 @@ export class GitLabProvider extends GitProvider {
 
   constructor(info: RemoteInfo) {
     super(info);
-    this.apiUrl = process.env.CI_API_V4_URL ?? DEFAULT_API_URL;
+    this.apiUrl = info.apiUrl ?? process.env.CI_API_V4_URL ?? `https://${remoteHost(info)}/api/v4`;
     this.projectPath = encodeURIComponent(`${this.owner}/${this.repo}`);
   }
 

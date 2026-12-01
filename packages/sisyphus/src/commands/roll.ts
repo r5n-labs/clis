@@ -1,16 +1,18 @@
+import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { canPrompt, color, confirm, Exit } from "@r5n/cli-core";
 import { CLI_BIN, DEFAULT_NPM_TAG } from "../constants";
 import { defineCommand } from "../define-command";
 import { Package, Stone } from "../domain";
 import {
-  ChangelogGenerator,
+  createChangelogGenerator,
   dependentsOptions,
   excludeIgnored,
   explainEmptyRelease,
   orderForRelease,
   ReleaseLedger,
   ReleaseOrchestrator,
+  type ReleaseReportChangelog,
   type ReleaseReportMode,
   resolveNpmVisibilityTimeout,
   StoneManager,
@@ -26,7 +28,9 @@ import {
   type RollReporter,
   type RollState,
   recordWarning,
+  reportDryRun,
   resolveReportNpmTag,
+  resolveRollRuntime,
   rollArgs,
 } from "./roll-output";
 import { executeAbort, executePublishOnly, executeResume, validateModeFlags } from "./roll-publish";
@@ -49,7 +53,7 @@ export const roll = defineCommand({
     const state = createRollState(ctx);
 
     try {
-      await executeRoll(state);
+      return await executeRoll(state);
     } catch (error) {
       if (ctx.json && !state.emitted) {
         state.report.ledger ??= (await ReleaseLedger.loadActive().catch(() => null))?.data;
@@ -60,14 +64,14 @@ export const roll = defineCommand({
   },
 });
 
-async function executeRoll(state: RollState): Promise<void> {
+async function executeRoll(state: RollState): Promise<number | undefined> {
   const { ctx } = state;
   validateModeFlags(ctx);
 
   if (ctx.args.abort) {
     state.report.mode = "abort";
     await executeAbort(state);
-    return;
+    return undefined;
   }
 
   state.npmVisibilityTimeout = resolveNpmVisibilityTimeout(ctx.config.get("release").npmVisibilityTimeout);
@@ -75,13 +79,12 @@ async function executeRoll(state: RollState): Promise<void> {
   if (ctx.args.resume) {
     state.report.mode = "resume";
     await executeResume(state);
-    return;
+    return undefined;
   }
 
   if (ctx.args.publishOnly) {
     state.report.mode = "publish-only";
-    await executePublishOnly(state);
-    return;
+    return executePublishOnly(state);
   }
 
   await ReleaseOrchestrator.assertNoActiveRelease();
@@ -116,7 +119,7 @@ async function executeRoll(state: RollState): Promise<void> {
     recordWarning(state, IGNORED_ONLY_WARNING);
     state.report = { mode, npmTag: DEFAULT_NPM_TAG, packages: [], stones, tagsEnabled: options.tags };
     emitReport(state, "planned");
-    return;
+    return undefined;
   }
 
   state.report = { mode, npmTag: DEFAULT_NPM_TAG, packages: updatedPackages, stones, tagsEnabled: options.tags };
@@ -124,21 +127,21 @@ async function executeRoll(state: RollState): Promise<void> {
 
   if (ctx.args.preview) {
     await previewChangelogs(state, stones, updatedPackages);
-    return;
+    return undefined;
   }
 
   const reporter = createRollReporter(ctx.json);
   printPreview(reporter, mergedStone, updatedPackages, options);
 
   if (options.dryRun) {
-    reporter.info(color.yellow("Dry run complete - no changes made"));
-    emitReport(state, "planned");
-    return;
+    const orchestrator = new ReleaseOrchestrator(ctx.config, options, resolveRollRuntime(ctx));
+    return reportDryRun(state, reporter, await orchestrator.inspectPreflight(updatedPackages, stones));
   }
 
-  if (!(await confirmRelease(ctx, "Proceed with release?"))) return;
+  if (!(await confirmRelease(ctx, "Proceed with release?"))) return undefined;
 
   await executeRelease(state, reporter, mergedStone, updatedPackages, stones, options);
+  return undefined;
 }
 
 function planPackages(state: RollState, packages: Package[]): Package[] {
@@ -156,7 +159,7 @@ function planPackages(state: RollState, packages: Package[]): Package[] {
 async function previewChangelogs(state: RollState, stones: Stone[], packages: Package[]): Promise<void> {
   const { ctx } = state;
   const changelogConfig = ctx.config.get("changelog");
-  const generator = new ChangelogGenerator(changelogConfig);
+  const generator = createChangelogGenerator(ctx.config);
   const reporter = createRollReporter(ctx.json);
 
   reporter.start("Generating changelog preview...");
@@ -166,33 +169,50 @@ async function previewChangelogs(state: RollState, stones: Stone[], packages: Pa
   const changelogFiles = packages.map((pkg) => join(dirname(pkg.file), changelogConfig.filename));
   if (changelogConfig.root) changelogFiles.push(changelogConfig.filename);
 
-  reporter.info(`\nPreview files created:\n${changelogFiles.map((file) => color.dim(`  ${file}`)).join("\n")}`);
-  reporter.info("");
-
-  if (await resolvePreviewRevert(ctx, generator, reporter)) {
-    await generator.rollback();
-    reporter.info(color.dim("Changes reverted"));
-  } else {
-    reporter.info(color.yellow("Changes kept"));
-  }
-
-  emitReport(state, "previewed", { changelogFiles });
-}
-
-async function resolvePreviewRevert(
-  ctx: RollContext,
-  generator: ChangelogGenerator,
-  reporter: RollReporter,
-): Promise<boolean> {
-  if (ctx.args.yes || !canPrompt(ctx)) return true;
-
-  try {
-    return await confirm({ initialValue: true, message: "Revert changes?" });
-  } catch (error) {
+  const preview = await describePreview(ctx, reporter, changelogFiles).catch(async (error: unknown) => {
     await generator.rollback();
     reporter.info(color.dim("Changes reverted"));
     throw error;
+  });
+
+  if (preview.kept) {
+    reporter.info(color.yellow("Changes kept"));
+  } else {
+    await generator.rollback();
+    reporter.info(color.dim("Changes reverted"));
   }
+
+  emitReport(state, "previewed", { preview });
+}
+
+async function describePreview(
+  ctx: RollContext,
+  reporter: RollReporter,
+  files: readonly string[],
+): Promise<{ changelogs: ReleaseReportChangelog[]; kept: boolean }> {
+  const changelogs: ReleaseReportChangelog[] = [];
+  for (const file of files) {
+    const content = await readChangelog(file);
+    if (content !== null) changelogs.push({ content, file });
+  }
+  reporter.info(`\nPreview files written:\n${files.map((file) => color.dim(`  ${file}`)).join("\n")}`);
+  reporter.info("");
+  return { changelogs, kept: await shouldKeepPreview(ctx) };
+}
+
+async function readChangelog(file: string): Promise<string | null> {
+  try {
+    return await readFile(file, "utf-8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+async function shouldKeepPreview(ctx: RollContext): Promise<boolean> {
+  if (ctx.args.keep) return true;
+  if (ctx.args.yes || !canPrompt(ctx)) return false;
+  return !(await confirm({ initialValue: true, message: "Revert changes?" }));
 }
 
 function resolveOptions(ctx: RollContext): RollOptions {

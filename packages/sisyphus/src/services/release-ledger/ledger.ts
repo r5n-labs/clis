@@ -16,6 +16,7 @@ import {
   pathExists,
   resolveCommitTree,
   resolveLedgerPaths,
+  validateArtifactFile,
   validateArtifactFiles,
   validatePackageFiles,
 } from "./storage";
@@ -347,8 +348,14 @@ export class ReleaseLedger {
     const artifact = { integrity, path: getArtifactRelativePath(this.paths, this.value.id, packageName) };
     const next = structuredClone(this.value);
     setRecordValue(next.artifacts, packageName, artifact);
-    await this.persist(next);
+    await this.persist(next, packageName);
     return { ...artifact };
+  }
+
+  async verifyArtifact(packageName: string): Promise<void> {
+    const artifact = this.value.artifacts[packageName];
+    if (!artifact) throw new ReleaseLedgerError(`Release artifact is not configured for ${packageName}`);
+    await validateArtifactFile(this.paths, this.value.id, packageName, artifact);
   }
 
   resolveArtifactPath(packageName: string): string {
@@ -455,6 +462,25 @@ export class ReleaseLedger {
     await this.persist(next);
   }
 
+  async markPushNotApplied(): Promise<void> {
+    this.assertActive("mark push operation not applied");
+    const operation = this.value.operations.push;
+    if (!operation) throw new ReleaseLedgerError("Push operation is not configured");
+    if (operation.state === "pending") return;
+    if (operation.state === "completed") {
+      throw new ReleaseLedgerError("Cannot mark a completed push operation as not applied");
+    }
+
+    const next = structuredClone(this.value);
+    next.operations.push = {
+      destination: operation.destination,
+      refs: operation.refs,
+      remote: operation.remote,
+      state: "pending",
+    };
+    await this.persist(next);
+  }
+
   async markProviderRelease(packageName: string, state: ReleaseOperationState): Promise<void> {
     this.assertActive("mark provider release operation");
     const operation = this.value.operations.providerReleases[packageName];
@@ -547,11 +573,19 @@ export class ReleaseLedger {
     this.active = false;
   }
 
-  private async persist(candidate: ReleaseLedgerData): Promise<void> {
+  private async persist(candidate: ReleaseLedgerData, hashedArtifact?: string): Promise<void> {
     candidate.updatedAt = nextTimestamp(this.value.updatedAt);
     const data = parseLedgerData(candidate, this.paths);
     await validatePackageFiles(data, this.paths);
-    await validateArtifactFiles(data, this.paths);
+    for (const [packageName, artifact] of Object.entries(data.artifacts)) {
+      const previous = this.value.artifacts[packageName];
+      if (previous?.integrity === artifact.integrity && previous.path === artifact.path) continue;
+      if (packageName === hashedArtifact) {
+        await assertArtifactPathSafe(this.paths, data.id, resolve(this.releaseDirectory, artifact.path));
+        continue;
+      }
+      await validateArtifactFile(this.paths, data.id, packageName, artifact);
+    }
     await atomicWriteJson(this.activePath, data, true, this.value.updatedAt);
     this.value = data;
   }

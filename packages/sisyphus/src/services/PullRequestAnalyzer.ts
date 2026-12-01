@@ -4,12 +4,12 @@ import { OTHER_COMMIT_TYPE, SHORT_HASH_LENGTH } from "../constants";
 import { BumpType, Commit, type CommitInfo, higherBump } from "../domain";
 import {
   createGitProvider,
+  detectRemoteInfo,
   type GitProvider,
-  getRemoteUrl,
   type MergeMethod,
   type PullRequest,
   parsePrUrl,
-  parseRemoteUrl,
+  remoteHost,
 } from "../providers";
 import type { SisyphusConfig } from "../types";
 import { buildPackagePathMap, findAffectedPackages } from "../utils";
@@ -191,7 +191,7 @@ export class PullRequestAnalyzer {
 
   private async getProvider(): Promise<GitProvider> {
     if (!this.provider) {
-      this.provider = await createGitProvider();
+      this.provider = await createGitProvider(undefined, this.config.get("provider"));
     }
     return this.provider;
   }
@@ -202,7 +202,8 @@ export class PullRequestAnalyzer {
   }
 
   private async fetchFromUrl(provider: GitProvider, url: string): Promise<PullRequestInfo> {
-    const urlInfo = parsePrUrl(url);
+    const remoteInfo = await detectRemoteInfo(this.config.get("provider"));
+    const urlInfo = parsePrUrl(url, remoteInfo ?? undefined);
 
     if (!urlInfo) {
       throw new Exit("Invalid PR URL", "Expected a PR/MR URL from GitHub, GitLab, or Bitbucket");
@@ -215,9 +216,9 @@ export class PullRequestAnalyzer {
       );
     }
 
-    const remoteInfo = parseRemoteUrl((await getRemoteUrl()) ?? "");
     if (
       !remoteInfo ||
+      urlInfo.host !== remoteHost(remoteInfo) ||
       remoteInfo.owner.toLowerCase() !== urlInfo.owner.toLowerCase() ||
       remoteInfo.repo.toLowerCase() !== urlInfo.repo.toLowerCase()
     ) {

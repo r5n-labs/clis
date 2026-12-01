@@ -5,26 +5,34 @@ import {
   buildReleaseReport,
   getNpmTag,
   type NpmVisibility,
+  type PreflightIssue,
   type ReleaseLedgerData,
   type ReleaseReportInput,
   type ReleaseReportMode,
   type ReleaseReportStatus,
+  type ReleaseRuntime,
   resolveReleaseNpmTag,
 } from "../services";
+import { canPromptForCredentials } from "../services/release/remote-git";
 import type { SisyphusConfig } from "../types";
 
 export const rollArgs = args({
   abort: {
     default: false,
-    description: "Abandon the incomplete release if nothing external has started",
+    description: "Discard the incomplete release commit and tags if nothing external has started",
     type: "boolean",
   },
   changelog: { alias: "c", description: "Generate changelogs", type: "boolean" },
   createRelease: { alias: "r", description: "Create a release on git provider", type: "boolean" },
-  dryRun: { alias: "d", description: "Preview without making changes", type: "boolean" },
+  dryRun: { alias: "d", description: "Check and preview the release without making changes", type: "boolean" },
+  keep: { default: false, description: "Keep the changelog files written by --preview", type: "boolean" },
   noCommit: { default: false, description: "Skip creating release commit", type: "boolean" },
   npm: { alias: "n", description: "Publish to NPM", type: "boolean" },
-  preview: { default: false, description: "Preview changelogs and optionally keep the files", type: "boolean" },
+  preview: {
+    default: false,
+    description: "Write the changelogs, report them, then revert them unless --keep is passed",
+    type: "boolean",
+  },
   publishOnly: { default: false, description: "Publish from currentRelease (no file changes)", type: "boolean" },
   push: { alias: "p", description: "Push commits and tags to remote", type: "boolean" },
   resume: { default: false, description: "Resume an incomplete release", type: "boolean" },
@@ -67,7 +75,13 @@ export type RollReporter = {
   warn: (message: string) => void;
 };
 
+const BLOCKED_EXIT_CODE = 1;
+
 const CONSENT_HINT = "Pass --yes to consent to the release, or use --dry-run to preview it";
+
+export function resolveRollRuntime(ctx: RollContext): ReleaseRuntime {
+  return { interactive: canPromptForCredentials(ctx, ctx.args.yes) };
+}
 
 export function createRollState(ctx: RollContext): RollState {
   return {
@@ -130,6 +144,19 @@ export function emitReport(
 ): void {
   state.emitted = true;
   state.ctx.output.result(buildReport(state, status, extra));
+}
+
+export function reportDryRun(state: RollState, reporter: RollReporter, blockers: PreflightIssue[]): number | undefined {
+  if (blockers.length === 0) {
+    reporter.info(color.yellow("Dry run complete - no changes made"));
+    emitReport(state, "planned");
+    return undefined;
+  }
+
+  const lines = blockers.map((issue) => `  ${issue.message}${issue.hint ? `\n    ${color.dim(issue.hint)}` : ""}`);
+  reporter.warn(`Dry run blocked - the release would stop before changing anything:\n${lines.join("\n")}`);
+  emitReport(state, "blocked", { blockers });
+  return BLOCKED_EXIT_CODE;
 }
 
 export async function confirmRelease(ctx: RollContext, message: string): Promise<boolean> {

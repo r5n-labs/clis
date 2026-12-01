@@ -9,6 +9,7 @@ import {
   GitProvider,
   type GitRelease,
   PROVIDER_REQUEST_FAILED,
+  PUBLIC_HOSTS,
   type PullRequest,
   type UpdatePrOptions,
 } from "./GitProvider";
@@ -67,8 +68,6 @@ function isGitHubReleaseResponse(value: unknown): value is GitHubReleaseResponse
   );
 }
 
-const GITHUB_HOST = "github.com";
-
 export class GitHubProvider extends GitProvider {
   readonly name = "github" as const;
 
@@ -77,7 +76,15 @@ export class GitHubProvider extends GitProvider {
   }
 
   private get repository(): string {
-    return `${this.owner}/${this.repo}`;
+    return this.isPublicHost ? `${this.owner}/${this.repo}` : `${this.host}/${this.owner}/${this.repo}`;
+  }
+
+  private get hostArgs(): string[] {
+    return this.isPublicHost ? [] : ["--hostname", this.host];
+  }
+
+  private get isPublicHost(): boolean {
+    return this.host === PUBLIC_HOSTS.github;
   }
 
   private async gh(operation: string, command: () => Promise<{ stdout: Buffer }>): Promise<string> {
@@ -98,19 +105,25 @@ export class GitHubProvider extends GitProvider {
     try {
       await Bun.$`which gh`.quiet();
     } catch {
-      throw new Exit("GitHub CLI (gh) is not installed", "Install from https://cli.github.com and run: gh auth login");
+      throw new Exit(
+        "GitHub CLI (gh) is not installed",
+        `Install from https://cli.github.com and run: gh auth login --hostname ${this.host}`,
+      );
     }
 
     try {
-      await Bun.$`gh auth status --hostname ${GITHUB_HOST}`.quiet();
+      await Bun.$`gh auth status --hostname ${this.host}`.env({ ...process.env, GH_HOST: this.host }).quiet();
     } catch {
-      throw new Exit("GitHub CLI (gh) is not authenticated", "Run: gh auth login");
+      throw new Exit(
+        `GitHub CLI (gh) is not authenticated for ${this.host}`,
+        `Run: gh auth login --hostname ${this.host}`,
+      );
     }
   }
 
   async getDefaultBranch(): Promise<string> {
     const branch = await this.gh("read the default branch", () =>
-      Bun.$`gh api ${this.apiPath} --jq .default_branch`.quiet(),
+      Bun.$`gh api ${this.apiPath} ${this.hostArgs} --jq .default_branch`.quiet(),
     );
     return branch.trim() || DEFAULT_BRANCH;
   }
@@ -129,14 +142,14 @@ export class GitHubProvider extends GitProvider {
 
   async createPr(options: CreatePrOptions): Promise<PullRequest> {
     const created = await this.gh("create a pull request", () =>
-      Bun.$`gh api ${this.apiPath}/pulls --method POST -f head=${options.head} -f base=${options.base} -f title=${options.title} -f body=${options.body}`.quiet(),
+      Bun.$`gh api ${this.apiPath}/pulls ${this.hostArgs} --method POST -f head=${options.head} -f base=${options.base} -f title=${options.title} -f body=${options.body}`.quiet(),
     );
     const prNumber = JSON.parse(created).number as number;
 
     if (options.labels && options.labels.length > 0) {
       const labelArgs = options.labels.flatMap((l) => ["-f", `labels[]=${l}`]);
       await this.gh(`label pull request #${prNumber}`, () =>
-        Bun.$`gh api ${this.apiPath}/issues/${prNumber}/labels --method POST ${labelArgs}`.quiet(),
+        Bun.$`gh api ${this.apiPath}/issues/${prNumber}/labels ${this.hostArgs} --method POST ${labelArgs}`.quiet(),
       );
     }
 
@@ -155,7 +168,7 @@ export class GitHubProvider extends GitProvider {
 
   async getPr(number: number): Promise<PullRequest> {
     try {
-      const result = await Bun.$`gh api ${this.apiPath}/pulls/${number}`.quiet();
+      const result = await Bun.$`gh api ${this.apiPath}/pulls/${number} ${this.hostArgs}`.quiet();
       const data = JSON.parse(result.stdout.toString());
 
       return this.mapRestApiResponse(data);
@@ -185,14 +198,14 @@ export class GitHubProvider extends GitProvider {
 
   async getPrCommits(number: number): Promise<string[]> {
     const output = await this.gh(`fetch PR #${number} commits`, () =>
-      Bun.$`gh api ${this.apiPath}/pulls/${number}/commits --paginate --jq '.[].sha'`.quiet(),
+      Bun.$`gh api ${this.apiPath}/pulls/${number}/commits ${this.hostArgs} --paginate --jq '.[].sha'`.quiet(),
     );
     return output.trim().split("\n").filter(Boolean);
   }
 
   async getPrFiles(number: number): Promise<string[]> {
     const output = await this.gh(`fetch PR #${number} files`, () =>
-      Bun.$`gh api ${this.apiPath}/pulls/${number}/files --paginate --slurp`.quiet(),
+      Bun.$`gh api ${this.apiPath}/pulls/${number}/files ${this.hostArgs} --paginate --slurp`.quiet(),
     );
     const files = this.parsePrFiles(number, output);
     if (files.length >= GITHUB_FILE_LIMIT) {
@@ -235,7 +248,7 @@ export class GitHubProvider extends GitProvider {
 
   async getRelease(tag: string): Promise<GitRelease | null> {
     const endpoint = `${this.apiPath}/releases/tags/${encodeURIComponent(tag)}`;
-    const result = await Bun.$`gh api ${endpoint} --include`.quiet().nothrow();
+    const result = await Bun.$`gh api ${endpoint} ${this.hostArgs} --include`.quiet().nothrow();
     const output = result.stdout.toString().replaceAll("\r\n", "\n");
     const [headers = "", ...bodyParts] = output.split("\n\n");
     const statusText = headers.match(/^HTTP\/\S+\s+(\d{3})\b/m)?.[1];

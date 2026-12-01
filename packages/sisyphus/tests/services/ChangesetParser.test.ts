@@ -54,14 +54,28 @@ More details after the rule.
   });
 
   test.each([
-    '---\n"pkg": patch\nMissing closing delimiter',
-    '---\n"pkg": patch\nbroken: [\n---\nSummary',
-    '---\n"pkg": patch\nother: [minor]\n---\nSummary',
-  ])("rejects malformed frontmatter without importing a partial package set", async (content) => {
+    ['---\n"pkg": patch\nMissing closing delimiter', "change.md: its front matter has no closing --- line"],
+    ['---\n"pkg": patch\nbroken: [\n---\nSummary', "change.md: its front matter is not valid YAML ("],
+    ['---\n"pkg": patch\nother: [minor]\n---\nSummary', "change.md: other has a list instead of a bump type"],
+    ['---\n"pkg": 1\n---\nSummary', "change.md: pkg has a number instead of a bump type"],
+    ["---\n- pkg\n---\nSummary", "change.md: its front matter must map package names to bump types, not a list"],
+    ["---\npatch\n---\nSummary", "change.md: its front matter must map package names to bump types, not a string"],
+    ["Summary without front matter\n", "change.md: it does not start with a --- front matter line"],
+  ])("rejects malformed frontmatter %j with its reason and no partial package set", async (content, reason) => {
     const result = await fixture(content).parse();
     expect(result.changesets).toEqual([]);
+    expect(result.empty).toEqual([]);
     expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]?.startsWith(reason)).toBe(true);
   });
+
+  test.each(["---\n---\n", "---\n---\nNothing to release\n", "---\n{}\n---\n", "---\n# no packages\n---\n"])(
+    "reports %j as an empty changeset rather than a broken one",
+    async (content) => {
+      const result = await fixture(content).parse();
+      expect(result).toMatchObject({ changesets: [], empty: ["change.md"], errors: [] });
+    },
+  );
 
   test.each([
     { expected: { message: "Migrated from changeset", patch: ["@fixture/core"] }, summary: "" },

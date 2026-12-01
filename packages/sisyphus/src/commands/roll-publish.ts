@@ -7,7 +7,6 @@ import {
   hashReleasePlan,
   hashReleaseSource,
   orderForRelease,
-  ReleaseLedger,
   ReleaseOrchestrator,
   StoneManager,
   WorkspaceScanner,
@@ -20,7 +19,9 @@ import {
   type RollReporter,
   type RollState,
   recordWarning,
+  reportDryRun,
   resolveReportNpmTag,
+  resolveRollRuntime,
 } from "./roll-output";
 import { verifyNpmVisibility } from "./roll-release";
 
@@ -41,6 +42,7 @@ export function validateModeFlags(ctx: RollContext): void {
       [args.changelog !== undefined, "--changelog"],
       [args.createRelease !== undefined, "--create-release"],
       [args.dryRun !== undefined, "--dry-run"],
+      [args.keep, "--keep"],
       [args.noCommit, "--no-commit"],
       [args.npm !== undefined, "--npm"],
       [args.preview, "--preview"],
@@ -52,7 +54,7 @@ export function validateModeFlags(ctx: RollContext): void {
     if (incompatible.length > 0) {
       throw new Exit(
         `--abort cannot be combined with ${incompatible.join(", ")}`,
-        "Abort only removes the recovery ledger of an incomplete release",
+        "Abort discards the incomplete release recorded in the recovery ledger",
       );
     }
     return;
@@ -63,6 +65,7 @@ export function validateModeFlags(ctx: RollContext): void {
       [args.changelog !== undefined, "--changelog"],
       [args.createRelease !== undefined, "--create-release"],
       [args.dryRun !== undefined, "--dry-run"],
+      [args.keep, "--keep"],
       [args.noCommit, "--no-commit"],
       [args.npm !== undefined, "--npm"],
       [args.preview, "--preview"],
@@ -79,10 +82,14 @@ export function validateModeFlags(ctx: RollContext): void {
     return;
   }
 
+  if (args.keep && !args.preview) {
+    throw new Exit("--keep requires --preview", "Pass --preview --keep to write the changelogs and keep them");
+  }
+
   if (args.preview && args.dryRun) {
     throw new Exit(
       "--preview cannot be combined with --dry-run",
-      "Preview writes changelog files and then offers to revert them",
+      "Preview writes the changelog files and reverts them unless --keep is passed",
     );
   }
 
@@ -102,7 +109,7 @@ export function validateModeFlags(ctx: RollContext): void {
   }
 }
 
-export async function executePublishOnly(state: RollState): Promise<void> {
+export async function executePublishOnly(state: RollState): Promise<number | undefined> {
   const { ctx } = state;
   await ReleaseOrchestrator.assertNoActiveRelease();
   const currentRelease = ctx.config.get("currentRelease");
@@ -212,33 +219,34 @@ export async function executePublishOnly(state: RollState): Promise<void> {
     );
   }
 
+  const orchestrator = new ReleaseOrchestrator(
+    ctx.config,
+    { ...options, changelog: false, push: false },
+    resolveRollRuntime(ctx),
+  );
+
   if (options.dryRun) {
     reporter.info(color.yellow("[dry-run] Would publish packages"));
-    emitReport(state, "planned");
-    return;
+    const blockers = await orchestrator.inspectPreflight(ordered, releaseStones, { publishOnly: true });
+    return reportDryRun(state, reporter, blockers);
   }
 
-  if (!(await confirmRelease(ctx, "Proceed with publishing?"))) return;
+  if (!(await confirmRelease(ctx, "Proceed with publishing?"))) return undefined;
 
-  await executePublish(state, reporter, ordered, releaseStones, options);
+  await executePublish(state, reporter, orchestrator, ordered, releaseStones, options);
+  return undefined;
 }
 
 async function executePublish(
   state: RollState,
   reporter: RollReporter,
+  orchestrator: ReleaseOrchestrator,
   packages: Package[],
   releaseStones: Stone[],
   options: PublishOnlyOptions,
 ): Promise<void> {
-  const orchestrator = new ReleaseOrchestrator(state.ctx.config, {
-    changelog: false,
-    createRelease: options.createRelease,
-    dryRun: options.dryRun,
-    npm: options.npm,
-    push: false,
-    tags: options.tags,
-  });
   const s = reporter;
+  await orchestrator.preflight(packages, releaseStones, { publishOnly: true });
   try {
     await orchestrator.initializeExternalRelease(packages, releaseStones, true);
     state.report.ledger = orchestrator.getLedgerSnapshot() ?? undefined;
@@ -308,27 +316,29 @@ async function executePublish(
 }
 
 export async function executeAbort(state: RollState): Promise<void> {
-  const ledger = await ReleaseLedger.loadActive();
-  if (!ledger) throw new Exit("No incomplete release found", "Nothing to abort");
-  if (ledger.hasExternalProgress()) {
-    throw new Exit(
-      `Release ${ledger.id} already performed external operations`,
-      `Run ${CLI_BIN} roll --resume to reconcile; aborting after a push or publish is not supported`,
-    );
-  }
+  const outcome = await ReleaseOrchestrator.abort(resolveRollRuntime(state.ctx));
+  const { commitDiscarded, deletedTags } = outcome;
 
-  state.report = { ledger: ledger.data, mode: "abort", npmTag: DEFAULT_NPM_TAG, packages: [], stones: [] };
-  await ledger.remove();
+  state.report = { ledger: outcome.ledger, mode: "abort", npmTag: DEFAULT_NPM_TAG, packages: [], stones: [] };
+  for (const warning of outcome.warnings) recordWarning(state, warning);
 
   if (!state.ctx.json) {
-    log.warn("Release abandoned; version bumps, changelogs, the release commit, and local tags were kept");
+    const discarded = [
+      commitDiscarded ? "the release commit" : undefined,
+      deletedTags.length > 0 ? `tags ${deletedTags.join(", ")}` : undefined,
+    ].filter((part): part is string => part !== undefined);
+    log.info(
+      discarded.length > 0
+        ? `Release ${outcome.ledger.id} abandoned; discarded ${discarded.join(" and ")}`
+        : `Release ${outcome.ledger.id} abandoned`,
+    );
   }
-  emitReport(state, "aborted");
+  emitReport(state, "aborted", { abort: { commitDiscarded, deletedTags } });
 }
 
 export async function executeResume(state: RollState): Promise<void> {
   const { ctx } = state;
-  const { ledger, packages, stones } = await ReleaseOrchestrator.resume(ctx.config);
+  const { ledger, packages, stones } = await ReleaseOrchestrator.resume(ctx.config, resolveRollRuntime(ctx));
 
   state.report = {
     ledger: ledger ?? undefined,

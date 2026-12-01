@@ -54,6 +54,21 @@ async function runCli(cwd: string, args: string[]) {
   return { exitCode, stderr, stdout };
 }
 
+function tagReleaseAfterCommit(root: string): void {
+  const hooksDirectory = join(root, ".git/no-hooks");
+  const hookPath = join(hooksDirectory, "post-commit");
+  mkdirSync(hooksDirectory, { recursive: true });
+  writeFileSync(hookPath, `#!/bin/sh\ngit tag '${RELEASE_TAG}' HEAD~1\n`);
+  chmodSync(hookPath, 0o755);
+}
+
+async function addPushRemote(root: string): Promise<string> {
+  const remote = mkdtempSync(join(tmpdir(), "sisyphus-roll-command-remote-"));
+  await Bun.$`git init -q --bare`.cwd(remote).quiet();
+  await Bun.$`git remote add origin ${remote}`.cwd(root).quiet();
+  return remote;
+}
+
 function writeLedgerSentinel(root: string): string {
   const releaseDirectory = join(root, ".git/sisyphus/release");
   const activeLedger = join(releaseDirectory, "active.json");
@@ -66,6 +81,7 @@ describe("RollCommand release metadata", () => {
   const originalCwd = process.cwd();
   let config: ConfigManager<SisyphusConfig>;
   let registry: NpmRegistryServer | undefined;
+  let remotes: string[] = [];
   let root: string;
 
   beforeEach(async () => {
@@ -106,6 +122,8 @@ describe("RollCommand release metadata", () => {
     registry = undefined;
     process.chdir(originalCwd);
     rmSync(root, { force: true, recursive: true });
+    for (const remote of remotes) rmSync(remote, { force: true, recursive: true });
+    remotes = [];
   });
 
   test("preserves JSON formatting in the release commit without Git hooks", async () => {
@@ -156,7 +174,7 @@ describe("RollCommand release metadata", () => {
   });
 
   test("restores the exact previous marker, stones, files, and clean index on reversible failure", async () => {
-    await Bun.$`git tag ${RELEASE_TAG}`.cwd(root).quiet();
+    tagReleaseAfterCommit(root);
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
     const originalConfig = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
     const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
@@ -177,6 +195,7 @@ describe("RollCommand release metadata", () => {
     mkdirSync(hooksDirectory, { recursive: true });
     writeFileSync(hookPath, "#!/bin/sh\nexit 1\n");
     chmodSync(hookPath, 0o755);
+    remotes.push(await addPushRemote(root));
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
     const originalConfig = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
     const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
@@ -198,6 +217,7 @@ describe("RollCommand release metadata", () => {
     mkdirSync(hooksDirectory, { recursive: true });
     writeFileSync(hookPath, `#!/bin/sh\nprintf '\\nHOOK_EDIT\\n' >> ${PACKAGE_FILE}\nexit 1\n`);
     chmodSync(hookPath, 0o755);
+    remotes.push(await addPushRemote(root));
 
     await expect(runRoll(config, { push: true })).rejects.toThrow(
       "Release failed and rollback could not be completed; local release state was preserved",
@@ -408,6 +428,8 @@ describe("RollCommand release metadata", () => {
   test("publish-only binds currentRelease packages to the complete archived release plan", async () => {
     await preparePublishOnlyRelease();
 
+    await expect(runRoll(config, { dryRun: true, publishOnly: true, tags: true })).resolves.toBe(1);
+    remotes.push(await addPushRemote(root));
     await expect(runRoll(config, { dryRun: true, publishOnly: true, tags: true })).resolves.toBeUndefined();
 
     await expect(runRoll(config, { dryRun: true, publishOnly: true })).rejects.toThrow(
@@ -469,6 +491,7 @@ describe("RollCommand release metadata", () => {
     config.set("currentRelease", { ...plan, planHash: hashReleasePlan(plan, [stone.toJson()]) });
     await Bun.$`git add -A`.cwd(root).quiet();
     await Bun.$`git commit -q -m "prepare graduating release"`.cwd(root).quiet();
+    remotes.push(await addPushRemote(root));
 
     await expect(runRoll(config, { dryRun: true, publishOnly: true, tags: true })).resolves.toBeUndefined();
     expect(await gitText(root, ["status", "--porcelain"])).toBe("");
@@ -502,6 +525,7 @@ describe("RollCommand release metadata", () => {
 
   test("non-TTY publish-only without --yes refuses before creating tags", async () => {
     await preparePublishOnlyRelease();
+    remotes.push(await addPushRemote(root));
     await expect(runRoll(config, { dryRun: true, publishOnly: true, tags: true })).resolves.toBeUndefined();
 
     const result = await runCli(root, ["roll", "--publish-only", "--tags"]);
@@ -535,7 +559,7 @@ describe("RollCommand release metadata", () => {
   });
 
   test("--json failure after a rollback does not report the discarded commit or ledger", async () => {
-    await Bun.$`git tag ${RELEASE_TAG}`.cwd(root).quiet();
+    tagReleaseAfterCommit(root);
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
 
     const { error, reports } = await runRollJson(config, { tags: true });
@@ -557,7 +581,7 @@ describe("RollCommand release metadata", () => {
     writeFileSync(stonePath, customStoneText);
     await Bun.$`git add -A`.cwd(root).quiet();
     await Bun.$`git commit -q -m "hand-format sisyphus metadata"`.cwd(root).quiet();
-    await Bun.$`git tag ${RELEASE_TAG}`.cwd(root).quiet();
+    tagReleaseAfterCommit(root);
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
     const handFormattedConfig = new ConfigManager<SisyphusConfig>(configPath, structuredClone(SISYPHUS_DEFAULT_CONFIG));
 
@@ -731,6 +755,8 @@ describe("RollCommand release metadata", () => {
     await manager.save(
       Stone.fromJson({ id: "0004-mixed", message: "fix: mixed", patch: [PACKAGE_NAME, "@fixture/ghost"] }),
     );
+    await Bun.$`git add -A`.cwd(root).quiet();
+    await Bun.$`git commit -q -m "record mixed stone"`.cwd(root).quiet();
     const { reports } = await runRollJson(config, { dryRun: true });
     const report = reports[0] as { status: string; warnings: string[]; packages: { name: string }[] };
 
@@ -739,7 +765,7 @@ describe("RollCommand release metadata", () => {
     expect(report.packages.map((pkg: { name: string }) => pkg.name)).toEqual([PACKAGE_NAME]);
   });
 
-  test("--json dry-run of a mixed-channel release reports the plan plus a warning", async () => {
+  test("--json dry-run of a mixed-channel release reports the plan as blocked with the reason", async () => {
     writeFileSync(
       join(root, PACKAGE_FILE),
       `${JSON.stringify({ name: PACKAGE_NAME, private: false, version: "1.0.0" }, null, 2)}\n`,
@@ -760,17 +786,22 @@ describe("RollCommand release metadata", () => {
         snapshot: ["@fixture/bar"],
       }),
     );
-    const { reports } = await runRollJson(config, { dryRun: true, npm: true });
+    await Bun.$`git add -A`.cwd(root).quiet();
+    await Bun.$`git commit -q -m "split release channels"`.cwd(root).quiet();
+    const { error, reports } = await runRollJson(config, { dryRun: true, npm: true });
     const report = reports[0] as {
+      blockers: { message: string; hint?: string }[];
       status: string;
       warnings: string[];
       packages: unknown[];
       operations: { npmTag: string };
     };
 
-    expect(report.status).toBe("planned");
+    expect(error).toBeNull();
+    expect(report.status).toBe("blocked");
     expect(report.operations.npmTag).toBe("latest");
     expect(report.warnings.join("\n")).toContain("Npm publication would fail: Release mixes npm dist-tags");
+    expect(report.blockers[0]?.message).toBe("Release mixes npm dist-tags (latest, nightly)");
     expect(report.packages).toHaveLength(2);
   });
 
