@@ -1,8 +1,12 @@
 import { expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
+import { createAnalysis } from "../../src/composition/analysis";
+import { collectChanges } from "../../src/contexts/ChangeContextBuilder";
+import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import { changeDiffs } from "../../src/contexts/change-diff";
 import type { ReportIndex } from "../../src/reports/report-index";
 import { readBlobs } from "../../src/services/git-snapshot";
+import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { writeJson } from "../../src/storage/EvaluationStore";
 import { ReviewSnapshotStore } from "../../src/verification/ReviewSnapshotStore";
 import { cli, fixture } from "../helpers";
@@ -87,6 +91,58 @@ test("baseline blobs are read in one batch with their exact contents, and a miss
   await expect(readBlobs(f.loaded.root, [ids[0] ?? "", "0".repeat(40)])).rejects.toThrow(
     `Cannot read baseline blob ${"0".repeat(40)}`,
   );
+});
+
+test("unchanged baseline files reuse the parsed working-tree files", async () => {
+  const f = fixture();
+  f.loaded.root = realpathSync(f.loaded.root);
+  f.loaded.config.root = f.loaded.root;
+  f.loaded.config.include = ["**/*.ts"];
+  f.write("stable.ts", "export function stable() { return 1; }\n");
+  f.write("changed.ts", "export function changed() { return 1; }\n");
+  commitAll(f.loaded.root, "baseline");
+  f.write("changed.ts", "export function changed() { return 2; }\n");
+  const analysis = createAnalysis();
+  const parsed: string[] = [];
+  const parse = analysis.parse.bind(analysis);
+  analysis.parse = async (path, source) => {
+    parsed.push(path);
+    return parse(path, source);
+  };
+  const project = await new ProjectScanner(analysis).scan(f.loaded, "HEAD");
+  expect(parsed.sort()).toEqual(["changed.ts", "stable.ts"]);
+  parsed.length = 0;
+  const [change] = await collectChanges(f.loaded, project);
+  expect(change?.path).toBe("changed.ts");
+  expect(parsed).toEqual(["changed.ts"]);
+  const before = change?.changeContext?.before;
+  expect(before?.files.get("stable.ts")).toBe(project.files.get("stable.ts"));
+  expect(before?.files.get("changed.ts")?.source).toContain("return 1");
+  expect(before?.fileModes.get("stable.ts")).toBe("100644");
+});
+
+test("a reused baseline file still resolves its dependencies in the baseline version", async () => {
+  const f = fixture();
+  f.loaded.root = realpathSync(f.loaded.root);
+  f.loaded.config.root = f.loaded.root;
+  f.loaded.config.include = ["**/*.ts"];
+  f.write("price.ts", "export function price() { return 10; }\n");
+  f.write("middle.ts", 'import { price } from "./price";\nexport function middle() { return price(); }\n');
+  f.write("entry.ts", 'import { middle } from "./middle";\nexport function entry() { return middle(); }\n');
+  commitAll(f.loaded.root, "baseline");
+  f.write("price.ts", "export function price() { return 20; }\n");
+  f.write("entry.ts", 'import { middle } from "./middle";\nexport function entry() { return middle() * 2; }\n');
+  const project = await new ProjectScanner(createAnalysis()).scan(f.loaded, "HEAD");
+  const changes = await collectChanges(f.loaded, project);
+  const entry = changes.find((target) => target.path === "entry.ts");
+  const question = f.loaded.config.questions.methods[0];
+  if (!entry || !question) throw new Error("Missing fixture");
+  const { related } = new ContextBuilder(project).build(entry, { ...question, context: "references" }, true);
+  const text = (path: string) => related.find((source) => source.path === path)?.source;
+  expect(text("before:price.ts")).toContain("return 10;");
+  expect(text("before:price.ts")).not.toContain("return 20;");
+  expect(text("after:price.ts")).toContain("return 20;");
+  expect(text("before:middle.ts")).toContain("return price();");
 });
 
 test("pooled change diffs keep each file's diff at its own position", async () => {

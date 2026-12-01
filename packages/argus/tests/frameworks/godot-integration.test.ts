@@ -1,9 +1,11 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import type { EvidenceSink } from "../../src/analysis/contracts";
 import { createAnalysis } from "../../src/composition/analysis";
 import type { Project, SourceFile } from "../../src/domain/source-target";
+import { GodotRuntime } from "../../src/frameworks/godot/GodotRuntime";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { writeJson } from "../../src/storage/EvaluationStore";
+import { TreeSitterParser } from "../../src/syntax/TreeSitterParser";
 import { cli, fixture } from "../helpers";
 
 const SCRIPTS = 8;
@@ -63,6 +65,49 @@ test("scene wiring for every method comes from one scene index per project", asy
     expect([...evidence.related.keys()]).toEqual([method.path.replace(".gd", ".tscn")]);
   }
   expect(scans()).toBe(1);
+});
+
+test("the scripts a scene attaches are looked up once per project however many methods load it", async () => {
+  const f = fixture();
+  f.write("root.gd", "extends Node\nfunc value():\n\treturn 1\n");
+  f.write(
+    "root.tscn",
+    '[gd_scene format=3]\n[ext_resource type="Script" path="res://root.gd" id="1"]\n[node name="Root" type="Node"]\nscript = ExtResource("1")\n',
+  );
+  for (let script = 0; script < SCRIPTS; script++)
+    f.write(
+      `user${script}.gd`,
+      'extends Node\nfunc run():\n\treturn preload("res://root.tscn").instantiate().value()\n',
+    );
+  const project = await new ProjectScanner(createAnalysis()).scan(f.loaded);
+  let lookups = 0;
+  const files = project.files;
+  const read = files.get.bind(files);
+  files.get = (path) => {
+    if (path === "root.tscn") lookups++;
+    return read(path);
+  };
+  const runtime = new GodotRuntime(project);
+  const resolve = () => runtime.resource("res://root.tscn");
+  expect(resolve()).toEqual({ path: "root.tscn", kind: "scene", script: "root.gd" });
+  const first = lookups;
+  for (let script = 0; script < SCRIPTS; script++) expect(resolve()?.script).toBe("root.gd");
+  expect(lookups).toBe(first);
+});
+
+test("a project configuration shared by the working tree and its baseline is parsed once", async () => {
+  const f = fixture();
+  f.write("project.godot", '[autoload]\nApp="*res://app.gd"\n');
+  f.write("app.gd", "extends Node\nfunc value():\n\treturn 1\n");
+  const project = await new ProjectScanner(createAnalysis()).scan(f.loaded);
+  const read = spyOn(TreeSitterParser.prototype, "read");
+  try {
+    const runtimes = [new GodotRuntime(project), new GodotRuntime({ ...project })];
+    for (const runtime of runtimes) expect(runtime.singleton("App")?.reference).toBe("res://app.gd");
+    expect(read.mock.calls.filter(([path]) => path === "project.godot").length).toBeLessThanOrEqual(1);
+  } finally {
+    read.mockRestore();
+  }
 });
 
 test("a baseline scene that only parses as text does not stop a change review", async () => {

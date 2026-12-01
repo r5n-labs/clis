@@ -3,9 +3,26 @@ import { GODOT_RESOURCE_ADAPTER_ID } from "../../formats/godot-resource/GodotRes
 import { attribute, parseResource, resourceSections } from "../../formats/godot-resource/parser";
 
 const SCENE_EXTENSION = ".tscn";
+const ROOT_NODE = ".";
 const sceneIndexes = new WeakMap<Project, ReadonlyMap<string, readonly SourceFile[]>>();
+const attachments = new WeakMap<Project, Map<string, string | undefined>>();
+let parsedAutoloads: Readonly<{ source: string; autoloads: Record<string, string> }> | undefined;
 
 export function autoloads(source: string): Record<string, string> {
+  if (!source) return {};
+  if (parsedAutoloads?.source !== source) parsedAutoloads = { source, autoloads: readAutoloads(source) };
+  return parsedAutoloads.autoloads;
+}
+
+export function attachedScript(project: Project, path: string, nodePath = ROOT_NODE): string | undefined {
+  const known = attachments.get(project) ?? new Map<string, string | undefined>();
+  attachments.set(project, known);
+  const key = `${path}:${nodePath}`;
+  if (!known.has(key)) known.set(key, findAttachedScript(project, path, nodePath, new Set()));
+  return known.get(key);
+}
+
+function readAutoloads(source: string): Record<string, string> {
   const section = parseResource("project.godot", source).find((entry) => entry.kind === "autoload");
   return Object.fromEntries(
     [...(section?.properties ?? [])].flatMap(([name, value]) =>
@@ -14,11 +31,11 @@ export function autoloads(source: string): Record<string, string> {
   );
 }
 
-export function attachedScript(
+function findAttachedScript(
   project: Project,
   path: string,
-  nodePath = ".",
-  visited = new Set<string>(),
+  nodePath: string,
+  visited: Set<string>,
 ): string | undefined {
   const key = `${path}:${nodePath}`;
   if (visited.has(key)) return undefined;
@@ -28,7 +45,7 @@ export function attachedScript(
   const records = resourceSections(file);
   const nodes = records.filter((entry) => entry.kind === "node" || entry.kind === "resource");
   const matches = nodes.filter((entry) => {
-    if (nodePath === ".") return entry.kind === "resource" || attribute(entry, "parent") === undefined;
+    if (nodePath === ROOT_NODE) return entry.kind === "resource" || attribute(entry, "parent") === undefined;
     const name = attribute(entry, "name");
     if (nodePath.startsWith("%"))
       return name === nodePath.slice(1) && entry.properties.get("unique_name_in_owner")?.text === "true";
@@ -48,7 +65,7 @@ export function attachedScript(
   const resource = reference ? attribute(reference, "path") : undefined;
   if (!resource?.startsWith("res://")) return undefined;
   const resourcePath = resource.slice("res://".length);
-  return scriptId ? resourcePath : attachedScript(project, resourcePath, ".", visited);
+  return scriptId ? resourcePath : findAttachedScript(project, resourcePath, ROOT_NODE, visited);
 }
 
 export function scenesForScript(project: Project, script: string): readonly SourceFile[] {

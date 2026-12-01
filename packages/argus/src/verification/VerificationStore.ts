@@ -1,13 +1,13 @@
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { existsSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { object } from "banditypes";
 import { readJson } from "../config/loader";
 import { closed, textValue } from "../config/validation";
 import type { Report } from "../reports/report-data";
 import { verificationSummary } from "../reports/verification-summary";
+import { hashProjectText } from "../services/project-files";
 import { writeJson } from "../storage/EvaluationStore";
-import { checksum } from "../storage/fingerprints";
 import {
   type Evidence,
   hashValue,
@@ -62,11 +62,7 @@ export class VerificationStore {
   private matches(evidence: Evidence): boolean {
     if (isAbsolute(evidence.path)) return false;
     try {
-      const root = realpathSync(this.root);
-      const path = realpathSync(resolve(root, evidence.path));
-      const inside = relative(root, path);
-      if (inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) return false;
-      return checksum(readFileSync(path)) === evidence.sha256;
+      return hashProjectText(this.root, evidence.path) === evidence.sha256;
     } catch {
       return false;
     }

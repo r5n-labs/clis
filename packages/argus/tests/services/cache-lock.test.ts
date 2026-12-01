@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join, resolve } from "node:path";
@@ -119,6 +119,31 @@ test("a lock that cannot be created is reported as an IO failure, not as a held 
   } finally {
     chmodSync(f.store.directory, WRITABLE_DIRECTORY_MODE);
   }
+});
+
+test("signal handlers are registered before the lock exists", async () => {
+  const f = await emptyProject();
+  const lockedAtRegistration: boolean[] = [];
+  const once = spyOn(process, "once").mockImplementation(((_event: string, _listener: () => void) => {
+    lockedAtRegistration.push(existsSync(f.lockPath));
+    return process;
+  }) as typeof process.once);
+  try {
+    f.store.lock()();
+  } finally {
+    once.mockRestore();
+  }
+  expect(lockedAtRegistration.length).toBeGreaterThan(0);
+  expect(lockedAtRegistration).not.toContain(true);
+});
+
+test("a lock held by another process leaves no signal handlers behind", async () => {
+  const f = await emptyProject();
+  writeFileSync(f.lockPath, JSON.stringify({ pid: process.pid, host: hostname(), token: "held" }));
+  const listeners = process.listenerCount("SIGTERM");
+  expect(() => f.store.lock()).toThrow("Argus cache is locked");
+  expect(process.listenerCount("SIGTERM")).toBe(listeners);
+  expect(existsSync(f.lockPath)).toBe(true);
 });
 
 test("a terminating signal releases the cache lock", async () => {

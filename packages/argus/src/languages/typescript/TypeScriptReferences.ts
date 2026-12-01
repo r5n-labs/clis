@@ -2,22 +2,27 @@ import type { ReferenceOptions, ReferenceProvider, ReferenceSelection as Selecti
 import type { SourceTarget } from "../../domain/source-target";
 import { ModuleIndex } from "./ModuleIndex";
 import { ReferenceSelection } from "./ReferenceSelection";
+import { ReferenceGraph } from "./reference-graph";
 import { SymbolResolver } from "./SymbolResolver";
 import type { ModuleSymbols } from "./symbols";
 
 export class TypeScriptReferences implements ReferenceProvider {
   private readonly index: ModuleIndex;
   private readonly resolver: SymbolResolver;
+  private readonly graph: ReferenceGraph;
   private callers?: ReadonlyMap<string, readonly SourceTarget[]>;
 
   constructor(modules: ModuleSymbols[]) {
     this.index = new ModuleIndex(modules);
     this.resolver = new SymbolResolver(this.index);
+    this.graph = new ReferenceGraph(this.index, this.resolver);
   }
 
   select(target: SourceTarget, options: ReferenceOptions): Selection | undefined {
     const module = this.index.modules.get(target.path);
-    return module ? new ReferenceSelection(this.index, this.resolver, module, target, options).build() : undefined;
+    return module
+      ? new ReferenceSelection(this.graph, this.resolver, this.graph.module(module), target, options).build()
+      : undefined;
   }
 
   declarations(path: string): string | undefined {

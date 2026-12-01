@@ -69,8 +69,12 @@ export class RequestBatcher {
       state: first.context,
       questions: Object.fromEntries(items.map((item, index) => [questionKey(index), item.apiQuestion])),
     };
+    let id: string | undefined;
     return {
-      id: fingerprint({ model, questions: payload.questions, state: contextFingerprint(first.context) }),
+      get id() {
+        id ??= fingerprint({ model, questions: payload.questions, state: contextFingerprint(first.context) });
+        return id;
+      },
       items,
       payload,
     };

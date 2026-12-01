@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseConfig, parseQuestion } from "../../src/config/validation";
 import { reportData } from "../../src/reports/report-data";
@@ -11,6 +11,8 @@ import { fingerprint, questionFingerprint } from "../../src/storage/fingerprints
 import { ReviewSnapshotStore } from "../../src/verification/ReviewSnapshotStore";
 import { parseSubmission } from "../../src/verification/submission";
 import { cli, fixture, response } from "../helpers";
+
+const UNREADABLE_MODE = 0o000;
 
 async function reviewed(source = "func first():\n    return 1\n\nfunc second():\n    return 2\n") {
   const f = fixture();
@@ -87,6 +89,101 @@ test("report create is compact; listing and inspection retrieve shared evidence 
   expect((await f.command(["report", "html", htmlPath])).code).toBe(0);
   expect(readFileSync(htmlPath, "utf8")).toContain("argus-report-data");
   expect((await f.command(["report", "html", htmlPath])).code).toBe(1);
+});
+
+test("listing reads only the saved candidate index, not the snapshot", async () => {
+  const f = await reviewed();
+  const listed = await f.command(["report", "list", "--json"]);
+  expect(listed.code).toBe(0);
+  writeFileSync(f.snapshots.location(f.id), "truncated snapshot");
+  expect((await f.command(["report", "list", "--json"])).stdout).toBe(listed.stdout);
+  expect((await f.command(["report", "show", JSON.parse(listed.stdout).entries[0].reviewId])).code).toBe(1);
+});
+
+test("a snapshot without its candidate index is reported until report create refreshes it", async () => {
+  const f = await reviewed();
+  const index = f.snapshots.location(f.id).replace(/\.json$/, ".index.json");
+  const listed = await f.command(["report", "list", "--json"]);
+  rmSync(index);
+  const legacy = await f.command(["report", "list", "--json"]);
+  expect(legacy.code).toBe(1);
+  expect(legacy.stderr).toContain("has no candidate index");
+  expect(legacy.stderr).toContain("argus report create");
+  expect((await f.command(["report", "create"])).code).toBe(0);
+  expect(JSON.parse(readFileSync(index, "utf8")).snapshotId).toBe(f.id);
+  expect((await f.command(["report", "list", "--json"])).stdout).toBe(listed.stdout);
+});
+
+test.each([
+  ["a foreign snapshot", (index: Record<string, unknown>) => ({ ...index, snapshotId: "0".repeat(64) })],
+  ["another project", (index: Record<string, unknown>) => ({ ...index, root: "/elsewhere" })],
+  ["another protocol", (index: Record<string, unknown>) => ({ ...index, protocol: "other" })],
+])("an index describing %s is rejected", async (_name, change) => {
+  const f = await reviewed();
+  const path = f.snapshots.location(f.id).replace(/\.json$/, ".index.json");
+  writeFileSync(path, JSON.stringify(change(JSON.parse(readFileSync(path, "utf8")))));
+  const listed = await f.command(["report", "list"]);
+  expect(listed.code).toBe(1);
+  expect(listed.stderr).toContain("does not match this project or review protocol");
+});
+
+test("a pinned snapshot without its index stays readable once the source has changed, and create lists a new one", async () => {
+  const f = await reviewed();
+  rmSync(f.snapshots.location(f.id).replace(/\.json$/, ".index.json"));
+  f.write("example.gd", "func first():\n    return 3\n");
+  const pinned = ["--snapshot", f.id];
+  const { error } = JSON.parse((await f.command(["report", "list", ...pinned, "--json"])).stdout);
+  expect(error.message).toContain(f.id);
+  expect(error.hint).toContain("'argus report create' and list the snapshot it saves");
+  expect(error.hint).toContain("show, batch and export still read this one");
+  expect((await f.command(["report", "create"])).code).toBe(0);
+  const listed = JSON.parse((await f.command(["report", "list", "--json"])).stdout);
+  expect(listed.snapshotId).not.toBe(f.id);
+  const [candidate] = f.report.results;
+  if (!candidate) throw new Error("Missing review");
+  for (const command of [["show", candidate.reviewId], ["batch", "1"], ["export"]]) {
+    const read = await f.command(["report", ...command, ...pinned]);
+    expect(read.code).toBe(0);
+    expect(read.stdout).toContain(f.id);
+  }
+  expect((await f.command(["report", "list", ...pinned])).code).toBe(1);
+});
+
+test.each([
+  ["malformed JSON", () => "{", "JSON Parse error"],
+  [
+    "an unsupported version",
+    (index: string) => JSON.stringify({ ...JSON.parse(index), version: 2 }),
+    "Unsupported review snapshot index version",
+  ],
+  [
+    "an unknown field",
+    (index: string) => JSON.stringify({ ...JSON.parse(index), extra: true }),
+    "Unknown snapshot index field: extra",
+  ],
+])("a candidate index with %s names its file, the reason and how to refresh it", async (_name, change, reason) => {
+  const f = await reviewed();
+  const path = f.snapshots.location(f.id).replace(/\.json$/, ".index.json");
+  writeFileSync(path, change(readFileSync(path, "utf8")));
+  const listed = await f.command(["report", "list", "--json"]);
+  expect(listed.code).toBe(1);
+  const { error } = JSON.parse(listed.stdout);
+  expect(error.message).toContain(path);
+  expect(error.hint).toContain("argus report create");
+  expect(error.causes.join("\n")).toContain(reason);
+  expect((await f.command(["report", "create"])).code).toBe(0);
+  expect((await f.command(["report", "list"])).code).toBe(0);
+});
+
+test("a candidate index that cannot be opened is reported with the permission failure", async () => {
+  const f = await reviewed();
+  const path = f.snapshots.location(f.id).replace(/\.json$/, ".index.json");
+  chmodSync(path, UNREADABLE_MODE);
+  const listed = await f.command(["report", "list", "--json"]);
+  expect(listed.code).toBe(1);
+  const { error } = JSON.parse(listed.stdout);
+  expect(error.message).toContain(path);
+  expect(error.causes.join("\n")).toContain("EACCES");
 });
 
 test("snapshot batches survive partial imports and new snapshots omit unchanged settled findings", async () => {

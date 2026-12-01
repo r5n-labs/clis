@@ -1,5 +1,4 @@
 import { Exit } from "@r5n/cli-core";
-import type { AnalysisServices } from "../analysis/contracts";
 import type { LoadedConfig } from "../config/types";
 import type { FileMode, Project, SourceFile, SourceTarget } from "../domain/source-target";
 import { git, readBlobs } from "../services/git-snapshot";
@@ -15,7 +14,7 @@ type BaselineEntry = { path: string; id: string; mode: FileMode };
 export async function collectChanges(loaded: LoadedConfig, project: Project): Promise<SourceTarget[]> {
   if (!project.git) throw new Exit("Cannot collect changes: scan the project with a Git base revision");
   const { commit } = project.git;
-  const baseline = await baselineProject(loaded, commit, project.git.prefix, project.analysis);
+  const baseline = await baselineProject(loaded, commit, project.git.prefix, project);
   const changes: ChangedFile[] = [];
   for (const path of [...new Set([...project.git.changed, ...project.git.untracked])].sort()) {
     if (!matches(path, loaded.config.include) || isExcluded(path, loaded.config.exclude)) continue;
@@ -63,10 +62,10 @@ async function baselineProject(
   loaded: LoadedConfig,
   commit: string,
   prefix: string,
-  analysis: AnalysisServices,
+  current: Project,
 ): Promise<Project> {
   const tree = await git(loaded.root, ["ls-tree", "-r", "-z", "--full-tree", commit]);
-  const assembler = new ProjectAssembler(loaded, analysis);
+  const assembler = new ProjectAssembler(loaded, current.analysis, current.files);
   const entries: BaselineEntry[] = [];
   for (const record of tree.split("\0")) {
     const match = TREE_ENTRY.exec(record);

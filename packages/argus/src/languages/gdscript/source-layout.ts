@@ -1,7 +1,8 @@
 import type { Node } from "web-tree-sitter";
 import { ONE_BASED_LINE } from "../../constants";
+import { type IndexedNode, nodeGroups } from "../../syntax/node-index";
 import { siblingIndex } from "../../syntax/sibling-index";
-import { stringLiterals } from "./string-literals";
+import { STRING_NODES, stringValue } from "./string-literals";
 
 const ANNOTATION = "annotation";
 const COMMENT = "comment";
@@ -15,14 +16,25 @@ export type SourceLayout = Readonly<{
   leadingContext(node: Node, parent?: Node | null): LeadingContext;
   declarationSource(node: Node, parent?: Node | null): string;
   facts(node: Node): NodeFacts;
+  identifiers(node: Node): string[];
 }>;
 
 export function memberAnnotation(node: Node | undefined): boolean {
   return node?.type === ANNOTATION && !SCRIPT_ANNOTATION.test(node.text);
 }
 
-export function sourceLayout(source: string): SourceLayout {
+export function sourceLayout(source: string, root: Node): SourceLayout {
   const lines = source.split("\n");
+  const groups = nodeGroups(root, {
+    comments: [COMMENT],
+    strings: STRING_NODES,
+    identifiers: ["identifier"],
+    calls: ["call"],
+  });
+  const text = memoised((entry: IndexedNode) => source.slice(entry.start, entry.end));
+  const string = memoised((entry: IndexedNode) => stringValue(entry.node));
+  const callee = memoised((entry: IndexedNode) => entry.node.namedChildren[0]?.text ?? "");
+  const identifiers = (node: Node) => groups.identifiers.within(node).map(text);
   const siblings = siblingIndex();
   const known = new Map<number, NodeFacts>();
   const annotated = (node: Node, parent?: Node | null) => {
@@ -61,28 +73,28 @@ export function sourceLayout(source: string): SourceLayout {
     facts(node) {
       const cached = known.get(node.id);
       if (cached) return cached;
-      const strings = stringLiterals(node);
+      const strings = [...new Set(groups.strings.within(node).map(string))];
       const facts: NodeFacts = {
-        comments: node.descendantsOfType(COMMENT).map((comment) => comment.text),
+        comments: groups.comments.within(node).map(text),
         strings,
-        references: [
-          ...new Set([
-            ...node.descendantsOfType("identifier").map((item) => item.text),
-            ...strings.filter((item) => item.startsWith(RESOURCE_PREFIX)),
-          ]),
-        ],
-        calls: [
-          ...new Set(
-            node
-              .descendantsOfType("call")
-              .map((call) => call.namedChildren[0]?.text)
-              .filter((name): name is string => Boolean(name)),
-          ),
-        ],
+        references: [...new Set([...identifiers(node), ...strings.filter((item) => item.startsWith(RESOURCE_PREFIX))])],
+        calls: [...new Set(groups.calls.within(node).map(callee).filter(Boolean))],
       };
       known.set(node.id, facts);
       return facts;
     },
+    identifiers,
+  };
+}
+
+function memoised<T>(read: (entry: IndexedNode) => T): (entry: IndexedNode) => T {
+  const known = new Map<IndexedNode, T>();
+  return (entry) => {
+    const cached = known.get(entry);
+    if (cached !== undefined) return cached;
+    const value = read(entry);
+    known.set(entry, value);
+    return value;
   };
 }
 

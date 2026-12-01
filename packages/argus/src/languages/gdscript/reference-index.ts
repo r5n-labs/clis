@@ -1,4 +1,6 @@
 import type { Project, SourceFile, SourceTarget } from "../../domain/source-target";
+import { ClassSource } from "./class-source";
+import { ResolutionTraces } from "./resolution-trace";
 import type { ScriptRuntime } from "./runtime";
 import type { ClassSymbols, MethodSymbols, SourceBinding } from "./symbols";
 
@@ -18,6 +20,8 @@ export type ReferenceIndex = {
   owners: Map<string, IndexedClass[]>;
   scripts: Map<string, IndexedClass>;
   members: Map<IndexedClass, ClassMembers>;
+  sources: Map<IndexedClass, ClassSource>;
+  traces: ResolutionTraces;
 };
 export type Environment = { owner: IndexedClass; method?: MethodSymbols };
 export type Lookup = { visited: Set<string>; origin: string; contract?: boolean };
@@ -42,6 +46,8 @@ export function referenceIndex(
     owners: new Map(),
     scripts: new Map(),
     members: new Map(),
+    sources: new Map(),
+    traces: new ResolutionTraces(),
   };
   for (const file of project.files.values()) {
     const classes = symbolsFor(file);
@@ -69,6 +75,14 @@ export function classesNamed(index: ReferenceIndex, path: string, owner: string)
 
 export function scriptClass(index: ReferenceIndex, path: string | undefined): IndexedClass | undefined {
   return path === undefined ? undefined : index.scripts.get(path);
+}
+
+export function classSource(index: ReferenceIndex, owner: IndexedClass): ClassSource {
+  const known = index.sources.get(owner);
+  if (known) return known;
+  const source = new ClassSource(owner);
+  index.sources.set(owner, source);
+  return source;
 }
 
 export function ownMember(index: ReferenceIndex, owner: IndexedClass, name: string): Member | undefined {

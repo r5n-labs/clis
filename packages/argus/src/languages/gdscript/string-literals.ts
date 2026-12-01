@@ -1,7 +1,7 @@
 import type { Node } from "web-tree-sitter";
 import { nodePosition, type SourcePosition } from "../../syntax/syntax-error";
 
-const STRING_NODES = ["string", "string_name"];
+export const STRING_NODES = ["string", "string_name"];
 const HEX_RADIX = 16;
 const MAX_CODE_POINT = 0x10ffff;
 const ESCAPES: Readonly<Record<string, string>> = {
@@ -18,10 +18,6 @@ const ESCAPES: Readonly<Record<string, string>> = {
   "\n": "",
   "\r\n": "",
 };
-
-export function stringLiterals(node: Node): string[] {
-  return [...new Set(node.descendantsOfType(STRING_NODES).map(stringValue))];
-}
 
 export function stringValue(node: Node): string {
   const opening = /^([r&]?)("""|'''|"|')/.exec(node.text);

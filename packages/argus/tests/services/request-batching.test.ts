@@ -92,3 +92,28 @@ test("request IDs are stable for identical payloads and differ when the question
   const changed = new RequestBatcher().batches(await f.plan(), limits).map((batch) => batch.id);
   expect(changed.some((id) => first.includes(id))).toBe(false);
 });
+
+test("request identities are computed once, and only for the requests that use them", async () => {
+  const { plan } = await sharedContextPlan();
+  const limits = { maxQuestions: MAX_QUESTIONS, maxRequestBytes: AMPLE_BYTES };
+  let reads = 0;
+  for (const item of plan.items) {
+    const { instructions, ...rest } = item.apiQuestion;
+    item.apiQuestion = Object.defineProperty({ ...rest }, "instructions", {
+      enumerable: true,
+      get: () => {
+        reads++;
+        return instructions;
+      },
+    }) as ApiQuestion;
+  }
+  const batches = new RequestBatcher().batches(plan, limits);
+  expect(reads).toBe(QUESTION_COUNT);
+  const [first] = batches;
+  if (!first) throw new Error("Missing batch");
+  const { id } = first;
+  expect(id).toMatch(/^[a-f0-9]{64}$/);
+  expect(first.id).toBe(id);
+  expect(reads).toBe(QUESTION_COUNT + MAX_QUESTIONS);
+  expect(new RequestBatcher().batches(plan, limits)[0]?.id).toBe(id);
+});

@@ -25,6 +25,7 @@ config directory/
   reports/<timestamp>.html
   reviews/latest.json
   reviews/<snapshot-id>.json
+  reviews/<snapshot-id>.index.json   candidate list read by report list
   reviews/<snapshot-id>.verdicts.json
   verifications/<review-id>.json
 ```
