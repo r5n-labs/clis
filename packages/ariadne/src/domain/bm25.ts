@@ -7,15 +7,13 @@ export type RankedDocument = { id: string; score: number };
 const TERM_SATURATION = 1.2;
 const LENGTH_NORMALISATION = 0.75;
 const IDF_SMOOTHING = 0.5;
-const TOKEN_SEPARATOR = /[^\p{L}\p{N}]+/u;
+const PRESENTATION_MARKS = /[\p{Variation_Selector}\p{Me}]/gu;
+const TOKEN = /[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu;
 
 type IndexedDocument = { id: string; frequencies: Map<string, number>; length: number };
 
 export function tokenize(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(TOKEN_SEPARATOR)
-    .filter((token) => token.length > 0);
+  return text.normalize("NFC").toLowerCase().replace(PRESENTATION_MARKS, "").match(TOKEN) ?? [];
 }
 
 export function rankBm25(query: string, documents: readonly RankDocument[]): RankedDocument[] {

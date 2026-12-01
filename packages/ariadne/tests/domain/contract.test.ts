@@ -108,6 +108,50 @@ describe("parseContract", () => {
     ]);
   });
 
+  test("accepts repeated words that are values, list items or separate mappings", () => {
+    const frontMatter = `title: T
+scope: [a]
+criteria:
+  - id: A
+    text: "The output is
+      run: one
+      run: two"
+    checks: [first]
+  - id: B
+    text:
+      |
+      run: one
+      run: two
+    checks: [second]
+checks:
+  first:
+    run: |
+      echo run: one
+      run: two
+      run: three
+  second:
+    run: x # run: y
+  third: &shared {run: "{run: 1, run: 2}", expect: pass}
+invariants:
+  - |
+    run: one
+    run: two
+`;
+
+    expect(parseContract("t", contract(frontMatter), DEFAULT_CONFIG)).toMatchObject({
+      checks: [
+        { name: "first", run: "echo run: one\nrun: two\nrun: three\n" },
+        { name: "second", run: "x" },
+        { name: "third", run: "{run: 1, run: 2}" },
+      ],
+      criteria: [
+        { id: "A", text: "The output is run: one run: two" },
+        { id: "B", text: "run: one\nrun: two\n" },
+      ],
+      invariants: ["run: one\nrun: two\n"],
+    });
+  });
+
   test("accepts CRLF line endings and a byte order mark", () => {
     const text = `﻿${DESIGN_EXAMPLE.replaceAll("\n", "\r\n")}`;
 
@@ -151,6 +195,44 @@ describe("parseContract", () => {
       "a zero budget",
     ],
     [contract("title: T\nscope: [a]\ncriteria: [AC-1]"), "criteria[0] must be an object", "a bare criterion"],
+    [contract("scope: [a]\ntitle: T\nscope:\n  - b"), 'the front matter defines "scope" twice', "a second scope"],
+    [
+      contract("title: T\nscope: [a]\nchecks:\n  unit:\n    run: x\n  unit:\n    run: 'true'"),
+      'the front matter defines "unit" twice',
+      "a second check of the same name",
+    ],
+    [
+      contract('title: T\nscope: [a]\ncriteria:\n- id: A\n  text: t\n  "text": u'),
+      'the front matter defines "text" twice',
+      "a repeated key in a list item",
+    ],
+    [
+      contract('title: T\nscope: [a]\n"sc\\u006fpe": [b]'),
+      'the front matter defines "scope" twice',
+      "a second scope with an escaped key",
+    ],
+    [
+      contract("title: T\nscope: [a]\nchecks:\n  unit: {run: x,\n    # 'y\n    run: 'true'}"),
+      'the front matter defines "run" twice',
+      "a repeated key in a flow mapping over several lines",
+    ],
+    [
+      contract('{"title": "T", "scope": ["a"], "scope": ["b"]}'),
+      'the front matter defines "scope" twice',
+      "a second scope in front matter written as JSON",
+    ],
+    [
+      contract("title: T\nscope: [a]\nchecks: &all\n  unit: {run: x}\n  unit: {run: 'true'}"),
+      'the front matter defines "unit" twice',
+      "a repeated key below an anchor",
+    ],
+    ...["? scope\n: [b]", "!!str scope: [b]", "&key scope: [b]", "[scope]: [b]"].map(
+      (line): [string, string, string] => [
+        contract(`title: T\nscope: [a]\n${line}`),
+        'the front matter writes a key with a tag, an anchor, an alias, a "?" or a collection; use plain keys',
+        `a second scope behind ${line.split("\n")[0]}`,
+      ],
+    ),
   ])("rejects %j (%s)", (text, message) => {
     const error = exitFrom(() => parseContract("task", text, DEFAULT_CONFIG));
 
@@ -205,6 +287,16 @@ describe("contractProblems", () => {
       "an absolute scope glob",
       { scope: ["/src/**"] },
       ['scope glob "/src/**" must be relative to the repository root'],
+    ],
+    [
+      "a scope glob that names a directory instead of its files",
+      { scope: ["src/"] },
+      ['scope glob "src/" ends with /, so it matches no file; use a pattern such as dir/**'],
+    ],
+    [
+      "a lock glob with an empty path segment",
+      { lock: ["src//app.ts"] },
+      ['lock glob "src//app.ts" has an empty path segment, so it matches no file'],
     ],
     ["an unbalanced lock glob", { lock: ["src/[ab.ts"] }, ['lock glob "src/[ab.ts" has an unclosed [']],
     ["a self dependency", { depends: ["task"] }, ['depends must not name the task itself ("task")']],
@@ -273,6 +365,27 @@ describe("contractProblems", () => {
     ]);
     expect(contractProblems(valid({ pack: "hotfix" }), BUILTIN_PACKS)).toEqual([
       'pack "hotfix" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike)',
+    ]);
+  });
+
+  test("rejects a contract that a stage of its project pack could never check", () => {
+    const prove: Pack = {
+      description: "",
+      name: "prove",
+      stages: [
+        {
+          gates: [
+            { expect: "fail", kind: "checks", select: "expect:fail" },
+            { expect: "pass", kind: "checks", select: "all" },
+          ],
+          instruction: "Prove it.",
+          name: "prove",
+        },
+      ],
+    };
+
+    expect(contractProblems(valid({ pack: "prove" }), availablePacks([prove]))).toEqual([
+      'pack "prove" needs at least one check with expect: fail',
     ]);
   });
 });

@@ -29,15 +29,21 @@ export const check = defineCommand({
     const result = {
       contractChanged: checked.contractChanged,
       gates: checked.gates,
+      gatesChanged: checked.gatesChanged,
       ok: checked.ok,
       stage: checked.stage,
       task: checked.task.contract.id,
     };
     ctx.output.result(result, (report) => {
       const verdict = report.ok ? `Stage ${report.stage} passes` : `Stage ${report.stage} fails`;
-      const changed = report.contractChanged
-        ? [`The contract changed since it was frozen; run 'ari amend ${report.task} --reason <text>' before 'ari done'`]
-        : [];
+      const frozen = [
+        ...(report.contractChanged ? ["contract"] : []),
+        ...(report.gatesChanged ? ["gates (its pack, test globs, regression setup or review command)"] : []),
+      ];
+      const changed = frozen.map(
+        (what) =>
+          `The ${what} changed since it was frozen; run 'ari amend ${report.task} --reason <text>' before 'ari done'`,
+      );
       return [renderGates(report.gates), `${verdict} for "${report.task}"`, ...changed].join("\n");
     });
     return checked.ok ? undefined : FAILURE_EXIT_CODE;

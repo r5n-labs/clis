@@ -1,12 +1,21 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { changedFilesSince, repositoryRoot, treeHash, withBaseWorktree } from "../../src/services/repo";
+import { withBaseWorktree } from "../../src/services/base-worktree";
+import { changedFilesBetween, changedFilesSince, fileHashes, repositoryRoot, treeHash } from "../../src/services/repo";
 import { RECORD_GLOB } from "../../src/services/store";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 
 const TREE_HASH = /^[0-9a-f]{40}$/;
+const SECOND_MS = 1000;
+const CLOCK_MARGIN_MS = 10;
+const EXECUTABLE_MODE = 0o755;
+const HIDE_FLAGS = ["--skip-worktree", "--assume-unchanged"];
+
+function nextSecond(): Promise<void> {
+  return Bun.sleep(SECOND_MS - (Date.now() % SECOND_MS) + CLOCK_MARGIN_MS);
+}
 
 let repo: TestRepo;
 
@@ -58,6 +67,108 @@ describe("changedFilesSince", () => {
     ]);
   });
 
+  test.each(HIDE_FLAGS)("lists a tracked edit and a tracked deletion hidden with %s", async (flag) => {
+    repo.write("docs/plan.md", "plan\n");
+    repo.write("docs/rules.md", "rules\n");
+    const base = await repo.commitAll("base");
+    const tree = await treeHash(repo.root, []);
+    await repo.git("update-index", flag, "docs/plan.md", "docs/rules.md");
+
+    expect(await changedFilesSince(repo.root, base)).toEqual([]);
+    repo.write("docs/plan.md", "another plan\n");
+    const edited = await treeHash(repo.root, []);
+    rmSync(join(repo.root, "docs/rules.md"));
+
+    expect(await changedFilesSince(repo.root, base)).toEqual(["docs/plan.md", "docs/rules.md"]);
+    expect(edited).not.toBe(tree);
+    expect(await treeHash(repo.root, [])).not.toBe(edited);
+    expect(await repo.git("ls-files", "-v", "docs")).not.toMatch(/^H/m);
+  });
+
+  test("leaves out the paths that a sparse checkout does not check out", async () => {
+    repo.write("kept/a.txt", "a\n");
+    repo.write("left-out/b.txt", "b\n");
+    const base = await repo.commitAll("base");
+    const tree = await treeHash(repo.root, []);
+    await repo.git("sparse-checkout", "set", "kept");
+    expect(existsSync(join(repo.root, "left-out"))).toBe(false);
+
+    expect(await changedFilesSince(repo.root, base)).toEqual([]);
+    expect(await treeHash(repo.root, [])).toBe(tree);
+    repo.write("left-out/new.txt", "new\n");
+
+    expect(await changedFilesSince(repo.root, base)).toEqual(["left-out/new.txt"]);
+    expect(await treeHash(repo.root, [])).not.toBe(tree);
+  });
+
+  test("compares contents when an edit keeps the size and the second of a tracked file", async () => {
+    await nextSecond();
+    repo.write("a.txt", "one\n");
+    const base = await repo.commitAll("base");
+    const tree = await treeHash(repo.root, []);
+    repo.write("a.txt", "two\n");
+    await nextSecond();
+
+    expect(await changedFilesSince(repo.root, base)).toEqual(["a.txt"]);
+    expect(await treeHash(repo.root, [])).not.toBe(tree);
+  });
+
+  test("does not trust a file system monitor that reports no edits", async () => {
+    repo.write("a.txt", "one\n");
+    const base = await repo.commitAll("base");
+    const tree = await treeHash(repo.root, []);
+    const monitor = join(repo.parent, "monitor.sh");
+    writeFileSync(monitor, "#!/bin/sh\nprintf 'token\\0'\n", { mode: EXECUTABLE_MODE });
+    await repo.git("config", "core.fsmonitor", monitor);
+    await repo.git("config", "core.fsmonitorHookVersion", "2");
+    await repo.git("status");
+    await repo.git("update-index", "--fsmonitor-valid", "a.txt");
+    repo.write("a.txt", "another\n");
+    expect(await repo.git("status", "--porcelain")).toBe("");
+
+    expect(await changedFilesSince(repo.root, base)).toEqual(["a.txt"]);
+    expect(await treeHash(repo.root, [])).not.toBe(tree);
+  });
+
+  test("compares with the base commit itself when a replacement ref points elsewhere", async () => {
+    repo.write("a.txt", "one\n");
+    const base = await repo.commitAll("base");
+    repo.write("a.txt", "two\n");
+    await repo.commitAll("later");
+    await repo.git("replace", base, "HEAD");
+    expect(await repo.git("diff", "--name-only", base, "HEAD")).toBe("");
+
+    expect(await changedFilesSince(repo.root, base)).toEqual(["a.txt"]);
+    expect(await changedFilesBetween(repo.root, base, "HEAD")).toEqual(["a.txt"]);
+  });
+
+  test("lists a moved submodule whose configuration asks git to ignore it", async () => {
+    const library = join(repo.parent, "library");
+    const identity = ["-c", "user.name=Ari Tester", "-c", "user.email=ari@example.test"];
+    const commitIn = async (directory: string, text: string): Promise<void> => {
+      writeFileSync(join(directory, "lib.txt"), text);
+      await repo.gitIn(directory, "add", "--all");
+      await repo.gitIn(directory, ...identity, "commit", "--quiet", "--no-gpg-sign", "--message", text.trim());
+    };
+    mkdirSync(library);
+    await repo.gitIn(library, "init", "--quiet");
+    await commitIn(library, "one\n");
+    await repo.git("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", library, "lib");
+    await repo.git("config", "--file", ".gitmodules", "submodule.lib.ignore", "all");
+    const base = await repo.commitAll("base");
+
+    await commitIn(join(repo.root, "lib"), "two\n");
+    expect(await changedFilesSince(repo.root, base)).toEqual(["lib"]);
+
+    await repo.git(
+      "update-index",
+      "--cacheinfo",
+      `160000,${await repo.gitIn(join(repo.root, "lib"), "rev-parse", "HEAD")},lib`,
+    );
+    await repo.git("commit", "--quiet", "--message", "move the submodule");
+    expect(await changedFilesBetween(repo.root, base, "HEAD")).toEqual(["lib"]);
+  });
+
   test("includes changes committed after the base", async () => {
     repo.write("a.txt", "one\n");
     const base = await repo.commitAll("base");
@@ -65,6 +176,39 @@ describe("changedFilesSince", () => {
     await repo.commitAll("later");
 
     expect(await changedFilesSince(repo.root, base)).toEqual(["a.txt"]);
+  });
+});
+
+describe("fileHashes", () => {
+  test("does not read a tracked file through a directory that became a symbolic link", async () => {
+    repo.write("tests/app.test.ts", "expect(1)\n");
+    await repo.commitAll("base");
+    expect(Object.keys(await fileHashes(repo.root, ["tests/**"]))).toEqual(["tests/app.test.ts"]);
+    const outside = join(repo.parent, "outside");
+    renameSync(join(repo.root, "tests"), outside);
+    symlinkSync(outside, join(repo.root, "tests"));
+
+    expect(await fileHashes(repo.root, ["tests/**"])).toEqual({});
+  });
+
+  test("leaves out a tracked file whose directory became a file", async () => {
+    repo.write("tests/app.test.ts", "expect(1)\n");
+    await repo.commitAll("base");
+    rmSync(join(repo.root, "tests"), { recursive: true });
+    repo.write("tests", "not a directory\n");
+
+    expect(await fileHashes(repo.root, ["tests/**"])).toEqual({});
+  });
+
+  test("tells a symbolic link apart from a file that holds the text of its target", async () => {
+    repo.write("real.snap", "one\n");
+    symlinkSync("real.snap", join(repo.root, "app.snap"));
+    const linked = await fileHashes(repo.root, ["app.snap"]);
+    rmSync(join(repo.root, "app.snap"));
+    repo.write("app.snap", "real.snap");
+    const written = await fileHashes(repo.root, ["app.snap"]);
+
+    expect(written["app.snap"]).not.toBe(linked["app.snap"]);
   });
 });
 

@@ -91,11 +91,13 @@ describe("ari verify", () => {
     const entry = { kind: "gotcha", scope: [], text: "The parser rejects tabs." };
     writeFileSync(proposal, JSON.stringify({ promotions: [{ entry, notes: [0], task: first }] }));
     await applyProposal(repo.root, proposal);
+    const uncommitted = ariJson<VerifyReport>(repo, "verify");
     await repo.commitAll("promote the note");
 
     const sinceBase = ariJson<VerifyReport>(repo, "verify", "--base", base);
     const everything = ariJson<VerifyReport>(repo, "verify", "--all");
 
+    expect([uncommitted.exitCode, verdicts(uncommitted.data)]).toEqual([0, [[first, true]]]);
     expect([sinceBase.exitCode, verdicts(sinceBase.data)]).toEqual([0, [[first, true]]]);
     expect([everything.exitCode, verdicts(everything.data)]).toEqual([0, [[first, true]]]);
   });

@@ -1,7 +1,7 @@
 import { args, positionals, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
-import { buildContext, renderContext } from "../../services/context";
-import { repositoryRoot } from "../../services/repo";
+import { buildContext } from "../../services/context";
+import { projectRoot } from "../shared";
 
 export const context = defineCommand({
   name: "context",
@@ -17,7 +17,7 @@ export const context = defineCommand({
     if (budget !== undefined && (!Number.isInteger(budget) || budget <= 0)) {
       throw new UsageError(`--budget must be a positive whole number of tokens, got ${budget}`, "Pass --budget 6000");
     }
-    const pack = await buildContext(await repositoryRoot(process.cwd()), { budget, id: ctx.positionals.id });
-    ctx.output.result(pack, renderContext);
+    const pack = await buildContext(await projectRoot(), { budget, id: ctx.positionals.id });
+    ctx.output.result(pack, ({ text }) => text);
   },
 });

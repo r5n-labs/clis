@@ -6,6 +6,7 @@ import type { GateKind, GateResult } from "../../src/domain/types";
 import { addKnowledge } from "../../src/services/knowledge";
 import { appendJournal, CONTEXT_IDS_KEY, contractFile, listKnowledge, stateDirectory } from "../../src/services/store";
 import {
+  addNote,
   amendTask,
   approveStage,
   checkActive,
@@ -65,9 +66,9 @@ function basicFields(overrides: Partial<ContractFields> = {}): ContractFields {
 
 describe("basic pack", () => {
   test("takes a task from a new contract to done with evidence and clears the active pointer", async () => {
-    const created = await createTask(repo.root, "Add a greeting", { clock, scope: ["src/**"] });
+    const created = await createTask(repo.root, "Add a greeting", { clock, scope: ["src/**", "src/routes/$$.tsx"] });
     expect(created).toMatchObject({ contractPath: ".ari/tasks/add-a-greeting.md", id: "add-a-greeting" });
-    expect(created.task.contract.scope).toEqual(["src/**"]);
+    expect(created.task.contract.scope).toEqual(["src/**", "src/routes/$$.tsx"]);
     await expect(readyTask(repo.root, created.id, { clock })).rejects.toThrow("criterion AC-1 must have text");
 
     repo.write(
@@ -246,7 +247,20 @@ describe("change control", () => {
     expect((await completeStage(repo.root, { clock })).outcome).toBe("done");
   });
 
-  test("start refuses a lock glob that protects no file", async () => {
+  test("start names the file that git hides and how to show it", async () => {
+    const id = await readyContract(repo, basicFields());
+    await repo.git("update-index", "--skip-worktree", "src/app.txt");
+    repo.write("src/app.txt", "local settings\n");
+
+    const refused = await startTask(repo.root, id, { clock }).catch((error: unknown) => error);
+
+    expect(refused).toMatchObject({
+      hint: expect.stringContaining("git hides src/app.txt until you run 'git update-index --no-skip-worktree <path>'"),
+      message: `Task "${id}" cannot start with uncommitted changes outside .ari: src/app.txt`,
+    });
+  });
+
+  test("start refuses a lock glob that protects no file, and next asks to fix it", async () => {
     repo.write("app/[id]/page.tsx", "export {};\n");
     repo.write(".gitignore", "fixtures/\n");
     repo.write("fixtures/golden.bin", "golden\n");
@@ -257,10 +271,16 @@ describe("change control", () => {
     await expect(startTask(repo.root, id, { clock })).rejects.toThrow(
       `Lock glob "app/[id]/page.tsx" of task "${id}" matches no file that git tracks or would track`,
     );
+    expect(await next(repo.root)).toMatchObject({
+      action: "fix",
+      instruction: `The contract can no longer start: lock glob "app/[id]/page.tsx" matches no file that git tracks or would track. Fix .ari/tasks/${id}.md`,
+      task: id,
+    });
     repo.write(contractFile(id), contractText({ ...fields, lock: ["fixtures/golden.bin"] }));
     await expect(startTask(repo.root, id, { clock })).rejects.toThrow('Lock glob "fixtures/golden.bin"');
 
     repo.write(contractFile(id), contractText({ ...fields, lock: ["app/\\[id\\]/page.tsx"] }));
+    expect(await next(repo.root)).toMatchObject({ action: "start", task: id });
     const started = await startTask(repo.root, id, { clock });
     expect(Object.keys(started.task.record.lockHashes)).toEqual(["app/[id]/page.tsx"]);
   });
@@ -296,6 +316,27 @@ describe("change control", () => {
 
     await expect(amendTask(repo.root, id, "Rebased", { clock, onto: "main" })).rejects.toThrow(
       `Task "${id}" is ready; only an active or blocked task has a base to move`,
+    );
+  });
+});
+
+describe("amend with another pack", () => {
+  test("refuses a pack that the passed stages do not belong to", async () => {
+    const fields: ContractFields = {
+      checks: { works: { run: "test -f src/done.txt" } },
+      criteria: [{ checks: ["works"], id: "AC-1", text: "The change is done" }],
+      pack: "tdd",
+      scope: ["src/**"],
+      title: "Switch the pack",
+    };
+    const id = await readyContract(repo, fields);
+    await repo.commitAll("ready");
+    await startTask(repo.root, id, { clock });
+    expect((await completeStage(repo.root, { clock })).outcome).toBe("advanced");
+    repo.write(contractFile(id), contractText({ ...fields, pack: "spec-driven" }));
+
+    await expect(amendTask(repo.root, id, "Skip the remaining tdd stages", { clock })).rejects.toThrow(
+      `Task "${id}" passed stage "red", which pack "spec-driven" does not have as stage 1`,
     );
   });
 });
@@ -375,7 +416,7 @@ describe("dependencies", () => {
 
 describe("human gates", () => {
   test("sdlc needs a design artifact and an approval, and review falls back to an approval", async () => {
-    const id = await readyContract(repo, basicFields({ budget: { attempts: 5 }, pack: "sdlc" }));
+    const id = await readyContract(repo, basicFields({ budget: { attempts: 7 }, pack: "sdlc" }));
     expect((await startTask(repo.root, id, { clock })).stage).toBe("design");
 
     const missing = await completeStage(repo.root, { clock });
@@ -388,6 +429,8 @@ describe("human gates", () => {
 
     repo.write(`.ari/designs/${id}.md`, "d".repeat(199));
     await approveStage(repo.root, id, "Reviewer", { clock });
+    await addNote(repo.root, "Notes do not change what was approved", { clock });
+    addKnowledge(repo.root, { kind: "fact", scope: [], text: "Knowledge does not change what was approved" });
     const short = await completeStage(repo.root, { clock });
     expect(gate(short.gates, "artifact")).toMatchObject({
       ok: false,
@@ -396,6 +439,12 @@ describe("human gates", () => {
     expect(gate(short.gates, "approval")).toMatchObject({ ok: true, summary: "stage design approved by Reviewer" });
 
     repo.write(`.ari/designs/${id}.md`, "d".repeat(200));
+    const rewritten = await completeStage(repo.root, { clock });
+    expect(gate(rewritten.gates, "approval")).toMatchObject({
+      ok: false,
+      summary: `the working tree changed after Reviewer approved stage design; a human runs 'ari approve ${id}' again`,
+    });
+    await approveStage(repo.root, id, "Reviewer", { clock });
     expect(await completeStage(repo.root, { clock })).toMatchObject({
       next: { stage: "implement" },
       outcome: "advanced",
@@ -405,9 +454,31 @@ describe("human gates", () => {
 
     const unreviewed = await completeStage(repo.root, { clock });
     expect(gate(unreviewed.gates, "review")).toMatchObject({ ok: false });
+    rmSync(join(repo.root, "src/done.txt"));
+    await approveStage(repo.root, id, "Reviewer", { clock });
+    const broken = await completeStage(repo.root, { clock });
+    expect(broken.gates.map((result) => [result.gate, result.ok])).toEqual([
+      ["review", true],
+      ["checks", false],
+      ["invariants", true],
+      ["scope", true],
+      ["locked", true],
+    ]);
+    repo.write("src/done.txt", "done\n");
     await approveStage(repo.root, id, "Reviewer", { clock });
 
     expect((await completeStage(repo.root, { clock })).outcome).toBe("done");
+  });
+
+  test("approve refuses a contract that is not the frozen one", async () => {
+    const fields = basicFields({ checks: { works: { run: "true" } }, pack: "spec-driven" });
+    const id = await readyContract(repo, fields);
+    await startTask(repo.root, id, { clock });
+    repo.write(contractFile(id), contractText({ ...fields, checks: { works: { run: "bun test" } } }));
+
+    const approval = approveStage(repo.root, id, "Human Reviewer", { clock });
+
+    await expect(approval).rejects.toThrow(`The contract of "${id}" changed after it was frozen`);
   });
 
   test("amend withdraws the current stage's approvals, so a rewritten contract needs a new approval", async () => {
@@ -455,6 +526,62 @@ describe("human gates", () => {
 
     expect(second.outcome).toBe("done");
     expect(gate(second.gates, "review").checks[0]).toMatchObject({ command: "test -f src/reviewed.txt", ok: true });
+  });
+});
+
+describe("review after the state it looked at changed", () => {
+  const REVIEWED = "src/reviewed.txt";
+  const PACK = [
+    "name: reviewed",
+    "stages:",
+    "  - name: build",
+    "    instruction: Build {id}.",
+    "    gates:",
+    '      - { kind: artifact, path: ".ari/designs/{id}.md", minBytes: 1 }',
+    "      - { kind: review }",
+    "      - { kind: checks, select: all, expect: pass }",
+    "",
+  ].join("\n");
+
+  async function startReviewed(check: string, command: string | null): Promise<string> {
+    repo.write(".ari/packs/reviewed.yaml", PACK);
+    repo.write(".ari/config.json", JSON.stringify({ review: { command } }));
+    repo.write(".gitignore", ".ari/designs/\n");
+    await repo.commitAll("reviewed pack");
+    const id = await readyContract(repo, basicFields({ checks: { works: { run: check } }, pack: "reviewed" }));
+    await startTask(repo.root, id, { clock });
+    repo.write(REVIEWED, "reviewed\n");
+    repo.write(`.ari/designs/${id}.md`, "reviewed design\n");
+    return id;
+  }
+
+  test.each<[string, string | null, string]>([
+    ["an approval", null, "the working tree changed after Reviewer approved stage build; a human runs"],
+    [
+      "a review command",
+      `grep -q '^reviewed$' ${REVIEWED}`,
+      "the working tree changed while the gates after the review",
+    ],
+  ])("a check that rewrites the files undoes %s", async (_name, command, summary) => {
+    const id = await startReviewed(`echo rewritten > ${REVIEWED}`, command);
+    if (command === null) await approveStage(repo.root, id, "Reviewer", { clock });
+
+    const result = await completeStage(repo.root, { clock });
+
+    expect(result.outcome).toBe("failed");
+    expect(gate(result.gates, "checks").ok).toBe(true);
+    expect(gate(result.gates, "review")).toMatchObject({ ok: false, summary: expect.stringContaining(summary) });
+  });
+
+  test("another version of an artifact that git ignores needs another approval", async () => {
+    const id = await startReviewed("true", null);
+    await approveStage(repo.root, id, "Reviewer", { clock });
+    repo.write(`.ari/designs/${id}.md`, "another design\n");
+
+    expect((await completeStage(repo.root, { clock })).outcome).toBe("failed");
+    await approveStage(repo.root, id, "Reviewer", { clock });
+
+    expect((await completeStage(repo.root, { clock })).outcome).toBe("done");
   });
 });
 

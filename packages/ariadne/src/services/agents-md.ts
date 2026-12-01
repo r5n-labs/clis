@@ -1,11 +1,17 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Exit, updateJson } from "@r5n/cli-core";
+import { Exit } from "@r5n/cli-core";
 import { resolvePack } from "../domain/packs";
 import type { InstalledGitHooks } from "./hooks/git";
 import type { InstalledHooks } from "./hooks/install";
 import { installHooks, requireHookAgent } from "./hooks/registry";
-import { existingMode, type InstallAction, readJsonObject, writeAtomically } from "./hooks/settings-file";
+import {
+  type InstallAction,
+  readJsonObject,
+  settingsText,
+  writeJsonObject,
+  writeSettings,
+} from "./hooks/settings-file";
 import { ARI_DIRECTORY, initialiseStore, listProjectPacks, readConfig } from "./store";
 
 export type InitOptions = { pack?: string; agents?: readonly string[]; gitHooks?: boolean };
@@ -17,10 +23,14 @@ export type InitResult = {
   hooks: (InstalledHooks | InstalledGitHooks)[];
 };
 
+type BlockMarker = { marker: string; start: number };
+
 const AGENTS_FILE = "AGENTS.md";
 const BLOCK_BEGIN = "<!-- ari:begin -->";
 const BLOCK_END = "<!-- ari:end -->";
-
+const MARKER_LINE = /^ {0,3}(<!-- ari:(?:begin|end) -->)\s*$/;
+const FENCE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
+const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/;
 const CONFIG_FILE = `${ARI_DIRECTORY}/config.json`;
 const GIT_AGENT = "git";
 const CRLF = "\r\n";
@@ -41,21 +51,9 @@ const BLOCK_LINES = [
   BLOCK_END,
 ];
 
-function agentsBlock(newline = LF): string {
-  return BLOCK_LINES.join(newline);
-}
-
 export function upsertAgentsBlock(root: string): { path: string; action: InstallAction } {
-  const path = join(root, AGENTS_FILE);
-  if (!existsSync(path)) {
-    writeAtomically(path, `${agentsBlock()}${LF}`, undefined);
-    return { action: "created", path: AGENTS_FILE };
-  }
-  const text = readFileSync(path, "utf8");
-  const next = withBlock(text);
-  if (next === text) return { action: "unchanged", path: AGENTS_FILE };
-  writeAtomically(path, next, existingMode(path));
-  return { action: "updated", path: AGENTS_FILE };
+  const next = withBlock(settingsText(root, AGENTS_FILE) ?? "");
+  return { action: writeSettings(root, AGENTS_FILE, next), path: AGENTS_FILE };
 }
 
 export async function initialiseProject(root: string, options: InitOptions = {}): Promise<InitResult> {
@@ -75,31 +73,46 @@ export async function initialiseProject(root: string, options: InitOptions = {})
 
 function withBlock(text: string): string {
   const newline = text.includes(CRLF) ? CRLF : LF;
-  const block = agentsBlock(newline);
-  const begin = text.indexOf(BLOCK_BEGIN);
-  const end = text.indexOf(BLOCK_END);
-  const markers = occurrences(text, BLOCK_BEGIN) + occurrences(text, BLOCK_END);
-  if (markers === 0) {
+  const block = BLOCK_LINES.join(newline);
+  const markers = blockMarkers(text);
+  const [begin, end] = markers;
+  if (begin === undefined) {
     const separator = text.length === 0 ? "" : text.endsWith(newline) ? newline : `${newline}${newline}`;
     return `${text}${separator}${block}${newline}`;
   }
-  if (markers !== 2 || begin === -1 || end < begin) {
+  if (markers.length !== 2 || begin.marker !== BLOCK_BEGIN || end?.marker !== BLOCK_END) {
     throw new Exit(
       `${AGENTS_FILE} has a damaged ari block: expect one ${BLOCK_BEGIN} followed by one ${BLOCK_END}`,
       `Remove the ari markers and the lines between them from ${AGENTS_FILE}, then run 'ari init' again`,
     );
   }
-  return `${text.slice(0, begin)}${block}${text.slice(end + BLOCK_END.length)}`;
+  return `${text.slice(0, begin.start)}${block}${text.slice(end.start + BLOCK_END.length)}`;
 }
 
-function occurrences(text: string, marker: string): number {
-  return text.split(marker).length - 1;
+function blockMarkers(text: string): BlockMarker[] {
+  const markers: BlockMarker[] = [];
+  let fence: { mark: string; markers: number } | null = null;
+  let offset = 0;
+  for (const line of text.split(LF)) {
+    const mark = FENCE.exec(line)?.[1];
+    if (fence === null && mark !== undefined) fence = { mark, markers: markers.length };
+    else if (fence !== null && closesFence(line, fence.mark)) {
+      markers.length = fence.markers;
+      fence = null;
+    }
+    const marker = MARKER_LINE.exec(line)?.[1];
+    if (marker !== undefined) markers.push({ marker, start: offset + line.indexOf(marker) });
+    offset += line.length + LF.length;
+  }
+  return markers;
+}
+
+function closesFence(line: string, mark: string): boolean {
+  return FENCE_CLOSE.exec(line)?.[1]?.startsWith(mark) === true;
 }
 
 function withPack(root: string, pack: string, action: InstallAction): InstallAction {
   if (readConfig(root).pack === pack) return action;
-  const path = join(root, CONFIG_FILE);
-  const value = readJsonObject(root, CONFIG_FILE) ?? {};
-  writeAtomically(path, updateJson(readFileSync(path, "utf8"), { ...value, pack }), existingMode(path));
+  writeJsonObject(root, CONFIG_FILE, { ...readJsonObject(root, CONFIG_FILE), pack });
   return action === "created" ? "created" : "updated";
 }

@@ -1,5 +1,6 @@
 import { Exit } from "@r5n/cli-core";
 import { compareStrings } from "./compare";
+import { contractProblems } from "./contract";
 import { cycleProblem, cycleThrough } from "./dependencies";
 import { stageInstruction } from "./packs";
 import type { ActivePointer, NextAction, Pack, Stage, Task, TaskStatus } from "./types";
@@ -11,10 +12,12 @@ export type NextInput = {
   tasks: readonly Task[];
   invalid: readonly InvalidTask[];
   claimed: ReadonlySet<string>;
+  uncoveredLocks: ReadonlyMap<string, string>;
   packs: readonly Pack[];
 };
 
 type Problem = { id: string; instruction: string };
+type StageProblem = { message: string; hint: string };
 
 const CONTINUE_COMMANDS = ["ari check", "ari done"];
 const FIX_COMMANDS = ["ari next"];
@@ -29,13 +32,18 @@ export function nextAction(input: NextInput): NextAction {
   if (pointed?.record.status === "blocked") return resolveAction(pointed, input.packs);
 
   const free = tasks.filter((task) => !input.claimed.has(task.contract.id));
-  const orphan = free.find((task) => OCCUPYING_STATUSES.includes(task.record.status));
+  const orphans = free.filter((task) => OCCUPYING_STATUSES.includes(task.record.status));
+  const orphan = orphans.find((task) => stageProblem(task, input.packs) === null);
   if (orphan) return adoptAction(orphan, input.packs);
 
-  const startable = startableTask(tasks, free);
+  const broken = brokenContracts(free, input);
+  const startable = startableTask(
+    tasks,
+    free.filter((task) => !broken.has(task.contract.id)),
+  );
   if (startable) return startAction(startable, input.packs);
 
-  const problem = firstProblem(tasks, free, input.invalid);
+  const problem = firstProblem(tasks, free, input, broken);
   if (problem) return fixAction(problem);
 
   const draft = tasks.find((task) => task.record.status === "draft");
@@ -114,23 +122,44 @@ function readyAction(task: Task): NextAction {
 }
 
 function currentStage(task: Task, packs: readonly Pack[]): Stage {
+  const problem = stageProblem(task, packs);
+  if (problem !== null) throw new Exit(problem.message, problem.hint);
+  const stage = packs.find((candidate) => candidate.name === task.contract.pack)?.stages[task.record.stage];
+  if (stage) return stage;
+  throw new Error(`Task "${task.contract.id}" has no stage ${task.record.stage}`);
+}
+
+function stageProblem(task: Task, packs: readonly Pack[]): StageProblem | null {
   const pack = packs.find((candidate) => candidate.name === task.contract.pack);
-  if (!pack)
-    throw new Exit(`Unknown pack "${task.contract.pack}" in task "${task.contract.id}"`, "Fix the contract's pack");
-  const stage = pack.stages[task.record.stage];
-  if (!stage) {
-    throw new Exit(
-      `Task "${task.contract.id}" is at stage ${task.record.stage}, but pack "${pack.name}" has ${pack.stages.length}`,
-      `Restore the stages of pack "${pack.name}" in .ari/packs/${pack.name}.yaml`,
-    );
+  if (!pack) {
+    return {
+      hint: "Fix the contract's pack",
+      message: `Unknown pack "${task.contract.pack}" in task "${task.contract.id}"`,
+    };
   }
-  return stage;
+  if (task.record.stage < pack.stages.length) return null;
+  return {
+    hint: `Restore the stages of pack "${pack.name}" in .ari/packs/${pack.name}.yaml`,
+    message: `Task "${task.contract.id}" is at stage ${task.record.stage}, but pack "${pack.name}" has ${pack.stages.length}`,
+  };
+}
+
+function brokenContracts(free: readonly Task[], { packs, uncoveredLocks }: NextInput): Map<string, string[]> {
+  const ready = free.filter((task) => task.record.status === "ready");
+  const problems = ready.map((task): [string, string[]] => {
+    const glob = uncoveredLocks.get(task.contract.id);
+    const uncovered =
+      glob === undefined ? [] : [`lock glob ${JSON.stringify(glob)} matches no file that git tracks or would track`];
+    return [task.contract.id, [...contractProblems(task.contract, packs), ...uncovered]];
+  });
+  return new Map(problems.filter(([, found]) => found.length > 0));
 }
 
 function firstProblem(
   tasks: readonly Task[],
   free: readonly Task[],
-  invalid: readonly InvalidTask[],
+  { invalid, packs }: NextInput,
+  broken: ReadonlyMap<string, readonly string[]>,
 ): Problem | undefined {
   const byId = new Map(tasks.map((task) => [task.contract.id, task]));
   const invalidIds = new Set(invalid.map((task) => task.id));
@@ -148,8 +177,20 @@ function firstProblem(
       const cycle = cycleThrough(id, dependsOf);
       return cycle ? [{ id, instruction: `${cycleProblem(cycle)}. Remove one of these dependencies` }] : [];
     });
+  const contractFaults = [...broken].map(([id, problems]) => ({
+    id,
+    instruction: `The contract can no longer start: ${problems.join("; ")}. Fix .ari/tasks/${id}.md`,
+  }));
+  const orphanFaults = free
+    .filter((task) => OCCUPYING_STATUSES.includes(task.record.status))
+    .flatMap((task): Problem[] => {
+      const problem = stageProblem(task, packs);
+      return problem === null ? [] : [{ id: task.contract.id, instruction: `${problem.message}. ${problem.hint}` }];
+    });
   const invalidProblems = invalid.map((task) => ({ id: task.id, instruction: `${task.problem}. ${task.hint}` }));
-  return [...invalidProblems, ...dependencyProblems].sort((left, right) => compareStrings(left.id, right.id))[0];
+  return [...invalidProblems, ...orphanFaults, ...contractFaults, ...dependencyProblems].sort((left, right) =>
+    compareStrings(left.id, right.id),
+  )[0];
 }
 
 function startableTask(tasks: readonly Task[], candidates: readonly Task[]): Task | undefined {

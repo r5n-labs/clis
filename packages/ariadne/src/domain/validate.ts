@@ -1,6 +1,6 @@
 import { Exit } from "@r5n/cli-core";
 import { array, boolean, enums, nullable, number, string, unknown } from "banditypes";
-import { globProblem } from "./glob";
+import { fileGlobProblem, globProblem } from "./glob";
 
 export class ValidationError extends Error {
   readonly _tag = "ValidationError";
@@ -129,12 +129,18 @@ export function readStringList(value: unknown, path: string): string[] {
 }
 
 export function readGlobList(value: unknown, path: string): string[] {
-  return readList(value, path, (item, itemPath) => {
-    const glob = readString(item, itemPath);
-    const problem = globProblem(glob);
-    if (problem !== null) throw new ValidationError(`${itemPath} ${problem}`);
-    return glob;
-  });
+  return readList(value, path, (item, itemPath) => readGlob(item, itemPath, globProblem));
+}
+
+export function readFileGlobList(value: unknown, path: string): string[] {
+  return readList(value, path, (item, itemPath) => readGlob(item, itemPath, fileGlobProblem));
+}
+
+function readGlob(value: unknown, path: string, problemOf: (glob: string) => string | null): string {
+  const glob = readString(value, path);
+  const problem = problemOf(glob);
+  if (problem !== null) throw new ValidationError(`${path} ${problem}`);
+  return glob;
 }
 
 function requireRecord(value: unknown, path: string): UnknownRecord {

@@ -13,6 +13,16 @@ describe("tokenize", () => {
       "42",
     ]);
   });
+
+  test("gives composed and decomposed letters the same tokens", () => {
+    expect(tokenize("Żółw ई".normalize("NFD"))).toEqual(tokenize("Żółw ई".normalize("NFC")));
+    expect(tokenize("हिन्दी")).toEqual(["हिन्दी"]);
+  });
+
+  test("finds no token in emoji and their variation selectors", () => {
+    expect(tokenize("\u2764\uFE0F \u26A0\uFE0F done \u2714\uFE0F")).toEqual(["done"]);
+    expect(tokenize("1\uFE0F\u20E3 step")).toEqual(["1", "step"]);
+  });
 });
 
 describe("rankBm25", () => {

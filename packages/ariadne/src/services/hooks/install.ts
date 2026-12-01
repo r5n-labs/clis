@@ -1,64 +1,100 @@
+import { realpathSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { type InstallAction, isJsonObject, type JsonObject, readJsonObject, writeJsonObject } from "./settings-file";
+import { readReceipt, writeReceipt } from "./install-receipt";
+import {
+  type InstallAction,
+  isJsonObject,
+  type JsonObject,
+  readJsonObject,
+  settingsText,
+  writeJsonObject,
+  writeSettings,
+} from "./settings-file";
 import type { HookAdapter, HookEvent, HookRegistration } from "./types";
 
+export type UninstalledHooks = { agent: string; file: string; action: InstallAction };
 export type InstalledHooks = { agent: string; file: string; action: InstallAction; events: HookEvent[] };
 
 const HOOK_COMMAND = "ari hook";
-const HOOKS_KEY = "hooks";
-const VERSION_KEY = "version";
 const FLAT_FORMAT_VERSION = 1;
-const HANDLER_COMMAND_KEYS = ["command", "bash", "powershell"];
 
-function hookCommand(agent: string, event: HookEvent): string {
+function hookCommand(agent: string, event: string): string {
   return `${HOOK_COMMAND} ${agent} ${event}`;
 }
 
-export function installAgentHooks(root: string, adapter: HookAdapter): InstalledHooks {
-  const settings = readJsonObject(root, adapter.file) ?? {};
-  const merged = mergeHooks(settings, adapter);
-  const action = writeJsonObject(root, adapter.file, merged);
-  return { action, agent: adapter.name, events: implementedEvents(adapter), file: adapter.file };
+export function installAgentHooks(root: string, adapter: HookAdapter, state: string): InstalledHooks {
+  const { file, name, registrations } = adapter;
+  const before = settingsText(root, file);
+  const settings = readJsonObject(root, file) ?? {};
+  const receipt = readReceipt(state, file);
+  const fresh = hasManagedHooks(settings, adapter) ? undefined : before;
+  const original = receipt?.installed === before ? receipt?.original : fresh;
+  const action = writeJsonObject(root, file, withRegistrations(settings, adapter, registrations));
+  const installed = settingsText(root, file) ?? "";
+  writeReceipt(state, file, original === undefined ? null : { installed, original });
+  return { action, agent: name, events: implementedEvents(adapter), file };
+}
+
+export function uninstallAgentHooks(root: string, adapter: HookAdapter, state: string): UninstalledHooks {
+  const { file, name } = adapter;
+  const installed = agentHooksInstalled(root, adapter);
+  const action = installed ? removeHooks(root, adapter, state) : "unchanged";
+  return { action, agent: name, file };
+}
+
+function removeHooks(root: string, adapter: HookAdapter, state: string): InstallAction {
+  const { file } = adapter;
+  const receipt = readReceipt(state, file);
+  writeReceipt(state, file, null);
+  if (receipt === null || receipt.installed !== settingsText(root, file)) {
+    const settings = readJsonObject(root, file) ?? {};
+    return writeJsonObject(root, file, withRegistrations(settings, adapter, []));
+  }
+  if (receipt.original !== null) return writeSettings(root, file, receipt.original);
+  rmSync(realpathSync(join(root, file)));
+  return "removed";
 }
 
 export function agentHooksInstalled(root: string, adapter: HookAdapter): boolean {
   const settings = readJsonObject(root, adapter.file);
-  if (settings === null) return false;
-  const hooks = settings[HOOKS_KEY];
-  if (!isJsonObject(hooks)) return false;
-  return Object.values(hooks).some(
-    (entries) => Array.isArray(entries) && entries.some((entry) => containsManagedHandler(entry, adapter)),
-  );
+  return settings !== null && hasManagedHooks(settings, adapter);
 }
 
 export function implementedEvents(adapter: HookAdapter): HookEvent[] {
   return [...new Set(adapter.registrations.map((entry) => entry.event))];
 }
 
-function mergeHooks(settings: JsonObject, adapter: HookAdapter): JsonObject {
-  const existing = settings[HOOKS_KEY] ?? {};
-  if (!isJsonObject(existing)) {
-    throw new Exit(`${adapter.file} has a "${HOOKS_KEY}" value that is not an object`, `Fix ${adapter.file}`);
-  }
-  const hooks: JsonObject = {};
-  for (const [event, entries] of Object.entries(existing)) {
-    if (!Array.isArray(entries)) {
-      throw new Exit(`${adapter.file} has hooks.${event} that is not a list`, `Fix ${adapter.file}`);
-    }
-    const merged = mergeEvent(entries, adapter, registrationsFor(adapter, event));
-    if (merged.length > 0 || entries.length === 0) hooks[event] = merged;
-  }
-  for (const entry of adapter.registrations) {
-    if (!Object.hasOwn(hooks, entry.agentEvent)) {
-      hooks[entry.agentEvent] = mergeEvent([], adapter, registrationsFor(adapter, entry.agentEvent));
-    }
-  }
-  const versioned = adapter.layout === "flat" ? { [VERSION_KEY]: settings[VERSION_KEY] ?? FLAT_FORMAT_VERSION } : {};
-  return { ...settings, ...versioned, [HOOKS_KEY]: hooks };
+function hasManagedHooks({ hooks }: JsonObject, adapter: HookAdapter): boolean {
+  if (!isJsonObject(hooks)) return false;
+  return Object.values(hooks)
+    .flat()
+    .some((entry) => entryCommands(entry, adapter).length > 0);
 }
 
-function registrationsFor(adapter: HookAdapter, agentEvent: string): HookRegistration[] {
-  return adapter.registrations.filter((entry) => entry.agentEvent === agentEvent);
+function withRegistrations(
+  { hooks: existing = {}, ...settings }: JsonObject,
+  adapter: HookAdapter,
+  registrations: readonly HookRegistration[],
+): JsonObject {
+  if (!isJsonObject(existing)) throw malformed(adapter, '"hooks" value that is not an object');
+  const events = new Set([...Object.keys(existing), ...registrations.map(({ agentEvent }) => agentEvent)]);
+  const merged = [...events].flatMap((event) => {
+    const entries = existing[event] ?? [];
+    if (!Array.isArray(entries)) throw malformed(adapter, `hooks.${event} that is not a list`);
+    const next = mergeEvent(
+      entries,
+      adapter,
+      registrations.filter(({ agentEvent }) => agentEvent === event),
+    );
+    return next.length === 0 && entries.length > 0 ? [] : [[event, next] as const];
+  });
+  const version = adapter.layout === "flat" ? { version: settings.version ?? FLAT_FORMAT_VERSION } : {};
+  return { ...settings, ...version, ...(merged.length === 0 ? {} : { hooks: Object.fromEntries(merged) }) };
+}
+
+function malformed({ file }: HookAdapter, problem: string): Exit {
+  return new Exit(`${file} has a ${problem}`, `Fix ${file}`);
 }
 
 function mergeEvent(
@@ -68,29 +104,12 @@ function mergeEvent(
 ): unknown[] {
   const pending = new Set(registrations);
   const merged = entries.flatMap((entry) => {
-    if (!containsManagedHandler(entry, adapter)) return [entry];
-    const commands = managedCommands(entry, adapter);
-    const replaced = [...pending].filter((registration) =>
-      commands.includes(hookCommand(adapter.name, registration.event)),
-    );
+    const commands = entryCommands(entry, adapter);
+    const replaced = [...pending].filter(({ event }) => commands.includes(hookCommand(adapter.name, event)));
     for (const registration of replaced) pending.delete(registration);
-    return [
-      ...withoutManaged([entry], adapter),
-      ...replaced.map((registration) => managedEntry(adapter, registration)),
-    ];
+    return [...withoutManaged(entry, adapter), ...replaced.map((registration) => managedEntry(adapter, registration))];
   });
   return [...merged, ...[...pending].map((registration) => managedEntry(adapter, registration))];
-}
-
-function managedCommands(entry: unknown, adapter: HookAdapter): string[] {
-  const grouped = isJsonObject(entry) && Array.isArray(entry.hooks) ? entry.hooks : [];
-  const handlers: unknown[] = adapter.layout === "flat" ? [entry] : grouped;
-  return handlers.filter((handler) => isManagedHandler(handler, adapter)).flatMap(handlerCommands);
-}
-
-function handlerCommands(handler: unknown): string[] {
-  if (!isJsonObject(handler)) return [];
-  return HANDLER_COMMAND_KEYS.map((key) => handler[key]).filter((value): value is string => typeof value === "string");
 }
 
 function managedEntry(adapter: HookAdapter, entry: HookRegistration): JsonObject {
@@ -99,26 +118,24 @@ function managedEntry(adapter: HookAdapter, entry: HookRegistration): JsonObject
   return entry.matcher === null ? { hooks: [handler] } : { hooks: [handler], matcher: entry.matcher };
 }
 
-function withoutManaged(entries: readonly unknown[], adapter: HookAdapter): unknown[] {
-  return entries.flatMap((entry) => {
-    if (adapter.layout === "flat") return isManagedHandler(entry, adapter) ? [] : [entry];
-    if (!isJsonObject(entry) || !Array.isArray(entry.hooks)) return [entry];
-    const handlers = entry.hooks.filter((handler) => !isManagedHandler(handler, adapter));
-    if (handlers.length === entry.hooks.length) return [entry];
-    return handlers.length === 0 ? [] : [{ ...entry, hooks: handlers }];
-  });
+function withoutManaged(entry: unknown, adapter: HookAdapter): unknown[] {
+  const handlers = handlersOf(entry, adapter);
+  const kept = handlers.filter((handler) => managedCommands(handler, adapter).length === 0);
+  if (kept.length === handlers.length) return [entry];
+  return kept.length > 0 && isJsonObject(entry) ? [{ ...entry, hooks: kept }] : [];
 }
 
-function containsManagedHandler(entry: unknown, adapter: HookAdapter): boolean {
-  if (adapter.layout === "flat") return isManagedHandler(entry, adapter);
-  return isJsonObject(entry) && Array.isArray(entry.hooks) && entry.hooks.some((h) => isManagedHandler(h, adapter));
+function entryCommands(entry: unknown, adapter: HookAdapter): string[] {
+  return handlersOf(entry, adapter).flatMap((handler) => managedCommands(handler, adapter));
 }
 
-function isManagedHandler(handler: unknown, adapter: HookAdapter): boolean {
-  if (!isJsonObject(handler)) return false;
-  const prefix = `${HOOK_COMMAND} ${adapter.name} `;
-  return HANDLER_COMMAND_KEYS.some((key) => {
-    const value = handler[key];
-    return typeof value === "string" && value.startsWith(prefix);
-  });
+function handlersOf(entry: unknown, { layout }: HookAdapter): unknown[] {
+  if (layout === "flat") return [entry];
+  return isJsonObject(entry) && Array.isArray(entry.hooks) ? entry.hooks : [];
+}
+
+function managedCommands(handler: unknown, { name }: HookAdapter): string[] {
+  const values = isJsonObject(handler) ? Object.values(handler) : [];
+  const prefix = hookCommand(name, "");
+  return values.filter((value): value is string => typeof value === "string" && value.startsWith(prefix));
 }

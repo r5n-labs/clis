@@ -1,9 +1,10 @@
 import { ValidationError } from "./validate";
+import { keyProblem } from "./yaml-keys";
 
 export type FrontMatter = { data: unknown; body: string };
 
 const DELIMITER = "---";
-const BYTE_ORDER_MARK = /^﻿/;
+const BYTE_ORDER_MARK = /^\uFEFF+/;
 const CARRIAGE_RETURNS = /\r\n?/g;
 
 export function normaliseLineEndings(text: string): string {
@@ -32,7 +33,15 @@ export function yamlList(values: readonly string[]): string {
   return `[${values.map(yamlString).join(", ")}]`;
 }
 
-export function parseYaml(yaml: string, label: string): unknown {
+export function parseYaml(text: string, label: string): unknown {
+  const yaml = normaliseLineEndings(text);
+  const data = readYaml(yaml, label);
+  const problem = keyProblem(yaml);
+  if (problem === null) return data;
+  throw new ValidationError(`${label} ${problem}`);
+}
+
+function readYaml(yaml: string, label: string): unknown {
   try {
     return Bun.YAML.parse(yaml);
   } catch (error) {

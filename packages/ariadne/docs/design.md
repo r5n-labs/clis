@@ -21,9 +21,10 @@ Ariadne (`ari`) gives coding agents a thread through a task: a contract that say
 | `.ari/packs/<name>.yaml` | yes | people | Custom methodology packs |
 | `<git-path>/ari/active.json` | no | `ari` | Active task of this worktree |
 | `<git-path>/ari/journal/<id>.jsonl` | no | `ari` | Scratch journal (L0) of this worktree |
-| `<tmpdir>/ari-base-*` | no | `ari` | Temporary base worktrees for regression gates, outside the repository |
+| `<git-path>/ari/locks/<id>.lock` | no | `ari` | Held while one `ari` process updates the record; a lock whose process is gone is broken |
+| `<tmpdir>/ari-base-*`, `<tmpdir>/ari-index-*` | no | `ari` | Temporary base worktrees for regression gates and temporary indexes, outside the repository; removed on success, failure and SIGINT, SIGTERM or SIGHUP |
 
-`<git-path>` is `git rev-parse --git-path .`, so per-worktree state never collides between parallel agents. Records are written atomically (temporary file and rename) with sorted keys and two-space indentation. New contracts and knowledge entries are written to a temporary file and linked into place, so they appear complete or not at all and never replace an existing file. `ari new` writes the record before the contract, so an interrupted create leaves at most a record that no task lists and the next create reuses.
+`<git-path>` is `git rev-parse --git-path .`, so per-worktree state never collides between parallel agents. Records are written atomically (temporary file and rename) with sorted keys and two-space indentation. Every change to an existing record re-reads it under its lock, so a note written while `ari done` runs its gates is kept; when another command changed the status, stage, approvals, contract or frozen hashes meanwhile, `ari done` refuses to record the now outdated result. New contracts and knowledge entries are written to a temporary file and linked into place, so they appear complete or not at all and never replace an existing file. `ari new` writes the record before the contract, so an interrupted create leaves at most an untouched draft record without a contract, which the next create reuses. A record that went any further, or that cannot be read, keeps its id even when its contract is missing: `ari new` then takes the next free id and never replaces it.
 
 Agents must not edit `.ari/tasks/*.json`, `.ari/config.json` or `.ari/knowledge/**` directly; hook adapters block those edits.
 
@@ -60,14 +61,16 @@ Profiles may declare `extends`. Merge the parent environment before the child.
 | Field | Rule |
 |---|---|
 | `title` | Required, non-empty |
-| `pack` | Defaults to `config.pack`; must name a built-in or project pack |
-| `scope` | Required, non-empty list of globs; the files the task may change |
+| `pack` | Defaults to `config.pack`; must name a built-in or project pack, and the contract must declare a check for every check selection of the pack's stages |
+| `scope` | Required, non-empty list of globs; the files the task may change. A glob matches files, so one with a trailing slash or an empty segment (`src/`, `src//a.ts`) is refused: use `src/**` |
 | `lock` | Globs that must stay byte-identical from `start` onwards; each must match at least one file that git tracks or would track (escape `[ ] { } * ?` with a backslash) |
 | `depends` | Task ids that must be `done` before `start` |
 | `criteria` | Required for every pack except `spike`; each has a unique `id`, `text`, and at least one existing check name |
 | `checks` | Map of name to `{ run, expect, timeout }`; `expect` is `pass` (default), `fail` or `regression`; `timeout` in seconds defaults to `config.checkTimeoutSeconds`, and a value beyond the timer limit (about 24.8 days) means no practical limit |
 | `invariants` | Commands that must exit 0 at every implementation gate |
 | `budget.attempts` | Failed `ari done` calls allowed before the task blocks; defaults to 3 |
+
+The front matter and project packs may not define a key twice in one mapping, in block or flow style and whatever quotes or escapes spell it: YAML keeps the last value, which hides the first one from a reviewer. Keys with a tag or an anchor, aliases and collections as keys, and the explicit `? key` form are refused for the same reason. Text that only looks like keys, such as a block scalar or a multi-line string, is left alone.
 
 Paths under `.ari/` are always outside every scope check, and every check runs with the repository root as its working directory through `sh -c`.
 
@@ -84,25 +87,25 @@ draft ──ready──▶ ready ──start──▶ active ──done (last st
 | Command | From | To | Effect |
 |---|---|---|---|
 | `ari ready <id>` | draft | ready | Validates the contract and pack, and that `depends` names existing tasks without forming a cycle |
-| `ari start <id>` | ready | active | Requires dependencies done and free of cycles, no active task in this worktree, the task not held by another worktree, no uncommitted changes outside `.ari/` (tracked changes, staged or not, and untracked files not ignored), and every `lock` glob matching a file. Records the base commit, the contract hash, the hashes of locked files and stage 0. Sets the worktree's active task |
+| `ari start <id>` | ready | active | Requires dependencies done and free of cycles, no active task in this worktree, the task not held by another worktree, no uncommitted changes outside `.ari/` (tracked changes, staged or not, also when skip-worktree or assume-unchanged hides them from git, and untracked files not ignored), and every `lock` glob matching a file. Records the base commit, the contract hash, the gates hash, the hashes of locked files and stage 0. Sets the worktree's active task |
 | `ari start <id>` | active or blocked | unchanged | Adopts a task that no worktree holds (a fresh clone, a removed worktree, a deleted pointer): sets this worktree's active task and changes nothing in the record |
 | `ari done` | active | active (next stage) or done | Evaluates the current stage's gates (below) |
-| `ari amend <id> --reason <text> [--onto <ref>]` | any but done | unchanged | Re-freezes the contract hash, the lock hashes and, for an active or blocked task, the current stage's test hashes; withdraws the current stage's approvals. `--onto` (active or blocked only) moves the base to the merge base of `HEAD` and `<ref>`, after a rebase onto or a merge of upstream work. Records the reason, the hashes and any base move in history |
+| `ari amend <id> --reason <text> [--onto <ref>]` | any but done | unchanged | Re-freezes the contract hash, the gates hash, the lock hashes and, for an active or blocked task, the current stage's test hashes; withdraws the current stage's approvals. Once stages have passed, the contract may only move to a pack that starts with the same stages. `--onto` (active or blocked only) moves the base to the merge base of `HEAD` and `<ref>`, after a rebase onto or a merge of upstream work. Records the reason, the hashes and any base move in history |
 | `ari block <id> --reason <text>` | active | blocked | Records the question for a human |
 | `ari resolve <id> --answer <text>` | blocked | active | Records the answer as a task note and as a `decision` knowledge entry, and resets attempts |
-| `ari approve <id>` | active | unchanged | Records a human approval for the current stage; hook adapters refuse this command from agents |
+| `ari approve <id>` | active | unchanged | Records a human approval for the current stage, the working tree it was given for (without `.ari/tasks/**` and `.ari/knowledge/**`) and the hashes of the stage's artifacts, which git may ignore; refuses a contract or gates that differ from the frozen ones; hook adapters refuse this command from agents |
 
-`ari done` first checks that the contract hash still matches the frozen one; a changed contract needs `ari amend`. The contract hash is the SHA-256 of the text with any byte order mark removed and line endings normalised to LF, as the parser reads it. On success it stores the stage evidence and advances; after the last stage the task is `done`, the active pointer is cleared and the task's journal is consolidated: its statistics (events by type, and `failedAttempts`, the failed attempts in the record's history) go into `journalStats` and the journal is deleted. On failure it stores the failed attempt, increments `attempts`, prints every failing gate with the tail of its output and exits 1; when `attempts` reaches the budget the task becomes `blocked` with the reason "attempt budget exhausted".
+`ari done` first checks that the contract hash and the gates hash still match the frozen ones; a change needs `ari amend`. The gates hash covers the stages and gates of the pack and the configuration that decides them: `testGlobs`, `regression` and `review`. A record from before this hash existed needs one `ari amend`, and verification fails a done task without it. The contract hash is the SHA-256 of the text with any byte order mark removed and line endings normalised to LF, as the parser reads it. On success it stores the stage evidence and advances; after the last stage the task is `done`, the active pointer is cleared and the task's journal is consolidated: its statistics (events by type, and `failedAttempts`, the failed attempts in the record's history) go into `journalStats` and the journal is deleted. On failure it stores the failed attempt, increments `attempts`, prints every failing gate with the tail of its output and exits 1; when `attempts` reaches the budget the task becomes `blocked` with the reason "attempt budget exhausted".
 
-`ari check` evaluates the same gates without recording an attempt or advancing.
+`ari check` evaluates the same gates without recording an attempt or advancing, and says when the contract or the gates differ from the frozen ones.
 
 `ari next` prints exactly one next action, computed only from the records, contracts, packs and the active pointers of every worktree:
 
 1. An active task in this worktree: its current stage instruction and the commands to run (`ari check`, `ari done`).
 2. A blocked task in this worktree: show its question and `ari resolve`.
-3. Otherwise the first active or blocked task that no worktree holds: `ari start <id>` to adopt it.
-4. Otherwise the first `ready` task whose dependencies are done and that no other worktree holds, ordered by dependency depth then id: `ari start <id>`.
-5. Otherwise the first problem by task id, as a `fix` action: a contract or record that cannot be read, or a `ready` task whose dependencies form a cycle or name an unknown task.
+3. Otherwise the first active or blocked task that no worktree holds and whose pack still has its stage: `ari start <id>` to adopt it.
+4. Otherwise the first `ready` task whose contract can start, whose dependencies are done and that no other worktree holds, ordered by dependency depth then id: `ari start <id>`.
+5. Otherwise the first problem by task id, as a `fix` action: a contract or record that cannot be read; an active or blocked task that no worktree holds and whose pack no longer has its stage; or a `ready` task whose dependencies form a cycle or name an unknown task, or whose contract can no longer start, for example because a `lock` glob matches no file any more.
 6. Otherwise the first `draft` task: `ari ready <id>` after completing its contract.
 7. Otherwise: `ari new "<title>"`.
 
@@ -113,22 +116,22 @@ Steps 1 and 2 read only this worktree's task, so a broken contract elsewhere nev
 | Gate | Passes when |
 |---|---|
 | `criteria` | Every criterion names at least one check and every named check exists |
-| `checks` | Each selected check's exit status matches the stage expectation: `pass` means exit 0, `fail` means a non-zero exit status; a check that times out or is killed by a signal matches neither. Selection is `all` or `criteria` (checks bound to criteria) or `expect:<value>` |
+| `checks` | Each selected check's exit status matches the stage expectation: `pass` means exit 0, `fail` means a non-zero exit status; a check that times out, is killed by a signal (exit status 129 to 159 when only a part of its command is), or cannot run (exit status 126 or 127, such as a missing command) matches neither. Selection is `all` or `criteria` (checks bound to criteria) or `expect:<value>` |
 | `invariants` | Every invariant exits 0 |
-| `scope` | Every file changed since the base commit (tracked changes, staged or not, plus untracked files not ignored) matches `scope` |
-| `locked` | Every file matching `lock` that git tracks or would track has the hash recorded at `start` (or at the last `amend`); ignored files are never hashed |
+| `scope` | Every file changed since the base commit (tracked changes, staged or not, plus untracked files not ignored) matches `scope`. Tracked files marked assume-unchanged or skip-worktree are compared too, edited or deleted, except for the paths that an enabled sparse checkout leaves out; a moved submodule counts even when its configuration ignores it |
+| `locked` | Every file matching `lock` that git tracks or would track has the hash recorded at `start` (or at the last `amend`); ignored files are never hashed, a symbolic link is hashed as a link to its target, and a file reached through a directory that became a symbolic link counts as deleted |
 | `tests-unchanged` | Files matching `config.testGlobs` inside `scope` are unchanged since the stage started (or since the last `amend`). Test files outside the scope are guarded by the scope gate, so every stage with `tests-unchanged` must also have `scope` |
 | `regression` | For every check with `expect: regression`: it fails on the base commit with the task's test files applied, and passes on the working tree |
 | `artifact` | The file at `path` (with `{id}` replaced by the task id) exists and has at least `minBytes` bytes (default 200) |
-| `approval` | An approval for the current stage is recorded |
-| `review` | `config.review.command` exits 0, or, when none is configured, an approval is recorded |
+| `approval` | An approval for the current stage is recorded, and neither the working tree it was given for (`.ari/tasks/**` and `.ari/knowledge/**` aside) nor an artifact of the stage has changed since, also not while later gates of the stage ran |
+| `review` | `config.review.command` exits 0 and no later gate of the stage changes the working tree it looked at, or, when none is configured, the same rule as `approval` holds |
 | `command` | The pack's command exits 0 |
 
-Gates run in pack order, and every gate that needs the changed files lists them when it runs, so a file written by an earlier check or invariant counts. Checks and invariants run sequentially in contract order with the configured timeout. Their stdout and stderr are captured, never inherited. Each runs in its own process group, which is killed once the command exits, so background processes it started never outlive it. Evidence keeps the command, exit code, expectation, outcome, duration, the SHA-256 of the output and its last 60 lines (at most 8 KB).
+Gates run in pack order, and every gate that needs the changed files lists them when it runs, so a file written by an earlier check or invariant counts. Checks and invariants run sequentially in contract order with the configured timeout. Their stdout and stderr are captured, never inherited. Each runs in its own process group, which is killed once the command exits, so background processes it started never outlive it; an interrupted `ari` kills it too. They run without git's location variables (`GIT_DIR`, `GIT_INDEX_FILE`, `GIT_WORK_TREE` and the like), which git hooks export, so a check that creates its own repository never touches the project's. Evidence keeps the command, exit code, expectation, outcome, duration, the SHA-256 of the output and its last 60 lines (at most 8 KB).
 
-The regression gate creates a detached worktree of the base commit in the system temporary directory, outside the repository, so module resolution there cannot reach the working tree's dependency directories. It copies the changed files that match `config.testGlobs` into it (regular files, and symbolic links as links; directories such as embedded repositories are skipped), deletes the ones the task deleted, runs `config.regression.setup` commands there, runs each regression check, and removes only that worktree. A failure there that comes from a missing toolchain rather than from the bug still counts as a failure; the base output tail is kept in the evidence so a reviewer can tell.
+The regression gate creates a detached worktree of the base commit in the system temporary directory, outside the repository, so module resolution there cannot reach the working tree's dependency directories. It copies the changed files that match `config.testGlobs` into it (regular files, and symbolic links as links; directories such as embedded repositories are skipped), replaces a file or a symbolic link of the base commit that is in their way, never writes or deletes through a symbolic link, deletes the ones the task deleted, runs `config.regression.setup` commands there, runs each regression check, and removes only that worktree, after checking that the administrative directory it is about to delete belongs to it. A check that cannot run there (exit status 126 or 127) or is killed by a signal fails the gate; any other failure that comes from the environment rather than from the bug still counts, and the base output tail is kept in the evidence so a reviewer can tell.
 
-Each stage evidence entry also stores the tree hash of the working tree, computed before the gates run with a temporary index (`git add -A` then `git write-tree`) and excluding `.ari/tasks/*.json`. A working tree that git cannot index, such as one holding an embedded repository without a commit, fails `ari done` before any check runs and records no attempt. The stop hook compares it with the current tree to know whether gates have passed since the last change.
+Each stage evidence entry also stores the tree hash of the working tree, computed before the gates run with a temporary index (`git add --all` then `git write-tree`) and excluding `.ari/tasks/*.json`. Ariadne compares contents instead of trusting what makes git skip a file: the index's cached file times, a file system monitor, the untracked cache and replacement refs (`git replace`) have no say in the tree hash or the changed files. Clean filters from the local git configuration do, because Git LFS and git-crypt depend on them, so a person who reviews a machine's results should review its filters too. A working tree that git cannot index, such as one holding an embedded repository without a commit, fails `ari done` before any check runs and records no attempt. The stop hook compares it with the current tree to know whether gates have passed since the last change.
 
 ## Packs
 
@@ -137,12 +140,14 @@ A pack is an ordered list of stages. Each stage has a name, an instruction shown
 | Pack | Stages and gates |
 |---|---|
 | `basic` | **implement**: criteria, checks(criteria, pass), invariants, scope, locked |
-| `sdlc` | **design**: artifact `.ari/designs/{id}.md`, approval → **implement**: criteria, checks(all, pass), invariants, scope, locked → **review**: review, scope |
+| `sdlc` | **design**: artifact `.ari/designs/{id}.md`, approval → **implement**: criteria, checks(all, pass), invariants, scope, locked → **review**: review, checks(all, pass), invariants, scope, locked |
 | `tdd` | **red**: criteria, checks(criteria, fail), scope → **green**: checks(all, pass), tests-unchanged, invariants, scope, locked → **refactor**: checks(all, pass), tests-unchanged, invariants, scope, locked |
 | `bugfix` | **reproduce**: checks(expect:regression, fail), scope → **fix**: regression, checks(all, pass), invariants, scope, locked |
 | `spec-driven` | **specify**: criteria, approval → **implement**: checks(all, pass), invariants, scope, locked |
 | `refactor` | **refactor**: tests-unchanged, checks(all, pass), invariants, scope, locked |
-| `spike` | **explore**: artifact `.ari/designs/{id}.md`, scope |
+| `spike` | **explore**: artifact `.ari/designs/{id}.md`, scope, locked |
+
+The stage decides what a check must do, not the contract: a check declared with `expect: fail` must still pass where its stage has `checks(all, pass)`. The declared expectation matters to the gates that select by it (`expect:<value>`, `regression`) and to replay for a check that the final gates did not run.
 
 In `tests-unchanged`, "since the stage started" means since the previous stage's evidence, or since `start` for the first stage.
 
@@ -229,15 +234,23 @@ Every referenced id must exist and be active, every entry must respect the size 
 
 ### Replay
 
-`ari replay [--since <ref>]` re-runs the checks of every `done` task whose scope matches a file changed since the reference (default `HEAD~1`). A regression check must pass. It reports each task that no longer passes, with the knowledge entries that cite it as a source, and exits 1 when any task regressed.
+`ari replay [--since <ref>]` re-runs the checks of every `done` task whose scope matches a file changed since the reference (default `HEAD~1`). Each check must do what the task's final evidence expected of it; a check that the final gates did not run must meet its declared expectation, and a regression check must pass. It reports each task that no longer passes, with the knowledge entries that cite it as a source, and exits 1 when any task regressed.
 
 ## Verification
 
-`ari verify` re-evaluates the reproducible gates of done tasks on the current tree: checks, invariants, locked files and scope against the recorded base. For a committed done task, scope covers the files changed between the base and the first commit whose record carries the task's final stage evidence, so later record edits such as notes or promotions do not widen it. A task fails verification when an outcome differs from its evidence or when a done task has no evidence.
+`ari verify` re-evaluates the reproducible gates of done tasks on the current tree: checks, invariants, locked files and scope against the recorded base. A task fails verification when an outcome differs from its evidence or when a done task has no evidence.
 
-- `ari verify --base <ref>` verifies tasks whose record changed between `<ref>` and `HEAD`; this is the CI mode.
-- `ari verify --all` verifies every done task.
-- Without either it verifies the active task's last evidence and done tasks with uncommitted record changes.
+Scope covers the working tree since the base for a task that is unfinished, or done but not committed. For a committed done task it ends at the first commit whose record carries the task's final stage evidence, so later record edits such as notes or promotions do not widen it, and it starts where that history allows:
+
+- With `--base`, for a task that `<ref>` does not contain yet, at the base commit, or at the merge base with `<ref>` when the base is older. When a rebase removed the base commit from the history, at the merge base or the nearest commit that finished another verified task.
+- Otherwise at the base commit, counting only files that also changed between the commit before the task's start event and its finish; after a squash merge or a rebase, which remove the base commit, the latter alone.
+- A shallow clone that misses the base commit fails the gate and asks for the full history.
+
+The record itself must be plausible as well: one evidence entry per passed stage of the pack, with that stage's name and gates; no failing gate or check; and, for a done task, an unchanged contract and final check and invariant commands that match it. A done task whose record or contract is damaged, that has a record without a contract, or that has no frozen gates hash, fails. For an unfinished task, checks that a stage expected to fail are not run again, since the next stage makes them pass.
+
+- `ari verify --base <ref>` verifies tasks whose record changed between `<ref>` and `HEAD`, and done tasks whose contract did; this is the CI mode.
+- `ari verify --all` verifies every done task. A task that finished under other gates (its recorded gates hash differs, because its pack or the gate configuration changed since) is compared with the pack and configuration of its finishing commit; `--base` always compares with today's. When neither matches the recorded hash, the record must still hold passing evidence of every reproducible gate kind that the finishing commit's pack has and of every check it requires with the contract's command, and all of it is re-evaluated.
+- Without either it verifies the active task's last evidence and done tasks with an uncommitted change to their record or contract, including a deleted or damaged one.
 
 `ari scope [--staged]` checks the active task's scope only; it is the pre-commit hook. Without an active task it passes unless `config.requireTask` is true.
 
@@ -252,20 +265,24 @@ Every referenced id must exist and be active, every entry must respect the size 
 | Agent hooks | agents with lifecycle hooks | `ari hooks install --agent <name>`; the agent calls `ari hook <name> <event>` |
 | Headless runs | agents with a non-interactive mode | `ari run --agent <name>` |
 
-Hook adapters translate each agent's payload into five normalised events and translate the decision back:
+Hook adapters translate each agent's payload into six normalised events and translate the decision back:
 
 | Event | Decision |
 |---|---|
-| `before-edit` | Deny a path outside the active task's scope, inside `lock`, or under `.ari/` (except contracts and designs, which include spike findings) |
-| `before-shell` | Deny `ari approve` and `git commit --no-verify`; otherwise allow |
+| `before-edit` | Deny a path outside the active task's scope, inside `lock`, under `.ari/` (except contracts and designs, which include spike findings), or in the parts of `.git` that hold hooks, configuration, refs and ari's state |
+| `before-shell` | Deny `ari approve` and a commit that skips git hooks; deny a plain write that `before-edit` would deny; ask when a command that ari does not resolve mentions `.ari/` or a locked file; allow everything else ([Security](#security)) |
 | `after-tool` | Append a journal event; never blocks |
 | `stop` | Block while the active task's current stage has no passing evidence for the current tree, telling the agent to run `ari done`; never block twice in a row for the same tree |
 | `pre-compact` | Run the deterministic sleep pass |
 | `session-start` | Print the context pack |
 
-Without an active task every event allows. Adapters only exist for agents whose hook protocol is documented; others use the instruction, git and CI layers.
+Without an active task, `before-edit` and `before-shell` only protect ari's own state, and the other events allow. When ari cannot decide (an unreadable project or payload, an error, or 20 seconds without an answer), `before-edit` and `before-shell` fail closed: they deny or ask. The other events allow and write a warning to stderr.
 
-`ari run --agent <name> [--task <id>]` drives a task headlessly: it starts the task when needed, sends the agent the context pack and the current instruction, waits for it to exit, runs `ari done`, and repeats with the failure report until the task is done, blocked or out of attempts. The agent command comes from `config.agents.<name>.command`, an argument array in which `{prompt}` is replaced. Ariadne never adds permission-bypass flags.
+`ari hooks uninstall` restores the settings file that `ari hooks install` found, when nothing has changed it since. Otherwise it removes only ari's handlers.
+
+Adapters only exist for agents whose hook protocol is documented; others use the instruction, git and CI layers.
+
+`ari run --agent <name> [--task <id>]` drives a task headlessly: it starts the task when needed, sends the agent the context pack and the current instruction, waits for it to exit, runs `ari done` (unless the agent ran it during the turn, whose result then counts), and repeats with the failure report until the task is done, blocked or out of attempts. The agent runs in its own process group without a terminal; an interrupted `ari run` sends that group SIGTERM, then SIGKILL after five seconds, and records nothing. The agent command comes from `config.agents.<name>.command`, an argument array in which `{prompt}` is replaced. Ariadne never adds permission-bypass flags.
 
 ## Configuration
 
@@ -274,7 +291,10 @@ Without an active task every event allows. Adapters only exist for agents whose 
   "pack": "basic",
   "requireTask": false,
   "checkTimeoutSeconds": 300,
-  "testGlobs": ["**/*.test.*", "**/*.spec.*", "**/*_test.*", "**/tests/**", "**/__tests__/**"],
+  "testGlobs": [
+    "**/*.test.*", "**/*.spec.*", "**/*_test.*", "**/*-test.{js,cjs,mjs,ts,cts,mts}", "**/test-*.{js,cjs,mjs,ts,cts,mts}",
+    "**/test.{js,cjs,mjs,ts,cts,mts}", "**/test_*.py", "**/test/**", "**/tests/**", "**/__tests__/**"
+  ],
   "regression": { "setup": [] },
   "review": { "command": null },
   "context": { "budget": 6000, "journalTail": 20 },
@@ -283,6 +303,28 @@ Without an active task every event allows. Adapters only exist for agents whose 
 }
 ```
 
+`testGlobs` match files, so a glob with a trailing slash or an empty segment is refused, as in a contract's `scope`.
+
 ## Security
 
-Checks, invariants, review commands and regression setup are shell commands from the repository, with the same trust as package scripts. Ariadne runs them with the repository root as the working directory and the caller's environment, captures their output, and never prints environment values.
+Checks, invariants, review commands and regression setup are shell commands from the repository, with the same trust as package scripts. Ariadne runs them with the repository root as the working directory and the caller's environment without git's location variables, captures their output, and never prints environment values.
+
+### What the shell hook is for
+
+The `before-shell` hook is early feedback for common mistakes. It reads a command as text and does not run or resolve shell code, so an agent can get past it. `ari done`, `ari verify`, the git hooks and CI decide: they compare the files themselves, however they were changed.
+
+The hook applies these rules in order:
+
+1. Deny a command in which `ari approve`, `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words, also inside quoted strings, substitutions and here-documents, when the command runs in an ari project or a word of it is a path in one.
+2. Deny a plain write to ari's state, a locked file or a file outside the scope, with the reason that `before-edit` gives. A plain write is a simple command made of literal words: a redirection, `rm`, `rmdir`, `mv`, `cp`, `ln`, `touch`, `tee`, `truncate`, `mkdir`, `dd of=`, `sed -i`, `perl -pi`, `git checkout -- <path>`, `git restore`, `git rm` or `git mv`. Paths resolve against the working directory, or against the directory after a leading `cd <dir> &&` chain. A file that git ignores may be written outside the scope, and `mkdir` may make any directory in which the scope can hold a file. Removing or restoring a directory that holds a protected file is denied, whether or not that file would change: name the paths instead.
+3. Ask when the command mentions `.ari` or the path of a locked file, and also holds a word that can write and that rule 2 did not resolve: a command of the list above, `sh -c`, `python -c`, `node -e`, `perl -e`, `eval`, `xargs`, or `find` with `-exec` or `-delete`. The literal arguments of a command that reads, commits or sends text, such as `cat`, `grep`, `git commit` or `gh`, do not count, and neither does a message that it gets as `"$(cat <<'EOF' …)"`. Agents without an ask decision deny instead.
+4. Allow everything else.
+
+Outside these rules, the hook does not analyse:
+
+- variables, globs, braces, `~`, arithmetic and the results of substitutions;
+- code in strings and here-documents for a shell or an interpreter (apart from rule 1), scripts, functions, aliases, and what a package script or `make` runs;
+- a relative path after any other change of directory, `cp -t`, and paths that a command reads from a file or from stdin;
+- every program that rule 2 does not name, such as `patch`, `rsync`, `install`, `tar`, `curl -o`, `awk`, formatters and code generators;
+- every other git command, such as `git apply`, `git stash`, `git reset`, `git clean` or `git checkout <branch>`;
+- `ari` or `git` under another name.

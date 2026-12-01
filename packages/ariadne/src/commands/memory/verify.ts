@@ -1,7 +1,7 @@
 import { args, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
-import { repositoryRoot } from "../../services/repo";
 import { type VerifyMode, type VerifyReport, verify as verifyTasks } from "../../services/verify";
+import { projectRoot } from "../shared";
 
 const FAILURE_EXIT_CODE = 1;
 
@@ -22,7 +22,7 @@ export const verify = defineCommand({
     if (all && base !== undefined) throw new UsageError("--all and --base exclude each other", "Pass one of them");
     const mode: VerifyMode =
       base !== undefined ? { kind: "base", ref: base } : all ? { kind: "all" } : { kind: "local" };
-    const report = await verifyTasks(await repositoryRoot(process.cwd()), mode);
+    const report = await verifyTasks(await projectRoot(), mode);
     ctx.output.result(report, renderVerify);
     return report.failed.length === 0 ? undefined : FAILURE_EXIT_CODE;
   },

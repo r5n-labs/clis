@@ -3,8 +3,8 @@ import { defineCommand } from "../../define-command";
 import { KNOWLEDGE_KINDS } from "../../domain/knowledge";
 import type { KnowledgeEntry, KnowledgeKind } from "../../domain/types";
 import { addGlobalNote, isKnowledgeKind, splitGlobList } from "../../services/knowledge";
-import { repositoryRoot } from "../../services/repo";
 import { addNote } from "../../services/workflow";
+import { projectRoot } from "../shared";
 
 type NoteResult =
   | { target: "task"; task: string; index: number; at: string; text: string }
@@ -43,7 +43,7 @@ export const note = defineCommand({
         "Pass --kind fact",
       );
     }
-    const root = await repositoryRoot(process.cwd());
+    const root = await projectRoot();
     if (global) {
       const draft = { kind: entryKind, scope: splitGlobList(scope ?? ""), text };
       const entry = await addGlobalNote(root, draft);

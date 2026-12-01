@@ -10,8 +10,8 @@ import {
   searchKnowledge,
   showKnowledge,
 } from "../../services/knowledge";
-import { repositoryRoot } from "../../services/repo";
 import { listTasks } from "../../services/workflow";
+import { projectRoot } from "../shared";
 
 const WORD_SEPARATOR = " ";
 
@@ -22,7 +22,7 @@ const knowledgeList = defineCommand({
   json: true,
   examples: ["ari knowledge list", "ari knowledge list --all --json"],
   run: async (ctx) => {
-    const listing = listEntries(await repositoryRoot(process.cwd()), { all: ctx.args.all });
+    const listing = listEntries(await projectRoot(), { all: ctx.args.all });
     ctx.output.result(listing, renderListing);
   },
 });
@@ -36,7 +36,7 @@ const knowledgeSearch = defineCommand({
   examples: ["ari knowledge search profile resolution"],
   run: async (ctx) => {
     const query = ctx.positionals.query.join(WORD_SEPARATOR);
-    const search = searchKnowledge(await repositoryRoot(process.cwd()), query, { all: ctx.args.all });
+    const search = searchKnowledge(await projectRoot(), query, { all: ctx.args.all });
     ctx.output.result(search, renderSearch);
   },
 });
@@ -47,7 +47,7 @@ const knowledgeShow = defineCommand({
   positionals: positionals({ id: { description: "Knowledge entry id", required: true } }),
   json: true,
   run: async (ctx) => {
-    const root = await repositoryRoot(process.cwd());
+    const root = await projectRoot();
     const { tasks } = await listTasks(root);
     ctx.output.result(showKnowledge(root, ctx.positionals.id, tasks), renderView);
   },
@@ -60,7 +60,7 @@ const knowledgeArchive = defineCommand({
   positionals: positionals({ id: { description: "Knowledge entry id", required: true } }),
   json: true,
   run: async (ctx) => {
-    const root = await repositoryRoot(process.cwd());
+    const root = await projectRoot();
     const entry = archiveKnowledge(root, ctx.positionals.id, { force: ctx.args.force });
     ctx.output.result(entry, (archived) => `Archived ${archived.kind} ${archived.id}`);
   },

@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ContextPack } from "../../src/services/context";
 import { stateDirectory } from "../../src/services/store";
 import { completeStage } from "../../src/services/workflow";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
-import { clock } from "../helpers/tasks";
+import { AT, clock } from "../helpers/tasks";
 import { activeTask, addEntries, ari, ariJson, basicTask, entry, finishActive } from "./helpers";
 
 const FAILING_CHECK = "test -f src/done.txt || { echo missing done file; exit 1; }";
@@ -99,6 +99,41 @@ describe("ari context", () => {
       "knowledge",
       "journal",
     ]);
+  });
+
+  test("shortens a contract body that does not fit, and never past the budget", async () => {
+    const id = await activeTask(repo, basicTask("Add a greeting"));
+    const path = `.ari/tasks/${id}.md`;
+    const paragraph = "A long explanation of the greeting, zażółć gęślą jaźń.";
+    repo.write(path, `${repo.read(path)}\n\`\`\`text\n${`${paragraph}\n`.repeat(400)}\`\`\`\n`);
+
+    const pack = ariJson<ContextPack>(repo, "context", "--budget", "400").data;
+
+    expect(pack.estimatedTokens).toBeLessThanOrEqual(400);
+    expect(pack.text).toContain("A task used by the Ariadne service tests.");
+    expect(pack.text).toContain(`read ${path}._`);
+    expect(pack.text).not.toContain("```");
+  });
+
+  test("takes the journal's tail from a long journal with multi-byte text and a damaged line", async () => {
+    const id = await activeTask(repo, basicTask("Add a greeting"));
+    const directory = join(await stateDirectory(repo.root), "journal");
+    const command = "ż".repeat(4001);
+    const lines = Array.from({ length: 60 }, (_, index) =>
+      JSON.stringify({ at: AT, detail: { command, step: `step ${index}` }, task: id, type: "shell" }),
+    );
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, `${id}.jsonl`), `${lines.join("\n")}\n{ damaged\n`);
+
+    const { sections } = ariJson<ContextPack>(repo, "context", "--budget", "100000").data;
+
+    const tail = sections
+      .find((section) => section.name === "journal")
+      ?.text.split("\n")
+      .slice(2);
+    expect(tail?.map((line) => [/step (\d+)/.exec(line)?.[1], line.includes(command)])).toEqual(
+      Array.from({ length: 20 }, (_, index) => [`${40 + index}`, true]),
+    );
   });
 
   test("prints the same bytes for a done task and never recreates its journal", async () => {

@@ -2,7 +2,9 @@ import { Exit } from "@r5n/cli-core";
 import { compareStrings } from "./compare";
 import { deepFreeze } from "./freeze";
 import { parseYaml } from "./front-matter";
-import type { CheckSelection, Gate, GateKind, Pack, Stage } from "./types";
+import { sha256Hex } from "./hash";
+import { stableStringify } from "./json";
+import type { AriConfig, CheckSelection, Gate, GateKind, Pack, Stage } from "./types";
 import {
   childPath,
   readEnum,
@@ -77,7 +79,7 @@ export const BUILTIN_PACKS: readonly Pack[] = deepFreeze([
         name: "implement",
       },
       {
-        gates: [reviewGate, scopeGate],
+        gates: [reviewGate, checksGate("all", "pass"), invariantsGate, scopeGate, lockedGate],
         instruction: "Get the change reviewed: run the review command or ask a human to approve it.",
         name: "review",
       },
@@ -153,7 +155,7 @@ export const BUILTIN_PACKS: readonly Pack[] = deepFreeze([
     name: "spike",
     stages: [
       {
-        gates: [artifactGate(".ari/designs/{id}.md"), scopeGate],
+        gates: [artifactGate(".ari/designs/{id}.md"), scopeGate, lockedGate],
         instruction: "Explore inside the scope and write the findings to .ari/designs/{id}.md.",
         name: "explore",
       },
@@ -200,6 +202,12 @@ export function resolvePack(name: string, projectPacks: readonly Pack[]): Pack {
   if (pack) return pack;
   const names = packs.map((candidate) => candidate.name).join(", ");
   throw new Exit(`Unknown pack "${name}"`, `Use one of ${names}, or add .ari/packs/${name}.yaml`);
+}
+
+export function gatesHash(pack: Pack, config: Pick<AriConfig, "regression" | "review" | "testGlobs">): string {
+  const { regression, review, testGlobs } = config;
+  const stages = pack.stages.map(({ gates, name }) => ({ gates, name }));
+  return sha256Hex(stableStringify({ regression, review, stages, testGlobs }));
 }
 
 export function stageInstruction(stage: Stage, taskId: string): string {

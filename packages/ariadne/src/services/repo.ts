@@ -1,15 +1,17 @@
-import { copyFileSync, existsSync, lstatSync, mkdtempSync, readFileSync, readlinkSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, readlinkSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
 import { matchesAny } from "../domain/glob";
 import { sha256Hex } from "../domain/hash";
+import type { GitEnvironment } from "./git-environment";
+import { onInterrupt } from "./interrupts";
+import { entryAt, throughLink } from "./paths";
 
 export type GitOutput = { exitCode: number; stdout: string; stderr: string };
 
-type GitOptions = { env?: Record<string, string>; allowedExitCodes?: readonly number[] };
-type BaseWorktree = { directory: string; admin: string | null };
+type GitOptions = { env?: GitEnvironment; allowedExitCodes?: readonly number[]; stdin?: string };
 
 const NUL = "\0";
 const SUCCESS = 0;
@@ -18,17 +20,30 @@ const FATAL = 128;
 const VERIFY_MISSING = 1;
 const CONFIG_UNSET = 1;
 const NO_MERGE_BASE = 1;
-const BASE_WORKTREE_PREFIX = "ari-base-";
 const TEMPORARY_INDEX_PREFIX = "ari-index-";
-const WITHOUT_HOOKS = ["-c", "core.hooksPath=/dev/null"];
+const DIFF_NAMES = ["diff", "--name-only", "--no-renames", "--ignore-submodules=untracked", "-z"];
+const GIT = [
+  "git",
+  "--no-optional-locks",
+  "--no-replace-objects",
+  ...["core.fsmonitor=false", "core.untrackedCache=false", "core.trustctime=true", "core.checkStat=default"].flatMap(
+    (setting) => ["-c", setting],
+  ),
+];
+const OLDEST_INDEX_SECONDS = 1;
+const HIDDEN_TAG = /^(?:[a-z]|S) /;
+const SKIPPED_TAG = /^s/i;
+const TAG_LENGTH = 2;
+const SYMLINK_HASH_PREFIX = "symlink:";
+const REVEAL_FLAGS = ["--no-assume-unchanged", "--no-skip-worktree"];
 const WORKTREE_FIELD = "worktree ";
 const BARE_FIELD = "bare";
 const PRUNABLE_FIELD = "prunable";
 const ERROR_PREFIX = /^(?:error|fatal): /;
 
 export async function runGit(cwd: string, args: readonly string[], options: GitOptions = {}): Promise<GitOutput> {
-  const argv = ["git", "--no-optional-locks", ...args];
-  const child = spawnGit(argv, cwd, options.env);
+  const argv = [...GIT, ...args];
+  const child = spawnGit(argv, cwd, options);
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
@@ -70,10 +85,18 @@ export async function gitUserName(root: string): Promise<string | null> {
 }
 
 export async function changedFilesSince(root: string, base: string): Promise<string[]> {
-  const unstaged = await runGit(root, ["diff", "--name-only", "--no-renames", "-z", base, "--"]);
-  const staged = await runGit(root, ["diff", "--cached", "--name-only", "--no-renames", "-z", base, "--"]);
+  const unstaged = await withTemporaryIndex(root, async (env) => {
+    await revealPaths(root, await hiddenFiles(root), env);
+    return runGit(root, [...DIFF_NAMES, base, "--"], { env });
+  });
+  const staged = await runGit(root, [...DIFF_NAMES, "--cached", base, "--"]);
   const untracked = await runGit(root, ["ls-files", "--others", "--exclude-standard", "-z"]);
   return uniqueSorted([unstaged, staged, untracked].flatMap((result) => splitNul(result.stdout)));
+}
+
+export async function changedFilesBetween(root: string, base: string, commit: string): Promise<string[]> {
+  const diff = await runGit(root, [...DIFF_NAMES, base, commit, "--"]);
+  return uniqueSorted(splitNul(diff.stdout));
 }
 
 export async function resolveCommit(root: string, ref: string): Promise<string> {
@@ -110,13 +133,12 @@ export async function worktreeRoots(root: string): Promise<string[]> {
 }
 
 export async function treeHash(root: string, excludes: readonly string[]): Promise<string> {
-  const directory = mkdtempSync(join(tmpdir(), TEMPORARY_INDEX_PREFIX));
-  const index = join(directory, "index");
-  try {
-    const realIndex = await gitPath(root, "index");
-    if (existsSync(realIndex)) copyFileSync(realIndex, index);
-    const env = { GIT_INDEX_FILE: index };
-    const added = await runGit(root, ["add", "--all", "--", "."], { allowedExitCodes: [SUCCESS, FATAL], env });
+  return withTemporaryIndex(root, async (env) => {
+    await revealPaths(root, await hiddenFiles(root), env);
+    const added = await runGit(root, ["add", "--all", "--sparse", "--", "."], {
+      allowedExitCodes: [SUCCESS, FATAL],
+      env,
+    });
     if (added.exitCode !== SUCCESS) {
       throw new Exit(
         `git cannot hash the working tree: ${gitErrors(added.stderr)}`,
@@ -125,32 +147,20 @@ export async function treeHash(root: string, excludes: readonly string[]): Promi
     }
     if (excludes.length > 0) {
       const pathspecs = excludes.map((glob) => `:(glob)${glob}`);
-      await runGit(root, ["rm", "--cached", "-r", "-q", "--ignore-unmatch", "--", ...pathspecs], { env });
+      await runGit(root, ["rm", "--cached", "-r", "-q", "--sparse", "--ignore-unmatch", "--", ...pathspecs], { env });
     }
     const written = await runGit(root, ["write-tree"], { env });
     return written.stdout.trim();
-  } finally {
-    rmSync(directory, { force: true, recursive: true });
-  }
-}
-
-export async function withBaseWorktree<T>(
-  root: string,
-  base: string,
-  use: (directory: string) => Promise<T>,
-): Promise<T> {
-  const worktree = await addBaseWorktree(root, base);
-  try {
-    return await use(worktree.directory);
-  } finally {
-    await removeBaseWorktree(root, worktree);
-  }
+  });
 }
 
 export async function fileHashes(root: string, globs: readonly string[]): Promise<Record<string, string>> {
   if (globs.length === 0) return {};
   const listed = await runGit(root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"]);
-  const paths = uniqueSorted(splitNul(listed.stdout)).filter((path) => matchesAny(path, globs));
+  const links = new Map<string, boolean>();
+  const paths = uniqueSorted(splitNul(listed.stdout)).filter(
+    (path) => matchesAny(path, globs) && !throughLink(root, path, links),
+  );
   return Object.fromEntries(
     paths.flatMap((path) => {
       const hash = sha256Path(join(root, path));
@@ -159,28 +169,7 @@ export async function fileHashes(root: string, globs: readonly string[]): Promis
   );
 }
 
-async function addBaseWorktree(root: string, base: string): Promise<BaseWorktree> {
-  const directory = mkdtempSync(join(tmpdir(), BASE_WORKTREE_PREFIX));
-  const added = await runGit(root, [...WITHOUT_HOOKS, "worktree", "add", "--detach", directory, base], {
-    allowedExitCodes: [SUCCESS, FATAL],
-  });
-  if (added.exitCode !== SUCCESS) {
-    rmSync(directory, { force: true, recursive: true });
-    throw new Error(`git worktree add ${directory} ${base} failed in ${root}: ${gitErrors(added.stderr)}`);
-  }
-  const admin = await runGit(directory, ["rev-parse", "--absolute-git-dir"], { allowedExitCodes: [SUCCESS, FATAL] });
-  return { admin: admin.exitCode === SUCCESS ? admin.stdout.trim() : null, directory };
-}
-
-async function removeBaseWorktree(root: string, worktree: BaseWorktree): Promise<void> {
-  const removed = await runGit(root, ["worktree", "remove", "--force", worktree.directory], {
-    allowedExitCodes: [SUCCESS, FATAL],
-  });
-  rmSync(worktree.directory, { force: true, recursive: true });
-  if (removed.exitCode !== SUCCESS && worktree.admin !== null) rmSync(worktree.admin, { force: true, recursive: true });
-}
-
-function gitErrors(stderr: string): string {
+export function gitErrors(stderr: string): string {
   const lines = stderr
     .split("\n")
     .map((line) => line.trim())
@@ -189,20 +178,63 @@ function gitErrors(stderr: string): string {
   return (errors.length > 0 ? errors : lines).join("; ") || "no output";
 }
 
-function sha256Path(path: string): string | null {
-  const stats = lstatSync(path, { throwIfNoEntry: false });
-  if (stats === undefined) return null;
-  if (stats.isSymbolicLink()) return sha256Hex(readlinkSync(path));
-  return stats.isFile() ? sha256Hex(readFileSync(path)) : null;
+export async function hiddenFiles(root: string): Promise<string[]> {
+  const listed = await runGit(root, ["ls-files", "-v", "-z"]);
+  const hidden = splitNul(listed.stdout).filter((line) => HIDDEN_TAG.test(line));
+  const sparse = hidden.some((line) => SKIPPED_TAG.test(line)) && (await sparseCheckout(root));
+  return hidden
+    .filter((line) => !(sparse && SKIPPED_TAG.test(line)) || entryAt(join(root, pathOf(line))) !== null)
+    .map(pathOf);
 }
 
-function spawnGit(argv: string[], cwd: string, env: Record<string, string> | undefined) {
+async function sparseCheckout(root: string): Promise<boolean> {
+  const result = await runGit(root, ["config", "--type=bool", "core.sparseCheckout"], {
+    allowedExitCodes: [SUCCESS, CONFIG_UNSET],
+  });
+  return result.stdout.trim() === "true";
+}
+
+function pathOf(line: string): string {
+  return line.slice(TAG_LENGTH);
+}
+
+async function revealPaths(root: string, paths: readonly string[], env: GitEnvironment): Promise<void> {
+  if (paths.length === 0) return;
+  const stdin = `${paths.join(NUL)}${NUL}`;
+  for (const flag of REVEAL_FLAGS) await runGit(root, ["update-index", flag, "-z", "--stdin"], { env, stdin });
+}
+
+async function withTemporaryIndex<T>(root: string, use: (env: GitEnvironment) => Promise<T>): Promise<T> {
+  const directory = mkdtempSync(join(tmpdir(), TEMPORARY_INDEX_PREFIX));
+  const index = join(directory, "index");
+  const remove = (): void => rmSync(directory, { force: true, recursive: true });
+  const release = onInterrupt(remove);
+  try {
+    const realIndex = await gitPath(root, "index");
+    if (existsSync(realIndex)) {
+      copyFileSync(realIndex, index);
+      utimesSync(index, OLDEST_INDEX_SECONDS, OLDEST_INDEX_SECONDS);
+    }
+    return await use({ GIT_INDEX_FILE: index });
+  } finally {
+    remove();
+    release();
+  }
+}
+
+function sha256Path(path: string): string | null {
+  const stats = entryAt(path);
+  if (stats?.isSymbolicLink()) return `${SYMLINK_HASH_PREFIX}${sha256Hex(readlinkSync(path))}`;
+  return stats?.isFile() ? sha256Hex(readFileSync(path)) : null;
+}
+
+function spawnGit(argv: string[], cwd: string, options: GitOptions) {
   try {
     return Bun.spawn(argv, {
       cwd,
-      env: env ? { ...process.env, ...env } : process.env,
+      env: options.env ? { ...process.env, ...options.env } : process.env,
       stderr: "pipe",
-      stdin: "ignore",
+      stdin: options.stdin === undefined ? "ignore" : new TextEncoder().encode(options.stdin),
       stdout: "pipe",
     });
   } catch (cause) {
@@ -210,7 +242,7 @@ function spawnGit(argv: string[], cwd: string, env: Record<string, string> | und
   }
 }
 
-function splitNul(output: string): string[] {
+export function splitNul(output: string): string[] {
   return output.split(NUL).filter((path) => path.length > 0);
 }
 

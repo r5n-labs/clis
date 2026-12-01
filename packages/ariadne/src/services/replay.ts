@@ -25,7 +25,7 @@ export type ReplayOptions = { since?: string };
 
 export const DEFAULT_REPLAY_SINCE = "HEAD~1";
 
-const REPLAY_EXPECTATIONS: Readonly<Record<CheckExpectation, StageExpectation>> = {
+const UNRECORDED_EXPECTATIONS: Readonly<Record<CheckExpectation, StageExpectation>> = {
   fail: "fail",
   pass: "pass",
   regression: "pass",
@@ -71,10 +71,15 @@ export function checkRun(evidence: CheckEvidence): CheckRun {
 async function rerunChecks(root: string, task: Task): Promise<CheckRun[]> {
   const runs: CheckRun[] = [];
   for (const check of task.contract.checks) {
-    const [evidence] = await runSpecs([specOf(check)], REPLAY_EXPECTATIONS[check.expect], root);
+    const [evidence] = await runSpecs([specOf(check)], finalExpectation(task, check), root);
     if (evidence !== undefined) runs.push(checkRun(evidence));
   }
   return runs;
+}
+
+function finalExpectation(task: Task, check: CheckSpec): StageExpectation {
+  const recorded = task.record.evidence.at(-1)?.gates.flatMap((gate) => gate.checks) ?? [];
+  return recorded.findLast((evidence) => evidence.name === check.name)?.expect ?? UNRECORDED_EXPECTATIONS[check.expect];
 }
 
 function specOf(check: CheckSpec): CommandSpec {

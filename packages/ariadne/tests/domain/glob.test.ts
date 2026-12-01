@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_CONFIG } from "../../src/domain/config";
-import { globProblem, matchesAny, validGlob } from "../../src/domain/glob";
+import { globProblem, matchesAny } from "../../src/domain/glob";
 
 describe("matchesAny", () => {
   test.each([
@@ -19,18 +19,24 @@ describe("matchesAny", () => {
     ["pkg/server_test.go", true],
     ["tests/fixture.json", true],
     ["src/__tests__/a.ts", true],
+    ["test/server.js", true],
+    ["src/test-server.mjs", true],
+    ["src/server-test.ts", true],
+    ["src/test.cjs", true],
+    ["app/test_models.py", true],
     ["src/latest.ts", false],
     ["src/contest/result.ts", false],
+    ["docs/test-plan.md", false],
   ])("classifies %j with the default test globs: %p", (path, expected) => {
     expect(matchesAny(path, DEFAULT_CONFIG.testGlobs)).toBe(expected);
   });
 });
 
-describe("validGlob", () => {
+describe("globProblem", () => {
   test.each(["src/**", "**/*.test.*", "src/{a,b}/*.ts", "src/[abc].ts", "src/\\[literal\\].ts", ".ari/designs/*.md"])(
     "accepts %j",
     (glob) => {
-      expect(validGlob(glob)).toBe(true);
+      expect(globProblem(glob)).toBeNull();
     },
   );
 
@@ -47,7 +53,6 @@ describe("validGlob", () => {
     ["src/a}.ts", "has an unmatched }"],
     ["src/a\\", "ends with a lone backslash"],
   ])("rejects %j because it %s", (glob, problem) => {
-    expect(validGlob(glob)).toBe(false);
     expect(globProblem(glob)).toBe(problem);
   });
 });

@@ -55,4 +55,4 @@ const cli = defineCli({
   version,
 });
 
-await cli.main();
+void cli.main();

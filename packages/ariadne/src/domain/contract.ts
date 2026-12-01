@@ -1,7 +1,7 @@
 import { joinFrontMatter, normaliseLineEndings, splitFrontMatter, yamlString } from "./front-matter";
-import { globProblem } from "./glob";
+import { fileGlobProblem } from "./glob";
 import { sha256Hex } from "./hash";
-import type { AriConfig, CheckExpectation, CheckSpec, Contract, Criterion, Pack } from "./types";
+import type { AriConfig, CheckExpectation, CheckSelection, CheckSpec, Contract, Criterion, Gate, Pack } from "./types";
 import {
   childPath,
   readEnum,
@@ -23,6 +23,13 @@ export const DEFAULT_ATTEMPT_BUDGET = 3;
 const CRITERIA_EXEMPT_PACK = "spike";
 const CHECK_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9._-]*$/;
 const CHECK_EXPECTATIONS: readonly CheckExpectation[] = ["pass", "fail", "regression"];
+const SELECTION_NEEDS: Record<CheckSelection, string> = {
+  all: "check",
+  criteria: "check bound to a criterion",
+  "expect:fail": "check with expect: fail",
+  "expect:pass": "check with expect: pass",
+  "expect:regression": "check with expect: regression",
+};
 const CONTRACT_KEYS = ["title", "pack", "scope", "lock", "depends", "criteria", "checks", "invariants", "budget"];
 const TEMPLATE_CRITERION_ID = "AC-1";
 const TEMPLATE_BODY = "Describe the change, its constraints and how a reviewer can verify it.";
@@ -61,17 +68,38 @@ export function contractTemplate(title: string, pack: string): string {
 
 export function contractProblems(contract: Contract, packs: readonly Pack[]): string[] {
   const pack = packs.find((candidate) => candidate.name === contract.pack);
+  const criteria = [...criteriaRequirementProblems(contract), ...criteriaProblems(contract)];
   return [
     ...titleProblems(contract),
-    ...packProblems(contract, pack, packs),
+    ...packProblems(contract, pack, packs, criteria.length > 0),
     ...globProblems("scope", contract.scope, true),
     ...globProblems("lock", contract.lock, false),
     ...dependencyProblems(contract),
-    ...criteriaRequirementProblems(contract),
-    ...criteriaProblems(contract),
+    ...criteria,
     ...checkProblems(contract),
     ...invariantProblems(contract),
   ];
+}
+
+export function selectChecks(contract: Contract, select: CheckSelection): CheckSpec[] {
+  switch (select) {
+    case "all":
+      return contract.checks;
+    case "criteria": {
+      const bound = new Set(contract.criteria.flatMap((criterion) => criterion.checks));
+      return contract.checks.filter((check) => bound.has(check.name));
+    }
+    case "expect:pass":
+      return checksExpecting(contract, "pass");
+    case "expect:fail":
+      return checksExpecting(contract, "fail");
+    case "expect:regression":
+      return checksExpecting(contract, "regression");
+  }
+}
+
+function checksExpecting(contract: Contract, expectation: CheckExpectation): CheckSpec[] {
+  return contract.checks.filter((check) => check.expect === expectation);
 }
 
 export function criteriaProblems(contract: Contract): string[] {
@@ -143,26 +171,32 @@ function titleProblems(contract: Contract): string[] {
   return contract.title.trim().length === 0 ? ["title must not be empty"] : [];
 }
 
-function packProblems(contract: Contract, pack: Pack | undefined, packs: readonly Pack[]): string[] {
+function packProblems(
+  contract: Contract,
+  pack: Pack | undefined,
+  packs: readonly Pack[],
+  incompleteCriteria: boolean,
+): string[] {
   if (!pack) {
     const names = packs.map((candidate) => candidate.name).join(", ");
     return [`pack "${contract.pack}" is not a built-in or project pack (available: ${names})`];
   }
-  const needsRegression = pack.stages.some((stage) =>
-    stage.gates.some(
-      (gate) => gate.kind === "regression" || (gate.kind === "checks" && gate.select === "expect:regression"),
-    ),
-  );
-  const hasRegression = contract.checks.some((check) => check.expect === "regression");
-  return needsRegression && !hasRegression
-    ? [`pack "${pack.name}" needs at least one check with expect: regression`]
-    : [];
+  const selections = new Set(pack.stages.flatMap((stage) => stage.gates.flatMap(selectionOf)));
+  return [...selections]
+    .filter((selection) => !incompleteCriteria || (selection !== "all" && selection !== "criteria"))
+    .filter((selection) => selectChecks(contract, selection).length === 0)
+    .map((selection) => `pack "${pack.name}" needs at least one ${SELECTION_NEEDS[selection]}`);
+}
+
+function selectionOf(gate: Gate): CheckSelection[] {
+  if (gate.kind === "regression") return ["expect:regression"];
+  return gate.kind === "checks" ? [gate.select] : [];
 }
 
 function globProblems(field: string, globs: readonly string[], requireOne: boolean): string[] {
   const empty = requireOne && globs.length === 0 ? [`${field} must list at least one glob`] : [];
   const invalid = globs.flatMap((glob) => {
-    const problem = globProblem(glob);
+    const problem = fileGlobProblem(glob);
     return problem === null ? [] : [`${field} glob ${JSON.stringify(glob)} ${problem}`];
   });
   return [...empty, ...invalid];

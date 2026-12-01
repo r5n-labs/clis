@@ -88,6 +88,14 @@ describe("runCommand", () => {
     expect(await reaped(detached)).toBe(true);
   });
 
+  test("records the outcome when only a process it may not signal is left in the group", async () => {
+    const zombieInGroup = `perl -MPOSIX -e 'exit 0 if !fork; POSIX::setsid(); sleep 2' >/dev/null 2>&1 & sleep 0.5; exit 3`;
+
+    const outcome = await runCommand(zombieInGroup, { cwd: directory, timeoutSeconds: TIMEOUT_SECONDS });
+
+    expect(outcome).toMatchObject({ exitCode: 3, timedOut: false });
+  });
+
   test("treats a timeout beyond the timer limit as effectively unlimited", async () => {
     const outcome = await runCommand("sleep 0.2; echo finished", { cwd: directory, timeoutSeconds: 3_000_000 });
 

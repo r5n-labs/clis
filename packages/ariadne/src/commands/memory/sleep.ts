@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
 import { args, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
-import { repositoryRoot } from "../../services/repo";
 import { type AppliedProposal, applyProposal, type SleepReport, sleep as sleepPass } from "../../services/sleep";
+import { projectRoot } from "../shared";
 
 const NONE = "none";
 
@@ -20,7 +20,7 @@ export const sleep = defineCommand({
   json: true,
   examples: ["ari sleep", "ari sleep --json", "ari sleep --apply proposal.json"],
   run: async (ctx) => {
-    const root = await repositoryRoot(process.cwd());
+    const root = await projectRoot();
     const { apply, force } = ctx.args;
     if (apply === undefined) {
       if (force) throw new UsageError("--force applies only with --apply", "Run 'ari sleep --apply <file> --force'");

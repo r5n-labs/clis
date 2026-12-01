@@ -1,5 +1,5 @@
 import type { CheckEvidence, CommandOutcome, GateKind, GateResult } from "../domain/types";
-import { commandFailed, commandPassed, runCommand } from "./runner";
+import { commandFailed, commandKilled, commandPassed, commandUnrunnable, runCommand } from "./runner";
 
 export type CommandSpec = { name: string; run: string; timeoutSeconds: number };
 
@@ -47,5 +47,9 @@ export function plural(count: number, one: string, many: string): string {
 
 function outcomeText(outcome: CommandOutcome): string {
   if (outcome.timedOut) return `timed out after ${outcome.durationMs} ms`;
-  return outcome.exitCode === null ? "was killed by a signal" : `exited with ${outcome.exitCode}`;
+  if (commandUnrunnable(outcome)) return `could not run (exit code ${outcome.exitCode})`;
+  if (!commandKilled(outcome)) return `exited with ${outcome.exitCode}`;
+  return outcome.exitCode === null
+    ? "was killed by a signal"
+    : `was killed by a signal (exit code ${outcome.exitCode})`;
 }

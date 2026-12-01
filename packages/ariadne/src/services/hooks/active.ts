@@ -1,14 +1,49 @@
-import type { AriConfig, Task } from "../../domain/types";
-import { readActive, readConfig, readTask, stateDirectory, taskIds } from "../store";
+import { Exit } from "@r5n/cli-core";
+import { hashContract } from "../../domain/contract";
+import type { AriConfig, Task, TaskRecord } from "../../domain/types";
+import {
+  contractFile,
+  readActive,
+  readConfig,
+  readRecord,
+  readTask,
+  recordIds,
+  stateDirectory,
+  taskIds,
+} from "../store";
 
-export type ActiveWorkspace = { root: string; config: AriConfig; state: string; task: Task | null };
+export type ActiveWorkspace = {
+  root: string;
+  config: AriConfig;
+  state: string;
+  task: Task | null;
+  drift: string | null;
+};
 
 export async function openActiveWorkspace(root: string): Promise<ActiveWorkspace> {
   const config = readConfig(root);
   const state = await stateDirectory(root);
-  const pointer = readActive(state);
-  if (pointer === null || !taskIds(root).includes(pointer.task)) return { config, root, state, task: null };
-  const { task } = readTask(root, pointer.task, config);
-  const holding = task.record.status === "active" || task.record.status === "blocked";
-  return { config, root, state, task: holding ? task : null };
+  const idle = { config, drift: null, root, state, task: null };
+  const id = readActive(state)?.task ?? null;
+  if (id === null) return idle;
+  if (!taskIds(root).includes(id)) {
+    if (recordIds(root).includes(id) && holds(readRecord(root, id))) throw missingContract(id);
+    return idle;
+  }
+  const { contractText, task } = readTask(root, id, config);
+  if (!holds(task.record)) return idle;
+  return { ...idle, drift: contractDrift(task, contractText), task };
+}
+
+function holds({ status }: TaskRecord): boolean {
+  return status === "active" || status === "blocked";
+}
+
+function missingContract(id: string): Exit {
+  return new Exit(`the contract of the active task "${id}" is missing`, `Restore ${contractFile(id)}`);
+}
+
+function contractDrift({ contract, record }: Task, contractText: string): string | null {
+  if (record.contractHash === null || hashContract(contractText) === record.contractHash) return null;
+  return `the contract of task "${contract.id}" changed after its approval; run 'ari amend ${contract.id} --reason <text>' or restore ${contractFile(contract.id)}`;
 }

@@ -6,17 +6,18 @@ import { sha256Hex } from "../domain/hash";
 import { stableStringify } from "../domain/json";
 import { resolvePack, stageInstruction } from "../domain/packs";
 import { estimateTokens, utf8ByteLength } from "../domain/tokens";
-import type { AriConfig, FailedAttempt, JournalEvent, KnowledgeEntry, Note, Task } from "../domain/types";
+import type { FailedAttempt, JournalEvent, KnowledgeEntry, Note, Task } from "../domain/types";
 import { currentStage } from "./gates";
+import { journalTail } from "./journal";
 import { isProtected, repositoryFiles, scopesOverlap } from "./knowledge";
 import {
   appendJournal,
   CONTEXT_IDS_KEY,
+  contractFile,
   listKnowledge,
   listProjectPacks,
   readActive,
   readConfig,
-  readJournal,
   readTask,
   stateDirectory,
 } from "./store";
@@ -44,6 +45,7 @@ export type ContextPack = {
 export type ContextOptions = { id?: string; budget?: number; clock?: Clock };
 
 type Candidate = { section: ContextSectionName; text: string; knowledgeId: string | null };
+type ContractText = { fields: string; body: string };
 type OpenSection = { name: ContextSectionName; items: string[]; knowledge: string[] };
 
 const BYTES_PER_TOKEN = 4;
@@ -51,38 +53,23 @@ const SECTION_SEPARATOR = "\n\n";
 const ITEM_SEPARATOR = "\n";
 const MIN_FENCE = 3;
 const BACKTICK_RUNS = /`+/g;
+const FENCE_LINE = /^ {0,3}(?:```|~~~)/;
 const TRAILING_NEWLINES = /\n+$/;
 const CONTINUATION = /\n/g;
 const ITEM_INDENT = "\n  ";
 const NONE = "none";
 const PROTECTED_ORDER: Readonly<Record<string, number>> = { constraint: 0, decision: 1 };
-const SECTION_ORDER: readonly ContextSectionName[] = [
-  "task",
-  "contract",
-  "failure",
-  "rules",
-  "notes",
-  "knowledge",
-  "journal",
-];
-const SECTION_TITLES: Readonly<Record<ContextSectionName, string>> = {
-  contract: "Contract",
-  failure: "Last failed attempt",
-  journal: "Journal tail",
-  knowledge: "Knowledge",
-  notes: "Task notes",
-  rules: "Constraints and decisions",
-  task: "Task",
+const SECTIONS: Readonly<Record<ContextSectionName, { title: string; unit: string }>> = {
+  contract: { title: "Contract", unit: "contract" },
+  failure: { title: "Last failed attempt", unit: "failed attempt" },
+  journal: { title: "Journal tail", unit: "journal event" },
+  knowledge: { title: "Knowledge", unit: "knowledge entry" },
+  notes: { title: "Task notes", unit: "task note" },
+  rules: { title: "Constraints and decisions", unit: "constraint or decision entry" },
+  task: { title: "Task", unit: "task header" },
 };
-const OMISSION_UNITS: Readonly<Record<ContextSectionName, readonly [string, string]>> = {
-  contract: ["contract", "contracts"],
-  failure: ["failed attempt", "failed attempts"],
-  journal: ["journal event", "journal events"],
-  knowledge: ["knowledge entry", "knowledge entries"],
-  notes: ["task note", "task notes"],
-  rules: ["constraint or decision entry", "constraint or decision entries"],
-  task: ["task header", "task headers"],
-};
+const OMISSIBLE: readonly ContextSectionName[] = ["failure", "rules", "notes", "knowledge", "journal"];
+const FINAL_Y = /y$/;
 
 const systemClock: Clock = () => new Date().toISOString();
 
@@ -94,15 +81,16 @@ export async function buildContext(root: string, options: ContextOptions = {}): 
   const { task } = readTask(root, id, config);
   const entries = listKnowledge(root).filter((entry) => entry.status === "active");
   const files = (await repositoryFiles(root)).filter((path) => matchesAny(path, task.contract.scope));
-  const fixed = [headerSection(root, task), contractSection(task)];
+  const header = headerSection(root, task);
+  const contract = contractSection(task);
   const candidates = [
     ...failureCandidates(task.record.lastFailure),
     ...ruleCandidates(task, entries, files),
     ...noteCandidates(task.record.notes),
     ...knowledgeCandidates(task, entries, files),
-    ...journalCandidates(readJournal(state, id), config),
+    ...journalCandidates(journalTail(state, id, config.context.journalTail)),
   ];
-  const pack = assemble(id, budget, fixed, candidates);
+  const pack = assemble(id, budget, header, contract, candidates);
   if (task.record.status !== "done") {
     const at = (options.clock ?? systemClock)();
     const detail = { [CONTEXT_IDS_KEY]: pack.knowledge, tokens: pack.estimatedTokens };
@@ -111,22 +99,26 @@ export async function buildContext(root: string, options: ContextOptions = {}): 
   return pack;
 }
 
-export function renderContext(pack: ContextPack): string {
-  return pack.text;
-}
-
 function requireActiveId(state: string): string {
   const pointer = readActive(state);
   if (pointer !== null) return pointer.task;
   throw new Exit("No task is active in this worktree", "Pass a task id: ari context <id>");
 }
 
-function assemble(id: string, budget: number, fixed: readonly string[], candidates: readonly Candidate[]): ContextPack {
+function assemble(
+  id: string,
+  budget: number,
+  header: string,
+  contract: ContractText,
+  candidates: readonly Candidate[],
+): ContextPack {
   const limit = budget * BYTES_PER_TOKEN;
-  const fixedText = fixed.join(SECTION_SEPARATOR);
-  const everything = fillSections(candidates, utf8ByteLength(fixedText), Number.POSITIVE_INFINITY);
-  const fits = utf8ByteLength(render(fixed, everything.sections, null)) <= limit;
+  const whole = [header, joinBody(contract.fields, contract.body)];
+  const everything = fillSections(candidates, utf8ByteLength(whole.join(SECTION_SEPARATOR)), Number.POSITIVE_INFINITY);
+  const fits = utf8ByteLength(render(whole, everything.sections, null)) <= limit;
   const reserve = utf8ByteLength(`${SECTION_SEPARATOR}${footer(budget, countBySection(candidates))}`);
+  const fixed = fits ? whole : [header, shortenedContract(id, header, contract, limit - reserve)];
+  const fixedText = fixed.join(SECTION_SEPARATOR);
   const filled = fits ? everything : fillSections(candidates, utf8ByteLength(fixedText) + reserve, limit);
   const omitted = countBySection(filled.omitted);
   const text = render(fixed, filled.sections, omitted.length === 0 ? null : footer(budget, omitted));
@@ -145,6 +137,27 @@ function assemble(id: string, budget: number, fixed: readonly string[], candidat
     task: id,
     text,
   };
+}
+
+function shortenedContract(id: string, header: string, { body, fields }: ContractText, limit: number): string {
+  const whole = joinBody(fields, body);
+  if (utf8ByteLength([header, whole].join(SECTION_SEPARATOR)) <= limit) return whole;
+  const note = `_The contract body is shortened to fit the budget; read ${contractFile(id)}._`;
+  let room =
+    limit - utf8ByteLength([header, joinBody(fields, note)].join(SECTION_SEPARATOR)) - SECTION_SEPARATOR.length;
+  const kept: string[] = [];
+  for (const line of body.split("\n")) {
+    room -= utf8ByteLength(line) + 1;
+    if (room < 0) break;
+    kept.push(line);
+  }
+  const fences = kept.flatMap((line, index) => (FENCE_LINE.test(line) ? [index] : []));
+  const closed = fences.length % 2 === 0 ? kept : kept.slice(0, fences.at(-1));
+  return joinBody(fields, [closed.join("\n").trim(), note].filter((part) => part.length > 0).join(SECTION_SEPARATOR));
+}
+
+function joinBody(fields: string, body: string): string {
+  return body.length === 0 ? fields : `${fields}${SECTION_SEPARATOR}${body}`;
 }
 
 function fillSections(candidates: readonly Candidate[], startBytes: number, limit: number) {
@@ -179,15 +192,15 @@ function sectionText(section: OpenSection): string {
 }
 
 function heading(name: ContextSectionName): string {
-  return `## ${SECTION_TITLES[name]}`;
+  return `## ${SECTIONS[name].title}`;
 }
 
 function sectionView(name: ContextSectionName, text: string, items: number): ContextSection {
-  return { estimatedTokens: estimateTokens(text), items, name, text, title: SECTION_TITLES[name] };
+  return { estimatedTokens: estimateTokens(text), items, name, text, title: SECTIONS[name].title };
 }
 
 function countBySection(candidates: readonly Candidate[]): ContextOmission[] {
-  return SECTION_ORDER.flatMap((section) => {
+  return OMISSIBLE.flatMap((section) => {
     const count = candidates.filter((candidate) => candidate.section === section).length;
     return count === 0 ? [] : [{ count, section }];
   });
@@ -195,8 +208,8 @@ function countBySection(candidates: readonly Candidate[]): ContextOmission[] {
 
 function footer(budget: number, omitted: readonly ContextOmission[]): string {
   const parts = omitted.map(({ count, section }) => {
-    const [one, many] = OMISSION_UNITS[section];
-    return `${count} ${count === 1 ? one : many}`;
+    const { unit } = SECTIONS[section];
+    return `${count} ${count === 1 ? unit : `${unit.replace(FINAL_Y, "ie")}s`}`;
   });
   return `_Omitted to fit the budget of ${budget} tokens: ${parts.join(", ")}._`;
 }
@@ -217,7 +230,7 @@ function headerSection(root: string, task: Task): string {
   return lines.join("\n");
 }
 
-function contractSection(task: Task): string {
+function contractSection(task: Task): ContractText {
   const { contract } = task;
   const criteria = contract.criteria.map((criterion) => {
     const checks = criterion.checks.length === 0 ? NONE : criterion.checks.join(", ");
@@ -227,7 +240,6 @@ function contractSection(task: Task): string {
     (check) => `- ${check.name} (expect ${check.expect}, timeout ${check.timeoutSeconds}s): ${code(check.run)}`,
   );
   const invariants = contract.invariants.map((invariant) => `- ${code(invariant)}`);
-  const body = contract.body.trim();
   const lines = [
     heading("contract"),
     "",
@@ -236,9 +248,8 @@ function contractSection(task: Task): string {
     ...block("Criteria:", criteria),
     ...block("Checks:", checks),
     ...block("Invariants:", invariants),
-    ...(body.length === 0 ? [] : ["", body]),
   ];
-  return lines.join("\n");
+  return { body: contract.body.trim(), fields: lines.join("\n") };
 }
 
 function block(title: string, lines: readonly string[]): string[] {
@@ -298,8 +309,7 @@ function knowledgeCandidate(section: ContextSectionName, entry: KnowledgeEntry):
   return { knowledgeId: entry.id, section, text: `- ${entry.kind} ${code(entry.id)}${scope}: ${indent(entry.text)}` };
 }
 
-function journalCandidates(journal: readonly JournalEvent[], config: AriConfig): Candidate[] {
-  const tail = config.context.journalTail === 0 ? [] : journal.slice(-config.context.journalTail);
+function journalCandidates(tail: readonly JournalEvent[]): Candidate[] {
   return tail.map((event) => ({
     knowledgeId: null,
     section: "journal",

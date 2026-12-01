@@ -7,10 +7,6 @@ export function matchesAny(path: string, globs: readonly string[]): boolean {
   return globs.some((glob) => compile(glob).match(path));
 }
 
-export function validGlob(glob: string): boolean {
-  return globProblem(glob) === null;
-}
-
 export function globProblem(glob: string): string | null {
   if (glob.trim().length === 0) return "is empty";
   if (glob !== glob.trim()) return "has leading or trailing white space";
@@ -20,6 +16,13 @@ export function globProblem(glob: string): string | null {
   if (glob.startsWith("./")) return "must not start with ./";
   if (glob.split("/").includes(PARENT_SEGMENT)) return "must not contain a .. segment";
   return bracketProblem(glob);
+}
+
+export function fileGlobProblem(glob: string): string | null {
+  const problem = globProblem(glob);
+  if (problem !== null) return problem;
+  if (glob.endsWith("/")) return "ends with /, so it matches no file; use a pattern such as dir/**";
+  return glob.split("/").includes("") ? "has an empty path segment, so it matches no file" : null;
 }
 
 function bracketProblem(glob: string): string | null {

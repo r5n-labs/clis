@@ -71,6 +71,31 @@ describe("ari init", () => {
     expect(agents).not.toContain("stale text");
   });
 
+  test("leaves markers that the user's own text only mentions alone", async () => {
+    const prose = `# Rules\n\nNever edit between \`${BEGIN}\` and \`${END}\`.\n`;
+    const example = `\n\`\`\`\`md\n\`\`\`\n${BEGIN}\nexample\n${END}\n\`\`\`\`\n`;
+    repo.write("AGENTS.md", `${prose}${example}`);
+
+    await expectOk(repo, ["init"]);
+
+    const agents = repo.read("AGENTS.md");
+    expect(agents.startsWith(`${prose}${example}\n${BEGIN}\n## Ariadne`)).toBe(true);
+    expect((await ariJson<InitResult>(repo, ["init"])).agentsMd.action).toBe("unchanged");
+  });
+
+  test("inline code in triple backticks above the block does not hide the block", async () => {
+    const before = "```bun test``` runs the tests.\n\n";
+    const after = "\n```sh\nbun test\n```\n";
+    repo.write("AGENTS.md", `${before}${BEGIN}\nstale text\n${END}\n${after}`);
+
+    expect((await ariJson<InitResult>(repo, ["init"])).agentsMd.action).toBe("updated");
+
+    const agents = repo.read("AGENTS.md");
+    expect(agents.split(BEGIN)).toHaveLength(2);
+    expect(agents.startsWith(`${before}${BEGIN}\n## Ariadne`)).toBe(true);
+    expect(agents.endsWith(`${END}\n${after}`)).toBe(true);
+  });
+
   test("appends the block to an AGENTS.md without one", async () => {
     repo.write("AGENTS.md", "# Project rules");
     await expectOk(repo, ["init"]);

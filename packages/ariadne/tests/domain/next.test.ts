@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { type InvalidTask, type NextInput, nextAction } from "../../src/domain/next";
 import { availablePacks } from "../../src/domain/packs";
 import { newRecord } from "../../src/domain/record";
-import type { Task, TaskRecord, TaskStatus } from "../../src/domain/types";
+import type { Contract, Task, TaskRecord, TaskStatus } from "../../src/domain/types";
 import { exitFrom } from "../helpers/errors";
 
 const AT = "2026-11-29T10:00:00.000Z";
@@ -11,14 +11,14 @@ const PACKS = availablePacks([]);
 function task(
   id: string,
   status: TaskStatus,
-  options: { depends?: string[]; pack?: string; record?: Partial<TaskRecord> } = {},
+  options: { contract?: Partial<Contract>; depends?: string[]; pack?: string; record?: Partial<TaskRecord> } = {},
 ): Task {
   return {
     contract: {
       body: "",
       budget: { attempts: 3 },
-      checks: [],
-      criteria: [],
+      checks: [{ expect: "pass", name: "works", run: "true", timeoutSeconds: 300 }],
+      criteria: [{ checks: ["works"], id: "AC-1", text: "It works" }],
       depends: options.depends ?? [],
       id,
       invariants: [],
@@ -26,6 +26,7 @@ function task(
       pack: options.pack ?? "basic",
       scope: ["src/**"],
       title: `Title of ${id}`,
+      ...options.contract,
     },
     record: { ...newRecord(id, AT), status, ...options.record },
   };
@@ -34,7 +35,7 @@ function task(
 function input(
   tasks: Task[],
   active: string | null = null,
-  options: { claimed?: string[]; invalid?: InvalidTask[] } = {},
+  options: { claimed?: string[]; invalid?: InvalidTask[]; uncoveredLocks?: [string, string][] } = {},
 ): NextInput {
   return {
     active: active === null ? null : { since: AT, task: active },
@@ -42,6 +43,7 @@ function input(
     invalid: options.invalid ?? [],
     packs: PACKS,
     tasks,
+    uncoveredLocks: new Map(options.uncoveredLocks ?? []),
   };
 }
 
@@ -122,6 +124,45 @@ describe("nextAction", () => {
       action: "fix",
       instruction: 'depends names the unknown task "gone". Fix the depends of .ari/tasks/zulu.md',
       task: "zulu",
+    });
+  });
+
+  test("asks to fix a ready task whose contract can no longer start, and never offers to start it", () => {
+    const tasks = [
+      task("alpha", "ready", { contract: { criteria: [] } }),
+      task("beta", "ready", { pack: "gone" }),
+      task("draft", "draft"),
+    ];
+
+    expect(nextAction(input([...tasks, task("zulu", "ready")])).task).toBe("zulu");
+    expect(nextAction(input(tasks))).toEqual({
+      action: "fix",
+      commands: ["ari next"],
+      instruction:
+        'The contract can no longer start: criteria must list at least one criterion for pack "basic". Fix .ari/tasks/alpha.md',
+      stage: null,
+      task: "alpha",
+    });
+  });
+
+  test("an adoptable task whose pack changed under it asks for a fix and stops no other task", () => {
+    const orphans = [
+      task("lost", "active", { pack: "gone" }),
+      task("past", "blocked", { pack: "basic", record: { stage: 4 } }),
+    ];
+
+    expect(nextAction(input([...orphans, task("tidy", "active")]))).toMatchObject({ action: "start", task: "tidy" });
+    expect(nextAction(input([...orphans, task("zulu", "ready")]))).toMatchObject({ action: "start", task: "zulu" });
+    expect(nextAction(input(orphans))).toMatchObject({
+      action: "fix",
+      instruction: 'Unknown pack "gone" in task "lost". Fix the contract\'s pack',
+      task: "lost",
+    });
+    expect(nextAction(input(orphans.slice(1)))).toMatchObject({
+      action: "fix",
+      instruction:
+        'Task "past" is at stage 4, but pack "basic" has 1. Restore the stages of pack "basic" in .ari/packs/basic.yaml',
+      task: "past",
     });
   });
 

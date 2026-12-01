@@ -22,6 +22,7 @@ import {
   readNonNegativeInteger,
   readNullableString,
   readObject,
+  readOptional,
   readString,
   readStringList,
   ValidationError,
@@ -73,6 +74,7 @@ const RECORD_KEYS = [
   "base",
   "contractHash",
   "evidence",
+  "gatesHash",
   "history",
   "id",
   "journalStats",
@@ -123,6 +125,7 @@ function readRecord(value: unknown): TaskRecord {
     base: readNullableString(raw.base, "base"),
     contractHash: readNullableString(raw.contractHash, "contractHash"),
     evidence: readList(raw.evidence, "evidence", readStageEvidence),
+    gatesHash: readOptional(raw.gatesHash, null, (value) => readNullableString(value, "gatesHash")),
     history: readList(raw.history, "history", readHistoryEvent),
     id: readString(raw.id, "id"),
     journalStats: raw.journalStats === null ? null : readCounts(raw.journalStats, "journalStats"),
@@ -138,11 +141,15 @@ function readRecord(value: unknown): TaskRecord {
 }
 
 function readApproval(value: unknown, path: string): Approval {
-  const raw = readObject(value, path, ["at", "by", "stage"]);
+  const raw = readObject(value, path, ["artifactHashes", "at", "by", "stage", "treeHash"]);
   return {
+    artifactHashes: readOptional(raw.artifactHashes, {}, (hashes) =>
+      readHashes(hashes, childPath(path, "artifactHashes")),
+    ),
     at: readString(raw.at, childPath(path, "at")),
     by: readString(raw.by, childPath(path, "by")),
     stage: readString(raw.stage, childPath(path, "stage")),
+    treeHash: readOptional(raw.treeHash, null, (hash) => readNullableString(hash, childPath(path, "treeHash"))),
   };
 }
 
