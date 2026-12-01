@@ -12,6 +12,8 @@ import {
 } from "../index";
 
 const RETURNED_EXIT_CODE = 4;
+const QUICK_MS = 5;
+const SLOW_MS = 50;
 
 const defineCommand = createCommandFactory();
 const run = async () => {};
@@ -38,6 +40,17 @@ describe("command definitions", () => {
       args: { dryRun: { alias: "d", type: "boolean" }, debug: { alias: "d", type: "boolean" } },
       case: "a repeated alias",
       error: "alias -d more than once",
+    },
+    {
+      args: { n: { type: "number" }, name: { alias: "n", type: "string" } },
+      case: "an alias that is another option's name",
+      error: "alias -n, which is also an option's name",
+    },
+    { args: { name: { alias: "nm", type: "string" } }, case: "an alias longer than one letter", error: 'alias "nm"' },
+    {
+      args: { "dry-run": { type: "boolean" }, dryRun: { type: "boolean" } },
+      case: "two spellings of one option",
+      error: "more than one option named --dry-run",
     },
     {
       case: "a variadic positional that is not last",
@@ -101,6 +114,43 @@ describe("cli.run", () => {
     });
 
     expect(await cli.run(["code"])).toBe(RETURNED_EXIT_CODE);
+  });
+
+  test("gives every overlapping JSON run stdout and restores it after the last one", async () => {
+    const written: string[] = [];
+    const originalWrite = process.stdout.write;
+    const originalError = process.stderr.write;
+    const capture = ((chunk: string) => {
+      written.push(chunk);
+      return true;
+    }) as typeof process.stdout.write;
+    const emit = (name: string, pauseMs: number) =>
+      defineCommand({
+        description: "Emit a result",
+        json: true,
+        name,
+        run: async (ctx) => {
+          await Bun.sleep(pauseMs);
+          process.stdout.write("stray\n");
+          ctx.output.result(name);
+        },
+      });
+    const cli = defineCli({
+      commands: [emit("quick", QUICK_MS), emit("slow", SLOW_MS)],
+      config: config(),
+      name: "test",
+    });
+
+    process.stdout.write = capture;
+    process.stderr.write = () => true;
+    try {
+      expect(await Promise.all([cli.run(["quick", "--json"]), cli.run(["slow", "--json"])])).toEqual([0, 0]);
+      expect(process.stdout.write).toBe(capture);
+    } finally {
+      process.stdout.write = originalWrite;
+      process.stderr.write = originalError;
+    }
+    expect(written).toEqual(['"quick"\n', '"slow"\n']);
   });
 
   test("restores console and stdout after a JSON command", async () => {

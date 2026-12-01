@@ -2,12 +2,14 @@ import { afterEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,12 +20,27 @@ import { demo, jsonDocument } from "./helpers/demo";
 
 const roots: string[] = [];
 const PRIVATE_MODE = 0o600;
+const READ_ONLY_DIRECTORY_MODE = 0o555;
+const WRITABLE_DIRECTORY_MODE = 0o755;
 const MODE_MASK = 0o777;
+const CONCURRENT_WRITERS = 8;
+const KEYS_PER_WRITER = 5;
+const LONG_AGO = new Date(0);
+const CONFIG_WRITER = `${import.meta.dir}/fixtures/config-writer.ts`;
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "core-config-"));
   roots.push(root);
   return { path: join(root, "config.json"), root };
+}
+
+function caught(action: () => void): unknown {
+  try {
+    action();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
 }
 
 afterEach(() => {
@@ -55,16 +72,44 @@ describe("ConfigManager", () => {
     expect(readdirSync(root)).toEqual(["config.json"]);
   });
 
-  test("atomic saves preserve existing config symlinks", () => {
-    const { path, root } = fixture();
-    const target = join(root, "target.json");
-    writeFileSync(target, '{"value":"before"}');
+  test.each([
+    { case: "an existing target", content: '{"value":"before"}', target: "target.json" },
+    { case: "a target that does not exist yet", target: join("dotfiles", "target.json") },
+    { case: "a missing target through a chain of links", links: { "next.json": "last.json" }, target: "next.json" },
+    {
+      case: "a missing target above a linked directory",
+      directory: "home",
+      links: { home: join("real", "deep") },
+      target: "../shared/config.json",
+    },
+    {
+      case: "a missing target beside a linked directory in its own path",
+      links: { linked: join("real", "deep") },
+      target: "linked/../config.json",
+    },
+  ])("atomic saves preserve a config symlink to $case", ({ content, directory = ".", links = {}, target }) => {
+    const { root } = fixture();
+    mkdirSync(join(root, "real", "deep"), { recursive: true });
+    for (const [link, to] of Object.entries(links)) symlinkSync(to, join(root, link));
+    const path = join(root, directory, "config.json");
     symlinkSync(target, path);
+    if (content !== undefined) writeFileSync(path, content);
+    const linkPaths = [path, ...Object.keys(links).map((link) => join(root, link))];
 
     new ConfigManager(path, { value: "default" }).set("value", "after");
 
-    expect(lstatSync(path).isSymbolicLink()).toBe(true);
-    expect(JSON.parse(readFileSync(target, "utf8"))).toEqual({ value: "after" });
+    for (const link of linkPaths) expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ value: "after" });
+  });
+
+  test("refuses to save through a link that cannot be followed", () => {
+    const { path, root } = fixture();
+    symlinkSync("missing/../target.json", path);
+
+    const failure = caught(() => new ConfigManager(path, { value: "default" }).set("value", "after"));
+
+    expect(failure).toMatchObject({ _tag: "ConfigError", exitCode: 1 });
+    expect(readdirSync(root)).toEqual(["config.json"]);
   });
 
   test("getAll and separate instances do not share nested defaults", () => {
@@ -234,6 +279,47 @@ describe("ConfigManager", () => {
     expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ first: "stale writer", second: "concurrent" });
   });
 
+  test.each([
+    { case: "with no lock left behind", staleLock: false },
+    { case: "after a process died holding the lock", staleLock: true },
+  ])("concurrent processes setting different keys keep every key $case", async ({ staleLock }) => {
+    const { path, root } = fixture();
+    if (staleLock) {
+      writeFileSync(`${path}.lock`, "dead");
+      utimesSync(`${path}.lock`, LONG_AGO, LONG_AGO);
+    }
+    const writers = Array.from({ length: CONCURRENT_WRITERS }, (_, writer) =>
+      Bun.spawn([process.execPath, CONFIG_WRITER, path, `w${writer}`, String(KEYS_PER_WRITER)], { stderr: "pipe" }),
+    );
+
+    const exitCodes = await Promise.all(writers.map((writer) => writer.exited));
+
+    expect(exitCodes).toEqual(writers.map(() => 0));
+    expect(Object.keys(JSON.parse(readFileSync(path, "utf8")))).toHaveLength(CONCURRENT_WRITERS * KEYS_PER_WRITER);
+    expect(readdirSync(root)).toEqual(["config.json"]);
+  });
+
+  test.each([
+    { case: "its directory cannot be created", file: join("missing", "config.json") },
+    { case: "its directory is read-only", content: "{}", file: "config.json" },
+  ])("a config that cannot be saved because $case fails with a ConfigError naming the path", ({ content, file }) => {
+    const { root } = fixture();
+    const path = join(root, file);
+    if (content !== undefined) writeFileSync(path, content);
+    chmodSync(root, READ_ONLY_DIRECTORY_MODE);
+    const config = new ConfigManager(path, { value: "default" });
+
+    try {
+      for (const failure of [caught(() => config.set("value", "after")), caught(() => config.save())]) {
+        expect(failure).toBeInstanceOf(Exit);
+        expect(failure).toMatchObject({ _tag: "ConfigError", exitCode: 1 });
+        expect((failure as Exit).message).toStartWith(`Cannot save config at ${path}: `);
+      }
+    } finally {
+      chmodSync(root, WRITABLE_DIRECTORY_MODE);
+    }
+  });
+
   test("set leaves values that parse transformed as they are on disk", () => {
     const { path } = fixture();
     writeFileSync(path, '{"directory":"relative","enabled":true}');
@@ -255,14 +341,7 @@ describe("ConfigManager", () => {
     const config = new ConfigManager(path, { value: "default" });
     writeFileSync(path, "{broken");
 
-    const failure = (() => {
-      try {
-        config.set("value", "after");
-      } catch (error) {
-        return error;
-      }
-      return undefined;
-    })();
+    const failure = caught(() => config.set("value", "after"));
 
     expect(failure).toBeInstanceOf(Exit);
     expect(failure).toMatchObject({

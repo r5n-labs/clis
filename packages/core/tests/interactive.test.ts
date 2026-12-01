@@ -7,6 +7,7 @@ const DOWN = "\x1b[B";
 const UP = "\x1b[A";
 const ENTER = "\r";
 const ESCAPE = "\x1b";
+const CTRL_D = "\x04";
 const USAGE_EXIT_CODE = 2;
 
 describe("interactive mode on a terminal", () => {
@@ -66,6 +67,61 @@ describe("interactive mode on a terminal", () => {
 
     expect(await cli.exited()).toBe(0);
     expect(cli.output()).toContain("interactive=true");
+  });
+
+  test.each([
+    { keys: CTRL_D, kind: "confirm" },
+    { keys: CTRL_D, kind: "text" },
+    { keys: CTRL_D, kind: "select" },
+    { keys: CTRL_D, kind: "multiselect" },
+    { keys: `j${CTRL_D}`, kind: "select" },
+  ])("treats Ctrl-D as a dismissed $kind prompt after %j", async ({ keys, kind }) => {
+    const cli = demoInTerminal(["ask", "--kind", kind]);
+
+    await cli.waitFor("Proceed?");
+    cli.press(keys);
+
+    expect(await cli.exited()).toBe(0);
+    expect(cli.output()).not.toContain("answer=");
+  });
+
+  test("keeps the text typed before Ctrl-D", async () => {
+    const cli = demoInTerminal(["ask", "--kind", "text"]);
+
+    await cli.waitFor("Proceed?");
+    cli.press(`Ada${CTRL_D}${ENTER}`);
+
+    expect(await cli.exited()).toBe(0);
+    expect(cli.output()).toContain("answer=Ada");
+  });
+
+  test("leaves a submenu and then the menu on Ctrl-D", async () => {
+    const cli = demoInTerminal(["--interactive"]);
+
+    await cli.waitFor(MENU_PROMPT);
+    cli.press(UP);
+    cli.press(UP);
+    cli.press(ENTER);
+    await cli.waitFor("stone:");
+    cli.press(CTRL_D);
+    await cli.waitFor(MENU_PROMPT, 3);
+    cli.press(CTRL_D);
+
+    expect(await cli.exited()).toBe(0);
+    expect(cli.output()).toContain("Bye from demo");
+  });
+
+  test("dismisses every open menu when the terminal goes away", async () => {
+    const cli = demoInTerminal(["--interactive"], { ignoreHangUp: true });
+
+    await cli.waitFor(MENU_PROMPT);
+    cli.press(UP);
+    cli.press(UP);
+    cli.press(ENTER);
+    await cli.waitFor("stone:");
+    cli.hangUp();
+
+    expect(await cli.exited()).toBe(0);
   });
 
   test("reports a command as non-interactive when only stdout is a terminal", async () => {

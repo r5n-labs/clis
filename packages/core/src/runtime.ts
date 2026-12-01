@@ -1,12 +1,12 @@
 import { Console } from "node:console";
 import { Writable } from "node:stream";
 import { format, stripVTControlCharacters } from "node:util";
+import { jsonMode } from "./json-mode";
 import { supportsColour } from "./util/color";
 
 type StdoutWrite = typeof process.stdout.write;
 type ConsoleWriteChunk = Parameters<typeof console.write>[number];
 
-const FINISH_TIMEOUT_MS = 2_000;
 const JSON_INDENT = 2;
 const STDERR_CONSOLE_METHODS = [
   "clear",
@@ -25,11 +25,27 @@ const STDERR_CONSOLE_METHODS = [
 const REDIRECTED_CONSOLE_METHODS = [...STDERR_CONSOLE_METHODS, "trace", "write"] as const;
 const TRACE_HEADER_LINES = 1;
 const BROKEN_PIPE = "EPIPE";
+const LOST_TERMINAL = "EIO";
 
-const state: { json: boolean; stdoutClosed: boolean; stdoutGuarded: boolean; stdoutWrite: StdoutWrite | undefined } = {
-  json: false,
+type RuntimeState = {
+  closedStreams: Set<NodeJS.WriteStream>;
+  documentWritten: boolean;
+  jsonRuns: number;
+  outputGuarded: boolean;
+  restoreStdout: (() => void) | undefined;
+  sealed: boolean;
+  stdoutClosed: boolean;
+  stdoutWrite: StdoutWrite | undefined;
+};
+
+const state: RuntimeState = {
+  closedStreams: new Set(),
+  documentWritten: false,
+  jsonRuns: 0,
+  outputGuarded: false,
+  restoreStdout: undefined,
+  sealed: false,
   stdoutClosed: false,
-  stdoutGuarded: false,
   stdoutWrite: undefined,
 };
 
@@ -38,41 +54,56 @@ export function hasTerminal(): boolean {
 }
 
 export function canPrompt(ctx?: { readonly json: boolean }): boolean {
-  return hasTerminal() && !state.json && ctx?.json !== true;
+  return hasTerminal() && !jsonMode.active && ctx?.json !== true;
 }
 
 export function isJsonMode(): boolean {
-  return state.json;
+  return jsonMode.active;
 }
 
 export function formatJson(value: unknown): string {
-  return `${JSON.stringify(value ?? null, null, JSON_INDENT)}\n`;
+  const text: string | undefined = JSON.stringify(value ?? null, null, JSON_INDENT);
+  if (text === undefined) throw new TypeError("JSON cannot represent the value");
+  return `${text}\n`;
+}
+
+export function documentWritten(): boolean {
+  return state.documentWritten;
+}
+
+export function sealOutput(): void {
+  state.sealed = true;
 }
 
 export function writeStdout(text: string): void {
-  if (state.stdoutClosed) return;
+  state.documentWritten = true;
+  if (state.sealed || state.stdoutClosed) return;
   const write = state.stdoutWrite ?? process.stdout.write;
   try {
     write.call(process.stdout, text);
   } catch (error) {
-    if (!isBrokenPipe(error)) throw error;
+    if (!isReaderGone(error, process.stdout)) throw error;
     state.stdoutClosed = true;
   }
 }
 
-export function guardStdout(): void {
-  if (state.stdoutGuarded) return;
-  state.stdoutGuarded = true;
+export function guardOutput(): void {
+  if (state.outputGuarded) return;
+  state.outputGuarded = true;
 
-  process.stdout.write = endOnBrokenPipe(process.stdout.write, true) as StdoutWrite;
-  console.write = endOnBrokenPipe(console.write, 0);
+  process.stdout.write = endWithReader(process.stdout.write, true) as StdoutWrite;
+  console.write = endWithReader(console.write, 0);
   process.stdout.on("error", (error) => {
-    if (!isBrokenPipe(error)) throw error;
+    if (!isReaderGone(error, process.stdout)) throw error;
     state.stdoutClosed = true;
   });
+  process.stderr.on("error", (error) => {
+    if (!isReaderGone(error, process.stderr)) throw error;
+  });
+  for (const stream of [process.stdout, process.stderr]) stream.once("close", () => state.closedStreams.add(stream));
 }
 
-function endOnBrokenPipe<TInput extends unknown[], TResult>(
+function endWithReader<TInput extends unknown[], TResult>(
   write: (...input: TInput) => TResult,
   ended: TResult,
 ): (...input: TInput) => TResult {
@@ -86,15 +117,17 @@ function endOnBrokenPipe<TInput extends unknown[], TResult>(
     try {
       return write.apply(this, input);
     } catch (error) {
-      if (!isBrokenPipe(error)) throw error;
+      if (!isReaderGone(error, process.stdout)) throw error;
       state.stdoutClosed = true;
       return drop(input);
     }
   };
 }
 
-function isBrokenPipe(error: unknown): boolean {
-  return error instanceof Error && Reflect.get(error, "code") === BROKEN_PIPE;
+function isReaderGone(error: unknown, stream: NodeJS.WriteStream): boolean {
+  if (!(error instanceof Error)) return false;
+  const code: unknown = Reflect.get(error, "code");
+  return code === BROKEN_PIPE || (code === LOST_TERMINAL && stream.isTTY === true);
 }
 
 export function stderrOutput(): Writable {
@@ -111,27 +144,34 @@ export function stderrOutput(): Writable {
 export async function withJsonMode<T>(json: boolean, run: () => Promise<T>): Promise<T> {
   if (!json) return run();
 
-  const restore = redirectStdoutToStderr();
-  state.json = true;
+  state.jsonRuns += 1;
+  state.restoreStdout ??= redirectStdoutToStderr();
+  jsonMode.active = true;
   try {
     return await run();
   } finally {
-    state.json = false;
-    restore();
+    state.jsonRuns -= 1;
+    jsonMode.active = state.jsonRuns > 0;
+    if (!jsonMode.active && !state.outputGuarded) {
+      state.restoreStdout?.();
+      state.restoreStdout = undefined;
+    }
   }
 }
 
-export async function finishOutput(): Promise<void> {
-  await Promise.all([state.stdoutClosed ? undefined : finish(process.stdout), finish(process.stderr)]);
+export async function finishOutput(limitMs?: number): Promise<void> {
+  const finished = Promise.all([state.stdoutClosed ? undefined : finish(process.stdout), finish(process.stderr)]);
+  await (limitMs === undefined ? finished : Promise.race([finished, Bun.sleep(limitMs)]));
 }
 
 function finish(stream: NodeJS.WriteStream): Promise<void> {
+  if (stream.writableFinished || state.closedStreams.has(stream)) return Promise.resolve();
+
   return new Promise((resolve) => {
-    const timeout = setTimeout(resolve, FINISH_TIMEOUT_MS);
-    stream.end(() => {
-      clearTimeout(timeout);
-      resolve();
-    });
+    stream.once("close", resolve);
+    stream.once("finish", resolve);
+    stream.once("error", () => resolve());
+    stream.end(() => resolve());
   });
 }
 

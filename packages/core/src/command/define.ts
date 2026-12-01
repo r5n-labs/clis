@@ -3,6 +3,7 @@ import type { ArgDefinitions, Command, CommandDefinition, CommandShape, Position
 
 const COMMAND_NAME_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const RESERVED_OPTIONS: ReadonlySet<string> = new Set(["help", "json"]);
+const ALIAS_PATTERN = /^[a-zA-Z0-9]$/;
 const RESERVED_ALIASES: ReadonlySet<string> = new Set(["h", "j"]);
 
 export type CommandFactory<TConfig extends object> = <
@@ -53,7 +54,17 @@ function validateCommand(command: CommandShape): void {
     }
   }
 
+  const flags = Object.keys(command.args).map(toKebabCase);
+  const duplicateFlag = findDuplicate(flags);
+  if (duplicateFlag !== undefined) throw new Error(`${label} has more than one option named --${duplicateFlag}`);
+
   const aliases = Object.values(command.args).flatMap((definition) => definition.alias ?? []);
+  const malformedAlias = aliases.find((alias) => !ALIAS_PATTERN.test(alias));
+  if (malformedAlias !== undefined) {
+    throw new Error(`${label} uses the alias "${malformedAlias}": an alias is one letter or digit`);
+  }
+  const shadowed = aliases.find((alias) => flags.includes(alias));
+  if (shadowed !== undefined) throw new Error(`${label} uses the alias -${shadowed}, which is also an option's name`);
   const duplicateAlias = findDuplicate(aliases);
   if (duplicateAlias !== undefined) throw new Error(`${label} uses the alias -${duplicateAlias} more than once`);
 

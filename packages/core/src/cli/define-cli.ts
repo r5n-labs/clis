@@ -1,8 +1,9 @@
 import { validateSiblings } from "../command";
 import { SUCCESS_EXIT_CODE } from "../exit";
-import { finishOutput, guardStdout } from "../runtime";
+import { guardOutput } from "../runtime";
 import { HELP_COMMAND } from "./global-args";
-import { execute } from "./route";
+import { superviseProcess } from "./process-lifecycle";
+import { execute, optionScope, requestsJson } from "./route";
 import type { Cli, CliDefinition, CliRuntime, InteractiveOptions } from "./types";
 
 const DEFAULT_INTERACTIVE: Required<InteractiveOptions> = {
@@ -34,14 +35,16 @@ export function defineCli<TConfig extends object>(definition: CliDefinition<TCon
 
   return {
     async main(argv = process.argv.slice(2)) {
-      guardStdout();
-      const outcome = await execute(cli, argv);
+      guardOutput();
+      const scope = optionScope(cli, argv);
+      const lifecycle = superviseProcess({ json: requestsJson(scope) });
+      const outcome = await execute(cli, scope);
+      lifecycle.settle();
       if (outcome.code === SUCCESS_EXIT_CODE && !outcome.menu) return;
-      await finishOutput();
-      process.exit(outcome.code);
+      await lifecycle.exit(outcome.code);
     },
     async run(argv = process.argv.slice(2)) {
-      return (await execute(cli, argv)).code;
+      return (await execute(cli, optionScope(cli, argv))).code;
     },
   };
 }

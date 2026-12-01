@@ -148,6 +148,10 @@ describe("boolean flags", () => {
   });
 });
 
+test("keeps a lone dash and the operand after it", () => {
+  expect(parseCommandArgs(["-", "Ada", "-"], {}).rawPositionals).toEqual(["-", "Ada", "-"]);
+});
+
 describe("string options", () => {
   const defs: Record<string, ArgDefinition> = {
     tag: { alias: "t", default: "latest", type: "string" },

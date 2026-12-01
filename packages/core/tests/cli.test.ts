@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { demo, demoIntoClosingPipe, demoWithStdoutFile, jsonDocument } from "./helpers/demo";
+import { demo, demoIntoReader, demoWithStdoutFile, jsonDocument } from "./helpers/demo";
 
 const BIG_RESULT_ITEMS = 50_000;
 const RETURNED_EXIT_CODE = 3;
 const CUSTOM_EXIT_CODE = 7;
+const OUT_OF_RANGE_EXIT_CODE = 256;
 const USAGE_EXIT_CODE = 2;
 const STRAY_OUTPUT = [
   "stray log",
@@ -44,12 +45,15 @@ describe("JSON mode", () => {
     },
   );
 
-  test("writes the error document when the result cannot be serialised", () => {
-    const result = demo(["bigint", "--json"]);
+  test.each([
+    { command: "bigint", message: "BigInt" },
+    { command: "callable", message: "JSON cannot represent the value" },
+  ])("writes the error document when the result cannot be serialised: $command", ({ command, message }) => {
+    const result = demo([command, "--json"]);
 
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({ error: { _tag: "TypeError", exitCode: 1, causes: [] } });
-    expect(result.stderr).toContain("BigInt");
+    expect(result.stderr).toContain(message);
   });
 
   test("keeps a spinner that a failing command left running off redirected stdout", () => {
@@ -70,12 +74,23 @@ describe("JSON mode", () => {
     expect(JSON.parse(demo(["echo", "-j"]).stdout)).toEqual({ count: 1 });
   });
 
+  test("descends into a subcommand past a negated global flag", () => {
+    expect(demo(["stone", "--no-json", "--no-help", "list"])).toMatchObject({ exitCode: 0, stdout: "0001\n" });
+  });
+
   test.each([[["stone", "-j=true", "list"]], [["stone", "--json=true", "list"]]])(
     "descends into a subcommand past an inline JSON flag: %j",
     (argv) => {
       expect(demo(argv)).toMatchObject({ exitCode: 0, stdout: jsonDocument(["0001"]) });
     },
   );
+
+  test("adds no colour to a result in JSON mode and leaves the command's own data alone", () => {
+    const env = { FORCE_COLOR: "1" };
+
+    expect(demo(["tinted"], env).stdout).toContain("\x1b[");
+    expect(JSON.parse(demo(["tinted", "--json"], env).stdout)).toEqual({ raw: "\x1b[1mraw\x1b[0m", status: "ok" });
+  });
 
   test("leaves stray output and the rendered result on stdout in text mode", () => {
     const result = demo(["greet", "Ada", "--loud"]);
@@ -99,6 +114,10 @@ describe("JSON mode", () => {
         exitCode: CUSTOM_EXIT_CODE,
         causes: ["root cause"],
       },
+    },
+    {
+      argv: ["fail", "--json", "--code", String(OUT_OF_RANGE_EXIT_CODE)],
+      error: { _tag: "Exit", message: "command failed", hint: "try again", exitCode: 1, causes: ["root cause"] },
     },
     {
       argv: ["crash", "--json"],
@@ -126,6 +145,13 @@ describe("JSON mode", () => {
 
     expect(result).toMatchObject({ exitCode: 1, stdout: jsonDocument({ first: true }) });
     expect(result.stderr).toContain("ctx.output.result was called more than once");
+  });
+
+  test("moves writes that a command scheduled for after it finished off stdout", () => {
+    const result = demo(["late", "--json"]);
+
+    expect(result).toMatchObject({ exitCode: 0, stdout: jsonDocument({ scheduled: true }) });
+    expect(result.stderr).toContain("late log\nlate write\n");
   });
 
   test("drains a large result through a pipe before exiting with the failure code", () => {
@@ -183,7 +209,7 @@ describe("a reader that closes stdout early", () => {
   test.each([[["--help", "--json"]], [["--help"]], [["plain"]], [["greet", "Ada"]], [["greet", "Ada", "--json"]]])(
     "ends the output quietly with exit 0 when the result was written as far as the reader wanted: %j",
     (argv) => {
-      const result = demoIntoClosingPipe(argv, CLOSE_AT_ONCE);
+      const result = demoIntoReader(argv, CLOSE_AT_ONCE);
 
       expect(result.exitCode).toBe(0);
       expect(result.stderr).not.toContain("EPIPE");
@@ -197,7 +223,7 @@ describe("a reader that closes stdout early", () => {
     { argv: ["code"], exitCode: RETURNED_EXIT_CODE, message: "", reader: CLOSE_AT_ONCE },
     { argv: ["flush"], exitCode: RETURNED_EXIT_CODE, message: "", reader: CLOSE_AT_ONCE },
   ])("keeps the command's exit code without a broken-pipe trace: $argv", ({ argv, exitCode, message, reader }) => {
-    const result = demoIntoClosingPipe(argv, reader);
+    const result = demoIntoReader(argv, reader);
 
     expect(result.exitCode).toBe(exitCode);
     expect(result.stderr).toContain(message);
@@ -221,6 +247,23 @@ describe("failures", () => {
     { argv: ["stone", "bogus"], message: "Unknown command: bogus" },
     { argv: ["help", "stone", "bogus"], message: "Unknown command: bogus" },
     { argv: ["greet", "Ada", "--bogus"], message: "Unknown option: --bogus" },
+    { argv: ["greet", "Ada", "--Loud"], message: "Unknown option: --Loud" },
+    { argv: ["greet", "Ada", "--no-bogus"], message: "Unknown option: --no-bogus" },
+    { argv: ["--Help", "greet", "Ada"], message: "Unknown option: --Help" },
+    { argv: ["greet", "Ada", "--constructor"], message: "Unknown option: --constructor" },
+    { argv: ["greet", "Ada", "--no-toString"], message: "Unknown option: --no-toString" },
+    { argv: ["greet", "Ada", "--__proto__=1"], message: "Unknown option: --__proto__" },
+    { argv: ["--valueOf", "x", "greet", "Ada"], message: "Unknown option: --valueOf" },
+    { argv: ["greet", "--_=Ada"], message: "Unknown option: --_" },
+    { argv: ["greet", "-_", "Ada"], message: "Unknown option: -_" },
+    { argv: ["greet", "Ada", "--no-_"], message: "Unknown option: --no-_" },
+    { argv: ["greet", "Ada", "-no-loud"], message: "Unknown option: -no-loud" },
+    { argv: ["greet", "Ada", "---bell"], message: "Unknown option: ---bell" },
+    { argv: ["echo", "-no-i"], message: "Unknown option: -no-i" },
+    { argv: ["greet", "Ada", "--toString", "--toString"], message: "--toString can only be provided once" },
+    { argv: ["greet", "Ada", "--no-loud=1"], message: "Unknown option: --no-loud" },
+    { argv: ["echo", "--count=", "7"], message: 'Invalid number for --count: ""' },
+    { argv: ["--no-help", "--", "greet", "Ada", "--bogus", "--json"], message: "Unknown option: --bogus" },
     { argv: ["greet", "Ada", "--loud", "--loud"], message: "--loud can only be provided once" },
     { argv: ["fail", "--code", "abc"], message: 'Invalid number for --code: "abc"' },
     { argv: ["greet"], message: "Missing required argument: <name>" },
@@ -252,6 +295,13 @@ describe("failures", () => {
     if (argv.includes("--json")) expect(error.message).toBe(message);
   });
 
+  test("refuses operands of a group instead of printing its help as a success", () => {
+    const result = demo(["stone", "--", "list"]);
+
+    expect(result).toMatchObject({ exitCode: USAGE_EXIT_CODE, stdout: "" });
+    expect(result.stderr).toContain("Unexpected argument: list");
+  });
+
   test("tolerates unknown options and surplus positionals when a command opts out of strict parsing", () => {
     expect(demo(["loose", "a", "b", "--what"])).toMatchObject({ exitCode: 0, stdout: "loose\n" });
   });
@@ -263,11 +313,30 @@ describe("failures", () => {
     expect(demo(argv)).toMatchObject({ exitCode, stderr: "", stdout: "" });
   });
 
+  test.each([
+    { argv: ["code", "--value", String(OUT_OF_RANGE_EXIT_CODE)], value: OUT_OF_RANGE_EXIT_CODE },
+    { argv: ["code", "--value=-1"], value: -1 },
+    { argv: ["code", "--value", "1.5"], value: 1.5 },
+  ])("fail with exit 1 when a command returns a value that is not an exit code: $argv", ({ argv, value }) => {
+    const result = demo(argv);
+
+    expect(result).toMatchObject({ exitCode: 1, stdout: "" });
+    expect(result.stderr).toContain(`demo code returned ${value}, which is not an exit code from 0 to 255`);
+    expect(result.stderr).not.toContain("    at ");
+  });
+
   test("escapes control characters from failure messages", () => {
     const result = demo(["fail", "--message", "\x1b[2Kforged\x07"]);
 
     expect(result.stderr).toContain("\\u001b[2Kforged\\u0007");
     expect(result.stderr).not.toContain("\x1b[2K");
+  });
+
+  test("renders a coloured hint without literal escape codes", () => {
+    const { stderr } = demo(["fail"], { FORCE_COLOR: "1" });
+
+    expect(stderr).toContain("try again");
+    expect(stderr).not.toContain("\\u001b");
   });
 
   test.each([
@@ -286,7 +355,13 @@ describe("help and self-description", () => {
     expect(bare.exitCode).toBe(0);
     expect(demo(["--help"]).stdout).toBe(bare.stdout);
     expect(demo(["help"]).stdout).toBe(bare.stdout);
-    for (const line of ["Demo v1.0.0", "  greet   Greet someone", "  -j, --json", "Exit codes:", "  2  usage error"]) {
+    for (const line of [
+      "Demo v1.0.0",
+      "  greet     Greet someone",
+      "  -j, --json",
+      "Exit codes:",
+      "  2  usage error",
+    ]) {
       expect(bare.stdout).toContain(line);
     }
   });
@@ -327,7 +402,11 @@ Exit codes:
     expect(help.stdout).toContain("Usage:\n  demo exec [options] [--] <command...>\n");
     expect(help.stdout).toContain("Options end at the first argument");
     expect(demo(["exec", "bun", "--help"]).stdout).toBe("bun --help\n");
-    expect(JSON.parse(demo(["exec", "--help", "--json"]).stdout)).toMatchObject({ passthrough: true });
+    expect(help.stdout).toContain("(default: the current directory)");
+    expect(JSON.parse(demo(["exec", "--help", "--json"]).stdout)).toMatchObject({
+      options: [{ name: "cwd", displayDefault: "the current directory" }],
+      passthrough: true,
+    });
   });
 
   test.each([

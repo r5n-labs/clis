@@ -1,11 +1,16 @@
 export const SUCCESS_EXIT_CODE = 0;
 export const FAILURE_EXIT_CODE = 1;
 export const USAGE_EXIT_CODE = 2;
+export const MAX_EXIT_CODE = 255;
 
 const EXIT_TAG = "Exit";
 const USAGE_ERROR_TAG = "UsageError";
 
 export type ExitOptions = { tag?: string; cause?: unknown };
+
+export function isExitCode(value: number): boolean {
+  return Number.isInteger(value) && value >= SUCCESS_EXIT_CODE && value <= MAX_EXIT_CODE;
+}
 
 export class Exit extends Error {
   readonly _tag: string;
