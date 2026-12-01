@@ -46,4 +46,5 @@ export type Project = {
   analysis: AnalysisServices;
   configuration: ReadonlyMap<string, string>;
   git?: GitSnapshot;
+  notes?: readonly string[];
 };

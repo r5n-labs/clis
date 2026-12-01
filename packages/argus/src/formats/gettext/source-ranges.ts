@@ -1,7 +1,7 @@
 import { Exit } from "@r5n/cli-core";
 import { ONE_BASED_LINE } from "../../constants";
 
-type SourceRange = { source: string; line: number; endLine: number };
+export type SourceRange = { source: string; line: number; endLine: number };
 
 export function* entryRanges(path: string, source: string): Generator<SourceRange> {
   const lines = source.replaceAll("\r\n", "\n").split("\n");

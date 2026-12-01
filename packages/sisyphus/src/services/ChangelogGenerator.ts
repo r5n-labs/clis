@@ -2,9 +2,17 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { BULLET_POINT, COMMIT_TYPE_ORDER, COMMIT_TYPE_ORDER_FALLBACK } from "../constants";
 import type { CommitInfo, Package, Stone } from "../domain";
-import { BUMP_EMOJI } from "../domain";
-import type { ChangelogConfig } from "../types";
+import { BUMP_EMOJI, DEPENDENCY_KINDS } from "../domain";
+import type { ChangelogConfig, DependencyKind } from "../types";
 import { GitRemoteParser } from "./GitRemoteParser";
+
+const TITLE_PATTERN = /^#\s/;
+const RELEASE_HEADING_PATTERN = /^#{1,6}\s+\[?v?\d+\.\d+\.\d+/;
+const CARRIAGE_RETURN_SUFFIX = /\r$/;
+
+function isTitleLine(line: string): boolean {
+  return TITLE_PATTERN.test(line) && !RELEASE_HEADING_PATTERN.test(line);
+}
 
 export class ChangelogGenerator {
   private config: ChangelogConfig;
@@ -12,7 +20,10 @@ export class ChangelogGenerator {
   private remoteParser = new GitRemoteParser();
   private commitUrlFn: ((hash: string) => string) | null = null;
 
-  constructor(config: ChangelogConfig) {
+  constructor(
+    config: ChangelogConfig,
+    private readonly dependencyKinds: readonly DependencyKind[] = DEPENDENCY_KINDS,
+  ) {
     this.config = config;
   }
 
@@ -22,7 +33,7 @@ export class ChangelogGenerator {
 
     for (const pkg of packages) {
       const relevantStones = this.filterStonesForPackage(stones, pkg.name);
-      const bumpedDeps = this.getBumpedDependencies(stones, pkg.name, packageMap);
+      const bumpedDeps = this.getBumpedDependencies(pkg, packageMap);
       await this.generateForPackage(relevantStones, pkg, bumpedDeps);
     }
 
@@ -36,18 +47,16 @@ export class ChangelogGenerator {
     this.commitUrlFn = remoteInfo?.commitUrl ?? null;
   }
 
-  private getBumpedDependencies(stones: Stone[], packageName: string, packages: Map<string, Package>): Package[] {
-    const dependencyNames = new Set<string>();
+  private getBumpedDependencies(pkg: Package, packages: Map<string, Package>): Package[] {
+    const dependencyNames = new Set(
+      pkg.workspaceDependencies
+        .filter((dependency) => this.dependencyKinds.includes(dependency.kind))
+        .map((dependency) => dependency.name),
+    );
 
-    for (const stone of stones) {
-      if (!stone.dependency.includes(packageName)) continue;
-
-      for (const dep of [...stone.major, ...stone.minor, ...stone.patch]) {
-        dependencyNames.add(dep);
-      }
-    }
-
-    return [...dependencyNames].map((name) => packages.get(name)).filter((p): p is Package => p !== undefined);
+    return [...dependencyNames]
+      .map((name) => packages.get(name))
+      .filter((dependency): dependency is Package => dependency?.newVersion !== undefined);
   }
 
   private filterStonesForPackage(stones: Stone[], packageName: string): Stone[] {
@@ -89,7 +98,7 @@ export class ChangelogGenerator {
       this.originals.set(path, existing);
     }
 
-    const title = existing ? this.extractTitle(existing) : `# ${defaultTitle}`;
+    const title = existing ? this.extractTitle(existing, defaultTitle) : `# ${defaultTitle}`;
     const rest = existing ? this.extractRest(existing) : "";
 
     const newContent = `${title}\n\n${entry}${rest ? `\n\n${rest}` : ""}\n`;
@@ -105,15 +114,18 @@ export class ChangelogGenerator {
     }
   }
 
-  private extractTitle(content: string): string {
-    const firstLine = content.split("\n")[0] ?? "";
-    return firstLine.startsWith("#") ? firstLine : "# Changelog";
+  private firstLine(content: string): string {
+    return (content.split("\n")[0] ?? "").replace(CARRIAGE_RETURN_SUFFIX, "");
+  }
+
+  private extractTitle(content: string, defaultTitle: string): string {
+    const firstLine = this.firstLine(content);
+    return isTitleLine(firstLine) ? firstLine : `# ${defaultTitle}`;
   }
 
   private extractRest(content: string): string {
     const lines = content.split("\n");
-    const firstLine = lines[0] ?? "";
-    if (!firstLine.startsWith("#")) return content;
+    if (!isTitleLine(this.firstLine(content))) return content.trim();
 
     let startIndex = 1;
     while (startIndex < lines.length && lines[startIndex]?.trim() === "") {

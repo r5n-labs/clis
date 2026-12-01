@@ -108,7 +108,7 @@ test("missing inputs without a terminal produce usage errors rather than undefin
     [["verify"], "Use --import <verdicts.json>"],
   ] as const) {
     const result = await cli(f.loaded.root, [...args]);
-    expect(result.code).toBe(1);
+    expect(result.code).toBe(2);
     expect(result.stdout + result.stderr).toContain(message);
     expect(result.stdout + result.stderr).not.toContain("undefined");
   }
@@ -156,7 +156,7 @@ test("snapshot creation prompts for a required Git base before capturing files",
   );
   expect(f.snapshots.read().snapshotId).toBe(snapshotId);
   const direct = await cli(f.loaded.root, ["report", "create"]);
-  expect(direct.code).toBe(1);
+  expect(direct.code).toBe(2);
   expect(direct.stdout + direct.stderr).toContain("Change questions require --base");
 });
 

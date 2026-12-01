@@ -74,12 +74,13 @@ export class ReviewPlanner {
         continue;
       }
       item.expanded = true;
+      item.initialEvaluation = item.evaluation;
       item.context = context;
       item.inputHash = inputFingerprint(project.root, item.target, context);
       item.evaluation = this.store.find(item);
       item.contextNote = item.evaluation
         ? "Expanded review completed. No further expansion is scheduled."
-        : "The initial answer was insufficient_context. One review with additional evidence is pending, subject to the follow-up and overall request limits.";
+        : "The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits.";
     }
   }
 }

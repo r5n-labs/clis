@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { copyFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { RollCommand } from "../../src/commands/roll";
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import { type FakeNpmRegistry, startFakeNpmRegistry } from "../helpers/npm-registry";
 import {
@@ -14,7 +13,7 @@ import {
   RELEASE_TAG,
   setupReleaseFixture,
 } from "../helpers/release-orchestrator";
-import { makeCtx } from "../helpers/roll";
+import { runRoll } from "../helpers/roll";
 
 const CLI_PATH = join(import.meta.dir, "../../src/cli.ts");
 const HTTP_SERVER_ERROR = 500;
@@ -69,7 +68,7 @@ describe("roll --resume from a fresh checkout", () => {
     await Bun.$`git push -q origin main`.quiet();
     const baseCommit = await gitText(root, ["rev-parse", "HEAD"]);
 
-    await expect(new RollCommand().execute(makeCtx(makeConfig(root), PUSHED_NPM_RELEASE))).rejects.toThrow(
+    await expect(runRoll(makeConfig(root), PUSHED_NPM_RELEASE)).rejects.toThrow(
       "Release incomplete after remote push began",
     );
     const releaseCommit = await gitText(root, ["rev-parse", "HEAD"]);

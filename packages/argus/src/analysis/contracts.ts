@@ -64,6 +64,7 @@ export interface TargetContextPolicy {
 export interface AnalysisServices {
   needsFile(path: string): boolean;
   parse(path: string, source: string): Promise<SourceFile>;
+  parseText(path: string, source: string): Promise<SourceFile>;
   context(project: Project, path: string): SourceCapabilities;
   prepareTarget(project: Project, target: SourceTarget, mode: ContextMode, budget: number): PreparedTarget;
   literalUsages(project: Project, literal: string): readonly LiteralUsage[];

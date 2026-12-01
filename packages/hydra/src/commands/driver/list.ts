@@ -1,5 +1,5 @@
-import { color, log, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { color, log } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import {
   AUTO_DRIVER,
   builtInDrivers,
@@ -24,12 +24,10 @@ const PLAIN_NEEDS: Omit<PoolNeeds, "guestOs"> = {
   secretBearing: false,
 };
 
-export class DriverListCommand extends BaseCommand {
-  name = "list";
-  description = "List slot drivers, what each guarantees and whether this host can run it";
-
-  async execute(ctx: Ctx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra driver list --help' for supported options");
+export const driverList = defineCommand({
+  name: "list",
+  description: "List slot drivers, what each guarantees and whether this host can run it",
+  run: async () => {
     const facts = await probeHost();
     const included = builtInDrivers();
     const lines = [`${color.bold("Host")} ${describeHost(facts)}`];
@@ -43,8 +41,8 @@ export class DriverListCommand extends BaseCommand {
 
     lines.push("", `${color.bold("auto")}  ${GUESTS.map((guest) => autoChoice(guest, facts)).join(" · ")}`);
     log.info(lines.join("\n"));
-  }
-}
+  },
+});
 
 function autoChoice(guestOs: GuestOs, facts: HostFacts): string {
   const resolution = resolveDriver(AUTO_DRIVER, { ...PLAIN_NEEDS, guestOs }, facts);

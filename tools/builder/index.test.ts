@@ -1,8 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bunPackageBuilder } from "./index";
+import { bunPackageBuilder, CLI_SHEBANG } from "./index";
+
+const CLI_MAIN = "dist/cli.js";
+const CLI_ENTRYPOINT = "./cli.js";
+const GENEROUS_STARTUP_MS = 60_000;
+const GENEROUS_RSS_MB = 4096;
+const IMPOSSIBLE_STARTUP_MS = 0.001;
+const IMPOSSIBLE_RSS_MB = 1;
+const FAILING_EXIT_CODE = 3;
 
 let originalCwd: string;
 let fixture: string;
@@ -20,6 +28,17 @@ afterEach(() => {
   process.chdir(originalCwd);
   rmSync(fixture, { force: true, recursive: true });
 });
+
+function useCliFixture(source = 'console.log("1.0.0");\n') {
+  writeFileSync(join(fixture, "package.json"), JSON.stringify({ main: CLI_MAIN, name: "builder-fixture" }));
+  writeFileSync(join(fixture, "cli.js"), source);
+}
+
+async function runDirectly(executable: string, cwd: string) {
+  const child = Bun.spawn([executable], { cwd, stderr: "pipe", stdout: "pipe" });
+  const [exitCode, stdout] = await Promise.all([child.exited, new Response(child.stdout).text()]);
+  return { exitCode, stdout };
+}
 
 describe("bunPackageBuilder", () => {
   test("builds explicit entrypoints without package exports", async () => {
@@ -42,5 +61,63 @@ describe("bunPackageBuilder", () => {
   test("lets callers handle type-check failures", async () => {
     writeFileSync(join(fixture, "broken.ts"), 'export const count: number = "one";\n');
     await expect(bunPackageBuilder({ entrypoints: ["./input.ts"] })).rejects.toThrow("Type check failed");
+  });
+
+  test("ships CLIs that ignore the caller's .env files", async () => {
+    useCliFixture('console.log(process.env.R5N_ENV_PROBE ?? "unset");\n');
+    const caller = join(fixture, "caller");
+    mkdirSync(caller);
+    writeFileSync(join(caller, ".env"), "R5N_ENV_PROBE=leaked\n");
+
+    await bunPackageBuilder({ banner: "#!/usr/bin/env bun", entrypoints: [CLI_ENTRYPOINT], type: "cli" });
+
+    const output = await Bun.file(join(fixture, CLI_MAIN)).text();
+    expect(output.split("\n")[0]).toBe(CLI_SHEBANG);
+    expect(await runDirectly(join(fixture, CLI_MAIN), caller)).toEqual({ exitCode: 0, stdout: "unset\n" });
+  });
+
+  test("ships CLIs that ignore the caller's bunfig.toml preload scripts", async () => {
+    useCliFixture('console.log("cli ran");\n');
+    const caller = join(fixture, "caller");
+    mkdirSync(caller);
+    writeFileSync(join(caller, "bunfig.toml"), 'preload = ["./preload.ts"]\n');
+    writeFileSync(join(caller, "preload.ts"), 'console.log("preload ran");\n');
+
+    await bunPackageBuilder({ entrypoints: [CLI_ENTRYPOINT], type: "cli" });
+
+    expect(await runDirectly(join(fixture, CLI_MAIN), caller)).toEqual({ exitCode: 0, stdout: "cli ran\n" });
+  });
+
+  test("passes a CLI build within its startup budgets", async () => {
+    useCliFixture();
+    await expect(
+      bunPackageBuilder({
+        entrypoints: [CLI_ENTRYPOINT],
+        maxRssMb: GENEROUS_RSS_MB,
+        maxStartupMs: GENEROUS_STARTUP_MS,
+        type: "cli",
+      }),
+    ).resolves.toBe(true);
+  });
+
+  test.each([
+    [{ maxStartupMs: IMPOSSIBLE_STARTUP_MS }, /exceeds startup budget: startup [\d.]+ ms > 0\.001 ms$/],
+    [{ maxRssMb: IMPOSSIBLE_RSS_MB }, /exceeds startup budget: peak RSS [\d.]+ MB > 1 MB$/],
+  ])("fails a CLI build over its budget %j", async (budget, message) => {
+    useCliFixture();
+    await expect(bunPackageBuilder({ entrypoints: [CLI_ENTRYPOINT], type: "cli", ...budget })).rejects.toThrow(message);
+  });
+
+  test("fails a budgeted CLI build whose --version run fails", async () => {
+    useCliFixture(`console.error("broken start");\nprocess.exit(${FAILING_EXIT_CODE});\n`);
+    await expect(
+      bunPackageBuilder({ entrypoints: [CLI_ENTRYPOINT], maxStartupMs: GENEROUS_STARTUP_MS, type: "cli" }),
+    ).rejects.toThrow(`--version exited with ${FAILING_EXIT_CODE}\nbroken start`);
+  });
+
+  test("rejects startup budgets for a build without an executable", async () => {
+    await expect(bunPackageBuilder({ entrypoints: ["./input.ts"], maxStartupMs: GENEROUS_STARTUP_MS })).rejects.toThrow(
+      'Startup budgets need type: "cli"',
+    );
   });
 });

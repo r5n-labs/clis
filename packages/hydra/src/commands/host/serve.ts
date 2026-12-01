@@ -1,5 +1,5 @@
-import { args, Exit, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { args, Exit } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import {
   accountUid,
   distinctAccountUids,
@@ -16,18 +16,14 @@ const serveArgs = args({
   budget: { description: "Read the host budget from this file", displayDefault: budgetPath(undefined), type: "string" },
 });
 
-type ServeCtx = Ctx<typeof serveArgs>;
-
 const STOP_SIGNALS = ["SIGINT", "SIGTERM"] as const;
 
-export class HostServeCommand extends BaseCommand {
-  name = "serve";
-  description =
-    "Run the host daemon, which grants guest leases to fleets from the host budget and live state and keeps the pf anchor loaded";
-  args = serveArgs;
-
-  async execute(ctx: ServeCtx) {
-    validateKnownArgs(ctx.args, serveArgs, "Run 'hydra host serve --help' for supported options");
+export const hostServe = defineCommand({
+  name: "serve",
+  description:
+    "Run the host daemon, which grants guest leases to fleets from the host budget and live state and keeps the pf anchor loaded",
+  args: serveArgs,
+  run: async (ctx) => {
     if (process.platform !== "darwin") {
       throw new Exit("hydra host serve reads the host's live state on macOS only", "Run it on a macOS host");
     }
@@ -49,8 +45,8 @@ export class HostServeCommand extends BaseCommand {
     });
     await stopSignal();
     await daemon.stop();
-  }
-}
+  },
+});
 
 function startFailure(error: unknown): unknown {
   if (error instanceof HostDaemonError) return new Exit(error.message, error.hint);

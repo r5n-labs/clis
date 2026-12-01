@@ -85,6 +85,32 @@ describe("CommitAnalyzer", () => {
     expect(stoneData.dependency).toEqual(["@fixture/bar"]);
   });
 
+  test("skips Sisyphus's own release commit when commit.message is customised", async () => {
+    config.set("commit", { ...SISYPHUS_DEFAULT_CONFIG.commit, message: "{message}" });
+    config.set("lastStone", { commit: await runGit(root, ["rev-parse", "HEAD"]), date: "2026-07-21" });
+    writeFileSync(join(root, "packages/foo/src/index.ts"), "export const foo = 3;\n");
+    writeFileSync(join(root, "packages/bar/src/index.ts"), "export const bar = 3;\n");
+    await runGit(root, ["commit", "-am", "feat: ship it\n\n- @fixture/foo@1.1.0\n- @fixture/bar@1.1.0"]);
+
+    await expect(new CommitAnalyzer(config).analyze()).resolves.toEqual([]);
+  });
+
+  test("still analyses an ordinary commit whose subject fits a placeholder-only template", async () => {
+    config.set("commit", { ...SISYPHUS_DEFAULT_CONFIG.commit, message: "{message}" });
+
+    const groups = await new CommitAnalyzer(config).analyze();
+
+    expect(groups.map((group) => group.message)).toEqual([SISYPHUS_DEFAULT_CONFIG.changelog.sections.fix]);
+  });
+
+  test("rejects an invalid skip pattern once instead of warning for every commit", async () => {
+    config.set("commits", { skip: { authors: [], messagePatterns: ["(unclosed"] } });
+
+    await expect(new CommitAnalyzer(config).analyze()).rejects.toThrow(
+      'Invalid regex pattern in commits.skip.messagePatterns: "(unclosed"',
+    );
+  });
+
   test("rejects a missing configured baseline rather than analysing the whole history", async () => {
     config.set("lastStone", { commit: "missing-baseline", date: "2026-07-21" });
     await expect(new CommitAnalyzer(config).analyze()).rejects.toThrow("Failed to read commits since missing-baseline");

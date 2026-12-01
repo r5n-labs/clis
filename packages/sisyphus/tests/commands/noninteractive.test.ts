@@ -13,7 +13,7 @@ import {
 } from "../helpers/release-orchestrator";
 
 const CLI_PATH = resolve(import.meta.dir, "../../src/cli.ts");
-const ROLL_PATH = resolve(import.meta.dir, "../../src/commands/roll.ts");
+const ROLL_HELPER_PATH = resolve(import.meta.dir, "../helpers/roll.ts");
 const HELPERS_PATH = resolve(import.meta.dir, "../helpers/release-orchestrator.ts");
 const PROMPTS_PATH = Bun.resolveSync("@clack/prompts", resolve(import.meta.dir, "../.."));
 const CONFIG_FILE = ".sisyphus/config.json";
@@ -71,7 +71,7 @@ describe("command mutation and prompt lifecycle", () => {
         ? ["stone", "delete", "0001-testtest", "--dry-run"]
         : ["stone", "merge", "0001-testtest", "0002-testtest", "-m", "combined", "--delete", "--dry-run"];
     const result = await run(args);
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(2);
     expect(result.stderr + result.stdout).toContain("Unknown option: --dry-run");
     expect(snapshot(files)).toEqual(original);
     expect(stoneFiles()).toEqual(["0001-testtest.json", "0002-testtest.json"]);
@@ -83,7 +83,7 @@ describe("command mutation and prompt lifecycle", () => {
     const args =
       command === "delete"
         ? ["stone", "delete", "0001-testtest"]
-        : ["stone", "merge", "0001-testtest", "0002-testtest", "-m", "combined", "-d"];
+        : ["stone", "merge", "0001-testtest", "0002-testtest", "-m", "combined", "--delete"];
     const result = await run(args);
     expect(result.exitCode).toBe(0);
     expect(existsSync(join(fixture.root, STONE_FILE))).toBe(false);
@@ -189,17 +189,16 @@ describe("command mutation and prompt lifecycle", () => {
           return ${JSON.stringify(decision)} === "revert";
         },
       }));
+      Object.defineProperty(process.stdin, "isTTY", { value: true });
+      Object.defineProperty(process.stdin, "setRawMode", { value: () => process.stdin });
       Object.defineProperty(process.stdout, "isTTY", { value: true });
-      const { RollCommand } = await import(${JSON.stringify(ROLL_PATH)});
+      const { runRoll } = await import(${JSON.stringify(ROLL_HELPER_PATH)});
       const { makeConfig } = await import(${JSON.stringify(HELPERS_PATH)});
       let outcome = "completed";
       try {
-        await new RollCommand().execute({
-          args: { preview: true, yes: ${decision === "yes"} }, config: makeConfig(process.cwd()),
-          cli: { name: "SISYPHUS" }, interactive: false, positionals: {},
-        });
+        await runRoll(makeConfig(process.cwd()), { preview: true, yes: ${decision === "yes"} });
       } catch (error) {
-        if (error.name !== "Error" || error.message !== "Operation cancelled") throw error;
+        if (error._tag !== "Cancel") throw error;
         outcome = "cancelled";
       }
       process.stdout.write("RESULT:" + JSON.stringify({ prompts, outcome }) + "\\n");

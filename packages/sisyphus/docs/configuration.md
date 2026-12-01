@@ -52,7 +52,7 @@
 - `tag` — npm dist-tag used when publishing
 - `commit` — release commit author/email and message template; `{message}` and `{packages}` are substituted; a valid `email` is required whenever `author` is set
 - `changelog` — `sections` maps conventional commit types (`feat`, `fix`, `breaking`, ...) to headings; `root` adds a combined root changelog; `packageHeader`/`rootHeader` support `{emoji}`, `{version}`, `{date}`, `{packages}`
-- `commits.skip` / `pr.skip` — filters for `version --fromCommits` and `pr`
+- `commits.skip` / `pr.skip` — filters for `version --from-commits` and `pr`
 - `release` — defaults for the corresponding `roll` flags, plus `release.build` (see below)
 - `release.npmVisibilityTimeout` — seconds to wait after npm publication for each released version to appear on its registry with the integrity of the packed artifact. npm can take minutes, occasionally much longer, to list a new version, so versions still missing after the timeout become report warnings rather than a failed release. `0` (the default) skips the check
 - `dependents` — which manifest sections pull a dependent into a release (`kinds`) and whether dependents are always released or only when their published range no longer admits the new version (`updateInternal`)

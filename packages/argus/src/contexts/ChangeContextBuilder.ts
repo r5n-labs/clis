@@ -7,6 +7,8 @@ import { ProjectAssembler } from "../services/ProjectAssembler";
 import { isExcluded, matches } from "../services/project-files";
 import { changeDiff } from "./change-diff";
 
+const SHORT_COMMIT_LENGTH = 12;
+
 export async function collectChanges(loaded: LoadedConfig, project: Project): Promise<SourceTarget[]> {
   if (!project.git) throw new Exit("Cannot collect changes: scan the project with a Git base revision");
   const { commit } = project.git;
@@ -63,7 +65,12 @@ async function baselineProject(
     const path = fullPath.slice(prefix.length);
     if (!assembler.accepts(path)) continue;
     const source = await git(loaded.root, ["show", `${commit}:${fullPath}`]);
-    await assembler.add(path, source, match?.[1] === "100755" ? "100755" : "100644");
+    await assembler.add(
+      path,
+      source,
+      match?.[1] === "100755" ? "100755" : "100644",
+      `baseline ${commit.slice(0, SHORT_COMMIT_LENGTH)}`,
+    );
   }
   return assembler.build();
 }

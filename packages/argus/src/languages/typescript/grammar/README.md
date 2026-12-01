@@ -15,7 +15,7 @@ The inherited JavaScript grammar is the exact npm package
 
 Build tools: Tree-sitter CLI **0.27.0**, WASI SDK **29.0**, Binaryen **132**, Bun
 **1.4.2**, macOS arm64. Both grammars use ABI **15** and are loaded and exercised
-by Argus's pinned `web-tree-sitter@0.27.0`. Normal builds embed these files and
+by Argus's pinned `web-tree-sitter@0.27.2`. Normal builds embed these files and
 need neither a compiler nor network access.
 
 | Asset | SHA-256 |

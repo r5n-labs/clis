@@ -10,6 +10,11 @@ import { asFields, onlyKeys, optional, required } from "./fields";
 import { parseFleet, parsePools } from "./pool-schema";
 
 const nonEmptyString = string().map((value) => (value.trim().length > 0 ? value : fail()));
+const UNSAFE_SEGMENT = /[/\\\0]/;
+const DOT_SEGMENTS: ReadonlySet<string> = new Set([".", ".."]);
+const pathSegment = nonEmptyString.map((value) =>
+  UNSAFE_SEGMENT.test(value) || DOT_SEGMENTS.has(value) ? fail() : value,
+);
 const osSchema = enums(["osx", "linux", "windows"] as const);
 const providerSchema = enums(["github", "gitlab"] as const);
 const targetsSchema = array(enums(["logs", "work", "shared"] as const));
@@ -59,7 +64,7 @@ function parseConfig(config: HydraConfig, home: string): HydraConfig {
 function parseProfile(value: unknown, label: string, home: string): Profile {
   const profile = asFields(value, label);
   required(profile.url, nonEmptyString, `${label}.url`, "a URL");
-  required(profile.name, nonEmptyString, `${label}.name`, "a runner name prefix");
+  required(profile.name, pathSegment, `${label}.name`, "a runner name prefix without path separators");
   required(profile.directory, nonEmptyString, `${label}.directory`, "a directory");
   required(profile.os, osSchema, `${label}.os`, "osx, linux or windows");
   required(profile.provider, providerSchema, `${label}.provider`, "github or gitlab");
@@ -80,7 +85,7 @@ function parseRunners(value: unknown, home: string): RunnerEntry[] {
   return value.map((item, index) => {
     const label = `runners[${index}]`;
     const entry = asFields(item, label);
-    required(entry.id, nonEmptyString, `${label}.id`, "a runner id");
+    required(entry.id, pathSegment, `${label}.id`, "a runner id without path separators");
     required(entry.profile, nonEmptyString, `${label}.profile`, "a profile name");
     required(entry.directory, nonEmptyString, `${label}.directory`, "a directory");
     for (const key of ["name", "url", "createdAt"] as const) {

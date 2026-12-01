@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile, readlink, rm, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fail, number } from "banditypes";
 import {
   DEFAULT_CLEANUP_AUTO,
@@ -25,7 +25,7 @@ const DECIMAL_RADIX = 10;
 const FIRST_PROCESS_ID = 1;
 const runnerPidSchema = number().map((pid) => (Number.isSafeInteger(pid) && pid > FIRST_PROCESS_ID ? pid : fail()));
 
-export type CleanupOutcome = { freedBytes: number; removed: number; skipped: string[] };
+export type CleanupOutcome = { error?: string; freedBytes: number; removed: number; skipped: string[] };
 
 export type CleanupReport = Partial<Record<CleanupTarget, CleanupOutcome>>;
 
@@ -34,9 +34,12 @@ export type CleanupRunOptions = {
   entries: RunnerEntry[];
   now: number;
   olderThanDays: number;
+  profileDirectories: readonly string[];
   sharedDir: string;
   targets: CleanupTarget[];
 };
+
+const NO_REFERENCE_CODES: ReadonlySet<string> = new Set(["EINVAL", "ENOENT", "ENOTDIR"]);
 
 export function resolveCleanupConfig(cleanup?: Partial<CleanupConfig>): CleanupConfig {
   return {
@@ -149,7 +152,7 @@ export async function performCleanup(options: CleanupRunOptions): Promise<Cleanu
         report.work = await cleanupWork(options.entries, options.dryRun);
         break;
       case "shared":
-        report.shared = await cleanupShared(options.entries, options.dryRun, options.sharedDir);
+        report.shared = await cleanupShared(options);
         break;
     }
   }
@@ -200,14 +203,24 @@ async function cleanupWork(entries: RunnerEntry[], dryRun: boolean): Promise<Cle
   return outcome;
 }
 
-async function cleanupShared(entries: RunnerEntry[], dryRun: boolean, sharedDir: string): Promise<CleanupOutcome> {
+async function cleanupShared({
+  dryRun,
+  entries,
+  profileDirectories,
+  sharedDir,
+}: CleanupRunOptions): Promise<CleanupOutcome> {
   const outcome: CleanupOutcome = { freedBytes: 0, removed: 0, skipped: [] };
   const githubDir = join(sharedDir, SHARED_GITHUB_SUBDIR);
   if (!existsSync(githubDir)) return outcome;
 
   const dirEntries = await readdir(githubDir, { withFileTypes: true });
   const installed = dirEntries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
-  const referenced = await collectReferencedVersions(entries);
+  let referenced: string[];
+  try {
+    referenced = await collectReferencedVersions(await runnerDirectories(entries, profileDirectories));
+  } catch (error) {
+    return { ...outcome, error: (error as Error).message };
+  }
 
   for (const version of selectRemovableVersions(installed, referenced)) {
     const versionDir = join(githubDir, version);
@@ -219,15 +232,34 @@ async function cleanupShared(entries: RunnerEntry[], dryRun: boolean, sharedDir:
   return outcome;
 }
 
-async function collectReferencedVersions(entries: RunnerEntry[]): Promise<string[]> {
+async function runnerDirectories(entries: RunnerEntry[], profileDirectories: readonly string[]): Promise<string[]> {
+  const directories = new Set(entries.map((entry) => resolve(entry.directory)));
+  for (const parent of new Set(profileDirectories.map((directory) => resolve(directory)))) {
+    let children: { isDirectory(): boolean; name: string }[];
+    try {
+      children = await readdir(parent, { withFileTypes: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw new Error(`cannot read ${parent}: ${(error as NodeJS.ErrnoException).code ?? (error as Error).message}`);
+    }
+    for (const child of children) if (child.isDirectory()) directories.add(join(parent, child.name));
+  }
+  return [...directories];
+}
+
+async function collectReferencedVersions(directories: readonly string[]): Promise<string[]> {
   const referenced: string[] = [];
 
-  for (const entry of entries) {
+  for (const directory of directories) {
+    const link = join(directory, EXTERNALS_LINK);
     try {
-      const target = await readlink(join(entry.directory, EXTERNALS_LINK));
-      const version = parseExternalsVersion(target);
+      const version = parseExternalsVersion(await readlink(link));
       if (version) referenced.push(version);
-    } catch {}
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code && NO_REFERENCE_CODES.has(code)) continue;
+      throw new Error(`cannot read ${link}: ${code ?? (error as Error).message}`);
+    }
   }
 
   return referenced;

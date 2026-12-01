@@ -1,12 +1,9 @@
-import { BaseCommand } from "../../base-command";
-import { ActionsInitCommand } from "./init";
-import { ActionsReleasePrCommand } from "./release-pr";
+import { defineCommand } from "../../define-command";
+import { actionsInit } from "./init";
+import { actionsReleasePr } from "./release-pr";
 
-export class ActionsCommand extends BaseCommand {
-  name = "actions";
-  description = "CI/CD integration";
-
-  init() {
-    this.registerSubcommands([new ActionsInitCommand(), new ActionsReleasePrCommand()]);
-  }
-}
+export const actions = defineCommand({
+  name: "actions",
+  description: "CI/CD integration",
+  subcommands: [actionsInit, actionsReleasePr],
+});

@@ -13,7 +13,7 @@ import { TranslationEvidence } from "../reviews/translations/TranslationEvidence
 export function createAnalysis(): AnalysisRegistry {
   return new AnalysisRegistry({
     adapters: [
-      new GDScriptAdapter((project) => new GodotRuntime(project)),
+      new GDScriptAdapter((project) => new GodotRuntime(project), GodotRuntime.prepare),
       new TypeScriptAdapter([
         new TestRunnerConvention("bun:test"),
         new TestRunnerConvention("vitest"),

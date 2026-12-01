@@ -1,3 +1,5 @@
+export const PROVIDER_REQUEST_FAILED = "ProviderRequestFailed";
+
 export type MergeMethod = "merge" | "squash" | "rebase";
 
 export type PullRequest = {
@@ -21,7 +23,7 @@ export type FindPrOptions = { head?: string; label?: string };
 
 export type CreateLabelOptions = { description?: string; color?: string };
 
-export type CreateReleaseOptions = { tag: string; title: string; notes: string };
+export type CreateReleaseOptions = { tag: string; title: string; notes: string; prerelease?: boolean };
 
 export type GitRelease = { draft: boolean; tag: string; title: string; notes: string };
 

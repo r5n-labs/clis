@@ -1,50 +1,59 @@
-import { type ConfigManager, color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { type ConfigManager, color, Exit, log } from "@r5n/cli-core";
 import { configuredSinks } from "../config/alerts";
 import { configFailure } from "../config/load";
+import { defineCommand } from "../define-command";
 import { API_URL_ENV, describeCredentials, privateKeyProblem, resolveApiUrl } from "../github";
-import { findOtherHomes, HOME_ENV, HOME_FLAG, homeOf, type OtherHome } from "../home";
-import type { JobHookState, RunnerInfo } from "../providers";
+import { findOtherHomes, HOME_FLAG, homeOf } from "../home";
+import type { RunnerInfo } from "../providers";
 import {
   createProvider,
   hostLookupAvailable,
   inspectJobHooks,
   listDnsServers,
-  lookupHost,
+  lookupHosts,
+  RUNNER_FILE,
   resolveJobHooks,
 } from "../providers";
-import type { CredentialsConfig, DnsHookConfig, HydraConfig, JobHooksConfig, Profile, RunnerEntry } from "../types";
+import type { CredentialsConfig, HydraConfig, JobHooksConfig, Profile, RunnerEntry } from "../types";
 import { alertLines, NO_SINK_HINT } from "./alerts/report";
+import {
+  type DoctorCheck,
+  type DoctorProfile,
+  type DoctorReport,
+  type DoctorRunner,
+  homeLines,
+  profileChecks,
+  renderProfiles,
+} from "./doctor-report";
 import { checkToolchain, toolchainFailure } from "./toolchain/format";
 
-type DoctorCtx = Ctx;
+const PROBLEMS_EXIT_CODE = 1;
+const SUCCESS_EXIT_CODE = 0;
 
-const HOOK_STATE_LABELS: Record<JobHookState, { paint: (text: string) => string; text: string }> = {
-  configured: { paint: color.green, text: "configured" },
-  foreign: { paint: color.yellow, text: "set to another script" },
-  missing: { paint: color.yellow, text: "missing" },
-  off: { paint: color.dim, text: "off" },
-  outdated: { paint: color.yellow, text: "outdated" },
-};
-
-const NEEDS_UPDATE: ReadonlySet<JobHookState> = new Set(["missing", "outdated"]);
-
-export class DoctorCommand extends BaseCommand {
-  name = "doctor";
-  description = "Check the home, credentials, alert sinks and host toolchain, and each 0.x runner's DNS and job hooks";
-
-  async execute(ctx: DoctorCtx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra doctor --help' for supported options");
+export const doctor = defineCommand({
+  name: "doctor",
+  description:
+    "Check the home, credentials, alert sinks and host toolchain, and each 0.x runner's DNS and job hooks; exits 1 when a check fails",
+  json: true,
+  examples: ["hydra doctor", "hydra doctor --json"],
+  run: async (ctx) => {
     const home = homeOf(ctx.config);
     const otherHomes = findOtherHomes(home, process.cwd(), process.env);
     const failure = configFailure(ctx.config);
-    const credentials = failure ? [] : await this.credentialLines(ctx.config.get("credentials"));
+    const checks: DoctorCheck[] = otherHomes.map((other) => ({
+      detail: `another Hydra home exists at ${other.path}`,
+      id: `home:${other.path}`,
+      status: "warn",
+    }));
+    const credentials = failure ? [] : await credentialLines(ctx.config.get("credentials"), checks);
     const pools = failure ? false : Object.keys(ctx.config.get("pools") ?? {}).length > 0;
     const alerts = failure
       ? []
       : alertLines(ctx.config.get("alerts"), { env: process.env, home, now: Date.now(), pools });
     const toolchain = await checkToolchain();
-    log.info([...this.homeLines(home, otherHomes), ...credentials, ...alerts, ...toolchain.lines].join("\n"));
+    log.info([...homeLines(home, otherHomes), ...credentials, ...alerts, ...toolchain.lines].join("\n"));
     if (failure) throw failure;
     if (pools && configuredSinks(ctx.config.get("alerts")).length === 0) {
       throw new Exit("Pools need an alert sink", NO_SINK_HINT);
@@ -52,158 +61,121 @@ export class DoctorCommand extends BaseCommand {
     if (toolchain.findings.length > 0) {
       throw new Exit(toolchainFailure(toolchain.findings), "Fix each path above, then run hydra toolchain verify");
     }
-    const profiles = ctx.config.get("profiles");
 
-    if (Object.keys(profiles).length === 0) {
-      if (pools) return;
-      throw new Exit(
-        "No pools configured",
-        otherHomes.length > 0
-          ? `Run hydra pool add, or pass ${HOME_FLAG} with one of the homes above`
-          : "Run hydra pool add to add a pool",
-      );
+    const profiles = Object.entries(ctx.config.get("profiles"));
+    if (profiles.length === 0) {
+      if (!pools) {
+        throw new Exit(
+          "No pools configured",
+          otherHomes.length > 0
+            ? `Run hydra pool add, or pass ${HOME_FLAG} with one of the homes above`
+            : "Run hydra pool add to add a pool",
+        );
+      }
+      const report: DoctorReport = { checks, home, ok: passed(checks), profiles: [] };
+      ctx.output.result(report);
+      return finish(checks);
     }
+
+    const hooks = new Map(profiles.map(([name, profile]) => [name, resolveJobHooks(profile.jobHooks)]));
+    const hosts = [...hooks.values()].flatMap((resolved) => resolved.dns.hosts);
+    const canLookUp = hostLookupAvailable();
+    if (!canLookUp) {
+      checks.push({ detail: "no dscacheutil or getent to look hosts up with", id: "dns", status: "warn" });
+    }
+    const [dnsServers, lookups] = await Promise.all([
+      listDnsServers(),
+      canLookUp ? lookupHosts(hosts) : Promise.resolve(undefined),
+    ]);
 
     const entries = ctx.config.get("runners") ?? [];
-    const servers = await listDnsServers();
-    const lines = [`${color.bold("DNS servers")} ${servers.length > 0 ? servers.join(", ") : color.dim("unknown")}`];
-    let needsUpdate = false;
-    let needsRestart = false;
-
-    for (const [name, profile] of Object.entries(profiles)) {
-      const hooks = resolveJobHooks(profile.jobHooks);
-      lines.push("", `${color.bold(name)} ${color.dim(profile.url)}`);
-      lines.push(...(await this.dnsLines(hooks.dns)));
-      lines.push(this.cleanupLine(hooks));
-
-      const report = await this.runnerLines(
-        ctx.config,
-        profile,
-        hooks,
-        entries.filter((entry) => entry.profile === name),
-      );
-      lines.push(...report.lines);
-      needsUpdate ||= report.needsUpdate;
-      needsRestart ||= report.needsRestart;
+    const reported: DoctorProfile[] = [];
+    for (const [name, profile] of profiles) {
+      const resolved = hooks.get(name) as JobHooksConfig;
+      const own = entries.filter((entry) => entry.profile === name);
+      reported.push({
+        dns: {
+          enabled: resolved.dns.enabled,
+          lookups: lookups ? resolved.dns.hosts.flatMap((host) => lookups.get(host) ?? []) : undefined,
+          timeoutSeconds: resolved.dns.timeoutSeconds,
+        },
+        name,
+        runners: await runnerReports(ctx.config, profile, resolved, own),
+        url: profile.url,
+        workspaceCleanup: resolved.workspaceCleanup,
+      });
     }
 
-    if (needsUpdate) {
-      lines.push("", color.yellow(`Run ${color.green("hydra legacy update")} to write the missing hooks.`));
-    }
-    if (needsRestart) {
-      lines.push(
-        "",
-        color.yellow(
-          `Restart runners marked "restart" once they are idle: hydra legacy halt <profile> && hydra legacy start <profile>`,
-        ),
-      );
-    }
-    log.info(lines.join("\n"));
-  }
+    checks.push(...reported.flatMap(profileChecks));
+    const report: DoctorReport = { checks, dnsServers, home, ok: passed(checks), profiles: reported };
+    ctx.output.result(report, renderProfiles);
+    return finish(checks);
+  },
+});
 
-  private homeLines(home: string, others: OtherHome[]): string[] {
-    const lines = [`${color.bold("Home")} ${home}`];
-    if (others.length === 0) return lines;
+function passed(checks: readonly DoctorCheck[]): boolean {
+  return !checks.some((check) => check.status === "fail");
+}
 
-    lines.push(color.yellow("Other Hydra homes, not used by this run:"));
-    for (const other of others) {
-      const detail = other.counts
-        ? `${plural(other.counts.profiles, "profile")}, ${plural(other.counts.runners, "runner")}`
-        : "unreadable config";
-      lines.push(`  ${other.path}  ${color.dim(detail)}`);
-    }
-    lines.push(color.dim(`  Manage one with ${HOME_FLAG} <path> or ${HOME_ENV}=<path>`));
-    return lines;
-  }
+function finish(checks: readonly DoctorCheck[]): number {
+  const failed = checks.filter((check) => check.status === "fail");
+  if (failed.length === 0) return SUCCESS_EXIT_CODE;
+  log.warn(color.yellow(`Doctor found ${failed.length} problem(s): ${failed.map((check) => check.detail).join("; ")}`));
+  return PROBLEMS_EXIT_CODE;
+}
 
-  private async dnsLines(dns: DnsHookConfig): Promise<string[]> {
-    const lines = [`  DNS wait: ${dns.enabled ? `on, up to ${dns.timeoutSeconds} s` : color.dim("off")}`];
-    if (!hostLookupAvailable()) return [...lines, color.yellow("    No dscacheutil or getent to look hosts up with")];
+async function credentialLines(settings: CredentialsConfig | undefined, checks: DoctorCheck[]): Promise<string[]> {
+  const lines = [`${color.bold("GitHub credentials")} ${describeCredentials(settings)}`, ...apiRootLines(checks)];
+  if (settings?.mode !== "app") return lines;
+  const problem = await privateKeyProblem(settings.privateKeyPath);
+  if (!problem) return lines;
+  checks.push({ detail: `the private key ${problem}`, id: "credentials", status: "fail" });
+  return [...lines, color.yellow(`  The private key ${problem}`)];
+}
 
-    for (const host of dns.hosts) {
-      const lookup = await lookupHost(host);
-      lines.push(
-        lookup.addresses.length > 0
-          ? `    ${color.green("✓")} ${host} ${color.dim(`${lookup.durationMs} ms · ${lookup.addresses.join(", ")}`)}`
-          : `    ${color.red("✗")} ${host} ${color.red(`no address after ${lookup.durationMs} ms`)}`,
-      );
-    }
-
-    return lines;
-  }
-
-  private cleanupLine(hooks: JobHooksConfig): string {
-    const { enabled, keepToolCache } = hooks.workspaceCleanup;
-    const detail = keepToolCache ? "keeps _tool" : "empties _tool";
-    return `  Workspace cleanup: ${enabled ? `on, ${detail}` : color.dim("off")}`;
-  }
-
-  private async credentialLines(settings: CredentialsConfig | undefined): Promise<string[]> {
-    const lines = [`${color.bold("GitHub credentials")} ${describeCredentials(settings)}`, ...this.apiRootLines()];
-    if (settings?.mode !== "app") return lines;
-    const problem = await privateKeyProblem(settings.privateKeyPath);
-    return problem ? [...lines, color.yellow(`  The private key ${problem}`)] : lines;
-  }
-
-  private apiRootLines(): string[] {
-    if (!process.env[API_URL_ENV]) return [];
-    try {
-      const source = color.dim(`(from ${API_URL_ENV}; Hydra sends its tokens there)`);
-      return [`${color.bold("GitHub API")} ${resolveApiUrl(process.env)} ${source}`];
-    } catch (error) {
-      if (!(error instanceof Exit)) throw error;
-      return [color.yellow(`  ${error.message}`), ...(error.hint ? [color.dim(`  ${error.hint}`)] : [])];
-    }
-  }
-
-  private async runnerLines(
-    config: ConfigManager<HydraConfig>,
-    profile: Profile,
-    hooks: JobHooksConfig,
-    entries: RunnerEntry[],
-  ) {
-    if (entries.length === 0) return { lines: [color.dim("  No runners.")], needsRestart: false, needsUpdate: false };
-
-    const statuses = new Map((await createProvider(profile, config).list()).map((runner) => [runner.id, runner]));
-    const sorted = [...entries].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
-    const lines: string[] = [];
-    let needsRestart = false;
-    let needsUpdate = false;
-
-    for (const entry of sorted) {
-      const status = statuses.get(entry.id);
-      const { envModifiedAt, states } = await inspectJobHooks(entry.directory, hooks);
-      const restart = this.loadedBefore(status, envModifiedAt);
-      needsRestart ||= restart;
-      needsUpdate ||= NEEDS_UPDATE.has(states.started) || NEEDS_UPDATE.has(states.completed);
-
-      lines.push(
-        [
-          `  ${entry.id}`,
-          color.dim(status?.status ?? "unknown"),
-          `DNS wait ${this.stateLabel(states.started)}`,
-          `cleanup ${this.stateLabel(states.completed)}`,
-          restart ? color.yellow("restart") : "",
-        ]
-          .filter(Boolean)
-          .join("  "),
-      );
-    }
-
-    return { lines, needsRestart, needsUpdate };
-  }
-
-  private stateLabel(state: JobHookState): string {
-    const { paint, text } = HOOK_STATE_LABELS[state];
-    return paint(text);
-  }
-
-  private loadedBefore(status: RunnerInfo | undefined, envModifiedAt: Date | null): boolean {
-    if (status?.status !== "running" || !status.startedAt || !envModifiedAt) return false;
-    return envModifiedAt > status.startedAt;
+function apiRootLines(checks: DoctorCheck[]): string[] {
+  if (!process.env[API_URL_ENV]) return [];
+  try {
+    const source = color.dim(`(from ${API_URL_ENV}; Hydra sends its tokens there)`);
+    return [`${color.bold("GitHub API")} ${resolveApiUrl(process.env)} ${source}`];
+  } catch (error) {
+    if (!(error instanceof Exit)) throw error;
+    checks.push({ detail: error.message, id: "api", status: "fail" });
+    return [color.yellow(`  ${error.message}`), ...(error.hint ? [color.dim(`  ${error.hint}`)] : [])];
   }
 }
 
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+async function runnerReports(
+  config: ConfigManager<HydraConfig>,
+  profile: Profile,
+  hooks: JobHooksConfig,
+  entries: RunnerEntry[],
+): Promise<DoctorRunner[]> {
+  if (entries.length === 0) return [];
+
+  const statuses = new Map((await createProvider(profile, config).list()).map((runner) => [runner.id, runner]));
+  const sorted = [...entries].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  const runners: DoctorRunner[] = [];
+
+  for (const entry of sorted) {
+    const status = statuses.get(entry.id);
+    if (!existsSync(join(entry.directory, RUNNER_FILE))) {
+      runners.push({ id: entry.id, restart: false, status: status?.status ?? "unknown" });
+      continue;
+    }
+    const { envModifiedAt, states } = await inspectJobHooks(entry.directory, hooks);
+    runners.push({
+      hooks: states,
+      id: entry.id,
+      restart: loadedBefore(status, envModifiedAt),
+      status: status?.status ?? "unknown",
+    });
+  }
+
+  return runners;
+}
+
+function loadedBefore(status: RunnerInfo | undefined, envModifiedAt: Date | null): boolean {
+  if (status?.status !== "running" || !status.startedAt || !envModifiedAt) return false;
+  return envModifiedAt > status.startedAt;
 }

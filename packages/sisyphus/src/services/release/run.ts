@@ -1,9 +1,15 @@
+import { Exit } from "@r5n/cli-core";
+
 export async function runInContext<T>(fn: () => Promise<T>, context: string): Promise<T> {
   try {
     return await fn();
   } catch (error) {
     const detail = getErrorDetail(error);
-    throw new Error(detail ? `${context}: ${detail}` : context);
+    const message = detail ? `${context}: ${detail}` : context;
+    if (error instanceof Exit) {
+      throw new Exit(message, error.hint, error.exitCode, { cause: error, tag: error._tag });
+    }
+    throw new Error(message, { cause: error });
   }
 }
 

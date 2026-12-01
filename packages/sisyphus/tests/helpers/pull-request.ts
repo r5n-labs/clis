@@ -159,7 +159,7 @@ export async function createPrFixture(provider: ProviderName = "github"): Promis
 export async function runPr(
   fixture: PrFixture,
   args: string[] = [],
-): Promise<{ exitCode: number; output: string; stones: StoneJson[] }> {
+): Promise<{ exitCode: number; output: string; stdout: string; stones: StoneJson[] }> {
   writeFileSync(join(fixture.root, "response.json"), JSON.stringify(fixture.response));
   const child = Bun.spawn([process.execPath, CLI_PATH, "pr", "--url", fixture.response.pr.html_url, "--yes", ...args], {
     cwd: fixture.root,
@@ -179,5 +179,5 @@ export async function runPr(
         .filter((name) => name.endsWith(".json"))
         .map((name): StoneJson => JSON.parse(readFileSync(join(directory, name), "utf8")))
     : [];
-  return { exitCode, output: stdout + stderr, stones };
+  return { exitCode, output: stdout + stderr, stdout, stones };
 }

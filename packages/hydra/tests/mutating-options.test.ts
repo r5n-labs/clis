@@ -22,44 +22,51 @@ afterEach(() => {
 
 describe("Hydra mutating command option validation", () => {
   test.each([
-    { argv: ["legacy", "create", "--dry-run"], exitCode: 1, existingRunner: true, output: "Unknown option: --dry-run" },
-    {
-      argv: ["legacy", "remove", "--dry-run"],
-      exitCode: 1,
-      existingRunner: false,
-      output: "Unknown option: --dry-run",
-    },
-    { argv: ["legacy", "start", "--dry-rum"], exitCode: 1, existingRunner: false, output: "Unknown option: --dry-rum" },
-    { argv: ["legacy", "halt", "--dry-rum"], exitCode: 1, existingRunner: false, output: "Unknown option: --dry-rum" },
+    { argv: ["legacy", "create", "--dry-run"], exitCode: 2, existingRunner: true, output: "Unknown option: --dry-run" },
+    { argv: ["legacy", "remove", "--dry-rum"], exitCode: 2, existingRunner: true, output: "Unknown option: --dry-rum" },
+    { argv: ["legacy", "start", "--dry-rum"], exitCode: 2, existingRunner: false, output: "Unknown option: --dry-rum" },
+    { argv: ["legacy", "halt", "--dry-rum"], exitCode: 2, existingRunner: false, output: "Unknown option: --dry-rum" },
     {
       argv: ["legacy", "update", "--dry-run"],
-      exitCode: 1,
+      exitCode: 2,
       existingRunner: false,
       output: "Unknown option: --dry-run",
     },
     {
       argv: ["legacy", "init", "https://github.com/owner/repo", "--force", "--gloabl"],
-      exitCode: 1,
+      exitCode: 2,
       existingRunner: false,
       output: "Unknown option: --gloabl",
     },
     {
       argv: ["legacy", "profile", "default", "other", "--dry-run"],
-      exitCode: 1,
+      exitCode: 2,
       existingRunner: false,
       output: "Unknown option: --dry-run",
     },
     {
       argv: ["legacy", "profile", "remove", "other", "--froce"],
-      exitCode: 1,
+      exitCode: 2,
       existingRunner: false,
       output: "Unknown option: --froce",
     },
     {
       argv: ["legacy", "cleanup", "--work", "--yes", "--dry-rum"],
-      exitCode: 1,
+      exitCode: 2,
       existingRunner: true,
       output: "Unknown option: --dry-rum",
+    },
+    {
+      argv: ["legacy", "cleanup", "--work"],
+      exitCode: 2,
+      existingRunner: true,
+      output: "Clearing workspaces requires confirmation",
+    },
+    {
+      argv: ["legacy", "cleanup", "--work", "--json"],
+      exitCode: 2,
+      existingRunner: true,
+      output: '"_tag": "UsageError"',
     },
     {
       argv: ["legacy", "cleanup", "--work", "--yes", "--dry-run"],

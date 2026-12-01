@@ -220,7 +220,8 @@ test("CLI handoff and verdict import work offline and reject conflicting output 
   expect(fullPath).not.toBe(emptyPath);
   expect(parseSubmission(JSON.parse(readFileSync(fullPath, "utf8"))).verdicts).toHaveLength(1);
   expect(parseSubmission(JSON.parse(readFileSync(emptyPath, "utf8"))).verdicts).toHaveLength(0);
-  expect((await cli(f.loaded.root, ["report", "create", "--config", f.loaded.path, "--llm", "--html"])).code).toBe(1);
+  const html = await cli(f.loaded.root, ["report", "create", "--config", f.loaded.path, "--llm", "--html", "out.html"]);
+  expect(html.code).toBe(2);
 });
 
 test("CLI exports all handoff parts by default and selects only an explicitly requested batch", async () => {
@@ -274,14 +275,14 @@ test("CLI exports all handoff parts by default and selects only an explicitly re
 test.each(["0", "-1", "1.5"])("CLI rejects invalid handoff batch %s", async (batch) => {
   const f = fixture();
   const result = await cli(f.loaded.root, ["report", "create", "--llm", `--batch=${batch}`]);
-  expect(result.code).toBe(1);
+  expect(result.code).toBe(2);
   expect(result.stdout + result.stderr).toContain("--batch must be a positive integer");
 });
 
 test("CLI requires LLM output even when the explicitly selected batch is one", async () => {
   const f = fixture();
   const result = await cli(f.loaded.root, ["report", "create", "--batch", "1"]);
-  expect(result.code).toBe(1);
+  expect(result.code).toBe(2);
   expect(result.stdout + result.stderr).toContain("require --llm");
 });
 
@@ -289,11 +290,11 @@ test.each([
   [["--summary"], "--summary requires --llm"],
   [["--llm", "--summary", "--batch", "1"], "Choose either --summary or --batch"],
   [["--llm", "--summary", "--json"], "Choose one of --llm, --json or --html"],
-  [["--llm", "--summary", "--html"], "Choose one of --llm, --json or --html"],
+  [["--llm", "--summary", "--html", "out.html"], "Choose one of --llm, --json or --html"],
 ])("CLI rejects conflicting summary options %j", async (args, message) => {
   const f = fixture();
   const result = await cli(f.loaded.root, ["report", "create", ...args]);
-  expect(result.code).toBe(1);
+  expect(result.code).toBe(2);
   expect(result.stdout + result.stderr).toContain(message);
 });
 

@@ -1,11 +1,10 @@
-import { args, color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { args, color, Exit, log } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import { connectHost, DEFAULT_SOCKET_DIR, HostClientError } from "../../host";
 import type { NetStatus } from "../../net";
 import { defaultSocket } from "../host/status";
 
 const verifyArgs = args({
-  json: { alias: "j", default: false, description: "Print the daemon's answer as JSON", type: "boolean" },
   socket: {
     description: "Ask the host daemon on this socket",
     displayDefault: `${DEFAULT_SOCKET_DIR}/<fleet id>.sock`,
@@ -13,25 +12,22 @@ const verifyArgs = args({
   },
 });
 
-type VerifyCtx = Ctx<typeof verifyArgs>;
-
 const ANSWER_TIMEOUT_MS = 120_000;
 
-export class NetVerifyCommand extends BaseCommand {
-  name = "verify";
-  description =
-    "Ask the host daemon to compare the loaded pf anchor with the rendered one, and report the pf reference";
-  args = verifyArgs;
-
-  async execute(ctx: VerifyCtx) {
-    validateKnownArgs(ctx.args, verifyArgs, "Run 'hydra net verify --help' for supported options");
+export const netVerify = defineCommand({
+  name: "verify",
+  description: "Ask the host daemon to compare the loaded pf anchor with the rendered one, and report the pf reference",
+  args: verifyArgs,
+  json: true,
+  examples: ["hydra net verify", "hydra net verify --json"],
+  run: async (ctx) => {
     const socket = ctx.args.socket || defaultSocket(ctx.config.get("fleet")?.id);
     const net = await ask(socket).catch((error: unknown) => {
       if (!(error instanceof HostClientError)) throw error;
       throw new Exit(error.message, "Start the host daemon with hydra host serve, or pass --socket");
     });
-    if (ctx.args.json) process.stdout.write(`${JSON.stringify(net, null, 2)}\n`);
-    else log.info(netLines(socket, net).join("\n"));
+    if (!ctx.json) log.info(netLines(socket, net).join("\n"));
+    ctx.output.result(net);
     if (net.state === "ok" && net.enforced) return;
     throw new Exit(
       net.state === "off"
@@ -39,8 +35,8 @@ export class NetVerifyCommand extends BaseCommand {
         : `The pf anchor ${net.anchor} ${net.enforced ? "holds, with problems" : "does not hold"}`,
       net.findings[0]?.fix ?? "Read the host daemon's log",
     );
-  }
-}
+  },
+});
 
 export function netLines(socket: string, net: NetStatus): string[] {
   const holds = net.enforced ? color.green("holds") : color.red("does not hold");

@@ -1,21 +1,21 @@
-import { args, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { args } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import { budgetPath, readBudgetOrExit } from "../host/budget-file";
 
 export const budgetArgs = args({
   budget: { description: "Read the host budget from this file", displayDefault: budgetPath(undefined), type: "string" },
 });
 
-type PrintCtx = Ctx<typeof budgetArgs>;
+const JSON_INDENT = 2;
 
-export class HostBudgetPrintCommand extends BaseCommand {
-  name = "print";
-  description = "Print the host budget with every default filled in";
-  args = budgetArgs;
-
-  async execute(ctx: PrintCtx) {
-    validateKnownArgs(ctx.args, budgetArgs, "Run 'hydra host-budget print --help' for supported options");
+export const hostBudgetPrint = defineCommand({
+  name: "print",
+  description: "Print the host budget with every default filled in",
+  args: budgetArgs,
+  json: true,
+  examples: ["hydra host-budget print", "hydra host-budget print --budget /etc/hydra/host.json"],
+  run: async (ctx) => {
     const budget = readBudgetOrExit(budgetPath(ctx.args.budget));
-    process.stdout.write(`${JSON.stringify(budget, null, 2)}\n`);
-  }
-}
+    ctx.output.result(budget, (document) => JSON.stringify(document, null, JSON_INDENT));
+  },
+});

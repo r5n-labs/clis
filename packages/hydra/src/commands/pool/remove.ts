@@ -1,5 +1,5 @@
-import { color, Exit, log, positionals, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { color, Exit, log, positionals } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import type { RunnerScaleSet, ScaleSetClient, ScaleSetDeletion } from "../../github/scaleset";
 import { homeOf } from "../../home";
 import { readScaleSetRecords, type ScaleSetRecord, writeScaleSetRecords } from "../../pools/scale-sets";
@@ -7,15 +7,11 @@ import { SCALE_SET_HINT, scaleSetClient, unfinishedSlotCount } from "./shared";
 
 const removePositionals = positionals({ pool: { description: "Pool to remove", required: true } });
 
-type RemoveCtx = Ctx<Record<string, never>, typeof removePositionals>;
-
-export class PoolRemoveCommand extends BaseCommand {
-  name = "remove";
-  description = "Remove a pool and delete its scale set";
-  positionals = removePositionals;
-
-  async execute(ctx: RemoveCtx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra pool remove --help' for supported options");
+export const poolRemove = defineCommand({
+  name: "remove",
+  description: "Remove a pool and delete its scale set",
+  positionals: removePositionals,
+  run: async (ctx) => {
     const name = ctx.positionals.pool;
     const home = homeOf(ctx.config);
     const pools = ctx.config.get("pools") ?? {};
@@ -50,8 +46,8 @@ export class PoolRemoveCommand extends BaseCommand {
     const { [name]: _pool, ...rest } = pools;
     ctx.config.set("pools", rest);
     log.success([`Removed pool ${color.bold(name)}`, ...lines].join("\n"));
-  }
-}
+  },
+});
 
 async function deleteRecorded(
   client: Pick<ScaleSetClient, "deleteScaleSet" | "getScaleSetById">,

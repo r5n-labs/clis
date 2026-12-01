@@ -1,6 +1,16 @@
 import { localBinding } from "./lexical-bindings";
 import type { ReferenceEvidence } from "./ReferenceEvidence";
-import type { Environment, IndexedClass, Lookup, Member, ReferenceIndex, ResolvedValue } from "./reference-index";
+import {
+  classesNamed,
+  type Environment,
+  type IndexedClass,
+  type Lookup,
+  type Member,
+  ownMember,
+  type ReferenceIndex,
+  type ResolvedValue,
+  scriptClass,
+} from "./reference-index";
 import type { MethodSymbols, SourceExpression, SourceName } from "./symbols";
 
 const DEFAULT_REFERENCE_DEPTH = 1;
@@ -38,8 +48,7 @@ export class ReferenceResolver {
       case "member": {
         const receiver = this.resolve(expression.receiver, environment, next);
         if (receiver?.kind === "scene" && expression.name === "instantiate") {
-          const path = this.index.runtime.resource(receiver.reference)?.script;
-          const owner = this.index.classes.find((entry) => entry.file.path === path);
+          const owner = scriptClass(this.index, this.index.runtime.resource(receiver.reference)?.script);
           return owner ? { kind: "constructor", owner } : undefined;
         }
         if (receiver?.kind !== "class") return undefined;
@@ -65,10 +74,7 @@ export class ReferenceResolver {
       this.evidence.addData(path, source, true);
       return this.resolvePath(singleton.reference, lookup);
     }
-    const nested = this.index.classes.filter(
-      (entry) =>
-        entry.file === environment.owner.file && entry.symbols.owner === `${environment.owner.symbols.owner}.${name}`,
-    );
+    const nested = classesNamed(this.index, environment.owner.file.path, `${environment.owner.symbols.owner}.${name}`);
     const candidates = nested.length ? nested : (this.index.globals.get(name) ?? []);
     const candidate = candidates.length === 1 ? candidates[0] : undefined;
     if (!candidate || !this.withinScope(candidate.file.path, lookup)) return undefined;
@@ -77,9 +83,7 @@ export class ReferenceResolver {
   }
 
   private resolveMember(owner: IndexedClass, name: string, lookup: Lookup): ResolvedValue | undefined {
-    const nested = this.index.classes.find(
-      (entry) => entry.file === owner.file && entry.symbols.owner === `${owner.symbols.owner}.${name}`,
-    );
+    const nested = classesNamed(this.index, owner.file.path, `${owner.symbols.owner}.${name}`)[0];
     if (nested) {
       this.evidence.includeClass(nested);
       return { kind: "class", owner: nested };
@@ -109,10 +113,8 @@ export class ReferenceResolver {
     const key = `member:${owner.file.path}:${owner.symbols.owner}:${name}`;
     if (lookup.visited.has(key)) return undefined;
     const next = { ...lookup, visited: new Set(lookup.visited).add(key) };
-    const binding = owner.symbols.bindings.find((entry) => entry.name === name);
-    if (binding) return { owner, binding };
-    const method = owner.symbols.methods.find((entry) => entry.name === name);
-    if (method) return { owner, method };
+    const own = ownMember(this.index, owner, name);
+    if (own) return own;
     const base = this.baseClass(owner, next);
     return base?.kind === "class" ? this.findMember(base.owner, name, { ...next, contract: true }) : undefined;
   }
@@ -171,14 +173,14 @@ export class ReferenceResolver {
     const resource = this.index.runtime.resource(reference);
     const file = resource ? this.index.project.files.get(resource.path) : undefined;
     if (!file || !this.withinScope(file.path, lookup)) return undefined;
-    const owner = this.index.classes.find((entry) => entry.file === file);
+    const owner = scriptClass(this.index, file.path);
     if (owner) {
       this.evidence.includeClass(owner);
       return { kind: "class", owner };
     }
     this.evidence.addData(file.path, file.source);
     const script = resource?.script;
-    const scriptOwner = this.index.classes.find((entry) => entry.file.path === script);
+    const scriptOwner = scriptClass(this.index, script);
     if (scriptOwner && this.withinScope(scriptOwner.file.path, lookup)) {
       this.evidence.includeClass(scriptOwner);
       this.traversal.includeScene(scriptOwner);

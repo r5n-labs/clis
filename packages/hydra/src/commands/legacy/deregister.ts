@@ -1,13 +1,9 @@
-import { args, color, log, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
-import { checkConsentArgs, consentArgs, consented } from "../../legacy/consent";
+import { color, log } from "@r5n/cli-core";
+import { checkConsentArgs, consentArgs, consented } from "../../consent";
+import { defineCommand } from "../../define-command";
 import { actionLine, leaveLine, processHint, processText } from "../../legacy/format";
 import { isOwn, type OwnRunner, openFleet, refreshProcess } from "../../legacy/inventory";
 import { deleteStaleRunner, type StaleOutcome } from "../../reconcile";
-
-const deregisterArgs = args({ ...consentArgs });
-
-type DeregisterCtx = Ctx<typeof deregisterArgs>;
 
 const DELETE_HINT = "Registrations reported as deleted stay deleted; run hydra legacy deregister again to finish";
 
@@ -19,13 +15,13 @@ const OUTCOME_TEXT: Record<StaleOutcome, string> = {
   renamed: "kept: GitHub lists it under another name now",
 };
 
-export class LegacyDeregisterCommand extends BaseCommand {
-  name = "deregister";
-  description = "Delete the GitHub registrations of stopped 0.x runners by id";
-  args = deregisterArgs;
-
-  async execute(ctx: DeregisterCtx) {
-    validateKnownArgs(ctx.args, deregisterArgs, "Run 'hydra legacy deregister --help' for supported options");
+export const legacyDeregister = defineCommand({
+  name: "deregister",
+  description: "Delete the GitHub registrations of stopped 0.x runners by id",
+  args: consentArgs,
+  json: true,
+  examples: ["hydra legacy deregister --dry-run", "hydra legacy deregister --yes"],
+  run: async (ctx) => {
     checkConsentArgs(ctx.args);
     const { github, inventory } = await openFleet(ctx.config);
 
@@ -46,19 +42,25 @@ export class LegacyDeregisterCommand extends BaseCommand {
     }
     log.info(lines.join("\n"));
 
+    const result = {
+      deregistered: [] as string[],
+      dryRun: ctx.args.dryRun,
+      planned: plan.map((runner) => runner.name),
+    };
     if (plan.length === 0) {
       log.info(color.dim("Nothing to deregister."));
+      ctx.output.result(result);
       return;
     }
     if (ctx.args.dryRun) {
       log.info(
         `Would deregister ${plan.length} runner(s). Run ${color.green("hydra legacy deregister --yes")} to do it.`,
       );
+      ctx.output.result(result);
       return;
     }
-    if (!(await consented(ctx.args, `Delete ${plan.length} registration(s) from GitHub?`))) return;
+    if (!(await consented(ctx, `Delete ${plan.length} registration(s) from GitHub?`))) return;
 
-    let deleted = 0;
     for (const runner of plan) {
       const state = await refreshProcess(runner);
       if (state.kind !== "stopped" || !runner.github) {
@@ -66,10 +68,11 @@ export class LegacyDeregisterCommand extends BaseCommand {
         continue;
       }
       const outcome = await deleteStaleRunner(github, runner.scope.target, runner.github, DELETE_HINT);
-      if (outcome === "deleted") deleted++;
+      if (outcome === "deleted") result.deregistered.push(runner.name);
       const text = OUTCOME_TEXT[outcome];
       log.info(`${runner.name} · id ${runner.github.id} · ${outcome === "deleted" ? color.green(text) : text}`);
     }
-    log.info(`${color.green("Deregistered")} ${deleted} of ${plan.length} runner(s).`);
-  }
-}
+    log.info(`${color.green("Deregistered")} ${result.deregistered.length} of ${plan.length} runner(s).`);
+    ctx.output.result(result);
+  },
+});

@@ -1,4 +1,13 @@
-const isColorEnabled = !process.env.NO_COLOR && (process.env.FORCE_COLOR || (process.stdout?.isTTY ?? false));
+const DISABLED_FORCE_COLOR_VALUES: ReadonlySet<string> = new Set(["0", "false"]);
+
+export function supportsColour(stream: { isTTY?: boolean } | undefined): boolean {
+  if (process.env.NO_COLOR) return false;
+  const force = process.env.FORCE_COLOR;
+  if (force !== undefined) return !DISABLED_FORCE_COLOR_VALUES.has(force);
+  return stream?.isTTY === true;
+}
+
+const isColorEnabled = supportsColour(process.stdout);
 
 const baseColors = ["black", "blue", "cyan", "gray", "green", "magenta", "red", "white", "yellow"] as const;
 const baseDecorations = ["bold", "dim", "italic", "underline", "reset"] as const;

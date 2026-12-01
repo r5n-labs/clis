@@ -29,6 +29,7 @@ export type ComparisonInput = {
   github: readonly GitHubRunner[];
   local: readonly LocalRunner[];
   prefixes: readonly string[];
+  protectedNames?: ReadonlySet<string>;
 };
 
 const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
@@ -41,12 +42,14 @@ export function compareRunners({
   github,
   local,
   prefixes,
+  protectedNames = new Set(),
 }: ComparisonInput): RunnerRow[] {
   const managed = prefixes.map((prefix) => new RegExp(`^${prefix.replace(REGEX_SPECIAL, "\\$&")}${MANAGED_SUFFIX}$`));
   const live = local.filter((runner) => !runner.orphaned);
   const orphans = local.filter((runner) => runner.orphaned);
-  const liveNames = foldedNames(live);
-  const localNames = foldedNames(local);
+  const homeNames = [...protectedNames].map(foldName);
+  const liveNames = new Set([...foldedNames(live), ...homeNames]);
+  const localNames = new Set([...foldedNames(local), ...homeNames]);
   const elsewhereNames = new Set([...elsewhere].map(foldName));
   const matched = new Set<LocalRunner>();
   const rows: RunnerRow[] = [];

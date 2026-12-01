@@ -1,7 +1,7 @@
-import { args, color, Exit, log, positionals, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { args, color, Exit, log, positionals } from "@r5n/cli-core";
 import { isFleetId, isPoolName } from "../../config/pool-schema";
 import { NO_CEILING } from "../../config/pools";
+import { defineCommand, type HydraContext } from "../../define-command";
 import { createScaleSet, hostIdFrom, validPool } from "./shared";
 
 const addArgs = args({
@@ -28,19 +28,17 @@ const addArgs = args({
 
 const addPositionals = positionals({ pool: { description: "Name of the new pool", required: true } });
 
-type AddCtx = Ctx<typeof addArgs, typeof addPositionals>;
+type AddCtx = HydraContext<typeof addArgs, typeof addPositionals>;
 
 const HELP = "Run 'hydra pool add --help' for the settings a pool takes";
 const FLAGS = ["allowWeakerIsolation", "foreignArch", "guiSession", "secretBearing"] as const;
 
-export class PoolAddCommand extends BaseCommand {
-  name = "add";
-  description = "Add a pool; a scale-set pool gets its scale set in its runner group";
-  args = addArgs;
-  positionals = addPositionals;
-
-  async execute(ctx: AddCtx) {
-    validateKnownArgs(ctx.args, addArgs, HELP);
+export const poolAdd = defineCommand({
+  name: "add",
+  description: "Add a pool; a scale-set pool gets its scale set in its runner group",
+  args: addArgs,
+  positionals: addPositionals,
+  run: async (ctx) => {
     const name = ctx.positionals.pool;
     if (!isPoolName(name))
       throw new Exit(`"${name}" is not a valid pool name`, "Use lowercase words joined by hyphens");
@@ -57,8 +55,8 @@ export class PoolAddCommand extends BaseCommand {
     if (!ctx.config.get("fleet")) ctx.config.set("fleet", { id: fleet });
     ctx.config.set("pools", { ...pools, [name]: pool });
     log.success(lines.join("\n"));
-  }
-}
+  },
+});
 
 function fleetId(ctx: AddCtx): string {
   const current = ctx.config.get("fleet")?.id;

@@ -8,6 +8,7 @@ import {
   type FindPrOptions,
   GitProvider,
   type GitRelease,
+  PROVIDER_REQUEST_FAILED,
   type PullRequest,
   type UpdatePrOptions,
 } from "./GitProvider";
@@ -66,11 +67,31 @@ function isGitHubReleaseResponse(value: unknown): value is GitHubReleaseResponse
   );
 }
 
+const GITHUB_HOST = "github.com";
+
 export class GitHubProvider extends GitProvider {
   readonly name = "github" as const;
 
   private get apiPath(): string {
     return `repos/${encodeURIComponent(this.owner)}/${encodeURIComponent(this.repo)}`;
+  }
+
+  private get repository(): string {
+    return `${this.owner}/${this.repo}`;
+  }
+
+  private async gh(operation: string, command: () => Promise<{ stdout: Buffer }>): Promise<string> {
+    try {
+      return (await command()).stdout.toString();
+    } catch (error) {
+      const stderr = error && typeof error === "object" && "stderr" in error ? String(error.stderr).trim() : "";
+      throw new Exit(
+        `Failed to ${operation} on ${this.repository}: ${stderr || error}`,
+        "Check gh access and retry",
+        1,
+        { cause: error, tag: PROVIDER_REQUEST_FAILED },
+      );
+    }
   }
 
   async ensureAvailable(): Promise<void> {
@@ -81,49 +102,42 @@ export class GitHubProvider extends GitProvider {
     }
 
     try {
-      await Bun.$`gh auth status`.quiet();
+      await Bun.$`gh auth status --hostname ${GITHUB_HOST}`.quiet();
     } catch {
       throw new Exit("GitHub CLI (gh) is not authenticated", "Run: gh auth login");
     }
   }
 
   async getDefaultBranch(): Promise<string> {
-    try {
-      const result = await Bun.$`gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`.quiet();
-      return result.stdout.toString().trim() || DEFAULT_BRANCH;
-    } catch {
-      return DEFAULT_BRANCH;
-    }
+    const branch = await this.gh("read the default branch", () =>
+      Bun.$`gh api ${this.apiPath} --jq .default_branch`.quiet(),
+    );
+    return branch.trim() || DEFAULT_BRANCH;
   }
 
   async findPr(options: FindPrOptions): Promise<PullRequest | null> {
-    try {
-      const optionalArgs: string[] = [];
-      if (options.head) optionalArgs.push("--head", options.head);
-      if (options.label) optionalArgs.push("--label", options.label);
+    const optionalArgs: string[] = [];
+    if (options.head) optionalArgs.push("--head", options.head);
+    if (options.label) optionalArgs.push("--label", options.label);
 
-      const result =
-        await Bun.$`gh pr list --json number,url,title,body,labels,author,headRefName,baseRefName,mergeCommit,state --limit 1 ${optionalArgs}`.quiet();
-      const prs = JSON.parse(result.stdout.toString());
-
-      if (!prs[0]) return null;
-
-      return this.mapPrResponse(prs[0]);
-    } catch {
-      return null;
-    }
+    const output = await this.gh("list pull requests", () =>
+      Bun.$`gh pr list --repo ${this.repository} --json number,url,title,body,labels,author,headRefName,baseRefName,mergeCommit,state --limit 1 ${optionalArgs}`.quiet(),
+    );
+    const [pr] = JSON.parse(output) as GitHubCliPrResponse[];
+    return pr ? this.mapPrResponse(pr) : null;
   }
 
   async createPr(options: CreatePrOptions): Promise<PullRequest> {
-    const result =
-      await Bun.$`gh api ${this.apiPath}/pulls --method POST -f head=${options.head} -f base=${options.base} -f title=${options.title} -f body=${options.body}`;
-
-    const data = JSON.parse(result.stdout.toString());
-    const prNumber = data.number as number;
+    const created = await this.gh("create a pull request", () =>
+      Bun.$`gh api ${this.apiPath}/pulls --method POST -f head=${options.head} -f base=${options.base} -f title=${options.title} -f body=${options.body}`.quiet(),
+    );
+    const prNumber = JSON.parse(created).number as number;
 
     if (options.labels && options.labels.length > 0) {
       const labelArgs = options.labels.flatMap((l) => ["-f", `labels[]=${l}`]);
-      await Bun.$`gh api ${this.apiPath}/issues/${prNumber}/labels --method POST ${labelArgs}`;
+      await this.gh(`label pull request #${prNumber}`, () =>
+        Bun.$`gh api ${this.apiPath}/issues/${prNumber}/labels --method POST ${labelArgs}`.quiet(),
+      );
     }
 
     return this.getPr(prNumber);
@@ -134,7 +148,9 @@ export class GitHubProvider extends GitProvider {
     if (options.title) optionalArgs.push("--title", options.title);
     if (options.body) optionalArgs.push("--body", options.body);
 
-    await Bun.$`gh pr edit ${number} ${optionalArgs}`;
+    await this.gh(`update pull request #${number}`, () =>
+      Bun.$`gh pr edit ${number} --repo ${this.repository} ${optionalArgs}`.quiet(),
+    );
   }
 
   async getPr(number: number): Promise<PullRequest> {
@@ -143,54 +159,69 @@ export class GitHubProvider extends GitProvider {
       const data = JSON.parse(result.stdout.toString());
 
       return this.mapRestApiResponse(data);
-    } catch {
-      throw new Exit(`Failed to fetch PR #${number}`, "Make sure the PR exists and you have access");
+    } catch (error) {
+      throw new Exit(`Failed to fetch PR #${number}`, "Make sure the PR exists and you have access", 1, {
+        cause: error,
+        tag: PROVIDER_REQUEST_FAILED,
+      });
     }
   }
 
   async getPrFromCurrentBranch(): Promise<PullRequest> {
     try {
+      const branch = (await Bun.$`git rev-parse --abbrev-ref HEAD`.quiet()).stdout.toString().trim();
       const result =
-        await Bun.$`gh pr view --json number,title,body,labels,author,headRefName,baseRefName,url,mergeCommit,state`.quiet();
+        await Bun.$`gh pr view ${branch} --repo ${this.repository} --json number,title,body,labels,author,headRefName,baseRefName,url,mergeCommit,state`.quiet();
       const data = JSON.parse(result.stdout.toString());
 
       return this.mapPrResponse(data);
-    } catch {
-      throw new Exit("No PR found for current branch", "Make sure you have an open PR or provide a URL with --url");
+    } catch (error) {
+      throw new Exit("No PR found for current branch", "Make sure you have an open PR or provide a URL with --url", 1, {
+        cause: error,
+        tag: PROVIDER_REQUEST_FAILED,
+      });
     }
   }
 
   async getPrCommits(number: number): Promise<string[]> {
-    try {
-      const result = await Bun.$`gh api ${this.apiPath}/pulls/${number}/commits --jq '.[].sha'`.quiet();
-      return result.stdout.toString().trim().split("\n").filter(Boolean);
-    } catch {
-      return [];
-    }
+    const output = await this.gh(`fetch PR #${number} commits`, () =>
+      Bun.$`gh api ${this.apiPath}/pulls/${number}/commits --paginate --jq '.[].sha'`.quiet(),
+    );
+    return output.trim().split("\n").filter(Boolean);
   }
 
   async getPrFiles(number: number): Promise<string[]> {
-    try {
-      const result = await Bun.$`gh api ${this.apiPath}/pulls/${number}/files --paginate --slurp`.quiet();
-      const files = githubFilePagesSchema(JSON.parse(result.stdout.toString())).flat();
-      if (files.length >= GITHUB_FILE_LIMIT) {
-        throw new Exit(
-          `PR #${number} reaches the GitHub file limit`,
-          "The complete changed file list cannot be established; create the stone from a complete local checkout",
-        );
-      }
-      return [
-        ...new Set(
-          files.flatMap((file) =>
-            file.status === "renamed" && file.previous_filename !== undefined
-              ? [file.previous_filename, file.filename]
-              : [file.filename],
-          ),
+    const output = await this.gh(`fetch PR #${number} files`, () =>
+      Bun.$`gh api ${this.apiPath}/pulls/${number}/files --paginate --slurp`.quiet(),
+    );
+    const files = this.parsePrFiles(number, output);
+    if (files.length >= GITHUB_FILE_LIMIT) {
+      throw new Exit(
+        `PR #${number} reaches the GitHub file limit`,
+        "The complete changed file list cannot be established; create the stone from a complete local checkout",
+      );
+    }
+    return [
+      ...new Set(
+        files.flatMap((file) =>
+          file.status === "renamed" && file.previous_filename !== undefined
+            ? [file.previous_filename, file.filename]
+            : [file.filename],
         ),
-      ];
+      ),
+    ];
+  }
+
+  private parsePrFiles(number: number, output: string) {
+    try {
+      return githubFilePagesSchema(JSON.parse(output)).flat();
     } catch (error) {
-      if (error instanceof Exit) throw error;
-      throw new Exit(`Failed to fetch PR #${number} files`, "Check GitHub access and retry the analysis");
+      throw new Exit(
+        `Failed to fetch PR #${number} files on ${this.repository}: unexpected gh api response`,
+        "Check GitHub access and retry the analysis",
+        1,
+        { cause: error, tag: PROVIDER_REQUEST_FAILED },
+      );
     }
   }
 
@@ -198,7 +229,7 @@ export class GitHubProvider extends GitProvider {
     try {
       const description = options?.description ?? "";
       const colorArgs = options?.color ? ["--color", options.color] : [];
-      await Bun.$`gh label create ${name} --description ${description} ${colorArgs} --force`.quiet();
+      await Bun.$`gh label create ${name} --repo ${this.repository} --description ${description} ${colorArgs} --force`.quiet();
     } catch {}
   }
 
@@ -238,12 +269,15 @@ export class GitHubProvider extends GitProvider {
   }
 
   async createRelease(options: CreateReleaseOptions): Promise<void> {
-    await Bun.$`gh release create ${options.tag} --repo ${`${this.owner}/${this.repo}`} --title ${options.title} --notes ${options.notes} --verify-tag`.quiet();
+    const prereleaseArgs = options.prerelease ? ["--prerelease"] : [];
+    await this.gh(`create release ${options.tag}`, () =>
+      Bun.$`gh release create ${options.tag} --repo ${this.repository} --title ${options.title} --notes ${options.notes} --verify-tag ${prereleaseArgs}`.quiet(),
+    );
   }
 
   async deleteRelease(tag: string): Promise<void> {
     try {
-      await Bun.$`gh release delete ${tag} --yes`.quiet();
+      await Bun.$`gh release delete ${tag} --repo ${this.repository} --yes`.quiet();
     } catch {}
   }
 

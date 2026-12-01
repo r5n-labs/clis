@@ -1,21 +1,17 @@
-import { args, color, log, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { color, log } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import { groupArg } from "../../legacy/consent";
 import { isDrained, readDrainGroups } from "../../legacy/drain-group";
 import { inventoryLine } from "../../legacy/format";
 import { isOwn, type LegacyRunner, openFleet } from "../../legacy/inventory";
 
-const inventoryArgs = args({ ...groupArg });
-
-type InventoryCtx = Ctx<typeof inventoryArgs>;
-
-export class LegacyInventoryCommand extends BaseCommand {
-  name = "inventory";
-  description = "List a 0.x fleet's runners, here and on GitHub";
-  args = inventoryArgs;
-
-  async execute(ctx: InventoryCtx) {
-    validateKnownArgs(ctx.args, inventoryArgs, "Run 'hydra legacy inventory --help' for supported options");
+export const legacyInventory = defineCommand({
+  name: "inventory",
+  description: "List a 0.x fleet's runners, here and on GitHub",
+  args: groupArg,
+  json: true,
+  examples: ["hydra legacy inventory", "hydra legacy inventory --json"],
+  run: async (ctx) => {
     const { github, inventory } = await openFleet(ctx.config);
     const groups = await readDrainGroups(github, inventory.scopes, ctx.args.group);
     const profiles = ctx.config.get("profiles");
@@ -54,5 +50,18 @@ export class LegacyInventoryCommand extends BaseCommand {
       ),
     );
     log.info(lines.join("\n"));
-  }
-}
+    ctx.output.result({
+      runners: runners.map((runner) => ({
+        directory: runner.directory,
+        drained: isDrained(groups, runner),
+        github: runner.github,
+        layout: runner.layout.kind,
+        name: runner.name,
+        own: isOwn(runner),
+        process: runner.process,
+        profile: runner.entry?.profile,
+        refusal: runner.refusal,
+      })),
+    });
+  },
+});

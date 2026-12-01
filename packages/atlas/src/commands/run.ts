@@ -1,93 +1,95 @@
-import { statSync } from "node:fs";
-import { resolve } from "node:path";
-import { args, Exit, positionals, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../base-command";
+import { args, Exit, positionals } from "@r5n/cli-core";
+import { defineCommand } from "../define-command";
 import { loadAtlasConfig, resolveAtlasEnv } from "../services/config";
-import { hasErrorCode, parseProfileOption, validatePathOption } from "../utils";
+import { errorCode, parseProfileOption, resolveWorkingDirectory } from "../utils";
 
-const runArgs = args({
-  cwd: { description: "Working directory override", type: "string" },
-  profile: { alias: "p", description: "Comma-separated profiles to apply", type: "string" },
-});
+type Child = ReturnType<typeof Bun.spawn>;
 
 const COMMAND_NOT_FOUND_EXIT_CODE = 127;
 const COMMAND_NOT_EXECUTABLE_EXIT_CODE = 126;
-const PASSTHROUGH_HINT = "Put child command flags after --: atlas run -p app -- <cmd> --flags";
-const PROFILE_USAGE = "Usage: atlas run --profile <name,...> -- <command...>";
+const PROFILE_USAGE = "Usage: atlas run --profile <name,...> <command...>";
+const CWD_USAGE = "Usage: atlas run --cwd <dir> <command...>";
+const SPAWN_FAILED_TAG = "AtlasSpawnFailed";
+const FORWARDED_SIGNALS = ["SIGTERM", "SIGHUP", "SIGUSR1", "SIGUSR2"] as const;
+const TERMINAL_SIGNALS = ["SIGINT", "SIGQUIT"] as const;
 
-const runPositionals = positionals({ command: { description: "Command to run", required: true, variadic: true } });
-
-type RunCtx = Ctx<typeof runArgs, typeof runPositionals>;
-
-export class RunCommand extends BaseCommand {
-  name = "run";
-  description = "Run a command with resolved Atlas env";
-  args = runArgs;
-  positionals = runPositionals;
-
-  async execute(ctx: RunCtx): Promise<void> {
-    validateKnownArgs(ctx.args, runArgs, PASSTHROUGH_HINT);
-
-    const command = ctx.positionals.command;
-    if (command.length === 0) {
-      throw new Exit("Command is required", "Usage: atlas run --profile app:web -- <command...>");
-    }
-
-    validatePathOption(ctx.args.cwd, "cwd", "Usage: atlas run --cwd <dir> -- <command...>");
-
+export const run = defineCommand({
+  args: args({
+    cwd: { description: "Working directory override", type: "string" },
+    profile: { alias: "p", description: "Comma-separated profiles to apply", type: "string" },
+  }),
+  description: "Run a command with resolved Atlas env; Atlas options go before the command",
+  examples: ["atlas run --profile app:web,env:dev bun dev --hot", "atlas run --cwd apps/web -- make test"],
+  name: "run",
+  passthrough: true,
+  positionals: positionals({
+    command: { description: "Command and its arguments, passed on unchanged", required: true, variadic: true },
+  }),
+  run: async (ctx) => {
+    const cwd = resolveWorkingDirectory(ctx.args.cwd, CWD_USAGE);
     const profiles = parseProfileOption(ctx.args.profile, PROFILE_USAGE);
-    const cwd = resolve(ctx.args.cwd ?? process.cwd());
-    if (!statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) {
-      throw new Exit(`Working directory is not a directory: ${cwd}`, "Usage: atlas run --cwd <dir> -- <command...>");
-    }
     const env = buildRunEnvironment(cwd, profiles);
-
-    const proc = spawnCommand(command, cwd, env);
-    const forwardSigint = (): void => proc.kill("SIGINT");
-    const forwardSigterm = (): void => proc.kill("SIGTERM");
-    process.on("SIGINT", forwardSigint);
-    process.on("SIGTERM", forwardSigterm);
-
-    let exitCode: number;
-    try {
-      exitCode = await proc.exited;
-    } finally {
-      process.off("SIGINT", forwardSigint);
-      process.off("SIGTERM", forwardSigterm);
-    }
-
-    if (exitCode !== 0) process.exit(exitCode);
-  }
-}
-
-function spawnCommand(command: string[], cwd: string, env: Record<string, string>) {
-  try {
-    return Bun.spawn(command, { cwd, env, stderr: "inherit", stdin: "inherit", stdout: "inherit" });
-  } catch (error) {
-    if (hasErrorCode(error, "ENOENT")) {
-      throw new Exit(
-        `Command not found: ${command[0]}`,
-        "Check that it is installed and on PATH",
-        COMMAND_NOT_FOUND_EXIT_CODE,
-      );
-    }
-    if (hasErrorCode(error, "EACCES")) {
-      throw new Exit(
-        `Command is not executable: ${command[0]}`,
-        "Check the executable permissions",
-        COMMAND_NOT_EXECUTABLE_EXIT_CODE,
-      );
-    }
-    throw error;
-  }
-}
+    return await waitForChild(spawnChild(ctx.positionals.command, cwd, env));
+  },
+});
 
 function buildRunEnvironment(cwd: string, profiles?: string[]): Record<string, string> {
-  const loaded = loadAtlasConfig({ cwd });
-  const resolved = resolveAtlasEnv(loaded, { profiles });
+  const resolved = resolveAtlasEnv(loadAtlasConfig({ cwd }), { profiles });
   const baseEnv = Object.fromEntries(
     Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
   );
 
   return { ...baseEnv, ...resolved.env };
+}
+
+function spawnChild(command: string[], cwd: string, env: Record<string, string>): Child {
+  try {
+    return Bun.spawn(command, { cwd, env, stderr: "inherit", stdin: "inherit", stdout: "inherit" });
+  } catch (error) {
+    throw spawnFailure(command[0] ?? "", error);
+  }
+}
+
+function spawnFailure(name: string, error: unknown): Exit {
+  const code = errorCode(error);
+  if (code === "ENOENT") {
+    return new Exit(
+      `Command not found: ${name}`,
+      "Check that it is installed and on PATH",
+      COMMAND_NOT_FOUND_EXIT_CODE,
+    );
+  }
+  if (code === "EACCES") {
+    return new Exit(
+      `Command is not executable: ${name}`,
+      "Check the executable permissions",
+      COMMAND_NOT_EXECUTABLE_EXIT_CODE,
+    );
+  }
+  return new Exit(
+    `Failed to start command: ${name}${code ? ` (${code})` : ""}`,
+    "Check the command, its arguments and the resolved environment",
+    undefined,
+    { tag: SPAWN_FAILED_TAG },
+  );
+}
+
+async function waitForChild(child: Child): Promise<number> {
+  const terminalOwnsInterrupts = isAttachedToTerminal();
+  const handlers = [...FORWARDED_SIGNALS, ...TERMINAL_SIGNALS].map((signal) => {
+    const fromTerminal = terminalOwnsInterrupts && (TERMINAL_SIGNALS as readonly string[]).includes(signal);
+    const handler = fromTerminal ? () => undefined : () => child.kill(signal);
+    process.on(signal, handler);
+    return { handler, signal };
+  });
+
+  try {
+    return await child.exited;
+  } finally {
+    for (const { handler, signal } of handlers) process.off(signal, handler);
+  }
+}
+
+function isAttachedToTerminal(): boolean {
+  return process.stdin.isTTY === true || process.stdout.isTTY === true || process.stderr.isTTY === true;
 }

@@ -1,7 +1,7 @@
 import { color } from "@r5n/cli-core";
+import type { ProcessState } from "../providers/processes";
 import type { LegacyRunner } from "./inventory";
 import type { RunnerLayout } from "./layout";
-import type { ProcessState } from "./processes";
 
 export function processText(state: ProcessState): string {
   const job = "worker" in state && state.worker ? ", running a job" : "";

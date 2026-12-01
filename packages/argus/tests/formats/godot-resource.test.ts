@@ -1,10 +1,12 @@
-import { expect, test } from "bun:test";
+import { beforeAll, expect, test } from "bun:test";
 import { createAnalysis } from "../../src/composition/analysis";
 import { GodotResourceAdapter } from "../../src/formats/godot-resource/GodotResourceAdapter";
-import { attribute, parseResource } from "../../src/formats/godot-resource/parser";
+import { attribute, loadResourceParser, parseResource } from "../../src/formats/godot-resource/parser";
 import { attachedScript, autoloads } from "../../src/frameworks/godot/project-links";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { fixture } from "../helpers";
+
+beforeAll(loadResourceParser);
 
 test("resource grammar preserves StringName values in audio buses and nested collections", () => {
   const source =
@@ -103,4 +105,42 @@ test("malformed resources fail instead of supplying a partial dependency graph",
   await expect(
     new GodotResourceAdapter().parse("broken.tres", "[gd_resource format=3]\n[resource]\nvalue = ["),
   ).rejects.toThrow("broken.tres");
+});
+
+test.each([
+  ['"\\$\\[\\a\\v\\?"', "$[av?"],
+  ['"tab\\there\\nline"', "tab\there\nline"],
+  ['"\\u0041\\U01F600"', "A😀"],
+])("resource strings decode escapes as Godot's VariantParser does: %s", (literal, expected) => {
+  expect(parseResource("escapes.tres", `[resource]\nvalue = ${literal}\n`)[0]?.properties.get("value")?.string).toBe(
+    expected,
+  );
+});
+
+test.each(['"\\U110000"', '"\\u12"'])("malformed resource escapes name the file and line: %s", (literal) => {
+  expect(() => parseResource("strings.tres", `[resource]\nok = 1\nvalue = ${literal}\n`)).toThrow("strings.tres:3");
+});
+
+test("referenced resources respect the context allowance and missing targets are reported", async () => {
+  const f = fixture();
+  f.write("small.tres", '[gd_resource format=3]\n[resource]\nname = "small"\n');
+  f.write("big.tres", `[gd_resource format=3]\n[resource]\ndata = "${"x".repeat(70_000)}"\n`);
+  f.write(
+    "scene.tscn",
+    '[gd_scene format=3]\n[ext_resource path="res://big.tres" type="Resource" id="1"]\n[ext_resource path="res://small.tres" type="Resource" id="2"]\n[ext_resource path="res://addons/excluded.tres" type="Resource" id="3"]\n[node name="Root" type="Node"]\n',
+  );
+  const project = await new ProjectScanner(createAnalysis()).scan(f.loaded);
+  const target = project.targets.find((entry) => entry.path === "scene.tscn");
+  if (!target) throw new Error("Missing scene target");
+  const selection = project.analysis.context(project, "scene.tscn").references?.select(target, { depth: 1 });
+  expect([...(selection?.related.keys() ?? [])]).toEqual(["small.tres"]);
+  expect(selection?.unresolved).toEqual([
+    {
+      path: "scene.tscn",
+      expressions: [
+        "Omitted by context allowance: big.tres",
+        "Not in the reviewed project: res://addons/excluded.tres",
+      ],
+    },
+  ]);
 });

@@ -31,15 +31,15 @@ sis roll
 | Task | Command |
 | --- | --- |
 | Create a stone interactively | `sis version` |
-| Preview stones from conventional commits | `sis version --fromCommits --dryRun` |
+| Preview stones from conventional commits | `sis version --from-commits --dry-run` |
 | Inspect pending changes | `sis check` |
 | Edit or combine stones | `sis stone` |
-| Preview a release | `sis roll --dryRun` |
+| Preview a release | `sis roll --dry-run` |
 | Resume an interrupted release | `sis roll --resume` |
 | Create a stone from a pull request | `sis pr -u <url>` |
 | Install CI workflows | `sis actions init` |
 
-Use `sis -i` for the interactive menu and `sis <command> --help` for options. Sisyphus follows workspace dependencies, supports prerelease channels and keeps a durable ledger so interrupted external operations can be reconciled before resuming.
+Use `sis -i` for the interactive menu and `sis <command> --help` for options. Every command takes `--json` for one machine-readable document on stdout, and exits `0` on success, `1` on failure and `2` on a usage error such as an unknown option. Without a terminal, `roll` needs `--yes` to release. See [shared behaviour](https://github.com/r5n-labs/clis/blob/develop/packages/sisyphus/docs/commands.md#behaviour-shared-by-every-command) for details. Sisyphus follows workspace dependencies, supports prerelease channels and keeps a durable ledger so interrupted external operations can be reconciled before resuming.
 
 ## Guides
 

@@ -217,3 +217,11 @@ export async function getPublishablePackages(packages: Package[]): Promise<Packa
 
   return publishablePackages;
 }
+
+export function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}

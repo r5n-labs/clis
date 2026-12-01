@@ -61,6 +61,8 @@ import {
 } from "./validate";
 import { acquireLedgerWriteLock, releaseLedgerWriteLock, syncPath } from "./write-lock";
 
+export type LoadActiveOptions = { verifyFiles?: boolean };
+
 export class ReleaseLedger {
   readonly releaseDirectory: string;
   readonly artifactsDirectory: string;
@@ -155,7 +157,7 @@ export class ReleaseLedger {
     return new ReleaseLedger(data, paths);
   }
 
-  static async loadActive(cwd: string = process.cwd()): Promise<ReleaseLedger | null> {
+  static async loadActive(cwd: string = process.cwd(), options: LoadActiveOptions = {}): Promise<ReleaseLedger | null> {
     const paths = await resolveLedgerPaths(cwd);
     let activeStat: Awaited<ReturnType<typeof lstat>>;
 
@@ -199,6 +201,7 @@ export class ReleaseLedger {
     }
 
     const data = parseLedgerData(raw, paths);
+    if (options.verifyFiles === false) return new ReleaseLedger(data, paths);
     await validatePackageFiles(data, paths);
     await ensureLedgerStorage(paths, data.id);
     await validateArtifactFiles(data, paths);
@@ -522,8 +525,6 @@ export class ReleaseLedger {
     try {
       await ensureLedgerStorage(this.paths, this.value.id);
       const current = parseLedgerData(JSON.parse(await readFile(this.activePath, "utf-8")), this.paths);
-      await validatePackageFiles(current, this.paths);
-      await validateArtifactFiles(current, this.paths);
       if (current.id !== this.value.id || current.updatedAt !== this.value.updatedAt) {
         throw new ReleaseLedgerError("Active release ledger changed in another process");
       }

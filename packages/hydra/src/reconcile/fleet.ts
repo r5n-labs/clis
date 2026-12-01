@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { type ConfigManager, Exit } from "@r5n/cli-core";
 import {
   deleteRunner,
@@ -14,9 +14,15 @@ import {
   runnerPermissionHint,
 } from "../github";
 import { findOtherHomes, homeOf, recordedRunnerNames } from "../home";
-import { createProvider, RUNNER_FILE, type RunnerInfo, UNKNOWN_RUNNER_NAME } from "../providers";
+import {
+  createProvider,
+  RUNNER_FILE,
+  type RunnerInfo,
+  readRunnerRegistration,
+  UNKNOWN_RUNNER_NAME,
+} from "../providers";
 import { type GitHubTarget, parseGitHubUrl } from "../providers/github-url";
-import type { HydraConfig, RunnerEntry } from "../types";
+import type { HydraConfig, Profile, RunnerEntry } from "../types";
 import { compareRunners, type LocalRunner, type RunnerRow } from "./compare";
 
 export type LocalScope = { key: string; local: LocalRunner[]; prefixes: string[]; target: GitHubTarget };
@@ -28,6 +34,8 @@ export type FleetComparison = { scopes: ScopeComparison[]; unreadableHomes: stri
 export type StaleOutcome = RunnerDeletion | "changed" | "renamed";
 
 type OtherHomeRecords = { names: Set<string>; unreadable: string[] };
+
+type HomeScopes = { homeNames: ReadonlySet<string>; scopes: LocalScope[] };
 
 const PERMISSION_STATUSES: ReadonlySet<number> = new Set([401, 403, 404]);
 const LIST_HINT = "Nothing was changed; retry once GitHub answers";
@@ -41,7 +49,7 @@ export async function compareFleet(
   config: ConfigManager<HydraConfig>,
   github: GitHubConnection,
 ): Promise<FleetComparison> {
-  const scopes = await localScopes(config);
+  const { homeNames, scopes } = await localScopes(config);
   const others = otherHomeRecords(config);
   const compared: ScopeComparison[] = [];
 
@@ -53,6 +61,7 @@ export async function compareFleet(
       github: remote,
       local: scope.local,
       prefixes: scope.prefixes,
+      protectedNames: homeNames,
     });
     compared.push({ ...scope, rows });
   }
@@ -79,34 +88,60 @@ export function hasRunnerFile(runner: LocalRunner): boolean {
   return existsSync(join(runner.directory, RUNNER_FILE));
 }
 
-async function localScopes(config: ConfigManager<HydraConfig>): Promise<LocalScope[]> {
-  const entries = config.get("runners") ?? [];
+async function localScopes(config: ConfigManager<HydraConfig>): Promise<HomeScopes> {
+  const profiles = Object.entries(config.get("profiles")).filter(([, profile]) => profile.provider === "github");
   const scopes = new Map<string, LocalScope>();
+  const profileScopes = new Map<string, LocalScope>();
+  const directoryScopes = new Map<string, Set<LocalScope>>();
+  const listers = new Map<string, Profile>();
 
-  for (const [profileName, profile] of Object.entries(config.get("profiles"))) {
-    if (profile.provider !== "github") continue;
+  for (const [profileName, profile] of profiles) {
     const target = profileTarget(profileName, profile.url);
     const key = scopeKey(target);
     const scope = scopes.get(key) ?? { key, local: [], prefixes: [], target };
     scopes.set(key, scope);
     scope.prefixes.push(profile.name);
-
-    const found = await createProvider(profile, config).list();
-    const recorded = entries.filter((entry) => entry.profile === profileName);
-    scope.local.push(...localRunners(recorded, found));
+    profileScopes.set(profileName, scope);
+    const directory = resolve(profile.directory);
+    directoryScopes.set(directory, (directoryScopes.get(directory) ?? new Set()).add(scope));
+    if (!listers.has(directory)) listers.set(directory, profile);
   }
 
-  return [...scopes.values()];
+  const found = new Map<string, RunnerInfo>();
+  for (const profile of listers.values()) {
+    for (const info of await createProvider(profile, config).list()) found.set(resolve(info.directory), info);
+  }
+
+  const recorded = new Set<string>();
+  for (const entry of config.get("runners") ?? []) {
+    const scope = Object.hasOwn(config.get("profiles"), entry.profile) ? profileScopes.get(entry.profile) : undefined;
+    const directory = resolve(entry.directory);
+    if (!scope || recorded.has(directory)) continue;
+    recorded.add(directory);
+    scope.local.push(localRunner(entry.id, entry.directory, found.get(directory), entry));
+  }
+
+  const homeNames = new Set<string>();
+  for (const [directory, info] of found) {
+    if (recorded.has(directory)) continue;
+    const runner = localRunner(info.id, info.directory, info, undefined);
+    for (const name of runner.names) homeNames.add(name);
+    const owner = scopes.get((await registrationKey(info.directory)) ?? "");
+    const targets = owner ? [owner] : [...(directoryScopes.get(resolve(dirname(info.directory))) ?? [])];
+    for (const scope of targets) scope.local.push(runner);
+  }
+
+  return { homeNames, scopes: [...scopes.values()] };
 }
 
-function localRunners(recorded: RunnerEntry[], found: RunnerInfo[]): LocalRunner[] {
-  const byId = new Map(found.map((info) => [info.id, info]));
-  const runners = recorded.map((entry) => {
-    const info = byId.get(entry.id);
-    byId.delete(entry.id);
-    return localRunner(entry.id, entry.directory, info, entry);
-  });
-  return [...runners, ...[...byId.values()].map((info) => localRunner(info.id, info.directory, info, undefined))];
+async function registrationKey(directory: string): Promise<string | undefined> {
+  const { gitHubUrl } = await readRunnerRegistration(directory);
+  if (!gitHubUrl) return undefined;
+  try {
+    return scopeKey(parseGitHubUrl(gitHubUrl));
+  } catch {
+    return undefined;
+  }
 }
 
 function localRunner(

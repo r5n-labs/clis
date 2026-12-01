@@ -1,14 +1,17 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, open, readlink } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { lstat, open, readlink, realpath } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { type ConfigManager, Exit } from "@r5n/cli-core";
 import type { StoneJson } from "../domain";
-import type { PackageRelease } from "../types";
+import type { PackageRelease, SisyphusConfig } from "../types";
+import { StoneManager } from "./StoneManager";
 
 const REGULAR_FILE_MODES = new Set(["100644", "100755"]);
 const SYMLINK_MODE = "120000";
 const GITLINK_MODE = "160000";
+const C_QUOTED_CHARACTERS = /["\\\n\r\t]/g;
+const C_ESCAPES: Record<string, string> = { "\t": "\\t", "\n": "\\n", "\r": "\\r", '"': '\\"', "\\": "\\\\" };
 const GIT_OBJECT_ID_PATTERN = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
 type TrackedSourceEntry = { kind: "tracked"; mode: string; objectId: string; path: string };
@@ -24,17 +27,18 @@ type ReleasePlan = {
   timestamp: string;
 };
 
-export async function hashReleaseSource(sisyphusDir: string): Promise<string> {
+export function getReleaseMetadataPaths(config: ConfigManager<SisyphusConfig>): [string, ...string[]] {
+  const [sisyphusDir, stonesPath] = new StoneManager(config).getStoragePaths();
+  return [sisyphusDir, stonesPath, config.path];
+}
+
+export async function hashReleaseSource(metadataPath: string, ...additionalMetadataPaths: string[]): Promise<string> {
   const rootResult = await Bun.$`git rev-parse --show-toplevel`.quiet();
   const repositoryRoot = resolve(rootResult.stdout.toString().trim());
-  const metadataPath = resolve(repositoryRoot, sisyphusDir);
-  const metadataRelativePath = relative(repositoryRoot, metadataPath);
-  if (!metadataRelativePath || isEscapingPath(metadataRelativePath)) {
-    throw new Exit("Sisyphus directory is outside the repository", "Use a repository-relative sisyphusDir");
-  }
-
-  const metadataGitPath = metadataRelativePath.split(sep).join("/");
-  const entries = await listSourceEntries(repositoryRoot, metadataGitPath);
+  const metadataGitPaths = await Promise.all(
+    [metadataPath, ...additionalMetadataPaths].map((path) => toMetadataGitPath(repositoryRoot, path)),
+  );
+  const entries = await listSourceEntries(repositoryRoot, metadataGitPaths);
   const sourceHash = createHash("sha256");
 
   for (const entry of entries) {
@@ -95,6 +99,7 @@ async function validateRepositoryCheckout(repositoryRoot: string): Promise<void>
   ]);
   const paths = new Set<string>();
   const flags = new Map<string, string>();
+  const regularFiles: { entry: TrackedSourceEntry; mode: string }[] = [];
 
   for (const record of splitNullTerminated(flagsResult.stdout)) {
     const flag = record.slice(0, 1);
@@ -130,14 +135,7 @@ async function validateRepositoryCheckout(repositoryRoot: string): Promise<void>
       if (!pathStatus.isFile() || pathStatus.isSymbolicLink()) {
         throw new Exit(`Release source path is not a regular file: ${entry.path}`);
       }
-      const hashResult = await Bun.$`git hash-object ${`--path=${entry.path}`} ${absolutePath}`
-        .cwd(repositoryRoot)
-        .quiet();
-      const objectId = hashResult.stdout.toString().trim();
-      const mode = pathStatus.mode & 0o111 ? "100755" : "100644";
-      if (objectId !== entry.objectId || mode !== entry.mode) {
-        throw new Exit(`Release source path differs from the Git index: ${entry.path}`);
-      }
+      regularFiles.push({ entry: trackedEntry, mode: pathStatus.mode & 0o111 ? "100755" : "100644" });
       continue;
     }
 
@@ -162,6 +160,29 @@ async function validateRepositoryCheckout(repositoryRoot: string): Promise<void>
     await resolveGitlinkObjectId(repositoryRoot, absolutePath, trackedEntry);
     await validateRepositoryCheckout(absolutePath);
   }
+
+  const objectIds = await hashWorkingTreeFiles(
+    repositoryRoot,
+    regularFiles.map(({ entry }) => entry.path),
+  );
+  for (const [index, { entry, mode }] of regularFiles.entries()) {
+    if (objectIds[index] !== entry.objectId || mode !== entry.mode) {
+      throw new Exit(`Release source path differs from the Git index: ${entry.path}`);
+    }
+  }
+}
+
+async function hashWorkingTreeFiles(repositoryRoot: string, paths: readonly string[]): Promise<string[]> {
+  if (paths.length === 0) return [];
+  const input = Buffer.from(`${paths.map(quoteStdinPath).join("\n")}\n`);
+  const result = await Bun.$`git hash-object --stdin-paths < ${input}`.cwd(repositoryRoot).quiet();
+  const ids = result.stdout.toString().split("\n").filter(Boolean);
+  if (ids.length !== paths.length) throw new Exit(`Unable to hash release source files in ${repositoryRoot}`);
+  return ids;
+}
+
+function quoteStdinPath(path: string): string {
+  return `"${path.replace(C_QUOTED_CHARACTERS, (character) => C_ESCAPES[character] ?? character)}"`;
 }
 
 export function hashReleasePlan(plan: ReleasePlan, stones: readonly StoneJson[]): string {
@@ -185,7 +206,28 @@ export function isEscapingPath(path: string): boolean {
   return path === ".." || path.startsWith(`..${sep}`) || isAbsolute(path);
 }
 
-async function listSourceEntries(repositoryRoot: string, metadataPath: string): Promise<SourceEntry[]> {
+async function toMetadataGitPath(repositoryRoot: string, path: string): Promise<string> {
+  const metadataRelativePath = relative(repositoryRoot, await resolvePhysicalPath(resolve(repositoryRoot, path)));
+  if (!metadataRelativePath || isEscapingPath(metadataRelativePath)) {
+    throw new Exit(
+      `Release metadata path is outside the repository: ${path}`,
+      "Keep sisyphusDir, stonesPath and the Sisyphus config inside the repository",
+    );
+  }
+  return metadataRelativePath.split(sep).join("/");
+}
+
+async function resolvePhysicalPath(path: string): Promise<string> {
+  const parent = dirname(path);
+  if (parent === path) return path;
+  const physicalParent = await realpath(parent).catch((error: unknown) => {
+    if (isFileSystemError(error, "ENOENT")) return resolvePhysicalPath(parent);
+    throw error;
+  });
+  return join(physicalParent, basename(path));
+}
+
+async function listSourceEntries(repositoryRoot: string, metadataPaths: readonly string[]): Promise<SourceEntry[]> {
   const [indexResult, untrackedResult] = await Promise.all([
     Bun.$`git ls-files --stage -z --cached`.cwd(repositoryRoot).quiet(),
     Bun.$`git ls-files -z --others --exclude-standard`.cwd(repositoryRoot).quiet(),
@@ -195,7 +237,7 @@ async function listSourceEntries(repositoryRoot: string, metadataPath: string): 
 
   for (const record of splitNullTerminated(indexResult.stdout)) {
     const entry = parseIndexEntry(record);
-    if (isMetadataPath(entry.path, metadataPath)) continue;
+    if (isMetadataPath(entry.path, metadataPaths)) continue;
     if (entry.stage !== "0") {
       throw new Exit(`Release source has an unresolved index entry: ${entry.path}`);
     }
@@ -205,7 +247,7 @@ async function listSourceEntries(repositoryRoot: string, metadataPath: string): 
   }
 
   for (const path of splitNullTerminated(untrackedResult.stdout)) {
-    if (isMetadataPath(path, metadataPath)) continue;
+    if (isMetadataPath(path, metadataPaths)) continue;
     if (paths.has(path)) throw new Exit(`Release source path is both tracked and untracked: ${path}`);
     paths.add(path);
     entries.push({ kind: "untracked", path });
@@ -242,8 +284,8 @@ function parseIndexEntry(record: string): { mode: string; objectId: string; path
   return { mode, objectId, path, stage };
 }
 
-function isMetadataPath(path: string, metadataPath: string): boolean {
-  return path === metadataPath || path.startsWith(`${metadataPath}/`);
+function isMetadataPath(path: string, metadataPaths: readonly string[]): boolean {
+  return metadataPaths.some((metadataPath) => path === metadataPath || path.startsWith(`${metadataPath}/`));
 }
 
 function isSupportedMode(mode: string): boolean {

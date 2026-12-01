@@ -1,13 +1,10 @@
-import { BaseCommand } from "../../base-command";
-import { ImageBuildCommand } from "./build";
-import { ImageListCommand } from "./list";
-import { ImagePromoteCommand } from "./promote";
+import { defineCommand } from "../../define-command";
+import { imageBuild } from "./build";
+import { imageList } from "./list";
+import { imagePromote } from "./promote";
 
-export class ImageCommand extends BaseCommand {
-  name = "image";
-  description = "Build, list and promote the images and goldens that slot drivers start guests from";
-
-  init() {
-    this.registerSubcommands([new ImageBuildCommand(), new ImageListCommand(), new ImagePromoteCommand()]);
-  }
-}
+export const image = defineCommand({
+  name: "image",
+  description: "Build, list and promote the images and goldens that slot drivers start guests from",
+  subcommands: [imageBuild, imageList, imagePromote],
+});

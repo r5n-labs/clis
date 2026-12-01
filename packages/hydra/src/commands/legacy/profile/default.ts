@@ -1,35 +1,22 @@
-import { color, Exit, log, positionals, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../../base-command";
+import { color, log, positionals } from "@r5n/cli-core";
+import { defineCommand } from "../../../define-command";
 import { warnProfilesDeprecated } from "../../../legacy/deprecation";
-import { resolveProfile, selectProfile } from "../../../utils";
+import { resolveProfile } from "../../../utils";
 
-const defaultPositionals = positionals({ name: { description: "Profile name to set as default" } });
-
-type DefaultCtx = Ctx<Record<string, never>, typeof defaultPositionals>;
-
-export class ProfileDefaultCommand extends BaseCommand {
-  name = "default";
-  description = "Set the default profile";
-  positionals = defaultPositionals;
-
-  async execute(ctx: DefaultCtx) {
+export const profileDefault = defineCommand({
+  name: "default",
+  description: "Set the default profile",
+  positionals: positionals({ name: { description: "Profile name to set as default", required: true } }),
+  json: true,
+  examples: ["hydra legacy profile default org"],
+  run: async (ctx) => {
     warnProfilesDeprecated();
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra legacy profile default --help' for supported options");
-    const profileName = ctx.interactive ? await selectProfile(ctx.config) : ctx.positionals.name;
-
-    if (!profileName) {
-      throw new Exit("Profile name is required", "Usage: hydra legacy profile default <name>");
-    }
-
-    const { name } = resolveProfile(ctx.config, profileName);
-
-    const current = ctx.config.get("defaultProfile");
-    if (current === name) {
-      log.info(`"${name}" is already the default profile.`);
-      return;
-    }
-
-    ctx.config.set("defaultProfile", name);
-    log.info(`${color.green("Default profile set to")} "${name}".`);
-  }
-}
+    const { name } = resolveProfile(ctx.config, ctx.positionals.name);
+    const changed = ctx.config.get("defaultProfile") !== name;
+    if (changed) ctx.config.set("defaultProfile", name);
+    log.info(
+      changed ? `${color.green("Default profile set to")} "${name}".` : `"${name}" is already the default profile.`,
+    );
+    ctx.output.result({ changed, defaultProfile: name });
+  },
+});

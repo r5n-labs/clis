@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { ReleaseOrchestrator } from "../../src/services/ReleaseOrchestrator";
 import {
   type CreateReleaseLedgerInput,
   ReleaseLedger,
@@ -637,6 +638,31 @@ describe("ReleaseLedger", () => {
     expect(existsSync(ledger.activePath)).toBe(false);
     expect(existsSync(ledger.artifactsDirectory)).toBe(false);
     expect(await ReleaseLedger.loadActive(root)).toBeNull();
+  });
+
+  test("a missing artefact does not block the active-release check or removing a ledger with no external progress", async () => {
+    const root = await createRepository();
+    roots.push(root);
+    const ledger = await ReleaseLedger.create(input({ npm: true }), root);
+    const source = join(root, "public.tgz");
+    writeFileSync(source, "artifact");
+    await ledger.setArtifact(PACKAGE_NAME, source);
+    rmSync(ledger.resolveArtifactPath(PACKAGE_NAME));
+    await expect(ReleaseLedger.loadActive(root)).rejects.toThrow("Invalid release artifact");
+    const originalCwd = process.cwd();
+    process.chdir(root);
+
+    try {
+      await expect(ReleaseOrchestrator.assertNoActiveRelease()).rejects.toThrow(`Release ${ledger.id} is incomplete`);
+    } finally {
+      process.chdir(originalCwd);
+    }
+    const unverified = await ReleaseLedger.loadActive(root, { verifyFiles: false });
+    if (!unverified) throw new Error("Expected the active ledger");
+    await unverified.remove();
+
+    expect(existsSync(ledger.activePath)).toBe(false);
+    expect(existsSync(ledger.artifactsDirectory)).toBe(false);
   });
 
   test("atomically moves completed state to history and keeps durable artifacts", async () => {

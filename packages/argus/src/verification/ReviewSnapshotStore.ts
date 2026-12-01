@@ -11,7 +11,7 @@ import type { Report } from "../reports/report-data";
 import { REVIEW_PROTOCOL } from "../reports/review-protocol";
 import { restoreEvidence, SharedEvidence } from "../reports/SharedEvidence";
 import { parseReport } from "../reports/schema";
-import { projectPaths, readProjectBytes } from "../services/project-files";
+import { projectPaths, readProjectBytes, UNREADABLE_FILE_TAG } from "../services/project-files";
 import { writeJson } from "../storage/EvaluationStore";
 import { checksum, fingerprint } from "../storage/fingerprints";
 import { hashValue, parseVerificationImport, type VerificationImport } from "./schema";
@@ -55,8 +55,8 @@ export class ReviewSnapshotStore {
     const exclude = [...config.exclude, ".git", ...statePaths];
     const files = new Map<string, string>();
     for (const path of projectPaths(root, exclude)) {
-      const source = readProjectBytes(root, path);
-      if (!source.includes(NUL_BYTE)) files.set(path, checksum(source));
+      const source = readCapturable(root, path);
+      if (source && !source.includes(NUL_BYTE)) files.set(path, checksum(source));
     }
     return Object.fromEntries(files);
   }
@@ -105,8 +105,7 @@ export class ReviewSnapshotStore {
 
   saveTemplate(report: Report, selection: TemplateSelection = "candidates"): string {
     if (!report.snapshotId) throw new Exit("Save the review snapshot before creating a verdict template");
-    const suffix = TEMPLATE_SUFFIXES[selection];
-    const path = join(this.directory, `${hashValue(report.snapshotId)}.${suffix}.json`);
+    const path = this.templatePath(report.snapshotId, selection);
     const selected =
       selection === "all-checks" ? report.results : reviewCandidates(report, selection === "all-candidates");
     const ids = selected.map((item) => item.reviewId);
@@ -120,6 +119,16 @@ export class ReviewSnapshotStore {
     }
     report.verdictFile = path;
     return path;
+  }
+
+  attachTemplate(report: Report, selection: TemplateSelection = "candidates"): void {
+    if (!report.snapshotId) return;
+    const path = this.templatePath(report.snapshotId, selection);
+    if (existsSync(path)) report.verdictFile = path;
+  }
+
+  private templatePath(snapshotId: string, selection: TemplateSelection): string {
+    return join(this.directory, `${hashValue(snapshotId)}.${TEMPLATE_SUFFIXES[selection]}.json`);
   }
 
   read(id?: string): Report {
@@ -191,6 +200,15 @@ export class ReviewSnapshotStore {
 
   private path(id: string): string {
     return join(this.directory, `${hashValue(id)}.json`);
+  }
+}
+
+function readCapturable(root: string, path: string): Buffer | undefined {
+  try {
+    return readProjectBytes(root, path);
+  } catch (error) {
+    if (error instanceof Exit && error._tag === UNREADABLE_FILE_TAG) return undefined;
+    throw error;
   }
 }
 

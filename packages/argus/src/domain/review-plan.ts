@@ -19,6 +19,7 @@ export type ReviewItem = {
   inputHash: string;
   questionHash: string;
   evaluation?: Evaluation;
+  initialEvaluation?: Evaluation;
   blocked?: string;
   expanded?: boolean;
   contextNote?: string;

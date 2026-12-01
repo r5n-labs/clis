@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -91,5 +91,40 @@ describe("setup-monorepo", () => {
     expect(result.stderr).toContain("install failed: Install dependencies and development tools");
     expect(result.stdout).not.toContain("Monorepo setup completed");
     expect(result.stdout).not.toContain("Running lint");
+  });
+
+  test("scaffolds a type check and pre-commit hook that run in a fresh repository", async () => {
+    expect((await runSetup()).code).toBe(0);
+    writeFileSync(join(project, "index.ts"), "export const ready: boolean = true;\n");
+    const lefthook = Bun.YAML.parse(readFileSync(join(project, "lefthook.yml"), "utf8")) as {
+      "pre-commit": { commands: { typecheck: { run: string } } };
+    };
+    const hook = lefthook["pre-commit"].commands.typecheck.run;
+    expect(hook).toBe("bun run typecheck");
+
+    const child = Bun.spawn([process.execPath, "run", "typecheck"], { cwd: project, stderr: "pipe", stdout: "pipe" });
+    const [exitCode, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
+    expect(exitCode, stderr).toBe(0);
+  });
+
+  test("scaffolds a fork-safe pinned CI workflow and ignores every local env file", async () => {
+    expect((await runSetup()).code).toBe(0);
+    const workflow = Bun.YAML.parse(readFileSync(join(project, ".github/workflows/ci.yml"), "utf8")) as {
+      env: { BUN_VERSION: string };
+      jobs: Record<string, { steps: { uses?: string; with?: Record<string, string> }[] }>;
+    };
+    expect(workflow.env.BUN_VERSION).toBe(Bun.version);
+    for (const job of Object.values(workflow.jobs)) {
+      const checkout = job.steps.find((step) => step.uses?.startsWith("actions/checkout"))?.with;
+      const setup = job.steps.find((step) => step.uses === "./tools/github/setup")?.with;
+      expect(checkout?.ref).toContain("github.event.pull_request.head.sha");
+      expect(checkout?.repository).toContain("github.event.pull_request.head.repo.full_name");
+      expect(setup?.["bun-version"]).toMatch(/^\$\{\{ env\.BUN_VERSION \}\}$/);
+    }
+    const ignored = await Bun.$`git init -q && git check-ignore .env .env.local .env.production .env.example`
+      .cwd(project)
+      .quiet()
+      .nothrow();
+    expect(ignored.stdout.toString().split("\n").filter(Boolean)).toEqual([".env", ".env.local", ".env.production"]);
   });
 });

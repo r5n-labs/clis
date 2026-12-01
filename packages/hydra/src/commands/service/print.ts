@@ -1,5 +1,5 @@
-import { args, type ConfigManager, Exit, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { args, type ConfigManager, Exit } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import { homeOf } from "../../home";
 import {
   AccountLookupError,
@@ -29,17 +29,13 @@ const printArgs = args({
   stage: { description: "With --script: the directory holding the reviewed property list", type: "string" },
 });
 
-type PrintCtx = Ctx<typeof printArgs>;
-
 const ROOT_UID = 0;
 
-export class ServicePrintCommand extends BaseCommand {
-  name = "print";
-  description = "Print this fleet's LaunchDaemon, or with --host the host daemon's, with an explicit environment";
-  args = printArgs;
-
-  async execute(ctx: PrintCtx) {
-    validateKnownArgs(ctx.args, printArgs, "Run 'hydra service print --help' for supported options");
+export const servicePrint = defineCommand({
+  name: "print",
+  description: "Print this fleet's LaunchDaemon, or with --host the host daemon's, with an explicit environment",
+  args: printArgs,
+  run: async (ctx) => {
     if (ctx.args.host && ctx.args.socket !== undefined) throw new Exit("--socket is for a fleet's service, not --host");
     if (!ctx.args.host && ctx.args.budget !== undefined) throw new Exit("--budget goes with --host");
     if (ctx.args.script !== (ctx.args.stage !== undefined)) {
@@ -60,8 +56,8 @@ export class ServicePrintCommand extends BaseCommand {
       }
       throw error;
     }
-  }
-}
+  },
+});
 
 function thisFleet(config: ConfigManager<HydraConfig>, socket: string | undefined): Service {
   const fleet = config.get("fleet");

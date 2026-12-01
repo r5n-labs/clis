@@ -1,5 +1,5 @@
 import { SourceAdapter, type SourceCapabilities } from "../../analysis/contracts";
-import type { Project, SourceFile } from "../../domain/source-target";
+import type { Project, SourceFile, SourceTarget } from "../../domain/source-target";
 import { typescriptParser } from "./parser";
 import type { ModuleSymbols } from "./symbols";
 import { TypeScriptExtractor } from "./TypeScriptExtractor";
@@ -50,20 +50,34 @@ export class TypeScriptAdapter extends SourceAdapter {
       return module ? [module] : [];
     });
     const references = new TypeScriptReferences(modules);
+    let literals: ReadonlyMap<string, readonly SourceTarget[]> | undefined;
+    const literalTargets = () => {
+      literals ??= literalIndex(
+        modules.flatMap((module) => module.targets.filter((target) => target.group === "methods")),
+      );
+      return literals;
+    };
     return {
       references,
       declarations: (path) => references.declarations(path),
       literalUsages: (literal) =>
-        modules.flatMap((module) =>
-          module.targets
-            .filter((target) => target.group === "methods" && target.strings?.includes(literal))
-            .map((target) => ({
-              target,
-              source: target.source,
-              containsLiteral: (value: string) => target.strings?.includes(value) ?? false,
-              related: [],
-            })),
-        ),
+        (literalTargets().get(literal) ?? []).map((target) => ({
+          target,
+          source: target.source,
+          containsLiteral: (value: string) => target.strings?.includes(value) ?? false,
+          related: [],
+        })),
     };
   }
+}
+
+function literalIndex(targets: readonly SourceTarget[]): ReadonlyMap<string, readonly SourceTarget[]> {
+  const index = new Map<string, SourceTarget[]>();
+  for (const target of targets)
+    for (const literal of new Set(target.strings)) {
+      const entries = index.get(literal) ?? [];
+      entries.push(target);
+      index.set(literal, entries);
+    }
+  return index;
 }

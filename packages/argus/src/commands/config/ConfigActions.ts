@@ -1,7 +1,8 @@
 import { confirm, Exit, log, multiselect, select } from "@r5n/cli-core";
 import type { ConfigEditor } from "../../config/ConfigEditor";
 import { readJson } from "../../config/loader";
-import { GROUPS, JSON_INDENT } from "../../constants";
+import type { ArgusConfig } from "../../config/types";
+import { GROUPS } from "../../constants";
 import type { TargetGroup } from "../../domain/question";
 import { PRESETS } from "../../presets";
 import { requireTerminal } from "./prompt-values";
@@ -11,8 +12,8 @@ import { parseSettingValue, promptSetting, settingName } from "./settings";
 export class ConfigActions {
   constructor(private editor: ConfigEditor) {}
 
-  show(): void {
-    console.log(JSON.stringify(this.editor.config, null, JSON_INDENT));
+  config(): ArgusConfig {
+    return this.editor.config;
   }
 
   upgradePresets(): void {

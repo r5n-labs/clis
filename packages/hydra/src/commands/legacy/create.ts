@@ -1,41 +1,36 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { color, log, positionals, spinner, text, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { color, log, positionals, spinner } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import { warnProfilesDeprecated } from "../../legacy/deprecation";
 import { createProvider, RUNNER_FILE, readRunnerRegistration } from "../../providers";
+import { recordRunner } from "../../runner-records";
 import type { RunnerEntry } from "../../types";
-import { parseRunnerCount, resolveProfile, selectProfile, validateRunnerCount } from "../../utils";
+import { parseRunnerCount, resolveProfile } from "../../utils";
 
-const createPositionals = positionals({
-  profile: { description: "Profile to use" },
-  count: { description: "Runner count override" },
-});
+export type CreateResult = { created: string[]; profile: string; version?: string };
 
-type CreateCtx = Ctx<Record<string, never>, typeof createPositionals>;
-
-export class LegacyCreateCommand extends BaseCommand {
-  name = "create";
-  description = "Download and register runners";
-  positionals = createPositionals;
-
-  async execute(ctx: CreateCtx) {
+export const legacyCreate = defineCommand({
+  name: "create",
+  description: "Download and register runners up to the profile's count",
+  positionals: positionals({
+    profile: { description: "Profile to use" },
+    count: { description: "Runner count override" },
+  }),
+  json: true,
+  examples: ["hydra legacy create", "hydra legacy create default 3"],
+  run: async (ctx) => {
     warnProfilesDeprecated();
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra legacy create --help' for supported options");
-    const { name: profileName, profile } = ctx.interactive
-      ? resolveProfile(ctx.config, await selectProfile(ctx.config))
-      : resolveProfile(ctx.config, ctx.positionals.profile);
-
-    const count = ctx.interactive
-      ? await this.promptCount(profile.numberOfMachines)
-      : parseRunnerCount(ctx.positionals.count ?? profile.numberOfMachines);
+    const { name: profileName, profile } = resolveProfile(ctx.config, ctx.positionals.profile);
+    const count = parseRunnerCount(ctx.positionals.count ?? profile.numberOfMachines);
 
     const entries: RunnerEntry[] = ctx.config.get("runners") ?? [];
-    const existing = entries.filter((e) => e.profile === profileName);
+    const existing = entries.filter((entry) => entry.profile === profileName);
     const toCreate = count - existing.length;
 
     if (toCreate <= 0) {
       log.warn(`Already have ${existing.length} runner(s) for profile "${profileName}". Nothing to create.`);
+      ctx.output.result<CreateResult>({ created: [], profile: profileName });
       return;
     }
 
@@ -45,13 +40,13 @@ export class LegacyCreateCommand extends BaseCommand {
     const { version } = await provider.download();
     s.stop(`Runner v${version} ready`);
 
-    const existingIds = new Set(entries.map((e) => e.id));
+    const existingIds = new Set(entries.map((entry) => entry.id));
+    const created: string[] = [];
     let nextIndex = 1;
 
-    for (let created = 0; created < toCreate; ) {
+    while (created.length < toCreate) {
       const id = `${profile.name}-${nextIndex++}`;
       if (existingIds.has(id)) continue;
-      created++;
 
       const entry: RunnerEntry = {
         createdAt: new Date().toISOString(),
@@ -66,29 +61,24 @@ export class LegacyCreateCommand extends BaseCommand {
       s.start(`Registering ${id}...`);
       try {
         await provider.create([id]);
+      } catch (error) {
+        s.stop(`${color.red("✗")} ${id}`);
+        throw error;
       } finally {
         if (!directoryExisted && existsSync(join(entry.directory, RUNNER_FILE))) {
           const { agentId } = await readRunnerRegistration(entry.directory);
-          entries.push(agentId === undefined ? entry : { ...entry, agentId });
-          ctx.config.set("runners", entries);
+          await recordRunner(ctx.config, agentId === undefined ? entry : { ...entry, agentId });
         }
       }
+      created.push(id);
       s.stop(`${color.green("+")} ${id}`);
     }
 
     const isDefault = profileName === ctx.config.get("defaultProfile");
     const profileSuffix = isDefault ? "" : ` ${profileName}`;
     log.info(
-      `${color.green("Created")} ${toCreate} runner(s) for "${profileName}". Run ${color.green(`hydra legacy start${profileSuffix}`)} to start them.`,
+      `${color.green("Created")} ${created.length} runner(s) for "${profileName}". Run ${color.green(`hydra legacy start${profileSuffix}`)} to start them.`,
     );
-  }
-
-  private async promptCount(defaultCount: number): Promise<number> {
-    const value = await text({
-      initialValue: String(defaultCount),
-      message: "Number of runners to create",
-      validate: validateRunnerCount,
-    });
-    return parseRunnerCount(value);
-  }
-}
+    ctx.output.result<CreateResult>({ created, profile: profileName, version });
+  },
+});

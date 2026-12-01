@@ -1,10 +1,64 @@
-import { Exit, log, note, spinner } from "@r5n/cli-core";
-import type { ReleaseReport } from "../services";
+import { args, type CommandContext, canPrompt, color, confirm, log, note, spinner, UsageError } from "@r5n/cli-core";
+import { DEFAULT_NPM_TAG } from "../constants";
+import type { Package, Stone } from "../domain";
+import {
+  buildReleaseReport,
+  getNpmTag,
+  type NpmVisibility,
+  type ReleaseLedgerData,
+  type ReleaseReportInput,
+  type ReleaseReportMode,
+  type ReleaseReportStatus,
+  resolveReleaseNpmTag,
+} from "../services";
+import type { SisyphusConfig } from "../types";
 
-const GENERIC_FAILURE_EXIT_CODE = 1;
+export const rollArgs = args({
+  abort: {
+    default: false,
+    description: "Abandon the incomplete release if nothing external has started",
+    type: "boolean",
+  },
+  changelog: { alias: "c", description: "Generate changelogs", type: "boolean" },
+  createRelease: { alias: "r", description: "Create a release on git provider", type: "boolean" },
+  dryRun: { alias: "d", description: "Preview without making changes", type: "boolean" },
+  noCommit: { default: false, description: "Skip creating release commit", type: "boolean" },
+  npm: { alias: "n", description: "Publish to NPM", type: "boolean" },
+  preview: { default: false, description: "Preview changelogs and optionally keep the files", type: "boolean" },
+  publishOnly: { default: false, description: "Publish from currentRelease (no file changes)", type: "boolean" },
+  push: { alias: "p", description: "Push commits and tags to remote", type: "boolean" },
+  resume: { default: false, description: "Resume an incomplete release", type: "boolean" },
+  tags: { alias: "t", description: "Create git tags", type: "boolean" },
+  yes: {
+    alias: "y",
+    default: false,
+    description: "Consent to the release without a confirmation prompt",
+    type: "boolean",
+  },
+});
+
+export type RollContext = CommandContext<SisyphusConfig, typeof rollArgs>;
+
+export type ReportContext = {
+  ledger?: ReleaseLedgerData;
+  releaseCommit?: string;
+  mode: ReleaseReportMode;
+  npmTag: string;
+  npmVisibility?: NpmVisibility[];
+  packages: Package[];
+  stones: Stone[];
+  tagsEnabled?: boolean;
+};
+
+export type RollState = {
+  ctx: RollContext;
+  report: ReportContext;
+  warnings: string[];
+  npmVisibilityTimeout: number;
+  emitted: boolean;
+};
 
 export type RollReporter = {
-  json: boolean;
   info: (message: string) => void;
   note: (message: string, title: string) => void;
   start: (message: string) => void;
@@ -13,31 +67,28 @@ export type RollReporter = {
   warn: (message: string) => void;
 };
 
-export function redirectStdoutToStderr(): () => void {
-  const originalWrite = process.stdout.write.bind(process.stdout);
-  const originalLog = console.log;
+const CONSENT_HINT = "Pass --yes to consent to the release, or use --dry-run to preview it";
 
-  process.stdout.write = ((chunk: unknown, ...rest: unknown[]) =>
-    (process.stderr.write as (...args: unknown[]) => boolean)(chunk, ...rest)) as typeof process.stdout.write;
-  console.log = (...values: unknown[]) => console.error(...values);
-
-  return () => {
-    process.stdout.write = originalWrite;
-    console.log = originalLog;
+export function createRollState(ctx: RollContext): RollState {
+  return {
+    ctx,
+    emitted: false,
+    npmVisibilityTimeout: 0,
+    report: { mode: "release", npmTag: DEFAULT_NPM_TAG, packages: [], stones: [] },
+    warnings: [],
   };
 }
 
 export function createRollReporter(json: boolean): RollReporter {
   if (json) {
     const noop = () => undefined;
-    return { info: noop, json, note: noop, start: noop, step: noop, stop: noop, warn: noop };
+    return { info: noop, note: noop, start: noop, step: noop, stop: noop, warn: noop };
   }
 
   const progress = spinner();
 
   return {
     info: (message) => log.info(message),
-    json,
     note: (message, title) => note(message, title),
     start: (message) => progress.start(message),
     step: (message) => log.step(message),
@@ -46,16 +97,60 @@ export function createRollReporter(json: boolean): RollReporter {
   };
 }
 
-export function emitReleaseReport(report: ReleaseReport, restoreStdout?: () => void): void {
-  restoreStdout?.();
-  console.log(JSON.stringify(report, null, 2));
+export function recordWarning(state: RollState, message: string): void {
+  state.warnings.push(message);
+  if (!state.ctx.json) log.warn(color.yellow(message));
 }
 
-export function failWithReleaseReport(report: ReleaseReport, error: unknown, restoreStdout?: () => void): never {
-  emitReleaseReport(report, restoreStdout);
-  console.error(error instanceof Error ? error.message : String(error));
-  if (error instanceof Exit && error.hint) console.error(error.hint);
-  for (const cause of report.error?.causes ?? []) console.error(cause);
+export function buildReport(
+  state: RollState,
+  status: ReleaseReportStatus,
+  extra: Partial<ReleaseReportInput> = {},
+): ReturnType<typeof buildReleaseReport> {
+  const { ctx, report } = state;
+  return buildReleaseReport({
+    ledger: report.ledger ?? null,
+    mode: report.mode,
+    npmTag: report.npmTag,
+    npmVisibility: report.npmVisibility,
+    packages: report.packages,
+    releaseCommit: report.releaseCommit,
+    status,
+    stones: report.stones,
+    tagsEnabled: report.tagsEnabled ?? ctx.args.tags ?? (ctx.config.failure ? false : ctx.config.get("release").tags),
+    warnings: state.warnings,
+    ...extra,
+  });
+}
 
-  process.exit(error instanceof Exit ? error.exitCode : GENERIC_FAILURE_EXIT_CODE);
+export function emitReport(
+  state: RollState,
+  status: ReleaseReportStatus,
+  extra: Partial<ReleaseReportInput> = {},
+): void {
+  state.emitted = true;
+  state.ctx.output.result(buildReport(state, status, extra));
+}
+
+export async function confirmRelease(ctx: RollContext, message: string): Promise<boolean> {
+  if (ctx.args.yes) return true;
+
+  if (!canPrompt(ctx)) {
+    const subject = ctx.json ? "--json" : "A non-interactive release";
+    throw new UsageError(`${subject} requires --yes`, CONSENT_HINT);
+  }
+
+  return confirm({ initialValue: true, message });
+}
+
+export function resolveReportNpmTag(state: RollState, packages: readonly Package[], npm: boolean): string {
+  if (!npm) return DEFAULT_NPM_TAG;
+
+  const tag = state.ctx.config.get("tag");
+  try {
+    return resolveReleaseNpmTag(packages, tag);
+  } catch (error) {
+    recordWarning(state, `Npm publication would fail: ${error instanceof Error ? error.message : String(error)}`);
+    return getNpmTag(tag);
+  }
 }

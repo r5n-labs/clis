@@ -1,4 +1,4 @@
-import { args, color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
+import { args, color, Exit, log } from "@r5n/cli-core";
 import { version } from "../../../package.json";
 import {
   type AlertSink,
@@ -9,8 +9,8 @@ import {
   memoryAlertStore,
   renderAlert,
 } from "../../alerts";
-import { BaseCommand, type Ctx } from "../../base-command";
 import { configuredSinks, isSinkName, SINK_NAMES, type SinkName } from "../../config/alerts";
+import { defineCommand } from "../../define-command";
 import { NO_SINK_HINT } from "./report";
 
 const testArgs = args({
@@ -21,17 +21,13 @@ const testArgs = args({
   sink: { description: "Test only this sink: discord or command", type: "string" },
 });
 
-type TestCtx = Ctx<typeof testArgs>;
-
 const MAX_BURST = 50;
 
-export class AlertsTestCommand extends BaseCommand {
-  name = "test";
-  description = "Send a test alert to each sink and print what each sink answered";
-  args = testArgs;
-
-  async execute(ctx: TestCtx) {
-    validateKnownArgs(ctx.args, testArgs, "Run 'hydra alerts test --help' for supported options");
+export const alertsTest = defineCommand({
+  name: "test",
+  description: "Send a test alert to each sink and print what each sink answered",
+  args: testArgs,
+  run: async (ctx) => {
     const alerts = ctx.config.get("alerts");
     const configured = configuredSinks(alerts);
     if (configured.length === 0) throw new Exit("No alert sink is configured", NO_SINK_HINT);
@@ -46,8 +42,8 @@ export class AlertsTestCommand extends BaseCommand {
       `${failures} test ${failures === 1 ? "delivery" : "deliveries"} failed`,
       "Each line above names what the sink answered",
     );
-  }
-}
+  },
+});
 
 function selectedSink(value: string | undefined, configured: readonly SinkName[]): SinkName | undefined {
   if (value === undefined) return undefined;

@@ -1,5 +1,5 @@
-import { args, color, Exit, log, positionals, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { args, color, Exit, log, positionals } from "@r5n/cli-core";
+import { defineCommand, type HydraContext } from "../../define-command";
 import { DEFAULT_GUEST_DNS } from "../../drivers/apple-container/driver";
 import { probeHost } from "../../drivers/host";
 import { defaultTartStore } from "../../drivers/tart/driver";
@@ -49,19 +49,17 @@ const buildArgs = args({
 
 const buildPositionals = positionals({ kind: { description: "Image to build: linux, macos or tart-linux" } });
 
-type BuildCtx = Ctx<typeof buildArgs, typeof buildPositionals>;
+type BuildCtx = HydraContext<typeof buildArgs, typeof buildPositionals>;
 
 const IMAGE_KINDS = ["linux", "macos", "tart-linux"];
 const HOST_ARCH: Partial<Record<NodeJS.Architecture, ImageArch>> = { arm64: "arm64", x64: "amd64" };
 
-export class ImageBuildCommand extends BaseCommand {
-  name = "build";
-  description = "Build the pinned Linux runner image, or a Tart golden VM, and record it";
-  args = buildArgs;
-  positionals = buildPositionals;
-
-  async execute(ctx: BuildCtx) {
-    validateKnownArgs(ctx.args, buildArgs, "Run 'hydra image build --help' for supported options");
+export const imageBuild = defineCommand({
+  name: "build",
+  description: "Build the pinned Linux runner image, or a Tart golden VM, and record it",
+  args: buildArgs,
+  positionals: buildPositionals,
+  run: async (ctx) => {
     const kind = ctx.positionals.kind;
     if (kind === undefined || !IMAGE_KINDS.includes(kind)) {
       throw new Exit(`Unknown image "${kind ?? ""}"`, `Choose one of: ${IMAGE_KINDS.join(", ")}`);
@@ -95,8 +93,8 @@ export class ImageBuildCommand extends BaseCommand {
         color.dim(`Recorded in ${imageRecordPath(homeOf(ctx.config), record.digest)}`),
       ].join("\n"),
     );
-  }
-}
+  },
+});
 
 async function buildGolden(ctx: BuildCtx, guestOs: "linux" | "macos"): Promise<void> {
   const base = ctx.args.base;

@@ -3,6 +3,7 @@ import { createAnalysis } from "../../src/composition/analysis";
 import { parseQuestion } from "../../src/config/validation";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import type { ContextMode } from "../../src/domain/question";
+import { TypeScriptAdapter } from "../../src/languages/typescript/TypeScriptAdapter";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewPlanner } from "../../src/services/ReviewPlanner";
@@ -17,6 +18,8 @@ const QUESTION = parseQuestion({
   criteria: { yes: "Accurate", no: "Inaccurate" },
 });
 const MODES: ContextMode[] = ["target", "class", "references", "file"];
+const COMMENT_RUN_LINES = 1500;
+const COMMENT_RUN_BUDGET_MS = 2000;
 
 async function analysed(source: string, path = "entry.ts", dependencies: Record<string, string> = {}) {
   const f = fixture();
@@ -219,4 +222,38 @@ test("selected dependency trailing-comment edits invalidate the caller's cached 
   const changed = (await f.plan()).items.find((entry) => entry.target.name === "run");
   expect(JSON.stringify(changed?.context)).toContain("SECOND_TRAILING");
   expect(changed?.evaluation).toBeUndefined();
+});
+
+test("test callbacks keep their own leading documentation and trailing comments", async () => {
+  const f = await analysed(
+    'import { test } from "bun:test";\n/** CACHE_REUSE */\ntest("reuses the cache", () => {\n  expect(1).toBe(1);\n}); // TRAILING_NOTE\n',
+    "cache.test.ts",
+  );
+  const target = f.target("reuses the cache");
+  expect(target.leadingComments).toBe("/** CACHE_REUSE */");
+  expect(target.comments).toContain("TRAILING_NOTE");
+  expect(target.line).toBe(3);
+  expect(f.context("reuses the cache", "target").source).toContain("CACHE_REUSE");
+});
+
+test("decorated class members keep their decorators and the documentation above them", async () => {
+  const f = await analysed(
+    'import { Get } from "./http";\nexport class Users {\n  /** RETURNS_USER */\n  @Get(":id")\n  find() { return 1; }\n}\n',
+    "users.ts",
+    { "http.ts": "export function Get(path: string) { return () => path; }\n" },
+  );
+  const target = f.target("find");
+  expect(target.leadingComments).toBe("/** RETURNS_USER */");
+  expect(target.source).toBe('@Get(":id")\n  find() { return 1; }');
+  expect(target.line).toBe(4);
+  expect(f.context("find", "references").source).toContain('import { Get } from "./http";');
+});
+
+test("a long comment run before a declaration is attributed without quadratic sibling walks", async () => {
+  const run = Array.from({ length: COMMENT_RUN_LINES }, (_, index) => `// legacy ${index}`).join("\n");
+  const started = performance.now();
+  const file = await new TypeScriptAdapter().parse("legacy.ts", `${run}\nfunction kept() { return 1; }\n`);
+  expect(performance.now() - started).toBeLessThan(COMMENT_RUN_BUDGET_MS);
+  const kept = file.targets.find((entry) => entry.group === "methods" && entry.name === "kept");
+  expect(kept?.leadingComments?.split("\n")).toHaveLength(COMMENT_RUN_LINES);
 });

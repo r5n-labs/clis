@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 describe("roll option errors", () => {
-  test("reports misspelled options as JSON before release preflight", async () => {
+  test("reports misspelled options as a JSON usage error before release preflight", async () => {
     const child = Bun.spawn(
       [process.execPath, join(import.meta.dir, "../../src/cli.ts"), "roll", "--dry-rum", "--json"],
       { cwd: fixture, stderr: "pipe", stdin: "ignore", stdout: "pipe" },
@@ -24,10 +24,10 @@ describe("roll option errors", () => {
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
     ]);
-    expect(exitCode).toBe(1);
-    const report = JSON.parse(stdout);
-    expect(report.status).toBe("failed");
-    expect(report.error.message).toBe("Unknown option: --dry-rum");
+    expect(exitCode).toBe(2);
+    expect(JSON.parse(stdout)).toMatchObject({
+      error: { _tag: "UsageError", exitCode: 2, message: "Unknown option: --dry-rum" },
+    });
     expect(stderr).toContain("Unknown option: --dry-rum");
     expect(existsSync(join(fixture, ".sisyphus"))).toBe(false);
   });

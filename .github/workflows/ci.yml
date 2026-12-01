@@ -5,6 +5,13 @@ on:
     branches: [main, develop]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   BUN_VERSION: "1.4.5"
 
@@ -15,8 +22,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-          ref: ${{ github.head_ref }}
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
       - name: Checkout submodules
         env:
@@ -31,7 +39,7 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
 
       - name: Run linter
-        run: bun lint
+        run: bun biome check
 
   typecheck:
     name: Type Check
@@ -39,8 +47,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-          ref: ${{ github.head_ref }}
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
       - name: Checkout submodules
         env:
@@ -64,7 +73,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: ${{ github.head_ref }}
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
       - name: Checkout submodules
         env:
@@ -87,8 +98,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-          ref: ${{ github.head_ref }}
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
       - name: Checkout submodules
         env:
@@ -125,8 +137,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-          ref: ${{ github.head_ref }}
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
       - name: Checkout submodules
         env:
@@ -164,6 +177,14 @@ jobs:
       - name: Test Argus bundled CLI
         run: bun packages/argus/scripts/smoke.ts
 
+      - name: Check CLI self-descriptions
+        run: |
+          set -euo pipefail
+          for cli in hydra sisyphus atlas argus; do
+            echo "Checking $cli --help --json"
+            "./packages/$cli/dist/cli.js" --help --json | jq -e .commands > /dev/null
+          done
+
   release-check:
     name: Release Check
     if: github.event_name == 'pull_request'
@@ -172,7 +193,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: ${{ github.head_ref }}
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
       - name: Checkout submodules
         env:

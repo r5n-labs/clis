@@ -3,9 +3,16 @@ import { fileURLToPath } from "node:url";
 import { bunPackageBuilder } from "@r5n/tools/builder";
 import { buildViewerAssets } from "./src/reports/viewer-assets";
 
-const MAX_BUNDLE_KB = 5800;
+const MAX_BUNDLE_KB = 2000;
+const MAX_STARTUP_MS = 100;
+const MAX_RSS_MB = 64;
+const WASM_COMPRESSION_LEVEL = 19;
 const encodedWasm = (specifier: string) =>
-  JSON.stringify(readFileSync(fileURLToPath(import.meta.resolve(specifier))).toString("base64"));
+  JSON.stringify(
+    Bun.zstdCompressSync(readFileSync(fileURLToPath(import.meta.resolve(specifier))), {
+      level: WASM_COMPRESSION_LEVEL,
+    }).toString("base64"),
+  );
 
 const viewer = await buildViewerAssets();
 
@@ -21,7 +28,9 @@ await bunPackageBuilder({
     ARGUS_TSX_WASM: encodedWasm("./src/languages/typescript/grammar/tree-sitter-tsx.wasm"),
   },
   entrypoints: ["./src/cli.ts"],
+  maxRssMb: MAX_RSS_MB,
   maxSize: MAX_BUNDLE_KB,
+  maxStartupMs: MAX_STARTUP_MS,
   packages: "bundle",
   target: "bun",
   type: "cli",

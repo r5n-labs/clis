@@ -20,6 +20,8 @@ export const WORKFLOW_CONFIGS: Record<WorkflowType, WorkflowConfig> = {
 
 const TEMPLATES_DIR = join(dirname(fileURLToPath(import.meta.url)), "templates");
 
+const VERSION_PLACEHOLDER = "__SISYPHUS_VERSION__";
+
 const TEMPLATE_FILENAMES: Record<WorkflowType, string> = {
   "create-stone": "sis-create-stone.yml",
   release: "sis-release.yml",
@@ -28,6 +30,8 @@ const TEMPLATE_FILENAMES: Record<WorkflowType, string> = {
 export abstract class CiGenerator {
   abstract readonly provider: Provider;
   protected abstract readonly outputDir: string;
+
+  constructor(readonly sisyphusVersion: string) {}
 
   async generate(workflows: WorkflowType[]): Promise<WorkflowFile[]> {
     const files: WorkflowFile[] = [];
@@ -47,7 +51,8 @@ export abstract class CiGenerator {
 
   protected async readTemplate(type: WorkflowType): Promise<string> {
     const templatePath = join(TEMPLATES_DIR, this.provider, TEMPLATE_FILENAMES[type]);
-    return readFile(templatePath, "utf-8");
+    const template = await readFile(templatePath, "utf-8");
+    return template.replaceAll(VERSION_PLACEHOLDER, this.sisyphusVersion);
   }
 
   protected abstract getOutputPath(type: WorkflowType): string;
@@ -63,6 +68,7 @@ export class GitHubCiGenerator extends CiGenerator {
 }
 
 const GITLAB_SISYPHUS_FILE = ".gitlab-ci-sisyphus.yml";
+export const GITLAB_STAGE = "sisyphus";
 
 export class GitLabCiGenerator extends CiGenerator {
   readonly provider = "gitlab" as const;
@@ -70,8 +76,6 @@ export class GitLabCiGenerator extends CiGenerator {
 
   async generate(workflows: WorkflowType[]): Promise<WorkflowFile[]> {
     const sections: string[] = [];
-
-    sections.push("stages:\n  - sisyphus\n");
 
     for (const type of workflows) {
       const content = await this.readTemplate(type);
@@ -86,7 +90,7 @@ export class GitLabCiGenerator extends CiGenerator {
   }
 
   getIncludeInstruction(): string {
-    return `include:\n  - local: '${GITLAB_SISYPHUS_FILE}'`;
+    return `stages:\n  - build\n  - test\n  - deploy\n  - ${GITLAB_STAGE}\n\ninclude:\n  - local: '${GITLAB_SISYPHUS_FILE}'`;
   }
 
   protected getOutputPath(_type: WorkflowType): string {
@@ -94,12 +98,12 @@ export class GitLabCiGenerator extends CiGenerator {
   }
 }
 
-export function createCiGenerator(provider: Provider): CiGenerator {
+export function createCiGenerator(provider: Provider, sisyphusVersion: string): CiGenerator {
   switch (provider) {
     case "github":
-      return new GitHubCiGenerator();
+      return new GitHubCiGenerator(sisyphusVersion);
     case "gitlab":
-      return new GitLabCiGenerator();
+      return new GitLabCiGenerator(sisyphusVersion);
     default:
       throw new Error(`CI generation is not supported for ${provider}`);
   }

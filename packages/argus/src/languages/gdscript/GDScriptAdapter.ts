@@ -1,21 +1,25 @@
 import { basename } from "node:path";
+import { Exit } from "@r5n/cli-core";
 import type { Node } from "web-tree-sitter";
 import type { SourceCapabilities } from "../../analysis/contracts";
 import { SourceAdapter } from "../../analysis/contracts";
 import { ONE_BASED_LINE } from "../../constants";
 import type { Project, SourceFile, SourceTarget } from "../../domain/source-target";
+import type { TreeSitterParser } from "../../syntax/TreeSitterParser";
 import { GDScriptReferences } from "./GDScriptReferences";
 import { gdscriptParser } from "./parser";
 import type { ScriptRuntime } from "./runtime";
 import { StandaloneRuntime } from "./runtime";
 import { classSymbols } from "./source-symbols";
-import { stringLiterals } from "./string-literals";
+import { InvalidLiteral, stringLiterals } from "./string-literals";
 import type { ClassSymbols, DeclarationSymbols } from "./symbols";
 
 const CLASS_STATEMENT = "class_name_statement";
 const FUNCTION = "function_definition";
 const CONSTRUCTOR = "constructor_definition";
 const CLASS = "class_definition";
+const ANNOTATION = "annotation";
+const SCRIPT_ANNOTATION = /^@(?:tool|icon|static_unload)\b/;
 type Scope = {
   scope: Node;
   definition?: Node;
@@ -33,7 +37,10 @@ export class GDScriptAdapter extends SourceAdapter {
   readonly language = "GDScript (Godot 4)";
   private readonly parsedSymbols = new WeakMap<SourceFile, ClassSymbols[]>();
 
-  constructor(private readonly runtime: (project: Project) => ScriptRuntime = () => new StandaloneRuntime()) {
+  constructor(
+    private readonly runtime: (project: Project) => ScriptRuntime = () => new StandaloneRuntime(),
+    private readonly prepareRuntime: () => Promise<void> = async () => undefined,
+  ) {
     super();
   }
 
@@ -47,28 +54,41 @@ export class GDScriptAdapter extends SourceAdapter {
       (file) => this.parsedSymbols.get(file) ?? [],
       this.runtime(project),
     );
+    let literals: ReadonlyMap<string, readonly SourceTarget[]> | undefined;
+    const literalTargets = () => {
+      literals ??= literalIndex(
+        project.targets.filter(
+          (target) => project.files.get(target.path)?.adapterId === this.id && target.group === "methods",
+        ),
+      );
+      return literals;
+    };
     return {
       references,
       declarations: (path) => references.resourceSchema(path),
       literalUsages: (literal) =>
-        project.targets
-          .filter(
-            (target) =>
-              project.files.get(target.path)?.adapterId === this.id &&
-              target.group === "methods" &&
-              target.strings?.includes(literal),
-          )
-          .map((target) => ({
-            target,
-            source: target.source,
-            containsLiteral: (value) => target.strings?.includes(value) ?? false,
-            related: [],
-          })),
+        (literalTargets().get(literal) ?? []).map((target) => ({
+          target,
+          source: target.source,
+          containsLiteral: (value) => target.strings?.includes(value) ?? false,
+          related: [],
+        })),
     };
   }
 
   async parse(path: string, source: string): Promise<SourceFile> {
-    return gdscriptParser.read(path, source, (root) => {
+    const [parser] = await Promise.all([gdscriptParser(), this.prepareRuntime()]);
+    try {
+      return this.extract(parser, path, source);
+    } catch (error) {
+      if (error instanceof InvalidLiteral)
+        throw new Exit(`Unsupported GDScript string literal: ${path}:${error.line}`, "Fix or exclude this file");
+      throw error;
+    }
+  }
+
+  private extract(parser: TreeSitterParser, path: string, source: string): SourceFile {
+    return parser.read(path, source, (root) => {
       const owner =
         root.namedChildren.find((node) => node.type === CLASS_STATEMENT)?.childForFieldName("name")?.text ??
         basename(path, ".gd");
@@ -100,12 +120,7 @@ export class GDScriptAdapter extends SourceAdapter {
   }
 
   private classDocumentation({ scope, definition }: Scope): string {
-    const documentation: string[] = [];
-    let preceding = definition?.previousNamedSibling;
-    while (preceding?.type === "comment") {
-      documentation.unshift(preceding.text);
-      preceding = preceding.previousNamedSibling;
-    }
+    const documentation = definition ? leadingContext(definition).comments : [];
     for (const node of scope.namedChildren) {
       if (
         [FUNCTION, CONSTRUCTOR, CLASS, "variable_statement", "const_statement", "signal_statement"].includes(node.type)
@@ -117,7 +132,9 @@ export class GDScriptAdapter extends SourceAdapter {
   }
 
   private collectDeclarations({ scope, headers }: Scope): Declarations {
-    const nodes = scope.namedChildren.filter((node) => ![FUNCTION, CONSTRUCTOR, CLASS, "comment"].includes(node.type));
+    const nodes = scope.namedChildren.filter(
+      (node) => ![FUNCTION, CONSTRUCTOR, CLASS, "comment"].includes(node.type) && !memberAnnotation(node),
+    );
     return {
       symbols: [
         ...headers.map((source) => ({ source, uses: [] })),
@@ -166,12 +183,7 @@ export class GDScriptAdapter extends SourceAdapter {
     options: { path: string; owner: string; source: string; group: SourceTarget["group"]; name: string },
   ): SourceTarget {
     const { path, owner, source, group, name } = options;
-    let previous = node.previousNamedSibling;
-    const leading: string[] = [];
-    while (previous?.type === "comment") {
-      leading.unshift(previous.text);
-      previous = previous.previousNamedSibling;
-    }
+    const { start, comments: leading } = leadingContext(node);
     const body = node.text.trimEnd();
     const endLine = node.startPosition.row + body.split("\n").length;
     return {
@@ -180,9 +192,9 @@ export class GDScriptAdapter extends SourceAdapter {
       path,
       owner,
       name,
-      line: node.startPosition.row + ONE_BASED_LINE,
+      line: start.startPosition.row + ONE_BASED_LINE,
       endLine,
-      source: source.split("\n").slice(node.startPosition.row, endLine).join("\n").trimEnd(),
+      source: source.split("\n").slice(start.startPosition.row, endLine).join("\n").trimEnd(),
       comments: [...leading, ...node.descendantsOfType("comment").map((comment) => comment.text)].join("\n"),
       strings: stringLiterals(node),
       declarations: [],
@@ -199,6 +211,17 @@ export class GDScriptAdapter extends SourceAdapter {
   }
 }
 
+function literalIndex(targets: readonly SourceTarget[]): ReadonlyMap<string, readonly SourceTarget[]> {
+  const index = new Map<string, SourceTarget[]>();
+  for (const target of targets)
+    for (const literal of new Set(target.strings)) {
+      const entries = index.get(literal) ?? [];
+      entries.push(target);
+      index.set(literal, entries);
+    }
+  return index;
+}
+
 function references(node: Node): string[] {
   return [
     ...new Set([
@@ -208,14 +231,48 @@ function references(node: Node): string[] {
   ];
 }
 
+function memberAnnotation(node: Node): boolean {
+  return node.type === ANNOTATION && !SCRIPT_ANNOTATION.test(node.text);
+}
+
+function annotatedStart(node: Node): Node {
+  let start = node;
+  while (start.previousNamedSibling && memberAnnotation(start.previousNamedSibling)) start = start.previousNamedSibling;
+  return start;
+}
+
+function trailingComment(comment: Node): boolean {
+  const previous = comment.previousNamedSibling;
+  return !!previous && previous.type !== "comment" && previous.endPosition.row === comment.startPosition.row;
+}
+
+function leadingContext(node: Node): { start: Node; comments: string[] } {
+  const start = annotatedStart(node);
+  const comments: string[] = [];
+  let previous = start.previousNamedSibling;
+  while (previous?.type === "comment" && !trailingComment(previous)) {
+    comments.unshift(previous.text);
+    previous = previous.previousNamedSibling;
+  }
+  return { start, comments };
+}
+
 function declarationSource(node: Node): string {
+  const start = annotatedStart(node);
+  const annotations: string[] = [];
+  for (let entry: Node | null = start; entry && entry.id !== node.id; entry = entry.nextNamedSibling)
+    annotations.push(entry.text);
   const leading: string[] = [];
-  let previous = node.previousNamedSibling;
-  let startRow = node.startPosition.row;
-  while (previous?.type === "comment" && previous.endPosition.row + ONE_BASED_LINE === startRow) {
+  let previous = start.previousNamedSibling;
+  let startRow = start.startPosition.row;
+  while (
+    previous?.type === "comment" &&
+    previous.endPosition.row + ONE_BASED_LINE === startRow &&
+    !trailingComment(previous)
+  ) {
     leading.unshift(previous.text);
     startRow = previous.startPosition.row;
     previous = previous.previousNamedSibling;
   }
-  return [...leading, node.text.trimEnd()].join("\n");
+  return [...leading, ...annotations, node.text.trimEnd()].join("\n");
 }

@@ -104,39 +104,49 @@ export function expression(node: Node | null): Expression {
   return { kind: "unknown", text: node.text };
 }
 
+const SKIPPED_BEFORE_COMMENT = new Set(["comment", "empty_statement"]);
+const SEPARATORS = new Set([",", ";", "empty_statement"]);
+
 export function leadingComments(node: Node): string {
-  const comments: string[] = [];
+  const run: Node[] = [];
   let previous = node.previousNamedSibling;
   while (previous?.type === "comment") {
-    if (trailingCommentOwner(previous)) break;
-    comments.unshift(previous.text);
+    run.push(previous);
     previous = previous.previousNamedSibling;
+  }
+  while (previous && SKIPPED_BEFORE_COMMENT.has(previous.type)) previous = previous.previousNamedSibling;
+  const comments: string[] = [];
+  for (const comment of run) {
+    if (trails(comment, previous, node)) break;
+    comments.unshift(comment.text);
   }
   return comments.join("\n");
 }
 
 export function trailingComments(node: Node): Node[] {
   const comments: Node[] = [];
-  let next = node.nextSibling;
-  while (next) {
-    if ([",", ";", "empty_statement"].includes(next.type)) {
-      next = next.nextSibling;
-      continue;
+  let following: Node | null | undefined;
+  for (let next = node.nextSibling; next; next = next.nextSibling) {
+    if (SEPARATORS.has(next.type)) continue;
+    if (next.type !== "comment" || next.startPosition.row !== node.endPosition.row) break;
+    if (next.text.startsWith("/*")) {
+      if (following === undefined) following = nextCode(next);
+      if (!trails(next, node, following)) break;
     }
-    if (next.type !== "comment" || trailingCommentOwner(next)?.id !== node.id) break;
     comments.push(next);
-    next = next.nextSibling;
   }
   return comments;
 }
 
-function trailingCommentOwner(comment: Node): Node | undefined {
+function nextCode(comment: Node): Node | null {
   let next = comment.nextNamedSibling;
   while (next?.type === "comment") next = next.nextNamedSibling;
-  if (comment.text.startsWith("/*") && next?.startPosition.row === comment.endPosition.row) return undefined;
-  let previous = comment.previousNamedSibling;
-  while (previous && ["comment", "empty_statement"].includes(previous.type)) previous = previous.previousNamedSibling;
-  return previous?.endPosition.row === comment.startPosition.row ? previous : undefined;
+  return next;
+}
+
+function trails(comment: Node, previous: Node | null, next: Node | null): boolean {
+  if (comment.text.startsWith("/*") && next?.startPosition.row === comment.endPosition.row) return false;
+  return previous?.endPosition.row === comment.startPosition.row;
 }
 
 export function identifiers(node: Node): string[] {

@@ -2,9 +2,22 @@
 
 Private build, configuration and publication utilities for the R5N CLI monorepo. This directory is tracked with the rest of the repository and requires no separate clone or submodule initialisation.
 
-CLI packages import `bunPackageBuilder` from `@r5n/tools/builder`. It type-checks the package, bundles its entrypoints, enforces an optional size budget and marks CLI output executable. Explicit entrypoints work without a package `exports` field.
+CLI packages import `bunPackageBuilder` from `@r5n/tools/builder`. It type-checks the package, bundles its entrypoints, enforces an optional size budget and marks CLI output executable. For `type: "cli"` it owns the shebang (see [Trust model](#trust-model)) and, with `maxStartupMs` or `maxRssMb`, runs the built CLI with `--version` five times and fails when the best run exceeds either budget. Explicit entrypoints work without a package `exports` field.
 
-Run `bun test tools` and `bun check -p tools` from the repository root to validate the utilities.
+## Trust model
+
+Built CLIs start with `#!/usr/bin/env -S bun --no-env-file --config=/dev/null`, so running one inside a repository you do not trust does not execute that repository's code merely by starting Bun:
+
+- `--no-env-file` stops Bun loading `.env`, `.env.local` and `.env.<NODE_ENV>` from the current directory.
+- `--config=/dev/null` replaces the `bunfig.toml` that Bun otherwise reads from the current directory, so its `preload` scripts and other runtime settings never apply. The long `=` form is required: on Bun 1.4.5, `-c=/dev/null` still reads the local file, and `--config /dev/null` makes Bun read the local file and then run `/dev/null` as the script.
+
+The guarantee has limits:
+
+- It holds only when the file is executed directly (an installed bin, or `./dist/cli.js`). `bun dist/cli.js`, `bun --bun src/cli.ts` and the root `bun sis`-style shortcuts ignore the first line and read the local `bunfig.toml` and `.env` files.
+- It covers Bun's start-up only. Commands that deliberately run repository code, such as `sis roll` running the declared release build or `atlas run` starting a child process, still execute that code with the caller's privileges.
+- `env -S` and `/dev/null` are POSIX features: the shebang targets macOS and Linux. The cwd `bunfig.toml` test in `builder/index.test.ts` runs on macOS in CI.
+
+Run `bun test tools --timeout 30000` and `bun check -p tools` from the repository root to validate the utilities.
 
 The setup composite action installs Bun beneath `runner.temp`, so concurrent self-hosted jobs do not overwrite the same executable. Its optional `bun-version` input defaults to `latest`; dependency installation preserves the frozen lockfile on retries.
 

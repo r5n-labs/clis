@@ -1,17 +1,13 @@
-import { color, Exit, log, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { color, Exit, log } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import { guardFindings } from "../../guard";
 import { homeOf } from "../../home";
 import { findingLines, guardedPools, ledgerRunners, readRecordOrExit, readSnapshots, snapshotLines } from "./shared";
 
-type CheckCtx = Ctx;
-
-export class GuardCheckCommand extends BaseCommand {
-  name = "check";
-  description = "Compare each pool's runner group or repository and the fork pull request policy with the guard record";
-
-  async execute(ctx: CheckCtx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra guard check --help' for supported options");
+export const guardCheck = defineCommand({
+  name: "check",
+  description: "Compare each pool's runner group or repository and the fork pull request policy with the guard record",
+  run: async (ctx) => {
     const pools = guardedPools(ctx.config);
     const record = readRecordOrExit(homeOf(ctx.config));
     if (!record) {
@@ -39,5 +35,5 @@ export class GuardCheckCommand extends BaseCommand {
       `${differing} pool(s) differ from the guard record`,
       "Put the settings back, or run hydra guard record to accept them; hydra serve gives such a pool no new jobs",
     );
-  }
-}
+  },
+});

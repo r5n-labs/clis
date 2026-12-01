@@ -1,5 +1,5 @@
-import { color, Exit, log, positionals, validateKnownArgs } from "@r5n/cli-core";
-import { BaseCommand, type Ctx } from "../../base-command";
+import { color, Exit, log, positionals } from "@r5n/cli-core";
+import { defineCommand } from "../../define-command";
 import {
   builtInDrivers,
   checkDriver,
@@ -16,15 +16,11 @@ const checkPositionals = positionals({
   driver: { description: "Driver to check (default: every driver for this host)" },
 });
 
-type CheckCtx = Ctx<Record<string, never>, typeof checkPositionals>;
-
-export class DriverCheckCommand extends BaseCommand {
-  name = "check";
-  description = "Check whether this host can run a slot driver, with a fix for each finding";
-  positionals = checkPositionals;
-
-  async execute(ctx: CheckCtx) {
-    validateKnownArgs(ctx.args, this.args, "Run 'hydra driver check --help' for supported options");
+export const driverCheck = defineCommand({
+  name: "check",
+  description: "Check whether this host can run a slot driver, with a fix for each finding",
+  positionals: checkPositionals,
+  run: async (ctx) => {
     const requested = ctx.positionals.driver;
     if (requested !== undefined && !isDriverId(requested)) {
       throw new Exit(`Unknown driver "${requested}"`, `Choose one of: ${DRIVER_IDS.join(", ")}`);
@@ -47,5 +43,5 @@ export class DriverCheckCommand extends BaseCommand {
         : `${unavailable.length} of ${reports.length} drivers are unavailable on this host`,
       "Each error above names its fix",
     );
-  }
-}
+  },
+});

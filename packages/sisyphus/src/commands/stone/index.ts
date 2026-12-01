@@ -1,21 +1,12 @@
-import { BaseCommand } from "../../base-command";
-import { StoneDeleteCommand } from "./delete";
-import { StoneEditCommand } from "./edit";
-import { StoneListCommand } from "./list";
-import { StoneMergeCommand } from "./merge";
-import { StoneShowCommand } from "./show";
+import { defineCommand } from "../../define-command";
+import { stoneDelete } from "./delete";
+import { stoneEdit } from "./edit";
+import { stoneList } from "./list";
+import { stoneMerge } from "./merge";
+import { stoneShow } from "./show";
 
-export class StoneCommand extends BaseCommand {
-  name = "stone";
-  description = "Manage version stones";
-
-  init() {
-    this.registerSubcommands([
-      new StoneListCommand(),
-      new StoneShowCommand(),
-      new StoneDeleteCommand(),
-      new StoneEditCommand(),
-      new StoneMergeCommand(),
-    ]);
-  }
-}
+export const stone = defineCommand({
+  name: "stone",
+  description: "Manage version stones",
+  subcommands: [stoneList, stoneShow, stoneDelete, stoneEdit, stoneMerge],
+});

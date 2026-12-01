@@ -13,6 +13,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigManager } from "../src/config-manager";
+import { Exit } from "../src/exit";
+import { demo, jsonDocument } from "./helpers/demo";
 
 const roots: string[] = [];
 const PRIVATE_MODE = 0o600;
@@ -179,6 +181,9 @@ describe("ConfigManager", () => {
     const config = new ConfigManager(path, { value: "default" }, { strict: true });
 
     expect(config.failure?.message).toStartWith(`Cannot read config at ${path}: `);
+    expect(config.failure).toBeInstanceOf(Exit);
+    expect(config.failure).toMatchObject({ _tag: "ConfigError", exitCode: 1, hint: "Repair the file and try again" });
+    expect(config.failure?.cause).toBeInstanceOf(Error);
     expect(() => config.get("value")).toThrow(`Cannot read config at ${path}: `);
     expect(() => config.getAll()).toThrow(`Cannot read config at ${path}: `);
     expect(() => config.set("value", "changed")).toThrow(`Cannot read config at ${path}: `);
@@ -214,6 +219,89 @@ describe("ConfigManager", () => {
 
     expect(config.getAll()).toEqual({ directory: "/base/relative", enabled: true });
     expect(readFileSync(path, "utf8")).toBe(content);
+  });
+
+  test("set and delete change only their key in the current file, keeping a concurrent writer's changes", () => {
+    const { path } = fixture();
+    writeFileSync(path, '{"first":"a","second":"b","third":"c"}');
+    const defaults = { first: "", second: "", third: "" as string | undefined };
+    const stale = new ConfigManager(path, defaults);
+    new ConfigManager(path, defaults).set("second", "concurrent");
+
+    stale.set("first", "stale writer");
+    stale.delete("third");
+
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ first: "stale writer", second: "concurrent" });
+  });
+
+  test("set leaves values that parse transformed as they are on disk", () => {
+    const { path } = fixture();
+    writeFileSync(path, '{"directory":"relative","enabled":true}');
+    const config = new ConfigManager(
+      path,
+      { directory: "", enabled: true },
+      { parse: (loaded) => ({ ...loaded, directory: `/base/${loaded.directory}` }) },
+    );
+
+    config.set("enabled", false);
+
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ directory: "relative", enabled: false });
+    expect(config.get("directory")).toBe("/base/relative");
+  });
+
+  test("set refuses to overwrite a file that became unreadable after loading", () => {
+    const { path } = fixture();
+    writeFileSync(path, '{"value":"before"}');
+    const config = new ConfigManager(path, { value: "default" });
+    writeFileSync(path, "{broken");
+
+    const failure = (() => {
+      try {
+        config.set("value", "after");
+      } catch (error) {
+        return error;
+      }
+      return undefined;
+    })();
+
+    expect(failure).toBeInstanceOf(Exit);
+    expect(failure).toMatchObject({
+      _tag: "ConfigError",
+      exitCode: 1,
+      hint: "Repair the file and try again",
+      message: `Cannot overwrite unreadable config at ${path}`,
+    });
+    expect(readFileSync(path, "utf8")).toBe("{broken");
+  });
+
+  test("reads the file on first use rather than on construction", () => {
+    const { path } = fixture();
+    const config = new ConfigManager(path, { value: "default" });
+    const strict = new ConfigManager(path, { value: "default" }, { strict: true });
+
+    writeFileSync(path, '{"value":"written later"}');
+
+    expect(config.get("value")).toBe("written later");
+    expect(strict.failure).toBeUndefined();
+    expect(strict.getAll()).toEqual({ value: "written later" });
+  });
+
+  test("a CLI with a corrupt config warns only when a command reads it, and on stderr", () => {
+    const { path } = fixture();
+    writeFileSync(path, "{broken");
+    const env = { R5N_CORE_DEMO_CONFIG: path };
+    const warning = `Config file corrupted at ${path}. Using defaults.`;
+
+    expect(demo(["--help"], env)).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(demo(["plain"], env)).toMatchObject({ exitCode: 0, stderr: "", stdout: "plain output\n" });
+
+    const json = demo(["greet", "Ada", "--json"], env);
+    expect(json).toMatchObject({ exitCode: 0, stdout: jsonDocument({ message: "Hello, Ada" }) });
+    expect(json.stderr).toContain(warning);
+
+    const text = demo(["greet", "Ada"], env);
+    expect(text.stderr).toContain(warning);
+    expect(text.stdout).not.toContain("corrupted");
   });
 
   test("new config files end with a newline", () => {

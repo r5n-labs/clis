@@ -1,12 +1,9 @@
-import { BaseCommand } from "../../base-command";
-import { HostBudgetCheckCommand } from "./check";
-import { HostBudgetPrintCommand } from "./print";
+import { defineCommand } from "../../define-command";
+import { hostBudgetCheck } from "./check";
+import { hostBudgetPrint } from "./print";
 
-export class HostBudgetCommand extends BaseCommand {
-  name = "host-budget";
-  description = "Print or check the host budget the host daemon admits guests against";
-
-  init() {
-    this.registerSubcommands([new HostBudgetPrintCommand(), new HostBudgetCheckCommand()]);
-  }
-}
+export const hostBudget = defineCommand({
+  name: "host-budget",
+  description: "Print or check the host budget the host daemon admits guests against",
+  subcommands: [hostBudgetPrint, hostBudgetCheck],
+});

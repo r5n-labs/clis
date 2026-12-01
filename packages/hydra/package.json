@@ -3,10 +3,10 @@
   "bin": { "hydra": "dist/cli.js" },
   "description": "Self-hosted GitHub Actions runners that run each job in a fresh guest",
   "devDependencies": {
-    "@clack/prompts": "1.7.0",
+    "@clack/prompts": "catalog:",
     "@r5n/cli-core": "workspace:*",
     "@r5n/tools": "workspace:*",
-    "banditypes": "0.3.0"
+    "banditypes": "catalog:"
   },
   "files": ["dist", "schema.json", "LICENSE", "THIRD_PARTY_NOTICES.md"],
   "keywords": ["github", "runner", "self-hosted", "ci", "cd", "automation"],
@@ -24,6 +24,5 @@
     "package:publish": "bun ../../tools/scripts/publish-package.ts ."
   },
   "type": "module",
-  "types": "src/cli.ts",
   "version": "1.0.0"
 }
