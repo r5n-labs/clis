@@ -1,5 +1,232 @@
 # @r5n/tools
 
+## ✨ 0.4.0 (2026-12-01)
+
+### 🪨 Breaking changes
+
+- [`4fb7a03`](https://github.com/r5n-labs/clis/commit/4fb7a03) feat!: move every CLI to cli-core v1 (#78)
+  <details>
+  <summary>Details</summary>
+
+  * build(tools): harden CLI builds, publishing and CI
+  
+  Built CLIs now start with `bun --no-env-file --config=/dev/null`, so a
+  caller's .env files and a bunfig.toml preload in the current directory
+  no longer run inside the tools. The builder measures --version startup
+  time and peak RSS and fails a build that exceeds the package's budget.
+  
+  Publishing hashes tracked files in one batched git call that handles
+  quoted paths, and an interrupt no longer lets the prepare step rewrite
+  the restored manifest.
+  
+  CI tests a pull request's own head commit, including forks, and cancels
+  superseded runs. The release workflow lints and tests before rolling and
+  restores an unfinished release ledger on a later run of the same branch.
+  
+  * build(deps): update dependencies and declare them in a root catalog
+  
+  Every external package is now declared once, at an exact version, in
+  the root workspaces catalog and referenced as `catalog:`, so workspaces
+  cannot drift apart. Publishing already resolves `catalog:` to the
+  catalogue version.
+  
+  Biome moves to 2.6.9, @clack/prompts to 1.9.0, @types/bun to 1.4.5,
+  lefthook to 2.2.4, React to 19.3.1, web-tree-sitter to 0.27.2,
+  tree-sitter-wasm to 2.0.4 and gettext-parser to 10.0.0. gettext-parser
+  10 rejects unterminated strings itself, so its patch keeps only the
+  Object.hasOwn guard for message IDs such as "constructor". Biome's new
+  test-style rule keeps `test`, and two rules that only flagged deliberate
+  table-driven tests and unrelated CSS selectors are off.
+  
+  The root scripts gain `ari` and `ari:dbg`, and `atlas` runs without
+  loading the checkout's .env, as the installed binary does.
+  
+  * feat(core)!: replace the class API with defineCli and defineCommand
+  
+  Commands are plain values built by a per-CLI factory, so help, menus and
+  a machine-readable self-description (`--help --json`) all come from one
+  definition, and agents can discover every command without parsing text.
+  
+  `--json`/`-j` is global: stdout carries exactly one document, either the
+  command's result or `{ error: { _tag, message, hint, exitCode, causes } }`,
+  while logs, spinners, console output and stray writes go to stderr. A
+  reader that closes the pipe early ends output quietly instead of
+  crashing on EPIPE.
+  
+  Parsing is strict: unknown options, surplus positionals, repeated
+  options, missing or malformed values and global-only flags combined with
+  a command are usage errors with exit code 2. `passthrough` hands
+  everything after the first operand to the command verbatim. Prompts
+  refuse to wait without a terminal, `canPrompt()` exposes that check, and
+  `cli.run()` never exits so tests can call it in process.
+  
+  ConfigManager reads its file lazily, changes only the key being set or
+  deleted, and reports unreadable files as a tagged ConfigError.
+  
+  BREAKING CHANGE: AbstractCLI, AbstractCommand, CommandRouter and
+  HelpFormatter are removed; per-command json options and -j/-h aliases are
+  rejected at definition time.
+  
+  * feat(sisyphus)!: move to cli-core v1 and harden the release path
+  
+  Every command is now a defineCommand value with JSON output through the
+  framework, so `sis <command> --json` always writes one document and
+  usage errors exit 2. `sis roll --json` keeps the report shape the release
+  workflow reads, written before any failure is raised.
+  
+  A broken or wrongly typed .sisyphus/config.json now stops the command
+  with the file and key instead of silently falling back to defaults.
+  `sis check` reports whether the pending stones form a releasable
+  release, `sis pr --json` reports created, skipped, dry-run or declined
+  with a reason code, and the generated CI templates branch on that status
+  and pin the CLI version that generated them.
+  
+  release-pr builds from the base branch's config, records the cut commit
+  as lastStone, stages relocated sisyphusDir and stonesPath, validates
+  generated stones before writing them and restores the original branch
+  on failure without cleaning untracked files. The release path fixes
+  cover the ledger, resume and provider failures, registry prechecks,
+  nested workspaces and provider errors that now carry their context.
+  
+  BREAKING CHANGE: per-command --json/-j options are replaced by the global
+  flag; `init --default` loses -d and requires --force; `stone merge
+  --delete` loses -d; setting flags on an existing config require --force.
+  
+  * feat(atlas)!: move to cli-core v1 and refuse untrusted configs
+  
+  init, export and profiles write one JSON document with --json, including
+  failures, and usage errors exit 2. `atlas run` uses the framework's
+  passthrough, so every token after the child command reaches the child
+  unchanged, and it returns the child's code, 128 plus the signal, or
+  127/126 when the command cannot run. Ctrl-C reaches the child once and
+  other signals are forwarded.
+  
+  A discovered project config owned by another user or writable by
+  everyone is refused unless its directory is listed in
+  ATLAS_TRUSTED_DIRS. Secret or env-file values containing a NUL byte are
+  rejected without being printed, and `KEY= # comment` reads as empty.
+  
+  BREAKING CHANGE: `profiles list --json` and `profiles show --json`
+  return objects with layer and source details instead of bare values;
+  JSON errors go to stdout as error documents.
+  
+  * feat(argus)!: move to cli-core v1, start faster and lock runs safely
+  
+  The single-file build embeds grammar WASM compressed with zstd and loads
+  parsers lazily, cutting the bundle from 5.7 MB to 1.6 MB, peak startup
+  RSS from 78 to 33 MB and --version from 47 to about 24 ms.
+  
+  The global --json flag covers init, check, run, verify, config show and
+  the report retrieval commands; JSON output is a compact index without
+  inline sources, and usage errors exit 2. run.lock is released on Ctrl-C
+  and signals, a stale lock is taken over by exactly one process, and
+  readers no longer race a running evaluation. Change reviews tolerate a
+  baseline file with invalid syntax, unreadable paths produce a clear
+  error, HTML reports are no longer world-readable, provider errors keep
+  their detail and Retry-After is capped.
+  
+  BREAKING CHANGE: `report create --html` requires a path; use `argus report
+  html` for the default location. The extra-argument positional is gone,
+  so surplus arguments are usage errors.
+  
+  * feat(hydra)!: move Hydra 1.0 to cli-core v1 and make runner lifecycle safe
+  
+  Every Hydra 1.0 command, including the 0.x commands under `hydra
+  legacy`, is now a defineCommand value built by createHydraCli, so
+  parsing is strict, usage errors exit 2 and JSON output follows the
+  framework contract. Startup failures render through renderFailure and
+  honour --json.
+  
+  The 0.x audit fixes are carried into the legacy commands and providers:
+  - runners start with an allowlisted environment, and a stale .pid needs
+    start-time proof;
+  - remove needs --yes off a terminal and gains --dry-run; update skips
+    busy and unregistered runners; halt waits for the listener and worker;
+  - registration and download failures name the runner, URL and output
+    tail with tokens redacted;
+  - doctor exits 1 on a failing check and looks each host up once;
+  - recorded directories are guarded, cleanup --shared scans profile
+    directories, and runner records are written under a lock.
+  
+  BREAKING CHANGE: usage errors, including a relative --home or
+  HYDRA_HOME and prompts without a terminal, exit 2 instead of 1. `--json`
+  is global: `host status` and `net verify` lose their own -j/--json, and
+  --json on a command without JSON output exits 2. `legacy remove` needs
+  --yes when it cannot prompt.
+  
+  * test(core): route help before a nested command that has operands
+  
+  Hydra relies on 'hydra --help pool add <name>' printing the command's help; keep that, and the same with a delimiter, pinned in the routing table.
+  </details>
+
+### 🪨 Features
+
+- [`bf96b1d`](https://github.com/r5n-labs/clis/commit/bf96b1d) feat(ariadne): task contracts, gates and memory for coding agents (#79)
+  <details>
+  <summary>Details</summary>
+
+  * feat(ariadne): add task contracts, gates and memory for coding agents
+  
+  Agents drift from what was agreed because nothing outside the model
+  checks the work. Ariadne turns a task into a contract in
+  .ari/tasks/<id>.md (scope, locked files, acceptance criteria mapped to
+  checks, invariants and an attempt budget) and lets only the CLI decide
+  whether a stage passes: it runs the checks itself and records evidence
+  in a record agents never edit.
+  
+  Packs give the stages for basic, SDLC, TDD, bugfix, spec-driven,
+  refactor and spike work. Memory stays small without a daemon or
+  database: a journal per worktree, task notes and knowledge entries that
+  `ari sleep` deduplicates, decays and keeps within budget, with `ari
+  context` building a deterministic, budgeted context pack. `ari init`
+  writes an agent-neutral loop into AGENTS.md, hook adapters enforce scope
+  and locks for Claude Code, Codex CLI and Gemini CLI, and git hooks check
+  scope before commits and replay gates before pushes.
+  
+  The package stays private until its first release.
+  
+  * docs: describe cli-core v1, the catalog and Ariadne
+  
+  AGENTS.md now documents the defineCommand pattern, strict parsing, the
+  JSON output contract and exit codes, the root dependency catalog,
+  Ariadne's layout, and how a new package gets its first release before
+  trusted publishing can take over. The root README lists Ariadne and the
+  shared --json and --help --json behaviour.
+  
+  * build(ariadne): publish the package to npm
+  
+  Ariadne is ready for outside testing, so it is no longer private. The
+  READMEs install it from npm and keep the from-source route for
+  unreleased changes.
+  
+  Trusted publishing cannot create a package, so the first version must be
+  published by hand through package:publish and its trusted publisher
+  configured before the next roll; AGENTS.md records that step.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`6794e41`](https://github.com/r5n-labs/clis/commit/6794e41) fix(ci): keep the release job's OIDC credentials out of the tests (#90)
+  <details>
+  <summary>Details</summary>
+
+  The release job has id-token: write, so npm asked GitHub for a token in
+  every publish test and 12 tests that check exact registry requests
+  failed before the roll. Ordinary CI has no such permission and stayed
+  green. The test setup now removes the variables, so the suite behaves
+  the same everywhere.
+  </details>
+- [`e436b2d`](https://github.com/r5n-labs/clis/commit/e436b2d) fix(tools): measure startup again before a budget fails (#89)
+  <details>
+  <summary>Details</summary>
+
+  A build fails when its CLI starts slower than the budget, but the five
+  samples run within half a second while other packages build beside it.
+  On a busy CI runner that failed @r5n/ariadne at 69.7 ms against 60 ms.
+  The builder now samples again after a pause while the best time is over
+  the budget, so short load passes and a slow CLI still fails.
+  </details>
+
 ## 🐛 0.3.1 (2026-10-05)
 
 ### 🪨 Refactoring
