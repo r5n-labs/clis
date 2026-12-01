@@ -29,9 +29,9 @@ const COMMIT_TYPE_TO_BUMP: Record<string, BumpType> = {
   [OTHER_COMMIT_TYPE]: BumpType.Patch,
 };
 
-const TEMPLATE_PLACEHOLDER = /\{message\}|\{packages\}/;
+const TEMPLATE_PLACEHOLDER = /\{message\}|\{packages\}|\{versions\}/;
 const REGEXP_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/g;
-const RELEASE_COMMIT_BODY = /^- \S+@\S+(?:\n- \S+@\S+)*$/;
+const RELEASE_COMMIT_BODY = /^- \S+@\S+(?:\n- \S+@\S+)*(?:\n\n[\s\S]*)?$/;
 
 type SkipRules = { authors: readonly string[]; patterns: readonly RegExp[]; releaseSubject: RegExp };
 

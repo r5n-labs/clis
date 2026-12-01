@@ -139,16 +139,16 @@ describe("buildReleasePrTitle", () => {
     expect(buildReleasePrTitle("chore(release):", packages)).toBe("chore(release): @app/core@1.1.0, @app/cli@2.0.1");
   });
 
-  test("caps the title at six entries and counts the rest", () => {
+  test("caps the title at three entries and counts the rest", () => {
     const packages = Array.from({ length: 9 }, (_, i) => makeReleasedPackage(`@app/p${i}`, "1.0.0", "1.1.0"));
 
     expect(buildReleasePrTitle("chore(release):", packages)).toBe(
-      "chore(release): @app/p0@1.1.0, @app/p1@1.1.0, @app/p2@1.1.0, @app/p3@1.1.0, @app/p4@1.1.0, @app/p5@1.1.0 +3 more",
+      "chore(release): @app/p0@1.1.0, @app/p1@1.1.0, @app/p2@1.1.0 +6 more",
     );
   });
 
-  test("exactly six entries has no overflow suffix", () => {
-    const packages = Array.from({ length: 6 }, (_, i) => makeReleasedPackage(`@app/p${i}`, "1.0.0", "1.1.0"));
+  test("exactly three entries has no overflow suffix", () => {
+    const packages = Array.from({ length: 3 }, (_, i) => makeReleasedPackage(`@app/p${i}`, "1.0.0", "1.1.0"));
 
     expect(buildReleasePrTitle("chore(release):", packages)).not.toContain("more");
   });

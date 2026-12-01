@@ -32,7 +32,7 @@ export async function createReleaseCommit(
   const commitConfig = session.config.get("commit");
   const ownedPaths = await getOwnedPaths(session, packages, originalStones);
   const pathspecs = ownedPaths.map((path) => toLiteralPathspec(path));
-  const message = formatCommitMessage(commitConfig.message, stone, packages);
+  const message = formatCommitMessage(commitConfig, session.config.get("changelog"), stone, originalStones, packages);
   const authorArg = getCommitAuthorArg(commitConfig);
   const baseCommit = session.ledger?.data.baseCommit ?? (await getHeadCommit());
   const headReference = await getHeadReference();

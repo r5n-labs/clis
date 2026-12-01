@@ -18,6 +18,7 @@ export {
 export * from "./release-ledger";
 export * from "./release-plan";
 export * from "./release-report";
+export * from "./release-summary";
 export * from "./StoneManager";
 export * from "./VersionCalculator";
 export * from "./WorkspaceScanner";

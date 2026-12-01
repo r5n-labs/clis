@@ -13,8 +13,7 @@ const LEDGER_DIRECTORY = ".git/sisyphus/release";
 const RELEASE_DIR_EXPRESSION = "$" + "{{ env.SIS_RELEASE_DIR }}";
 const RUN_ID_EXPRESSION = "$" + "{{ github.run_id }}";
 const RUN_ATTEMPT_EXPRESSION = "$" + "{{ github.run_attempt }}";
-const REF_EXPRESSION = "$" + "{{ github.ref }}";
-const REF_NAME_EXPRESSION = "$" + "{{ github.ref_name }}";
+const BASE_REF_EXPRESSION = "$" + "{{ github.event.pull_request.base.ref || github.ref_name }}";
 
 type WorkflowStep = { id?: string; if?: string; run?: string; uses?: string; with?: Record<string, string> };
 type GitLabReleaseJob = {
@@ -160,13 +159,13 @@ describe("release workflow templates", () => {
     },
   );
 
-  test("repository workflow resumes an unfinished release on a later run of the same branch", async () => {
+  test("repository workflow resumes an unfinished release on a later run for the same base branch", async () => {
     const workflow = await readReleaseWorkflow(REPOSITORY_RELEASE_WORKFLOW);
     const { key, restorePrefix } = await readLedgerCacheKeys(REPOSITORY_RELEASE_WORKFLOW);
 
-    expect(restorePrefix).toBe(`sisyphus-release-${REF_NAME_EXPRESSION}-`);
+    expect(restorePrefix).toBe(`sisyphus-release-${BASE_REF_EXPRESSION}-`);
     expect(key).toBe(`${restorePrefix}${RUN_ID_EXPRESSION}-${RUN_ATTEMPT_EXPRESSION}`);
-    expect(workflow.concurrency.group).toContain(REF_EXPRESSION);
+    expect(workflow.concurrency.group).toBe(`sisyphus-release-${BASE_REF_EXPRESSION}`);
     expect(workflow.concurrency["cancel-in-progress"]).toBe(false);
   });
 

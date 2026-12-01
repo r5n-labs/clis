@@ -23,7 +23,13 @@ import { canPromptForCredentials, runRemoteGit } from "../../services/release/re
 import { runInContext } from "../../services/release/run";
 import type { PackageRelease, ProviderConfig, SisyphusConfig } from "../../types";
 import { createSisyphusConfig } from "../config";
-import { buildReleasePrBody, buildReleasePrTitle, RELEASE_BRANCH, RELEASE_PR_TITLE_PREFIX } from "./release-pr-body";
+import {
+  buildReleaseCommitMessage,
+  buildReleasePrBody,
+  buildReleasePrTitle,
+  RELEASE_BRANCH,
+  type ReleasePrContext,
+} from "./release-pr-body";
 
 const RELEASE_LABEL = "sisyphus-release";
 const RELEASE_LABEL_DESCRIPTION = "Sisyphus release PR";
@@ -96,8 +102,9 @@ async function prepareRelease(
     return { status: "skipped" };
   }
 
+  const context: ReleasePrContext = { release: config.get("release"), sections: config.get("changelog").sections };
   const title = buildReleasePrTitle(packages);
-  const body = buildReleasePrBody(packages, stones);
+  const body = buildReleasePrBody(packages, stones, context);
   const summary = {
     packages: packages.map((pkg) => ({ name: pkg.name, newVersion: pkg.newVersion, version: pkg.version })),
     stones: stones.map((stone) => stone.id),
@@ -117,7 +124,7 @@ async function prepareRelease(
   const manager = new StoneManager(config);
   for (const stone of generated) await manager.save(stone);
 
-  await commitAndPushChanges(config, stones, packages, checkout.cutCommit, checkout.interactive);
+  await commitAndPushChanges(config, stones, packages, checkout, buildReleaseCommitMessage(packages, stones, context));
   const { pr, status } = await createOrUpdatePr(provider, checkout.baseBranch, title, body);
   return { ...summary, pr, status };
 }
@@ -228,9 +235,10 @@ async function commitAndPushChanges(
   config: ConfigManager<SisyphusConfig>,
   stones: Stone[],
   packages: Package[],
-  cutCommit: string,
-  interactive: boolean,
+  checkout: ReleaseCheckout,
+  commitMessage: string,
 ): Promise<void> {
+  const { cutCommit, interactive } = checkout;
   const s = spinner();
   s.start("Applying release changes...");
 
@@ -244,7 +252,7 @@ async function commitAndPushChanges(
     const hasChanges = await Bun.$`git diff --cached --quiet`.quiet().nothrow();
     if (hasChanges.exitCode !== 0) {
       await runInContext(
-        () => Bun.$`git commit -m ${`${RELEASE_PR_TITLE_PREFIX} prepare release`}`.quiet(),
+        () => Bun.$`git commit -m ${commitMessage}`.quiet(),
         `Failed to commit the release changes on ${RELEASE_BRANCH}`,
       );
     }

@@ -2,15 +2,18 @@ import { dirname, join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import type { Package, Stone } from "../../domain";
 import type { ChangelogConfig, CommitConfig } from "../../types";
+import { buildReleaseDigest, expandSubjectTemplate, formatReleaseCommitBody } from "../release-summary";
 
-export function formatCommitMessage(template: string, stone: Stone, packages: Package[]): string {
-  const packageList = packages.map((pkg) => `- ${pkg.name}@${pkg.newVersion ?? pkg.version}`).join("\n");
-
-  const subject = template
-    .replace("{message}", () => stone.message)
-    .replace("{packages}", () => packages.map((pkg) => pkg.name).join(", "));
-
-  return `${subject}\n\n${packageList}`;
+export function formatCommitMessage(
+  commit: CommitConfig,
+  changelog: ChangelogConfig,
+  merged: Stone,
+  stones: readonly Stone[],
+  packages: Package[],
+): string {
+  const subject = expandSubjectTemplate(commit.message, merged.message, packages);
+  const digest = buildReleaseDigest(stones, packages, changelog.sections);
+  return `${subject}\n\n${formatReleaseCommitBody(digest)}`;
 }
 
 export function getCommitAuthorArg(commit: CommitConfig): string[] {

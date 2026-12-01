@@ -3,8 +3,7 @@ import type { BumpType, Stone } from "../domain";
 import { Package } from "../domain";
 import type { DependencyKind } from "../types";
 import { excludeIgnoredFromStone, isIgnoredPackage } from "./dependency-graph";
-
-const PR_TITLE_MAX_ENTRIES = 6;
+import { formatVersionList } from "./release-summary";
 
 export type StonePlan = { stones: Stone[]; skipped: string[] };
 
@@ -62,10 +61,5 @@ export function predictStoneVersions(
 }
 
 export function buildReleasePrTitle(prefix: string, packages: readonly Package[]): string {
-  const entries = packages.map((pkg) => `${pkg.name}@${pkg.newVersion ?? pkg.version}`);
-  const shown = entries.slice(0, PR_TITLE_MAX_ENTRIES);
-  const hidden = entries.length - shown.length;
-  const suffix = hidden > 0 ? ` +${hidden} more` : "";
-
-  return `${prefix} ${shown.join(", ")}${suffix}`;
+  return `${prefix} ${formatVersionList(packages)}`;
 }

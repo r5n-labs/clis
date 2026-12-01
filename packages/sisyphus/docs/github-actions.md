@@ -73,4 +73,12 @@ jobs:
 
 Once a release pushes or publishes, `roll` keeps a recovery ledger under `$(git rev-parse --git-path sisyphus/release)`. The cache steps carry that ledger between attempts of the same workflow run, so re-running the failed job resumes the release on a fresh runner: `roll --resume` checks out the recorded release commit when the job starts from the release's base commit with no tracked changes, then reconciles the push and npm state instead of starting over. Recover with **Re-run failed jobs**; a new workflow run, including a manual dispatch, starts without the ledger. The state is saved only when it holds an incomplete or completed release, so an attempt that fails before writing a ledger cannot hide an earlier attempt's state. The reset step keeps a persistent self-hosted runner from resuming a ledger left by another run.
 
-On self-hosted runners, set `NPM_CONFIG_PROVENANCE: "false"` on the roll step; provenance generation only works on GitHub-hosted runners. For the PR-driven flow (stone per merged PR, rolling release PR, publish on merge), run `sisyphus actions init` and commit the generated workflows instead.
+On self-hosted runners, set `NPM_CONFIG_PROVENANCE: "false"` on the roll step; provenance generation only works on GitHub-hosted runners. ## Pull request flow
+
+Run `sisyphus actions init` and commit the generated workflows to review every release before it ships: a stone per merged PR, one rolling release PR and a publish job that runs when that PR merges.
+
+The release PR is the review step. It already holds every version bump (each `package.json`, the changelogs and the archived stones), so its diff and its release plan table show exactly what will be published. Nothing is bumped at merge time: `sis roll --publish-only` publishes the `currentRelease` that the PR recorded, and refuses to run when the checkout, a package version or the archived stones differ from it. The merge adds no commit to the base branch; it only creates tags and publishes.
+
+A repository that generates stones from conventional commits can skip the per-PR stone job: run `sis actions release-pr --json` on every push to the base branch and keep the publish workflow from `actions init --release`. This repository does that in [`release-pr.yml`](../../../.github/workflows/release-pr.yml) and [`release.yml`](../../../.github/workflows/release.yml).
+
+The bump of a package follows its commits, so a `!` commit raises it to a major. The release branch is rebuilt and force-pushed on every run, so edit the commits or stones that feed it rather than the branch.

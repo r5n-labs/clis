@@ -1,11 +1,13 @@
 name: Release
 
 on:
-  push:
-    branches: [main, develop]
+  pull_request:
+    types: [closed]
+    branches: [develop]
+  workflow_dispatch:
 
 concurrency:
-  group: sisyphus-release-${{ github.ref }}
+  group: sisyphus-release-${{ github.event.pull_request.base.ref || github.ref_name }}
   cancel-in-progress: false
 
 env:
@@ -19,7 +21,9 @@ jobs:
   release:
     name: Release
     runs-on: macos-latest
-    if: "!startsWith(github.event.head_commit.message, 'release(🎉):')"
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'sisyphus-release'))
     outputs:
       published: ${{ steps.roll.outputs.published }}
       publishedPackages: ${{ steps.roll.outputs.publishedPackages }}
@@ -29,6 +33,7 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
 
       - name: Checkout submodules
         env:
@@ -47,8 +52,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.SIS_RELEASE_DIR }}
-          key: sisyphus-release-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: sisyphus-release-${{ github.ref_name }}-
+          key: sisyphus-release-${{ github.event.pull_request.base.ref || github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: sisyphus-release-${{ github.event.pull_request.base.ref || github.ref_name }}-
 
       - name: Remove cached release lock
         run: rm -f "$SIS_RELEASE_DIR/.write.lock" "$SIS_RELEASE_DIR"/.write.lock.*.owner "$SIS_RELEASE_DIR"/.write.lock.*.claim
@@ -60,33 +65,14 @@ jobs:
       - name: Build
         run: bun run build
 
-      - name: Check for pending stones
-        run: |
-          if ! STONES_JSON=$(bun --bun packages/sisyphus/src/cli.ts check --json); then
-            echo "ERROR: Sisyphus check failed"
-            echo "$STONES_JSON"
-            exit 1
-          fi
-          STONES_COUNT=$(echo "$STONES_JSON" | jq '.stones | length')
-          echo "Found $STONES_COUNT pending stones"
-          echo "STONES_COUNT=$STONES_COUNT" >> "$GITHUB_ENV"
-          if [ "$STONES_COUNT" -gt 0 ] || [ -f "$SIS_RELEASE_DIR/active.json" ]; then
-            echo "RELEASE_PENDING=true" >> "$GITHUB_ENV"
-          else
-            echo "RELEASE_PENDING=false" >> "$GITHUB_ENV"
-          fi
-
       - name: Lint before release
-        if: env.RELEASE_PENDING == 'true'
         run: bun biome check
 
       - name: Test before release
-        if: env.RELEASE_PENDING == 'true'
         run: bun run test
 
-      - name: Roll release
+      - name: Publish the prepared release
         id: roll
-        if: env.RELEASE_PENDING == 'true'
         run: |
           set -eo pipefail
           NPM_DIR="$RUNNER_TEMP/npm11"
@@ -98,7 +84,7 @@ jobs:
           if [ -f "$SIS_RELEASE_DIR/active.json" ]; then
             bun sis roll --resume --json > "$REPORT" || STATUS=$?
           else
-            bun sis roll --json --yes > "$REPORT" || STATUS=$?
+            bun sis roll --publish-only --json --yes > "$REPORT" || STATUS=$?
           fi
 
           cat "$REPORT"
@@ -136,4 +122,4 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ${{ env.SIS_RELEASE_DIR }}
-          key: sisyphus-release-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: sisyphus-release-${{ github.event.pull_request.base.ref || github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
