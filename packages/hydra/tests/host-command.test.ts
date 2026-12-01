@@ -4,6 +4,7 @@ import { userInfo } from "node:os";
 import { join, resolve } from "node:path";
 import { connectHost } from "../src/host/client";
 import { LiveReadingError, macosLiveSource } from "../src/host/live";
+import type { NetStatus } from "../src/net";
 import { fakePfctl } from "./helpers/fake-pfctl";
 import { budgetJson, linuxRequest, removeRoots, tempRoot } from "./helpers/host";
 
@@ -157,6 +158,21 @@ describe.skipIf(process.platform !== "darwin")("host commands", () => {
       const verify = await run(root, bin, ["net", "verify", "--socket", socket]);
       expect(verify.exitCode).toBe(SUCCESS);
       expect(verify.output).toContain("pf anchor  com.apple/hydra · holds · enable reference held");
+      const verifyJson = await run(root, bin, ["net", "verify", "--socket", socket, "--json"]);
+      expect(verifyJson.exitCode).toBe(SUCCESS);
+      const net = JSON.parse(verifyJson.stdout) as NetStatus;
+      expect(Object.keys(net).sort()).toEqual([
+        "anchor",
+        "bridges",
+        "checkedAt",
+        "enforced",
+        "findings",
+        "lastDrift",
+        "loadedAt",
+        "reference",
+        "state",
+      ]);
+      expect(net).toMatchObject({ anchor: "com.apple/hydra", enforced: true, reference: true, state: "ok" });
 
       const print = await run(root, bin, ["net", "print", "--budget", budgetFile]);
       expect(print.exitCode).toBe(SUCCESS);

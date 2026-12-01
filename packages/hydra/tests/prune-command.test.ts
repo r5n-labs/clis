@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import type { PruneReport } from "../src/commands/prune";
 import type { ImageRecord } from "../src/images/linux-oci";
 import { imageRecordPath } from "../src/images/linux-oci";
 import { SLOT_LOGS_DIR, writeServingImages } from "../src/prune";
@@ -81,27 +82,40 @@ async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
   ]);
-  return { exitCode, output: `${stdout}${stderr}` };
+  return { exitCode, output: `${stdout}${stderr}`, stderr, stdout };
 }
 
 function calls(f: ReturnType<typeof fixture>): string[] {
   return existsSync(f.calls) ? readFileSync(f.calls, "utf8").trim().split("\n") : [];
 }
 
-test("prune lists what it would remove and removes nothing without --yes", async () => {
+test("prune lists what it would remove, as text or one JSON document, and removes nothing without --yes", async () => {
   const f = fixture();
   const oldest = image(f.home, "1", 30);
   const current = image(f.home, "3", 10);
-  image(f.home, "2", 20);
+  const previous = image(f.home, "2", 20);
   const log = slotLog(f.home, "hydra-acme-linux-a1b2c3.log", 20);
 
   const { exitCode, output } = await hydra(f, ["prune"]);
+  const json = await hydra(f, ["prune", "--json"]);
 
   expect(exitCode).toBe(SUCCESS);
   expect(output).toContain(`image ${oldest.reference} (plain, arm64, built ${oldest.builtAt})`);
   expect(output).toContain("slot log hydra-acme-linux-a1b2c3.log (11 B, 20 days old)");
   expect(output).toContain(`keeps ${current.reference}: the newest of its kind`);
   expect(output).toContain("Nothing was removed. Run hydra prune --yes to remove what is listed.");
+  expect(json.exitCode).toBe(SUCCESS);
+  const report = JSON.parse(json.stdout) as PruneReport;
+  expect(report).toEqual({
+    images: [{ path: imageRecordPath(f.home, oldest.digest), record: oldest }],
+    kept: [
+      { reason: "current", record: current },
+      { reason: "previous", record: previous },
+    ],
+    logs: [{ bytes: 11, modifiedAt: expect.any(String), name: "hydra-acme-linux-a1b2c3.log", path: log }],
+    notes: [],
+  });
+  expect(Date.now() - Date.parse(report.logs[0]?.modifiedAt ?? "")).toBeGreaterThan(19 * DAY_MS);
   expect(calls(f)).toEqual([]);
   expect(existsSync(imageRecordPath(f.home, oldest.digest))).toBe(true);
   expect(existsSync(log)).toBe(true);
@@ -127,16 +141,31 @@ test("prune --yes deletes the listed image by digest, then its record, and the o
   expect(existsSync(log)).toBe(false);
 });
 
-test("prune --yes keeps the record of an image the tool would not delete and exits with code 1", async () => {
+test("prune --yes keeps the record of an image the tool would not delete and exits with code 1, also in JSON", async () => {
   const f = fixture(FAILURE);
   const oldest = image(f.home, "1", 30);
   image(f.home, "2", 20);
   image(f.home, "3", 10);
 
   const { exitCode, output } = await hydra(f, ["prune", "--yes"]);
+  const json = await hydra(f, ["prune", "--yes", "--json"]);
 
   expect(exitCode).toBe(FAILURE);
   expect(output).toContain("container exited with code 1: Error: image is in use");
   expect(output).toContain("Could not prune 1 of 1 items");
   expect(existsSync(imageRecordPath(f.home, oldest.digest))).toBe(true);
+  expect(json.exitCode).toBe(FAILURE);
+  expect((JSON.parse(json.stdout) as PruneReport).removed).toEqual({
+    failed: [
+      {
+        detail: `Could not delete the image ${oldest.reference}: container exited with code 1: Error: image is in use`,
+        item: oldest.reference,
+      },
+    ],
+    freedBytes: 0,
+    images: [],
+    logs: [],
+  });
+  expect(json.stderr).toContain("Could not prune 1 of 1 items");
+  expect(calls(f)).toEqual([`image delete ${oldest.reference}`, `image delete ${oldest.reference}`]);
 });

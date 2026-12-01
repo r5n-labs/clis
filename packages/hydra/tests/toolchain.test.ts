@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import manifest from "../package.json";
+import type { ToolchainVerification } from "../src/commands/toolchain/verify";
 import { APPLE_CONTAINER_VERSION } from "../src/drivers/apple-container/driver";
 import { LINUX_IMAGE_PINS } from "../src/images/pins";
 import {
@@ -16,21 +17,28 @@ import {
   toolchainPins,
 } from "../src/toolchain";
 import { removeRoots, tempRoot } from "./helpers/host";
+import { installedToolchain, type ToolchainFixture, toolchainFile } from "./helpers/toolchain";
+import type { ToolchainPaths } from "./helpers/toolchain-preload";
 
 const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
+const TOOLCHAIN_PRELOAD = resolve(import.meta.dir, "helpers/toolchain-preload.ts");
 const DIGEST = Buffer.alloc(64, 0xab);
 const INTEGRITY = `sha512-${DIGEST.toString("base64")}`;
 const SHA256 = /^[0-9a-f]{64}$/;
+const SUCCESS = 0;
 const FAILURE = 1;
+const GROUP_WRITABLE_DIRECTORY = 0o775;
+const GROUP_WRITABLE_FILE = 0o664;
+const PREFIX = "/opt/hydra";
 const roots: string[] = [];
 
 afterEach(() => removeRoots(roots));
 
-async function hydra(argv: readonly string[]) {
+async function hydra(argv: readonly string[], bunArgv: readonly string[] = [], env: Record<string, string> = {}) {
   const root = tempRoot(roots, "hydra-toolchain-");
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+  const proc = Bun.spawn([process.execPath, ...bunArgv, CLI_PATH, ...argv], {
     cwd: root,
-    env: { ...process.env, HOME: root, HYDRA_HOME: join(root, ".hydra") },
+    env: { ...process.env, HOME: root, HYDRA_HOME: join(root, ".hydra"), NO_COLOR: "1", ...env },
     stderr: "pipe",
     stdout: "pipe",
   });
@@ -39,7 +47,22 @@ async function hydra(argv: readonly string[]) {
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
   ]);
-  return { exitCode, output: stdout + stderr, stdout };
+  return { exitCode, output: stdout + stderr, stderr, stdout };
+}
+
+function daemonsOf(fixture: ToolchainFixture): string {
+  return join(fixture.root, "LaunchDaemons");
+}
+
+function verifyInstalled(fixture: ToolchainFixture, argv: readonly string[] = []) {
+  const { layout, owners, pathDirs } = fixture;
+  const paths: ToolchainPaths = {
+    service: { directory: daemonsOf(fixture), owners },
+    walk: { layout, owners, pathDirs },
+  };
+  return hydra(["toolchain", "verify", ...argv], ["--preload", TOOLCHAIN_PRELOAD], {
+    HYDRA_TEST_TOOLCHAIN: JSON.stringify(paths),
+  });
 }
 
 async function sh(argv: readonly string[]) {
@@ -127,6 +150,85 @@ describe("hydra toolchain print", () => {
     expect(script.output).toContain("--script needs --stage and --group");
     expect(list.exitCode).toBe(FAILURE);
     expect(list.output).toContain("--stage and --group go with --script");
+  });
+});
+
+describe("hydra toolchain verify", () => {
+  test.skipIf(existsSync(PREFIX))(
+    "reports a host without the toolchain as one JSON document and exits with code 1",
+    async () => {
+      const { exitCode, stderr, stdout } = await hydra(["toolchain", "verify", "--json"]);
+
+      expect(exitCode).toBe(FAILURE);
+      expect(JSON.parse(stdout) as ToolchainVerification).toEqual({
+        files: 0,
+        findings: [],
+        installed: false,
+        manifest: "/opt/hydra/etc/toolchain.sha256",
+        ok: false,
+        prefix: PREFIX,
+        unreadable: [],
+      });
+      expect(stderr).toContain("No toolchain is installed in /opt/hydra");
+    },
+  );
+
+  test("passes an intact toolchain with exit code 0, as text and as one JSON document", async () => {
+    const fixture = installedToolchain(roots);
+
+    const text = await verifyInstalled(fixture);
+    const json = await verifyInstalled(fixture, ["--json"]);
+
+    expect(text.exitCode).toBe(SUCCESS);
+    expect(text.output).toContain("Toolchain ✓ 6 recorded files match their checksums");
+    expect(json.exitCode).toBe(SUCCESS);
+    expect(JSON.parse(json.stdout) as ToolchainVerification).toEqual({
+      files: 6,
+      findings: [],
+      installed: true,
+      manifest: fixture.layout.manifest,
+      ok: true,
+      prefix: PREFIX,
+      unreadable: [],
+    });
+  });
+
+  test("reports the toolchain's and the LaunchDaemons' problems together and exits with code 1, also in JSON", async () => {
+    const fixture = installedToolchain(roots);
+    const bin = dirname(fixture.layout.bun);
+    const daemon = join(daemonsOf(fixture), "org.r5nlabs.hydra.host.plist");
+    chmodSync(bin, GROUP_WRITABLE_DIRECTORY);
+    toolchainFile(daemon, "plist", GROUP_WRITABLE_FILE);
+
+    const text = await verifyInstalled(fixture);
+    const json = await verifyInstalled(fixture, ["--json"]);
+
+    expect(text.exitCode).toBe(FAILURE);
+    expect(text.output).toContain("Toolchain 2 problems (6 recorded files match their checksums)");
+    expect(text.output).toContain(`✗ ${bin} is writable by its group or by other users`);
+    expect(text.output).toContain(`✗ ${daemon} is writable by its group or by other users`);
+    expect(json.exitCode).toBe(FAILURE);
+    expect(JSON.parse(json.stdout) as ToolchainVerification).toEqual({
+      files: 6,
+      findings: [
+        {
+          detail: "is writable by its group or by other users",
+          fix: `Make ${bin} owned by root and writable only by root, or move it out of the path Hydra runs from`,
+          path: bin,
+        },
+        {
+          detail: "is writable by its group or by other users",
+          fix: "Install it again with the script from hydra service print --script",
+          path: daemon,
+        },
+      ],
+      installed: true,
+      manifest: fixture.layout.manifest,
+      ok: false,
+      prefix: PREFIX,
+      unreadable: [],
+    });
+    expect(json.stderr).toContain("The toolchain in /opt/hydra has 2 problems");
   });
 });
 

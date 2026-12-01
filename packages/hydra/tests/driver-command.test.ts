@@ -2,6 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import type { DriverCheck } from "../src/commands/driver/check";
+import type { DriverListing } from "../src/commands/driver/list";
 import { fakeContainerTool } from "./helpers/fake-container";
 
 const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
@@ -54,14 +56,15 @@ async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[], ext
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
   ]);
-  return { exitCode, output: `${stdout}${stderr}` };
+  return { exitCode, output: `${stdout}${stderr}`, stderr, stdout };
 }
 
-test("driver list shows what each driver guarantees, whether this host fits it and what auto picks", async () => {
+test("driver list shows what each driver guarantees, whether this host fits it and what auto picks, also as JSON", async () => {
   const f = fixture(MAC);
   writeFileSync(join(f.home, "config.json"), "{ damaged");
 
   const { exitCode, output } = await hydra(f, ["driver", "list"]);
+  const json = await hydra(f, ["driver", "list", "--json"]);
 
   expect(exitCode).toBe(SUCCESS);
   expect(output).toContain("Host macOS 27.2.1 · arm64");
@@ -72,9 +75,42 @@ test("driver list shows what each driver guarantees, whether this host fits it a
   expect(output).toContain("firecracker  ✗ firecracker runs on Linux hosts; this host runs macOS");
   expect(output).toContain("macOS guests on macOS, a host user each · no Docker");
   expect(output).toContain("auto  Linux guests: apple-container · macOS guests: tart");
+
+  expect(json.exitCode).toBe(SUCCESS);
+  const listing = JSON.parse(json.stdout) as DriverListing;
+  expect(Object.keys(listing).sort()).toEqual(["auto", "drivers", "host"]);
+  expect(listing.host).toMatchObject({ arch: "arm64", os: "darwin", osName: "macOS", version: "27.2.1" });
+  expect(listing.auto).toEqual({ linux: "apple-container", macos: "tart" });
+  expect(listing.drivers.map((driver) => driver.id)).toEqual([
+    "apple-container",
+    "tart",
+    "firecracker",
+    "podman-gvisor",
+    "native",
+  ]);
+  const [, tart, firecracker, , native] = listing.drivers;
+  expect(tart).toEqual({ capabilities: expect.any(Object), fitsHost: true, id: "tart", included: true });
+  expect(native).toEqual({ capabilities: expect.any(Object), fitsHost: true, id: "native", included: false });
+  expect(Object.keys(tart?.capabilities ?? {}).sort()).toEqual([
+    "docker",
+    "foreignArch",
+    "guestOs",
+    "guiSession",
+    "hostFilter",
+    "hostOs",
+    "isolation",
+    "maxMacosGuests",
+    "secretBearing",
+  ]);
+  expect(tart?.capabilities.maxMacosGuests).toBe(2);
+  expect(firecracker).toMatchObject({
+    blocker: { code: "host-os", detail: "firecracker runs on Linux hosts; this host runs macOS", level: "error" },
+    fitsHost: false,
+    included: false,
+  });
 });
 
-test("driver check reports each driver for this host with fixes and fails while any is unavailable", async () => {
+test("driver check reports each driver for this host with fixes and fails while any is unavailable, also in JSON", async () => {
   const f = fixture({ ...MAC, version: "15.6" });
 
   const { exitCode, output } = await hydra(f, ["driver", "check"]);
@@ -89,6 +125,28 @@ test("driver check reports each driver for this host with fixes and fails while 
   expect(output).toContain("✗ native  unavailable");
   expect(output).not.toContain("firecracker");
   expect(output).toContain("3 of 3 drivers are unavailable on this host");
+
+  const json = await hydra(f, ["driver", "check", "--json"]);
+
+  expect(json.exitCode).toBe(FAILURE);
+  const check = JSON.parse(json.stdout) as DriverCheck;
+  expect(Object.keys(check).sort()).toEqual(["drivers", "host", "ok"]);
+  expect(check.ok).toBe(false);
+  expect(check.host).toMatchObject({ os: "darwin", version: "15.6" });
+  expect(check.drivers).toEqual([
+    { driver: "apple-container", findings: expect.any(Array), status: "unavailable" },
+    { driver: "tart", findings: expect.any(Array), status: "unavailable" },
+    { driver: "native", findings: expect.any(Array), status: "unavailable" },
+  ]);
+  expect(check.drivers[0]?.findings).toEqual([
+    {
+      code: "os-version",
+      detail: "apple-container needs macOS 26 or later; this host runs 15.6",
+      fix: "Upgrade macOS to 26 or later",
+      level: "error",
+    },
+  ]);
+  expect(json.stderr).toContain("3 of 3 drivers are unavailable on this host");
 });
 
 test("driver check names a driver's host OS, an unknown driver and a host without drivers", async () => {
@@ -116,11 +174,17 @@ test("driver check apple-container passes with the pinned tool and names a wrong
   roots.push(pinned.root, old.root);
 
   const passing = await hydra(f, ["driver", "check", "apple-container"], `${pinned.root}:`);
+  const passingJson = await hydra(f, ["driver", "check", "apple-container", "--json"], `${pinned.root}:`);
   const outdated = await hydra(f, ["driver", "check", "apple-container"], `${old.root}:`);
   const missing = await hydra(f, ["driver", "check", "apple-container"]);
 
   expect(passing.exitCode).toBe(SUCCESS);
   expect(passing.output).toContain("✓ apple-container  available");
+  expect(passingJson.exitCode).toBe(SUCCESS);
+  expect(JSON.parse(passingJson.stdout)).toMatchObject({
+    drivers: [{ driver: "apple-container", findings: [], status: "available" }],
+    ok: true,
+  });
   expect(outdated.exitCode).toBe(FAILURE);
   expect(outdated.output).toContain("error tool-version: container is version 1.6.1; Hydra is pinned to 1.7.1");
   expect(missing.exitCode).toBe(FAILURE);

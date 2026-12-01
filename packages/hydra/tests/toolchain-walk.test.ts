@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
-import { appendFileSync, chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, symlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type ToolchainLayout, toolchainLayout, walkToolchain } from "../src/toolchain";
+import { toolchainLayout, walkToolchain } from "../src/toolchain";
 import { removeRoots, tempRoot } from "./helpers/host";
+import { installedToolchain, sha256, type ToolchainFixture, toolchainFile } from "./helpers/toolchain";
 
 const ROOT_UID = 0;
-const SOFTNET_MODE = 0o4750;
 const OPEN_DIRECTORY = 0o775;
 const OTHER_WRITABLE_FILE = 0o646;
 const PLAIN_MODE = 0o755;
@@ -14,48 +14,12 @@ const roots: string[] = [];
 
 afterEach(() => removeRoots(roots));
 
-type Fixture = { layout: ToolchainLayout; owners: number[]; pathDirs: string[]; root: string };
-
-function file(path: string, content: string, mode = PLAIN_MODE): void {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, content);
-  chmodSync(path, mode);
-}
-
-function sha256(content: string): string {
-  return new Bun.CryptoHasher("sha256").update(content).digest("hex");
-}
-
-function installed(options: { unrecorded?: boolean } = {}): Fixture {
-  const root = tempRoot(roots, "hydra-walk-");
-  const layout = toolchainLayout(join(root, "opt/hydra"), join(root, "usr/local"));
-  const tart = join(layout.prefix, "tart.app/Contents/MacOS/tart");
-  const container = join(layout.containerRoot, "bin/container");
-  const files: Record<string, string> = {
-    [layout.bun]: "bun",
-    [layout.cli]: "cli",
-    [layout.hydra]: "wrapper",
-    [layout.softnet]: "softnet",
-    [container]: "container",
-    [tart]: "tart",
-  };
-  for (const [path, content] of Object.entries(files)) file(path, content);
-  chmodSync(layout.softnet, SOFTNET_MODE);
-  symlinkSync(tart, layout.tart);
-  const lines = Object.entries(files)
-    .filter(([path]) => !(options.unrecorded && path === container))
-    .map(([path, content]) => `${sha256(content)}  ${path}\n`);
-  file(layout.manifest, lines.join(""), 0o644);
-  const owners = [ROOT_UID, process.getuid?.() ?? ROOT_UID];
-  return { layout, owners, pathDirs: [join(layout.prefix, "bin"), join(layout.containerRoot, "bin")], root };
-}
-
-function walk(fixture: Fixture, owners = fixture.owners) {
+function walk(fixture: ToolchainFixture, owners = fixture.owners) {
   return walkToolchain({ layout: fixture.layout, owners, pathDirs: fixture.pathDirs });
 }
 
 test("an intact toolchain passes: every recorded file matches and every path is writable only by its owner", async () => {
-  const fixture = installed();
+  const fixture = installedToolchain(roots);
 
   const report = await walk(fixture);
 
@@ -78,7 +42,7 @@ test("a host without the toolchain reports it as not installed", async () => {
 });
 
 test("a directory its group can write fails, naming the directory", async () => {
-  const fixture = installed();
+  const fixture = installedToolchain(roots);
   chmodSync(dirname(fixture.layout.bun), OPEN_DIRECTORY);
 
   const { findings } = await walk(fixture);
@@ -89,7 +53,7 @@ test("a directory its group can write fails, naming the directory", async () => 
 });
 
 test("a file others can write fails", async () => {
-  const fixture = installed();
+  const fixture = installedToolchain(roots);
   chmodSync(fixture.layout.cli, OTHER_WRITABLE_FILE);
 
   const { findings } = await walk(fixture);
@@ -100,7 +64,7 @@ test("a file others can write fails", async () => {
 test.skipIf(process.getuid?.() === ROOT_UID)(
   "a recorded file this account cannot read is skipped, not fatal, as softnet is for accounts outside its group",
   async () => {
-    const fixture = installed();
+    const fixture = installedToolchain(roots);
     chmodSync(fixture.layout.bun, UNREADABLE);
 
     const report = await walk(fixture);
@@ -112,7 +76,7 @@ test.skipIf(process.getuid?.() === ROOT_UID)(
 );
 
 test("a file changed after the install fails on its checksum", async () => {
-  const fixture = installed();
+  const fixture = installedToolchain(roots);
   appendFileSync(fixture.layout.cli, "injected");
 
   const { files, findings } = await walk(fixture);
@@ -124,7 +88,7 @@ test("a file changed after the install fails on its checksum", async () => {
 });
 
 test("only root may own anything Hydra runs from", async () => {
-  const fixture = installed();
+  const fixture = installedToolchain(roots);
 
   const { findings } = await walk(fixture, [ROOT_UID]);
 
@@ -137,7 +101,7 @@ test("only root may own anything Hydra runs from", async () => {
 });
 
 test("a binary Hydra needs that the checksums do not record fails", async () => {
-  const fixture = installed({ unrecorded: true });
+  const fixture = installedToolchain(roots, { unrecorded: true });
 
   const { findings } = await walk(fixture);
 
@@ -151,7 +115,7 @@ test("a binary Hydra needs that the checksums do not record fails", async () => 
 });
 
 test("softnet must stay setuid root and runnable only by its group", async () => {
-  const fixture = installed();
+  const fixture = installedToolchain(roots);
   chmodSync(fixture.layout.softnet, PLAIN_MODE);
 
   const { findings } = await walk(fixture);
@@ -162,9 +126,9 @@ test("softnet must stay setuid root and runnable only by its group", async () =>
 });
 
 test("a link in a directory on the service PATH that leads somewhere others can write fails", async () => {
-  const fixture = installed();
+  const fixture = installedToolchain(roots);
   const elsewhere = join(fixture.root, "elsewhere");
-  file(join(elsewhere, "uname"), "uname");
+  toolchainFile(join(elsewhere, "uname"), "uname");
   chmodSync(elsewhere, OPEN_DIRECTORY);
   const link = join(fixture.layout.containerRoot, "bin/uname");
   symlinkSync(join(elsewhere, "uname"), link);
@@ -187,9 +151,9 @@ test("a link in a directory on the service PATH that leads somewhere others can 
 });
 
 test("a chain of links fails when a link along the way sits where others can write, even if the target is sound", async () => {
-  const fixture = installed();
+  const fixture = installedToolchain(roots);
   const target = join(fixture.layout.prefix, "lib/sound");
-  file(target, "sound");
+  toolchainFile(target, "sound");
   const hop = join(fixture.root, "hop");
   mkdirSync(hop);
   chmodSync(hop, OPEN_DIRECTORY);
@@ -209,7 +173,7 @@ test("a chain of links fails when a link along the way sits where others can wri
 });
 
 test("a link loop on the service PATH fails instead of hanging the walk", async () => {
-  const fixture = installed();
+  const fixture = installedToolchain(roots);
   const first = join(fixture.layout.containerRoot, "bin/first");
   const second = join(fixture.layout.containerRoot, "bin/second");
   symlinkSync(second, first);

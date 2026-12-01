@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import type { BudgetCheck } from "../src/commands/host-budget/check";
 import { HostBudgetError, parseHostBudget, readHostBudget } from "../src/host/budget";
 import { poolClass } from "../src/host/fit";
 import { budgetJson, type Json, removeRoots, tempRoot } from "./helpers/host";
@@ -42,7 +43,7 @@ async function hydra(root: string, argv: readonly string[]) {
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
   ]);
-  return { exitCode, output: `${stdout}${stderr}`, stdout };
+  return { exitCode, output: `${stdout}${stderr}`, stderr, stdout };
 }
 
 function home(root: string, config: Json): void {
@@ -177,12 +178,13 @@ describe("host budget", () => {
     expect(JSON.parse(stdout)).toMatchObject({ cpuCommitRatio: 2, fleets: { zeta: { weight: 1 } }, macosVmCap: 2 });
   });
 
-  test("host-budget check passes pools that fit their fleet's share and warns where the host admits fewer", async () => {
+  test("host-budget check passes pools that fit their fleet's share and warns where the host admits fewer, also in JSON", async () => {
     const root = tempRoot(roots);
     const path = writeJson(join(root, "host.json"), budgetJson(root));
     home(root, { fleet: { id: "zeta" }, pools: { linux: linuxPool({ priority: 60 }) } });
 
     const { exitCode, output } = await hydra(root, ["host-budget", "check", "--budget", path]);
+    const json = await hydra(root, ["host-budget", "check", "--budget", path, "--json"]);
 
     expect(exitCode).toBe(SUCCESS);
     expect(output).toContain(`✓ ${path}`);
@@ -191,9 +193,47 @@ describe("host budget", () => {
     );
     expect(output).toContain("Pools of fleet zeta: 1");
     expect(output).toContain("! Pool linux runs at most 8 at once: the fleet's linux ceiling");
+    expect(json.exitCode).toBe(SUCCESS);
+    const check = JSON.parse(json.stdout) as BudgetCheck;
+    expect(Object.keys(check).sort()).toEqual([
+      "budget",
+      "cores",
+      "cpuLimit",
+      "findings",
+      "fleet",
+      "ok",
+      "path",
+      "pools",
+    ]);
+    expect(check).toMatchObject({
+      findings: [{ detail: "Pool linux runs at most 8 at once: the fleet's linux ceiling", level: "warning" }],
+      fleet: "zeta",
+      ok: true,
+      path,
+      pools: ["linux"],
+    });
+    expect(check.budget).toMatchObject({ cpuCommitRatio: 2, fleets: { zeta: { ceilings: { linux: 8 }, weight: 1 } } });
+    expect(check.cores).toBeGreaterThan(0);
+    expect(check.cpuLimit).toBe(check.cores * 2);
   });
 
-  test("host-budget check fails a pool its fleet may not lease or that exceeds the whole budget", async () => {
+  test("host-budget check of a home without a fleet checks no pools, and its JSON names no fleet", async () => {
+    const root = tempRoot(roots);
+    const path = writeJson(join(root, "host.json"), budgetJson(root));
+    home(root, {});
+
+    const { exitCode, output } = await hydra(root, ["host-budget", "check", "--budget", path]);
+    const json = await hydra(root, ["host-budget", "check", "--budget", path, "--json"]);
+
+    expect(exitCode).toBe(SUCCESS);
+    expect(output).toContain("config.json names no fleet, so no pools were checked");
+    expect(json.exitCode).toBe(SUCCESS);
+    const check = JSON.parse(json.stdout) as BudgetCheck;
+    expect(Object.keys(check).sort()).toEqual(["budget", "cores", "cpuLimit", "findings", "ok", "path", "pools"]);
+    expect(check).toMatchObject({ findings: [], ok: true, pools: [] });
+  });
+
+  test("host-budget check fails a pool its fleet may not lease or that exceeds the whole budget, also in JSON", async () => {
     const root = tempRoot(roots);
     const path = writeJson(join(root, "host.json"), budgetJson(root));
     const native = linuxPool({ driver: "native", guestOs: "macos", labels: ["self-hosted", "macOS"] });
@@ -201,11 +241,23 @@ describe("host budget", () => {
     home(root, { fleet: { id: "acme" }, pools: { large, native } });
 
     const { exitCode, output } = await hydra(root, ["host-budget", "check", "--budget", path]);
+    const json = await hydra(root, ["host-budget", "check", "--budget", path, "--json"]);
 
     expect(exitCode).toBe(FAILURE);
     expect(output).toContain("✗ Pool large asks for 32768 MiB, above the 16384 MiB budget");
     expect(output).toContain("✗ Pool native needs native leases, which fleet acme may not take");
     expect(output).toContain("2 pools cannot run within the host budget");
+    expect(json.exitCode).toBe(FAILURE);
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      findings: [
+        { detail: "Pool large asks for 32768 MiB, above the 16384 MiB budget", level: "error" },
+        { detail: "Pool native needs native leases, which fleet acme may not take", level: "error" },
+      ],
+      fleet: "acme",
+      ok: false,
+      pools: ["large", "native"],
+    });
+    expect(json.stderr).toContain("2 pools cannot run within the host budget");
   });
 
   test("host-budget check names a missing or invalid budget file and how to fix it", async () => {
