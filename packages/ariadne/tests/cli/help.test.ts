@@ -27,6 +27,7 @@ const COMMANDS = [
   "hooks",
   "hook",
   "run",
+  "review",
   "mcp",
   "skills",
   "agents",

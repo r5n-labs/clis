@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { availablePacks, BUILTIN_PACKS, parsePack, resolvePack } from "../../src/domain/packs";
+import { parseConfig } from "../../src/domain/config";
+import { availablePacks, BUILTIN_PACKS, gatesHash, parsePack, resolvePack } from "../../src/domain/packs";
 import type { Gate, Pack } from "../../src/domain/types";
 import { exitFrom } from "../helpers/errors";
 
@@ -185,5 +186,28 @@ describe("resolvePack", () => {
     expect(error.hint).toBe(
       "Use one of basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, hotfix, or add .ari/packs/waterfall.yaml",
     );
+  });
+});
+
+describe("gatesHash", () => {
+  const basic = BUILTIN_PACKS[0] as Pack;
+  const reviewers = { codex: { command: ["codex", "exec", "{prompt}"], roles: ["review"] } };
+
+  test("keeps the hashes that records froze before review agents existed", () => {
+    expect(gatesHash(basic, parseConfig({}))).toBe("58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab");
+    expect(gatesHash(basic, parseConfig({ review: { command: "bun run review" } }))).toBe(
+      "a139206ab258646d101b0cf59b178ba5f0e64b9d22dbd2b930831c3004bead99",
+    );
+    expect(gatesHash(basic, parseConfig({ agents: reviewers }))).toBe(gatesHash(basic, parseConfig({})));
+  });
+
+  test("covers the review agent, its model and its configuration", () => {
+    const agent = gatesHash(basic, parseConfig({ agents: reviewers, review: { agent: "codex" } }));
+    const model = gatesHash(basic, parseConfig({ agents: reviewers, review: { agent: "codex", model: "gpt-5.5" } }));
+    const changed = gatesHash(
+      basic,
+      parseConfig({ agents: { codex: { ...reviewers.codex, timeoutSeconds: 60 } }, review: { agent: "codex" } }),
+    );
+    expect(new Set([gatesHash(basic, parseConfig({})), agent, model, changed]).size).toBe(4);
   });
 });

@@ -150,7 +150,7 @@ export type AriConfig = {
   checkTimeoutSeconds: number;
   testGlobs: string[];
   regression: { setup: string[] };
-  review: { command: string | null };
+  review: { command: string | null; agent?: string; model?: string };
   context: { budget: number; journalTail: number };
   knowledge: {
     maxEntryBytes: number;

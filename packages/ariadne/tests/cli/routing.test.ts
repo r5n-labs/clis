@@ -177,10 +177,10 @@ describe("agent limits", () => {
     expect(() => process.kill(pid, 0)).toThrow();
   });
 
-  test("passes only the listed environment variables when env is set", async () => {
+  test("passes only the listed environment variables when env is set, never git's location", async () => {
     const dump = join(repo.parent, "env.txt");
     configure({
-      listed: agent("listed", `env > '${dump}'; mkdir -p src && touch ${FEATURE}`, { env: ["ARI_ALLOWED"] }),
+      listed: agent("listed", `env > '${dump}'; mkdir -p src && touch ${FEATURE}`, { env: ["ARI_ALLOWED", "GIT_DIR"] }),
     });
     await readyTask();
 

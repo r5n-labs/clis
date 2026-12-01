@@ -204,10 +204,14 @@ export function resolvePack(name: string, projectPacks: readonly Pack[]): Pack {
   throw new Exit(`Unknown pack "${name}"`, `Use one of ${names}, or add .ari/packs/${name}.yaml`);
 }
 
-export function gatesHash(pack: Pack, config: Pick<AriConfig, "regression" | "review" | "testGlobs">): string {
-  const { regression, review, testGlobs } = config;
+export function gatesHash(
+  pack: Pack,
+  config: Pick<AriConfig, "agents" | "regression" | "review" | "testGlobs">,
+): string {
+  const { agents, regression, review, testGlobs } = config;
   const stages = pack.stages.map(({ gates, name }) => ({ gates, name }));
-  return sha256Hex(stableStringify({ regression, review, stages, testGlobs }));
+  const reviewer = review.agent === undefined ? {} : { reviewer: agents[review.agent] ?? null };
+  return sha256Hex(stableStringify({ regression, review, stages, testGlobs, ...reviewer }));
 }
 
 export function stageInstruction(stage: Stage, taskId: string): string {

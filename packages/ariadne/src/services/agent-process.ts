@@ -12,6 +12,7 @@ export type AgentProcessOptions = {
   cwd: string;
   stdout: AgentStdout;
   environment?: Record<string, string | undefined>;
+  timeoutSeconds?: number;
 };
 export type AgentProcessResult = { exitCode: number; timedOut: boolean; stdout: string; overflowed: boolean };
 
@@ -114,7 +115,7 @@ export function agentArgv(invocation: AgentInvocation, prompt: string): string[]
 
 export function agentEnvironment(config: AgentConfig): Record<string, string | undefined> {
   if (config.env === undefined) return { ...process.env, ...DETACHED_GIT_ENVIRONMENT };
-  const names = [...BASE_ENVIRONMENT, ...config.env];
+  const names = [...BASE_ENVIRONMENT, ...config.env].filter((name) => !(name in DETACHED_GIT_ENVIRONMENT));
   return Object.fromEntries(
     names.flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]]])),
   );
@@ -129,7 +130,7 @@ export async function runAgentProcess(
   const child = spawnAgent(invocation.name, argv, options);
   const release = onInterrupt(() => stopAgent(child));
   const deadline = { timedOut: false };
-  const seconds = invocation.config.timeoutSeconds;
+  const seconds = options.timeoutSeconds ?? invocation.config.timeoutSeconds;
   const timer =
     seconds === undefined
       ? undefined

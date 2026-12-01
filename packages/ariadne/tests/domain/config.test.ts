@@ -129,6 +129,16 @@ describe("parseConfig", () => {
     [{ routing: { stages: { red: null } } }, "routing.stages.red must name an agent"],
     [{ routing: { review: { agent: "codex", effort: "high" } } }, 'routing.review has unknown key "effort"'],
     [{ routing: { fallback: "codex" } }, 'routing has unknown key "fallback"'],
+    [
+      { agents: { r: { command: ["r"], roles: ["review"] } }, review: { agent: "r", command: "bun run review" } },
+      "review.command and review.agent are alternatives; set only one of them",
+    ],
+    [{ review: { model: "gpt-5.5" } }, "review.model needs review.agent"],
+    [{ review: { agent: "codex" } }, 'review.agent names agent "codex", which agents does not define'],
+    [
+      { agents: { codex: { command: ["codex"] } }, review: { agent: "codex" } },
+      'review.agent names agent "codex", whose roles do not include "review"; add it to agents.codex.roles',
+    ],
   ])("rejects %j with a clear message", (value, message) => {
     expect(() => parseConfig(value)).toThrow(Exit);
     expect(() => parseConfig(value)).toThrow(`Invalid config: ${message}`);
@@ -164,6 +174,16 @@ describe("parseConfig", () => {
       review: { agent: "codex", model: "gpt-5.5" },
       stages: { red: { agent: "codex", model: "o5:mini" } },
     });
+  });
+
+  test("adds the review agent and model only when they are set", () => {
+    const agents = { codex: { command: ["codex", "exec", "{prompt}"], roles: ["review"] } };
+    expect(parseConfig({ agents, review: { agent: "codex", model: "gpt-5.5" } }).review).toEqual({
+      agent: "codex",
+      command: null,
+      model: "gpt-5.5",
+    });
+    expect(parseConfig({ agents, review: { agent: null, command: "true" } }).review).toEqual({ command: "true" });
   });
 
   test("points the user at the config file", () => {

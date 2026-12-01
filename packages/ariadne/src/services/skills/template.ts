@@ -79,7 +79,7 @@ const GATES = [
   "| `regression` | each regression check fails on the base commit and passes now |",
   "| `artifact` | a file such as `.ari/designs/<id>.md` exists with enough content |",
   "| `approval` | a person approved the stage and nothing has changed since |",
-  "| `review` | the configured reviewer passed the change |",
+  "| `review` | the review command, or the review agent's verdict, passed the change; `ari review` shows that verdict first and records nothing |",
   "| `command` | the pack's command exits 0 |",
   "",
   "When `ari check` reports `contractChanged` or `gatesChanged`, the contract or the gates differ from the ones frozen at start, and `ari done` refuses. Ask a person to amend the task.",

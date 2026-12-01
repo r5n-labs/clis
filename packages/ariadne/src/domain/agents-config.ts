@@ -85,8 +85,8 @@ export function parseAgentRef(text: string, path: string): AgentRef {
   return { agent, model };
 }
 
-export function checkAgentReferences(config: Pick<AriConfig, "agents" | "routing">): void {
-  const { agents, routing } = config;
+export function checkAgentReferences(config: Pick<AriConfig, "agents" | "routing" | "review">): void {
+  const { agents, review, routing } = config;
   const references: [string, AgentRef | null, AgentRole][] = [
     ["routing.default", routing.default, "task"],
     ...Object.entries(routing.stages).map(([stage, ref]): [string, AgentRef | null, AgentRole] => [
@@ -95,6 +95,7 @@ export function checkAgentReferences(config: Pick<AriConfig, "agents" | "routing
       "task",
     ]),
     ["routing.review", routing.review, "review"],
+    ["review.agent", review.agent === undefined ? null : { agent: review.agent, model: null }, "review"],
   ];
   for (const [path, ref, role] of references) {
     if (ref === null) continue;

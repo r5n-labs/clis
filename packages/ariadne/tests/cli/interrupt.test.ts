@@ -104,6 +104,32 @@ test("SIGTERM during 'ari run' stops the agent with its processes and records no
   expect(repo.read(`.ari/tasks/${id}.json`)).toBe(record);
 });
 
+test("SIGINT during 'ari review' stops the reviewer and removes its copy of the repository", async () => {
+  const started = join(repo.parent, "started");
+  const reviewer = `sleep 60 & echo "$$ $! $PWD" > '${started}'; wait`;
+  const config = { agents: { judge: { command: ["sh", "-c", reviewer, "{prompt}"], roles: ["review"] } } };
+  repo.write(".ari/config.json", JSON.stringify(config));
+  await repo.commitAll("reviewer");
+  await startedTask(repo, {
+    checks: { works: { run: "true" } },
+    criteria: [{ checks: ["works"], id: "AC-1", text: "The change works" }],
+    scope: ["src/**"],
+    title: "Interrupt the reviewer",
+  });
+  const review = spawnAri(["review", "--agent", "judge"]);
+  expect(await within(() => hasLine(started))).toBe(true);
+  const [shell = "", sleeper = "", directory = ""] = readFileSync(started, "utf8").trim().split(" ");
+
+  review.kill("SIGINT");
+  await review.exited;
+
+  expect(review.exitCode).toBe(130);
+  expect(await within(() => !alive(Number(shell)) && !alive(Number(sleeper)))).toBe(true);
+  expect(directory).toContain("ari-base-");
+  expect(existsSync(directory)).toBe(false);
+  expect(await repo.git("worktree", "list", "--porcelain")).not.toContain("ari-base-");
+});
+
 test("SIGTERM while git hashes the working tree removes the temporary index", async () => {
   const started = join(repo.parent, "started");
   const temporary = join(repo.parent, "temporary");
