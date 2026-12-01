@@ -2,7 +2,13 @@ import type { Project, SourceFile, SourceTarget } from "../../domain/source-targ
 import type { ScriptRuntime } from "./runtime";
 import type { ClassSymbols, MethodSymbols, SourceBinding } from "./symbols";
 
-export type IndexedClass = { file: SourceFile; symbols: ClassSymbols; target: SourceTarget };
+export type IndexedClass = {
+  file: SourceFile;
+  symbols: ClassSymbols;
+  target: SourceTarget;
+  methods: ReadonlyMap<string, readonly SourceTarget[]>;
+};
+type FileTargets = { classes: Map<string, SourceTarget>; methods: Map<string, Map<string, SourceTarget[]>> };
 type ClassMembers = { bindings: Map<string, SourceBinding>; methods: Map<string, MethodSymbols> };
 export type ReferenceIndex = {
   runtime: ScriptRuntime;
@@ -38,10 +44,13 @@ export function referenceIndex(
     members: new Map(),
   };
   for (const file of project.files.values()) {
-    for (const symbols of symbolsFor(file)) {
-      const target = file.targets.find((entry) => entry.group === "classes" && entry.owner === symbols.owner);
+    const classes = symbolsFor(file);
+    if (!classes.length) continue;
+    const targets = fileTargets(file);
+    for (const symbols of classes) {
+      const target = targets.classes.get(symbols.owner);
       if (!target) continue;
-      const entry = { file, symbols, target };
+      const entry = { file, symbols, target, methods: targets.methods.get(symbols.owner) ?? new Map() };
       index.classes.push(entry);
       if (symbols.globalName)
         index.globals.set(symbols.globalName, [...(index.globals.get(symbols.globalName) ?? []), entry]);
@@ -68,6 +77,19 @@ export function ownMember(index: ReferenceIndex, owner: IndexedClass, name: stri
   if (binding) return { owner, binding };
   const method = members?.methods.get(name);
   return method ? { owner, method } : undefined;
+}
+
+function fileTargets(file: SourceFile): FileTargets {
+  const classes = new Map<string, SourceTarget>();
+  const methods = new Map<string, Map<string, SourceTarget[]>>();
+  for (const target of file.targets) {
+    if (target.group === "classes" && !classes.has(target.owner)) classes.set(target.owner, target);
+    if (target.group !== "methods") continue;
+    const owned = methods.get(target.owner) ?? new Map<string, SourceTarget[]>();
+    owned.set(target.name, [...(owned.get(target.name) ?? []), target]);
+    methods.set(target.owner, owned);
+  }
+  return { classes, methods };
 }
 
 function ownerKey(path: string, owner: string): string {

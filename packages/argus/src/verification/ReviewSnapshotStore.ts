@@ -9,11 +9,16 @@ import { JSON_INDENT } from "../constants";
 import { reviewCandidates } from "../reports/llm";
 import type { Report } from "../reports/report-data";
 import { REVIEW_PROTOCOL } from "../reports/review-protocol";
-import { restoreEvidence, SharedEvidence } from "../reports/SharedEvidence";
+import {
+  compactContextReviews,
+  restoreContextReviews,
+  restoreEvidence,
+  SharedEvidence,
+} from "../reports/SharedEvidence";
 import { parseReport } from "../reports/schema";
-import { projectPaths, readProjectBytes, UNREADABLE_FILE_TAG } from "../services/project-files";
+import { hashProjectText, projectPaths, UNREADABLE_FILE_TAG } from "../services/project-files";
 import { writeJson } from "../storage/EvaluationStore";
-import { checksum, fingerprint } from "../storage/fingerprints";
+import { fingerprint } from "../storage/fingerprints";
 import { hashValue, parseVerificationImport, type VerificationImport } from "./schema";
 import { parseSubmission } from "./submission";
 import { verdictTemplate } from "./template";
@@ -28,7 +33,6 @@ type SnapshotIdentity = {
 };
 
 const TEMPLATE_FILE_MODE = 0o600;
-const NUL_BYTE = 0;
 const TEMPLATE_SUFFIXES = {
   candidates: "verdicts",
   "all-candidates": "all-verdicts",
@@ -55,8 +59,8 @@ export class ReviewSnapshotStore {
     const exclude = [...config.exclude, ".git", ...statePaths];
     const files = new Map<string, string>();
     for (const path of projectPaths(root, exclude)) {
-      const source = readCapturable(root, path);
-      if (source && !source.includes(NUL_BYTE)) files.set(path, checksum(source));
+      const sha256 = textChecksum(root, path);
+      if (sha256) files.set(path, sha256);
     }
     return Object.fromEntries(files);
   }
@@ -74,7 +78,12 @@ export class ReviewSnapshotStore {
     const path = this.path(id);
     if (!existsSync(path)) {
       const shared = new SharedEvidence(report.contexts);
-      writeJson(path, { identity, report: { ...report, contexts: shared.contexts }, evidence: shared.fragments });
+      const results = compactContextReviews(report.results);
+      writeJson(
+        path,
+        { identity, report: { ...report, results, contexts: shared.contexts }, evidence: shared.fragments },
+        "compact",
+      );
     }
     report.snapshotId = id;
     writeJson(join(this.directory, "latest.json"), { snapshotId: id });
@@ -191,8 +200,9 @@ export class ReviewSnapshotStore {
     })(closed(raw.identity, "snapshot identity", ["version", "root", "protocol", "reportHash", "reviewIds", "files"]));
     if (fingerprint(identity) !== id || identity.root !== this.loaded.root || identity.protocol !== REVIEW_PROTOCOL)
       throw new Exit("Review snapshot does not match this project or review protocol");
-    const report =
-      raw.evidence === undefined ? record(raw.report, "snapshot report") : restoreEvidence(raw.report, raw.evidence);
+    const report = restoreContextReviews(
+      raw.evidence === undefined ? record(raw.report, "snapshot report") : restoreEvidence(raw.report, raw.evidence),
+    );
     if (identity.reportHash !== snapshotReportHash(report))
       throw new Exit("Saved review report does not match its snapshot");
     return { identity, report };
@@ -203,9 +213,9 @@ export class ReviewSnapshotStore {
   }
 }
 
-function readCapturable(root: string, path: string): Buffer | undefined {
+function textChecksum(root: string, path: string): string | undefined {
   try {
-    return readProjectBytes(root, path);
+    return hashProjectText(root, path);
   } catch (error) {
     if (error instanceof Exit && error._tag === UNREADABLE_FILE_TAG) return undefined;
     throw error;

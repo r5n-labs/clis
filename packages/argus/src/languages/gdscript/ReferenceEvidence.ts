@@ -158,17 +158,16 @@ export class ReferenceEvidence {
     const selected = [...(this.selected.get(this.owner)?.values() ?? [])];
     const rank = (method: MethodSymbols) =>
       method.name === this.target.name ? TARGET_RANK : this.direct.has(method) ? DIRECT_RANK : HELPER_RANK;
-    const sources = new Map(
-      this.owner.file.targets
-        .filter((entry) => entry.group === "methods" && entry.owner === this.owner.symbols.owner)
-        .map((entry) => [entry.name, [entry.comments, entry.source].filter(Boolean).join("\n\n")]),
-    );
+    const source = (name: string) => {
+      const entry = this.owner.methods.get(name)?.at(-1);
+      return entry ? [entry.comments, entry.source].filter(Boolean).join("\n\n") : "";
+    };
     const accepted = new Map<string, MethodSymbols>();
     let remaining =
       (this.options.sourceBytes ?? SELECTED_SOURCE_BYTES) -
       serialisedBytes(this.renderClass(this.owner, new Map(), this.selected.get(this.owner)));
     for (const method of selected.sort((a, b) => rank(a) - rank(b))) {
-      const bytes = serialisedBytes(sources.get(method.name) ?? "");
+      const bytes = serialisedBytes(source(method.name));
       if (accepted.size && bytes > remaining) {
         this.recordUnresolvedNote(
           this.target.path,
@@ -187,10 +186,8 @@ export class ReferenceEvidence {
     selected = this.selected.get(owner),
     declared: ReadonlyMap<string, MethodSymbols> | undefined = selected,
   ): string {
-    const methods = owner.file.targets.filter(
-      (entry) => entry.group === "methods" && entry.owner === owner.symbols.owner && selected?.has(entry.name),
-    );
-    methods.sort((a, b) => a.name.localeCompare(b.name));
+    const methods = [...(selected?.keys() ?? [])].flatMap((name) => owner.methods.get(name) ?? []);
+    methods.sort((a, b) => a.name.localeCompare(b.name) || a.line - b.line);
     return [
       `Owner: ${owner.symbols.owner} (selected methods and declarations; other methods omitted)`,
       owner.target.documentation,

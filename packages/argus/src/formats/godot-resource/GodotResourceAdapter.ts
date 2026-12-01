@@ -4,8 +4,10 @@ import type { Project, SourceFile, SourceTarget } from "../../domain/source-targ
 import { GodotResourceContext } from "./GodotResourceContext";
 import { loadResourceParser, parseResource, rememberSections } from "./parser";
 
+export const GODOT_RESOURCE_ADAPTER_ID = "godot-resource";
+
 export class GodotResourceAdapter extends SourceAdapter {
-  readonly id = "godot-resource";
+  readonly id = GODOT_RESOURCE_ADAPTER_ID;
   readonly language = "Godot project data";
 
   supports(path: string): boolean {

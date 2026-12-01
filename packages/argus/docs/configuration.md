@@ -22,6 +22,8 @@ argus config question add methods
 argus config question edit methods naming-accuracy
 argus config question remove methods naming-accuracy
 argus config set maxQuestions 16
+argus config set keepRunReports 50
+argus config set keepRequestPayloads true
 argus config set include '["**/*.gd", "**/*.po"]'
 argus config set exclude '["addons/**", ".godot/**", ".argus/**"]'
 ```
@@ -37,7 +39,7 @@ argus config question edit methods naming-accuracy --file naming-patch.json
 
 An add file contains a complete question, as shown below. An edit file contains only the fields to change, for example `{"minConfidence": 0.8}`. Supplied arrays and objects replace those fields in full; other fields are retained. Set `"minConcernProbability": null` in an edit patch to disable that optional threshold; omission leaves it unchanged. Interactive edits save the complete draft, including removed optional fields. Editing `id` renames the question. Explicit `question remove <group> <id>` removes it immediately; removing through the menu asks for confirmation. Cached answers are retained.
 
-Settings are `root`, `model`, `include`, `exclude`, `maxQuestions` and `maxRequestBytes`. File filters take JSON arrays in direct commands; the menu provides an entry editor. `root` is relative to the configuration file. Omitting a setting's value opens a prompt. Supply `--config <path>` after the subcommand and its arguments to edit an external configuration, for example `argus config preset add comments --config /path/to/config.json`. The menu also supports `argus config --config /path/to/config.json`.
+Settings are `root`, `model`, `include`, `exclude`, `maxQuestions`, `maxRequestBytes`, `keepRunReports` and `keepRequestPayloads`. `keepRunReports` (an integer from 1 to 1000, default 20) is how many [run reports](execution.md#cache-semantics) to keep. `keepRequestPayloads` (`true` or `false`, default `false`) keeps each request's full payload and raw response in its receipt after the answers are saved; both contain source code. File filters take JSON arrays in direct commands; the menu provides an entry editor. `root` is relative to the configuration file. Omitting a setting's value opens a prompt. Supply `--config <path>` after the subcommand and its arguments to edit an external configuration, for example `argus config preset add comments --config /path/to/config.json`. The menu also supports `argus config --config /path/to/config.json`.
 
 Each change is validated and saved atomically. The editor refuses to overwrite a file changed since it was opened. Configuration commands do not contact the model API or delete cached answers; the [cache identity rules](execution.md#cache-semantics) determine which checks become pending. Run `argus check` after editing to preview the work.
 

@@ -77,7 +77,7 @@ Add `--config <path>` when using an external configuration. Change questions req
 
 `argus --help --json` describes every command, option and positional; `argus <command> --help --json` describes one. `argus --version --json` prints the name, binary and version.
 
-`check --json`, `run --json` and `report create --json` print a compact index: summary, model and one entry per check with its status, answer, verification and context notes. Source, rubrics and per-check instructions stay out of it; fetch them from the saved snapshot with `report show` and `report evidence`. `report create --json` saves the snapshot and template like the text form and adds `snapshotId`, `snapshotPath` and `verdictFile`. `init --json` returns the created config path and the `next` command to run.
+`check --json`, `run --json` and `report create --json` print a compact index: summary, model and one entry per check with its status, answer, verification and context notes. Source, rubrics, per-check instructions and unresolved expressions stay out of it (`contextReview.unresolvedCount` counts the expressions); fetch them from the saved snapshot with `report show` and `report evidence`. `run --json` adds the saved run report's `reportPath` and the number of older run reports it pruned as `prunedReports`. `report create --json` saves the snapshot and template like the text form and adds `snapshotId`, `snapshotPath` and `verdictFile`. `init --json` returns the created config path and the `next` command to run.
 
 ## Guides
 

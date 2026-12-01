@@ -36,6 +36,33 @@ export class SharedEvidence {
   }
 }
 
+export function compactContextReviews(results: Report["results"]) {
+  return results.map(({ contextReview, ...result }) => ({
+    ...result,
+    contextReview: { expanded: contextReview.expanded, note: contextReview.note },
+  }));
+}
+
+export function restoreContextReviews(report: Record<string, unknown>): Record<string, unknown> {
+  const contexts = record(report.contexts, "snapshot contexts");
+  if (!Array.isArray(report.results)) throw new Exit("Invalid snapshot results");
+  const results = report.results.map((value) => {
+    const result = record(value, "snapshot result");
+    const id = textValue(result.contextId);
+    if (!Object.hasOwn(contexts, id)) return result;
+    const context = record(contexts[id], "context");
+    return {
+      ...result,
+      contextReview: {
+        ...record(result.contextReview, "context review"),
+        unresolved: context.unresolved ?? [],
+        notes: context.notes ?? [],
+      },
+    };
+  });
+  return { ...report, results };
+}
+
 export function restoreEvidence(value: unknown, evidence: unknown): Record<string, unknown> {
   const report = record(value, "snapshot report");
   const fragments = record(evidence, "snapshot evidence");

@@ -6,8 +6,13 @@ with the adjacent `compatibility.patch`. The patch adds `export type * from`
 and `export type * as name from` alternatives to the shared grammar. Star exports
 require a source clause; existing named type exports are unchanged. The patch also
 moves the existing import-type alternatives into primary types, allowing their
-use as array elements and indexed types, including inside generic arguments. Argus parses
-the original source without masking text or suppressing errors.
+use as array elements and indexed types, including inside generic arguments.
+Type parameters accept the TypeScript 4.7 variance annotations `in`, `out` and
+`in out`, after an optional `const`; a type parameter may still be named `out`.
+Auto-accessor fields (TypeScript 4.9) accept `accessor` after `static`,
+`override` and `abstract` and after an accessibility modifier, and `accessor`
+remains usable as a field, method or variable name. Argus parses the original
+source without masking text or suppressing errors.
 
 The inherited JavaScript grammar is the exact npm package
 `tree-sitter-javascript@0.23.1` (integrity
@@ -20,8 +25,8 @@ need neither a compiler nor network access.
 
 | Asset | SHA-256 |
 | --- | --- |
-| `tree-sitter-typescript.wasm` | `e34dc6ef250b1889ecba1bb800256a8b86d1f13ecd9f1e872e9f94b8d1c247df` |
-| `tree-sitter-tsx.wasm` | `b52ed0b9b066bd90034741b838f72ccf24dde8d51b0c8b1587bf4f85f4e32234` |
+| `tree-sitter-typescript.wasm` | `8f6b3fbe1b04176c78a06e131ea5e3088c59de105a9c48ffbb6f10d5d1327641` |
+| `tree-sitter-tsx.wasm` | `517cd68e7bd615199b248feae02496603c34a65fe319187f98c39c0e3bca67a1` |
 | `tree-sitter-macos-arm64.gz` | `70f7573b2b2e5371a5b58cc5227d2ad981fd5374596b9874e770af486060774e` |
 | `wasi-sdk-29.0-arm64-macos.tar.gz` | `e11552913e3f99e834d7fe7da1bd081abaf764759ed76b6097a34c63fc83665e` |
 | `binaryen-version_132-arm64-macos.tar.gz` | `98aad827847af7ef990ed7098d885725c8e5b5aae75073403635617ae4e259aa` |
@@ -62,8 +67,9 @@ loads only the pinned JavaScript grammar source through Bun. Return to the
 monorepo root and run `bun test packages/argus/tests/languages`,
 `bun check -p packages/argus`, and `bun --filter @r5n/argus build`.
 TypeScript regressions cover both dialects, preserved source and locations,
-contract evidence through plain and namespace re-exports, and rejected malformed
-exports and import types composed with arrays/indexed access. The upstream
+contract evidence through plain and namespace re-exports, rejected malformed
+exports, import types composed with arrays/indexed access, variance annotations
+and auto-accessor modifiers. The upstream
 grammar corpus also passes all 112 cases. Review any checksum change before replacing the assets.
 
 These grammars are MIT-licensed; attribution is reproduced in

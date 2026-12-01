@@ -2,13 +2,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Exit } from "@r5n/cli-core";
 import { Language, type Node, Parser, type Tree } from "web-tree-sitter";
-import { ONE_BASED_LINE } from "../constants";
+import { nodePosition, syntaxNotUnderstood } from "./syntax-error";
 
 declare const ARGUS_RUNTIME_WASM: string | undefined;
 
 export type Grammar = Readonly<{ label: string; specifier: string; embedded?: string }>;
-
-const ONE_BASED_COLUMN = 1;
 
 let runtime: Promise<void> | undefined;
 
@@ -59,13 +57,13 @@ export class TreeSitterParser {
     try {
       tree = parser.parse(source);
       if (!tree) throw new Exit(`Cannot parse ${path}`);
-      if (tree.rootNode.hasError) {
-        const { row, column } = firstError(tree.rootNode).startPosition;
-        throw new Exit(
-          `${this.label} syntax not understood: ${path}:${row + ONE_BASED_LINE}:${column + ONE_BASED_COLUMN}`,
+      if (tree.rootNode.hasError)
+        throw syntaxNotUnderstood(
+          `${this.label} syntax not understood`,
+          path,
+          nodePosition(firstError(tree.rootNode)),
           `Fix invalid syntax, or exclude the file if it is valid code that Argus's ${this.label} grammar does not support; Argus will not silently omit evidence`,
         );
-      }
       return extract(tree.rootNode);
     } finally {
       tree?.delete();

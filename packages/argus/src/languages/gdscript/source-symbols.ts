@@ -7,6 +7,8 @@ const METHODS = new Set(["function_definition", "constructor_definition"]);
 const BINDINGS = new Set(["variable_statement", "const_statement"]);
 const SELF_PREFIX = "self.";
 
+type Assignments = Readonly<{ self: ReadonlySet<string>; names: ReadonlyMap<string, readonly number[]> }>;
+
 export function classSymbols({
   scope,
   owner,
@@ -20,7 +22,8 @@ export function classSymbols({
 }): ClassSymbols {
   const methods = scope.namedChildren.filter((node) => METHODS.has(node.type));
   const bindings = scope.namedChildren.filter((node) => BINDINGS.has(node.type)).map(binding);
-  invalidateAssignments(bindings, [], []);
+  markDuplicates(bindings);
+  const members = byName(bindings);
   const namedClass = scope.namedChildren.find((node) => node.type === "class_name_statement");
   const baseNode =
     definition?.childForFieldName("extends")?.namedChildren[0] ??
@@ -35,11 +38,11 @@ export function classSymbols({
     operations: scope.namedChildren
       .filter((node) => !METHODS.has(node.type) && node.type !== "class_definition")
       .flatMap((node) => operations(scopedNodes(node))),
-    methods: methods.map((method) => methodSymbols(method, bindings)),
+    methods: methods.map((method) => methodSymbols(method, members)),
   };
 }
 
-function methodSymbols(node: Node, members: SourceBinding[]): MethodSymbols {
+function methodSymbols(node: Node, members: ReadonlyMap<string, readonly SourceBinding[]>): MethodSymbols {
   const nodes = scopedNodes(node);
   const body = node.childForFieldName("body") ?? node;
   const parameters = node.childForFieldName("parameters")?.namedChildren ?? [];
@@ -84,8 +87,11 @@ function methodSymbols(node: Node, members: SourceBinding[]): MethodSymbols {
         }),
       ),
   ];
-  invalidateAssignments(bindings, nodes, bindings);
-  invalidateAssignments(members, nodes, bindings);
+  const assigned = assignments(nodes);
+  markDuplicates(bindings);
+  for (const entry of bindings) if (isAssigned(entry, assigned, bindings)) markAmbiguous(entry);
+  for (const name of new Set([...assigned.self, ...assigned.names.keys()]))
+    for (const entry of members.get(name) ?? []) if (isAssigned(entry, assigned, bindings)) markAmbiguous(entry);
   const returnType = node.childForFieldName("return_type");
   return {
     name: node.type === "constructor_definition" ? "_init" : (node.childForFieldName("name")?.text ?? ""),
@@ -132,30 +138,51 @@ function binding(node: Node): SourceBinding {
   };
 }
 
-function invalidateAssignments(bindings: SourceBinding[], nodes: Node[], locals: SourceBinding[]): void {
-  const scopeKey = (entry: SourceBinding) => JSON.stringify([entry.name, entry.scope?.start, entry.scope?.end]);
+function markDuplicates(bindings: readonly SourceBinding[]): void {
+  const keys = bindings.map((entry) => JSON.stringify([entry.name, entry.scope?.start, entry.scope?.end]));
   const counts = new Map<string, number>();
-  for (const entry of bindings) counts.set(scopeKey(entry), (counts.get(scopeKey(entry)) ?? 0) + 1);
-  const selfAssigned = new Set<string>();
-  const assignedNames = new Map<string, number[]>();
+  for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
+  for (const [index, entry] of bindings.entries()) if ((counts.get(keys[index] ?? "") ?? 0) > 1) markAmbiguous(entry);
+}
+
+function assignments(nodes: readonly Node[]): Assignments {
+  const self = new Set<string>();
+  const names = new Map<string, number[]>();
   for (const node of nodes) {
     if (node.type !== "assignment" && node.type !== "augmented_assignment") continue;
     const left = node.childForFieldName("left");
     if (!left) continue;
     const text = left.text;
-    if (text.startsWith(SELF_PREFIX)) selfAssigned.add(text.slice(SELF_PREFIX.length));
-    if (left.type === "identifier") assignedNames.set(text, [...(assignedNames.get(text) ?? []), left.startIndex]);
+    if (text.startsWith(SELF_PREFIX)) self.add(text.slice(SELF_PREFIX.length));
+    if (left.type !== "identifier") continue;
+    const positions = names.get(text);
+    if (positions) positions.push(left.startIndex);
+    else names.set(text, [left.startIndex]);
   }
+  return { self, names };
+}
+
+function isAssigned(entry: SourceBinding, assigned: Assignments, locals: readonly SourceBinding[]): boolean {
+  if (entry.typed) return false;
+  if (!entry.scope && assigned.self.has(entry.name)) return true;
+  return (assigned.names.get(entry.name) ?? []).some((position) => {
+    const local = localBinding({ kind: "name", name: entry.name, position }, locals);
+    return entry.scope ? local === entry : !local;
+  });
+}
+
+function markAmbiguous(entry: SourceBinding): void {
+  entry.value = unknown(`Ambiguous binding: ${entry.name}`);
+}
+
+function byName(bindings: readonly SourceBinding[]): ReadonlyMap<string, readonly SourceBinding[]> {
+  const result = new Map<string, SourceBinding[]>();
   for (const entry of bindings) {
-    const duplicates = (counts.get(scopeKey(entry)) ?? 0) > 1;
-    const assigned =
-      (!entry.scope && selfAssigned.has(entry.name)) ||
-      (assignedNames.get(entry.name) ?? []).some((position) => {
-        const local = localBinding({ kind: "name", name: entry.name, position }, locals);
-        return entry.scope ? local === entry : !local;
-      });
-    if (duplicates || (!entry.typed && assigned)) entry.value = unknown(`Ambiguous binding: ${entry.name}`);
+    const entries = result.get(entry.name);
+    if (entries) entries.push(entry);
+    else result.set(entry.name, [entry]);
   }
+  return result;
 }
 
 function scopedNodes(root: Node): Node[] {

@@ -1,6 +1,8 @@
 import { join } from "node:path";
 import { args } from "@r5n/cli-core";
+import type { LoadedConfig } from "../config/types";
 import { defineCommand } from "../define-command";
+import type { RequestBatch, ReviewPlan } from "../domain/review-plan";
 import { createEvaluator } from "../providers/create-evaluator";
 import { DEFAULT_RETRIES, MAX_RETRIES } from "../providers/retries";
 import { ReviewProgress } from "../reports/ReviewProgress";
@@ -10,7 +12,8 @@ import { runSummary } from "../reports/terminal";
 import { RequestBatcher } from "../services/RequestBatcher";
 import { DEFAULT_CONCURRENCY, MAX_CONCURRENCY, ReviewRunner } from "../services/ReviewRunner";
 import { DEFAULT_FOLLOW_UP_LIMIT, ReviewSession, selectRequests } from "../services/ReviewSession";
-import { writeJson } from "../storage/EvaluationStore";
+import type { EvaluationStore } from "../storage/EvaluationStore";
+import { runReportPath, saveRunReport } from "../storage/RunReports";
 import { VerificationStore } from "../verification/VerificationStore";
 import { integerBetween, nonNegativeInteger } from "./options";
 import { reviewBase } from "./prompts";
@@ -19,6 +22,44 @@ import { loadReview, prepareReview, reviewArgs } from "./shared";
 const BLOCKED_EXIT_CODE = 1;
 const MIN_CONCURRENCY = 1;
 const MIN_RETRIES = 0;
+
+type RunSettings = {
+  loaded: LoadedConfig;
+  store: EvaluationStore;
+  options: { limit: number; followUpLimit: number };
+  concurrency: number;
+  retries: number;
+};
+
+async function evaluatePending(
+  plan: ReviewPlan,
+  pending: RequestBatch[],
+  settings: RunSettings,
+): Promise<RequestBatch[]> {
+  const { loaded, store, options, concurrency, retries } = settings;
+  const total = selectRequests(pending, options).length;
+  if (!total) return pending;
+  const progress = new ReviewProgress();
+  const client = createEvaluator(plan.model, { retries, onRetry: (notice) => progress.retry(notice) });
+  const runner = new ReviewRunner(store, client, concurrency, {
+    keepRequestPayloads: loaded.config.keepRequestPayloads,
+  });
+  let remaining = pending;
+  await progress.track({
+    model: plan.model,
+    total,
+    run: async (update) => {
+      remaining = await new ReviewSession(runner).run(plan, loaded.config, options, update, pending);
+    },
+  });
+  return remaining;
+}
+
+function reportPruning(pruned: string[], failures: string[], keep: number): void {
+  if (pruned.length)
+    console.error(`Pruned ${pruned.length} old run report${pruned.length === 1 ? "" : "s"} (keepRunReports: ${keep})`);
+  for (const failure of failures) console.error(`Cannot prune old run report ${failure}`);
+}
 
 export const run = defineCommand({
   name: "run",
@@ -49,24 +90,16 @@ export const run = defineCommand({
     const release = store.lock();
     try {
       const plan = await prepareReview(loaded, store, base);
-      const batches = selectRequests(new RequestBatcher().batches(plan, loaded.config), options);
-      if (batches.length) {
-        const progress = new ReviewProgress();
-        const client = createEvaluator(plan.model, { retries, onRetry: (notice) => progress.retry(notice) });
-        await progress.track({
-          model: plan.model,
-          total: batches.length,
-          run: (update) =>
-            new ReviewSession(new ReviewRunner(store, client, concurrency)).run(plan, loaded.config, options, update),
-        });
-      }
-      const remaining = new RequestBatcher().batches(plan, loaded.config).length;
-      const report = reportData(plan, remaining);
+      const pending = new RequestBatcher().batches(plan, loaded.config);
+      const remaining = await evaluatePending(plan, pending, { loaded, store, options, concurrency, retries });
+      const report = reportData(plan, remaining.length);
       new VerificationStore(loaded.root, join(loaded.stateDir, "verifications")).apply(report);
-      const reportPath = join(loaded.stateDir, "reports", `${new Date().toISOString().replaceAll(":", "-")}.json`);
-      writeJson(reportPath, report);
-      ctx.output.result({ ...reportIndex(report), reportPath }, () =>
-        runSummary(report, { config: loaded.path, path: reportPath, base }),
+      const document = reportIndex(report);
+      const keep = loaded.config.keepRunReports;
+      const saved = saveRunReport(runReportPath(loaded.stateDir), document, keep);
+      reportPruning(saved.pruned, saved.failures, keep);
+      ctx.output.result({ ...document, reportPath: saved.path, prunedReports: saved.pruned.length }, () =>
+        runSummary(report, { config: loaded.path, path: saved.path, base }),
       );
       return report.summary.blocked ? BLOCKED_EXIT_CODE : undefined;
     } finally {

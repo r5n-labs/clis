@@ -1,23 +1,29 @@
 import type {
   EvidenceSource,
+  LiteralEvidence,
   LiteralUsage,
   ReferenceOptions,
   ReferenceProvider,
   ReferenceSelection,
 } from "../../analysis/contracts";
-import type { Project, SourceTarget } from "../../domain/source-target";
+import type { Project, SourceFile, SourceTarget } from "../../domain/source-target";
 import { attribute, type ResourceSection, resourceSections } from "./parser";
-import { resourceEvidence } from "./records";
+import { resourceEvidence, sceneWiring } from "./records";
 
 const SELECTED_SOURCE_BYTES = 65_000;
 const RESOURCE_PREFIX = "res://";
+const SCENE_EXTENSION = ".tscn";
+const LOCAL_SCOPE =
+  "Godot resource contract review: the complete resource only. Files it names through res:// paths are deliberately omitted at this context depth, so their absence is an extraction limit, not evidence about their contents.";
+const SCOPE =
+  "Godot resource references: the complete resource plus each res:// file it names, attached whole while it fits the context allowance. A scene that does not fit is narrowed to its wiring (ext_resource, node and connection records); anything still too large, and anything outside the reviewed project, is listed as omitted. Scripts and resources loaded at runtime from computed paths are not resolved.";
 
 function serialisedBytes(source: string): number {
   return Buffer.byteLength(JSON.stringify(source));
 }
 
 export class GodotResourceContext implements ReferenceProvider {
-  private literals?: ReadonlyMap<string, readonly SourceTarget[]>;
+  private literals?: ReadonlyMap<string, readonly LiteralUsage[]>;
 
   constructor(
     private readonly project: Project,
@@ -27,7 +33,7 @@ export class GodotResourceContext implements ReferenceProvider {
   select(target: SourceTarget, options: ReferenceOptions): ReferenceSelection {
     const related = new Map<string, string>();
     const notes: string[] = [];
-    if (options.depth === 0) return { source: target.source, related };
+    if (options.depth === 0) return { source: target.source, related, scope: LOCAL_SCOPE };
     let remaining = Math.max(0, (options.sourceBytes ?? SELECTED_SOURCE_BYTES) - serialisedBytes(target.source));
     for (const reference of target.references) {
       if (!reference.startsWith(RESOURCE_PREFIX)) continue;
@@ -37,18 +43,20 @@ export class GodotResourceContext implements ReferenceProvider {
         continue;
       }
       if (file.path === target.path || related.has(file.path)) continue;
-      const bytes = serialisedBytes(file.source);
-      if (bytes > remaining) {
+      const source = this.referencedSource(file, remaining);
+      if (source === undefined) {
         notes.push(`Omitted by context allowance: ${file.path}`);
         continue;
       }
-      related.set(file.path, file.source);
-      remaining -= bytes;
+      if (source !== file.source) notes.push(`Narrowed to scene wiring by context allowance: ${file.path}`);
+      related.set(file.path, source);
+      remaining -= serialisedBytes(source);
     }
     return {
       source: target.source,
       related,
       unresolved: notes.length ? [{ path: target.path, expressions: notes }] : undefined,
+      scope: SCOPE,
     };
   }
 
@@ -57,39 +65,51 @@ export class GodotResourceContext implements ReferenceProvider {
   }
 
   literalUsages(literal: string): readonly LiteralUsage[] {
-    return (this.literalTargets().get(literal) ?? []).map((target) => this.literalEvidence(target, literal));
+    this.literals ??= this.literalIndex();
+    return this.literals.get(literal) ?? [];
   }
 
-  private literalTargets(): ReadonlyMap<string, readonly SourceTarget[]> {
-    if (this.literals) return this.literals;
-    const literals = new Map<string, SourceTarget[]>();
+  private referencedSource(file: SourceFile, remaining: number): string | undefined {
+    if (serialisedBytes(file.source) <= remaining) return file.source;
+    if (file.adapterId !== this.adapterId || !file.path.endsWith(SCENE_EXTENSION)) return undefined;
+    const wiring = `Scene wiring only; sub-resource definitions and node properties outside the wiring records are omitted:\n${sceneWiring(file)}`;
+    return serialisedBytes(wiring) <= remaining ? wiring : undefined;
+  }
+
+  private literalIndex(): ReadonlyMap<string, readonly LiteralUsage[]> {
+    const index = new Map<string, LiteralUsage[]>();
     for (const target of this.project.targets) {
-      if (this.project.files.get(target.path)?.adapterId !== this.adapterId) continue;
-      for (const literal of new Set(this.sections(target).flatMap((section) => section.strings))) {
-        const targets = literals.get(literal) ?? [];
-        targets.push(target);
-        literals.set(literal, targets);
+      if (target.group !== "resources") continue;
+      const file = this.project.files.get(target.path);
+      if (file?.adapterId !== this.adapterId) continue;
+      for (const literal of new Set(resourceSections(file).flatMap((section) => section.strings))) {
+        const usage = this.literalUsage(target, file, literal);
+        const usages = index.get(literal);
+        if (usages) usages.push(usage);
+        else index.set(literal, [usage]);
       }
     }
-    this.literals = literals;
-    return literals;
+    return index;
   }
 
-  private literalEvidence(target: SourceTarget, literal: string): LiteralUsage {
-    const file = this.project.files.get(target.path);
-    const sections = file ? resourceEvidence(file, literal) : [];
-    const source = sections.map((section) => `${section.header}\n${section.body}`).join("\n\n");
+  private literalUsage(target: SourceTarget, file: SourceFile, literal: string): LiteralUsage {
+    let evidence: LiteralEvidence | undefined;
     return {
       target,
-      source,
-      containsLiteral: (value) => sections.some((section) => section.strings.includes(value)),
-      related: this.scriptDeclarations(sections),
+      evidence: () => {
+        evidence ??= this.literalEvidence(file, literal);
+        return evidence;
+      },
     };
   }
 
-  private sections(target: SourceTarget): readonly ResourceSection[] {
-    const file = this.project.files.get(target.path);
-    return file ? resourceSections(file) : [];
+  private literalEvidence(file: SourceFile, literal: string): LiteralEvidence {
+    const sections = resourceEvidence(file, literal);
+    return {
+      source: sections.map((section) => `${section.header}\n${section.body}`).join("\n\n"),
+      strings: new Set(sections.flatMap((section) => section.strings)),
+      related: this.scriptDeclarations(sections),
+    };
   }
 
   private scriptDeclarations(sections: readonly ResourceSection[]): EvidenceSource[] {

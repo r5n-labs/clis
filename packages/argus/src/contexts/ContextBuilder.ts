@@ -46,7 +46,7 @@ export class ContextBuilder {
         unresolved = selection.unresolved;
         referenceScope = selection.scope;
       } else if (mode === "references") {
-        if (target.changeContext) this.changeReferences(target, question, related, changeNotes, expanded);
+        unresolved = this.changeReferences(target, question, related, changeNotes, expanded);
       }
     }
     const { reviewQueues: _reviewQueues, ...contextQuestion } = question;
@@ -102,8 +102,9 @@ export class ContextBuilder {
     related: Map<string, string>,
     notes: string[],
     expanded: boolean,
-  ): void {
-    if (!target.changeContext) return;
+  ): NonNullable<ReviewContext["unresolved"]> {
+    if (!target.changeContext) return [];
+    const unresolved: NonNullable<ReviewContext["unresolved"]> = [];
     for (const [version, project] of Object.entries(target.changeContext)) {
       notes.push(...(project.notes ?? []));
       const file = project.files.get(target.path);
@@ -117,10 +118,11 @@ export class ContextBuilder {
       for (const entry of context.related)
         related.set(`${version}:${entry.path}`, `Dependency from the ${version} version:\n${entry.source}`);
       for (const gap of context.unresolved ?? [])
-        notes.push(`${version}:${gap.path}: unresolved ${gap.expressions.join(", ")}`);
+        unresolved.push({ path: `${version}:${gap.path}`, expressions: gap.expressions });
     }
     notes.push(
       "Before dependencies come from the baseline commit; after dependencies come from the working tree. Callers, runtime configuration and intentional contract changes may still be missing.",
     );
+    return unresolved;
   }
 }

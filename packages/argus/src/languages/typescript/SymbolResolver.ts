@@ -1,11 +1,24 @@
 import type { ModuleIndex } from "./ModuleIndex";
-import { type Binding, type Expression, lookup, type ModuleSymbols, type Scope, type Unit } from "./symbols";
+import { type Binding, type Expression, lookup, type ModuleSymbols, type Scope, type Unit, type Use } from "./symbols";
 
 export type Resolved = { kind: "unit"; unit: Unit } | { kind: "module"; module: ModuleSymbols };
 export type ResolutionEvidence = (unit: Unit) => void;
+export type UseResolution = Readonly<{ resolved: Resolved | undefined; included: readonly Unit[] }>;
 
 export class SymbolResolver {
+  private readonly uses = new WeakMap<Use, UseResolution>();
+
   constructor(private readonly index: ModuleIndex) {}
+
+  resolveUse(use: Use): UseResolution {
+    const cached = this.uses.get(use);
+    if (cached) return cached;
+    const included: Unit[] = [];
+    const expression = use.expression.kind === "call" ? use.expression.callee : use.expression;
+    const resolution = { resolved: this.resolve(expression, use.scope, (unit) => included.push(unit)), included };
+    this.uses.set(use, resolution);
+    return resolution;
+  }
 
   resolve(
     expression: Expression,
@@ -127,7 +140,7 @@ export class SymbolResolver {
     const key = `${module.path}:${name}`;
     if (seen.has(key)) return undefined;
     const next = new Set(seen).add(key);
-    const entries = module.exports.filter((entry) => entry.name === name);
+    const entries = this.index.exports(module, name);
     if (entries.length > 1) return undefined;
     const entry = entries[0];
     if (name === "export=" && !entry) return { kind: "module", module };

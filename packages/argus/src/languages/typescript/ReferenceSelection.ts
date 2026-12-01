@@ -1,7 +1,7 @@
 import type { ReferenceOptions, ReferenceSelection as Selection } from "../../analysis/contracts";
 import type { SourceTarget } from "../../domain/source-target";
 import type { ModuleIndex } from "./ModuleIndex";
-import { SymbolResolver } from "./SymbolResolver";
+import type { SymbolResolver } from "./SymbolResolver";
 import type { ModuleSymbols, Scope, Unit } from "./symbols";
 
 const DEFAULT_SOURCE_BYTES = 65_000;
@@ -42,19 +42,17 @@ function renderedRanges() {
 }
 
 export class ReferenceSelection {
-  private readonly resolver: SymbolResolver;
   private readonly selected = new Map<Unit, { depth: number; full: boolean }>();
   private readonly pending: Unit[] = [];
   private readonly diagnostics = new Map<string, Set<string>>();
 
   constructor(
     private readonly index: ModuleIndex,
+    private readonly resolver: SymbolResolver,
     private readonly module: ModuleSymbols,
     private readonly target: SourceTarget,
     private readonly options: ReferenceOptions,
-  ) {
-    this.resolver = new SymbolResolver(index);
-  }
+  ) {}
 
   build(): Selection {
     const root = this.module.units.find((unit) => unit.target && this.target.id === `${this.target.group}:${unit.id}`);
@@ -93,11 +91,9 @@ export class ReferenceSelection {
     const path = this.index.owner(unit).path;
     const depth = this.selected.get(unit)?.depth ?? 0;
     for (const use of unit.uses) {
-      const include = (dependency: Unit) => {
+      const { resolved, included } = this.resolver.resolveUse(use);
+      for (const dependency of included)
         this.add(dependency, path === this.index.owner(dependency).path ? depth : depth + 1);
-      };
-      const selected = use.expression.kind === "call" ? use.expression.callee : use.expression;
-      const resolved = this.resolver.resolve(selected, use.scope, include);
       if (use.reportUnresolved && !resolved) this.note(path, `Unresolved expression: ${use.text}`);
     }
   }

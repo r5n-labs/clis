@@ -76,11 +76,14 @@ function replaceStaleLock(path: string, owner: string): boolean {
   }
 }
 
-export function writeJson(path: string, value: unknown): void {
+export type JsonLayout = "pretty" | "compact";
+
+export function writeJson(path: string, value: unknown, layout: JsonLayout = "pretty"): void {
   mkdirSync(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
   const temporary = `${path}.${crypto.randomUUID()}.tmp`;
+  const text = layout === "compact" ? JSON.stringify(value) : JSON.stringify(value, null, JSON_INDENT);
   try {
-    writeFileSync(temporary, `${JSON.stringify(value, null, JSON_INDENT)}\n`, { flag: "wx", mode: PRIVATE_MODE });
+    writeFileSync(temporary, `${text}\n`, { flag: "wx", mode: PRIVATE_MODE });
     renameSync(temporary, path);
   } finally {
     if (existsSync(temporary)) unlinkSync(temporary);

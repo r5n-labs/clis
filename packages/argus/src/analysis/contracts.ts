@@ -20,12 +20,8 @@ export interface ReferenceProvider {
   usages(target: SourceTarget): readonly SourceTarget[];
 }
 
-export type LiteralUsage = {
-  target: SourceTarget;
-  source: string;
-  containsLiteral(literal: string): boolean;
-  related: readonly EvidenceSource[];
-};
+export type LiteralEvidence = { source: string; strings: ReadonlySet<string>; related: readonly EvidenceSource[] };
+export type LiteralUsage = { target: SourceTarget; evidence(): LiteralEvidence };
 export type SourceCapabilities = {
   references?: ReferenceProvider;
   literalUsages?: (literal: string) => readonly LiteralUsage[];

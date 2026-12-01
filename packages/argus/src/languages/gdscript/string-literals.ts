@@ -1,5 +1,5 @@
 import type { Node } from "web-tree-sitter";
-import { ONE_BASED_LINE } from "../../constants";
+import { nodePosition, type SourcePosition } from "../../syntax/syntax-error";
 
 const STRING_NODES = ["string", "string_name"];
 const HEX_RADIX = 16;
@@ -45,11 +45,11 @@ export function stringValue(node: Node): string {
 export class InvalidLiteral extends Error {
   readonly _tag = "InvalidLiteral";
 
-  constructor(readonly line: number) {
-    super(`Unsupported GDScript string literal at line ${line}`);
+  constructor(readonly position: SourcePosition) {
+    super(`Unsupported GDScript string literal at line ${position.line}`);
   }
 }
 
 function invalidLiteral(node: Node): InvalidLiteral {
-  return new InvalidLiteral(node.startPosition.row + ONE_BASED_LINE);
+  return new InvalidLiteral(nodePosition(node));
 }

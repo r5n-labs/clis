@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Node } from "web-tree-sitter";
 import { createAnalysis } from "../../src/composition/analysis";
 import { parseQuestion } from "../../src/config/validation";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
@@ -18,8 +19,9 @@ const QUESTION = parseQuestion({
   criteria: { yes: "Accurate", no: "Inaccurate" },
 });
 const MODES: ContextMode[] = ["target", "class", "references", "file"];
-const COMMENT_RUN_LINES = 1500;
-const COMMENT_RUN_BUDGET_MS = 2000;
+const COMMENT_RUN_LINES = 300;
+const RUN_GROWTH = 4;
+const NAVIGATION = ["parent", "previousSibling", "previousNamedSibling", "nextSibling", "nextNamedSibling"] as const;
 
 async function analysed(source: string, path = "entry.ts", dependencies: Record<string, string> = {}) {
   const f = fixture();
@@ -249,11 +251,34 @@ test("decorated class members keep their decorators and the documentation above 
   expect(f.context("find", "references").source).toContain('import { Get } from "./http";');
 });
 
-test("a long comment run before a declaration is attributed without quadratic sibling walks", async () => {
-  const run = Array.from({ length: COMMENT_RUN_LINES }, (_, index) => `// legacy ${index}`).join("\n");
-  const started = performance.now();
-  const file = await new TypeScriptAdapter().parse("legacy.ts", `${run}\nfunction kept() { return 1; }\n`);
-  expect(performance.now() - started).toBeLessThan(COMMENT_RUN_BUDGET_MS);
-  const kept = file.targets.find((entry) => entry.group === "methods" && entry.name === "kept");
-  expect(kept?.leadingComments?.split("\n")).toHaveLength(COMMENT_RUN_LINES);
+async function parseCountingNavigation(lines: number) {
+  const run = Array.from({ length: lines }, (_, index) => `// legacy ${index}`).join("\n");
+  const originals = NAVIGATION.map((name) => [name, Object.getOwnPropertyDescriptor(Node.prototype, name)] as const);
+  let steps = 0;
+  for (const [name, descriptor] of originals) {
+    const read = descriptor?.get;
+    if (!read) throw new Error(`Missing ${name} accessor`);
+    Object.defineProperty(Node.prototype, name, {
+      ...descriptor,
+      get() {
+        steps++;
+        return read.call(this);
+      },
+    });
+  }
+  try {
+    const file = await new TypeScriptAdapter().parse("legacy.ts", `${run}\nfunction kept() { return 1; } // KEPT\n`);
+    return { file, steps };
+  } finally {
+    for (const [name, descriptor] of originals) if (descriptor) Object.defineProperty(Node.prototype, name, descriptor);
+  }
+}
+
+test("a long comment run before a declaration is attributed without walking the run node by node", async () => {
+  const short = await parseCountingNavigation(COMMENT_RUN_LINES);
+  const long = await parseCountingNavigation(COMMENT_RUN_LINES * RUN_GROWTH);
+  expect(long.steps).toBe(short.steps);
+  const kept = long.file.targets.find((entry) => entry.group === "methods" && entry.name === "kept");
+  expect(kept?.leadingComments?.split("\n")).toHaveLength(COMMENT_RUN_LINES * RUN_GROWTH);
+  expect(kept?.comments).toEndWith("// KEPT");
 });

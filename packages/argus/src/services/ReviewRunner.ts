@@ -1,29 +1,28 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { readJson } from "../config/loader";
-import { record } from "../config/validation";
 import { CACHE_VERSION } from "../constants";
 import type { RequestBatch, ReviewPlan } from "../domain/review-plan";
 import type { Evaluator } from "../providers/Evaluator";
-import type { ApiResponse } from "../providers/systemone/schemas";
+import { questionKey } from "../providers/systemone/payload";
 import { parseResponse } from "../providers/systemone/schemas";
 import type { EvaluationStore } from "../storage/EvaluationStore";
-import { writeJson } from "../storage/EvaluationStore";
-import { fingerprint } from "../storage/fingerprints";
+import { type AnsweredRequest, RequestReceipts } from "../storage/RequestReceipts";
 
-type BatchEvaluation = { response: ApiResponse; evaluatedAt: string };
 export const DEFAULT_CONCURRENCY = 8;
 export const MAX_CONCURRENCY = 32;
+type RunnerOptions = { keepRequestPayloads?: boolean };
 
 export class ReviewRunner {
+  private readonly receipts: RequestReceipts;
+
   constructor(
     private readonly store: EvaluationStore,
     private readonly client: Evaluator,
     private readonly concurrency = DEFAULT_CONCURRENCY,
+    options: RunnerOptions = {},
   ) {
     if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > MAX_CONCURRENCY)
       throw new Exit(`--concurrency must be an integer between 1 and ${MAX_CONCURRENCY}`);
+    this.receipts = new RequestReceipts(store.directory, options.keepRequestPayloads);
   }
 
   async run(
@@ -39,8 +38,9 @@ export class ReviewRunner {
         const batch = batches[next++];
         if (!batch) return;
         try {
-          const evaluation = await this.evaluateBatch(batch);
-          this.saveEvaluations(batch, evaluation);
+          const answered = await this.evaluateBatch(batch);
+          this.saveEvaluations(batch, answered);
+          this.receipts.saved(batch, answered);
           completed++;
           progress(completed, batches.length);
         } catch (error) {
@@ -50,38 +50,25 @@ export class ReviewRunner {
     };
     await Promise.all(Array.from({ length: Math.min(this.concurrency, batches.length) }, work));
     if (failure) throw failure.error;
+    if (plan.refresh) return plan.refresh();
     for (const item of plan.items) item.evaluation = this.store.find(item);
-    plan.refresh?.();
   }
 
-  private async evaluateBatch(batch: RequestBatch): Promise<BatchEvaluation> {
-    const requestPath = join(this.store.directory, "requests", `${batch.id}.json`);
-    const recovered = this.recoverResponse(batch, requestPath);
-    const evaluation = recovered ?? (await this.requestEvaluation(batch, requestPath));
-    writeJson(requestPath, { payload: batch.payload, ...evaluation });
-    return evaluation;
-  }
-
-  private recoverResponse(batch: RequestBatch, requestPath: string): BatchEvaluation | undefined {
-    if (!existsSync(requestPath)) return undefined;
-    const saved = record(readJson(requestPath), "saved request");
-    if (!saved.response || fingerprint(saved.payload) !== batch.id) return undefined;
-    return {
-      response: parseResponse(saved.response, batch.payload),
-      evaluatedAt: typeof saved.evaluatedAt === "string" ? saved.evaluatedAt : new Date().toISOString(),
-    };
-  }
-
-  private async requestEvaluation(batch: RequestBatch, requestPath: string): Promise<BatchEvaluation> {
-    const evaluatedAt = new Date().toISOString();
-    writeJson(requestPath, { payload: batch.payload, evaluatedAt });
+  private async evaluateBatch(batch: RequestBatch): Promise<AnsweredRequest> {
+    const recovered = this.receipts.recover(batch);
+    if (recovered) return recovered;
+    const startedAt = new Date().toISOString();
+    this.receipts.started(batch, startedAt);
+    const started = performance.now();
     const response = parseResponse(await this.client.evaluate(batch.payload), batch.payload);
-    return { response, evaluatedAt };
+    const answered = { response, startedAt, durationMs: Math.round(performance.now() - started), recovered: false };
+    this.receipts.answered(batch, answered);
+    return answered;
   }
 
-  private saveEvaluations(batch: RequestBatch, { response, evaluatedAt }: BatchEvaluation): void {
+  private saveEvaluations(batch: RequestBatch, { response, startedAt }: AnsweredRequest): void {
     const evaluations = batch.items.map((item, index) => {
-      const answer = response.answers[`q${index}`];
+      const answer = response.answers[questionKey(index)];
       if (!answer) throw new Error("Validated answer is missing");
       return {
         version: CACHE_VERSION,
@@ -91,7 +78,7 @@ export class ReviewRunner {
         questionId: item.question.id,
         answer,
         model: response.model,
-        evaluatedAt,
+        evaluatedAt: startedAt,
         requestId: batch.id,
       };
     });

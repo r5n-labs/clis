@@ -88,7 +88,7 @@ export function renderBundle(
       : [
           "This report has no saved snapshot. Export it with argus report create --llm or --html before importing verdicts.",
         ]),
-    `This part contains ${results.length} checks. Each check is complete; a single large check may exceed the nominal part size. Other parts are independent. CLI exports support --batch <number>; HTML selections may differ from the default CLI candidate selection.`,
+    `This part contains ${results.length} checks. Each check is complete; a single large check may exceed the nominal part size. Other parts are independent. Fetch one numbered part of a saved snapshot with argus report batch <number> --snapshot <snapshotId>; HTML selections may differ from the default CLI candidate selection.`,
     `${fence}json\n${bundle}\n${fence}`,
   ].join("\n\n");
 }
