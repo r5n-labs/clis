@@ -14,6 +14,7 @@ type SetupAction = { runs: { steps: WorkflowStep[] } };
 
 const EXECUTABLE_MODE = 0o755;
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
+const TEST_SETUP = join(REPOSITORY_ROOT, "test-setup.ts");
 const SMOKE_TESTED_CLIS = ["hydra", "sisyphus", "atlas", "argus", "ariadne"];
 const readYaml = (path: string) => Bun.YAML.parse(readFileSync(join(REPOSITORY_ROOT, path), "utf8"));
 const releaseWorkflow = readYaml(".github/workflows/release.yml") as Workflow;
@@ -95,6 +96,31 @@ describe("repository release workflow safeguards", () => {
       expect(gateIndex, command).toBeLessThan(rollIndex);
       expect(releaseSteps[gateIndex]?.if, command).toBe(rollCondition);
     }
+  });
+
+  test("keeps the job's OIDC credentials out of the tests and the commands they run", async () => {
+    const child = join(fixture, "identity.test.ts");
+    writeFileSync(
+      child,
+      `import { expect, test } from "bun:test";
+test("identity", async () => {
+  const { exitCode } = await Bun.$\`printenv ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN\`.nothrow().quiet();
+  expect(exitCode).not.toBe(0);
+  expect(Object.keys(process.env).filter((name) => name.startsWith("ACTIONS_ID_TOKEN"))).toEqual([]);
+});
+`,
+    );
+    const result = Bun.spawnSync([process.execPath, "test", "--preload", TEST_SETUP, child], {
+      cwd: fixture,
+      env: {
+        ...process.env,
+        ACTIONS_ID_TOKEN_REQUEST_TOKEN: "synthetic",
+        ACTIONS_ID_TOKEN_REQUEST_URL: "http://127.0.0.1:9/token",
+      },
+      stderr: "pipe",
+    });
+    expect(result.stderr.toString()).toContain("1 pass");
+    expect(result.exitCode).toBe(0);
   });
 
   test("skips only its own release commits, not commits that mention one", () => {
