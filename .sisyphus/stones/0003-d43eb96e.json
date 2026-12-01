@@ -1,0 +1,26 @@
+{
+  "commits": [
+    {
+      "body": "driver list, driver check, guard check, image list, prune, host-budget\ncheck and toolchain verify exited with a usage error when asked for\n--json, so agents had to parse their text. Each now writes one document\nand keeps its text output and exit codes.\n\nimage list reads the home only, so it no longer refuses to run in a\ndirectory that holds another Hydra home.",
+      "hash": "e294a7a",
+      "message": "give read-only checks JSON output (#83)",
+      "packages": ["@r5n/hydra"],
+      "scope": "hydra",
+      "subject": "feat(hydra): give read-only checks JSON output (#83)",
+      "type": "feat"
+    },
+    {
+      "body": "* feat(ariadne): add task contracts, gates and memory for coding agents\n\nAgents drift from what was agreed because nothing outside the model\nchecks the work. Ariadne turns a task into a contract in\n.ari/tasks/<id>.md (scope, locked files, acceptance criteria mapped to\nchecks, invariants and an attempt budget) and lets only the CLI decide\nwhether a stage passes: it runs the checks itself and records evidence\nin a record agents never edit.\n\nPacks give the stages for basic, SDLC, TDD, bugfix, spec-driven,\nrefactor and spike work. Memory stays small without a daemon or\ndatabase: a journal per worktree, task notes and knowledge entries that\n`ari sleep` deduplicates, decays and keeps within budget, with `ari\ncontext` building a deterministic, budgeted context pack. `ari init`\nwrites an agent-neutral loop into AGENTS.md, hook adapters enforce scope\nand locks for Claude Code, Codex CLI and Gemini CLI, and git hooks check\nscope before commits and replay gates before pushes.\n\nThe package stays private until its first release.\n\n* docs: describe cli-core v1, the catalog and Ariadne\n\nAGENTS.md now documents the defineCommand pattern, strict parsing, the\nJSON output contract and exit codes, the root dependency catalog,\nAriadne's layout, and how a new package gets its first release before\ntrusted publishing can take over. The root README lists Ariadne and the\nshared --json and --help --json behaviour.\n\n* build(ariadne): publish the package to npm\n\nAriadne is ready for outside testing, so it is no longer private. The\nREADMEs install it from npm and keep the from-source route for\nunreleased changes.\n\nTrusted publishing cannot create a package, so the first version must be\npublished by hand through package:publish and its trusted publisher\nconfigured before the next roll; AGENTS.md records that step.",
+      "hash": "bf96b1d",
+      "message": "task contracts, gates and memory for coding agents (#79)",
+      "packages": ["@r5n/ariadne", "@r5n/tools"],
+      "scope": "ariadne",
+      "subject": "feat(ariadne): task contracts, gates and memory for coding agents (#79)",
+      "type": "feat"
+    }
+  ],
+  "dependency": ["@r5n/argus", "@r5n/atlas", "@r5n/cli-core", "@r5n/sisyphus"],
+  "id": "0003-d43eb96e",
+  "message": "Features",
+  "minor": ["@r5n/hydra", "@r5n/ariadne", "@r5n/tools"]
+}

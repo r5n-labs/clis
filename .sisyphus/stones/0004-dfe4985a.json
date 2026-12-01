@@ -1,0 +1,35 @@
+{
+  "commits": [
+    {
+      "body": "The release job has id-token: write, so npm asked GitHub for a token in\nevery publish test and 12 tests that check exact registry requests\nfailed before the roll. Ordinary CI has no such permission and stayed\ngreen. The test setup now removes the variables, so the suite behaves\nthe same everywhere.",
+      "hash": "6794e41",
+      "message": "keep the release job's OIDC credentials out of the tests (#90)",
+      "packages": ["@r5n/tools"],
+      "scope": "ci",
+      "subject": "fix(ci): keep the release job's OIDC credentials out of the tests (#90)",
+      "type": "fix"
+    },
+    {
+      "body": "A build fails when its CLI starts slower than the budget, but the five\nsamples run within half a second while other packages build beside it.\nOn a busy CI runner that failed @r5n/ariadne at 69.7 ms against 60 ms.\nThe builder now samples again after a pause while the best time is over\nthe budget, so short load passes and a slow CLI still fails.",
+      "hash": "e436b2d",
+      "message": "measure startup again before a budget fails (#89)",
+      "packages": ["@r5n/tools"],
+      "scope": "tools",
+      "subject": "fix(tools): measure startup again before a budget fails (#89)",
+      "type": "fix"
+    },
+    {
+      "body": "The first independent audit of Ariadne found records that passed `ari\nverify` without the work, data loss and hooks that failed open.\n\nGates and records:\n- freeze the gate configuration (`gatesHash`) at start and amend, and tie\n  an approval to the working tree that the person approved (`treeHash`)\n- re-check pack, contract and evidence integrity in `ari verify`\n- treat exit 126 and 127 as a check that did not run\n- run checks without inherited git repository variables\n- count skip-worktree and assume-unchanged edits, moved submodules and\n  files behind symlinked directories\n- lock records against concurrent writers, and clean up base worktrees,\n  process groups and temporary indexes on failure and on signals\n\nMemory:\n- read journals as streams, keep concurrent notes, and never exceed the\n  context budget\n\nHooks:\n- replace about 4,500 lines of shell analysis with about 430 lines: deny\n  approvals, skipped hooks and plain literal writes, ask about a\n  suspicious mention of a protected path, and allow the rest. The gates,\n  git hooks and CI decide, as the design says\n- fail closed for edits and commands when ari cannot answer, and set\n  Claude Code's `onFailure: \"block\"`\n- find the project from each path, so a nested repository does not switch\n  enforcement off\n- keep comments in settings files and restore them byte for byte on\n  uninstall, also after a later change\n\nThe bundle budget grows to 215 KB, at 21 ms startup and 27 MB peak RSS.\nTasks started with an earlier checkout need one `ari amend`, and approved\nstages need a new approval.",
+      "hash": "3123d3c",
+      "message": "close the ways past the gates and keep the hooks small (#86)",
+      "packages": ["@r5n/ariadne"],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): close the ways past the gates and keep the hooks small (#86)",
+      "type": "fix"
+    }
+  ],
+  "dependency": ["@r5n/argus", "@r5n/atlas", "@r5n/cli-core", "@r5n/hydra", "@r5n/sisyphus"],
+  "id": "0004-dfe4985a",
+  "message": "Bug fixes",
+  "patch": ["@r5n/tools", "@r5n/ariadne"]
+}
