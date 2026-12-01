@@ -1,5 +1,60 @@
 # @r5n/tools
 
+## ✨ 0.5.0 (2026-12-01)
+
+### 🪨 Features
+
+- [`0c698fe`](https://github.com/r5n-labs/clis/commit/0c698fe) feat(sisyphus): describe every release and publish it through a reviewed pull request (#91)
+  <details>
+  <summary>Details</summary>
+
+  * feat(sisyphus): describe every release in its commit and pull request
+  
+  The release commit subject joined the stone titles, so a release of seven
+  packages read "Breaking changes; Breaking changes; Features; Bug fixes;
+  Tests" and said nothing about what shipped.
+  
+  The subject template gains {versions} (name@version for up to three
+  packages, public ones and the largest bumps first, then "+N more") and
+  that is now the default. The body keeps the package list that release
+  detection relies on and adds the changes grouped under the changelog
+  headings, breaking changes first. A new release summary module builds the
+  digest once, so the roll commit, the release PR title and commit, and the
+  PR body cannot drift apart.
+  
+  The release PR body now opens with a plan table (old and new version,
+  bump and why each package is released), then the changes by group with
+  the BREAKING CHANGE notes, what the merge will do, and the stones. The
+  branch commit carries the PR title and the same body, because GitHub
+  squashes a single-commit PR under that commit's message.
+  
+  Release commits with the longer body are still skipped by
+  version --from-commits, as are the old ones.
+  
+  * ci: release through a reviewable pull request
+  
+  Releases ran on every push to develop and bumped, tagged and published in
+  one step, so nobody could see what a release contained before it shipped.
+  
+  release-pr.yml now keeps one release PR up to date from the conventional
+  commits on develop. Its diff holds every version bump, changelog and
+  archived stone, and its body holds the plan table and the changes by
+  group. Merging it runs release.yml, which stays under its file name
+  because npm trusted publishing is configured per workflow file. The job
+  builds, lints and tests the merge commit, then publishes with
+  roll --publish-only, which tags that commit and adds nothing to develop.
+  
+  The ledger cache is now keyed by the base branch because a merge_ref
+  differs for every pull request. The release commit template changes to
+  chore(release): {versions}; the old release(🎉): subject stays in the skip
+  patterns so that the last release commit is not analysed again.
+  
+  * build(sisyphus): raise the size budget for the release summary
+  
+  The release summary module adds about a kilobyte to the single-file CLI,
+  which was already at its budget, so the build failed in CI.
+  </details>
+
 ## ✨ 0.4.0 (2026-12-01)
 
 ### 🪨 Breaking changes

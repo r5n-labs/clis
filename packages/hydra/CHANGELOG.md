@@ -1,5 +1,11 @@
 # @r5n/hydra
 
+## 📦 1.1.1 (2026-12-01)
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.0 → 0.7.1
+- `@r5n/tools` 0.4.0 → 0.5.0
+
 ## ✨ 1.1.0 (2026-12-01)
 
 ### 🪨 Breaking changes
