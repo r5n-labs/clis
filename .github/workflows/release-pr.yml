@@ -1,0 +1,54 @@
+name: Release PR
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: sisyphus-release-pr-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  BUN_VERSION: "1.4.5"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-pr:
+    name: Release PR
+    runs-on: macos-latest
+    if: "!startsWith(github.event.head_commit.message, 'chore(release):')"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: ./tools/github/setup
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Configure git
+        run: |
+          git config user.name "Sisyphus"
+          git config user.email "237849083+r5n-bot@users.noreply.github.com"
+
+      - name: Create or update the release PR
+        id: release-pr
+        run: |
+          set -eo pipefail
+          REPORT="$RUNNER_TEMP/release-pr.json"
+          bun sis actions release-pr --json > "$REPORT"
+          cat "$REPORT"
+          STATUS=$(jq -r '.status' "$REPORT")
+          {
+            echo "## Release PR: $STATUS"
+            jq -r '.pr.url // empty' "$REPORT"
+            jq -r '.packages[]? | "- `\(.name)` \(.version) → \(.newVersion // .version)"' "$REPORT"
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

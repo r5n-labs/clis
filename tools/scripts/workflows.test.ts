@@ -18,6 +18,7 @@ const TEST_SETUP = join(REPOSITORY_ROOT, "test-setup.ts");
 const SMOKE_TESTED_CLIS = ["hydra", "sisyphus", "atlas", "argus", "ariadne"];
 const readYaml = (path: string) => Bun.YAML.parse(readFileSync(join(REPOSITORY_ROOT, path), "utf8"));
 const releaseWorkflow = readYaml(".github/workflows/release.yml") as Workflow;
+const releasePrWorkflow = readYaml(".github/workflows/release-pr.yml") as Workflow;
 const ciWorkflow = readYaml(".github/workflows/ci.yml") as Workflow;
 const releaseSteps = releaseWorkflow.jobs.release?.steps ?? [];
 const findStep = (steps: WorkflowStep[], name: string) => steps.find((step) => step.name === name);
@@ -54,41 +55,50 @@ async function runShell(script: string, extraEnv: Record<string, string> = {}) {
 }
 
 describe("repository release workflow", () => {
-  test.each([
-    { active: false, pending: false, stones: [] },
-    { active: true, pending: true, stones: [] },
-    { active: false, pending: true, stones: [{ name: "fix" }] },
-  ])("detects pending work for %j", async ({ active, pending, stones }) => {
-    const resetStep = findStep(releaseSteps, "Reset release state");
-    const checkStep = findStep(releaseSteps, "Check for pending stones");
-    const rollStep = findStep(releaseSteps, "Roll release");
-    expect(rollStep?.if).toBe("env.RELEASE_PENDING == 'true'");
-    if (!resetStep?.run) throw new Error("Missing release state reset script");
-    if (!checkStep?.run) throw new Error("Missing release check script");
-    writeFileSync(join(bin, "bun"), '#!/bin/sh\nprintf "%s\\n" "$TEST_STONES_JSON"\n');
-    chmodSync(join(bin, "bun"), EXECUTABLE_MODE);
-    const envFile = join(fixture, "github env");
-    expect((await runShell(resetStep.run, { GITHUB_ENV: envFile })).exitCode).toBe(0);
-    const releaseDirectory = readFileSync(envFile, "utf8").match(/^SIS_RELEASE_DIR=(.+)$/m)?.[1];
-    expect(releaseDirectory).toBe(".git/sisyphus/release");
-    if (!releaseDirectory) throw new Error("Missing exported release directory");
-    if (active) {
-      mkdirSync(join(fixture, releaseDirectory), { recursive: true });
-      writeFileSync(join(fixture, releaseDirectory, "active.json"), "{}");
-    }
-    const result = await runShell(checkStep.run, {
-      GITHUB_ENV: envFile,
-      SIS_RELEASE_DIR: releaseDirectory,
-      TEST_STONES_JSON: JSON.stringify({ stones }),
-    });
-    expect(result.exitCode).toBe(0);
-    expect(readFileSync(envFile, "utf8")).toContain(`RELEASE_PENDING=${pending}\n`);
+  test("publishes only after a merged release PR, or on a manual run", () => {
+    const condition = releaseWorkflow.jobs.release?.if ?? "";
+    expect(condition).toContain("github.event_name == 'workflow_dispatch'");
+    expect(condition).toContain("github.event.pull_request.merged == true");
+    expect(condition).toContain("contains(github.event.pull_request.labels.*.name, 'sisyphus-release')");
+  });
+
+  test("checks out the merge commit so that tags bind to the reviewed release", () => {
+    const checkout = releaseSteps.find((step) => step.uses?.startsWith("actions/checkout@"));
+    expect(checkout?.with?.ref).toBe("$" + "{{ github.event.pull_request.merge_commit_sha || github.sha }}");
+  });
+
+  test("publishes the prepared release or resumes an unfinished one, and never pushes a branch", () => {
+    const run = findStep(releaseSteps, "Publish the prepared release")?.run ?? "";
+    expect(run).toContain('if [ -f "$SIS_RELEASE_DIR/active.json" ]; then');
+    expect(run).toContain("bun sis roll --resume --json");
+    expect(run).toContain("bun sis roll --publish-only --json --yes");
+    expect(run).not.toContain("--push");
+  });
+});
+
+describe("repository release PR workflow", () => {
+  const steps = releasePrWorkflow.jobs["release-pr"]?.steps ?? [];
+
+  test("runs on pushes to develop and skips its own release commits, not commits that mention one", () => {
+    expect(releasePrWorkflow.jobs["release-pr"]?.if).toBe(
+      "!startsWith(github.event.head_commit.message, 'chore(release):')",
+    );
+  });
+
+  test("checks out the full history that the commit analysis needs", () => {
+    const checkout = steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+    expect(String(checkout?.with?.["fetch-depth"])).toBe("0");
+  });
+
+  test("serialises updates so that concurrent pushes do not race to force-push the release branch", () => {
+    expect(releasePrWorkflow.concurrency.group).toContain("github.ref_name");
+    expect(findStep(steps, "Create or update the release PR")?.run).toContain("bun sis actions release-pr --json");
   });
 });
 
 describe("repository release workflow safeguards", () => {
   test("lints and tests before rolling, under the same condition as the roll", () => {
-    const rollIndex = releaseSteps.findIndex((step) => step.name === "Roll release");
+    const rollIndex = releaseSteps.findIndex((step) => step.name === "Publish the prepared release");
     const rollCondition = releaseSteps[rollIndex]?.if;
     for (const command of ["bun biome check", "bun run test"]) {
       const gateIndex = releaseSteps.findIndex((step) => step.run === command);
@@ -123,15 +133,13 @@ test("identity", async () => {
     expect(result.exitCode).toBe(0);
   });
 
-  test("skips only its own release commits, not commits that mention one", () => {
-    expect(releaseWorkflow.jobs.release?.if).toBe("!startsWith(github.event.head_commit.message, 'release(🎉):')");
-  });
-
-  test("queues releases per branch and resumes a ledger saved by an earlier run on that branch", () => {
-    expect(releaseWorkflow.concurrency.group).toContain("github.ref");
+  test("queues releases per base branch and resumes a ledger saved by an earlier run on that branch", () => {
+    expect(releaseWorkflow.concurrency.group).toContain("github.event.pull_request.base.ref");
     const restore = findStep(releaseSteps, "Restore release state")?.with;
     const save = findStep(releaseSteps, "Save release state")?.with;
-    expect(restore?.["restore-keys"]).toMatch(/^sisyphus-release-\$\{\{ github\.ref_name \}\}-$/);
+    expect(restore?.["restore-keys"]).toBe(
+      "sisyphus-release-$" + "{{ github.event.pull_request.base.ref || github.ref_name }}-",
+    );
     expect(restore?.key).toBe(save?.key);
     expect(save?.key?.startsWith(restore?.["restore-keys"] ?? "<missing>")).toBe(true);
   });
@@ -139,6 +147,7 @@ test("identity", async () => {
   test.each([
     [".github/workflows/ci.yml", ciWorkflow],
     [".github/workflows/release.yml", releaseWorkflow],
+    [".github/workflows/release-pr.yml", releasePrWorkflow],
   ])("%s installs a Bun that satisfies the builder floor and packageManager range", (_path, workflow) => {
     const { packageManager } = JSON.parse(readFileSync(join(REPOSITORY_ROOT, "package.json"), "utf8"));
     expect(Bun.semver.satisfies(workflow.env.BUN_VERSION, `>=${MINIMUM_BUN_VERSION}`)).toBe(true);
