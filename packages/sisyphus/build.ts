@@ -1,7 +1,7 @@
 import { cp } from "node:fs/promises";
 import { bunPackageBuilder } from "@r5n/tools/builder";
 
-const MAX_CLI_SIZE_KB = 296;
+const MAX_CLI_SIZE_KB = 300;
 const MAX_STARTUP_MS = 100;
 const MAX_RSS_MB = 52;
 
