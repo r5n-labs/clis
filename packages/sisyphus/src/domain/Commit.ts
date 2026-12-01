@@ -3,6 +3,9 @@ import { OTHER_COMMIT_TYPE, SHORT_HASH_LENGTH } from "../constants";
 
 const CONVENTIONAL_COMMIT_REGEX = /^(\w+)(?:\(([^)]+)\))?(!)?: (.+)$/;
 const BREAKING_FOOTER_REGEX = /^BREAKING(?: CHANGE|-CHANGE):[\t ]+\S/m;
+const BREAKING_SUBJECT_REGEX = /^\w+(?:\([^)]+\))?!: /;
+const BREAKING_NOTE_REGEX = /^BREAKING(?: CHANGE|-CHANGE):[\t ]+(\S[\s\S]*?)(?=\n[\t ]*\n|(?![\s\S]))/gm;
+const WHITESPACE_RUN = /\s+/g;
 const LOG_FORMAT = "%x00%H%x00%s%x00%an%x00%b";
 const LOG_FIELD_COUNT = 4;
 const DIFF_PREFIX = "\n";
@@ -40,6 +43,17 @@ type CommitOptions = {
   message: string;
   files: string[];
 };
+
+export function isBreakingCommit(commit: Pick<CommitInfo, "body" | "subject">): boolean {
+  return BREAKING_SUBJECT_REGEX.test(commit.subject) || BREAKING_FOOTER_REGEX.test(commit.body ?? "");
+}
+
+export function breakingNotes(body: string | undefined): string[] {
+  if (!body) return [];
+  return [...body.matchAll(BREAKING_NOTE_REGEX)]
+    .map((match) => (match[1] ?? "").replace(WHITESPACE_RUN, " ").trim())
+    .filter((note) => note.length > 0);
+}
 
 export class Commit {
   readonly hash: string;

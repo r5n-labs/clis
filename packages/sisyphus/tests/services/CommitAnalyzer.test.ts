@@ -95,6 +95,27 @@ describe("CommitAnalyzer", () => {
     await expect(new CommitAnalyzer(config).analyze()).resolves.toEqual([]);
   });
 
+  test("skips a release commit whose body lists the changes after the packages", async () => {
+    config.set("commit", { ...SISYPHUS_DEFAULT_CONFIG.commit, message: "ship {versions}" });
+    config.set("lastStone", { commit: await runGit(root, ["rev-parse", "HEAD"]), date: "2026-07-21" });
+    writeFileSync(join(root, "packages/foo/src/index.ts"), "export const foo = 3;\n");
+    const body = "- @fixture/foo@1.1.0\n- @fixture/bar@1.1.0\n\nFeatures\n- add retries [foo]";
+    await runGit(root, ["commit", "-am", `ship @fixture/foo@1.1.0, @fixture/bar@1.1.0\n\n${body}`]);
+
+    await expect(new CommitAnalyzer(config).analyze()).resolves.toEqual([]);
+  });
+
+  test("analyses a commit that borrows the release subject but lists no packages first", async () => {
+    config.set("commit", { ...SISYPHUS_DEFAULT_CONFIG.commit, message: "ship {versions}" });
+    config.set("lastStone", { commit: await runGit(root, ["rev-parse", "HEAD"]), date: "2026-07-21" });
+    writeFileSync(join(root, "packages/foo/src/index.ts"), "export const foo = 3;\n");
+    await runGit(root, ["commit", "-am", "ship tweak\n\nFeatures\n- add retries"]);
+
+    const groups = await new CommitAnalyzer(config).analyze();
+
+    expect(groups).toHaveLength(1);
+  });
+
   test("still analyses an ordinary commit whose subject fits a placeholder-only template", async () => {
     config.set("commit", { ...SISYPHUS_DEFAULT_CONFIG.commit, message: "{message}" });
 

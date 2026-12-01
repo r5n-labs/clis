@@ -14,7 +14,7 @@
   "commit": {
     "author": "r5n-bot",
     "email": "r5n-bot@users.noreply.github.com",
-    "message": "chore(release): {message}"
+    "message": "chore(release): {versions}"
   },
   "changelog": {
     "generate": true,
@@ -50,7 +50,7 @@
 
 - `single` — version the root package instead of workspace packages
 - `tag` — npm dist-tag used when publishing
-- `commit` — release commit author/email and message template; `{message}` and `{packages}` are substituted; a valid `email` is required whenever `author` is set
+- `commit` — release commit author/email and subject template; a valid `email` is required whenever `author` is set. The subject substitutes `{versions}` (`name@version` for up to three packages, public ones and the largest bumps first, then `+N more`), `{packages}` (every package name) and `{message}` (the stone titles joined with `; `, such as `Features; Bug fixes`). The default is `chore(release): {versions}`. The body lists every released package as `- name@version`, then the changes grouped under the `changelog.sections` headings, breaking changes first. Sisyphus recognises its own release commits by the subject template and that package list, so `version --from-commits` never turns them into stones
 - `changelog` — `sections` maps conventional commit types (`feat`, `fix`, `breaking`, ...) to headings; `root` adds a combined root changelog; `packageHeader`/`rootHeader` support `{emoji}`, `{version}`, `{date}`, `{packages}`
 - `changelog.append` — `false` (the default) writes each release entry above the previous ones, newest first; `true` writes it after them, oldest first. The file's title line stays at the top either way. Configs written by older versions of `init` contain `"append": true`, which was previously ignored and now produces oldest-first changelogs; set it to `false` to keep newest first
 - `commits.skip` / `pr.skip` — filters for `version --from-commits` and `pr`

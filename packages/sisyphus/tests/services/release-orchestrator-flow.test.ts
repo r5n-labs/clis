@@ -75,7 +75,7 @@ describe("ReleaseOrchestrator release flow", () => {
 
     const head = await gitText(root, ["rev-parse", "HEAD"]);
     expect(head).not.toBe(initialHead);
-    expect(await gitText(root, ["log", "-1", "--pretty=%s"])).toBe("chore(release): ship it");
+    expect(await gitText(root, ["log", "-1", "--pretty=%s"])).toBe(`chore(release): ${PACKAGE_NAME}@1.0.1`);
 
     const tagTarget = await gitText(root, ["rev-list", "-n", "1", RELEASE_TAG]);
     expect(tagTarget).toBe(head);
@@ -153,7 +153,10 @@ describe("ReleaseOrchestrator release flow", () => {
       .filter(Boolean);
     expect(committedPaths).toContain(PACKAGE_FILE);
     expect(committedPaths).toContain(STONE_FILE);
-    expect(await gitText(root, ["log", "-1", "--pretty=%s"])).toBe("chore(release): ship it");
+    expect(await gitText(root, ["log", "-1", "--pretty=%s"])).toBe(`chore(release): ${PACKAGE_NAME}@1.0.1`);
+    expect(await gitText(root, ["log", "-1", "--pretty=%b"])).toBe(
+      `- ${PACKAGE_NAME}@1.0.1\n\nOther changes\n- ship it [foo]`,
+    );
   });
 
   test("allows pre-existing unrelated changes inside the Sisyphus directory", async () => {

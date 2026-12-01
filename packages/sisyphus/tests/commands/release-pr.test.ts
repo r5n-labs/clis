@@ -23,10 +23,12 @@ describe("release PR checkout state", () => {
   const originalCwd = process.cwd();
   let fixture: Fixture;
   let providerCalls: string[];
+  let createdPrs: { body: string; title: string }[];
 
   beforeEach(async () => {
     fixture = await setupReleaseFixture(false);
     providerCalls = [];
+    createdPrs = [];
     process.chdir(fixture.root);
     await Bun.$`git checkout -qb feature`.quiet();
   });
@@ -39,8 +41,9 @@ describe("release PR checkout state", () => {
 
   function fakeProvider(): GitProvider {
     const provider: Pick<GitProvider, "createPr" | "ensureLabelExists" | "findPr" | "getDefaultBranch" | "updatePr"> = {
-      createPr: async () => {
+      createPr: async ({ body, title }) => {
         providerCalls.push("create");
+        createdPrs.push({ body, title });
         return {
           author: "sisyphus",
           baseBranch: "main",
@@ -171,6 +174,21 @@ describe("release PR checkout state", () => {
     expect(providerCalls).toEqual(["find", "label", "create"]);
     expect(await gitText(fixture.root, ["branch", "--show-current"])).toBe("feature");
     expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
+  });
+
+  test("commits the release under the pull request title and describes the plan and changes in the body", async () => {
+    await releasePr(false);
+
+    const [pr] = createdPrs;
+    expect(pr?.title).toBe(`chore(release): ${PACKAGE_NAME}@1.0.1`);
+    expect(await gitText(fixture.root, ["log", "-1", "--format=%s", RELEASE_BRANCH])).toBe(pr?.title ?? "");
+    expect(await gitText(fixture.root, ["log", "-1", "--format=%b", RELEASE_BRANCH])).toBe(
+      `- ${PACKAGE_NAME}@1.0.1\n\nOther changes\n- pending [foo]`,
+    );
+    expect(pr?.body).toContain("## Release plan");
+    expect(pr?.body).toContain(`| \`${PACKAGE_NAME}\` (private) | 1.0.0 → 1.0.1 | patch | 1 change |`);
+    expect(pr?.body).toContain("## Other changes\n\n- pending [foo]");
+    expect(pr?.body).toContain("Stones (1)");
   });
 
   test("fetches and pushes without prompting when the run cannot ask for credentials", async () => {
