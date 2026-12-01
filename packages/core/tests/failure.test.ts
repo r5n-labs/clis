@@ -3,6 +3,7 @@ import { jsonDocument, runScript, STARTUP_FAILURE } from "./helpers/demo";
 
 const STARTUP_EXIT_CODE = 4;
 const USAGE_EXIT_CODE = 2;
+const PAYLOAD = "{ code: 'rate_limited', retry: { after: 5 } }";
 
 const EXIT_DOCUMENT = {
   _tag: "Exit",
@@ -37,6 +38,42 @@ describe("renderFailure before the CLI starts", () => {
       exitCode: 1,
       error: { _tag: "Error", message: "config unreadable", exitCode: 1, causes: [] },
       lines: ["config unreadable"],
+    },
+    {
+      kind: "coloured",
+      exitCode: 1,
+      error: { _tag: "Exit", message: "red alert", hint: "green hint", exitCode: 1, causes: ["yellow cause"] },
+      lines: ["red alert", "green hint", "caused by: yellow cause"],
+    },
+    {
+      kind: "text",
+      exitCode: 1,
+      error: { _tag: "Error", message: "plain text", exitCode: 1, causes: [] },
+      lines: ["plain text"],
+    },
+    {
+      kind: "cyclic",
+      exitCode: 1,
+      error: { _tag: "Error", message: "first", exitCode: 1, causes: ["second"] },
+      lines: ["first", "caused by: second"],
+    },
+    {
+      kind: "nameless",
+      exitCode: 1,
+      error: { _tag: "AggregateError", message: "AggregateError", exitCode: 1, causes: ["RangeError"] },
+      lines: ["AggregateError", "caused by: RangeError"],
+    },
+    {
+      kind: "structured",
+      exitCode: STARTUP_EXIT_CODE,
+      error: { _tag: "Exit", message: PAYLOAD, hint: PAYLOAD, exitCode: STARTUP_EXIT_CODE, causes: [PAYLOAD] },
+      lines: [PAYLOAD, `caused by: ${PAYLOAD}`],
+    },
+    {
+      kind: "bare",
+      exitCode: 1,
+      error: { _tag: "Error", message: "[Object: null prototype] {}", exitCode: 1, causes: [] },
+      lines: ["[Object: null prototype] {}"],
     },
   ])(
     "renders $kind on stderr, returns its code and writes the document only in JSON mode",

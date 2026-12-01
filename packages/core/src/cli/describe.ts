@@ -8,6 +8,7 @@ export type OptionDescription = {
   alias?: string;
   type: ArgType;
   default?: ArgValue;
+  displayDefault?: string;
   description: string;
 };
 
@@ -75,6 +76,7 @@ function describeOptions(argDefs: Record<string, ArgDefinition>): OptionDescript
     ...(def.alias ? { alias: `-${def.alias}` } : {}),
     type: def.type,
     ...(def.default === undefined ? {} : { default: def.default }),
+    ...(def.displayDefault === undefined ? {} : { displayDefault: def.displayDefault }),
     description: def.description ?? "",
   }));
 }

@@ -2,8 +2,10 @@ import type { Writable } from "node:stream";
 import * as clack from "@clack/prompts";
 
 import { Cancel } from "./cancel";
+import { hasEnded, type InputOptions, untilEndOfInput } from "./end-of-input";
 import { UsageError } from "./exit";
 import { canPrompt, isJsonMode } from "./runtime";
+import { createSpinner, type Spinner, type SpinnerOptions } from "./spinner";
 import { color } from "./util/color";
 
 const PROMPT_HINT = "Pass the value as an argument or option instead";
@@ -18,6 +20,20 @@ function unwrap<T>(result: T | typeof clack.CANCEL_SYMBOL): T {
 function assertCanPrompt(message: string): void {
   if (canPrompt()) return;
   throw new UsageError(`Cannot prompt for ${message} without a terminal`, PROMPT_HINT);
+}
+
+type PromptParams = InputOptions & { message: string };
+type AskOptions = { edits?: boolean; hint: readonly HintPart[] };
+
+async function ask<T, TParams extends PromptParams>(
+  prompt: (params: TParams) => Promise<T | typeof clack.CANCEL_SYMBOL>,
+  params: TParams,
+  { edits = false, hint }: AskOptions,
+): Promise<T> {
+  assertCanPrompt(params.message);
+  if (hasEnded(params.input)) throw new Cancel();
+  logHint(hint);
+  return unwrap(await untilEndOfInput({ ...params, edits }, (signal) => prompt({ ...params, signal })));
 }
 
 type HintPart = { key?: string; text: string };
@@ -56,27 +72,19 @@ const hints = {
 } as const;
 
 export async function confirm(params: Parameters<typeof clack.confirm>[0]): Promise<boolean> {
-  assertCanPrompt(params.message);
-  logHint(hints.confirm);
-  return unwrap(await clack.confirm(params));
+  return ask(clack.confirm, params, { hint: hints.confirm });
 }
 
 export async function text(params: Parameters<typeof clack.text>[0]): Promise<string> {
-  assertCanPrompt(params.message);
-  logHint(hints.text);
-  return unwrap(await clack.text(params));
+  return ask(clack.text, params, { edits: true, hint: hints.text });
 }
 
 export async function select<T>(params: Parameters<typeof clack.select<T>>[0]): Promise<T> {
-  assertCanPrompt(params.message);
-  logHint(hints.select);
-  return unwrap(await clack.select({ showInstructions: false, ...params }));
+  return ask(clack.select<T>, { showInstructions: false, ...params }, { hint: hints.select });
 }
 
 export async function multiselect<T>(params: Parameters<typeof clack.multiselect<T>>[0]): Promise<T[]> {
-  assertCanPrompt(params.message);
-  logHint(hints.multiselect);
-  return unwrap(await clack.multiselect({ showInstructions: false, ...params }));
+  return ask(clack.multiselect<T>, { showInstructions: false, ...params }, { hint: hints.multiselect });
 }
 
 type OutputOptions = { output?: Writable };
@@ -84,9 +92,6 @@ type LogOptions = NonNullable<Parameters<typeof clack.log.message>[1]>;
 type LogMethod = (message: string, options?: LogOptions) => void;
 type MessageOptions = NonNullable<Parameters<typeof clack.intro>[1]>;
 type NoteOptions = NonNullable<Parameters<typeof clack.note>[2]>;
-type SpinnerOptions = NonNullable<Parameters<typeof clack.spinner>[0]>;
-
-type Spinner = ReturnType<typeof clack.spinner>;
 
 function routed<T extends OutputOptions>(options: T): T {
   return isJsonMode() && options.output === undefined ? { ...options, output: process.stderr } : options;
@@ -123,7 +128,7 @@ export function note(message?: string, title?: string, options: NoteOptions = {}
 }
 
 export function spinner(options: SpinnerOptions = {}): Spinner {
-  return clack.spinner(routed(options));
+  return createSpinner(routed(options));
 }
 
 export { group } from "@clack/prompts";

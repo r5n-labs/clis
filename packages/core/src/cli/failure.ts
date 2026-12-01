@@ -1,11 +1,15 @@
+import { stripVTControlCharacters } from "node:util";
 import { Cancel } from "../cancel";
-import { Exit, FAILURE_EXIT_CODE, SUCCESS_EXIT_CODE } from "../exit";
+import { Exit, FAILURE_EXIT_CODE, isExitCode, SUCCESS_EXIT_CODE } from "../exit";
 import { log } from "../prompts";
 import { formatJson, stderrOutput, writeStdout } from "../runtime";
+import { failRunningSpinners } from "../spinner";
 import { color } from "../util/color";
-import { collectCauses } from "../util/error-causes";
+import { collectCauses, failureHint, failureMessage, textOf } from "../util/error-causes";
 
 const ERROR_TAG = "Error";
+const ESCAPE = 0x1b;
+const SGR_SEQUENCE = new RegExp(`${String.fromCharCode(ESCAPE)}\\[[\\d;]*m`, "g");
 const TAB = 0x09;
 const LINE_FEED = 0x0a;
 const LAST_C0_CONTROL = 0x1f;
@@ -19,6 +23,7 @@ export type ErrorDocument = { _tag: string; message: string; hint?: string; exit
 export type FailureOptions = { json: boolean };
 
 export function renderFailure(error: unknown, { json }: FailureOptions): number {
+  failRunningSpinners();
   renderText(error);
   if (json) writeStdout(formatJson({ error: errorDocument(error) }));
   return exitCodeOf(error);
@@ -26,37 +31,41 @@ export function renderFailure(error: unknown, { json }: FailureOptions): number 
 
 function errorDocument(error: unknown): ErrorDocument {
   const exitCode = exitCodeOf(error);
-  if (!(error instanceof Error)) return { _tag: ERROR_TAG, message: String(error), exitCode, causes: [] };
+  const message = stripVTControlCharacters(failureMessage(error));
+  if (!(error instanceof Error)) return { _tag: ERROR_TAG, message, exitCode, causes: [] };
 
+  const hint = failureHint(error);
   return {
     _tag: tagOf(error),
-    message: error.message,
-    hint: error instanceof Exit ? error.hint : undefined,
+    message,
+    hint: hint === undefined ? undefined : stripVTControlCharacters(hint),
     exitCode,
-    causes: collectCauses(error).map((cause) => cause.message),
+    causes: collectCauses(error).map((cause) => stripVTControlCharacters(cause.message)),
   };
 }
 
 function exitCodeOf(error: unknown): number {
   if (error instanceof Cancel) return SUCCESS_EXIT_CODE;
-  if (error instanceof Exit) return error.exitCode;
+  if (error instanceof Exit) return isExitCode(error.exitCode) ? error.exitCode : FAILURE_EXIT_CODE;
   return FAILURE_EXIT_CODE;
 }
 
 function tagOf(error: Error): string {
   const tag: unknown = Reflect.get(error, "_tag");
-  return typeof tag === "string" ? tag : error.name;
+  return typeof tag === "string" ? tag : textOf(error.name);
 }
 
 function renderText(error: unknown): void {
   if (error instanceof Cancel) return;
 
   const output = stderrOutput();
+  const message = sanitise(failureMessage(error));
   if (error instanceof Exit) {
-    log.warn(color.yellow(sanitise(error.message)), { output });
-    if (error.hint) log.info(color.dim(sanitise(error.hint)), { output });
+    const hint = failureHint(error);
+    log.warn(color.yellow(message), { output });
+    if (hint) log.info(color.dim(sanitise(hint)), { output });
   } else {
-    log.error(color.red(sanitise(error instanceof Error ? error.message : String(error))), { output });
+    log.error(color.red(message), { output });
   }
   if (!(error instanceof Error)) return;
 
@@ -67,7 +76,7 @@ function renderText(error: unknown): void {
 }
 
 function sanitise(text: string): string {
-  return Array.from(text, (character) => {
+  return Array.from(text.replace(SGR_SEQUENCE, ""), (character) => {
     const code = character.charCodeAt(0);
     const control =
       (code <= LAST_C0_CONTROL && code !== TAB && code !== LINE_FEED) ||

@@ -34,7 +34,7 @@ const cli = defineCli({
   commands: [greet],
 });
 
-await cli.main();
+void cli.main();
 ```
 
 `createCommandFactory<TConfig>()` returns `defineCommand` bound to the CLI's configuration type, so `ctx.config`, `ctx.args` and `ctx.positionals` are fully inferred. Each CLI exports its factory from one module.
@@ -55,7 +55,7 @@ await cli.main();
 | `strict` | `true` | Unknown options and surplus positionals are usage errors; `false` tolerates them |
 | `examples` | `[]` | Shown in help and in the self-description |
 
-Definitions are validated when they are created. A duplicate sibling name, an option named `help` or `json`, an option alias of `h` or `j`, a variadic positional that is not last, or `passthrough` without `run` and a variadic last positional throws a plain `Error`: these are programmer errors.
+Definitions are validated when they are created. A duplicate sibling name, two options with one name, an option named `help` or `json`, an option alias of `h` or `j`, an alias that is not one letter or digit or that is also an option's name, a variadic positional that is not last, or `passthrough` without `run` and a variadic last positional throws a plain `Error`: these are programmer errors.
 
 A `passthrough` command suits wrappers that run another program, such as `atlas run -p dev bun test --watch`: options before the first positional are the command's own, and everything from it on belongs to the child. A leading `--` still ends the command's options. Its help shows the usage as `<path> [options] [--] <positionals>`, and its self-description has `"passthrough": true`.
 
@@ -84,23 +84,25 @@ type CommandContext = {
 `--json` (alias `-j`) is a global flag. It is accepted before or after the command name and before `--`.
 
 - In JSON mode stdout carries exactly one JSON document followed by a newline. On success it is the command's result. On failure without a result it is `{ "error": ErrorDocument }`.
-- While a command runs in JSON mode, every `console` method that writes to stdout (`log`, `info`, `debug`, `dir`, `dirxml`, `table`, `count`, `group`, `trace`, Bun's `console.write` and the rest) and `process.stdout.write` are redirected to stderr, and the framework's `log`, `note`, `intro`, `outro`, `cancel` and `spinner` write to stderr. A spinner created in JSON mode stays on stderr even if the command fails before stopping it. Only `ctx.output.result` reaches stdout. Subprocesses must not inherit stdout in JSON mode.
-- `ctx.output.result(data, render?)` emits the result. In JSON mode it writes `JSON.stringify(data, null, 2)`. In text mode it prints `render(data)` when a renderer is given and nothing otherwise. Calling it twice throws.
+- While a command runs in JSON mode, every `console` method that writes to stdout (`log`, `info`, `debug`, `dir`, `dirxml`, `table`, `count`, `group`, `trace`, Bun's `console.write` and the rest) and `process.stdout.write` are redirected to stderr, and the framework's `log`, `note`, `intro`, `outro`, `cancel` and `spinner` write to stderr. A spinner created in JSON mode stays on stderr even if the command fails before stopping it. Only `ctx.output.result` reaches stdout. Subprocesses must not inherit stdout in JSON mode. `color` adds no codes while a command runs in JSON mode; strings the command takes from elsewhere are emitted unchanged. `cli.run` restores stdout and `console` when the last of any overlapping JSON runs finishes; `cli.main` keeps them redirected until the process ends, so a timer or a pending promise that writes later still reaches stderr.
+- `ctx.output.result(data, render?)` emits the result. In JSON mode it writes `JSON.stringify(data, null, 2)`. In text mode it prints `render(data)` when a renderer is given and nothing otherwise. Calling it twice throws. `undefined` becomes `null`; a value JSON cannot represent, such as a function, a `BigInt` or a cycle, throws a `TypeError`.
 - A command that declares `json: true` and finishes in JSON mode without a result fails with an `Error`.
 - `--json` on a command that does not declare `json: true` is a usage error.
 
 `ctx.output.json` mirrors `ctx.json`.
 
-When the reader of stdout goes away early, as in `demo --help --json | head -c 10`, the framework treats the broken pipe (`EPIPE`) as the end of output: later stdout writes are dropped, nothing is printed about it and the CLI exits with the command's code, which is 0 when the command succeeded. `cli.main` covers every stdout write, including `console` and `process.stdout.write`; `cli.run` covers the framework's own writes.
+When the reader of stdout goes away early, as in `demo --help --json | head -c 10`, the framework treats the broken pipe (`EPIPE`) as the end of output: later stdout writes are dropped, nothing is printed about it and the CLI exits with the command's code, which is 0 when the command succeeded. `cli.main` covers every stdout write, including `console` and `process.stdout.write`; `cli.run` covers the framework's own writes. Under `cli.main` a broken pipe on stderr is ignored, so a command keeps its exit code when nobody reads its progress. A terminal that goes away while the command ignores the hang-up signal (`EIO` on stdout or stderr) is treated the same way: the command finishes its work and keeps its exit code.
+
+`spinner()` animates one line when its output is a terminal and `CI` is not `true`, and otherwise writes one plain line for each message and for the outcome, without control codes. It never reads stdin and installs no signal handlers, so Ctrl-C or a termination signal ends the command as usual. A spinner that is still running when a command fails is marked as failed before the error is rendered.
 
 ## Errors and exit codes
 
 | Code | Meaning |
 |---|---|
 | 0 | Success, or a prompt dismissed by the user (`Cancel`) |
-| 1 | `Exit` without an explicit code, or an unexpected `Error` |
-| 2 | `UsageError`: unknown command or option, repeated option, invalid number, missing or surplus positional, misplaced option, unsupported `--json`, interactive mode without a terminal |
-| other | The code passed to `Exit` or returned by `run` |
+| 1 | `Exit` without an explicit code or with one outside 0-255, an unexpected `Error`, or a `run` that returns a number that is not an integer from 0 to 255 |
+| 2 | `UsageError`: unknown command or option (named as it was typed), repeated option, invalid number, missing or surplus positional (including operands of a group), misplaced option, unsupported `--json`, interactive mode without a terminal |
+| other | The code from 0 to 255 passed to `Exit` or returned by `run` |
 
 ```typescript
 class Exit extends Error {
@@ -113,11 +115,13 @@ class UsageError extends Exit {                // _tag "UsageError" unless optio
 class Cancel extends Error {}                  // _tag "Cancel", exit code 0
 ```
 
-`Exit` renders as a warning with a dimmed hint. An unexpected `Error` renders in red. Both render their cause chain: every `cause` and `AggregateError` member appears as a dimmed `caused by:` line, nested up to four levels, with each nested `Exit`'s hint. In JSON mode the failure is also written to stdout as:
+`Exit` renders as a warning with a dimmed hint. An unexpected `Error` renders in red. Colour codes in messages, hints and causes are removed, other control characters are escaped, and the JSON error document carries no terminal control sequences. An error without a message is named instead, and a message or hint that is not a string is rendered as `util.inspect` shows it. Both render their cause chain: every `cause` and `AggregateError` member appears as a dimmed `caused by:` line, nested up to four levels and never repeating an error that is already in its own chain, with each nested `Exit`'s hint. In JSON mode the failure is also written to stdout as:
 
 ```json
 { "error": { "_tag": "Exit", "message": "Package not found", "hint": "Run 'sis init' first", "exitCode": 1, "causes": ["..."] } }
 ```
+
+Under `cli.main` an error thrown outside the command's own promise (an uncaught exception in a timer or an event handler, or an unhandled rejection) is rendered the same way, writes the error document in JSON mode unless the result was already written, and ends the CLI with its exit code. From then on `ctx.output.result` and later failures write nothing to stdout, and the first failure's exit code stands. The command's own code can still run while pending output drains, so if the command has not finished, the CLI waits at most half a second for the readers of stdout and stderr; output that a stalled reader has not taken by then is lost. A command that stops because nothing is left for it to wait for fails with an `Error` when the entry module does not await `cli.main`; while the entry module awaits it, Bun keeps the process alive.
 
 `renderFailure(error, { json })` renders any failure this way and returns its exit code, for code that fails before the CLI starts.
 
@@ -125,10 +129,12 @@ class Cancel extends Error {}                  // _tag "Cancel", exit code 0
 
 `cli.run(argv)` parses, routes, runs and renders, then resolves to the exit code. It never calls `process.exit`, so tests and other programs can call it in process.
 
-`cli.main(argv = process.argv.slice(2))` calls `run`, waits until stdout and stderr have drained, and then:
+`cli.main(argv = process.argv.slice(2))` calls `run` and then:
 
 - on success leaves the process to end naturally with exit code 0;
-- on failure, or after the interactive menu closes, calls `process.exit(code)` so that leftover timers cannot keep it alive.
+- on failure of the command, or after the interactive menu closes, waits until the readers of stdout and stderr have taken all output or gone away, however long that takes, and calls `process.exit(code)` so that leftover timers cannot keep it alive.
+
+Call `main` without awaiting it (`void cli.main();`). Bun treats an entry module that awaits it as unfinished, so a command whose promise can never settle would keep the process alive instead of failing with exit code 1.
 
 Commands never call `process.exit` or set `process.exitCode`; they return a code or throw.
 
@@ -163,9 +169,11 @@ Commands never call `process.exit` or set `process.exitCode`; they return a code
 }
 ```
 
+An option whose definition has `displayDefault`, the help text for a default computed at run time, carries it as `displayDefault` beside or instead of `default`.
+
 ## Prompts
 
-`confirm`, `text`, `select` and `multiselect` throw `UsageError` ("Cannot prompt for <message> without a terminal") instead of waiting when stdin or stdout is not a terminal or JSON mode is on. A dismissed prompt throws `Cancel`.
+`confirm`, `text`, `select` and `multiselect` throw `UsageError` ("Cannot prompt for <message> without a terminal") instead of waiting when stdin or stdout is not a terminal or JSON mode is on. A dismissed prompt throws `Cancel`: Escape or Ctrl-C, Ctrl-D, or the end of stdin, for example when the terminal goes away. In `text`, Ctrl-D dismisses the prompt only while the line is empty, as in a shell.
 
 ## Interactive mode
 
@@ -179,3 +187,7 @@ A file that cannot be read or parsed, or that `parse` rejects, is handled on tha
 
 - By default the manager warns on stderr through the framework's `log` ("Config file corrupted at <path>. Using defaults."), serves the defaults and refuses to overwrite the file.
 - With `strict: true` it serves nothing: `failure` holds, and every read or write throws, an `Exit` with tag `ConfigError`, exit code 1, the message `Cannot read config at <path>: <reason>`, a hint to repair the file and the original error as `cause`.
+
+`set` and `delete` read the current file, change one key and replace the file; `save` writes the whole configuration. Each write holds `<path>.lock` (or the target's lock when the path is a symbolic link) while it reads and writes, so processes that write different keys at the same time keep each other's changes. A lock older than 5 seconds is treated as left by a process that died and is taken over; a write that cannot obtain the lock within 10 seconds fails. A missing parent directory is created, and a symbolic link, or a chain of them, is kept even when its final target does not exist yet. A link that cannot be followed, such as one through a missing directory followed by `..`, makes the write fail.
+
+A write that fails, for example because the directory is read-only, throws an `Exit` with tag `ConfigError`, exit code 1 and the message `Cannot save config at <path>: <reason>`. A file that became unreadable since it was loaded is never overwritten.

@@ -23,27 +23,23 @@ import type { CliRuntime } from "./types";
 
 const END_OF_OPTIONS = "--";
 const JSON_FLAG = /^(?:--json(?:=true)?|-[^-=]*j[^-=]*(?:=true)?)$/;
-const GROUP_LEVEL_FLAG = /^(?:--(?:help|json)|-[hj]+)(?:=(?:true|false))?$/;
+const GROUP_LEVEL_FLAG = /^(?:--no-(?:help|json)|(?:--(?:help|json)|-[hj]+)(?:=(?:true|false))?)$/;
 
 export type Outcome = { code: number; menu: boolean };
 
 type Target<TConfig extends object> = { command: Command<TConfig>; path: string; tokens: string[] };
 
-type Scope = { options: string[]; operands: string[] };
+export type Scope = { options: string[]; operands: string[] };
 
-export async function execute<TConfig extends object>(
-  cli: CliRuntime<TConfig>,
-  argv: readonly string[],
-): Promise<Outcome> {
-  const scope = optionScope(cli, argv);
+export async function execute<TConfig extends object>(cli: CliRuntime<TConfig>, scope: Scope): Promise<Outcome> {
   try {
     return await route(cli, scope);
   } catch (error) {
-    return { code: renderFailure(error, { json: requestsJson(scope.options) }), menu: false };
+    return { code: renderFailure(error, { json: requestsJson(scope) }), menu: false };
   }
 }
 
-function optionScope<TConfig extends object>(cli: CliRuntime<TConfig>, argv: readonly string[]): Scope {
+export function optionScope<TConfig extends object>(cli: CliRuntime<TConfig>, argv: readonly string[]): Scope {
   const { command: name, restArgs } = locateCommand(argv, GLOBAL_ARGS);
   const target = name === undefined || name === HELP_COMMAND ? undefined : find(cli, name, restArgs);
   if (!target || target instanceof UsageError || !target.command.passthrough)
@@ -83,9 +79,14 @@ async function route<TConfig extends object>(cli: CliRuntime<TConfig>, { options
   return { code: await runCommand(cli, target, operands, json), menu: false };
 }
 
-function requestsJson(argv: readonly string[]): boolean {
-  const end = argv.indexOf(END_OF_OPTIONS);
-  return (end < 0 ? argv : argv.slice(0, end)).some((token) => JSON_FLAG.test(token));
+export function requestsJson({ options }: Scope): boolean {
+  const { before, restArgs } = locateCommand(options, GLOBAL_ARGS);
+  return [before, restArgs].some((tokens) => optionTokens(tokens).some((token) => JSON_FLAG.test(token)));
+}
+
+function optionTokens(tokens: readonly string[]): readonly string[] {
+  const end = tokens.indexOf(END_OF_OPTIONS);
+  return end < 0 ? tokens : tokens.slice(0, end);
 }
 
 function versionDocument<TConfig extends object>({ info }: CliRuntime<TConfig>, json: boolean): string {
@@ -102,7 +103,7 @@ function commandHelp(command: CommandShape, path: string, json: boolean): string
 
 function helpFor<TConfig extends object>(cli: CliRuntime<TConfig>, tokens: string[], json: boolean): string {
   const { args, rawPositionals } = parseCommandArgs(tokens, COMMAND_GLOBAL_ARGS);
-  validateKnownArgs(args, COMMAND_GLOBAL_ARGS, `Run "${cli.info.bin} ${HELP_COMMAND} [command]" for usage.`);
+  validateKnownArgs(args, COMMAND_GLOBAL_ARGS, `Run "${cli.info.bin} ${HELP_COMMAND} [command]" for usage.`, tokens);
   if (rawPositionals.length === 0) return globalHelp(cli, json);
 
   const { command, path } = lookup(cli.commands, rawPositionals, cli.info.bin);
@@ -167,15 +168,15 @@ async function runCommand<TConfig extends object>(
   const parsed = parseCommandArgs(tokens, definitions);
   const { args } = parsed;
   const rawPositionals = [...parsed.rawPositionals, ...operands];
-  if (command.strict) validateKnownArgs(args, definitions, hint);
+  if (command.strict) validateKnownArgs(args, definitions, hint, tokens);
   if (json && !command.json) throw new UsageError(`${path} does not support --json`, hint);
+  const surplus = command.strict ? surplusPositional(rawPositionals, command.positionals) : undefined;
+  if (surplus !== undefined) throw new UsageError(`Unexpected argument: ${surplus}`, hint);
   if (!command.run) {
     writeStdout(commandHelp(command, path, json));
     return SUCCESS_EXIT_CODE;
   }
 
-  const surplus = command.strict ? surplusPositional(rawPositionals, command.positionals) : undefined;
-  if (surplus !== undefined) throw new UsageError(`Unexpected argument: ${surplus}`, hint);
   const positionals = mapPositionals(rawPositionals, command.positionals);
   const missing = validatePositionals(positionals, command.positionals);
   if (missing) throw new UsageError(missing, hint);

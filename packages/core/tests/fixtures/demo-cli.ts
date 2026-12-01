@@ -5,13 +5,17 @@ import {
   Cancel,
   ConfigManager,
   canPrompt,
+  color,
   confirm,
   createCommandFactory,
   defineCli,
   Exit,
   log,
+  multiselect,
   positionals,
+  select,
   spinner,
+  text,
 } from "../../index";
 
 type DemoConfig = { greeting: string };
@@ -19,6 +23,16 @@ type DemoConfig = { greeting: string };
 const BIG_RESULT_ITEMS = 50_000;
 const SPINNER_RUN_MS = 200;
 const FLUSH_PAUSE_MS = 100;
+const LATE_WRITE_MS = 50;
+const WORK_MS = 400;
+const CONNECTION_EXIT_CODE = 7;
+const RETURNED_EXIT_CODE = 3;
+const CHATTER_STEPS = 20;
+const CHATTER_REPEATS = 2_000;
+const CHATTER_PAUSE_MS = 10;
+const OVERRUN_BYTES = 500_000;
+const OVERRUN_MS = 1_500;
+const CHOICES = [{ value: "one" }, { value: "two" }];
 
 const defineCommand = createCommandFactory<DemoConfig>();
 
@@ -58,7 +72,10 @@ const fail = defineCommand({
   json: true,
   name: "fail",
   run: async (ctx) => {
-    throw new Exit(ctx.args.message, "try again", ctx.args.code, { cause: new Error("root cause"), tag: ctx.args.tag });
+    throw new Exit(ctx.args.message, `try ${color.green("again")}`, ctx.args.code, {
+      cause: new Error("root cause"),
+      tag: ctx.args.tag,
+    });
   },
 });
 
@@ -100,6 +117,117 @@ const bigint = defineCommand({
   },
 });
 
+const callable = defineCommand({
+  description: "Emit a function as the result",
+  json: true,
+  name: "callable",
+  run: async (ctx) => {
+    ctx.output.result(() => BIG_RESULT_ITEMS);
+  },
+});
+
+function connectionLost(): Exit {
+  return new Exit("connection lost", "try again", CONNECTION_EXIT_CODE, { cause: new Error("reset") });
+}
+
+const detached = defineCommand({
+  args: args({
+    emit: { default: false, description: "Emit the result first", type: "boolean" },
+    reject: { default: false, description: "Reject a promise instead of throwing", type: "boolean" },
+    wait: { default: true, description: "Wait for an answer that never comes", type: "boolean" },
+  }),
+  description: "Fail outside the command's own promise",
+  json: true,
+  name: "detached",
+  run: async (ctx) => {
+    if (ctx.args.emit) ctx.output.result({ emitted: true });
+    setTimeout(() => {
+      const failure = connectionLost();
+      if (!ctx.args.reject) throw failure;
+      void Promise.reject(failure);
+    }, LATE_WRITE_MS);
+    if (ctx.args.wait) await new Promise(() => setInterval(() => {}, LATE_WRITE_MS));
+  },
+});
+
+const settle = defineCommand({
+  description: "Finish in the tick in which something else fails",
+  json: true,
+  name: "settle",
+  run: async (ctx) => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    setTimeout(() => {
+      resolve();
+      throw connectionLost();
+    }, LATE_WRITE_MS);
+    await promise;
+    ctx.output.result({ settled: true }, () => "settled");
+  },
+});
+
+const overrun = defineCommand({
+  args: args({ file: { default: "", description: "File to write when the work is done", type: "string" } }),
+  description: "Keep working after something else fails",
+  name: "overrun",
+  run: async (ctx) => {
+    process.stdout.write("z".repeat(OVERRUN_BYTES));
+    setTimeout(() => {
+      throw connectionLost();
+    }, LATE_WRITE_MS);
+    await Bun.sleep(OVERRUN_MS);
+    await Bun.write(ctx.args.file, "finished");
+  },
+});
+
+const chatter = defineCommand({
+  args: args({
+    channel: { default: "stderr", description: "Where the progress goes", type: "string" },
+    pause: { default: CHATTER_PAUSE_MS, description: "How long to pause after each step", type: "number" },
+  }),
+  description: "Write progress for a while",
+  name: "chatter",
+  run: async (ctx) => {
+    const progress = spinner();
+    const channels: Record<string, (text: string) => void> = {
+      log: (text) => log.info(text),
+      spinner: (text) => progress.message(text),
+      stderr: (text) => process.stderr.write(text),
+    };
+    if (ctx.args.channel === "spinner") progress.start();
+    for (let step = 0; step < CHATTER_STEPS; step += 1) {
+      channels[ctx.args.channel]?.(`${step} ${"progress ".repeat(CHATTER_REPEATS)}`);
+      await Bun.sleep(ctx.args.pause);
+    }
+    ctx.output.result("chatter finished", (text) => text);
+  },
+});
+
+const hangup = defineCommand({
+  description: "Close stdout, then fail",
+  name: "hangup",
+  run: async () => {
+    process.stdout.destroy();
+    await Bun.sleep(LATE_WRITE_MS);
+    return CONNECTION_EXIT_CODE;
+  },
+});
+
+const work = defineCommand({
+  args: args({ pause: { default: WORK_MS, description: "How long to work in milliseconds", type: "number" } }),
+  description: "Show progress, then finish",
+  json: true,
+  name: "work",
+  run: async (ctx) => {
+    const progress = spinner();
+    progress.start("Packing...");
+    await Bun.sleep(ctx.args.pause);
+    progress.message("Publishing...");
+    progress.stop("\x1b[1mPublished\x1b[0m");
+    const stdin = process.stdin.isTTY ? "" : await Bun.stdin.text();
+    ctx.output.result({ stdin }, (data) => `work finished after ${data.stdin}`);
+  },
+});
+
 const spin = defineCommand({
   description: "Fail while a spinner is running",
   json: true,
@@ -113,7 +241,34 @@ const spin = defineCommand({
 
 const silent = defineCommand({ description: "Emit nothing", json: true, name: "silent", run: async () => {} });
 
-const code = defineCommand({ description: "Return an exit code", name: "code", run: async () => 3 });
+const code = defineCommand({
+  args: args({ value: { default: RETURNED_EXIT_CODE, description: "Value to return", type: "number" } }),
+  description: "Return an exit code",
+  name: "code",
+  run: async (ctx) => ctx.args.value,
+});
+
+const tinted = defineCommand({
+  description: "Emit a coloured result",
+  json: true,
+  name: "tinted",
+  run: async (ctx) => {
+    ctx.output.result({ raw: "\x1b[1mraw\x1b[0m", status: color.green("ok") }, (data) => data.status);
+  },
+});
+
+const late = defineCommand({
+  description: "Emit a result and write again after finishing",
+  json: true,
+  name: "late",
+  run: async (ctx) => {
+    setTimeout(() => {
+      console.log("late log");
+      process.stdout.write("late write\n");
+    }, LATE_WRITE_MS);
+    ctx.output.result({ scheduled: true }, () => "scheduled");
+  },
+});
 
 const flush = defineCommand({
   description: "Wait for stdout writes, then return an exit code",
@@ -134,14 +289,25 @@ const cancel = defineCommand({
   },
 });
 
+const questions: Record<string, () => Promise<unknown>> = {
+  confirm: () => confirm({ message: "Proceed?" }),
+  multiselect: () => multiselect({ message: "Proceed?", options: CHOICES }),
+  select: () => select({ message: "Proceed?", options: CHOICES }),
+  text: () => text({ message: "Proceed?" }),
+};
+
 const ask = defineCommand({
+  args: args({ kind: { default: "confirm", description: "Prompt to show", type: "string" } }),
   description: "Ask a question",
   json: true,
   name: "ask",
   prompts: true,
   run: async (ctx) => {
-    const answer = await confirm({ message: "Proceed?" });
-    ctx.output.result({ answer, interactive: ctx.interactive }, (data) => `interactive=${data.interactive}`);
+    const answer = await questions[ctx.args.kind]?.();
+    ctx.output.result(
+      { answer, interactive: ctx.interactive },
+      (data) => `interactive=${data.interactive} answer=${data.answer}`,
+    );
   },
 });
 
@@ -165,7 +331,9 @@ const plain = defineCommand({
 });
 
 const exec = defineCommand({
-  args: args({ cwd: { alias: "C", description: "Directory to run in", type: "string" } }),
+  args: args({
+    cwd: { alias: "C", description: "Directory to run in", displayDefault: "the current directory", type: "string" },
+  }),
   description: "Run a child command",
   json: true,
   name: "exec",
@@ -247,9 +415,18 @@ const cli = defineCli({
     twice,
     big,
     bigint,
+    callable,
+    detached,
+    settle,
+    overrun,
+    chatter,
+    hangup,
+    work,
     spin,
     silent,
     code,
+    late,
+    tinted,
     flush,
     cancel,
     ask,

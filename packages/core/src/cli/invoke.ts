@@ -1,5 +1,5 @@
 import type { Command, CommandContext, Output } from "../command";
-import { SUCCESS_EXIT_CODE } from "../exit";
+import { isExitCode, MAX_EXIT_CODE, SUCCESS_EXIT_CODE } from "../exit";
 import { formatJson, withJsonMode, writeStdout } from "../runtime";
 import type { ParsedArgs } from "../util/mri-utils";
 import type { CliRuntime } from "./types";
@@ -57,10 +57,15 @@ export async function invoke<TConfig extends object>(
 ): Promise<number> {
   const code = await withJsonMode(ctx.json, async () => {
     const result = await command.run?.(ctx);
-    return typeof result === "number" ? result : SUCCESS_EXIT_CODE;
+    return typeof result === "number" ? returnedExitCode(path, result) : SUCCESS_EXIT_CODE;
   });
   if (ctx.json && !output.emitted()) {
     throw new Error(`${path} finished in JSON mode without calling ctx.output.result`);
   }
   return code;
+}
+
+function returnedExitCode(path: string, value: number): number {
+  if (isExitCode(value)) return value;
+  throw new Error(`${path} returned ${value}, which is not an exit code from ${SUCCESS_EXIT_CODE} to ${MAX_EXIT_CODE}`);
 }

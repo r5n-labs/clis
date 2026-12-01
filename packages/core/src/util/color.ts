@@ -1,3 +1,5 @@
+import { jsonMode } from "../json-mode";
+
 const DISABLED_FORCE_COLOR_VALUES: ReadonlySet<string> = new Set(["0", "false"]);
 
 export function supportsColour(stream: { isTTY?: boolean } | undefined): boolean {
@@ -49,7 +51,7 @@ const brightColorMap: Record<string, string> = {
 };
 
 function colorize(colorCode: string) {
-  return (text: string) => (isColorEnabled ? `${colorCode}${text}${ansiCodes.reset}` : text);
+  return (text: string) => (isColorEnabled && !jsonMode.active ? `${colorCode}${text}${ansiCodes.reset}` : text);
 }
 
 function isValidAnsi(code: string): boolean {

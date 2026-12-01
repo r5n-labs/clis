@@ -26,6 +26,9 @@ const NEGATION_PREFIX = "no-";
 const BOOLEAN_VALUES: ReadonlySet<string> = new Set(["false", "true"]);
 const LONG_FLAG = /^--([^=]+)(?:=(.*))?$/s;
 const SHORT_FLAGS = /^-([^-=][^=]*)(?:=(.*))?$/s;
+const MALFORMED_FLAG = /^(?:---|-no-|-_|-[^-=][^=]*_)/;
+const POSITIONALS_KEY = "_";
+const MASK = "\0";
 
 export function toKebabCase(str: string): string {
   return str.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase();
@@ -54,12 +57,32 @@ function buildParserOptions(argDefs: Record<string, ArgDefinition>): ParserOptio
 function parseWithMri(argv: string[], options: ParserOptions): ReturnType<typeof mri> {
   const alias: Record<string, string[]> = {};
   for (const [spelling, key] of Object.entries(options.alias)) alias[key] = [...(alias[key] ?? []), spelling];
-  return mri(argv, {
+  const { _: operands, ...flags } = mri(mapOptionTokens(argv, maskToken), {
     alias,
     boolean: [...options.boolean],
     default: { ...options.default },
     string: [...options.string],
   });
+  const unmasked = Object.entries(flags).map(([key, value]) => [unmask(key), unmask(value)]);
+  return { ...Object.fromEntries(unmasked), _: operands.map(unmask) };
+}
+
+function maskToken(token: string): string {
+  if (token === STDIN_OPERAND) return `${MASK}${token}`;
+  const long = LONG_FLAG.exec(token);
+  if (MALFORMED_FLAG.test(token) || isReservedName(long?.[1])) return `--${MASK}${token}`;
+  const inline = long ? long[2] : SHORT_FLAGS.exec(token)?.[2];
+  return inline === "" ? `${token}${MASK}` : token;
+}
+
+function isReservedName(flag: string | undefined): boolean {
+  if (flag === undefined) return false;
+  const name = flag.startsWith(NEGATION_PREFIX) ? flag.slice(NEGATION_PREFIX.length) : flag;
+  return name === POSITIONALS_KEY || name in Object.prototype;
+}
+
+function unmask<T>(value: T): T | string {
+  return typeof value === "string" && value.startsWith(MASK) ? value.slice(MASK.length) : value;
 }
 
 function canonicalName(spelling: string, options: ParserOptions): string {
@@ -67,22 +90,34 @@ function canonicalName(spelling: string, options: ParserOptions): string {
 }
 
 function resolveFlagToken(key: string, argDefs: Record<string, ArgDefinition>): string {
-  if (key in argDefs) return `--${toKebabCase(key)}`;
+  if (Object.hasOwn(argDefs, key)) return `--${toKebabCase(key)}`;
 
   const canonical = Object.entries(argDefs).find(([, def]) => def.alias === key)?.[0];
   if (canonical) return `--${toKebabCase(canonical)}`;
 
-  return key.length === SHORT_FLAG_LENGTH ? `-${key}` : `--${toKebabCase(key)}`;
+  return key.length === SHORT_FLAG_LENGTH ? `-${key}` : `--${key}`;
 }
 
 export function validateKnownArgs(
   args: Record<string, unknown>,
   argDefs: Record<string, ArgDefinition>,
   hint: string,
+  argv: readonly string[],
 ): void {
   const { alias } = buildParserOptions(argDefs);
   const unknown = Object.keys(args).find((key) => !Object.hasOwn(argDefs, key) && !Object.hasOwn(alias, key));
-  if (unknown !== undefined) throw new UsageError(`Unknown option: ${resolveFlagToken(unknown, argDefs)}`, hint);
+  if (unknown !== undefined) throw new UsageError(`Unknown option: ${typedFlag(unknown, argv)}`, hint);
+}
+
+function typedFlag(key: string, argv: readonly string[]): string {
+  if (key.startsWith("-")) return key;
+  const end = argv.indexOf(END_OF_OPTIONS);
+  for (const token of end < 0 ? argv : argv.slice(0, end)) {
+    const long = LONG_FLAG.exec(token)?.[1];
+    if (long === key || token === `--${NEGATION_PREFIX}${key}`) return `--${long}`;
+    if (long === undefined && SHORT_FLAGS.exec(token)?.[1]?.includes(key)) return `-${key}`;
+  }
+  return resolveFlagToken(key, {});
 }
 
 function convertValues(args: Record<string, ArgValue>, argDefs: Record<string, ArgDefinition>): ParsedArgs {
@@ -169,7 +204,7 @@ export function parseGlobalArgs(
   validateOccurrences(argv, commandOpts, commandGlobalArgs, true);
 
   const { _: beforePositionals, ...beforeFlags } = parseWithMri(prepareFlagValues(before, opts, globalArgs), opts);
-  validateKnownArgs(beforeFlags, globalArgs, "Place command options after the command name");
+  validateKnownArgs(beforeFlags, globalArgs, "Place command options after the command name", before);
   const { _: restPositionals, ...restFlags } = parseWithMri(pinBooleanFlags(restArgs, commandOpts), commandOpts);
 
   const flags = convertValues(
@@ -220,7 +255,7 @@ function validateOccurrences(
   for (const token of argv) {
     if (token === END_OF_OPTIONS) break;
     const prefix = token.match(/^-+/)?.[0];
-    if (!prefix) continue;
+    if (!prefix || MALFORMED_FLAG.test(token)) continue;
     const body = token.slice(prefix.length);
     const name = body.split("=", SHORT_FLAG_LENGTH)[0] ?? "";
     const names = body.startsWith(NEGATION_PREFIX)
@@ -264,7 +299,7 @@ function prepareFlagValues(
   const checked = mapOptionTokens(argv, (token, next) => {
     const long = LONG_FLAG.exec(token);
     const short = long ? null : SHORT_FLAGS.exec(token);
-    if (token.startsWith(`--${NEGATION_PREFIX}`)) return token;
+    if (token.startsWith(`--${NEGATION_PREFIX}`) || MALFORMED_FLAG.test(token)) return token;
 
     const names = long ? [long[1] ?? ""] : [...(short?.[1] ?? "")];
     const inline = long ? long[2] : short?.[2];

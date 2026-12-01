@@ -5,13 +5,19 @@ import { stripVTControlCharacters } from "node:util";
 
 export const DEMO_CLI = `${import.meta.dir}/../fixtures/demo-cli.ts`;
 export const STARTUP_FAILURE = `${import.meta.dir}/../fixtures/startup-failure.ts`;
+export const UNFINISHED = `${import.meta.dir}/../fixtures/unfinished.ts`;
 
 const CLI_TIMEOUT_MS = 10_000;
 const JSON_INDENT = 2;
 const POLL_INTERVAL_MS = 20;
 const SHELL = "/bin/sh";
 const STDIN_FROM_NULL_SCRIPT = 'exec "$@" < /dev/null';
-const CLOSING_PIPE_SCRIPT = 'status="$1"; reader="$2"; shift 2; { "$@"; echo "$?" > "$status"; } | sh -c "$reader"';
+const IGNORE_HANG_UP_SCRIPT = `trap "" HUP; exec "$@"`;
+const READER_SCRIPTS = {
+  stderr:
+    'status="$1"; reader="$2"; shift 2; { { "$@"; echo "$?" > "$status"; } 2>&1 >&3 | sh -c "$reader" >&2; } 3>&1',
+  stdout: 'status="$1"; reader="$2"; shift 2; { "$@"; echo "$?" > "$status"; } | sh -c "$reader"',
+} as const;
 const TERMINAL_COLUMNS = 100;
 const TERMINAL_ROWS = 60;
 
@@ -32,23 +38,31 @@ export function demoWithStdoutFile(argv: readonly string[]): DemoResult {
   }
 }
 
-export function demoIntoClosingPipe(argv: readonly string[], reader: string): Omit<DemoResult, "stdout"> {
+export function demoIntoReader(
+  argv: readonly string[],
+  reader: string,
+  stream: keyof typeof READER_SCRIPTS = "stdout",
+): DemoResult {
   const directory = mkdtempSync(join(tmpdir(), "r5n-core-pipe-"));
   const status = join(directory, "status");
   try {
     const { FORCE_COLOR: _force, NO_COLOR: _noColor, ...inherited } = process.env;
-    const { stderr } = Bun.spawnSync({
-      cmd: [SHELL, "-c", CLOSING_PIPE_SCRIPT, SHELL, status, reader, process.execPath, DEMO_CLI, ...argv],
+    const { stderr, stdout } = Bun.spawnSync({
+      cmd: [SHELL, "-c", READER_SCRIPTS[stream], SHELL, status, reader, process.execPath, DEMO_CLI, ...argv],
       env: inherited,
       stderr: "pipe",
       stdin: "ignore",
-      stdout: "ignore",
       timeout: CLI_TIMEOUT_MS,
     });
-    return { exitCode: Number(readFileSync(status, "utf8")), stderr: stderr.toString() };
+    return { exitCode: Number(readFileSync(status, "utf8")), stderr: stderr.toString(), stdout: stdout.toString() };
   } finally {
     rmSync(directory, { force: true, recursive: true });
   }
+}
+
+export function demoWithStdin(argv: readonly string[], stdin: string): DemoResult {
+  const { exitCode, stderr, stdout } = spawnScript(DEMO_CLI, argv, {}, "pipe", Buffer.from(stdin));
+  return { exitCode, stderr: stderr.toString(), stdout: stdout.toString() };
 }
 
 export function runScript(script: string, argv: readonly string[], env: Record<string, string> = {}): DemoResult {
@@ -61,13 +75,14 @@ function spawnScript<Out extends "pipe" | Bun.BunFile>(
   argv: readonly string[],
   env: Record<string, string>,
   stdout: Out,
+  stdin: "ignore" | Uint8Array = "ignore",
 ) {
   const { FORCE_COLOR: _force, NO_COLOR: _noColor, ...inherited } = process.env;
   return Bun.spawnSync({
     cmd: [process.execPath, script, ...argv],
     env: { ...inherited, ...env },
     stderr: "pipe",
-    stdin: "ignore",
+    stdin,
     stdout,
     timeout: CLI_TIMEOUT_MS,
   });
@@ -81,12 +96,16 @@ export type DemoTerminal = {
   output(): string;
   waitFor(text: string, occurrence?: number): Promise<void>;
   press(keys: string): void;
+  hangUp(): void;
   exited(): Promise<number>;
 };
 
-export type TerminalOptions = { stdinFromNull?: boolean };
+export type TerminalOptions = { ignoreHangUp?: boolean; stdinFromNull?: boolean };
 
-export function demoInTerminal(argv: readonly string[], { stdinFromNull = false }: TerminalOptions = {}): DemoTerminal {
+export function demoInTerminal(
+  argv: readonly string[],
+  { ignoreHangUp = false, stdinFromNull = false }: TerminalOptions = {},
+): DemoTerminal {
   const decoder = new TextDecoder();
   let raw = "";
   const terminal = new Bun.Terminal({
@@ -98,7 +117,8 @@ export function demoInTerminal(argv: readonly string[], { stdinFromNull = false 
   });
   const { FORCE_COLOR: _force, ...inherited } = process.env;
   const command = [process.execPath, DEMO_CLI, ...argv];
-  const cmd = stdinFromNull ? [SHELL, "-c", STDIN_FROM_NULL_SCRIPT, SHELL, ...command] : command;
+  const script = stdinFromNull ? STDIN_FROM_NULL_SCRIPT : ignoreHangUp ? IGNORE_HANG_UP_SCRIPT : undefined;
+  const cmd = script === undefined ? command : [SHELL, "-c", script, SHELL, ...command];
   const child = Bun.spawn(cmd, { env: { ...inherited, NO_COLOR: "1" }, terminal });
   const output = () => stripVTControlCharacters(raw);
 
@@ -110,6 +130,7 @@ export function demoInTerminal(argv: readonly string[], { stdinFromNull = false 
       terminal.close();
       return code;
     },
+    hangUp: () => terminal.close(),
     output,
     press: (keys) => {
       terminal.write(keys);
