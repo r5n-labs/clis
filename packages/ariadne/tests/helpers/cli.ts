@@ -1,0 +1,63 @@
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { TestRepo } from "./git-repo";
+import { type ContractFields, contractText } from "./tasks";
+
+export type AriResult = { exitCode: number; stdout: string; stderr: string };
+export type AriOptions = { stdin?: string; cwd?: string };
+
+const EXECUTABLE_MODE = 0o755;
+
+export const CLI_ENTRY = join(import.meta.dir, "..", "..", "src", "cli.ts");
+
+export async function ari(repo: TestRepo, args: readonly string[], options: AriOptions = {}): Promise<AriResult> {
+  const child = Bun.spawn([process.execPath, CLI_ENTRY, ...args], {
+    cwd: options.cwd ?? repo.root,
+    env: cliEnv(repo),
+    stderr: "pipe",
+    stdin: options.stdin === undefined ? "ignore" : new TextEncoder().encode(options.stdin),
+    stdout: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  return { exitCode, stderr, stdout };
+}
+
+export async function ariJson<T>(repo: TestRepo, args: readonly string[], options: AriOptions = {}): Promise<T> {
+  const result = await ari(repo, [...args, "--json"], options);
+  if (result.stdout.length === 0) throw new Error(`ari ${args.join(" ")} printed nothing: ${result.stderr}`);
+  return JSON.parse(result.stdout) as T;
+}
+
+export function cliEnv(repo: TestRepo): Record<string, string> {
+  const bin = shimDirectory(repo);
+  return { ...repo.env, HOME: join(repo.parent, "home"), NO_COLOR: "1", PATH: `${bin}:${repo.env.PATH ?? ""}` };
+}
+
+export async function startedTask(repo: TestRepo, fields: ContractFields): Promise<string> {
+  const created = await ariJson<{ id: string; contractPath: string }>(repo, ["new", fields.title]);
+  repo.write(created.contractPath, contractText(fields));
+  await repo.commitAll(`contract ${created.id}`);
+  await expectOk(repo, ["ready", created.id]);
+  await expectOk(repo, ["start", created.id]);
+  return created.id;
+}
+
+export async function expectOk(repo: TestRepo, args: readonly string[]): Promise<AriResult> {
+  const result = await ari(repo, args);
+  if (result.exitCode !== 0) throw new Error(`ari ${args.join(" ")} exited ${result.exitCode}: ${result.stderr}`);
+  return result;
+}
+
+function shimDirectory(repo: TestRepo): string {
+  const bin = join(repo.parent, "bin");
+  const shim = join(bin, "ari");
+  if (existsSync(shim)) return bin;
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(shim, `#!/bin/sh\nexec "${process.execPath}" "${CLI_ENTRY}" "$@"\n`);
+  chmodSync(shim, EXECUTABLE_MODE);
+  return bin;
+}

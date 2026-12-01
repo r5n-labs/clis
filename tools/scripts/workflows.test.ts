@@ -14,7 +14,7 @@ type SetupAction = { runs: { steps: WorkflowStep[] } };
 
 const EXECUTABLE_MODE = 0o755;
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
-const SMOKE_TESTED_CLIS = ["hydra", "sisyphus", "atlas", "argus"];
+const SMOKE_TESTED_CLIS = ["hydra", "sisyphus", "atlas", "argus", "ariadne"];
 const readYaml = (path: string) => Bun.YAML.parse(readFileSync(join(REPOSITORY_ROOT, path), "utf8"));
 const releaseWorkflow = readYaml(".github/workflows/release.yml") as Workflow;
 const ciWorkflow = readYaml(".github/workflows/ci.yml") as Workflow;

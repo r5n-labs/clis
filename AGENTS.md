@@ -16,14 +16,16 @@ Bun + TypeScript monorepo of zero-dependency, single-file CLIs built on one priv
 | Run tests by name | `bun test -t "pattern"` |
 | Lint workflows | `actionlint` |
 | Clean and reinstall | `bun clean` |
-| Run a CLI from source | `bun sis <command>` / `bun hydra <command>` / `bun atlas <command>` / `bun argus <command>` |
-| Debug a CLI | `bun sis:dbg <command>` (also `hydra:dbg`, `atlas:dbg`) |
+| Run a CLI from source | `bun sis <command>` / `bun hydra <command>` / `bun atlas <command>` / `bun argus <command>` / `bun ari <command>` |
+| Debug a CLI | `bun sis:dbg <command>` (also `hydra:dbg`, `atlas:dbg`, `argus:dbg`, `ari:dbg`) |
+| Describe a CLI for tools | `bun sis --help --json` (every CLI; `<command> --help --json` for one command) |
 
 ## Core Mandates
 
 - **Runtime:** use `bun` for every script, install and test. Never `npm`, `yarn`, `pnpm` or `bunx`. The release path and its tests shell out to the real `git` and `npm` binaries by design; never publish by hand with bare `npm publish`.
-- **Formatting:** Biome owns formatting and import order. `bun lint` rewrites files (`--write --unsafe`); CI runs the same command, so use `bun biome check` when you need a read-only verdict.
+- **Formatting:** Biome owns formatting and import order. `bun lint` rewrites files (`--write --unsafe`); CI and the release workflow run the read-only `bun biome check`, which fails on any unformatted or unsorted file.
 - **Validation:** `banditypes` (imported from `banditypes`), never Zod. Core validates persisted config objects, Atlas validates its config, Sisyphus validates stones and tags, and tools validates npm access settings with it. New runtime validation must use it too.
+- **Dependencies:** external dependencies are declared once, at exact versions, in the root `package.json` `workspaces.catalog` and referenced as `catalog:` from every workspace and the root; internal packages stay `workspace:*`.
 - **Architecture:** each CLI bundles `@r5n/cli-core` and `@r5n/tools` at build time and ships one executable file with no runtime dependencies.
 - **Comments:** none unless explicitly requested; code must be self-documenting.
 - **File size:** files over ~1000 lines are unacceptable; split along module seams.
@@ -34,11 +36,12 @@ Bun + TypeScript monorepo of zero-dependency, single-file CLIs built on one priv
 
 ```
 packages/
-  core/      @r5n/cli-core  private framework: AbstractCLI, commands, args, prompts, ConfigManager, Exit
+  core/      @r5n/cli-core  private framework v1: defineCli, defineCommand, strict args, JSON output contract, prompts, ConfigManager, Exit
   sisyphus/  @r5n/sisyphus  published: monorepo versioning and releases via "stones" (bins: sis, sisyphus)
   hydra/     @r5n/hydra     published: self-hosted GitHub Actions runner fleet manager
   atlas/     @r5n/atlas     published: profile-based env composition (init, profiles, run, export)
   argus/     @r5n/argus     published: incremental syntax-aware reviews with decision models
+  ariadne/   @r5n/ariadne   published: task contracts, CLI-evaluated gates and tiered memory for coding agents (bins: ari, ariadne)
 tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, shared tsconfig/biome, CI composite action
 ```
 
@@ -48,7 +51,7 @@ Each CLI package has the same scripts: `dev` (`bun --bun src/cli.ts`), `build` (
 
 Type checking needs no package script. `bun check` inside a package checks it with its own `tsconfig.json`; at the root it checks every project in the root `tsconfig.json` `references`, so add a new workspace there. Never name a script `check`: a package script shadows Bun's built-in of the same name.
 
-Tests live in `packages/<name>/tests/` for core, sisyphus, hydra and argus, colocated as `src/**/*.test.ts` in atlas, and next to the scripts in `tools/scripts/`.
+Tests live in `packages/<name>/tests/` for core, sisyphus, hydra, argus and ariadne, colocated as `src/**/*.test.ts` in atlas, and next to the scripts in `tools/scripts/`.
 
 ## Versions and Pins
 
@@ -57,9 +60,10 @@ Tests live in `packages/<name>/tests/` for core, sisyphus, hydra and argus, colo
 | `package.json` `packageManager` | `bun@^1.4.5` |
 | `.github/workflows/ci.yml`, `release.yml` and `scaleset-watch.yml` `BUN_VERSION` | `1.4.5` (exact: `tools/github/setup` installs one `bun-v<version>` tag and takes no range) |
 | `tools/builder/index.ts` Bun floor | `>=1.4.5` |
-| `@types/bun` | `1.4.2` |
-| Release workflow | `npm@11` bootstrapped into `$RUNNER_TEMP` |
-| Root devDependencies | exact pins (Biome, @clack/prompts, lefthook, TypeScript 7) |
+| `@types/bun` | `1.4.5` |
+| Release workflow | `npm@11.21.3` (exact `NPM_VERSION`, latest npm 11) bootstrapped into `$RUNNER_TEMP` |
+| Biome | `2.6.9`; shared rules in `tools/biome.json` |
+| Root catalog | `package.json` `workspaces.catalog` holds every external package at an exact version; manifests use `catalog:` and `bun.lock` records the catalog. Publishing resolves `catalog:` and `catalog:<name>` to the catalogue version (`tools/scripts/publish-manifest.ts`) and drops `devDependencies` |
 
 Sisyphus and tools parse both the npm 11 and npm 12 output shapes of `npm pack --json` (array vs object keyed by name) and `npm view <name@version> --json` (object vs one-element array). Keep that in mind when touching `services/release/npm-*.ts` or `tools/scripts/package-artifact.ts`.
 
@@ -68,10 +72,10 @@ Sisyphus and tools parse both the npm 11 and npm 12 output shapes of `npm pack -
 ```typescript
 import fs from "node:fs";                          // 1. Node built-ins (node: prefix)
 import { log } from "@clack/prompts";              // 2. External packages
-import { AbstractCommand } from "@r5n/cli-core";   // 3. Workspace packages
+import { args, Exit } from "@r5n/cli-core";        // 3. Workspace packages
 import { bunPackageBuilder } from "@r5n/tools/builder";
 import { $ } from "bun";                           // 4. Bun
-import { BaseCommand } from "../base-command";     // 5. Relative imports
+import { defineCommand } from "../define-command"; // 5. Relative imports
 import type { Config } from "../types";            // 6. Type-only imports last
 ```
 
@@ -89,32 +93,37 @@ import type { Config } from "../types";            // 6. Type-only imports last
 ## Error Handling
 
 ```typescript
-import { Exit } from "@r5n/cli-core";
-throw new Exit("Package not found", "Run 'sis init' first");   // user-facing, exit code 1 by default
+import { Exit, UsageError } from "@r5n/cli-core";
+throw new Exit("Package not found", "Run 'sis init' first");                          // exit 1
+throw new Exit("Stone not found", hint, 1, { tag: "StoneNotFound", cause: error });   // typed expected failure
+throw new UsageError("--from and --to conflict", "Pass one of them");                 // exit 2
 ```
 
-- `Exit` renders as a warning plus dimmed hint and sets the exit code; `Cancel` (dismissed prompt) exits 0. Plain `Error`s are programmer errors and print their cause chain via `logErrorCauses`.
+- `Exit` renders as a warning plus dimmed hint and carries a `_tag`; `UsageError` exits 2; `Cancel` (dismissed prompt) exits 0. Plain `Error`s are programmer errors. Every failure renders its cause chain, and in JSON mode stdout receives `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }`.
+- Commands never call `process.exit` or set `process.exitCode`: they return a number from `run` or throw. `cli.main()` is the only exit point; startup code that fails before the CLI exists uses `renderFailure`.
 - Wrap subprocess failures with context (`runInContext` in sisyphus) so messages carry operation, input and cause.
 - Never swallow `.nothrow()` results silently; inspect `exitCode` and surface stderr.
 
 ## Command Pattern
 
 ```typescript
-const checkArgs = args({
-  json: { alias: "j", default: false, description: "Output as JSON", type: "boolean" },
+export const check = defineCommand({
+  name: "check",
+  description: "Show workspace packages",
+  args: args({ all: { alias: "a", default: false, description: "Include ignored packages", type: "boolean" } }),
+  json: true,
+  run: async (ctx) => {
+    const report = await buildReport(ctx.config, ctx.args.all);
+    ctx.output.result(report, renderReport);
+  },
 });
-type CheckCtx = Ctx<typeof checkArgs>;
-
-export class CheckCommand extends BaseCommand {
-  name = "check";
-  description = "Show workspace packages";
-  args = checkArgs;
-  async execute(ctx: CheckCtx) { /* ... */ }
-}
 ```
 
-- `ctx.interactive` requires `command.prompts`, no positionals and a stdout TTY. Explicit interactive routing also requires a TTY. Commands that prompt directly must guard their own prompts (see `version.ts` and `roll.ts`).
-- Global flags are `--help/-h`, `--interactive/-i`, `--version/-v`. Misplaced flags and malformed numeric values fail early. Command parsing remains permissive for unknown flags; destructive commands validate them inside their own error-reporting boundary.
+- Each CLI exports one factory from `src/define-command.ts` (`createCommandFactory<Config>()`) and builds its CLI with `defineCli({ ..., commands })` in `src/cli.ts`. Commands are values; groups list `subcommands`. `packages/core/README.md` is the contract.
+- Global flags are `--help/-h`, `--interactive/-i`, `--version/-v` and `--json/-j`. Parsing is strict: unknown options, surplus positionals, repeated options, malformed numbers, misplaced options and `--version`/`--interactive` combined with a command are usage errors (exit 2). `strict: false` tolerates unknown input; `passthrough: true` hands everything from the first operand to the last variadic positional verbatim (`atlas run`).
+- A command with `json: true` emits exactly one `ctx.output.result(data, render?)`. In JSON mode stdout carries only that document (all other output, including subprocesses, must go to stderr); `--json` on a command without `json: true` is a usage error.
+- `ctx.interactive` is true only for commands with `prompts: true`, no positionals, stdin and stdout on a terminal and JSON mode off. Prompts throw `UsageError` instead of waiting without a terminal; use `canPrompt()` to choose a non-interactive path.
+- `--help --json` describes the whole CLI (or one command) for agents and generators.
 - Enums carry associated data through `Record<Enum, T>` maps and `isX(value): value is X` type guards.
 
 ## Sisyphus Internals
@@ -125,9 +134,16 @@ export class CheckCommand extends BaseCommand {
 - `providers/`: GitHub via `gh`, GitLab via `GITLAB_TOKEN` or `glab`, Bitbucket unsupported.
 - `commands/actions/templates/` ships the GitHub and GitLab CI workflows that `sis actions init` installs; `build.ts` copies them into `dist/templates`.
 
+## Ariadne Internals
+
+- `docs/design.md` is the source of truth. Task contracts live in `.ari/tasks/<id>.md` (YAML front matter: scope, lock, criteria, checks, invariants, budget); ari alone writes the `.ari/tasks/<id>.json` records.
+- `domain/`: contract parsing and hashing, packs (basic, sdlc, tdd, bugfix, spec-driven, refactor, spike), record transitions, next-action selection, knowledge entries, BM25 and similarity.
+- `services/`: workflow (draft, ready, active, done, blocked), gates (criteria, checks, invariants, scope, locked, tests-unchanged, regression in a temporary worktree, artifact, approval, review, command), runner, store, context packs, sleep, replay, verify, `agents-md.ts` (the managed AGENTS.md block), `hooks/` (agent adapters, installers, git hooks) and `run-loop.ts`.
+- No daemon and no database: memory is files (journal per worktree, task notes, `.ari/knowledge/*.md`) and search is in-memory BM25.
+
 ## Testing
 
-Use the repository-local [test-audit skill](.agents/skills/test-audit/SKILL.md) when authoring, changing or reviewing tests. Its [R5N integration](.agents/skills/test-audit/LOCAL.md) maps OpenClaw-specific commands and review tooling to this repository's Bun workflow.
+Test at the public boundary: spawn the CLI or call `cli.run(argv)`; call `command.run(ctx)` directly only for focused logic.
 
 Argus extracts GDScript, TypeScript/TSX, Godot resources and gettext entries through parser adapters. `argus check` plans without API calls, `run` evaluates missing answers, `report create` saves a review snapshot, report retrieval commands read that snapshot, and `verify --import` saves independently reviewed verdicts. Use an external `--config` to keep state outside the reviewed project; change questions require `--base <revision>`. Model flags are candidates, not verified defects. Its single-file build embeds all grammar WASM and HTML viewer assets; `bun packages/argus/scripts/smoke.ts` checks a copied build without adjacent assets or API calls.
 
@@ -144,7 +160,7 @@ Argus extracts GDScript, TypeScript/TSX, Godot resources and gettext entries thr
 
 ## CI
 
-`.github/workflows/ci.yml` runs lint, type check (`bun check`), test, build, integration (built CLI smoke) and a release check on GitHub-hosted `macos-latest` runners; the release workflow runs there too. This repository is public, so it stays off the organisation's self-hosted fleet, which serves private repositories only. `tools/github/setup` installs Bun beneath each job's `runner.temp`. It runs on pushes to `main` and `develop` and on every pull request, including one stacked on another feature branch. Pull requests check out `github.head_ref`.
+`.github/workflows/ci.yml` runs lint, type check (`bun check`), test, build, integration (built CLI smoke) and a release check on GitHub-hosted `macos-latest` runners; the release workflow runs there too. This repository is public, so it stays off the organisation's self-hosted fleet, which serves private repositories only. `tools/github/setup` installs Bun beneath each job's `runner.temp`. It runs on pushes to `main` and `develop` and on every pull request, including one stacked on another feature branch. Pull requests check out the head commit from the pull request's own repository, so fork pull requests test their code; superseded pull request runs are cancelled.
 
 `.github/workflows/scaleset-watch.yml` runs every Monday and on demand. `packages/hydra/scripts/scaleset-watch.ts` compares the `actions/scaleset` tag that Hydra's scale set client ports (`src/github/scaleset/upstream.ts`) with upstream's stable releases, with GET requests only, and opens one issue labelled `upstream` for the newest newer tag unless an open or closed issue already tracks it. Re-diff the port before moving the pin, and move the tag in `THIRD_PARTY_NOTICES.md` with it.
 
@@ -153,8 +169,9 @@ Argus extracts GDScript, TypeScript/TSX, Godot resources and gettext entries thr
 Sisyphus releases this repo itself:
 
 - Conventional commits become stones: `bun sis version --fromCommits -y` (stones live in `.sisyphus/stones/`; `bun sis check --json` lists them).
-- Pushing pending stones to `develop` triggers `.github/workflows/release.yml`: it rolls with `bun sis roll --json --yes` (or `--resume --json` when `.git/sisyphus/release/active.json` exists), prints the JSON report, exposes `published` and `publishedPackages` as job outputs and exits with the roll's status. The workflow skips its own `release(🎉):` commits.
+- Pushing pending stones to `develop` triggers `.github/workflows/release.yml`: it runs `bun biome check` and `bun run test`, then rolls with `bun sis roll --json --yes` (or `--resume --json` when `.git/sisyphus/release/active.json` exists), prints the JSON report, exposes `published` and `publishedPackages` as job outputs and exits with the roll's status. The workflow skips its own `release(🎉):` commits.
 - npm auth is trusted publishing (OIDC): `id-token: write`, npm 11 bootstrapped in the workflow, `NPM_CONFIG_PROVENANCE=false`: provenance stayed off while releases ran on the self-hosted runner, which cannot sign it; GitHub-hosted runners can, so it can be turned on once each published package's `repository` field matches this repository.
-- `private: true` packages (core, tools) get version bumps and tags but are never published.
+- `private: true` packages (core and tools) get version bumps and tags but are never published.
+- Trusted publishing cannot create a package. A new published package (Ariadne at the time of writing) must be published once by hand through `bun --filter <name> package:publish` and have its npm trusted publisher configured before the first `sis roll` that includes it; otherwise the roll fails at that package after publishing the others and has to be resumed.
 - `.sisyphus/config.json` declares the release build (`bun run build`, outputs `packages/*/dist/**`); undeclared gitignored files block `roll --npm` and `package:dryRun`, so run those from a pristine `git worktree add` when the checkout carries `dist/`, `.DS_Store` or `CLAUDE.md`.
 - Manual per-package publishing goes through `package:publish` / `package:dryRun`, which use `tools/scripts/publish-package.ts` to resolve `workspace:` and `catalog:` protocols, pack an immutable artifact and restore `package.json` even on failure. The pure manifest logic is in `tools/scripts/publish-manifest.ts` (tested).

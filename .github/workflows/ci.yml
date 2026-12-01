@@ -130,6 +130,8 @@ jobs:
 
           ./packages/argus/dist/cli.js --version
 
+          ./packages/ariadne/dist/cli.js --version
+
   integration:
     name: Integration Tests
     needs: build
@@ -174,13 +176,19 @@ jobs:
           ./packages/atlas/dist/cli.js --help
           ./packages/atlas/dist/cli.js --version
 
+      - name: Test Ariadne CLI
+        run: |
+          chmod +x packages/ariadne/dist/cli.js
+          ./packages/ariadne/dist/cli.js --help
+          ./packages/ariadne/dist/cli.js --version
+
       - name: Test Argus bundled CLI
         run: bun packages/argus/scripts/smoke.ts
 
       - name: Check CLI self-descriptions
         run: |
           set -euo pipefail
-          for cli in hydra sisyphus atlas argus; do
+          for cli in hydra sisyphus atlas argus ariadne; do
             echo "Checking $cli --help --json"
             "./packages/$cli/dist/cli.js" --help --json | jq -e .commands > /dev/null
           done

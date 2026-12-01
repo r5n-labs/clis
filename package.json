@@ -27,6 +27,8 @@
     "atlas:dbg": "bun --inspect-brk packages/atlas/src/cli.ts",
     "argus": "bun --bun packages/argus/src/cli.ts",
     "argus:dbg": "bun --inspect-brk packages/argus/src/cli.ts",
+    "ari": "bun --bun packages/ariadne/src/cli.ts",
+    "ari:dbg": "bun --inspect-brk packages/ariadne/src/cli.ts",
     "test": "bun test --timeout 30000"
   },
   "version": "0.0.0",
