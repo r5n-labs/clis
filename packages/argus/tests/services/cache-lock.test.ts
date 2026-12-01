@@ -137,13 +137,18 @@ test("signal handlers are registered before the lock exists", async () => {
   expect(lockedAtRegistration).not.toContain(true);
 });
 
-test("a lock held by another process leaves no signal handlers behind", async () => {
+test("a held lock refuses a second holder in the same process and the refusal leaves no signal handlers behind", async () => {
   const f = await emptyProject();
-  writeFileSync(f.lockPath, JSON.stringify({ pid: process.pid, host: hostname(), token: "held" }));
-  const listeners = process.listenerCount("SIGTERM");
-  expect(() => f.store.lock()).toThrow("Argus cache is locked");
-  expect(process.listenerCount("SIGTERM")).toBe(listeners);
-  expect(existsSync(f.lockPath)).toBe(true);
+  const release = f.store.lock();
+  try {
+    const held = readFileSync(f.lockPath, "utf8");
+    const listeners = process.listenerCount("SIGTERM");
+    expect(() => f.store.lock()).toThrow("Argus cache is locked");
+    expect(process.listenerCount("SIGTERM")).toBe(listeners);
+    expect(readFileSync(f.lockPath, "utf8")).toBe(held);
+  } finally {
+    release();
+  }
 });
 
 test("a terminating signal releases the cache lock", async () => {

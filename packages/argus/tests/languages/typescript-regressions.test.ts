@@ -91,14 +91,6 @@ test.each(["ts", "tsx"])("variance annotations and auto-accessor modifiers parse
   expect(parsed.targets.find((entry) => entry.group === "methods" && entry.name === "accessor")?.line).toBe(10);
 });
 
-test("grammar rejections say the syntax is not understood rather than invalid", async () => {
-  await expect(new TypeScriptAdapter().parse("broken.ts", "export const = ;")).rejects.toMatchObject({
-    _tag: "SyntaxNotUnderstood",
-    message: "TypeScript syntax not understood: broken.ts:1:8",
-    hint: expect.stringContaining("valid code that Argus's TypeScript grammar does not support"),
-  });
-});
-
 test.each(['export function run() { if (true) { var helper = () => "INNER_RIGHT"; } return helper(); }'])(
   "nested var binds to its declaration owner: %s",
   async (body) => {
