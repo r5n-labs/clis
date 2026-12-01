@@ -8,8 +8,10 @@ import { writeAtomically } from "./settings-file";
 export type GitHookFile = { hook: string; path: string; action: InstallAction };
 export type InstalledGitHooks = { agent: "git"; files: GitHookFile[] };
 
+export type GitHookManager = { name: string; hint: string; lines: readonly string[] };
+export type PlannedGitHook = GitHookFile & { target: string; script: string };
+
 type GitHook = { name: string; command: string };
-type HookManager = { name: string; hint: string };
 
 const MANAGED_MARKER = "# ari:managed";
 const EXECUTABLE_MODE = 0o755;
@@ -37,7 +39,15 @@ export async function gitHooksInstalled(root: string): Promise<boolean> {
 }
 
 export async function installGitHooks(root: string): Promise<InstalledGitHooks> {
-  const manager = await hookManager(root);
+  const planned = await planGitHooks(root);
+  for (const file of planned) {
+    if (file.action !== "unchanged") writeAtomically(file.target, file.script, EXECUTABLE_MODE);
+  }
+  return { agent: "git", files: planned.map(({ action, hook, path }) => ({ action, hook, path })) };
+}
+
+export async function planGitHooks(root: string): Promise<PlannedGitHook[]> {
+  const manager = await gitHookManager(root);
   if (manager !== null) {
     throw new Exit(
       `This repository manages git hooks with ${manager.name}; ari will not write hooks beside it`,
@@ -49,18 +59,21 @@ export async function installGitHooks(root: string): Promise<InstalledGitHooks> 
   const unmanaged = planned.filter(({ path }) => existsSync(path) && !isManagedHook(path));
   if (unmanaged.length > 0) {
     const names = unmanaged.map(({ hook }) => hook.name).join(", ");
-    throw new Exit(`Unmanaged git hooks already exist: ${names}`, hookLines(""));
+    throw new Exit(
+      `Unmanaged git hooks already exist: ${names}`,
+      `Add the lines yourself: ${hookLines("").join("; ")}`,
+    );
   }
-  const files = planned.map(({ hook, path, script }): GitHookFile => {
-    const shown = relative(root, path);
+  return planned.map(({ hook, path, script }): PlannedGitHook => {
     const exists = existsSync(path);
-    if (exists && readFileSync(path, "utf8") === script && isExecutable(path)) {
-      return { action: "unchanged", hook: hook.name, path: shown };
-    }
-    writeAtomically(path, script, EXECUTABLE_MODE);
-    return { action: exists ? "updated" : "created", hook: hook.name, path: shown };
+    const current = exists && readFileSync(path, "utf8") === script && isExecutable(path);
+    const action = current ? "unchanged" : exists ? "updated" : "created";
+    return { action, hook: hook.name, path: relative(root, path), script, target: path };
   });
-  return { agent: "git", files };
+}
+
+export async function gitHooksDirectory(root: string): Promise<string> {
+  return relative(root, await gitPath(root, "hooks"));
 }
 
 export async function uninstallGitHooks(root: string): Promise<InstalledGitHooks> {
@@ -95,28 +108,43 @@ function hookScript(hook: GitHook): string {
   ].join("\n");
 }
 
-async function hookManager(root: string): Promise<HookManager | null> {
+export async function gitHookManager(root: string): Promise<GitHookManager | null> {
   const configured = await runGit(root, ["config", "--get", "core.hooksPath"], {
     allowedExitCodes: [SUCCESS, CONFIG_UNSET],
   });
   const hooksPath = configured.stdout.trim();
   if (configured.exitCode === SUCCESS && hooksPath.length > 0) {
-    return { hint: hookLines(`${hooksPath}/`), name: `core.hooksPath (${hooksPath})` };
+    return withLines(`core.hooksPath (${hooksPath})`, hookLines(`${hooksPath}/`), "Add the lines yourself: ");
   }
   const lefthook = LEFTHOOK_FILES.find((file) => existsSync(join(root, file)));
-  if (lefthook !== undefined) return { hint: lefthookHint(lefthook), name: `lefthook (${lefthook})` };
-  if (existsSync(join(root, HUSKY_DIRECTORY))) return { hint: hookLines(`${HUSKY_DIRECTORY}/`), name: "husky" };
+  if (lefthook !== undefined) {
+    const lines = YAML_FILE.test(lefthook) ? lefthookYaml() : hookLines("lefthook ");
+    return withLines(
+      `lefthook (${lefthook})`,
+      lines,
+      YAML_FILE.test(lefthook) ? `Add to ${lefthook}:\n` : "Add the lines yourself: ",
+    );
+  }
+  if (existsSync(join(root, HUSKY_DIRECTORY))) {
+    return withLines("husky", hookLines(`${HUSKY_DIRECTORY}/`), "Add the lines yourself: ");
+  }
   return null;
 }
 
-function hookLines(prefix: string): string {
-  return `Add the lines yourself: ${GIT_HOOKS.map((hook) => `${prefix}${hook.name}: ${hook.command}`).join("; ")}`;
+function hookLines(prefix: string): string[] {
+  return GIT_HOOKS.map((hook) => `${prefix}${hook.name}: ${hook.command}`);
 }
 
-function lefthookHint(file: string): string {
-  if (!YAML_FILE.test(file)) return hookLines("lefthook ");
-  const yaml = GIT_HOOKS.map(
-    (hook) => `${hook.name}:\n  commands:\n    ari-${hook.name}:\n      run: ${hook.command}`,
-  ).join("\n");
-  return `Add to ${file}:\n${yaml}`;
+function withLines(name: string, lines: readonly string[], lead: string): GitHookManager {
+  const separator = lead.endsWith("\n") ? "\n" : "; ";
+  return { hint: `${lead}${lines.join(separator)}`, lines, name };
+}
+
+function lefthookYaml(): string[] {
+  return GIT_HOOKS.flatMap((hook) => [
+    `${hook.name}:`,
+    "  commands:",
+    `    ari-${hook.name}:`,
+    `      run: ${hook.command}`,
+  ]);
 }

@@ -8,7 +8,7 @@ Ariadne (`ari`) gives coding agents a thread through a task: a contract that say
 2. **Authority lives in git and CI, not in the agent harness.** Agent hooks give early feedback. Git hooks and `ari verify` in CI enforce the same rules for every agent and every person.
 3. **Methodologies are data.** SDLC, TDD, bugfix, spec-driven, refactor and spike are packs of stages built from a small set of gates. A project can add its own packs.
 4. **Memory is tiered by how often it changes,** after the sleep framework (Behrouz et al., "Language Models Need Sleep", arXiv 2606.03979): a fast scratch journal, task notes, and slow project knowledge. Consolidation runs before the fast tier is discarded, prunes what was consolidated, and keeps only what earns its place.
-5. **Small and fast.** No daemon, no server, no database. Every command is one short process that reads plain files. Output is deterministic: the same state produces the same bytes.
+5. **Small and fast.** No daemon, no long-running server, no database. Every command is one short process that reads plain files; `ari mcp serve` is a stdio process that an agent starts and that ends with it. Output is deterministic: the same state produces the same bytes.
 
 ## Files
 
@@ -22,6 +22,7 @@ Ariadne (`ari`) gives coding agents a thread through a task: a contract that say
 | `<git-path>/ari/active.json` | no | `ari` | Active task of this worktree |
 | `<git-path>/ari/journal/<id>.jsonl` | no | `ari` | Scratch journal (L0) of this worktree |
 | `<git-path>/ari/locks/<id>.lock` | no | `ari` | Held while one `ari` process updates the record; a lock whose process is gone is broken |
+| `<git-path>/ari/hooks.json`, `mcp.json`, `skills.json`; `~/.ari/receipts/` for the user scope | no | `ari` | Receipts of the files that `ari hooks`, `ari mcp` and `ari skills` installed into, so uninstall can give back the original bytes |
 | `<tmpdir>/ari-base-*`, `<tmpdir>/ari-index-*` | no | `ari` | Temporary base worktrees for regression gates and temporary indexes, outside the repository; removed on success, failure and SIGINT, SIGTERM or SIGHUP |
 
 `<git-path>` is `git rev-parse --git-path .`, so per-worktree state never collides between parallel agents. Records are written atomically (temporary file and rename) with sorted keys and two-space indentation. Every change to an existing record re-reads it under its lock, so a note written while `ari done` runs its gates is kept; when another command changed the status, stage, approvals, contract or frozen hashes meanwhile, `ari done` refuses to record the now outdated result. New contracts and knowledge entries are written to a temporary file and linked into place, so they appear complete or not at all and never replace an existing file. `ari new` writes the record before the contract, so an interrupted create leaves at most an untouched draft record without a contract, which the next create reuses. A record that went any further, or that cannot be read, keeps its id even when its contract is missing: `ari new` then takes the next free id and never replaces it.
@@ -95,7 +96,7 @@ draft ──ready──▶ ready ──start──▶ active ──done (last st
 | `ari resolve <id> --answer <text>` | blocked | active | Records the answer as a task note and as a `decision` knowledge entry, and resets attempts |
 | `ari approve <id>` | active | unchanged | Records a human approval for the current stage, the working tree it was given for (without `.ari/tasks/**` and `.ari/knowledge/**`) and the hashes of the stage's artifacts, which git may ignore; refuses a contract or gates that differ from the frozen ones; hook adapters refuse this command from agents |
 
-`ari done` first checks that the contract hash and the gates hash still match the frozen ones; a change needs `ari amend`. The gates hash covers the stages and gates of the pack and the configuration that decides them: `testGlobs`, `regression` and `review`. A record from before this hash existed needs one `ari amend`, and verification fails a done task without it. The contract hash is the SHA-256 of the text with any byte order mark removed and line endings normalised to LF, as the parser reads it. On success it stores the stage evidence and advances; after the last stage the task is `done`, the active pointer is cleared and the task's journal is consolidated: its statistics (events by type, and `failedAttempts`, the failed attempts in the record's history) go into `journalStats` and the journal is deleted. On failure it stores the failed attempt, increments `attempts`, prints every failing gate with the tail of its output and exits 1; when `attempts` reaches the budget the task becomes `blocked` with the reason "attempt budget exhausted".
+`ari done` first checks that the contract hash and the gates hash still match the frozen ones; a change needs `ari amend`. The gates hash covers the stages and gates of the pack and the configuration that decides them: `testGlobs`, `regression` and `review`, and the configuration of the agent that `review.agent` names. A configuration without a review agent hashes as it did before review agents existed. A record from before this hash existed needs one `ari amend`, and verification fails a done task without it. The contract hash is the SHA-256 of the text with any byte order mark removed and line endings normalised to LF, as the parser reads it. On success it stores the stage evidence and advances; after the last stage the task is `done`, the active pointer is cleared and the task's journal is consolidated: its statistics (events by type, and `failedAttempts`, the failed attempts in the record's history) go into `journalStats` and the journal is deleted. On failure it stores the failed attempt, increments `attempts`, prints every failing gate with the tail of its output and exits 1; when `attempts` reaches the budget the task becomes `blocked` with the reason "attempt budget exhausted".
 
 `ari check` evaluates the same gates without recording an attempt or advancing, and says when the contract or the gates differ from the frozen ones.
 
@@ -124,7 +125,7 @@ Steps 1 and 2 read only this worktree's task, so a broken contract elsewhere nev
 | `regression` | For every check with `expect: regression`: it fails on the base commit with the task's test files applied, and passes on the working tree |
 | `artifact` | The file at `path` (with `{id}` replaced by the task id) exists and has at least `minBytes` bytes (default 200) |
 | `approval` | An approval for the current stage is recorded, and neither the working tree it was given for (`.ari/tasks/**` and `.ari/knowledge/**` aside) nor an artifact of the stage has changed since, also not while later gates of the stage ran |
-| `review` | `config.review.command` exits 0 and no later gate of the stage changes the working tree it looked at, or, when none is configured, the same rule as `approval` holds |
+| `review` | `config.review.command` exits 0, or the agent `config.review.agent` answers `pass` (see [Review agents](#review-agents)), and no later gate of the stage changes the working tree it looked at; when neither is configured, the same rule as `approval` holds |
 | `command` | The pack's command exits 0 |
 
 Gates run in pack order, and every gate that needs the changed files lists them when it runs, so a file written by an earlier check or invariant counts. Checks and invariants run sequentially in contract order with the configured timeout. Their stdout and stderr are captured, never inherited. Each runs in its own process group, which is killed once the command exits, so background processes it started never outlive it; an interrupted `ari` kills it too. They run without git's location variables (`GIT_DIR`, `GIT_INDEX_FILE`, `GIT_WORK_TREE` and the like), which git hooks export, so a check that creates its own repository never touches the project's. Evidence keeps the command, exit code, expectation, outcome, duration, the SHA-256 of the output and its last 60 lines (at most 8 KB).
@@ -256,6 +257,8 @@ The record itself must be plausible as well: one evidence entry per passed stage
 
 ## Integration
 
+`ari install` sets up the layers below in one guided step. It is a thin orchestration over the per-layer installers: a pure planner turns the detected state and the answers into an ordered list of targets, every target is first applied to an in-memory copy of the files it touches (so a failure that can be predicted writes nothing), and only then do the installers write, in a fixed order, stopping at the first failure. Each layer keeps its own command for scripts and repairs.
+
 | Layer | Works with | Provided by |
 |---|---|---|
 | Instructions | every agent that reads `AGENTS.md` | `ari init` writes a managed block between `<!-- ari:begin -->` and `<!-- ari:end -->` |
@@ -263,7 +266,10 @@ The record itself must be plausible as well: one evidence entry per passed stage
 | Git hooks | every agent and person | `ari hooks install --agent git`: `pre-commit` runs `ari scope --staged`, `pre-push` runs `ari verify` |
 | CI | everything merged | `ari verify --base <ref>` as a required check |
 | Agent hooks | agents with lifecycle hooks | `ari hooks install --agent <name>`; the agent calls `ari hook <name> <event>` |
-| Headless runs | agents with a non-interactive mode | `ari run --agent <name>` |
+| MCP tools | agents that speak the Model Context Protocol | `ari mcp install --agent <name>` registers `ari mcp serve`, whose tools return the `--json` documents |
+| Skill | agents that load skills on demand | `ari skills install --agent <name>` writes an `ariadne` `SKILL.md` that loads when `.ari/` exists |
+| Headless runs | agents with a non-interactive mode | `ari agents add <preset>`, then `ari run`, with `routing` choosing the agent per stage |
+| Review agents | agents with a read-only mode | `ari review`, and `review.agent` for the `review` gate |
 
 Hook adapters translate each agent's payload into six normalised events and translate the decision back:
 
@@ -278,11 +284,23 @@ Hook adapters translate each agent's payload into six normalised events and tran
 
 Without an active task, `before-edit` and `before-shell` only protect ari's own state, and the other events allow. When ari cannot decide (an unreadable project or payload, an error, or 20 seconds without an answer), `before-edit` and `before-shell` fail closed: they deny or ask. The other events allow and write a warning to stderr.
 
-`ari hooks uninstall` restores the settings file that `ari hooks install` found, when nothing has changed it since. Otherwise it removes only ari's handlers.
+`ari hooks uninstall` restores the settings file that `ari hooks install` found, when nothing has changed it since. Otherwise it removes only ari's handlers. `ari mcp uninstall` and `ari skills uninstall` keep the same promise for the server entries and skills they wrote, and none of the installers replaces an entry or a file that ari did not write.
 
 Adapters only exist for agents whose hook protocol is documented; others use the instruction, git and CI layers.
 
-`ari run --agent <name> [--task <id>]` drives a task headlessly: it starts the task when needed, sends the agent the context pack and the current instruction, waits for it to exit, runs `ari done` (unless the agent ran it during the turn, whose result then counts), and repeats with the failure report until the task is done, blocked or out of attempts. The agent runs in its own process group without a terminal; an interrupted `ari run` sends that group SIGTERM, then SIGKILL after five seconds, and records nothing. The agent command comes from `config.agents.<name>.command`, an argument array in which `{prompt}` is replaced. Ariadne never adds permission-bypass flags.
+`ari run [--agent <name>] [--model <model>] [--task <id>]` drives a task headlessly: it starts the task when needed, sends the agent the context pack and the current instruction, waits for it to exit, runs `ari done` (unless the agent ran it during the turn, whose result then counts), and repeats with the failure report until the task is done, blocked or out of attempts. Without `--agent`, `config.routing` chooses the agent and model for each stage, so one agent can write the failing tests of a `tdd` task and another make them pass; ari checks every agent the run may use before it starts the task. The agent runs in its own process group without a terminal; an interrupted `ari run` sends that group SIGTERM, then SIGKILL after five seconds, and records nothing, and `timeoutSeconds` ends a turn the same way. The agent command comes from `config.agents.<name>.command`, an argument array in which `{prompt}` and `{model}` are replaced; `modelFlag` passes a model to a command without `{model}`, and `env` limits the environment to the named variables. Ariadne never adds permission-bypass flags, and `ari agents add` writes each preset's least-privilege, non-interactive flags.
+
+### Review agents
+
+A review agent judges a change without being able to change it. `ari review` and the `review` gate with `config.review.agent`:
+
+1. hash the working tree, as the evidence does, and commit that tree on top of the task's base with a fixed identity, without moving a ref or touching the index;
+2. check the commit out in a temporary detached worktree outside the repository, as the regression gate does, and remove it on success, failure and interrupts;
+3. run the agent's `reviewCommand` (or `command`) there, in its own process group, with the contract, the changed files and their diff since the base in the prompt, and `timeoutSeconds` or `checkTimeoutSeconds` as the limit;
+4. accept exactly one JSON object, bare or as the only fenced block, of the form `{ "verdict": "pass" | "fail", "findings": [{ "severity", "file", "line", "summary" }] }`, validated strictly;
+5. hash the temporary worktree and the real working tree again.
+
+The review fails closed. A non-zero exit, a timeout, more than 1 MiB of output, an answer of any other shape, a `pass` with a critical or major finding, a changed file in the copy and a changed working tree all fail it, and `problems` says why. The gate keeps the findings as its details and the agent's run as a check named `review:<agent>` in the evidence; `ari review` records nothing. Each preset's review command is read-only on its own (`--tools Read,Grep,Glob` with `--permission-mode dontAsk`, `--sandbox read-only`, `--approval-mode plan`); the copy and the tree hashes catch an agent configured without that.
 
 ## Configuration
 
@@ -299,15 +317,20 @@ Adapters only exist for agents whose hook protocol is documented; others use the
   "review": { "command": null },
   "context": { "budget": 6000, "journalTail": 20 },
   "knowledge": { "maxEntryBytes": 1200, "maxBytes": 60000, "decayAfterTasks": 25, "duplicateSimilarity": 0.95, "mergeSimilarity": 0.75 },
-  "agents": {}
+  "agents": {},
+  "routing": { "default": null, "stages": {}, "review": null }
 }
 ```
 
 `testGlobs` match files, so a glob with a trailing slash or an empty segment is refused, as in a contract's `scope`.
 
+`review` takes either `command` or `agent` (with an optional `model`), never both. Each entry of `agents` has a `command` and optionally `reviewCommand`, `model`, `modelFlag`, `env` (variable names, never values), `timeoutSeconds` and `roles` (`task`, `review`; default `task`). `routing.default`, `routing.stages.<stage>` and `routing.review` take `"<agent>"`, `"<agent>:<model>"` or `{ "agent", "model" }`. Every agent that `routing` or `review.agent` names must exist and have the role it is used for; [the command reference](reference.md#agent-configuration) describes each key.
+
 ## Security
 
 Checks, invariants, review commands and regression setup are shell commands from the repository, with the same trust as package scripts. Ariadne runs them with the repository root as the working directory and the caller's environment without git's location variables, captures their output, and never prints environment values.
+
+Agent commands in `config.agents` carry the same trust. Ariadne never adds permission-bypass flags to them; an agent with `env` gets only the variables it names and a small base set, and `ari agents list` shows the names alone. A review agent runs in a temporary copy, and its verdict counts only when neither the copy nor the working tree changed. The MCP server exposes no tool for `ari approve`, `ari amend` or `ari resolve`.
 
 ### What the shell hook is for
 

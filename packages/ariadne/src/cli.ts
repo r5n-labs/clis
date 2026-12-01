@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ConfigManager, defineCli } from "@r5n/cli-core";
 import { version } from "../package.json";
 import {
+  agents,
   amend,
   approve,
   block,
@@ -11,14 +12,18 @@ import {
   hook,
   hooks,
   init,
+  install,
   list,
+  mcp,
   newTask,
   next,
   ready,
   resolve,
+  review,
   run,
   scope,
   show,
+  skills,
   start,
 } from "./commands";
 import { memoryCommands } from "./commands/memory";
@@ -31,6 +36,7 @@ const cli = defineCli({
   bin: "ari",
   commands: [
     init,
+    install,
     newTask,
     list,
     show,
@@ -48,6 +54,10 @@ const cli = defineCli({
     hooks,
     hook,
     run,
+    review,
+    mcp,
+    skills,
+    agents,
   ],
   config: new ConfigManager<AriadneState>(join(homedir(), STATE_DIRECTORY, STATE_FILE), {}),
   description: "Task contracts, CLI-evaluated gates and tiered memory for coding agents",

@@ -1,0 +1,143 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Exit } from "@r5n/cli-core";
+import { PROMPT_PLACEHOLDER } from "../../domain/agents-config";
+import { sha256Hex } from "../../domain/hash";
+import type { AriConfig, CheckEvidence, GateResult, Task } from "../../domain/types";
+import { type AgentInvocation, agentArgv, agentEnvironment, runAgentProcess, selectAgent } from "../agent-process";
+import { withBaseWorktree } from "../base-worktree";
+import { gateResult } from "../evidence";
+import { runGit, splitNul, treeHash } from "../repo";
+import { textTail } from "../runner";
+import { contractFile } from "../store";
+import { reviewPrompt } from "./prompt";
+import { blockingFindings, describeFinding, parseVerdict, type ReviewFinding } from "./verdict";
+
+export type ReviewTarget = { root: string; config: AriConfig; task: Task; contractText: string; stage: string };
+export type ReviewOutcome = {
+  agent: string;
+  model: string | null;
+  ok: boolean;
+  verdict: "pass" | "fail" | null;
+  findings: ReviewFinding[];
+  problems: string[];
+  exitCode: number;
+  timedOut: boolean;
+  durationMs: number;
+  evidence: CheckEvidence;
+};
+
+const SNAPSHOT_IDENTITY = {
+  GIT_AUTHOR_DATE: "@0 +0000",
+  GIT_AUTHOR_EMAIL: "ari@localhost",
+  GIT_AUTHOR_NAME: "ari",
+  GIT_COMMITTER_DATE: "@0 +0000",
+  GIT_COMMITTER_EMAIL: "ari@localhost",
+  GIT_COMMITTER_NAME: "ari",
+};
+const DIFF_OPTIONS = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-renames"];
+const OUTSIDE_REVIEW = [":(glob,exclude).ari/tasks/*.json", ":(glob,exclude).ari/knowledge/**"];
+const REVIEW_CHECK_PREFIX = "review:";
+const FAILURE_EXIT_CODE = 1;
+
+export async function agentReviewGate(target: Omit<ReviewTarget, "contractText">): Promise<GateResult> {
+  const { config, root, task } = target;
+  const { agent, model } = config.review;
+  const invocation = selectAgent(config, { agent, model, role: "review", route: null });
+  const contractText = readFileSync(join(root, contractFile(task.contract.id)), "utf8");
+  const outcome = await runReview({ ...target, contractText }, invocation);
+  const verb = outcome.ok ? "passed" : "failed";
+  const details = [...outcome.problems, ...outcome.findings.map(describeFinding)];
+  const summary = `the review agent ${outcome.agent} ${verb} the change`;
+  return gateResult("review", outcome.ok, summary, details, [outcome.evidence]);
+}
+
+export async function runReview(target: ReviewTarget, agent: AgentInvocation): Promise<ReviewOutcome> {
+  const { config, root, task } = target;
+  const base = requireBase(task);
+  const before = await treeHash(root, []);
+  const snapshot = await snapshotCommit(root, before, base, task.contract.id);
+  const changedFiles = splitNul(
+    (await runGit(root, ["diff", "--name-only", "-z", ...DIFF_OPTIONS, base, snapshot, "--", ".", ...OUTSIDE_REVIEW]))
+      .stdout,
+  );
+  const diff = (await runGit(root, ["diff", ...DIFF_OPTIONS, base, snapshot, "--", ".", ...OUTSIDE_REVIEW])).stdout;
+  const prompt = reviewPrompt({
+    base,
+    changedFiles,
+    contract: task.contract,
+    contractPath: contractFile(task.contract.id),
+    contractText: target.contractText,
+    diff,
+    stage: target.stage,
+  });
+  const timeoutSeconds = agent.config.timeoutSeconds ?? config.checkTimeoutSeconds;
+  const started = performance.now();
+  const reviewed = await withBaseWorktree(root, snapshot, async (directory) => {
+    const ran = await runAgentProcess(agent, prompt, {
+      cwd: directory,
+      environment: agentEnvironment(agent.config),
+      stdout: "capture",
+      timeoutSeconds,
+    });
+    return { copyChanged: (await treeHash(directory, [])) !== before, ran };
+  });
+  const durationMs = Math.round(performance.now() - started);
+  const treeChanged = (await treeHash(root, [])) !== before;
+  const { ran } = reviewed;
+  const parsed = parseVerdict(ran.stdout);
+  const blocking = parsed.verdict === null ? [] : blockingFindings(parsed.verdict);
+  const problems = [
+    ...(ran.timedOut ? [`the review agent did not finish within ${timeoutSeconds} seconds`] : []),
+    ...(!ran.timedOut && ran.exitCode !== 0 ? [`the review agent exited with ${ran.exitCode}`] : []),
+    ...(ran.overflowed ? ["the review agent printed more than 1 MiB"] : []),
+    ...(reviewed.copyChanged ? ["the review agent changed files in its copy of the repository"] : []),
+    ...(treeChanged ? ["the working tree changed while the review ran"] : []),
+    ...(parsed.problem === null ? [] : [parsed.problem]),
+    ...(parsed.verdict?.verdict === "pass" && blocking.length > 0
+      ? [`the verdict is pass, but ${blocking.length} finding(s) are critical or major`]
+      : []),
+  ];
+  const ok = problems.length === 0 && parsed.verdict?.verdict === "pass";
+  const evidence: CheckEvidence = {
+    command: agentArgv(agent, PROMPT_PLACEHOLDER).join(" "),
+    durationMs,
+    exitCode: ran.timedOut ? null : ran.exitCode,
+    expect: "pass",
+    name: `${REVIEW_CHECK_PREFIX}${agent.name}`,
+    ok,
+    outputSha256: sha256Hex(ran.stdout),
+    outputTail: textTail(ran.stdout),
+    timedOut: ran.timedOut,
+  };
+  return {
+    agent: agent.name,
+    durationMs,
+    evidence,
+    exitCode: ran.exitCode,
+    findings: parsed.verdict?.findings ?? [],
+    model: agent.model,
+    ok,
+    problems,
+    timedOut: ran.timedOut,
+    verdict: parsed.verdict?.verdict ?? null,
+  };
+}
+
+async function snapshotCommit(root: string, tree: string, base: string, id: string): Promise<string> {
+  const message = `ari review snapshot of ${id}`;
+  const created = await runGit(root, ["commit-tree", "--no-gpg-sign", tree, "-p", base, "-m", message], {
+    env: SNAPSHOT_IDENTITY,
+  });
+  return created.stdout.trim();
+}
+
+function requireBase(task: Task): string {
+  if (task.record.base !== null) return task.record.base;
+  throw new Exit(
+    `Task "${task.contract.id}" has not started, so it has no change to review`,
+    `Run 'ari start ${task.contract.id}' first`,
+    FAILURE_EXIT_CODE,
+    { tag: "TaskNotStarted" },
+  );
+}

@@ -1,31 +1,43 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { parseConfig } from "../domain/config";
 import { resolvePack } from "../domain/packs";
 import type { InstalledGitHooks } from "./hooks/git";
 import type { InstalledHooks } from "./hooks/install";
 import { installHooks, requireHookAgent } from "./hooks/registry";
 import {
   type InstallAction,
-  readJsonObject,
+  jsonObjectText,
+  parseJsonObject,
   settingsText,
-  writeJsonObject,
   writeSettings,
 } from "./hooks/settings-file";
-import { ARI_DIRECTORY, initialiseStore, listProjectPacks, readConfig } from "./store";
+import { requireTargets, type ScopeBase } from "./integrations/scope";
+import { installMcp, MCP_TARGETS, type McpChange } from "./mcp/install";
+import { installSkill, SKILL_TARGETS, type SkillChange } from "./skills/install";
+import { ARI_DIRECTORY, defaultConfigText, listProjectPacks, readConfig, stateDirectory } from "./store";
 
-export type InitOptions = { pack?: string; agents?: readonly string[]; gitHooks?: boolean };
+export type InitOptions = {
+  pack?: string;
+  agents?: readonly string[];
+  gitHooks?: boolean;
+  mcp?: readonly string[];
+  skills?: readonly string[];
+};
 export type InitResult = {
   root: string;
   config: InstallAction;
   pack: string;
   agentsMd: { path: string; action: InstallAction };
   hooks: (InstalledHooks | InstalledGitHooks)[];
+  mcp: McpChange[];
+  skills: SkillChange[];
 };
 
 type BlockMarker = { marker: string; start: number };
 
-const AGENTS_FILE = "AGENTS.md";
+export const AGENTS_FILE = "AGENTS.md";
 const BLOCK_BEGIN = "<!-- ari:begin -->";
 const BLOCK_END = "<!-- ari:end -->";
 const MARKER_LINE = /^ {0,3}(<!-- ari:(?:begin|end) -->)\s*$/;
@@ -52,26 +64,42 @@ const BLOCK_LINES = [
 ];
 
 export function upsertAgentsBlock(root: string): { path: string; action: InstallAction } {
-  const next = withBlock(settingsText(root, AGENTS_FILE) ?? "");
+  const next = agentsBlockText(settingsText(root, AGENTS_FILE));
   return { action: writeSettings(root, AGENTS_FILE, next), path: AGENTS_FILE };
+}
+
+export function initialiseConfig(root: string, pack: string | null): InstallAction {
+  return writeSettings(root, CONFIG_FILE, configText(settingsText(root, CONFIG_FILE), pack));
+}
+
+export function configText(text: string | null, pack: string | null): string {
+  const base = text ?? defaultConfigText();
+  if (pack === null) return base;
+  const settings = parseJsonObject(CONFIG_FILE, base);
+  if (parseConfig(settings).pack === pack) return base;
+  return jsonObjectText(base, { ...settings, pack });
 }
 
 export async function initialiseProject(root: string, options: InitOptions = {}): Promise<InitResult> {
   const requested = [...(options.agents ?? []), ...(options.gitHooks === true ? [GIT_AGENT] : [])];
   const agents = [...new Set(requested)];
   for (const agent of agents) requireHookAgent(agent);
+  const servers = requireTargets(MCP_TARGETS, options.mcp ?? [], "MCP");
+  const skillTargets = requireTargets(SKILL_TARGETS, options.skills ?? [], "skill");
   const projectPacks = existsSync(join(root, ARI_DIRECTORY)) ? listProjectPacks(root) : [];
   const pack = options.pack === undefined ? null : resolvePack(options.pack, projectPacks).name;
-  const created = initialiseStore(root);
-  const config = created ? "created" : "unchanged";
-  const configAction = pack === null ? config : withPack(root, pack, config);
+  const configAction = initialiseConfig(root, pack);
   const agentsMd = upsertAgentsBlock(root);
   const hooks: (InstalledHooks | InstalledGitHooks)[] = [];
   for (const agent of agents) hooks.push(await installHooks(root, agent));
-  return { agentsMd, config: configAction, hooks, pack: readConfig(root).pack, root };
+  const project: ScopeBase = { base: root, receipts: await stateDirectory(root), scope: "project" };
+  const mcp = servers.map((target) => installMcp(target, project));
+  const skills = skillTargets.map((target) => installSkill(target, project));
+  return { agentsMd, config: configAction, hooks, mcp, pack: readConfig(root).pack, root, skills };
 }
 
-function withBlock(text: string): string {
+export function agentsBlockText(existing: string | null): string {
+  const text = existing ?? "";
   const newline = text.includes(CRLF) ? CRLF : LF;
   const block = BLOCK_LINES.join(newline);
   const markers = blockMarkers(text);
@@ -109,10 +137,4 @@ function blockMarkers(text: string): BlockMarker[] {
 
 function closesFence(line: string, mark: string): boolean {
   return FENCE_CLOSE.exec(line)?.[1]?.startsWith(mark) === true;
-}
-
-function withPack(root: string, pack: string, action: InstallAction): InstallAction {
-  if (readConfig(root).pack === pack) return action;
-  writeJsonObject(root, CONFIG_FILE, { ...readJsonObject(root, CONFIG_FILE), pack });
-  return action === "created" ? "created" : "updated";
 }

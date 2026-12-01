@@ -13,7 +13,7 @@ const JSON_INDENT = 2;
 
 export function readJsonObject(root: string, file: string): JsonObject | null {
   const text = settingsText(root, file);
-  return text === null ? null : parsedSettings(file, text);
+  return text === null ? null : parseJsonObject(file, text);
 }
 
 export function settingsText(root: string, file: string): string | null {
@@ -21,7 +21,7 @@ export function settingsText(root: string, file: string): string | null {
   return existsSync(path) ? readFileSync(path, "utf8") : null;
 }
 
-function parsedSettings(file: string, text: string): JsonObject {
+export function parseJsonObject(file: string, text: string): JsonObject {
   let value: unknown;
   try {
     value = JSON.parse(withoutComments(text));
@@ -43,20 +43,24 @@ export function readState<T>(path: string, read: (value: unknown) => T, fallback
 }
 
 export function writeJsonObject(root: string, file: string, value: JsonObject): InstallAction {
-  const text = settingsText(root, file);
-  return writeSettings(
-    root,
-    file,
-    text === null ? `${JSON.stringify(value, null, JSON_INDENT)}\n` : editJson(text, value),
-  );
+  return writeSettings(root, file, jsonObjectText(settingsText(root, file), value));
+}
+
+export function jsonObjectText(text: string | null, value: JsonObject): string {
+  return text === null ? `${JSON.stringify(value, null, JSON_INDENT)}\n` : editJson(text, value);
 }
 
 export function writeSettings(root: string, file: string, next: string): InstallAction {
   const path = join(root, file);
   const text = settingsText(root, file);
-  if (text === next) return "unchanged";
-  writeAtomically(path, next, existingMode(path));
-  return text === null ? "created" : "updated";
+  const action = plannedAction(text, next);
+  if (action !== "unchanged") writeAtomically(path, next, existingMode(path));
+  return action;
+}
+
+export function plannedAction(before: string | null, next: string): InstallAction {
+  if (before === next) return "unchanged";
+  return before === null ? "created" : "updated";
 }
 
 export function writeAtomically(path: string, text: string, mode?: number): void {

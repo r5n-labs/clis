@@ -1,14 +1,15 @@
-import { args, positionals, UsageError } from "@r5n/cli-core";
+import { args, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
-import type { InvalidTask } from "../domain/next";
-import type { TaskStatus } from "../domain/types";
-import { createTask, listTasks, showTask, type TaskView } from "../services/workflow";
-import { commaList, projectRoot, taskSummary } from "./shared";
-
-type TaskRow = ReturnType<typeof taskSummary>;
-type TaskList = { tasks: TaskRow[]; invalid: InvalidTask[] };
-
-const STATUSES: readonly TaskStatus[] = ["draft", "ready", "active", "blocked", "done"];
+import {
+  listDocument,
+  newTaskDocument,
+  parseStatuses,
+  showDocument,
+  TASK_STATUSES,
+  type TaskList,
+} from "../services/documents";
+import type { TaskView } from "../services/workflow";
+import { commaList, projectRoot } from "./shared";
 
 export const newTask = defineCommand({
   args: args({
@@ -21,11 +22,11 @@ export const newTask = defineCommand({
   name: "new",
   positionals: positionals({ title: { description: "Task title", required: true } }),
   run: async (ctx) => {
-    const created = await createTask(await projectRoot(), ctx.positionals.title, {
+    const result = await newTaskDocument(await projectRoot(), {
       pack: ctx.args.pack,
       scope: commaList(ctx.args.scope),
+      title: ctx.positionals.title,
     });
-    const result = { contractPath: created.contractPath, ...taskSummary(created.task) };
     ctx.output.result(
       result,
       ({ contractPath, id }) =>
@@ -36,16 +37,15 @@ export const newTask = defineCommand({
 
 export const list = defineCommand({
   args: args({
-    status: { description: `Only these statuses, comma-separated (${STATUSES.join(",")})`, type: "string" },
+    status: { description: `Only these statuses, comma-separated (${TASK_STATUSES.join(",")})`, type: "string" },
   }),
   description: "List tasks and any unreadable contracts or records",
   examples: ["ari list", "ari list --status ready,active --json"],
   json: true,
   name: "list",
   run: async (ctx) => {
-    const statuses = parseStatuses(ctx.args.status);
-    const listing = await listTasks(await projectRoot(), statuses.length === 0 ? {} : { statuses });
-    ctx.output.result({ invalid: listing.invalid, tasks: listing.tasks.map(taskSummary) }, renderList);
+    const statuses = parseStatuses(commaList(ctx.args.status));
+    ctx.output.result(await listDocument(await projectRoot(), statuses), renderList);
   },
 });
 
@@ -56,18 +56,9 @@ export const show = defineCommand({
   name: "show",
   positionals: positionals({ id: { description: "Task id", required: true } }),
   run: async (ctx) => {
-    const view = await showTask(await projectRoot(), ctx.positionals.id);
-    ctx.output.result(view, renderShow);
+    ctx.output.result(await showDocument(await projectRoot(), ctx.positionals.id), renderShow);
   },
 });
-
-function parseStatuses(value: string | undefined): TaskStatus[] {
-  return commaList(value).map((status) => {
-    const known = STATUSES.find((candidate) => candidate === status);
-    if (known !== undefined) return known;
-    throw new UsageError(`Unknown status "${status}"`, `Choose from ${STATUSES.join(", ")}`);
-  });
-}
 
 function renderList(listing: TaskList): string {
   if (listing.tasks.length === 0 && listing.invalid.length === 0) return 'No tasks yet. Run ari new "<title>"';

@@ -21,6 +21,7 @@ import { type CommandSpec, failingChecks, gateResult, plural, runSpecs, type Sta
 import { targetAt } from "./paths";
 import { evaluateRegression } from "./regression";
 import { changedFilesSince, fileHashes, treeHash } from "./repo";
+import { agentReviewGate } from "./review/run";
 import { isAriPath, outsideAri } from "./store";
 
 export type StageInput = { root: string; task: Task; pack: Pack; config: AriConfig };
@@ -205,7 +206,8 @@ function isReview(gate: Gate): gate is Gate & { kind: ReviewKind } {
 }
 
 async function recheckOf(kind: ReviewKind, passed: GateResult, context: GateContext): Promise<Recheck["result"]> {
-  if (kind === "approval" || context.config.review.command === null) return () => approvalGate(kind, context);
+  const { agent, command } = context.config.review;
+  if (kind === "approval" || (command === null && agent === undefined)) return () => approvalGate(kind, context);
   const reviewed = await currentState(context);
   return async () => {
     if (sameState(reviewed, await currentState(context))) return passed;
@@ -239,7 +241,11 @@ function approvers(approvals: readonly Approval[]): string {
 }
 
 async function reviewGate(context: GateContext): Promise<GateResult> {
-  const command = context.config.review.command;
+  const { agent, command } = context.config.review;
+  if (agent !== undefined) {
+    const { config, root, stage, task } = context;
+    return agentReviewGate({ config, root, stage: stage.name, task });
+  }
   if (command === null) return approvalGate("review", context);
   const spec = { name: "review", run: command, timeoutSeconds: context.config.checkTimeoutSeconds };
   const evidence = await runSpecs([spec], "pass", context.root);

@@ -11,6 +11,7 @@ type Description = {
 
 const COMMANDS = [
   "init",
+  "install",
   "new",
   "list",
   "show",
@@ -27,7 +28,12 @@ const COMMANDS = [
   "hooks",
   "hook",
   "run",
+  "review",
+  "mcp",
+  "skills",
+  "agents",
 ];
+const GROUPS = ["hooks", "mcp", "skills", "agents"];
 
 let repo: TestRepo;
 
@@ -47,12 +53,24 @@ test("--help --json describes every workflow and integration command for agents"
   const names = description.commands.map((command) => command.name);
   expect(names).toEqual(expect.arrayContaining(COMMANDS));
   const reporting = description.commands.filter(
-    (command) => COMMANDS.includes(command.name) && command.name !== "hooks",
+    (command) => COMMANDS.includes(command.name) && !GROUPS.includes(command.name),
   );
   expect(reporting.filter((command) => !command.json).map((command) => command.name)).toEqual(["hook"]);
   expect(description.commands.find((command) => command.name === "hooks")?.commands.map((child) => child.name)).toEqual(
     ["install", "uninstall", "list"],
   );
+  expect(description.commands.find((command) => command.name === "mcp")?.commands.map((child) => child.name)).toEqual([
+    "serve",
+    "install",
+    "uninstall",
+    "list",
+  ]);
+  expect(
+    description.commands.find((command) => command.name === "skills")?.commands.map((child) => child.name),
+  ).toEqual(["install", "uninstall", "list"]);
+  expect(
+    description.commands.find((command) => command.name === "agents")?.commands.map((child) => child.name),
+  ).toEqual(["list", "add", "remove", "detect"]);
 });
 
 test("--version --json reports the package version", async () => {

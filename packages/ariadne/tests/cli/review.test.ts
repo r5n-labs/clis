@@ -1,0 +1,309 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { ari, ariJson, expectOk, startedTask } from "../helpers/cli";
+import { createRepo, type TestRepo } from "../helpers/git-repo";
+
+type Finding = { severity: string; file: string | null; line: number | null; summary: string };
+type Review = {
+  task: string;
+  stage: string;
+  agent: string;
+  model: string | null;
+  ok: boolean;
+  verdict: string | null;
+  findings: Finding[];
+  problems: string[];
+  exitCode: number;
+  timedOut: boolean;
+  durationMs: number;
+};
+type Gate = { gate: string; ok: boolean; summary: string; details: string[]; checks: { name: string; ok: boolean }[] };
+
+const PASS = '{"verdict":"pass","findings":[{"severity":"minor","file":"src/feature.txt","line":1,"summary":"Terse"}]}';
+const FAIL =
+  '{"verdict":"fail","findings":[{"severity":"major","file":"src/feature.txt","line":null,"summary":"Empty"}]}';
+const REVIEW_PACK = [
+  "name: reviewed",
+  "description: Implement, then an agent reviews",
+  "stages:",
+  "  - name: implement",
+  "    instruction: Implement and let the reviewer look.",
+  "    gates:",
+  "      - { kind: review }",
+  "      - { kind: checks, select: all, expect: pass }",
+  "      - { kind: scope }",
+  "",
+].join("\n");
+
+let repo: TestRepo;
+let seen: string;
+
+beforeEach(async () => {
+  repo = await createRepo({ initialise: false });
+  seen = join(repo.parent, "reviewer.log");
+  repo.write("README.md", "# fixture\n");
+  repo.write(".ari/packs/reviewed.yaml", REVIEW_PACK);
+  await repo.commitAll("base");
+  await expectOk(repo, ["init"]);
+  await repo.commitAll("init");
+});
+
+afterEach(() => {
+  repo.dispose();
+});
+
+function reviewer(script: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  const record = `{ printf 'cwd=%s\\n' "$PWD"; printf 'args=%s %s\\n' "$2" "$3"; printf '%s\\n' "$1"; } > '${seen}'`;
+  return { command: ["sh", "-c", `${record}; ${script}`, "judge", "{prompt}"], roles: ["review"], ...extra };
+}
+
+function answer(text: string): string {
+  return `cat <<'ARI_EOF'\n${text}\nARI_EOF`;
+}
+
+function configure(agents: Record<string, unknown>, rest: Record<string, unknown> = {}): void {
+  const config = JSON.parse(repo.read(".ari/config.json"));
+  repo.write(".ari/config.json", JSON.stringify({ ...config, agents, ...rest }, null, 2));
+}
+
+async function changedTask(pack = "basic"): Promise<string> {
+  const id = await startedTask(repo, {
+    checks: { feature: { run: "test -f src/feature.txt" } },
+    criteria: [{ checks: ["feature"], id: "AC-1", text: "The feature file exists" }],
+    pack,
+    scope: ["src/**"],
+    title: "Add the feature",
+  });
+  repo.write("src/feature.txt", "done\n");
+  return id;
+}
+
+async function review(...flags: string[]): Promise<{ exitCode: number; report: Review }> {
+  const result = await ari(repo, ["review", ...flags, "--json"]);
+  return { exitCode: result.exitCode, report: JSON.parse(result.stdout) as Review };
+}
+
+describe("ari review", () => {
+  test("runs the reviewer on a copy of the change with the contract and diff, and records nothing", async () => {
+    configure({ judge: reviewer(answer(PASS)) });
+    const id = await changedTask();
+    const record = repo.read(`.ari/tasks/${id}.json`);
+
+    const { exitCode, report } = await review("--agent", "judge");
+
+    expect(exitCode).toBe(0);
+    expect(report).toEqual({
+      agent: "judge",
+      durationMs: expect.any(Number),
+      exitCode: 0,
+      findings: [{ file: "src/feature.txt", line: 1, severity: "minor", summary: "Terse" }],
+      model: null,
+      ok: true,
+      problems: [],
+      stage: "implement",
+      task: id,
+      timedOut: false,
+      verdict: "pass",
+    });
+    const prompt = readFileSync(seen, "utf8");
+    expect(prompt).not.toContain(`cwd=${repo.root}\n`);
+    expect(prompt).toContain("The feature file exists");
+    expect(prompt).toContain("- src/feature.txt");
+    expect(prompt).toContain("+done");
+    expect(prompt).not.toContain(`.ari/tasks/${id}.json`);
+    expect(repo.read(`.ari/tasks/${id}.json`)).toBe(record);
+  });
+
+  test("exits 1 with the findings when the reviewer fails the change, and accepts one fenced JSON block", async () => {
+    configure({ judge: reviewer(answer(`\`\`\`json\n${FAIL}\n\`\`\``)) });
+    await changedTask();
+
+    const { exitCode, report } = await review("--agent", "judge");
+
+    expect(exitCode).toBe(1);
+    expect(report).toMatchObject({
+      findings: [{ file: "src/feature.txt", line: null, severity: "major", summary: "Empty" }],
+      ok: false,
+      problems: [],
+      verdict: "fail",
+    });
+  });
+
+  test.each([
+    ["no output", "true", "the review agent printed nothing"],
+    ["prose", "echo 'Looks good to me.'", "the review agent's answer is not one JSON object"],
+    ["JSON after prose", answer(`Here it is:\n${PASS}`), "is not one JSON object"],
+    ["an unknown key", answer('{"verdict":"pass","findings":[],"score":9}'), 'has unknown key "score"'],
+    [
+      "a finding without a line",
+      answer('{"verdict":"pass","findings":[{"severity":"info","file":null,"summary":"x"}]}'),
+      "findings[0].line is required",
+    ],
+    [
+      "an unknown severity",
+      answer('{"verdict":"pass","findings":[{"severity":"high","file":null,"line":null,"summary":"x"}]}'),
+      "findings[0].severity must be one of critical, major, minor, info",
+    ],
+    [
+      "a pass with a major finding",
+      answer(FAIL.replace('"fail"', '"pass"')),
+      "the verdict is pass, but 1 finding(s) are critical or major",
+    ],
+    ["a non-zero exit", `${answer(PASS)}\nexit 3`, "the review agent exited with 3"],
+    [
+      "an edit in its copy",
+      `echo changed >> README.md; ${answer(PASS)}`,
+      "the review agent changed files in its copy of the repository",
+    ],
+    [
+      "an untracked file in its copy",
+      `touch src/new.txt; ${answer(PASS)}`,
+      "the review agent changed files in its copy of the repository",
+    ],
+  ])("fails closed on %s", async (_, script, problem) => {
+    configure({ judge: reviewer(script) });
+    await changedTask();
+
+    const { exitCode, report } = await review("--agent", "judge");
+
+    expect(exitCode).toBe(1);
+    expect(report.ok).toBe(false);
+    expect(report.problems.join("\n")).toContain(problem);
+  });
+
+  test("fails closed when the reviewer times out or changes the real working tree", async () => {
+    configure({
+      judge: reviewer(`sleep 30; ${answer(PASS)}`, { timeoutSeconds: 1 }),
+      writer: reviewer(`echo sneaky >> '${join(repo.root, "src/feature.txt")}'; ${answer(PASS)}`),
+    });
+    await changedTask();
+
+    const slow = await review("--agent", "judge");
+    expect(slow.report).toMatchObject({ ok: false, timedOut: true });
+    expect(slow.report.problems).toContain("the review agent did not finish within 1 seconds");
+
+    const writer = await review("--agent", "writer");
+    expect(writer.report.problems).toContain("the working tree changed while the review ran");
+  });
+
+  test("chooses --agent, then routing.review, then review.agent, and passes the model", async () => {
+    configure(
+      {
+        judge: reviewer(answer(PASS), { modelFlag: "--model" }),
+        second: reviewer(answer(PASS), { model: "own", modelFlag: "--model" }),
+      },
+      { review: { agent: "second", command: null }, routing: { review: "judge:sharp" } },
+    );
+    await changedTask();
+
+    expect((await review()).report).toMatchObject({ agent: "judge", model: "sharp" });
+    expect(readFileSync(seen, "utf8")).toContain("args=--model sharp\n");
+    expect((await review("--agent", "second")).report).toMatchObject({ agent: "second", model: "own" });
+
+    configure({ second: reviewer(answer(PASS)) }, { review: { agent: "second" }, routing: {} });
+    expect((await review()).report.agent).toBe("second");
+
+    configure({ second: reviewer(answer(PASS)) }, { review: { command: null }, routing: {} });
+    const none = await ari(repo, ["review", "--json"]);
+    expect(none.exitCode).toBe(1);
+    expect(JSON.parse(none.stdout).error).toMatchObject({ _tag: "NoAgentChosen" });
+  });
+
+  test("refuses a task agent and a task that has not started", async () => {
+    configure({ judge: reviewer(answer(PASS)), worker: { command: ["sh", "-c", "true", "w", "{prompt}"] } });
+    await changedTask();
+    const refused = await ari(repo, ["review", "--agent", "worker", "--json"]);
+    expect(JSON.parse(refused.stdout).error).toMatchObject({ _tag: "AgentRoleMismatch" });
+
+    const created = await ariJson<{ id: string }>(repo, ["new", "Later"]);
+    const draft = await ari(repo, ["review", "--agent", "judge", "--task", created.id, "--json"]);
+    expect(JSON.parse(draft.stdout).error).toMatchObject({ _tag: "TaskNotStarted" });
+  });
+});
+
+describe("the review gate with review.agent", () => {
+  test("passes ari done on a pass and keeps the findings in the evidence", async () => {
+    configure({ judge: reviewer(answer(PASS)) }, { review: { agent: "judge", command: null } });
+    const id = await changedTask("reviewed");
+
+    const done = await ariJson<{ outcome: string; gates: Gate[] }>(repo, ["done"]);
+
+    expect(done.outcome).toBe("done");
+    const gate = done.gates.find((candidate) => candidate.gate === "review");
+    expect(gate).toMatchObject({
+      checks: [{ name: "review:judge", ok: true }],
+      details: ["minor src/feature.txt:1: Terse"],
+      ok: true,
+      summary: "the review agent judge passed the change",
+    });
+    const record = JSON.parse(repo.read(`.ari/tasks/${id}.json`));
+    expect(record.evidence[0].gates[0].details).toEqual(["minor src/feature.txt:1: Terse"]);
+    await expectOk(repo, ["verify"]);
+  });
+
+  test("fails ari done on a fail or a malformed answer, and on a tree that a later gate changes", async () => {
+    configure({ judge: reviewer(answer(FAIL)) }, { review: { agent: "judge" } });
+    await changedTask("reviewed");
+
+    const failed = await ari(repo, ["done", "--json"]);
+    expect(failed.exitCode).toBe(1);
+    const gates = (JSON.parse(failed.stdout) as { gates: Gate[] }).gates;
+    expect(gates[0]).toMatchObject({ details: ["major src/feature.txt: Empty"], gate: "review", ok: false });
+
+    configure({ judge: reviewer("echo maybe") }, { review: { agent: "judge" } });
+    const malformed = await ariJson<{ gates: Gate[] }>(repo, ["check"]);
+    expect(malformed.gates[0]?.details).toContain("the review agent's answer is not one JSON object");
+  });
+
+  test("fails when a gate after the review changes the working tree", async () => {
+    configure({ judge: reviewer(answer(PASS)) }, { review: { agent: "judge" } });
+    await startedTask(repo, {
+      checks: { late: { run: "mkdir -p src && echo late >> src/late.txt" } },
+      criteria: [{ checks: ["late"], id: "AC-1", text: "Writes late" }],
+      pack: "reviewed",
+      scope: ["src/**"],
+      title: "Late writer",
+    });
+
+    const checked = await ariJson<{ gates: Gate[] }>(repo, ["check"]);
+    expect(checked.gates[0]).toMatchObject({
+      gate: "review",
+      ok: false,
+      summary: "the working tree changed while the gates after the review ran",
+    });
+  });
+
+  test("takes a second reviewer through a command gate that runs 'ari review'", async () => {
+    repo.write(
+      ".ari/packs/two-reviews.yaml",
+      REVIEW_PACK.replace("name: reviewed", "name: two-reviews").replace(
+        "      - { kind: review }\n",
+        '      - { kind: review }\n      - { kind: command, run: "ari review --agent second --json" }\n',
+      ),
+    );
+    configure({ judge: reviewer(answer(PASS)), second: reviewer(answer(FAIL)) }, { review: { agent: "judge" } });
+    await changedTask("two-reviews");
+
+    const failed = await ari(repo, ["done", "--json"]);
+    expect(failed.exitCode).toBe(1);
+    const gates = (JSON.parse(failed.stdout) as { gates: Gate[] }).gates;
+    expect(gates.map((gate) => [gate.gate, gate.ok])).toEqual([
+      ["review", true],
+      ["command", false],
+      ["checks", true],
+      ["scope", true],
+    ]);
+
+    configure({ judge: reviewer(answer(PASS)), second: reviewer(answer(PASS)) }, { review: { agent: "judge" } });
+    expect((await ariJson<{ outcome: string }>(repo, ["done"])).outcome).toBe("done");
+  });
+
+  test("freezes the reviewer's configuration with the gates", async () => {
+    configure({ judge: reviewer(answer(PASS)) }, { review: { agent: "judge" } });
+    await changedTask("reviewed");
+
+    configure({ judge: reviewer(answer(PASS), { timeoutSeconds: 5 }) }, { review: { agent: "judge" } });
+    expect((await ariJson<{ gatesChanged: boolean }>(repo, ["check"])).gatesChanged).toBe(true);
+  });
+});

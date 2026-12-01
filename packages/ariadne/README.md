@@ -12,11 +12,11 @@ Requires [Bun](https://bun.sh) and git.
 
 ## Quick start
 
-Install it with Bun, then initialise it in a repository that has at least one commit:
+Install it with Bun, then run the guided setup in a repository that has at least one commit:
 
 ```sh
 bun add -g @r5n/ariadne
-ari init --agents claude --git-hooks
+ari install
 ```
 
 To try an unreleased change, build it from this repository and link the single-file CLI onto your `PATH` instead:
@@ -27,7 +27,15 @@ bun --filter @r5n/ariadne build
 ln -s "$PWD/packages/ariadne/dist/cli.js" ~/.local/bin/ari
 ```
 
-`ari init` creates `.ari/config.json`, writes a short managed block into `AGENTS.md` that teaches any agent the loop below, and installs the hooks you ask for. Running it again changes nothing.
+`ari install` shows what is already set up, finds the agents on your `PATH` and asks what to install for each: `.ari/config.json` and a short managed block in `AGENTS.md` that teaches any agent the loop below, agent hooks, the MCP server, the `ariadne` skill, git hooks and, optionally, which agents implement and review tasks. It warns before anything would run twice or clash with lefthook or husky, shows every file it will create or update, writes only after you confirm, then checks the result by starting `ari mcp serve`. Running it again is a status screen: when everything is current it asks nothing.
+
+Without a terminal, or in a script, pass the choices as flags; `--yes` takes the recommended defaults and `--dry-run` prints the plan without writing:
+
+```sh
+ari install --init --agent claude,codex --yes
+```
+
+`ari install` is built from smaller commands you can also run yourself: `ari init` creates the configuration and the `AGENTS.md` block, and `ari hooks install`, `ari mcp install`, `ari skills install` and `ari agents add` set up one target each.
 
 Create a task and write its contract:
 
@@ -88,16 +96,41 @@ Memory is tiered by how often it changes:
 
 | Layer | Works with | Set up with |
 | --- | --- | --- |
+| Everything below at once | the agents you choose | `ari install` |
 | Instructions | every agent that reads `AGENTS.md` | `ari init` |
 | Self-description | every agent with a shell | `ari --help --json` |
 | Git hooks | every agent and person | `ari hooks install --agent git` (`pre-commit` runs `ari scope --staged`, `pre-push` runs `ari verify`) |
 | CI | everything merged | `ari verify --base <ref>` as a required check, on a checkout with the full history |
 | Agent hooks | Claude Code, Codex CLI, Gemini CLI; Cursor and GitHub Copilot CLI in part | `ari hooks install --agent <name>` |
-| Headless runs | agents with a non-interactive mode | `ari run --agent <name>` with `agents.<name>.command` in `.ari/config.json` |
+| MCP tools | Claude Code, Codex CLI, Gemini CLI, Cursor | `ari mcp install --agent <name>` registers `ari mcp serve` |
+| Skill | Claude Code, Codex CLI, Gemini CLI, Cursor | `ari skills install --agent <name>` |
+| Headless runs | agents with a non-interactive mode | `ari agents add <preset>`, then `ari run`, with `routing` choosing the agent per stage |
+| Review agents | agents with a read-only mode | `ari review`, and `review.agent` for the `review` gate |
 
 Agent hooks give early feedback: they deny edits and plain shell writes outside the scope, inside locked files or to ari's own records, refuse `ari approve` and commits that skip git hooks, keep the agent working until `ari done` has passed, and load the context pack when a session starts. The shell hook catches common mistakes. It [does not resolve shell code](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#what-the-shell-hook-is-for), so an agent can get past it; `ari done`, `ari verify`, the git hooks and CI decide. `ari hooks uninstall --agent <name>` removes the hooks again. Ariadne never adds permission-bypass flags to an agent command.
 
+The MCP server gives the loop to agents as tools (`ari_next`, `ari_check`, `ari_done` and more) that return the same JSON documents as the commands; approving, amending and resolving stay with people. The skill teaches the loop, contract writing, the gates and the memory commands, and loads whenever a repository has `.ari/`.
+
 Every command that reports data accepts the global `--json` flag and then writes exactly one JSON document to stdout. Exit code 1 means a failure, including failing gates; exit code 2 means a usage error such as an unknown option.
+
+## Agents and review
+
+`ari agents add` writes an agent from a preset with least-privilege, non-interactive flags, and `routing` decides who works on which stage. Here Claude Code implements, Codex reviews on another model, and Gemini CLI gives a second opinion:
+
+```sh
+ari agents add claude
+ari agents add codex --role review --model gpt-5.5
+ari agents add gemini --role review
+```
+
+```json
+{
+  "routing": { "default": "claude", "review": "gemini" },
+  "review": { "command": null, "agent": "codex" }
+}
+```
+
+`ari run` then drives a task with Claude Code, the `review` gate (as in the `sdlc` pack's review stage) asks Codex, and `ari review` asks Gemini CLI for its verdict without recording anything. A review agent works in a temporary copy of the change and must answer one JSON verdict; anything else, a timeout or a changed file fails the review.
 
 ## Documentation
 

@@ -114,6 +114,10 @@ function killGroup(pid: number): void {
   signalGroup(pid, "SIGKILL");
 }
 
+export function textTail(text: string): string {
+  return outputTail(lastBytes(new TextEncoder().encode(text), TAIL_WINDOW_BYTES));
+}
+
 function outputTail(window: Uint8Array): string {
   const text = new TextDecoder().decode(fromCharacterBoundary(window));
   const lines = text.split(LINE_BREAK);

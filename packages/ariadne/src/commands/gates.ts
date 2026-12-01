@@ -1,10 +1,9 @@
 import { args } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import type { NextAction } from "../domain/types";
+import { checkDocument, type DoneDocument, doneDocument, nextDocument } from "../services/documents";
 import { plural } from "../services/evidence";
 import { checkScope, type ScopeReport } from "../services/hooks/scope";
-import { type FinishedStage, finishStage } from "../services/run-loop";
-import { checkActive, next as nextAction } from "../services/workflow";
 import { projectRoot, renderGates } from "./shared";
 
 const FAILURE_EXIT_CODE = 1;
@@ -15,7 +14,7 @@ export const next = defineCommand({
   json: true,
   name: "next",
   run: async (ctx) => {
-    ctx.output.result(await nextAction(await projectRoot()), renderNext);
+    ctx.output.result(await nextDocument(await projectRoot()), renderNext);
   },
 });
 
@@ -25,16 +24,8 @@ export const check = defineCommand({
   json: true,
   name: "check",
   run: async (ctx) => {
-    const checked = await checkActive(await projectRoot());
-    const result = {
-      contractChanged: checked.contractChanged,
-      gates: checked.gates,
-      gatesChanged: checked.gatesChanged,
-      ok: checked.ok,
-      stage: checked.stage,
-      task: checked.task.contract.id,
-    };
-    ctx.output.result(result, (report) => {
+    const checked = await checkDocument(await projectRoot());
+    ctx.output.result(checked.data, (report) => {
       const verdict = report.ok ? `Stage ${report.stage} passes` : `Stage ${report.stage} fails`;
       const frozen = [
         ...(report.contractChanged ? ["contract"] : []),
@@ -46,7 +37,7 @@ export const check = defineCommand({
       );
       return [renderGates(report.gates), `${verdict} for "${report.task}"`, ...changed].join("\n");
     });
-    return checked.ok ? undefined : FAILURE_EXIT_CODE;
+    return checked.failed ? FAILURE_EXIT_CODE : undefined;
   },
 });
 
@@ -56,19 +47,9 @@ export const done = defineCommand({
   json: true,
   name: "done",
   run: async (ctx) => {
-    const finished = await finishStage(await projectRoot());
-    const result = {
-      attempts: finished.attempts,
-      budget: finished.budget,
-      gates: finished.gates,
-      next: finished.next,
-      outcome: finished.outcome,
-      sleep: finished.sleep,
-      stage: finished.stage,
-      task: finished.task.contract.id,
-    };
-    ctx.output.result(result, renderDone);
-    return finished.outcome === "done" || finished.outcome === "advanced" ? undefined : FAILURE_EXIT_CODE;
+    const finished = await doneDocument(await projectRoot());
+    ctx.output.result(finished.data, renderDone);
+    return finished.failed ? FAILURE_EXIT_CODE : undefined;
   },
 });
 
@@ -91,9 +72,7 @@ function renderNext(action: NextAction): string {
   return [action.instruction, ...action.commands.map((command) => `  ${command}`)].join("\n");
 }
 
-function renderDone(
-  result: Pick<FinishedStage, "attempts" | "budget" | "gates" | "next" | "outcome" | "stage"> & { task: string },
-): string {
+function renderDone(result: DoneDocument): string {
   switch (result.outcome) {
     case "done":
       return `Task "${result.task}" is done`;

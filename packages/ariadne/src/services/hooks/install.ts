@@ -6,6 +6,8 @@ import {
   type InstallAction,
   isJsonObject,
   type JsonObject,
+  jsonObjectText,
+  parseJsonObject,
   readJsonObject,
   settingsText,
   writeJsonObject,
@@ -24,16 +26,21 @@ function hookCommand(agent: string, event: string): string {
 }
 
 export function installAgentHooks(root: string, adapter: HookAdapter, state: string): InstalledHooks {
-  const { file, name, registrations } = adapter;
+  const { file, name } = adapter;
   const before = settingsText(root, file);
-  const settings = readJsonObject(root, file) ?? {};
+  const settings = before === null ? {} : parseJsonObject(file, before);
   const receipt = readReceipt(state, file);
   const fresh = hasManagedHooks(settings, adapter) ? undefined : before;
   const original = receipt?.installed === before ? receipt?.original : fresh;
-  const action = writeJsonObject(root, file, withRegistrations(settings, adapter, registrations));
+  const action = writeSettings(root, file, agentHooksText(adapter, before));
   const installed = settingsText(root, file) ?? "";
   writeReceipt(state, file, original === undefined ? null : { installed, original });
   return { action, agent: name, events: implementedEvents(adapter), file };
+}
+
+export function agentHooksText(adapter: HookAdapter, before: string | null): string {
+  const settings = before === null ? {} : parseJsonObject(adapter.file, before);
+  return jsonObjectText(before, withRegistrations(settings, adapter, adapter.registrations));
 }
 
 export function uninstallAgentHooks(root: string, adapter: HookAdapter, state: string): UninstalledHooks {

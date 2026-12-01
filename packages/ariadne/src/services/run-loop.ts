@@ -1,8 +1,7 @@
 import { Exit } from "@r5n/cli-core";
-import type { AgentConfig, GateKind, GateResult, HistoryType, TaskStatus } from "../domain/types";
+import type { AgentRef, AriConfig, GateKind, GateResult, HistoryType, TaskStatus } from "../domain/types";
+import { type AgentInvocation, agentEnvironment, runAgentProcess, selectAgent } from "./agent-process";
 import { buildContext } from "./context";
-import { isInterrupted, onInterrupt } from "./interrupts";
-import { signalGroup } from "./process-group";
 import { type SleepReport, sleep } from "./sleep";
 import { readConfig } from "./store";
 import {
@@ -16,17 +15,21 @@ import {
 } from "./workflow";
 
 export type AgentOutput = "inherit" | "stderr";
-export type RunOptions = { agent: string; task?: string; output?: AgentOutput; clock?: Clock };
-export type AgentTurn = { stage: string; agentExitCode: number; outcome: CompletionOutcome; failing: GateKind[] };
-export type RunReport = { task: string; agent: string; outcome: "done" | "blocked"; turns: AgentTurn[] };
+export type RunOptions = { agent?: string; model?: string; task?: string; output?: AgentOutput; clock?: Clock };
+export type AgentTurn = {
+  stage: string;
+  agent: string;
+  model: string | null;
+  agentExitCode: number;
+  timedOut: boolean;
+  outcome: CompletionOutcome;
+  failing: GateKind[];
+};
+export type RunReport = { task: string; agent: string | null; outcome: "done" | "blocked"; turns: AgentTurn[] };
 export type FinishedStage = StageCompletion & { sleep: SleepReport | null };
 
-const PROMPT_PLACEHOLDER = "{prompt}";
-const STDERR_DESCRIPTOR = 2;
 const DETAIL_LINES_SHOWN = 20;
 const SECTION_BREAK = "\n\n";
-const FAILURE_EXIT_CODE = 1;
-const AGENT_GRACE_MS = 5000;
 const STAGE_RESULT_EVENTS: readonly HistoryType[] = ["advanced", "done", "failed"];
 
 type StageAttempt = Pick<StageCompletion, "attempts" | "budget" | "gates" | "outcome" | "stage">;
@@ -38,22 +41,51 @@ export async function finishStage(root: string, options: { clock?: Clock } = {})
 }
 
 export async function runAgent(root: string, options: RunOptions): Promise<RunReport> {
-  const agent = agentCommand(root, options.agent);
+  const config = readConfig(root);
+  const choose = (stage: string): AgentInvocation =>
+    selectAgent(config, { agent: options.agent, model: options.model, role: "task", route: routeOf(config, stage) });
+  for (const route of plannedRoutes(config, options)) {
+    selectAgent(config, { agent: options.agent, model: options.model, role: "task", route });
+  }
   const id = await runnableTask(root, options);
   const turns: AgentTurn[] = [];
   let failure: StageAttempt | null = null;
   for (;;) {
+    const view = await showTask(root, id);
+    const agent = choose(view.stage ?? "");
     const prompt = await agentPrompt(root, id, failure);
-    const recorded = (await showTask(root, id)).task.record.history.length;
-    const agentExitCode = await spawnAgent(options.agent, agent, prompt, root, options.output ?? "inherit");
+    const recorded = view.task.record.history.length;
+    const ran = await runAgentProcess(agent, prompt, {
+      cwd: root,
+      environment: agentEnvironment(agent.config),
+      stdout: options.output ?? "inherit",
+    });
     const attempt = (await recordedAttempt(root, id, recorded)) ?? (await finishStage(root, { clock: options.clock }));
     const failing = attempt.gates.filter((gate) => !gate.ok).map((gate) => gate.gate);
-    turns.push({ agentExitCode, failing, outcome: attempt.outcome, stage: attempt.stage });
+    turns.push({
+      agent: agent.name,
+      agentExitCode: ran.exitCode,
+      failing,
+      model: agent.model,
+      outcome: attempt.outcome,
+      stage: attempt.stage,
+      timedOut: ran.timedOut,
+    });
     if (attempt.outcome === "done" || attempt.outcome === "blocked") {
-      return { agent: options.agent, outcome: attempt.outcome, task: id, turns };
+      return { agent: options.agent ?? null, outcome: attempt.outcome, task: id, turns };
     }
     failure = attempt.outcome === "failed" ? attempt : null;
   }
+}
+
+function routeOf(config: AriConfig, stage: string): AgentRef | null {
+  return config.routing.stages[stage] ?? config.routing.default;
+}
+
+function plannedRoutes(config: AriConfig, options: RunOptions): (AgentRef | null)[] {
+  if (options.agent !== undefined) return [null];
+  const routes = [config.routing.default, ...Object.values(config.routing.stages)].filter((route) => route !== null);
+  return routes.length === 0 ? [null] : routes;
 }
 
 async function recordedAttempt(root: string, id: string, recorded: number): Promise<StageAttempt | null> {
@@ -75,21 +107,6 @@ function settledOutcome(status: TaskStatus, event: HistoryType | undefined): Com
   if (status === "done" || status === "blocked") return status;
   if (event === "failed") return "failed";
   return event === "advanced" ? "advanced" : null;
-}
-
-function agentCommand(root: string, name: string): AgentConfig {
-  const agent = readConfig(root).agents[name];
-  if (agent === undefined) {
-    throw new Exit(
-      `No agent "${name}" is configured`,
-      `Add "agents": { "${name}": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json`,
-    );
-  }
-  if (agent.command.some((part) => part.includes(PROMPT_PLACEHOLDER))) return agent;
-  throw new Exit(
-    `The command of agent "${name}" has no ${PROMPT_PLACEHOLDER} argument`,
-    `Put ${PROMPT_PLACEHOLDER} where the agent takes its prompt in agents.${name}.command`,
-  );
 }
 
 async function runnableTask(root: string, options: RunOptions): Promise<string> {
@@ -149,42 +166,4 @@ function gateLines(gate: GateResult): string[] {
   const details = gate.details.slice(0, DETAIL_LINES_SHOWN).map((detail) => `  - ${detail}`);
   const tails = gate.checks.filter((check) => !check.ok).map((check) => `  ${check.name} output:\n${check.outputTail}`);
   return [`- ${gate.gate}: ${gate.summary}`, ...details, ...tails];
-}
-
-async function spawnAgent(
-  name: string,
-  agent: AgentConfig,
-  prompt: string,
-  root: string,
-  output: AgentOutput,
-): Promise<number> {
-  const argv = agent.command.map((part) => part.replaceAll(PROMPT_PLACEHOLDER, () => prompt));
-  let child: ReturnType<typeof Bun.spawn>;
-  try {
-    child = Bun.spawn(argv, {
-      cwd: root,
-      detached: true,
-      stderr: "inherit",
-      stdin: "ignore",
-      stdout: output === "inherit" ? "inherit" : STDERR_DESCRIPTOR,
-    });
-  } catch (error) {
-    throw new Exit(
-      `Agent "${name}" could not start: ${argv[0] ?? ""}`,
-      `Fix agents.${name}.command in .ari/config.json`,
-      FAILURE_EXIT_CODE,
-      { cause: error },
-    );
-  }
-  const release = onInterrupt(() => stopAgent(child));
-  const exitCode = await child.exited;
-  if (isInterrupted()) await new Promise<never>(() => undefined);
-  release();
-  return exitCode;
-}
-
-async function stopAgent(child: Bun.Subprocess): Promise<void> {
-  signalGroup(child.pid, "SIGTERM");
-  await Promise.race([child.exited, Bun.sleep(AGENT_GRACE_MS)]);
-  signalGroup(child.pid, "SIGKILL");
 }

@@ -1,11 +1,10 @@
+import { checkAgentReferences, DEFAULT_ROUTING, readAgents, readRouting } from "./agents-config";
 import { deepFreeze } from "./freeze";
-import type { AgentConfig, AriConfig } from "./types";
+import type { AriConfig } from "./types";
 import {
-  childPath,
   readBoolean,
   readFileGlobList,
   readList,
-  readMap,
   readName,
   readNonEmptyString,
   readNonNegativeInteger,
@@ -55,6 +54,7 @@ const ROOT_KEYS = [
   "context",
   "knowledge",
   "agents",
+  "routing",
 ];
 const KNOWLEDGE_KEYS = ["maxEntryBytes", "maxBytes", "decayAfterTasks", "duplicateSimilarity", "mergeSimilarity"];
 
@@ -73,6 +73,7 @@ export const DEFAULT_CONFIG: AriConfig = deepFreeze({
   regression: { setup: [] },
   requireTask: false,
   review: { command: null },
+  routing: DEFAULT_ROUTING,
   testGlobs: DEFAULT_TEST_GLOBS,
 });
 
@@ -80,10 +81,20 @@ export function parseConfig(value: unknown): AriConfig {
   return structuredClone(withValidation("config", CONFIG_HINT, () => readConfig(value)));
 }
 
+export function configProblem(value: unknown): string | null {
+  try {
+    readConfig(value);
+    return null;
+  } catch (error) {
+    if (error instanceof ValidationError) return error.message;
+    throw error;
+  }
+}
+
 function readConfig(value: unknown): AriConfig {
   const raw = readObject(value, "config", ROOT_KEYS);
   if (raw.$schema !== undefined) readString(raw.$schema, "$schema");
-  return {
+  const config: AriConfig = {
     agents: readOptional(raw.agents, DEFAULT_CONFIG.agents, readAgents),
     checkTimeoutSeconds: readOptional(raw.checkTimeoutSeconds, DEFAULT_CONFIG.checkTimeoutSeconds, (field) =>
       readPositiveNumber(field, "checkTimeoutSeconds"),
@@ -96,8 +107,11 @@ function readConfig(value: unknown): AriConfig {
       readBoolean(field, "requireTask"),
     ),
     review: readOptional(raw.review, DEFAULT_CONFIG.review, readReview),
+    routing: readOptional(raw.routing, DEFAULT_CONFIG.routing, readRouting),
     testGlobs: readOptional(raw.testGlobs, DEFAULT_CONFIG.testGlobs, (field) => readFileGlobList(field, "testGlobs")),
   };
+  checkAgentReferences(config);
+  return config;
 }
 
 function readContext(value: unknown): AriConfig["context"] {
@@ -147,25 +161,20 @@ function readRegression(value: unknown): AriConfig["regression"] {
 }
 
 function readReview(value: unknown): AriConfig["review"] {
-  const raw = readObject(value, "review", ["command"]);
+  const raw = readObject(value, "review", ["command", "agent", "model"]);
   const command = readOptional(raw.command, DEFAULT_CONFIG.review.command, (field) =>
     readNullableString(field, "review.command"),
   );
   if (command !== null && command.trim().length === 0) {
     throw new ValidationError("review.command must be a command or null");
   }
-  return { command };
-}
-
-function readAgents(value: unknown): Record<string, AgentConfig> {
-  const entries = readMap(value, "agents", readAgent);
-  for (const [name] of entries) readName(name, "agent name");
-  return Object.fromEntries(entries);
-}
-
-function readAgent(value: unknown, path: string): AgentConfig {
-  const raw = readObject(value, path, ["command"]);
-  const command = readList(raw.command, childPath(path, "command"), readNonEmptyString);
-  if (command.length === 0) throw new ValidationError(`${childPath(path, "command")} must not be empty`);
-  return { command };
+  const agent = readOptional(raw.agent, null, (field) => (field === null ? null : readName(field, "review.agent")));
+  const model = readOptional(raw.model, null, (field) =>
+    field === null ? null : readNonEmptyString(field, "review.model"),
+  );
+  if (command !== null && agent !== null) {
+    throw new ValidationError("review.command and review.agent are alternatives; set only one of them");
+  }
+  if (model !== null && agent === null) throw new ValidationError("review.model needs review.agent");
+  return { command, ...(agent === null ? {} : { agent }), ...(model === null ? {} : { model }) };
 }

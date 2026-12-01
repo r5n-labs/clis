@@ -1,7 +1,8 @@
 import { args, Exit, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
+import { blockDocument, readyDocument, startDocument } from "../services/documents";
 import { gitUserName } from "../services/repo";
-import { amendTask, approveStage, blockTask, readyTask, resolveTask, startTask } from "../services/workflow";
+import { amendTask, approveStage, resolveTask } from "../services/workflow";
 import { projectRoot, requireText } from "./shared";
 
 const taskId = positionals({ id: { description: "Task id", required: true } });
@@ -13,8 +14,7 @@ export const ready = defineCommand({
   name: "ready",
   positionals: taskId,
   run: async (ctx) => {
-    const task = await readyTask(await projectRoot(), ctx.positionals.id);
-    const result = { id: task.contract.id, status: task.record.status };
+    const result = await readyDocument(await projectRoot(), ctx.positionals.id);
     ctx.output.result(result, ({ id }) => `Task "${id}" is ready; run 'ari start ${id}'`);
   },
 });
@@ -26,9 +26,7 @@ export const start = defineCommand({
   name: "start",
   positionals: taskId,
   run: async (ctx) => {
-    const started = await startTask(await projectRoot(), ctx.positionals.id);
-    const { record } = started.task;
-    const result = { base: record.base, id: record.id, instruction: started.instruction, stage: started.stage };
+    const result = await startDocument(await projectRoot(), ctx.positionals.id);
     ctx.output.result(
       result,
       ({ id, instruction, stage }) =>
@@ -64,8 +62,7 @@ export const block = defineCommand({
   positionals: taskId,
   run: async (ctx) => {
     const reason = requireText(ctx.args.reason, "--reason", `ari block ${ctx.positionals.id} --reason <question>`);
-    const task = await blockTask(await projectRoot(), ctx.positionals.id, reason);
-    const result = { id: task.contract.id, question: task.record.question, status: task.record.status };
+    const result = await blockDocument(await projectRoot(), ctx.positionals.id, reason);
     ctx.output.result(
       result,
       ({ id }) => `Task "${id}" is blocked; a human answers with 'ari resolve ${id} --answer <text>'`,

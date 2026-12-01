@@ -1,0 +1,250 @@
+import {
+  args,
+  Cancel,
+  type CommandContext,
+  cancel,
+  color,
+  confirm,
+  intro,
+  log,
+  note,
+  outro,
+  spinner,
+} from "@r5n/cli-core";
+import { type AriadneState, defineCommand } from "../define-command";
+import { type FlagAnswers, flagAnswers, hasChoices, unattendedAnswers } from "../services/install/answers";
+import { type ExecutionEvents, executePlan } from "../services/install/apply";
+import { INSTALL_AGENT_NAMES, planInstall } from "../services/install/planner";
+import { selfCheck } from "../services/install/self-check";
+import { detectInstallState } from "../services/install/state";
+import type { InstallAnswers, InstallCheck, InstallPlan, InstallState, TargetReport } from "../services/install/types";
+import { promptAnswers } from "./install-prompts";
+import {
+  checksText,
+  type InstallReport,
+  NEXT_COMMANDS,
+  planText,
+  renderReport,
+  resultLine,
+  statusText,
+  summaryText,
+  targetName,
+  warningText,
+} from "./install-render";
+import { projectRoot } from "./shared";
+
+const FAILURE_EXIT_CODE = 1;
+const CHANGED: ReadonlySet<string> = new Set(["created", "updated"]);
+const NOTE_FORMAT = { format: (line: string) => line };
+
+const installArgs = args({
+  agent: { description: `Agents to set up, comma-separated: ${INSTALL_AGENT_NAMES.join(", ")}`, type: "string" },
+  dryRun: { alias: "d", description: "Show the plan and write nothing", type: "boolean" },
+  gitHooks: { description: "Install the pre-commit and pre-push git hooks", type: "boolean" },
+  hooks: { description: "Install each agent's hooks", type: "boolean" },
+  init: { description: "Create .ari/config.json and the AGENTS.md block when they are missing", type: "boolean" },
+  mcp: { description: "Register ari's MCP server with each agent", type: "boolean" },
+  pack: { description: "Default methodology pack when setting up (implies --init)", type: "string" },
+  reviewAgent: { description: "Agent for the review gate and 'ari review' (with --task-agent)", type: "string" },
+  reviewModel: { description: "Model for the review agent (default: the agent CLI's own)", type: "string" },
+  scope: { description: "Where MCP servers and skills go: project or user (default: project)", type: "string" },
+  skills: { description: "Install the ariadne skill for each agent", type: "boolean" },
+  taskAgent: { description: "Agent that 'ari run' gives tasks to (with --review-agent)", type: "string" },
+  taskModel: { description: "Model for the task agent (default: the agent CLI's own)", type: "string" },
+  yes: {
+    alias: "y",
+    description: "Accept the recommended defaults: found agents, every supported target, no questions",
+    type: "boolean",
+  },
+});
+
+export const install = defineCommand({
+  args: installArgs,
+  description:
+    "Set up ari here: configuration, hooks, MCP server, skill, git hooks and agent routing, in one guided step",
+  examples: [
+    "ari install",
+    "ari install --yes",
+    "ari install --init --agent claude,codex --yes --dry-run",
+    "ari install --agent claude,codex --hooks --mcp --skills --task-agent claude --review-agent codex --review-model gpt-5.5",
+  ],
+  json: true,
+  name: "install",
+  prompts: true,
+  run: async (ctx) => runInstall(ctx),
+});
+
+type InstallContext = CommandContext<AriadneState, typeof installArgs>;
+
+async function runInstall(ctx: InstallContext): Promise<number> {
+  const root = await projectRoot();
+  const fixed = flagAnswers(ctx.args);
+  const yes = ctx.args.yes === true;
+  const dryRun = ctx.args.dryRun === true;
+  const visual = ctx.interactive;
+  const asking = visual && !yes;
+  const version = ctx.cli.version ?? "";
+  if (visual) intro(`${color.bold("ari install")}  ${color.dim(`Ariadne ${version}`)}`);
+  const state = visual
+    ? await step("Looking at this repository", () => detectInstallState(root))
+    : await detectInstallState(root);
+  if (visual) note(statusText(state, version), "This repository", NOTE_FORMAT);
+  if (asking && !hasChoices(fixed)) {
+    const current = await upToDate(state, root);
+    if (current !== null) return finish(ctx, state, current, { dryRun, upToDate: true, visual });
+  }
+  const answers = await withCancel(visual, () =>
+    asking ? promptAnswers(state, fixed) : unattendedAnswers(state, fixed, yes),
+  );
+  const plan = planInstall(state, answers);
+  const preview = await executePlan(root, plan, "preview");
+  if (visual) showPlan(state, plan, preview.rows, !asking);
+  if (preview.failed || dryRun) {
+    const rows = dryRun ? preview.rows : preview.rows.map(notWritten);
+    return finish(ctx, state, { checks: [], plan, rows }, { dryRun, upToDate: false, visual });
+  }
+  const changes = preview.rows.some((row) => CHANGED.has(row.action));
+  if (!changes) {
+    const checks = await checked(visual, root, preview.rows);
+    return finish(ctx, state, { checks, plan, rows: preview.rows }, { dryRun, upToDate: true, visual });
+  }
+  if (asking) await withCancel(visual, () => approve());
+  const applied = await executePlan(root, plan, "apply", visual ? progress(state) : {});
+  const checks = applied.failed ? [] : await checked(visual, root, applied.rows);
+  return finish(ctx, state, { checks, plan, rows: applied.rows }, { dryRun, upToDate: false, visual });
+}
+
+function notWritten(row: TargetReport): TargetReport {
+  return CHANGED.has(row.action) ? { ...row, action: "pending" } : row;
+}
+
+type Outcome = { plan: InstallPlan; rows: TargetReport[]; checks: InstallCheck[] };
+type FinishOptions = { dryRun: boolean; upToDate: boolean; visual: boolean };
+
+async function upToDate(state: InstallState, root: string): Promise<Outcome | null> {
+  if (!state.initialised) return null;
+  const defaults = safeDefaults(state);
+  if (defaults === null || defaults.agents.length === 0) return null;
+  const plan = planInstall(state, defaults);
+  const preview = await executePlan(root, plan, "preview");
+  if (preview.failed || preview.rows.some((row) => CHANGED.has(row.action))) return null;
+  return { checks: await checked(true, root, preview.rows), plan, rows: preview.rows };
+}
+
+function safeDefaults(state: InstallState): InstallAnswers | null {
+  try {
+    return unattendedAnswers(state, noChoices(), true);
+  } catch {
+    return null;
+  }
+}
+
+function noChoices(): FlagAnswers {
+  return {
+    agents: undefined,
+    init: undefined,
+    kinds: undefined,
+    pack: undefined,
+    routing: undefined,
+    scope: undefined,
+  };
+}
+
+function finish(ctx: InstallContext, state: InstallState, outcome: Outcome, options: FinishOptions): number {
+  const failed = outcome.rows.some((row) => row.action === "failed") || outcome.checks.some((check) => !check.ok);
+  const report: InstallReport = {
+    checks: outcome.checks,
+    dryRun: options.dryRun,
+    next: NEXT_COMMANDS,
+    ok: !failed,
+    root: state.root,
+    routing: outcome.plan.routing,
+    targets: outcome.rows,
+    upToDate: options.upToDate,
+    warnings: outcome.plan.warnings.map(({ code, fix, message }) => ({ code, fix, message })),
+  };
+  if (options.visual) closing(state, report);
+  ctx.output.result(report, options.visual ? undefined : renderReport);
+  return failed ? FAILURE_EXIT_CODE : 0;
+}
+
+function closing(state: InstallState, report: InstallReport): void {
+  const failure = report.targets.find((row) => row.action === "failed");
+  if (failure !== undefined) {
+    log.error(warningText(`${targetName(state, failure)}: ${failure.reason ?? ""}`, failure.hint ?? ""));
+    outro(
+      report.targets.some((row) => CHANGED.has(row.action)) && !report.dryRun
+        ? "Stopped; run 'ari install' again to finish"
+        : "Nothing was written",
+    );
+    return;
+  }
+  if (report.dryRun) {
+    outro("Dry run: nothing was written");
+    return;
+  }
+  if (report.upToDate) {
+    note(summaryText(report), "Everything is up to date", NOTE_FORMAT);
+    outro(color.dim("To add an agent: ari install --agent <name>"));
+    return;
+  }
+  note(summaryText(report), report.ok ? "Done" : "Done, with problems", NOTE_FORMAT);
+  outro(report.ok ? "ari is ready" : "Fix the failed checks, then run 'ari install' again");
+}
+
+function showPlan(state: InstallState, plan: InstallPlan, rows: readonly TargetReport[], withWarnings: boolean): void {
+  if (withWarnings) {
+    for (const warning of plan.warnings) log.warn(warningText(warning.message, warning.fix));
+  }
+  note(planText(rows, state, plan.routing), "Plan", NOTE_FORMAT);
+}
+
+async function approve(): Promise<void> {
+  if (await confirm({ initialValue: true, message: "Write these changes?" })) return;
+  throw new Cancel();
+}
+
+async function withCancel<T>(visual: boolean, run: () => T | Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (visual && error instanceof Cancel) cancel("Cancelled, nothing changed");
+    throw error;
+  }
+}
+
+async function checked(visual: boolean, root: string, rows: readonly TargetReport[]): Promise<InstallCheck[]> {
+  if (!visual) return selfCheck(root, rows);
+  const checks = await step("Checking the installation", () => selfCheck(root, rows));
+  if (checks.length === 0) return checks;
+  const failing = checks.filter((check) => !check.ok);
+  note(checksText(checks), failing.length === 0 ? "Self-check passed" : "Self-check found problems", NOTE_FORMAT);
+  for (const check of failing) log.error(warningText(`${check.name}: ${check.detail}`, check.hint ?? ""));
+  return checks;
+}
+
+function progress(state: InstallState): ExecutionEvents {
+  const active = spinner();
+  return {
+    done: (_target, rows) => active.stop(resultLine(state, rows)),
+    failed: (target, row) =>
+      active.error(`${targetName(state, row)} failed${target.file === null ? "" : ` (${target.file})`}`),
+    start: (target) =>
+      active.start(
+        `Writing ${target.file ?? targetName(state, { agent: target.agent, file: target.file, kind: target.kind })}`,
+      ),
+  };
+}
+
+async function step<T>(message: string, run: () => Promise<T>): Promise<T> {
+  const active = spinner();
+  active.start(message);
+  try {
+    const result = await run();
+    active.clear();
+    return result;
+  } catch (error) {
+    active.error(message);
+    throw error;
+  }
+}
