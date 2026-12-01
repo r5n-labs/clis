@@ -2,7 +2,7 @@
 
 [Ariadne](../README.md) / Command reference
 
-Every command runs inside a git working tree and finds the repository root itself. Commands other than `init`, `hooks` and `hook` need `.ari/` (run `ari init` first).
+Every command runs inside a git working tree and finds the repository root itself. Commands other than `init`, `hooks`, `hook`, `mcp`, `skills` and `agents detect` need `.ari/` (run `ari init` first). `ari agents detect`, and `install` and `uninstall` of `ari mcp` and `ari skills` with `--scope user`, also work outside a repository.
 
 ## Global options and exit codes
 
@@ -21,7 +21,7 @@ Every command runs inside a git working tree and finds the repository root itsel
 
 In JSON mode a failure before the result is written as `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }`. Commands that exit 1 because of failing gates (`check`, `done`, `scope`, `run`, `verify`, `replay`) write their normal result first.
 
-Parsing is strict: unknown options, repeated options and options placed before the command name are usage errors. Options take `--name value` or `--name=value`. List options (`--agents`, `--scope`, `--status`) are comma-separated.
+Parsing is strict: unknown options, repeated options and options placed before the command name are usage errors. Options take `--name value` or `--name=value`. List options (`--agents`, `--mcp`, `--skills`, `--status`, and `--scope` of `new` and `note`) are comma-separated.
 
 ## Shared shapes
 
@@ -53,15 +53,17 @@ A gate result, as `check`, `done` and the task record store it:
 
 ## Setup
 
-### `ari init [--pack <name>] [--agents <list>] [--git-hooks]` (JSON)
+### `ari init [--pack <name>] [--agents <list>] [--git-hooks] [--mcp <list>] [--skills <list>]` (JSON)
 
 Creates `.ari/config.json` with the default configuration, then creates or updates the managed block between `<!-- ari:begin -->` and `<!-- ari:end -->` in `AGENTS.md`, and installs the requested hooks. The block describes the loop for any agent: `ari next`, work inside the scope, `ari check`, `ari done`, `ari note`, `ari context`, and never editing ari's records.
 
 - `--pack` sets `pack` in the config; an unknown pack fails before anything is written.
 - `--agents` installs agent hooks, as `ari hooks install` would; `git` is accepted too. An unknown agent is a usage error and nothing is written.
 - `--git-hooks` installs the git hooks.
+- `--mcp` registers ari's MCP server with each agent in the project scope, as `ari mcp install` would.
+- `--skills` installs the ariadne skill for each agent in the project scope, as `ari skills install` would.
 
-Text outside the block is kept, line endings follow the file, and a second run changes no byte. A file with a lone or reversed marker fails with exit 1.
+Every agent name is checked before anything is written. Text outside the block is kept, line endings follow the file, and a second run changes no byte. A file with a lone or reversed marker fails with exit 1.
 
 ```json
 {
@@ -69,7 +71,9 @@ Text outside the block is kept, line endings follow the file, and a second run c
   "config": "created",
   "pack": "basic",
   "agentsMd": { "path": "AGENTS.md", "action": "created" },
-  "hooks": [{ "agent": "claude", "file": ".claude/settings.json", "action": "created", "events": ["before-edit", "…"] }]
+  "hooks": [{ "agent": "claude", "file": ".claude/settings.json", "action": "created", "events": ["before-edit", "…"] }],
+  "mcp": [{ "agent": "claude", "scope": "project", "file": ".mcp.json", "action": "created", "server": "ari" }],
+  "skills": [{ "agent": "claude", "scope": "project", "file": ".claude/skills/ariadne/SKILL.md", "action": "created", "skill": "ariadne" }]
 }
 ```
 
@@ -190,7 +194,214 @@ Checks that changed files lie inside the active task's scope; it is the `pre-com
 | `ari replay [--since <ref>]` | Re-runs the checks of done tasks whose scope changed since `<ref>` (default `HEAD~1`), with the expectations of their final evidence; exits 1 when a task regressed |
 | `ari verify [--base <ref>] [--all]` | Re-evaluates the reproducible gates of done tasks against their evidence, and checks the record against its pack and contract (`problems`); exits 1 when a task fails. `--base` is the CI mode: it covers tasks whose record changed and done tasks whose contract did. It needs the history back to each task's base, so check out the full history in CI |
 
+## Agents
+
+`ari run` and `ari review` start the agents named in `.ari/config.json`. Ariadne never adds permission-bypass flags to them: each command carries the least privilege its job needs.
+
+### `ari agents add <preset> [--name <name>] [--model <model>] [--role task|review|both]` (JSON)
+
+Adds an agent from a preset to `agents.<name>` (the name defaults to the preset's). It validates the whole configuration first and keeps the file's other keys, its formatting and `$schema`. A second run with the same options reports `unchanged`; a different entry under the same name is refused with exit 1, as is a configuration that is already invalid. An unknown preset or role is a usage error.
+
+| Preset | `command` (role `task`) | Review command (role `review`) | `modelFlag` |
+| --- | --- | --- | --- |
+| `claude` (Claude Code) | `claude -p {prompt} --permission-mode acceptEdits` | `claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk` | `--model` |
+| `codex` (Codex CLI) | `codex exec --sandbox workspace-write {prompt}` | `codex exec --sandbox read-only {prompt}` | `--model` |
+| `gemini` (Gemini CLI) | `gemini --approval-mode auto_edit -p {prompt}` | `gemini --approval-mode plan -p {prompt}` | `--model` |
+
+`--role review` writes the review command as `command`; `--role both` writes the task command as `command` and the review command as `reviewCommand`. Each agent also asks for its own sign-in, which ari never handles.
+
+```json
+{
+  "action": "updated",
+  "entry": { "command": ["codex", "exec", "--sandbox", "read-only", "{prompt}"], "model": "gpt-5.5", "modelFlag": "--model", "roles": ["review"] },
+  "name": "codex",
+  "preset": "codex"
+}
+```
+
+### `ari agents remove <name>` (JSON)
+
+Removes `agents.<name>`: `{ "name", "action": "removed" }`, or `unchanged` when there is no such agent. While `routing` or `review.agent` names the agent, it is refused with exit 1 and the path that names it.
+
+### `ari agents list` (JSON)
+
+Lists the agents by name and the routing. `env` holds variable names only: ari never prints their values.
+
+```json
+{
+  "agents": [
+    { "name": "codex", "roles": ["review"], "command": ["codex", "exec", "--sandbox", "read-only", "{prompt}"], "reviewCommand": null, "model": "gpt-5.5", "modelFlag": "--model", "env": ["OPENAI_API_KEY"], "timeoutSeconds": 1200 }
+  ],
+  "routing": { "default": { "agent": "claude", "model": null }, "stages": {}, "review": null }
+}
+```
+
+### `ari agents detect` (JSON)
+
+Looks for each preset's binary on `PATH` and runs only `<binary> --version`, for at most five seconds. `version` is the first line it prints, or `null` when it fails.
+
+```json
+{ "agents": [{ "preset": "claude", "label": "Claude Code", "binary": "claude", "path": "/usr/local/bin/claude", "version": "2.1.333 (Claude Code)" }, { "preset": "gemini", "label": "Gemini CLI", "binary": "gemini", "path": null, "version": null }] }
+```
+
+### Agent configuration
+
+| Key | Meaning |
+| --- | --- |
+| `command` | Required argument array. `{prompt}` is replaced with the prompt and `{model}` with the model |
+| `reviewCommand` | The argument array used when the agent reviews; defaults to `command` |
+| `model` | The model to use when neither `--model` nor the routing names one |
+| `modelFlag` | The option that ari appends, followed by the model, when the command has no `{model}`, for example `--model` |
+| `env` | Names of environment variables to pass. When set, the agent gets only these and `HOME`, `PATH`, `USER`, `LOGNAME`, `SHELL`, `TERM`, `TMPDIR`, `TZ`, `LANG`, `LC_ALL`, `LC_CTYPE` and the `XDG_*_HOME` directories; otherwise it gets ari's environment. Git's location variables are never passed |
+| `timeoutSeconds` | Stops the agent and every process of its group after this many seconds. A review defaults to `checkTimeoutSeconds` |
+| `roles` | `task`, `review` or both; defaults to `["task"]`. `ari run` needs `task`, `ari review` and the review gate need `review` |
+
+The model comes from `--model`, else from the routing entry that chose the agent, else from `model`. A model with no `{model}` in the command and no `modelFlag`, and a `{model}` without a model, are errors.
+
+`routing` chooses agents when no `--agent` is given:
+
+```json
+{
+  "routing": {
+    "default": "claude",
+    "stages": { "red": "codex:gpt-5.5", "refactor": { "agent": "claude", "model": "opus" } },
+    "review": "gemini"
+  }
+}
+```
+
+An entry is an agent name, `"<agent>:<model>"` (split at the first colon) or `{ "agent", "model" }`. `stages` maps a stage name to an entry and falls back to `default`; `review` is the agent for `ari review`. An entry that names an agent the configuration does not define, or one without the needed role, is a validation error that names its path, such as `routing.stages.red`.
+
+### `ari run [--agent <name>] [--model <model>] [--task <id>]` (JSON)
+
+Drives a task headlessly. It starts the task when needed (the given ready task, else the active one, else the next startable one), runs the agent with the context pack, the current instruction and, after a failure, the failing gates, waits for it to exit, runs `ari done`, and repeats until the task is done or blocked. When the agent ran `ari done` itself, that result counts and no second attempt is made; when it blocked the task, the run ends as `blocked`. The attempt budget bounds the failures. The agent runs in its own process group, without a terminal, and stops with ari when ari is interrupted or its `timeoutSeconds` pass. Exits 1 unless the task is done. In JSON mode the agent's stdout goes to stderr.
+
+Without `--agent`, each turn takes the agent that `routing` gives the current stage. Every agent that the run may use is checked before a task starts. `agent` is the `--agent` value, or `null` when the routing chose; each turn names its own.
+
+```json
+{
+  "task": "…",
+  "agent": null,
+  "outcome": "done",
+  "turns": [
+    { "stage": "red", "agent": "codex", "model": "gpt-5.5", "agentExitCode": 0, "timedOut": false, "outcome": "advanced", "failing": [] },
+    { "stage": "green", "agent": "claude", "model": null, "agentExitCode": 0, "timedOut": false, "outcome": "done", "failing": [] }
+  ]
+}
+```
+
+### `ari review [--agent <name>] [--model <model>] [--task <id>]` (JSON)
+
+Has a review agent judge the change of the active task (or `--task`, which must have started) and records nothing. The agent comes from `--agent`, else `routing.review`, else `review.agent`, and needs the `review` role.
+
+Ariadne commits a snapshot of the working tree (an unreferenced commit, which git's garbage collection removes later; no ref or index changes), checks it out in a temporary worktree outside the repository and runs the agent's review command there, with the contract, the files changed since the task's base and their diff (cut to fit about 120 KB) in the prompt. The agent must print exactly one JSON object, bare or as the only fenced block:
+
+```json
+{ "verdict": "fail", "findings": [{ "severity": "major", "file": "src/profiles/merge.ts", "line": 42, "summary": "The child's null values erase the parent's" }] }
+```
+
+`severity` is `critical`, `major`, `minor` or `info`; `file` and `line` may be `null`, and every key is required. The review fails closed: it fails when the agent exits non-zero, times out, prints more than 1 MiB, prints anything else, answers `pass` with a critical or major finding, changes a file in its copy, or when the working tree changes while it runs. Exits 1 unless the review passed.
+
+```json
+{ "task": "…", "stage": "implement", "agent": "codex", "model": "gpt-5.5", "ok": false, "verdict": "fail", "findings": [{ "…": "…" }], "problems": [], "exitCode": 0, "timedOut": false, "durationMs": 48211 }
+```
+
+`problems` lists every fail-closed reason. An interrupt stops the agent with its process group and removes the temporary worktree.
+
+### An example set-up
+
+Claude Code implements, Codex reviews on another model in the review gate, and Gemini CLI gives a second opinion:
+
+```sh
+ari agents add claude
+ari agents add codex --role review --model gpt-5.5
+ari agents add gemini --role review
+```
+
+```json
+{
+  "agents": {
+    "claude": { "command": ["claude", "-p", "{prompt}", "--permission-mode", "acceptEdits"], "modelFlag": "--model", "roles": ["task"], "env": ["ANTHROPIC_API_KEY"], "timeoutSeconds": 1800 },
+    "codex": { "command": ["codex", "exec", "--sandbox", "read-only", "{prompt}"], "model": "gpt-5.5", "modelFlag": "--model", "roles": ["review"] },
+    "gemini": { "command": ["gemini", "--approval-mode", "plan", "-p", "{prompt}"], "modelFlag": "--model", "roles": ["review"] }
+  },
+  "routing": { "default": "claude", "review": "gemini" },
+  "review": { "command": null, "agent": "codex" }
+}
+```
+
+`ari run` gives every stage to Claude Code, the `review` gate of `sdlc`'s review stage asks Codex, and `ari review` asks Gemini CLI. To make the second opinion a gate as well, add a `command` gate to a project pack:
+
+```yaml
+- { kind: command, run: "ari review --agent gemini --json" }
+```
+
 ## Integrations
+
+### `ari mcp serve`
+
+A [Model Context Protocol](https://modelcontextprotocol.io) server on stdin and stdout, which an agent starts. Each line is one JSON-RPC 2.0 message; stdout carries only protocol messages and logs go to stderr. It ends when stdin closes. The repository is found from the directory the agent starts it in, on every call.
+
+It supports protocol `2026-07-28`, where every request carries its version and capabilities in `_meta` and `server/discover` describes the server, and answers `initialize` for clients of `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`, with their version or the newest of them. An unsupported version gets error `-32022` with the supported list; batches, unknown methods (`-32601`) and unknown tools (`-32602`) are refused.
+
+| Tool | Does what |
+| --- | --- |
+| `ari_next` | `ari next` |
+| `ari_list`, `ari_show` | `ari list`, `ari show <id>` |
+| `ari_new`, `ari_ready`, `ari_start` | `ari new`, `ari ready <id>`, `ari start <id>` |
+| `ari_check`, `ari_done` | `ari check`, `ari done` |
+| `ari_note`, `ari_context`, `ari_knowledge_search` | `ari note`, `ari context`, `ari knowledge search` |
+| `ari_block` | `ari block <id> --reason <question>` |
+
+Each tool returns the JSON document of the matching `--json` command, as `structuredContent` (from protocol `2025-06-18`) and as text, with `isError` set where the command would exit non-zero, such as a failing gate. Invalid arguments and other failures return the error document. `ari approve`, `ari amend` and `ari resolve` are for people and have no tool. Tool calls run one at a time.
+
+### `ari mcp install --agent <name> [--scope project|user]` (JSON)
+
+Registers `ari mcp serve` as the server `ari` in an agent's MCP configuration, with the same guarantees as `ari hooks install`: it merges with what is there, a second run changes no byte, and a file of the wrong shape is refused. A server named `ari` that ari did not write is never replaced. The scope defaults to `project`.
+
+| Agent | Project scope | User scope | Entry |
+| --- | --- | --- | --- |
+| `claude` (Claude Code) | `.mcp.json` | refused: run `claude mcp add --scope user ari -- ari mcp serve` | `mcpServers.ari`: `command`, `args` |
+| `codex` (Codex CLI) | `.codex/config.toml`, read in trusted projects only | `~/.codex/config.toml` | `[mcp_servers.ari]`: `command`, `args`, `tool_timeout_sec = 900` |
+| `gemini` (Gemini CLI) | `.gemini/settings.json` | `~/.gemini/settings.json` | `mcpServers.ari`: `command`, `args`, `timeout: 900000` (milliseconds) |
+| `cursor` (Cursor) | `.cursor/mcp.json` | `~/.cursor/mcp.json` | `mcpServers.ari`: `type: "stdio"`, `command`, `args` |
+
+The Codex table sits between a `# ari:begin` and a `# ari:end` line at the end of the file, and ari parses the result before it writes it. It refuses a file that already defines `[mcp_servers.ari]` outside those lines, a damaged pair of lines, and a file it cannot extend without breaking, and prints the lines to add yourself.
+
+```json
+{ "agent": "codex", "scope": "project", "file": ".codex/config.toml", "action": "updated", "server": "ari" }
+```
+
+### `ari mcp uninstall --agent <name> [--scope project|user]` (JSON)
+
+Removes ari's server and nothing else. When nothing has changed the file since install, it gives back the file that install found, byte for byte, or removes the file that install created (`removed`). Otherwise it removes only the `ari` entry or the marked Codex block.
+
+### `ari mcp list` (JSON)
+
+```json
+{ "agents": [{ "agent": "codex", "label": "Codex CLI", "files": [{ "scope": "project", "file": ".codex/config.toml", "installed": true }, { "scope": "user", "file": "~/.codex/config.toml", "installed": false }] }] }
+```
+
+### `ari skills install --agent <name> [--scope project|user]` (JSON)
+
+Writes the `ariadne` skill, a `SKILL.md` that teaches the loop, contract writing, what each gate means, the memory commands and what only people do. Its description makes an agent load it whenever the repository has an `.ari/` directory.
+
+| Agent | Project scope | User scope |
+| --- | --- | --- |
+| `claude` (Claude Code) | `.claude/skills/ariadne/SKILL.md` | `~/.claude/skills/ariadne/SKILL.md` |
+| `codex` (Codex CLI) | `.agents/skills/ariadne/SKILL.md` | `~/.agents/skills/ariadne/SKILL.md` |
+| `gemini` (Gemini CLI) | `.gemini/skills/ariadne/SKILL.md` | `~/.gemini/skills/ariadne/SKILL.md` |
+| `cursor` (Cursor) | `.cursor/skills/ariadne/SKILL.md` | `~/.cursor/skills/ariadne/SKILL.md` |
+
+A second run changes no byte, and a copy that someone edited is brought back to the current text. A `SKILL.md` at that path that ari did not write is refused. Some agents read more than their own directory: Gemini CLI also reads `.agents/skills`, and Cursor also reads `.claude/skills` and `.agents/skills`, so one install can serve several agents, and two installs that one agent reads give it the skill twice.
+
+```json
+{ "agent": "claude", "scope": "project", "file": ".claude/skills/ariadne/SKILL.md", "action": "created", "skill": "ariadne" }
+```
+
+### `ari skills uninstall --agent <name> [--scope project|user]` and `ari skills list` (JSON)
+
+Uninstall removes the skill that ari wrote, and the directories that this leaves empty; a skill of the same name that ari did not write stays. `list` has the shape of `ari mcp list`.
 
 ### `ari hooks install --agent <name>` (JSON)
 
@@ -265,23 +476,3 @@ Without an active task, `before-edit` and `before-shell` only protect ari's reco
 Claude Code receives an ask as the same document with `"permissionDecision":"ask"`. The other agents have no ask decision that ari can use, so they receive a deny.
 
 An allow prints nothing, except `{}` for a Codex CLI or Cursor stop and other Cursor events, `{"permission":"allow"}` for Cursor's shell hook and `{"permissionDecision":"allow"}` for Copilot's tool hook. Every decision exits 0.
-
-### `ari run --agent <name> [--task <id>]` (JSON)
-
-Drives a task headlessly. It starts the task when needed (the given ready task, else the active one, else the next startable one), runs the agent with the context pack, the current instruction and, after a failure, the failing gates, waits for it to exit, runs `ari done`, and repeats until the task is done or blocked. When the agent ran `ari done` itself, that result counts and no second attempt is made; when it blocked the task, the run ends as `blocked`. The attempt budget bounds the failures. The agent runs in its own process group, without a terminal, and stops with ari when ari is interrupted. Exits 1 unless the task is done. In JSON mode the agent's stdout goes to stderr.
-
-The command comes from `.ari/config.json`; ari replaces `{prompt}` in each argument and never adds permission-bypass flags. Choose the least privilege the agent needs, for example:
-
-```json
-{
-  "agents": {
-    "claude": { "command": ["claude", "-p", "{prompt}", "--permission-mode", "acceptEdits"] },
-    "codex": { "command": ["codex", "exec", "--sandbox", "workspace-write", "{prompt}"] },
-    "gemini": { "command": ["gemini", "--approval-mode", "auto_edit", "-p", "{prompt}"] }
-  }
-}
-```
-
-```json
-{ "task": "…", "agent": "claude", "outcome": "done", "turns": [{ "stage": "implement", "agentExitCode": 0, "outcome": "done", "failing": [] }] }
-```
