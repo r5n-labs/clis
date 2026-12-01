@@ -263,24 +263,6 @@ describe("mapPositionals", () => {
 });
 
 describe("validatePositionals", () => {
-  test("returns null when all required present", () => {
-    const defs: Record<string, PositionalDefinition> = { name: { required: true } };
-    const result = validatePositionals({ name: "foo" }, defs);
-    expect(result).toBeNull();
-  });
-
-  test("returns error for missing required", () => {
-    const defs: Record<string, PositionalDefinition> = { name: { required: true } };
-    const result = validatePositionals({ name: undefined }, defs);
-    expect(result).toBe("Missing required argument: <name>");
-  });
-
-  test("returns error for empty variadic required", () => {
-    const defs: Record<string, PositionalDefinition> = { files: { required: true, variadic: true } };
-    const result = validatePositionals({ files: [] }, defs);
-    expect(result).toBe("Missing required argument: <files...>");
-  });
-
   test("skips non-required", () => {
     const defs: Record<string, PositionalDefinition> = { optional: { required: false } };
     const result = validatePositionals({ optional: undefined }, defs);

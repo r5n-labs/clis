@@ -39,15 +39,14 @@ afterEach(() => {
   rmSync(tmpRoot, { force: true, recursive: true });
 });
 
-function exportContext(input: {
+async function runExport(input: {
   cwd: string;
   force?: boolean;
-  json?: boolean;
   out?: string;
   profile?: string;
   stdout?: boolean;
-}) {
-  return testContext(exportEnv, {
+}): Promise<unknown> {
+  const { ctx } = testContext(exportEnv, {
     args: {
       cwd: input.cwd,
       force: input.force ?? false,
@@ -56,13 +55,9 @@ function exportContext(input: {
       stdout: input.stdout ?? false,
     },
     config: stateConfig(tmpRoot),
-    json: input.json,
     positionals: {},
   });
-}
-
-async function runExport(input: Parameters<typeof exportContext>[0]): Promise<unknown> {
-  return await exportEnv.run?.(exportContext(input).ctx);
+  return await exportEnv.run?.(ctx);
 }
 
 describe("atlas export", () => {
@@ -260,34 +255,18 @@ describe("atlas export", () => {
     expect(existsSync(join(project, ".env.generated"))).toBe(false);
   });
 
-  test.each([
-    { input: { out: ".env.prod", stdout: true }, message: "--stdout cannot be combined with --out" },
-    { input: { json: true, stdout: true }, message: "--stdout cannot be combined with --json" },
-  ])("rejects conflicting output modes: $message", async ({ input, message }) => {
+  test("rejects --stdout with --out before writing a file", async () => {
     const project = join(tmpRoot, "repo");
     writeJson(join(project, ".atlas", "config.json"), {
       defaults: { profiles: ["app:web"] },
       profiles: { "app:web": { vars: { APP: "web" } } },
     });
 
-    const error = await caught(runExport({ cwd: project, ...input }));
+    const error = await caught(runExport({ cwd: project, out: ".env.prod", stdout: true }));
 
     expect(error).toBeInstanceOf(UsageError);
-    expect((error as UsageError).message).toBe(message);
+    expect((error as UsageError).message).toBe("--stdout cannot be combined with --out");
     expect(existsSync(join(project, ".env.prod"))).toBe(false);
-  });
-
-  test("emits the written path, applied profiles and key names as its result", async () => {
-    const project = join(tmpRoot, "repo");
-    writeJson(join(project, ".atlas", "config.json"), {
-      defaults: { exportFile: ".env.generated", profiles: ["app:web"] },
-      profiles: { "app:web": { vars: { MODE: "test", APP: "web" } } },
-    });
-    const { ctx, results } = exportContext({ cwd: project, json: true });
-
-    await exportEnv.run?.(ctx);
-
-    expect(results).toEqual([{ keys: ["APP", "MODE"], path: join(project, ".env.generated"), profiles: ["app:web"] }]);
   });
 
   test("reports an unrepresentable value as a tagged user error without the value or a file", async () => {
@@ -366,18 +345,18 @@ describe("atlas export through the CLI", () => {
     const project = join(tmpRoot, "repo");
     writeJson(join(project, ".atlas", "config.json"), {
       defaults: { exportFile: ".env.generated", profiles: ["app"] },
-      profiles: { app: { vars: { APP: "web" } } },
+      profiles: { app: { vars: { MODE: "test", APP: "web" } } },
     });
 
     const result = await spawnAtlas(["export", "--json"], { cwd: project, home: join(tmpRoot, "home") });
 
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({
-      keys: ["APP"],
+      keys: ["APP", "MODE"],
       path: join(project, ".env.generated"),
       profiles: ["app"],
     });
-    expect(readFileSync(join(project, ".env.generated"), "utf8")).toBe("APP=web\n");
+    expect(readFileSync(join(project, ".env.generated"), "utf8")).toBe("APP=web\nMODE=test\n");
   });
 
   test("rejects --stdout with --json as a usage error document", async () => {
@@ -387,6 +366,10 @@ describe("atlas export through the CLI", () => {
     const result = await spawnAtlas(["export", "--stdout", "--json"], { cwd: project, home: join(tmpRoot, "home") });
 
     expect(result.exitCode).toBe(USAGE_EXIT_CODE);
-    expect(JSON.parse(result.stdout).error.message).toBe("--stdout cannot be combined with --json");
+    expect(JSON.parse(result.stdout).error).toMatchObject({
+      _tag: "UsageError",
+      exitCode: USAGE_EXIT_CODE,
+      message: "--stdout cannot be combined with --json",
+    });
   });
 });

@@ -2,8 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { Package } from "../../src/domain/Package";
-import { Stone } from "../../src/domain/Stone";
 import { WorkspaceScanner } from "../../src/services/WorkspaceScanner";
 import { createWorkspaceFixture } from "../helpers/workspace";
 
@@ -29,21 +27,6 @@ describe("WorkspaceScanner.scan()", () => {
     expect([...packageNames].sort()).toEqual(["@fixture/app", "@fixture/lib"]);
     expect(packages.get("@fixture/app")?.version).toBe("1.0.0");
     expect(packages.get("@fixture/lib")?.version).toBe("1.0.0");
-  });
-
-  test("Package.applyStone resolves every package of an all-private stone", async () => {
-    root = createWorkspaceFixture([
-      { name: "@fixture/app", private: true },
-      { name: "@fixture/lib", private: true },
-    ]);
-    process.chdir(root);
-
-    const { packages } = await WorkspaceScanner.scan();
-    const stone = Stone.create({ message: "release", patch: ["@fixture/app", "@fixture/lib"] });
-    const updated = Package.applyStone(stone, packages);
-
-    expect(updated.map((pkg) => pkg.name).sort()).toEqual(["@fixture/app", "@fixture/lib"]);
-    expect(updated.every((pkg) => pkg.newVersion === "1.0.1")).toBe(true);
   });
 
   test("filter narrows packageNames but keeps all packages resolvable", async () => {

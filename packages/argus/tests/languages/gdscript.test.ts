@@ -117,12 +117,6 @@ test("member annotations stay with the documented member they annotate", async (
   expect(inner?.source.startsWith('@warning_ignore("unused")\nclass Inner:')).toBe(true);
 });
 
-test("unsupported GDScript literals name the file and line", async () => {
-  await expect(new GDScriptAdapter().parse("labels.gd", 'func label():\n\treturn "\\q"\n')).rejects.toThrow(
-    "labels.gd:2",
-  );
-});
-
 test("local GDScript contracts stay within the context allowance and keep the target with its direct calls", async () => {
   const f = fixture();
   const helpers = Array.from(

@@ -33,6 +33,7 @@ test.each([
   [["init", "../other"], "../other"],
   [["verify", "../verdict.json"], "../verdict.json"],
   [["config", "preset", "upgrade", "extra"], "extra"],
+  [["report", "list", "extra"], "extra"],
   [["report", "show", "first", "second"], "second"],
   [["report", "html", "first.html", "second.html"], "second.html"],
 ])("rejects unsupported positional arguments: %j", async (args, surplus) => {
@@ -70,7 +71,9 @@ test.each([
 test.each([
   [["check", "--limti", "1"]],
   [["run", "--json-output"]],
+  [["report", "create", "--llm", "--batch", "1"]],
   [["report", "list", "--include-verfied"]],
+  [["report", "export", "--typo"]],
   [["init", "--force"]],
 ])("rejects unknown options before side effects: %j", async (args) => {
   const f = fixture();

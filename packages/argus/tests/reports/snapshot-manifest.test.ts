@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { closeSync, ftruncateSync, openSync, readFileSync, writeSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { loadConfig } from "../../src/config/loader";
 import { writeJson } from "../../src/storage/EvaluationStore";
 import { checksum } from "../../src/storage/fingerprints";
@@ -9,7 +8,6 @@ import { cli, fixture } from "../helpers";
 
 const SNIFF_BYTES = 8 * 1024;
 const LARGE_TEXT_LINES = 200_000;
-const SPARSE_BYTES = 256 * 1024 * 1024;
 const UNRESOLVED_TEST =
   'func test_value():\n    var receiver = Counter.new()\n    receiver = mystery()\n    receiver.value()\n    dynamic.call("value")\n';
 
@@ -23,26 +21,13 @@ test("the snapshot manifest treats a file as binary only when its first 8 KiB co
   f.write("edge.bin", edge);
   f.write("exact.txt", exact);
   f.write("large.txt", large);
-  f.write("binary.dat", "PK\0rest");
+  f.write("binary.dat", `\0${large}`);
   const files = new ReviewSnapshotStore(f.loaded).captureFiles();
   expect(files["binary.dat"]).toBeUndefined();
   expect(files["edge.bin"]).toBeUndefined();
   expect(files["late-nul.txt"]).toBe(checksum(late));
   expect(files["exact.txt"]).toBe(checksum(exact));
   expect(files["large.txt"]).toBe(checksum(large));
-});
-
-test("a large sparse binary file is classified from its first bytes", () => {
-  const f = fixture();
-  f.write("text.txt", "kept");
-  const descriptor = openSync(join(f.loaded.root, "image.raw"), "w");
-  try {
-    writeSync(descriptor, Buffer.alloc(1));
-    ftruncateSync(descriptor, SPARSE_BYTES);
-  } finally {
-    closeSync(descriptor);
-  }
-  expect(Object.keys(new ReviewSnapshotStore(f.loaded).captureFiles())).toEqual(["text.txt"]);
 });
 
 function unresolvedFixture() {

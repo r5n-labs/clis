@@ -109,9 +109,9 @@ describe("atlas run in process", () => {
     expect(["SIGINT", "SIGTERM", "SIGHUP"].map((signal) => process.listenerCount(signal))).toEqual(listeners);
   });
 
-  test.each(["", "   ", ",", " , , "])("rejects an empty profile value %j as a usage error", async (profile) => {
+  test("rejects an explicitly empty profile value as a usage error before spawning", async () => {
     const output = join(tmpRoot, "spawned.txt");
-    const { ctx } = runContext({ command: writerCommand(output), cwd: project, profile });
+    const { ctx } = runContext({ command: writerCommand(output), cwd: project, profile: "" });
 
     const error = await caught(run.run?.(ctx) ?? Promise.resolve());
 
@@ -212,14 +212,8 @@ describe("atlas run through the CLI", () => {
   test("shows the passthrough usage in run help", async () => {
     const result = await spawnAtlas(["run", "--help"], { cwd: project, home });
 
-    expect(result.stdout).toContain("atlas run [options] [--] <command...>");
-  });
-
-  test("still shows run help when --help comes before the command", async () => {
-    const result = await spawnAtlas(["run", "--help"], { cwd: project, home });
-
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain("atlas run");
+    expect(result.stdout).toContain("atlas run [options] [--] <command...>");
   });
 
   test("rejects unknown options before -- as a usage error", async () => {

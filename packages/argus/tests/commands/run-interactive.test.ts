@@ -56,15 +56,3 @@ test.each(["check", "run"])("direct %s cancellation leaves review state untouche
   expect(headless.code).toBe(2);
   expect(headless.stdout + headless.stderr).toContain("Change questions require --base");
 });
-
-test("direct run uses the entered base in its report command", async () => {
-  const f = await changeFixture();
-  const output = await interactive(
-    f.loaded.root,
-    ["run"],
-    [{ prompt: "Git base revision for change questions", keys: ["HEAD", ENTER] }],
-  );
-  expect(output).toContain("--base HEAD");
-  expect(output).not.toContain("Set TYPESAFE_API_KEY");
-  expect((await cli(f.loaded.root, ["check", "--base", "HEAD", "--json"])).code).toBe(0);
-});

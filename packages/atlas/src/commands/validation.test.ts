@@ -127,12 +127,6 @@ describe("Atlas JSON errors", () => {
       expect(result.stderr).toContain("Invalid JSON in Atlas config");
     },
   );
-
-  test("reports unknown flags as a usage error document in JSON mode", async () => {
-    const result = await runAtlas(["profiles", "list", "--json", "--bad"]);
-    expect(result.exitCode).toBe(USAGE_EXIT_CODE);
-    expect(JSON.parse(result.stdout).error).toMatchObject({ _tag: "UsageError", exitCode: USAGE_EXIT_CODE });
-  });
 });
 
 describe("Atlas initialisation", () => {

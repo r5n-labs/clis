@@ -108,16 +108,6 @@ describe("package.workspaceDependencies", () => {
 });
 
 describe("package.newVersion getter", () => {
-  test("computes via VersionCalculator when bump is set", () => {
-    const pkg = makePackage({ version: "1.2.3" }).withBump(BumpType.Patch);
-    expect(pkg.newVersion).toBe("1.2.4");
-  });
-
-  test("computes tagged bump correctly", () => {
-    const pkg = makePackage({ version: "1.0.0" }).withBump(BumpType.Minor, "beta");
-    expect(pkg.newVersion).toBe("1.1.0-beta.0");
-  });
-
   test("returns undefined when no bump is set", () => {
     const pkg = makePackage();
     expect(pkg.newVersion).toBeUndefined();
@@ -263,9 +253,18 @@ describe("Package.applyStone()", () => {
   });
 
   test("a tagged release puts every package on the channel", () => {
-    const stone = Stone.create({ dependency: ["@app/cli"], message: "ship", patch: ["@app/core"], tag: "beta" });
-    const applied = Package.applyStone(stone, versionsOnly({ "@app/cli": "1.0.1", "@app/core": "1.0.0" }));
+    const stone = Stone.create({
+      dependency: ["@app/cli"],
+      message: "ship",
+      minor: ["@app/api"],
+      patch: ["@app/core"],
+      tag: "beta",
+    });
+    const applied = Package.applyStone(
+      stone,
+      versionsOnly({ "@app/api": "1.0.0", "@app/cli": "1.0.1", "@app/core": "1.0.0" }),
+    );
 
-    expect(applied.map((pkg) => pkg.newVersion)).toEqual(["1.0.1-beta.0", "1.0.2-beta.0"]);
+    expect(applied.map((pkg) => pkg.newVersion)).toEqual(["1.1.0-beta.0", "1.0.1-beta.0", "1.0.2-beta.0"]);
   });
 });

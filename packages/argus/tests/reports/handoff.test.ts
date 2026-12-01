@@ -269,13 +269,6 @@ test("the LLM summary saves the snapshot and points to report batch, which uses 
   );
 });
 
-test("report create no longer selects batches; report batch reads them from the saved snapshot", async () => {
-  const f = fixture();
-  const result = await cli(f.loaded.root, ["report", "create", "--llm", "--batch", "1"]);
-  expect(result.code).toBe(2);
-  expect(result.stdout + result.stderr).toContain("--batch");
-});
-
 test("CLI requires LLM output when settled candidates are requested", async () => {
   const f = fixture();
   const result = await cli(f.loaded.root, ["report", "create", "--include-verified"]);

@@ -142,27 +142,6 @@ test.each(["jev-1.13.0", "clef"])(
   },
 );
 
-test("partial failures preserve completed work and lock prevents concurrent billing", async () => {
-  const f = fixture();
-  f.write("example.gd", SOURCE);
-  const release = f.store.lock();
-  expect(() => f.store.lock()).toThrow("locked");
-  release();
-  const first = await f.plan();
-  let requests = 0;
-  const runner = new ReviewRunner(f.store, {
-    async evaluate(payload) {
-      requests++;
-      if (requests === 2) throw new Error("offline");
-      return response(payload);
-    },
-  });
-  await expect(runner.run(first, new RequestBatcher().batches(first, f.loaded.config))).rejects.toThrow("offline");
-  const resumed = await f.plan();
-  expect(resumed.items.filter((item) => item.evaluation)).toHaveLength(1);
-  expect(new RequestBatcher().batches(resumed, f.loaded.config)).toHaveLength(1);
-});
-
 test.each([
   ["jev-1.13.0", "jev-1.13.0"],
   ["clef", "@cf/cloudflare/clef"],

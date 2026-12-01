@@ -40,10 +40,6 @@ export const BUMP_ORDER = [
   BumpType.Snapshot,
 ] as const;
 
-export function compareBumps(a: BumpType, b: BumpType): number {
-  return BUMP_PRIORITY[a] - BUMP_PRIORITY[b];
-}
-
 export function higherBump(a: BumpType, b: BumpType): BumpType {
-  return compareBumps(a, b) >= 0 ? a : b;
+  return BUMP_PRIORITY[a] >= BUMP_PRIORITY[b] ? a : b;
 }

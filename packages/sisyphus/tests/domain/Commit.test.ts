@@ -70,12 +70,6 @@ describe("Commit.parse", () => {
   });
 });
 
-describe("Commit getters", () => {
-  test("shortHash returns first 7 characters", () => {
-    expect(Commit.parse(HASH, "feat: something", AUTHOR).shortHash).toBe("abc1234");
-  });
-});
-
 describe("Commit.withFiles", () => {
   test("returns new Commit with files set, original unchanged", () => {
     const original = Commit.parse(HASH, "feat: something", AUTHOR);

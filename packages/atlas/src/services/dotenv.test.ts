@@ -80,118 +80,97 @@ BACKSLASH_QUOTE="literal\\\"quote"
     expect(parseDotenv(`${line}\n`)).toEqual({ A: expected });
   });
 
-  test("matches Bun for a double-quoted value spanning two lines", () => {
-    const input = 'A="first\nsecond"\nB=b\n';
-    const expected = { A: "first\nsecond", B: "b" };
-
+  test.each<{ name: string; input: string; expected: Record<string, string>; keys: string[] }>([
+    {
+      name: "a double-quoted value spanning two lines",
+      input: 'A="first\nsecond"\nB=b\n',
+      expected: { A: "first\nsecond", B: "b" },
+      keys: ["A", "B"],
+    },
+    {
+      name: "a multiline value containing a KEY=VALUE-shaped inner line",
+      input: 'A="first\nB=second"\n',
+      expected: { A: "first\nB=second" },
+      keys: ["A", "B"],
+    },
+    {
+      name: "an unterminated double quote at EOF",
+      input: 'A="first\nB=second\n',
+      expected: { A: '"first', B: "second" },
+      keys: ["A", "B"],
+    },
+    {
+      name: "a single-line unterminated double quote kept literal",
+      input: 'A="first\n',
+      expected: { A: '"first' },
+      keys: ["A"],
+    },
+    {
+      name: "a multiline single-quoted PEM-shaped value",
+      input: "KEY='-----BEGIN PRIVATE KEY-----\nMIIBVwIBADAN\nBgkqhkiG9w0B\n-----END PRIVATE KEY-----'\nAFTER=ok\n",
+      expected: {
+        AFTER: "ok",
+        KEY: "-----BEGIN PRIVATE KEY-----\nMIIBVwIBADAN\nBgkqhkiG9w0B\n-----END PRIVATE KEY-----",
+      },
+      keys: ["AFTER", "KEY"],
+    },
+    {
+      name: "a multiline backtick value",
+      input: "A=`first\nsecond`\nB=b\n",
+      expected: { A: "first\nsecond", B: "b" },
+      keys: ["A", "B"],
+    },
+    {
+      name: "an unterminated single quote at EOF",
+      input: "A='first\nB=second\n",
+      expected: { A: "'first", B: "second" },
+      keys: ["A", "B"],
+    },
+    {
+      name: "an unterminated backtick at EOF",
+      input: "A=`first\nB=second\n",
+      expected: { A: "`first", B: "second" },
+      keys: ["A", "B"],
+    },
+    {
+      name: "backslashes kept literal inside single-quoted and backtick values",
+      input: "A='a\\'b\nc'\nB=`d\\`e\nf`\nC='g\\nh\ni'\n",
+      expected: { A: "a\\'b\nc", B: "d\\`e\nf", C: "g\\nh\ni" },
+      keys: ["A", "B", "C"],
+    },
+    {
+      name: "a comment dropped after a multiline closing quote",
+      input: "A='first\nsecond' # comment\nB=`third\nfourth` # comment\nC=c\n",
+      expected: { A: "first\nsecond", B: "third\nfourth", C: "c" },
+      keys: ["A", "B", "C"],
+    },
+    {
+      name: "CRLF-separated multiline single-quoted and backtick values",
+      input: "A='first\r\nsecond'\r\nB=`third\r\nfourth`\r\nC=c\r\n",
+      expected: { A: "first\nsecond", B: "third\nfourth", C: "c" },
+      keys: ["A", "B", "C"],
+    },
+    {
+      name: "single-line backtick values",
+      input: "A=`hello # world`\nB=``\nC=`trailing` # comment\n",
+      expected: { A: "hello # world", B: "", C: "trailing" },
+      keys: ["A", "B", "C"],
+    },
+    {
+      name: "a multiline single-quoted value wrapping a KEY=VALUE-shaped line",
+      input: "A='first\nB=second'\nC=c\n",
+      expected: { A: "first\nB=second", C: "c" },
+      keys: ["A", "B", "C"],
+    },
+  ])("matches Bun for $name", ({ input, expected, keys }) => {
     expect(parseDotenv(input)).toEqual(expected);
-    expect(loadWithBun(input, ["A", "B"])).toEqual(expected);
-  });
-
-  test("matches Bun for a multiline value containing a KEY=VALUE-shaped inner line", () => {
-    const input = 'A="first\nB=second"\n';
-    const expected = { A: "first\nB=second" };
-
-    expect(parseDotenv(input)).toEqual(expected);
-    expect(loadWithBun(input, ["A", "B"])).toEqual(expected);
-  });
-
-  test("matches Bun for an unterminated double quote at EOF", () => {
-    const input = 'A="first\nB=second\n';
-    const expected = { A: '"first', B: "second" };
-
-    expect(parseDotenv(input)).toEqual(expected);
-    expect(loadWithBun(input, ["A", "B"])).toEqual(expected);
-  });
-
-  test("keeps single-line unterminated double quotes literal", () => {
-    const input = 'A="first\n';
-    const expected = { A: '"first' };
-
-    expect(parseDotenv(input)).toEqual(expected);
-    expect(loadWithBun(input, ["A"])).toEqual(expected);
-  });
-
-  test("matches Bun for a multiline single-quoted PEM-shaped value", () => {
-    const input =
-      "KEY='-----BEGIN PRIVATE KEY-----\nMIIBVwIBADAN\nBgkqhkiG9w0B\n-----END PRIVATE KEY-----'\nAFTER=ok\n";
-    const expected = {
-      AFTER: "ok",
-      KEY: "-----BEGIN PRIVATE KEY-----\nMIIBVwIBADAN\nBgkqhkiG9w0B\n-----END PRIVATE KEY-----",
-    };
-
-    expect(parseDotenv(input)).toEqual(expected);
-    expect(loadWithBun(input, ["AFTER", "KEY"])).toEqual(expected);
-  });
-
-  test("matches Bun for a multiline backtick value", () => {
-    const input = "A=`first\nsecond`\nB=b\n";
-    const expected = { A: "first\nsecond", B: "b" };
-
-    expect(parseDotenv(input)).toEqual(expected);
-    expect(loadWithBun(input, ["A", "B"])).toEqual(expected);
-  });
-
-  test("matches Bun for an unterminated single quote at EOF", () => {
-    const input = "A='first\nB=second\n";
-    const expected = { A: "'first", B: "second" };
-
-    expect(parseDotenv(input)).toEqual(expected);
-    expect(loadWithBun(input, ["A", "B"])).toEqual(expected);
-  });
-
-  test("matches Bun for an unterminated backtick at EOF", () => {
-    const input = "A=`first\nB=second\n";
-    const expected = { A: "`first", B: "second" };
-
-    expect(parseDotenv(input)).toEqual(expected);
-    expect(loadWithBun(input, ["A", "B"])).toEqual(expected);
-  });
-
-  test("matches Bun by keeping backslashes literal inside single-quoted and backtick values", () => {
-    const input = "A='a\\'b\nc'\nB=`d\\`e\nf`\nC='g\\nh\ni'\n";
-    const expected = { A: "a\\'b\nc", B: "d\\`e\nf", C: "g\\nh\ni" };
-
-    expect(parseDotenv(input)).toEqual(expected);
-    expect(loadWithBun(input, ["A", "B", "C"])).toEqual(expected);
-  });
-
-  test("matches Bun by dropping a comment after a multiline closing quote", () => {
-    const input = "A='first\nsecond' # comment\nB=`third\nfourth` # comment\nC=c\n";
-    const expected = { A: "first\nsecond", B: "third\nfourth", C: "c" };
-
-    expect(parseDotenv(input)).toEqual(expected);
-    expect(loadWithBun(input, ["A", "B", "C"])).toEqual(expected);
+    expect(loadWithBun(input, keys)).toEqual(expected);
   });
 
   test("refuses a multiline value when non-comment content follows the closing quote", () => {
     const input = "A='first\nsecond' trailing\nC=c\n";
 
     expect(() => parseDotenv(input)).toThrow("Invalid dotenv syntax at line 2: expected KEY=VALUE");
-  });
-
-  test("matches Bun for CRLF-separated multiline single-quoted and backtick values", () => {
-    const input = "A='first\r\nsecond'\r\nB=`third\r\nfourth`\r\nC=c\r\n";
-    const expected = { A: "first\nsecond", B: "third\nfourth", C: "c" };
-
-    expect(parseDotenv(input)).toEqual(expected);
-    expect(loadWithBun(input, ["A", "B", "C"])).toEqual(expected);
-  });
-
-  test("matches Bun for single-line backtick values", () => {
-    const input = "A=`hello # world`\nB=``\nC=`trailing` # comment\n";
-    const expected = { A: "hello # world", B: "", C: "trailing" };
-
-    expect(parseDotenv(input)).toEqual(expected);
-    expect(loadWithBun(input, ["A", "B", "C"])).toEqual(expected);
-  });
-
-  test("matches Bun for a multiline single-quoted value wrapping a KEY=VALUE-shaped line", () => {
-    const input = "A='first\nB=second'\nC=c\n";
-    const expected = { A: "first\nB=second", C: "c" };
-
-    expect(parseDotenv(input)).toEqual(expected);
-    expect(loadWithBun(input, ["A", "C"])).toEqual(expected);
   });
 });
 

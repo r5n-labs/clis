@@ -13,6 +13,7 @@ import {
   createScaleSetDemand,
   type DemandSource,
   ledgerPath,
+  OFFER_INTERVAL_MS,
   openLedger,
   type SlotLedger,
   type Supervisor,
@@ -21,7 +22,7 @@ import {
 } from "../src/supervisor";
 import { type FakeDriver, fakeDriver } from "./helpers/fake-driver";
 import { type FakeScaleSetService, fakeScaleSetService, INSTALLATION_TOKEN, job } from "./helpers/fake-scaleset";
-import { budgetFor, type HostFixture, removeRoots, startFixture, tempRoot } from "./helpers/host";
+import { budgetFor, type HostFixture, type Json, removeRoots, startFixture, tempRoot } from "./helpers/host";
 
 const LABELS = ["self-hosted", "Linux", "ARM64", "acme-linux"];
 const POOL = "linux";
@@ -75,9 +76,9 @@ function spec(pool: string, name: string): SlotSpec {
   };
 }
 
-async function world() {
+async function world(budget: Json = {}) {
   const root = tempRoot(roots, "hydra-serve-");
-  const host = await startFixture(budgetFor(root));
+  const host = await startFixture(budgetFor(root, budget));
   fixtures.push(host);
   const fake = fakeScaleSetService();
   fakes.push(fake);
@@ -93,7 +94,7 @@ async function world() {
 
 type World = Awaited<ReturnType<typeof world>>;
 
-async function serve(scene: World, ledger: SlotLedger): Promise<Fleet> {
+async function serve(scene: World, ledger: SlotLedger, offerIntervalMs = TIMING.tickMs): Promise<Fleet> {
   const alerts: Alert[] = [];
   const lines: string[] = [];
   const pools = { [POOL]: CONFIG };
@@ -105,7 +106,7 @@ async function serve(scene: World, ledger: SlotLedger): Promise<Fleet> {
   });
   const offers = createHostOffers({
     assigned: () => source.status().demand,
-    intervalMs: TIMING.tickMs,
+    intervalMs: offerIntervalMs,
     offer: (list) => link.offer(list),
     pools,
     slots: () => ledger.slots(),
@@ -194,6 +195,30 @@ describe("hydra serve", () => {
     ]);
     expect(scene.fake.runners.size).toBe(0);
     expect(readFileSync(ledgerPath(scene.home), "utf8")).not.toContain(runner?.jitConfig as string);
+  });
+
+  test("jobs beyond the host's headroom stay queued at GitHub: a granted lease advertises what the host then offers", async () => {
+    const scene = await world({ memoryMiB: 8192 });
+    const ledger = openLedger(scene.home);
+    const fleet = await serve(scene, ledger, OFFER_INTERVAL_MS);
+    await until(() => scene.fake.capacities.includes(1), "the host's first offer");
+
+    scene.fake.enqueue(scene.scaleSetId, [job("JobAssigned", 1)], { totalAssignedJobs: 5 });
+    await until(
+      () => ledger.slots().filter((slot) => slot.phase === "online").length === 2,
+      "two runners to come online",
+    );
+    const second = scene.fake.enqueue(scene.scaleSetId, [job("JobAssigned", 2)], { totalAssignedJobs: 5 });
+    await until(() => scene.fake.acks.includes(second), "the second acknowledgement");
+    const polls = scene.fake.capacities.length;
+    await until(() => scene.fake.capacities.length > polls, "the next poll");
+
+    expect([...new Set(scene.fake.capacities)].filter((capacity) => capacity > 0)).toEqual([1, 2]);
+    expect(scene.fake.capacities.at(-1)).toBe(2);
+    expect(fleet.source.desired()).toBe(2);
+    expect(ledger.slots()).toHaveLength(2);
+    expect(scene.host.daemon.leases().map((lease) => lease.slot)).toEqual(ledger.slots().map((slot) => slot.name));
+    expect(scene.fake.runners.size).toBe(2);
   });
 
   test("a message delivered again mints nothing twice", async () => {
