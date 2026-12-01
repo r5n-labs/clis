@@ -9,7 +9,15 @@ type RunReport = {
   task: string;
   agent: string;
   outcome: "done" | "blocked";
-  turns: { stage: string; agentExitCode: number; outcome: string; failing: string[] }[];
+  turns: {
+    stage: string;
+    agent: string;
+    model: string | null;
+    agentExitCode: number;
+    timedOut: boolean;
+    outcome: string;
+    failing: string[];
+  }[];
 };
 
 const PROMPT_SEPARATOR = "\n=== turn ===\n";
@@ -70,7 +78,17 @@ describe("ari run", () => {
       agent: "fake",
       outcome: "done",
       task: id,
-      turns: [{ agentExitCode: 0, failing: [], outcome: "done", stage: "implement" }],
+      turns: [
+        {
+          agent: "fake",
+          agentExitCode: 0,
+          failing: [],
+          model: null,
+          outcome: "done",
+          stage: "implement",
+          timedOut: false,
+        },
+      ],
     });
     expect(result.stderr).toContain("agent-noise");
     const [prompt] = prompts();
@@ -88,8 +106,24 @@ describe("ari run", () => {
     const report = JSON.parse(result.stdout) as RunReport;
     expect(report.outcome).toBe("blocked");
     expect(report.turns).toEqual([
-      { agentExitCode: 3, failing: ["checks"], outcome: "failed", stage: "implement" },
-      { agentExitCode: 3, failing: ["checks"], outcome: "blocked", stage: "implement" },
+      {
+        agent: "fake",
+        agentExitCode: 3,
+        failing: ["checks"],
+        model: null,
+        outcome: "failed",
+        stage: "implement",
+        timedOut: false,
+      },
+      {
+        agent: "fake",
+        agentExitCode: 3,
+        failing: ["checks"],
+        model: null,
+        outcome: "blocked",
+        stage: "implement",
+        timedOut: false,
+      },
     ]);
     const [first, second] = prompts();
     expect(first).not.toContain("'ari done' failed");
@@ -111,8 +145,24 @@ describe("ari run", () => {
     expect([report.outcome, report.turns]).toEqual([
       "done",
       [
-        { agentExitCode: 1, failing: ["checks"], outcome: "failed", stage: "implement" },
-        { agentExitCode: 0, failing: [], outcome: "done", stage: "implement" },
+        {
+          agent: "fake",
+          agentExitCode: 1,
+          failing: ["checks"],
+          model: null,
+          outcome: "failed",
+          stage: "implement",
+          timedOut: false,
+        },
+        {
+          agent: "fake",
+          agentExitCode: 0,
+          failing: [],
+          model: null,
+          outcome: "done",
+          stage: "implement",
+          timedOut: false,
+        },
       ],
     ]);
     const record = JSON.parse(repo.read(`.ari/tasks/${id}.json`)) as { attempts: number; evidence: unknown[] };
@@ -130,7 +180,17 @@ describe("ari run", () => {
       agent: "fake",
       outcome: "blocked",
       task: id,
-      turns: [{ agentExitCode: 0, failing: [], outcome: "blocked", stage: "implement" }],
+      turns: [
+        {
+          agent: "fake",
+          agentExitCode: 0,
+          failing: [],
+          model: null,
+          outcome: "blocked",
+          stage: "implement",
+          timedOut: false,
+        },
+      ],
     });
     expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ attempts: 0, question: "Which API?" });
   });

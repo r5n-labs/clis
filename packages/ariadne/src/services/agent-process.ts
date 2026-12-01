@@ -1,0 +1,197 @@
+import { Exit } from "@r5n/cli-core";
+import { agentRoles, MODEL_PLACEHOLDER, PROMPT_PLACEHOLDER } from "../domain/agents-config";
+import type { AgentConfig, AgentRef, AgentRole, AriConfig } from "../domain/types";
+import { DETACHED_GIT_ENVIRONMENT } from "./git-environment";
+import { isInterrupted, onInterrupt } from "./interrupts";
+import { signalGroup } from "./process-group";
+
+export type AgentInvocation = { name: string; config: AgentConfig; model: string | null; role: AgentRole };
+export type AgentRequest = { agent?: string; model?: string; route: AgentRef | null; role: AgentRole };
+export type AgentStdout = "inherit" | "stderr" | "capture";
+export type AgentProcessOptions = {
+  cwd: string;
+  stdout: AgentStdout;
+  environment?: Record<string, string | undefined>;
+};
+export type AgentProcessResult = { exitCode: number; timedOut: boolean; stdout: string; overflowed: boolean };
+
+const STDERR_DESCRIPTOR = 2;
+const FAILURE_EXIT_CODE = 1;
+const AGENT_GRACE_MS = 5000;
+const MS_PER_SECOND = 1000;
+const MAX_TIMER_MS = 2_147_483_647;
+const MAX_CAPTURE_BYTES = 1_048_576;
+const BASE_ENVIRONMENT = [
+  "HOME",
+  "PATH",
+  "USER",
+  "LOGNAME",
+  "SHELL",
+  "TERM",
+  "TMPDIR",
+  "TZ",
+  "LANG",
+  "LC_ALL",
+  "LC_CTYPE",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_CACHE_HOME",
+  "XDG_STATE_HOME",
+];
+
+export function selectAgent(config: AriConfig, request: AgentRequest): AgentInvocation {
+  const name = request.agent ?? request.route?.agent;
+  if (name === undefined) {
+    throw new Exit(
+      `No ${request.role} agent is chosen`,
+      request.role === "task"
+        ? "Pass --agent <name>, or set routing.default in .ari/config.json"
+        : "Pass --agent <name>, or set routing.review or review.agent in .ari/config.json",
+      FAILURE_EXIT_CODE,
+      { tag: "NoAgentChosen" },
+    );
+  }
+  const agent = config.agents[name];
+  if (agent === undefined) {
+    throw new Exit(
+      `No agent "${name}" is configured`,
+      `Run 'ari agents add <preset> --name ${name}', or add "agents": { "${name}": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json`,
+      FAILURE_EXIT_CODE,
+      { tag: "AgentNotConfigured" },
+    );
+  }
+  if (!agentRoles(agent).includes(request.role)) {
+    throw new Exit(
+      `Agent "${name}" is not configured as a ${request.role} agent`,
+      `Add "${request.role}" to agents.${name}.roles in .ari/config.json`,
+      FAILURE_EXIT_CODE,
+      { tag: "AgentRoleMismatch" },
+    );
+  }
+  const routed = request.agent === undefined ? request.route?.model : undefined;
+  const model = request.model ?? routed ?? agent.model ?? null;
+  const invocation = { config: agent, model, name, role: request.role };
+  agentArgv(invocation, "");
+  return invocation;
+}
+
+export function agentArgv(invocation: AgentInvocation, prompt: string): string[] {
+  const { config, model, name, role } = invocation;
+  const key = role === "review" && config.reviewCommand !== undefined ? "reviewCommand" : "command";
+  const command = config[key] ?? config.command;
+  const path = `agents.${name}.${key}`;
+  if (!command.some((part) => part.includes(PROMPT_PLACEHOLDER))) {
+    throw new Exit(
+      `The command of agent "${name}" has no ${PROMPT_PLACEHOLDER} argument`,
+      `Put ${PROMPT_PLACEHOLDER} where the agent takes its prompt in ${path}`,
+      FAILURE_EXIT_CODE,
+      { tag: "AgentCommandInvalid" },
+    );
+  }
+  const takesModel = command.some((part) => part.includes(MODEL_PLACEHOLDER));
+  if (takesModel && model === null) {
+    throw new Exit(
+      `Agent "${name}" needs a model for ${MODEL_PLACEHOLDER} in ${path}`,
+      `Set agents.${name}.model, give a model in routing, or pass --model`,
+      FAILURE_EXIT_CODE,
+      { tag: "AgentCommandInvalid" },
+    );
+  }
+  if (!takesModel && model !== null && config.modelFlag === undefined) {
+    throw new Exit(
+      `Agent "${name}" has no way to take the model "${model}"`,
+      `Put ${MODEL_PLACEHOLDER} in ${path}, or set agents.${name}.modelFlag`,
+      FAILURE_EXIT_CODE,
+      { tag: "AgentCommandInvalid" },
+    );
+  }
+  const argv = command.map((part) =>
+    part.replaceAll(PROMPT_PLACEHOLDER, () => prompt).replaceAll(MODEL_PLACEHOLDER, () => model ?? ""),
+  );
+  const appended = !takesModel && model !== null && config.modelFlag !== undefined ? [config.modelFlag, model] : [];
+  return [...argv, ...appended];
+}
+
+export function agentEnvironment(config: AgentConfig): Record<string, string | undefined> {
+  if (config.env === undefined) return { ...process.env, ...DETACHED_GIT_ENVIRONMENT };
+  const names = [...BASE_ENVIRONMENT, ...config.env];
+  return Object.fromEntries(
+    names.flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]]])),
+  );
+}
+
+export async function runAgentProcess(
+  invocation: AgentInvocation,
+  prompt: string,
+  options: AgentProcessOptions,
+): Promise<AgentProcessResult> {
+  const argv = agentArgv(invocation, prompt);
+  const child = spawnAgent(invocation.name, argv, options);
+  const release = onInterrupt(() => stopAgent(child));
+  const deadline = { timedOut: false };
+  const seconds = invocation.config.timeoutSeconds;
+  const timer =
+    seconds === undefined
+      ? undefined
+      : setTimeout(
+          () => {
+            deadline.timedOut = true;
+            void stopAgent(child);
+          },
+          Math.min(seconds * MS_PER_SECOND, MAX_TIMER_MS),
+        );
+  const capture =
+    options.stdout === "capture" ? captureStdout(child) : Promise.resolve({ overflowed: false, text: "" });
+  const exitCode = await child.exited;
+  clearTimeout(timer);
+  if (isInterrupted()) await new Promise<never>(() => undefined);
+  if (invocation.role === "review") signalGroup(child.pid, "SIGKILL");
+  release();
+  const { overflowed, text } = await capture;
+  return { exitCode, overflowed, stdout: text, timedOut: deadline.timedOut };
+}
+
+function spawnAgent(name: string, argv: string[], options: AgentProcessOptions): Bun.Subprocess {
+  const stdout = options.stdout === "inherit" ? "inherit" : options.stdout === "capture" ? "pipe" : STDERR_DESCRIPTOR;
+  try {
+    return Bun.spawn(argv, {
+      cwd: options.cwd,
+      detached: true,
+      env: options.environment,
+      stderr: "inherit",
+      stdin: "ignore",
+      stdout,
+    });
+  } catch (error) {
+    throw new Exit(
+      `Agent "${name}" could not start: ${argv[0] ?? ""}`,
+      `Fix agents.${name}.command in .ari/config.json`,
+      FAILURE_EXIT_CODE,
+      { cause: error, tag: "AgentStartFailed" },
+    );
+  }
+}
+
+async function captureStdout(child: Bun.Subprocess): Promise<{ text: string; overflowed: boolean }> {
+  const stream = child.stdout;
+  if (!(stream instanceof ReadableStream)) return { overflowed: false, text: "" };
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  let overflowed = false;
+  for await (const chunk of stream) {
+    if (size + chunk.length > MAX_CAPTURE_BYTES) {
+      overflowed = true;
+      signalGroup(child.pid, "SIGKILL");
+      break;
+    }
+    chunks.push(chunk);
+    size += chunk.length;
+  }
+  return { overflowed, text: new TextDecoder().decode(Buffer.concat(chunks)) };
+}
+
+async function stopAgent(child: Bun.Subprocess): Promise<void> {
+  signalGroup(child.pid, "SIGTERM");
+  await Promise.race([child.exited, Bun.sleep(AGENT_GRACE_MS)]);
+  signalGroup(child.pid, "SIGKILL");
+}

@@ -4,7 +4,7 @@ import type { TestRepo } from "./git-repo";
 import { type ContractFields, contractText } from "./tasks";
 
 export type AriResult = { exitCode: number; stdout: string; stderr: string };
-export type AriOptions = { stdin?: string; cwd?: string };
+export type AriOptions = { stdin?: string; cwd?: string; env?: Record<string, string> };
 
 const EXECUTABLE_MODE = 0o755;
 
@@ -13,7 +13,7 @@ export const CLI_ENTRY = join(import.meta.dir, "..", "..", "src", "cli.ts");
 export async function ari(repo: TestRepo, args: readonly string[], options: AriOptions = {}): Promise<AriResult> {
   const child = Bun.spawn([process.execPath, CLI_ENTRY, ...args], {
     cwd: options.cwd ?? repo.root,
-    env: cliEnv(repo),
+    env: { ...cliEnv(repo), ...options.env },
     stderr: "pipe",
     stdin: options.stdin === undefined ? "ignore" : new TextEncoder().encode(options.stdin),
     stdout: "pipe",

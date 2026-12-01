@@ -1,3 +1,4 @@
+export * from "./agents";
 export * from "./gates";
 export * from "./hooks";
 export * from "./init";

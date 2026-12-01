@@ -18,6 +18,7 @@ const DESIGN_DEFAULTS = {
   regression: { setup: [] },
   requireTask: false,
   review: { command: null },
+  routing: { default: null, review: null, stages: {} },
   testGlobs: [
     "**/*.test.*",
     "**/*.spec.*",
@@ -97,9 +98,72 @@ describe("parseConfig", () => {
       'agent name must be lower-case letters and digits separated by single hyphens, got "Claude"',
     ],
     [{ agents: { claude: { cmd: ["claude"] } } }, 'agents.claude has unknown key "cmd"'],
+    [
+      { agents: { a: { command: ["a"], env: ["API_KEY=secret"] } } },
+      "agents.a.env[0] must be an environment variable name, not a value",
+    ],
+    [{ agents: { a: { command: ["a"], env: ["HOME", "HOME"] } } }, 'agents.a.env repeats "HOME"'],
+    [{ agents: { a: { command: ["a"], roles: ["task", "deploy"] } } }, "agents.a.roles[1] must be one of task, review"],
+    [{ agents: { a: { command: ["a"], roles: [] } } }, "agents.a.roles must name at least one role"],
+    [
+      { agents: { a: { command: ["a"], modelFlag: "model" } } },
+      'agents.a.modelFlag must be an option such as "--model"',
+    ],
+    [{ agents: { a: { command: ["a"], timeoutSeconds: 0 } } }, "agents.a.timeoutSeconds must be a positive number"],
+    [{ agents: { a: { command: ["a"], reviewCommand: [] } } }, "agents.a.reviewCommand must not be empty"],
+    [{ routing: { default: "codex" } }, 'routing.default names agent "codex", which agents does not define'],
+    [
+      { agents: { claude: { command: ["claude"] } }, routing: { stages: { red: "codex:gpt-5.5" } } },
+      'routing.stages.red names agent "codex", which agents does not define',
+    ],
+    [
+      { agents: { claude: { command: ["claude"] } }, routing: { review: "claude" } },
+      'routing.review names agent "claude", whose roles do not include "review"; add it to agents.claude.roles',
+    ],
+    [
+      { agents: { r: { command: ["r"], roles: ["review"] } }, routing: { default: "r" } },
+      'routing.default names agent "r", whose roles do not include "task"; add it to agents.r.roles',
+    ],
+    [{ routing: { default: "Codex:x" } }, "routing.default (agent) must be lower-case letters and digits"],
+    [{ routing: { default: "codex:" } }, "routing.default (model) must not be empty"],
+    [{ routing: { stages: { red: null } } }, "routing.stages.red must name an agent"],
+    [{ routing: { review: { agent: "codex", effort: "high" } } }, 'routing.review has unknown key "effort"'],
+    [{ routing: { fallback: "codex" } }, 'routing has unknown key "fallback"'],
   ])("rejects %j with a clear message", (value, message) => {
     expect(() => parseConfig(value)).toThrow(Exit);
     expect(() => parseConfig(value)).toThrow(`Invalid config: ${message}`);
+  });
+
+  test("reads agent options and routing in string and object form", () => {
+    const config = parseConfig({
+      agents: {
+        claude: {
+          command: ["claude", "-p", "{prompt}"],
+          env: ["ANTHROPIC_API_KEY"],
+          model: "opus",
+          modelFlag: "--model",
+        },
+        codex: { command: ["codex", "exec", "{prompt}"], roles: ["task", "review"], timeoutSeconds: 900 },
+      },
+      routing: { default: "claude", review: { agent: "codex", model: "gpt-5.5" }, stages: { red: "codex:o5:mini" } },
+    });
+
+    expect(config.agents.claude).toEqual({
+      command: ["claude", "-p", "{prompt}"],
+      env: ["ANTHROPIC_API_KEY"],
+      model: "opus",
+      modelFlag: "--model",
+    });
+    expect(config.agents.codex).toEqual({
+      command: ["codex", "exec", "{prompt}"],
+      roles: ["task", "review"],
+      timeoutSeconds: 900,
+    });
+    expect(config.routing).toEqual({
+      default: { agent: "claude", model: null },
+      review: { agent: "codex", model: "gpt-5.5" },
+      stages: { red: { agent: "codex", model: "o5:mini" } },
+    });
   });
 
   test("points the user at the config file", () => {

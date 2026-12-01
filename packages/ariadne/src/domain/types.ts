@@ -130,7 +130,19 @@ export type KnowledgeEntry = {
   text: string;
 };
 
-export type AgentConfig = { command: string[] };
+export type AgentRole = "task" | "review";
+
+export type AgentRef = { agent: string; model: string | null };
+
+export type AgentConfig = {
+  command: string[];
+  reviewCommand?: string[];
+  model?: string;
+  modelFlag?: string;
+  env?: string[];
+  timeoutSeconds?: number;
+  roles?: AgentRole[];
+};
 
 export type AriConfig = {
   pack: string;
@@ -148,6 +160,7 @@ export type AriConfig = {
     mergeSimilarity: number;
   };
   agents: Record<string, AgentConfig>;
+  routing: { default: AgentRef | null; stages: Record<string, AgentRef>; review: AgentRef | null };
 };
 
 export type JournalEventType =
