@@ -108,7 +108,8 @@ throw new UsageError("--from and --to conflict", "Pass one of them");           
 
 - `--help/-h`, `--interactive/-i`, `--version/-v` and `--json/-j` are global. Parsing is strict; `strict: false` and `passthrough: true` (`atlas run`) are the exceptions.
 - A command with `json: true` emits exactly one `ctx.output.result(data, render?)`. In JSON mode stdout carries only that document, so logs, prompts and subprocess output go to stderr. Failures write `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }`.
-- Commands return a number or throw: `Exit` (1), `UsageError` (2), `Cancel` (0). They never call `process.exit` or set `process.exitCode`; `cli.main()` is the only exit point, and startup code uses `renderFailure`.
+- Commands return a number or throw: `Exit` (1), `UsageError` (2), `Cancel` (0). They never call `process.exit` or set `process.exitCode`; `cli.main()` is the only exit point, and startup code uses `renderFailure`. The entry module calls `void cli.main()` and never awaits it: awaiting keeps a command alive that can no longer finish.
+- `ConfigManager` holds `<path>.lock` while it saves, so a config directory must be writable.
 - Prompts need a terminal: guard them with `canPrompt()` and offer a flag for every prompt. `ctx.interactive` needs `prompts: true`, no positionals, stdin and stdout on a terminal and JSON mode off.
 - Wrap subprocess failures with context (`runInContext` in sisyphus) so messages carry operation, input and cause. Never swallow `.nothrow()` results: inspect `exitCode` and surface stderr.
 
