@@ -57,6 +57,9 @@ test("--help --json describes every workflow and integration command for agents"
   );
   expect(description.commands.find((command) => command.name === "mcp")?.commands.map((child) => child.name)).toEqual([
     "serve",
+    "install",
+    "uninstall",
+    "list",
   ]);
 });
 

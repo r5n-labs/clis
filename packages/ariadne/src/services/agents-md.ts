@@ -12,15 +12,18 @@ import {
   writeJsonObject,
   writeSettings,
 } from "./hooks/settings-file";
-import { ARI_DIRECTORY, initialiseStore, listProjectPacks, readConfig } from "./store";
+import { requireTargets, type ScopeBase } from "./integrations/scope";
+import { installMcp, MCP_TARGETS, type McpChange } from "./mcp/install";
+import { ARI_DIRECTORY, initialiseStore, listProjectPacks, readConfig, stateDirectory } from "./store";
 
-export type InitOptions = { pack?: string; agents?: readonly string[]; gitHooks?: boolean };
+export type InitOptions = { pack?: string; agents?: readonly string[]; gitHooks?: boolean; mcp?: readonly string[] };
 export type InitResult = {
   root: string;
   config: InstallAction;
   pack: string;
   agentsMd: { path: string; action: InstallAction };
   hooks: (InstalledHooks | InstalledGitHooks)[];
+  mcp: McpChange[];
 };
 
 type BlockMarker = { marker: string; start: number };
@@ -60,6 +63,7 @@ export async function initialiseProject(root: string, options: InitOptions = {})
   const requested = [...(options.agents ?? []), ...(options.gitHooks === true ? [GIT_AGENT] : [])];
   const agents = [...new Set(requested)];
   for (const agent of agents) requireHookAgent(agent);
+  const servers = requireTargets(MCP_TARGETS, options.mcp ?? [], "MCP");
   const projectPacks = existsSync(join(root, ARI_DIRECTORY)) ? listProjectPacks(root) : [];
   const pack = options.pack === undefined ? null : resolvePack(options.pack, projectPacks).name;
   const created = initialiseStore(root);
@@ -68,7 +72,9 @@ export async function initialiseProject(root: string, options: InitOptions = {})
   const agentsMd = upsertAgentsBlock(root);
   const hooks: (InstalledHooks | InstalledGitHooks)[] = [];
   for (const agent of agents) hooks.push(await installHooks(root, agent));
-  return { agentsMd, config: configAction, hooks, pack: readConfig(root).pack, root };
+  const project: ScopeBase = { base: root, receipts: await stateDirectory(root), scope: "project" };
+  const mcp = servers.map((target) => installMcp(target, project));
+  return { agentsMd, config: configAction, hooks, mcp, pack: readConfig(root).pack, root };
 }
 
 function withBlock(text: string): string {

@@ -13,7 +13,7 @@ const JSON_INDENT = 2;
 
 export function readJsonObject(root: string, file: string): JsonObject | null {
   const text = settingsText(root, file);
-  return text === null ? null : parsedSettings(file, text);
+  return text === null ? null : parseJsonObject(file, text);
 }
 
 export function settingsText(root: string, file: string): string | null {
@@ -21,7 +21,7 @@ export function settingsText(root: string, file: string): string | null {
   return existsSync(path) ? readFileSync(path, "utf8") : null;
 }
 
-function parsedSettings(file: string, text: string): JsonObject {
+export function parseJsonObject(file: string, text: string): JsonObject {
   let value: unknown;
   try {
     value = JSON.parse(withoutComments(text));

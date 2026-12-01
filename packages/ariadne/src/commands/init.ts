@@ -10,10 +10,15 @@ export const init = defineCommand({
       type: "string",
     },
     gitHooks: { default: false, description: "Install the pre-commit and pre-push git hooks", type: "boolean" },
+    mcp: { description: "Register ari's MCP server, comma-separated (claude,codex,gemini,cursor)", type: "string" },
     pack: { description: "Default methodology pack for new tasks", type: "string" },
   }),
   description: "Create .ari/ and the AGENTS.md block, and optionally install hooks",
-  examples: ["ari init", "ari init --pack tdd --agents claude,codex --git-hooks"],
+  examples: [
+    "ari init",
+    "ari init --pack tdd --agents claude,codex --git-hooks",
+    "ari init --agents claude --mcp claude",
+  ],
   json: true,
   name: "init",
   run: async (ctx) => {
@@ -21,6 +26,7 @@ export const init = defineCommand({
     const result = await initialiseProject(root, {
       agents: commaList(ctx.args.agents),
       gitHooks: ctx.args.gitHooks,
+      mcp: commaList(ctx.args.mcp),
       pack: ctx.args.pack,
     });
     ctx.output.result(result, renderInit);
@@ -37,6 +43,7 @@ function renderInit(result: InitResult): string {
     `.ari/config.json: ${result.config} (pack ${result.pack})`,
     `${result.agentsMd.path}: ${result.agentsMd.action}`,
     ...hooks,
+    ...result.mcp.map((server) => `${server.agent} MCP server: ${server.action} (${server.file})`),
     'Next: ari new "<title>"',
   ].join("\n");
 }
