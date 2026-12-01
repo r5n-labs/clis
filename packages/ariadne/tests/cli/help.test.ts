@@ -27,7 +27,9 @@ const COMMANDS = [
   "hooks",
   "hook",
   "run",
+  "mcp",
 ];
+const GROUPS = ["hooks", "mcp"];
 
 let repo: TestRepo;
 
@@ -47,12 +49,15 @@ test("--help --json describes every workflow and integration command for agents"
   const names = description.commands.map((command) => command.name);
   expect(names).toEqual(expect.arrayContaining(COMMANDS));
   const reporting = description.commands.filter(
-    (command) => COMMANDS.includes(command.name) && command.name !== "hooks",
+    (command) => COMMANDS.includes(command.name) && !GROUPS.includes(command.name),
   );
   expect(reporting.filter((command) => !command.json).map((command) => command.name)).toEqual(["hook"]);
   expect(description.commands.find((command) => command.name === "hooks")?.commands.map((child) => child.name)).toEqual(
     ["install", "uninstall", "list"],
   );
+  expect(description.commands.find((command) => command.name === "mcp")?.commands.map((child) => child.name)).toEqual([
+    "serve",
+  ]);
 });
 
 test("--version --json reports the package version", async () => {

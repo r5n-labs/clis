@@ -1,5 +1,5 @@
 import { UsageError } from "@r5n/cli-core";
-import type { GateResult, Task } from "../domain/types";
+import type { GateResult } from "../domain/types";
 import { repositoryRoot } from "../services/repo";
 
 const TAIL_INDENT = "      ";
@@ -23,10 +23,6 @@ export function requireText(value: string | undefined, flag: string, example: st
 
 export function renderGates(gates: readonly GateResult[]): string {
   return gates.flatMap((gate) => gateLines(gate)).join("\n");
-}
-
-export function taskSummary(task: Task): { id: string; title: string; pack: string; status: string } {
-  return { id: task.contract.id, pack: task.contract.pack, status: task.record.status, title: task.contract.title };
 }
 
 function gateLines(gate: GateResult): string[] {

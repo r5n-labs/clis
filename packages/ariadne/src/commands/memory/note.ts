@@ -1,16 +1,10 @@
-import { args, positionals, UsageError } from "@r5n/cli-core";
+import { args, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
 import { KNOWLEDGE_KINDS } from "../../domain/knowledge";
-import type { KnowledgeEntry, KnowledgeKind } from "../../domain/types";
-import { addGlobalNote, isKnowledgeKind, splitGlobList } from "../../services/knowledge";
-import { addNote } from "../../services/workflow";
+import { type NoteDocument, noteDocument } from "../../services/documents";
+import { splitGlobList } from "../../services/knowledge";
 import { projectRoot } from "../shared";
 
-type NoteResult =
-  | { target: "task"; task: string; index: number; at: string; text: string }
-  | { target: "knowledge"; entry: KnowledgeEntry };
-
-const DEFAULT_KIND: KnowledgeKind = "fact";
 const WORD_SEPARATOR = " ";
 
 export const note = defineCommand({
@@ -31,35 +25,18 @@ export const note = defineCommand({
     'ari note --global --kind constraint --scope "packages/atlas/src/**" "Profile resolution stays synchronous"',
   ],
   run: async (ctx) => {
-    const text = ctx.positionals.text.join(WORD_SEPARATOR);
     const { global, kind, scope } = ctx.args;
-    if (!global && (kind !== undefined || scope !== undefined)) {
-      throw new UsageError("--kind and --scope apply only to knowledge entries", "Add --global, or drop them");
-    }
-    const entryKind = kind ?? DEFAULT_KIND;
-    if (!isKnowledgeKind(entryKind)) {
-      throw new UsageError(
-        `--kind must be one of ${KNOWLEDGE_KINDS.join(", ")}, got "${entryKind}"`,
-        "Pass --kind fact",
-      );
-    }
-    const root = await projectRoot();
-    if (global) {
-      const draft = { kind: entryKind, scope: splitGlobList(scope ?? ""), text };
-      const entry = await addGlobalNote(root, draft);
-      ctx.output.result<NoteResult>({ entry, target: "knowledge" }, renderNote);
-      return;
-    }
-    const task = await addNote(root, text);
-    const index = task.record.notes.length - 1;
-    const added = task.record.notes[index];
-    const at = added?.at ?? "";
-    const result: NoteResult = { at, index, target: "task", task: task.contract.id, text: added?.text ?? text };
-    ctx.output.result(result, renderNote);
+    const input = {
+      global,
+      kind,
+      scope: scope === undefined ? undefined : splitGlobList(scope),
+      text: ctx.positionals.text.join(WORD_SEPARATOR),
+    };
+    ctx.output.result(await noteDocument(await projectRoot(), input), renderNote);
   },
 });
 
-function renderNote(result: NoteResult): string {
+function renderNote(result: NoteDocument): string {
   return result.target === "task"
     ? `Added note ${result.index} to ${result.task}`
     : `Added ${result.entry.kind} ${result.entry.id} to .ari/knowledge`;

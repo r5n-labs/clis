@@ -1,6 +1,6 @@
-import { args, positionals, UsageError } from "@r5n/cli-core";
+import { args, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
-import { buildContext } from "../../services/context";
+import { contextDocument } from "../../services/documents";
 import { projectRoot } from "../shared";
 
 export const context = defineCommand({
@@ -13,11 +13,7 @@ export const context = defineCommand({
   json: true,
   examples: ["ari context", "ari context add-profile-inheritance --budget 2000", "ari context --json"],
   run: async (ctx) => {
-    const { budget } = ctx.args;
-    if (budget !== undefined && (!Number.isInteger(budget) || budget <= 0)) {
-      throw new UsageError(`--budget must be a positive whole number of tokens, got ${budget}`, "Pass --budget 6000");
-    }
-    const pack = await buildContext(await projectRoot(), { budget, id: ctx.positionals.id });
+    const pack = await contextDocument(await projectRoot(), { budget: ctx.args.budget, id: ctx.positionals.id });
     ctx.output.result(pack, ({ text }) => text);
   },
 });
