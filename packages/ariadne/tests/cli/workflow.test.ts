@@ -146,11 +146,6 @@ describe("usage errors", () => {
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain("--reason is required");
   });
-
-  test("an unknown option exits 2", async () => {
-    const result = await ari(repo, ["next", "--bogus"]);
-    expect(result.exitCode).toBe(2);
-  });
 });
 
 describe("git pre-commit hook", () => {

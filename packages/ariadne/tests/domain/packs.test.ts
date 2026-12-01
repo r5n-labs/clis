@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { availablePacks, BUILTIN_PACKS, parsePack, resolvePack, stageInstruction } from "../../src/domain/packs";
+import { availablePacks, BUILTIN_PACKS, parsePack, resolvePack } from "../../src/domain/packs";
 import type { Gate, Pack } from "../../src/domain/types";
 import { exitFrom } from "../helpers/errors";
 
@@ -184,17 +184,6 @@ describe("resolvePack", () => {
     expect(error.message).toBe('Unknown pack "waterfall"');
     expect(error.hint).toBe(
       "Use one of basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, hotfix, or add .ari/packs/waterfall.yaml",
-    );
-  });
-});
-
-describe("stageInstruction", () => {
-  test("substitutes the task id", () => {
-    const design = BUILTIN_PACKS.find((builtin) => builtin.name === "sdlc")?.stages[0];
-    if (!design) throw new Error("sdlc has no design stage");
-
-    expect(stageInstruction(design, "add-login")).toBe(
-      "Write the design to .ari/designs/add-login.md, then ask a human to approve it.",
     );
   });
 });

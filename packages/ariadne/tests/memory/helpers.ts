@@ -1,16 +1,16 @@
-import { join } from "node:path";
 import type { KnowledgeEntry, Task } from "../../src/domain/types";
 import { writeKnowledgeEntry } from "../../src/services/store";
 import { completeStage, startTask } from "../../src/services/workflow";
+import { type AriResult, CLI_ENTRY, cliEnv } from "../helpers/cli";
 import type { TestRepo } from "../helpers/git-repo";
 import { type ContractFields, clock, readyContract } from "../helpers/tasks";
 
-export type AriRun = { exitCode: number; stdout: string; stderr: string };
-
-const CLI = join(import.meta.dir, "cli.ts");
-
-export function ari(repo: TestRepo, ...argv: string[]): AriRun {
-  const child = Bun.spawnSync(["bun", CLI, ...argv], { cwd: repo.root, env: repo.env, stdin: "ignore" });
+export function ari(repo: TestRepo, ...argv: string[]): AriResult {
+  const child = Bun.spawnSync([process.execPath, CLI_ENTRY, ...argv], {
+    cwd: repo.root,
+    env: cliEnv(repo),
+    stdin: "ignore",
+  });
   return { exitCode: child.exitCode, stderr: child.stderr.toString(), stdout: child.stdout.toString() };
 }
 
