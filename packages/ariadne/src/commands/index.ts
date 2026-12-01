@@ -2,6 +2,7 @@ export * from "./agents";
 export * from "./gates";
 export * from "./hooks";
 export * from "./init";
+export * from "./install";
 export * from "./lifecycle";
 export * from "./mcp";
 export * from "./review";

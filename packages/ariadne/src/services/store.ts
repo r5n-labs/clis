@@ -73,8 +73,12 @@ export function requireInitialised(root: string): void {
 export function initialiseStore(root: string): boolean {
   const path = join(root, CONFIG_PATH);
   if (existsSync(path)) return false;
-  writeAtomically(path, stableStringify(DEFAULT_CONFIG));
+  writeAtomically(path, defaultConfigText());
   return true;
+}
+
+export function defaultConfigText(): string {
+  return stableStringify(DEFAULT_CONFIG);
 }
 
 export function readConfig(root: string): AriConfig {

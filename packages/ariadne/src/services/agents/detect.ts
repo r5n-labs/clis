@@ -3,6 +3,7 @@ import { onInterrupt } from "../interrupts";
 import { signalGroup } from "../process-group";
 import { AGENT_PRESETS, type AgentPreset } from "./presets";
 
+export type DetectedBinary = { binary: string; path: string | null; version: string | null };
 export type DetectedAgent = {
   preset: string;
   label: string;
@@ -20,9 +21,16 @@ export async function detectAgents(): Promise<DetectedAgent[]> {
 }
 
 async function detectAgent(preset: AgentPreset): Promise<DetectedAgent> {
-  const path = Bun.which(preset.binary);
-  const found = { binary: preset.binary, label: preset.label, path, preset: preset.name };
-  return { ...found, version: path === null ? null : await versionOf(path) };
+  const found = await detectBinary([preset.binary]);
+  return { ...found, label: preset.label, preset: preset.name };
+}
+
+export async function detectBinary(binaries: readonly string[]): Promise<DetectedBinary> {
+  for (const binary of binaries) {
+    const path = Bun.which(binary);
+    if (path !== null) return { binary, path, version: await versionOf(path) };
+  }
+  return { binary: binaries[0] ?? "", path: null, version: null };
 }
 
 async function versionOf(path: string): Promise<string | null> {

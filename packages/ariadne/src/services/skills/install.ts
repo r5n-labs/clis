@@ -16,7 +16,7 @@ import { SKILL_FILE, SKILL_MARKER, SKILL_NAME, skillText } from "./template";
 export type SkillChange = { agent: string; scope: InstallScope; file: string; action: InstallAction; skill: string };
 export type SkillAgentSummary = { agent: string; label: string; files: ScopedFile[] };
 
-type SkillTarget = IntegrationTarget & { project: string; user: string };
+export type SkillTarget = IntegrationTarget & { project: string; user: string };
 
 const RECEIPTS_STORE = "skills.json";
 
@@ -33,6 +33,10 @@ export const SKILL_TARGETS: readonly SkillTarget[] = [
 
 export function skillTarget(name: string): SkillTarget {
   return requireTarget(SKILL_TARGETS, name, "skill");
+}
+
+export function skillManagedFile(target: SkillTarget, scope: ScopeBase): ManagedFile {
+  return managedFile(target, scope);
 }
 
 export function installSkill(target: SkillTarget, scope: ScopeBase): SkillChange {

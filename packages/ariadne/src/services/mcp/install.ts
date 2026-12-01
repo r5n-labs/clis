@@ -16,7 +16,7 @@ import { hasTomlBlock, type TomlBlock, withoutTomlBlock, withTomlBlock } from ".
 export type McpChange = { agent: string; scope: InstallScope; file: string; action: InstallAction; server: string };
 export type McpAgentSummary = { agent: string; label: string; files: ScopedFile[] };
 
-type McpTarget = IntegrationTarget & { format: "json" | "toml"; entry: JsonObject; userHint: string | null };
+export type McpTarget = IntegrationTarget & { format: "json" | "toml"; entry: JsonObject; userHint: string | null };
 
 const SERVER_NAME = "ari";
 const SERVER_COMMAND = "ari";
@@ -69,6 +69,10 @@ export const MCP_TARGETS: readonly McpTarget[] = [
 
 export function mcpTarget(name: string): McpTarget {
   return requireTarget(MCP_TARGETS, name, "MCP");
+}
+
+export function mcpManagedFile(target: McpTarget, scope: ScopeBase): ManagedFile {
+  return managedFile(target, scope);
 }
 
 export function installMcp(target: McpTarget, scope: ScopeBase): McpChange {

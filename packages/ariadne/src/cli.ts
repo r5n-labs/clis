@@ -12,6 +12,7 @@ import {
   hook,
   hooks,
   init,
+  install,
   list,
   mcp,
   newTask,
@@ -35,6 +36,7 @@ const cli = defineCli({
   bin: "ari",
   commands: [
     init,
+    install,
     newTask,
     list,
     show,
