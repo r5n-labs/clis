@@ -9,6 +9,9 @@ const CLI_ENTRYPOINT = "./cli.js";
 const GENEROUS_STARTUP_MS = 60_000;
 const GENEROUS_RSS_MB = 4096;
 const IMPOSSIBLE_STARTUP_MS = 0.001;
+const BUSY_STARTUP_MS = 900;
+const BUSY_RUNS = 5;
+const IDLE_STARTUP_BUDGET_MS = 600;
 const IMPOSSIBLE_RSS_MB = 1;
 const FAILING_EXIT_CODE = 3;
 
@@ -95,6 +98,22 @@ describe("bunPackageBuilder", () => {
         entrypoints: [CLI_ENTRYPOINT],
         maxRssMb: GENEROUS_RSS_MB,
         maxStartupMs: GENEROUS_STARTUP_MS,
+        type: "cli",
+      }),
+    ).resolves.toBe(true);
+  });
+
+  test("measures again when the first startups run on a busy machine", async () => {
+    useCliFixture(`import { appendFileSync, readFileSync } from "node:fs";
+appendFileSync("runs", "x");
+if (readFileSync("runs", "utf8").length <= ${BUSY_RUNS}) await Bun.sleep(${BUSY_STARTUP_MS});
+console.log("1.0.0");
+`);
+    await expect(
+      bunPackageBuilder({
+        entrypoints: [CLI_ENTRYPOINT],
+        maxStartupMs: IDLE_STARTUP_BUDGET_MS,
+        target: "bun",
         type: "cli",
       }),
     ).resolves.toBe(true);
