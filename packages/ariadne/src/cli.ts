@@ -20,6 +20,7 @@ import {
   run,
   scope,
   show,
+  skills,
   start,
 } from "./commands";
 import { memoryCommands } from "./commands/memory";
@@ -50,6 +51,7 @@ const cli = defineCli({
     hook,
     run,
     mcp,
+    skills,
   ],
   config: new ConfigManager<AriadneState>(join(homedir(), STATE_DIRECTORY, STATE_FILE), {}),
   description: "Task contracts, CLI-evaluated gates and tiered memory for coding agents",

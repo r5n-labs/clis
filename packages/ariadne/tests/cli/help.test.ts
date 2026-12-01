@@ -28,8 +28,9 @@ const COMMANDS = [
   "hook",
   "run",
   "mcp",
+  "skills",
 ];
-const GROUPS = ["hooks", "mcp"];
+const GROUPS = ["hooks", "mcp", "skills"];
 
 let repo: TestRepo;
 
@@ -61,6 +62,9 @@ test("--help --json describes every workflow and integration command for agents"
     "uninstall",
     "list",
   ]);
+  expect(
+    description.commands.find((command) => command.name === "skills")?.commands.map((child) => child.name),
+  ).toEqual(["install", "uninstall", "list"]);
 });
 
 test("--version --json reports the package version", async () => {

@@ -12,12 +12,13 @@ export const init = defineCommand({
     gitHooks: { default: false, description: "Install the pre-commit and pre-push git hooks", type: "boolean" },
     mcp: { description: "Register ari's MCP server, comma-separated (claude,codex,gemini,cursor)", type: "string" },
     pack: { description: "Default methodology pack for new tasks", type: "string" },
+    skills: { description: "Install the ariadne skill, comma-separated (claude,codex,gemini,cursor)", type: "string" },
   }),
-  description: "Create .ari/ and the AGENTS.md block, and optionally install hooks",
+  description: "Create .ari/ and the AGENTS.md block, and optionally install hooks, MCP servers and skills",
   examples: [
     "ari init",
     "ari init --pack tdd --agents claude,codex --git-hooks",
-    "ari init --agents claude --mcp claude",
+    "ari init --agents claude --mcp claude --skills claude",
   ],
   json: true,
   name: "init",
@@ -28,6 +29,7 @@ export const init = defineCommand({
       gitHooks: ctx.args.gitHooks,
       mcp: commaList(ctx.args.mcp),
       pack: ctx.args.pack,
+      skills: commaList(ctx.args.skills),
     });
     ctx.output.result(result, renderInit);
   },
@@ -44,6 +46,7 @@ function renderInit(result: InitResult): string {
     `${result.agentsMd.path}: ${result.agentsMd.action}`,
     ...hooks,
     ...result.mcp.map((server) => `${server.agent} MCP server: ${server.action} (${server.file})`),
+    ...result.skills.map((skill) => `${skill.agent} skill: ${skill.action} (${skill.file})`),
     'Next: ari new "<title>"',
   ].join("\n");
 }

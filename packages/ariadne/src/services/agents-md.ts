@@ -14,9 +14,16 @@ import {
 } from "./hooks/settings-file";
 import { requireTargets, type ScopeBase } from "./integrations/scope";
 import { installMcp, MCP_TARGETS, type McpChange } from "./mcp/install";
+import { installSkill, SKILL_TARGETS, type SkillChange } from "./skills/install";
 import { ARI_DIRECTORY, initialiseStore, listProjectPacks, readConfig, stateDirectory } from "./store";
 
-export type InitOptions = { pack?: string; agents?: readonly string[]; gitHooks?: boolean; mcp?: readonly string[] };
+export type InitOptions = {
+  pack?: string;
+  agents?: readonly string[];
+  gitHooks?: boolean;
+  mcp?: readonly string[];
+  skills?: readonly string[];
+};
 export type InitResult = {
   root: string;
   config: InstallAction;
@@ -24,6 +31,7 @@ export type InitResult = {
   agentsMd: { path: string; action: InstallAction };
   hooks: (InstalledHooks | InstalledGitHooks)[];
   mcp: McpChange[];
+  skills: SkillChange[];
 };
 
 type BlockMarker = { marker: string; start: number };
@@ -64,6 +72,7 @@ export async function initialiseProject(root: string, options: InitOptions = {})
   const agents = [...new Set(requested)];
   for (const agent of agents) requireHookAgent(agent);
   const servers = requireTargets(MCP_TARGETS, options.mcp ?? [], "MCP");
+  const skillTargets = requireTargets(SKILL_TARGETS, options.skills ?? [], "skill");
   const projectPacks = existsSync(join(root, ARI_DIRECTORY)) ? listProjectPacks(root) : [];
   const pack = options.pack === undefined ? null : resolvePack(options.pack, projectPacks).name;
   const created = initialiseStore(root);
@@ -74,7 +83,8 @@ export async function initialiseProject(root: string, options: InitOptions = {})
   for (const agent of agents) hooks.push(await installHooks(root, agent));
   const project: ScopeBase = { base: root, receipts: await stateDirectory(root), scope: "project" };
   const mcp = servers.map((target) => installMcp(target, project));
-  return { agentsMd, config: configAction, hooks, mcp, pack: readConfig(root).pack, root };
+  const skills = skillTargets.map((target) => installSkill(target, project));
+  return { agentsMd, config: configAction, hooks, mcp, pack: readConfig(root).pack, root, skills };
 }
 
 function withBlock(text: string): string {
