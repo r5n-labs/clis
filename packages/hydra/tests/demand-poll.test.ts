@@ -1,12 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createGitHubClient, jobMatches } from "../src/github";
-import {
-  createPollDemand,
-  createQueuedJobBoard,
-  type DemandSource,
-  missingSlots,
-  type SlotRecord,
-} from "../src/supervisor";
+import { createPollDemand, createQueuedJobBoard, type DemandSource, type SlotRecord } from "../src/supervisor";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 
 const LABELS = ["self-hosted", "macOS", "ARM64", "acme-release"];
@@ -133,19 +127,15 @@ async function until(condition: () => boolean, what: string): Promise<void> {
 }
 
 describe("polled demand", () => {
-  test("sees queued jobs while both slots are busy and wants a new slot only as one finishes", async () => {
+  test("sees queued jobs while both slots are busy and wants no more slots than the pool's capacity", async () => {
     const fake = api(new Map());
-    let slots = [slot("release-000001", "busy"), slot("release-000002", "busy")];
+    const slots = [slot("release-000001", "busy"), slot("release-000002", "busy")];
     const demand = poll(fake, () => slots);
     await demand.start();
 
     await until(() => demand.status().state === "polling", "the first poll");
     expect(demand.status()).toMatchObject({ demand: 2, kind: "poll", pool: POOL });
-    expect(missingSlots(demand, slots)).toBe(0);
-
-    slots = [slot("release-000001", "finishing"), slot("release-000002", "busy")];
     expect(demand.desired()).toBe(2);
-    expect(missingSlots(demand, slots)).toBe(1);
   });
 
   test("wants no new slot while the queued jobs cannot be read", async () => {
@@ -160,7 +150,6 @@ describe("polled demand", () => {
     await until(() => demand.status().state === "retrying", "the failed poll");
 
     expect(demand.desired()).toBe(1);
-    expect(missingSlots(demand, slots)).toBe(0);
   });
 
   test("counts a job only when the pool offers every label it asks for", () => {

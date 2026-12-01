@@ -78,10 +78,6 @@ export function busySlots(slots: readonly SlotRecord[], pool: string): number {
   return slots.filter((slot) => slot.pool === pool && slot.phase === "busy").length;
 }
 
-export function missingSlots(source: Pick<DemandSource, "desired" | "pool">, slots: readonly SlotRecord[]): number {
-  return Math.max(0, source.desired() - liveSlots(slots, source.pool).length);
-}
-
 export function advertisedCapacity(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(MAX_CAPACITY, Math.floor(value))) : 0;
 }

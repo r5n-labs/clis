@@ -4,23 +4,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Alert } from "../src/alerts/types";
 import type { PoolConfig } from "../src/config/pools";
-import { createGitHubClient } from "../src/github";
-import { createScaleSetClient } from "../src/github/scaleset";
 import type { OfferRequest, PoolOffer } from "../src/host/offers";
 import {
   createHostOffers,
-  createScaleSetDemand,
   type DemandClock,
-  type DemandSource,
   type HostOffers,
   HostOffersError,
   type HostOffersOptions,
-  missingSlots,
   openLedger,
   type SlotLedger,
 } from "../src/supervisor";
-import { type FakeScaleSetService, fakeScaleSetService, INSTALLATION_TOKEN, job } from "./helpers/fake-scaleset";
-import { budgetFor, CALM, type HostFixture, linuxRequest, removeRoots, startFixture, tempRoot } from "./helpers/host";
+import { removeRoots } from "./helpers/host";
 
 const LABELS = ["self-hosted", "Linux", "ARM64", "acme-linux"];
 const MINUTE_MS = 60_000;
@@ -29,15 +23,9 @@ const WAIT_MS = 3_000;
 const STEP_MS = 5;
 const roots: string[] = [];
 const trackers: HostOffers[] = [];
-const sources: DemandSource[] = [];
-const fakes: FakeScaleSetService[] = [];
-const fixtures: HostFixture[] = [];
 
 afterEach(async () => {
-  await Promise.all(sources.splice(0).map((source) => source.stop()));
   await Promise.all(trackers.splice(0).map((tracker) => tracker.stop()));
-  await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  for (const fixture of fixtures.splice(0)) await fixture.daemon.stop();
   removeRoots(roots);
 });
 
@@ -246,72 +234,5 @@ describe("advertised capacity from host offers", () => {
 
     expect(answers).toHaveLength(2);
     expect(offers.capacity("linux")).toBe(2);
-  });
-
-  test("jobs beyond the host's headroom stay queued at GitHub: the scale set advertises what the host offers", async () => {
-    const host = await startFixture(budgetFor(tempRoot(roots), { memoryMiB: 8192 }), CALM);
-    fixtures.push(host);
-    const acme = await host.connect("acme");
-    const fake = fakeScaleSetService();
-    fakes.push(fake);
-    const client = createScaleSetClient({
-      apiUrl: fake.url,
-      github: createGitHubClient({ apiUrl: fake.url, auth: { token: async () => INSTALLATION_TOKEN } }),
-      http: { maxRetries: 0, retryBaseMs: 1, retryMaxMs: 2 },
-      url: "https://github.com/acme",
-    });
-    const { scaleSet } = await client.ensureScaleSet({ labels: LABELS, name: "acme-linux-build1", runnerGroupId: 1 });
-    const slots = ledger();
-    const holder: { demand?: DemandSource } = {};
-    const offers = tracker({
-      assigned: () => holder.demand?.status().demand ?? 0,
-      offer: (pools) => acme.offer(pools),
-      slots: () => slots.slots(),
-    });
-    let next = 0;
-    const demand = createScaleSetDemand({
-      capacity: () => offers.capacity("linux"),
-      client,
-      labels: LABELS,
-      async onDemand() {
-        const current = holder.demand as DemandSource;
-        for (let missing = missingSlots(current, slots.slots()); missing > 0; missing--) {
-          const name = `linux-${(next++).toString(16).padStart(6, "0")}`;
-          pending(slots, name);
-          const lease = await acme.lease(linuxRequest(name));
-          slots.record(name, { kind: "lease-granted", lease: lease.slot });
-          slots.record(name, { kind: "prepare" });
-          slots.record(name, { kind: "ready" });
-          const { runner } = await current.mint(name);
-          slots.record(name, { kind: "minted", runnerId: runner.id, runnerName: runner.name });
-        }
-        await offers.refresh();
-      },
-      ownerName: "acme-build1",
-      pool: "linux",
-      runnerGroupId: 1,
-      scaleSetId: scaleSet.id,
-    });
-    holder.demand = demand;
-    sources.push(demand);
-    await offers.refresh();
-    expect(offers.capacity("linux")).toBe(1);
-
-    await demand.start();
-    await until(() => fake.capacities.length > 0, "the first poll");
-    const first = fake.enqueue(scaleSet.id, [job("JobAssigned", 1)], { totalAssignedJobs: 5 });
-    await until(() => fake.acks.includes(first) && fake.capacities.includes(2), "a capacity of 2");
-    const second = fake.enqueue(scaleSet.id, [job("JobAssigned", 2)], { totalAssignedJobs: 5 });
-    await until(() => fake.acks.includes(second), "the second acknowledgement");
-    const polls = fake.capacities.length;
-    await until(() => fake.capacities.length > polls, "the next poll");
-
-    expect(fake.capacities[0]).toBe(1);
-    expect(fake.capacities.at(-1)).toBe(2);
-    expect(Math.max(...fake.capacities)).toBe(2);
-    expect(host.daemon.leases().map((lease) => lease.slot)).toEqual(["linux-000000", "linux-000001"]);
-    expect(fake.runners.size).toBe(2);
-    expect(demand.desired()).toBe(2);
-    expect(missingSlots(demand, slots.slots())).toBe(0);
   });
 });

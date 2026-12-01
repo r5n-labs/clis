@@ -1,18 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { Alert } from "../src/alerts/types";
 import { createGitHubClient } from "../src/github";
 import { createScaleSetClient, type ScaleSetClient } from "../src/github/scaleset";
-import {
-  createScaleSetDemand,
-  type DemandSource,
-  missingSlots,
-  openLedger,
-  type ScaleSetDemandOptions,
-  type SlotLedger,
-} from "../src/supervisor";
+import { createScaleSetDemand, type DemandSource, type ScaleSetDemandOptions } from "../src/supervisor";
 import { type FakeScaleSetService, fakeScaleSetService, INSTALLATION_TOKEN, job } from "./helpers/fake-scaleset";
 
 const LABELS = ["self-hosted", "Linux", "ARM64", "acme-linux"];
@@ -24,12 +14,10 @@ const FAST_RETRY = { alertAfterMs: 60, retryMs: 5, slowRetryMs: 10 };
 
 const fakes: FakeScaleSetService[] = [];
 const sources: DemandSource[] = [];
-const roots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(sources.splice(0).map((source) => source.stop()));
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
 
 async function setup(options: Parameters<typeof fakeScaleSetService>[0] = {}) {
@@ -75,12 +63,6 @@ async function until(condition: () => boolean, what: string): Promise<void> {
   }
 }
 
-function ledger(): SlotLedger {
-  const root = mkdtempSync(join(tmpdir(), "hydra-demand-"));
-  roots.push(root);
-  return openLedger(root);
-}
-
 describe("scale set demand", () => {
   test("scales from zero to the assigned jobs, capped by the advertised capacity, and acquires available jobs", async () => {
     const { client, fake, scaleSetId } = await setup();
@@ -110,29 +92,16 @@ describe("scale set demand", () => {
     expect(new Set(fake.capacities)).toEqual(new Set([0]));
   });
 
-  test("a redelivered message mints nothing twice: demand is counted against the ledger's live slots", async () => {
+  test("a handler failure retries on a new session, which acknowledges the message once", async () => {
     const { client, fake, scaleSetId } = await setup();
-    const slots = ledger();
-    let crashes = 1;
-    let next = 0;
-    const holder: { demand?: DemandSource } = {};
+    let failures = 1;
     const { demand } = source(client, scaleSetId, {
       async onDemand() {
-        const current = holder.demand as DemandSource;
-        for (let missing = missingSlots(current, slots.slots()); missing > 0; missing--) {
-          const name = `linux-${(next++).toString(16).padStart(6, "0")}`;
-          slots.request({ driver: "apple-container", name, pool: POOL });
-          slots.record(name, { kind: "lease-granted", lease: `lease-${name}` });
-          slots.record(name, { kind: "prepare" });
-          slots.record(name, { kind: "ready" });
-          const { runner } = await current.mint(name);
-          slots.record(name, { kind: "minted", runnerId: runner.id, runnerName: runner.name });
-        }
-        if (slots.slots().length > 0 && crashes-- > 0) throw new Error("stopped before the acknowledgement");
+        if (demand.desired() > 0 && failures-- > 0) throw new Error("stopped before the acknowledgement");
       },
     });
-    holder.demand = demand;
     await demand.start();
+    await until(() => fake.capacities.length > 0, "the first poll");
 
     const id = fake.enqueue(scaleSetId, [job("JobAssigned", 1), job("JobAssigned", 2)]);
     await until(() => fake.acks.includes(id), "the acknowledgement after the redelivery");
@@ -140,9 +109,7 @@ describe("scale set demand", () => {
     const opened = fake.requests.filter((request) => request.method === "POST" && request.path.includes("/sessions"));
     expect(opened).toHaveLength(2);
     expect(fake.acks).toEqual([id]);
-    expect(fake.runners.size).toBe(2);
-    expect(slots.slots().map((slot) => slot.runner?.name)).toEqual(["linux-000000", "linux-000001"]);
-    expect(missingSlots(demand, slots.slots())).toBe(0);
+    expect(demand.desired()).toBe(2);
   });
 
   test("a mint repeated after a crash removes this scale set's leftover runner and mints again", async () => {

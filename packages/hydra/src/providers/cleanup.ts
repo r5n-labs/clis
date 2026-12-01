@@ -64,7 +64,7 @@ export function isAutoCleanupDue(config: CleanupConfig, now: number): boolean {
   return now - lastRun >= config.intervalHours * MS_PER_HOUR;
 }
 
-export function selectPrunableLogFiles(files: RunnerLogFile[], cutoff: number): RunnerLogFile[] {
+function selectPrunableLogFiles(files: RunnerLogFile[], cutoff: number): RunnerLogFile[] {
   const sorted = sortLogFilesNewestFirst(files);
   const keep = new Set<string>();
 
@@ -76,13 +76,8 @@ export function selectPrunableLogFiles(files: RunnerLogFile[], cutoff: number): 
   return sorted.filter((file) => !keep.has(file.path) && file.mtime.getTime() < cutoff);
 }
 
-export function newestVersion(versions: string[]): string | null {
-  const sorted = [...versions].sort(compareVersionsDesc);
-  return sorted[0] ?? null;
-}
-
-export function selectRemovableVersions(installed: string[], referenced: Iterable<string>): string[] {
-  const newest = newestVersion(installed);
+function selectRemovableVersions(installed: string[], referenced: Iterable<string>): string[] {
+  const [newest] = [...installed].sort(compareVersionsDesc);
   const refs = new Set(referenced);
   return installed.filter((version) => version !== newest && !refs.has(version));
 }
