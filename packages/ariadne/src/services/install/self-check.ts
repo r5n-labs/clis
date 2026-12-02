@@ -12,6 +12,7 @@ import { signalGroup } from "../process-group";
 import { skillManagedFile, skillTarget } from "../skills/install";
 import { SKILL_MARKER, SKILL_NAME } from "../skills/template";
 import { readConfig } from "../store";
+import { installCommand } from "./commands";
 import type { InstallCheck, TargetReport } from "./types";
 
 export type SelfCheckOptions = { timeoutMs?: number; ari?: string | null };
@@ -25,7 +26,7 @@ const AGENT_KINDS: ReadonlySet<string> = new Set(["hooks", "mcp", "skill", "git"
 const BLOCK_BEGIN = "<!-- ari:begin -->";
 const CONFIG_FILE = ".ari/config.json";
 const GIT_HOOKS = ".git/hooks";
-const INSTALL_HINT = "Install ari globally (bun add -g @r5n/ariadne), then run 'ari install' again";
+export const INSTALL_HINT = "Install ari globally (bun add -g @r5n/ariadne), then run 'ari install' again";
 const FRONT_MATTER = `---\nname: ${SKILL_NAME}\n`;
 
 export async function selfCheck(
@@ -34,18 +35,28 @@ export async function selfCheck(
   options: SelfCheckOptions = {},
 ): Promise<InstallCheck[]> {
   const installed = rows.filter((row) => INSTALLED.has(row.action));
-  const files = await Promise.all(uniqueFiles(installed).map((row) => checkFile(root, row)));
+  const files = await Promise.all(uniqueFiles(installed).map((row) => checkInstalledFile(root, row)));
   if (!installed.some((row) => AGENT_KINDS.has(row.kind))) return files;
   const ari = options.ari === undefined ? Bun.which("ari") : options.ari;
-  const onPath =
-    ari === null
-      ? failed("ari on PATH", "ari is not on PATH, so agents cannot start it", INSTALL_HINT)
-      : passed("ari on PATH", ari);
   const server =
     ari !== null && installed.some((row) => row.kind === "mcp")
-      ? [await handshake(ari, root, options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS)]
+      ? [await checkMcpServer(ari, root, options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS)]
       : [];
-  return [onPath, ...server, ...files];
+  return [checkAriOnPath(ari), ...server, ...files];
+}
+
+export function checkAriOnPath(ari: string | null): InstallCheck {
+  return ari === null
+    ? failed("ari on PATH", "ari is not on PATH, so agents cannot start it", INSTALL_HINT)
+    : passed("ari on PATH", ari);
+}
+
+export function checkMcpServer(
+  ari: string,
+  root: string,
+  timeoutMs: number = HANDSHAKE_TIMEOUT_MS,
+): Promise<InstallCheck> {
+  return handshake(ari, root, timeoutMs);
 }
 
 function uniqueFiles(rows: readonly TargetReport[]): TargetReport[] {
@@ -59,14 +70,12 @@ function uniqueFiles(rows: readonly TargetReport[]): TargetReport[] {
   });
 }
 
-async function checkFile(root: string, row: TargetReport): Promise<InstallCheck> {
+export async function checkInstalledFile(root: string, row: TargetReport): Promise<InstallCheck> {
   const name = checkName(row);
   const file = row.kind === "routing" ? CONFIG_FILE : row.kind === "git" ? GIT_HOOKS : (row.file ?? "");
   try {
     const found = await contains(root, row);
-    return found === null
-      ? passed(name, describe(row, file))
-      : failed(name, `${file}: ${found}`, "Run 'ari install' again to repair it");
+    return found === null ? passed(name, describe(row, file)) : failed(name, `${file}: ${found}`, repairHint(row));
   } catch (error) {
     if (!(error instanceof Error)) throw error;
     const hint = error instanceof Exit && error.hint !== undefined ? error.hint : `Fix ${file}`;
@@ -74,7 +83,12 @@ async function checkFile(root: string, row: TargetReport): Promise<InstallCheck>
   }
 }
 
-function checkName(row: TargetReport): string {
+function repairHint(row: TargetReport): string {
+  const command = installCommand(row);
+  return command === null ? "Run 'ari install' again to repair it" : `Run '${command}' to repair it`;
+}
+
+export function checkName(row: Pick<TargetReport, "agent" | "kind" | "file">): string {
   switch (row.kind) {
     case "hooks":
       return `${row.agent} hooks`;

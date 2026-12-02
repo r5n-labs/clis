@@ -8,6 +8,7 @@ import {
   approve,
   block,
   check,
+  doctor,
   done,
   hook,
   hooks,
@@ -38,6 +39,7 @@ const cli = defineCli({
   commands: [
     init,
     install,
+    doctor,
     newTask,
     list,
     show,
