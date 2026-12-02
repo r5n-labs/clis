@@ -1,5 +1,119 @@
 # @r5n/argus
 
+## ✨ 0.5.0 (2026-12-02)
+
+### 🪨 Features
+
+- [`6d15381`](https://github.com/r5n-labs/clis/commit/6d15381) feat(ariadne): add Argus candidates as opt-in review evidence (#99)
+  <details>
+  <summary>Details</summary>
+
+  * feat(argus): limit check, run and report create to files with --only
+  
+  A caller that reviews a change wants answers for the files it touched, not
+  for whatever comes first in plan order: with --limit 25 and a cold cache,
+  `argus run` spends all 25 requests on the alphabetically first files. --only
+  takes project-relative globs, one per line (the option parser rejects
+  repeated options), and drops targets in the planner after their fingerprints
+  exist, so no input, question or review identity changes and answers saved by
+  a filtered run serve the full plan. Related files outside the filter still
+  supply context. Verify keeps planning the whole project so that imported
+  verdicts always find their checks.
+  
+  * feat(ariadne): configure argus candidates as opt-in review evidence
+  
+  review.argus names the argus config, the command to start (default argus),
+  a mode (cached reads answers that argus already holds, run asks the model
+  for missing ones, bounded by limit), a byte cap for the prompt section and an
+  optional timeout. Nothing changes for a configuration without it: the field
+  is left out of the parsed config, so the gates hash and the trust digest of
+  such a configuration are byte-identical to before (both pinned by tests).
+  
+  The block starts a process, so the trust subject covers every field of it and
+  the trust prompt lists the command with the variables argus would receive and,
+  in run mode, that source code goes to the model endpoint. The gates hash covers
+  it too: dropping the evidence of a review mid-task now needs an amendment.
+  
+  * feat(ariadne): collect argus candidates for the changed files through a guarded process
+  
+  A review may show the reviewer what a decision model flagged, but only
+  through a process boundary: argus is started like any other configured
+  command, so it passes the trust guard, gets a minimal environment and a
+  timeout, and its output is validated rather than believed.
+  
+  runTrustedProcess is split out of runAgentProcess so that agents and argus
+  share the one choke point that checks trust. The environment is the base set
+  plus TYPESAFE_API_URL (it decides which cached answers match), and only in
+  run mode the model credentials, by name.
+  
+  Argus must not write into the tree that the review compares before and
+  after, so its state directories have to sit outside the repository or be
+  ignored by git, and a changed tree stops the review.
+  
+  * feat(ariadne): add argus candidates to the review prompt and ari review --argus
+  
+  The candidates go into the prompt as one labelled section, cut to a byte
+  cap inside the existing prompt budget, with every field on a single line so
+  that a hostile identifier cannot add a heading or an instruction. The
+  verdict format and the fail-closed rules are untouched: the section is
+  context, and an argus that is missing or broken gives the review that
+  existed before, with a warning.
+  
+  --argus insists on the evidence and fails with a hint when argus cannot
+  answer, --no-argus leaves it out of one run. A trust, placement or
+  working-tree failure is never degraded to a warning, because the review's
+  tree comparison would no longer mean anything.
+  
+  The tests drive the real CLI with a fake argus on a subprocess PATH, plus one
+  run against the real argus and a local endpoint.
+  
+  * docs(ariadne): document argus candidates as review evidence
+  
+  Say why the candidates are evidence and not a gate, what runs with which
+  environment, what leaves the machine in run mode, and why verdict import
+  stays a follow-up. SECURITY.md lists the argus command among the commands
+  that the trust record pins and run mode among the things that leave the
+  machine.
+  
+  * docs(argus): describe using argus from ariadne
+  
+  Explain the cached and run modes, the environment that argus gets, why --only
+  keeps run mode cheap and what happens when argus cannot answer.
+  </details>
+- [`439f1fb`](https://github.com/r5n-labs/clis/commit/439f1fb) feat(argus): send decision-model requests to a custom endpoint (#95)
+  <details>
+  <summary>Details</summary>
+
+  * feat(argus): send decision-model requests to TYPESAFE_API_URL
+  
+  Teams that front TypeSafe with a gateway, or run a compatible System One
+  service themselves, could not point Argus at it. TYPESAFE_API_URL now
+  replaces the default endpoint for TypeSafe models.
+  
+  The value is read from the environment only. It is deliberately not a
+  configuration field: .argus/config.json normally lives in the reviewed
+  project, so a hostile repository could otherwise redirect the API key
+  and the selected source code. Planning commands and the client share one
+  validator that accepts absolute https URLs (http only for localhost,
+  127.0.0.0/8 and ::1) and rejects userinfo, query strings, fragments and
+  embedded whitespace without echoing the value. Redirects stay disabled
+  and responses still go through the same validator.
+  
+  Answers from a custom URL must not mix with answers from the default
+  endpoint. The normalised URL now joins the question fingerprint, the
+  request identity used by receipts and the benchmark response cache, but
+  only when a custom URL is set, so existing caches keep their bytes.
+  
+  * docs(argus): document the TYPESAFE_API_URL custom endpoint
+  
+  Sending source code to an arbitrary URL is a trust decision, so the
+  documentation says plainly that the URL must speak the System One
+  protocol, that source code and the API key are sent there, why the
+  variable is environment-only and which URL forms are rejected. It also
+  records how custom endpoints keep their own cache identity while the
+  default identity stays unchanged.
+  </details>
+
 ## 📦 0.4.1 (2026-12-01)
 
 ### Dependency updates
