@@ -13,6 +13,7 @@ const DESIGN_DEFAULTS = {
     maxBytes: 60000,
     maxEntryBytes: 1200,
     mergeSimilarity: 0.75,
+    rehearsalTasks: 10,
   },
   pack: "basic",
   regression: { setup: [] },
@@ -72,6 +73,13 @@ describe("parseConfig", () => {
     });
   });
 
+  test("reads the rehearsal window and lets the rehearsal be switched off", () => {
+    expect(parseConfig({ knowledge: { rehearsalTasks: 0 } }).knowledge).toEqual({
+      ...DESIGN_DEFAULTS.knowledge,
+      rehearsalTasks: 0,
+    });
+  });
+
   test.each([
     [[], "config must be an object"],
     [{ chekTimeoutSeconds: 10 }, 'config has unknown key "chekTimeoutSeconds"'],
@@ -92,6 +100,8 @@ describe("parseConfig", () => {
       "knowledge.mergeSimilarity must not exceed knowledge.duplicateSimilarity",
     ],
     [{ knowledge: { maxEntryBytes: 70000 } }, "knowledge.maxEntryBytes must not exceed knowledge.maxBytes"],
+    [{ knowledge: { rehearsalTasks: -1 } }, "knowledge.rehearsalTasks must be a non-negative integer"],
+    [{ knowledge: { rehearsalTasks: 2.5 } }, "knowledge.rehearsalTasks must be a non-negative integer"],
     [{ agents: { claude: { command: [] } } }, "agents.claude.command must not be empty"],
     [
       { agents: { Claude: { command: ["claude"] } } },

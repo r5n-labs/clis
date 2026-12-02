@@ -159,6 +159,7 @@ export type AriConfig = {
     decayAfterTasks: number;
     duplicateSimilarity: number;
     mergeSimilarity: number;
+    rehearsalTasks: number;
   };
   agents: Record<string, AgentConfig>;
   routing: { default: AgentRef | null; stages: Record<string, AgentRef>; review: AgentRef | null };

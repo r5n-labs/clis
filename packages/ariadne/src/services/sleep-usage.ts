@@ -16,6 +16,24 @@ export function creditedUses(task: Task, entries: ReadonlyMap<string, KnowledgeE
   return [...new Set(task.record.knowledgeUsed.map((id) => successor(id, entries)))];
 }
 
+export function survivorFinder(entries: ReadonlyMap<string, KnowledgeEntry>): (id: string) => KnowledgeEntry | null {
+  const replacedBy = replacements(entries);
+  return (id) => {
+    const seen = new Set<string>();
+    const pending = [id];
+    for (let current = pending.pop(); current !== undefined; current = pending.pop()) {
+      if (seen.has(current)) continue;
+      seen.add(current);
+      const entry = entries.get(current);
+      if (entry === undefined) continue;
+      if (entry.status === "active") return entry;
+      if (entry.supersededBy !== null) pending.push(entry.supersededBy);
+      pending.push(...(replacedBy.get(current) ?? []));
+    }
+    return null;
+  };
+}
+
 function successor(id: string, entries: ReadonlyMap<string, KnowledgeEntry>): string {
   const seen = new Set([id]);
   let current = id;
@@ -25,4 +43,12 @@ function successor(id: string, entries: ReadonlyMap<string, KnowledgeEntry>): st
     seen.add(next);
     current = next;
   }
+}
+
+function replacements(entries: ReadonlyMap<string, KnowledgeEntry>): Map<string, string[]> {
+  const replacedBy = new Map<string, string[]>();
+  for (const entry of entries.values()) {
+    for (const old of entry.supersedes) replacedBy.set(old, [...(replacedBy.get(old) ?? []), entry.id]);
+  }
+  return replacedBy;
 }

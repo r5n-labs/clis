@@ -7,6 +7,8 @@ import { type Creation, commitRetirements, type Retirement, recordCreations } fr
 import { withSleepLock, writeLedger } from "./sleep-ledger";
 import type { PromotedNotes } from "./sleep-ledger-types";
 import { PROPOSAL_HINT, type Proposal, proposalProblems, readProposalFile } from "./sleep-proposal";
+import { type RehearsalProblem, rehearsalMessage, rehearse } from "./sleep-rehearsal";
+import { doneTasks } from "./sleep-usage";
 import {
   knowledgeIds,
   listKnowledge,
@@ -69,7 +71,18 @@ function check(root: string, file: string, config: AriConfig, force: boolean): C
     const list = problems.map((problem) => `  - ${problem}`).join("\n");
     throw new Exit(`The sleep proposal has ${problems.length} problem(s):\n${list}`, PROPOSAL_HINT);
   }
+  const window = config.knowledge.rehearsalTasks;
+  const lost = force ? [] : rehearse(proposal, entries, tasks, window);
+  if (lost.length > 0) throw rehearsalFailure(lost, Math.min(window, doneTasks(tasks).length));
   return { entries, proposal, sha256 };
+}
+
+function rehearsalFailure(lost: readonly RehearsalProblem[], rehearsed: number): Exit {
+  const list = lost.map((problem) => `  - ${rehearsalMessage(problem)}`).join("\n");
+  return new Exit(
+    `The sleep proposal fails the rehearsal against the last ${rehearsed} done task(s):\n${list}`,
+    "Keep those entries out of the proposal, merge them into a successor, or run 'ari sleep --apply <file> --force' to apply it anyway",
+  );
 }
 
 function materialise(

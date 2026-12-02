@@ -13,7 +13,7 @@ export const sleep = defineCommand({
     apply: { description: "Apply a validated JSON proposal of merges, promotions and archives", type: "string" },
     force: {
       default: false,
-      description: "With --apply, allow retiring constraint and decision entries",
+      description: "With --apply, allow retiring constraint and decision entries and entries that recent tasks used",
       type: "boolean",
     },
   }),
