@@ -1,3 +1,5 @@
+import type { ReviewArgus } from "./review-argus";
+
 export type CheckExpectation = "pass" | "fail" | "regression";
 
 export type CheckSpec = { name: string; run: string; expect: CheckExpectation; timeoutSeconds: number };
@@ -151,7 +153,7 @@ export type AriConfig = {
   checkTimeoutSeconds: number;
   testGlobs: string[];
   regression: { setup: string[] };
-  review: { command: string | null; agent?: string; model?: string };
+  review: { command: string | null; agent?: string; model?: string; argus?: ReviewArgus };
   context: { budget: number; journalTail: number };
   knowledge: {
     maxEntryBytes: number;

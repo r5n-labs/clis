@@ -1,5 +1,6 @@
 import { checkAgentReferences, DEFAULT_ROUTING, readAgents, readRouting } from "./agents-config";
 import { deepFreeze } from "./freeze";
+import { readReviewArgus } from "./review-argus";
 import type { AriConfig } from "./types";
 import {
   readBoolean,
@@ -179,7 +180,7 @@ function readRegression(value: unknown): AriConfig["regression"] {
 }
 
 function readReview(value: unknown): AriConfig["review"] {
-  const raw = readObject(value, "review", ["command", "agent", "model"]);
+  const raw = readObject(value, "review", ["command", "agent", "model", "argus"]);
   const command = readOptional(raw.command, DEFAULT_CONFIG.review.command, (field) =>
     readNullableString(field, "review.command"),
   );
@@ -194,5 +195,11 @@ function readReview(value: unknown): AriConfig["review"] {
     throw new ValidationError("review.command and review.agent are alternatives; set only one of them");
   }
   if (model !== null && agent === null) throw new ValidationError("review.model needs review.agent");
-  return { command, ...(agent === null ? {} : { agent }), ...(model === null ? {} : { model }) };
+  const argus = raw.argus === undefined ? null : readReviewArgus(raw.argus);
+  return {
+    command,
+    ...(agent === null ? {} : { agent }),
+    ...(model === null ? {} : { model }),
+    ...(argus === null ? {} : { argus }),
+  };
 }

@@ -10,6 +10,7 @@ type ConfigInput = Record<string, unknown>;
 const BUILDER = { command: ["builder", "{prompt}"], roles: ["task", "review"] };
 const BASE: ConfigInput = { agents: { builder: BUILDER } };
 const PACK_FILE = ".ari/packs/extra.yaml";
+const ARGUS = { config: "../reviews/config.json" };
 
 let repo: TestRepo;
 let savedHome: string | undefined;
@@ -62,8 +63,32 @@ describe("what the trust record pins", () => {
     ["another agent", { agents: { builder: BUILDER, second: { command: ["second", "{prompt}"] } } }],
     ["review.command", { ...BASE, review: { command: "bun run review" } }],
     ["regression.setup", { ...BASE, regression: { setup: ["bun install"] } }],
+    ["review.argus", { ...BASE, review: { argus: ARGUS } }],
   ])("changes with %s", (_label, change) => {
     expect(digest(change)).not.toBe(digest(BASE));
+  });
+
+  test.each<[string, Record<string, unknown>]>([
+    ["its config", { config: "../other/config.json" }],
+    ["its command", { command: ["bun", "argus.js"] }],
+    ["its mode", { mode: "run" }],
+    ["its request limit", { limit: 100 }],
+    ["its byte cap", { maxBytes: 9000 }],
+    ["its timeout", { timeoutSeconds: 10 }],
+  ])("changes with review.argus %s", (_label, change) => {
+    const argus = (fields: Record<string, unknown>): ConfigInput => ({
+      ...BASE,
+      review: { argus: { ...ARGUS, ...fields } },
+    });
+
+    expect(digest(argus(change))).not.toBe(digest(argus({})));
+  });
+
+  test("keeps the digest that records made before review.argus existed", () => {
+    expect(digest(BASE)).toBe("de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f");
+    expect(digest({ ...BASE, regression: { setup: ["bun install"] }, review: { command: "bun run review" } })).toBe(
+      "d5d73edeacd6307a488ea6b930af4e787d5f7d01b642515919e2ebad3e16ae7a",
+    );
   });
 
   test.each<[string, ConfigInput]>([
@@ -124,6 +149,31 @@ describe("what the trust record pins", () => {
       "the base set of variables only",
       null,
       null,
+    ]);
+  });
+});
+
+describe("what the trust prompt shows for review.argus", () => {
+  const listed = (argus: Record<string, unknown>) =>
+    trustStatus(repo.root, parseConfig({ ...BASE, review: { argus } })).commands.filter(
+      (command) => command.source === "review.argus.command",
+    );
+
+  test("is the command that ari starts, with the variables that argus gets and what leaves in run mode", () => {
+    expect(listed({ config: "../reviews/config.json" })).toEqual([
+      {
+        command: "argus check --config ../reviews/config.json --base {base} --json",
+        environment: "the base set of variables only and TYPESAFE_API_URL, when set",
+        source: "review.argus.command",
+      },
+    ]);
+    expect(listed({ command: ["bun", "argus.js"], config: "c.json", limit: 5, mode: "run" })).toEqual([
+      {
+        command: "bun argus.js run --config c.json --base {base} --limit 5 --only {changed-files} --json",
+        environment:
+          "the base set of variables only and TYPESAFE_API_URL, TYPESAFE_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, CLOUDFLARE_AUTH_TOKEN, when set; argus sends the source of the changed files to the model endpoint",
+        source: "review.argus.command",
+      },
     ]);
   });
 });

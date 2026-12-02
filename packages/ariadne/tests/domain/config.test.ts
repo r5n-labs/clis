@@ -219,6 +219,51 @@ describe("parseConfig", () => {
     expect(parseConfig({ agents, review: { agent: null, command: "true" } }).review).toEqual({ command: "true" });
   });
 
+  test("reads review.argus with its defaults, and adds it only when it is set", () => {
+    expect(parseConfig({ review: { argus: { config: "../reviews/config.json" } } }).review).toEqual({
+      argus: { command: ["argus"], config: "../reviews/config.json", limit: 25, maxBytes: 6000, mode: "cached" },
+      command: null,
+    });
+    expect(
+      parseConfig({
+        review: {
+          argus: {
+            command: ["bun", "argus.js"],
+            config: "/reviews/config.json",
+            limit: 5,
+            maxBytes: 2000,
+            mode: "run",
+            timeoutSeconds: 90,
+          },
+        },
+      }).review.argus,
+    ).toEqual({
+      command: ["bun", "argus.js"],
+      config: "/reviews/config.json",
+      limit: 5,
+      maxBytes: 2000,
+      mode: "run",
+      timeoutSeconds: 90,
+    });
+    expect("argus" in parseConfig({}).review).toBe(false);
+  });
+
+  test.each([
+    ["no config", {}, "review.argus.config is required"],
+    ["an empty config", { config: " " }, "review.argus.config must not be empty"],
+    ["an unknown key", { config: "a", model: "x" }, 'review.argus has unknown key "model"'],
+    ["an unknown mode", { config: "a", mode: "always" }, "review.argus.mode must be one of cached, run"],
+    ["an empty command", { command: [], config: "a" }, "review.argus.command must list at least the program to start"],
+    ["a blank program", { command: [""], config: "a" }, "review.argus.command[0] must not be empty"],
+    ["a zero limit", { config: "a", limit: 0 }, "review.argus.limit must be a positive integer"],
+    ["a limit above the bound", { config: "a", limit: 1001 }, "review.argus.limit must be at most 1000"],
+    ["a fractional byte cap", { config: "a", maxBytes: 1.5 }, "review.argus.maxBytes must be a positive integer"],
+    ["a byte cap above the bound", { config: "a", maxBytes: 20_001 }, "review.argus.maxBytes must be at most 20000"],
+    ["a zero timeout", { config: "a", timeoutSeconds: 0 }, "review.argus.timeoutSeconds must be a positive number"],
+  ])("rejects review.argus with %s", (_label, argus, message) => {
+    expect(exitFrom(() => parseConfig({ review: { argus } })).message).toContain(message);
+  });
+
   test("points the user at the config file", () => {
     expect(exitFrom(() => parseConfig({ pack: 1 })).hint).toContain(".ari/config.json");
   });

@@ -1,0 +1,91 @@
+import {
+  readEnum,
+  readList,
+  readNonEmptyString,
+  readObject,
+  readOptional,
+  readPositiveInteger,
+  readPositiveNumber,
+  readRequired,
+  ValidationError,
+} from "./validate";
+
+export const ARGUS_MODES = ["cached", "run"] as const;
+
+export type ArgusMode = (typeof ARGUS_MODES)[number];
+export type ReviewArgus = {
+  config: string;
+  command: string[];
+  mode: ArgusMode;
+  limit: number;
+  maxBytes: number;
+  timeoutSeconds?: number;
+};
+export type ArgusInvocation = { configPath: string; base: string; only: string | null };
+
+export const ARGUS_URL_VARIABLE = "TYPESAFE_API_URL";
+export const ARGUS_CREDENTIAL_VARIABLES: readonly string[] = [
+  "TYPESAFE_API_KEY",
+  "CLOUDFLARE_ACCOUNT_ID",
+  "CLOUDFLARE_API_TOKEN",
+  "CLOUDFLARE_AUTH_TOKEN",
+];
+export const DEFAULT_ARGUS_COMMAND: readonly string[] = ["argus"];
+export const DEFAULT_ARGUS_MODE: ArgusMode = "cached";
+export const DEFAULT_ARGUS_LIMIT = 25;
+export const DEFAULT_ARGUS_BYTES = 6000;
+export const MAX_ARGUS_LIMIT = 1000;
+export const MAX_ARGUS_BYTES = 20_000;
+
+const ARGUS_KEYS = ["config", "command", "mode", "limit", "maxBytes", "timeoutSeconds"];
+
+export function readReviewArgus(value: unknown): ReviewArgus {
+  const raw = readObject(value, "review.argus", ARGUS_KEYS);
+  const timeoutSeconds = readOptional(raw.timeoutSeconds, null, (field) =>
+    readPositiveNumber(field, "review.argus.timeoutSeconds"),
+  );
+  return {
+    command: readOptional(raw.command, [...DEFAULT_ARGUS_COMMAND], readCommand),
+    config: readRequired(raw.config, "review.argus.config", readNonEmptyString),
+    limit: readOptional(raw.limit, DEFAULT_ARGUS_LIMIT, (field) => readBounded(field, "limit", MAX_ARGUS_LIMIT)),
+    maxBytes: readOptional(raw.maxBytes, DEFAULT_ARGUS_BYTES, (field) =>
+      readBounded(field, "maxBytes", MAX_ARGUS_BYTES),
+    ),
+    mode: readOptional(raw.mode, DEFAULT_ARGUS_MODE, (field) => readEnum(ARGUS_MODES, field, "review.argus.mode")),
+    ...(timeoutSeconds === null ? {} : { timeoutSeconds }),
+  };
+}
+
+export function argusVariables(mode: ArgusMode): string[] {
+  return mode === "run" ? [ARGUS_URL_VARIABLE, ...ARGUS_CREDENTIAL_VARIABLES] : [ARGUS_URL_VARIABLE];
+}
+
+export function argusArgv(argus: ReviewArgus, invocation: ArgusInvocation): string[] {
+  const running = argus.mode === "run";
+  const bounds = running
+    ? ["--limit", String(argus.limit), ...(invocation.only === null ? [] : ["--only", invocation.only])]
+    : [];
+  return [
+    ...argus.command,
+    running ? "run" : "check",
+    "--config",
+    invocation.configPath,
+    "--base",
+    invocation.base,
+    ...bounds,
+    "--json",
+  ];
+}
+
+function readCommand(value: unknown): string[] {
+  const command = readList(value, "review.argus.command", readNonEmptyString);
+  if (command.length === 0) throw new ValidationError("review.argus.command must list at least the program to start");
+  return command;
+}
+
+function readBounded(value: unknown, key: string, maximum: number): number {
+  const path = `review.argus.${key}`;
+  const parsed = readPositiveInteger(value, path);
+  if (parsed > maximum) throw new ValidationError(`${path} must be at most ${maximum}`);
+  return parsed;
+}
