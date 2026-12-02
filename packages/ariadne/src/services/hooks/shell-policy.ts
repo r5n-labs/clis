@@ -8,11 +8,14 @@ import { writeProblems } from "./write-policy";
 
 const APPROVE_REASON =
   "'ari approve' records a human approval; ask a person to run it, and pass text that contains these words in a file, as in 'git commit -F <file>'";
+const TRUST_REASON =
+  "'ari trust' records that a person has read the commands in .ari/config.json; ask a person to run it, and to run 'ari trust' without --yes to read them first";
 const COMMIT_REASON =
   "'git commit --no-verify' skips ari's pre-commit scope check; commit without --no-verify, -n or core.hooksPath, and fix what the check reports";
 const ADVICE = "run it as a plain command with literal paths, or ask a person to run it";
 const ARI_WORD = /(?:^|\/)(?:ari|ariadne)(?:@[^/]*)?$/;
 const APPROVE = "approve";
+const TRUST = "trust";
 const GIT = "git";
 const COMMIT = "commit";
 const CONFIG = "config";
@@ -56,7 +59,8 @@ export async function shellDecision(projects: ProjectFinder, command: string, cw
 }
 
 function forbiddenReason(commands: readonly ShellCommand[]): string | null {
-  if (commands.some(runsApprove)) return APPROVE_REASON;
+  if (commands.some((command) => runsAri(command, APPROVE))) return APPROVE_REASON;
+  if (commands.some((command) => runsAri(command, TRUST))) return TRUST_REASON;
   return commands.some(skipsHooks) ? COMMIT_REASON : null;
 }
 
@@ -67,10 +71,10 @@ async function namesProject(projects: ProjectFinder, command: string, cwd: strin
   return false;
 }
 
-function runsApprove({ words }: ShellCommand): boolean {
+function runsAri({ words }: ShellCommand, subcommand: string): boolean {
   return words.some(
     (word, index) =>
-      ARI_WORD.test(word) && words.slice(index + 1).find((candidate) => !candidate.startsWith("-")) === APPROVE,
+      ARI_WORD.test(word) && words.slice(index + 1).find((candidate) => !candidate.startsWith("-")) === subcommand,
   );
 }
 

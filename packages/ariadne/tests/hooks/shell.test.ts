@@ -35,6 +35,21 @@ const RULES: Rule[] = [
     rule: "ari approve",
   },
   {
+    allow: ["ari trust-me", "echo trust", "git log --grep trust"],
+    deny: [
+      "ari trust",
+      "ari trust --yes",
+      "ari trust -y --json",
+      "ari trust --revoke",
+      "ari --json trust",
+      "bunx @r5n/ariadne trust --yes",
+      "FOO=1 /usr/local/bin/ari trust",
+      'bash -lc "cd src && ari trust --yes"',
+      "x=$(ari trust --yes)",
+    ],
+    rule: "ari trust",
+  },
+  {
     allow: [
       'git commit -m "-n is not a flag here"',
       "git commit -mn",

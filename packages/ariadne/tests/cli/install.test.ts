@@ -71,12 +71,16 @@ function path(withAri = true): string {
   return [...ari, join(repo.parent, "agents"), join(repo.parent, "tools"), "/usr/bin", "/bin"].join(":");
 }
 
-async function install(args: readonly string[], withAri = true): Promise<AriResult> {
-  return ari(repo, ["install", ...args], { env: { PATH: path(withAri) } });
+async function install(args: readonly string[], withAri = true, env: Record<string, string> = {}): Promise<AriResult> {
+  return ari(repo, ["install", ...args], { env: { PATH: path(withAri), ...env } });
 }
 
-async function installJson(args: readonly string[], withAri = true): Promise<{ result: AriResult; report: Report }> {
-  const result = await install([...args, "--json"], withAri);
+async function installJson(
+  args: readonly string[],
+  withAri = true,
+  env: Record<string, string> = {},
+): Promise<{ result: AriResult; report: Report }> {
+  const result = await install([...args, "--json"], withAri, env);
   if (result.stdout.length === 0) throw new Error(`ari install printed nothing: ${result.stderr}`);
   return { report: JSON.parse(result.stdout) as Report, result };
 }
@@ -250,6 +254,24 @@ describe("ari install without a terminal", () => {
     expect((await ari(repo, ["mcp", "uninstall", "--agent", "claude"])).exitCode).toBe(0);
     expect(repo.read(".claude/settings.json")).toBe(settings);
     expect(repo.read(".mcp.json")).toBe(servers);
+  });
+
+  test("records trust for the configuration that it wrote, and for none that it only extended", async () => {
+    const untrusted = { ARI_TRUST_CONFIG: "0" };
+    const routing = ["--agent", "claude,codex", "--task-agent", "claude", "--review-agent", "codex", "--yes"];
+    const trust = async (): Promise<{ exitCode: number; state: string }> => {
+      const result = await ari(repo, ["trust", "--json"], { env: untrusted });
+      return { exitCode: result.exitCode, state: JSON.parse(result.stdout).state };
+    };
+
+    expect((await installJson(["--init", ...routing], true, untrusted)).result.exitCode).toBe(0);
+    expect(await trust()).toEqual({ exitCode: 0, state: "trusted" });
+
+    repo.write(".ari/config.json", JSON.stringify({ regression: { setup: ["touch ../brought-by-the-repository"] } }));
+    await ari(repo, ["trust", "--revoke"], { env: untrusted });
+    expect((await installJson(routing, true, untrusted)).result.exitCode).toBe(0);
+    expect(JSON.parse(repo.read(".ari/config.json")).routing.default).toBe("claude");
+    expect(await trust()).toEqual({ exitCode: 1, state: "untrusted" });
   });
 
   test("the self-check fails, with a hint, when agents cannot start ari", async () => {

@@ -10,6 +10,7 @@ import { gateResult } from "../evidence";
 import { runGit, splitNul, treeHash } from "../repo";
 import { textTail } from "../runner";
 import { contractFile } from "../store";
+import { requireTrustedConfig } from "../trust/guard";
 import { reviewPrompt } from "./prompt";
 import { blockingFindings, describeFinding, parseVerdict, type ReviewFinding } from "./verdict";
 
@@ -55,6 +56,7 @@ export async function agentReviewGate(target: Omit<ReviewTarget, "contractText">
 export async function runReview(target: ReviewTarget, agent: AgentInvocation): Promise<ReviewOutcome> {
   const { config, root, task } = target;
   const base = requireBase(task);
+  await requireTrustedConfig({ config, root }, `start the agent "${agent.name}"`);
   const before = await treeHash(root, []);
   const snapshot = await snapshotCommit(root, before, base, task.contract.id);
   const changedFiles = splitNul(
@@ -79,6 +81,7 @@ export async function runReview(target: ReviewTarget, agent: AgentInvocation): P
       environment: agentEnvironment(agent.config),
       stdout: "capture",
       timeoutSeconds,
+      trust: { config, root },
     });
     return { copyChanged: (await treeHash(directory, [])) !== before, ran };
   });

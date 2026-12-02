@@ -19,11 +19,12 @@ export async function mcpSession(
   repo: TestRepo,
   lines: readonly (object | string)[],
   cwd = repo.root,
+  env: Record<string, string> = {},
 ): Promise<McpSession> {
   const input = lines.map((line) => (typeof line === "string" ? line : JSON.stringify(line))).join("\n");
   const child = Bun.spawn([process.execPath, CLI_ENTRY, "mcp", "serve"], {
     cwd,
-    env: cliEnv(repo),
+    env: { ...cliEnv(repo), ...env },
     stderr: "pipe",
     stdin: new TextEncoder().encode(`${input}\n`),
     stdout: "pipe",
@@ -48,8 +49,9 @@ export async function callTool<T>(
   repo: TestRepo,
   name: string,
   args: object = {},
+  env: Record<string, string> = {},
 ): Promise<{ data: T; isError: boolean }> {
-  const session = await mcpSession(repo, [modernCall(1, name, args)]);
+  const session = await mcpSession(repo, [modernCall(1, name, args)], repo.root, env);
   const [message] = session.messages;
   const result = message?.result;
   if (result === undefined) throw new Error(`${name} answered without a result: ${session.stdout} ${session.stderr}`);

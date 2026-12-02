@@ -4,12 +4,14 @@ import type { AgentConfig, AgentRef, AgentRole, AriConfig } from "../domain/type
 import { DETACHED_GIT_ENVIRONMENT } from "./git-environment";
 import { isInterrupted, onInterrupt } from "./interrupts";
 import { signalGroup } from "./process-group";
+import { requireTrustedConfig, type TrustContext } from "./trust/guard";
 
 export type AgentInvocation = { name: string; config: AgentConfig; model: string | null; role: AgentRole };
 export type AgentRequest = { agent?: string; model?: string; route: AgentRef | null; role: AgentRole };
 export type AgentStdout = "inherit" | "stderr" | "capture";
 export type AgentProcessOptions = {
   cwd: string;
+  trust: TrustContext;
   stdout: AgentStdout;
   environment?: Record<string, string | undefined>;
   timeoutSeconds?: number;
@@ -114,8 +116,8 @@ export function agentArgv(invocation: AgentInvocation, prompt: string): string[]
 }
 
 export function agentEnvironment(config: AgentConfig): Record<string, string | undefined> {
-  if (config.env === undefined) return { ...process.env, ...DETACHED_GIT_ENVIRONMENT };
-  const names = [...BASE_ENVIRONMENT, ...config.env].filter((name) => !(name in DETACHED_GIT_ENVIRONMENT));
+  if (config.inheritEnv === true) return { ...process.env, ...DETACHED_GIT_ENVIRONMENT };
+  const names = [...BASE_ENVIRONMENT, ...(config.env ?? [])].filter((name) => !(name in DETACHED_GIT_ENVIRONMENT));
   return Object.fromEntries(
     names.flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]]])),
   );
@@ -127,6 +129,7 @@ export async function runAgentProcess(
   options: AgentProcessOptions,
 ): Promise<AgentProcessResult> {
   const argv = agentArgv(invocation, prompt);
+  await requireTrustedConfig(options.trust, `start the agent "${invocation.name}"`);
   const child = spawnAgent(invocation.name, argv, options);
   const release = onInterrupt(() => stopAgent(child));
   const deadline = { timedOut: false };

@@ -1,5 +1,6 @@
 import type { CheckEvidence, CommandOutcome, GateKind, GateResult } from "../domain/types";
 import { commandFailed, commandKilled, commandPassed, commandUnrunnable, runCommand } from "./runner";
+import { requireTrustedConfig, type TrustContext } from "./trust/guard";
 
 export type CommandSpec = { name: string; run: string; timeoutSeconds: number };
 
@@ -26,6 +27,17 @@ export async function runSpecs(
     evidence.push(checkEvidence(spec.name, expect, outcome));
   }
   return evidence;
+}
+
+export async function runConfigSpecs(
+  trust: TrustContext,
+  action: string,
+  specs: readonly CommandSpec[],
+  expect: StageExpectation,
+  cwd: string,
+): Promise<CheckEvidence[]> {
+  await requireTrustedConfig(trust, action);
+  return runSpecs(specs, expect, cwd);
 }
 
 export function checkEvidence(name: string, expect: StageExpectation, outcome: CommandOutcome): CheckEvidence {

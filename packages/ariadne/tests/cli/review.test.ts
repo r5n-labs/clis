@@ -115,6 +115,23 @@ describe("ari review", () => {
     expect(repo.read(`.ari/tasks/${id}.json`)).toBe(record);
   });
 
+  test("starts the reviewer with the base environment unless inheritEnv opts in to all of it", async () => {
+    const dump = join(repo.parent, "reviewer-env.txt");
+    configure({
+      broad: reviewer(`env > '${dump}.broad'; ${answer(PASS)}`, { inheritEnv: true }),
+      plain: reviewer(`env > '${dump}.plain'; ${answer(PASS)}`),
+    });
+    await changedTask();
+    const options = { env: { ARI_HIDDEN: "visible-only-when-inherited" } };
+
+    expect((await ari(repo, ["review", "--agent", "plain", "--json"], options)).exitCode).toBe(0);
+    expect((await ari(repo, ["review", "--agent", "broad", "--json"], options)).exitCode).toBe(0);
+
+    expect(readFileSync(`${dump}.plain`, "utf8")).not.toContain("ARI_HIDDEN");
+    expect(readFileSync(`${dump}.plain`, "utf8")).toContain("PATH=");
+    expect(readFileSync(`${dump}.broad`, "utf8")).toContain("ARI_HIDDEN=visible-only-when-inherited");
+  });
+
   test("exits 1 with the findings when the reviewer fails the change, and accepts one fenced JSON block", async () => {
     configure({ judge: reviewer(answer(`\`\`\`json\n${FAIL}\n\`\`\``)) });
     await changedTask();

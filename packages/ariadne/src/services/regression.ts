@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { matchesAny } from "../domain/glob";
 import type { AriConfig, CheckEvidence, Contract, GateResult } from "../domain/types";
 import { withBaseWorktree } from "./base-worktree";
-import { type CommandSpec, failingChecks, gateResult, plural, runSpecs } from "./evidence";
+import { type CommandSpec, failingChecks, gateResult, plural, runConfigSpecs, runSpecs } from "./evidence";
 import { entryAt, throughLink } from "./paths";
 import { outsideAri } from "./store";
 
@@ -48,7 +48,17 @@ async function runOnBase(
   directory: string,
 ): Promise<BaseRun> {
   for (const path of testFiles) applyFile(input.root, directory, path);
-  const setup = await runSpecs(setupSpecs(input.config), "pass", directory);
+  const setupCommands = setupSpecs(input.config);
+  const setup =
+    setupCommands.length === 0
+      ? []
+      : await runConfigSpecs(
+          { config: input.config, root: input.root },
+          "run regression.setup",
+          setupCommands,
+          "pass",
+          directory,
+        );
   if (setup.some((evidence) => !evidence.ok)) return { checks: [], setup };
   const renamed = checks.map((check) => ({ ...check, name: `${check.name}${BASE_SUFFIX}` }));
   return { checks: await runSpecs(renamed, "fail", directory), setup };

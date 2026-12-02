@@ -1,0 +1,67 @@
+# Security policy
+
+This policy covers every package in [r5n-labs/clis](https://github.com/r5n-labs/clis).
+
+## Supported packages
+
+| Package | Supported |
+| --- | --- |
+| [`@r5n/sisyphus`](packages/sisyphus) | the latest release |
+| [`@r5n/hydra`](packages/hydra) | the latest release |
+| [`@r5n/atlas`](packages/atlas) | the latest release |
+| [`@r5n/argus`](packages/argus) | the latest release |
+| [`@r5n/ariadne`](packages/ariadne) | the latest release |
+
+Fixes ship as a new release of the affected package; older releases do not get backports. `@r5n/cli-core` and `@r5n/tools` are private and bundled into every CLI at build time, so a flaw in them is fixed by releasing each package that contains it.
+
+## Reporting a vulnerability
+
+Please do not open a public issue or pull request for a vulnerability.
+
+Use GitHub's private vulnerability reporting for this repository: <https://github.com/r5n-labs/clis/security/advisories/new>. Say which package and version you ran, what you did, what you expected and what happened instead, and what an attacker gains. A proof of concept helps; do not include real credentials.
+
+The report stays private between you and the maintainers, and the discussion and the fix happen in that thread. Once a fix is released, the maintainers can publish the advisory.
+
+## Trust model
+
+Each tool runs commands on your machine, so it matters whose commands they are. In this list, "repository trust" means the trust you already give to a repository's own code when you run its tests or its package scripts.
+
+- **Ariadne** runs, with repository trust, the `checks` and `invariants` of a task contract (`.ari/tasks/*.md`). It runs the commands that `.ari/config.json` and the project packs in `.ari/packs/` define (the `agents` entries, `review.command`, `regression.setup` and `command` gates) only once you have trusted them on this machine, as described below.
+- **Atlas** applies the nearest project `.atlas/config.json` automatically and can read secret files outside the project. It refuses a project config that another user owns or that everyone can write, and `ATLAS_TRUSTED_DIRS` trusts a project root explicitly; see its [trust model](packages/atlas/docs/reference.md#trust-model).
+- **Hydra** registers self-hosted runners that execute the jobs of the repositories they serve. Register runners only for repositories that you trust; see [its README](packages/hydra/README.md) for the isolation each driver gives.
+- **Sisyphus** runs `git`, and `npm`, `gh` or `glab` when you enable tags, pushes, publication or provider releases. By default `roll` only updates local files and makes the commit.
+- **Argus** reads the source files that you configure and sends selected context to a model endpoint, as described under [what leaves the machine](#what-leaves-the-machine).
+
+### The Ariadne trust record
+
+A repository can carry an `.ari/config.json` that starts processes: agent commands, a review command, regression setup commands and `command` gates in project packs. Cloning such a repository must not be enough to run them. Ariadne therefore starts them only when one of these holds:
+
+1. `ARI_TRUST_CONFIG=1` is set in the environment. This is the explicit opt-in for CI, where you control which repository is checked out. Nothing is recorded.
+2. A record in `~/.ari/trust/` pins the repository's real path and the SHA-256 of the canonicalised executable part of its configuration (every agent entry, `review.command`, `regression.setup` and the project packs' command gates). Change any of them and the record no longer matches.
+3. You answer yes at the prompt of a terminal, whose default is no.
+
+Otherwise Ariadne refuses with exit code 1 and a hint that names `ari trust`. `ari trust` shows the exact commands and records or revokes the trust. Reading commands, `ari verify`, the git and agent hooks, the MCP read tools and gates that only run a contract's checks work without it. [The command reference](packages/ariadne/docs/reference.md#trust) lists what the record gates and what it never blocks.
+
+The record does not cover:
+
+- the `checks` and `invariants` of task contracts, which keep repository trust like package scripts, and anything those scripts run;
+- a repository that you trusted and that then changed in a way that the record does not pin, such as its routing, its tests or its source;
+- what an agent that you started does, once it runs. Agents get a minimal environment by default, so a token in your shell reaches one only when its `env` names it or `inheritEnv` is `true`, but an agent runs with your user's rights and can edit the repository. Ariadne never adds permission-bypass flags, and a review agent runs in a temporary copy whose verdict counts only when neither the copy nor the working tree changed.
+
+Agent hooks and the shell hook are early feedback, not a security boundary; `ari done`, `ari verify`, the git hooks and CI decide. [The design notes](packages/ariadne/docs/design.md#security) list what the shell hook does not analyse.
+
+## What leaves the machine
+
+Ariadne opens no network connection of its own. The agent CLIs that it starts do, to their own providers and under their own terms.
+
+- `ari review` sends the task contract, the list of changed files and the diff since the task's base, cut to about 120 KB, to the review agent command in `.ari/config.json`. The diff can contain any file in the task's scope, so review it as you would a pull request that you send to that provider.
+- `ari run` sends the task agent the task's context pack (the contract, its notes and the relevant project knowledge), the stage instruction and, after a failure, the failing gates with the tails of their output.
+- Argus sends the code context that it selects for each question to the endpoint of the configured model: TypeSafe for Jev, or Cloudflare Workers AI for Clef. The API credentials come from the process environment, travel only to that endpoint, and are never written to Argus's configuration, cache or reports. `argus check`, configuration commands and report commands make no model request. [The models guide](packages/argus/docs/models.md) has the details.
+- Hydra talks to the GitHub API with your `gh` login or GitHub App to register runners, and downloads the runner software. Sisyphus uses GitHub, GitLab and the npm registry for the pull request, release and publishing operations that you enable.
+
+## Hardening
+
+- Read `.ari/` and any `.atlas/config.json` of a repository that you do not know before you run its commands, and run `ari trust` rather than `ari trust --yes` the first time, so that you see the commands.
+- Set `ARI_TRUST_CONFIG=1` only in environments where the checked-out configuration is yours, never in a shell profile.
+- Give an agent the variables it needs through `env`, and keep `inheritEnv` off.
+- Provide model and registry credentials through the environment, never through a configuration file that you commit.

@@ -4,6 +4,7 @@ import { type AgentInvocation, agentEnvironment, runAgentProcess, selectAgent } 
 import { buildContext } from "./context";
 import { type SleepReport, sleep } from "./sleep";
 import { readConfig } from "./store";
+import { requireTrustedConfig } from "./trust/guard";
 import {
   type Clock,
   type CompletionOutcome,
@@ -47,6 +48,7 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
   for (const route of plannedRoutes(config, options)) {
     selectAgent(config, { agent: options.agent, model: options.model, role: "task", route });
   }
+  await requireTrustedConfig({ config, root }, "run an agent");
   const id = await runnableTask(root, options);
   const turns: AgentTurn[] = [];
   let failure: StageAttempt | null = null;
@@ -59,6 +61,7 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
       cwd: root,
       environment: agentEnvironment(agent.config),
       stdout: options.output ?? "inherit",
+      trust: { config, root },
     });
     const attempt = (await recordedAttempt(root, id, recorded)) ?? (await finishStage(root, { clock: options.clock }));
     const failing = attempt.gates.filter((gate) => !gate.ok).map((gate) => gate.gate);

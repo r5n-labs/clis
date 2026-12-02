@@ -1,6 +1,7 @@
 import { args } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import { type InitResult, initialiseProject } from "../services/agents-md";
+import { carryTrust } from "../services/trust/carry";
 import { commaList, projectRoot } from "./shared";
 
 export const init = defineCommand({
@@ -24,13 +25,15 @@ export const init = defineCommand({
   name: "init",
   run: async (ctx) => {
     const root = await projectRoot();
-    const result = await initialiseProject(root, {
-      agents: commaList(ctx.args.agents),
-      gitHooks: ctx.args.gitHooks,
-      mcp: commaList(ctx.args.mcp),
-      pack: ctx.args.pack,
-      skills: commaList(ctx.args.skills),
-    });
+    const result = await carryTrust(root, () =>
+      initialiseProject(root, {
+        agents: commaList(ctx.args.agents),
+        gitHooks: ctx.args.gitHooks,
+        mcp: commaList(ctx.args.mcp),
+        pack: ctx.args.pack,
+        skills: commaList(ctx.args.skills),
+      }),
+    );
     ctx.output.result(result, renderInit);
   },
 });

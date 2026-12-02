@@ -18,6 +18,7 @@ import { INSTALL_AGENT_NAMES, planInstall } from "../services/install/planner";
 import { selfCheck } from "../services/install/self-check";
 import { detectInstallState } from "../services/install/state";
 import type { InstallAnswers, InstallCheck, InstallPlan, InstallState, TargetReport } from "../services/install/types";
+import { carryTrust } from "../services/trust/carry";
 import { promptAnswers } from "./install-prompts";
 import {
   checksText,
@@ -109,7 +110,7 @@ async function runInstall(ctx: InstallContext): Promise<number> {
     return finish(ctx, state, { checks, plan, rows: preview.rows }, { dryRun, upToDate: true, visual });
   }
   if (asking) await withCancel(visual, () => approve());
-  const applied = await executePlan(root, plan, "apply", visual ? progress(state) : {});
+  const applied = await carryTrust(root, () => executePlan(root, plan, "apply", visual ? progress(state) : {}));
   const checks = applied.failed ? [] : await checked(visual, root, applied.rows);
   return finish(ctx, state, { checks, plan, rows: applied.rows }, { dryRun, upToDate: false, visual });
 }

@@ -17,7 +17,15 @@ import type {
   Stage,
   Task,
 } from "../domain/types";
-import { type CommandSpec, failingChecks, gateResult, plural, runSpecs, type StageExpectation } from "./evidence";
+import {
+  type CommandSpec,
+  failingChecks,
+  gateResult,
+  plural,
+  runConfigSpecs,
+  runSpecs,
+  type StageExpectation,
+} from "./evidence";
 import { targetAt } from "./paths";
 import { evaluateRegression } from "./regression";
 import { changedFilesSince, fileHashes, treeHash } from "./repo";
@@ -248,7 +256,8 @@ async function reviewGate(context: GateContext): Promise<GateResult> {
   }
   if (command === null) return approvalGate("review", context);
   const spec = { name: "review", run: command, timeoutSeconds: context.config.checkTimeoutSeconds };
-  const evidence = await runSpecs([spec], "pass", context.root);
+  const trust = { config: context.config, root: context.root };
+  const evidence = await runConfigSpecs(trust, "run review.command", [spec], "pass", context.root);
   const failing = failingChecks(evidence);
   const summary = failing.length === 0 ? "the review command passed" : "the review command failed";
   return gateResult("review", failing.length === 0, summary, failing, evidence);
@@ -256,7 +265,8 @@ async function reviewGate(context: GateContext): Promise<GateResult> {
 
 async function commandGate(run: string, context: GateContext): Promise<GateResult> {
   const spec = { name: "command", run, timeoutSeconds: context.config.checkTimeoutSeconds };
-  const evidence = await runSpecs([spec], "pass", context.root);
+  const trust = { config: context.config, root: context.root };
+  const evidence = await runConfigSpecs(trust, "run a command gate of a project pack", [spec], "pass", context.root);
   const failing = failingChecks(evidence);
   const summary = failing.length === 0 ? `${run} passed` : `${run} failed`;
   return gateResult("command", failing.length === 0, summary, failing, evidence);

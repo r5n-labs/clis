@@ -10,6 +10,7 @@ import {
   removeAgent,
 } from "../services/agents/manage";
 import { AGENT_PRESETS, PRESET_ROLES, requirePresetRole } from "../services/agents/presets";
+import { carryTrust } from "../services/trust/carry";
 import { optionalText, projectRoot } from "./shared";
 
 const PRESET_NAMES = AGENT_PRESETS.map((preset) => preset.name).join(", ");
@@ -40,12 +41,15 @@ const add = defineCommand({
   name: "add",
   positionals: positionals({ preset: { description: `Preset: ${PRESET_NAMES}`, required: true } }),
   run: async (ctx) => {
-    const change = addAgent(await projectRoot(), {
-      model: optionalText(ctx.args.model, "--model"),
-      name: optionalText(ctx.args.name, "--name"),
-      preset: ctx.positionals.preset,
-      role: requirePresetRole(ctx.args.role),
-    });
+    const root = await projectRoot();
+    const change = await carryTrust(root, () =>
+      addAgent(root, {
+        model: optionalText(ctx.args.model, "--model"),
+        name: optionalText(ctx.args.name, "--name"),
+        preset: ctx.positionals.preset,
+        role: requirePresetRole(ctx.args.role),
+      }),
+    );
     ctx.output.result(change, renderChange);
   },
 });
@@ -57,7 +61,8 @@ const remove = defineCommand({
   name: "remove",
   positionals: positionals({ name: { description: "Agent name in config.agents", required: true } }),
   run: async (ctx) => {
-    ctx.output.result(removeAgent(await projectRoot(), ctx.positionals.name), renderChange);
+    const root = await projectRoot();
+    ctx.output.result(await carryTrust(root, () => removeAgent(root, ctx.positionals.name)), renderChange);
   },
 });
 
@@ -80,7 +85,8 @@ export const agents = defineCommand({
 function renderListing(listing: AgentListing): string {
   const rows = listing.agents.map((agent) => {
     const model = agent.model === null ? "" : `, model ${agent.model}`;
-    return `${agent.name}  ${agent.roles.join("+")}${model}: ${agent.command.join(" ")}`;
+    const environment = agent.inheritEnv ? ", inherits the whole environment" : "";
+    return `${agent.name}  ${agent.roles.join("+")}${model}${environment}: ${agent.command.join(" ")}`;
   });
   const { default: fallback, review, stages } = listing.routing;
   const routes = Object.entries(stages).map(([stage, ref]) => `  stage ${stage}: ${describeRef(ref)}`);

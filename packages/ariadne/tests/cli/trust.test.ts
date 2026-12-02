@@ -1,0 +1,375 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { ari, ariJson, expectOk, startedTask } from "../helpers/cli";
+import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { type ContractFields, contractText } from "../helpers/tasks";
+import { inTerminal } from "../helpers/terminal";
+import { callTool } from "../mcp/helpers";
+
+type Report = {
+  root: string;
+  state: string;
+  sha256: string;
+  trustedSha256: string | null;
+  trustedAt: string | null;
+  commands: { source: string; command: string; environment: string | null }[];
+  action: string;
+  environment: boolean;
+};
+type Failure = { error: { _tag: string; message: string; hint: string } };
+
+const UNTRUSTED = { env: { ARI_TRUST_CONFIG: "0" } };
+const FEATURE = "src/feature.txt";
+const REVIEWED_PACK = [
+  "name: reviewed",
+  "description: The review command judges the change",
+  "stages:",
+  "  - name: implement",
+  "    instruction: Implement it.",
+  "    gates:",
+  "      - { kind: review }",
+  "      - { kind: scope }",
+  "",
+].join("\n");
+const GATED_PACK = REVIEWED_PACK.replace("name: reviewed", "name: gated").replace(
+  "{ kind: review }",
+  "{ kind: command, run: \"touch '__MARKER__'\" }",
+);
+const SIMPLE: ContractFields = {
+  checks: { feature: { run: `test -f ${FEATURE}` } },
+  criteria: [{ checks: ["feature"], id: "AC-1", text: "The feature file exists" }],
+  scope: ["src/**"],
+  title: "Add the feature",
+};
+const PROMPT = (root: string): string => `Trust these commands in ${root}?`;
+
+let repo: TestRepo;
+let marker: string;
+
+beforeEach(async () => {
+  repo = await createRepo({ initialise: false });
+  marker = join(repo.parent, "ran");
+  repo.write("README.md", "# fixture\n");
+  repo.write("src/app.txt", "v1\n");
+  await repo.commitAll("base");
+  await expectOk(repo, ["init"]);
+});
+
+afterEach(() => {
+  repo.dispose();
+});
+
+function builder(): Record<string, unknown> {
+  return { command: ["sh", "-c", `touch '${marker}'; mkdir -p src && touch ${FEATURE}`, "builder", "{prompt}"] };
+}
+
+function judge(): Record<string, unknown> {
+  const verdict = '{"verdict":"pass","findings":[]}';
+  return { command: ["sh", "-c", `touch '${marker}'; echo '${verdict}'`, "judge", "{prompt}"], roles: ["review"] };
+}
+
+function configure(extra: Record<string, unknown>): void {
+  const config = JSON.parse(repo.read(".ari/config.json"));
+  repo.write(".ari/config.json", JSON.stringify({ ...config, ...extra }, null, 2));
+}
+
+async function commit(message: string): Promise<void> {
+  await repo.commitAll(message);
+}
+
+async function readiedTask(pack = "basic"): Promise<string> {
+  const created = await ariJson<{ id: string; contractPath: string }>(repo, ["new", SIMPLE.title]);
+  repo.write(created.contractPath, contractText({ ...SIMPLE, pack }));
+  await commit("contract");
+  await expectOk(repo, ["ready", created.id]);
+  return created.id;
+}
+
+async function failure(args: readonly string[], options = UNTRUSTED): Promise<Failure["error"]> {
+  const result = await ari(repo, [...args, "--json"], options);
+  expect(result.exitCode).toBe(1);
+  return (JSON.parse(result.stdout) as Failure).error;
+}
+
+function expectRefusal(error: Failure["error"], fragment: string): void {
+  expect(error._tag).toBe("ConfigNotTrusted");
+  expect(error.message).toContain(fragment);
+  expect(error.hint).toContain("ari trust");
+  expect(error.hint).toContain("ARI_TRUST_CONFIG=1");
+}
+
+function records(): string[] {
+  const directory = join(repo.parent, "home", ".ari", "trust");
+  return existsSync(directory) ? readdirSync(directory) : [];
+}
+
+describe("an untrusted configuration", () => {
+  test("keeps ari run from starting a task or an agent", async () => {
+    configure({ agents: { builder: builder() }, routing: { default: "builder" } });
+    const id = await readiedTask();
+
+    const error = await failure(["run"]);
+
+    expectRefusal(error, "Cannot run an agent: nobody has trusted the commands in .ari on this machine");
+    expect(existsSync(marker)).toBe(false);
+    expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`)).status).toBe("ready");
+  });
+
+  test("keeps ari review from starting a review agent", async () => {
+    configure({ agents: { judge: judge() } });
+    await commit("config");
+    await startedTask(repo, SIMPLE);
+
+    const error = await failure(["review", "--agent", "judge"]);
+
+    expectRefusal(error, 'Cannot start the agent "judge"');
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  test("keeps the review gate from running review.command", async () => {
+    repo.write(".ari/packs/reviewed.yaml", REVIEWED_PACK);
+    configure({ review: { command: `touch '${marker}'` } });
+    await commit("config");
+    await startedTask(repo, { ...SIMPLE, pack: "reviewed" });
+
+    expectRefusal(await failure(["check"]), "Cannot run review.command");
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  test("keeps a command gate of a project pack from running", async () => {
+    repo.write(".ari/packs/gated.yaml", GATED_PACK.replace("__MARKER__", marker));
+    await commit("pack");
+    await startedTask(repo, { ...SIMPLE, pack: "gated" });
+
+    expectRefusal(await failure(["check"]), "Cannot run a command gate of a project pack");
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  test("lets the first stage of a bugfix pass but keeps regression.setup from running, with no attempt recorded", async () => {
+    configure({ regression: { setup: [`touch '${marker}'`] } });
+    await commit("config");
+    const id = await startedTask(repo, {
+      checks: { probe: { expect: "regression", run: "exit 1" } },
+      criteria: [{ checks: ["probe"], id: "AC-1", text: "The bug stays fixed" }],
+      pack: "bugfix",
+      scope: ["src/**"],
+      title: "Fix the bug",
+    });
+
+    const reproduced = await ariJson<{ outcome: string; stage: string }>(repo, ["done"], UNTRUSTED);
+    expect(reproduced).toMatchObject({ outcome: "advanced", stage: "reproduce" });
+    const before = repo.read(`.ari/tasks/${id}.json`);
+
+    expectRefusal(await failure(["done"]), "Cannot run regression.setup");
+    expect(existsSync(marker)).toBe(false);
+    expect(repo.read(`.ari/tasks/${id}.json`)).toBe(before);
+  });
+
+  test("answers an MCP tool call that needs the commands with the same refusal", async () => {
+    repo.write(".ari/packs/reviewed.yaml", REVIEWED_PACK);
+    configure({ review: { command: `touch '${marker}'` } });
+    await commit("config");
+    await startedTask(repo, { ...SIMPLE, pack: "reviewed" });
+
+    const check = await callTool<Failure>(repo, "ari_check", {}, UNTRUSTED.env);
+
+    expect(check.isError).toBe(true);
+    expect(check.data.error._tag).toBe("ConfigNotTrusted");
+    expect(existsSync(marker)).toBe(false);
+  });
+});
+
+describe("what an untrusted configuration does not block", () => {
+  async function everything(): Promise<string> {
+    repo.write(".ari/packs/gated.yaml", GATED_PACK.replace("__MARKER__", marker));
+    configure({
+      agents: { builder: builder(), judge: judge() },
+      regression: { setup: [`touch '${marker}'`] },
+      review: { command: `touch '${marker}'` },
+      routing: { default: "builder" },
+    });
+    await commit("everything");
+    return startedTask(repo, SIMPLE);
+  }
+
+  test("reads, ari check, ari verify, the git hook commands and the MCP read tools", async () => {
+    const id = await everything();
+    repo.write(FEATURE, "done\n");
+    const read = (args: string[]): Promise<number> => ari(repo, args, UNTRUSTED).then((result) => result.exitCode);
+
+    expect(await read(["next"])).toBe(0);
+    expect(await read(["list"])).toBe(0);
+    expect(await read(["show", id])).toBe(0);
+    expect(await read(["context"])).toBe(0);
+    expect(await read(["agents", "list"])).toBe(0);
+    expect(await read(["check"])).toBe(0);
+    expect(await read(["scope", "--staged"])).toBe(0);
+    expect((await callTool<{ action: string }>(repo, "ari_next", {}, UNTRUSTED.env)).isError).toBe(false);
+    expect((await callTool<unknown>(repo, "ari_show", { id }, UNTRUSTED.env)).isError).toBe(false);
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  test("ari done finishes a task whose gates only run contract checks, and ari verify then passes", async () => {
+    const id = await everything();
+    repo.write(FEATURE, "done\n");
+
+    const done = await ariJson<{ outcome: string }>(repo, ["done"], UNTRUSTED);
+    await commit("finish");
+    const verified = await ari(repo, ["verify", "--all", "--json"], UNTRUSTED);
+
+    expect(done.outcome).toBe("done");
+    expect(verified.exitCode).toBe(0);
+    expect(JSON.parse(readFileSync(join(repo.root, `.ari/tasks/${id}.json`), "utf8")).status).toBe("done");
+    expect(existsSync(marker)).toBe(false);
+  });
+});
+
+describe("ari trust", () => {
+  beforeEach(async () => {
+    configure({ agents: { builder: builder() }, routing: { default: "builder" } });
+    await commit("config");
+  });
+
+  test("shows what ari would run and exits 1 while the commands are not trusted", async () => {
+    const result = await ari(repo, ["trust", "--json"], UNTRUSTED);
+    const report = JSON.parse(result.stdout) as Report;
+
+    expect(result.exitCode).toBe(1);
+    expect(report).toMatchObject({ action: "none", environment: false, root: repo.root, state: "untrusted" });
+    expect(report.commands).toEqual([
+      {
+        command: expect.stringContaining("builder {prompt}"),
+        environment: "the base set of variables only",
+        source: "agents.builder.command",
+      },
+    ]);
+    const text = await ari(repo, ["trust"], UNTRUSTED);
+    expect(text.stdout).toContain("not trusted");
+    expect(text.stdout).toContain("agents.builder.command:");
+    expect(text.stdout).toContain("ari trust --yes");
+  });
+
+  test("--yes records trust for this exact configuration, and ari run then works without the variable", async () => {
+    await readiedTask();
+
+    const granted = await ari(repo, ["trust", "--yes", "--json"], UNTRUSTED);
+
+    const report = JSON.parse(granted.stdout) as Report;
+    expect(granted.exitCode).toBe(0);
+    expect(report).toMatchObject({ action: "trusted", state: "trusted", trustedSha256: report.sha256 });
+    expect(records()).toHaveLength(1);
+    const run = await ariJson<{ outcome: string }>(repo, ["run"], UNTRUSTED);
+    expect(run.outcome).toBe("done");
+    expect(existsSync(marker)).toBe(true);
+    const again = await ariJson<Report>(repo, ["trust"], UNTRUSTED);
+    expect(again).toMatchObject({ action: "none", state: "trusted" });
+  });
+
+  test("stops trusting a configuration whose commands changed, but not one whose routing did", async () => {
+    await expectOk(repo, ["trust", "--yes"]);
+    configure({ routing: { default: "builder", stages: { implement: "builder" } } });
+    expect((await ariJson<Report>(repo, ["trust"], UNTRUSTED)).state).toBe("trusted");
+
+    configure({ regression: { setup: ["bun install"] } });
+    const changed = await ari(repo, ["trust", "--json"], UNTRUSTED);
+
+    expect(changed.exitCode).toBe(1);
+    expect(JSON.parse(changed.stdout)).toMatchObject({ state: "changed" });
+    await readiedTask();
+    expect((await failure(["run"])).message).toContain("the commands in .ari changed since you trusted them");
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  test("--revoke forgets the record, and says so when there is none", async () => {
+    await expectOk(repo, ["trust", "--yes"]);
+
+    const revoked = await ariJson<Report>(repo, ["trust", "--revoke"], UNTRUSTED);
+    const nothing = await ariJson<Report>(repo, ["trust", "--revoke"], UNTRUSTED);
+
+    expect(revoked).toMatchObject({ action: "revoked", state: "untrusted" });
+    expect(nothing.action).toBe("none");
+    expect(records()).toEqual([]);
+    await readiedTask();
+    expectRefusal(await failure(["run"]), "Cannot run an agent");
+  });
+
+  test("--revoke and --yes together are a usage error", async () => {
+    const result = await ari(repo, ["trust", "--revoke", "--yes"], UNTRUSTED);
+
+    expect(result.exitCode).toBe(2);
+    expect(records()).toEqual([]);
+  });
+
+  test("ARI_TRUST_CONFIG=1 runs the commands without a record and writes none", async () => {
+    await readiedTask();
+
+    const run = await ariJson<{ outcome: string }>(repo, ["run"], { env: { ARI_TRUST_CONFIG: "1" } });
+    const status = await ari(repo, ["trust", "--json"], { env: { ARI_TRUST_CONFIG: "1" } });
+
+    expect(run.outcome).toBe("done");
+    expect(status.exitCode).toBe(0);
+    expect(JSON.parse(status.stdout)).toMatchObject({ environment: true, state: "untrusted" });
+    expect(records()).toEqual([]);
+  });
+
+  test.each(["true", "yes", "0", ""])("ARI_TRUST_CONFIG=%j does not count as the opt-in", async (value) => {
+    await readiedTask();
+
+    expectRefusal(await failure(["run"], { env: { ARI_TRUST_CONFIG: value } }), "Cannot run an agent");
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  test("a configuration that starts no command needs no trust", async () => {
+    configure({ agents: {}, routing: { default: null, stages: {}, review: null } });
+    const result = await ari(repo, ["trust", "--json"], UNTRUSTED);
+
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ commands: [], state: "not-required" });
+  });
+});
+
+describe("in a terminal", () => {
+  beforeEach(async () => {
+    configure({ agents: { builder: builder() }, routing: { default: "builder" } });
+    await commit("config");
+    await readiedTask();
+  });
+
+  test("ari run lists the commands, asks with a default of no, and records an approval", async () => {
+    const session = await inTerminal(repo, ["run"], { [PROMPT(repo.root)]: true }, UNTRUSTED.env);
+
+    expect(session.exitCode).toBe(0);
+    expect(session.shown).toEqual([{ initial: false, kind: "confirm", message: PROMPT(repo.root) }]);
+    expect(session.stdout).toContain("agents.builder.command:");
+    expect(existsSync(marker)).toBe(true);
+    expect(records()).toHaveLength(1);
+  });
+
+  test.each<["no" | "cancel", boolean | "<cancel>"]>([
+    ["no", false],
+    ["cancel", "<cancel>"],
+  ])("ari run does not start the agent when the answer is %s, and still fails", async (_label, answer) => {
+    const session = await inTerminal(repo, ["run"], { [PROMPT(repo.root)]: answer }, UNTRUSTED.env);
+
+    expect(session.exitCode).toBe(1);
+    expect(existsSync(marker)).toBe(false);
+    expect(records()).toEqual([]);
+  });
+
+  test("ari trust asks, and a yes records the trust", async () => {
+    const session = await inTerminal(repo, ["trust"], { [PROMPT(repo.root)]: true }, UNTRUSTED.env);
+
+    expect(session.exitCode).toBe(0);
+    expect(session.stdout).toContain("trusted since");
+    expect(records()).toHaveLength(1);
+  });
+
+  test("never asks in JSON mode, where there is no terminal to ask", async () => {
+    const session = await inTerminal(repo, ["run", "--json"], {}, UNTRUSTED.env);
+
+    expect(session.exitCode).toBe(1);
+    expect(session.shown).toEqual([]);
+    expect(existsSync(marker)).toBe(false);
+  });
+});
