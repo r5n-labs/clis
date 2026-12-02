@@ -1,4 +1,6 @@
 import type { Contract } from "../../domain/types";
+import { type ArgusSection, argusSection } from "./argus-prompt";
+import type { ArgusCandidate } from "./argus-report";
 import { REVIEW_SEVERITIES } from "./verdict";
 
 export type ReviewPromptInput = {
@@ -9,17 +11,21 @@ export type ReviewPromptInput = {
   base: string;
   changedFiles: readonly string[];
   diff: string;
+  argus?: { candidates: readonly ArgusCandidate[]; maxBytes: number };
 };
+export type ReviewPromptText = { prompt: string; argus: ArgusSection | null };
 
 const MAX_PROMPT_BYTES = 120_000;
+const MIN_DIFF_BYTES = 20_000;
+const BREAKS_AROUND_SECTIONS = 3;
 const SHORT_COMMIT = 12;
 const SECTION_BREAK = "\n\n";
 const FENCE = "```";
 const EXAMPLE = '{"verdict":"fail","findings":[{"severity":"major","file":"src/a.ts","line":12,"summary":"…"}]}';
 
-export function reviewPrompt(input: ReviewPromptInput): string {
+export function reviewPrompt(input: ReviewPromptInput): ReviewPromptText {
   const { contract, stage } = input;
-  const head = [
+  const base = [
     [
       `You review a change for the Ariadne task "${contract.id}" (${contract.title}), at stage ${stage}.`,
       "You run in a temporary copy of the repository. Read any file you need, but change nothing: a changed file fails the review.",
@@ -38,8 +44,17 @@ export function reviewPrompt(input: ReviewPromptInput): string {
       ...(input.changedFiles.length === 0 ? ["(none)"] : input.changedFiles.map((file) => `- ${file}`)),
     ].join("\n"),
   ].join(SECTION_BREAK);
+  const argus = argusSectionWithin(input, base);
+  const head = argus === null ? base : [base, argus.text].join(SECTION_BREAK);
   const room = MAX_PROMPT_BYTES - Buffer.byteLength(head) - SECTION_BREAK.length * 2;
-  return [head, `## Diff\n\n${FENCE}diff\n${fitted(input.diff, room)}\n${FENCE}`].join(SECTION_BREAK);
+  const prompt = [head, `## Diff\n\n${FENCE}diff\n${fitted(input.diff, room)}\n${FENCE}`].join(SECTION_BREAK);
+  return { argus, prompt };
+}
+
+function argusSectionWithin(input: ReviewPromptInput, base: string): ArgusSection | null {
+  if (input.argus === undefined) return null;
+  const spare = MAX_PROMPT_BYTES - Buffer.byteLength(base) - SECTION_BREAK.length * BREAKS_AROUND_SECTIONS;
+  return argusSection(input.argus.candidates, Math.max(0, Math.min(input.argus.maxBytes, spare - MIN_DIFF_BYTES)));
 }
 
 function fitted(diff: string, room: number): string {

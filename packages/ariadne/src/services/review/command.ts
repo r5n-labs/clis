@@ -3,9 +3,15 @@ import type { AgentRef, AriConfig } from "../../domain/types";
 import { selectAgent } from "../agent-process";
 import { readActive, readConfig, readTask, stateDirectory } from "../store";
 import { showTask } from "../workflow";
-import { type ReviewOutcome, runReview } from "./run";
+import { type ArgusRequest, type ReviewOutcome, runReview } from "./run";
 
-export type ReviewOptions = { agent?: string; model?: string; task?: string };
+export type ReviewOptions = {
+  agent?: string;
+  model?: string;
+  task?: string;
+  argus?: boolean;
+  notify?: (message: string) => void;
+};
 export type ReviewReport = Omit<ReviewOutcome, "evidence"> & { task: string; stage: string };
 
 const FAILURE_EXIT_CODE = 1;
@@ -17,8 +23,25 @@ export async function reviewTask(root: string, options: ReviewOptions): Promise<
   const view = await showTask(root, id);
   const stage = view.stage ?? view.task.record.status;
   const { contractText } = readTask(root, id, config);
-  const { evidence: _, ...outcome } = await runReview({ config, contractText, root, stage, task: view.task }, agent);
+  const argus = argusRequest(config, options);
+  const target = { config, contractText, root, stage, task: view.task, ...(argus === null ? {} : { argus }) };
+  const { evidence: _, ...outcome } = await runReview(target, agent);
   return { ...outcome, stage, task: id };
+}
+
+function argusRequest(config: AriConfig, options: ReviewOptions): ArgusRequest | null {
+  if (options.argus === false) return null;
+  const settings = config.review.argus;
+  if (settings === undefined && options.argus !== true) return null;
+  if (settings === undefined) {
+    throw new Exit(
+      "--argus needs review.argus in .ari/config.json",
+      'Add "review": { "argus": { "config": "<path of the argus config>" } } to .ari/config.json, or leave out --argus',
+      FAILURE_EXIT_CODE,
+      { tag: "ArgusNotConfigured" },
+    );
+  }
+  return { argus: settings, explicit: options.argus === true, ...(options.notify ? { notify: options.notify } : {}) };
 }
 
 function reviewRoute(config: AriConfig): AgentRef | null {
