@@ -283,6 +283,8 @@ Journals that a pass deleted cannot come back: undoing a pass lists them and lea
 
 What is not borrowed: weight updates (nothing is trained, since memory is plain files that are read into a context), and synthetic dreaming (the rehearsal replays what real tasks used and generates nothing).
 
+Sources: [The SLEEP framework](https://research.google/blog/the-sleep-framework-a-new-way-for-llms-to-retain-knowledge-in-continual-learning/) (Google Research; the paper is arXiv 2606.03979, cited at the top of this document) and [Weight-space programming](https://rikiyat.github.io/blog/weight-space-programming/). The second source says nothing about agent memory; the mapping of its small, explained and logged edits onto knowledge entries is this project's own.
+
 ### Replay
 
 `ari replay [--since <ref>]` re-runs the checks of every `done` task whose scope matches a file changed since the reference (default `HEAD~1`). Each check must do what the task's final evidence expected of it; a check that the final gates did not run must meet its declared expectation, and a regression check must pass. It reports each task that no longer passes, with the knowledge entries that cite it as a source, and exits 1 when any task regressed.
