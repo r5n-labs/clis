@@ -1,12 +1,15 @@
 import { Exit } from "@r5n/cli-core";
 import { compareStrings } from "./compare";
+import { ACCEPTANCE_CRITERIA_SECTION, DESIGN_SECTIONS } from "./design";
 import { deepFreeze } from "./freeze";
 import { parseYaml } from "./front-matter";
 import { sha256Hex } from "./hash";
 import { stableStringify } from "./json";
+import { headingKey } from "./markdown-sections";
 import type { AriConfig, CheckSelection, Gate, GateKind, Pack, Stage } from "./types";
 import {
   childPath,
+  readBoolean,
   readEnum,
   readList,
   readName,
@@ -22,7 +25,9 @@ import {
 
 export const DEFAULT_ARTIFACT_MIN_BYTES = 200;
 
+const DESIGN_PATH = ".ari/designs/{id}.md";
 const TASK_ID_PLACEHOLDER = /\{id\}/g;
+const LINE_BREAK = /[\r\n]/;
 const PACK_HINT = "Fix the pack file; see the packs section of the Ariadne design";
 const CHECK_SELECTIONS: readonly CheckSelection[] = [
   "all",
@@ -32,6 +37,9 @@ const CHECK_SELECTIONS: readonly CheckSelection[] = [
   "expect:regression",
 ];
 const STAGE_EXPECTATIONS = ["pass", "fail"] as const;
+const ARTIFACT_KEYS = ["kind", "path", "minBytes", "sections", "traceable"];
+const DESIGN_INSTRUCTION =
+  "The design in .ari/designs/{id}.md is the work item: fill in every section (list the knowledge entries you consulted by id under Context), make 'Acceptance criteria' list exactly the ids of the contract's criteria, then ask a human to approve it. Do not change code in this stage.";
 
 type SimpleGateKind = Exclude<GateKind, "checks" | "artifact" | "command">;
 
@@ -48,8 +56,8 @@ function checksGate(select: CheckSelection, expect: "pass" | "fail"): Gate {
   return { expect, kind: "checks", select };
 }
 
-function artifactGate(path: string): Gate {
-  return { kind: "artifact", minBytes: DEFAULT_ARTIFACT_MIN_BYTES, path };
+function artifactGate(path: string, design: { sections?: string[]; traceable?: boolean } = {}): Gate {
+  return { kind: "artifact", minBytes: DEFAULT_ARTIFACT_MIN_BYTES, path, ...design };
 }
 
 export const BUILTIN_PACKS: readonly Pack[] = deepFreeze([
@@ -161,6 +169,31 @@ export const BUILTIN_PACKS: readonly Pack[] = deepFreeze([
       },
     ],
   },
+  {
+    description: "Structured design traced to the criteria, approval, implementation, then review",
+    name: "feature",
+    stages: [
+      {
+        gates: [
+          artifactGate(DESIGN_PATH, { sections: [...DESIGN_SECTIONS], traceable: true }),
+          approvalGate,
+          scopeGate,
+        ],
+        instruction: DESIGN_INSTRUCTION,
+        name: "design",
+      },
+      {
+        gates: [criteriaGate, checksGate("all", "pass"), invariantsGate, scopeGate, lockedGate],
+        instruction: "Implement the approved design inside the scope until every check passes.",
+        name: "implement",
+      },
+      {
+        gates: [reviewGate, checksGate("all", "pass"), invariantsGate, scopeGate, lockedGate],
+        instruction: "Get the change reviewed: run the review command or ask a human to approve it.",
+        name: "review",
+      },
+    ],
+  },
 ]);
 
 const GATE_READERS: Record<GateKind, (raw: UnknownRecord, path: string) => Gate> = {
@@ -252,7 +285,7 @@ function readStage(value: unknown, path: string): Stage {
 }
 
 function readGate(value: unknown, path: string): Gate {
-  const raw = readObject(value, path, ["kind", "select", "expect", "path", "minBytes", "run"]);
+  const raw = readObject(value, path, ["kind", "select", "expect", "path", "minBytes", "sections", "traceable", "run"]);
   const kind = readEnum(GATE_KINDS, raw.kind, childPath(path, "kind"));
   return GATE_READERS[kind](raw, path);
 }
@@ -271,15 +304,46 @@ function readChecksGate(raw: UnknownRecord, path: string): Gate {
 }
 
 function readArtifactGate(raw: UnknownRecord, path: string): Gate {
-  const gate = readObject(raw, path, ["kind", "path", "minBytes"]);
+  const gate = readObject(raw, path, ARTIFACT_KEYS);
   const artifactPath = readNonEmptyString(gate.path, childPath(path, "path"));
   const escapes = artifactPath.startsWith("/") || artifactPath.split("/").includes("..");
   if (escapes) throw new ValidationError(`${childPath(path, "path")} must stay inside the repository`);
+  const sections = readOptionalYaml<string[] | undefined>(gate.sections, undefined, (field) =>
+    readSectionNames(field, childPath(path, "sections")),
+  );
+  const traceable = readOptionalYaml(gate.traceable, false, (field) =>
+    readBoolean(field, childPath(path, "traceable")),
+  );
+  if (traceable && !(sections ?? []).some((name) => headingKey(name) === headingKey(ACCEPTANCE_CRITERIA_SECTION))) {
+    throw new ValidationError(
+      `${childPath(path, "traceable")} needs "${ACCEPTANCE_CRITERIA_SECTION}" in ${childPath(path, "sections")}`,
+    );
+  }
   return {
     kind: "artifact",
     minBytes: readOptionalYaml(gate.minBytes, DEFAULT_ARTIFACT_MIN_BYTES, (field) =>
       readNonNegativeInteger(field, childPath(path, "minBytes")),
     ),
     path: artifactPath,
+    ...(sections === undefined ? {} : { sections }),
+    ...(traceable ? { traceable } : {}),
   };
+}
+
+function readSectionNames(value: unknown, path: string): string[] {
+  const names = readList(value, path, (item, itemPath) => {
+    const name = readNonEmptyString(item, itemPath).trim();
+    if (LINE_BREAK.test(name) || name.startsWith("#")) {
+      throw new ValidationError(`${itemPath} must be the text of a heading on one line, without leading hashes`);
+    }
+    return name;
+  });
+  if (names.length === 0) throw new ValidationError(`${path} must list at least one section`);
+  const seen = new Set<string>();
+  for (const [index, name] of names.entries()) {
+    const key = headingKey(name);
+    if (seen.has(key)) throw new ValidationError(`${childPath(path, index)} repeats "${name}"`);
+    seen.add(key);
+  }
+  return names;
 }

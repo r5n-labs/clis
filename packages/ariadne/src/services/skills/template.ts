@@ -60,7 +60,7 @@ const CONTRACT = [
   "- `scope` lists globs of the files the task may change. Write `src/**`, never `src/`.",
   "- Bind every criterion to at least one check. A check is a shell command run from the repository root.",
   "- `lock` keeps files, such as the tests that define the work, unchanged from `ari start` onwards.",
-  "- `pack` chooses the stages: `basic`, `sdlc`, `tdd`, `bugfix`, `spec-driven`, `refactor` or `spike`.",
+  "- `pack` chooses the stages: `basic`, `sdlc`, `tdd`, `bugfix`, `spec-driven`, `refactor`, `spike` or `feature`.",
   "",
   "Then `ari ready <id>` validates the contract and `ari start <id>` starts the task in this worktree. Starting needs a clean working tree outside `.ari/`.",
 ];
