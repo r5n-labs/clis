@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, UsageError } from "@r5n/cli-core";
 import type { AgentRef, AriConfig } from "../../domain/types";
 import { selectAgent } from "../agent-process";
 import { readActive, readConfig, readTask, stateDirectory } from "../store";
@@ -10,6 +10,7 @@ export type ReviewOptions = {
   model?: string;
   task?: string;
   argus?: boolean;
+  argusVerdicts?: boolean;
   notify?: (message: string) => void;
 };
 export type ReviewReport = Omit<ReviewOutcome, "evidence"> & { task: string; stage: string };
@@ -30,18 +31,32 @@ export async function reviewTask(root: string, options: ReviewOptions): Promise<
 }
 
 function argusRequest(config: AriConfig, options: ReviewOptions): ArgusRequest | null {
+  if (options.argus === false && options.argusVerdicts === true) {
+    throw new UsageError(
+      "--argus-verdicts needs argus evidence, and --no-argus leaves it out",
+      "Pass only one of them",
+    );
+  }
   if (options.argus === false) return null;
   const settings = config.review.argus;
-  if (settings === undefined && options.argus !== true) return null;
+  const flag = options.argusVerdicts === true && options.argus !== true ? "--argus-verdicts" : "--argus";
+  if (settings === undefined && options.argus !== true && options.argusVerdicts !== true) return null;
   if (settings === undefined) {
     throw new Exit(
-      "--argus needs review.argus in .ari/config.json",
-      'Add "review": { "argus": { "config": "<path of the argus config>" } } to .ari/config.json, or leave out --argus',
+      `${flag} needs review.argus in .ari/config.json`,
+      `Add "review": { "argus": { "config": "<path of the argus config>" } } to .ari/config.json, or leave out ${flag}`,
       FAILURE_EXIT_CODE,
       { tag: "ArgusNotConfigured" },
     );
   }
-  return { argus: settings, explicit: options.argus === true, ...(options.notify ? { notify: options.notify } : {}) };
+  const { verdicts: configured, ...plain } = settings;
+  const verdicts = options.argusVerdicts ?? configured === true;
+  return {
+    argus: verdicts ? { ...plain, verdicts: true } : plain,
+    explicit: options.argus === true,
+    verdictsExplicit: options.argusVerdicts === true,
+    ...(options.notify ? { notify: options.notify } : {}),
+  };
 }
 
 function reviewRoute(config: AriConfig): AgentRef | null {

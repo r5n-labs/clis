@@ -5,6 +5,7 @@ export type FakeArgus = {
   directory: string;
   command: string;
   respond: (stdout: string, exitCode?: number) => void;
+  respondTo: (subcommand: string, stdout: string, exitCode?: number) => void;
   hook: (script: string) => void;
   calls: () => string[][];
   environments: () => string[];
@@ -20,16 +21,23 @@ export type ArgusResult = {
   flagged?: boolean;
   choice?: string;
   confidence?: number;
+  reviewId?: string;
 };
+export type ArgusSnapshotFile = { snapshotId: string; verdictFile: string };
 
 const EXECUTABLE_MODE = 0o755;
 const SHIM = [
   "#!/bin/sh",
   'dir=$(dirname "$0")',
-  'printf \'%s\\0\' "$@" > "$dir/args.$$"',
-  'env | sort > "$dir/env.$$"',
-  'pwd > "$dir/cwd.$$"',
+  'n=$(printf "%03d" "$(ls "$dir" | grep -c "^args\\.")")',
+  'printf \'%s\\0\' "$@" > "$dir/args.$n"',
+  'env | sort > "$dir/env.$n"',
+  'pwd > "$dir/cwd.$n"',
   'if [ -f "$dir/hook.sh" ]; then . "$dir/hook.sh"; fi',
+  'if [ -f "$dir/stdout.$1.json" ]; then',
+  '  cat "$dir/stdout.$1.json"',
+  '  exit "$(cat "$dir/exit-code.$1" 2>/dev/null || echo 0)"',
+  "fi",
   'cat "$dir/stdout.json"',
   'exit "$(cat "$dir/exit-code" 2>/dev/null || echo 0)"',
   "",
@@ -59,10 +67,14 @@ export function fakeArgus(parent: string): FakeArgus {
       writeFileSync(join(directory, "stdout.json"), stdout);
       writeFileSync(join(directory, "exit-code"), String(exitCode));
     },
+    respondTo: (subcommand, stdout, exitCode = 0) => {
+      writeFileSync(join(directory, `stdout.${subcommand}.json`), stdout);
+      writeFileSync(join(directory, `exit-code.${subcommand}`), String(exitCode));
+    },
   };
 }
 
-export function argusReport(root: string, results: readonly ArgusResult[]): string {
+export function argusReport(root: string, results: readonly ArgusResult[], snapshot?: ArgusSnapshotFile): string {
   return JSON.stringify({
     formatVersion: 2,
     model: "jev-1.13.0",
@@ -87,14 +99,15 @@ export function argusReport(root: string, results: readonly ArgusResult[]): stri
         line: result.line ?? index + 1,
         path: result.path,
         question: result.question ?? "naming-accuracy",
-        reviewId: String(index).padStart(64, "0"),
+        reviewId: result.reviewId ?? String(index).padStart(64, "0"),
         status,
         target: result.target ?? `${result.path}.target${index}`,
       };
     }),
     root,
-    snapshotId: null,
+    snapshotId: snapshot?.snapshotId ?? null,
     summary: { checked: 0, pending: 0 },
+    ...(snapshot === undefined ? {} : { verdictFile: snapshot.verdictFile }),
   });
 }
 

@@ -38,10 +38,10 @@ export async function requireQuietState(root: string, location: ArgusLocation): 
   }
 }
 
-export async function requireUnchangedTree(root: string, before: string): Promise<void> {
+export async function requireUnchangedTree(root: string, before: string, doing = "collected evidence"): Promise<void> {
   if ((await treeHash(root, [])) === before) return;
   throw new Exit(
-    "The working tree changed while argus collected evidence, so the review stops",
+    `The working tree changed while argus ${doing}, so the review stops`,
     "Keep the state of the argus config outside the repository or ignored by git, make sure that the argus command only reads the project, and leave the files alone while the review runs",
     FAILURE_EXIT_CODE,
     { tag: "ArgusChangedTree" },

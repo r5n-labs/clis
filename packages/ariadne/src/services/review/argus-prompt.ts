@@ -1,3 +1,4 @@
+import { ANSWERS_KEY } from "./argus-answers";
 import { type ArgusCandidate, singleLine } from "./argus-report";
 
 export type ArgusSection = { text: string; included: number; omitted: number };
@@ -14,8 +15,17 @@ const INTRODUCTION = [
   "Check a lead against the code before you report it, and judge the change by the contract, as above.",
 ].join(NEWLINE);
 
+const ANSWERING = [
+  `Each lead has an ID in square brackets. You may answer a lead that you checked against the code, in the same JSON object, under an optional "${ANSWERS_KEY}" key:`,
+  `"${ANSWERS_KEY}":[{"id":"<ID>","verdict":"confirmed","rationale":"<why, citing the code>"}]`,
+  "A verdict is confirmed (a real problem), false_positive (not a problem), deferred (real, but fine to leave in this change) or uncertain (you cannot tell).",
+  "Answer only the leads that you checked and leave the others out; a lead that you leave out stays unreviewed. These answers are stored with the decision model's candidates and never change your own verdict or findings.",
+].join(NEWLINE);
+
 export function argusSection(candidates: readonly ArgusCandidate[], maxBytes: number): ArgusSection | null {
-  const head = `${ARGUS_HEADING}${NEWLINE}${NEWLINE}${INTRODUCTION}${NEWLINE}`;
+  const answering = candidates.some((candidate) => candidate.id !== undefined);
+  const introduction = answering ? `${INTRODUCTION}${NEWLINE}${ANSWERING}` : INTRODUCTION;
+  const head = `${ARGUS_HEADING}${NEWLINE}${NEWLINE}${introduction}${NEWLINE}`;
   let lines: string[] = [];
   for (const candidate of candidates) {
     const next = [...lines, candidateLine(candidate)];
@@ -36,7 +46,8 @@ function render(head: string, lines: readonly string[], omitted: number, maxByte
 function candidateLine(candidate: ArgusCandidate): string {
   const place = `${field(candidate.path)}:${candidate.line}`;
   const confidence = candidate.confidence.toFixed(CONFIDENCE_DIGITS);
-  return `- ${place} ${field(candidate.target)}: question "${field(candidate.question)}", answer "${field(candidate.answer)}", confidence ${confidence}`;
+  const tag = candidate.id === undefined ? "" : `[${candidate.id}] `;
+  return `- ${tag}${place} ${field(candidate.target)}: question "${field(candidate.question)}", answer "${field(candidate.answer)}", confidence ${confidence}`;
 }
 
 function omittedNotice(omitted: number, maxBytes: number): string {

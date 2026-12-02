@@ -1,10 +1,18 @@
 import { realpathSync } from "node:fs";
 import { Exit } from "@r5n/cli-core";
-import { type ArgusMode, argusArgv, argusVariables, type ReviewArgus } from "../../domain/review-argus";
+import {
+  type ArgusInvocation,
+  type ArgusMode,
+  type ArgusStep,
+  argusArgv,
+  argusSteps,
+  type ReviewArgus,
+} from "../../domain/review-argus";
 import type { AriConfig } from "../../domain/types";
-import { type AgentProcessResult, minimalEnvironment, runTrustedProcess } from "../agent-process";
+import { type ArgusOffer, readOffer } from "./argus-offer";
+import { MAX_OUTPUT_BYTES, startArgus } from "./argus-process";
 import type { ArgusSection } from "./argus-prompt";
-import { type ArgusCandidate, type ArgusCounts, readArgusOutput } from "./argus-report";
+import { type ArgusCandidate, type ArgusCounts, type ArgusReading, readArgusOutput } from "./argus-report";
 import { locateArgusConfig, requireQuietState } from "./argus-state";
 
 export type ArgusEvidenceInput = {
@@ -14,6 +22,7 @@ export type ArgusEvidenceInput = {
   base: string;
   changedFiles: readonly string[];
   explicit: boolean;
+  verdictsExplicit?: boolean;
   notify?: (message: string) => void;
 };
 export type ArgusEvidence = {
@@ -22,6 +31,7 @@ export type ArgusEvidence = {
   candidates: ArgusCandidate[];
   counts: ArgusCounts;
   warnings: string[];
+  offer: ArgusOffer | null;
 };
 export type ArgusSummary = {
   mode: ArgusMode;
@@ -34,12 +44,18 @@ export type ArgusSummary = {
   blocked: number;
   modelRequestsAllowed: boolean;
   warnings: string[];
+  verdicts?: ArgusVerdictSummary;
 };
-
-export const ARGUS_START_FAILED = "ArgusStartFailed";
+export type ArgusVerdictSummary = {
+  snapshotId: string;
+  offered: number;
+  answered: number;
+  sent: number;
+  saved: number;
+};
+type Report = Extract<ArgusReading, { kind: "report" }>;
 
 const FAILURE_EXIT_CODE = 1;
-const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 const MAX_ONLY_FILES = 500;
 const NO_COUNTS: ArgusCounts = { blocked: 0, checked: 0, pending: 0 };
 const GLOB_CHARACTERS = /[\\*?[\]{}()!@+,#]/g;
@@ -49,35 +65,33 @@ const BLOCKED = 1;
 
 export async function collectArgusEvidence(input: ArgusEvidenceInput): Promise<ArgusEvidence> {
   const { argus, changedFiles, root } = input;
-  const only = argus.mode === "run" ? limitedFiles(changedFiles) : { files: [], warnings: [] };
-  const nothingToAsk = argus.mode === "run" ? only.files.length === 0 : changedFiles.length === 0;
+  const scoped = argus.mode === "run" || argus.verdicts === true;
+  const only = scoped ? limitedFiles(changedFiles) : { files: [], warnings: [] };
+  const nothingToAsk = scoped ? only.files.length === 0 : changedFiles.length === 0;
   if (nothingToAsk) return evidence(argus.mode, true, [], NO_COUNTS, []);
   const located = locateArgusConfig(root, argus.config);
   if (located.location === null) return unavailable(input, located.problem);
   await requireQuietState(root, located.location);
-  const argv = argusArgv(argus, {
+  const invocation = {
     base: input.base,
     configPath: located.location.configPath,
     only: only.files.map(escapeGlob).join("\n"),
-  });
+  };
   if (argus.mode === "run") input.notify?.(modelNotice(argus.limit));
-  const seconds = argus.timeoutSeconds ?? input.config.checkTimeoutSeconds;
-  const started = await startArgus(input, argv, seconds);
-  if (typeof started === "string") return unavailable(input, started);
-  if (started.timedOut) return unavailable(input, `argus did not finish within ${seconds} seconds`);
-  if (started.overflowed) return unavailable(input, `argus printed more than ${MAX_OUTPUT_BYTES} bytes`);
-  const reading = readArgusOutput(started.stdout, new Set(changedFiles));
-  if (reading.kind === "failure") return unavailable(input, `argus failed: ${reading.message}`);
-  if (reading.kind === "invalid" || ![SUCCESS, BLOCKED].includes(started.exitCode)) {
-    return unavailable(input, `argus exited with ${started.exitCode} and did not print its JSON report`);
-  }
-  if (!sameDirectory(reading.root, root)) {
-    return unavailable(input, `its project root ${reading.root} is not the root of this repository`);
-  }
-  return evidence(argus.mode, true, reading.candidates, reading.counts, only.warnings);
+  const reading = await readSteps(input, invocation);
+  if (typeof reading === "string") return unavailable(input, reading);
+  if (argus.verdicts !== true) return evidence(argus.mode, true, reading.candidates, reading.counts, only.warnings);
+  if (reading.snapshot === null) return unavailable(input, "argus report create saved no snapshot");
+  const offered = readOffer(reading.snapshot, reading.candidates, located.location);
+  if (typeof offered === "string") return unavailable(input, offered);
+  return { ...evidence(argus.mode, true, offered.candidates, reading.counts, only.warnings), offer: offered.offer };
 }
 
-export function summarise(found: ArgusEvidence, section: ArgusSection | null): ArgusSummary {
+export function summarise(
+  found: ArgusEvidence,
+  section: ArgusSection | null,
+  sending?: { verdicts: ArgusVerdictSummary; warnings: string[] },
+): ArgusSummary {
   const included = section?.included ?? 0;
   return {
     blocked: found.counts.blocked,
@@ -89,35 +103,39 @@ export function summarise(found: ArgusEvidence, section: ArgusSection | null): A
     omitted: found.candidates.length - included,
     pending: found.counts.pending,
     used: found.used,
-    warnings: found.warnings,
+    warnings: [...found.warnings, ...(sending?.warnings ?? [])],
+    ...(sending === undefined ? {} : { verdicts: sending.verdicts }),
   };
 }
 
-async function startArgus(
-  input: ArgusEvidenceInput,
-  argv: string[],
-  seconds: number,
-): Promise<AgentProcessResult | string> {
-  try {
-    return await runTrustedProcess(argv, {
-      action: "start argus to collect review evidence",
-      cwd: input.root,
-      environment: minimalEnvironment(argusVariables(input.argus.mode)),
-      maxCaptureBytes: MAX_OUTPUT_BYTES,
-      reapGroup: true,
-      startFailure: (program, cause) =>
-        new Exit(`argus could not start: ${program}`, "Install argus or fix review.argus.command", FAILURE_EXIT_CODE, {
-          cause,
-          tag: ARGUS_START_FAILED,
-        }),
-      stdout: "capture",
-      timeoutSeconds: seconds,
-      trust: { config: input.config, root: input.root },
-    });
-  } catch (error) {
-    if (error instanceof Exit && error._tag === ARGUS_START_FAILED) return error.message;
-    throw error;
+async function readSteps(input: ArgusEvidenceInput, invocation: ArgusInvocation): Promise<Report | string> {
+  let reading: Report | string = "argus was not asked anything";
+  for (const step of argusSteps(input.argus).filter((candidate) => candidate !== "import")) {
+    reading = await readStep(input, step, invocation);
+    if (typeof reading === "string") return reading;
   }
+  return reading;
+}
+
+async function readStep(
+  input: ArgusEvidenceInput,
+  step: ArgusStep,
+  invocation: ArgusInvocation,
+): Promise<Report | string> {
+  const seconds = input.argus.timeoutSeconds ?? input.config.checkTimeoutSeconds;
+  const started = await startArgus(input, step, argusArgv(input.argus, step, invocation), seconds);
+  if (typeof started === "string") return started;
+  if (started.timedOut) return `argus did not finish within ${seconds} seconds`;
+  if (started.overflowed) return `argus printed more than ${MAX_OUTPUT_BYTES} bytes`;
+  const reading = readArgusOutput(started.stdout, new Set(input.changedFiles));
+  if (reading.kind === "failure") return `argus failed: ${reading.message}`;
+  if (reading.kind === "invalid" || ![SUCCESS, BLOCKED].includes(started.exitCode)) {
+    return `argus exited with ${started.exitCode} and did not print its JSON report`;
+  }
+  if (!sameDirectory(reading.root, input.root)) {
+    return `its project root ${reading.root} is not the root of this repository`;
+  }
+  return reading;
 }
 
 export function argusLines(summary: ArgusSummary): string[] {
@@ -130,17 +148,23 @@ export function argusLines(summary: ArgusSummary): string[] {
   return [
     `argus (${mode}): ${candidates} candidates in the changed files, ${added}; ${answers}`,
     ...sent,
+    ...(summary.verdicts === undefined ? [] : [verdictLine(summary.verdicts)]),
     ...summary.warnings,
   ];
 }
 
+function verdictLine({ answered, offered, saved, sent }: ArgusVerdictSummary): string {
+  return `argus verdicts: ${offered} candidates offered to the reviewer, ${answered} answered, ${sent} sent to argus, ${saved} saved`;
+}
+
 function unavailable(input: ArgusEvidenceInput, problem: string): ArgusEvidence {
-  if (!input.explicit) {
+  if (!input.explicit && input.verdictsExplicit !== true) {
     return evidence(input.argus.mode, false, [], NO_COUNTS, [`argus gave no evidence: ${problem}`]);
   }
+  const flag = input.verdictsExplicit === true ? "--argus-verdicts" : "--argus";
   throw new Exit(
-    `argus was requested with --argus, but ${problem}`,
-    "Fix review.argus in .ari/config.json, run the argus command yourself to see why it fails, or leave out --argus to review without it",
+    `argus was requested with ${flag}, but ${problem}`,
+    `Fix review.argus in .ari/config.json, run the argus command yourself to see why it fails, or leave out ${flag} to review without it`,
     FAILURE_EXIT_CODE,
     { tag: "ArgusUnavailable" },
   );
@@ -153,7 +177,7 @@ function evidence(
   counts: ArgusCounts,
   warnings: string[],
 ): ArgusEvidence {
-  return { candidates, counts, mode, used, warnings };
+  return { candidates, counts, mode, offer: null, used, warnings };
 }
 
 function limitedFiles(changedFiles: readonly string[]): { files: string[]; warnings: string[] } {

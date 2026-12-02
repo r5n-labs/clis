@@ -11,6 +11,7 @@ import { runGit, splitNul, treeHash } from "../repo";
 import { textTail } from "../runner";
 import { contractFile } from "../store";
 import { requireTrustedConfig } from "../trust/guard";
+import { ANSWERS_KEY } from "./argus-answers";
 import {
   type ArgusEvidenceInput,
   type ArgusSummary,
@@ -18,11 +19,13 @@ import {
   collectArgusEvidence,
   summarise,
 } from "./argus-evidence";
+import { offeredIds } from "./argus-offer";
 import { requireUnchangedTree } from "./argus-state";
+import { sendVerdicts } from "./argus-verdicts";
 import { reviewPrompt } from "./prompt";
 import { blockingFindings, describeFinding, parseVerdict, type ReviewFinding } from "./verdict";
 
-export type ArgusRequest = Pick<ArgusEvidenceInput, "argus" | "explicit" | "notify">;
+export type ArgusRequest = Pick<ArgusEvidenceInput, "argus" | "explicit" | "notify" | "verdictsExplicit">;
 export type ReviewTarget = {
   root: string;
   config: AriConfig;
@@ -121,14 +124,19 @@ export async function runReview(target: ReviewTarget, agent: AgentInvocation): P
   const durationMs = Math.round(performance.now() - started);
   const treeChanged = (await treeHash(root, [])) !== before;
   const { ran } = reviewed;
-  const parsed = parseVerdict(ran.stdout);
+  const offered =
+    section === null || found === null ? new Map<string, string>() : offeredIds(found.candidates, section.included);
+  const parsed = parseVerdict(ran.stdout, offered.size === 0 ? [] : [ANSWERS_KEY]);
   const blocking = parsed.verdict === null ? [] : blockingFindings(parsed.verdict);
-  const problems = [
+  const runProblems = [
     ...(ran.timedOut ? [`the review agent did not finish within ${timeoutSeconds} seconds`] : []),
     ...(!ran.timedOut && ran.exitCode !== 0 ? [`the review agent exited with ${ran.exitCode}`] : []),
     ...(ran.overflowed ? ["the review agent printed more than 1 MiB"] : []),
     ...(reviewed.copyChanged ? ["the review agent changed files in its copy of the repository"] : []),
     ...(treeChanged ? ["the working tree changed while the review ran"] : []),
+  ];
+  const problems = [
+    ...runProblems,
     ...(parsed.problem === null ? [] : [parsed.problem]),
     ...(parsed.verdict?.verdict === "pass" && blocking.length > 0
       ? [`the verdict is pass, but ${blocking.length} finding(s) are critical or major`]
@@ -146,9 +154,21 @@ export async function runReview(target: ReviewTarget, agent: AgentInvocation): P
     outputTail: textTail(ran.stdout),
     timedOut: ran.timedOut,
   };
+  const sending =
+    found === null || target.argus === undefined
+      ? null
+      : await sendVerdicts({
+          before,
+          clean: parsed.verdict !== null && runProblems.length === 0,
+          found,
+          input: { argus: target.argus.argus, base, config, root },
+          model: agent.model,
+          offered,
+          written: parsed.extras[ANSWERS_KEY],
+        });
   return {
     agent: agent.name,
-    ...(found === null ? {} : { argus: summarise(found, section) }),
+    ...(found === null ? {} : { argus: summarise(found, section, sending ?? undefined) }),
     durationMs,
     evidence,
     exitCode: ran.exitCode,
