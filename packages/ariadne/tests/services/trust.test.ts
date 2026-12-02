@@ -84,6 +84,18 @@ describe("what the trust record pins", () => {
     expect(digest(argus(change))).not.toBe(digest(argus({})));
   });
 
+  test("keeps the digest of every configuration with review.argus", () => {
+    const argus = (fields: Record<string, unknown>): ConfigInput => ({
+      ...BASE,
+      review: { argus: { config: "a.json", ...fields } },
+    });
+
+    expect(digest(argus({}))).toBe("b3c71ea93a9eb359372c9486615a82bbb8a360b19df976411505c11022615b48");
+    expect(digest(argus({ limit: 3, mode: "run" }))).toBe(
+      "92da2bc0cb68f7618cd2bd0057918bac43816ad7e783d72b38a636d4305f9822",
+    );
+  });
+
   test("keeps the digest that records made before review.argus existed", () => {
     expect(digest(BASE)).toBe("de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f");
     expect(digest({ ...BASE, regression: { setup: ["bun install"] }, review: { command: "bun run review" } })).toBe(
