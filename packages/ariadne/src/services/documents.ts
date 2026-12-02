@@ -3,6 +3,7 @@ import { KNOWLEDGE_KINDS } from "../domain/knowledge";
 import type { InvalidTask } from "../domain/next";
 import type { GateResult, KnowledgeEntry, KnowledgeKind, NextAction, Task, TaskStatus } from "../domain/types";
 import { buildContext, type ContextPack } from "./context";
+import type { ScaffoldedDesign } from "./design-scaffold";
 import { addGlobalNote, isKnowledgeKind, type KnowledgeSearch, searchKnowledge } from "./knowledge";
 import { type FinishedStage, finishStage } from "./run-loop";
 import {
@@ -21,7 +22,7 @@ import {
 export type Reported<T> = { data: T; failed: boolean };
 export type TaskSummary = { id: string; title: string; pack: string; status: string };
 export type TaskList = { tasks: TaskSummary[]; invalid: InvalidTask[] };
-export type NewTaskDocument = TaskSummary & { contractPath: string };
+export type NewTaskDocument = TaskSummary & { contractPath: string; designs?: ScaffoldedDesign[] };
 export type ReadyDocument = { id: string; status: TaskStatus };
 export type StartDocument = { base: string | null; id: string; instruction: string; stage: string };
 export type BlockDocument = { id: string; question: string | null; status: TaskStatus };
@@ -66,7 +67,8 @@ export async function showDocument(root: string, id: string): Promise<TaskView> 
 
 export async function newTaskDocument(root: string, input: NewTaskInput): Promise<NewTaskDocument> {
   const created = await createTask(root, input.title, { pack: input.pack, scope: input.scope });
-  return { contractPath: created.contractPath, ...taskSummary(created.task) };
+  const designs = created.designs.length === 0 ? {} : { designs: created.designs };
+  return { contractPath: created.contractPath, ...designs, ...taskSummary(created.task) };
 }
 
 export async function readyDocument(root: string, id: string): Promise<ReadyDocument> {

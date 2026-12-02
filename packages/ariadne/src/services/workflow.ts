@@ -35,6 +35,7 @@ import type {
   TaskRecord,
   TaskStatus,
 } from "../domain/types";
+import { type ScaffoldedDesign, scaffoldDesigns } from "./design-scaffold";
 import { currentStage, evaluateStage, reviewedState, scopedTestHashes } from "./gates";
 import { changedFilesSince, fileHashes, headCommit, hiddenFiles, mergeBase, resolveCommit, treeHash } from "./repo";
 import {
@@ -71,7 +72,7 @@ export type AmendOptions = WorkflowOptions & { onto?: string };
 export type NoteOptions = WorkflowOptions & { task?: string };
 export type TaskFilter = { statuses?: readonly TaskStatus[] };
 
-export type CreatedTask = { id: string; contractPath: string; task: Task };
+export type CreatedTask = { id: string; contractPath: string; task: Task; designs: ScaffoldedDesign[] };
 export type StageInstruction = { stage: string; instruction: string };
 export type StartedTask = StageInstruction & { task: Task };
 export type StageCheck = {
@@ -118,7 +119,7 @@ export async function createTask(root: string, title: string, options: CreateOpt
   if (slug.length === 0) {
     throw new Exit(`The title "${title}" has no letters or digits to build a task id from`, 'Run ari new "<title>"');
   }
-  const pack = resolvePack(options.pack ?? workspace.config.pack, workspace.projectPacks).name;
+  const pack = resolvePack(options.pack ?? workspace.config.pack, workspace.projectPacks);
   const scope = [...(options.scope ?? [])];
   const invalid = scope.find((glob) => fileGlobProblem(glob) !== null);
   if (invalid !== undefined) {
@@ -128,10 +129,12 @@ export async function createTask(root: string, title: string, options: CreateOpt
     );
   }
   const id = uniqueId(slug, takenTaskIds(root));
-  const text = withScope(contractTemplate(name, pack), scope);
+  const text = withScope(contractTemplate(name, pack.name), scope);
   const record = newRecord(id, clockOf(options)());
   createTaskFiles(root, workspace.state, record, text);
-  return { contractPath: contractFile(id), id, task: { contract: parseContract(id, text, workspace.config), record } };
+  const designs = scaffoldDesigns(root, pack, id, name);
+  const task = { contract: parseContract(id, text, workspace.config), record };
+  return { contractPath: contractFile(id), designs, id, task };
 }
 
 export async function readyTask(root: string, id: string, options: WorkflowOptions = {}): Promise<Task> {
