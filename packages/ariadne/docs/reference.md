@@ -468,7 +468,7 @@ Without `--agent`, each turn takes the agent that `routing` gives the current st
 }
 ```
 
-### `ari review [--agent <name>] [--model <model>] [--task <id>] [--argus | --no-argus]` (JSON)
+### `ari review [--agent <name>] [--model <model>] [--task <id>] [--argus | --no-argus] [--argus-verdicts | --no-argus-verdicts]` (JSON)
 
 Has a review agent judge the change of the active task (or `--task`, which must have started) and records nothing. The agent comes from `--agent`, else `routing.review`, else `review.agent`, and needs the `review` role.
 
@@ -507,12 +507,13 @@ With `review.argus` configured, `ari review` and the `review` gate (when `review
 | `limit` | In `run` mode, the most requests that one review lets argus make (`--limit`), default 25, at most 1000 |
 | `maxBytes` | The most bytes that the section may take in the prompt, default 6000, at most 20000. Candidates beyond it are counted in a last line, never cut in half. The whole prompt keeps its 120 KB budget, and the section leaves the diff at least 20 KB of it |
 | `timeoutSeconds` | Stops argus and its process group after this many seconds; defaults to `checkTimeoutSeconds` |
+| `verdicts` | `false` by default. `true` lets the reviewer answer candidates and sends those answers back to argus, see [Answers about candidates](#answers-about-candidates) |
 
 How it runs:
 
 - **A process of the configuration.** Argus starts only for a trusted configuration (see [Trust](#trust)): `review.argus` is part of what the record pins, and `ari trust` lists the command, the variables that argus gets and, in `run` mode, that source code goes to the model endpoint. An untrusted configuration refuses with `ConfigNotTrusted` whatever `--argus` says.
 - **A minimal environment.** Argus gets the base set that agents get (`PATH`, `HOME` and the locale, terminal and `XDG_*` variables) and `TYPESAFE_API_URL`, which only decides which cached answers match (answers from a custom endpoint have their own identity); never the whole environment. Only in `run` mode does it also get `TYPESAFE_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AUTH_TOKEN`, when they are set. ari never prints their values.
-- **The change only.** The invocation is `argus check --config <config> --base <the task's base> --json`, or in `run` mode `argus run --config <config> --base <the task's base> --limit <limit> --only <the changed files> --json`. `--only` makes argus spend `limit` on the files of the change instead of on whatever comes first, without changing any identity in its cache. ari keeps only the flagged answers whose file is among the changed files, and counts the checked, pending and blocked checks of those files.
+- **The change only.** The invocation is `argus check --config <config> --base <the task's base> --json` (with `verdicts` on, see below, `argus report create` replaces it), or in `run` mode `argus run --config <config> --base <the task's base> --limit <limit> --only <the changed files> --json`. `--only` makes argus spend `limit` on the files of the change instead of on whatever comes first, without changing any identity in its cache. ari keeps only the flagged answers whose file is among the changed files, and counts the checked, pending and blocked checks of those files.
 - **`run` mode sends source code away.** The changed files' source goes to the endpoint of argus's model (TypeSafe, or Cloudflare for Clef; `TYPESAFE_API_URL` moves the first). `ari review` says so on stderr before it starts argus, and the result says so too (`modelRequestsAllowed`, and a line in the text output and in the gate details). Argus sends nothing for answers that it already holds.
 - **The tree must not change.** The review compares the working tree with the one it hashed, so argus must not write into it. `config` must resolve outside the repository, or the `cache`, `reports`, `reviews` and `verifications` directories beside it must be ignored by git; otherwise the review refuses with `ArgusStateInRepository` and a hint, before argus starts. The review hashes the tree before argus starts and again once it has finished, and stops with `ArgusChangedTree` when they differ, whatever the reviewer would have said.
 
@@ -533,7 +534,32 @@ The JSON result gains an `argus` object only when argus was configured and not t
 
 `candidates` counts the flagged answers in the changed files, `included` and `omitted` how many fit the byte cap, and `checked`, `pending` and `blocked` the checks of those files by status. In `cached` mode a high `pending` means that argus has not answered yet: run `argus run` yourself, or use `mode: "run"`. The gates hash covers `review.argus`, so dropping it from a task in progress needs `ari amend`.
 
-Importing the reviewer's verdicts back into argus (`argus verify --import`) is a follow-up. The review output has no place for a verdict per candidate, only findings with a file and a line, and mapping those onto candidates would guess. Until then the candidates stay evidence.
+#### Answers about candidates
+
+By default what the reviewer concludes about a candidate is thrown away. With `review.argus.verdicts` set to `true`, or `--argus-verdicts` for one run (`--no-argus-verdicts` turns a configured key off for one run), the reviewer can answer candidates explicitly and ari stores those answers in argus with `argus verify --import`. It needs argus evidence in the same run, so `--argus-verdicts` with `--no-argus` is a usage error, and without `review.argus` it fails with `ArgusNotConfigured`. The `review` gate behaves like the key: with `review.argus.verdicts` set, a gate run sends the answers too, and the flags apply to `ari review` only.
+
+```json
+{ "review": { "agent": "codex", "argus": { "config": "/path/outside/the/repo/argus/config.json", "verdicts": true } } }
+```
+
+- **Where the IDs come from.** With the key on, ari asks argus for a review snapshot of the changed files, `argus report create --config <config> --base <the task's base> --only <the changed files> --json` (in `run` mode after `argus run`, as before), instead of `argus check`. Argus saves the snapshot and its verdict template beside its config, so outside the repository, and ari reads the candidates and their review IDs from that output and the template; it never derives an identity itself. Each candidate in the prompt section carries the first characters of its review ID in square brackets (at least 8, more when two would collide). A candidate that argus already holds a settled verdict for is not in the template, so it is left out of the section. A snapshot of the changed files only becomes the latest snapshot beside that config, so use a separate argus config for reviews that ari runs, or pass `--snapshot` to argus's report commands.
+- **What the reviewer may add.** The required answer stays as above and unchanged for everyone who does not turn this on. With the key on and at least one candidate in the prompt, the section asks for an optional array in the same JSON object: `"candidates": [{ "id": "3fa9c1d2", "verdict": "confirmed", "rationale": "…" }]`. `verdict` is `confirmed`, `false_positive`, `deferred` or `uncertain`, and the `rationale` must say why. A reviewer answers only the candidates that it checked.
+- **Nothing is guessed.** An entry that is not an object with exactly `id`, `verdict` and `rationale`, that names an ID which is not in the prompt, that has an unknown verdict or an empty rationale is dropped with a warning. An ID that is answered more than once is dropped entirely, because the answers cannot be told apart. A candidate that is not answered stays blank in the template and unreviewed in argus. A `candidates` value that is not a list is ignored with a warning. The array is read after the verdict and has no effect on it: `verdict`, `findings`, `problems`, `ok` and the exit status are what they would be without it, and an invalid array never makes a passing review fail.
+- **When it is sent.** Only after the review has run cleanly (the agent finished in time, printed one valid answer, changed nothing in its copy, and the working tree did not change) and at least one answer survived. ari fills the version 2 template with those answers and no evidence files, puts it in a temporary directory outside the repository (mode 0600, removed on every path, also on an interrupt) and starts `argus verify --import <file> --config <config> --base <the task's base> --json`. The reviewer model recorded with the answers is the review agent's model when it has one, otherwise argus's default `unknown`; ari never invents an identity. The `verify` process gets the same minimal environment as `cached` mode, so no model credential, and makes no model request.
+- **Argus decides.** Its own validation (stale evidence, unknown IDs, missing rationales) is authoritative. A rejection, a non-zero exit, a timeout or a missing argus becomes a warning and the review's result and exit status stay as they were. Only a trust failure or a working tree that changed during the import stops the command, as for evidence. With `--argus-verdicts`, a failure before the review (argus missing, no snapshot) fails with `ArgusUnavailable` and a hint, like `--argus`.
+- **The trust record pins it.** With the key set, `ari trust` lists `argus report create` and `argus verify --import` next to the other argus command, with their environment. Without the key a configuration pins, and hashes in the gates hash, exactly what it did before.
+
+The JSON `argus` object gains `verdicts` when the key is on and argus answered:
+
+```json
+{
+  "argus": {
+    "verdicts": { "snapshotId": "…", "offered": 3, "answered": 2, "sent": 2, "saved": 2 }
+  }
+}
+```
+
+`offered` counts the candidates with an ID in the prompt, `answered` the entries that survived, `sent` the verdicts written into the file for argus (0 when the review did not run cleanly or nothing was answered) and `saved` what argus reports as imported. The text output adds `argus verdicts: …` and the warnings. `candidates` in the `argus` object counts only candidates that are open in argus.
 
 ### An example set-up
 
