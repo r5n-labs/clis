@@ -33,6 +33,7 @@ const TEAM_CODEX = '[mcp_servers.docs]\ncommand = "docs-mcp"\n';
 const TEAM_GEMINI = '{\n  "theme": "dark"\n}\n';
 const SKIPPED_BY_ARI = [".git", ".ari", "AGENTS.md"];
 const FILE_MODE = 0o777;
+const READABLE = 0o644;
 const OCTAL = 8;
 
 let repo: TestRepo;
@@ -44,7 +45,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   const sealed = join(repo.root, ".claude/settings.json");
-  if (existsSync(sealed)) chmodSync(sealed, 0o644);
+  if (existsSync(sealed)) chmodSync(sealed, READABLE);
   repo.dispose();
 });
 

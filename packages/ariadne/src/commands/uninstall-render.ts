@@ -27,7 +27,7 @@ const PLAN_WORDS: Readonly<Record<UninstallAction, string>> = {
   unchanged: "unchanged",
 };
 
-export function nothingToRemove(report: UninstallReport): boolean {
+function nothingToRemove(report: UninstallReport): boolean {
   return report.targets.length === 0;
 }
 
@@ -40,7 +40,7 @@ export function planText(rows: readonly UninstallRow[]): string {
   return rows.flatMap((row) => rowLines(row, true)).join("\n");
 }
 
-export function resultText(report: UninstallReport): string {
+function resultText(report: UninstallReport): string {
   return report.targets.flatMap((row) => rowLines(row, report.dryRun)).join("\n");
 }
 

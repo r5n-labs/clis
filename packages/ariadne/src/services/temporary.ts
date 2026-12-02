@@ -10,7 +10,7 @@ export function indexDirectoryPrefix(root: string): string {
   return `${INDEX_DIRECTORY_PREFIX}${repositoryTag(root)}-`;
 }
 
-export function repositoryTag(root: string): string {
+function repositoryTag(root: string): string {
   return sha256Hex(canonical(root)).slice(0, TAG_LENGTH);
 }
 

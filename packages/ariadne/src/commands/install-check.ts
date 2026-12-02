@@ -35,7 +35,7 @@ export function planDrift(state: InstallState, rows: readonly TargetReport[], fl
   };
 }
 
-export function rerunCommand(flags: RerunFlags): string {
+function rerunCommand(flags: RerunFlags): string {
   const options: [string, string | boolean | undefined][] = [
     ["--init", flags.init],
     ["--pack", flags.pack],

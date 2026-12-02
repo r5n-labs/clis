@@ -7,7 +7,10 @@ import { type DoctorCheck, pass, quote, warn } from "./result";
 
 export type Leftover = { path: string; kind: "base worktree" | "temporary index"; ageMs: number };
 
-export const LEFTOVER_AGE_MS = 60 * 60 * 1000;
+const SECONDS_PER_HOUR = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+
+const LEFTOVER_AGE_MS = SECONDS_PER_HOUR * MILLISECONDS_PER_SECOND;
 
 const NAME = "temporary files";
 const WORKTREE_LINK = ".git";
@@ -31,7 +34,7 @@ export async function checkLeftovers(root: string, now: number = Date.now()): Pr
   );
 }
 
-export async function findLeftovers(root: string, now: number): Promise<Leftover[]> {
+async function findLeftovers(root: string, now: number): Promise<Leftover[]> {
   const directory = tmpdir();
   const indexPrefix = indexDirectoryPrefix(root);
   const registered = await worktreeAdminDirectory(root);
