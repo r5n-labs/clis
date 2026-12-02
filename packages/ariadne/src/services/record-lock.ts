@@ -13,7 +13,11 @@ const DECIMAL_RADIX = 10;
 const LIVENESS_SIGNAL = 0;
 
 export function withRecordLock<T>(path: string, id: string, use: () => T): T {
-  acquire(path, id);
+  return withLock(path, `task "${id}"`, use);
+}
+
+export function withLock<T>(path: string, subject: string, use: () => T): T {
+  acquire(path, subject);
   try {
     return use();
   } finally {
@@ -21,14 +25,14 @@ export function withRecordLock<T>(path: string, id: string, use: () => T): T {
   }
 }
 
-function acquire(path: string, id: string): void {
+function acquire(path: string, subject: string): void {
   mkdirSync(dirname(path), { recursive: true });
   const deadline = Date.now() + TIMEOUT_MS;
   while (!create(path)) {
     if (stale(path)) breakStale(path);
     if (Date.now() >= deadline) {
       throw new Exit(
-        `Another ari process is still changing task "${id}"`,
+        `Another ari process is still changing ${subject}`,
         `Run the command again once it finishes; if no ari process is running, delete ${path}`,
       );
     }

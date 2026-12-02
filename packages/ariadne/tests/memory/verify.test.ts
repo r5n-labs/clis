@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { applyProposal } from "../../src/services/sleep";
+import { applyProposal } from "../../src/services/sleep-apply";
 import { readConfig, readTask, writeRecord } from "../../src/services/store";
 import type { VerifyReport } from "../../src/services/verify";
 import { addNote } from "../../src/services/workflow";

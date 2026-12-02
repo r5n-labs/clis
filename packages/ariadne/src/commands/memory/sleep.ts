@@ -1,10 +1,10 @@
 import { resolve } from "node:path";
 import { args, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
-import { type AppliedProposal, applyProposal, type SleepReport, sleep as sleepPass } from "../../services/sleep";
+import { sleep as sleepPass } from "../../services/sleep";
+import { applyProposal } from "../../services/sleep-apply";
 import { projectRoot } from "../shared";
-
-const NONE = "none";
+import { renderApplied, renderReport } from "./sleep-render";
 
 export const sleep = defineCommand({
   name: "sleep",
@@ -30,28 +30,3 @@ export const sleep = defineCommand({
     ctx.output.result(await applyProposal(root, resolve(process.cwd(), apply), { force }), renderApplied);
   },
 });
-
-function renderReport(report: SleepReport): string {
-  const archived = report.archived.map(
-    (entry) => `  ${entry.id} (${entry.reason}${entry.supersededBy === null ? "" : ` of ${entry.supersededBy}`})`,
-  );
-  const { clusters, decisions, notes } = report.candidates;
-  return [
-    `Pruned journals: ${report.pruned.length === 0 ? NONE : report.pruned.map((item) => item.task).join(", ")}`,
-    `Archived entries: ${archived.length === 0 ? NONE : ""}`.trimEnd(),
-    ...archived,
-    `Active knowledge: ${report.activeBytes} of ${report.maxBytes} bytes`,
-    `Candidates: ${clusters.length} merge clusters, ${notes.length} unpromoted notes, ${decisions.length} overlapping decision pairs`,
-    ...clusters.map((cluster) => `  merge? ${cluster.ids.join(", ")} (similarity ${cluster.similarity})`),
-    ...notes.map((item) => `  promote? ${item.task} note ${item.note}: ${item.text.split("\n")[0] ?? ""}`),
-    ...decisions.map((pair) => `  reconcile? ${pair.ids.join(" and ")}`),
-  ].join("\n");
-}
-
-function renderApplied(applied: AppliedProposal): string {
-  return [
-    `Created: ${applied.created.length === 0 ? NONE : applied.created.map((entry) => entry.id).join(", ")}`,
-    `Archived: ${applied.archived.length === 0 ? NONE : applied.archived.map((entry) => entry.id).join(", ")}`,
-    `Promoted notes: ${applied.promoted.length === 0 ? NONE : applied.promoted.map((item) => `${item.task} ${item.notes.join(", ")}`).join("; ")}`,
-  ].join("\n");
-}

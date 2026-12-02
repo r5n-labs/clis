@@ -243,7 +243,7 @@ function requireEntry(root: string, id: string): KnowledgeEntry {
   throw new Exit(`Knowledge entry "${id}" does not exist`, "Run 'ari knowledge list --all' to see every entry");
 }
 
-function entryPath(root: string, id: string): string {
+export function entryPath(root: string, id: string): string {
   return join(root, ARI_DIRECTORY, KNOWLEDGE_DIRECTORY, `${id}${KNOWLEDGE_EXTENSION}`);
 }
 

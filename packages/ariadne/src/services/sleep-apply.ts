@@ -1,0 +1,111 @@
+import { Exit } from "@r5n/cli-core";
+import { compareStrings } from "../domain/compare";
+import { markNotesPromoted } from "../domain/record";
+import type { AriConfig, KnowledgeEntry, KnowledgeKind } from "../domain/types";
+import { archived, createEntry, dateOf, type EntryDraft, type EntryOrigin } from "./knowledge";
+import { type Creation, commitRetirements, type Retirement, recordCreations } from "./sleep-changes";
+import { withSleepLock, writeLedger } from "./sleep-ledger";
+import type { PromotedNotes } from "./sleep-ledger-types";
+import { PROPOSAL_HINT, type Proposal, proposalProblems, readProposalFile } from "./sleep-proposal";
+import {
+  knowledgeIds,
+  listKnowledge,
+  readConfig,
+  stateDirectory,
+  listTasks as storedTasks,
+  updateRecord,
+} from "./store";
+import type { Clock } from "./workflow";
+
+export type CreatedEntry = { id: string; kind: KnowledgeKind; origin: "merge" | "promotion" };
+export type AppliedProposal = {
+  created: CreatedEntry[];
+  archived: { id: string; supersededBy: string | null }[];
+  promoted: PromotedNotes[];
+  ledger: string;
+};
+export type ApplyOptions = { force?: boolean; clock?: Clock };
+
+type Checked = { proposal: Proposal; sha256: string; entries: Map<string, KnowledgeEntry> };
+type Plan = { creations: Creation[]; retirements: Retirement[] };
+type Create = (draft: EntryDraft, origin: Omit<EntryOrigin, "id">) => KnowledgeEntry;
+
+const systemClock: Clock = () => new Date().toISOString();
+
+export async function applyProposal(root: string, file: string, options: ApplyOptions = {}): Promise<AppliedProposal> {
+  const config = readConfig(root);
+  const state = await stateDirectory(root);
+  const at = (options.clock ?? systemClock)();
+  const force = options.force === true;
+  return withSleepLock(state, () => {
+    const { entries, proposal, sha256 } = check(root, file, config, force);
+    const taken = new Set(knowledgeIds(root));
+    const plan = materialise(proposal, entries, dateOf(at), (draft, origin) => createEntry(root, draft, origin, taken));
+    const archivedFiles = commitRetirements(root, plan.retirements);
+    for (const { notes, task } of proposal.promotions) {
+      updateRecord(root, state, task, (fresh) => markNotesPromoted(fresh, notes));
+    }
+    const entry = writeLedger(state, at, {
+      archived: archivedFiles,
+      created: recordCreations(root, plan.creations),
+      forced: force,
+      kind: "apply",
+      promoted: promotedNotes(proposal),
+      proposal: { sha256 },
+      pruned: [],
+      reason: proposal.reason,
+    });
+    return { ...viewOf(plan, proposal), ledger: entry.id };
+  });
+}
+
+function check(root: string, file: string, config: AriConfig, force: boolean): Checked {
+  const { proposal, sha256 } = readProposalFile(file, config);
+  const entries = new Map(listKnowledge(root).map((entry) => [entry.id, entry]));
+  const { tasks } = storedTasks(root, config);
+  const records = new Map(tasks.map((task) => [task.contract.id, task.record]));
+  const problems = proposalProblems(proposal, entries, records, force);
+  if (problems.length > 0) {
+    const list = problems.map((problem) => `  - ${problem}`).join("\n");
+    throw new Exit(`The sleep proposal has ${problems.length} problem(s):\n${list}`, PROPOSAL_HINT);
+  }
+  return { entries, proposal, sha256 };
+}
+
+function materialise(
+  proposal: Proposal,
+  entries: ReadonlyMap<string, KnowledgeEntry>,
+  created: string,
+  create: Create,
+): Plan {
+  const creations: Creation[] = [];
+  const retirements: Retirement[] = [];
+  for (const merge of proposal.merges) {
+    const replaced = merge.replace.map((id) => entries.get(id)).filter((entry) => entry !== undefined);
+    const sources = [...new Set(replaced.flatMap((entry) => entry.sources))].sort(compareStrings);
+    const entry = create(merge.entry, { created, sources, supersedes: [...merge.replace] });
+    creations.push({ entry, notes: [], origin: "merge", replaces: [...merge.replace], task: null });
+    retirements.push(...replaced.map((before) => ({ after: archived(before, entry.id), reason: "merge" as const })));
+  }
+  for (const promotion of proposal.promotions) {
+    const entry = create(promotion.entry, { created, sources: [promotion.task], supersedes: [] });
+    creations.push({ entry, notes: [...promotion.notes], origin: "promotion", replaces: [], task: promotion.task });
+  }
+  for (const id of proposal.archive) {
+    const entry = entries.get(id);
+    if (entry !== undefined) retirements.push({ after: archived(entry, null), reason: "proposal" });
+  }
+  return { creations, retirements };
+}
+
+function promotedNotes(proposal: Proposal): PromotedNotes[] {
+  return proposal.promotions.map((promotion) => ({ notes: [...promotion.notes], task: promotion.task }));
+}
+
+function viewOf(plan: Plan, proposal: Proposal): Omit<AppliedProposal, "ledger"> {
+  return {
+    archived: plan.retirements.map(({ after }) => ({ id: after.id, supersededBy: after.supersededBy })),
+    created: plan.creations.map(({ entry, origin }) => ({ id: entry.id, kind: entry.kind, origin })),
+    promoted: promotedNotes(proposal),
+  };
+}

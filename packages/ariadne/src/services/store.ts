@@ -321,7 +321,7 @@ function listDirectory(directory: string): string[] {
   }
 }
 
-function writeAtomically(path: string, text: string): void {
+export function writeAtomically(path: string, text: string | Uint8Array): void {
   const temporary = temporaryFile(path);
   try {
     writeFileSync(temporary, text);
@@ -332,7 +332,7 @@ function writeAtomically(path: string, text: string): void {
   }
 }
 
-function writeExclusively(path: string, text: string, exists: () => Error): void {
+export function writeExclusively(path: string, text: string | Uint8Array, exists: () => Error): void {
   const temporary = temporaryFile(path);
   try {
     writeFileSync(temporary, text);
