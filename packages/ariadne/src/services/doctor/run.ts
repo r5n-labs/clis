@@ -21,6 +21,7 @@ import {
   fromInstallCheck,
   pass,
 } from "./result";
+import { checkSnapshots } from "./snapshots";
 import { checkTasks } from "./tasks";
 
 export type DoctorOptions = { cwd: string; version: string };
@@ -42,8 +43,9 @@ const REPOSITORY_ONLY = [
   "tasks",
   "temporary files",
   "sleep and knowledge size",
+  "snapshots",
 ] as const;
-const NEEDS_CONFIGURATION = ["trust", "agent binaries", "tasks", "sleep and knowledge size"] as const;
+const NEEDS_CONFIGURATION = ["trust", "agent binaries", "tasks", "sleep and knowledge size", "snapshots"] as const;
 
 export async function runDoctor({ cwd, version }: DoctorOptions): Promise<DoctorReport> {
   const git = Bun.which("git");
@@ -101,7 +103,8 @@ async function configured(root: string, config: AriConfig): Promise<{ first: Doc
   const agents = await attempt("agent binaries", () => checkAgentBinaries(config));
   const tasks = await attempt("tasks", () => checkTasks(root, config));
   const memory = await attempt("sleep", () => checkMemory(root));
-  return { first, last: [...agents, ...tasks, ...memory] };
+  const snapshots = await attempt("snapshots", async () => [await checkSnapshots(root)]);
+  return { first, last: [...agents, ...tasks, ...memory, ...snapshots] };
 }
 
 async function receiptScopes(root: string): Promise<ScopeBase[]> {

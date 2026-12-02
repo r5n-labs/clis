@@ -30,6 +30,8 @@ type Report = {
 
 const SEALED = 0o000;
 const READABLE = 0o644;
+const READ_ONLY_DIRECTORY = 0o555;
+const WRITABLE_DIRECTORY = 0o755;
 const POLL_MS = 20;
 const WAIT_MS = 5000;
 const TWO_HOURS_SECONDS = 2 * 60 * 60;
@@ -139,6 +141,7 @@ describe("ari doctor in a healthy repository", () => {
       "tasks",
       "knowledge size",
       "sleep",
+      "snapshots",
       "temporary files",
     ]);
     for (const check of report.checks) expect(Object.keys(check).sort()).toEqual(["detail", "hint", "name", "status"]);
@@ -197,6 +200,7 @@ describe("ari doctor outside a repository", () => {
       "tasks",
       "temporary files",
       "sleep and knowledge size",
+      "snapshots",
     ]);
     expect(report.skipped.every((skip) => skip.reason === "not inside a git working tree")).toBe(true);
   });
@@ -213,6 +217,7 @@ describe("ari doctor reports", () => {
       "agent binaries",
       "tasks",
       "sleep and knowledge size",
+      "snapshots",
     ]);
   });
 
@@ -408,6 +413,80 @@ describe("ari doctor reports", () => {
     expect(result.exitCode).toBe(0);
     expect(found(report, "knowledge size")).toMatchObject({ hint: "ari sleep", status: "warn" });
     expect(found(report, "sleep")).toMatchObject({ hint: "ari sleep", status: "warn" });
+  });
+});
+
+describe("ari doctor and the snapshots", () => {
+  const SNAPSHOT_DIRECTORY = ".git/ari/snapshots";
+  const BROKEN = "20200101T000000000Z";
+
+  function rootUser(): boolean {
+    return process.getuid?.() === 0;
+  }
+
+  async function savedSnapshot(): Promise<string> {
+    await expectOk(repo, ["init"]);
+    const id = await startedTask(repo, {
+      checks: { works: { run: "true" } },
+      criteria: [{ checks: ["works"], id: "AC-1", text: "Works" }],
+      pack: "sdlc",
+      scope: ["src/**"],
+      title: "Design it",
+    });
+    repo.write(`.ari/designs/${id}.md`, "# Design\n");
+    const saved = JSON.parse((await run(["snapshot", "--json"])).stdout) as { id: string };
+    return saved.id;
+  }
+
+  test("count the entries of a repository whose history is intact", async () => {
+    await savedSnapshot();
+    const { report } = await doctor();
+
+    expect(found(report, "snapshots")).toMatchObject({
+      detail: "1 entry for 1 task, all intact; the directory can be written",
+      hint: null,
+      status: "ok",
+    });
+  });
+
+  test("warn about an entry that cannot be read, naming the command that removes it", async () => {
+    await savedSnapshot();
+    repo.write(`${SNAPSHOT_DIRECTORY}/${BROKEN}.json`, "{ not json");
+    const { report, result } = await doctor();
+
+    expect(result.exitCode).toBe(0);
+    expect(found(report, "snapshots")).toMatchObject({ status: "warn" });
+    expect(found(report, "snapshots").hint).toMatch(new RegExp(`^rm '.*/${SNAPSHOT_DIRECTORY}/${BROKEN}\\.json'$`));
+    expect(found(report, "snapshots").detail).toContain(`${BROKEN} cannot be read`);
+  });
+
+  test("warn about an entry whose text no longer matches its hash", async () => {
+    const id = await savedSnapshot();
+    const path = join(repo.root, SNAPSHOT_DIRECTORY, `${id}.json`);
+    const entry = JSON.parse(readFileSync(path, "utf8")) as { artifacts: { file: { content: string } }[] };
+    for (const artifact of entry.artifacts) artifact.file.content = "# Edited\n";
+    writeFileSync(path, JSON.stringify(entry));
+    const { report } = await doctor();
+
+    expect(found(report, "snapshots")).toMatchObject({ status: "warn" });
+    expect(found(report, "snapshots").hint).toContain(`${id}.json'`);
+    expect(found(report, "snapshots").detail).toContain(`${id} is not intact`);
+  });
+
+  test.skipIf(rootUser())("warn about a directory that cannot be written, and create nothing to find out", async () => {
+    await savedSnapshot();
+    const directory = join(repo.root, SNAPSHOT_DIRECTORY);
+    chmodSync(directory, READ_ONLY_DIRECTORY);
+    try {
+      const { report, result } = await doctor();
+
+      expect(result.exitCode).toBe(0);
+      expect(found(report, "snapshots")).toMatchObject({ status: "warn" });
+      expect(found(report, "snapshots").hint).toMatch(/^chmod u\+w '.*\/snapshots'$/);
+      expect(readdirSync(directory)).toHaveLength(1);
+    } finally {
+      chmodSync(directory, WRITABLE_DIRECTORY);
+    }
   });
 });
 
