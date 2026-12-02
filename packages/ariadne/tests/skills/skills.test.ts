@@ -73,7 +73,7 @@ describe("the skill text", () => {
     }
 
     const human = skillText().split("## What only people do")[1] ?? "";
-    for (const command of ["ari approve", "ari amend", "ari resolve"]) {
+    for (const command of ["ari approve", "ari amend", "ari resolve", "ari trust"]) {
       expect(human).toContain(`\`${command}\``);
       expect(skillText().split("## What only people do")[0]).not.toContain(`\`${command}`);
     }

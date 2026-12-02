@@ -97,7 +97,8 @@ const MEMORY = [
 const HUMAN_ONLY = [
   "## What only people do",
   "",
-  "- `ari approve`, `ari amend` and `ari resolve` are for people. Never run them; ask instead.",
+  "- `ari approve`, `ari amend`, `ari resolve` and `ari trust` are for people. Never run them; ask instead.",
+  "- When a command fails with `ConfigNotTrusted`, the configuration's commands are not trusted on this machine yet. Ask a person to run `ari trust`; never set `ARI_TRUST_CONFIG` yourself.",
   '- When you are stuck, or the contract looks wrong, run `ari block <id> --reason "<question>"` and stop.',
   "- Never edit `.ari/config.json`, `.ari/tasks/*.json` or `.ari/knowledge/**`: ari writes them. Edit only contracts (`.ari/tasks/*.md`) and designs (`.ari/designs/**`).",
   "- Never skip the git hooks with `git commit --no-verify`.",
