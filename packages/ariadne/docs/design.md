@@ -21,7 +21,8 @@ Ariadne (`ari`) gives coding agents a thread through a task: a contract that say
 | `.ari/packs/<name>.yaml` | yes | people | Custom methodology packs |
 | `<git-path>/ari/active.json` | no | `ari` | Active task of this worktree |
 | `<git-path>/ari/journal/<id>.jsonl` | no | `ari` | Scratch journal (L0) of this worktree |
-| `<git-path>/ari/locks/<id>.lock` | no | `ari` | Held while one `ari` process updates the record; a lock whose process is gone is broken |
+| `<git-path>/ari/locks/<id>.lock` | no | `ari` | Held while one `ari` process updates the record; a lock whose process is gone is broken. `sleep.ledger.lock` makes sleep passes, applies and undos of this worktree take turns |
+| `<git-path>/ari/sleep/<timestamp>.json` | no | `ari` | Sleep ledger: one entry for every sleep pass, `--apply` and undo ([Sleep](#sleep)) |
 | `<git-path>/ari/hooks.json`, `mcp.json`, `skills.json`; `~/.ari/receipts/` for the user scope | no | `ari` | Receipts of the files that `ari hooks`, `ari mcp` and `ari skills` installed into, so uninstall can give back the original bytes |
 | `<tmpdir>/ari-base-*`, `<tmpdir>/ari-index-*` | no | `ari` | Temporary base worktrees for regression gates and temporary indexes, outside the repository; removed on success, failure and SIGINT, SIGTERM or SIGHUP |
 
@@ -210,7 +211,7 @@ When anything is left out, the pack ends with a line that counts what was omitte
 
 ### Sleep
 
-`ari sleep` consolidates memory. It runs automatically when a task reaches `done` and from the pre-compaction hook, and on demand.
+`ari sleep` consolidates memory. It runs automatically when a task reaches `done` and from the pre-compaction hook, on demand, and, when `config.knowledge.sleepOnStop` is set, when an agent stops. Every pass is logged in a ledger and can be undone.
 
 The deterministic pass always runs:
 
@@ -227,11 +228,60 @@ It then reports candidates that need judgement: clusters with similarity between
 {
   "merges": [{ "replace": ["kid-a", "kid-b"], "entry": { "kind": "pattern", "scope": [], "text": "..." } }],
   "promotions": [{ "task": "add-profile-inheritance", "notes": [0, 2], "entry": { "kind": "gotcha", "scope": [], "text": "..." } }],
-  "archive": ["kid-c"]
+  "archive": ["kid-c"],
+  "reason": "Two tasks read the same install fact twice"
 }
 ```
 
-Every referenced id must exist and be active, every entry must respect the size limit and use a valid kind and valid globs, and `constraint` or `decision` entries can be archived or replaced only with `--force`. Nothing is written unless the whole proposal is valid. Merged entries record `supersedes`, replaced entries are archived, and promoted notes are marked.
+Every referenced id must exist and be active, every entry must respect the size limit and use a valid kind and valid globs, and `constraint` or `decision` entries can be archived or replaced only with `--force`. Nothing is written unless the whole proposal is valid and passes the rehearsal. Merged entries record `supersedes`, replaced entries are archived, and promoted notes are marked. The optional `reason` names what motivated the proposal, such as the task that tripped over stale knowledge; it is kept in the ledger and never in a knowledge file.
+
+#### Rehearsal
+
+Before `--apply` writes anything, ari simulates the proposal against the last `config.knowledge.rehearsalTasks` (10) done tasks. Every entry that such a task used (the ids in its record's `knowledgeUsed`) and that was active, or had an active successor through `supersededBy` or `supersedes`, must still be so afterwards. Merging an entry into a new one keeps it; archiving it does not. Otherwise the apply is refused with the entry and the tasks that used it, and nothing is written, unless `--force` is given, which also lifts the protection of `constraint` and `decision` entries. An entry that was already lost before the proposal is not held against it. `0` switches the rehearsal off, and with fewer done tasks than the window all of them count.
+
+It is the deterministic counterpart of keeping a consolidated entry only when it does not lose what worked: it proves that no entry in recent use disappears, not that a merged text is any good, which stays the proposing agent's job. The deterministic pass has no rehearsal of its own: a duplicate keeps its active original, decay retires only entries that none of the last `config.knowledge.decayAfterTasks` tasks used, and only the byte budget, a hard cap by design, can retire an entry that recent tasks used.
+
+#### Dry run
+
+`ari sleep --dry-run`, `ari sleep --apply <file> --dry-run` and `ari sleep --undo [<id>] --dry-run` run every check, including the validation and the rehearsal, and print what would change: the entries created (with the ids they would get), replaced by a merge or archived, each with a diff of its file, the journals that would be pruned and the notes that would be promoted. They write nothing: no knowledge file, record, journal or ledger entry. The preview of a pass folds the journals into the records in memory first, so it archives exactly what the real pass would.
+
+#### Ledger
+
+Every deterministic pass, every `--apply` and every undo writes one JSON entry to `<git-path>/ari/sleep/<timestamp>.json`, such as `20261202T101530123Z.json`; a second entry in the same millisecond gets `-2`. It is written atomically, under a lock that makes the sleep operations of a worktree take turns. It holds:
+
+- what was pruned: the task and the number of journal events;
+- what was archived: the reason (`duplicate`, `decay`, `budget`, `merge` or `proposal`), the successor, the original file's content with its SHA-256 and the SHA-256 of the file afterwards;
+- what was created: the origin (a `merge` of which entries, or a `promotion` of which notes of which task) and the SHA-256 of its file;
+- the notes promoted, the SHA-256 of the proposal file, the proposal's `reason` and whether `--force` was used.
+
+Entries are never rewritten; an undo is an entry of its own. A pass that changed nothing is recorded too. The ledger lives in the worktree's git directory and is not tracked, like the journal.
+
+#### Undo
+
+`ari sleep --undo [<id>]` undoes one ledger entry: the given one, or the latest that changed knowledge and was not undone yet. It writes the archived files back byte for byte from the ledger, deletes the files the entry created and marks the notes it promoted as unpromoted again. It does so only for files still as the entry left them (same SHA-256). If any file was edited, deleted or archived again since, nothing at all is changed, and the error names the file with a hint; this is the same promise as `ari mcp uninstall`. A file that was already given back by hand counts as done. `ari knowledge restore <id>` gives back a single archived entry in the same way, from the ledger when it still holds the entry's original bytes, and otherwise by marking the entry active; it also works for entries archived with `ari knowledge archive`.
+
+Journals that a pass deleted cannot come back: undoing a pass lists them and leaves them deleted, and pruning stays out of undo.
+
+#### Due
+
+`sleepDue` (`services/sleep-due.ts`) is a pure function from facts to an answer. Sleep is due when a done task still has a journal, the active knowledge exceeds `config.knowledge.maxBytes`, or there is a candidate backlog (merge clusters, unpromoted notes of done tasks, overlapping decisions). `ari sleep --if-due` runs the pass only then, and otherwise says that nothing is due and exits 0.
+
+#### At the end of a turn
+
+`config.knowledge.sleepOnStop` (default `false`) makes the `stop` event run the pass. It runs only after the stop was allowed, never while ari still blocks the agent, and only when the pass has work of its own: a done task has a journal, or the active knowledge exceeds the budget. A candidate backlog needs an agent's judgement, so it does not trigger a pass, and the check skips the search for candidates, so an ordinary stop stays cheap. If the pass fails, the hook writes a warning and allows, like the other events that do not decide permissions.
+
+#### What is borrowed
+
+| Idea | Here |
+|---|---|
+| Consolidation after an awake phase (the sleep framework) | The journal is written while tasks run; `ari sleep` folds it into the records (`journalStats`, `knowledgeUsed`) and then merges and archives knowledge |
+| Pruning after consolidation (the sleep framework) | A journal is deleted only after it has been folded into its record; entries are archived, never deleted |
+| Rehearsal before trusting a consolidated entry | The rehearsal replays the usage records of recent done tasks against the proposal and refuses a change that loses an entry they used |
+| Small, localised edits that name the failure behind them (weight-space programming) | Each edit touches one entry file and carries its reason: a duplicate of an older entry, unused by the last N tasks, over budget, or the proposal's `reason` |
+| A change is kept only if it does not make things worse | The rehearsal, with `--force` as the deliberate override |
+| Everything is logged and can be reverted | The ledger, `ari sleep --undo` and `ari knowledge restore` |
+
+What is not borrowed: weight updates (nothing is trained, since memory is plain files that are read into a context), and synthetic dreaming (the rehearsal replays what real tasks used and generates nothing).
 
 ### Replay
 
@@ -278,7 +328,7 @@ Hook adapters translate each agent's payload into six normalised events and tran
 | `before-edit` | Deny a path outside the active task's scope, inside `lock`, under `.ari/` (except contracts and designs, which include spike findings), or in the parts of `.git` that hold hooks, configuration, refs and ari's state |
 | `before-shell` | Deny `ari approve`, `ari trust` and a commit that skips git hooks; deny a plain write that `before-edit` would deny; ask when a command that ari does not resolve mentions `.ari/` or a locked file; allow everything else ([Security](#security)) |
 | `after-tool` | Append a journal event; never blocks |
-| `stop` | Block while the active task's current stage has no passing evidence for the current tree, telling the agent to run `ari done`; never block twice in a row for the same tree |
+| `stop` | Block while the active task's current stage has no passing evidence for the current tree, telling the agent to run `ari done`; never block twice in a row for the same tree. With `config.knowledge.sleepOnStop`, run the sleep pass when the stop is allowed and the pass has work ([Sleep](#sleep)) |
 | `pre-compact` | Run the deterministic sleep pass |
 | `session-start` | Print the context pack |
 
@@ -316,13 +366,15 @@ The review fails closed. A non-zero exit, a timeout, more than 1 MiB of output, 
   "regression": { "setup": [] },
   "review": { "command": null },
   "context": { "budget": 6000, "journalTail": 20 },
-  "knowledge": { "maxEntryBytes": 1200, "maxBytes": 60000, "decayAfterTasks": 25, "duplicateSimilarity": 0.95, "mergeSimilarity": 0.75 },
+  "knowledge": { "maxEntryBytes": 1200, "maxBytes": 60000, "decayAfterTasks": 25, "duplicateSimilarity": 0.95, "mergeSimilarity": 0.75, "rehearsalTasks": 10, "sleepOnStop": false },
   "agents": {},
   "routing": { "default": null, "stages": {}, "review": null }
 }
 ```
 
 `testGlobs` match files, so a glob with a trailing slash or an empty segment is refused, as in a contract's `scope`.
+
+The `knowledge` section only tunes memory. It is not part of the gates hash, so changing it, `rehearsalTasks` and `sleepOnStop` included, never invalidates a started or finished task.
 
 `review` takes either `command` or `agent` (with an optional `model`), never both. Each entry of `agents` has a `command` and optionally `reviewCommand`, `model`, `modelFlag`, `env` (variable names, never values), `inheritEnv`, `timeoutSeconds` and `roles` (`task`, `review`; default `task`). `routing.default`, `routing.stages.<stage>` and `routing.review` take `"<agent>"`, `"<agent>:<model>"` or `{ "agent", "model" }`. Every agent that `routing` or `review.agent` names must exist and have the role it is used for; [the command reference](reference.md#agent-configuration) describes each key.
 

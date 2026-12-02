@@ -90,7 +90,7 @@ Memory is tiered by how often it changes:
 | Task notes | the task record | with the task |
 | Knowledge | `.ari/knowledge/*.md` | until archived |
 
-`ari sleep` consolidates memory: it runs after every finished task and before an agent compacts its context. It prunes journals, archives duplicates and stale entries, keeps the knowledge within its byte budget and reports what needs judgement.
+`ari sleep` consolidates memory: it runs after every finished task and before an agent compacts its context. It prunes journals, archives duplicates and stale entries, keeps the knowledge within its byte budget and reports what needs judgement. Every pass is logged, `ari sleep --dry-run` shows what would change, and `ari sleep --undo` gives archived entries back byte for byte.
 
 ## Integrations
 

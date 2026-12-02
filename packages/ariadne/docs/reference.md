@@ -265,9 +265,33 @@ Checks that changed files lie inside the active task's scope; it is the `pre-com
 | `ari knowledge search <query...> [--all]` | Entries ranked with BM25 |
 | `ari knowledge show <id>` | One entry and how many done tasks used it |
 | `ari knowledge archive <id> [--force]` | Archives an entry; `constraint` and `decision` entries need `--force` |
-| `ari sleep [--apply <file>] [--force]` | Runs the deterministic consolidation pass: `{ pruned, archived, activeBytes, maxBytes, candidates }`; `--apply` applies an agent's validated proposal |
+| `ari knowledge restore <id>` | Gives back an archived entry, byte for byte when the sleep ledger holds its original; refuses an active or unknown entry |
+| `ari sleep [--apply <file>] [--force] [--dry-run] [--if-due] [--undo [<id>]]` | Runs the deterministic consolidation pass and logs it in the sleep ledger: `{ pruned, archived, activeBytes, maxBytes, candidates, ledger }`; `--apply` applies an agent's validated proposal after a rehearsal; see [Sleep](#sleep) |
 | `ari replay [--since <ref>]` | Re-runs the checks of done tasks whose scope changed since `<ref>` (default `HEAD~1`), with the expectations of their final evidence; exits 1 when a task regressed |
 | `ari verify [--base <ref>] [--all]` | Re-evaluates the reproducible gates of done tasks against their evidence, and checks the record against its pack and contract (`problems`); exits 1 when a task fails. `--base` is the CI mode: it covers tasks whose record changed and done tasks whose contract did. It needs the history back to each task's base, so check out the full history in CI |
+
+### Sleep
+
+`ari sleep` takes one mode at a time. [The design](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#sleep) explains the rehearsal, the ledger and what is borrowed from the sleep framework.
+
+| Option | Effect |
+| --- | --- |
+| none | The deterministic pass: prunes the journals of done tasks, archives duplicates, decayed entries and entries over the byte budget, and reports the candidates for an agent's judgement |
+| `--apply <file>` | Applies a proposal of `merges`, `promotions`, `archive` and an optional `reason`. Refused, with the entries and tasks named and nothing written, when it retires an entry that one of the last `knowledge.rehearsalTasks` done tasks used and that nothing active replaces |
+| `--force` | With `--apply`: also retire `constraint` and `decision` entries, and entries that recent tasks used |
+| `--dry-run` | With any mode: run every check, print what would change with a diff of each entry, and write nothing, not even the ledger |
+| `--if-due` | Run the pass only when sleep is due (a done task still has a journal, the active knowledge exceeds `knowledge.maxBytes`, or candidates wait); otherwise say that nothing is due and exit 0 |
+| `--undo [<id>]` | Undo a ledger entry (default: the latest that changed knowledge and is not undone): archived files come back byte for byte, created files are removed, promoted notes are reopened. Refused, changing nothing, when a file is no longer as the entry left it. Pruned journals cannot be restored |
+
+`--apply`, `--undo` and `--if-due` exclude each other. Each real run prints the id of its ledger entry, `<git-path>/ari/sleep/<timestamp>.json`.
+
+```json
+{ "pruned": [{ "task": "…", "events": 12 }], "archived": [{ "id": "…", "reason": "duplicate", "supersededBy": "…" }], "activeBytes": 4210, "maxBytes": 60000, "candidates": { "clusters": [], "notes": [], "decisions": [] }, "ledger": "20261202T101530123Z" }
+```
+
+With `--dry-run` the same document has no `ledger`, and has `"dryRun": true` and `"changes": [{ "id", "change": "created" | "archived" | "replaced", "reason", "supersededBy", "diff": ["-old line", "+new line"] }]`. `--apply` returns `{ "created": [{ "id", "kind", "origin" }], "archived": [{ "id", "supersededBy" }], "promoted": [{ "task", "notes" }], "ledger" }`, and `--if-due` returns `{ "due": { "due", "reasons", "journaled", "activeBytes", "maxBytes", "candidates": { "clusters", "notes", "decisions" } }, "sleep": <report, or null when nothing is due> }`. `--undo` returns `{ "undoes", "restored": [{ "id", "sha256" }], "removed": [{ "id", "sha256" }], "unpromoted": [{ "task", "notes" }], "journalsNotRestored": ["…"], "ledger" }`.
+
+The settings live under `knowledge` in `.ari/config.json`: `rehearsalTasks` (default 10, `0` turns the rehearsal off) and `sleepOnStop` (default `false`: the `stop` hook event also runs the pass when the stop is allowed and a done task has a journal or the knowledge is over budget). Neither is part of the gates hash.
 
 ## Agents
 
@@ -587,7 +611,7 @@ Called by an agent: reads the agent's JSON payload on stdin, normalises it into 
 | `before-edit` | Deny a path outside the active task's scope, inside its `lock`, under `.ari/` other than task contracts (`.ari/tasks/*.md`) and designs (`.ari/designs/**`), or in the parts of `.git` that hold hooks, configuration, refs and ari's state. Paths resolve against the payload's `cwd` and through links; the project that holds the path decides, and a path outside every ari project is allowed |
 | `before-shell` | Deny a command that runs in an ari project, or names a path in one, and in which `ari approve`, `ari trust`, `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words; deny a plain write that `before-edit` would deny; ask when a command mentions `.ari` or a locked file and can write in a way that ari does not resolve; otherwise allow. It is early feedback for common mistakes and does not resolve shell code, so an agent can get past it: `ari done`, `ari verify`, the git hooks and CI decide. [The design](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#what-the-shell-hook-is-for) lists the rules and what they do not analyse |
 | `after-tool` | Append an `edit`, `shell` or `tool` event to the task's journal; never blocks |
-| `stop` | Block while the current tree differs from the tree of the task's last passing evidence, telling the agent to run `ari check` and `ari done`; never block twice in a row for the same tree |
+| `stop` | Block while the current tree differs from the tree of the task's last passing evidence, telling the agent to run `ari check` and `ari done`; never block twice in a row for the same tree. With `knowledge.sleepOnStop`, run the sleep pass once the stop is allowed and a journal or the budget needs it; a failure only warns |
 | `pre-compact` | Run the sleep pass |
 | `session-start` | Give the agent the task's context pack |
 
