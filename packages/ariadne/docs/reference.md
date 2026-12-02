@@ -468,7 +468,7 @@ Without `--agent`, each turn takes the agent that `routing` gives the current st
 }
 ```
 
-### `ari review [--agent <name>] [--model <model>] [--task <id>]` (JSON)
+### `ari review [--agent <name>] [--model <model>] [--task <id>] [--argus | --no-argus]` (JSON)
 
 Has a review agent judge the change of the active task (or `--task`, which must have started) and records nothing. The agent comes from `--agent`, else `routing.review`, else `review.agent`, and needs the `review` role.
 
@@ -485,6 +485,55 @@ Ariadne commits a snapshot of the working tree (an unreferenced commit, which gi
 ```
 
 `problems` lists every fail-closed reason. An interrupt stops the agent with its process group and removes the temporary worktree.
+
+#### Argus candidates as evidence
+
+With `review.argus` configured, `ari review` and the `review` gate (when `review.agent` runs it) add a section to the prompt, headed "Candidates from a decision model (not verified defects)". It lists what [Argus](https://github.com/r5n-labs/clis/blob/develop/packages/argus/README.md) flagged in the files that the task changed: the file and line, the target, the question, the answer and the confidence, the most confident first. The section is a lead for the reviewer, not a finding. It cannot add a finding, a problem or a verdict, the answer format and every fail-closed rule stay as they are, and a review that argus did not help is exactly the review that you had before. Off unless `review.argus` is set; `--no-argus` leaves it out of one run, and `--argus` insists on it (see below).
+
+```json
+{
+  "review": {
+    "agent": "codex",
+    "argus": { "config": "/path/outside/the/repo/argus/config.json", "mode": "cached", "maxBytes": 6000 }
+  }
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `config` | Required. The path of the argus config, absolute or relative to the repository root. Its `root` must be this repository |
+| `command` | The argument array that starts argus, default `["argus"]`, found through `PATH`. The subcommand and options are added after it |
+| `mode` | `cached` (default) reads the answers that argus already holds with `argus check`: no model request, no credentials. `run` calls `argus run`, which asks the model for the missing answers of the changed files |
+| `limit` | In `run` mode, the most requests that one review lets argus make (`--limit`), default 25, at most 1000 |
+| `maxBytes` | The most bytes that the section may take in the prompt, default 6000, at most 20000. Candidates beyond it are counted in a last line, never cut in half. The whole prompt keeps its 120 KB budget, and the section leaves the diff at least 20 KB of it |
+| `timeoutSeconds` | Stops argus and its process group after this many seconds; defaults to `checkTimeoutSeconds` |
+
+How it runs:
+
+- **A process of the configuration.** Argus starts only for a trusted configuration (see [Trust](#trust)): `review.argus` is part of what the record pins, and `ari trust` lists the command, the variables that argus gets and, in `run` mode, that source code goes to the model endpoint. An untrusted configuration refuses with `ConfigNotTrusted` whatever `--argus` says.
+- **A minimal environment.** Argus gets the base set that agents get (`PATH`, `HOME` and the locale, terminal and `XDG_*` variables) and `TYPESAFE_API_URL`, which only decides which cached answers match (answers from a custom endpoint have their own identity); never the whole environment. Only in `run` mode does it also get `TYPESAFE_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AUTH_TOKEN`, when they are set. ari never prints their values.
+- **The change only.** The invocation is `argus check --config <config> --base <the task's base> --json`, or in `run` mode `argus run --config <config> --base <the task's base> --limit <limit> --only <the changed files> --json`. `--only` makes argus spend `limit` on the files of the change instead of on whatever comes first, without changing any identity in its cache. ari keeps only the flagged answers whose file is among the changed files, and counts the checked, pending and blocked checks of those files.
+- **`run` mode sends source code away.** The changed files' source goes to the endpoint of argus's model (TypeSafe, or Cloudflare for Clef; `TYPESAFE_API_URL` moves the first). `ari review` says so on stderr before it starts argus, and the result says so too (`modelRequestsAllowed`, and a line in the text output and in the gate details). Argus sends nothing for answers that it already holds.
+- **The tree must not change.** The review compares the working tree with the one it hashed, so argus must not write into it. `config` must resolve outside the repository, or the `cache`, `reports`, `reviews` and `verifications` directories beside it must be ignored by git; otherwise the review refuses with `ArgusStateInRepository` and a hint, before argus starts. The review hashes the tree before argus starts and again once it has finished, and stops with `ArgusChangedTree` when they differ, whatever the reviewer would have said.
+
+When argus is missing, fails, prints something that is not its JSON report, reviews another project or does not finish in time, the review continues without the section and `argus.warnings` says why (and the text output prints it as `~ argus gave no evidence: ...`). With `--argus` the same condition fails the command with `ArgusUnavailable` and a hint, before the reviewer starts. `--argus` without `review.argus` fails with `ArgusNotConfigured`. A trust, placement or tree failure is never a warning.
+
+The JSON result gains an `argus` object only when argus was configured and not turned off:
+
+```json
+{
+  "argus": {
+    "mode": "cached", "used": true,
+    "candidates": 3, "included": 3, "omitted": 0,
+    "checked": 12, "pending": 2, "blocked": 0,
+    "modelRequestsAllowed": false, "warnings": []
+  }
+}
+```
+
+`candidates` counts the flagged answers in the changed files, `included` and `omitted` how many fit the byte cap, and `checked`, `pending` and `blocked` the checks of those files by status. In `cached` mode a high `pending` means that argus has not answered yet: run `argus run` yourself, or use `mode: "run"`. The gates hash covers `review.argus`, so dropping it from a task in progress needs `ari amend`.
+
+Importing the reviewer's verdicts back into argus (`argus verify --import`) is a follow-up. The review output has no place for a verdict per candidate, only findings with a file and a line, and mapping those onto candidates would guess. Until then the candidates stay evidence.
 
 ### An example set-up
 
@@ -542,7 +591,7 @@ Shows the commands that ari would run for this repository and whether you trust 
 - `action` is `trusted` when this run recorded trust, `revoked` when it removed the record, and `none` otherwise. `environment` is true when `ARI_TRUST_CONFIG=1` is set.
 - Exits 0 when the state is `trusted` or `not-required`, after a grant or a revoke, and when `ARI_TRUST_CONFIG=1` is set. Exits 1 while the commands are untrusted, so a script can ask `ari trust --json` whether to go on.
 
-**What the record pins.** The SHA-256 of the canonicalised executable part of the configuration: every entry of `agents` with all its keys (`command`, `reviewCommand`, `model`, `modelFlag`, `env`, `inheritEnv`, `timeoutSeconds`, `roles`), `review.command`, `regression.setup` and the `command` gates of the project packs. Changing any of them makes the state `changed`. The routing, the default pack, `testGlobs`, the timeouts and the other settings are outside it, because they only choose among commands that the record already pins. A record belongs to the real path of the repository's root, so each git worktree is trusted on its own, and a symbolic link to a trusted repository counts as that repository.
+**What the record pins.** The SHA-256 of the canonicalised executable part of the configuration: every entry of `agents` with all its keys (`command`, `reviewCommand`, `model`, `modelFlag`, `env`, `inheritEnv`, `timeoutSeconds`, `roles`), `review.command`, `review.argus` (every key), `regression.setup` and the `command` gates of the project packs. Changing any of them makes the state `changed`. The routing, the default pack, `testGlobs`, the timeouts and the other settings are outside it, because they only choose among commands that the record already pins. A record belongs to the real path of the repository's root, so each git worktree is trusted on its own, and a symbolic link to a trusted repository counts as that repository.
 
 **Where it lives.** `~/.ari/trust/<sha256 of the real path>.json` holds the path, the SHA-256 and the time (mode 0600); `HOME` moves the directory. A record that cannot be read, or names another path, counts as no trust.
 
@@ -552,6 +601,7 @@ Shows the commands that ari would run for this repository and whether you trust 
 | --- | --- |
 | `ari run`, `ari review`, the `review` gate with `review.agent` | an agent starts (`agents.<name>.command` or `reviewCommand`) |
 | the `review` gate with `review.command` | the command runs |
+| `ari review` and the `review` gate with `review.argus` | argus starts (`review.argus.command`) |
 | the `regression` gate | `regression.setup` is not empty |
 | a `command` gate of a project pack | the command runs |
 
