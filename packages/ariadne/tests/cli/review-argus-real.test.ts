@@ -1,17 +1,33 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ari, expectOk, startedTask } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 
 type Payload = { state: { path: string }; questions: Record<string, { criteria: Record<string, string> }> };
-type Review = { ok: boolean; argus?: { candidates: number; included: number; pending: number; used: boolean } };
+type Review = {
+  ok: boolean;
+  argus?: {
+    candidates: number;
+    included: number;
+    pending: number;
+    used: boolean;
+    warnings: string[];
+    verdicts?: { offered: number; answered: number; sent: number; saved: number };
+  };
+};
 
 const ARGUS_CLI = join(import.meta.dir, "..", "..", "..", "argus", "src", "cli.ts");
 const KEY = "fixture-key";
 const FLAGGED = "misleading";
 const CONFIDENCE = 0.9;
 const PASS = '{"verdict":"pass","findings":[]}';
+const MODEL = "judge-model";
+const RATIONALE = "The name says one thing and the code does another.";
+const ANSWERING_JUDGE = [
+  `id=$(printf '%s' "$1" | sed -n 's/^- \\[\\([0-9a-f]*\\)\\] .*/\\1/p' | head -1)`,
+  `printf '{"verdict":"pass","findings":[],"candidates":[{"id":"%s","verdict":"confirmed","rationale":"${RATIONALE}"}]}' "$id"`,
+].join("; ");
 
 let repo: TestRepo;
 let argusConfig: string;
@@ -69,19 +85,29 @@ async function argus(args: string[], env: Record<string, string> = {}): Promise<
   return { code, stdout };
 }
 
-function configure(mode: "cached" | "run"): void {
+function configure(mode: "cached" | "run", verdicts = false, answering = verdicts): void {
   const config = JSON.parse(repo.read(".ari/config.json"));
+  const answer = answering ? ANSWERING_JUDGE : `echo '${PASS}'`;
   const judge = {
-    command: ["sh", "-c", `printf '%s' "$1" > '${seen}'; echo '${PASS}'`, "judge", "{prompt}"],
+    command: ["sh", "-c", `printf '%s' "$1" > '${seen}'; ${answer}`, "judge", "{prompt}"],
+    ...(verdicts ? { model: MODEL, modelFlag: "--model" } : {}),
     roles: ["review"],
   };
-  const review = { agent: "judge", argus: { command: [process.execPath, ARGUS_CLI], config: argusConfig, mode } };
-  repo.write(".ari/config.json", JSON.stringify({ ...config, agents: { judge }, review }, null, 2));
+  const argus = {
+    command: [process.execPath, ARGUS_CLI],
+    config: argusConfig,
+    mode,
+    ...(verdicts ? { verdicts } : {}),
+  };
+  repo.write(
+    ".ari/config.json",
+    JSON.stringify({ ...config, agents: { judge }, review: { agent: "judge", argus } }, null, 2),
+  );
 }
 
 async function review(env: Record<string, string>): Promise<Review> {
   const result = await ari(repo, ["review", "--json"], { env });
-  expect(result.exitCode).toBe(0);
+  if (result.exitCode !== 0) throw new Error(`ari review exited ${result.exitCode}: ${result.stdout}${result.stderr}`);
   return JSON.parse(result.stdout) as Review;
 }
 
@@ -120,4 +146,48 @@ test("reads what the real argus prints: cached answers, the endpoint identity, a
   expect(asked.map((request) => request.path)).toEqual(["src/feature.ts", "src/fresh.ts"]);
   expect(asked[1]?.authorization).toBe(`Bearer ${KEY}`);
   expect(readFileSync(seen, "utf8")).toContain("src/fresh.ts:1 fresh.ts.freshFlag");
+});
+
+test("sends an explicit answer through the real argus: snapshot, template, import, and the verdict is stored", async () => {
+  expect((await argus(["init", "--root", repo.root, "--config", argusConfig, "--json"])).code).toBe(0);
+  configure("cached", true);
+  await startedTask(repo, {
+    checks: { feature: { run: "test -f src/feature.ts" } },
+    criteria: [{ checks: ["feature"], id: "AC-1", text: "The feature exists" }],
+    scope: ["src/**"],
+    title: "Add the feature",
+  });
+  repo.write("src/feature.ts", "export function readFlag(): number {\n  return 1;\n}\n");
+  const primed = await argus(["run", "--config", argusConfig, "--only", "src/feature.ts", "--retries", "0", "--json"], {
+    TYPESAFE_API_KEY: KEY,
+    TYPESAFE_API_URL: endpoint(),
+  });
+  expect(primed.code).toBe(0);
+  expect(asked).toHaveLength(1);
+
+  const reviewed = await review({ TYPESAFE_API_URL: endpoint() });
+
+  expect(reviewed.argus).toMatchObject({ candidates: 1, included: 1, used: true, warnings: [] });
+  expect(reviewed.argus?.verdicts).toMatchObject({ answered: 1, offered: 1, saved: 1, sent: 1 });
+  expect(readFileSync(seen, "utf8")).toMatch(/^- \[[0-9a-f]{8}\] src\/feature\.ts:1 feature\.ts\.readFlag: /m);
+  expect(asked).toHaveLength(1);
+  const stored = readdirSync(join(dirname(argusConfig), "verifications"));
+  expect(stored).toHaveLength(1);
+  const verification = JSON.parse(readFileSync(join(dirname(argusConfig), "verifications", stored[0] ?? ""), "utf8"));
+  expect(verification.review.reviewer.model).toBe(MODEL);
+  expect(verification.review.verdicts).toEqual([
+    { evidence: [], rationale: RATIONALE, reviewId: stored[0]?.replace(".json", ""), verdict: "confirmed" },
+  ]);
+
+  const created = await argus(["report", "create", "--config", argusConfig, "--only", "src/feature.ts", "--json"], {
+    TYPESAFE_API_URL: endpoint(),
+  });
+  const results = JSON.parse(created.stdout).results as { verification: { verdict: string } | null }[];
+  expect(results.map((result) => result.verification?.verdict)).toEqual(["confirmed"]);
+
+  configure("cached", true, false);
+  const again = await review({ TYPESAFE_API_URL: endpoint() });
+  expect(again.argus).toMatchObject({ candidates: 0, included: 0 });
+  expect(again.argus?.verdicts).toMatchObject({ answered: 0, offered: 0, saved: 0, sent: 0 });
+  expect(readdirSync(join(dirname(argusConfig), "verifications"))).toEqual(stored);
 });
