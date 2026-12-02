@@ -374,7 +374,7 @@ describe("ari uninstall --scope user", () => {
       "skill:claude ~/.claude/skills/ariadne/SKILL.md unchanged",
       "mcp:claude - skipped",
     ]);
-    expect(report.targets[1]?.reason).toContain("claude mcp add --scope user ari");
+    expect(report.targets[1]?.reason).toContain("claude mcp remove --scope user ari");
   });
 });
 

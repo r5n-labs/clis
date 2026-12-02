@@ -20,6 +20,9 @@ const USER_KINDS: readonly UninstallKind[] = ["skill", "mcp"];
 const REPOSITORY_ONLY: ReadonlySet<UninstallKind> = new Set(["hooks", "git"]);
 const REMOVAL_ORDER: readonly InstallAgent[] = [...INSTALL_AGENT_NAMES].reverse();
 const NOT_HERE = "ari does not write this";
+const USER_MCP_REMOVAL: Partial<Record<InstallAgent, string>> = {
+  claude: "Claude Code keeps user-scope MCP servers itself; run 'claude mcp remove --scope user ari'",
+};
 
 export async function uninstallBases(root: string | null, scope: InstallScope): Promise<UninstallBases> {
   if (scope === "user") return { user: await scopeBase("user", process.cwd()) };
@@ -87,7 +90,7 @@ function fileOf(kind: AgentKind, agent: InstallAgent, scope: InstallScope): stri
 }
 
 function unsupported(kind: AgentKind, agent: InstallAgent, scope: InstallScope): string {
-  if (kind === "mcp") return mcpTarget(agent).userHint ?? `${NOT_HERE} ${agent}'s ${scope}-scope MCP configuration`;
+  if (kind === "mcp") return USER_MCP_REMOVAL[agent] ?? `${NOT_HERE} ${agent}'s ${scope}-scope MCP configuration`;
   return `${NOT_HERE} ${agent}'s ${scope}-scope ${kind}`;
 }
 
