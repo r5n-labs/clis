@@ -6,7 +6,7 @@ Argus uses models to answer structured choice questions about supplied code and 
 
 | Model | `model` value | Service | Environment variables |
 | --- | --- | --- | --- |
-| Jev (default) | `jev-1.13.0` | TypeSafe | `TYPESAFE_API_KEY` |
+| Jev (default) | `jev-1.13.0` | TypeSafe | `TYPESAFE_API_KEY`; optionally `TYPESAFE_API_URL` ([custom endpoint](#custom-typesafe-endpoint)) |
 | Clef | `clef` or `@cf/cloudflare/clef` | Cloudflare Workers AI | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
 | Clef Flash | `clef-flash` or `@cf/cloudflare/clef-flash` | Cloudflare Workers AI | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
 
@@ -24,7 +24,7 @@ argus run --limit 5 --config /path/to/reviews/config.json
 
 For Clef Flash, use `clef-flash`. For Jev, use `jev-1.13.0`. Other unprefixed model IDs are passed to TypeSafe, so their availability depends on that API; unsupported Cloudflare model IDs are rejected during planning.
 
-The short and canonical Cloudflare names share a cache identity. Different models and providers keep separate answers. Existing Jev configurations and cached answers remain usable.
+The short and canonical Cloudflare names share a cache identity. Different models and providers keep separate answers, and so do different [custom TypeSafe endpoints](#custom-typesafe-endpoint). Existing Jev configurations and cached answers remain usable.
 
 ## Credentials
 
@@ -33,6 +33,43 @@ Provide credentials through the process environment. For Cloudflare, use your ac
 For Jev, supply `TYPESAFE_API_KEY`. [TypeSafe's documentation](https://docs.typesafe.ai/primitives) describes its question API.
 
 Credentials do not belong in Argus configuration and are never persisted in its cache or reports. [Atlas](../../atlas/README.md) can supply them through environment composition. `check`, configuration editing and report commands do not need API credentials or make model requests.
+
+`TYPESAFE_API_URL` follows the same rule: it is read from the process environment only and is never a configuration field. It decides where your source code is sent, so it is treated like a credential.
+
+## Custom TypeSafe endpoint
+
+By default every TypeSafe model, including Jev, sends its requests to `https://api.typesafe.ai/v1/systemone`. To send them to a gateway or self-hosted service instead, set `TYPESAFE_API_URL` next to `TYPESAFE_API_KEY`:
+
+```sh
+export TYPESAFE_API_KEY=...
+export TYPESAFE_API_URL=https://llm.example.com/v1/systemone
+argus check --config /path/to/reviews/config.json
+argus run --limit 5 --config /path/to/reviews/config.json
+```
+
+The URL must speak the same System One protocol as TypeSafe: it receives a JSON `POST` with `Authorization: Bearer <TYPESAFE_API_KEY>`, the model name, the selected source context and the questions, and must answer with the same JSON shape. Argus validates every response with the same rules as for the default endpoint and rejects anything that does not match; a custom URL does not loosen validation.
+
+Selected source code is sent to that URL in the request body, and your API key goes with it. Point `TYPESAFE_API_URL` only at services you trust with both. Cloudflare models ignore the variable.
+
+The variable is environment-only because `.argus/config.json` normally lives inside the reviewed project. If the URL could be configured there, a hostile repository could redirect your key and source code to a server it controls. Setting it in your shell, in CI secrets or through [Atlas](../../atlas/README.md) keeps the decision with you.
+
+An invalid value stops the command with exit code 1 (error tag `InvalidApiUrl`) before any request is made, and the message never repeats the value. The accepted forms are:
+
+| Rule | Detail |
+| --- | --- |
+| Absolute URL | A relative path or a bare host name is rejected. Surrounding whitespace is trimmed; whitespace or control characters inside the value are rejected. |
+| `https:` | The only scheme accepted for remote hosts. |
+| `http:` for loopback only | Allowed for `localhost`, `127.0.0.0/8` and `::1`, for local gateways and tests. Any other `http:` host is rejected. |
+| No username or password | `https://user:secret@host/` is rejected. The key belongs in `TYPESAFE_API_KEY`. |
+| No query string | `https://host/path?token=...` is rejected, even when empty, so that nothing secret can ride in a URL that tools might log. |
+| No fragment | `https://host/path#...` is rejected. |
+| Empty or whitespace | Treated as unset. A value equal to the default endpoint also behaves as unset. |
+
+Redirects are never followed, so an endpoint cannot forward your key and source to another host; a redirect fails the request.
+
+Every command that plans a review (`check`, `run`, `report create` and `verify`) reads the variable, so the cache lookup matches what `run` would send. Planning needs no API key and makes no request, so `check` works offline with a custom URL. Report retrieval and configuration commands do not read it.
+
+Answers and request receipts obtained through a custom URL are cached under their own identity: the normalised URL joins the question and request fingerprints. They are never mixed with answers from the default endpoint, and two different URLs do not share answers. When the variable is unset, identities are exactly what they were before, so existing caches remain valid. Switching the URL schedules the affected checks again, and `check` shows how many. The API key is not part of the identity.
 
 ## Requests and limits
 
