@@ -32,6 +32,7 @@ const COMMANDS = [
   "mcp",
   "skills",
   "agents",
+  "trust",
 ];
 const GROUPS = ["hooks", "mcp", "skills", "agents"];
 

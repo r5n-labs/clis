@@ -1,0 +1,55 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { CLI_ENTRY, cliEnv } from "./cli";
+import type { TestRepo } from "./git-repo";
+
+export type Shown = { kind: string; message: string; initial: unknown };
+export type TerminalSession = { exitCode: number; stdout: string; stderr: string; shown: Shown[] };
+export type Answer = boolean | "<cancel>";
+
+const PACKAGE_ROOT = resolve(import.meta.dir, "../..");
+const PROMPTS_PATH = Bun.resolveSync("@clack/prompts", PACKAGE_ROOT);
+const CANCEL = "<cancel>";
+
+export async function inTerminal(
+  repo: TestRepo,
+  argv: readonly string[],
+  script: Record<string, Answer>,
+  env: Record<string, string> = {},
+): Promise<TerminalSession> {
+  const shownFile = join(repo.parent, "shown.json");
+  const source = `
+    import { writeFileSync } from "node:fs";
+    import { mock } from "bun:test";
+    const original = { ...await import(${JSON.stringify(PROMPTS_PATH)}) };
+    const script = ${JSON.stringify(script)};
+    const shown = [];
+    const answer = (kind) => async (params) => {
+      shown.push({ initial: params.initialValue ?? null, kind, message: params.message });
+      const value = script[params.message];
+      if (value === undefined) throw new Error("Unscripted prompt: " + params.message);
+      return value === ${JSON.stringify(CANCEL)} ? original.CANCEL_SYMBOL : value;
+    };
+    mock.module(${JSON.stringify(PROMPTS_PATH)}, () => ({ ...original, confirm: answer("confirm") }));
+    Object.defineProperty(process.stdin, "isTTY", { value: true });
+    Object.defineProperty(process.stdout, "isTTY", { value: true });
+    process.on("exit", () => writeFileSync(${JSON.stringify(shownFile)}, JSON.stringify(shown)));
+    process.argv = [process.execPath, "ari", ...${JSON.stringify(argv)}];
+    await import(${JSON.stringify(CLI_ENTRY)});
+  `;
+  const child = Bun.spawn([process.execPath, "--eval", source], {
+    cwd: repo.root,
+    env: { ...cliEnv(repo), ...env },
+    stderr: "pipe",
+    stdin: "pipe",
+    stdout: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  if (!existsSync(shownFile)) throw new Error(`ari ${argv.join(" ")} exited ${exitCode} early: ${stderr}`);
+  if (stderr.includes("Unscripted prompt")) throw new Error(stderr);
+  return { exitCode, shown: JSON.parse(readFileSync(shownFile, "utf8")) as Shown[], stderr, stdout };
+}

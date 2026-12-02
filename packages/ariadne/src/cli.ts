@@ -25,6 +25,7 @@ import {
   show,
   skills,
   start,
+  trust,
 } from "./commands";
 import { memoryCommands } from "./commands/memory";
 import type { AriadneState } from "./define-command";
@@ -58,6 +59,7 @@ const cli = defineCli({
     mcp,
     skills,
     agents,
+    trust,
   ],
   config: new ConfigManager<AriadneState>(join(homedir(), STATE_DIRECTORY, STATE_FILE), {}),
   description: "Task contracts, CLI-evaluated gates and tiered memory for coding agents",
