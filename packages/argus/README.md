@@ -63,7 +63,7 @@ Model answers are candidates for review. Reports retain the evidence, probabilit
 | Export a review batch | `argus report batch 1` |
 | Import completed verdicts | `argus verify --import <verdicts.json>` |
 
-Add `--config <path>` when using an external configuration. Change questions require `--base <revision>` on `check`, `run`, `report create` and verification where applicable. `--preset naming` is the initial default; `all` adds comments, architecture, tests, translations and change checks. Use `argus -i` for the interactive menu or append `--help` to a command.
+Add `--config <path>` when using an external configuration. `--only <globs>` limits `check`, `run` and `report create` to the files that match, without changing any answer's identity ([details](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/execution.md)). Change questions require `--base <revision>` on `check`, `run`, `report create` and verification where applicable. `--preset naming` is the initial default; `all` adds comments, architecture, tests, translations and change checks. Use `argus -i` for the interactive menu or append `--help` to a command.
 
 ## Scripts and agents
 

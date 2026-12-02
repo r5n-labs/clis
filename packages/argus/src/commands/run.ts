@@ -17,7 +17,7 @@ import { runReportPath, saveRunReport } from "../storage/RunReports";
 import { VerificationStore } from "../verification/VerificationStore";
 import { integerBetween, nonNegativeInteger } from "./options";
 import { reviewBase } from "./prompts";
-import { loadReview, prepareReview, reviewArgs } from "./shared";
+import { loadReview, prepareReview, scopedArgs } from "./shared";
 
 const BLOCKED_EXIT_CODE = 1;
 const MIN_CONCURRENCY = 1;
@@ -65,7 +65,7 @@ export const run = defineCommand({
   name: "run",
   description: "Evaluate only the questions missing from the cache",
   args: args({
-    ...reviewArgs,
+    ...scopedArgs,
     limit: { type: "number", default: 0, description: "Maximum requests this run (0 means unlimited)" },
     concurrency: { type: "number", default: DEFAULT_CONCURRENCY, description: "Maximum simultaneous requests (1–32)" },
     retries: { type: "number", default: DEFAULT_RETRIES, description: "Retries per failed request (0–10)" },
@@ -77,7 +77,7 @@ export const run = defineCommand({
   }),
   json: true,
   prompts: true,
-  examples: ["argus run --limit 5", "argus run --base HEAD --json"],
+  examples: ["argus run --limit 5", "argus run --base HEAD --json", "argus run --only 'src/**' --limit 5"],
   run: async (ctx) => {
     const options = {
       limit: nonNegativeInteger(ctx.args.limit, "--limit"),
@@ -85,11 +85,11 @@ export const run = defineCommand({
     };
     const concurrency = integerBetween(ctx.args.concurrency, "--concurrency", MIN_CONCURRENCY, MAX_CONCURRENCY);
     const retries = integerBetween(ctx.args.retries, "--retries", MIN_RETRIES, MAX_RETRIES);
-    const { loaded, store } = loadReview(ctx.args);
+    const { loaded, store, only } = loadReview(ctx.args);
     const base = await reviewBase(loaded, ctx.args.base, ctx.interactive);
     const release = store.lock();
     try {
-      const plan = await prepareReview(loaded, store, base);
+      const plan = await prepareReview(loaded, store, base, only);
       const pending = new RequestBatcher().batches(plan, loaded.config);
       const remaining = await evaluatePending(plan, pending, { loaded, store, options, concurrency, retries });
       const report = reportData(plan, remaining.length);
