@@ -15,6 +15,7 @@ import { type AriadneState, defineCommand } from "../define-command";
 import { type FlagAnswers, flagAnswers, hasChoices, unattendedAnswers } from "../services/install/answers";
 import { type ExecutionEvents, executePlan } from "../services/install/apply";
 import { INSTALL_AGENT_NAMES, planInstall } from "../services/install/planner";
+import { resumeCommands } from "../services/install/resume";
 import { selfCheck } from "../services/install/self-check";
 import { detectInstallState } from "../services/install/state";
 import type { InstallAnswers, InstallCheck, InstallPlan, InstallState, TargetReport } from "../services/install/types";
@@ -28,9 +29,11 @@ import {
   planText,
   renderReport,
   resultLine,
+  resumeLines,
   statusText,
   summaryText,
   targetName,
+  undoLines,
   warningText,
 } from "./install-render";
 import { projectRoot } from "./shared";
@@ -109,7 +112,7 @@ async function runInstall(ctx: InstallContext): Promise<number> {
   if (visual) showPlan(state, plan, preview.rows, !asking);
   const changes = preview.rows.some((row) => CHANGED.has(row.action));
   if (preview.failed || dryRun) {
-    const rows = dryRun ? preview.rows : preview.rows.map(notWritten);
+    const rows = preview.rows.map(dryRun ? planned : notWritten);
     const checks = check && !preview.failed ? await previewChecks(visual, state, preview.rows, ctx.args) : [];
     const current = check && !preview.failed && !changes;
     return finish(ctx, state, { checks, plan, rows }, { check, dryRun, upToDate: current, visual });
@@ -141,8 +144,12 @@ async function previewChecks(
   return [drift, ...checks];
 }
 
+function planned(row: TargetReport): TargetReport {
+  return CHANGED.has(row.action) ? { ...row, undo: null } : row;
+}
+
 function notWritten(row: TargetReport): TargetReport {
-  return CHANGED.has(row.action) ? { ...row, action: "pending" } : row;
+  return CHANGED.has(row.action) ? { ...row, action: "pending", undo: null } : row;
 }
 
 type Outcome = { plan: InstallPlan; rows: TargetReport[]; checks: InstallCheck[] };
@@ -177,7 +184,12 @@ function noChoices(): FlagAnswers {
   };
 }
 
-function finish(ctx: InstallContext, state: InstallState, outcome: Outcome, options: FinishOptions): number {
+async function finish(
+  ctx: InstallContext,
+  state: InstallState,
+  outcome: Outcome,
+  options: FinishOptions,
+): Promise<number> {
   const failed =
     outcome.rows.some((row) => row.action === "failed") ||
     outcome.checks.some((check) => !check.ok) ||
@@ -188,6 +200,7 @@ function finish(ctx: InstallContext, state: InstallState, outcome: Outcome, opti
     dryRun: options.dryRun,
     next: NEXT_COMMANDS,
     ok: !failed,
+    resume: options.dryRun || failed ? [] : await resumeCommands(state.root),
     root: state.root,
     routing: outcome.plan.routing,
     targets: outcome.rows,
@@ -220,11 +233,20 @@ function closing(state: InstallState, report: InstallReport): void {
   }
   if (report.upToDate) {
     note(summaryText(report), "Everything is up to date", NOTE_FORMAT);
+    followUp(report);
     outro(color.dim("To add an agent: ari install --agent <name>"));
     return;
   }
   note(summaryText(report), report.ok ? "Done" : "Done, with problems", NOTE_FORMAT);
+  followUp(report);
   outro(report.ok ? "ari is ready" : "Fix the failed checks, then run 'ari install' again");
+}
+
+function followUp(report: InstallReport): void {
+  const undo = undoLines(report);
+  if (undo.length > 0) note(undo.join("\n"), "To undo", NOTE_FORMAT);
+  const resume = resumeLines(report);
+  if (resume.length > 0) note(resume.join("\n"), "To get back to your tasks", NOTE_FORMAT);
 }
 
 function showPlan(state: InstallState, plan: InstallPlan, rows: readonly TargetReport[], withWarnings: boolean): void {

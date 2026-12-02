@@ -13,6 +13,7 @@ type Row = {
   action: string;
   reason: string | null;
   hint: string | null;
+  undo: string | null;
 };
 type Check = { name: string; ok: boolean; detail: string; hint: string | null };
 type Report = {
@@ -199,6 +200,7 @@ describe("ari install without a terminal", () => {
       "mcp:claude .mcp.json pending",
       "mcp:codex .codex/config.toml pending",
     ]);
+    expect(report.targets.map((row) => row.undo)).toEqual(["ari hooks uninstall --agent claude", null, null, null]);
     expect(report.targets[1]?.hint).toBe("Fix the cause, then run 'ari install' again; it keeps what is already done");
     expect(existsSync(join(repo.root, ".claude/settings.json"))).toBe(true);
   });
