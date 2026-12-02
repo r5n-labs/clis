@@ -27,6 +27,7 @@ import {
   skills,
   start,
   trust,
+  uninstall,
 } from "./commands";
 import { memoryCommands } from "./commands/memory";
 import type { AriadneState } from "./define-command";
@@ -39,6 +40,7 @@ const cli = defineCli({
   commands: [
     init,
     install,
+    uninstall,
     doctor,
     newTask,
     list,

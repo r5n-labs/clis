@@ -11,3 +11,4 @@ export * from "./run";
 export * from "./skills";
 export * from "./tasks";
 export * from "./trust";
+export * from "./uninstall";

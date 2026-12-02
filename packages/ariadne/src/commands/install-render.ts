@@ -141,7 +141,7 @@ export function warningText(message: string, fix: string): string {
   return lines.join("\n");
 }
 
-function wrap(text: string, width: number): string[] {
+export function wrap(text: string, width: number): string[] {
   const lines: string[] = [];
   for (const paragraph of text.split("\n")) {
     let line = "";
@@ -386,7 +386,7 @@ function shortPath(path: string): string {
   return path === home || path.startsWith(`${home}/`) ? `${HOME_PREFIX}${path.slice(home.length)}` : path;
 }
 
-function pad(text: string, width: number): string {
+export function pad(text: string, width: number): string {
   const visible = Bun.stringWidth(text);
   return visible >= width ? `${text} ` : `${text}${" ".repeat(width - visible)}`;
 }
