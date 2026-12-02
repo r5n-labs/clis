@@ -12,13 +12,13 @@ import { ReviewSnapshotStore, type TemplateSelection } from "../../verification/
 import { VerificationStore } from "../../verification/VerificationStore";
 import { validateStringOptions } from "../options";
 import { reviewBase } from "../prompts";
-import { loadReview, prepareReview, reviewArgs } from "../shared";
+import { loadReview, prepareReview, scopedArgs } from "../shared";
 import { writeHtml } from "./shared";
 
 const NO_CANDIDATES = "No unverified review candidates. Use --include-verified to revisit saved verdicts.";
 
 const createArgs = args({
-  ...reviewArgs,
+  ...scopedArgs,
   html: { type: "string", description: "Write the standalone HTML viewer to this unused path" },
   llm: { type: "boolean", default: false, description: "Print every part of the snapshot's LLM handoff" },
   summary: {
@@ -85,11 +85,11 @@ function validateOptions(options: CreateOptions, json: boolean): void {
 }
 
 async function prepareReport(options: CreateOptions, interactive: boolean): Promise<PreparedReport> {
-  const { loaded, store } = loadReview(options);
+  const { loaded, store, only } = loadReview(options);
   const base = await reviewBase(loaded, options.base, interactive);
   const snapshots = new ReviewSnapshotStore(loaded);
   const files = snapshots.captureFiles();
-  const plan = await prepareReview(loaded, store, base);
+  const plan = await prepareReview(loaded, store, base, only);
   const report = reportData(plan, new RequestBatcher().batches(plan, loaded.config).length);
   new VerificationStore(loaded.root, join(loaded.stateDir, "verifications")).apply(report);
   return { report, loaded, snapshots, files, base };

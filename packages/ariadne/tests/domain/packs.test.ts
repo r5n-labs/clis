@@ -231,6 +231,24 @@ describe("gatesHash", () => {
     expect(gatesHash(basic, sleepy)).toBe("58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab");
   });
 
+  test("covers review.argus, so that dropping the evidence of a review is an amendment", () => {
+    const hash = (argus?: Record<string, unknown>): string =>
+      gatesHash(basic, parseConfig({ review: argus === undefined ? {} : { argus: { config: "a.json", ...argus } } }));
+    const hashes = [
+      hash(),
+      hash({}),
+      hash({ mode: "run" }),
+      hash({ limit: 3 }),
+      hash({ maxBytes: 100 }),
+      hash({ command: ["bun", "argus.js"] }),
+      hash({ config: "b.json" }),
+    ];
+
+    expect(hashes[0]).toBe("58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab");
+    expect(new Set(hashes).size).toBe(hashes.length);
+    expect(hash({ command: ["argus"], limit: 25, maxBytes: 6000, mode: "cached" })).toBe(hash({}));
+  });
+
   test("covers the review agent, its model and its configuration", () => {
     const agent = gatesHash(basic, parseConfig({ agents: reviewers, review: { agent: "codex" } }));
     const model = gatesHash(basic, parseConfig({ agents: reviewers, review: { agent: "codex", model: "gpt-5.5" } }));

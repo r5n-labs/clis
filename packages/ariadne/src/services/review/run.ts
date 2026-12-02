@@ -11,10 +11,26 @@ import { runGit, splitNul, treeHash } from "../repo";
 import { textTail } from "../runner";
 import { contractFile } from "../store";
 import { requireTrustedConfig } from "../trust/guard";
+import {
+  type ArgusEvidenceInput,
+  type ArgusSummary,
+  argusLines,
+  collectArgusEvidence,
+  summarise,
+} from "./argus-evidence";
+import { requireUnchangedTree } from "./argus-state";
 import { reviewPrompt } from "./prompt";
 import { blockingFindings, describeFinding, parseVerdict, type ReviewFinding } from "./verdict";
 
-export type ReviewTarget = { root: string; config: AriConfig; task: Task; contractText: string; stage: string };
+export type ArgusRequest = Pick<ArgusEvidenceInput, "argus" | "explicit" | "notify">;
+export type ReviewTarget = {
+  root: string;
+  config: AriConfig;
+  task: Task;
+  contractText: string;
+  stage: string;
+  argus?: ArgusRequest;
+};
 export type ReviewOutcome = {
   agent: string;
   model: string | null;
@@ -26,6 +42,7 @@ export type ReviewOutcome = {
   timedOut: boolean;
   durationMs: number;
   evidence: CheckEvidence;
+  argus?: ArgusSummary;
 };
 
 const SNAPSHOT_IDENTITY = {
@@ -46,9 +63,17 @@ export async function agentReviewGate(target: Omit<ReviewTarget, "contractText">
   const { agent, model } = config.review;
   const invocation = selectAgent(config, { agent, model, role: "review", route: null });
   const contractText = readFileSync(join(root, contractFile(task.contract.id)), "utf8");
-  const outcome = await runReview({ ...target, contractText }, invocation);
+  const { argus } = config.review;
+  const outcome = await runReview(
+    { ...target, contractText, ...(argus === undefined ? {} : { argus: { argus, explicit: false } }) },
+    invocation,
+  );
   const verb = outcome.ok ? "passed" : "failed";
-  const details = [...outcome.problems, ...outcome.findings.map(describeFinding)];
+  const details = [
+    ...outcome.problems,
+    ...outcome.findings.map(describeFinding),
+    ...(outcome.argus === undefined ? [] : argusLines(outcome.argus)),
+  ];
   const summary = `the review agent ${outcome.agent} ${verb} the change`;
   return gateResult("review", outcome.ok, summary, details, [outcome.evidence]);
 }
@@ -63,8 +88,16 @@ export async function runReview(target: ReviewTarget, agent: AgentInvocation): P
     (await runGit(root, ["diff", "--name-only", "-z", ...DIFF_OPTIONS, base, snapshot, "--", ".", ...OUTSIDE_REVIEW]))
       .stdout,
   );
+  const found =
+    target.argus === undefined
+      ? null
+      : await collectArgusEvidence({ ...target.argus, base, changedFiles, config, root });
+  if (found !== null) await requireUnchangedTree(root, before);
   const diff = (await runGit(root, ["diff", ...DIFF_OPTIONS, base, snapshot, "--", ".", ...OUTSIDE_REVIEW])).stdout;
-  const prompt = reviewPrompt({
+  const { argus: section, prompt } = reviewPrompt({
+    ...(found === null || target.argus === undefined
+      ? {}
+      : { argus: { candidates: found.candidates, maxBytes: target.argus.argus.maxBytes } }),
     base,
     changedFiles,
     contract: task.contract,
@@ -115,6 +148,7 @@ export async function runReview(target: ReviewTarget, agent: AgentInvocation): P
   };
   return {
     agent: agent.name,
+    ...(found === null ? {} : { argus: summarise(found, section) }),
     durationMs,
     evidence,
     exitCode: ran.exitCode,

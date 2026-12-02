@@ -44,7 +44,7 @@ export class ReviewPlanner {
     private readonly endpoint?: string,
   ) {}
 
-  plan(project: Project, settings: ArgusConfig): ReviewPlan {
+  plan(project: Project, settings: ArgusConfig, only?: readonly string[]): ReviewPlan {
     const model = resolveModel(settings.model);
     const config = {
       ...settings,
@@ -57,6 +57,7 @@ export class ReviewPlanner {
     const items: ReviewItem[] = [];
     const questionHashes = new Map<Question, string>();
     for (const target of project.targets) {
+      if (only && !matches(target.path, only)) continue;
       for (const question of config.questions[target.group]) {
         if (!matches(target.path, question.include) || (question.hasComments && !target.comments)) continue;
         const { context, inputHash } = pool.identify(target, builder.build(target, question));

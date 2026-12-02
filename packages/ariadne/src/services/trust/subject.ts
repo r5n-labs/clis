@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { compareStrings } from "../../domain/compare";
 import { sha256Hex } from "../../domain/hash";
 import { stableStringify } from "../../domain/json";
+import { argusArgv, argusVariables, type ReviewArgus } from "../../domain/review-argus";
 import type { AgentConfig, AriConfig } from "../../domain/types";
 import { ARI_DIRECTORY, listProjectPacks } from "../store";
 
@@ -15,6 +16,9 @@ const FORMAT_VERSION = 1;
 const PLAIN_WORD = /^[\w@%+=:,./{}-]+$/;
 const BASE_ONLY = "the base set of variables only";
 const EVERYTHING = "the whole environment, with every token in it";
+const ARGUS_BASE_PLACEHOLDER = "{base}";
+const ARGUS_ONLY_PLACEHOLDER = "{changed-files}";
+const ARGUS_SENDS_SOURCE = "argus sends the source of the changed files to the model endpoint";
 
 export function trustSubject(root: string, config: AriConfig): TrustSubject {
   const packCommands = projectPackCommands(root);
@@ -23,6 +27,7 @@ export function trustSubject(root: string, config: AriConfig): TrustSubject {
     packCommands,
     regressionSetup: config.regression.setup,
     reviewCommand: config.review.command,
+    ...(config.review.argus === undefined ? {} : { reviewArgus: config.review.argus }),
     version: FORMAT_VERSION,
   };
   return { commands: describeCommands(config, packCommands), sha256: sha256Hex(stableStringify(document)) };
@@ -44,11 +49,12 @@ function projectPackCommands(root: string): PackCommand[] {
 function describeCommands(config: AriConfig, packCommands: readonly PackCommand[]): TrustedCommand[] {
   const agents = Object.entries(config.agents).flatMap(([name, agent]) => describeAgent(name, agent));
   const review = config.review.command === null ? [] : [line("review.command", config.review.command)];
+  const argus = describeArgus(config.review.argus);
   const setup = config.regression.setup.map((command, index) => line(`regression.setup[${index}]`, command));
   const gates = packCommands.map(({ pack, run, stage }) =>
     line(`.ari/packs/${pack}: stage ${stage}, command gate`, run),
   );
-  return [...agents, ...review, ...setup, ...gates];
+  return [...agents, ...review, ...argus, ...setup, ...gates];
 }
 
 function describeAgent(name: string, agent: AgentConfig): TrustedCommand[] {
@@ -58,6 +64,14 @@ function describeAgent(name: string, agent: AgentConfig): TrustedCommand[] {
       ? []
       : [line(`agents.${name}.reviewCommand`, shellLine(agent.reviewCommand), environment)];
   return [line(`agents.${name}.command`, shellLine(agent.command), environment), ...review];
+}
+
+function describeArgus(argus: ReviewArgus | undefined): TrustedCommand[] {
+  if (argus === undefined) return [];
+  const invocation = { base: ARGUS_BASE_PLACEHOLDER, configPath: argus.config, only: ARGUS_ONLY_PLACEHOLDER };
+  const variables = `${BASE_ONLY} and ${argusVariables(argus.mode).join(", ")}, when set`;
+  const environment = argus.mode === "run" ? `${variables}; ${ARGUS_SENDS_SOURCE}` : variables;
+  return [line("review.argus.command", shellLine(argusArgv(argus, invocation)), environment)];
 }
 
 function environmentOf(agent: AgentConfig): string {
