@@ -213,7 +213,7 @@ const GATE_READERS: Record<GateKind, (raw: UnknownRecord, path: string) => Gate>
   "tests-unchanged": (raw, path) => simpleGate(raw, path, "tests-unchanged"),
 };
 
-const GATE_KINDS = Object.keys(GATE_READERS) as GateKind[];
+export const GATE_KINDS = Object.keys(GATE_READERS) as GateKind[];
 
 export function parsePack(text: string, source = "pack"): Pack {
   return withValidation(source, PACK_HINT, () => readPack(parseYaml(text, "the pack file")));
