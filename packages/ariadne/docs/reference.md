@@ -174,7 +174,7 @@ The mirror of `ari install`. It removes what install put in place, newest layer 
 
 What it takes. Without flags, everything that carries ari's marks in the scope: for each agent its hooks, MCP server and skill, and the two git hooks. `--agent <list>` limits it to those agents and leaves the git hooks alone unless `--git-hooks` is given too; an agent that you name is listed for every kind it supports, as `unchanged` where nothing is installed. `--hooks`, `--mcp`, `--skills` and `--git-hooks` choose kinds. `--scope user` covers the MCP servers and skills in your home directory, works outside a repository and refuses `--hooks` and `--git-hooks`, which belong to a repository. Claude Code's user-scope MCP server is `skipped`, with its own command `claude mcp remove --scope user ari` as the hint, as install skips it and names `claude mcp add`.
 
-What it keeps, and says so: `.ari/` (tasks, knowledge, configuration and routing, packs), the `AGENTS.md` block, the state under the git directory (journals, the active-task pointer and the sleep ledger) and the trust record. The `kept` list in the output gives the manual way to remove each.
+What it keeps, and says so: `.ari/` (tasks, knowledge, configuration and routing, packs), the `AGENTS.md` block, the state under the git directory (journals, the active-task pointer, the sleep ledger and the snapshots) and the trust record. The `kept` list in the output gives the manual way to remove each.
 
 In a terminal it shows the plan and asks once (`Remove these?`); Escape or Ctrl-C prints `Cancelled, nothing changed` and exits 0. `--yes` asks nothing, and so does a repository where nothing is installed. Without a terminal, or with `--json`, it needs `--yes` or `--dry-run`; otherwise it is a usage error (exit 2). `--dry-run` writes nothing and reports the rows that a real run would give, also where a hooks file and an MCP file share a path (Gemini CLI's `.gemini/settings.json`).
 
@@ -218,6 +218,7 @@ Reads the setup and writes nothing, not even the receipts or the temporary files
 | `agent binaries` | The binary of every configured agent: missing warns, and fails when the routing or `review.agent` uses it |
 | `active task`, `tasks`, `task <id>` | The pointer of this worktree, and every contract and record |
 | `knowledge size`, `sleep` | Active knowledge against `maxBytes`, and whether [sleep is due](#sleep) |
+| `snapshots` | Every [snapshot](#snapshots) entry can be read and matches its hashes, and the directory can be written; a damaged entry or a read-only directory warns with the command that fixes it. Doctor only reads, so it asks the file system whether the directory is writable and creates none |
 | `temporary files` | An `ari-base-*` worktree or an `ari-index-<tag>-*` directory of this repository that is older than an hour, which a killed run leaves behind. It is only reported, with the command that removes it; `<tag>` is the first 12 hex digits of the SHA-256 of the repository's real path, so another repository's leftovers are not yours |
 
 Outside a repository it checks `ari`, `git`, the user-scope MCP servers and skills, the receipts under `~/.ari/receipts` and `ari mcp serve`, and lists what it skipped in `skipped`, with the reason. Where the configuration is missing or invalid, the checks that need it are skipped the same way.
@@ -342,7 +343,7 @@ Evaluates the current stage, records the evidence and advances. When the last st
 }
 ```
 
-`outcome` is `advanced`, `done`, `failed` or `blocked`. `sleep` holds the sleep report (see `ari sleep`) when the outcome is `done`.
+`outcome` is `advanced`, `done`, `failed` or `blocked`. `sleep` holds the sleep report (see `ari sleep`) when the outcome is `done`. When the outcome is `advanced` and `snapshots.auto` is on, ari saves a [snapshot](#snapshots) of the plan at the new stage and adds `"snapshot": "<id>"` to the result; in every other case the field is absent. A snapshot that cannot be written only prints a warning to stderr.
 
 ### `ari amend <id> --reason <text> [--onto <ref>]` (JSON)
 
@@ -362,7 +363,7 @@ Answers a blocked task, records the answer as a task note and a `decision` knowl
 
 ### `ari approve <id>` (JSON)
 
-Records a human approval of the current stage, signed with git `user.name` (exit 1 when it is unset): `{ "by", "id", "stage" }`. It holds for the working tree and the stage's artifacts at that moment, so a later change needs a new approval, also one that a check of the same stage makes; it is refused while the contract or the gates differ from the frozen ones. Agent hooks refuse this command.
+Records a human approval of the current stage, signed with git `user.name` (exit 1 when it is unset): `{ "by", "id", "stage" }`, plus `"snapshot"` with the id of the [snapshot](#snapshots) that was saved of the plan, when one was written. It holds for the working tree and the stage's artifacts at that moment, so a later change needs a new approval, also one that a check of the same stage makes; it is refused while the contract or the gates differ from the frozen ones. Agent hooks refuse this command.
 
 ### `ari scope [--staged]` (JSON)
 
@@ -384,6 +385,10 @@ Checks that changed files lie inside the active task's scope; it is the `pre-com
 | `ari knowledge archive <id> [--force]` | Archives an entry; `constraint` and `decision` entries need `--force` |
 | `ari knowledge restore <id>` | Gives back an archived entry, byte for byte when the sleep ledger holds its original; refuses an active or unknown entry |
 | `ari sleep [--apply <file>] [--force] [--dry-run] [--if-due] [--undo [<id>]]` | Runs the deterministic consolidation pass and logs it in the sleep ledger: `{ pruned, archived, activeBytes, maxBytes, candidates, ledger }`; `--apply` applies an agent's validated proposal after a rehearsal; see [Sleep](#sleep) |
+| `ari snapshot [--task <id>] [--reason <text>]` | Saves the contract, stage, design files, notes and context pack of the task (default: the active one) to `<git-path>/ari/snapshots/`; writes nothing and says so when the latest snapshot of the task is the same; see [Snapshots](#snapshots) |
+| `ari snapshot list [--task <id>]` | The entries oldest first, and the entries that cannot be read |
+| `ari snapshot show <id>` | The plan summary and the saved context pack of an entry; `--json` has the whole entry and whether it is intact |
+| `ari snapshot restore <id> [--dry-run]` | Writes the design files of a snapshot back byte for byte and prints its saved context pack; see [Snapshots](#snapshots) |
 | `ari replay [--since <ref>]` | Re-runs the checks of done tasks whose scope changed since `<ref>` (default `HEAD~1`), with the expectations of their final evidence; exits 1 when a task regressed |
 | `ari verify [--base <ref>] [--all]` | Re-evaluates the reproducible gates of done tasks against their evidence, and checks the record against its pack and contract (`problems`); exits 1 when a task fails. `--base` is the CI mode: it covers tasks whose record changed and done tasks whose contract did. It needs the history back to each task's base, so check out the full history in CI |
 
@@ -409,6 +414,41 @@ Checks that changed files lie inside the active task's scope; it is the `pre-com
 With `--dry-run` the same document has no `ledger`, and has `"dryRun": true` and `"changes": [{ "id", "change": "created" | "archived" | "replaced", "reason", "supersededBy", "diff": ["-old line", "+new line"] }]`. `--apply` returns `{ "created": [{ "id", "kind", "origin" }], "archived": [{ "id", "supersededBy" }], "promoted": [{ "task", "notes" }], "ledger" }`, and `--if-due` returns `{ "due": { "due", "reasons", "journaled", "activeBytes", "maxBytes", "candidates": { "clusters", "notes", "decisions" } }, "sleep": <report, or null when nothing is due> }`. `--undo` returns `{ "undoes", "restored": [{ "id", "sha256" }], "removed": [{ "id", "sha256" }], "unpromoted": [{ "task", "notes" }], "journalsNotRestored": ["…"], "ledger" }`.
 
 The settings live under `knowledge` in `.ari/config.json`: `rehearsalTasks` (default 10, `0` turns the rehearsal off) and `sleepOnStop` (default `false`: the `stop` hook event also runs the pass when the stop is allowed and a done task has a journal or the knowledge is over budget). Neither is part of the gates hash.
+
+### Snapshots
+
+[The design](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#snapshots) explains what a snapshot holds, why a restore writes only designs and how it differs from sleep. `ari snapshot` with no subcommand saves; `list`, `show` and `restore` read and restore. All four take `--json`.
+
+| Command | Effect |
+| --- | --- |
+| `ari snapshot [--task <id>] [--reason <text>]` | Saves one entry for the task, `manual` trigger. An empty `--reason` is a usage error (exit 2). Without `--task` it needs an active task |
+| `ari snapshot list [--task <id>]` | Lists the entries of all tasks, or of one |
+| `ari snapshot show <id>` | Prints the summary and the saved context pack |
+| `ari snapshot restore <id> [--dry-run]` | Restores the design files that differ; `--dry-run` says what it would write and writes nothing, not even the log entry |
+
+A restore is refused, with exit 1 and nothing changed, when the entry's text does not match its stated hashes, the task is `done`, the current contract differs from the entry's (`ari amend`), the entry names a file that is not exactly an artifact path of the task's pack, or a file to write is a symbolic link or lies behind one. Artifacts of a pack outside `.ari/designs/` are listed in `notRestored` and left alone. A restore that wrote files adds a `restore` entry with the bytes it replaced; it says that an approval of the previous bytes no longer applies.
+
+```json
+{ "saved": true, "id": "20261202T101530123Z", "task": "add-profile-inheritance", "pack": "sdlc", "stage": "design", "status": "active", "artifacts": [".ari/designs/add-profile-inheritance.md"], "context": { "sha256": "…", "estimatedTokens": 812, "knowledge": ["…"] }, "pruned": [], "warnings": [] }
+```
+
+`saved` is `false`, with the `id` of the entry that is still current, when nothing changed. `list` returns `{ "entries": [{ "id", "at", "task", "kind": "save" | "restore", "trigger", "reason", "stage", "status", "artifacts", "estimatedTokens", "restores", "pruned" }], "unreadable": [{ "id", "problem" }] }`, and `show` returns `{ "entry": <the entry file>, "integrity": { "ok", "problems": [] } }`. `restore` returns:
+
+```json
+{
+  "snapshot": "20261202T101530123Z",
+  "task": "add-profile-inheritance",
+  "dryRun": false,
+  "written": [{ "path": ".ari/designs/add-profile-inheritance.md", "before": "<sha256, or null when the file was missing>", "sha256": "…" }],
+  "unchanged": [],
+  "notRestored": [],
+  "ledger": "20261202T101611004Z",
+  "notice": "An approval covers the exact bytes it was given for, …",
+  "context": { "sha256": "…", "estimatedTokens": 812, "knowledge": ["…"], "text": "# add-profile-inheritance: …" }
+}
+```
+
+`ledger` is `null` with `--dry-run` and when nothing differed. The settings live under `snapshots` in `.ari/config.json`: `auto` (default `true`: a snapshot is also saved before a compaction, after `ari approve` and when `ari done` advances a stage, best effort and never blocking) and `keep` (default 25 entries per task, saves and restores together; the oldest are deleted after a write and named in the new entry's `pruned`). Neither is part of the gates hash. `ari uninstall` and `ari sleep` leave the entries alone.
 
 ## Agents
 
@@ -805,7 +845,7 @@ Called by an agent: reads the agent's JSON payload on stdin, normalises it into 
 | `before-shell` | Deny a command that runs in an ari project, or names a path in one, and in which `ari approve`, `ari trust`, `ari uninstall`, `ari hooks uninstall`, `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words; deny a plain write that `before-edit` would deny; ask when a command mentions `.ari` or a locked file and can write in a way that ari does not resolve; otherwise allow. It is early feedback for common mistakes and does not resolve shell code, so an agent can get past it: `ari done`, `ari verify`, the git hooks and CI decide. [The design](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#what-the-shell-hook-is-for) lists the rules and what they do not analyse |
 | `after-tool` | Append an `edit`, `shell` or `tool` event to the task's journal; never blocks |
 | `stop` | Block while the current tree differs from the tree of the task's last passing evidence, telling the agent to run `ari check` and `ari done`; never block twice in a row for the same tree. With `knowledge.sleepOnStop`, run the sleep pass once the stop is allowed and a journal or the budget needs it; a failure only warns |
-| `pre-compact` | Run the sleep pass |
+| `pre-compact` | Save a [snapshot](#snapshots) of the task this worktree holds (a failure only warns), then run the sleep pass |
 | `session-start` | Give the agent the task's context pack |
 
 Without an active task, `before-edit` and `before-shell` only protect ari's records and state and refuse `ari approve`, `ari trust`, `ari uninstall`, `ari hooks uninstall` and commits that skip git hooks; the other events allow. A contract that changed after its approval, or a project that ari cannot read, denies edits and plain writes until it is amended or repaired. `before-edit` and `before-shell` deny when ari itself fails, and ask when ari has no answer after 20 seconds. The other events allow then, and write a warning to stderr.

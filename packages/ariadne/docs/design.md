@@ -21,8 +21,9 @@ Ariadne (`ari`) gives coding agents a thread through a task: a contract that say
 | `.ari/packs/<name>.yaml` | yes | people | Custom methodology packs |
 | `<git-path>/ari/active.json` | no | `ari` | Active task of this worktree |
 | `<git-path>/ari/journal/<id>.jsonl` | no | `ari` | Scratch journal (L0) of this worktree |
-| `<git-path>/ari/locks/<id>.lock` | no | `ari` | Held while one `ari` process updates the record; a lock whose process is gone is broken. `sleep.ledger.lock` makes sleep passes, applies and undos of this worktree take turns |
+| `<git-path>/ari/locks/<id>.lock` | no | `ari` | Held while one `ari` process updates the record; a lock whose process is gone is broken. `sleep.ledger.lock` makes sleep passes, applies and undos of this worktree take turns, and `snapshots.lock` does the same for snapshots |
 | `<git-path>/ari/sleep/<timestamp>.json` | no | `ari` | Sleep ledger: one entry for every sleep pass, `--apply` and undo ([Sleep](#sleep)) |
+| `<git-path>/ari/snapshots/<timestamp>.json` | no | `ari` | Snapshots of a task's plan and context, and the log of each restore ([Snapshots](#snapshots)) |
 | `<git-path>/ari/hooks.json`, `mcp.json`, `skills.json`; `~/.ari/receipts/` for the user scope | no | `ari` | Receipts of the files that `ari hooks`, `ari mcp` and `ari skills` installed into, so uninstall can give back the original bytes |
 | `<tmpdir>/ari-base-*`, `<tmpdir>/ari-index-<tag>-*` | no | `ari` | Temporary base worktrees for regression gates and temporary indexes, outside the repository; removed on success, failure and SIGINT, SIGTERM or SIGHUP. `<tag>` is the first 12 hex digits of the SHA-256 of the repository's real path, so that `ari doctor` can tell whose directory a killed run left behind (a base worktree says so through its `.git` link); doctor reports leftovers older than an hour and never deletes them |
 
@@ -309,6 +310,66 @@ What is not borrowed: weight updates (nothing is trained, since memory is plain 
 
 Sources: [The SLEEP framework](https://research.google/blog/the-sleep-framework-a-new-way-for-llms-to-retain-knowledge-in-continual-learning/) (Google Research; the paper is arXiv 2606.03979, cited at the top of this document) and [Weight-space programming](https://rikiyat.github.io/blog/weight-space-programming/). The second source says nothing about agent memory; the mapping of its small, explained and logged edits onto knowledge entries is this project's own.
 
+### Snapshots
+
+`ari snapshot` saves the plan and the context pack of a task, so that an agent whose context was reset or compacted can read back what it knew, and a person can see how the plan evolved. It keeps the discipline of the sleep ledger: entries under the git path, written atomically under a lock, never rewritten, validated when read, restored byte for byte, `--dry-run` for the restore, and everything that changes files is logged. The id, the file name and the rule for two entries in the same millisecond (`-2`) are the sleep ledger's, from the same code.
+
+#### What is captured
+
+One entry, `<git-path>/ari/snapshots/<timestamp>.json`, holds:
+
+- the id, the time, the task, the optional `--reason` and the trigger: `manual`, `pre-compact`, `approve` or `stage`;
+- the contract's text and its SHA-256, and the record's pack, stage (index and name) and status;
+- the bytes, with their SHA-256, of every file that an `artifact` gate names in any stage of the task's pack, when the file exists: for `sdlc` and `spike` that is `.ari/designs/<id>.md`. A file that is a symbolic link, lies behind one, is not a regular file or is larger than 1 MiB is left out, and the command says so;
+- the task's notes;
+- the context pack as `ari context` renders it at `config.context.budget`: its Markdown, SHA-256, the ids of the knowledge entries in it and its token estimate.
+
+An entry never holds environment values, credentials or command output. The context pack is the one place where output could get in, so a snapshot renders it without the output tail of failed checks (the failure keeps each gate's summary and details), and building it does not append the `context` journal event that `ari context` appends, so a snapshot never counts as a task's use of a knowledge entry. The commands in the journal tail appear as `ari context` shows them. A snapshot is a local file in the git directory, like the journal, and is not tracked.
+
+When the latest `save` entry of the task has the same contract hash, stage, status, design hashes, notes and context pack hash, nothing is written and the command says which entry is still current. Only the latest entry counts, so going back to an earlier version of a design saves again. The context pack includes the journal tail, so an edit or a tool call that an agent hook journaled counts as a change.
+
+#### When it is taken
+
+By hand, `ari snapshot [--task <id>] [--reason <text>]` (the active task by default). Automatically, when `config.snapshots.auto` is on (the default):
+
+| Trigger | When |
+|---|---|
+| `pre-compact` | The `pre-compact` hook event, first, before the compaction is journaled and before the sleep pass, so the pack is what the agent knew. It runs inside the hook's existing time limit and saves the task that this worktree holds (active or blocked); with none, there is nothing to save |
+| `approve` | After `ari approve` recorded an approval, so the design is kept as it was approved |
+| `stage` | When `ari done` advances to the next stage, not when it finishes the task: a done task's plan is final, and a restore refuses it |
+
+An automatic snapshot is best effort and never decides anything. When it fails (the directory cannot be written, an entry or the pack cannot be read), the hook writes a warning to stderr and allows, like the other events that do not decide permissions, and `ari approve` and `ari done` write the warning to stderr and finish as they would have: the exit code and the result are unchanged. A snapshot that was written adds an optional `snapshot` field with its id to the result of `ari approve` and `ari done` (and a line to their text); without one, those results are as they were. `ari snapshot` itself fails like any command.
+
+`config.snapshots.keep` (default 25) bounds the entries per task, counting saves and restores. After a write, the oldest entries beyond the limit are deleted, and the ids of the deleted entries are recorded in the `pruned` list of the entry that caused it. An entry that a restore just used is never the one it prunes. Neither setting is part of the gates hash.
+
+#### Restore
+
+`ari snapshot restore <id> [--dry-run]` writes the design files of a `save` entry back, byte for byte, and prints the context pack that the entry saved. Only a file whose current bytes differ is written, a missing one is created, and no file is deleted. It refuses, changing nothing, when:
+
+- the entry's text does not match a stated SHA-256 (a hand-edited entry);
+- the task is `done`;
+- the contract's hash is not the entry's (the message says `ari amend`: restoring a design over a contract it was not written for would leave them out of step);
+- the entry names a file that is not exactly an artifact path of the task's pack. An entry whose path would leave the repository, or is absolute, cannot even be read: it is reported as unreadable;
+- a file to write, or a directory above it, is a symbolic link, or the file is not a regular file.
+
+Restore writes only under `.ari/designs/`. A pack may name an artifact elsewhere; the snapshot holds it, and the restore lists it as not restored and leaves it alone. It never touches a task record, a contract, knowledge, the journal or the rest of the working tree; the only bytes it can replace are those of the design files, and it keeps them (see below). An approval covers the exact bytes it was given for, so restoring different bytes makes an approval of the stage invalid: the command says so, and a human runs `ari approve` again after reviewing the restored file.
+
+A restore that wrote files is itself an entry (`kind: "restore"`), with the id of the snapshot it restored and, for each file, the bytes it replaced (`null` for a file that did not exist) and the hash it wrote. That is how an overwritten design can be found again, with `ari snapshot show <id> --json`. There is no command that undoes a restore; the log is there to be read.
+
+`ari snapshot list [--task <id>]` prints the entries oldest first and the entries it cannot read, and `ari snapshot show <id>` prints the plan summary and the saved context pack, with the integrity problems of an entry whose text does not match its hashes. `--json` gives everything. Every entry is validated with the same strictness as the sleep ledger, and `ari doctor` warns about an entry that cannot be read or is not intact, and about a directory that cannot be written.
+
+#### How it differs from sleep
+
+| | Sleep | Snapshots |
+|---|---|---|
+| Subject | Project knowledge, and journals | One task's plan and context pack |
+| Written | By a pass, an `--apply` or an undo | By hand, before a compaction, after an approval and at a stage change |
+| What it changes | Knowledge files, records (notes, journal statistics) and journals | Nothing, apart from design files when a person restores one |
+| Undo | `ari sleep --undo`, for files still as the entry left them | None; a restore keeps the bytes it replaced |
+| Scope | Shared by every worktree through tracked files | The worktree's git directory, untracked |
+
+`ari uninstall` leaves the snapshots alone, with the rest of the state under the git directory, and so does `ari sleep`.
+
 ### Replay
 
 `ari replay [--since <ref>]` re-runs the checks of every `done` task whose scope matches a file changed since the reference (default `HEAD~1`). Each check must do what the task's final evidence expected of it; a check that the final gates did not run must meet its declared expectation, and a regression check must pass. It reports each task that no longer passes, with the knowledge entries that cite it as a source, and exits 1 when any task regressed.
@@ -363,7 +424,7 @@ Hook adapters translate each agent's payload into six normalised events and tran
 | `before-shell` | Deny `ari approve`, `ari trust`, `ari uninstall`, `ari hooks uninstall` and a commit that skips git hooks; deny a plain write that `before-edit` would deny; ask when a command that ari does not resolve mentions `.ari/` or a locked file; allow everything else ([Security](#security)) |
 | `after-tool` | Append a journal event; never blocks |
 | `stop` | Block while the active task's current stage has no passing evidence for the current tree, telling the agent to run `ari done`; never block twice in a row for the same tree. With `config.knowledge.sleepOnStop`, run the sleep pass when the stop is allowed and the pass has work ([Sleep](#sleep)) |
-| `pre-compact` | Run the deterministic sleep pass |
+| `pre-compact` | Save a snapshot of the active task ([Snapshots](#snapshots)), then run the deterministic sleep pass; a failure of the snapshot only warns |
 | `session-start` | Print the context pack |
 
 Without an active task, `before-edit` and `before-shell` only protect ari's own state, and the other events allow. When ari cannot decide (an unreadable project or payload, an error, or 20 seconds without an answer), `before-edit` and `before-shell` fail closed: they deny or ask. The other events allow and write a warning to stderr.
@@ -411,6 +472,7 @@ Argus's verdict import takes a verdict per candidate, and a review's findings (a
   "review": { "command": null },
   "context": { "budget": 6000, "journalTail": 20 },
   "knowledge": { "maxEntryBytes": 1200, "maxBytes": 60000, "decayAfterTasks": 25, "duplicateSimilarity": 0.95, "mergeSimilarity": 0.75, "rehearsalTasks": 10, "sleepOnStop": false },
+  "snapshots": { "auto": true, "keep": 25 },
   "agents": {},
   "routing": { "default": null, "stages": {}, "review": null }
 }
@@ -418,7 +480,7 @@ Argus's verdict import takes a verdict per candidate, and a review's findings (a
 
 `testGlobs` match files, so a glob with a trailing slash or an empty segment is refused, as in a contract's `scope`.
 
-The `knowledge` section only tunes memory. It is not part of the gates hash, so changing it, `rehearsalTasks` and `sleepOnStop` included, never invalidates a started or finished task.
+The `knowledge` section only tunes memory. It is not part of the gates hash, so changing it, `rehearsalTasks` and `sleepOnStop` included, never invalidates a started or finished task. `snapshots` is outside the gates hash too: `auto` (default `true`) turns the automatic snapshots on or off, and `keep` (default 25) is the number of entries kept per task ([Snapshots](#snapshots)).
 
 `review` takes either `command` or `agent` (with an optional `model`), never both, and optionally `argus` (see [Argus candidates as review evidence](#argus-candidates-as-review-evidence)). Each entry of `agents` has a `command` and optionally `reviewCommand`, `model`, `modelFlag`, `env` (variable names, never values), `inheritEnv`, `timeoutSeconds` and `roles` (`task`, `review`; default `task`). `routing.default`, `routing.stages.<stage>` and `routing.review` take `"<agent>"`, `"<agent>:<model>"` or `{ "agent", "model" }`. Every agent that `routing` or `review.agent` names must exist and have the role it is used for; [the command reference](reference.md#agent-configuration) describes each key.
 
