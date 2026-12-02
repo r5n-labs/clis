@@ -1,5 +1,89 @@
 # @r5n/argus
 
+## ✨ 0.6.0 (2026-12-02)
+
+### 🪨 Features
+
+- [`fe518ef`](https://github.com/r5n-labs/clis/commit/fe518ef) feat(ariadne): import the review agent's answers about Argus candidates (#102)
+  <details>
+  <summary>Details</summary>
+
+  * fix(ariadne): detect agent binaries with the base environment only
+  
+  ari agents detect and the install and doctor self-checks start each agent
+  binary with --version. They passed the whole environment of the caller, so
+  every token in it reached binaries that ari knows nothing about, while the
+  agents that ari really starts get the base set unless they ask for more.
+  Detection now uses the same base set as an agent without env, and still
+  clears the git location variables.
+  
+  * test(ariadne): pin the trust digest and gates hash of review.argus
+  
+  A trust record and a frozen task hold the SHA-256 of the configuration
+  that they covered, so a change in what review.argus contributes to either
+  hash would silently untrust or amend every repository that uses it. Pin
+  the digests of a cached and a run configuration to literals, so that a
+  later key that only some configurations set has to prove that it leaves
+  these values alone.
+  
+  * feat(ariadne): send the review agent's explicit answers about argus candidates to argus
+  
+  A review agent already sees the argus candidates of a change as leads, but
+  what it concluded about them was thrown away. Importing guesses was ruled
+  out: a guessed confirmed or false_positive would settle a question that
+  nobody checked. This adds a place for explicit answers and imports only
+  those.
+  
+  review.argus.verdicts (and ari review --argus-verdicts and
+  --no-argus-verdicts) turns it on, and is off by default. With it on, ari
+  asks argus for a review snapshot of the changed files with
+  'argus report create --only', reads the candidates and their review IDs
+  from that output and from the saved verdict template, and numbers each
+  candidate in the prompt with a short prefix of its ID. The section then
+  asks for an optional "candidates" array of { id, verdict, rationale } in
+  the same JSON object. The array is read after the verdict and leniently:
+  a malformed or unknown entry is dropped with a warning, an ID that is
+  answered twice is dropped entirely, and nothing in it can change the
+  verdict, the findings or the exit status. A review that did not run
+  cleanly sends nothing.
+  
+  After a clean review ari fills a version 2 template with the surviving
+  answers, writes it to a temporary directory outside the repository that
+  is removed on every path including an interrupt, and runs
+  'argus verify --import' through the guarded process with the environment
+  of cached mode, so with no model credential and no model request. The
+  reviewer model is the agent's model when it has one, never an invented
+  identity. Argus stays authoritative: its rejection is a warning and the
+  review's result is kept. The working tree is compared again after the
+  import.
+  
+  The trust subject lists the snapshot and the import commands, the key is
+  added to the hashed configuration only when it is true so that the trust
+  digest and the gates hash of every existing configuration are unchanged,
+  and the code that starts argus moves into its own module, so that the
+  evidence and the import share one guarded start.
+  
+  * test(ariadne): round-trip an explicit answer through the real argus
+  
+  The fake argus proves what ari sends; only the real one proves that argus
+  accepts it. Run the built-from-source argus against a local model server,
+  prime its cache, let the review agent answer the candidate by the ID in
+  its prompt, and check that the snapshot, the template and the import fit
+  together: the verdict is stored with the agent's model, argus reports it
+  as verified on the next snapshot, and the settled candidate is no longer
+  offered to the next review.
+  
+  * docs(ariadne): document the answers about argus candidates
+  
+  Replace the note that importing verdicts is a follow-up with what now
+  exists: the opt-in key and flags, where the candidate IDs come from, what
+  the reviewer may add and how strictly it is read, when the answers are
+  sent and what argus does with them, and the JSON result. Explain in the
+  design why an imported verdict needs an explicit answer per candidate, and
+  state in SECURITY.md that nothing new leaves the machine: neither the
+  snapshot nor the import makes a model request or gets a credential.
+  </details>
+
 ## ✨ 0.5.0 (2026-12-02)
 
 ### 🪨 Features

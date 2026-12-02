@@ -1,5 +1,390 @@
 # @r5n/ariadne
 
+## ✨ 0.5.0 (2026-12-02)
+
+### 🪨 Features
+
+- [`dbda31b`](https://github.com/r5n-labs/clis/commit/dbda31b) feat(ariadne): install six on-demand skills (#106)
+  <details>
+  <summary>Details</summary>
+
+  * feat(ariadne): install six skills, each in its own directory
+  
+  One skill could not carry the whole workflow: the loop, designing a
+  feature, writing a contract, implementing, reviewing and memory each
+  need their own trigger and their own short text. Agents load a skill on
+  demand from its description, so six small skills cost less context than
+  one long one and fire at the right moment.
+  
+  The registry lists the skills in a fixed order and `ari skills install`
+  writes `<dir>/<name>/SKILL.md` for each, with a receipt per file, so a
+  second run is byte-identical, an edited managed copy is restored and
+  uninstall gives the original bytes back. A SKILL.md that ari did not
+  write is refused for that skill only: the others are still written, the
+  entry says `refused` with its reason, and the exit code is 1.
+  
+  `ari skills install` and `uninstall` take `--skill <names>`, and
+  `ari skills list` shows every skill with whether each agent has it
+  installed and current. The install planner keeps one target per agent
+  and scope and aggregates the six, so the wizard row says how many, and
+  `ari doctor` names each missing or outdated skill together with the
+  command that fixes it. An installation with only the old `ariadne` skill
+  gets the other five, and `ariadne` refreshed, on the next install.
+  
+  Behaviour change: `ari skills install --json` now prints an array with
+  one entry per agent and skill, each keeping the earlier entry shape. The
+  `file` of a `skill` row in `ari install` and `ari uninstall` is now the
+  skills directory. The managed AGENTS.md block gains two lines about
+  designing first and where the skills live.
+  
+  * test(ariadne): guard the skills against drift and walk their sequence
+  
+  A skill that names a command, flag, MCP tool, pack, gate or note kind
+  that no longer exists teaches an agent to fail, and nothing else would
+  notice. The drift guard parses every skill and the managed AGENTS.md
+  block against `ari --help --json`, the shared MCP tool list, the
+  built-in packs, the gate kinds and the knowledge kinds. Its negative
+  controls pin what it reports, so the guard cannot go quiet unnoticed. It
+  also pins the size limits, the "Use when" description, the front matter
+  and that each skill ends with what only people do.
+  
+  The scenario test follows the sequence the skills prescribe through the
+  public CLI in a temporary repository, with a scripted person for
+  `ari approve` and a fake review agent: contract, ready, start, design,
+  a failing then passing check, a snapshot, approval, a decision note,
+  implement, review and done. It asserts the records, the snapshot ledger,
+  the knowledge entries and that `ari context` carries the decision.
+  
+  Export `GATE_KINDS` so the guard can read the real list of gates.
+  
+  The contract comes before the design, not after it: `ari check` and
+  `ari approve` need an active task, and the `traceable` check needs the
+  contract's criteria to compare the design against.
+  
+  * test(ariadne): pin the update of an AGENTS.md block from the previous ari
+  
+  The managed block changed text, so an AGENTS.md written by the previous
+  ari must be refreshed in place and flagged until then. Seed AGENTS.md
+  with the previous block and assert that `ari doctor` warns with
+  `ari init`, that `ari install --check` reports an update and writes
+  nothing, and that `ari init` rewrites only the block, reports `updated`
+  and then `unchanged`.
+  
+  * docs(ariadne): document the six skills and the design walk-through
+  
+  Describe what each skill is for and when it loads, how `ari skills
+  install|uninstall|list` and `--skill` behave, what `refused` means, how
+  doctor reports a missing or outdated skill, and the order of a designed
+  feature: contract, ready, start, design, snapshot, approval,
+  implementation and review. The README gains a "Design a feature"
+  walk-through, the design notes gain a "Skills" section and the package
+  guide's module map lists the new files.
+  </details>
+- [`5fb7d6f`](https://github.com/r5n-labs/clis/commit/5fb7d6f) feat(ariadne): give agents snapshots over MCP and a session brief (#105)
+  <details>
+  <summary>Details</summary>
+
+  * feat(ariadne): list the MCP tools in one module
+  
+  The skills that ari installs name MCP tools, and a test has to check
+  that every tool they name exists. A single list gives that test, the
+  server and the skill text one source to agree on, so a renamed or
+  dropped tool fails a test instead of leaving a skill that points at
+  nothing. The three snapshot tools are listed first and implemented in
+  the next commit of this branch.
+  
+  * feat(ariadne): give agents the snapshot tools over MCP
+  
+  An agent whose context was reset or compacted needs to read its saved plan
+  back, and an agent about to change a design needs to save one, without a
+  shell. ari_snapshot, ari_snapshot_list and ari_snapshot_show return the
+  documents of ari snapshot, ari snapshot list and ari snapshot show: the
+  commands now build them through documents.ts, as the other shared commands
+  do. Restoring stays with people, so no tool accepts it, and the server
+  instructions say so.
+  
+  The server test compares the listed tools with the one list in tool-names
+  instead of keeping a second copy of it.
+  
+  * test(ariadne): keep human-only operations out of the MCP tool set
+  
+  The tool set is pinned by name, and every tool carries a read-only hint that
+  a test checks. tool-names now also lists the operations that only people may
+  run: approve, amend, resolve, trust, install, uninstall, snapshot restore,
+  sleep apply and knowledge restore. The test checks that those commands exist,
+  that no tool name or argument is their verb and that a guessed tool name is
+  unknown, so adding such a tool means changing the list on purpose.
+  
+  * test(ariadne): check that MCP and the CLI give the same documents through the design flow
+  
+  The feature pack's flow runs through the stdio server for every step that is
+  a tool: ari_new, ari_ready, ari_start, ari_check, ari_snapshot, ari_note,
+  ari_context, ari_done and the read tools. A person approves through the CLI.
+  Each step runs once as a tool on the repository and once as the --json
+  command on a copy of it from just before the step, and the documents and
+  the failure flag must be equal once the clocks are left out. Without the
+  copy, a tool and a command could drift apart and no test would see it.
+  
+  * feat(ariadne): add the settings of the session brief
+  
+  context.briefBytes (default 2000) bounds the brief that the session-start
+  hook prints when no task is active, and hooks.brief (default true) switches
+  it off. Both are validated with the rest of the configuration, stay out of
+  the gates hash and out of the trust digest because they start no process,
+  and tests pin the hash of the basic pack and the digest against them.
+  
+  * feat(ariadne): print a bounded brief when a session starts without an active task
+  
+  A session that begins in a worktree with no active task used to get nothing,
+  so an agent had to guess what to do and which rules held. The session-start
+  hook now prints the tasks that can be worked on (active, or ready with their
+  dependencies done), the latest snapshot of an active task, and the
+  constraints and decisions that have no scope, ranked by id and cut by whole
+  lines to context.briefBytes, with a note that counts what was left out. A
+  repository without tasks gets one line saying so.
+  
+  It reads files only: no model, no network, no process. A part that cannot be
+  read is left out with a warning on stderr and the hook still allows, as the
+  other events do. hooks.brief switches it off. With an active task the output
+  is the context pack, exactly as before.
+  
+  * docs(ariadne): document the snapshot tools, the human-only list and the session brief
+  
+  The MCP table lists the three snapshot tools and says which tools are marked
+  read-only, the operations that have no tool now include snapshot restore,
+  sleep apply and knowledge restore, and the example self-check counts fifteen
+  tools. The hook reference and the design describe what session-start prints
+  without an active task, how it is bounded by context.briefBytes, how
+  hooks.brief switches it off and why it fails open.
+  
+  * feat(ariadne): bound the snapshot scan of the session brief
+  
+  The brief finds the latest snapshot of an active task by reading entries
+  from the newest, and an entry holds a whole contract, designs and a context
+  pack. With many entries that belong to finished tasks the scan had no
+  limit, which is not what a hook that must answer within its time allows.
+  It now reads at most the newest 40 entries, and a test pins that structural
+  bound with damaged entries instead of a clock.
+  </details>
+- [`9f5efdd`](https://github.com/r5n-labs/clis/commit/9f5efdd) feat(ariadne): snapshot a task's plan and context (#104)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(ariadne): share the ledger id and file helpers with other ledgers
+  
+  Snapshots will follow the sleep ledger's naming and collision rule, and a
+  second copy of the timestamp id pattern, the "-2" suffix logic and the
+  ordering would drift from the first. Move them into ledger-files.ts and let
+  the sleep ledger use them, and export the schema readers and the artifact
+  path expansion that a second ledger needs. Behaviour is unchanged.
+  
+  * feat(ariadne): add the snapshots configuration section
+  
+  snapshots.auto (default true) switches the automatic snapshots on or off and
+  snapshots.keep (default 25) bounds the entries kept per task. Both are
+  validated with the rest of the configuration and stay out of the gates hash,
+  so changing them never invalidates a started or finished task; a test pins
+  the hash of the basic pack against a configuration that sets them.
+  
+  * feat(ariadne): snapshot a task's plan and context, and restore its designs
+  
+  An agent whose context was reset, or a person following a plan that moved
+  on, had no way to see what the plan and the context pack were earlier.
+  `ari snapshot` saves the contract, stage, the files that the pack's artifact
+  gates name, the notes and the rendered context pack to
+  <git-path>/ari/snapshots, in the style of the sleep ledger: atomic exclusive
+  writes under a lock, strict validation on read, identical state writes
+  nothing, and `list` and `show` read it back.
+  
+  `ari snapshot restore` writes design files back byte for byte, and only
+  those: it refuses a done task, a changed contract, any path that is not
+  exactly an artifact path of the pack under .ari/designs, a symbolic link
+  and an entry whose text does not match its hashes. Each restore is logged
+  with the bytes it replaced. Building the context pack for a snapshot
+  neither journals a context event nor includes failed-check output, so an
+  entry never holds command output.
+  
+  * feat(ariadne): save snapshots before compaction, on approval and at stage changes
+  
+  The moments when a plan is most worth keeping are the ones where an agent
+  loses context or a human signs a design off. Take a snapshot on the
+  pre-compact hook, after `ari approve` records an approval and when `ari done`
+  advances a stage, unless snapshots.auto is off.
+  
+  They are best effort and never decide anything: a failure is a warning on
+  stderr, the hook still allows and approve and done finish as before. A
+  snapshot that was written adds an optional `snapshot` id to the result of
+  approve and done; without one the results are byte-identical, and tests pin
+  those shapes.
+  
+  * feat(ariadne): report damaged snapshots in doctor
+  
+  A snapshot that cannot be read or no longer matches its hashes, or a
+  directory that cannot be written, silently turns the automatic snapshots
+  into warnings nobody sees. Doctor now reports each as a warning with the
+  command that fixes it, creating nothing to find out.
+  
+  * docs(ariadne): document snapshots
+  
+  Describe what a snapshot captures, when it is taken, why a restore only
+  touches design files, how it differs from the sleep ledger, the new
+  configuration section, the commands and the optional result field, and
+  that uninstall leaves the entries alone.
+  </details>
+- [`ec53eb3`](https://github.com/r5n-labs/clis/commit/ec53eb3) feat(ariadne): add a design gate and the feature pack (#103)
+  <details>
+  <summary>Details</summary>
+
+  * build(ariadne): raise the bundle budget to 512 KB
+  
+  The bundle is 379.75 KB against 390 KB, and the next layers add the
+  design gates, snapshots, skills and MCP tools, which are mostly text and
+  parsing code. Size alone does not make a CLI worse; what users feel is
+  startup time and memory, and those budgets (60 ms, 48 MB) stay as they
+  are and are checked on every build.
+  
+  * feat(ariadne): read designs as structure, never as meaning
+  
+  A design that only has to be long enough is satisfied by filler. The next
+  step in making the design stage deterministic is a reader that knows what a
+  design is made of, without asking a model.
+  
+  markdown-sections splits a Markdown file at its level-2 headings. It treats
+  fenced code and HTML comments as the Markdown renderers do (a heading inside
+  either is not a heading, and a comment that is never closed is named by its
+  line), accepts CRLF and a byte order mark, and keeps duplicated headings as
+  separate sections so the caller can refuse them.
+  
+  design holds the design template and the pure check behind the planned
+  sections and traceable options: every missing or empty section is named with
+  what to do about it, a body that still holds the template placeholder counts
+  as empty, and the ids listed under "Acceptance criteria" must be exactly the
+  ids of the contract's criteria.
+  
+  * feat(ariadne): add the feature pack and structured artifact gates
+  
+  The artifact gate accepts two optional fields in pack YAML. sections lists
+  level-2 headings that the file must contain with a body, and traceable makes
+  the ids under "Acceptance criteria" match the contract's criteria exactly.
+  Every failure of one gate is reported together, each saying what to do, and
+  the size check of minBytes still applies. A pack that sets traceable must
+  list "Acceptance criteria" in its sections, and an empty or repeated section
+  list is refused when the pack is read.
+  
+  The fields are left out of a gate that does not set them, so the gates hash
+  of every existing built-in pack is unchanged and no frozen task needs an
+  amendment; a test pins each hash.
+  
+  The new built-in feature pack has a design stage (artifact with all seven
+  sections and traceable, approval, scope) followed by the implement and review
+  stages of sdlc. Its instruction tells the agent that the design is the work
+  item. sdlc and the other packs are untouched.
+  
+  * feat(ariadne): scaffold the design template in ari new
+  
+  Starting a design from an empty file invites filler, so ari new now writes
+  .ari/designs/<id>.md from the design template whenever the chosen pack has an
+  artifact gate with sections. A project pack that requires more sections than
+  the standard seven gets them appended. An existing file is never overwritten,
+  and a path that runs through a symbolic link is refused so the template cannot
+  land outside the repository.
+  
+  The JSON result gains a designs list and the text output names each file.
+  Packs without such a gate print and return exactly what they did before.
+  
+  The integration tests drive the real CLI in a temporary repository: scaffold,
+  fail on the unedited template with every empty section and criterion, pass
+  once filled in, approve, advance, and block when the design or the contract
+  changes after approval.
+  
+  * docs(ariadne): document designs, the feature pack and pack file fields
+  
+  Describe the Designs section of the design document (why the check is
+  structural and what it cannot prove, how approval binds the design bytes and
+  how a changed contract is handled), the pack file fields and the new ari new
+  output in the reference, the feature pack in the README pack table, and the
+  new modules in the package guide.
+  </details>
+- [`fe518ef`](https://github.com/r5n-labs/clis/commit/fe518ef) feat(ariadne): import the review agent's answers about Argus candidates (#102)
+  <details>
+  <summary>Details</summary>
+
+  * fix(ariadne): detect agent binaries with the base environment only
+  
+  ari agents detect and the install and doctor self-checks start each agent
+  binary with --version. They passed the whole environment of the caller, so
+  every token in it reached binaries that ari knows nothing about, while the
+  agents that ari really starts get the base set unless they ask for more.
+  Detection now uses the same base set as an agent without env, and still
+  clears the git location variables.
+  
+  * test(ariadne): pin the trust digest and gates hash of review.argus
+  
+  A trust record and a frozen task hold the SHA-256 of the configuration
+  that they covered, so a change in what review.argus contributes to either
+  hash would silently untrust or amend every repository that uses it. Pin
+  the digests of a cached and a run configuration to literals, so that a
+  later key that only some configurations set has to prove that it leaves
+  these values alone.
+  
+  * feat(ariadne): send the review agent's explicit answers about argus candidates to argus
+  
+  A review agent already sees the argus candidates of a change as leads, but
+  what it concluded about them was thrown away. Importing guesses was ruled
+  out: a guessed confirmed or false_positive would settle a question that
+  nobody checked. This adds a place for explicit answers and imports only
+  those.
+  
+  review.argus.verdicts (and ari review --argus-verdicts and
+  --no-argus-verdicts) turns it on, and is off by default. With it on, ari
+  asks argus for a review snapshot of the changed files with
+  'argus report create --only', reads the candidates and their review IDs
+  from that output and from the saved verdict template, and numbers each
+  candidate in the prompt with a short prefix of its ID. The section then
+  asks for an optional "candidates" array of { id, verdict, rationale } in
+  the same JSON object. The array is read after the verdict and leniently:
+  a malformed or unknown entry is dropped with a warning, an ID that is
+  answered twice is dropped entirely, and nothing in it can change the
+  verdict, the findings or the exit status. A review that did not run
+  cleanly sends nothing.
+  
+  After a clean review ari fills a version 2 template with the surviving
+  answers, writes it to a temporary directory outside the repository that
+  is removed on every path including an interrupt, and runs
+  'argus verify --import' through the guarded process with the environment
+  of cached mode, so with no model credential and no model request. The
+  reviewer model is the agent's model when it has one, never an invented
+  identity. Argus stays authoritative: its rejection is a warning and the
+  review's result is kept. The working tree is compared again after the
+  import.
+  
+  The trust subject lists the snapshot and the import commands, the key is
+  added to the hashed configuration only when it is true so that the trust
+  digest and the gates hash of every existing configuration are unchanged,
+  and the code that starts argus moves into its own module, so that the
+  evidence and the import share one guarded start.
+  
+  * test(ariadne): round-trip an explicit answer through the real argus
+  
+  The fake argus proves what ari sends; only the real one proves that argus
+  accepts it. Run the built-from-source argus against a local model server,
+  prime its cache, let the review agent answer the candidate by the ID in
+  its prompt, and check that the snapshot, the template and the import fit
+  together: the verdict is stored with the agent's model, argus reports it
+  as verified on the next snapshot, and the settled candidate is no longer
+  offered to the next review.
+  
+  * docs(ariadne): document the answers about argus candidates
+  
+  Replace the note that importing verdicts is a follow-up with what now
+  exists: the opt-in key and flags, where the candidate IDs come from, what
+  the reviewer may add and how strictly it is read, when the answers are
+  sent and what argus does with them, and the JSON result. Explain in the
+  design why an imported verdict needs an explicit answer per candidate, and
+  state in SECURITY.md that nothing new leaves the machine: neither the
+  snapshot nor the import makes a model request or gets a credential.
+  </details>
+
 ## ✨ 0.4.0 (2026-12-02)
 
 ### 🪨 Features
