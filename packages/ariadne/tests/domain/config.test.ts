@@ -14,6 +14,7 @@ const DESIGN_DEFAULTS = {
     maxEntryBytes: 1200,
     mergeSimilarity: 0.75,
     rehearsalTasks: 10,
+    sleepOnStop: false,
   },
   pack: "basic",
   regression: { setup: [] },
@@ -73,10 +74,11 @@ describe("parseConfig", () => {
     });
   });
 
-  test("reads the rehearsal window and lets the rehearsal be switched off", () => {
-    expect(parseConfig({ knowledge: { rehearsalTasks: 0 } }).knowledge).toEqual({
+  test("reads the sleep settings and lets the rehearsal be switched off", () => {
+    expect(parseConfig({ knowledge: { rehearsalTasks: 0, sleepOnStop: true } }).knowledge).toEqual({
       ...DESIGN_DEFAULTS.knowledge,
       rehearsalTasks: 0,
+      sleepOnStop: true,
     });
   });
 
@@ -102,6 +104,7 @@ describe("parseConfig", () => {
     [{ knowledge: { maxEntryBytes: 70000 } }, "knowledge.maxEntryBytes must not exceed knowledge.maxBytes"],
     [{ knowledge: { rehearsalTasks: -1 } }, "knowledge.rehearsalTasks must be a non-negative integer"],
     [{ knowledge: { rehearsalTasks: 2.5 } }, "knowledge.rehearsalTasks must be a non-negative integer"],
+    [{ knowledge: { sleepOnStop: "yes" } }, "knowledge.sleepOnStop must be true or false"],
     [{ agents: { claude: { command: [] } } }, "agents.claude.command must not be empty"],
     [
       { agents: { Claude: { command: ["claude"] } } },

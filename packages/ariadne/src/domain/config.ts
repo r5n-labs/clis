@@ -30,6 +30,7 @@ const DEFAULT_DECAY_AFTER_TASKS = 25;
 const DEFAULT_DUPLICATE_SIMILARITY = 0.95;
 const DEFAULT_MERGE_SIMILARITY = 0.75;
 const DEFAULT_REHEARSAL_TASKS = 10;
+const DEFAULT_SLEEP_ON_STOP = false;
 const DEFAULT_TEST_GLOBS = [
   "**/*.test.*",
   "**/*.spec.*",
@@ -64,9 +65,10 @@ const KNOWLEDGE_KEYS = [
   "duplicateSimilarity",
   "mergeSimilarity",
   "rehearsalTasks",
+  "sleepOnStop",
 ];
 
-type NumericKnowledgeKey = keyof AriConfig["knowledge"];
+type NumericKnowledgeKey = Exclude<keyof AriConfig["knowledge"], "sleepOnStop">;
 
 export const DEFAULT_CONFIG: AriConfig = deepFreeze({
   agents: {},
@@ -79,6 +81,7 @@ export const DEFAULT_CONFIG: AriConfig = deepFreeze({
     maxEntryBytes: DEFAULT_MAX_ENTRY_BYTES,
     mergeSimilarity: DEFAULT_MERGE_SIMILARITY,
     rehearsalTasks: DEFAULT_REHEARSAL_TASKS,
+    sleepOnStop: DEFAULT_SLEEP_ON_STOP,
   },
   pack: DEFAULT_PACK,
   regression: { setup: [] },
@@ -145,6 +148,9 @@ function readKnowledge(value: unknown): AriConfig["knowledge"] {
     maxEntryBytes: readKnowledgeField(raw, "maxEntryBytes", readPositiveInteger),
     mergeSimilarity: readKnowledgeField(raw, "mergeSimilarity", readRatio),
     rehearsalTasks: readKnowledgeField(raw, "rehearsalTasks", readNonNegativeInteger),
+    sleepOnStop: readOptional(raw.sleepOnStop, DEFAULT_CONFIG.knowledge.sleepOnStop, (field) =>
+      readBoolean(field, "knowledge.sleepOnStop"),
+    ),
   };
   if (knowledge.mergeSimilarity > knowledge.duplicateSimilarity) {
     throw new ValidationError("knowledge.mergeSimilarity must not exceed knowledge.duplicateSimilarity");

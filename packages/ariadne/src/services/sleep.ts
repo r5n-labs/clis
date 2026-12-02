@@ -6,7 +6,7 @@ import { journalBatches, journalTail } from "./journal";
 import { archived, dateOf, isProtected, repositoryFiles } from "./knowledge";
 import { candidatesOf, type SleepCandidates, textSimilarity } from "./sleep-candidates";
 import { commitRetirements, type EntryChange, entryChanges, type Retirement } from "./sleep-changes";
-import type { SleepFacts } from "./sleep-due";
+import { type SleepFacts, sleepDue } from "./sleep-due";
 import { withSleepLock, writeLedger } from "./sleep-ledger";
 import type { ArchiveReason, PrunedJournal } from "./sleep-ledger-types";
 import { creditedUses, doneTasks } from "./sleep-usage";
@@ -89,6 +89,11 @@ export async function readSleepFacts(root: string, options: FactsOptions = {}): 
     maxBytes: config.knowledge.maxBytes,
     notes: candidates.notes.length,
   };
+}
+
+export async function sleepWhenPending(root: string): Promise<SleepReport | null> {
+  const due = sleepDue(await readSleepFacts(root, { candidates: false }));
+  return due.due ? sleep(root) : null;
 }
 
 function runPass(root: string, state: string, config: AriConfig, files: readonly string[], write: boolean): Pass {
