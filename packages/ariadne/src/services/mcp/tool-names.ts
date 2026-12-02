@@ -15,3 +15,17 @@ export const MCP_TOOL_NAMES: readonly string[] = [
   "ari_snapshot_show",
   "ari_start",
 ];
+
+export type HumanOnlyOperation = { operation: string; command: string; verb: string };
+
+export const HUMAN_ONLY_OPERATIONS: readonly HumanOnlyOperation[] = [
+  { command: "ari approve", operation: "approve", verb: "approve" },
+  { command: "ari amend", operation: "amend", verb: "amend" },
+  { command: "ari resolve", operation: "resolve", verb: "resolve" },
+  { command: "ari trust", operation: "trust", verb: "trust" },
+  { command: "ari install", operation: "install", verb: "install" },
+  { command: "ari uninstall", operation: "uninstall", verb: "uninstall" },
+  { command: "ari snapshot restore", operation: "snapshot restore", verb: "restore" },
+  { command: "ari sleep", operation: "sleep apply", verb: "apply" },
+  { command: "ari knowledge restore", operation: "knowledge restore", verb: "restore" },
+];
