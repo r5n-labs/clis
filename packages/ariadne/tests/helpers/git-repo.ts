@@ -15,7 +15,7 @@ export type TestRepo = {
   dispose: () => void;
 };
 
-const ISOLATED_KEYS = ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"] as const;
+const ISOLATED_KEYS = ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "ARI_TRUST_CONFIG"] as const;
 
 export async function createRepo(options: { initialise?: boolean } = {}): Promise<TestRepo> {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), "ari-")));
@@ -29,6 +29,7 @@ export async function createRepo(options: { initialise?: boolean } = {}): Promis
   const saved = ISOLATED_KEYS.map((key) => [key, process.env[key]] as const);
   process.env.GIT_CONFIG_GLOBAL = globalConfig;
   process.env.GIT_CONFIG_NOSYSTEM = "1";
+  process.env.ARI_TRUST_CONFIG = "1";
   const env = { ...stringEnv(), GIT_CONFIG_GLOBAL: globalConfig, GIT_CONFIG_NOSYSTEM: "1" };
 
   const gitIn = (cwd: string, ...args: string[]): Promise<string> => runGit(cwd, env, args);
