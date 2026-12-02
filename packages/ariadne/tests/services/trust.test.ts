@@ -111,6 +111,7 @@ describe("what the trust record pins", () => {
     ["checkTimeoutSeconds", { ...BASE, checkTimeoutSeconds: 10 }],
     ["testGlobs", { ...BASE, testGlobs: ["spec/**"] }],
     ["the context budget", { ...BASE, context: { budget: 100, journalTail: 1 } }],
+    ["the session brief", { ...BASE, context: { briefBytes: 300 }, hooks: { brief: false } }],
     ["the knowledge limits", { ...BASE, knowledge: { maxBytes: 100_000 } }],
     [
       "the routing, which only picks among agents that are already pinned",

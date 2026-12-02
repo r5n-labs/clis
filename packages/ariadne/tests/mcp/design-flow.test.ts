@@ -11,7 +11,14 @@ type Gate = { gate: string; ok: boolean; details: string[] };
 type Checked = { ok: boolean; stage: string; gates: Gate[] };
 type Saved = { id: string; saved: boolean; artifacts: string[] };
 type Done = { outcome: string; stage: string; snapshot?: string; next: { stage: string } | null };
-type Created = { id: string; contractPath: string; designs: { path: string; created: boolean }[] };
+type Created = {
+  id: string;
+  contractPath: string;
+  pack: string;
+  status: string;
+  title: string;
+  designs: { path: string; created: boolean }[];
+};
 type Noted = { target: string; entry: { id: string; kind: string } };
 
 const TITLE = "Add the thing";

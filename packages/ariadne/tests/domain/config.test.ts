@@ -6,7 +6,8 @@ import { exitFrom } from "../helpers/errors";
 const DESIGN_DEFAULTS = {
   agents: {},
   checkTimeoutSeconds: 300,
-  context: { budget: 6000, journalTail: 20 },
+  context: { briefBytes: 2000, budget: 6000, journalTail: 20 },
+  hooks: { brief: true },
   knowledge: {
     decayAfterTasks: 25,
     duplicateSimilarity: 0.95,
@@ -66,7 +67,7 @@ describe("parseConfig", () => {
     expect(config).toEqual({
       ...DESIGN_DEFAULTS,
       agents: { claude: { command: ["claude", "-p", "{prompt}"] } },
-      context: { budget: 2000, journalTail: 20 },
+      context: { briefBytes: 2000, budget: 2000, journalTail: 20 },
       knowledge: { ...DESIGN_DEFAULTS.knowledge, maxBytes: 9000 },
       regression: { setup: ["bun install"] },
       requireTask: true,
@@ -81,6 +82,16 @@ describe("parseConfig", () => {
       rehearsalTasks: 0,
       sleepOnStop: true,
     });
+  });
+
+  test("reads the session brief settings and keeps the default of the one that is left out", () => {
+    expect(parseConfig({ context: { briefBytes: 500 } }).context).toEqual({
+      briefBytes: 500,
+      budget: 6000,
+      journalTail: 20,
+    });
+    expect(parseConfig({ hooks: { brief: false } }).hooks).toEqual({ brief: false });
+    expect(parseConfig({ hooks: {} }).hooks).toEqual({ brief: true });
   });
 
   test("reads the snapshot settings and keeps the default of the one that is left out", () => {
@@ -111,6 +122,10 @@ describe("parseConfig", () => {
     [{ knowledge: { rehearsalTasks: -1 } }, "knowledge.rehearsalTasks must be a non-negative integer"],
     [{ knowledge: { rehearsalTasks: 2.5 } }, "knowledge.rehearsalTasks must be a non-negative integer"],
     [{ knowledge: { sleepOnStop: "yes" } }, "knowledge.sleepOnStop must be true or false"],
+    [{ context: { briefBytes: 0 } }, "context.briefBytes must be a positive integer"],
+    [{ context: { briefBytes: 99.5 } }, "context.briefBytes must be a positive integer"],
+    [{ hooks: { brief: "yes" } }, "hooks.brief must be true or false"],
+    [{ hooks: { digest: true } }, 'hooks has unknown key "digest"'],
     [{ snapshots: { keep: 0 } }, "snapshots.keep must be a positive integer"],
     [{ snapshots: { keep: 2.5 } }, "snapshots.keep must be a positive integer"],
     [{ snapshots: { auto: "yes" } }, "snapshots.auto must be true or false"],
