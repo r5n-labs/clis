@@ -21,6 +21,7 @@ const DESIGN_DEFAULTS = {
   requireTask: false,
   review: { command: null },
   routing: { default: null, review: null, stages: {} },
+  snapshots: { auto: true, keep: 25 },
   testGlobs: [
     "**/*.test.*",
     "**/*.spec.*",
@@ -82,6 +83,11 @@ describe("parseConfig", () => {
     });
   });
 
+  test("reads the snapshot settings and keeps the default of the one that is left out", () => {
+    expect(parseConfig({ snapshots: { auto: false } }).snapshots).toEqual({ auto: false, keep: 25 });
+    expect(parseConfig({ snapshots: { keep: 3 } }).snapshots).toEqual({ auto: true, keep: 3 });
+  });
+
   test.each([
     [[], "config must be an object"],
     [{ chekTimeoutSeconds: 10 }, 'config has unknown key "chekTimeoutSeconds"'],
@@ -105,6 +111,10 @@ describe("parseConfig", () => {
     [{ knowledge: { rehearsalTasks: -1 } }, "knowledge.rehearsalTasks must be a non-negative integer"],
     [{ knowledge: { rehearsalTasks: 2.5 } }, "knowledge.rehearsalTasks must be a non-negative integer"],
     [{ knowledge: { sleepOnStop: "yes" } }, "knowledge.sleepOnStop must be true or false"],
+    [{ snapshots: { keep: 0 } }, "snapshots.keep must be a positive integer"],
+    [{ snapshots: { keep: 2.5 } }, "snapshots.keep must be a positive integer"],
+    [{ snapshots: { auto: "yes" } }, "snapshots.auto must be true or false"],
+    [{ snapshots: { retain: 3 } }, 'snapshots has unknown key "retain"'],
     [{ agents: { claude: { command: [] } } }, "agents.claude.command must not be empty"],
     [
       { agents: { Claude: { command: ["claude"] } } },

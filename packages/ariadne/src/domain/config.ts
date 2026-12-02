@@ -32,6 +32,8 @@ const DEFAULT_DUPLICATE_SIMILARITY = 0.95;
 const DEFAULT_MERGE_SIMILARITY = 0.75;
 const DEFAULT_REHEARSAL_TASKS = 10;
 const DEFAULT_SLEEP_ON_STOP = false;
+const DEFAULT_SNAPSHOTS_AUTO = true;
+const DEFAULT_SNAPSHOTS_KEEP = 25;
 const DEFAULT_TEST_GLOBS = [
   "**/*.test.*",
   "**/*.spec.*",
@@ -56,6 +58,7 @@ const ROOT_KEYS = [
   "review",
   "context",
   "knowledge",
+  "snapshots",
   "agents",
   "routing",
 ];
@@ -89,6 +92,7 @@ export const DEFAULT_CONFIG: AriConfig = deepFreeze({
   requireTask: false,
   review: { command: null },
   routing: DEFAULT_ROUTING,
+  snapshots: { auto: DEFAULT_SNAPSHOTS_AUTO, keep: DEFAULT_SNAPSHOTS_KEEP },
   testGlobs: DEFAULT_TEST_GLOBS,
 });
 
@@ -123,6 +127,7 @@ function readConfig(value: unknown): AriConfig {
     ),
     review: readOptional(raw.review, DEFAULT_CONFIG.review, readReview),
     routing: readOptional(raw.routing, DEFAULT_CONFIG.routing, readRouting),
+    snapshots: readOptional(raw.snapshots, DEFAULT_CONFIG.snapshots, readSnapshotSettings),
     testGlobs: readOptional(raw.testGlobs, DEFAULT_CONFIG.testGlobs, (field) => readFileGlobList(field, "testGlobs")),
   };
   checkAgentReferences(config);
@@ -160,6 +165,15 @@ function readKnowledge(value: unknown): AriConfig["knowledge"] {
     throw new ValidationError("knowledge.maxEntryBytes must not exceed knowledge.maxBytes");
   }
   return knowledge;
+}
+
+function readSnapshotSettings(value: unknown): AriConfig["snapshots"] {
+  const raw = readObject(value, "snapshots", ["auto", "keep"]);
+  const defaults = DEFAULT_CONFIG.snapshots;
+  return {
+    auto: readOptional(raw.auto, defaults.auto, (field) => readBoolean(field, "snapshots.auto")),
+    keep: readOptional(raw.keep, defaults.keep, (field) => readPositiveInteger(field, "snapshots.keep")),
+  };
 }
 
 function readKnowledgeField(

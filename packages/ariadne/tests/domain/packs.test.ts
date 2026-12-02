@@ -359,6 +359,11 @@ describe("gatesHash", () => {
     expect(gatesHash(basic, sleepy)).toBe("58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab");
   });
 
+  test("ignores the snapshots section, so changing it never invalidates frozen gates", () => {
+    const configured = parseConfig({ snapshots: { auto: false, keep: 3 } });
+    expect(gatesHash(basic, configured)).toBe("58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab");
+  });
+
   test("covers review.argus, so that dropping the evidence of a review is an amendment", () => {
     const hash = (argus?: Record<string, unknown>): string =>
       gatesHash(basic, parseConfig({ review: argus === undefined ? {} : { argus: { config: "a.json", ...argus } } }));
