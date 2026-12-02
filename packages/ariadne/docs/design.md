@@ -425,15 +425,21 @@ Hook adapters translate each agent's payload into six normalised events and tran
 | `after-tool` | Append a journal event; never blocks |
 | `stop` | Block while the active task's current stage has no passing evidence for the current tree, telling the agent to run `ari done`; never block twice in a row for the same tree. With `config.knowledge.sleepOnStop`, run the sleep pass when the stop is allowed and the pass has work ([Sleep](#sleep)) |
 | `pre-compact` | Save a snapshot of the active task ([Snapshots](#snapshots)), then run the deterministic sleep pass; a failure of the snapshot only warns |
-| `session-start` | Print the context pack |
+| `session-start` | Print the context pack; with no active task, print the session brief ([below](#the-session-brief)) |
 
-Without an active task, `before-edit` and `before-shell` only protect ari's own state, and the other events allow. When ari cannot decide (an unreadable project or payload, an error, or 20 seconds without an answer), `before-edit` and `before-shell` fail closed: they deny or ask. The other events allow and write a warning to stderr.
+Without an active task, `before-edit` and `before-shell` only protect ari's own state, and the other events allow; `session-start` then prints the brief. When ari cannot decide (an unreadable project or payload, an error, or 20 seconds without an answer), `before-edit` and `before-shell` fail closed: they deny or ask. The other events allow and write a warning to stderr.
 
 `ari hooks uninstall` restores the settings file that `ari hooks install` found, when nothing has changed it since. Otherwise it removes only ari's handlers. `ari mcp uninstall` and `ari skills uninstall` keep the same promise for the server entries and skills they wrote, and none of the installers replaces an entry or a file that ari did not write. An agent cannot take its own guardrails away: the shell hook denies `ari uninstall` and `ari hooks uninstall`, and none of the MCP tools or agent hook paths calls an installer.
 
 Adapters only exist for agents whose hook protocol is documented; others use the instruction, git and CI layers.
 
 `ari run [--agent <name>] [--model <model>] [--task <id>]` drives a task headlessly: it starts the task when needed, sends the agent the context pack and the current instruction, waits for it to exit, runs `ari done` (unless the agent ran it during the turn, whose result then counts), and repeats with the failure report until the task is done, blocked or out of attempts. Without `--agent`, `config.routing` chooses the agent and model for each stage, so one agent can write the failing tests of a `tdd` task and another make them pass; ari checks every agent the run may use before it starts the task. The agent runs in its own process group without a terminal; an interrupted `ari run` sends that group SIGTERM, then SIGKILL after five seconds, and records nothing, and `timeoutSeconds` ends a turn the same way. The agent command comes from `config.agents.<name>.command`, an argument array in which `{prompt}` and `{model}` are replaced; `modelFlag` passes a model to a command without `{model}`, and the agent's environment is a small base set plus the variables that `env` names (`inheritEnv: true` passes everything). Ariadne never adds permission-bypass flags, and `ari agents add` writes each preset's least-privilege, non-interactive flags.
+
+### The session brief
+
+A session often starts where no task is active: a fresh clone, a finished task, a new worktree. Printing nothing there leaves the agent to guess which work exists and which rules hold, so `session-start` prints a short brief: the tasks that can be worked on, the latest snapshot of an active task and the project's `constraint` and `decision` entries that have no scope (the ones that bind every task). Everything is read from the task records, the knowledge store and the snapshot ledger; nothing is generated, so the brief is the same for the same files.
+
+It is bounded on purpose. `context.briefBytes` (default 2000) caps it, whole lines are kept in a fixed priority (tasks, then the snapshot line, then the rules by id) and what does not fit is counted in a closing line instead of being cut in the middle. The brief is advice for the first minute: `ari next`, `ari context` and `ari snapshot show` give the detail, and the gates decide as always. It adds no way to write anything, and it fails open like the other events that do not decide: an unreadable part is left out with a warning on stderr. `hooks.brief` turns it off, and the hook then prints nothing, as it did before the brief existed.
 
 ### Review agents
 
@@ -470,7 +476,8 @@ Argus's verdict import takes a verdict per candidate, and a review's findings (a
   ],
   "regression": { "setup": [] },
   "review": { "command": null },
-  "context": { "budget": 6000, "journalTail": 20 },
+  "context": { "budget": 6000, "journalTail": 20, "briefBytes": 2000 },
+  "hooks": { "brief": true },
   "knowledge": { "maxEntryBytes": 1200, "maxBytes": 60000, "decayAfterTasks": 25, "duplicateSimilarity": 0.95, "mergeSimilarity": 0.75, "rehearsalTasks": 10, "sleepOnStop": false },
   "snapshots": { "auto": true, "keep": 25 },
   "agents": {},
@@ -480,7 +487,7 @@ Argus's verdict import takes a verdict per candidate, and a review's findings (a
 
 `testGlobs` match files, so a glob with a trailing slash or an empty segment is refused, as in a contract's `scope`.
 
-The `knowledge` section only tunes memory. It is not part of the gates hash, so changing it, `rehearsalTasks` and `sleepOnStop` included, never invalidates a started or finished task. `snapshots` is outside the gates hash too: `auto` (default `true`) turns the automatic snapshots on or off, and `keep` (default 25) is the number of entries kept per task ([Snapshots](#snapshots)).
+The `knowledge` section only tunes memory. It is not part of the gates hash, so changing it, `rehearsalTasks` and `sleepOnStop` included, never invalidates a started or finished task. `context.briefBytes` and `hooks.brief` tune the [session brief](#the-session-brief) and are outside the gates hash and the trust digest. `snapshots` is outside the gates hash too: `auto` (default `true`) turns the automatic snapshots on or off, and `keep` (default 25) is the number of entries kept per task ([Snapshots](#snapshots)).
 
 `review` takes either `command` or `agent` (with an optional `model`), never both, and optionally `argus` (see [Argus candidates as review evidence](#argus-candidates-as-review-evidence)). Each entry of `agents` has a `command` and optionally `reviewCommand`, `model`, `modelFlag`, `env` (variable names, never values), `inheritEnv`, `timeoutSeconds` and `roles` (`task`, `review`; default `task`). `routing.default`, `routing.stages.<stage>` and `routing.review` take `"<agent>"`, `"<agent>:<model>"` or `{ "agent", "model" }`. Every agent that `routing` or `review.agent` names must exist and have the role it is used for; [the command reference](reference.md#agent-configuration) describes each key.
 
@@ -488,7 +495,7 @@ The `knowledge` section only tunes memory. It is not part of the gates hash, so 
 
 The `checks` and `invariants` of a task contract are shell commands from the repository, with the same trust as package scripts. Ariadne runs them with the repository root as the working directory and the caller's environment without git's location variables, captures their output, and never prints environment values. The commands that `.ari/config.json` and the project packs define (`agents`, `review.command`, `review.argus`, `regression.setup` and `command` gates) need more: a [trust record](#trust-in-the-commands-of-ari) on this machine. The [security policy](https://github.com/r5n-labs/clis/blob/develop/SECURITY.md) lists what each package runs and sends, and how to report a vulnerability.
 
-Agent commands in `config.agents` are configuration commands too. Ariadne never adds permission-bypass flags to them. An agent gets only a small base set of variables (`HOME`, `PATH` and the locale, terminal and `XDG_*` ones) plus the variables its `env` names, so a token in your shell reaches an agent only when you name it; `inheritEnv: true` is the explicit choice to pass everything, and the gates hash of the review agent covers it. `ari agents list` shows the names alone. A review agent runs in a temporary copy, and its verdict counts only when neither the copy nor the working tree changed. The MCP server exposes no tool for `ari approve`, `ari amend`, `ari resolve`, `ari trust`, `ari install`, `ari uninstall` or `ari doctor`.
+Agent commands in `config.agents` are configuration commands too. Ariadne never adds permission-bypass flags to them. An agent gets only a small base set of variables (`HOME`, `PATH` and the locale, terminal and `XDG_*` ones) plus the variables its `env` names, so a token in your shell reaches an agent only when you name it; `inheritEnv: true` is the explicit choice to pass everything, and the gates hash of the review agent covers it. `ari agents list` shows the names alone. A review agent runs in a temporary copy, and its verdict counts only when neither the copy nor the working tree changed. The MCP server exposes no tool for `ari approve`, `ari amend`, `ari resolve`, `ari trust`, `ari install`, `ari uninstall`, `ari snapshot restore`, `ari sleep --apply`, `ari knowledge restore` or `ari doctor`; the list of tool names and the list of these operations live in one module, and a test fails when a tool is added that names one of them.
 
 ### Trust in the commands of .ari
 
