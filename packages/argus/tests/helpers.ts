@@ -14,7 +14,7 @@ import { EvaluationStore } from "../src/storage/EvaluationStore";
 const directories: string[] = [];
 const CLI = resolve(import.meta.dir, "../src/cli.ts");
 
-export async function cli(cwd: string, args: string[]) {
+export async function cli(cwd: string, args: string[], env: Record<string, string> = {}) {
   const child = Bun.spawn(["bun", CLI, ...args], {
     cwd,
     stdout: "pipe",
@@ -25,6 +25,8 @@ export async function cli(cwd: string, args: string[]) {
       CLOUDFLARE_ACCOUNT_ID: "",
       CLOUDFLARE_API_TOKEN: "",
       CLOUDFLARE_AUTH_TOKEN: "",
+      TYPESAFE_API_URL: "",
+      ...env,
     },
   });
   const [stdout, stderr, code] = await Promise.all([
@@ -60,8 +62,11 @@ export function fixture(preset: "naming" | "all" = "naming") {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, source);
     },
-    async plan() {
-      return new ReviewPlanner(store).plan(await new ProjectScanner(createAnalysis()).scan(loaded), loaded.config);
+    async plan(endpoint?: string) {
+      return new ReviewPlanner(store, endpoint).plan(
+        await new ProjectScanner(createAnalysis()).scan(loaded),
+        loaded.config,
+      );
     },
   };
 }

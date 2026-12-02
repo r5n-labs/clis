@@ -27,6 +27,7 @@ export type ReviewItem = {
 export type ReviewPlan = {
   root: string;
   model: string;
+  endpoint?: string;
   items: ReviewItem[];
   files: number;
   targets: number;
