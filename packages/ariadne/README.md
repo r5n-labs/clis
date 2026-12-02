@@ -79,8 +79,11 @@ A pack is a methodology written as data: an ordered list of stages, each with an
 | `spec-driven` | specify (approved), implement |
 | `refactor` | refactor (tests unchanged) |
 | `spike` | explore (a write-up in `.ari/designs/`) |
+| `feature` | design (a structured design whose acceptance criteria match the contract's, and an approval), implement, review |
 
 Choose the default with `ari init --pack tdd`, or per task with `ari new --pack bugfix`. A project can add its own packs in `.ari/packs/<name>.yaml`.
+
+For a pack whose design stage lists required `sections`, such as `feature`, `ari new` also writes `.ari/designs/<id>.md` from a template, and `ari check` names every section that is still empty and every criterion id that the design and the contract do not share. The check is structural: a person's approval is what judges the design.
 
 ## Memory
 

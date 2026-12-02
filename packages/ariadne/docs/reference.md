@@ -51,6 +51,39 @@ A gate result, as `check`, `done` and the task record store it:
 
 `gate` is one of `criteria`, `checks`, `invariants`, `scope`, `locked`, `tests-unchanged`, `regression`, `artifact`, `approval`, `review` and `command`.
 
+### Pack files
+
+A pack is `.ari/packs/<name>.yaml`, or one of the built-in packs (`basic`, `sdlc`, `tdd`, `bugfix`, `spec-driven`, `refactor`, `spike`, `feature`); a project pack with a built-in name replaces it. [The design](design.md#packs) explains the stages.
+
+```yaml
+name: lean-feature
+description: A short design, then the work
+stages:
+  - name: design
+    instruction: Write .ari/designs/{id}.md, then ask a human to approve it.
+    gates:
+      - kind: artifact
+        path: ".ari/designs/{id}.md"
+        minBytes: 200
+        sections: [Problem, Decision, Acceptance criteria]
+        traceable: true
+      - { kind: approval }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | Lower-case words joined by hyphens; the file name must match |
+| `description` | Optional text for `ari install` and `ari init` |
+| `stages[].name`, `stages[].instruction` | The stage name, and what `ari next` prints (`{id}` becomes the task id) |
+| `stages[].gates[]` | At least one gate, run in this order. `kind` is a gate kind from [Shared shapes](#shared-shapes); any other key must belong to that kind |
+| `kind: checks` | `select` is `all` (default), `criteria`, `expect:pass`, `expect:fail` or `expect:regression`; `expect` is `pass` (default) or `fail` |
+| `kind: command` | `run`, the command, which needs the [trust](#trust) of the machine |
+| `kind: artifact` | `path` (required, relative to the root, `{id}` becomes the task id), `minBytes` (default 200), `sections` and `traceable` |
+| `artifact.sections` | Level-2 headings that the Markdown file must contain once each, with a body (HTML comments and whitespace do not count, and a body that still holds the template placeholder is empty). Every missing or empty section is reported by name in one gate result. Absent by default, and then `ari new` writes no template |
+| `artifact.traceable` | `true` makes the ids listed as `- AC-1: text` under `Acceptance criteria` exactly the ids of the contract's criteria. It needs `Acceptance criteria` in `sections`. `false` is the same as leaving it out |
+
+A stage with `tests-unchanged` must also have `scope`. Leaving `sections` and `traceable` out keeps a pack's gates hash, so an existing task never needs an amendment because ari learned these fields.
+
 ## Setup
 
 ### `ari install [--agent <list>] [--hooks] [--mcp] [--skills] [--git-hooks] [--scope project|user] [--init] [--pack <name>] [--task-agent <name> --review-agent <name>] [--task-model <model>] [--review-model <model>] [--dry-run] [--check] [--yes]` (JSON)
@@ -240,6 +273,12 @@ Creates `.ari/tasks/<id>.md` from a template, with an id slugged from the title 
 
 ```json
 { "contractPath": ".ari/tasks/add-the-feature.md", "id": "add-the-feature", "pack": "basic", "status": "draft", "title": "Add the feature" }
+```
+
+When the chosen pack has an `artifact` gate with `sections` (the `feature` pack, or a project pack), it also writes the design template to the gate's path, `.ari/designs/<id>.md`, and adds `designs` to the result, one entry for each such gate. A file that exists is never overwritten: its entry says `"created": false`, and the text output says that the existing design was kept. Every other pack prints and returns exactly what is shown above.
+
+```json
+{ "contractPath": ".ari/tasks/add-the-feature.md", "designs": [{ "created": true, "path": ".ari/designs/add-the-feature.md" }], "id": "add-the-feature", "pack": "feature", "status": "draft", "title": "Add the feature" }
 ```
 
 ### `ari list [--status <list>]` (JSON)
