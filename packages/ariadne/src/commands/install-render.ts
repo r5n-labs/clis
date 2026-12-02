@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { color } from "@r5n/cli-core";
 import { describeModel, type RoutingChoice } from "../services/agents/routing-setup";
+import { fromInstallCheck } from "../services/doctor/result";
 import { AGENT_KINDS, agentInfo, INSTALL_AGENT_NAMES, KIND_LABELS } from "../services/install/planner";
 import type {
   AgentInfo,
@@ -12,9 +13,11 @@ import type {
   TargetReport,
   TargetState,
 } from "../services/install/types";
+import { renderChecks } from "./doctor-render";
 
 export type InstallReport = {
   root: string;
+  check: boolean;
   dryRun: boolean;
   ok: boolean;
   upToDate: boolean;
@@ -26,6 +29,7 @@ export type InstallReport = {
 };
 
 const MAX_WIDTH = 72;
+const INSTALL_COMMAND = "ari install";
 export const NEXT_COMMANDS = ['ari new "Describe the first task"', "ari next"];
 
 const NAME_WIDTH = 20;
@@ -162,13 +166,26 @@ export function renderReport(report: InstallReport): string {
     return `${pad(target.action, ACTION_WIDTH)}${pad(target.file ?? "-", FILE_WIDTH)} ${name}${reason}${hint}`;
   });
   const warnings = report.warnings.flatMap((warning) => [`warning: ${warning.message}`, `  ${warning.fix}`]);
-  const checks = report.checks.map(
-    (check) =>
-      `check ${check.ok ? "ok" : "FAILED"}: ${check.name}: ${check.detail}${check.hint === null ? "" : ` (${check.hint})`}`,
-  );
-  const status = report.dryRun ? ["Dry run: nothing was written"] : report.upToDate ? ["Everything is up to date"] : [];
+  const checks = report.check
+    ? renderChecks(report.checks.map((check) => fromInstallCheck(check, INSTALL_COMMAND)))
+    : report.checks.map(
+        (check) =>
+          `check ${check.ok ? "ok" : "FAILED"}: ${check.name}: ${check.detail}${check.hint === null ? "" : ` (${check.hint})`}`,
+      );
+  const status = report.check
+    ? [checkVerdict(report)]
+    : report.dryRun
+      ? ["Dry run: nothing was written"]
+      : report.upToDate
+        ? ["Everything is up to date"]
+        : [];
   const next = report.ok && !report.dryRun ? report.next.map((command) => `next: ${command}`) : [];
   return [...targets, ...warnings, ...checks, ...status, ...next].join("\n");
+}
+
+function checkVerdict(report: InstallReport): string {
+  if (report.ok) return "Up to date: nothing would change and every check passed";
+  return report.upToDate ? "Up to date, but a check failed" : "Not up to date";
 }
 
 export function targetName(state: InstallState, target: Pick<TargetReport, "agent" | "kind" | "file">): string {
