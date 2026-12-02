@@ -2,6 +2,7 @@ import { args, Exit, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import { blockDocument, readyDocument, startDocument } from "../services/documents";
 import { gitUserName } from "../services/repo";
+import { snapshotAutomatically } from "../services/snapshots/save";
 import { amendTask, approveStage, resolveTask } from "../services/workflow";
 import { projectRoot, requireText } from "./shared";
 
@@ -101,7 +102,17 @@ export const approve = defineCommand({
     if (by === null) throw new Exit("git user.name is not set", "Run 'git config user.name \"<your name>\"'");
     const task = await approveStage(root, ctx.positionals.id, by);
     const approval = task.record.approvals.at(-1);
-    const result = { by, id: task.contract.id, stage: approval?.stage ?? null };
-    ctx.output.result(result, ({ id, stage }) => `Approved stage ${stage ?? "unknown"} of "${id}" as ${by}`);
+    const saved = await snapshotAutomatically(root, task.contract.id, "approve");
+    if (saved.warning !== null) process.stderr.write(`${saved.warning}\n`);
+    const result = {
+      by,
+      id: task.contract.id,
+      stage: approval?.stage ?? null,
+      ...(saved.id === null ? {} : { snapshot: saved.id }),
+    };
+    ctx.output.result(result, ({ id, snapshot, stage }) => {
+      const approved = `Approved stage ${stage ?? "unknown"} of "${id}" as ${by}`;
+      return snapshot === undefined ? approved : `${approved}\nSnapshot ${snapshot} saved`;
+    });
   },
 });

@@ -3,6 +3,7 @@ import type { AgentRef, AriConfig, GateKind, GateResult, HistoryType, TaskStatus
 import { type AgentInvocation, agentEnvironment, runAgentProcess, selectAgent } from "./agent-process";
 import { buildContext } from "./context";
 import { type SleepReport, sleep } from "./sleep";
+import { snapshotAutomatically } from "./snapshots/save";
 import { readConfig } from "./store";
 import { requireTrustedConfig } from "./trust/guard";
 import {
@@ -27,7 +28,11 @@ export type AgentTurn = {
   failing: GateKind[];
 };
 export type RunReport = { task: string; agent: string | null; outcome: "done" | "blocked"; turns: AgentTurn[] };
-export type FinishedStage = StageCompletion & { sleep: SleepReport | null };
+export type FinishedStage = StageCompletion & {
+  sleep: SleepReport | null;
+  snapshot: string | null;
+  snapshotWarning: string | null;
+};
 
 const DETAIL_LINES_SHOWN = 20;
 const SECTION_BREAK = "\n\n";
@@ -38,7 +43,11 @@ type StageAttempt = Pick<StageCompletion, "attempts" | "budget" | "gates" | "out
 export async function finishStage(root: string, options: { clock?: Clock } = {}): Promise<FinishedStage> {
   const completion = await completeStage(root, options);
   const consolidated = completion.outcome === "done" ? await sleep(root) : null;
-  return { ...completion, sleep: consolidated };
+  const saved =
+    completion.outcome === "advanced"
+      ? await snapshotAutomatically(root, completion.task.contract.id, "stage", options)
+      : { id: null, warning: null };
+  return { ...completion, sleep: consolidated, snapshot: saved.id, snapshotWarning: saved.warning };
 }
 
 export async function runAgent(root: string, options: RunOptions): Promise<RunReport> {
