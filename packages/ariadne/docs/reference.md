@@ -2,7 +2,7 @@
 
 [Ariadne](../README.md) / Command reference
 
-Every command runs inside a git working tree and finds the repository root itself. Commands other than `init`, `install`, `hooks`, `hook`, `mcp`, `skills` and `agents detect` need `.ari/` (run `ari install` or `ari init` first). `ari agents detect`, and `install` and `uninstall` of `ari mcp` and `ari skills` with `--scope user`, also work outside a repository.
+Every command runs inside a git working tree and finds the repository root itself. Commands other than `init`, `install`, `uninstall`, `doctor`, `hooks`, `hook`, `mcp`, `skills` and `agents detect` need `.ari/` (run `ari install` or `ari init` first). `ari agents detect`, `ari doctor`, `ari uninstall --scope user`, and `install` and `uninstall` of `ari mcp` and `ari skills` with `--scope user`, also work outside a repository.
 
 ## Global options and exit codes
 
@@ -53,7 +53,7 @@ A gate result, as `check`, `done` and the task record store it:
 
 ## Setup
 
-### `ari install [--agent <list>] [--hooks] [--mcp] [--skills] [--git-hooks] [--scope project|user] [--init] [--pack <name>] [--task-agent <name> --review-agent <name>] [--task-model <model>] [--review-model <model>] [--dry-run] [--yes]` (JSON)
+### `ari install [--agent <list>] [--hooks] [--mcp] [--skills] [--git-hooks] [--scope project|user] [--init] [--pack <name>] [--task-agent <name> --review-agent <name>] [--task-model <model>] [--review-model <model>] [--dry-run] [--check] [--yes]` (JSON)
 
 Sets up ari in one step: the configuration, the `AGENTS.md` block, agent hooks, the MCP server, the skill, git hooks and agent routing. It calls the same installers as `ari init`, `ari hooks install`, `ari mcp install`, `ari skills install` and `ari agents add`, so they keep their receipts, the uninstall commands still give files back byte for byte, and a second run reports `unchanged` and changes no byte.
 
@@ -65,7 +65,7 @@ In a terminal it is guided. It first shows the repository, the ari version, whet
 4. What to install. Missing and outdated targets are pre-selected; a target the agent does not support is not offered, and the plan lists it as skipped with the reason (`--hooks`, `--mcp`, `--skills`, `--git-hooks`).
 5. Routing, only when at least two agents are configured or chosen and a configuration exists: whether tasks and reviews run on different agents or models, then the task agent, the review agent and an optional model for each (empty means the agent CLI's default) (`--task-agent`, `--review-agent`, `--task-model`, `--review-model`).
 
-It then shows the plan (every file with `create`, `update` or `unchanged`, and the routing), asks once, writes with a result line per target, runs the self-check and prints the next commands. Escape or Ctrl-C at any question prints `Cancelled, nothing changed` and exits 0 without writing.
+It then shows the plan (every file with `create`, `update` or `unchanged`, and the routing), asks once, writes with a result line per target, runs the self-check and prints the next commands, then what it changed with the command that undoes each part ("To undo") and the commands that lead back to your tasks ("To get back to your tasks"). Escape or Ctrl-C at any question prints `Cancelled, nothing changed` and exits 0 without writing.
 
 Before you choose, it warns about:
 
@@ -87,6 +87,7 @@ Without a terminal, with `--json` or with `--yes` it asks nothing. It then needs
 | `--task-agent`, `--review-agent` | Set `routing.default` and `review.agent`, adding a preset to `agents` when needed. Given together; each names a configured agent or a preset (`claude`, `codex`, `gemini`) |
 | `--task-model`, `--review-model` | The model for each; without one the agent CLI's default is used |
 | `--dry-run`, `-d` | Show the plan and write nothing |
+| `--check` | For CI: plan as `--dry-run` does, write nothing, run the self-check, and exit 1 unless the setup is current and every check passes |
 | `--yes`, `-y` | Accept the recommended defaults without asking |
 
 `--yes` without kind flags means: the agents found on `PATH` or already set up (unless `--agent` names them), every target they support in the chosen scope, except a copy another chosen agent already covers (Cursor's and Copilot's hooks next to Claude Code's, Gemini CLI's and Cursor's skills next to the copies they read), and no routing unless the routing flags are given. Skipped targets are reported with the reason.
@@ -95,6 +96,8 @@ The agents that the routing adds are the presets' commands, so when the configur
 
 Targets run in a fixed order: configuration, `AGENTS.md`, hooks, MCP servers, skills, git hooks, routing. ari first works out every change in memory; if any target would fail (an `ari` server that ari did not write, an invalid configuration), nothing is written, that row is `failed` and the rest `pending`, and it exits 1. If a write fails, it stops: finished targets stay, the failing one is `failed` with a `reason` and a `hint`, the rest are `pending`, and it exits 1 without rolling back; running it again finishes the job.
 
+`--check` takes the same flags as `--dry-run` and has the same rules without a terminal (a missing flag is a usage error, exit 2). It never asks to write. It runs the self-check below on the targets that are already current and prints one line per check, as [`ari doctor`](#ari-doctor-json) does. It exits 1 when any file would change, and then the `install plan` line names the command that brings the setup up to date, built from your flags (`ari install --init --agent claude,codex --yes`); it also exits 1 when any check fails. It exits 0 only when nothing would change and every check passes, so `ari install --agent claude,codex --yes --check` is the line for a pipeline.
+
 After writing, and when nothing needed writing, it checks the result: `ari` must be on `PATH`, `ari mcp serve` must answer `initialize` and `tools/list` within five seconds when an MCP server is installed, and each installed file is read back. A failed check exits 1 with the file, the cause and a hint.
 
 ```json
@@ -102,14 +105,15 @@ After writing, and when nothing needed writing, it checks the result: `ari` must
   "root": "/path/to/repo",
   "ok": true,
   "dryRun": false,
+  "check": false,
   "upToDate": false,
   "targets": [
-    { "kind": "config", "agent": null, "scope": "project", "file": ".ari/config.json", "key": null, "action": "created", "detail": null, "reason": null, "hint": null },
-    { "kind": "hooks", "agent": "claude", "scope": "project", "file": ".claude/settings.json", "key": null, "action": "created", "detail": null, "reason": null, "hint": null },
-    { "kind": "hooks", "agent": "cursor", "scope": "project", "file": ".cursor/hooks.json", "key": null, "action": "skipped", "detail": null, "reason": "Cursor runs Claude Code's hooks from .claude/settings.json", "hint": null },
-    { "kind": "mcp", "agent": "copilot", "scope": "project", "file": null, "key": null, "action": "skipped", "detail": null, "reason": "ari has no MCP server integration for GitHub Copilot CLI", "hint": null },
-    { "kind": "git", "agent": null, "scope": "project", "file": ".git/hooks/pre-commit", "key": null, "action": "unchanged", "detail": null, "reason": null, "hint": null },
-    { "kind": "routing", "agent": "codex", "scope": "project", "file": ".ari/config.json", "key": "review.agent", "action": "created", "detail": "reviews: codex (gpt-5.5)", "reason": null, "hint": null }
+    { "kind": "config", "agent": null, "scope": "project", "file": ".ari/config.json", "key": null, "action": "created", "detail": null, "reason": null, "hint": null, "undo": null },
+    { "kind": "hooks", "agent": "claude", "scope": "project", "file": ".claude/settings.json", "key": null, "action": "created", "detail": null, "reason": null, "hint": null, "undo": "ari hooks uninstall --agent claude" },
+    { "kind": "hooks", "agent": "cursor", "scope": "project", "file": ".cursor/hooks.json", "key": null, "action": "skipped", "detail": null, "reason": "Cursor runs Claude Code's hooks from .claude/settings.json", "hint": null, "undo": null },
+    { "kind": "mcp", "agent": "copilot", "scope": "project", "file": null, "key": null, "action": "skipped", "detail": null, "reason": "ari has no MCP server integration for GitHub Copilot CLI", "hint": null, "undo": null },
+    { "kind": "git", "agent": null, "scope": "project", "file": ".git/hooks/pre-commit", "key": null, "action": "unchanged", "detail": null, "reason": null, "hint": null, "undo": "ari hooks uninstall --agent git" },
+    { "kind": "routing", "agent": "codex", "scope": "project", "file": ".ari/config.json", "key": "review.agent", "action": "created", "detail": "reviews: codex (gpt-5.5)", "reason": null, "hint": null, "undo": null }
   ],
   "routing": { "task": { "agent": "claude", "model": null }, "review": { "agent": "codex", "model": "gpt-5.5" } },
   "warnings": [
@@ -119,14 +123,88 @@ After writing, and when nothing needed writing, it checks the result: `ari` must
     { "name": "ari mcp serve", "ok": true, "detail": "answers, with 12 tools", "hint": null },
     { "name": "claude hooks", "ok": true, "detail": ".claude/settings.json", "hint": null }
   ],
-  "next": ["ari new \"Describe the first task\"", "ari next"]
+  "next": ["ari new \"Describe the first task\"", "ari next"],
+  "resume": ["ari next", "ari list", "ari context"]
 }
 ```
 
 - `kind` is `config`, `hooks`, `mcp`, `skill`, `git` or `routing`; routing rows name the configuration `key` they set and describe it in `detail`.
 - `action` is `created`, `updated` or `unchanged`; `skipped` with a `reason`; `failed` with a `reason` and a `hint`; or `pending` for a target that did not run. With `--dry-run` the actions are what a real run would do.
 - `warnings[].code` is `agent-not-found`, `git-hooks-managed`, `hooks-twice`, `skill-twice`, `claude-user-mcp` or `target-blocked`.
-- `upToDate` is true when nothing needed writing; `ok` is false when a target failed or a check did not pass.
+- `upToDate` is true when nothing needed writing; `ok` is false when a target failed or a check did not pass. `check` is true under `--check`, which sets `dryRun` as well.
+- `undo` is the command that reverses that row, and `null` for the configuration, the `AGENTS.md` block and routing rows, and for a row that is not installed: `skipped`, `failed` and `pending` rows, and with `--dry-run` or `--check` a row that would be created or updated. A user-scope row ends in `--scope user`. `ari uninstall` reverses all of them at once.
+- `resume` lists the commands that lead back to work, from what is there, and is empty with `--dry-run`, `--check` and after a failure: `ari next`; `ari list` once the repository has a task; `ari context` while a task is active in this worktree; `ari start <id>` for each of at most three tasks that are active or blocked but that no worktree holds (the pointer was lost or the worktree was removed); `ari sleep` when [sleep is due](#sleep), and `ari sleep --undo` when a consolidation can still be undone.
+
+### `ari uninstall [--agent <list>] [--hooks] [--mcp] [--skills] [--git-hooks] [--scope project|user] [--dry-run] [--yes]` (JSON)
+
+The mirror of `ari install`. It removes what install put in place, newest layer first: git hooks, skills, MCP servers, then agent hooks. It calls the per-layer uninstallers, so the promise of `ari hooks uninstall`, `ari mcp uninstall` and `ari skills uninstall` holds: a file that ari edited comes back from its receipt byte for byte, a file that ari created is removed, and a file that was edited after the install loses only ari's entries and keeps the edit. A receipt for a file that holds no ari entry any more is dropped too.
+
+What it takes. Without flags, everything that carries ari's marks in the scope: for each agent its hooks, MCP server and skill, and the two git hooks. `--agent <list>` limits it to those agents and leaves the git hooks alone unless `--git-hooks` is given too; an agent that you name is listed for every kind it supports, as `unchanged` where nothing is installed. `--hooks`, `--mcp`, `--skills` and `--git-hooks` choose kinds. `--scope user` covers the MCP servers and skills in your home directory, works outside a repository and refuses `--hooks` and `--git-hooks`, which belong to a repository. Claude Code's user-scope MCP server is `skipped`, with its own command `claude mcp remove --scope user ari` as the hint, as install skips it and names `claude mcp add`.
+
+What it keeps, and says so: `.ari/` (tasks, knowledge, configuration and routing, packs), the `AGENTS.md` block, the state under the git directory (journals, the active-task pointer and the sleep ledger) and the trust record. The `kept` list in the output gives the manual way to remove each.
+
+In a terminal it shows the plan and asks once (`Remove these?`); Escape or Ctrl-C prints `Cancelled, nothing changed` and exits 0. `--yes` asks nothing, and so does a repository where nothing is installed. Without a terminal, or with `--json`, it needs `--yes` or `--dry-run`; otherwise it is a usage error (exit 2). `--dry-run` writes nothing and reports the rows that a real run would give, also where a hooks file and an MCP file share a path (Gemini CLI's `.gemini/settings.json`).
+
+A target that fails (a settings file that is not valid JSON, one that cannot be read) is reported as `failed` with a `reason` and a `hint`; the other targets are still removed, and the exit code is 1.
+
+```json
+{
+  "root": "/path/to/repo",
+  "scope": "project",
+  "dryRun": false,
+  "ok": true,
+  "targets": [
+    { "kind": "git", "agent": null, "scope": "project", "file": ".git/hooks/pre-commit", "action": "removed", "detail": null, "reason": null, "hint": null },
+    { "kind": "mcp", "agent": "claude", "scope": "project", "file": ".mcp.json", "action": "restored", "detail": "as it was before the install, byte for byte", "reason": null, "hint": null },
+    { "kind": "hooks", "agent": "claude", "scope": "project", "file": ".claude/settings.json", "action": "restored", "detail": "only ari's entries: the file changed after the install, so your edits stay", "reason": null, "hint": null }
+  ],
+  "kept": [
+    { "what": "The ari block in AGENTS.md", "how": "Delete the lines from <!-- ari:begin --> to <!-- ari:end --> by hand" }
+  ]
+}
+```
+
+- `action` is `removed` (the file is gone), `restored` (the file is back, from the receipt or without ari's entries, as `detail` says), `unchanged`, `skipped` with a `reason`, or `failed` with a `reason` and a `hint`. `root` is `null` for `--scope user`.
+- Exits 0 when no row failed, 1 when one did, and 2 for a usage error.
+
+An agent cannot run it: the `before-shell` hook denies `ari uninstall` and `ari hooks uninstall`, and `ari mcp serve` has no tool for either.
+
+### `ari doctor` (JSON)
+
+Reads the setup and writes nothing, not even the receipts or the temporary files that other commands make. It answers one line per check, built from the same detection and self-check as `ari install`, so the two cannot disagree. The status is `ok`, `warn` or `fail`; every `warn` and `fail` names the command that fixes it in `hint`, or, where the fix is a hand edit, the file and the `ari doctor` command that checks again.
+
+| Check | What it looks at |
+| --- | --- |
+| `ari on PATH`, `git on PATH` | The binaries that hooks and agents start; a different `ari` version on `PATH` warns |
+| `configuration` | `.ari/config.json` exists and is valid |
+| `trust` | The [trust](#trust) state of the configuration; untrusted or changed warns with `ari trust` |
+| `AGENTS.md block` | The managed block is there |
+| `<agent> hooks`, `<agent> MCP server`, `<agent> skill`, `git hooks` | Each installed file against what this ari would write now; an outdated one warns with its install command, a file that is not valid JSON or cannot be read fails; an agent with nothing installed warns with `ari install` |
+| `ari mcp serve` | The server answers `initialize` and `tools/list` |
+| `receipts` | Each receipt against its file: a receipt for entries that are gone, or a store that cannot be read, warns; a file edited since the install is fine, as uninstall keeps the edit |
+| `agent binaries` | The binary of every configured agent: missing warns, and fails when the routing or `review.agent` uses it |
+| `active task`, `tasks`, `task <id>` | The pointer of this worktree, and every contract and record |
+| `knowledge size`, `sleep` | Active knowledge against `maxBytes`, and whether [sleep is due](#sleep) |
+| `temporary files` | An `ari-base-*` worktree or an `ari-index-<tag>-*` directory of this repository that is older than an hour, which a killed run leaves behind. It is only reported, with the command that removes it; `<tag>` is the first 12 hex digits of the SHA-256 of the repository's real path, so another repository's leftovers are not yours |
+
+Outside a repository it checks `ari`, `git`, the user-scope MCP servers and skills, the receipts under `~/.ari/receipts` and `ari mcp serve`, and lists what it skipped in `skipped`, with the reason. Where the configuration is missing or invalid, the checks that need it are skipped the same way.
+
+```json
+{
+  "root": "/path/to/repo",
+  "version": "0.3.0",
+  "ok": false,
+  "summary": { "ok": 18, "warn": 1, "fail": 1 },
+  "checks": [
+    { "name": "ari on PATH", "status": "ok", "detail": "/usr/local/bin/ari (Ariadne 0.3.0)", "hint": null },
+    { "name": "git hooks", "status": "warn", "detail": "not installed: commits and pushes are not checked against the task's scope", "hint": "ari hooks install --agent git" },
+    { "name": "claude hooks", "status": "fail", "detail": ".claude/settings.json is not valid JSON (Unexpected EOF)", "hint": "Make .claude/settings.json a valid, readable file by hand, then run 'ari doctor' again" }
+  ],
+  "skipped": []
+}
+```
+
+Exits 0 when no check failed, also with warnings, and 1 when one did.
 
 ### `ari init [--pack <name>] [--agents <list>] [--git-hooks] [--mcp <list>] [--skills <list>]` (JSON)
 
@@ -504,7 +582,7 @@ It supports protocol `2026-07-28`, where every request carries its version and c
 | `ari_note`, `ari_context`, `ari_knowledge_search` | `ari note`, `ari context`, `ari knowledge search` |
 | `ari_block` | `ari block <id> --reason <question>` |
 
-Each tool returns the JSON document of the matching `--json` command, as `structuredContent` (from protocol `2025-06-18`) and as text, with `isError` set where the command would exit non-zero, such as a failing gate. Invalid arguments and other failures return the error document. `ari approve`, `ari amend`, `ari resolve` and `ari trust` are for people and have no tool. Tool calls run one at a time.
+Each tool returns the JSON document of the matching `--json` command, as `structuredContent` (from protocol `2025-06-18`) and as text, with `isError` set where the command would exit non-zero, such as a failing gate. Invalid arguments and other failures return the error document. `ari approve`, `ari amend`, `ari resolve`, `ari trust`, `ari install`, `ari uninstall` and `ari doctor` are for people and have no tool. Tool calls run one at a time.
 
 ### `ari mcp install --agent <name> [--scope project|user]` (JSON)
 
@@ -590,7 +668,7 @@ Partial support means ari implements only what the agent documents precisely:
 
 ### `ari hooks uninstall --agent <name>` (JSON)
 
-Removes ari's hooks and nothing else. When nothing has changed the settings file since `ari hooks install`, it gives back the file that install found, byte for byte, or removes the file that install created (`removed`). Otherwise it removes ari's handlers and the event lists that they leave empty, and keeps the file. With `--agent git` it removes the git hooks marked `# ari:managed`.
+Removes ari's hooks and nothing else. When nothing has changed the settings file since `ari hooks install`, it gives back the file that install found, byte for byte, or removes the file that install created (`removed`). Otherwise it removes ari's handlers and the event lists that they leave empty, and keeps the file. With `--agent git` it removes the git hooks marked `# ari:managed`. `ari uninstall` runs this and the MCP and skill uninstallers for every agent at once. The `before-shell` hook denies `ari hooks uninstall` to agents.
 
 ```json
 { "agent": "claude", "file": ".claude/settings.json", "action": "updated" }
@@ -609,13 +687,13 @@ Called by an agent: reads the agent's JSON payload on stdin, normalises it into 
 | Event | Decision |
 | --- | --- |
 | `before-edit` | Deny a path outside the active task's scope, inside its `lock`, under `.ari/` other than task contracts (`.ari/tasks/*.md`) and designs (`.ari/designs/**`), or in the parts of `.git` that hold hooks, configuration, refs and ari's state. Paths resolve against the payload's `cwd` and through links; the project that holds the path decides, and a path outside every ari project is allowed |
-| `before-shell` | Deny a command that runs in an ari project, or names a path in one, and in which `ari approve`, `ari trust`, `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words; deny a plain write that `before-edit` would deny; ask when a command mentions `.ari` or a locked file and can write in a way that ari does not resolve; otherwise allow. It is early feedback for common mistakes and does not resolve shell code, so an agent can get past it: `ari done`, `ari verify`, the git hooks and CI decide. [The design](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#what-the-shell-hook-is-for) lists the rules and what they do not analyse |
+| `before-shell` | Deny a command that runs in an ari project, or names a path in one, and in which `ari approve`, `ari trust`, `ari uninstall`, `ari hooks uninstall`, `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words; deny a plain write that `before-edit` would deny; ask when a command mentions `.ari` or a locked file and can write in a way that ari does not resolve; otherwise allow. It is early feedback for common mistakes and does not resolve shell code, so an agent can get past it: `ari done`, `ari verify`, the git hooks and CI decide. [The design](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#what-the-shell-hook-is-for) lists the rules and what they do not analyse |
 | `after-tool` | Append an `edit`, `shell` or `tool` event to the task's journal; never blocks |
 | `stop` | Block while the current tree differs from the tree of the task's last passing evidence, telling the agent to run `ari check` and `ari done`; never block twice in a row for the same tree. With `knowledge.sleepOnStop`, run the sleep pass once the stop is allowed and a journal or the budget needs it; a failure only warns |
 | `pre-compact` | Run the sleep pass |
 | `session-start` | Give the agent the task's context pack |
 
-Without an active task, `before-edit` and `before-shell` only protect ari's records and state and refuse `ari approve`, `ari trust` and commits that skip git hooks; the other events allow. A contract that changed after its approval, or a project that ari cannot read, denies edits and plain writes until it is amended or repaired. `before-edit` and `before-shell` deny when ari itself fails, and ask when ari has no answer after 20 seconds. The other events allow then, and write a warning to stderr.
+Without an active task, `before-edit` and `before-shell` only protect ari's records and state and refuse `ari approve`, `ari trust`, `ari uninstall`, `ari hooks uninstall` and commits that skip git hooks; the other events allow. A contract that changed after its approval, or a project that ari cannot read, denies edits and plain writes until it is amended or repaired. `before-edit` and `before-shell` deny when ari itself fails, and ask when ari has no answer after 20 seconds. The other events allow then, and write a warning to stderr.
 
 | Agent | Deny | Block at stop | Context |
 | --- | --- | --- | --- |

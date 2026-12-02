@@ -24,7 +24,7 @@ Ariadne (`ari`) gives coding agents a thread through a task: a contract that say
 | `<git-path>/ari/locks/<id>.lock` | no | `ari` | Held while one `ari` process updates the record; a lock whose process is gone is broken. `sleep.ledger.lock` makes sleep passes, applies and undos of this worktree take turns |
 | `<git-path>/ari/sleep/<timestamp>.json` | no | `ari` | Sleep ledger: one entry for every sleep pass, `--apply` and undo ([Sleep](#sleep)) |
 | `<git-path>/ari/hooks.json`, `mcp.json`, `skills.json`; `~/.ari/receipts/` for the user scope | no | `ari` | Receipts of the files that `ari hooks`, `ari mcp` and `ari skills` installed into, so uninstall can give back the original bytes |
-| `<tmpdir>/ari-base-*`, `<tmpdir>/ari-index-*` | no | `ari` | Temporary base worktrees for regression gates and temporary indexes, outside the repository; removed on success, failure and SIGINT, SIGTERM or SIGHUP |
+| `<tmpdir>/ari-base-*`, `<tmpdir>/ari-index-<tag>-*` | no | `ari` | Temporary base worktrees for regression gates and temporary indexes, outside the repository; removed on success, failure and SIGINT, SIGTERM or SIGHUP. `<tag>` is the first 12 hex digits of the SHA-256 of the repository's real path, so that `ari doctor` can tell whose directory a killed run left behind (a base worktree says so through its `.git` link); doctor reports leftovers older than an hour and never deletes them |
 
 `<git-path>` is `git rev-parse --git-path .`, so per-worktree state never collides between parallel agents. Records are written atomically (temporary file and rename) with sorted keys and two-space indentation. Every change to an existing record re-reads it under its lock, so a note written while `ari done` runs its gates is kept; when another command changed the status, stage, approvals, contract or frozen hashes meanwhile, `ari done` refuses to record the now outdated result. New contracts and knowledge entries are written to a temporary file and linked into place, so they appear complete or not at all and never replace an existing file. `ari new` writes the record before the contract, so an interrupted create leaves at most an untouched draft record without a contract, which the next create reuses. A record that went any further, or that cannot be read, keeps its id even when its contract is missing: `ari new` then takes the next free id and never replaces it.
 
@@ -311,6 +311,14 @@ The record itself must be plausible as well: one evidence entry per passed stage
 
 `ari install` sets up the layers below in one guided step. It is a thin orchestration over the per-layer installers: a pure planner turns the detected state and the answers into an ordered list of targets, every target is first applied to an in-memory copy of the files it touches (so a failure that can be predicted writes nothing), and only then do the installers write, in a fixed order, stopping at the first failure. Each layer keeps its own command for scripts and repairs.
 
+Around `ari install` sit three commands that share its detection, so they cannot disagree with it:
+
+- `ari doctor` reads the same state and the same self-check, adds the checks that only matter later (trust, receipts against their files, agent binaries, tasks, temporary leftovers, the sleep signal) and writes nothing. Every warning names the command that fixes it.
+- `ari install --check` plans as `--dry-run` does, runs the self-check on what is current and exits 1 when a file would change or a check fails, which is the one line a pipeline needs.
+- `ari uninstall` is the mirror. The per-layer uninstallers decide from a file's text and its receipt, and write through a file view that is the disk or an in-memory overlay, so `--dry-run` previews the same decision, also for two layers that share a file (Gemini CLI's hooks and MCP server). It removes the layers in the reverse order of install, so each receipt still matches the file that it was made for and the original bytes come back. It never touches `.ari/`, the `AGENTS.md` block, routing, the state under the git directory or the trust record, and lists them with the way to remove each.
+
+After a run, `ari install` prints, and puts in `--json`, how to undo each row (`undo`) and how to get back to work (`resume`, built from the tasks and the sleep ledger that are really there).
+
 | Layer | Works with | Provided by |
 |---|---|---|
 | Instructions | every agent that reads `AGENTS.md` | `ari init` writes a managed block between `<!-- ari:begin -->` and `<!-- ari:end -->` |
@@ -328,7 +336,7 @@ Hook adapters translate each agent's payload into six normalised events and tran
 | Event | Decision |
 |---|---|
 | `before-edit` | Deny a path outside the active task's scope, inside `lock`, under `.ari/` (except contracts and designs, which include spike findings), or in the parts of `.git` that hold hooks, configuration, refs and ari's state |
-| `before-shell` | Deny `ari approve`, `ari trust` and a commit that skips git hooks; deny a plain write that `before-edit` would deny; ask when a command that ari does not resolve mentions `.ari/` or a locked file; allow everything else ([Security](#security)) |
+| `before-shell` | Deny `ari approve`, `ari trust`, `ari uninstall`, `ari hooks uninstall` and a commit that skips git hooks; deny a plain write that `before-edit` would deny; ask when a command that ari does not resolve mentions `.ari/` or a locked file; allow everything else ([Security](#security)) |
 | `after-tool` | Append a journal event; never blocks |
 | `stop` | Block while the active task's current stage has no passing evidence for the current tree, telling the agent to run `ari done`; never block twice in a row for the same tree. With `config.knowledge.sleepOnStop`, run the sleep pass when the stop is allowed and the pass has work ([Sleep](#sleep)) |
 | `pre-compact` | Run the deterministic sleep pass |
@@ -336,7 +344,7 @@ Hook adapters translate each agent's payload into six normalised events and tran
 
 Without an active task, `before-edit` and `before-shell` only protect ari's own state, and the other events allow. When ari cannot decide (an unreadable project or payload, an error, or 20 seconds without an answer), `before-edit` and `before-shell` fail closed: they deny or ask. The other events allow and write a warning to stderr.
 
-`ari hooks uninstall` restores the settings file that `ari hooks install` found, when nothing has changed it since. Otherwise it removes only ari's handlers. `ari mcp uninstall` and `ari skills uninstall` keep the same promise for the server entries and skills they wrote, and none of the installers replaces an entry or a file that ari did not write.
+`ari hooks uninstall` restores the settings file that `ari hooks install` found, when nothing has changed it since. Otherwise it removes only ari's handlers. `ari mcp uninstall` and `ari skills uninstall` keep the same promise for the server entries and skills they wrote, and none of the installers replaces an entry or a file that ari did not write. An agent cannot take its own guardrails away: the shell hook denies `ari uninstall` and `ari hooks uninstall`, and none of the MCP tools or agent hook paths calls an installer.
 
 Adapters only exist for agents whose hook protocol is documented; others use the instruction, git and CI layers.
 
@@ -384,7 +392,7 @@ The `knowledge` section only tunes memory. It is not part of the gates hash, so 
 
 The `checks` and `invariants` of a task contract are shell commands from the repository, with the same trust as package scripts. Ariadne runs them with the repository root as the working directory and the caller's environment without git's location variables, captures their output, and never prints environment values. The commands that `.ari/config.json` and the project packs define (`agents`, `review.command`, `regression.setup` and `command` gates) need more: a [trust record](#trust-in-the-commands-of-ari) on this machine. The [security policy](https://github.com/r5n-labs/clis/blob/develop/SECURITY.md) lists what each package runs and sends, and how to report a vulnerability.
 
-Agent commands in `config.agents` are configuration commands too. Ariadne never adds permission-bypass flags to them. An agent gets only a small base set of variables (`HOME`, `PATH` and the locale, terminal and `XDG_*` ones) plus the variables its `env` names, so a token in your shell reaches an agent only when you name it; `inheritEnv: true` is the explicit choice to pass everything, and the gates hash of the review agent covers it. `ari agents list` shows the names alone. A review agent runs in a temporary copy, and its verdict counts only when neither the copy nor the working tree changed. The MCP server exposes no tool for `ari approve`, `ari amend`, `ari resolve` or `ari trust`.
+Agent commands in `config.agents` are configuration commands too. Ariadne never adds permission-bypass flags to them. An agent gets only a small base set of variables (`HOME`, `PATH` and the locale, terminal and `XDG_*` ones) plus the variables its `env` names, so a token in your shell reaches an agent only when you name it; `inheritEnv: true` is the explicit choice to pass everything, and the gates hash of the review agent covers it. `ari agents list` shows the names alone. A review agent runs in a temporary copy, and its verdict counts only when neither the copy nor the working tree changed. The MCP server exposes no tool for `ari approve`, `ari amend`, `ari resolve`, `ari trust`, `ari install`, `ari uninstall` or `ari doctor`.
 
 ### Trust in the commands of .ari
 
@@ -404,7 +412,7 @@ The `before-shell` hook is early feedback for common mistakes. It reads a comman
 
 The hook applies these rules in order:
 
-1. Deny a command in which `ari approve`, `ari trust`, `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words, also inside quoted strings, substitutions and here-documents, when the command runs in an ari project or a word of it is a path in one.
+1. Deny a command in which `ari approve`, `ari trust`, `ari uninstall`, `ari hooks uninstall`, `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words, also inside quoted strings, substitutions and here-documents, when the command runs in an ari project or a word of it is a path in one.
 2. Deny a plain write to ari's state, a locked file or a file outside the scope, with the reason that `before-edit` gives. A plain write is a simple command made of literal words: a redirection, `rm`, `rmdir`, `mv`, `cp`, `ln`, `touch`, `tee`, `truncate`, `mkdir`, `dd of=`, `sed -i`, `perl -pi`, `git checkout -- <path>`, `git restore`, `git rm` or `git mv`. Paths resolve against the working directory, or against the directory after a leading `cd <dir> &&` chain. A file that git ignores may be written outside the scope, and `mkdir` may make any directory in which the scope can hold a file. Removing or restoring a directory that holds a protected file is denied, whether or not that file would change: name the paths instead.
 3. Ask when the command mentions `.ari` or the path of a locked file, and also holds a word that can write and that rule 2 did not resolve: a command of the list above, `sh -c`, `python -c`, `node -e`, `perl -e`, `eval`, `xargs`, or `find` with `-exec` or `-delete`. The literal arguments of a command that reads, commits or sends text, such as `cat`, `grep`, `git commit` or `gh`, do not count, and neither does a message that it gets as `"$(cat <<'EOF' …)"`. Agents without an ask decision deny instead.
 4. Allow everything else.
