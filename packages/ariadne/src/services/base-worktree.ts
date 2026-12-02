@@ -4,12 +4,12 @@ import { join } from "node:path";
 import { DETACHED_GIT_ENVIRONMENT } from "./git-environment";
 import { onInterrupt } from "./interrupts";
 import { gitErrors, runGit } from "./repo";
+import { BASE_WORKTREE_PREFIX } from "./temporary";
 
 type BaseWorktree = { directory: string; admin: string | null };
 
 const SUCCESS = 0;
 const FATAL = 128;
-const BASE_WORKTREE_PREFIX = "ari-base-";
 const ADMIN_LINK = "gitdir";
 const WORKTREE_LINK = ".git";
 const WITHOUT_HOOKS = ["-c", "core.hooksPath=/dev/null"];

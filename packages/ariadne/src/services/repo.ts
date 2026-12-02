@@ -8,6 +8,7 @@ import { sha256Hex } from "../domain/hash";
 import type { GitEnvironment } from "./git-environment";
 import { onInterrupt } from "./interrupts";
 import { entryAt, throughLink } from "./paths";
+import { indexDirectoryPrefix } from "./temporary";
 
 export type GitOutput = { exitCode: number; stdout: string; stderr: string };
 
@@ -20,7 +21,6 @@ const FATAL = 128;
 const VERIFY_MISSING = 1;
 const CONFIG_UNSET = 1;
 const NO_MERGE_BASE = 1;
-const TEMPORARY_INDEX_PREFIX = "ari-index-";
 const DIFF_NAMES = ["diff", "--name-only", "--no-renames", "--ignore-submodules=untracked", "-z"];
 const GIT = [
   "git",
@@ -205,7 +205,7 @@ async function revealPaths(root: string, paths: readonly string[], env: GitEnvir
 }
 
 async function withTemporaryIndex<T>(root: string, use: (env: GitEnvironment) => Promise<T>): Promise<T> {
-  const directory = mkdtempSync(join(tmpdir(), TEMPORARY_INDEX_PREFIX));
+  const directory = mkdtempSync(join(tmpdir(), indexDirectoryPrefix(root)));
   const index = join(directory, "index");
   const remove = (): void => rmSync(directory, { force: true, recursive: true });
   const release = onInterrupt(remove);
