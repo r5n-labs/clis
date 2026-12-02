@@ -51,6 +51,31 @@ const RULES: Rule[] = [
   },
   {
     allow: [
+      "ari uninstall-me",
+      "ari hooks list",
+      "ari hooks install --agent claude",
+      "ari mcp uninstall --agent claude",
+      "ari skills uninstall --agent claude",
+      "echo uninstall",
+      "git log --grep uninstall",
+    ],
+    deny: [
+      "ari uninstall",
+      "ari uninstall --yes",
+      "ari --json uninstall --yes",
+      "ari uninstall --scope user --yes",
+      "ari hooks uninstall --agent claude",
+      "ari hooks --agent claude uninstall",
+      "ari hooks uninstall --agent git --json",
+      "bunx @r5n/ariadne uninstall --yes",
+      "FOO=1 /usr/local/bin/ari hooks uninstall --agent claude",
+      'bash -lc "cd src && ari uninstall --yes"',
+      "x=$(ari hooks uninstall --agent codex)",
+    ],
+    rule: "ari uninstall",
+  },
+  {
+    allow: [
       'git commit -m "-n is not a flag here"',
       "git commit -mn",
       "git commit -m x && git log -n 3 | head -n 1",
@@ -299,6 +324,20 @@ describe("before-shell with an active task", () => {
   test.if(IGNORES_CASE)("a removal finds the file whatever the case of its name", async () => {
     expect(await shell("rm src/LOCKED.ts", repo.root)).toBe("deny");
     expect(await shell("rm -rf .ARI", repo.root)).toBe("deny");
+  });
+
+  test("a denied uninstall says that a person has to run it", async () => {
+    const input = {
+      command: "ari hooks uninstall --agent claude",
+      cwd: repo.root,
+      event: "before-shell" as const,
+      paths: [],
+      tool: null,
+    };
+    expect((await evaluateHook(input)).decision).toMatchObject({
+      kind: "deny",
+      reason: expect.stringContaining("remove the hooks that guard this repository; ask a person to run them"),
+    });
   });
 
   test("a denied removal of a directory says how to go on", async () => {

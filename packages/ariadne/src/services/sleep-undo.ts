@@ -158,7 +158,7 @@ function chooseTarget(entries: readonly LedgerEntry[], id: string | undefined): 
   return found;
 }
 
-function changesKnowledge(entry: LedgerWorkEntry): boolean {
+export function changesKnowledge(entry: LedgerWorkEntry): boolean {
   return entry.archived.length > 0 || entry.created.length > 0 || entry.promoted.length > 0;
 }
 

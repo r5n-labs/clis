@@ -12,6 +12,8 @@ type Description = {
 const COMMANDS = [
   "init",
   "install",
+  "uninstall",
+  "doctor",
   "new",
   "list",
   "show",

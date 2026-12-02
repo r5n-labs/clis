@@ -51,7 +51,7 @@ afterEach(() => {
   repo.dispose();
 });
 
-async function session(script: Record<string, Answer>): Promise<Session> {
+async function session(script: Record<string, Answer>, flags: readonly string[] = []): Promise<Session> {
   const shownFile = join(repo.parent, "shown.json");
   const source = `
     import { writeFileSync } from "node:fs";
@@ -82,7 +82,7 @@ async function session(script: Record<string, Answer>): Promise<Session> {
     Object.defineProperty(process.stdin, "isTTY", { value: true });
     Object.defineProperty(process.stdout, "isTTY", { value: true });
     process.on("exit", () => writeFileSync(${JSON.stringify(shownFile)}, JSON.stringify(shown)));
-    process.argv = [process.execPath, "ari", "install"];
+    process.argv = [process.execPath, "ari", "install", ...${JSON.stringify(flags)}];
     await import(${JSON.stringify(CLI_ENTRY)});
   `;
   const env = cliEnv(repo);
@@ -155,6 +155,25 @@ describe("ari install in a terminal", () => {
     expect(result.shown).toEqual([]);
     expect(result.stdout).toContain("Everything is up to date");
     expect(repo.read(".ari/config.json")).toBe(before);
+  });
+
+  test("--check in a terminal asks nothing on an installed repository and exits 0", async () => {
+    await session(FULL_SETUP);
+    const result = await session({}, ["--check"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.shown).toEqual([]);
+    expect(result.stdout).toContain("Up to date: nothing would change and every check passed");
+  });
+
+  test("--check in a terminal asks the questions, never asks to write, and exits 1 while the plan is not current", async () => {
+    const result = await session(FULL_SETUP, ["--check"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(messages(result.shown)).not.toContain("Write these changes?");
+    expect(result.stdout).toContain("install plan");
+    expect(result.stdout).toContain("Not up to date, or a check failed");
+    expect(await repo.git("status", "--porcelain", "--untracked-files=all")).toBe("");
   });
 
   test("cancelling at the final confirm writes nothing", async () => {

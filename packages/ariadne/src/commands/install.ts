@@ -15,10 +15,12 @@ import { type AriadneState, defineCommand } from "../define-command";
 import { type FlagAnswers, flagAnswers, hasChoices, unattendedAnswers } from "../services/install/answers";
 import { type ExecutionEvents, executePlan } from "../services/install/apply";
 import { INSTALL_AGENT_NAMES, planInstall } from "../services/install/planner";
+import { resumeCommands } from "../services/install/resume";
 import { selfCheck } from "../services/install/self-check";
 import { detectInstallState } from "../services/install/state";
 import type { InstallAnswers, InstallCheck, InstallPlan, InstallState, TargetReport } from "../services/install/types";
 import { carryTrust } from "../services/trust/carry";
+import { planDrift, type RerunFlags } from "./install-check";
 import { promptAnswers } from "./install-prompts";
 import {
   checksText,
@@ -27,9 +29,11 @@ import {
   planText,
   renderReport,
   resultLine,
+  resumeLines,
   statusText,
   summaryText,
   targetName,
+  undoLines,
   warningText,
 } from "./install-render";
 import { projectRoot } from "./shared";
@@ -40,6 +44,10 @@ const NOTE_FORMAT = { format: (line: string) => line };
 
 const installArgs = args({
   agent: { description: `Agents to set up, comma-separated: ${INSTALL_AGENT_NAMES.join(", ")}`, type: "string" },
+  check: {
+    description: "Write nothing and exit 1 unless the plan is up to date and every check passes (for CI)",
+    type: "boolean",
+  },
   dryRun: { alias: "d", description: "Show the plan and write nothing", type: "boolean" },
   gitHooks: { description: "Install the pre-commit and pre-push git hooks", type: "boolean" },
   hooks: { description: "Install each agent's hooks", type: "boolean" },
@@ -67,6 +75,7 @@ export const install = defineCommand({
     "ari install",
     "ari install --yes",
     "ari install --init --agent claude,codex --yes --dry-run",
+    "ari install --init --agent claude,codex --yes --check",
     "ari install --agent claude,codex --hooks --mcp --skills --task-agent claude --review-agent codex --review-model gpt-5.5",
   ],
   json: true,
@@ -81,7 +90,8 @@ async function runInstall(ctx: InstallContext): Promise<number> {
   const root = await projectRoot();
   const fixed = flagAnswers(ctx.args);
   const yes = ctx.args.yes === true;
-  const dryRun = ctx.args.dryRun === true;
+  const check = ctx.args.check === true;
+  const dryRun = ctx.args.dryRun === true || check;
   const visual = ctx.interactive;
   const asking = visual && !yes;
   const version = ctx.cli.version ?? "";
@@ -92,7 +102,7 @@ async function runInstall(ctx: InstallContext): Promise<number> {
   if (visual) note(statusText(state, version), "This repository", NOTE_FORMAT);
   if (asking && !hasChoices(fixed)) {
     const current = await upToDate(state, root);
-    if (current !== null) return finish(ctx, state, current, { dryRun, upToDate: true, visual });
+    if (current !== null) return finish(ctx, state, current, { check, dryRun, upToDate: true, visual });
   }
   const answers = await withCancel(visual, () =>
     asking ? promptAnswers(state, fixed) : unattendedAnswers(state, fixed, yes),
@@ -100,27 +110,50 @@ async function runInstall(ctx: InstallContext): Promise<number> {
   const plan = planInstall(state, answers);
   const preview = await executePlan(root, plan, "preview");
   if (visual) showPlan(state, plan, preview.rows, !asking);
-  if (preview.failed || dryRun) {
-    const rows = dryRun ? preview.rows : preview.rows.map(notWritten);
-    return finish(ctx, state, { checks: [], plan, rows }, { dryRun, upToDate: false, visual });
-  }
   const changes = preview.rows.some((row) => CHANGED.has(row.action));
+  if (preview.failed || dryRun) {
+    const rows = preview.rows.map(dryRun ? planned : notWritten);
+    const checks = check && !preview.failed ? await previewChecks(visual, state, preview.rows, ctx.args) : [];
+    const current = check && !preview.failed && !changes;
+    return finish(ctx, state, { checks, plan, rows }, { check, dryRun, upToDate: current, visual });
+  }
   if (!changes) {
     const checks = await checked(visual, root, preview.rows);
-    return finish(ctx, state, { checks, plan, rows: preview.rows }, { dryRun, upToDate: true, visual });
+    return finish(ctx, state, { checks, plan, rows: preview.rows }, { check, dryRun, upToDate: true, visual });
   }
   if (asking) await withCancel(visual, () => approve());
   const applied = await carryTrust(root, () => executePlan(root, plan, "apply", visual ? progress(state) : {}));
   const checks = applied.failed ? [] : await checked(visual, root, applied.rows);
-  return finish(ctx, state, { checks, plan, rows: applied.rows }, { dryRun, upToDate: false, visual });
+  return finish(ctx, state, { checks, plan, rows: applied.rows }, { check, dryRun, upToDate: false, visual });
+}
+
+async function previewChecks(
+  visual: boolean,
+  state: InstallState,
+  rows: readonly TargetReport[],
+  flags: RerunFlags,
+): Promise<InstallCheck[]> {
+  const checks = await checked(
+    visual,
+    state.root,
+    rows.filter((row) => row.action === "unchanged"),
+  );
+  const drift = planDrift(state, rows, flags);
+  if (drift === null) return checks;
+  if (visual) log.error(warningText(`${drift.name}: ${drift.detail}`, drift.hint ?? ""));
+  return [drift, ...checks];
+}
+
+function planned(row: TargetReport): TargetReport {
+  return CHANGED.has(row.action) ? { ...row, undo: null } : row;
 }
 
 function notWritten(row: TargetReport): TargetReport {
-  return CHANGED.has(row.action) ? { ...row, action: "pending" } : row;
+  return CHANGED.has(row.action) ? { ...row, action: "pending", undo: null } : row;
 }
 
 type Outcome = { plan: InstallPlan; rows: TargetReport[]; checks: InstallCheck[] };
-type FinishOptions = { dryRun: boolean; upToDate: boolean; visual: boolean };
+type FinishOptions = { check: boolean; dryRun: boolean; upToDate: boolean; visual: boolean };
 
 async function upToDate(state: InstallState, root: string): Promise<Outcome | null> {
   if (!state.initialised) return null;
@@ -151,13 +184,23 @@ function noChoices(): FlagAnswers {
   };
 }
 
-function finish(ctx: InstallContext, state: InstallState, outcome: Outcome, options: FinishOptions): number {
-  const failed = outcome.rows.some((row) => row.action === "failed") || outcome.checks.some((check) => !check.ok);
+async function finish(
+  ctx: InstallContext,
+  state: InstallState,
+  outcome: Outcome,
+  options: FinishOptions,
+): Promise<number> {
+  const failed =
+    outcome.rows.some((row) => row.action === "failed") ||
+    outcome.checks.some((check) => !check.ok) ||
+    (options.check && !options.upToDate);
   const report: InstallReport = {
+    check: options.check,
     checks: outcome.checks,
     dryRun: options.dryRun,
     next: NEXT_COMMANDS,
     ok: !failed,
+    resume: options.dryRun || failed ? [] : await resumeCommands(state.root),
     root: state.root,
     routing: outcome.plan.routing,
     targets: outcome.rows,
@@ -180,17 +223,30 @@ function closing(state: InstallState, report: InstallReport): void {
     );
     return;
   }
+  if (report.check) {
+    outro(report.ok ? "Up to date: nothing would change and every check passed" : "Not up to date, or a check failed");
+    return;
+  }
   if (report.dryRun) {
     outro("Dry run: nothing was written");
     return;
   }
   if (report.upToDate) {
     note(summaryText(report), "Everything is up to date", NOTE_FORMAT);
+    followUp(report);
     outro(color.dim("To add an agent: ari install --agent <name>"));
     return;
   }
   note(summaryText(report), report.ok ? "Done" : "Done, with problems", NOTE_FORMAT);
+  followUp(report);
   outro(report.ok ? "ari is ready" : "Fix the failed checks, then run 'ari install' again");
+}
+
+function followUp(report: InstallReport): void {
+  const undo = undoLines(report);
+  if (undo.length > 0) note(undo.join("\n"), "To undo", NOTE_FORMAT);
+  const resume = resumeLines(report);
+  if (resume.length > 0) note(resume.join("\n"), "To get back to your tasks", NOTE_FORMAT);
 }
 
 function showPlan(state: InstallState, plan: InstallPlan, rows: readonly TargetReport[], withWarnings: boolean): void {

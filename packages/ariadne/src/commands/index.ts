@@ -1,4 +1,5 @@
 export * from "./agents";
+export * from "./doctor";
 export * from "./gates";
 export * from "./hooks";
 export * from "./init";
@@ -10,3 +11,4 @@ export * from "./run";
 export * from "./skills";
 export * from "./tasks";
 export * from "./trust";
+export * from "./uninstall";

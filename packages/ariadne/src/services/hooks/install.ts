@@ -1,7 +1,7 @@
-import { realpathSync, rmSync } from "node:fs";
-import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { readReceipt, writeReceipt } from "./install-receipt";
+import { diskView, type FileView } from "../integrations/file-view";
+import { carryOut, DELETE_FILE, NO_REMOVAL, type Removal, type Removed, rewriteTo } from "../integrations/removal";
+import { type InstallReceipt, readReceipt, writeReceipt } from "./install-receipt";
 import {
   type InstallAction,
   isJsonObject,
@@ -10,7 +10,6 @@ import {
   parseJsonObject,
   readJsonObject,
   settingsText,
-  writeJsonObject,
   writeSettings,
 } from "./settings-file";
 import type { HookAdapter, HookEvent, HookRegistration } from "./types";
@@ -44,23 +43,35 @@ export function agentHooksText(adapter: HookAdapter, before: string | null): str
 }
 
 export function uninstallAgentHooks(root: string, adapter: HookAdapter, state: string): UninstalledHooks {
-  const { file, name } = adapter;
-  const installed = agentHooksInstalled(root, adapter);
-  const action = installed ? removeHooks(root, adapter, state) : "unchanged";
-  return { action, agent: name, file };
+  const { action } = removeAgentHooks(root, adapter, { forget: true, state, view: diskView });
+  return { action, agent: adapter.name, file: adapter.file };
 }
 
-function removeHooks(root: string, adapter: HookAdapter, state: string): InstallAction {
-  const { file } = adapter;
-  const receipt = readReceipt(state, file);
-  writeReceipt(state, file, null);
-  if (receipt === null || receipt.installed !== settingsText(root, file)) {
-    const settings = readJsonObject(root, file) ?? {};
-    return writeJsonObject(root, file, withRegistrations(settings, adapter, []));
+export function agentHooksRemoval(
+  adapter: HookAdapter,
+  before: string | null,
+  receipt: InstallReceipt | null,
+): Removal {
+  if (before === null) return NO_REMOVAL;
+  const settings = parseJsonObject(adapter.file, before);
+  if (!hasManagedHooks(settings, adapter)) return NO_REMOVAL;
+  if (receipt?.installed !== before) {
+    return rewriteTo(jsonObjectText(before, withRegistrations(settings, adapter, [])), false);
   }
-  if (receipt.original !== null) return writeSettings(root, file, receipt.original);
-  rmSync(realpathSync(join(root, file)));
-  return "removed";
+  return receipt.original === null ? DELETE_FILE : rewriteTo(receipt.original, true);
+}
+
+export function removeAgentHooks(
+  root: string,
+  adapter: HookAdapter,
+  options: { state: string; view: FileView; forget: boolean },
+): Removed {
+  const { file } = adapter;
+  const { forget, state, view } = options;
+  const receipt = readReceipt(state, file);
+  const removed = carryOut(root, file, agentHooksRemoval(adapter, view.read(root, file), receipt), view);
+  if (forget) writeReceipt(state, file, null);
+  return removed;
 }
 
 export function agentHooksInstalled(root: string, adapter: HookAdapter): boolean {

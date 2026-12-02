@@ -1,0 +1,33 @@
+import type { InstallAgent } from "../install/types";
+import type { InstallScope } from "../integrations/scope";
+
+export type UninstallKind = "hooks" | "mcp" | "skill" | "git";
+export type UninstallAction = "removed" | "restored" | "unchanged" | "skipped" | "failed";
+
+export type UninstallSelection = {
+  agents: readonly InstallAgent[] | undefined;
+  kinds: ReadonlySet<UninstallKind> | undefined;
+  scope: InstallScope;
+};
+
+export type UninstallTarget = {
+  agent: InstallAgent | null;
+  kind: UninstallKind;
+  scope: InstallScope;
+  skip: string | null;
+};
+
+export type UninstallPlan = { scope: InstallScope; targets: readonly UninstallTarget[] };
+
+export type UninstallRow = {
+  agent: string | null;
+  kind: UninstallKind;
+  scope: InstallScope;
+  file: string | null;
+  action: UninstallAction;
+  detail: string | null;
+  reason: string | null;
+  hint: string | null;
+};
+
+export type Kept = { what: string; how: string };

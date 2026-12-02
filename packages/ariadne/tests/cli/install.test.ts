@@ -13,6 +13,7 @@ type Row = {
   action: string;
   reason: string | null;
   hint: string | null;
+  undo: string | null;
 };
 type Check = { name: string; ok: boolean; detail: string; hint: string | null };
 type Report = {
@@ -199,6 +200,7 @@ describe("ari install without a terminal", () => {
       "mcp:claude .mcp.json pending",
       "mcp:codex .codex/config.toml pending",
     ]);
+    expect(report.targets.map((row) => row.undo)).toEqual(["ari hooks uninstall --agent claude", null, null, null]);
     expect(report.targets[1]?.hint).toBe("Fix the cause, then run 'ari install' again; it keeps what is already done");
     expect(existsSync(join(repo.root, ".claude/settings.json"))).toBe(true);
   });
@@ -272,6 +274,25 @@ describe("ari install without a terminal", () => {
     expect((await installJson(routing, true, untrusted)).result.exitCode).toBe(0);
     expect(JSON.parse(repo.read(".ari/config.json")).routing.default).toBe("claude");
     expect(await trust()).toEqual({ exitCode: 1, state: "untrusted" });
+  });
+
+  test("a settings file that cannot be parsed or read blocks only its own target", async () => {
+    repo.write(".claude/settings.json", "{");
+    repo.write(".codex/config.toml", '[mcp_servers.other]\ncommand = "x"\n');
+    chmodSync(join(repo.root, ".codex/config.toml"), 0o000);
+    const { report, result } = await installJson(["--init", "--agent", "claude,codex", "--yes"]);
+    chmodSync(join(repo.root, ".codex/config.toml"), 0o644);
+
+    expect(result.exitCode).toBe(0);
+    const blocked = report.targets.filter((row) => row.action === "skipped");
+    expect(blocked.map((row) => [row.kind, row.agent, row.file])).toEqual([
+      ["hooks", "claude", ".claude/settings.json"],
+      ["mcp", "codex", ".codex/config.toml"],
+    ]);
+    expect(blocked[0]?.reason).toContain(".claude/settings.json is not valid JSON");
+    expect(blocked[1]?.reason).toContain(".codex/config.toml cannot be read (EACCES)");
+    expect(report.targets.find((row) => row.kind === "hooks" && row.agent === "codex")?.action).toBe("created");
+    expect(repo.read(".claude/settings.json")).toBe("{");
   });
 
   test("the self-check fails, with a hint, when agents cannot start ari", async () => {

@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { color } from "@r5n/cli-core";
 import { describeModel, type RoutingChoice } from "../services/agents/routing-setup";
+import { fromInstallCheck } from "../services/doctor/result";
 import { AGENT_KINDS, agentInfo, INSTALL_AGENT_NAMES, KIND_LABELS } from "../services/install/planner";
 import type {
   AgentInfo,
@@ -12,9 +13,11 @@ import type {
   TargetReport,
   TargetState,
 } from "../services/install/types";
+import { renderChecks } from "./doctor-render";
 
 export type InstallReport = {
   root: string;
+  check: boolean;
   dryRun: boolean;
   ok: boolean;
   upToDate: boolean;
@@ -23,9 +26,24 @@ export type InstallReport = {
   warnings: { code: string; message: string; fix: string }[];
   checks: InstallCheck[];
   next: string[];
+  resume: string[];
 };
 
 const MAX_WIDTH = 72;
+const INSTALL_COMMAND = "ari install";
+const UNINSTALL_COMMAND = "ari uninstall";
+const UNDO_WIDTH = 44;
+const RESUME_WIDTH = 28;
+const MAX_UNDO_LINES = 8;
+const KEPT_LINE = "Kept: .ari/ data, the AGENTS.md block, routing and trust";
+const RESUME_NOTES: readonly (readonly [string, string])[] = [
+  ["ari next", "what to do now"],
+  ["ari list", "every task and where it stands"],
+  ["ari start ", "adopt a task that no worktree holds"],
+  ["ari context", "the context pack of the active task"],
+  ["ari sleep --undo", "undo the last memory consolidation"],
+  ["ari sleep", "consolidate memory, which is due"],
+];
 export const NEXT_COMMANDS = ['ari new "Describe the first task"', "ari next"];
 
 const NAME_WIDTH = 20;
@@ -123,7 +141,7 @@ export function warningText(message: string, fix: string): string {
   return lines.join("\n");
 }
 
-function wrap(text: string, width: number): string[] {
+export function wrap(text: string, width: number): string[] {
   const lines: string[] = [];
   for (const paragraph of text.split("\n")) {
     let line = "";
@@ -154,6 +172,49 @@ export function summaryText(report: InstallReport): string {
     .join("\n");
 }
 
+export function undoLines(report: InstallReport): string[] {
+  const seen = new Set<string>();
+  const targets = report.targets.flatMap((row) => {
+    if (row.undo === null || seen.has(row.undo)) return [];
+    seen.add(row.undo);
+    return [`${pad(row.undo, UNDO_WIDTH)}${undoLabel(row)}`];
+  });
+  if (targets.length === 0) return [];
+  const more = targets.length - MAX_UNDO_LINES;
+  return [
+    `${pad(UNINSTALL_COMMAND, UNDO_WIDTH)}everything ari installed`,
+    ...targets.slice(0, MAX_UNDO_LINES),
+    ...(more > 0 ? [`and ${more} more: see "undo" in --json`] : []),
+    KEPT_LINE,
+  ].map(fitLine);
+}
+
+export function resumeLines(report: InstallReport): string[] {
+  return report.resume.map((command) => fitLine(`${pad(command, RESUME_WIDTH)}${resumeNote(command)}`));
+}
+
+function undoLabel(row: TargetReport): string {
+  if (row.kind === "git") return "git hooks";
+  const label = row.kind === "hooks" || row.kind === "mcp" || row.kind === "skill" ? KIND_LABELS[row.kind] : row.kind;
+  return `${row.agent ?? ""} ${label}`.trim();
+}
+
+function resumeNote(command: string): string {
+  const found = RESUME_NOTES.find(([prefix]) =>
+    prefix.endsWith(" ") ? command.startsWith(prefix) : command === prefix,
+  );
+  return found?.[1] ?? "";
+}
+
+function followUp(report: InstallReport): string[] {
+  const undo = undoLines(report);
+  const resume = resumeLines(report);
+  return [
+    ...(undo.length === 0 ? [] : ["", "To undo", ...undo.map((line) => `${INDENT}${line}`)]),
+    ...(resume.length === 0 ? [] : ["", "To get back to your tasks", ...resume.map((line) => `${INDENT}${line}`)]),
+  ];
+}
+
 export function renderReport(report: InstallReport): string {
   const targets = report.targets.map((target) => {
     const name = [target.agent, target.kind, target.key].filter((part) => part !== null).join(" ");
@@ -162,13 +223,27 @@ export function renderReport(report: InstallReport): string {
     return `${pad(target.action, ACTION_WIDTH)}${pad(target.file ?? "-", FILE_WIDTH)} ${name}${reason}${hint}`;
   });
   const warnings = report.warnings.flatMap((warning) => [`warning: ${warning.message}`, `  ${warning.fix}`]);
-  const checks = report.checks.map(
-    (check) =>
-      `check ${check.ok ? "ok" : "FAILED"}: ${check.name}: ${check.detail}${check.hint === null ? "" : ` (${check.hint})`}`,
-  );
-  const status = report.dryRun ? ["Dry run: nothing was written"] : report.upToDate ? ["Everything is up to date"] : [];
-  const next = report.ok && !report.dryRun ? report.next.map((command) => `next: ${command}`) : [];
-  return [...targets, ...warnings, ...checks, ...status, ...next].join("\n");
+  const checks = report.check
+    ? renderChecks(report.checks.map((check) => fromInstallCheck(check, INSTALL_COMMAND)))
+    : report.checks.map(
+        (check) =>
+          `check ${check.ok ? "ok" : "FAILED"}: ${check.name}: ${check.detail}${check.hint === null ? "" : ` (${check.hint})`}`,
+      );
+  const status = report.check
+    ? [checkVerdict(report)]
+    : report.dryRun
+      ? ["Dry run: nothing was written"]
+      : report.upToDate
+        ? ["Everything is up to date"]
+        : [];
+  const finished = report.ok && !report.dryRun;
+  const next = finished ? report.next.map((command) => `next: ${command}`) : [];
+  return [...targets, ...warnings, ...checks, ...status, ...next, ...(finished ? followUp(report) : [])].join("\n");
+}
+
+function checkVerdict(report: InstallReport): string {
+  if (report.ok) return "Up to date: nothing would change and every check passed";
+  return report.upToDate ? "Up to date, but a check failed" : "Not up to date";
 }
 
 export function targetName(state: InstallState, target: Pick<TargetReport, "agent" | "kind" | "file">): string {
@@ -311,7 +386,7 @@ function shortPath(path: string): string {
   return path === home || path.startsWith(`${home}/`) ? `${HOME_PREFIX}${path.slice(home.length)}` : path;
 }
 
-function pad(text: string, width: number): string {
+export function pad(text: string, width: number): string {
   const visible = Bun.stringWidth(text);
   return visible >= width ? `${text} ` : `${text}${" ".repeat(width - visible)}`;
 }

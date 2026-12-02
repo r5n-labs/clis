@@ -11,6 +11,7 @@ import { displayPath, type InstallScope, type ScopeBase, scopeBase } from "../in
 import { installMcp, mcpManagedFile, mcpTarget } from "../mcp/install";
 import { installSkill, skillManagedFile, skillTarget } from "../skills/install";
 import { CONFIG_PATH, stateDirectory } from "../store";
+import { undoCommand } from "./commands";
 import { AGENTS_MD_TARGET, CONFIG_TARGET } from "./planner";
 import type { InstallAgent, InstallPlan, PlannedTarget, TargetAction, TargetReport } from "./types";
 
@@ -22,6 +23,7 @@ export type ExecutionEvents = {
 };
 export type Execution = { rows: TargetReport[]; failed: boolean };
 
+const INSTALLED_ACTIONS: ReadonlySet<TargetAction> = new Set(["created", "updated", "unchanged"]);
 const RETRY_HINT = "Fix the cause, then run 'ari install' again; it keeps what is already done";
 
 type FileView = {
@@ -179,6 +181,7 @@ function report(target: PlannedTarget, action: TargetAction, reason: string | nu
     kind: target.kind,
     reason,
     scope: target.scope,
+    undo: INSTALLED_ACTIONS.has(action) ? undoCommand(target) : null,
   };
 }
 

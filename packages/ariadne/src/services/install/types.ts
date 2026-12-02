@@ -94,6 +94,7 @@ export type TargetReport = {
   detail: string | null;
   reason: string | null;
   hint: string | null;
+  undo: string | null;
 };
 
 export type InstallCheck = { name: string; ok: boolean; detail: string; hint: string | null };
