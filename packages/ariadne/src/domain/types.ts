@@ -164,6 +164,7 @@ export type AriConfig = {
     rehearsalTasks: number;
     sleepOnStop: boolean;
   };
+  snapshots: { auto: boolean; keep: number };
   agents: Record<string, AgentConfig>;
   routing: { default: AgentRef | null; stages: Record<string, AgentRef>; review: AgentRef | null };
 };

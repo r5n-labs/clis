@@ -19,7 +19,7 @@ import {
   type TaskView,
 } from "./workflow";
 
-export type Reported<T> = { data: T; failed: boolean };
+export type Reported<T> = { data: T; failed: boolean; warnings?: string[] };
 export type TaskSummary = { id: string; title: string; pack: string; status: string };
 export type TaskList = { tasks: TaskSummary[]; invalid: InvalidTask[] };
 export type NewTaskDocument = TaskSummary & { contractPath: string; designs?: ScaffoldedDesign[] };
@@ -37,7 +37,7 @@ export type CheckDocument = {
 export type DoneDocument = Pick<
   FinishedStage,
   "attempts" | "budget" | "gates" | "next" | "outcome" | "sleep" | "stage"
-> & { task: string };
+> & { task: string; snapshot?: string };
 export type NoteDocument =
   | { target: "task"; task: string; index: number; at: string; text: string }
   | { target: "knowledge"; entry: KnowledgeEntry };
@@ -111,8 +111,11 @@ export async function doneDocument(root: string): Promise<Reported<DoneDocument>
     sleep: finished.sleep,
     stage: finished.stage,
     task: finished.task.contract.id,
+    ...(finished.snapshot === null ? {} : { snapshot: finished.snapshot }),
   };
-  return { data, failed: finished.outcome !== "done" && finished.outcome !== "advanced" };
+  const warnings = finished.snapshotWarning === null ? [] : [finished.snapshotWarning];
+  const failed = finished.outcome !== "done" && finished.outcome !== "advanced";
+  return { data, failed, ...(warnings.length === 0 ? {} : { warnings }) };
 }
 
 export async function noteDocument(root: string, input: NoteInput): Promise<NoteDocument> {

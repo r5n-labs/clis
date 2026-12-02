@@ -48,6 +48,7 @@ export const done = defineCommand({
   name: "done",
   run: async (ctx) => {
     const finished = await doneDocument(await projectRoot());
+    for (const warning of finished.warnings ?? []) process.stderr.write(`${warning}\n`);
     ctx.output.result(finished.data, renderDone);
     return finished.failed ? FAILURE_EXIT_CODE : undefined;
   },
@@ -73,6 +74,11 @@ function renderNext(action: NextAction): string {
 }
 
 function renderDone(result: DoneDocument): string {
+  const saved = result.snapshot === undefined ? [] : [`Snapshot ${result.snapshot} saved`];
+  return [renderOutcome(result), ...saved].join("\n");
+}
+
+function renderOutcome(result: DoneDocument): string {
   switch (result.outcome) {
     case "done":
       return `Task "${result.task}" is done`;

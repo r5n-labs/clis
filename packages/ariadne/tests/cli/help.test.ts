@@ -26,6 +26,7 @@ const COMMANDS = [
   "block",
   "resolve",
   "approve",
+  "snapshot",
   "scope",
   "hooks",
   "hook",
@@ -74,6 +75,9 @@ test("--help --json describes every workflow and integration command for agents"
   expect(
     description.commands.find((command) => command.name === "agents")?.commands.map((child) => child.name),
   ).toEqual(["list", "add", "remove", "detect"]);
+  expect(
+    description.commands.find((command) => command.name === "snapshot")?.commands.map((child) => child.name),
+  ).toEqual(["list", "show", "restore"]);
 });
 
 test("--version --json reports the package version", async () => {

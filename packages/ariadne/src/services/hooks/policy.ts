@@ -5,6 +5,7 @@ import type { JournalEvent } from "../../domain/types";
 import { buildContext } from "../context";
 import { treeHash } from "../repo";
 import { sleep, sleepWhenPending } from "../sleep";
+import { snapshotAutomatically } from "../snapshots/save";
 import { appendJournal, RECORD_GLOB } from "../store";
 import type { ActiveWorkspace } from "./active";
 import { canonicalPath, faultOf, inside, type ProjectFinder, projectFinder } from "./projects";
@@ -36,7 +37,9 @@ export async function evaluateHook(input: HookInput): Promise<HookOutcome> {
   if (project === null) return decided(ALLOW);
   if (project.workspace === null) return skipped(input, project.fault ?? "");
   try {
-    return decided(await decide(input, project.workspace));
+    const warnings: string[] = [];
+    const decision = await decide(input, project.workspace, warnings);
+    return { ...decided(decision), warning: warnings.length === 0 ? null : warnings.join("; ") };
   } catch (error) {
     if (!(error instanceof Exit)) throw error;
     return skipped(input, faultOf(error));
@@ -79,7 +82,7 @@ async function editDecision(projects: ProjectFinder, input: HookInput): Promise<
   return problems.length === 0 ? ALLOW : { kind: "deny", reason: problems.join("; ") };
 }
 
-async function decide(input: HookInput, workspace: ActiveWorkspace): Promise<HookDecision> {
+async function decide(input: HookInput, workspace: ActiveWorkspace, warnings: string[]): Promise<HookDecision> {
   switch (input.event) {
     case "before-edit":
     case "before-shell":
@@ -92,10 +95,13 @@ async function decide(input: HookInput, workspace: ActiveWorkspace): Promise<Hoo
       if (decision.kind === "allow" && workspace.config.knowledge.sleepOnStop) await sleepAtStop(workspace.root);
       return decision;
     }
-    case "pre-compact":
+    case "pre-compact": {
+      const snapshot = await snapshotBeforeCompaction(workspace);
+      if (snapshot !== null) warnings.push(snapshot);
       journal(workspace, { detail: {}, type: "compact" });
       await sleep(workspace.root);
       return ALLOW;
+    }
     case "session-start":
       return sessionDecision(workspace);
   }
@@ -126,6 +132,12 @@ async function stopDecision(workspace: ActiveWorkspace): Promise<HookDecision> {
     kind: "block",
     reason: `Task "${id}" has changes that no gate has passed yet. Run 'ari check', fix what it reports, then 'ari done'. If you are stuck, run 'ari block ${id} --reason <question>' for a human.`,
   };
+}
+
+async function snapshotBeforeCompaction(workspace: ActiveWorkspace): Promise<string | null> {
+  if (workspace.task === null) return null;
+  const snapshot = await snapshotAutomatically(workspace.root, workspace.task.contract.id, "pre-compact");
+  return snapshot.warning;
 }
 
 async function sleepAtStop(root: string): Promise<void> {

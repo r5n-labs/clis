@@ -73,7 +73,7 @@ function readArchived(value: unknown, path: string): LedgerArchived {
   const raw = readObject(value, path, ["id", "reason", "supersededBy", "original", "sha256"]);
   return {
     id: readString(raw.id, `${path}.id`),
-    original: readRequired(raw.original, `${path}.original`, readSnapshot),
+    original: readRequired(raw.original, `${path}.original`, readFileSnapshot),
     reason: readEnum(RETIRE_REASONS, raw.reason, `${path}.reason`),
     sha256: readSha256(raw.sha256, `${path}.sha256`),
     supersededBy: readNullableString(raw.supersededBy, `${path}.supersededBy`),
@@ -93,7 +93,7 @@ function readCreated(value: unknown, path: string): LedgerCreated {
   };
 }
 
-function readSnapshot(value: unknown, path: string): FileSnapshot {
+export function readFileSnapshot(value: unknown, path: string): FileSnapshot {
   const raw = readObject(value, path, ["sha256", "encoding", "content"]);
   return {
     content: readString(raw.content, `${path}.content`),
@@ -125,7 +125,7 @@ function readProposal(value: unknown): { sha256: string } {
   return { sha256: readSha256(raw.sha256, "proposal.sha256") };
 }
 
-function readSha256(value: unknown, path: string): string {
+export function readSha256(value: unknown, path: string): string {
   const hash = readString(value, path);
   if (!SHA256_PATTERN.test(hash)) throw new ValidationError(`${path} must be a SHA-256 hex digest`);
   return hash;
