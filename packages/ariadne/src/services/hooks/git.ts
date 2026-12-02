@@ -76,15 +76,27 @@ export async function gitHooksDirectory(root: string): Promise<string> {
   return relative(root, await gitPath(root, "hooks"));
 }
 
-export async function uninstallGitHooks(root: string): Promise<InstalledGitHooks> {
+export type PlannedGitRemoval = GitHookFile & { target: string };
+
+export async function planGitHookRemoval(root: string): Promise<PlannedGitRemoval[]> {
   const directory = await gitPath(root, "hooks");
-  const files = GIT_HOOKS.map(({ name }): GitHookFile => {
-    const path = join(directory, name);
-    const managed = isManagedHook(path);
-    if (managed) rmSync(path);
-    return { action: managed ? "removed" : "unchanged", hook: name, path: relative(root, path) };
+  return GIT_HOOKS.map(({ name }): PlannedGitRemoval => {
+    const target = join(directory, name);
+    return {
+      action: isManagedHook(target) ? "removed" : "unchanged",
+      hook: name,
+      path: relative(root, target),
+      target,
+    };
   });
-  return { agent: "git", files };
+}
+
+export async function uninstallGitHooks(root: string): Promise<InstalledGitHooks> {
+  const planned = await planGitHookRemoval(root);
+  for (const file of planned) {
+    if (file.action === "removed") rmSync(file.target);
+  }
+  return { agent: "git", files: planned.map(({ action, hook, path }) => ({ action, hook, path })) };
 }
 
 function isManagedHook(path: string): boolean {

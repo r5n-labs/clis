@@ -1,7 +1,7 @@
-import { realpathSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { readReceipt, writeReceipt } from "../hooks/install-receipt";
+import { type InstallReceipt, readReceipt, writeReceipt } from "../hooks/install-receipt";
 import { type InstallAction, settingsText, writeSettings } from "../hooks/settings-file";
+import { diskView, type FileView } from "./file-view";
+import { carryOut, DELETE_FILE, NO_REMOVAL, type Removal, type Removed, rewriteTo } from "./removal";
 
 export type ManagedFile = {
   base: string;
@@ -25,16 +25,25 @@ export function installManagedFile(target: ManagedFile): InstallAction {
   return action;
 }
 
-export function uninstallManagedFile(target: ManagedFile): InstallAction {
+export function managedRemoval(target: ManagedFile, before: string | null, receipt: InstallReceipt | null): Removal {
+  if (before === null || !target.managed(before)) return NO_REMOVAL;
+  if (receipt?.installed !== before) {
+    const remaining = target.remove(before);
+    return remaining === null ? DELETE_FILE : rewriteTo(remaining, false);
+  }
+  return receipt.original === null ? DELETE_FILE : rewriteTo(receipt.original, true);
+}
+
+export function removeManagedFile(target: ManagedFile, view: FileView, forget: boolean): Removed {
   const { base, file, receipts } = target;
-  const before = settingsText(base, file);
-  if (before === null || !target.managed(before)) return "unchanged";
   const receipt = readReceipt(receipts.directory, file, receipts.store);
-  const restored = receipt?.installed === before ? receipt.original : target.remove(before);
-  writeReceipt(receipts.directory, file, null, receipts.store);
-  if (restored !== null) return writeSettings(base, file, restored);
-  rmSync(realpathSync(join(base, file)));
-  return "removed";
+  const removed = carryOut(base, file, managedRemoval(target, view.read(base, file), receipt), view);
+  if (forget) writeReceipt(receipts.directory, file, null, receipts.store);
+  return removed;
+}
+
+export function uninstallManagedFile(target: ManagedFile): InstallAction {
+  return removeManagedFile(target, diskView, true).action;
 }
 
 export function managedState(target: Pick<ManagedFile, "base" | "file" | "managed">): boolean {
