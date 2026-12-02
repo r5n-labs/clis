@@ -17,6 +17,7 @@ const BLOCK_SEPARATOR = "\n\n";
 const ITEM_SEPARATOR = "\n";
 const WHITESPACE = /\s+/g;
 const REASON_LIMIT = 60;
+const SNAPSHOT_SCAN_LIMIT = 40;
 const ELLIPSIS = "...";
 const PART_ORDER: readonly Part[] = ["tasks", "snapshot", "rules"];
 const HEADINGS: Readonly<Record<Part, string | null>> = {
@@ -98,7 +99,7 @@ function latestSnapshotLine(state: string, active: readonly Task[]): string | nu
   if (ids.size === 0) return null;
   const names = timestampedFiles(snapshotDirectory(state));
   const newest = names.map((name) => name.slice(0, -ENTRY_EXTENSION.length)).sort((a, b) => compareTimestampIds(b, a));
-  for (const id of newest) {
+  for (const id of newest.slice(0, SNAPSHOT_SCAN_LIMIT)) {
     const entry = readable(state, id);
     if (entry === null || entry.kind !== "save" || !ids.has(entry.task)) continue;
     const why = oneLine(entry.reason ?? entry.trigger);

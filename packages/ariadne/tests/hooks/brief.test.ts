@@ -194,6 +194,22 @@ describe("session-start without an active task", () => {
   });
 });
 
+describe("the work of the brief", () => {
+  test("reads at most the newest forty snapshot entries to find the snapshot of an active task", async () => {
+    const { active, snapshot } = await populate();
+    const directory = join(repo.root, ".git/ari/snapshots");
+    const damaged = Array.from({ length: 40 }, (_, index) => `20990101T${String(index).padStart(9, "0")}Z`);
+    for (const id of damaged) writeFileSync(join(directory, `${id}.json`), "{ not json");
+
+    const beyond = await sessionStart();
+    for (const id of damaged.slice(0, 2)) rmSync(join(directory, `${id}.json`));
+    const within = await sessionStart();
+
+    expect(beyond.stdout).not.toContain("Latest snapshot");
+    expect(within.stdout).toContain(`Latest snapshot of an active task: ${snapshot} of "${active}"`);
+  });
+});
+
 describe("session-start with an active task", () => {
   test("prints the context pack of the task, as before, whatever the brief settings say", async () => {
     const id = await activeTask(repo, basicTask("Epsilon task"));
