@@ -1,3 +1,4 @@
+import { minimalEnvironment } from "../agent-process";
 import { DETACHED_GIT_ENVIRONMENT } from "../git-environment";
 import { onInterrupt } from "../interrupts";
 import { signalGroup } from "../process-group";
@@ -38,7 +39,7 @@ async function versionOf(path: string): Promise<string | null> {
   try {
     child = Bun.spawn([path, VERSION_FLAG], {
       detached: true,
-      env: { ...process.env, ...DETACHED_GIT_ENVIRONMENT },
+      env: { ...minimalEnvironment([]), ...DETACHED_GIT_ENVIRONMENT },
       stderr: "ignore",
       stdin: "ignore",
       stdout: "pipe",

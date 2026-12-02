@@ -243,4 +243,30 @@ describe("ari agents detect", () => {
     ]);
     expect(readFileSync(log, "utf8").trim().split("\n").sort()).toEqual(["claude --version", "codex --version"]);
   });
+
+  test("starts a binary with the base set of variables, never the whole environment", async () => {
+    const bin = join(repo.parent, "agent-bin");
+    const seen = join(repo.parent, "detect.env");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "claude"), `#!/bin/sh\nenv | sort > '${seen}'\necho 1.0.0\n`);
+    chmodSync(join(bin, "claude"), EXECUTABLE_MODE);
+
+    const result = await ariJson<{ agents: Detected[] }>(repo, ["agents", "detect"], {
+      env: {
+        ANTHROPIC_API_KEY: "anthropic-marker",
+        ARI_HIDDEN: "hidden-marker",
+        GIT_DIR: join(repo.parent, "elsewhere"),
+        PATH: `${bin}:/usr/bin:/bin`,
+      },
+    });
+
+    expect(result.agents[0]).toMatchObject({ binary: "claude", version: "1.0.0" });
+    const names = readFileSync(seen, "utf8")
+      .split("\n")
+      .map((line) => line.split("=")[0]);
+    expect(names).toContain("PATH");
+    expect(names).toContain("HOME");
+    for (const hidden of ["ANTHROPIC_API_KEY", "ARI_HIDDEN", "GIT_DIR", "NO_COLOR"])
+      expect(names).not.toContain(hidden);
+  });
 });
