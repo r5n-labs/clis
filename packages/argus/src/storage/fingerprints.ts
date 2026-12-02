@@ -78,10 +78,15 @@ export function contextIdentity(root: string, target: SourceTarget, context: Rev
   return { contextId, inputHash: inputHash.digest("hex") };
 }
 
-export function questionFingerprint(question: Question, model: string): string {
+export function endpointScope(endpoint?: string): { endpoint?: string } {
+  return endpoint ? { endpoint } : {};
+}
+
+export function questionFingerprint(question: Question, model: string, endpoint?: string): string {
   return fingerprint({
     version: CONTEXT_VERSION,
     model: resolveModel(model).id,
+    ...endpointScope(endpoint),
     type: question.type,
     instructions: question.instructions,
     criteria: question.criteria,

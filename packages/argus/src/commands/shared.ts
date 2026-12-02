@@ -5,6 +5,7 @@ import { loadConfig } from "../config/loader";
 import type { LoadedConfig } from "../config/types";
 import { collectChanges } from "../contexts/ChangeContextBuilder";
 import type { ReviewPlan } from "../domain/review-plan";
+import { endpointIdentity } from "../providers/create-evaluator";
 import { ProjectScanner } from "../services/ProjectScanner";
 import { ReviewPlanner } from "../services/ReviewPlanner";
 import { EvaluationStore } from "../storage/EvaluationStore";
@@ -36,5 +37,5 @@ export async function prepareReview(loaded: LoadedConfig, store: EvaluationStore
     loaded.config.questions.changes.length ? base : undefined,
   );
   if (loaded.config.questions.changes.length && base) project.targets.push(...(await collectChanges(loaded, project)));
-  return new ReviewPlanner(store).plan(project, loaded.config);
+  return new ReviewPlanner(store, endpointIdentity(loaded.config.model)).plan(project, loaded.config);
 }

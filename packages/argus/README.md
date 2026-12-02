@@ -83,7 +83,7 @@ Add `--config <path>` when using an external configuration. Change questions req
 
 | Guide | Covers |
 | --- | --- |
-| [Models](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/models.md) | Jev, Clef, credentials and model selection |
+| [Models](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/models.md) | Jev, Clef, credentials, custom TypeSafe URL and model selection |
 | [Configuration and questions](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/configuration.md) | Presets, custom questions, filters and confidence thresholds |
 | [Source and context](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/source-and-context.md) | Supported syntax, evidence selection and analysis limits |
 | [Running and caching](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/execution.md) | Request budgets, retries, concurrency, cache recovery and storage |

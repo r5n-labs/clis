@@ -4,11 +4,11 @@ import { parseArgs } from "node:util";
 import { readJson } from "../src/config/loader";
 import { DEFAULT_MODEL } from "../src/constants";
 import { presetQuestions } from "../src/presets";
-import { createEvaluator } from "../src/providers/create-evaluator";
+import { createEvaluator, endpointIdentity } from "../src/providers/create-evaluator";
 import { resolveModel } from "../src/providers/models";
 import { parseResponse } from "../src/providers/systemone/schemas";
 import { writeJson } from "../src/storage/EvaluationStore";
-import { fingerprint } from "../src/storage/fingerprints";
+import { endpointScope, fingerprint } from "../src/storage/fingerprints";
 import { CASES } from "./cases";
 import { scoreCases } from "./score";
 
@@ -25,6 +25,7 @@ if (!values.output)
   throw new Error("Pass --output <isolated benchmark directory>; --live explicitly enables paid API requests");
 const output = resolve(values.output);
 const model = resolveModel(values.model ?? DEFAULT_MODEL).id;
+const endpoint = endpointIdentity(model);
 const client = values.live ? createEvaluator(model) : undefined;
 const rows = [];
 for (const example of CASES) {
@@ -41,7 +42,7 @@ for (const example of CASES) {
       },
     },
   };
-  const path = join(output, "responses", `${fingerprint(payload)}.json`);
+  const path = join(output, "responses", `${fingerprint({ ...payload, ...endpointScope(endpoint) })}.json`);
   let response = existsSync(path) ? parseResponse(readJson(path), payload) : undefined;
   if (!response && client) {
     response = await client.evaluate(payload);

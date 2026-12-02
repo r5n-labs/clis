@@ -6,7 +6,13 @@ import type { Project, SourceTarget } from "../domain/source-target";
 import { resolveModel } from "../providers/models";
 import { payloadBytes } from "../providers/systemone/payload";
 import type { EvaluationStore } from "../storage/EvaluationStore";
-import { contextFingerprint, contextIdentity, fingerprint, questionFingerprint } from "../storage/fingerprints";
+import {
+  contextFingerprint,
+  contextIdentity,
+  endpointScope,
+  fingerprint,
+  questionFingerprint,
+} from "../storage/fingerprints";
 import { matches } from "./project-files";
 
 type Identified = { context: ReviewContext; inputHash: string };
@@ -33,7 +39,10 @@ function contextPool(root: string): ContextPool {
 }
 
 export class ReviewPlanner {
-  constructor(private readonly store: EvaluationStore) {}
+  constructor(
+    private readonly store: EvaluationStore,
+    private readonly endpoint?: string,
+  ) {}
 
   plan(project: Project, settings: ArgusConfig): ReviewPlan {
     const model = resolveModel(settings.model);
@@ -60,7 +69,7 @@ export class ReviewPlanner {
           apiQuestion,
           context,
           inputHash,
-          questionHash: questionHashes.get(question) ?? questionFingerprint(question, config.model),
+          questionHash: questionHashes.get(question) ?? questionFingerprint(question, config.model, this.endpoint),
         };
         questionHashes.set(question, item.questionHash);
         item.evaluation = this.store.find(item);
@@ -74,6 +83,7 @@ export class ReviewPlanner {
     return {
       root: project.root,
       model: config.model,
+      ...endpointScope(this.endpoint),
       items,
       files: project.files.size,
       targets: new Set(items.map((item) => item.target.id)).size,
