@@ -23,6 +23,7 @@ export type AgentSummary = {
   model: string | null;
   modelFlag: string | null;
   env: string[];
+  inheritEnv: boolean;
   timeoutSeconds: number | null;
 };
 export type AgentListing = { agents: AgentSummary[]; routing: AriConfig["routing"] };
@@ -73,6 +74,7 @@ export function listAgents(root: string): AgentListing {
     .map(([name, agent]) => ({
       command: agent.command,
       env: agent.env ?? [],
+      inheritEnv: agent.inheritEnv === true,
       model: agent.model ?? null,
       modelFlag: agent.modelFlag ?? null,
       name,

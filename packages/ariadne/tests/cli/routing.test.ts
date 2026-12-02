@@ -197,7 +197,45 @@ describe("agent limits", () => {
     expect(names).not.toContain("ARI_HIDDEN");
     expect(names).not.toContain("GIT_DIR");
   });
+
+  test("gives an agent without env or inheritEnv only the base environment", async () => {
+    const dump = join(repo.parent, "env.txt");
+    configure({ plain: agent("plain", `env > '${dump}'; mkdir -p src && touch ${FEATURE}`) });
+    await readyTask();
+
+    await ari(repo, ["run", "--agent", "plain", "--json"], {
+      env: { ARI_HIDDEN: "no", ARI_TOKEN: "synthetic-token", GIT_DIR: join(repo.root, ".git") },
+    });
+
+    const names = environmentNames(dump);
+    expect(names).toContain("PATH");
+    expect(names).toContain("HOME");
+    expect(names).not.toContain("ARI_HIDDEN");
+    expect(names).not.toContain("ARI_TOKEN");
+    expect(names).not.toContain("GIT_DIR");
+  });
+
+  test("passes the whole environment but git's location to an agent with inheritEnv", async () => {
+    const dump = join(repo.parent, "env.txt");
+    configure({ broad: agent("broad", `env > '${dump}'; mkdir -p src && touch ${FEATURE}`, { inheritEnv: true }) });
+    await readyTask();
+
+    await ari(repo, ["run", "--agent", "broad", "--json"], {
+      env: { ARI_HIDDEN: "no", GIT_DIR: join(repo.root, ".git") },
+    });
+
+    const names = environmentNames(dump);
+    expect(names).toContain("ARI_HIDDEN");
+    expect(names).toContain("PATH");
+    expect(names).not.toContain("GIT_DIR");
+  });
 });
+
+function environmentNames(file: string): string[] {
+  return readFileSync(file, "utf8")
+    .split("\n")
+    .map((line) => line.split("=")[0] ?? "");
+}
 
 async function readyTaskAgain(): Promise<void> {
   const created = await ariJson<{ id: string; contractPath: string }>(repo, ["new", "Another feature"]);

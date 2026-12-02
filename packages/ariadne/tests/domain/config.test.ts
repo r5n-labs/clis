@@ -103,6 +103,11 @@ describe("parseConfig", () => {
       "agents.a.env[0] must be an environment variable name, not a value",
     ],
     [{ agents: { a: { command: ["a"], env: ["HOME", "HOME"] } } }, 'agents.a.env repeats "HOME"'],
+    [{ agents: { a: { command: ["a"], inheritEnv: "yes" } } }, "agents.a.inheritEnv must be true or false"],
+    [
+      { agents: { a: { command: ["a"], env: ["HOME"], inheritEnv: true } } },
+      "agents.a.inheritEnv and agents.a.env are alternatives; set only one of them",
+    ],
     [{ agents: { a: { command: ["a"], roles: ["task", "deploy"] } } }, "agents.a.roles[1] must be one of task, review"],
     [{ agents: { a: { command: ["a"], roles: [] } } }, "agents.a.roles must name at least one role"],
     [
@@ -174,6 +179,21 @@ describe("parseConfig", () => {
       review: { agent: "codex", model: "gpt-5.5" },
       stages: { red: { agent: "codex", model: "o5:mini" } },
     });
+  });
+
+  test("reads inheritEnv only when it is set, and lets env narrow an agent that does not inherit", () => {
+    const config = parseConfig({
+      agents: {
+        broad: { command: ["broad", "{prompt}"], inheritEnv: true },
+        narrow: { command: ["narrow", "{prompt}"], env: ["API_TOKEN"], inheritEnv: false },
+        plain: { command: ["plain", "{prompt}"] },
+      },
+    });
+
+    expect(config.agents.broad?.inheritEnv).toBe(true);
+    expect(config.agents.narrow).toEqual({ command: ["narrow", "{prompt}"], env: ["API_TOKEN"], inheritEnv: false });
+    expect(config.agents.plain).toEqual({ command: ["plain", "{prompt}"] });
+    expect("inheritEnv" in (config.agents.plain ?? {})).toBe(false);
   });
 
   test("adds the review agent and model only when they are set", () => {

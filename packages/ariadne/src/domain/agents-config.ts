@@ -1,6 +1,7 @@
 import type { AgentConfig, AgentRef, AgentRole, AriConfig } from "./types";
 import {
   childPath,
+  readBoolean,
   readEnum,
   readList,
   readMap,
@@ -18,7 +19,7 @@ export const DEFAULT_ROLES: readonly AgentRole[] = ["task"];
 export const PROMPT_PLACEHOLDER = "{prompt}";
 export const MODEL_PLACEHOLDER = "{model}";
 
-const AGENT_KEYS = ["command", "reviewCommand", "model", "modelFlag", "env", "timeoutSeconds", "roles"];
+const AGENT_KEYS = ["command", "reviewCommand", "model", "modelFlag", "env", "inheritEnv", "timeoutSeconds", "roles"];
 const ROUTING_KEYS = ["default", "stages", "review"];
 const REF_KEYS = ["agent", "model"];
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -46,6 +47,11 @@ export function readAgent(value: unknown, path: string): AgentConfig {
   if (raw.model !== undefined) agent.model = readNonEmptyString(raw.model, childPath(path, "model"));
   if (raw.modelFlag !== undefined) agent.modelFlag = readFlag(raw.modelFlag, childPath(path, "modelFlag"));
   if (raw.env !== undefined) agent.env = readEnvNames(raw.env, childPath(path, "env"));
+  if (raw.inheritEnv !== undefined) agent.inheritEnv = readBoolean(raw.inheritEnv, childPath(path, "inheritEnv"));
+  if (agent.inheritEnv === true && agent.env !== undefined) {
+    const [inherit, names] = [childPath(path, "inheritEnv"), childPath(path, "env")];
+    throw new ValidationError(`${inherit} and ${names} are alternatives; set only one of them`);
+  }
   if (raw.timeoutSeconds !== undefined) {
     agent.timeoutSeconds = readPositiveNumber(raw.timeoutSeconds, childPath(path, "timeoutSeconds"));
   }

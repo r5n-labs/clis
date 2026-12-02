@@ -140,6 +140,7 @@ export type AgentConfig = {
   model?: string;
   modelFlag?: string;
   env?: string[];
+  inheritEnv?: boolean;
   timeoutSeconds?: number;
   roles?: AgentRole[];
 };

@@ -201,6 +201,29 @@ describe("gatesHash", () => {
     expect(gatesHash(basic, parseConfig({ agents: reviewers }))).toBe(gatesHash(basic, parseConfig({})));
   });
 
+  test("keeps the hashes of review agents that do not use inheritEnv", () => {
+    const review = { review: { agent: "codex" } };
+    const scoped = { codex: { ...reviewers.codex, env: ["OPENAI_API_KEY"] } };
+    expect(gatesHash(basic, parseConfig({ agents: reviewers, ...review }))).toBe(
+      "af00a64757acf551b5166cc88648fbe969ae8eb70f835719027605601de64810",
+    );
+    expect(gatesHash(basic, parseConfig({ agents: scoped, ...review }))).toBe(
+      "a3cb982d53934dfbf3dca7381c9d960e37309f3cf273188dc47de71513301388",
+    );
+  });
+
+  test("covers the review agent's choice to inherit the whole environment", () => {
+    const hash = (inheritEnv?: boolean): string =>
+      gatesHash(
+        basic,
+        parseConfig({
+          agents: { codex: { ...reviewers.codex, ...(inheritEnv === undefined ? {} : { inheritEnv }) } },
+          review: { agent: "codex" },
+        }),
+      );
+    expect(new Set([hash(), hash(true), hash(false)]).size).toBe(3);
+  });
+
   test("covers the review agent, its model and its configuration", () => {
     const agent = gatesHash(basic, parseConfig({ agents: reviewers, review: { agent: "codex" } }));
     const model = gatesHash(basic, parseConfig({ agents: reviewers, review: { agent: "codex", model: "gpt-5.5" } }));

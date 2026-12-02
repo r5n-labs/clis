@@ -80,7 +80,8 @@ export const agents = defineCommand({
 function renderListing(listing: AgentListing): string {
   const rows = listing.agents.map((agent) => {
     const model = agent.model === null ? "" : `, model ${agent.model}`;
-    return `${agent.name}  ${agent.roles.join("+")}${model}: ${agent.command.join(" ")}`;
+    const environment = agent.inheritEnv ? ", inherits the whole environment" : "";
+    return `${agent.name}  ${agent.roles.join("+")}${model}${environment}: ${agent.command.join(" ")}`;
   });
   const { default: fallback, review, stages } = listing.routing;
   const routes = Object.entries(stages).map(([stage, ref]) => `  stage ${stage}: ${describeRef(ref)}`);

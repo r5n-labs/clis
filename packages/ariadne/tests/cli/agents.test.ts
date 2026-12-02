@@ -10,6 +10,7 @@ type Listing = {
     name: string;
     roles: string[];
     env: string[];
+    inheritEnv: boolean;
     model: string | null;
     modelFlag: string | null;
     command: string[];
@@ -183,6 +184,7 @@ describe("ari agents remove and list", () => {
       {
         command: PRESETS.codex.command,
         env: ["OPENAI_API_KEY"],
+        inheritEnv: false,
         model: "gpt-5.5",
         modelFlag: "--model",
         name: "codex",
@@ -197,6 +199,19 @@ describe("ari agents remove and list", () => {
       stages: {},
     });
     expect(text.stdout).toContain("routing review: codex (gpt-5.5-mini)");
+  });
+
+  test("says which agents inherit the whole environment", async () => {
+    await expectOk(repo, ["agents", "add", "codex"]);
+    const current = config();
+    current.agents.codex = { ...current.agents.codex, inheritEnv: true };
+    writeConfig(current);
+
+    const listing = await ariJson<Listing>(repo, ["agents", "list"]);
+    const text = await ari(repo, ["agents", "list"]);
+
+    expect(listing.agents.map((agent) => agent.inheritEnv)).toEqual([true]);
+    expect(text.stdout).toContain("inherits the whole environment");
   });
 });
 

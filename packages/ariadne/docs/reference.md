@@ -281,7 +281,7 @@ Adds an agent from a preset to `agents.<name>` (the name defaults to the preset'
 | `codex` (Codex CLI) | `codex exec --sandbox workspace-write {prompt}` | `codex exec --sandbox read-only {prompt}` | `--model` |
 | `gemini` (Gemini CLI) | `gemini --approval-mode auto_edit -p {prompt}` | `gemini --approval-mode plan -p {prompt}` | `--model` |
 
-`--role review` writes the review command as `command`; `--role both` writes the task command as `command` and the review command as `reviewCommand`. Each agent also asks for its own sign-in, which ari never handles.
+`--role review` writes the review command as `command`; `--role both` writes the task command as `command` and the review command as `reviewCommand`. Each agent also asks for its own sign-in, which ari never handles. A preset writes no `env`, so the agent starts with the base environment: an agent that reads its API key from a variable needs `"env": ["<NAME>"]` in its entry (an agent signed in through its own login only needs `HOME`).
 
 ```json
 {
@@ -298,12 +298,12 @@ Removes `agents.<name>`: `{ "name", "action": "removed" }`, or `unchanged` when 
 
 ### `ari agents list` (JSON)
 
-Lists the agents by name and the routing. `env` holds variable names only: ari never prints their values.
+Lists the agents by name and the routing. `env` holds variable names only: ari never prints their values. `inheritEnv` is `true` for an agent that gets the whole environment, and the text output says so.
 
 ```json
 {
   "agents": [
-    { "name": "codex", "roles": ["review"], "command": ["codex", "exec", "--sandbox", "read-only", "{prompt}"], "reviewCommand": null, "model": "gpt-5.5", "modelFlag": "--model", "env": ["OPENAI_API_KEY"], "timeoutSeconds": 1200 }
+    { "name": "codex", "roles": ["review"], "command": ["codex", "exec", "--sandbox", "read-only", "{prompt}"], "reviewCommand": null, "model": "gpt-5.5", "modelFlag": "--model", "env": ["OPENAI_API_KEY"], "inheritEnv": false, "timeoutSeconds": 1200 }
   ],
   "routing": { "default": { "agent": "claude", "model": null }, "stages": {}, "review": null }
 }
@@ -325,7 +325,8 @@ Looks for each preset's binary on `PATH` and runs only `<binary> --version`, for
 | `reviewCommand` | The argument array used when the agent reviews; defaults to `command` |
 | `model` | The model to use when neither `--model` nor the routing names one |
 | `modelFlag` | The option that ari appends, followed by the model, when the command has no `{model}`, for example `--model` |
-| `env` | Names of environment variables to pass. When set, the agent gets only these and `HOME`, `PATH`, `USER`, `LOGNAME`, `SHELL`, `TERM`, `TMPDIR`, `TZ`, `LANG`, `LC_ALL`, `LC_CTYPE` and the `XDG_*_HOME` directories; otherwise it gets ari's environment. Git's location variables are never passed |
+| `env` | Names of environment variables to pass, such as the API key an agent reads. The agent gets only these and a base set: `HOME`, `PATH`, `USER`, `LOGNAME`, `SHELL`, `TERM`, `TMPDIR`, `TZ`, `LANG`, `LC_ALL`, `LC_CTYPE` and the `XDG_*_HOME` directories. Without `env` it gets the base set alone. Git's location variables are never passed |
+| `inheritEnv` | `true` passes ari's whole environment, except git's location variables, which is what every agent without `env` used to get. It is an explicit choice, covered by the gates hash of the review agent, and cannot be combined with `env`. Prefer `env`: an agent that inherits everything sees every token in your shell |
 | `timeoutSeconds` | Stops the agent and every process of its group after this many seconds. A review defaults to `checkTimeoutSeconds` |
 | `roles` | `task`, `review` or both; defaults to `["task"]`. `ari run` needs `task`, `ari review` and the review gate need `review` |
 
