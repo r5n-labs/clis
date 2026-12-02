@@ -133,15 +133,14 @@ test("identity", async () => {
     expect(result.exitCode).toBe(0);
   });
 
-  test("queues releases per base branch and resumes a ledger saved by an earlier run on that branch", () => {
+  test("queues releases per base branch and keeps the ledger as an artifact, not a cache", () => {
     expect(releaseWorkflow.concurrency.group).toContain("github.event.pull_request.base.ref");
-    const restore = findStep(releaseSteps, "Restore release state")?.with;
-    const save = findStep(releaseSteps, "Save release state")?.with;
-    expect(restore?.["restore-keys"]).toBe(
-      "sisyphus-release-$" + "{{ github.event.pull_request.base.ref || github.ref_name }}-",
-    );
-    expect(restore?.key).toBe(save?.key);
-    expect(save?.key?.startsWith(restore?.["restore-keys"] ?? "<missing>")).toBe(true);
+    expect(releaseSteps.some((step) => step.uses?.startsWith("actions/cache"))).toBe(false);
+    const restore = findStep(releaseSteps, "Restore release state");
+    const save = findStep(releaseSteps, "Save release state");
+    expect(restore?.uses?.startsWith("actions/download-artifact@")).toBe(true);
+    expect(save?.uses?.startsWith("actions/upload-artifact@")).toBe(true);
+    expect(restore?.with?.name).toBe(save?.with?.name);
   });
 
   test.each([

@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -10,21 +19,43 @@ const REPOSITORY_RELEASE_WORKFLOW = join(import.meta.dir, "../../../../../.githu
 const GITHUB_RELEASE_TEMPLATE = join(TEMPLATE_ROOT, "github/sis-release.yml");
 const GITLAB_RELEASE_TEMPLATE = join(TEMPLATE_ROOT, "gitlab/sis-release.yml");
 const LEDGER_DIRECTORY = ".git/sisyphus/release";
+const EXECUTABLE_MODE = 0o755;
 const RELEASE_DIR_EXPRESSION = "$" + "{{ env.SIS_RELEASE_DIR }}";
 const RUN_ID_EXPRESSION = "$" + "{{ github.run_id }}";
 const RUN_ATTEMPT_EXPRESSION = "$" + "{{ github.run_attempt }}";
 const BASE_REF_EXPRESSION = "$" + "{{ github.event.pull_request.base.ref || github.ref_name }}";
 
-type WorkflowStep = { id?: string; if?: string; run?: string; uses?: string; with?: Record<string, string> };
+type WorkflowStep = {
+  env?: Record<string, string>;
+  id?: string;
+  if?: string;
+  name?: string;
+  run?: string;
+  uses?: string;
+  with?: Record<string, string | boolean | number>;
+};
 type GitLabReleaseJob = {
   after_script: string[];
   cache: { key: string; paths: string[]; when: string };
   variables: Record<string, string>;
 };
 
+const LEDGER_ARTIFACT = "sisyphus-release-state";
+const FIND_STEP_NAME = "Find release state of an earlier attempt";
+
 const githubWorkflows = [
-  { name: "repository workflow", path: REPOSITORY_RELEASE_WORKFLOW },
-  { name: "GitHub template", path: GITHUB_RELEASE_TEMPLATE },
+  {
+    name: "repository workflow",
+    path: REPOSITORY_RELEASE_WORKFLOW,
+    restoreAction: "actions/download-artifact@",
+    saveAction: "actions/upload-artifact@",
+  },
+  {
+    name: "GitHub template",
+    path: GITHUB_RELEASE_TEMPLATE,
+    restoreAction: "actions/cache/restore@",
+    saveAction: "actions/cache/save@",
+  },
 ];
 
 const ledgerStates = [
@@ -34,13 +65,14 @@ const ledgerStates = [
   { files: [], name: "no release", persisted: false },
 ];
 
-const githubLedgerCases = githubWorkflows.flatMap(({ name, path }) =>
-  ledgerStates.map((state) => ({ ...state, path, workflow: name })),
+const githubLedgerCases = githubWorkflows.flatMap(({ name, path, saveAction }) =>
+  ledgerStates.map((state) => ({ ...state, path, saveAction, workflow: name })),
 );
 
 type ReleaseWorkflow = {
   concurrency: { group: string; "cancel-in-progress": boolean };
   jobs: { release: { steps: WorkflowStep[] } };
+  permissions?: Record<string, string>;
 };
 
 async function readReleaseWorkflow(path: string): Promise<ReleaseWorkflow> {
@@ -54,7 +86,7 @@ async function readReleaseSteps(path: string): Promise<WorkflowStep[]> {
 async function readLedgerCacheKeys(path: string): Promise<{ key: string; restorePrefix: string }> {
   const steps = await readReleaseSteps(path);
   const restoreStep = findStep(steps, usesAction("actions/cache/restore@"));
-  return { key: restoreStep.with?.key ?? "", restorePrefix: restoreStep.with?.["restore-keys"] ?? "" };
+  return { key: String(restoreStep.with?.key ?? ""), restorePrefix: String(restoreStep.with?.["restore-keys"] ?? "") };
 }
 
 function findStepIndex(steps: WorkflowStep[], predicate: (step: WorkflowStep) => boolean): number {
@@ -125,32 +157,25 @@ describe("release workflow templates", () => {
   });
 
   test.each(githubWorkflows)(
-    "$name restores the release ledger before resuming and saves it under a per-attempt key",
-    async ({ path }) => {
+    "$name restores the release ledger before resuming and saves it after the roll",
+    async ({ path, restoreAction, saveAction }) => {
       const steps = await readReleaseSteps(path);
       const checkout = findStepIndex(steps, usesAction("actions/checkout@"));
       const reset = findStepIndex(steps, runsScript("SIS_RELEASE_DIR="));
-      const restore = findStepIndex(steps, usesAction("actions/cache/restore@"));
+      const restore = findStepIndex(steps, usesAction(restoreAction));
       const unlock = findStepIndex(steps, runsScript(".write.lock.*.claim"));
       const resume = findStepIndex(steps, runsScript("roll --resume"));
-      const save = findStepIndex(steps, usesAction("actions/cache/save@"));
+      const save = findStepIndex(steps, usesAction(saveAction));
       expect(reset).toBeGreaterThan(checkout);
       expect(restore).toBeGreaterThan(reset);
       expect(unlock).toBeGreaterThan(restore);
       expect(resume).toBeGreaterThan(unlock);
       expect(save).toBeGreaterThan(resume);
 
-      const restoreStep = findStep(steps, usesAction("actions/cache/restore@"));
-      const saveStep = findStep(steps, usesAction("actions/cache/save@"));
-      const key = restoreStep.with?.key ?? "";
-      const restorePrefix = restoreStep.with?.["restore-keys"] ?? "";
+      const restoreStep = findStep(steps, usesAction(restoreAction));
+      const saveStep = findStep(steps, usesAction(saveAction));
       expect(restoreStep.with?.path).toBe(RELEASE_DIR_EXPRESSION);
       expect(saveStep.with?.path).toBe(RELEASE_DIR_EXPRESSION);
-      expect(saveStep.with?.key).toBe(key);
-      expect(key).toContain(RUN_ID_EXPRESSION);
-      expect(key).toContain(RUN_ATTEMPT_EXPRESSION);
-      expect(key.startsWith(restorePrefix)).toBe(true);
-      expect(restorePrefix).not.toContain(RUN_ATTEMPT_EXPRESSION);
       expect(await readFile(path, "utf-8")).not.toContain(LEDGER_DIRECTORY);
 
       const inspectId = saveStep.if?.match(/^always\(\) && steps\.([\w-]+)\.outputs\.save == 'true'$/)?.[1];
@@ -159,22 +184,94 @@ describe("release workflow templates", () => {
     },
   );
 
-  test("repository workflow resumes an unfinished release on a later run for the same base branch", async () => {
+  test("repository workflow keeps the ledger as an artifact of the run, because a closed pull request cannot write a cache", async () => {
     const workflow = await readReleaseWorkflow(REPOSITORY_RELEASE_WORKFLOW);
-    const { key, restorePrefix } = await readLedgerCacheKeys(REPOSITORY_RELEASE_WORKFLOW);
+    const steps = workflow.jobs.release.steps;
+    const download = findStep(steps, usesAction("actions/download-artifact@"));
+    const upload = findStep(steps, usesAction("actions/upload-artifact@"));
+    const find = findStep(steps, (step) => step.name === FIND_STEP_NAME);
 
-    expect(restorePrefix).toBe(`sisyphus-release-${BASE_REF_EXPRESSION}-`);
-    expect(key).toBe(`${restorePrefix}${RUN_ID_EXPRESSION}-${RUN_ATTEMPT_EXPRESSION}`);
+    expect(steps.some(usesAction("actions/cache"))).toBe(false);
+    expect(download.with?.name).toBe(LEDGER_ARTIFACT);
+    expect(download.with?.["run-id"]).toBeUndefined();
+    expect(download.with?.["github-token"]).toBeUndefined();
+    expect(download.if).toBe(`steps.${find.id}.outputs.found == 'true'`);
+    expect(findStepIndex(steps, (step) => step === find)).toBeLessThan(
+      findStepIndex(steps, (step) => step === download),
+    );
+    expect(find.if).toBe("github.run_attempt > 1");
+    expect(upload.with).toMatchObject({
+      "include-hidden-files": true,
+      name: LEDGER_ARTIFACT,
+      overwrite: true,
+      "retention-days": 30,
+    });
+    expect(workflow.permissions?.actions).toBe("read");
     expect(workflow.concurrency.group).toBe(`sisyphus-release-${BASE_REF_EXPRESSION}`);
     expect(workflow.concurrency["cancel-in-progress"]).toBe(false);
+  });
+
+  describe("finding the release state of an earlier attempt", () => {
+    const artifact = (name: string, expired: boolean) => ({ expired, id: 1, name });
+    const listing = (artifacts: unknown[]) => JSON.stringify({ artifacts, total_count: artifacts.length });
+
+    async function find(response: string, exitCode = 0) {
+      const steps = await readReleaseSteps(REPOSITORY_RELEASE_WORKFLOW);
+      const step = findStep(steps, (candidate) => candidate.name === FIND_STEP_NAME);
+      const bin = join(root, "bin");
+      mkdirSync(bin);
+      const calls = join(root, "gh-calls");
+      writeFileSync(join(root, "gh-response"), response);
+      const shim = join(bin, "gh");
+      writeFileSync(shim, `#!/bin/sh\necho "$*" >> '${calls}'\ncat '${join(root, "gh-response")}'\nexit ${exitCode}\n`);
+      chmodSync(shim, EXECUTABLE_MODE);
+      const githubOutput = join(root, "github-output");
+      writeFileSync(githubOutput, "");
+      const result = await runShell(stepScript(step), root, {
+        GITHUB_OUTPUT: githubOutput,
+        GITHUB_REPOSITORY: "owner/repo",
+        GITHUB_RUN_ID: "4242",
+        PATH: `${bin}:${process.env.PATH ?? ""}`,
+      });
+      return { calls: readFileSync(calls, "utf-8"), output: readFileSync(githubOutput, "utf-8"), result };
+    }
+
+    test("asks for the artifacts of this run and reports a saved ledger", async () => {
+      const { calls, output, result } = await find(listing([artifact(LEDGER_ARTIFACT, false)]));
+
+      expect(result.exitCode).toBe(0);
+      expect(calls).toBe("api repos/owner/repo/actions/runs/4242/artifacts\n");
+      expect(output).toBe("found=true\n");
+    });
+
+    test.each([
+      ["no artifact", listing([])],
+      ["an expired ledger", listing([artifact(LEDGER_ARTIFACT, true)])],
+      ["only artifacts with other names", listing([artifact("coverage", false)])],
+    ])("reports nothing for %s", async (_name, response) => {
+      const { output, result } = await find(response);
+
+      expect(result.exitCode).toBe(0);
+      expect(output).toBe("");
+    });
+
+    test("fails instead of starting without a ledger when the artifacts cannot be listed", async () => {
+      const { output, result } = await find("", 1);
+
+      expect(result.exitCode).not.toBe(0);
+      expect(output).toBe("");
+    });
   });
 
   test("GitHub template keeps the release ledger for re-runs of the same workflow run", async () => {
     const workflow = await readReleaseWorkflow(GITHUB_RELEASE_TEMPLATE);
     const { key, restorePrefix } = await readLedgerCacheKeys(GITHUB_RELEASE_TEMPLATE);
+    const steps = workflow.jobs.release.steps;
+    const saveStep = findStep(steps, usesAction("actions/cache/save@"));
 
     expect(restorePrefix).toBe(`sisyphus-release-${RUN_ID_EXPRESSION}-`);
     expect(key).toBe(`${restorePrefix}${RUN_ATTEMPT_EXPRESSION}`);
+    expect(saveStep.with?.key).toBe(key);
     expect(workflow.concurrency["cancel-in-progress"]).toBe(false);
   });
 
@@ -204,9 +301,9 @@ describe("release workflow templates", () => {
 
   test.each(githubLedgerCases)(
     "$workflow saves the ledger after $name only when it holds state",
-    async ({ files, path, persisted }) => {
+    async ({ files, path, persisted, saveAction }) => {
       const steps = await readReleaseSteps(path);
-      const inspectId = findStep(steps, usesAction("actions/cache/save@")).if?.match(/steps\.([\w-]+)\.outputs/)?.[1];
+      const inspectId = findStep(steps, usesAction(saveAction)).if?.match(/steps\.([\w-]+)\.outputs/)?.[1];
       const inspect = findStep(steps, (step) => step.id === inspectId);
       writeLedgerFiles(root, files);
       const githubOutput = join(root, "github-output");
