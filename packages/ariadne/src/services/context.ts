@@ -42,7 +42,13 @@ export type ContextPack = {
   omitted: ContextOmission[];
   text: string;
 };
-export type ContextOptions = { id?: string; budget?: number; clock?: Clock };
+export type ContextOptions = {
+  id?: string;
+  budget?: number;
+  clock?: Clock;
+  journal?: boolean;
+  commandOutput?: boolean;
+};
 
 type Candidate = { section: ContextSectionName; text: string; knowledgeId: string | null };
 type ContractText = { fields: string; body: string };
@@ -84,14 +90,14 @@ export async function buildContext(root: string, options: ContextOptions = {}): 
   const header = headerSection(root, task);
   const contract = contractSection(task);
   const candidates = [
-    ...failureCandidates(task.record.lastFailure),
+    ...failureCandidates(task.record.lastFailure, options.commandOutput !== false),
     ...ruleCandidates(task, entries, files),
     ...noteCandidates(task.record.notes),
     ...knowledgeCandidates(task, entries, files),
     ...journalCandidates(journalTail(state, id, config.context.journalTail)),
   ];
   const pack = assemble(id, budget, header, contract, candidates);
-  if (task.record.status !== "done") {
+  if (task.record.status !== "done" && options.journal !== false) {
     const at = (options.clock ?? systemClock)();
     const detail = { [CONTEXT_IDS_KEY]: pack.knowledge, tokens: pack.estimatedTokens };
     appendJournal(state, { at, detail, task: id, type: "context" });
@@ -256,7 +262,7 @@ function block(title: string, lines: readonly string[]): string[] {
   return lines.length === 0 ? [`${title} ${NONE}`] : [title, ...lines];
 }
 
-function failureCandidates(failure: FailedAttempt | null): Candidate[] {
+function failureCandidates(failure: FailedAttempt | null, commandOutput: boolean): Candidate[] {
   if (failure === null) return [];
   const gates = failure.gates
     .filter((gate) => !gate.ok)
@@ -264,7 +270,7 @@ function failureCandidates(failure: FailedAttempt | null): Candidate[] {
       `- ${gate.gate}: ${indent(gate.summary)}`,
       ...gate.details.map((detail) => `  - ${indent(detail)}`),
       ...gate.checks
-        .filter((check) => !check.ok && check.outputTail.length > 0)
+        .filter((check) => commandOutput && !check.ok && check.outputTail.length > 0)
         .map((check) => `  ${check.name} output:${ITEM_INDENT}${indent(fenced(check.outputTail))}`),
     ]);
   const text = [`Stage ${failure.stage} at ${failure.at}:`, ...gates].join("\n");
