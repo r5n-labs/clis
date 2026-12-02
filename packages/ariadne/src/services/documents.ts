@@ -6,6 +6,8 @@ import { buildContext, type ContextPack } from "./context";
 import type { ScaffoldedDesign } from "./design-scaffold";
 import { addGlobalNote, isKnowledgeKind, type KnowledgeSearch, searchKnowledge } from "./knowledge";
 import { type FinishedStage, finishStage } from "./run-loop";
+import { listSnapshots, type SnapshotListing, type SnapshotView, showSnapshot } from "./snapshots/query";
+import { type SaveResult, saveSnapshot } from "./snapshots/save";
 import {
   addNote,
   blockTask,
@@ -43,6 +45,7 @@ export type NoteDocument =
   | { target: "knowledge"; entry: KnowledgeEntry };
 export type NoteInput = { text: string; global: boolean; kind?: string; scope?: readonly string[] };
 export type NewTaskInput = { title: string; pack?: string; scope: readonly string[] };
+export type SnapshotInput = { task?: string; reason?: string };
 
 export const TASK_STATUSES: readonly TaskStatus[] = ["draft", "ready", "active", "blocked", "done"];
 
@@ -147,6 +150,18 @@ export async function contextDocument(root: string, options: { id?: string; budg
 
 export function knowledgeSearchDocument(root: string, query: string, all: boolean): KnowledgeSearch {
   return searchKnowledge(root, query, { all });
+}
+
+export async function snapshotDocument(root: string, input: SnapshotInput): Promise<SaveResult> {
+  return saveSnapshot(root, input);
+}
+
+export async function snapshotListDocument(root: string, task?: string): Promise<SnapshotListing> {
+  return listSnapshots(root, { task });
+}
+
+export async function snapshotShowDocument(root: string, id: string): Promise<SnapshotView> {
+  return showSnapshot(root, id);
 }
 
 export function parseStatuses(values: readonly string[]): TaskStatus[] {

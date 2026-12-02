@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { MCP_TOOL_NAMES } from "../../src/services/mcp/tool-names";
 import { ariJson, expectOk } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 import { contractText } from "../helpers/tasks";
@@ -8,20 +9,6 @@ import { byId, callTool, MODERN, MODERN_META, mcpSession, modernCall } from "./h
 
 type ToolListing = { tools: { name: string; inputSchema: { type: string; additionalProperties: boolean } }[] };
 
-const TOOLS = [
-  "ari_next",
-  "ari_list",
-  "ari_show",
-  "ari_new",
-  "ari_ready",
-  "ari_start",
-  "ari_check",
-  "ari_done",
-  "ari_note",
-  "ari_context",
-  "ari_block",
-  "ari_knowledge_search",
-];
 const LEGACY_INIT = (id: number, protocolVersion: string): object => ({
   id,
   jsonrpc: "2.0",
@@ -63,7 +50,7 @@ describe("legacy clients (initialize handshake)", () => {
     });
     expect(byId(session.messages, 1)?.result?.instructions).toContain("ari_next");
     const listing = byId(session.messages, 2)?.result as ToolListing & { resultType?: string };
-    expect(listing.tools.map((tool) => tool.name)).toEqual(TOOLS);
+    expect(listing.tools.map((tool) => tool.name).sort()).toEqual([...MCP_TOOL_NAMES].sort());
     expect(listing.resultType).toBeUndefined();
     expect(byId(session.messages, 3)?.result?.protocolVersion).toBe("2025-11-25");
   });
