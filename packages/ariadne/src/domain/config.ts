@@ -25,6 +25,8 @@ const DEFAULT_PACK = "basic";
 const DEFAULT_CHECK_TIMEOUT_SECONDS = 300;
 const DEFAULT_CONTEXT_BUDGET_TOKENS = 6000;
 const DEFAULT_JOURNAL_TAIL = 20;
+const DEFAULT_BRIEF_BYTES = 2000;
+const DEFAULT_HOOKS_BRIEF = true;
 const DEFAULT_MAX_ENTRY_BYTES = 1200;
 const DEFAULT_MAX_KNOWLEDGE_BYTES = 60_000;
 const DEFAULT_DECAY_AFTER_TASKS = 25;
@@ -59,6 +61,7 @@ const ROOT_KEYS = [
   "context",
   "knowledge",
   "snapshots",
+  "hooks",
   "agents",
   "routing",
 ];
@@ -77,7 +80,12 @@ type NumericKnowledgeKey = Exclude<keyof AriConfig["knowledge"], "sleepOnStop">;
 export const DEFAULT_CONFIG: AriConfig = deepFreeze({
   agents: {},
   checkTimeoutSeconds: DEFAULT_CHECK_TIMEOUT_SECONDS,
-  context: { budget: DEFAULT_CONTEXT_BUDGET_TOKENS, journalTail: DEFAULT_JOURNAL_TAIL },
+  context: {
+    briefBytes: DEFAULT_BRIEF_BYTES,
+    budget: DEFAULT_CONTEXT_BUDGET_TOKENS,
+    journalTail: DEFAULT_JOURNAL_TAIL,
+  },
+  hooks: { brief: DEFAULT_HOOKS_BRIEF },
   knowledge: {
     decayAfterTasks: DEFAULT_DECAY_AFTER_TASKS,
     duplicateSimilarity: DEFAULT_DUPLICATE_SIMILARITY,
@@ -119,6 +127,7 @@ function readConfig(value: unknown): AriConfig {
       readPositiveNumber(field, "checkTimeoutSeconds"),
     ),
     context: readOptional(raw.context, DEFAULT_CONFIG.context, readContext),
+    hooks: readOptional(raw.hooks, DEFAULT_CONFIG.hooks, readHooks),
     knowledge: readOptional(raw.knowledge, DEFAULT_CONFIG.knowledge, readKnowledge),
     pack: readOptional(raw.pack, DEFAULT_CONFIG.pack, (field) => readName(field, "pack")),
     regression: readOptional(raw.regression, DEFAULT_CONFIG.regression, readRegression),
@@ -135,14 +144,22 @@ function readConfig(value: unknown): AriConfig {
 }
 
 function readContext(value: unknown): AriConfig["context"] {
-  const raw = readObject(value, "context", ["budget", "journalTail"]);
+  const raw = readObject(value, "context", ["budget", "journalTail", "briefBytes"]);
   const defaults = DEFAULT_CONFIG.context;
   return {
+    briefBytes: readOptional(raw.briefBytes, defaults.briefBytes, (field) =>
+      readPositiveInteger(field, "context.briefBytes"),
+    ),
     budget: readOptional(raw.budget, defaults.budget, (field) => readPositiveInteger(field, "context.budget")),
     journalTail: readOptional(raw.journalTail, defaults.journalTail, (field) =>
       readNonNegativeInteger(field, "context.journalTail"),
     ),
   };
+}
+
+function readHooks(value: unknown): AriConfig["hooks"] {
+  const raw = readObject(value, "hooks", ["brief"]);
+  return { brief: readOptional(raw.brief, DEFAULT_CONFIG.hooks.brief, (field) => readBoolean(field, "hooks.brief")) };
 }
 
 function readKnowledge(value: unknown): AriConfig["knowledge"] {

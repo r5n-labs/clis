@@ -153,7 +153,7 @@ After writing, and when nothing needed writing, it checks the result: `ari` must
     { "code": "agent-not-found", "message": "Cursor was not found on PATH (looked for cursor-agent, cursor)", "fix": "ari writes its files anyway; they take effect once Cursor is installed" }
   ],
   "checks": [
-    { "name": "ari mcp serve", "ok": true, "detail": "answers, with 12 tools", "hint": null },
+    { "name": "ari mcp serve", "ok": true, "detail": "answers, with 15 tools", "hint": null },
     { "name": "claude hooks", "ok": true, "detail": ".claude/settings.json", "hint": null }
   ],
   "next": ["ari new \"Describe the first task\"", "ari next"],
@@ -736,8 +736,11 @@ It supports protocol `2026-07-28`, where every request carries its version and c
 | `ari_check`, `ari_done` | `ari check`, `ari done` |
 | `ari_note`, `ari_context`, `ari_knowledge_search` | `ari note`, `ari context`, `ari knowledge search` |
 | `ari_block` | `ari block <id> --reason <question>` |
+| `ari_snapshot`, `ari_snapshot_list`, `ari_snapshot_show` | `ari snapshot [--task <id>] [--reason <text>]`, `ari snapshot list [--task <id>]`, `ari snapshot show <id>` |
 
-Each tool returns the JSON document of the matching `--json` command, as `structuredContent` (from protocol `2025-06-18`) and as text, with `isError` set where the command would exit non-zero, such as a failing gate. Invalid arguments and other failures return the error document. `ari approve`, `ari amend`, `ari resolve`, `ari trust`, `ari install`, `ari uninstall` and `ari doctor` are for people and have no tool. Tool calls run one at a time.
+Each tool returns the JSON document of the matching `--json` command, as `structuredContent` (from protocol `2025-06-18`) and as text, with `isError` set where the command would exit non-zero, such as a failing gate. Invalid arguments and other failures return the error document. `ari approve`, `ari amend`, `ari resolve`, `ari trust`, `ari install`, `ari uninstall`, `ari snapshot restore`, `ari sleep --apply`, `ari knowledge restore` and `ari doctor` are for people and have no tool: no tool name or argument names them, and a test pins the tool set and that list. Tool calls run one at a time.
+
+Every tool carries `readOnlyHint` (and `destructiveHint` where it applies) in its `tools/list` entry. `ari_next`, `ari_list`, `ari_show`, `ari_context`, `ari_knowledge_search`, `ari_snapshot_list` and `ari_snapshot_show` are marked read-only; `ari_snapshot` is marked additive and idempotent, because it writes nothing when the plan is unchanged since the latest snapshot. The `ari_snapshot_*` documents are those of the [`ari snapshot`](#snapshots) commands, and `ari_new`, `ari_ready`, `ari_start`, `ari_check`, `ari_note`, `ari_context` and `ari_done` give the same documents as their commands at every step of a design flow, which a test runs through the stdio server.
 
 ### `ari mcp install --agent <name> [--scope project|user]` (JSON)
 
@@ -846,9 +849,9 @@ Called by an agent: reads the agent's JSON payload on stdin, normalises it into 
 | `after-tool` | Append an `edit`, `shell` or `tool` event to the task's journal; never blocks |
 | `stop` | Block while the current tree differs from the tree of the task's last passing evidence, telling the agent to run `ari check` and `ari done`; never block twice in a row for the same tree. With `knowledge.sleepOnStop`, run the sleep pass once the stop is allowed and a journal or the budget needs it; a failure only warns |
 | `pre-compact` | Save a [snapshot](#snapshots) of the task this worktree holds (a failure only warns), then run the sleep pass |
-| `session-start` | Give the agent the task's context pack |
+| `session-start` | Give the agent the task's context pack; with no active task, a bounded [brief](#the-session-brief) |
 
-Without an active task, `before-edit` and `before-shell` only protect ari's records and state and refuse `ari approve`, `ari trust`, `ari uninstall`, `ari hooks uninstall` and commits that skip git hooks; the other events allow. A contract that changed after its approval, or a project that ari cannot read, denies edits and plain writes until it is amended or repaired. `before-edit` and `before-shell` deny when ari itself fails, and ask when ari has no answer after 20 seconds. The other events allow then, and write a warning to stderr.
+Without an active task, `before-edit` and `before-shell` only protect ari's records and state and refuse `ari approve`, `ari trust`, `ari uninstall`, `ari hooks uninstall` and commits that skip git hooks; the other events allow, and `session-start` prints the [brief](#the-session-brief). A contract that changed after its approval, or a project that ari cannot read, denies edits and plain writes until it is amended or repaired. `before-edit` and `before-shell` deny when ari itself fails, and ask when ari has no answer after 20 seconds. The other events allow then, and write a warning to stderr.
 
 | Agent | Deny | Block at stop | Context |
 | --- | --- | --- | --- |
@@ -860,3 +863,14 @@ Without an active task, `before-edit` and `before-shell` only protect ari's reco
 Claude Code receives an ask as the same document with `"permissionDecision":"ask"`. The other agents have no ask decision that ari can use, so they receive a deny.
 
 An allow prints nothing, except `{}` for a Codex CLI or Cursor stop and other Cursor events, `{"permission":"allow"}` for Cursor's shell hook and `{"permissionDecision":"allow"}` for Copilot's tool hook. Every decision exits 0.
+
+#### The session brief
+
+When a session starts and this worktree holds no active task, `session-start` prints a brief instead of nothing, in the agent's own format (the table above). It is plain text and is built from files alone: no model, no network and no process. In this order:
+
+1. A status line: `No task is active in this worktree. Run 'ari next' for the next action.`; `No task is active in this worktree and none is ready to start. Run 'ari next'.` when tasks exist but none can start; or, for a repository without tasks, only `No Ariadne tasks yet. Create one with 'ari new "<title>"'.`
+2. `Tasks:` the tasks that can be worked on, `- <id>: <title> (<pack>, <status>)`: active ones first (also one that no worktree holds), then ready ones whose `depends` are all done, each group by id.
+3. One line naming the latest snapshot of an active task (`Latest snapshot of an active task: <id> of "<task>" (<reason or trigger>); 'ari snapshot show <id>' prints what it saved.`), left out when there is none; to find it the hook reads at most the newest 40 snapshot entries.
+4. `Constraints and decisions:` the active `constraint` and `decision` knowledge entries that have no `scope`, ranked by id, one line each.
+
+The brief never exceeds `context.briefBytes` bytes (default 2000). Whole lines are kept in the order above, a line that does not fit is left out, and a last line says how many were left out (`Left out to fit context.briefBytes: 3 items. 'ari list' and 'ari knowledge list' show everything.`); `ari list` and `ari knowledge list` show everything. `hooks.brief` (default `true`) switches the brief off, and the hook then prints nothing, as before. Neither setting is part of the gates hash or the trust digest. A part that cannot be read (a broken knowledge file, say) is left out and named in a warning on stderr; the hook still exits 0. With an active task the output is the task's context pack, as it always was.

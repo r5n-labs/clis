@@ -364,6 +364,11 @@ describe("gatesHash", () => {
     expect(gatesHash(basic, configured)).toBe("58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab");
   });
 
+  test("ignores the session brief settings, so changing them never invalidates frozen gates", () => {
+    const configured = parseConfig({ context: { briefBytes: 300 }, hooks: { brief: false } });
+    expect(gatesHash(basic, configured)).toBe("58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab");
+  });
+
   test("covers review.argus, so that dropping the evidence of a review is an amendment", () => {
     const hash = (argus?: Record<string, unknown>): string =>
       gatesHash(basic, parseConfig({ review: argus === undefined ? {} : { argus: { config: "a.json", ...argus } } }));

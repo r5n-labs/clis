@@ -23,6 +23,9 @@ import {
   type Reported,
   readyDocument,
   showDocument,
+  snapshotDocument,
+  snapshotListDocument,
+  snapshotShowDocument,
   startDocument,
   TASK_STATUSES,
 } from "../documents";
@@ -44,6 +47,7 @@ type ToolSpec = Omit<McpTool, "inputSchema"> & { properties: Properties; require
 const ARGUMENTS = "arguments";
 const READ_ONLY: ToolAnnotations = { destructiveHint: false, readOnlyHint: true };
 const ADDITIVE: ToolAnnotations = { destructiveHint: false, readOnlyHint: false };
+const IDEMPOTENT: ToolAnnotations = { destructiveHint: false, idempotentHint: true, readOnlyHint: false };
 const RUNS_CHECKS: ToolAnnotations = { readOnlyHint: false };
 const TASK_ID: JsonSchema = { description: "Task id", type: "string" };
 const STRING_LIST: JsonSchema = { items: { type: "string" }, type: "array" };
@@ -94,6 +98,14 @@ const noteArguments: Properties = {
 const contextArguments: Properties = {
   budget: { description: "Token budget (default: context.budget)", minimum: 1, type: "integer" },
   id: { description: "Task id (default: the active task)", type: "string" },
+};
+const snapshotArguments: Properties = {
+  reason: { description: "Why the snapshot is taken, for example 'design ready'", type: "string" },
+  task: { description: "Task id (default: the active task)", type: "string" },
+};
+const snapshotListArguments: Properties = { task: { description: "Only the entries of this task", type: "string" } };
+const snapshotShowArguments: Properties = {
+  id: { description: "Snapshot id, as ari_snapshot_list shows it", type: "string" },
 };
 const blockArguments: Properties = { id: TASK_ID, reason: { description: "The question for a human", type: "string" } };
 const searchArguments: Properties = {
@@ -249,5 +261,42 @@ export const MCP_TOOLS: readonly McpTool[] = [
     properties: searchArguments,
     required: ["query"],
     title: "Search knowledge",
+  }),
+  tool({
+    annotations: IDEMPOTENT,
+    call: async (root, args) => {
+      const raw = input(args, snapshotArguments);
+      const task = raw.task === undefined ? undefined : text(raw.task, "task");
+      const reason = raw.reason === undefined ? undefined : text(raw.reason, "reason");
+      return reported(await snapshotDocument(root, { reason, task }));
+    },
+    description:
+      "Save the plan (contract, stage, design files, notes) and the context pack of a task before a risky change or when a design is ready. Writes nothing when nothing changed since the last snapshot. Restoring one is for humans only.",
+    name: "ari_snapshot",
+    properties: snapshotArguments,
+    title: "Save snapshot",
+  }),
+  tool({
+    annotations: READ_ONLY,
+    call: async (root, args) => {
+      const raw = input(args, snapshotListArguments);
+      const task = raw.task === undefined ? undefined : text(raw.task, "task");
+      return reported(await snapshotListDocument(root, task));
+    },
+    description: "List the saved snapshots and restores, oldest first, optionally of one task.",
+    name: "ari_snapshot_list",
+    properties: snapshotListArguments,
+    title: "List snapshots",
+  }),
+  tool({
+    annotations: READ_ONLY,
+    call: async (root, args) =>
+      reported(await snapshotShowDocument(root, text(input(args, snapshotShowArguments).id, "id"))),
+    description:
+      "Show a snapshot: its plan summary, design files and the context pack it saved. Use it after a reset or compaction to get back what you knew.",
+    name: "ari_snapshot_show",
+    properties: snapshotShowArguments,
+    required: ["id"],
+    title: "Show snapshot",
   }),
 ];

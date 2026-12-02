@@ -384,7 +384,7 @@ describe("other events", () => {
     expect(context).toContain("src/**");
   });
 
-  test("every event allows when no task is active, except edits to ari's records", async () => {
+  test("every event allows when no task is active, except edits to ari's records, and session-start gives the brief", async () => {
     const edit = (path: string) => ({
       cwd: repo.root,
       tool_input: { file_path: join(repo.root, path) },
@@ -392,7 +392,9 @@ describe("other events", () => {
     });
     expect((await hook("claude", "before-edit", edit("docs/anything.md"))).stdout).toBe("");
     expect((await hook("claude", "stop", { cwd: repo.root })).stdout).toBe("");
-    expect((await hook("claude", "session-start", { cwd: repo.root })).stdout).toBe("");
+    expect((await hook("claude", "session-start", { cwd: repo.root })).stdout).toBe(
+      "No Ariadne tasks yet. Create one with 'ari new \"<title>\"'.",
+    );
     expect((await hook("claude", "before-edit", edit(".ari/config.json"))).stdout).toContain("written only by ari");
   });
 

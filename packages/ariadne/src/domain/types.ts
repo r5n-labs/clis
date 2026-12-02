@@ -154,7 +154,8 @@ export type AriConfig = {
   testGlobs: string[];
   regression: { setup: string[] };
   review: { command: string | null; agent?: string; model?: string; argus?: ReviewArgus };
-  context: { budget: number; journalTail: number };
+  context: { budget: number; journalTail: number; briefBytes: number };
+  hooks: { brief: boolean };
   knowledge: {
     maxEntryBytes: number;
     maxBytes: number;

@@ -11,7 +11,8 @@ const SERVER_INFO = { name: "ari", title: "Ariadne", version };
 const INSTRUCTIONS = [
   "Ariadne tracks this repository's work as tasks with contracts and gates that it evaluates itself.",
   "Loop: call ari_next and follow its action, change only files inside the active task's scope, call ari_check, then ari_done until it passes.",
-  "Ask a human with ari_block when stuck. Approving a stage, amending a contract and answering a blocked task are for humans only (ari approve, ari amend, ari resolve).",
+  "Save the plan with ari_snapshot before a risky change and read it back with ari_snapshot_show after a reset.",
+  "Ask a human with ari_block when stuck. Approving a stage, amending a contract, answering a blocked task and restoring a snapshot are for humans only (ari approve, ari amend, ari resolve, ari snapshot restore).",
 ].join(" ");
 
 export function ariMcpServer(cwd: string): McpServer {
