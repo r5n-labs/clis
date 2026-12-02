@@ -8,6 +8,7 @@ import { sleep, sleepWhenPending } from "../sleep";
 import { snapshotAutomatically } from "../snapshots/save";
 import { appendJournal, RECORD_GLOB } from "../store";
 import type { ActiveWorkspace } from "./active";
+import { sessionBrief } from "./brief";
 import { canonicalPath, faultOf, inside, type ProjectFinder, projectFinder } from "./projects";
 import { readState, writeAtomically } from "./settings-file";
 import { shellDecision } from "./shell-policy";
@@ -103,7 +104,7 @@ async function decide(input: HookInput, workspace: ActiveWorkspace, warnings: st
       return ALLOW;
     }
     case "session-start":
-      return sessionDecision(workspace);
+      return sessionDecision(workspace, warnings);
   }
 }
 
@@ -152,8 +153,21 @@ async function sleepAtStop(root: string): Promise<void> {
   }
 }
 
-async function sessionDecision(workspace: ActiveWorkspace): Promise<HookDecision> {
-  if (workspace.task === null) return ALLOW;
+function briefDecision(workspace: ActiveWorkspace, warnings: string[]): HookDecision {
+  if (!workspace.config.hooks.brief) return ALLOW;
+  try {
+    const brief = sessionBrief(workspace);
+    warnings.push(...brief.warnings);
+    return { kind: "context", text: brief.text };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    warnings.push(`ari could not build the session brief (${reason})`);
+    return ALLOW;
+  }
+}
+
+async function sessionDecision(workspace: ActiveWorkspace, warnings: string[]): Promise<HookDecision> {
+  if (workspace.task === null) return briefDecision(workspace, warnings);
   journal(workspace, { detail: {}, type: "session" });
   const { text } = await buildContext(workspace.root, { id: workspace.task.contract.id });
   return text.trim().length === 0 ? ALLOW : { kind: "context", text };
