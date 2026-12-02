@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { PREVIOUS_AGENTS_BLOCK } from "../helpers/agents-block";
 import { type AriResult, ari } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 import { installationPath, prepareInstallation } from "../helpers/installation";
@@ -43,6 +44,23 @@ async function untracked(): Promise<string> {
 }
 
 describe("ari install --check", () => {
+  test("reports an AGENTS.md block written by the previous ari as one that install would update", async () => {
+    expect((await install(SETUP)).exitCode).toBe(0);
+    const current = repo.read("AGENTS.md");
+    repo.write("AGENTS.md", `${PREVIOUS_AGENTS_BLOCK}\n`);
+
+    const { report, result } = await installJson([...SETUP, "--check"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(report).toMatchObject({ check: true, ok: false, upToDate: false });
+    expect(report.targets.filter((row) => row.action !== "unchanged").map((row) => [row.file, row.action])).toEqual([
+      ["AGENTS.md", "updated"],
+    ]);
+    expect(repo.read("AGENTS.md")).toBe(`${PREVIOUS_AGENTS_BLOCK}\n`);
+    expect((await install(SETUP)).exitCode).toBe(0);
+    expect(repo.read("AGENTS.md")).toBe(current);
+  });
+
   test("passes on an installed repository, prints doctor-style lines and writes nothing", async () => {
     expect((await install(SETUP)).exitCode).toBe(0);
     const before = await untracked();
