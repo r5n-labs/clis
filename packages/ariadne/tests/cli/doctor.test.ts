@@ -7,7 +7,6 @@ import {
   readFileSync,
   rmSync,
   statSync,
-  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -16,6 +15,7 @@ import { version } from "../../package.json";
 import { sha256Hex } from "../../src/domain/hash";
 import { type AriResult, ari, CLI_ENTRY, cliEnv, expectOk, startedTask } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { installationPath, prepareInstallation } from "../helpers/installation";
 import { addEntries, configure, entry } from "../memory/helpers";
 
 type Check = { name: string; status: "ok" | "warn" | "fail"; detail: string; hint: string | null };
@@ -28,7 +28,6 @@ type Report = {
   skipped: { name: string; reason: string }[];
 };
 
-const EXECUTABLE_MODE = 0o755;
 const SEALED = 0o000;
 const READABLE = 0o644;
 const POLL_MS = 20;
@@ -41,17 +40,7 @@ let temporary: string;
 
 beforeEach(async () => {
   repo = await createRepo({ initialise: false });
-  repo.write("README.md", "# fixture\n");
-  await repo.commitAll("base");
-  const agents = join(repo.parent, "agents");
-  mkdirSync(agents);
-  for (const name of ["claude", "codex"]) {
-    writeFileSync(join(agents, name), `#!/bin/sh\necho "${name} 1.0.0"\n`);
-    chmodSync(join(agents, name), EXECUTABLE_MODE);
-  }
-  const tools = join(repo.parent, "tools");
-  mkdirSync(tools);
-  symlinkSync(Bun.which("git") ?? "/usr/bin/git", join(tools, "git"));
+  await prepareInstallation(repo);
   temporary = join(repo.parent, "tmp");
   mkdirSync(temporary);
 });
@@ -64,8 +53,7 @@ afterEach(() => {
 });
 
 function environment(env: Record<string, string> = {}): Record<string, string> {
-  const path = [join(repo.parent, "bin"), join(repo.parent, "agents"), join(repo.parent, "tools"), "/usr/bin", "/bin"];
-  return { PATH: path.join(":"), TMPDIR: temporary, ...env };
+  return { PATH: installationPath(repo), TMPDIR: temporary, ...env };
 }
 
 async function run(args: readonly string[], env: Record<string, string> = {}, cwd?: string): Promise<AriResult> {

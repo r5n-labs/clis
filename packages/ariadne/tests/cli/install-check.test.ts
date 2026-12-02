@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { type AriResult, ari } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { installationPath, prepareInstallation } from "../helpers/installation";
 
 type Check = { name: string; ok: boolean; detail: string; hint: string | null };
 type Report = {
@@ -14,37 +15,21 @@ type Report = {
   checks: Check[];
 };
 
-const EXECUTABLE_MODE = 0o755;
 const SETUP = ["--init", "--agent", "claude,codex", "--yes"];
 
 let repo: TestRepo;
 
 beforeEach(async () => {
   repo = await createRepo({ initialise: false });
-  repo.write("README.md", "# fixture\n");
-  await repo.commitAll("base");
-  const agents = join(repo.parent, "agents");
-  mkdirSync(agents);
-  for (const name of ["claude", "codex"]) {
-    writeFileSync(join(agents, name), `#!/bin/sh\necho "${name} 1.0.0"\n`);
-    chmodSync(join(agents, name), EXECUTABLE_MODE);
-  }
-  const tools = join(repo.parent, "tools");
-  mkdirSync(tools);
-  symlinkSync(Bun.which("git") ?? "/usr/bin/git", join(tools, "git"));
+  await prepareInstallation(repo);
 });
 
 afterEach(() => {
   repo.dispose();
 });
 
-function path(withAri = true): string {
-  const bin = withAri ? [join(repo.parent, "bin")] : [];
-  return [...bin, join(repo.parent, "agents"), join(repo.parent, "tools"), "/usr/bin", "/bin"].join(":");
-}
-
 function install(args: readonly string[], withAri = true): Promise<AriResult> {
-  return ari(repo, ["install", ...args], { env: { PATH: path(withAri) } });
+  return ari(repo, ["install", ...args], { env: { PATH: installationPath(repo, withAri) } });
 }
 
 async function installJson(args: readonly string[], withAri = true): Promise<{ result: AriResult; report: Report }> {
