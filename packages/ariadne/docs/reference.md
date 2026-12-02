@@ -91,6 +91,8 @@ Without a terminal, with `--json` or with `--yes` it asks nothing. It then needs
 
 `--yes` without kind flags means: the agents found on `PATH` or already set up (unless `--agent` names them), every target they support in the chosen scope, except a copy another chosen agent already covers (Cursor's and Copilot's hooks next to Claude Code's, Gemini CLI's and Cursor's skills next to the copies they read), and no routing unless the routing flags are given. Skipped targets are reported with the reason.
 
+The agents that the routing adds are the presets' commands, so when the configuration was trusted, or started no command, before the write, `ari install` records [trust](#trust) in the configuration it wrote; it records nothing for a configuration whose commands came from elsewhere.
+
 Targets run in a fixed order: configuration, `AGENTS.md`, hooks, MCP servers, skills, git hooks, routing. ari first works out every change in memory; if any target would fail (an `ari` server that ari did not write, an invalid configuration), nothing is written, that row is `failed` and the rest `pending`, and it exits 1. If a write fails, it stops: finished targets stay, the failing one is `failed` with a `reason` and a `hint`, the rest are `pending`, and it exits 1 without rolling back; running it again finishes the job.
 
 After writing, and when nothing needed writing, it checks the result: `ari` must be on `PATH`, `ari mcp serve` must answer `initialize` and `tools/list` within five seconds when an MCP server is installed, and each installed file is read back. A failed check exits 1 with the file, the cause and a hint.
@@ -136,7 +138,7 @@ Creates `.ari/config.json` with the default configuration, then creates or updat
 - `--mcp` registers ari's MCP server with each agent in the project scope, as `ari mcp install` would.
 - `--skills` installs the ariadne skill for each agent in the project scope, as `ari skills install` would.
 
-Every agent name is checked before anything is written. Text outside the block is kept, line endings follow the file, and a second run changes no byte. A file with a lone or reversed marker fails with exit 1.
+Every agent name is checked before anything is written. The default configuration starts no command, so it needs no [trust](#trust); an existing configuration keeps the trust it had. Text outside the block is kept, line endings follow the file, and a second run changes no byte. A file with a lone or reversed marker fails with exit 1.
 
 ```json
 {
@@ -410,6 +412,57 @@ ari agents add gemini --role review
 - { kind: command, run: "ari review --agent gemini --json" }
 ```
 
+## Trust
+
+`.ari/config.json` and the project packs in `.ari/packs/` can start processes. A repository that you only cloned could use that to run code on your machine the moment you type `ari run` or `ari done`, so ari asks you once per machine to trust the commands, as direnv does for an `.envrc`.
+
+### `ari trust [--yes] [--revoke]` (JSON)
+
+Shows the commands that ari would run for this repository and whether you trust them. In a terminal, an untrusted configuration is followed by the question "Trust these commands?", whose default is no. `--yes` trusts without asking, which is also how you trust from a script after reading the commands yourself. `--revoke` forgets the record of this repository; it cannot be combined with `--yes`.
+
+```json
+{
+  "root": "/path/to/repo",
+  "state": "untrusted",
+  "sha256": "…",
+  "trustedSha256": null,
+  "trustedAt": null,
+  "commands": [
+    { "source": "agents.claude.command", "command": "claude -p {prompt} --permission-mode acceptEdits", "environment": "the base set of variables only" },
+    { "source": "regression.setup[0]", "command": "bun install", "environment": null }
+  ],
+  "action": "none",
+  "environment": false
+}
+```
+
+- `state` is `trusted`; `untrusted` (no record); `changed` (a record exists, but the commands differ from it); or `not-required` (the configuration starts no command, so there is nothing to trust).
+- `action` is `trusted` when this run recorded trust, `revoked` when it removed the record, and `none` otherwise. `environment` is true when `ARI_TRUST_CONFIG=1` is set.
+- Exits 0 when the state is `trusted` or `not-required`, after a grant or a revoke, and when `ARI_TRUST_CONFIG=1` is set. Exits 1 while the commands are untrusted, so a script can ask `ari trust --json` whether to go on.
+
+**What the record pins.** The SHA-256 of the canonicalised executable part of the configuration: every entry of `agents` with all its keys (`command`, `reviewCommand`, `model`, `modelFlag`, `env`, `inheritEnv`, `timeoutSeconds`, `roles`), `review.command`, `regression.setup` and the `command` gates of the project packs. Changing any of them makes the state `changed`. The routing, the default pack, `testGlobs`, the timeouts and the other settings are outside it, because they only choose among commands that the record already pins. A record belongs to the real path of the repository's root, so each git worktree is trusted on its own, and a symbolic link to a trusted repository counts as that repository.
+
+**Where it lives.** `~/.ari/trust/<sha256 of the real path>.json` holds the path, the SHA-256 and the time (mode 0600); `HOME` moves the directory. A record that cannot be read, or names another path, counts as no trust.
+
+**What it gates.** ari checks the record at the point where it starts the process, and refuses with exit 1, the tag `ConfigNotTrusted` and a hint that names `ari trust` and `ARI_TRUST_CONFIG`, in these cases only:
+
+| Command or gate | Needs trust when |
+| --- | --- |
+| `ari run`, `ari review`, the `review` gate with `review.agent` | an agent starts (`agents.<name>.command` or `reviewCommand`) |
+| the `review` gate with `review.command` | the command runs |
+| the `regression` gate | `regression.setup` is not empty |
+| a `command` gate of a project pack | the command runs |
+
+That reaches `ari check`, `ari done` and the MCP tools `ari_check` and `ari_done` when the stage has such a gate. A refusal happens before the command starts and records nothing: no failed attempt, no journal entry, no started task.
+
+**What it never blocks.** Everything else works in an untrusted repository: `ari next`, `list`, `show`, `context`, the memory commands, `ari scope`, `ari verify`, `ari replay`, `ari agents list`, the git hooks (`ari scope --staged` and `ari verify`), the agent hooks, the MCP read tools, and `ari check` and `ari done` for stages whose gates only run the contract's checks and invariants.
+
+**What it does not cover.** The `checks` and `invariants` of a task contract (`.ari/tasks/*.md`) are shell commands that ari runs in `ari check`, `ari done`, `ari verify` and `ari replay`, as `npm test` runs a package script: with the trust you already give the repository's code. A hostile contract is a hostile package script. Read a contract before you start its task, and review `.ari/` of a repository you do not know, as `ari trust` shows only the configuration's commands. The record does not stop an agent that you started from changing the repository; it makes ari refuse to run the commands of a configuration that changed.
+
+**Who may trust.** The order is: `ARI_TRUST_CONFIG=1` in the environment (exactly `1`; nothing is recorded); a record whose SHA-256 matches; the prompt of a terminal (not with `--json`); otherwise the refusal. Set the variable in CI, where the repository is checked out for a reason you control. ari does not pass it to agents with a minimal environment, so a nested `ari` that an agent starts needs the record.
+
+`ari init`, `ari install`, `ari agents add` and `ari agents remove` keep trust across their own edits: when the configuration was trusted, or started no command, before the edit, they record the configuration that they wrote. When the configuration brought commands that you have not trusted, they edit it and record nothing.
+
 ## Integrations
 
 ### `ari mcp serve`
@@ -427,7 +480,7 @@ It supports protocol `2026-07-28`, where every request carries its version and c
 | `ari_note`, `ari_context`, `ari_knowledge_search` | `ari note`, `ari context`, `ari knowledge search` |
 | `ari_block` | `ari block <id> --reason <question>` |
 
-Each tool returns the JSON document of the matching `--json` command, as `structuredContent` (from protocol `2025-06-18`) and as text, with `isError` set where the command would exit non-zero, such as a failing gate. Invalid arguments and other failures return the error document. `ari approve`, `ari amend` and `ari resolve` are for people and have no tool. Tool calls run one at a time.
+Each tool returns the JSON document of the matching `--json` command, as `structuredContent` (from protocol `2025-06-18`) and as text, with `isError` set where the command would exit non-zero, such as a failing gate. Invalid arguments and other failures return the error document. `ari approve`, `ari amend`, `ari resolve` and `ari trust` are for people and have no tool. Tool calls run one at a time.
 
 ### `ari mcp install --agent <name> [--scope project|user]` (JSON)
 
@@ -532,13 +585,13 @@ Called by an agent: reads the agent's JSON payload on stdin, normalises it into 
 | Event | Decision |
 | --- | --- |
 | `before-edit` | Deny a path outside the active task's scope, inside its `lock`, under `.ari/` other than task contracts (`.ari/tasks/*.md`) and designs (`.ari/designs/**`), or in the parts of `.git` that hold hooks, configuration, refs and ari's state. Paths resolve against the payload's `cwd` and through links; the project that holds the path decides, and a path outside every ari project is allowed |
-| `before-shell` | Deny a command that runs in an ari project, or names a path in one, and in which `ari approve`, `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words; deny a plain write that `before-edit` would deny; ask when a command mentions `.ari` or a locked file and can write in a way that ari does not resolve; otherwise allow. It is early feedback for common mistakes and does not resolve shell code, so an agent can get past it: `ari done`, `ari verify`, the git hooks and CI decide. [The design](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#what-the-shell-hook-is-for) lists the rules and what they do not analyse |
+| `before-shell` | Deny a command that runs in an ari project, or names a path in one, and in which `ari approve`, `ari trust`, `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words; deny a plain write that `before-edit` would deny; ask when a command mentions `.ari` or a locked file and can write in a way that ari does not resolve; otherwise allow. It is early feedback for common mistakes and does not resolve shell code, so an agent can get past it: `ari done`, `ari verify`, the git hooks and CI decide. [The design](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#what-the-shell-hook-is-for) lists the rules and what they do not analyse |
 | `after-tool` | Append an `edit`, `shell` or `tool` event to the task's journal; never blocks |
 | `stop` | Block while the current tree differs from the tree of the task's last passing evidence, telling the agent to run `ari check` and `ari done`; never block twice in a row for the same tree |
 | `pre-compact` | Run the sleep pass |
 | `session-start` | Give the agent the task's context pack |
 
-Without an active task, `before-edit` and `before-shell` only protect ari's records and state and refuse `ari approve` and commits that skip git hooks; the other events allow. A contract that changed after its approval, or a project that ari cannot read, denies edits and plain writes until it is amended or repaired. `before-edit` and `before-shell` deny when ari itself fails, and ask when ari has no answer after 20 seconds. The other events allow then, and write a warning to stderr.
+Without an active task, `before-edit` and `before-shell` only protect ari's records and state and refuse `ari approve`, `ari trust` and commits that skip git hooks; the other events allow. A contract that changed after its approval, or a project that ari cannot read, denies edits and plain writes until it is amended or repaired. `before-edit` and `before-shell` deny when ari itself fails, and ask when ari has no answer after 20 seconds. The other events allow then, and write a warning to stderr.
 
 | Agent | Deny | Block at stop | Context |
 | --- | --- | --- | --- |

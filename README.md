@@ -61,6 +61,8 @@ bun ari --help
 
 [cli-core](packages/core) provides the shared command framework; [tools](tools) contains build and publishing utilities. Both are private and bundled into the CLIs. See [AGENTS.md](AGENTS.md) for repository conventions.
 
+To report a vulnerability, or to see what each tool runs and sends, read the [security policy](SECURITY.md).
+
 Sisyphus releases this repository through a pull request: every push to `develop` updates the [release PR](.github/workflows/release-pr.yml), and merging it runs the [release workflow](.github/workflows/release.yml), which tags and publishes with npm trusted publishing.
 
 ## Licence
