@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { serialiseEntry } from "../domain/knowledge";
+import { diffLines } from "../domain/line-diff";
 import type { KnowledgeEntry } from "../domain/types";
 import { entryPath, rewriteEntry } from "./knowledge";
 import { digestOf, snapshotOf } from "./sleep-ledger";
@@ -11,6 +13,13 @@ export type Creation = {
   replaces: string[];
   task: string | null;
   notes: number[];
+};
+export type EntryChange = {
+  id: string;
+  change: "created" | "archived" | "replaced";
+  reason: string;
+  supersededBy: string | null;
+  diff: string[];
 };
 
 export function commitRetirements(root: string, retirements: readonly Retirement[]): LedgerArchived[] {
@@ -32,4 +41,31 @@ export function recordCreations(root: string, creations: readonly Creation[]): L
     sha256: digestOf(entryPath(root, entry.id)),
     task,
   }));
+}
+
+export function entryChanges(
+  root: string,
+  retirements: readonly Retirement[],
+  creations: readonly Creation[],
+): EntryChange[] {
+  const created = creations.map(({ entry, origin }) => ({
+    change: "created" as const,
+    diff: diffLines("", serialiseEntry(entry)),
+    id: entry.id,
+    reason: origin,
+    supersededBy: null,
+  }));
+  const retired = retirements.map(({ after, reason }) => ({
+    change: reason === "merge" ? ("replaced" as const) : ("archived" as const),
+    diff: diffLines(currentText(root, after.id), serialiseEntry(after)),
+    id: after.id,
+    reason,
+    supersededBy: after.supersededBy,
+  }));
+  return [...created, ...retired];
+}
+
+function currentText(root: string, id: string): string {
+  const path = entryPath(root, id);
+  return existsSync(path) ? readFileSync(path, "utf8") : "";
 }

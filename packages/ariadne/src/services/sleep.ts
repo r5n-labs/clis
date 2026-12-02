@@ -5,7 +5,7 @@ import type { AriConfig, JournalEvent, KnowledgeEntry, KnowledgeKind, Task, Task
 import { journalBatches, journalTail } from "./journal";
 import { archived, dateOf, isProtected, repositoryFiles } from "./knowledge";
 import { candidatesOf, type SleepCandidates, textSimilarity } from "./sleep-candidates";
-import { commitRetirements, type Retirement } from "./sleep-changes";
+import { commitRetirements, type EntryChange, entryChanges, type Retirement } from "./sleep-changes";
 import { withSleepLock, writeLedger } from "./sleep-ledger";
 import type { ArchiveReason, PrunedJournal } from "./sleep-ledger-types";
 import { creditedUses, doneTasks } from "./sleep-usage";
@@ -30,6 +30,7 @@ export type SleepReport = {
   candidates: SleepCandidates;
   ledger: string;
 };
+export type SleepPreview = Omit<SleepReport, "ledger"> & { dryRun: true; changes: EntryChange[] };
 
 type Pass = Omit<SleepReport, "ledger"> & { retirements: Retirement[] };
 
@@ -56,6 +57,14 @@ export async function sleep(root: string, options: SleepOptions = {}): Promise<S
     });
     return { ...report, ledger: entry.id };
   });
+}
+
+export async function previewSleep(root: string): Promise<SleepPreview> {
+  const config = readConfig(root);
+  const state = await stateDirectory(root);
+  const files = await repositoryFiles(root);
+  const { retirements, ...report } = runPass(root, state, config, files, false);
+  return { ...report, changes: entryChanges(root, retirements, []), dryRun: true };
 }
 
 function runPass(root: string, state: string, config: AriConfig, files: readonly string[], write: boolean): Pass {

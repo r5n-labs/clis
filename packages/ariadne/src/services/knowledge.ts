@@ -237,7 +237,7 @@ export function archiveKnowledge(root: string, id: string, options: ArchiveOptio
   return result;
 }
 
-function requireEntry(root: string, id: string): KnowledgeEntry {
+export function requireEntry(root: string, id: string): KnowledgeEntry {
   readConfig(root);
   if (knowledgeIds(root).includes(id)) return parseEntry(id, readFileSync(entryPath(root, id), "utf8"));
   throw new Exit(`Knowledge entry "${id}" does not exist`, "Run 'ari knowledge list --all' to see every entry");
