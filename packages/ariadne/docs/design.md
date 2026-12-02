@@ -412,7 +412,7 @@ After a run, `ari install` prints, and puts in `--json`, how to undo each row (`
 | CI | everything merged | `ari verify --base <ref>` as a required check |
 | Agent hooks | agents with lifecycle hooks | `ari hooks install --agent <name>`; the agent calls `ari hook <name> <event>` |
 | MCP tools | agents that speak the Model Context Protocol | `ari mcp install --agent <name>` registers `ari mcp serve`, whose tools return the `--json` documents |
-| Skill | agents that load skills on demand | `ari skills install --agent <name>` writes an `ariadne` `SKILL.md` that loads when `.ari/` exists |
+| Skills | agents that load skills on demand | `ari skills install --agent <name>` writes six skills, one `SKILL.md` each, that load by their descriptions ([Skills](#skills)) |
 | Headless runs | agents with a non-interactive mode | `ari agents add <preset>`, then `ari run`, with `routing` choosing the agent per stage |
 | Review agents | agents with a read-only mode | `ari review`, and `review.agent` for the `review` gate |
 
@@ -440,6 +440,25 @@ Adapters only exist for agents whose hook protocol is documented; others use the
 A session often starts where no task is active: a fresh clone, a finished task, a new worktree. Printing nothing there leaves the agent to guess which work exists and which rules hold, so `session-start` prints a short brief: the tasks that can be worked on, the latest snapshot of an active task and the project's `constraint` and `decision` entries that have no scope (the ones that bind every task). Everything is read from the task records, the knowledge store and the snapshot ledger; nothing is generated, so the brief is the same for the same files.
 
 It is bounded on purpose. `context.briefBytes` (default 2000) caps it, whole lines are kept in a fixed priority (tasks, then the snapshot line, then the rules by id) and what does not fit is counted in a closing line instead of being cut in the middle. The brief is advice for the first minute: `ari next`, `ari context` and `ari snapshot show` give the detail, and the gates decide as always. It does a bounded amount of work, too: it reads the task records and knowledge entries once and at most the newest 40 snapshot entries, so it ends far inside the 20 seconds that a hook has. It adds no way to write anything, and it fails open like the other events that do not decide: an unreadable part is left out with a warning on stderr. `hooks.brief` turns it off, and the hook then prints nothing, as it did before the brief existed.
+
+### Skills
+
+A skill is text that an agent loads on demand: a `SKILL.md` whose description says when to load it. `ari skills install` writes six for each agent, each in its own directory (`<skills directory>/<name>/SKILL.md`), so an agent reads only what the work in front of it needs. A skill guides and cannot guarantee: an agent may ignore it. The guarantees sit elsewhere: in the gates that `ari done` evaluates (the shape of the design and its trace to the contract's criteria, the approval bound to the design's bytes, the checks, the scope, the review), in the ledgers that make state visible and reversible (snapshots and sleep, under the git directory) and in the MCP tools, which return the same documents as the commands. A skill carries no code and runs nothing.
+
+| Skill | Loads when | Works on |
+|---|---|---|
+| `ariadne` | the repository has `.ari/` | the loop, every gate, what only people do |
+| `ariadne-design` | a feature needs a design, or a task is in the design stage of `feature` or `sdlc` | `.ari/designs/<id>.md` and the `artifact` gate with `sections` and `traceable`; the knowledge store (search before, record the decision after); snapshots |
+| `ariadne-contract` | a request has to become a contract | `.ari/tasks/<id>.md`, the choice among the built-in packs, `ari ready` and `ari start` |
+| `ariadne-implement` | a task is in an implement stage | the stages of `basic`, `tdd`, `bugfix` and `refactor` and the implement stage of `feature` and `sdlc`; the attempt budget; `ari block` |
+| `ariadne-review` | a task is in review, or findings arrive | `ari review`, the `review` gate, the severities, Argus candidates and the answers a reviewer may give |
+| `ariadne-memory` | something is worth keeping, or the context was lost | task notes, the knowledge store and its kinds, `ari context`, the snapshot and sleep ledgers |
+
+The gates dictate the order of the work. The contract comes before the design, because a task must be active before `ari check` or `ari approve` accepts it and the design must list exactly the contract's criteria; a criterion that changes later needs `ari amend`, which a person runs. Every skill ends with what only people do, and none tells an agent to run `ari approve`, `ari amend`, `ari resolve` or `ari trust`, or `ari snapshot restore` over an approved design. The managed `AGENTS.md` block says the same in three lines for agents that do not load skills: the design comes first and a person approves it, save `ari snapshot` before asking, and where the skills live.
+
+A skill that drifted from the CLI would teach a command that fails, so the test suite parses every skill and the `AGENTS.md` block. Every `ari` command and subcommand must exist in `ari --help --json`, every option must belong to its command, every `ari_*` tool must be in the list that the MCP server serves, every pack must be built in, every gate kind must exist and every note kind must be real. A second test runs the sequence that the skills prescribe through the public CLI in a temporary repository, with a scripted person for the approvals.
+
+The installer treats each skill as it treated the single skill before. Every file has its own receipt, a second run changes no byte, an edited copy is brought back to the current text, and `ari skills uninstall` gives back the original bytes. A `SKILL.md` that ari did not write is refused for that skill only: the others are written, the refusal is named and the command exits 1. `ari doctor` and `ari install --check` read one target for each agent and scope that covers all six skills, and name each skill that is missing or outdated with the command that fixes it. An installation from before there were six, which has only `ariadne`, shows as outdated, and the next `ari install` or `ari skills install` adds the rest and refreshes `ariadne`.
 
 ### Review agents
 

@@ -88,14 +88,14 @@ A stage with `tests-unchanged` must also have `scope`. Leaving `sections` and `t
 
 ### `ari install [--agent <list>] [--hooks] [--mcp] [--skills] [--git-hooks] [--scope project|user] [--init] [--pack <name>] [--task-agent <name> --review-agent <name>] [--task-model <model>] [--review-model <model>] [--dry-run] [--check] [--yes]` (JSON)
 
-Sets up ari in one step: the configuration, the `AGENTS.md` block, agent hooks, the MCP server, the skill, git hooks and agent routing. It calls the same installers as `ari init`, `ari hooks install`, `ari mcp install`, `ari skills install` and `ari agents add`, so they keep their receipts, the uninstall commands still give files back byte for byte, and a second run reports `unchanged` and changes no byte.
+Sets up ari in one step: the configuration, the `AGENTS.md` block, agent hooks, the MCP server, the skills, git hooks and agent routing. It calls the same installers as `ari init`, `ari hooks install`, `ari mcp install`, `ari skills install` and `ari agents add`, so they keep their receipts, the uninstall commands still give files back byte for byte, and a second run reports `unchanged` and changes no byte.
 
 In a terminal it is guided. It first shows the repository, the ari version, whether `.ari/` is set up, each agent's binary on `PATH` with its version, and which hooks, MCP servers, skills and git hooks are already installed (read by the same code as the `list` commands). When everything is current and no flag was given, it says so and exits 0 without asking. Otherwise it asks, in order, and a flag answers its step instead:
 
 1. Set up `.ari/config.json` and the `AGENTS.md` block, and the default pack, when the configuration is missing (`--init`, `--pack`).
 2. The agents, with those found on `PATH` or already set up pre-selected (`--agent`).
 3. The scope, only when a chosen agent supports the user scope (`--scope`).
-4. What to install. Missing and outdated targets are pre-selected; a target the agent does not support is not offered, and the plan lists it as skipped with the reason (`--hooks`, `--mcp`, `--skills`, `--git-hooks`).
+4. What to install. Missing and outdated targets are pre-selected; a target the agent does not support is not offered, and the plan lists it as skipped with the reason (`--hooks`, `--mcp`, `--skills`, `--git-hooks`). A skills target is one row for each agent that covers all six skills, and its hint says how many; it is outdated until every skill is current, so an installation that has only `ariadne` is offered the others.
 5. Routing, only when at least two agents are configured or chosen and a configuration exists: whether tasks and reviews run on different agents or models, then the task agent, the review agent and an optional model for each (empty means the agent CLI's default) (`--task-agent`, `--review-agent`, `--task-model`, `--review-model`).
 
 It then shows the plan (every file with `create`, `update` or `unchanged`, and the routing), asks once, writes with a result line per target, runs the self-check and prints the next commands, then what it changed with the command that undoes each part ("To undo") and the commands that lead back to your tasks ("To get back to your tasks"). Escape or Ctrl-C at any question prints `Cancelled, nothing changed` and exits 0 without writing.
@@ -161,7 +161,7 @@ After writing, and when nothing needed writing, it checks the result: `ari` must
 }
 ```
 
-- `kind` is `config`, `hooks`, `mcp`, `skill`, `git` or `routing`; routing rows name the configuration `key` they set and describe it in `detail`.
+- `kind` is `config`, `hooks`, `mcp`, `skill`, `git` or `routing`; routing rows name the configuration `key` they set and describe it in `detail`. A `skill` row covers every skill: its `file` is the agent's skills directory (`.claude/skills`), and its action is `created` when every skill was new, `unchanged` when none changed and `updated` otherwise.
 - `action` is `created`, `updated` or `unchanged`; `skipped` with a `reason`; `failed` with a `reason` and a `hint`; or `pending` for a target that did not run. With `--dry-run` the actions are what a real run would do.
 - `warnings[].code` is `agent-not-found`, `git-hooks-managed`, `hooks-twice`, `skill-twice`, `claude-user-mcp` or `target-blocked`.
 - `upToDate` is true when nothing needed writing; `ok` is false when a target failed or a check did not pass. `check` is true under `--check`, which sets `dryRun` as well.
@@ -212,7 +212,7 @@ Reads the setup and writes nothing, not even the receipts or the temporary files
 | `configuration` | `.ari/config.json` exists and is valid |
 | `trust` | The [trust](#trust) state of the configuration; untrusted or changed warns with `ari trust` |
 | `AGENTS.md block` | The managed block is there |
-| `<agent> hooks`, `<agent> MCP server`, `<agent> skill`, `git hooks` | Each installed file against what this ari would write now; an outdated one warns with its install command, a file that is not valid JSON or cannot be read fails; an agent with nothing installed warns with `ari install` |
+| `<agent> hooks`, `<agent> MCP server`, `<agent> skill`, `git hooks` | Each installed file against what this ari would write now; an outdated one warns with its install command, a file that is not valid JSON or cannot be read fails; an agent with nothing installed warns with `ari install`. The `<agent> skill` row covers all six skills: it names each one that is missing or outdated, and an installation that has only `ariadne` warns with `ari skills install --agent <agent>`. A skill file that ari did not write fails the row, with the advice to move it |
 | `ari mcp serve` | The server answers `initialize` and `tools/list` |
 | `receipts` | Each receipt against its file: a receipt for entries that are gone, or a store that cannot be read, warns; a file edited since the install is fine, as uninstall keeps the edit |
 | `agent binaries` | The binary of every configured agent: missing warns, and fails when the routing or `review.agent` uses it |
@@ -242,13 +242,13 @@ Exits 0 when no check failed, also with warnings, and 1 when one did.
 
 ### `ari init [--pack <name>] [--agents <list>] [--git-hooks] [--mcp <list>] [--skills <list>]` (JSON)
 
-Creates `.ari/config.json` with the default configuration, then creates or updates the managed block between `<!-- ari:begin -->` and `<!-- ari:end -->` in `AGENTS.md`, and installs the requested hooks. The block describes the loop for any agent: `ari next`, work inside the scope, `ari check`, `ari done`, `ari note`, `ari context`, and never editing ari's records.
+Creates `.ari/config.json` with the default configuration, then creates or updates the managed block between `<!-- ari:begin -->` and `<!-- ari:end -->` in `AGENTS.md`, and installs the requested hooks. The block describes the loop for any agent: `ari next`, work inside the scope, `ari check`, `ari done`, `ari note`, `ari context`, and never editing ari's records. It also says that a pack with a design stage starts with the design, which a person approves after `ari snapshot`, and where the skills live. A block of an older ari is rewritten to the current text, and `ari doctor` and `ari install --check` flag it until then.
 
 - `--pack` sets `pack` in the config; an unknown pack fails before anything is written.
 - `--agents` installs agent hooks, as `ari hooks install` would; `git` is accepted too. An unknown agent is a usage error and nothing is written.
 - `--git-hooks` installs the git hooks.
 - `--mcp` registers ari's MCP server with each agent in the project scope, as `ari mcp install` would.
-- `--skills` installs the ariadne skill for each agent in the project scope, as `ari skills install` would.
+- `--skills` installs the six ariadne skills for each agent in the project scope, as `ari skills install` would. A `SKILL.md` that ari did not write stops it after the others are written.
 
 Every agent name is checked before anything is written. The default configuration starts no command, so it needs no [trust](#trust); an existing configuration keeps the trust it had. Text outside the block is kept, line endings follow the file, and a second run changes no byte. A file with a lone or reversed marker fails with exit 1.
 
@@ -260,11 +260,14 @@ Every agent name is checked before anything is written. The default configuratio
   "agentsMd": { "path": "AGENTS.md", "action": "created" },
   "hooks": [{ "agent": "claude", "file": ".claude/settings.json", "action": "created", "events": ["before-edit", "…"] }],
   "mcp": [{ "agent": "claude", "scope": "project", "file": ".mcp.json", "action": "created", "server": "ari" }],
-  "skills": [{ "agent": "claude", "scope": "project", "file": ".claude/skills/ariadne/SKILL.md", "action": "created", "skill": "ariadne" }]
+  "skills": [
+    { "agent": "claude", "file": ".claude/skills/ariadne/SKILL.md", "scope": "project", "skill": "ariadne", "action": "created" },
+    { "agent": "claude", "file": ".claude/skills/ariadne-design/SKILL.md", "scope": "project", "skill": "ariadne-design", "action": "created" }
+  ]
 }
 ```
 
-`action` is always `created`, `updated` or `unchanged`.
+`skills` has one entry for each agent and skill (six entries for each agent; the example shows two). `action` is always `created`, `updated` or `unchanged`.
 
 ## Tasks
 
@@ -769,26 +772,60 @@ Removes ari's server and nothing else. When nothing has changed the file since i
 { "agents": [{ "agent": "codex", "label": "Codex CLI", "files": [{ "scope": "project", "file": ".codex/config.toml", "installed": true }, { "scope": "user", "file": "~/.codex/config.toml", "installed": false }] }] }
 ```
 
-### `ari skills install --agent <name> [--scope project|user]` (JSON)
+### `ari skills install --agent <name> [--skill <list>] [--scope project|user]` (JSON)
 
-Writes the `ariadne` skill, a `SKILL.md` that teaches the loop, contract writing, what each gate means, the memory commands and what only people do. Its description makes an agent load it whenever the repository has an `.ari/` directory.
+Writes ariadne's skills: six `SKILL.md` files for the agent, each in its own directory, each loaded on demand by its description. `--skill` names some of them, comma-separated; the default is all six. The scope defaults to `project`.
+
+| Skill | Load it when |
+| --- | --- |
+| `ariadne` | the repository has an `.ari/` directory: the loop, what each gate means, what only people do |
+| `ariadne-design` | a feature needs a design, or a task is in the design stage of `feature` or `sdlc` |
+| `ariadne-contract` | a request has to become a contract: the pack, scope, lock, criteria and checks, `ari ready` and `ari start` |
+| `ariadne-implement` | a task is in an implement stage, by pack: `basic`, `tdd`, `bugfix`, `refactor` and `feature` or `sdlc` |
+| `ariadne-review` | a task is in review: `ari review`, the severities, the review gate, Argus candidates and the answers about them |
+| `ariadne-memory` | something is worth keeping, or the context was reset: `ari note` and its kinds, `ari knowledge search`, `ari context`, `ari snapshot show`, `ari sleep` |
 
 | Agent | Project scope | User scope |
 | --- | --- | --- |
-| `claude` (Claude Code) | `.claude/skills/ariadne/SKILL.md` | `~/.claude/skills/ariadne/SKILL.md` |
-| `codex` (Codex CLI) | `.agents/skills/ariadne/SKILL.md` | `~/.agents/skills/ariadne/SKILL.md` |
-| `gemini` (Gemini CLI) | `.gemini/skills/ariadne/SKILL.md` | `~/.gemini/skills/ariadne/SKILL.md` |
-| `cursor` (Cursor) | `.cursor/skills/ariadne/SKILL.md` | `~/.cursor/skills/ariadne/SKILL.md` |
+| `claude` (Claude Code) | `.claude/skills/<skill>/SKILL.md` | `~/.claude/skills/<skill>/SKILL.md` |
+| `codex` (Codex CLI) | `.agents/skills/<skill>/SKILL.md` | `~/.agents/skills/<skill>/SKILL.md` |
+| `gemini` (Gemini CLI) | `.gemini/skills/<skill>/SKILL.md` | `~/.gemini/skills/<skill>/SKILL.md` |
+| `cursor` (Cursor) | `.cursor/skills/<skill>/SKILL.md` | `~/.cursor/skills/<skill>/SKILL.md` |
 
-A second run changes no byte, and a copy that someone edited is brought back to the current text. A `SKILL.md` at that path that ari did not write is refused. Some agents read more than their own directory: Gemini CLI also reads `.agents/skills`, and Cursor also reads `.claude/skills` and `.agents/skills`, so one install can serve several agents, and two installs that one agent reads give it the skill twice.
+Every file keeps its own receipt. A second run changes no byte, and a copy that someone edited is brought back to the current text. A `SKILL.md` at one of those paths that ari did not write is refused for that skill only: the other skills are written, the entry says `refused`, and the command exits 1. An installation that has only `ariadne`, from before there were six, gets the others and a refreshed `ariadne` on the next run. Some agents read more than their own directory: Gemini CLI also reads `.agents/skills`, and Cursor also reads `.claude/skills` and `.agents/skills`, so one install can serve several agents, and two installs that one agent reads give it every skill twice.
+
+The result is a list with one entry for each skill, in the order of the table above:
 
 ```json
-{ "agent": "claude", "scope": "project", "file": ".claude/skills/ariadne/SKILL.md", "action": "created", "skill": "ariadne" }
+[
+  { "agent": "claude", "file": ".claude/skills/ariadne/SKILL.md", "scope": "project", "skill": "ariadne", "action": "created" },
+  { "agent": "claude", "file": ".claude/skills/ariadne-review/SKILL.md", "scope": "project", "skill": "ariadne-review", "action": "refused", "reason": ".claude/skills/ariadne-review/SKILL.md exists and ari did not write it" }
+]
 ```
 
-### `ari skills uninstall --agent <name> [--scope project|user]` and `ari skills list` (JSON)
+`action` is `created`, `updated`, `unchanged` or `refused`; only a refused entry has a `reason`.
 
-Uninstall removes the skill that ari wrote, and the directories that this leaves empty; a skill of the same name that ari did not write stays. `list` has the shape of `ari mcp list`.
+### `ari skills uninstall --agent <name> [--skill <list>] [--scope project|user]` and `ari skills list` (JSON)
+
+Uninstall removes the skills that ari wrote, and the directories that this leaves empty, and gives back the original bytes of a file that install replaced; a skill of the same name that ari did not write stays, as `unchanged`. The result has the shape of the install result, with `action` `removed`, `restored` or `unchanged`.
+
+`list` shows every skill with its description and, for each agent and scope, whether each is installed and current:
+
+```json
+{
+  "skills": [{ "name": "ariadne", "description": "Work through this repository's Ariadne (ari) tasks, …" }],
+  "agents": [{
+    "agent": "claude",
+    "label": "Claude Code",
+    "files": [
+      { "scope": "project", "skill": "ariadne", "file": ".claude/skills/ariadne/SKILL.md", "installed": true, "current": true },
+      { "scope": "project", "skill": "ariadne-design", "file": ".claude/skills/ariadne-design/SKILL.md", "installed": false, "current": false }
+    ]
+  }]
+}
+```
+
+`installed` means that the file carries ari's mark, and `current` that it is byte for byte what this ari writes. The text output prints each skill with its description, then one line for each agent and scope: `6 of 6 current`, `not installed`, or the skills that are missing or outdated.
 
 ### `ari hooks install --agent <name>` (JSON)
 
