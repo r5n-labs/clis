@@ -279,7 +279,7 @@ describe("contractProblems", () => {
       "an unknown pack",
       { pack: "waterfall" },
       [
-        'pack "waterfall" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike)',
+        'pack "waterfall" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, feature)',
       ],
     ],
     ["an empty scope", { scope: [] }, ["scope must list at least one glob"]],
@@ -364,7 +364,7 @@ describe("contractProblems", () => {
       'pack "hotfix" needs at least one check with expect: regression',
     ]);
     expect(contractProblems(valid({ pack: "hotfix" }), BUILTIN_PACKS)).toEqual([
-      'pack "hotfix" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike)',
+      'pack "hotfix" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, feature)',
     ]);
   });
 

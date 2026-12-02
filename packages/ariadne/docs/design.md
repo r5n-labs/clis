@@ -6,7 +6,7 @@ Ariadne (`ari`) gives coding agents a thread through a task: a contract that say
 
 1. **The CLI decides when work is done.** An agent never closes a task by describing it. `ari done` runs the contract's checks, compares the diff with the declared scope and records evidence. CI can replay that evidence.
 2. **Authority lives in git and CI, not in the agent harness.** Agent hooks give early feedback. Git hooks and `ari verify` in CI enforce the same rules for every agent and every person.
-3. **Methodologies are data.** SDLC, TDD, bugfix, spec-driven, refactor and spike are packs of stages built from a small set of gates. A project can add its own packs.
+3. **Methodologies are data.** SDLC, TDD, bugfix, spec-driven, refactor, spike and feature are packs of stages built from a small set of gates. A project can add its own packs.
 4. **Memory is tiered by how often it changes,** after the sleep framework (Behrouz et al., "Language Models Need Sleep", arXiv 2606.03979): a fast scratch journal, task notes, and slow project knowledge. Consolidation runs before the fast tier is discarded, prunes what was consolidated, and keeps only what earns its place.
 5. **Small and fast.** No daemon, no long-running server, no database. Every command is one short process that reads plain files; `ari mcp serve` is a stdio process that an agent starts and that ends with it. Output is deterministic: the same state produces the same bytes.
 
@@ -124,7 +124,7 @@ Steps 1 and 2 read only this worktree's task, so a broken contract elsewhere nev
 | `locked` | Every file matching `lock` that git tracks or would track has the hash recorded at `start` (or at the last `amend`); ignored files are never hashed, a symbolic link is hashed as a link to its target, and a file reached through a directory that became a symbolic link counts as deleted |
 | `tests-unchanged` | Files matching `config.testGlobs` inside `scope` are unchanged since the stage started (or since the last `amend`). Test files outside the scope are guarded by the scope gate, so every stage with `tests-unchanged` must also have `scope` |
 | `regression` | For every check with `expect: regression`: it fails on the base commit with the task's test files applied, and passes on the working tree |
-| `artifact` | The file at `path` (with `{id}` replaced by the task id) exists and has at least `minBytes` bytes (default 200) |
+| `artifact` | The file at `path` (with `{id}` replaced by the task id) exists and has at least `minBytes` bytes (default 200). With `sections` it also has each listed level-2 section with a body, and with `traceable` its acceptance criteria are the contract's (see [Designs](#designs)) |
 | `approval` | An approval for the current stage is recorded, and neither the working tree it was given for (`.ari/tasks/**` and `.ari/knowledge/**` aside) nor an artifact of the stage has changed since, also not while later gates of the stage ran |
 | `review` | `config.review.command` exits 0, or the agent `config.review.agent` answers `pass` (see [Review agents](#review-agents)), and no later gate of the stage changes the working tree it looked at; when neither is configured, the same rule as `approval` holds |
 | `command` | The pack's command exits 0 |
@@ -148,6 +148,7 @@ A pack is an ordered list of stages. Each stage has a name, an instruction shown
 | `spec-driven` | **specify**: criteria, approval → **implement**: checks(all, pass), invariants, scope, locked |
 | `refactor` | **refactor**: tests-unchanged, checks(all, pass), invariants, scope, locked |
 | `spike` | **explore**: artifact `.ari/designs/{id}.md`, scope, locked |
+| `feature` | **design**: artifact `.ari/designs/{id}.md` (sections, traceable), approval, scope → **implement**: criteria, checks(all, pass), invariants, scope, locked → **review**: review, checks(all, pass), invariants, scope, locked |
 
 The stage decides what a check must do, not the contract: a check declared with `expect: fail` must still pass where its stage has `checks(all, pass)`. The declared expectation matters to the gates that select by it (`expect:<value>`, `regression`) and to replay for a check that the final gates did not run.
 
@@ -170,6 +171,29 @@ stages:
 ```
 
 Agent and team practices that are not gates map onto the same primitives: work in progress is one active task per worktree, and an appetite is `budget.attempts`.
+
+### Designs
+
+A design is a Markdown file that a pack's `artifact` gate reads. `sdlc` and `spike` only ask that it exists and is long enough, which filler satisfies. The `feature` pack asks for structure, so that the design stage produces a document that can be reviewed:
+
+```yaml
+- kind: artifact
+  path: ".ari/designs/{id}.md"
+  sections: [Problem, Context, Options, Decision, Acceptance criteria, Scope, Risks and open questions]
+  traceable: true
+```
+
+`sections` lists level-2 headings (`## Decision`, as ATX headings; closing hashes and trailing spaces do not matter, and case and runs of spaces are ignored when matching). Each must appear exactly once and have a body. A body is blank when nothing is left after removing whitespace and HTML comments, or when it still holds the template placeholder `TODO(ari): write this section`, so the unedited template fails on every section. Fenced code counts as content, and a heading inside a fence or inside a comment is not a heading. A comment that is never closed would hide the rest of the file, so it is reported by line. Everything that is wrong is listed in one gate result, each line saying what to do (`Fill the section 'Decision' in .ari/designs/x.md`), and the size check of `minBytes` combines with it.
+
+`traceable: true` compares the ids under the section named `Acceptance criteria` with the contract. Its top-level bullets of the form `- AC-1: text` (outside code fences and comments) name the ids, and the set must be exactly the ids of the contract's criteria: every id missing from the design, every id the contract lacks and every id listed twice is reported. A pack that sets `traceable` must list `Acceptance criteria` in `sections`.
+
+`ari new` writes `.ari/designs/<id>.md` from the design template when the chosen pack has an `artifact` gate with `sections`: the seven standard sections, each with a comment that says what belongs in it and the placeholder as its body (Context also tells the agent to list the knowledge entries it consulted by id), and any further section that the pack requires. It never overwrites a file that exists, and the JSON result and the text output name the file.
+
+The design is checked while its stage runs. Once the stage has passed, `ari verify` does not read it again, so the design stage's evidence says that the design had the right shape and the right ids when it passed, not that it still does.
+
+Approval binds the design as it does every artifact: `ari approve` records the hash of the design file, so any later edit of it, or of any file outside `.ari/tasks/` and `.ari/knowledge/`, withdraws the approval and the gate asks for a new one. The contract is frozen at `ari start`; changing it afterwards, also after the design stage passed, makes `ari done` and `ari approve` refuse until `ari amend`, which withdraws the current stage's approvals.
+
+What the check cannot prove: it reads structure, not meaning. A section with one sentence of nonsense passes, the text of a criterion in the design is not compared with the contract's (only the ids are), the knowledge entries that Context names are not looked up, and nothing says that the design is true of the code or that the code follows it. It makes the empty or forgotten design impossible and gives the approving person a document in a fixed shape, with the same criteria as the checks that will judge the implementation; the judgement stays with that person.
 
 ## Memory
 

@@ -1,5 +1,6 @@
 import { args, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
+import type { ScaffoldedDesign } from "../services/design-scaffold";
 import {
   listDocument,
   newTaskDocument,
@@ -27,10 +28,12 @@ export const newTask = defineCommand({
       scope: commaList(ctx.args.scope),
       title: ctx.positionals.title,
     });
-    ctx.output.result(
-      result,
-      ({ contractPath, id }) =>
-        `Created task "${id}" at ${contractPath}\nComplete its scope, criteria and checks, then run 'ari ready ${id}'`,
+    ctx.output.result(result, ({ contractPath, designs, id }) =>
+      [
+        `Created task "${id}" at ${contractPath}`,
+        ...(designs ?? []).map(renderDesign),
+        `Complete its scope, criteria and checks, then run 'ari ready ${id}'`,
+      ].join("\n"),
     );
   },
 });
@@ -59,6 +62,10 @@ export const show = defineCommand({
     ctx.output.result(await showDocument(await projectRoot(), ctx.positionals.id), renderShow);
   },
 });
+
+function renderDesign({ created, path }: ScaffoldedDesign): string {
+  return created ? `Wrote the design template to ${path}` : `Kept the existing design at ${path}`;
+}
 
 function renderList(listing: TaskList): string {
   if (listing.tasks.length === 0 && listing.invalid.length === 0) return 'No tasks yet. Run ari new "<title>"';

@@ -18,6 +18,11 @@ const DESIGN_TABLE = {
   ],
   "spec-driven": ["specify: criteria, approval", "implement: checks(all, pass), invariants, scope, locked"],
   spike: ["explore: artifact(.ari/designs/{id}.md, 200), scope, locked"],
+  feature: [
+    "design: artifact(.ari/designs/{id}.md, 200, sections 7, traceable), approval, scope",
+    "implement: criteria, checks(all, pass), invariants, scope, locked",
+    "review: review, checks(all, pass), invariants, scope, locked",
+  ],
   tdd: [
     "red: criteria, checks(criteria, fail), scope",
     "green: checks(all, pass), tests-unchanged, invariants, scope, locked",
@@ -27,7 +32,10 @@ const DESIGN_TABLE = {
 
 function describeGate(gate: Gate): string {
   if (gate.kind === "checks") return `checks(${gate.select}, ${gate.expect})`;
-  if (gate.kind === "artifact") return `artifact(${gate.path}, ${gate.minBytes})`;
+  if (gate.kind === "artifact") {
+    const sections = gate.sections === undefined ? "" : `, sections ${gate.sections.length}`;
+    return `artifact(${gate.path}, ${gate.minBytes}${sections}${gate.traceable === true ? ", traceable" : ""})`;
+  }
   if (gate.kind === "command") return `command(${gate.run})`;
   return gate.kind;
 }
@@ -61,10 +69,34 @@ describe("BUILTIN_PACKS", () => {
       "spec-driven",
       "refactor",
       "spike",
+      "feature",
     ]);
     expect(Object.fromEntries(BUILTIN_PACKS.map((builtin) => [builtin.name, describePack(builtin)]))).toEqual(
       DESIGN_TABLE,
     );
+  });
+
+  test("give the feature pack the implement and review stages of sdlc, with a design that is traced and approved", () => {
+    const sdlc = resolvePack("sdlc", []);
+    const feature = resolvePack("feature", []);
+
+    expect(feature.stages.slice(1)).toEqual(sdlc.stages.slice(1));
+    expect(feature.stages[0]?.name).toBe("design");
+    expect(feature.stages[0]?.gates[0]).toEqual({
+      kind: "artifact",
+      minBytes: 200,
+      path: ".ari/designs/{id}.md",
+      sections: [
+        "Problem",
+        "Context",
+        "Options",
+        "Decision",
+        "Acceptance criteria",
+        "Scope",
+        "Risks and open questions",
+      ],
+      traceable: true,
+    });
   });
 
   test("satisfy the project pack format", () => {
@@ -87,6 +119,32 @@ describe("parsePack", () => {
         },
       ],
     });
+  });
+
+  test("reads the sections and the traceability of an artifact gate", () => {
+    const text = `name: designed
+stages:
+  - name: design
+    instruction: Write it.
+    gates:
+      - kind: artifact
+        path: ".ari/designs/{id}.md"
+        minBytes: 10
+        sections: [Decision, "  Acceptance criteria  "]
+        traceable: true
+      - { kind: artifact, path: "notes/{id}.md", sections: [Notes], traceable: false }
+`;
+
+    expect(parsePack(text).stages[0]?.gates).toEqual([
+      {
+        kind: "artifact",
+        minBytes: 10,
+        path: ".ari/designs/{id}.md",
+        sections: ["Decision", "Acceptance criteria"],
+        traceable: true,
+      },
+      { kind: "artifact", minBytes: 200, path: "notes/{id}.md", sections: ["Notes"] },
+    ]);
   });
 
   test("applies gate defaults", () => {
@@ -140,6 +198,42 @@ stages:
       "stages[0].gates[0].path must stay inside the repository",
     ],
     [
+      "name: x\nstages: [{name: a, instruction: b, gates: [{kind: artifact, path: a.md, sections: []}]}]",
+      "stages[0].gates[0].sections must list at least one section",
+    ],
+    [
+      "name: x\nstages: [{name: a, instruction: b, gates: [{kind: artifact, path: a.md, sections: Decision}]}]",
+      "stages[0].gates[0].sections must be a list",
+    ],
+    [
+      "name: x\nstages: [{name: a, instruction: b, gates: [{kind: artifact, path: a.md, sections: ['## Decision']}]}]",
+      "stages[0].gates[0].sections[0] must be the text of a heading on one line, without leading hashes",
+    ],
+    [
+      "name: x\nstages: [{name: a, instruction: b, gates: [{kind: artifact, path: a.md, sections: ['']}]}]",
+      "stages[0].gates[0].sections[0] must not be empty",
+    ],
+    [
+      "name: x\nstages: [{name: a, instruction: b, gates: [{kind: artifact, path: a.md, sections: [Decision, ' decision ']}]}]",
+      'stages[0].gates[0].sections[1] repeats "decision"',
+    ],
+    [
+      "name: x\nstages: [{name: a, instruction: b, gates: [{kind: artifact, path: a.md, traceable: yes}]}]",
+      "stages[0].gates[0].traceable must be true or false",
+    ],
+    [
+      "name: x\nstages: [{name: a, instruction: b, gates: [{kind: artifact, path: a.md, traceable: true}]}]",
+      'stages[0].gates[0].traceable needs "Acceptance criteria" in stages[0].gates[0].sections',
+    ],
+    [
+      "name: x\nstages: [{name: a, instruction: b, gates: [{kind: artifact, path: a.md, traceable: true, sections: [Decision]}]}]",
+      'stages[0].gates[0].traceable needs "Acceptance criteria" in stages[0].gates[0].sections',
+    ],
+    [
+      "name: x\nstages: [{name: a, instruction: b, gates: [{kind: scope, sections: [Decision]}]}]",
+      'stages[0].gates[0] has unknown key "sections"; expected kind',
+    ],
+    [
       "name: x\nstages: [{name: a, instruction: b, gates: [{kind: command}]}]",
       "stages[0].gates[0].run must be a string",
     ],
@@ -174,6 +268,7 @@ describe("resolvePack", () => {
       "spec-driven",
       "refactor",
       "spike",
+      "feature",
       "alpha",
       "zeta",
     ]);
@@ -184,13 +279,46 @@ describe("resolvePack", () => {
 
     expect(error.message).toBe('Unknown pack "waterfall"');
     expect(error.hint).toBe(
-      "Use one of basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, hotfix, or add .ari/packs/waterfall.yaml",
+      "Use one of basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, feature, hotfix, or add .ari/packs/waterfall.yaml",
     );
   });
 });
 
 describe("gatesHash", () => {
   const basic = BUILTIN_PACKS[0] as Pack;
+
+  test("keeps the hash of every built-in pack, so frozen tasks never need an amendment", () => {
+    const hashes = Object.fromEntries(
+      BUILTIN_PACKS.map((builtin) => [builtin.name, gatesHash(builtin, parseConfig({}))]),
+    );
+
+    expect(hashes).toEqual({
+      basic: "58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab",
+      bugfix: "1d9d6a85e2be25bbffe3937a291b6e5865109f9a02781cb7a0731a15d5d9aec9",
+      feature: "38df9bc755f2487f973bcac75699df910efbc63d74a566d2052906b2f667c8eb",
+      refactor: "9ed0eb3deb7f6164824e0d82d4af2aa2ea0034f9c49d1a88c33050bbaa4aa2ed",
+      sdlc: "894338bc84a77e5429dac88107b4a74a30cf433b82ac33eebc4846678e937852",
+      "spec-driven": "c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e",
+      spike: "d1f153d23a0fe4b047abfbd79fa27f6ab41dd2026ae214c61e81be7de8878490",
+      tdd: "4a415be3a7823c6f86d8495e543506b0ff9fb5a4b871edf4086da2550fe66b86",
+    });
+  });
+
+  test("covers the sections and the traceability of an artifact gate only when they are set", () => {
+    const hash = (gate: string): string =>
+      gatesHash(
+        parsePack(`name: x\nstages: [{name: a, instruction: b, gates: [{kind: artifact, path: a.md${gate}}]}]`),
+        parseConfig({}),
+      );
+    const plain = hash("");
+
+    expect(hash(", traceable: false")).toBe(plain);
+    expect(hash(", sections: [Decision]")).not.toBe(plain);
+    expect(hash(", sections: [Decision]")).not.toBe(hash(", sections: [Decision, Scope]"));
+    expect(hash(", sections: [Acceptance criteria], traceable: true")).not.toBe(
+      hash(", sections: [Acceptance criteria]"),
+    );
+  });
   const reviewers = { codex: { command: ["codex", "exec", "{prompt}"], roles: ["review"] } };
 
   test("keeps the hashes that records froze before review agents existed", () => {

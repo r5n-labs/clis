@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
 import { criteriaProblems, selectChecks } from "../domain/contract";
+import { designReport } from "../domain/design";
 import { matchesAny } from "../domain/glob";
 import { sha256Hex } from "../domain/hash";
 import type {
@@ -30,8 +31,9 @@ import { targetAt } from "./paths";
 import { evaluateRegression } from "./regression";
 import { changedFilesSince, fileHashes, treeHash } from "./repo";
 import { agentReviewGate } from "./review/run";
-import { isAriPath, outsideAri } from "./store";
+import { contractFile, isAriPath, outsideAri } from "./store";
 
+export type ArtifactGate = Extract<Gate, { kind: "artifact" }>;
 export type StageInput = { root: string; task: Task; pack: Pack; config: AriConfig };
 
 type GateContext = StageInput & { stage: Stage; changedFiles: () => Promise<string[]> };
@@ -121,7 +123,7 @@ async function evaluateGate(gate: Gate, context: GateContext): Promise<GateResul
         root: context.root,
       });
     case "artifact":
-      return artifactGate(gate.path, gate.minBytes, context);
+      return artifactGate(gate, context);
     case "approval":
       return approvalGate("approval", context);
     case "review":
@@ -194,18 +196,43 @@ async function testsUnchangedGate(context: GateContext): Promise<GateResult> {
   return gateResult("tests-unchanged", differences.length === 0, summary, differences);
 }
 
-function artifactGate(path: string, minBytes: number, context: GateContext): GateResult {
-  const relative = artifactFile(path, context.task.contract.id);
-  const stats = targetAt(join(context.root, relative));
-  if (!stats?.isFile()) return gateResult("artifact", false, `${relative} does not exist`);
-  const ok = stats.size >= minBytes;
-  const summary = ok
-    ? `${relative} has ${stats.size} bytes`
-    : `${relative} has ${stats.size} bytes; it needs at least ${minBytes}`;
-  return gateResult("artifact", ok, summary);
+function artifactGate(gate: ArtifactGate, context: GateContext): GateResult {
+  const { contract } = context.task;
+  const relative = artifactFile(gate.path, contract.id);
+  const file = join(context.root, relative);
+  const stats = targetAt(file);
+  const structured = gate.sections !== undefined || gate.traceable === true;
+  if (!stats?.isFile()) {
+    const sections =
+      gate.sections === undefined ? [] : [`Write ${relative} with the sections: ${gate.sections.join(", ")}`];
+    return gateResult("artifact", false, `${relative} does not exist`, sections);
+  }
+  const size = `${relative} has ${stats.size} bytes`;
+  const short = stats.size < gate.minBytes ? `${size}; it needs at least ${gate.minBytes}` : null;
+  if (!structured) return gateResult("artifact", short === null, short ?? size);
+  const report = designReport({
+    contractPath: contractFile(contract.id),
+    criteria: contract.criteria.map((criterion) => criterion.id),
+    path: relative,
+    requirements: { sections: gate.sections ?? [], traceable: gate.traceable === true },
+    text: readFileSync(file, "utf8"),
+  });
+  const problems = short === null ? report.problems : [short, ...report.problems];
+  if (problems.length > 0) {
+    return gateResult(
+      "artifact",
+      false,
+      `${relative} has ${problems.length} ${plural(problems.length, "problem", "problems")}`,
+      problems,
+    );
+  }
+  const filled = `${report.filled} required ${plural(report.filled, "section", "sections")} filled`;
+  const traced =
+    gate.traceable === true ? `, ${report.traced} ${plural(report.traced, "criterion", "criteria")} traced` : "";
+  return gateResult("artifact", true, `${size}, ${filled}${traced}`);
 }
 
-function artifactFile(path: string, id: string): string {
+export function artifactFile(path: string, id: string): string {
   return path.replaceAll(TASK_ID_PLACEHOLDER, id);
 }
 

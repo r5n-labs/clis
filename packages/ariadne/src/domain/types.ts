@@ -32,7 +32,7 @@ export type Gate =
   | { kind: "locked" }
   | { kind: "tests-unchanged" }
   | { kind: "regression" }
-  | { kind: "artifact"; path: string; minBytes: number }
+  | { kind: "artifact"; path: string; minBytes: number; sections?: string[]; traceable?: boolean }
   | { kind: "approval" }
   | { kind: "review" }
   | { kind: "command"; run: string };
