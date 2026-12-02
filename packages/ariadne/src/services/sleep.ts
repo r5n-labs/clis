@@ -6,6 +6,7 @@ import { journalBatches, journalTail } from "./journal";
 import { archived, dateOf, isProtected, repositoryFiles } from "./knowledge";
 import { candidatesOf, type SleepCandidates, textSimilarity } from "./sleep-candidates";
 import { commitRetirements, type EntryChange, entryChanges, type Retirement } from "./sleep-changes";
+import type { SleepFacts } from "./sleep-due";
 import { withSleepLock, writeLedger } from "./sleep-ledger";
 import type { ArchiveReason, PrunedJournal } from "./sleep-ledger-types";
 import { creditedUses, doneTasks } from "./sleep-usage";
@@ -31,6 +32,7 @@ export type SleepReport = {
   ledger: string;
 };
 export type SleepPreview = Omit<SleepReport, "ledger"> & { dryRun: true; changes: EntryChange[] };
+export type FactsOptions = { candidates?: boolean };
 
 type Pass = Omit<SleepReport, "ledger"> & { retirements: Retirement[] };
 
@@ -65,6 +67,28 @@ export async function previewSleep(root: string): Promise<SleepPreview> {
   const files = await repositoryFiles(root);
   const { retirements, ...report } = runPass(root, state, config, files, false);
   return { ...report, changes: entryChanges(root, retirements, []), dryRun: true };
+}
+
+export async function readSleepFacts(root: string, options: FactsOptions = {}): Promise<SleepFacts> {
+  const config = readConfig(root);
+  const state = await stateDirectory(root);
+  const { tasks } = storedTasks(root, config);
+  const active = activeEntries(new Map(listKnowledge(root).map((entry) => [entry.id, entry])));
+  const candidates =
+    options.candidates === false
+      ? { clusters: [], decisions: [], notes: [] }
+      : candidatesOf(active, tasks, await repositoryFiles(root), config);
+  return {
+    activeBytes: totalBytes(active),
+    clusters: candidates.clusters.length,
+    decisions: candidates.decisions.length,
+    journaled: tasks
+      .filter((task) => hasJournal(state, task))
+      .map((task) => task.contract.id)
+      .sort(compareStrings),
+    maxBytes: config.knowledge.maxBytes,
+    notes: candidates.notes.length,
+  };
 }
 
 function runPass(root: string, state: string, config: AriConfig, files: readonly string[], write: boolean): Pass {

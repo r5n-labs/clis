@@ -1,7 +1,10 @@
 import type { SleepPreview, SleepReport } from "../../services/sleep";
 import type { AppliedProposal, ProposalPreview } from "../../services/sleep-apply";
 import type { EntryChange } from "../../services/sleep-changes";
+import type { SleepDue } from "../../services/sleep-due";
 import type { UndoPreview, UndoReport } from "../../services/sleep-undo";
+
+export type DueResult = { due: SleepDue; sleep: SleepReport | SleepPreview | null };
 
 const NONE = "none";
 const DRY_RUN_NOTICE = "Dry run: nothing was written";
@@ -52,6 +55,14 @@ export function renderUndone(undone: UndoReport | UndoPreview): string {
       : [`Pruned journals are not restored: ${undone.journalsNotRestored.join(", ")}`]),
     ...("ledger" in undone ? [`Ledger entry: ${undone.ledger}`] : []),
   ].join("\n");
+}
+
+export function renderDue(result: DueResult): string {
+  const { due, sleep } = result;
+  if (sleep === null) {
+    return `Sleep is not due: no journals of done tasks, ${due.activeBytes} of ${due.maxBytes} bytes of active knowledge, no candidates`;
+  }
+  return [`Sleep is due: ${due.reasons.join(", ")}`, renderReport(sleep)].join("\n");
 }
 
 function renderChanges(changes: readonly EntryChange[]): string[] {
