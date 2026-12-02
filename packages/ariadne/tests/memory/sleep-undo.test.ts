@@ -1,0 +1,284 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import type { Exit } from "@r5n/cli-core";
+import type { KnowledgeEntry } from "../../src/domain/types";
+import { sleep } from "../../src/services/sleep";
+import { applyProposal } from "../../src/services/sleep-apply";
+import { undoSleep } from "../../src/services/sleep-undo";
+import { appendJournal, readConfig, readTask, stateDirectory } from "../../src/services/store";
+import { exitFrom } from "../helpers/errors";
+import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { AT, clock } from "../helpers/tasks";
+import {
+  addEntries,
+  ari,
+  ariJson,
+  doneTask,
+  entry,
+  ledgerEntry,
+  ledgerIds,
+  memoryTree,
+  seedProposalFixture,
+  snapshotTree,
+  writeProposal,
+} from "./helpers";
+
+const MERGED = "bun-installs-are-fast-and-quick";
+
+let repo: TestRepo;
+
+beforeEach(async () => {
+  repo = await createRepo();
+  repo.write("src/app.txt", "v1\n");
+  await repo.commitAll("base");
+});
+
+afterEach(() => {
+  repo.dispose();
+});
+
+function knowledgeTree(): Record<string, string> {
+  return snapshotTree(join(repo.root, ".ari", "knowledge"));
+}
+
+function knowledgeText(id: string): string {
+  return repo.read(`.ari/knowledge/${id}.md`);
+}
+
+async function refused(run: () => Promise<unknown>): Promise<Exit> {
+  try {
+    await run();
+  } catch (error) {
+    return exitFrom(() => {
+      throw error;
+    });
+  }
+  throw new Error("Expected the call to fail");
+}
+
+async function applyFixture(): Promise<{ task: string; ledger: string }> {
+  const task = await seedProposalFixture(repo);
+  repo.write(".ari/knowledge/fact-a.md", knowledgeText("fact-a").replaceAll("\n", "\r\n"));
+  const file = writeProposal(repo, {
+    archive: ["fact-c"],
+    merges: [{ entry: { kind: "pattern", text: "Bun installs are fast and quick." }, replace: ["fact-a", "fact-b"] }],
+    promotions: [{ entry: { kind: "gotcha", scope: ["src/**"], text: "Notes need a task." }, notes: [1], task }],
+  });
+  return { ledger: (await applyProposal(repo.root, file, { clock })).ledger, task };
+}
+
+function promotedFlags(task: string): boolean[] {
+  return readTask(repo.root, task, readConfig(repo.root)).task.record.notes.map((note) => note.promoted);
+}
+
+describe("sleep --undo", () => {
+  test("gives back every archived file byte for byte, removes what the apply created and reopens its notes", async () => {
+    const seeded = await seedProposalFixture(repo);
+    repo.write(".ari/knowledge/fact-a.md", knowledgeText("fact-a").replaceAll("\n", "\r\n"));
+    const before = knowledgeTree();
+    const file = writeProposal(repo, {
+      archive: ["fact-c"],
+      merges: [{ entry: { kind: "pattern", text: "Bun installs are fast and quick." }, replace: ["fact-a", "fact-b"] }],
+      promotions: [
+        { entry: { kind: "gotcha", scope: ["src/**"], text: "Notes need a task." }, notes: [1], task: seeded },
+      ],
+    });
+    const applied = await applyProposal(repo.root, file, { clock });
+    expect(knowledgeTree()).not.toEqual(before);
+    expect(promotedFlags(seeded)).toEqual([false, true]);
+
+    const undone = await undoSleep(repo.root, undefined, { clock });
+
+    expect(knowledgeTree()).toEqual(before);
+    expect(existsSync(join(repo.root, ".ari", "knowledge", `${MERGED}.md`))).toBe(false);
+    expect(promotedFlags(seeded)).toEqual([false, false]);
+    expect(undone).toMatchObject({
+      journalsNotRestored: [],
+      removed: [{ id: MERGED }, { id: "notes-need-a-task" }],
+      restored: [{ id: "fact-a" }, { id: "fact-b" }, { id: "fact-c" }],
+      undoes: applied.ledger,
+      unpromoted: [{ notes: [1], task: seeded }],
+    });
+    expect(ledgerEntry(repo, undone.ledger)).toMatchObject({ kind: "undo", undoes: applied.ledger });
+    expect((await refused(() => undoSleep(repo.root, undefined))).message).toBe(
+      "The sleep ledger has no entry that changed knowledge and is not undone yet",
+    );
+  });
+
+  test("refuses when a file changed since the entry left it, names the file, and changes nothing", async () => {
+    const { ledger } = await applyFixture();
+    repo.write(`.ari/knowledge/${MERGED}.md`, `${knowledgeText(MERGED)}A late edit.\n`);
+    repo.write(".ari/knowledge/fact-c.md", knowledgeText("fact-c").replace("Stale fact.", "Revived fact."));
+    const before = memoryTree(repo);
+
+    const failure = await refused(() => undoSleep(repo.root, ledger));
+
+    expect(failure.message).toBe(
+      [
+        `Cannot undo sleep entry ${ledger}; 2 file(s) are not as it left them:`,
+        "  - .ari/knowledge/fact-c.md changed after sleep archived it",
+        `  - .ari/knowledge/${MERGED}.md changed after sleep created it`,
+      ].join("\n"),
+    );
+    expect(failure.hint).toContain("Nothing was changed");
+    expect(memoryTree(repo)).toEqual(before);
+  });
+
+  test("refuses when an archived file was deleted", async () => {
+    const { ledger } = await applyFixture();
+    rmSync(join(repo.root, ".ari", "knowledge", "fact-b.md"));
+    const before = memoryTree(repo);
+
+    const failure = await refused(() => undoSleep(repo.root, ledger));
+
+    expect(failure.message).toContain("  - .ari/knowledge/fact-b.md is missing");
+    expect(memoryTree(repo)).toEqual(before);
+    expect(ledgerIds(repo)).toEqual([ledger]);
+  });
+
+  test("undoes a pass too, and says that the journals it pruned stay pruned", async () => {
+    addEntries(
+      repo,
+      entry({ created: "2026-01-01", id: "build-a", text: "The build uses Bun 1.4." }),
+      entry({ created: "2026-02-01", id: "build-b", text: "the  build uses bun 1.4." }),
+    );
+    const before = knowledgeTree();
+    const task = await doneTask(repo, "Ship it", "src/done.txt");
+    appendJournal(await stateDirectory(repo.root), { at: AT, detail: { path: "src/app.txt" }, task, type: "edit" });
+    const pass = await sleep(repo.root, { clock });
+    expect(pass.archived).toEqual([{ id: "build-b", reason: "duplicate", supersededBy: "build-a" }]);
+
+    const undone = await undoSleep(repo.root, undefined, { clock });
+
+    expect(knowledgeTree()).toEqual(before);
+    expect(undone).toMatchObject({ journalsNotRestored: [task], restored: [{ id: "build-b" }], undoes: pass.ledger });
+    expect(existsSync(join(repo.root, ".git", "ari", "journal", `${task}.jsonl`))).toBe(false);
+  });
+
+  test("defaults to the latest entry that changed knowledge and refuses entries it cannot or need not undo", async () => {
+    const { ledger } = await applyFixture();
+    const empty = await sleep(repo.root, { clock });
+
+    const undone = await undoSleep(repo.root, undefined, { clock });
+
+    expect(undone.undoes).toBe(ledger);
+    const nothing = await refused(() => undoSleep(repo.root, empty.ledger));
+    expect(nothing.message).toBe(`Sleep entry ${empty.ledger} changed no knowledge entry, so there is nothing to undo`);
+    expect(nothing.hint).toBe("Journals that sleep pruned cannot be restored");
+    expect((await refused(() => undoSleep(repo.root, ledger))).message).toBe(
+      `Sleep entry ${ledger} was already undone by ${undone.ledger}`,
+    );
+    expect((await refused(() => undoSleep(repo.root, undone.ledger))).message).toBe(
+      `Ledger entry ${undone.ledger} records an undo itself`,
+    );
+    const unknown = await refused(() => undoSleep(repo.root, "../../outside"));
+    expect(unknown.message).toBe('The sleep ledger has no entry "../../outside"');
+    expect(unknown.hint).toContain(ledger);
+  });
+
+  test("accepts a file that was already restored by hand", async () => {
+    const { ledger } = await applyFixture();
+    ari(repo, "knowledge", "restore", "fact-c");
+
+    const undone = await undoSleep(repo.root, ledger, { clock });
+
+    expect(undone.restored.map((file) => file.id)).toEqual(["fact-a", "fact-b"]);
+    expect(knowledgeText("fact-c")).toContain('status: "active"');
+  });
+});
+
+describe("ari sleep --undo", () => {
+  test("takes the ledger id as its argument and refuses combinations that make no sense", async () => {
+    const { ledger } = await applyFixture();
+
+    expect(ari(repo, "sleep", ledger).exitCode).toBe(2);
+    expect(ari(repo, "sleep", "--undo", "--apply", "proposal.json").exitCode).toBe(2);
+    expect(ari(repo, "sleep", "--undo", "--if-due").exitCode).toBe(2);
+    expect(ari(repo, "sleep", "--undo", "--force").exitCode).toBe(2);
+
+    const undone = ariJson<{ undoes: string; restored: { id: string }[] }>(repo, "sleep", "--undo", ledger);
+    expect(undone.exitCode).toBe(0);
+    expect(undone.data.undoes).toBe(ledger);
+    expect(undone.data.restored.map((file) => file.id)).toEqual(["fact-a", "fact-b", "fact-c"]);
+    expect(ari(repo, "sleep", "--undo", ledger).stderr).toContain("was already undone");
+  });
+});
+
+describe("ari sleep --undo --dry-run", () => {
+  test("lists what would be restored and removed, and writes nothing", async () => {
+    const task = await seedProposalFixture(repo);
+    const file = writeProposal(repo, {
+      archive: ["fact-c"],
+      promotions: [{ entry: { kind: "gotcha", text: "Notes need a task." }, notes: [0], task }],
+    });
+    expect(ari(repo, "sleep", "--apply", file).exitCode).toBe(0);
+    const before = memoryTree(repo);
+
+    const preview = ariJson<{
+      dryRun: boolean;
+      restored: { id: string }[];
+      removed: { id: string }[];
+      unpromoted: unknown[];
+    }>(repo, "sleep", "--undo", "--dry-run");
+
+    expect(preview.exitCode).toBe(0);
+    expect(preview.data).toMatchObject({
+      dryRun: true,
+      removed: [{ id: "notes-need-a-task" }],
+      restored: [{ id: "fact-c" }],
+      unpromoted: [{ notes: [0], task }],
+    });
+    expect(memoryTree(repo)).toEqual(before);
+    expect(ledgerIds(repo)).toHaveLength(1);
+    const entries = ariJson<{ entries: KnowledgeEntry[] }>(repo, "knowledge", "list", "--all").data.entries;
+    expect(entries.find((item) => item.id === "fact-c")?.status).toBe("archived");
+  });
+});
+
+describe("ari knowledge restore", () => {
+  test("gives back the exact bytes that a pass archived", () => {
+    const original = knowledgeCopy("2026-02-01").replaceAll("\n", "\r\n");
+    addEntries(repo, entry({ created: "2026-01-01", id: "build-a", text: "The build uses Bun 1.4." }));
+    repo.write(".ari/knowledge/build-b.md", original);
+    expect(
+      ariJson<{ archived: { id: string; reason: string; supersededBy: string }[] }>(repo, "sleep").data.archived,
+    ).toEqual([{ id: "build-b", reason: "duplicate", supersededBy: "build-a" }]);
+    expect(knowledgeText("build-b")).not.toBe(original);
+
+    const restored = ariJson<KnowledgeEntry>(repo, "knowledge", "restore", "build-b");
+
+    expect(restored.exitCode).toBe(0);
+    expect(restored.data).toMatchObject({ id: "build-b", status: "active", supersededBy: null });
+    expect(knowledgeText("build-b")).toBe(original);
+  });
+
+  test("restores an entry that was archived by hand, and refuses an active or unknown one", () => {
+    addEntries(repo, entry({ id: "runner-fact", text: "The runners are macOS machines." }));
+    const before = knowledgeText("runner-fact");
+    expect(ari(repo, "knowledge", "restore", "runner-fact").stderr).toContain('"runner-fact" is already active');
+
+    ari(repo, "knowledge", "archive", "runner-fact");
+    expect(knowledgeText("runner-fact")).not.toBe(before);
+    expect(ari(repo, "knowledge", "restore", "runner-fact").exitCode).toBe(0);
+
+    expect(knowledgeText("runner-fact")).toBe(before);
+    expect(ari(repo, "knowledge", "restore", "missing").stderr).toContain('"missing" does not exist');
+  });
+});
+
+function knowledgeCopy(created: string): string {
+  return [
+    "---",
+    'kind: "fact"',
+    "scope: []",
+    "sources: []",
+    'status: "active"',
+    "supersedes: []",
+    "supersededBy: null",
+    `created: "${created}"`,
+    "---",
+    "the  build uses bun 1.4.",
+    "",
+  ].join("\n");
+}

@@ -1,6 +1,7 @@
 import type { SleepPreview, SleepReport } from "../../services/sleep";
 import type { AppliedProposal, ProposalPreview } from "../../services/sleep-apply";
 import type { EntryChange } from "../../services/sleep-changes";
+import type { UndoPreview, UndoReport } from "../../services/sleep-undo";
 
 const NONE = "none";
 const DRY_RUN_NOTICE = "Dry run: nothing was written";
@@ -33,6 +34,23 @@ export function renderApplied(applied: AppliedProposal | ProposalPreview): strin
     `Promoted notes: ${applied.promoted.length === 0 ? NONE : applied.promoted.map((item) => `${item.task} ${item.notes.join(", ")}`).join("; ")}`,
     ...("changes" in applied ? renderChanges(applied.changes) : []),
     ...("ledger" in applied ? [`Ledger entry: ${applied.ledger}`] : []),
+  ].join("\n");
+}
+
+export function renderUndone(undone: UndoReport | UndoPreview): string {
+  const ids = (files: readonly { id: string }[]): string =>
+    files.length === 0 ? NONE : files.map((file) => file.id).join(", ");
+  const notes = undone.unpromoted.map((item) => `${item.task} ${item.notes.join(", ")}`).join("; ");
+  return [
+    ...("dryRun" in undone ? [DRY_RUN_NOTICE] : []),
+    `Undoing sleep entry ${undone.undoes}`,
+    `Restored: ${ids(undone.restored)}`,
+    `Removed: ${ids(undone.removed)}`,
+    `Reopened notes: ${notes === "" ? NONE : notes}`,
+    ...(undone.journalsNotRestored.length === 0
+      ? []
+      : [`Pruned journals are not restored: ${undone.journalsNotRestored.join(", ")}`]),
+    ...("ledger" in undone ? [`Ledger entry: ${undone.ledger}`] : []),
   ].join("\n");
 }
 

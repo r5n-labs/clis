@@ -10,6 +10,7 @@ import {
   listEntries,
   showKnowledge,
 } from "../../services/knowledge";
+import { restoreKnowledge } from "../../services/sleep-undo";
 import { listTasks } from "../../services/workflow";
 import { projectRoot } from "../shared";
 
@@ -66,10 +67,22 @@ const knowledgeArchive = defineCommand({
   },
 });
 
+const knowledgeRestore = defineCommand({
+  name: "restore",
+  description: "Restore an archived knowledge entry, byte for byte when the sleep ledger holds its original",
+  positionals: positionals({ id: { description: "Knowledge entry id", required: true } }),
+  json: true,
+  examples: ["ari knowledge restore build-uses-bun"],
+  run: async (ctx) => {
+    const entry = await restoreKnowledge(await projectRoot(), ctx.positionals.id);
+    ctx.output.result(entry, (restored) => `Restored ${restored.kind} ${restored.id}`);
+  },
+});
+
 export const knowledge = defineCommand({
   name: "knowledge",
-  description: "List, search, show and archive project knowledge",
-  subcommands: [knowledgeList, knowledgeSearch, knowledgeShow, knowledgeArchive],
+  description: "List, search, show, archive and restore project knowledge",
+  subcommands: [knowledgeList, knowledgeSearch, knowledgeShow, knowledgeArchive, knowledgeRestore],
 });
 
 function summary(entry: KnowledgeEntry): string {
