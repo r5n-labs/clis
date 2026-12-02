@@ -34,14 +34,14 @@ const uninstallArgs = args({
     description: "Where MCP servers and skills were installed: project or user (default: project)",
     type: "string",
   },
-  skills: { description: "Remove the ariadne skill from each agent", type: "boolean" },
+  skills: { description: "Remove ari's skills from each agent", type: "boolean" },
   yes: { alias: "y", description: "Remove without asking", type: "boolean" },
 });
 
 export const uninstall = defineCommand({
   args: uninstallArgs,
   description:
-    "Remove what 'ari install' put here: agent hooks, MCP server, skill and git hooks, giving every file back as it was",
+    "Remove what 'ari install' put here: agent hooks, MCP server, skills and git hooks, giving every file back as it was",
   examples: [
     "ari uninstall --dry-run",
     "ari uninstall --yes",

@@ -57,7 +57,7 @@ const installArgs = args({
   reviewAgent: { description: "Agent for the review gate and 'ari review' (with --task-agent)", type: "string" },
   reviewModel: { description: "Model for the review agent (default: the agent CLI's own)", type: "string" },
   scope: { description: "Where MCP servers and skills go: project or user (default: project)", type: "string" },
-  skills: { description: "Install the ariadne skill for each agent", type: "boolean" },
+  skills: { description: "Install ari's skills for each agent", type: "boolean" },
   taskAgent: { description: "Agent that 'ari run' gives tasks to (with --review-agent)", type: "string" },
   taskModel: { description: "Model for the task agent (default: the agent CLI's own)", type: "string" },
   yes: {
@@ -70,7 +70,7 @@ const installArgs = args({
 export const install = defineCommand({
   args: installArgs,
   description:
-    "Set up ari here: configuration, hooks, MCP server, skill, git hooks and agent routing, in one guided step",
+    "Set up ari here: configuration, hooks, MCP server, skills, git hooks and agent routing, in one guided step",
   examples: [
     "ari install",
     "ari install --yes",

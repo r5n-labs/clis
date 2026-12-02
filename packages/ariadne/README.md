@@ -27,7 +27,7 @@ bun --filter @r5n/ariadne build
 ln -s "$PWD/packages/ariadne/dist/cli.js" ~/.local/bin/ari
 ```
 
-`ari install` shows what is already set up, finds the agents on your `PATH` and asks what to install for each: `.ari/config.json` and a short managed block in `AGENTS.md` that teaches any agent the loop below, agent hooks, the MCP server, the `ariadne` skill, git hooks and, optionally, which agents implement and review tasks. It warns before anything would run twice or clash with lefthook or husky, shows every file it will create or update, writes only after you confirm, then checks the result by starting `ari mcp serve`. Running it again is a status screen: when everything is current it asks nothing.
+`ari install` shows what is already set up, finds the agents on your `PATH` and asks what to install for each: `.ari/config.json` and a short managed block in `AGENTS.md` that teaches any agent the loop below, agent hooks, the MCP server, six `ariadne` skills that agents load on demand, git hooks and, optionally, which agents implement and review tasks. It warns before anything would run twice or clash with lefthook or husky, shows every file it will create or update, writes only after you confirm, then checks the result by starting `ari mcp serve`. Running it again is a status screen: when everything is current it asks nothing.
 
 Without a terminal, or in a script, pass the choices as flags; `--yes` takes the recommended defaults and `--dry-run` prints the plan without writing:
 
@@ -51,6 +51,18 @@ Edit `.ari/tasks/add-profile-inheritance.md`: list acceptance criteria, bind eac
 ari ready add-profile-inheritance
 ari start add-profile-inheritance
 ```
+
+### Design a feature
+
+To design before you build, create the task with the `feature` pack. Write its contract first, because the design has to list exactly the contract's criteria (`AC-1`, `AC-2` and so on):
+
+```sh
+ari new "Add profile inheritance" --pack feature --scope "src/profiles/**"
+ari ready add-profile-inheritance
+ari start add-profile-inheritance
+```
+
+`ari new` also writes the design template to `.ari/designs/add-profile-inheritance.md`. The agent fills its sections, guided by the `ariadne-design` skill, and `ari check` lists every section that is still empty and every criterion that differs from the contract's. `ari snapshot --reason "design ready"` saves the plan, and then a person reads the design and runs `ari approve add-profile-inheritance`. `ari done` moves on to the implement and review stages.
 
 ## The loop
 
@@ -110,14 +122,14 @@ Memory is tiered by how often it changes:
 | CI | everything merged | `ari verify --base <ref>` as a required check, on a checkout with the full history |
 | Agent hooks | Claude Code, Codex CLI, Gemini CLI; Cursor and GitHub Copilot CLI in part | `ari hooks install --agent <name>` |
 | MCP tools | Claude Code, Codex CLI, Gemini CLI, Cursor | `ari mcp install --agent <name>` registers `ari mcp serve`; fifteen tools, among them `ari_snapshot`, `ari_snapshot_list` and `ari_snapshot_show` |
-| Skill | Claude Code, Codex CLI, Gemini CLI, Cursor | `ari skills install --agent <name>` |
+| Skills | Claude Code, Codex CLI, Gemini CLI, Cursor | `ari skills install --agent <name>` writes six skills that load on demand; `ari skills list` shows which are current |
 | Headless runs | agents with a non-interactive mode | `ari agents add <preset>`, then `ari run`, with `routing` choosing the agent per stage |
 | Review agents | agents with a read-only mode | `ari review`, and `review.agent` for the `review` gate |
 | Snapshots | every agent with a shell | `ari snapshot`; also saved before a compaction (the `pre-compact` hook), after `ari approve` and when `ari done` advances a stage, unless `snapshots.auto` is `false` |
 
 Agent hooks give early feedback: they deny edits and plain shell writes outside the scope, inside locked files or to ari's own records, refuse `ari approve`, `ari trust`, `ari uninstall` and commits that skip git hooks, keep the agent working until `ari done` has passed, and load the context pack when a session starts (with no active task, a short brief of the tasks that can start, the latest snapshot and the project's constraints and decisions, up to `context.briefBytes`; `hooks.brief` turns it off). The shell hook catches common mistakes. It [does not resolve shell code](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#what-the-shell-hook-is-for), so an agent can get past it; `ari done`, `ari verify`, the git hooks and CI decide. `ari hooks uninstall --agent <name>` removes the hooks again. Ariadne never adds permission-bypass flags to an agent command.
 
-The MCP server gives the loop to agents as tools (`ari_next`, `ari_check`, `ari_done`, `ari_snapshot` and more) that return the same JSON documents as the commands; approving, amending, resolving and restoring a snapshot stay with people. The skill teaches the loop, contract writing, the gates and the memory commands, and loads whenever a repository has `.ari/`.
+The MCP server gives the loop to agents as tools (`ari_next`, `ari_check`, `ari_done`, `ari_snapshot` and more) that return the same JSON documents as the commands; approving, amending, resolving and restoring a snapshot stay with people. The six skills load on demand by their descriptions: `ariadne` (the loop and the gates, whenever a repository has `.ari/`), `ariadne-design`, `ariadne-contract`, `ariadne-implement`, `ariadne-review` and `ariadne-memory`. A skill is text that guides an agent and an agent may ignore it; the gates, the ledgers and the MCP tools are what is deterministic. Approving, amending, resolving and trusting stay with people, and so does restoring a snapshot over an approved design.
 
 Every command that reports data accepts the global `--json` flag and then writes exactly one JSON document to stdout. Exit code 1 means a failure, including failing gates; exit code 2 means a usage error such as an unknown option.
 

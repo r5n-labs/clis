@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, lstatSync, statSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
+import { PREVIOUS_AGENTS_BLOCK } from "../helpers/agents-block";
 import { ari, ariJson, expectOk } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 
@@ -69,6 +70,34 @@ describe("ari init", () => {
     expect(agents.startsWith("# Project rules\n\nUse tabs.\n\n<!-- ari:begin -->\n## Ariadne")).toBe(true);
     expect(agents.endsWith(`${END}\n\n## Footer\n`)).toBe(true);
     expect(agents).not.toContain("stale text");
+  });
+
+  test("refreshes a block written by the previous ari, and doctor says it is outdated first", async () => {
+    await expectOk(repo, ["init"]);
+    const current = repo.read("AGENTS.md");
+    const previous = `${PREVIOUS_AGENTS_BLOCK}\n`;
+    repo.write("AGENTS.md", `# Rules\n\n${previous}\n## Footer\n`);
+
+    const doctor = JSON.parse((await ari(repo, ["doctor", "--json"])).stdout) as {
+      checks: { name: string; status: string; hint: string | null }[];
+    };
+    expect(doctor.checks.find((check) => check.name === "AGENTS.md block")).toMatchObject({
+      hint: "ari init",
+      status: "warn",
+    });
+
+    const result = await ariJson<InitResult>(repo, ["init"]);
+
+    expect(result.agentsMd.action).toBe("updated");
+    const agents = repo.read("AGENTS.md");
+    expect(agents).toBe(`# Rules\n\n${current}\n## Footer\n`);
+    expect(agents).toContain("`ari snapshot`");
+    expect(agents).toContain("`ari skills list`");
+    expect((await ariJson<InitResult>(repo, ["init"])).agentsMd.action).toBe("unchanged");
+    const after = JSON.parse((await ari(repo, ["doctor", "--json"])).stdout) as {
+      checks: { name: string; status: string }[];
+    };
+    expect(after.checks.find((item) => item.name === "AGENTS.md block")?.status).toBe("ok");
   });
 
   test("leaves markers that the user's own text only mentions alone", async () => {

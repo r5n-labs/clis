@@ -21,6 +21,8 @@ export type AgentInfo = {
   preset: boolean;
 };
 
+export type TargetPart = { name: string; status: TargetStatus };
+
 export type TargetState = {
   id: string;
   agent: InstallAgent | null;
@@ -29,6 +31,7 @@ export type TargetState = {
   file: string;
   status: TargetStatus;
   problem: Problem | null;
+  parts?: readonly TargetPart[];
 };
 
 export type ConfiguredAgent = { name: string; roles: readonly string[]; model: string | null };

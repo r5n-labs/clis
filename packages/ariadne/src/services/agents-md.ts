@@ -15,7 +15,7 @@ import {
 } from "./hooks/settings-file";
 import { requireTargets, type ScopeBase } from "./integrations/scope";
 import { installMcp, MCP_TARGETS, type McpChange } from "./mcp/install";
-import { installSkill, SKILL_TARGETS, type SkillChange } from "./skills/install";
+import { installSkills, requireWritten, SKILL_TARGETS, type SkillChange } from "./skills/install";
 import { ARI_DIRECTORY, defaultConfigText, listProjectPacks, readConfig, stateDirectory } from "./store";
 
 export type InitOptions = {
@@ -59,6 +59,8 @@ const BLOCK_LINES = [
   "4. Run `ari done`; it records evidence and advances. Fix what it reports and run it again.",
   "",
   'Record learnings with `ari note "<text>"` and reload context with `ari context`. If you are stuck, ask a human with `ari block <id> --reason "<question>"`.',
+  "When the task's pack starts with a design stage (the `feature` and `sdlc` packs), the design in `.ari/designs/<id>.md` comes first and a person approves it: run `ari snapshot` before you ask, and never run `ari approve` yourself.",
+  "Skills for designing, writing contracts, implementing, reviewing and memory (`ariadne`, `ariadne-design`, `ariadne-contract`, `ariadne-implement`, `ariadne-review`, `ariadne-memory`) load on demand from `.claude/skills`, `.agents/skills`, `.gemini/skills` or `.cursor/skills`; `ari skills list` shows them.",
   "Edit task contracts (`.ari/tasks/*.md`) and designs, never other files under `.ari/`: ari writes them. `ari --help --json` describes every command.",
   BLOCK_END,
 ];
@@ -94,7 +96,11 @@ export async function initialiseProject(root: string, options: InitOptions = {})
   for (const agent of agents) hooks.push(await installHooks(root, agent));
   const project: ScopeBase = { base: root, receipts: await stateDirectory(root), scope: "project" };
   const mcp = servers.map((target) => installMcp(target, project));
-  const skills = skillTargets.map((target) => installSkill(target, project));
+  const skills = skillTargets.flatMap((target) => {
+    const changes = installSkills(target, project);
+    requireWritten(changes, target.agent);
+    return changes;
+  });
   return { agentsMd, config: configAction, hooks, mcp, pack: readConfig(root).pack, root, skills };
 }
 

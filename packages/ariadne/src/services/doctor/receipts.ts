@@ -6,7 +6,7 @@ import { installCommand } from "../install/commands";
 import type { ManagedFile } from "../integrations/managed-file";
 import type { InstallScope, ScopeBase } from "../integrations/scope";
 import { MCP_TARGETS, mcpManagedFile } from "../mcp/install";
-import { SKILL_TARGETS, skillManagedFile } from "../skills/install";
+import { skillManagedFile, skillOfFile } from "../skills/install";
 import { type DoctorCheck, pass, quote, warn } from "./result";
 
 type Kind = "hooks" | "mcp" | "skill";
@@ -80,8 +80,10 @@ function describe(scope: ScopeBase, kind: Kind, file: string): Described | null 
     const target = MCP_TARGETS.find((candidate) => candidate[scope.scope] === file);
     return target === undefined ? null : { agent: target.agent, managed: mcpManagedFile(target, scope) };
   }
-  const target = SKILL_TARGETS.find((candidate) => candidate[scope.scope] === file);
-  return target === undefined ? null : { agent: target.agent, managed: skillManagedFile(target, scope) };
+  const found = skillOfFile(scope, file);
+  return found === null
+    ? null
+    : { agent: found.target.agent, managed: skillManagedFile(found.target, scope, found.skill) };
 }
 
 function readText(scope: ScopeBase, file: string): string | null | undefined {

@@ -30,11 +30,11 @@ const LABELS: Record<InstallAgent, string> = {
   gemini: "Gemini CLI",
 };
 const FILES: Record<InstallAgent, Partial<Record<AgentKind, string>>> = {
-  claude: { hooks: ".claude/settings.json", mcp: ".mcp.json", skill: ".claude/skills/ariadne/SKILL.md" },
-  codex: { hooks: ".codex/hooks.json", mcp: ".codex/config.toml", skill: ".agents/skills/ariadne/SKILL.md" },
+  claude: { hooks: ".claude/settings.json", mcp: ".mcp.json", skill: ".claude/skills" },
+  codex: { hooks: ".codex/hooks.json", mcp: ".codex/config.toml", skill: ".agents/skills" },
   copilot: { hooks: ".github/hooks/ari.json" },
-  cursor: { hooks: ".cursor/hooks.json", mcp: ".cursor/mcp.json", skill: ".cursor/skills/ariadne/SKILL.md" },
-  gemini: { hooks: ".gemini/settings.json", mcp: ".gemini/settings.json", skill: ".gemini/skills/ariadne/SKILL.md" },
+  cursor: { hooks: ".cursor/hooks.json", mcp: ".cursor/mcp.json", skill: ".cursor/skills" },
+  gemini: { hooks: ".gemini/settings.json", mcp: ".gemini/settings.json", skill: ".gemini/skills" },
 };
 const USER_SCOPE: Record<InstallAgent, readonly AgentKind[]> = {
   claude: ["skill"],
@@ -282,7 +282,7 @@ describe("install planner: warnings", () => {
         code: "skill-twice",
         drop: ["skill:gemini"],
         fix: "Leave out Gemini CLI's own skill; it reads the copy in .agents/skills",
-        message: "Gemini CLI reads .gemini/skills and .agents/skills, so it would load the ariadne skill twice",
+        message: "Gemini CLI reads .gemini/skills and .agents/skills, so it would load the ariadne skills twice",
       },
     ]);
   });

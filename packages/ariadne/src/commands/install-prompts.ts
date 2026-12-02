@@ -21,6 +21,7 @@ import {
 } from "../services/install/planner";
 import type { InstallAgent, InstallAnswers, InstallState } from "../services/install/types";
 import type { InstallScope } from "../services/integrations/scope";
+import { SKILLS } from "../services/skills/registry";
 import { fitLine, versionOf, warningText } from "./install-render";
 
 const DEFAULT_PACK = "basic";
@@ -114,7 +115,7 @@ async function targetsStep(
     initialValues: preselectedTargets(state, agents, scope, init),
     message: "What should ari install?",
     options: offered.map((option) => ({
-      hint: covered.get(option.id) ?? option.file ?? undefined,
+      hint: covered.get(option.id) ?? optionHint(option),
       label: optionLabel(state, option),
       value: option.id,
     })),
@@ -215,6 +216,11 @@ function candidateLine(state: InstallState, candidate: RoutingCandidate): string
   const roles = candidate.configured ? `configured: ${candidate.roles.join(", ")}` : "preset, not configured yet";
   const model = candidate.model === null ? "" : color.dim(`  model ${candidate.model}`);
   return fitLine(`${candidate.name.padEnd(10)}${roles}${model}${found}`);
+}
+
+function optionHint(option: TargetOption): string | undefined {
+  if (option.file === null) return undefined;
+  return option.kind === "skill" ? `${option.file} · ${SKILLS.length} skills` : option.file;
 }
 
 function optionLabel(state: InstallState, option: TargetOption): string {

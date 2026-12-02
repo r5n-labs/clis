@@ -1,4 +1,3 @@
-import { dirname } from "node:path";
 import { Exit, UsageError } from "@r5n/cli-core";
 import type { RoutingChoice } from "../agents/routing-setup";
 import type { InstallScope } from "../integrations/scope";
@@ -256,7 +255,7 @@ function skillsTwice({ answers, effective, installed, requested, state }: Warnin
         : sources.includes(reader)
           ? `Run 'ari skills uninstall --agent ${reader}'; ${label} reads the copy in ${copies.join(" and ")}`
           : `The copies are identical; keep both while ${sources.map((agent) => agentInfo(state, agent).label).join(" and ")} need them`;
-    const message = `${label} reads ${directories.join(" and ")}, so it would load the ariadne skill ${times(sources.length)}`;
+    const message = `${label} reads ${directories.join(" and ")}, so it would load the ariadne skills ${times(sources.length)}`;
     return [warning("skill-twice", message, fix, drop)];
   });
 }
@@ -369,7 +368,7 @@ function isInstalled(target: TargetState): boolean {
 }
 
 function skillDirectory(state: InstallState, agent: InstallAgent): string {
-  return dirname(dirname(findTarget(state, targetId("skill", agent), "project").file));
+  return findTarget(state, targetId("skill", agent), "project").file;
 }
 
 function managerMessage(name: string): string {

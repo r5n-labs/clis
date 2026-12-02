@@ -6,10 +6,10 @@ import { installGitHooks, planGitHooks } from "../hooks/git";
 import { agentHooksText } from "../hooks/install";
 import { hookAdapter, installHooks } from "../hooks/registry";
 import { type InstallAction, plannedAction, settingsText, writeSettings } from "../hooks/settings-file";
-import type { ManagedFile } from "../integrations/managed-file";
 import { displayPath, type InstallScope, type ScopeBase, scopeBase } from "../integrations/scope";
 import { installMcp, mcpManagedFile, mcpTarget } from "../mcp/install";
-import { installSkill, skillManagedFile, skillTarget } from "../skills/install";
+import { combineActions, installSkills, requireWritten, skillManagedFile, skillTarget } from "../skills/install";
+import { SKILLS } from "../skills/registry";
 import { CONFIG_PATH, stateDirectory } from "../store";
 import { undoCommand } from "./commands";
 import { AGENTS_MD_TARGET, CONFIG_TARGET } from "./planner";
@@ -70,8 +70,9 @@ async function runTarget(context: Context, target: PlannedTarget): Promise<Targe
     case "hooks":
       return [fileRow(target, await agentHooks(context, required(agent)))];
     case "mcp":
+      return [fileRow(target, mcpServer(context, required(agent), target.scope))];
     case "skill":
-      return [fileRow(target, managed(context, target.kind, required(agent), target.scope))];
+      return [fileRow(target, skills(context, required(agent), target.scope))];
     case "git":
       return gitHooks(context, target);
     case "routing":
@@ -98,19 +99,26 @@ async function agentHooks({ mode, root, view }: Context, agent: InstallAgent): P
   return "action" in installed ? installed.action : "unchanged";
 }
 
-function managed(
-  { mode, scopes, view }: Context,
-  kind: "mcp" | "skill",
-  agent: InstallAgent,
-  scope: InstallScope,
-): InstallAction {
+function mcpServer({ mode, scopes, view }: Context, agent: InstallAgent, scope: InstallScope): InstallAction {
   const base = scopes[scope];
-  if (mode === "apply") {
-    return kind === "mcp" ? installMcp(mcpTarget(agent), base).action : installSkill(skillTarget(agent), base).action;
-  }
-  const file: ManagedFile =
-    kind === "mcp" ? mcpManagedFile(mcpTarget(agent), base) : skillManagedFile(skillTarget(agent), base);
+  if (mode === "apply") return installMcp(mcpTarget(agent), base).action;
+  const file = mcpManagedFile(mcpTarget(agent), base);
   return previewWrite(view, file.base, file.file, (before) => file.install(before));
+}
+
+function skills({ mode, scopes, view }: Context, agent: InstallAgent, scope: InstallScope): InstallAction {
+  const base = scopes[scope];
+  const target = skillTarget(agent);
+  if (mode === "apply") {
+    const changes = installSkills(target, base);
+    requireWritten(changes, agent);
+    return combineActions(changes.flatMap((change) => (change.action === "refused" ? [] : [change.action])));
+  }
+  const planned = SKILLS.map((skill) => {
+    const file = skillManagedFile(target, base, skill);
+    return previewWrite(view, file.base, file.file, (before) => file.install(before));
+  });
+  return combineActions(planned);
 }
 
 async function gitHooks({ mode, root }: Context, target: PlannedTarget): Promise<TargetReport[]> {

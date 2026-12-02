@@ -8,7 +8,8 @@ import { removeManagedFile } from "../integrations/managed-file";
 import type { Removed } from "../integrations/removal";
 import { displayPath, type InstallScope, type ScopeBase } from "../integrations/scope";
 import { mcpManagedFile, mcpTarget, uninstallMcp } from "../mcp/install";
-import { skillManagedFile, skillTarget, uninstallSkill } from "../skills/install";
+import { combineRemoved, skillManagedFile, skillTarget, uninstallSkills } from "../skills/install";
+import { SKILLS } from "../skills/registry";
 import { stateDirectory } from "../store";
 import type { UninstallBases } from "./plan";
 import type { UninstallAction, UninstallPlan, UninstallRow, UninstallTarget } from "./types";
@@ -65,9 +66,9 @@ async function describe(
     const root = requiredRoot(context);
     return removeAgentHooks(root, hookAdapter(agent), { forget: false, state: await stateDirectory(root), view });
   }
-  const managed =
-    target.kind === "mcp" ? mcpManagedFile(mcpTarget(agent), base) : skillManagedFile(skillTarget(agent), base);
-  return removeManagedFile(managed, view, false);
+  if (target.kind === "mcp") return removeManagedFile(mcpManagedFile(mcpTarget(agent), base), view, false);
+  const skills = skillTarget(agent);
+  return combineRemoved(SKILLS.map((skill) => removeManagedFile(skillManagedFile(skills, base, skill), view, false)));
 }
 
 async function perform(context: Context, target: UninstallTarget, agent: InstallAgent, base: ScopeBase): Promise<void> {
@@ -77,7 +78,7 @@ async function perform(context: Context, target: UninstallTarget, agent: Install
     return;
   }
   if (target.kind === "mcp") uninstallMcp(mcpTarget(agent), base);
-  else uninstallSkill(skillTarget(agent), base);
+  else uninstallSkills(skillTarget(agent), base);
 }
 
 async function gitRows(context: Context, target: UninstallTarget): Promise<UninstallRow[]> {
