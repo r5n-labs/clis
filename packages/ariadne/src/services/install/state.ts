@@ -8,14 +8,13 @@ import { detectBinary } from "../agents/detect";
 import { AGENT_PRESETS } from "../agents/presets";
 import { AGENTS_FILE, agentsBlockText } from "../agents-md";
 import { HOOK_ADAPTERS } from "../hooks/adapters";
-import { gitHookManager, gitHooksDirectory, planGitHooks } from "../hooks/git";
-import { agentHooksText } from "../hooks/install";
-import { listHookAgents } from "../hooks/registry";
+import { gitHookManager, gitHooksDirectory, gitHooksInstalled, planGitHooks } from "../hooks/git";
+import { agentHooksInstalled, agentHooksText } from "../hooks/install";
 import { settingsText } from "../hooks/settings-file";
-import type { ManagedFile } from "../integrations/managed-file";
-import { displayPath, type ScopeBase, scopeBase } from "../integrations/scope";
-import { MCP_TARGETS, mcpManagedFile, mcpSummaries } from "../mcp/install";
-import { SKILL_TARGETS, skillManagedFile, skillSummaries } from "../skills/install";
+import { type ManagedFile, managedState } from "../integrations/managed-file";
+import { displayPath, INSTALL_SCOPES, type InstallScope, type ScopeBase, scopeBase } from "../integrations/scope";
+import { MCP_TARGETS, mcpManagedFile } from "../mcp/install";
+import { SKILL_TARGETS, skillManagedFile } from "../skills/install";
 import { ARI_DIRECTORY, CONFIG_PATH, listProjectPacks, readConfig, stateDirectory } from "../store";
 import { AGENTS_MD_TARGET, GIT_TARGET, INSTALL_AGENT_NAMES, targetId } from "./planner";
 import type { AgentInfo, AgentKind, InstallAgent, InstallState, Problem, TargetState, TargetStatus } from "./types";
@@ -28,21 +27,20 @@ const AGENT_BINARIES: Readonly<Record<InstallAgent, readonly string[]>> = {
   gemini: ["gemini"],
 };
 const BLOCK_BEGIN = "<!-- ari:begin -->";
+const FILE_ERRORS: ReadonlySet<string> = new Set(["EACCES", "EISDIR", "ELOOP", "ENOTDIR", "EPERM"]);
 
-type Scopes = { project: ScopeBase; user: ScopeBase };
+type Scopes = Partial<Record<InstallScope, ScopeBase>>;
 
-export async function detectInstallState(root: string): Promise<InstallState> {
+export async function detectInstallState(root: string, known?: AriConfig | null): Promise<InstallState> {
   const initialised = existsSync(join(root, CONFIG_PATH));
-  const config = initialised ? readConfig(root) : null;
+  const config = known !== undefined ? known : initialised ? readConfig(root) : null;
   const projectPacks = existsSync(join(root, ARI_DIRECTORY)) ? listProjectPacks(root) : [];
   const scopes = { project: await projectScope(root), user: await scopeBase("user", root) };
-  const [agents, manager, hooksDirectory, hookRows] = await Promise.all([
+  const [agents, manager, hooksDirectory] = await Promise.all([
     Promise.all(INSTALL_AGENT_NAMES.map(detectAgentInfo)),
     gitHookManager(root),
     gitHooksDirectory(root),
-    listHookAgents(root),
   ]);
-  const installedHooks = new Set(hookRows.filter((row) => row.installed).map((row) => row.agent));
   const targets = [
     ...(initialised ? [agentsMdState(root)] : []),
     ...HOOK_ADAPTERS.map((adapter) =>
@@ -52,13 +50,13 @@ export async function detectInstallState(root: string): Promise<InstallState> {
         "hooks",
         "project",
         adapter.file,
-        installedHooks.has(adapter.name),
+        () => agentHooksInstalled(root, adapter),
         () => agentHooksText(adapter, settingsText(root, adapter.file)) === settingsText(root, adapter.file),
       ),
     ),
     ...managedStates("mcp", scopes),
     ...managedStates("skill", scopes),
-    ...(manager === null ? [await gitState(root, installedHooks.has(GIT_TARGET), hooksDirectory)] : []),
+    ...(manager === null ? [await gitState(root, hooksDirectory)] : []),
   ];
   return {
     agents,
@@ -77,6 +75,11 @@ export async function detectInstallState(root: string): Promise<InstallState> {
     },
     targets,
   };
+}
+
+export async function detectUserTargets(cwd: string): Promise<TargetState[]> {
+  const scopes: Scopes = { user: await scopeBase("user", cwd) };
+  return [...managedStates("mcp", scopes), ...managedStates("skill", scopes)];
 }
 
 async function detectAgentInfo(agent: InstallAgent): Promise<AgentInfo> {
@@ -108,15 +111,17 @@ async function detectAgentInfo(agent: InstallAgent): Promise<AgentInfo> {
 }
 
 function managedStates(kind: "mcp" | "skill", scopes: Scopes): TargetState[] {
-  const summaries =
-    kind === "mcp" ? mcpSummaries(scopes.project, scopes.user) : skillSummaries(scopes.project, scopes.user);
-  return summaries.flatMap((summary) =>
-    summary.files.map((file) => {
-      const agent = installAgent(summary.agent);
-      const managed = managedFileOf(kind, agent, scopes[file.scope]);
+  const targets: readonly { agent: string; project: string | null; user: string | null }[] =
+    kind === "mcp" ? MCP_TARGETS : SKILL_TARGETS;
+  return targets.flatMap((target) =>
+    INSTALL_SCOPES.flatMap((scope) => {
+      const base = scopes[scope];
+      if (target[scope] === null || base === undefined) return [];
+      const agent = installAgent(target.agent);
+      const managed = managedFileOf(kind, agent, base);
       const current = () =>
         managed.install(settingsText(managed.base, managed.file)) === settingsText(managed.base, managed.file);
-      return fileState(targetId(kind, agent), agent, kind, file.scope, managed.file, file.installed, current);
+      return [fileState(targetId(kind, agent), agent, kind, scope, managed.file, () => managedState(managed), current)];
     }),
   );
 }
@@ -137,18 +142,19 @@ function fileState(
   kind: AgentKind,
   scope: ScopeBase["scope"],
   file: string,
-  installed: boolean,
+  installed: () => boolean,
   current: () => boolean,
 ): TargetState {
   const base = { agent, file: displayPath(scope, file), id, kind, scope };
-  const checked = attempt(current);
-  if (checked.problem !== null)
-    return { ...base, problem: checked.problem, status: installed ? "outdated" : "missing" };
-  return { ...base, problem: null, status: statusOf(installed, checked.value === true) };
+  const found = attempt(installed, base.file);
+  if (found.problem !== null) return { ...base, problem: found.problem, status: "outdated" };
+  const present = found.value === true;
+  const checked = attempt(current, base.file);
+  if (checked.problem !== null) return { ...base, problem: checked.problem, status: present ? "outdated" : "missing" };
+  return { ...base, problem: null, status: statusOf(present, checked.value === true) };
 }
 
 function agentsMdState(root: string): TargetState {
-  const text = settingsText(root, AGENTS_FILE);
   const base = {
     agent: null,
     file: AGENTS_FILE,
@@ -156,14 +162,20 @@ function agentsMdState(root: string): TargetState {
     kind: "config" as const,
     scope: "project" as const,
   };
+  const read = attempt(() => settingsText(root, AGENTS_FILE), AGENTS_FILE);
+  if (read.problem !== null) return { ...base, problem: read.problem, status: "outdated" };
+  const text = read.value;
   const present = (text ?? "").includes(BLOCK_BEGIN);
-  const checked = attempt(() => agentsBlockText(text) === text);
+  const checked = attempt(() => agentsBlockText(text) === text, AGENTS_FILE);
   if (checked.problem !== null) return { ...base, problem: checked.problem, status: "outdated" };
   return { ...base, problem: null, status: statusOf(present, checked.value === true) };
 }
 
-async function gitState(root: string, installed: boolean, directory: string): Promise<TargetState> {
+async function gitState(root: string, directory: string): Promise<TargetState> {
   const base = { agent: null, file: directory, id: GIT_TARGET, kind: "git" as const, scope: "project" as const };
+  const found = await attemptAsync(() => gitHooksInstalled(root), directory);
+  if (found.problem !== null) return { ...base, problem: found.problem, status: "outdated" };
+  const installed = found.value === true;
   try {
     const planned = await planGitHooks(root);
     return {
@@ -175,7 +187,7 @@ async function gitState(root: string, installed: boolean, directory: string): Pr
       ),
     };
   } catch (error) {
-    return { ...base, problem: problemOf(error), status: installed ? "outdated" : "missing" };
+    return { ...base, problem: problemOf(error, directory), status: installed ? "outdated" : "missing" };
   }
 }
 
@@ -195,16 +207,34 @@ function statusOf(installed: boolean, current: boolean): TargetStatus {
   return current ? "current" : "outdated";
 }
 
-function attempt<T>(read: () => T): { value: T | null; problem: Problem | null } {
+function attempt<T>(read: () => T, file: string): { value: T | null; problem: Problem | null } {
   try {
     return { problem: null, value: read() };
   } catch (error) {
-    return { problem: problemOf(error), value: null };
+    return { problem: problemOf(error, file), value: null };
   }
 }
 
-function problemOf(error: unknown): Problem {
+async function attemptAsync<T>(
+  read: () => Promise<T>,
+  file: string,
+): Promise<{ value: T | null; problem: Problem | null }> {
+  try {
+    return { problem: null, value: await read() };
+  } catch (error) {
+    return { problem: problemOf(error, file), value: null };
+  }
+}
+
+function problemOf(error: unknown, file: string): Problem {
   if (error instanceof Exit) return { hint: error.hint ?? "", message: error.message };
+  const code = (error as NodeJS.ErrnoException).code;
+  if (error instanceof Error && typeof code === "string" && FILE_ERRORS.has(code)) {
+    return {
+      hint: `Check that ${file} is a readable file, then run the command again`,
+      message: `${file} cannot be read (${code})`,
+    };
+  }
   throw error;
 }
 
