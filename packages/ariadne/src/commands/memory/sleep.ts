@@ -1,57 +1,96 @@
 import { resolve } from "node:path";
-import { args, UsageError } from "@r5n/cli-core";
+import { args, positionals, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
-import { type AppliedProposal, applyProposal, type SleepReport, sleep as sleepPass } from "../../services/sleep";
+import { previewSleep, readSleepFacts, sleep as sleepPass } from "../../services/sleep";
+import { applyProposal, previewProposal } from "../../services/sleep-apply";
+import { sleepDue } from "../../services/sleep-due";
+import { previewUndo, undoSleep } from "../../services/sleep-undo";
 import { projectRoot } from "../shared";
+import { type DueResult, renderApplied, renderDue, renderReport, renderUndone } from "./sleep-render";
 
-const NONE = "none";
+type SleepArgs = { apply?: string; dryRun: boolean; force: boolean; ifDue: boolean; undo: boolean };
 
 export const sleep = defineCommand({
   name: "sleep",
   description: "Consolidate memory: prune journals, archive duplicates, decay and enforce the budget",
   args: args({
     apply: { description: "Apply a validated JSON proposal of merges, promotions and archives", type: "string" },
+    dryRun: {
+      default: false,
+      description: "Show what would change, with a diff of each entry, and write nothing",
+      type: "boolean",
+    },
     force: {
       default: false,
-      description: "With --apply, allow retiring constraint and decision entries",
+      description: "With --apply, allow retiring constraint and decision entries and entries that recent tasks used",
+      type: "boolean",
+    },
+    ifDue: {
+      default: false,
+      description: "Run the pass only when sleep is due, otherwise say that nothing is due",
+      type: "boolean",
+    },
+    undo: {
+      default: false,
+      description: "Undo a sleep ledger entry (the id is the argument; default: the latest that changed knowledge)",
       type: "boolean",
     },
   }),
+  positionals: positionals({ id: { description: "With --undo, the sleep ledger entry to undo" } }),
   json: true,
-  examples: ["ari sleep", "ari sleep --json", "ari sleep --apply proposal.json"],
+  examples: [
+    "ari sleep",
+    "ari sleep --json",
+    "ari sleep --if-due",
+    "ari sleep --dry-run",
+    "ari sleep --apply proposal.json --dry-run",
+    "ari sleep --apply proposal.json",
+    "ari sleep --undo",
+  ],
   run: async (ctx) => {
+    const { apply, dryRun, force, ifDue, undo } = ctx.args;
+    const { id } = ctx.positionals;
+    requireCompatible({ apply, dryRun, force, ifDue, undo }, id);
     const root = await projectRoot();
-    const { apply, force } = ctx.args;
-    if (apply === undefined) {
-      if (force) throw new UsageError("--force applies only with --apply", "Run 'ari sleep --apply <file> --force'");
-      ctx.output.result(await sleepPass(root), renderReport);
+    if (undo) {
+      ctx.output.result(dryRun ? await previewUndo(root, id) : await undoSleep(root, id), renderUndone);
       return;
     }
-    ctx.output.result(await applyProposal(root, resolve(process.cwd(), apply), { force }), renderApplied);
+    if (apply !== undefined) {
+      const file = resolve(process.cwd(), apply);
+      const applied = dryRun ? previewProposal(root, file, { force }) : await applyProposal(root, file, { force });
+      ctx.output.result(applied, renderApplied);
+      return;
+    }
+    if (ifDue) {
+      const due = sleepDue(await readSleepFacts(root));
+      const report = due.due ? await consolidate(root, dryRun) : null;
+      const result: DueResult = { due, sleep: report };
+      ctx.output.result(result, renderDue);
+      return;
+    }
+    ctx.output.result(await consolidate(root, dryRun), renderReport);
   },
 });
 
-function renderReport(report: SleepReport): string {
-  const archived = report.archived.map(
-    (entry) => `  ${entry.id} (${entry.reason}${entry.supersededBy === null ? "" : ` of ${entry.supersededBy}`})`,
-  );
-  const { clusters, decisions, notes } = report.candidates;
-  return [
-    `Pruned journals: ${report.pruned.length === 0 ? NONE : report.pruned.map((item) => item.task).join(", ")}`,
-    `Archived entries: ${archived.length === 0 ? NONE : ""}`.trimEnd(),
-    ...archived,
-    `Active knowledge: ${report.activeBytes} of ${report.maxBytes} bytes`,
-    `Candidates: ${clusters.length} merge clusters, ${notes.length} unpromoted notes, ${decisions.length} overlapping decision pairs`,
-    ...clusters.map((cluster) => `  merge? ${cluster.ids.join(", ")} (similarity ${cluster.similarity})`),
-    ...notes.map((item) => `  promote? ${item.task} note ${item.note}: ${item.text.split("\n")[0] ?? ""}`),
-    ...decisions.map((pair) => `  reconcile? ${pair.ids.join(" and ")}`),
-  ].join("\n");
+function consolidate(root: string, dryRun: boolean): ReturnType<typeof previewSleep> | ReturnType<typeof sleepPass> {
+  return dryRun ? previewSleep(root) : sleepPass(root);
 }
 
-function renderApplied(applied: AppliedProposal): string {
-  return [
-    `Created: ${applied.created.length === 0 ? NONE : applied.created.map((entry) => entry.id).join(", ")}`,
-    `Archived: ${applied.archived.length === 0 ? NONE : applied.archived.map((entry) => entry.id).join(", ")}`,
-    `Promoted notes: ${applied.promoted.length === 0 ? NONE : applied.promoted.map((item) => `${item.task} ${item.notes.join(", ")}`).join("; ")}`,
-  ].join("\n");
+function requireCompatible(options: SleepArgs, id: string | undefined): void {
+  const { apply, force, ifDue, undo } = options;
+  if (id !== undefined && !undo) throw new UsageError("A ledger id needs --undo", `Run 'ari sleep --undo ${id}'`);
+  if (undo) {
+    const clashing = [apply === undefined ? "" : "--apply", force ? "--force" : "", ifDue ? "--if-due" : ""].filter(
+      (flag) => flag.length > 0,
+    );
+    if (clashing.length > 0) {
+      throw new UsageError(`--undo cannot be combined with ${clashing.join(" or ")}`, "Run 'ari sleep --undo [<id>]'");
+    }
+    return;
+  }
+  if (apply !== undefined && ifDue) throw new UsageError("--if-due cannot be combined with --apply", "Run one of them");
+  if (force && apply === undefined) {
+    throw new UsageError("--force applies only with --apply", "Run 'ari sleep --apply <file> --force'");
+  }
 }

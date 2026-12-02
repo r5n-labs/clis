@@ -224,6 +224,13 @@ describe("gatesHash", () => {
     expect(new Set([hash(), hash(true), hash(false)]).size).toBe(3);
   });
 
+  test("ignores the knowledge section, so sleep settings never invalidate frozen gates", () => {
+    const sleepy = parseConfig({
+      knowledge: { decayAfterTasks: 3, maxBytes: 5000, rehearsalTasks: 0, sleepOnStop: true },
+    });
+    expect(gatesHash(basic, sleepy)).toBe("58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab");
+  });
+
   test("covers the review agent, its model and its configuration", () => {
     const agent = gatesHash(basic, parseConfig({ agents: reviewers, review: { agent: "codex" } }));
     const model = gatesHash(basic, parseConfig({ agents: reviewers, review: { agent: "codex", model: "gpt-5.5" } }));

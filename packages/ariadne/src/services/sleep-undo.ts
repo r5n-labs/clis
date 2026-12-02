@@ -1,0 +1,187 @@
+import { rmSync } from "node:fs";
+import { Exit } from "@r5n/cli-core";
+import { unmarkNotesPromoted } from "../domain/record";
+import type { KnowledgeEntry } from "../domain/types";
+import { entryPath, requireEntry, rewriteEntry } from "./knowledge";
+import {
+  digestOf,
+  hashOfFile,
+  isLedgerId,
+  isWorkEntry,
+  readLedger,
+  snapshotBytes,
+  undoneBy,
+  withSleepLock,
+  writeLedger,
+} from "./sleep-ledger";
+import type {
+  LedgerArchived,
+  LedgerCreated,
+  LedgerEntry,
+  LedgerFile,
+  LedgerWorkEntry,
+  PromotedNotes,
+} from "./sleep-ledger-types";
+import { ARI_DIRECTORY, readRecord, recordIds, stateDirectory, updateRecord, writeAtomically } from "./store";
+import type { Clock } from "./workflow";
+
+export type UndoReport = {
+  undoes: string;
+  restored: LedgerFile[];
+  removed: LedgerFile[];
+  unpromoted: PromotedNotes[];
+  journalsNotRestored: string[];
+  ledger: string;
+};
+export type UndoPreview = Omit<UndoReport, "ledger"> & { dryRun: true };
+export type UndoOptions = { clock?: Clock };
+
+type UndoPlan = {
+  target: LedgerWorkEntry;
+  restore: LedgerArchived[];
+  remove: LedgerCreated[];
+  unpromote: PromotedNotes[];
+};
+
+const KNOWLEDGE_DIRECTORY = "knowledge";
+const HISTORY_HINT = "Every 'ari sleep' pass and '--apply' writes an entry under <git-path>/ari/sleep/";
+
+const systemClock: Clock = () => new Date().toISOString();
+
+export async function undoSleep(root: string, id: string | undefined, options: UndoOptions = {}): Promise<UndoReport> {
+  const state = await stateDirectory(root);
+  const at = (options.clock ?? systemClock)();
+  return withSleepLock(state, () => {
+    const plan = planUndo(root, state, id);
+    for (const item of plan.restore) writeAtomically(entryPath(root, item.id), snapshotBytes(item.original));
+    for (const item of plan.remove) rmSync(entryPath(root, item.id), { force: true });
+    for (const { notes, task } of plan.unpromote) {
+      updateRecord(root, state, task, (fresh) => unmarkNotesPromoted(fresh, notes));
+    }
+    const view = viewOf(plan);
+    const entry = writeLedger(state, at, {
+      kind: "undo",
+      removed: view.removed,
+      restored: view.restored,
+      undoes: plan.target.id,
+      unpromoted: view.unpromoted,
+    });
+    return { ...view, ledger: entry.id };
+  });
+}
+
+export async function previewUndo(root: string, id: string | undefined): Promise<UndoPreview> {
+  const state = await stateDirectory(root);
+  return { ...viewOf(planUndo(root, state, id)), dryRun: true };
+}
+
+export async function restoreKnowledge(root: string, id: string): Promise<KnowledgeEntry> {
+  const entry = requireEntry(root, id);
+  if (entry.status === "active") {
+    throw new Exit(
+      `Knowledge entry "${id}" is already active`,
+      "Run 'ari knowledge list --all' to see archived entries",
+    );
+  }
+  const state = await stateDirectory(root);
+  return withSleepLock(state, () => {
+    const path = entryPath(root, id);
+    const current = digestOf(path);
+    const ledger = readLedger(state);
+    const undone = undoneBy(ledger);
+    const original = ledger
+      .filter(isWorkEntry)
+      .filter((work) => !undone.has(work.id))
+      .reverse()
+      .flatMap((work) => work.archived)
+      .find((item) => item.id === id && item.sha256 === current)?.original;
+    if (original === undefined) rewriteEntry(root, { ...entry, status: "active", supersededBy: null });
+    else writeAtomically(path, snapshotBytes(original));
+    return requireEntry(root, id);
+  });
+}
+
+function planUndo(root: string, state: string, id: string | undefined): UndoPlan {
+  const target = chooseTarget(readLedger(state), id);
+  const problems: string[] = [];
+  const restore = target.archived.filter((item) => {
+    const current = hashOfFile(entryPath(root, item.id));
+    if (current === item.sha256) return true;
+    if (current !== item.original.sha256) {
+      problems.push(`${knowledgeFile(item.id)} ${current === null ? "is missing" : "changed after sleep archived it"}`);
+    }
+    return false;
+  });
+  const remove = target.created.filter((item) => {
+    const current = hashOfFile(entryPath(root, item.id));
+    if (current === null) return false;
+    if (current === item.sha256) return true;
+    problems.push(`${knowledgeFile(item.id)} changed after sleep created it`);
+    return false;
+  });
+  if (problems.length > 0) {
+    const list = problems.map((problem) => `  - ${problem}`).join("\n");
+    throw new Exit(
+      `Cannot undo sleep entry ${target.id}; ${problems.length} file(s) are not as it left them:\n${list}`,
+      "Nothing was changed. Restore those files from git, undo the later sleep entries first, or use 'ari knowledge restore <id>' for a single entry",
+    );
+  }
+  return { remove, restore, target, unpromote: reopenable(root, target.promoted) };
+}
+
+function chooseTarget(entries: readonly LedgerEntry[], id: string | undefined): LedgerWorkEntry {
+  const undone = undoneBy(entries);
+  if (id === undefined) {
+    const latest = entries.filter(isWorkEntry).findLast((entry) => !undone.has(entry.id) && changesKnowledge(entry));
+    if (latest !== undefined) return latest;
+    throw new Exit("The sleep ledger has no entry that changed knowledge and is not undone yet", HISTORY_HINT);
+  }
+  const found = isLedgerId(id) ? entries.find((entry) => entry.id === id) : undefined;
+  if (found === undefined) {
+    const known = entries.length === 0 ? "none yet" : entries.map((entry) => entry.id).join(", ");
+    throw new Exit(`The sleep ledger has no entry "${id}"`, `Known entries: ${known}`);
+  }
+  if (!isWorkEntry(found)) {
+    throw new Exit(
+      `Ledger entry ${id} records an undo itself`,
+      "Run 'ari sleep' or 'ari knowledge restore <id>' instead",
+    );
+  }
+  const by = undone.get(id);
+  if (by !== undefined) throw new Exit(`Sleep entry ${id} was already undone by ${by}`, HISTORY_HINT);
+  if (!changesKnowledge(found)) {
+    throw new Exit(
+      `Sleep entry ${id} changed no knowledge entry, so there is nothing to undo`,
+      "Journals that sleep pruned cannot be restored",
+    );
+  }
+  return found;
+}
+
+function changesKnowledge(entry: LedgerWorkEntry): boolean {
+  return entry.archived.length > 0 || entry.created.length > 0 || entry.promoted.length > 0;
+}
+
+function reopenable(root: string, promoted: readonly PromotedNotes[]): PromotedNotes[] {
+  const known = new Set(recordIds(root));
+  return promoted.flatMap(({ notes, task }) => {
+    if (!known.has(task)) return [];
+    const record = readRecord(root, task);
+    const reopened = notes.filter((index) => record.notes[index]?.promoted === true);
+    return reopened.length === 0 ? [] : [{ notes: reopened, task }];
+  });
+}
+
+function viewOf(plan: UndoPlan): Omit<UndoReport, "ledger"> {
+  return {
+    journalsNotRestored: plan.target.pruned.map((journal) => journal.task),
+    removed: plan.remove.map(({ id, sha256 }) => ({ id, sha256 })),
+    restored: plan.restore.map(({ id, original }) => ({ id, sha256: original.sha256 })),
+    undoes: plan.target.id,
+    unpromoted: plan.unpromote,
+  };
+}
+
+function knowledgeFile(id: string): string {
+  return `${ARI_DIRECTORY}/${KNOWLEDGE_DIRECTORY}/${id}.md`;
+}

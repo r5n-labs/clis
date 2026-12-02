@@ -4,7 +4,7 @@ import { object, string } from "banditypes";
 import type { JournalEvent } from "../../domain/types";
 import { buildContext } from "../context";
 import { treeHash } from "../repo";
-import { sleep } from "../sleep";
+import { sleep, sleepWhenPending } from "../sleep";
 import { appendJournal, RECORD_GLOB } from "../store";
 import type { ActiveWorkspace } from "./active";
 import { canonicalPath, faultOf, inside, type ProjectFinder, projectFinder } from "./projects";
@@ -87,8 +87,11 @@ async function decide(input: HookInput, workspace: ActiveWorkspace): Promise<Hoo
     case "after-tool":
       journal(workspace, toolEvent(input, workspace));
       return ALLOW;
-    case "stop":
-      return stopDecision(workspace);
+    case "stop": {
+      const decision = await stopDecision(workspace);
+      if (decision.kind === "allow" && workspace.config.knowledge.sleepOnStop) await sleepAtStop(workspace.root);
+      return decision;
+    }
     case "pre-compact":
       journal(workspace, { detail: {}, type: "compact" });
       await sleep(workspace.root);
@@ -123,6 +126,18 @@ async function stopDecision(workspace: ActiveWorkspace): Promise<HookDecision> {
     kind: "block",
     reason: `Task "${id}" has changes that no gate has passed yet. Run 'ari check', fix what it reports, then 'ari done'. If you are stuck, run 'ari block ${id} --reason <question>' for a human.`,
   };
+}
+
+async function sleepAtStop(root: string): Promise<void> {
+  try {
+    await sleepWhenPending(root);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Exit(
+      `the sleep pass at stop failed (${reason})`,
+      "Run 'ari sleep' to see the failure, or set knowledge.sleepOnStop to false",
+    );
+  }
 }
 
 async function sessionDecision(workspace: ActiveWorkspace): Promise<HookDecision> {

@@ -1,36 +1,17 @@
-import { existsSync, readFileSync } from "node:fs";
-import { Exit } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
-import { normaliseText } from "../domain/knowledge";
-import { markNotesPromoted, withJournalStats, withKnowledgeUsed } from "../domain/record";
-import { similarity } from "../domain/similarity";
+import { withJournalStats, withKnowledgeUsed } from "../domain/record";
 import { utf8ByteLength } from "../domain/tokens";
 import type { AriConfig, JournalEvent, KnowledgeEntry, KnowledgeKind, Task, TaskRecord } from "../domain/types";
-import {
-  readList,
-  readNonNegativeInteger,
-  readObject,
-  readOptional,
-  readRequired,
-  readString,
-  type UnknownRecord,
-  withValidation,
-} from "../domain/validate";
 import { journalBatches, journalTail } from "./journal";
-import {
-  archived,
-  createEntry,
-  dateOf,
-  type EntryDraft,
-  isProtected,
-  readDraft,
-  repositoryFiles,
-  rewriteEntry,
-  scopesOverlap,
-} from "./knowledge";
+import { archived, dateOf, isProtected, repositoryFiles } from "./knowledge";
+import { candidatesOf, type SleepCandidates, textSimilarity } from "./sleep-candidates";
+import { commitRetirements, type EntryChange, entryChanges, type Retirement } from "./sleep-changes";
+import { type SleepFacts, sleepDue } from "./sleep-due";
+import { withSleepLock, writeLedger } from "./sleep-ledger";
+import type { ArchiveReason, PrunedJournal } from "./sleep-ledger-types";
+import { creditedUses, doneTasks } from "./sleep-usage";
 import {
   CONTEXT_IDS_KEY,
-  knowledgeIds,
   listKnowledge,
   readConfig,
   removeJournal,
@@ -40,140 +21,141 @@ import {
 } from "./store";
 import type { Clock } from "./workflow";
 
-export type ArchiveReason = "duplicate" | "decay" | "budget";
-export type PrunedJournal = { task: string; events: number };
 export type ArchivedEntry = { id: string; reason: ArchiveReason; supersededBy: string | null };
-export type MergeCluster = { ids: string[]; similarity: number };
-export type NoteCandidate = { task: string; note: number; at: string; text: string };
-export type DecisionOverlap = { ids: [string, string] };
-export type SleepCandidates = { clusters: MergeCluster[]; notes: NoteCandidate[]; decisions: DecisionOverlap[] };
+export type SleepOptions = { clock?: Clock };
 export type SleepReport = {
   pruned: PrunedJournal[];
   archived: ArchivedEntry[];
   activeBytes: number;
   maxBytes: number;
   candidates: SleepCandidates;
+  ledger: string;
 };
-export type Proposal = { merges: ProposedMerge[]; promotions: ProposedPromotion[]; archive: string[] };
-export type ProposedMerge = { replace: string[]; entry: EntryDraft };
-export type ProposedPromotion = { task: string; notes: number[]; entry: EntryDraft };
-export type CreatedEntry = { id: string; kind: KnowledgeKind; origin: "merge" | "promotion" };
-export type AppliedProposal = {
-  created: CreatedEntry[];
-  archived: { id: string; supersededBy: string | null }[];
-  promoted: { task: string; notes: number[] }[];
-};
-export type ApplyOptions = { force?: boolean; clock?: Clock };
+export type SleepPreview = Omit<SleepReport, "ledger"> & { dryRun: true; changes: EntryChange[] };
+export type FactsOptions = { candidates?: boolean };
+
+type Pass = Omit<SleepReport, "ledger"> & { retirements: Retirement[] };
 
 const DECAYING_KINDS: readonly KnowledgeKind[] = ["fact", "pattern", "gotcha"];
-const SIMILARITY_DECIMALS = 3;
-const PROPOSAL_KEYS = ["merges", "promotions", "archive"];
-const MERGE_KEYS = ["replace", "entry"];
-const PROMOTION_KEYS = ["task", "notes", "entry"];
-const ENTRY_KEYS = ["kind", "scope", "text"];
-const PROPOSAL_HINT = "Fix the proposal file, then run 'ari sleep --apply <file>' again";
-const MIN_MERGED = 1;
 
 const systemClock: Clock = () => new Date().toISOString();
 
-export async function sleep(root: string): Promise<SleepReport> {
+export async function sleep(root: string, options: SleepOptions = {}): Promise<SleepReport> {
   const config = readConfig(root);
   const state = await stateDirectory(root);
-  const { tasks: listed } = storedTasks(root, config);
-  const pruned: PrunedJournal[] = [];
-  const tasks = listed.map((task) => {
-    const { id } = task.contract;
-    if (task.record.status !== "done" || journalTail(state, id, 1).length === 0) return task;
-    let events = 0;
-    const record = updateRecord(root, state, id, (fresh) => {
-      let consolidating = fresh;
-      for (const batch of journalBatches(state, id)) {
-        consolidating = consolidated(consolidating, batch);
-        events += batch.length;
-      }
-      return consolidating;
+  const files = await repositoryFiles(root);
+  const at = (options.clock ?? systemClock)();
+  return withSleepLock(state, () => {
+    const { retirements, ...report } = runPass(root, state, config, files, true);
+    const entry = writeLedger(state, at, {
+      archived: commitRetirements(root, retirements),
+      created: [],
+      forced: false,
+      kind: "pass",
+      promoted: [],
+      proposal: null,
+      pruned: report.pruned,
+      reason: null,
     });
-    removeJournal(state, id);
-    pruned.push({ events, task: id });
-    return { contract: task.contract, record };
+    return { ...report, ledger: entry.id };
   });
+}
 
+export async function previewSleep(root: string): Promise<SleepPreview> {
+  const config = readConfig(root);
+  const state = await stateDirectory(root);
+  const files = await repositoryFiles(root);
+  const { retirements, ...report } = runPass(root, state, config, files, false);
+  return { ...report, changes: entryChanges(root, retirements, []), dryRun: true };
+}
+
+export async function readSleepFacts(root: string, options: FactsOptions = {}): Promise<SleepFacts> {
+  const config = readConfig(root);
+  const state = await stateDirectory(root);
+  const { tasks } = storedTasks(root, config);
+  const active = activeEntries(new Map(listKnowledge(root).map((entry) => [entry.id, entry])));
+  const candidates =
+    options.candidates === false
+      ? { clusters: [], decisions: [], notes: [] }
+      : candidatesOf(active, tasks, await repositoryFiles(root), config);
+  return {
+    activeBytes: totalBytes(active),
+    clusters: candidates.clusters.length,
+    decisions: candidates.decisions.length,
+    journaled: tasks
+      .filter((task) => hasJournal(state, task))
+      .map((task) => task.contract.id)
+      .sort(compareStrings),
+    maxBytes: config.knowledge.maxBytes,
+    notes: candidates.notes.length,
+  };
+}
+
+export async function sleepWhenPending(root: string): Promise<SleepReport | null> {
+  const due = sleepDue(await readSleepFacts(root, { candidates: false }));
+  return due.due ? sleep(root) : null;
+}
+
+function runPass(root: string, state: string, config: AriConfig, files: readonly string[], write: boolean): Pass {
+  const { tasks: listed } = storedTasks(root, config);
+  const { pruned, tasks } = consolidateJournals(root, state, listed, write);
   const entries = new Map(listKnowledge(root).map((entry) => [entry.id, entry]));
   const archivedEntries = [
     ...deduplicate(entries, config),
     ...decay(entries, tasks, config),
     ...enforceBudget(entries, tasks, config),
   ];
-  for (const { id } of archivedEntries) {
-    const entry = entries.get(id);
-    if (entry !== undefined) rewriteEntry(root, entry);
-  }
+  const retirements = archivedEntries.flatMap(({ id, reason }) => {
+    const after = entries.get(id);
+    return after === undefined ? [] : [{ after, reason }];
+  });
   const active = activeEntries(entries);
-  const files = await repositoryFiles(root);
   return {
     activeBytes: totalBytes(active),
     archived: archivedEntries,
-    candidates: { clusters: clusters(active, config), decisions: decisionOverlaps(active, files), notes: notes(tasks) },
+    candidates: candidatesOf(active, tasks, files, config),
     maxBytes: config.knowledge.maxBytes,
     pruned,
+    retirements,
   };
 }
 
-export function readProposalFile(path: string, config: AriConfig): Proposal {
-  if (!existsSync(path)) throw new Exit(`The proposal file ${path} does not exist`, PROPOSAL_HINT);
-  let value: unknown;
-  try {
-    value = JSON.parse(readFileSync(path, "utf8"));
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Exit(`The proposal file ${path} is not valid JSON (${reason})`, PROPOSAL_HINT);
-  }
-  return withValidation("sleep proposal", PROPOSAL_HINT, () => readProposal(value, config.knowledge.maxEntryBytes));
+function consolidateJournals(
+  root: string,
+  state: string,
+  listed: readonly Task[],
+  write: boolean,
+): { tasks: Task[]; pruned: PrunedJournal[] } {
+  const pruned: PrunedJournal[] = [];
+  const tasks = listed.map((task) => {
+    const { id } = task.contract;
+    if (!hasJournal(state, task)) return task;
+    let events = 0;
+    const consolidate = (record: TaskRecord): TaskRecord => {
+      const folded = foldJournal(record, state, id);
+      events = folded.events;
+      return folded.record;
+    };
+    const record = write ? updateRecord(root, state, id, consolidate) : consolidate(task.record);
+    if (write) removeJournal(state, id);
+    pruned.push({ events, task: id });
+    return { contract: task.contract, record };
+  });
+  return { pruned, tasks };
 }
 
-export async function applyProposal(root: string, file: string, options: ApplyOptions = {}): Promise<AppliedProposal> {
-  const config = readConfig(root);
-  const state = await stateDirectory(root);
-  const proposal = readProposalFile(file, config);
-  const entries = new Map(listKnowledge(root).map((entry) => [entry.id, entry]));
-  const { tasks } = storedTasks(root, config);
-  const records = new Map(tasks.map((task) => [task.contract.id, task.record]));
-  const problems = proposalProblems(proposal, entries, records, options.force === true);
-  if (problems.length > 0) {
-    const list = problems.map((problem) => `  - ${problem}`).join("\n");
-    throw new Exit(`The sleep proposal has ${problems.length} problem(s):\n${list}`, PROPOSAL_HINT);
-  }
+function hasJournal(state: string, task: Task): boolean {
+  return task.record.status === "done" && journalTail(state, task.contract.id, 1).length > 0;
+}
 
-  const created = dateOf((options.clock ?? systemClock)());
-  const taken = new Set(knowledgeIds(root));
-  const retired: KnowledgeEntry[] = [];
-  const createdView: CreatedEntry[] = [];
-  for (const merge of proposal.merges) {
-    const replaced = merge.replace.map((id) => entries.get(id)).filter((entry) => entry !== undefined);
-    const sources = [...new Set(replaced.flatMap((entry) => entry.sources))].sort(compareStrings);
-    const { id } = createEntry(root, merge.entry, { created, sources, supersedes: [...merge.replace] }, taken);
-    retired.push(...replaced.map((entry) => archived(entry, id)));
-    createdView.push({ id, kind: merge.entry.kind, origin: "merge" });
+function foldJournal(record: TaskRecord, state: string, id: string): { record: TaskRecord; events: number } {
+  let folded = record;
+  let events = 0;
+  for (const batch of journalBatches(state, id)) {
+    folded = consolidated(folded, batch);
+    events += batch.length;
   }
-  for (const promotion of proposal.promotions) {
-    const origin = { created, sources: [promotion.task], supersedes: [] };
-    const { id } = createEntry(root, promotion.entry, origin, taken);
-    createdView.push({ id, kind: promotion.entry.kind, origin: "promotion" });
-  }
-  for (const id of proposal.archive) {
-    const entry = entries.get(id);
-    if (entry !== undefined) retired.push(archived(entry, null));
-  }
-
-  for (const entry of retired) rewriteEntry(root, entry);
-  for (const { notes: indices, task } of proposal.promotions) {
-    updateRecord(root, state, task, (fresh) => markNotesPromoted(fresh, indices));
-  }
-  return {
-    archived: retired.map((entry) => ({ id: entry.id, supersededBy: entry.supersededBy })),
-    created: createdView,
-    promoted: proposal.promotions.map((promotion) => ({ notes: [...promotion.notes], task: promotion.task })),
-  };
+  return { events, record: folded };
 }
 
 function consolidated(record: TaskRecord, journal: readonly JournalEvent[]): TaskRecord {
@@ -252,175 +234,4 @@ function enforceBudget(
     result.push({ id: entry.id, reason: "budget", supersededBy: null });
   }
   return result;
-}
-
-function creditedUses(task: Task, entries: ReadonlyMap<string, KnowledgeEntry>): string[] {
-  return [...new Set(task.record.knowledgeUsed.map((id) => successor(id, entries)))];
-}
-
-function successor(id: string, entries: ReadonlyMap<string, KnowledgeEntry>): string {
-  const seen = new Set([id]);
-  let current = id;
-  for (;;) {
-    const next = entries.get(current)?.supersededBy ?? null;
-    if (next === null || seen.has(next) || !entries.has(next)) return current;
-    seen.add(next);
-    current = next;
-  }
-}
-
-function doneTasks(tasks: readonly Task[]): Task[] {
-  const finishedAt = (task: Task): string =>
-    task.record.history.findLast((event) => event.type === "done")?.at ?? task.record.history.at(-1)?.at ?? "";
-  return tasks
-    .filter((task) => task.record.status === "done")
-    .sort(
-      (left, right) =>
-        compareStrings(finishedAt(right), finishedAt(left)) || compareStrings(left.contract.id, right.contract.id),
-    );
-}
-
-function textSimilarity(left: string, right: string, floor: number): number {
-  const a = normaliseText(left);
-  const b = normaliseText(right);
-  const longest = Math.max(a.length, b.length);
-  if (longest > 0 && Math.min(a.length, b.length) / longest < floor) return 0;
-  return similarity(a, b);
-}
-
-function clusters(active: readonly KnowledgeEntry[], config: AriConfig): MergeCluster[] {
-  const parent = new Map(active.map((entry) => [entry.id, entry.id]));
-  const best = new Map<string, number>();
-  const find = (id: string): string => {
-    const next = parent.get(id) ?? id;
-    return next === id ? id : find(next);
-  };
-  active.forEach((left, index) => {
-    for (const right of active.slice(index + 1)) {
-      const score = textSimilarity(left.text, right.text, config.knowledge.mergeSimilarity);
-      if (score < config.knowledge.mergeSimilarity) continue;
-      const [a, b] = [find(left.id), find(right.id)].sort(compareStrings) as [string, string];
-      parent.set(b, a);
-      best.set(a, Math.max(best.get(a) ?? 0, best.get(b) ?? 0, score));
-    }
-  });
-  const groups = new Map<string, string[]>();
-  for (const entry of active) {
-    const rootId = find(entry.id);
-    groups.set(rootId, [...(groups.get(rootId) ?? []), entry.id]);
-  }
-  return [...groups.entries()]
-    .filter(([, ids]) => ids.length > 1)
-    .map(([rootId, ids]) => ({ ids, similarity: round(best.get(rootId) ?? 0) }))
-    .sort((left, right) => compareStrings(left.ids[0] ?? "", right.ids[0] ?? ""));
-}
-
-function notes(tasks: readonly Task[]): NoteCandidate[] {
-  return tasks
-    .filter((task) => task.record.status === "done")
-    .flatMap((task) =>
-      task.record.notes.flatMap((note, index) =>
-        note.promoted ? [] : [{ at: note.at, note: index, task: task.contract.id, text: note.text }],
-      ),
-    );
-}
-
-function decisionOverlaps(active: readonly KnowledgeEntry[], files: readonly string[]): DecisionOverlap[] {
-  const decisions = active.filter((entry) => entry.kind === "decision");
-  return decisions.flatMap((left, index) =>
-    decisions
-      .slice(index + 1)
-      .filter((right) => scopesOverlap(left.scope, right.scope, files))
-      .map((right) => ({ ids: [left.id, right.id] as [string, string] })),
-  );
-}
-
-function round(value: number): number {
-  const factor = 10 ** SIMILARITY_DECIMALS;
-  return Math.round(value * factor) / factor;
-}
-
-function readProposal(value: unknown, limit: number): Proposal {
-  const raw = readObject(value, "proposal", PROPOSAL_KEYS);
-  return {
-    archive: readOptional(raw.archive, [], (items) => readList(items, "archive", readString)),
-    merges: readOptional(raw.merges, [], (items) =>
-      readList(items, "merges", (item, path) => {
-        const merge = readObject(item, path, MERGE_KEYS);
-        return {
-          entry: readEntry(merge.entry, `${path}.entry`, limit),
-          replace: readRequired(merge.replace, `${path}.replace`, (list, listPath) =>
-            readList(list, listPath, readString),
-          ),
-        };
-      }),
-    ),
-    promotions: readOptional(raw.promotions, [], (items) =>
-      readList(items, "promotions", (item, path) => {
-        const promotion = readObject(item, path, PROMOTION_KEYS);
-        return {
-          entry: readEntry(promotion.entry, `${path}.entry`, limit),
-          notes: readRequired(promotion.notes, `${path}.notes`, (list, listPath) =>
-            readList(list, listPath, readNonNegativeInteger),
-          ),
-          task: readRequired(promotion.task, `${path}.task`, readString),
-        };
-      }),
-    ),
-  };
-}
-
-function readEntry(value: unknown, path: string, limit: number): EntryDraft {
-  const entry: UnknownRecord = readRequired(value, path, (item, itemPath) => readObject(item, itemPath, ENTRY_KEYS));
-  return readDraft({ kind: entry.kind, scope: entry.scope ?? [], text: entry.text }, path, limit);
-}
-
-function proposalProblems(
-  proposal: Proposal,
-  entries: ReadonlyMap<string, KnowledgeEntry>,
-  records: ReadonlyMap<string, TaskRecord>,
-  force: boolean,
-): string[] {
-  const problems: string[] = [];
-  const claimed = new Map<string, string>();
-  const claim = (id: string, where: string): void => {
-    const entry = entries.get(id);
-    const previous = claimed.get(id);
-    if (entry === undefined) problems.push(`${where} names the unknown entry "${id}"`);
-    else if (entry.status !== "active") problems.push(`${where} names the archived entry "${id}"`);
-    else if (isProtected(entry) && !force) {
-      problems.push(`${where} retires the ${entry.kind} "${id}"; pass --force to retire ${entry.kind} entries`);
-    }
-    if (previous !== undefined) problems.push(`${where} names "${id}", which ${previous} already retires`);
-    claimed.set(id, where);
-  };
-  proposal.merges.forEach((merge, index) => {
-    if (merge.replace.length < MIN_MERGED) problems.push(`merges[${index}].replace is empty`);
-    merge.replace.forEach((id, item) => {
-      claim(id, `merges[${index}].replace[${item}]`);
-    });
-  });
-  proposal.archive.forEach((id, index) => {
-    claim(id, `archive[${index}]`);
-  });
-  const promoted = new Map<string, Set<number>>();
-  proposal.promotions.forEach((promotion, index) => {
-    const where = `promotions[${index}]`;
-    const record = records.get(promotion.task);
-    if (record === undefined) {
-      problems.push(`${where}.task names the unknown or unreadable task "${promotion.task}"`);
-      return;
-    }
-    if (promotion.notes.length === 0) problems.push(`${where}.notes is empty`);
-    const seen = promoted.get(promotion.task) ?? new Set<number>();
-    for (const note of promotion.notes) {
-      const found = record.notes[note];
-      if (found === undefined) problems.push(`${where}.notes names note ${note}, but "${promotion.task}" has none`);
-      else if (found.promoted) problems.push(`${where}.notes names note ${note}, which is already promoted`);
-      if (seen.has(note)) problems.push(`${where}.notes names note ${note} of "${promotion.task}" twice`);
-      seen.add(note);
-    }
-    promoted.set(promotion.task, seen);
-  });
-  return problems;
 }

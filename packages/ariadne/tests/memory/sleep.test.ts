@@ -1,21 +1,31 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { KnowledgeEntry } from "../../src/domain/types";
-import { applyProposal, type SleepReport, sleep } from "../../src/services/sleep";
-import {
-  appendJournal,
-  CONTEXT_IDS_KEY,
-  listKnowledge,
-  readConfig,
-  readTask,
-  stateDirectory,
-} from "../../src/services/store";
+import { type SleepReport, sleep } from "../../src/services/sleep";
+import { applyProposal } from "../../src/services/sleep-apply";
+import { appendJournal, listKnowledge, readConfig, readTask, stateDirectory } from "../../src/services/store";
 import { addNote } from "../../src/services/workflow";
-import { exitFrom } from "../helpers/errors";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 import { AT, clock } from "../helpers/tasks";
-import { activeTask, addEntries, ari, ariJson, basicTask, entry, finishActive } from "./helpers";
+import {
+  activeTask,
+  addEntries,
+  ari,
+  ariJson,
+  basicTask,
+  configure,
+  doneTask,
+  entry,
+  finishActive,
+  recordContextIds,
+  rejected,
+  seedProposalFixture,
+  statuses,
+  writeProposal,
+} from "./helpers";
+
+const LEDGER_ID = /^\d{8}T\d{9}Z$/;
 
 let repo: TestRepo;
 
@@ -29,49 +39,13 @@ afterEach(() => {
   repo.dispose();
 });
 
-function configure(knowledge: Record<string, number>): void {
-  repo.write(".ari/config.json", JSON.stringify({ knowledge }));
-}
-
-function statuses(): [string, string, string | null][] {
-  return listKnowledge(repo.root).map((item) => [item.id, item.status, item.supersededBy]);
-}
-
-async function recordContextIds(id: string, ids: string[]): Promise<void> {
-  appendJournal(await stateDirectory(repo.root), {
-    at: AT,
-    detail: { [CONTEXT_IDS_KEY]: ids },
-    task: id,
-    type: "context",
-  });
-}
-
-async function doneTask(title: string, file: string, used: string[] = []): Promise<string> {
-  const id = await activeTask(repo, basicTask(title, { checks: { works: { run: `test -f ${file}` } } }));
-  if (used.length > 0) await recordContextIds(id, used);
-  repo.write(file, "done\n");
-  await finishActive(repo);
-  return id;
-}
-
-async function rejected(run: () => Promise<unknown>): Promise<string> {
-  try {
-    await run();
-  } catch (error) {
-    return exitFrom(() => {
-      throw error;
-    }).message;
-  }
-  throw new Error("Expected the call to fail");
-}
-
 describe("sleep: deterministic pass", () => {
   test("prunes a done task's journal into its record without losing earlier counts", async () => {
-    const id = await doneTask("Ship it", "src/done.txt");
+    const id = await doneTask(repo, "Ship it", "src/done.txt");
     const before = readTask(repo.root, id, readConfig(repo.root)).task.record.journalStats;
     expect(before).toEqual({ done: 1, failedAttempts: 0 });
     const state = await stateDirectory(repo.root);
-    await recordContextIds(id, ["late-entry"]);
+    await recordContextIds(repo, id, ["late-entry"]);
     appendJournal(state, { at: AT, detail: { path: "src/app.txt" }, task: id, type: "edit" });
 
     const report = await sleep(repo.root);
@@ -96,7 +70,7 @@ describe("sleep: deterministic pass", () => {
     const report = await sleep(repo.root);
 
     expect(report.archived).toEqual([{ id: "build-b", reason: "duplicate", supersededBy: "build-a" }]);
-    expect(statuses()).toEqual([
+    expect(statuses(repo)).toEqual([
       ["build-a", "active", null],
       ["build-b", "archived", "build-a"],
       ["build-pattern", "active", null],
@@ -110,7 +84,7 @@ describe("sleep: deterministic pass", () => {
   });
 
   test("decays unused facts older than the last done tasks only once enough tasks are done", async () => {
-    configure({ decayAfterTasks: 2 });
+    configure(repo, { decayAfterTasks: 2 });
     addEntries(
       repo,
       entry({ created: "2026-01-01", id: "stale-fact", text: "Old trivia nobody reads." }),
@@ -118,23 +92,23 @@ describe("sleep: deterministic pass", () => {
       entry({ created: "2026-01-01", id: "old-rule", kind: "constraint", text: "Keep the old rule." }),
       entry({ created: AT.slice(0, 10), id: "fresh-fact", text: "Fresh trivia." }),
     );
-    await doneTask("First task", "src/one.txt", ["used-fact"]);
+    await doneTask(repo, "First task", "src/one.txt", ["used-fact"]);
     expect((await sleep(repo.root)).archived).toEqual([]);
 
-    await doneTask("Second task", "src/two.txt");
+    await doneTask(repo, "Second task", "src/two.txt");
     const report = await sleep(repo.root);
 
     expect(report.archived).toEqual([{ id: "stale-fact", reason: "decay", supersededBy: null }]);
   });
 
   test("credits the uses of an archived duplicate to the entry that replaced it", async () => {
-    configure({ decayAfterTasks: 1 });
+    configure(repo, { decayAfterTasks: 1 });
     addEntries(
       repo,
       entry({ created: "2026-01-01", id: "build-a", text: "The build uses Bun 1.4." }),
       entry({ created: "2026-02-01", id: "build-b", text: "the  build uses bun 1.4." }),
     );
-    await doneTask("Use the newer copy", "src/one.txt", ["build-b"]);
+    await doneTask(repo, "Use the newer copy", "src/one.txt", ["build-b"]);
 
     expect((await sleep(repo.root)).archived).toEqual([
       { id: "build-b", reason: "duplicate", supersededBy: "build-a" },
@@ -143,7 +117,7 @@ describe("sleep: deterministic pass", () => {
   });
 
   test("archives the least used, then oldest, entries until the budget holds", async () => {
-    configure({ maxBytes: 60, maxEntryBytes: 40 });
+    configure(repo, { maxBytes: 60, maxEntryBytes: 40 });
     addEntries(
       repo,
       entry({ created: "2026-01-01", id: "kept-rule", kind: "decision", text: "Decide with the whole team." }),
@@ -151,7 +125,7 @@ describe("sleep: deterministic pass", () => {
       entry({ created: "2026-01-02", id: "older-fact", text: "Lefthook formats staged files." }),
       entry({ created: "2026-01-03", id: "newer-fact", text: "Releases run on macOS runners." }),
     );
-    await doneTask("Use a fact", "src/done.txt", ["used-fact"]);
+    await doneTask(repo, "Use a fact", "src/done.txt", ["used-fact"]);
 
     const report = await sleep(repo.root);
 
@@ -191,23 +165,12 @@ describe("sleep --apply", () => {
   let proposalPath: string;
 
   beforeEach(async () => {
-    addEntries(
-      repo,
-      entry({ id: "fact-a", sources: ["one"], text: "Bun installs are fast." }),
-      entry({ id: "fact-b", sources: ["two"], text: "Bun installs are quick." }),
-      entry({ id: "fact-c", text: "Stale fact." }),
-      entry({ id: "rule", kind: "constraint", text: "Never publish by hand." }),
-    );
-    task = await activeTask(repo, basicTask("Take notes"));
-    await addNote(repo.root, "first note", { clock });
-    await addNote(repo.root, "second note", { clock });
-    repo.write("src/done.txt", "done\n");
-    await finishActive(repo);
+    task = await seedProposalFixture(repo);
     proposalPath = join(repo.parent, "proposal.json");
   });
 
   function propose(proposal: unknown): void {
-    writeFileSync(proposalPath, JSON.stringify(proposal));
+    writeProposal(repo, proposal);
   }
 
   test("merges, promotes and archives in one validated step", async () => {
@@ -230,7 +193,7 @@ describe("sleep --apply", () => {
       supersedes: ["fact-a", "fact-b"],
     } satisfies Partial<KnowledgeEntry>);
     expect(entries.get("notes-need-a-task")).toMatchObject({ scope: ["src/**"], sources: [task] });
-    expect(statuses().filter(([, status]) => status === "archived")).toEqual([
+    expect(statuses(repo).filter(([, status]) => status === "archived")).toEqual([
       ["fact-a", "archived", "bun-installs-are-fast-and-quick"],
       ["fact-b", "archived", "bun-installs-are-fast-and-quick"],
       ["fact-c", "archived", null],
@@ -262,7 +225,7 @@ describe("sleep --apply", () => {
 
     propose({ archive: ["rule"] });
     await applyProposal(repo.root, proposalPath, { clock, force: true });
-    expect(statuses().find(([id]) => id === "rule")).toEqual(["rule", "archived", null]);
+    expect(statuses(repo).find(([id]) => id === "rule")).toEqual(["rule", "archived", null]);
   });
 
   test("validates the shape and size of proposed entries", async () => {
@@ -283,6 +246,7 @@ describe("ari sleep", () => {
       activeBytes: 0,
       archived: [],
       candidates: { clusters: [], decisions: [], notes: [] },
+      ledger: expect.stringMatching(LEDGER_ID),
       maxBytes: 60000,
       pruned: [],
     });

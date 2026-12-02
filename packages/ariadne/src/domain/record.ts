@@ -218,6 +218,14 @@ export function markNotesPromoted(record: TaskRecord, indices: readonly number[]
   };
 }
 
+export function unmarkNotesPromoted(record: TaskRecord, indices: readonly number[]): TaskRecord {
+  const reopened = new Set(indices);
+  return {
+    ...record,
+    notes: record.notes.map((note, index) => (reopened.has(index) ? { ...note, promoted: false } : note)),
+  };
+}
+
 function frozenCopy({ contractHash, gatesHash, lockHashes, stageTestHashes }: FrozenHashes): FrozenHashes {
   return { contractHash, gatesHash, lockHashes: { ...lockHashes }, stageTestHashes: { ...stageTestHashes } };
 }
