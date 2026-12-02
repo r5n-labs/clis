@@ -3,10 +3,10 @@ import { Exit } from "@r5n/cli-core";
 import { unmarkNotesPromoted } from "../domain/record";
 import type { KnowledgeEntry } from "../domain/types";
 import { entryPath, requireEntry, rewriteEntry } from "./knowledge";
+import { isTimestampId } from "./ledger-files";
 import {
   digestOf,
   hashOfFile,
-  isLedgerId,
   isWorkEntry,
   readLedger,
   snapshotBytes,
@@ -136,7 +136,7 @@ function chooseTarget(entries: readonly LedgerEntry[], id: string | undefined): 
     if (latest !== undefined) return latest;
     throw new Exit("The sleep ledger has no entry that changed knowledge and is not undone yet", HISTORY_HINT);
   }
-  const found = isLedgerId(id) ? entries.find((entry) => entry.id === id) : undefined;
+  const found = isTimestampId(id) ? entries.find((entry) => entry.id === id) : undefined;
   if (found === undefined) {
     const known = entries.length === 0 ? "none yet" : entries.map((entry) => entry.id).join(", ");
     throw new Exit(`The sleep ledger has no entry "${id}"`, `Known entries: ${known}`);

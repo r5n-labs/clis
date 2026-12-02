@@ -29,7 +29,7 @@ import {
   withValidation,
 } from "../domain/validate";
 
-const TASK_STATUSES: readonly TaskStatus[] = ["draft", "ready", "active", "blocked", "done"];
+export const TASK_STATUSES: readonly TaskStatus[] = ["draft", "ready", "active", "blocked", "done"];
 const STAGE_EXPECTATIONS = ["pass", "fail"] as const;
 const GATE_KINDS: readonly GateKind[] = [
   "criteria",
@@ -153,7 +153,7 @@ function readApproval(value: unknown, path: string): Approval {
   };
 }
 
-function readNote(value: unknown, path: string): Note {
+export function readNote(value: unknown, path: string): Note {
   const raw = readObject(value, path, ["at", "promoted", "text"]);
   return {
     at: readString(raw.at, childPath(path, "at")),
