@@ -13,6 +13,7 @@ import type {
   TargetReport,
   TargetState,
 } from "../services/install/types";
+import { SKILLS } from "../services/skills/registry";
 import { renderChecks } from "./doctor-render";
 
 export type InstallReport = {
@@ -293,7 +294,7 @@ const KIND_DETAILS: Readonly<Record<TargetReport["kind"], string>> = {
   hooks: "hooks",
   mcp: "MCP server",
   routing: "routing",
-  skill: "skill",
+  skill: `${SKILLS.length} skills`,
 };
 
 function routingLines(rows: readonly TargetReport[], routing: RoutingChoice): string[] {

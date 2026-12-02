@@ -105,8 +105,8 @@ describe("ari uninstall", () => {
     expect(summary(report.targets)).toEqual([
       "git:- .git/hooks/pre-commit removed",
       "git:- .git/hooks/pre-push removed",
-      "skill:codex .agents/skills/ariadne/SKILL.md removed",
-      "skill:claude .claude/skills/ariadne/SKILL.md removed",
+      "skill:codex .agents/skills removed",
+      "skill:claude .claude/skills removed",
       "mcp:codex .codex/config.toml restored",
       "mcp:claude .mcp.json restored",
       "hooks:codex .codex/hooks.json removed",
@@ -231,7 +231,7 @@ describe("ari uninstall selections", () => {
     const { report } = await uninstallJson(["--agent", "claude", "--yes"]);
 
     expect(summary(report.targets)).toEqual([
-      "skill:claude .claude/skills/ariadne/SKILL.md removed",
+      "skill:claude .claude/skills removed",
       "mcp:claude .mcp.json removed",
       "hooks:claude .claude/settings.json removed",
     ]);
@@ -264,10 +264,27 @@ describe("ari uninstall selections", () => {
 
     expect(result.exitCode).toBe(0);
     expect(summary(report.targets)).toEqual([
-      "skill:gemini .gemini/skills/ariadne/SKILL.md unchanged",
+      "skill:gemini .gemini/skills unchanged",
       "mcp:gemini .gemini/settings.json unchanged",
       "hooks:gemini .gemini/settings.json unchanged",
     ]);
+  });
+
+  test("removes the skills it wrote, keeps a skill of someone else's in the same directory, and says what it did", async () => {
+    await install(SETUP);
+    const own = "---\nname: team-style\ndescription: The team's style guide\n---\nKeep functions short.\n";
+    repo.write(".claude/skills/team-style/SKILL.md", own);
+    repo.write(
+      ".claude/skills/ariadne-review/SKILL.md",
+      `${repo.read(".claude/skills/ariadne-review/SKILL.md")}\nedited\n`,
+    );
+
+    const { report } = await uninstallJson(["--agent", "claude", "--skills", "--yes"]);
+
+    expect(summary(report.targets)).toEqual(["skill:claude .claude/skills removed"]);
+    expect(repo.read(".claude/skills/team-style/SKILL.md")).toBe(own);
+    expect(readdirSync(join(repo.root, ".claude/skills"))).toEqual(["team-style"]);
+    expect(existsSync(join(repo.root, ".agents/skills/ariadne-design/SKILL.md"))).toBe(true);
   });
 
   test("drops the receipt of a file that is already gone, so it cannot misdirect a later restore", async () => {
@@ -359,7 +376,7 @@ describe("ari uninstall --scope user", () => {
     expect(result.exitCode).toBe(0);
     expect(report).toMatchObject({ ok: true, root: null, scope: "user" });
     expect(summary(report.targets)).toEqual([
-      "skill:codex ~/.agents/skills/ariadne/SKILL.md removed",
+      "skill:codex ~/.agents/skills removed",
       "mcp:codex ~/.codex/config.toml removed",
     ]);
     expect(existsSync(join(home, ".codex/config.toml"))).toBe(false);
@@ -371,10 +388,7 @@ describe("ari uninstall --scope user", () => {
   test("names Claude Code's own command for a user-scope MCP server that ari does not write", async () => {
     const { report } = await uninstallJson(["--scope", "user", "--agent", "claude", "--yes"], join(repo.parent));
 
-    expect(summary(report.targets)).toEqual([
-      "skill:claude ~/.claude/skills/ariadne/SKILL.md unchanged",
-      "mcp:claude - skipped",
-    ]);
+    expect(summary(report.targets)).toEqual(["skill:claude ~/.claude/skills unchanged", "mcp:claude - skipped"]);
     expect(report.targets[1]?.reason).toContain("claude mcp remove --scope user ari");
   });
 });

@@ -13,7 +13,7 @@ export const init = defineCommand({
     gitHooks: { default: false, description: "Install the pre-commit and pre-push git hooks", type: "boolean" },
     mcp: { description: "Register ari's MCP server, comma-separated (claude,codex,gemini,cursor)", type: "string" },
     pack: { description: "Default methodology pack for new tasks", type: "string" },
-    skills: { description: "Install the ariadne skill, comma-separated (claude,codex,gemini,cursor)", type: "string" },
+    skills: { description: "Install ari's skills, comma-separated (claude,codex,gemini,cursor)", type: "string" },
   }),
   description: "Create .ari/ and the AGENTS.md block, and optionally install hooks, MCP servers and skills",
   examples: [
@@ -49,7 +49,7 @@ function renderInit(result: InitResult): string {
     `${result.agentsMd.path}: ${result.agentsMd.action}`,
     ...hooks,
     ...result.mcp.map((server) => `${server.agent} MCP server: ${server.action} (${server.file})`),
-    ...result.skills.map((skill) => `${skill.agent} skill: ${skill.action} (${skill.file})`),
+    ...result.skills.map((skill) => `${skill.agent} skill ${skill.skill}: ${skill.action} (${skill.file})`),
     'Next: ari new "<title>"',
   ].join("\n");
 }

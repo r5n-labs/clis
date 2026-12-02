@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { SKILLS } from "../../src/services/skills/registry";
 import { type AriResult, ari } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 
@@ -35,8 +36,8 @@ const PROJECT_FILES = [
   ".codex/hooks.json",
   ".mcp.json",
   ".codex/config.toml",
-  ".claude/skills/ariadne/SKILL.md",
-  ".agents/skills/ariadne/SKILL.md",
+  ...SKILLS.map((skill) => `.claude/skills/${skill.name}/SKILL.md`),
+  ...SKILLS.map((skill) => `.agents/skills/${skill.name}/SKILL.md`),
   ".git/hooks/pre-commit",
   ".git/hooks/pre-push",
 ];
@@ -109,8 +110,8 @@ describe("ari install without a terminal", () => {
       "hooks:codex .codex/hooks.json created",
       "mcp:claude .mcp.json created",
       "mcp:codex .codex/config.toml created",
-      "skill:claude .claude/skills/ariadne/SKILL.md created",
-      "skill:codex .agents/skills/ariadne/SKILL.md created",
+      "skill:claude .claude/skills created",
+      "skill:codex .agents/skills created",
       "git:- .git/hooks/pre-commit created",
       "git:- .git/hooks/pre-push created",
     ]);
@@ -219,6 +220,27 @@ describe("ari install without a terminal", () => {
     expect(report.targets[1]?.hint).toBe("Rename or remove mcpServers.ari in .mcp.json, then run the command again");
     expect(existsSync(join(repo.root, ".claude/settings.json"))).toBe(false);
     expect(repo.read(".mcp.json")).toBe(foreign);
+  });
+
+  test("a skill that is not ari's stops the install before it writes anything, and names that skill", async () => {
+    repo.write(".ari/config.json", "{}\n");
+    const foreign = "---\nname: ariadne-review\ndescription: Mine\n---\nMy review notes.\n";
+    repo.write(".claude/skills/ariadne-review/SKILL.md", foreign);
+
+    const { report, result } = await installJson(["--agent", "claude", "--hooks", "--skills"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(summary(report.targets)).toEqual([
+      "hooks:claude .claude/settings.json pending",
+      "skill:claude .claude/skills failed",
+    ]);
+    expect(report.targets[1]?.reason).toContain(
+      ".claude/skills/ariadne-review/SKILL.md exists and ari did not write it",
+    );
+    expect(report.targets[1]?.hint).toContain("ari skills install --agent claude");
+    expect(existsSync(join(repo.root, ".claude/settings.json"))).toBe(false);
+    expect(existsSync(join(repo.root, ".claude/skills/ariadne/SKILL.md"))).toBe(false);
+    expect(repo.read(".claude/skills/ariadne-review/SKILL.md")).toBe(foreign);
   });
 
   test("writes the routing through config validation, and uninstall gives files back byte for byte", async () => {

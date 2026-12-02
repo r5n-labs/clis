@@ -10,7 +10,8 @@ import { onInterrupt } from "../interrupts";
 import { mcpManagedFile, mcpTarget } from "../mcp/install";
 import { signalGroup } from "../process-group";
 import { skillManagedFile, skillTarget } from "../skills/install";
-import { SKILL_MARKER, SKILL_NAME } from "../skills/template";
+import { SKILLS } from "../skills/registry";
+import { SKILL_MARKER } from "../skills/template";
 import { readConfig } from "../store";
 import { installCommand } from "./commands";
 import type { InstallCheck, TargetReport } from "./types";
@@ -27,7 +28,6 @@ const BLOCK_BEGIN = "<!-- ari:begin -->";
 const CONFIG_FILE = ".ari/config.json";
 const GIT_HOOKS = ".git/hooks";
 export const INSTALL_HINT = "Install ari globally (bun add -g @r5n/ariadne), then run 'ari install' again";
-const FRONT_MATTER = `---\nname: ${SKILL_NAME}\n`;
 
 export async function selfCheck(
   root: string,
@@ -115,9 +115,14 @@ async function contains(root: string, row: TargetReport): Promise<string | null>
       return managed.managed(settingsText(managed.base, managed.file)) ? null : "does not register the ari server";
     }
     case "skill": {
-      const managed = skillManagedFile(skillTarget(agent), await scopeOf(root, row.scope));
-      const text = settingsText(managed.base, managed.file) ?? "";
-      return text.startsWith(FRONT_MATTER) && text.includes(SKILL_MARKER) ? null : "is not ari's skill";
+      const [target, base] = [skillTarget(agent), await scopeOf(root, row.scope)];
+      const wrong = SKILLS.filter((skill) => {
+        const managed = skillManagedFile(target, base, skill);
+        const text = settingsText(managed.base, managed.file) ?? "";
+        return !(text.startsWith(`---\nname: ${skill.name}\n`) && text.includes(SKILL_MARKER));
+      }).map((skill) => skill.name);
+      if (wrong.length === 0) return null;
+      return wrong.length === 1 ? `${wrong.join("")} is not ari's skill` : `${wrong.join(", ")} are not ari's skills`;
     }
     case "git":
       return (await gitHooksInstalled(root)) ? null : "pre-commit and pre-push do not both run ari";
@@ -136,8 +141,9 @@ function describe(row: TargetReport, file: string): string {
   switch (row.kind) {
     case "hooks":
     case "mcp":
-    case "skill":
       return file;
+    case "skill":
+      return `${file} (${SKILLS.length} skills)`;
     case "git":
       return "pre-commit and pre-push run ari";
     case "config":

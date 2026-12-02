@@ -142,6 +142,8 @@ describe("ari install in a terminal", () => {
     expect(config.pack).toBe("tdd");
     expect(config.review).toMatchObject({ agent: "codex", model: "gpt-5.5" });
     expect(existsSync(join(repo.root, ".agents/skills/ariadne/SKILL.md"))).toBe(true);
+    expect(existsSync(join(repo.root, ".agents/skills/ariadne-design/SKILL.md"))).toBe(true);
+    expect(result.stdout).toContain("6 skills");
     expect(result.stdout).toContain("Self-check passed");
     expect(result.stdout).toContain("ari is ready");
   });

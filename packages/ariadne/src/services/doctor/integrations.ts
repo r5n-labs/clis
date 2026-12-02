@@ -16,7 +16,7 @@ export function targetChecks(targets: readonly TargetState[]): DoctorCheck[] {
     if (target.problem !== null) return [problemCheck(name, target)];
     if (target.status === "missing") return target.kind === "config" ? [missingBlock(name, target)] : [];
     if (target.status === "current") return [pass(name, currentDetail(target))];
-    return [warn(name, `${target.file} is not what this ari installs now`, fixOf(target))];
+    return [warn(name, outdatedDetail(target), fixOf(target))];
   });
 }
 
@@ -65,11 +65,26 @@ function rowName(target: TargetState): string {
 
 function currentDetail(target: TargetState): string {
   if (target.kind === "git") return "pre-commit and pre-push run ari";
+  if (target.kind === "skill") return `${target.file}: ${target.parts?.length ?? 0} skills`;
   return target.kind === "config" ? `${target.file} has the ari block` : target.file;
+}
+
+function outdatedDetail(target: TargetState): string {
+  const parts = target.kind === "skill" ? (target.parts ?? []) : [];
+  const missing = parts.filter((part) => part.status === "missing").map((part) => part.name);
+  const outdated = parts.filter((part) => part.status === "outdated").map((part) => part.name);
+  if (missing.length + outdated.length === 0) return `${target.file} is not what this ari installs now`;
+  const said = [
+    ...(missing.length === 0 ? [] : [`${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} missing`]),
+    ...(outdated.length === 0 ? [] : [`${outdated.join(", ")} ${outdated.length === 1 ? "is" : "are"} outdated`]),
+  ];
+  return `${target.file}: ${said.join("; ")}`;
 }
 
 function problemCheck(name: string, target: TargetState): DoctorCheck {
   const message = target.problem?.message ?? "";
+  const skillHint = target.kind === "skill" ? (target.problem?.hint ?? "") : "";
+  if (skillHint.length > 0) return fail(name, message, skillHint);
   return fail(name, message, `Make ${target.file} a valid, readable file by hand, then run '${DOCTOR_COMMAND}' again`);
 }
 

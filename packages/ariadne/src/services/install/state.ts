@@ -14,10 +14,21 @@ import { settingsText } from "../hooks/settings-file";
 import { type ManagedFile, managedState } from "../integrations/managed-file";
 import { displayPath, INSTALL_SCOPES, type InstallScope, type ScopeBase, scopeBase } from "../integrations/scope";
 import { MCP_TARGETS, mcpManagedFile } from "../mcp/install";
-import { SKILL_TARGETS, skillManagedFile } from "../skills/install";
+import { SKILL_TARGETS, skillManagedFile, skillTarget } from "../skills/install";
+import { SKILLS } from "../skills/registry";
+import { skillStates } from "../skills/status";
 import { ARI_DIRECTORY, CONFIG_PATH, listProjectPacks, readConfig, stateDirectory } from "../store";
 import { AGENTS_MD_TARGET, GIT_TARGET, INSTALL_AGENT_NAMES, targetId } from "./planner";
-import type { AgentInfo, AgentKind, InstallAgent, InstallState, Problem, TargetState, TargetStatus } from "./types";
+import type {
+  AgentInfo,
+  AgentKind,
+  InstallAgent,
+  InstallState,
+  Problem,
+  TargetPart,
+  TargetState,
+  TargetStatus,
+} from "./types";
 
 const AGENT_BINARIES: Readonly<Record<InstallAgent, readonly string[]>> = {
   claude: ["claude"],
@@ -118,22 +129,38 @@ function managedStates(kind: "mcp" | "skill", scopes: Scopes): TargetState[] {
       const base = scopes[scope];
       if (target[scope] === null || base === undefined) return [];
       const agent = installAgent(target.agent);
-      const managed = managedFileOf(kind, agent, base);
-      const current = () =>
-        managed.install(settingsText(managed.base, managed.file)) === settingsText(managed.base, managed.file);
-      return [fileState(targetId(kind, agent), agent, kind, scope, managed.file, () => managedState(managed), current)];
+      return [kind === "mcp" ? mcpState(agent, scope, base) : skillsState(agent, scope, base)];
     }),
   );
 }
 
-function managedFileOf(kind: "mcp" | "skill", agent: InstallAgent, scope: ScopeBase): ManagedFile {
-  if (kind === "mcp") {
-    const target = MCP_TARGETS.find((candidate) => candidate.agent === agent);
-    if (target !== undefined) return mcpManagedFile(target, scope);
-  }
-  const target = SKILL_TARGETS.find((candidate) => candidate.agent === agent);
-  if (target !== undefined) return skillManagedFile(target, scope);
-  throw new Error(`ari has no ${kind} target for ${agent}`);
+function mcpState(agent: InstallAgent, scope: InstallScope, base: ScopeBase): TargetState {
+  const target = MCP_TARGETS.find((candidate) => candidate.agent === agent);
+  if (target === undefined) throw new Error(`ari has no mcp target for ${agent}`);
+  const managed = mcpManagedFile(target, base);
+  const current = () =>
+    managed.install(settingsText(managed.base, managed.file)) === settingsText(managed.base, managed.file);
+  return fileState(targetId("mcp", agent), agent, "mcp", scope, managed.file, () => managedState(managed), current);
+}
+
+function skillsState(agent: InstallAgent, scope: InstallScope, base: ScopeBase): TargetState {
+  const target = skillTarget(agent);
+  const files: ManagedFile[] = SKILLS.map((skill) => skillManagedFile(target, base, skill));
+  const installed = () => files.some((managed) => managedState(managed));
+  const current = () =>
+    files
+      .map((managed) => {
+        const text = settingsText(managed.base, managed.file);
+        return managed.install(text) === text;
+      })
+      .every(Boolean);
+  const state = fileState(targetId("skill", agent), agent, "skill", scope, target[scope], installed, current);
+  return { ...state, parts: skillParts(agent, base) };
+}
+
+function skillParts(agent: InstallAgent, base: ScopeBase): TargetPart[] {
+  const found = attempt(() => skillStates(skillTarget(agent), base), "");
+  return (found.value ?? []).map((state) => ({ name: state.skill, status: statusOf(state.installed, state.current) }));
 }
 
 function fileState(

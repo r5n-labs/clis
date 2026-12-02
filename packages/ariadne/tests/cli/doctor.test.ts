@@ -13,6 +13,7 @@ import {
 import { join } from "node:path";
 import { version } from "../../package.json";
 import { sha256Hex } from "../../src/domain/hash";
+import { SKILLS } from "../../src/services/skills/registry";
 import { type AriResult, ari, CLI_ENTRY, cliEnv, expectOk, startedTask } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 import { installationPath, prepareInstallation } from "../helpers/installation";
@@ -316,6 +317,66 @@ describe("ari doctor reports", () => {
     expect(found(report, check)).toMatchObject({ status });
     expect(found(report, check).hint).toContain(hint);
     expect(result.exitCode).toBe(status === "fail" ? 1 : 0);
+  });
+
+  test("names each missing and each outdated skill, and the command that fixes them", async () => {
+    await setUp();
+    rmSync(join(repo.root, ".claude/skills/ariadne-review/SKILL.md"));
+    rmSync(join(repo.root, ".claude/skills/ariadne-contract/SKILL.md"));
+    repo.write(
+      ".claude/skills/ariadne-memory/SKILL.md",
+      `${repo.read(".claude/skills/ariadne-memory/SKILL.md")}\nedited\n`,
+    );
+
+    const { report, result } = await doctor();
+
+    expect(found(report, "claude skill")).toMatchObject({
+      detail: ".claude/skills: ariadne-contract, ariadne-review are missing; ariadne-memory is outdated",
+      hint: "ari skills install --agent claude",
+      status: "warn",
+    });
+    expect(found(report, "codex skill").status).toBe("ok");
+    expect(found(report, "codex skill").detail).toBe(".agents/skills: 6 skills");
+    expect(result.exitCode).toBe(0);
+  });
+
+  test("a skill that ari did not write is a failure that says to move it, even while another skill is outdated", async () => {
+    await setUp();
+    repo.write(".claude/skills/ariadne-review/SKILL.md", "---\nname: ariadne-review\ndescription: Mine\n---\nMine.\n");
+    repo.write(
+      ".claude/skills/ariadne-memory/SKILL.md",
+      `${repo.read(".claude/skills/ariadne-memory/SKILL.md")}\nedited\n`,
+    );
+
+    const { report, result } = await doctor();
+
+    expect(found(report, "claude skill")).toMatchObject({
+      detail: ".claude/skills/ariadne-review/SKILL.md exists and ari did not write it",
+      hint: "Move or remove that skill, then run 'ari skills install --agent claude' again",
+      status: "fail",
+    });
+    expect(result.exitCode).toBe(1);
+  });
+
+  test("an installation with only the old ariadne skill reports the other five as missing, and install adds them", async () => {
+    await setUp();
+    for (const name of SKILLS.slice(1).map((skill) => skill.name)) {
+      rmSync(join(repo.root, ".claude/skills", name), { recursive: true });
+    }
+    repo.write(
+      ".claude/skills/ariadne/SKILL.md",
+      repo.read(".claude/skills/ariadne/SKILL.md").replace("# Ariadne", "# Ariadne (older text)"),
+    );
+
+    const { report } = await doctor();
+
+    expect(found(report, "claude skill")).toMatchObject({
+      detail:
+        ".claude/skills: ariadne-design, ariadne-contract, ariadne-implement, ariadne-review, ariadne-memory are missing; ariadne is outdated",
+      status: "warn",
+    });
+    expect((await run(["install", "--agent", "claude", "--skills", "--yes"])).exitCode).toBe(0);
+    expect(found((await doctor()).report, "claude skill").status).toBe("ok");
   });
 
   test("a repository with a configuration but no integration, and says to run ari install", async () => {
