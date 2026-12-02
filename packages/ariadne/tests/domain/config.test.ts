@@ -248,6 +248,23 @@ describe("parseConfig", () => {
     expect("argus" in parseConfig({}).review).toBe(false);
   });
 
+  test("reads review.argus.verdicts only when it is true, so that every other configuration parses as before", () => {
+    const argus = (verdicts?: unknown) =>
+      parseConfig({ review: { argus: { config: "a.json", ...(verdicts === undefined ? {} : { verdicts }) } } }).review
+        .argus;
+
+    expect(argus(true)).toEqual({
+      command: ["argus"],
+      config: "a.json",
+      limit: 25,
+      maxBytes: 6000,
+      mode: "cached",
+      verdicts: true,
+    });
+    expect(argus(false)).toEqual(argus());
+    expect(argus()).not.toHaveProperty("verdicts");
+  });
+
   test.each([
     ["no config", {}, "review.argus.config is required"],
     ["an empty config", { config: " " }, "review.argus.config must not be empty"],
@@ -260,6 +277,11 @@ describe("parseConfig", () => {
     ["a fractional byte cap", { config: "a", maxBytes: 1.5 }, "review.argus.maxBytes must be a positive integer"],
     ["a byte cap above the bound", { config: "a", maxBytes: 20_001 }, "review.argus.maxBytes must be at most 20000"],
     ["a zero timeout", { config: "a", timeoutSeconds: 0 }, "review.argus.timeoutSeconds must be a positive number"],
+    [
+      "verdicts that are not a boolean",
+      { config: "a", verdicts: "yes" },
+      "review.argus.verdicts must be true or false",
+    ],
   ])("rejects review.argus with %s", (_label, argus, message) => {
     expect(exitFrom(() => parseConfig({ review: { argus } })).message).toContain(message);
   });

@@ -88,7 +88,7 @@ Add `--config <path>` when using an external configuration. `--only <globs>` lim
 | [Source and context](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/source-and-context.md) | Supported syntax, evidence selection and analysis limits |
 | [Running and caching](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/execution.md) | Request budgets, retries, concurrency, cache recovery and storage |
 | [Review and verification](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/review.md) | HTML reports, evidence snapshots, review queues and verdict imports |
-| [Using Argus from Ariadne](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/ariadne.md) | Add candidates to an Ariadne review prompt, in cached or run mode |
+| [Using Argus from Ariadne](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/ariadne.md) | Add candidates to an Ariadne review prompt, in cached or run mode, and import the reviewer's explicit answers |
 | [Judgement benchmark](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/benchmark.md) | Compare model answers against a small labelled fixture set |
 | [Development](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/development.md) | Build, smoke checks, parser provenance and extension contracts |
 

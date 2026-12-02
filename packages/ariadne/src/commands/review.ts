@@ -18,17 +18,28 @@ export const review = defineCommand({
         "Add (--argus, fails when argus cannot answer) or leave out (--no-argus) argus candidates; see review.argus",
       type: "boolean",
     },
+    argusVerdicts: {
+      description:
+        "Send the review agent's answers about argus candidates back to argus (--argus-verdicts, fails when argus cannot answer) or not (--no-argus-verdicts); see review.argus.verdicts",
+      type: "boolean",
+    },
     model: { description: "Model for the review agent", type: "string" },
     task: { description: "Task id (default: the active task)", type: "string" },
   }),
   description: "Have a review agent judge a task's change in a temporary copy; any doubt fails the review",
-  examples: ["ari review", "ari review --agent codex --model gpt-5.5 --json", "ari review --argus"],
+  examples: [
+    "ari review",
+    "ari review --agent codex --model gpt-5.5 --json",
+    "ari review --argus",
+    "ari review --argus-verdicts",
+  ],
   json: true,
   name: "review",
   run: async (ctx) => {
     const report = await reviewTask(await projectRoot(), {
       agent: optionalText(ctx.args.agent, "--agent"),
       argus: ctx.args.argus,
+      argusVerdicts: ctx.args.argusVerdicts,
       model: optionalText(ctx.args.model, "--model"),
       notify: (message) => log.info(message),
       task: optionalText(ctx.args.task, "--task"),

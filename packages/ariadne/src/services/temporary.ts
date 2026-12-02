@@ -3,6 +3,7 @@ import { sha256Hex } from "../domain/hash";
 
 export const BASE_WORKTREE_PREFIX = "ari-base-";
 export const INDEX_DIRECTORY_PREFIX = "ari-index-";
+export const VERDICTS_DIRECTORY_PREFIX = "ari-verdicts-";
 
 const TAG_LENGTH = 12;
 

@@ -1,4 +1,5 @@
 import {
+  readBoolean,
   readEnum,
   readList,
   readNonEmptyString,
@@ -20,8 +21,10 @@ export type ReviewArgus = {
   limit: number;
   maxBytes: number;
   timeoutSeconds?: number;
+  verdicts?: true;
 };
-export type ArgusInvocation = { configPath: string; base: string; only: string | null };
+export type ArgusStep = "check" | "run" | "snapshot" | "import";
+export type ArgusInvocation = { configPath: string; base: string; only: string | null; file?: string };
 
 export const ARGUS_URL_VARIABLE = "TYPESAFE_API_URL";
 export const ARGUS_CREDENTIAL_VARIABLES: readonly string[] = [
@@ -37,13 +40,14 @@ export const DEFAULT_ARGUS_BYTES = 6000;
 export const MAX_ARGUS_LIMIT = 1000;
 export const MAX_ARGUS_BYTES = 20_000;
 
-const ARGUS_KEYS = ["config", "command", "mode", "limit", "maxBytes", "timeoutSeconds"];
+const ARGUS_KEYS = ["config", "command", "mode", "limit", "maxBytes", "timeoutSeconds", "verdicts"];
 
 export function readReviewArgus(value: unknown): ReviewArgus {
   const raw = readObject(value, "review.argus", ARGUS_KEYS);
   const timeoutSeconds = readOptional(raw.timeoutSeconds, null, (field) =>
     readPositiveNumber(field, "review.argus.timeoutSeconds"),
   );
+  const verdicts = readOptional(raw.verdicts, false, (field) => readBoolean(field, "review.argus.verdicts"));
   return {
     command: readOptional(raw.command, [...DEFAULT_ARGUS_COMMAND], readCommand),
     config: readRequired(raw.config, "review.argus.config", readNonEmptyString),
@@ -53,6 +57,7 @@ export function readReviewArgus(value: unknown): ReviewArgus {
     ),
     mode: readOptional(raw.mode, DEFAULT_ARGUS_MODE, (field) => readEnum(ARGUS_MODES, field, "review.argus.mode")),
     ...(timeoutSeconds === null ? {} : { timeoutSeconds }),
+    ...(verdicts ? { verdicts } : {}),
   };
 }
 
@@ -60,21 +65,31 @@ export function argusVariables(mode: ArgusMode): string[] {
   return mode === "run" ? [ARGUS_URL_VARIABLE, ...ARGUS_CREDENTIAL_VARIABLES] : [ARGUS_URL_VARIABLE];
 }
 
-export function argusArgv(argus: ReviewArgus, invocation: ArgusInvocation): string[] {
+export function argusSteps(argus: ReviewArgus): ArgusStep[] {
   const running = argus.mode === "run";
-  const bounds = running
-    ? ["--limit", String(argus.limit), ...(invocation.only === null ? [] : ["--only", invocation.only])]
-    : [];
-  return [
-    ...argus.command,
-    running ? "run" : "check",
-    "--config",
-    invocation.configPath,
-    "--base",
-    invocation.base,
-    ...bounds,
-    "--json",
-  ];
+  if (argus.verdicts !== true) return [running ? "run" : "check"];
+  return running ? ["run", "snapshot", "import"] : ["snapshot", "import"];
+}
+
+export function argusStepVariables(step: ArgusStep): string[] {
+  return argusVariables(step === "run" ? "run" : "cached");
+}
+
+export function argusArgv(argus: ReviewArgus, step: ArgusStep, invocation: ArgusInvocation): string[] {
+  const { base, configPath, file, only } = invocation;
+  const scope = ["--config", configPath, "--base", base];
+  const filter = only === null ? [] : ["--only", only];
+  const head = argus.command;
+  switch (step) {
+    case "check":
+      return [...head, "check", ...scope, "--json"];
+    case "run":
+      return [...head, "run", ...scope, "--limit", String(argus.limit), ...filter, "--json"];
+    case "snapshot":
+      return [...head, "report", "create", ...scope, ...filter, "--json"];
+    case "import":
+      return [...head, "verify", "--import", file ?? "", ...scope, "--json"];
+  }
 }
 
 function readCommand(value: unknown): string[] {

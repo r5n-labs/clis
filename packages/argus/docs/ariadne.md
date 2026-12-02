@@ -2,7 +2,7 @@
 
 [Argus](../README.md) / Using Argus from Ariadne
 
-[Ariadne](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/README.md) can show what Argus flagged in the files of a change to the agent that reviews it. The two tools share no code: Ariadne starts the `argus` command, reads its `--json` index and puts the flagged answers in the review prompt as leads. A lead is a candidate, not a finding. The reviewer still answers with its own verdict, and a review that Argus did not help is exactly the review that Ariadne gave before.
+[Ariadne](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/README.md) can show what Argus flagged in the files of a change to the agent that reviews it. The two tools share no code: Ariadne starts the `argus` command, reads its `--json` index and puts the flagged answers in the review prompt as leads. A lead is a candidate, not a finding. The reviewer still answers with its own verdict, and a review that Argus did not help is exactly the review that Ariadne gave before. When you opt in, the reviewer can also answer individual candidates, and Ariadne [imports those explicit answers](#send-the-reviewers-answers-back).
 
 ## Set it up
 
@@ -40,6 +40,19 @@ Then name that config in `.ari/config.json`, and trust the configuration with `a
 
 A missing `argus` command, a failure, output that is not its JSON index, an index for another project or a timeout makes Ariadne continue without the section and report a warning. `ari review --argus` makes the same condition an error. A change to the working tree while Argus runs, or Argus state inside the repository that git does not ignore, stops the review in either case, because the review's fail-closed comparison would no longer mean anything.
 
-## What is not wired up
+## Send the reviewer's answers back
 
-`argus verify --import` takes a verdict per candidate. An Ariadne review answers with findings that have a file and a line, and nothing that maps onto a candidate, so importing would guess. A guessed `confirmed` or `false_positive` would settle a question that nobody checked. Until the review output has a place for per-candidate answers, import verdicts yourself through [the review workflow](review.md).
+What a reviewer concludes about a candidate is thrown away unless you opt in. Set `"verdicts": true` under `review.argus`, or pass `ari review --argus-verdicts` for one run (`--no-argus-verdicts` turns a configured key off). The earlier decision stands that nobody guesses: a guessed `confirmed` or `false_positive` would settle a question that nobody checked, so Ariadne imports only what the reviewer states for a named candidate.
+
+1. Ariadne asks Argus for a review snapshot of the changed files, `argus report create --config <config> --base <base> --only <changed files> --json`, instead of `argus check` (in `run` mode, after `argus run`). Argus saves the snapshot and its [verdict template](review.md) beside its config, so outside the repository, and prints the review ID of every candidate. Ariadne reads those IDs from Argus and never derives one. A candidate with a settled verdict is not in the template, so it is left out of the prompt.
+2. Each candidate in the prompt section has the first characters of its review ID in square brackets, and the section asks for an optional `"candidates": [{ "id": "…", "verdict": "confirmed|false_positive|deferred|uncertain", "rationale": "…" }]` in the same JSON object. The reviewer answers only the leads that it checked.
+3. After a review that ran cleanly, Ariadne drops every entry that is malformed, names an ID that is not in the prompt, or repeats an ID, and warns about each. It fills a version 2 verdict template with the rest (every other candidate stays blank and unreviewed), writes it to a temporary file outside the repository and runs `argus verify --import <file> --config <config> --base <base> --json`. The reviewer model in the file is the review agent's model, or Argus's default `unknown` when it has none; Ariadne invents no identity.
+
+The array cannot change the review: the verdict, the findings and the exit status are what they would be without it. Argus's own checks stay authoritative, so a rejected import is a warning and nothing else. The answers cite no additional evidence files, so each verdict is tied to the candidate's own snapshot and to nothing the reviewer read besides it; open the candidate in [the review workflow](review.md) when a verdict needs more.
+
+| Step | Command | Model requests | Environment that Argus gets |
+| --- | --- | --- | --- |
+| Snapshot | `argus report create --config <config> --base <base> --only <changed files> --json` | None | The base set and `TYPESAFE_API_URL` |
+| Import | `argus verify --import <file> --config <config> --base <base> --json` | None | The same |
+
+Nothing new leaves the machine: neither command makes a model request, and neither gets a credential, even in `run` mode (only `argus run` does). Creating a snapshot hashes the project's text files, so it takes longer than `argus check`, and a snapshot of the changed files only becomes the latest one beside that config: pass `--snapshot <id>` to the report commands, or use a separate config for reviews that Ariadne runs. The trust record pins both commands, and an untrusted configuration starts neither. [The Ariadne reference](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#answers-about-candidates) has the output and the failure cases.

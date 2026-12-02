@@ -84,6 +84,20 @@ describe("what the trust record pins", () => {
     expect(digest(argus(change))).not.toBe(digest(argus({})));
   });
 
+  test("keeps the digest of every configuration with review.argus that does not turn verdicts on", () => {
+    const argus = (fields: Record<string, unknown>): ConfigInput => ({
+      ...BASE,
+      review: { argus: { config: "a.json", ...fields } },
+    });
+
+    expect(digest(argus({}))).toBe("b3c71ea93a9eb359372c9486615a82bbb8a360b19df976411505c11022615b48");
+    expect(digest(argus({ limit: 3, mode: "run" }))).toBe(
+      "92da2bc0cb68f7618cd2bd0057918bac43816ad7e783d72b38a636d4305f9822",
+    );
+    expect(digest(argus({ verdicts: false }))).toBe(digest(argus({})));
+    expect(digest(argus({ verdicts: true }))).not.toBe(digest(argus({})));
+  });
+
   test("keeps the digest that records made before review.argus existed", () => {
     expect(digest(BASE)).toBe("de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f");
     expect(digest({ ...BASE, regression: { setup: ["bun install"] }, review: { command: "bun run review" } })).toBe(
@@ -174,6 +188,33 @@ describe("what the trust prompt shows for review.argus", () => {
           "the base set of variables only and TYPESAFE_API_URL, TYPESAFE_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, CLOUDFLARE_AUTH_TOKEN, when set; argus sends the source of the changed files to the model endpoint",
         source: "review.argus.command",
       },
+    ]);
+  });
+
+  test("lists the snapshot and the import that verdicts add, each with the variables that it gets", () => {
+    const base = "the base set of variables only and TYPESAFE_API_URL, when set";
+
+    expect(listed({ config: "c.json", verdicts: true })).toEqual([
+      {
+        command: "argus report create --config c.json --base {base} --only {changed-files} --json",
+        environment: base,
+        source: "review.argus.command",
+      },
+      {
+        command: "argus verify --import {verdicts-file} --config c.json --base {base} --json",
+        environment: base,
+        source: "review.argus.command",
+      },
+    ]);
+    expect(listed({ config: "c.json", limit: 5, mode: "run", verdicts: true }).map((entry) => entry.command)).toEqual([
+      "argus run --config c.json --base {base} --limit 5 --only {changed-files} --json",
+      "argus report create --config c.json --base {base} --only {changed-files} --json",
+      "argus verify --import {verdicts-file} --config c.json --base {base} --json",
+    ]);
+    expect(listed({ config: "c.json", mode: "run", verdicts: true }).map((entry) => entry.environment)).toEqual([
+      expect.stringContaining("TYPESAFE_API_KEY"),
+      base,
+      base,
     ]);
   });
 });

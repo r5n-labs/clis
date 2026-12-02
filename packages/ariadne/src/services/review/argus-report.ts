@@ -1,7 +1,9 @@
-import { array, boolean, nullable, number, object, string } from "banditypes";
+import { array, boolean, nullable, number, object, optional, string } from "banditypes";
 import { compareStrings } from "../../domain/compare";
 
 export type ArgusCandidate = {
+  reviewId: string;
+  id?: string;
   path: string;
   line: number;
   target: string;
@@ -10,8 +12,9 @@ export type ArgusCandidate = {
   confidence: number;
 };
 export type ArgusCounts = { checked: number; pending: number; blocked: number };
+export type ArgusSnapshot = { id: string; verdictFile: string };
 export type ArgusReading =
-  | { kind: "report"; root: string; candidates: ArgusCandidate[]; counts: ArgusCounts }
+  | { kind: "report"; root: string; candidates: ArgusCandidate[]; counts: ArgusCounts; snapshot: ArgusSnapshot | null }
   | { kind: "failure"; message: string }
   | { kind: "invalid" };
 
@@ -27,10 +30,16 @@ const resultSchema = object({
   line: number(),
   path: string(),
   question: string(),
+  reviewId: string(),
   status: string(),
   target: string(),
 });
-const reportSchema = object({ results: array(resultSchema), root: string() });
+const reportSchema = object({
+  results: array(resultSchema),
+  root: string(),
+  snapshotId: string().or(nullable()).or(optional()),
+  verdictFile: string().or(nullable()).or(optional()),
+});
 const failureSchema = object({ error: object({ message: string() }) });
 
 export function readArgusOutput(stdout: string, changed: ReadonlySet<string>): ArgusReading {
@@ -53,8 +62,8 @@ function reading(report: ReturnType<typeof reportSchema>, changed: ReadonlySet<s
     const answer = result.evaluation?.answer;
     if (result.status !== "checked" || !result.flagged || answer === undefined) return [];
     if (!Number.isInteger(result.line) || result.line < FIRST_LINE) return [];
-    const { line, path, question, target } = result;
-    return [{ answer: answer.choice, confidence: answer.confidence, line, path, question, target }];
+    const { line, path, question, reviewId, target } = result;
+    return [{ answer: answer.choice, confidence: answer.confidence, line, path, question, reviewId, target }];
   });
   const count = (status: string): number => inChange.filter((result) => result.status === status).length;
   return {
@@ -62,7 +71,13 @@ function reading(report: ReturnType<typeof reportSchema>, changed: ReadonlySet<s
     counts: { blocked: count("blocked"), checked: count("checked"), pending: count("pending") },
     kind: "report",
     root: report.root,
+    snapshot: snapshotOf(report),
   };
+}
+
+function snapshotOf(report: ReturnType<typeof reportSchema>): ArgusSnapshot | null {
+  const { snapshotId, verdictFile } = report;
+  return typeof snapshotId === "string" && typeof verdictFile === "string" ? { id: snapshotId, verdictFile } : null;
 }
 
 function byConfidence(left: ArgusCandidate, right: ArgusCandidate): number {

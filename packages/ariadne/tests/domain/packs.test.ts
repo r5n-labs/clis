@@ -249,6 +249,16 @@ describe("gatesHash", () => {
     expect(hash({ command: ["argus"], limit: 25, maxBytes: 6000, mode: "cached" })).toBe(hash({}));
   });
 
+  test("keeps the hash of every configuration with review.argus that does not turn verdicts on", () => {
+    const hash = (argus: Record<string, unknown>): string =>
+      gatesHash(basic, parseConfig({ review: { argus: { config: "a.json", ...argus } } }));
+
+    expect(hash({})).toBe("5e2a5c01234fe257b5407576725767dc42e68459ec0cb00464cb450371c5ec44");
+    expect(hash({ limit: 3, mode: "run" })).toBe("9854b5e3cde9a941f06d4558ab6f9992a52be8f5ed145b2f4eb4b79d1e6fbe2a");
+    expect(hash({ verdicts: false })).toBe(hash({}));
+    expect(hash({ verdicts: true })).not.toBe(hash({}));
+  });
+
   test("covers the review agent, its model and its configuration", () => {
     const agent = gatesHash(basic, parseConfig({ agents: reviewers, review: { agent: "codex" } }));
     const model = gatesHash(basic, parseConfig({ agents: reviewers, review: { agent: "codex", model: "gpt-5.5" } }));

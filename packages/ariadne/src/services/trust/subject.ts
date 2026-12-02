@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { compareStrings } from "../../domain/compare";
 import { sha256Hex } from "../../domain/hash";
 import { stableStringify } from "../../domain/json";
-import { argusArgv, argusVariables, type ReviewArgus } from "../../domain/review-argus";
+import { argusArgv, argusSteps, argusStepVariables, type ReviewArgus } from "../../domain/review-argus";
 import type { AgentConfig, AriConfig } from "../../domain/types";
 import { ARI_DIRECTORY, listProjectPacks } from "../store";
 
@@ -18,6 +18,7 @@ const BASE_ONLY = "the base set of variables only";
 const EVERYTHING = "the whole environment, with every token in it";
 const ARGUS_BASE_PLACEHOLDER = "{base}";
 const ARGUS_ONLY_PLACEHOLDER = "{changed-files}";
+const ARGUS_FILE_PLACEHOLDER = "{verdicts-file}";
 const ARGUS_SENDS_SOURCE = "argus sends the source of the changed files to the model endpoint";
 
 export function trustSubject(root: string, config: AriConfig): TrustSubject {
@@ -68,10 +69,17 @@ function describeAgent(name: string, agent: AgentConfig): TrustedCommand[] {
 
 function describeArgus(argus: ReviewArgus | undefined): TrustedCommand[] {
   if (argus === undefined) return [];
-  const invocation = { base: ARGUS_BASE_PLACEHOLDER, configPath: argus.config, only: ARGUS_ONLY_PLACEHOLDER };
-  const variables = `${BASE_ONLY} and ${argusVariables(argus.mode).join(", ")}, when set`;
-  const environment = argus.mode === "run" ? `${variables}; ${ARGUS_SENDS_SOURCE}` : variables;
-  return [line("review.argus.command", shellLine(argusArgv(argus, invocation)), environment)];
+  const invocation = {
+    base: ARGUS_BASE_PLACEHOLDER,
+    configPath: argus.config,
+    file: ARGUS_FILE_PLACEHOLDER,
+    only: ARGUS_ONLY_PLACEHOLDER,
+  };
+  return argusSteps(argus).map((step) => {
+    const variables = `${BASE_ONLY} and ${argusStepVariables(step).join(", ")}, when set`;
+    const environment = step === "run" ? `${variables}; ${ARGUS_SENDS_SOURCE}` : variables;
+    return line("review.argus.command", shellLine(argusArgv(argus, step, invocation)), environment);
+  });
 }
 
 function environmentOf(agent: AgentConfig): string {
