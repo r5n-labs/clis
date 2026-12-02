@@ -16,6 +16,12 @@ export type AgentProcessOptions = {
   environment?: Record<string, string | undefined>;
   timeoutSeconds?: number;
 };
+export type TrustedProcessOptions = AgentProcessOptions & {
+  action: string;
+  reapGroup: boolean;
+  maxCaptureBytes: number;
+  startFailure: (program: string, cause: unknown) => Exit;
+};
 export type AgentProcessResult = { exitCode: number; timedOut: boolean; stdout: string; overflowed: boolean };
 
 const STDERR_DESCRIPTOR = 2;
@@ -117,9 +123,13 @@ export function agentArgv(invocation: AgentInvocation, prompt: string): string[]
 
 export function agentEnvironment(config: AgentConfig): Record<string, string | undefined> {
   if (config.inheritEnv === true) return { ...process.env, ...DETACHED_GIT_ENVIRONMENT };
-  const names = [...BASE_ENVIRONMENT, ...(config.env ?? [])].filter((name) => !(name in DETACHED_GIT_ENVIRONMENT));
+  return minimalEnvironment(config.env ?? []);
+}
+
+export function minimalEnvironment(names: readonly string[]): Record<string, string | undefined> {
+  const wanted = [...BASE_ENVIRONMENT, ...names].filter((name) => !(name in DETACHED_GIT_ENVIRONMENT));
   return Object.fromEntries(
-    names.flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]]])),
+    wanted.flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]]])),
   );
 }
 
@@ -129,11 +139,29 @@ export async function runAgentProcess(
   options: AgentProcessOptions,
 ): Promise<AgentProcessResult> {
   const argv = agentArgv(invocation, prompt);
-  await requireTrustedConfig(options.trust, `start the agent "${invocation.name}"`);
-  const child = spawnAgent(invocation.name, argv, options);
+  const { name } = invocation;
+  return runTrustedProcess(argv, {
+    ...options,
+    action: `start the agent "${name}"`,
+    maxCaptureBytes: MAX_CAPTURE_BYTES,
+    reapGroup: invocation.role === "review",
+    startFailure: (program, cause) =>
+      new Exit(
+        `Agent "${name}" could not start: ${program}`,
+        `Fix agents.${name}.command in .ari/config.json`,
+        FAILURE_EXIT_CODE,
+        { cause, tag: "AgentStartFailed" },
+      ),
+    timeoutSeconds: options.timeoutSeconds ?? invocation.config.timeoutSeconds,
+  });
+}
+
+export async function runTrustedProcess(argv: string[], options: TrustedProcessOptions): Promise<AgentProcessResult> {
+  await requireTrustedConfig(options.trust, options.action);
+  const child = spawnProcess(argv, options);
   const release = onInterrupt(() => stopAgent(child));
   const deadline = { timedOut: false };
-  const seconds = options.timeoutSeconds ?? invocation.config.timeoutSeconds;
+  const seconds = options.timeoutSeconds;
   const timer =
     seconds === undefined
       ? undefined
@@ -145,17 +173,19 @@ export async function runAgentProcess(
           Math.min(seconds * MS_PER_SECOND, MAX_TIMER_MS),
         );
   const capture =
-    options.stdout === "capture" ? captureStdout(child) : Promise.resolve({ overflowed: false, text: "" });
+    options.stdout === "capture"
+      ? captureStdout(child, options.maxCaptureBytes)
+      : Promise.resolve({ overflowed: false, text: "" });
   const exitCode = await child.exited;
   clearTimeout(timer);
   if (isInterrupted()) await new Promise<never>(() => undefined);
-  if (invocation.role === "review") signalGroup(child.pid, "SIGKILL");
+  if (options.reapGroup) signalGroup(child.pid, "SIGKILL");
   release();
   const { overflowed, text } = await capture;
   return { exitCode, overflowed, stdout: text, timedOut: deadline.timedOut };
 }
 
-function spawnAgent(name: string, argv: string[], options: AgentProcessOptions): Bun.Subprocess {
+function spawnProcess(argv: string[], options: TrustedProcessOptions): Bun.Subprocess {
   const stdout = options.stdout === "inherit" ? "inherit" : options.stdout === "capture" ? "pipe" : STDERR_DESCRIPTOR;
   try {
     return Bun.spawn(argv, {
@@ -167,23 +197,18 @@ function spawnAgent(name: string, argv: string[], options: AgentProcessOptions):
       stdout,
     });
   } catch (error) {
-    throw new Exit(
-      `Agent "${name}" could not start: ${argv[0] ?? ""}`,
-      `Fix agents.${name}.command in .ari/config.json`,
-      FAILURE_EXIT_CODE,
-      { cause: error, tag: "AgentStartFailed" },
-    );
+    throw options.startFailure(argv[0] ?? "", error);
   }
 }
 
-async function captureStdout(child: Bun.Subprocess): Promise<{ text: string; overflowed: boolean }> {
+async function captureStdout(child: Bun.Subprocess, maxBytes: number): Promise<{ text: string; overflowed: boolean }> {
   const stream = child.stdout;
   if (!(stream instanceof ReadableStream)) return { overflowed: false, text: "" };
   const chunks: Uint8Array[] = [];
   let size = 0;
   let overflowed = false;
   for await (const chunk of stream) {
-    if (size + chunk.length > MAX_CAPTURE_BYTES) {
+    if (size + chunk.length > maxBytes) {
       overflowed = true;
       signalGroup(child.pid, "SIGKILL");
       break;
