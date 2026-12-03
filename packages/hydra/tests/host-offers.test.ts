@@ -1,29 +1,20 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { type AdmissionState, LIVE_SETTLE_MS, type Waiting } from "../src/host/admission";
 import type { Lease, LeaseRequest } from "../src/host/leases";
 import { createOfferBook, type OfferBook, type OfferRequest, UNUSED_OFFER_MS } from "../src/host/offers";
 import { type HostFirewall, type NetStatus, offNetStatus } from "../src/net/pf-firewall";
-import {
-  budgetFor,
-  CALM,
-  type HostFixture,
-  linuxRequest,
-  macosRequest,
-  removeRoots,
-  startFixture,
-  tempRoot,
-} from "./helpers/host";
+import { budgetFor, CALM, type HostFixture, linuxRequest, macosRequest, startFixture } from "./helpers/host";
 
 const NOW = Date.parse("2026-01-10T12:00:00Z");
 const LONG_AGO = new Date(NOW - 10 * LIVE_SETTLE_MS).toISOString();
 const SECOND_MS = 1000;
-const roots: string[] = [];
 const fixtures: HostFixture[] = [];
 
 afterEach(async () => {
   for (const fixture of fixtures.splice(0)) await fixture.daemon.stop();
-  removeRoots(roots);
 });
+const tempRoot = tempDirectoryFactory("hydra-host-");
 
 function pool(name: string, overrides: Partial<OfferRequest> = {}): OfferRequest {
   return {
@@ -153,7 +144,7 @@ describe("host offers", () => {
 
 describe("host daemon offers", () => {
   async function fixture(overrides: Record<string, unknown> = {}, firewall?: HostFirewall, now?: () => number) {
-    const started = await startFixture(budgetFor(tempRoot(roots), overrides), CALM, firewall, now);
+    const started = await startFixture(budgetFor(tempRoot(), overrides), CALM, firewall, now);
     fixtures.push(started);
     return started;
   }

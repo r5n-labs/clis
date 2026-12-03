@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { until } from "@r5n/cli-core/testing";
+import { tempDirectoryFactory, until } from "@r5n/cli-core/testing";
 import type { Alert } from "../src/alerts/types";
 import { stdinSecret } from "../src/drivers/secret";
 import { createGitHubClient } from "../src/github";
@@ -25,7 +25,6 @@ import {
 } from "../src/supervisor";
 import { fakeDriver } from "./helpers/fake-driver";
 import { closedForks, type FakePolicyGitHub, fakeGroup, fakePolicyGitHub } from "./helpers/fake-policy";
-import { removeRoots, tempRoot } from "./helpers/host";
 import { linuxPoolConfig, linuxSlotSpecs, SERVE_TIMING } from "./helpers/pools";
 
 const POOL = "linux";
@@ -36,14 +35,13 @@ const spec = linuxSlotSpecs();
 const fakes: FakePolicyGitHub[] = [];
 const watches: GuardWatch[] = [];
 const supervisors: Supervisor[] = [];
-const roots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(watches.splice(0).map((watch) => watch.stop()));
   await Promise.all(supervisors.splice(0).map((supervisor) => supervisor.stop()));
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  removeRoots(roots);
 });
+const tempRoot = tempDirectoryFactory("hydra-guard-serve-");
 
 async function guarded(options: { intervalMs?: number; retryMs?: number } = {}) {
   const fake = fakePolicyGitHub({
@@ -203,7 +201,7 @@ function grantingHost(): HostLink {
 
 describe("a held pool in the supervisor", () => {
   test("starts no slot, retires its idle runner and serves again once let go", async () => {
-    const ledger = openLedger(join(tempRoot(roots, "hydra-guard-serve-"), "home"));
+    const ledger = openLedger(join(tempRoot(), "home"));
     const desired = { count: 1 };
     const releases: string[] = [];
     const source: DemandSource = {

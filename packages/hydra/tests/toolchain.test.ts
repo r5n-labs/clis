@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { runProcess } from "@r5n/cli-core/testing";
+import { runProcess, tempDirectoryFactory } from "@r5n/cli-core/testing";
 import manifest from "../package.json";
 import type { ToolchainVerification } from "../src/commands/toolchain/verify";
 import { APPLE_CONTAINER_VERSION } from "../src/drivers/apple-container/driver";
@@ -18,7 +18,6 @@ import {
   toolchainPins,
 } from "../src/toolchain";
 import { runHydra } from "./helpers/cli";
-import { removeRoots, tempRoot } from "./helpers/host";
 import { installedToolchain, type ToolchainFixture, toolchainFile } from "./helpers/toolchain";
 import type { ToolchainPaths } from "./helpers/toolchain-preload";
 
@@ -31,12 +30,11 @@ const FAILURE = 1;
 const GROUP_WRITABLE_DIRECTORY = 0o775;
 const GROUP_WRITABLE_FILE = 0o664;
 const PREFIX = "/opt/hydra";
-const roots: string[] = [];
 
-afterEach(() => removeRoots(roots));
+const tempRoot = tempDirectoryFactory("hydra-toolchain-");
 
 async function hydra(argv: readonly string[], bunArgv: readonly string[] = [], env: Record<string, string> = {}) {
-  const root = tempRoot(roots, "hydra-toolchain-");
+  const root = tempRoot();
   return runHydra(argv, {
     cwd: root,
     env: { ...process.env, HOME: root, HYDRA_HOME: join(root, ".hydra"), NO_COLOR: "1", ...env },
@@ -166,7 +164,7 @@ describe("hydra toolchain verify", () => {
   );
 
   test("passes an intact toolchain with exit code 0, as text and as one JSON document", async () => {
-    const fixture = installedToolchain(roots);
+    const fixture = installedToolchain(tempRoot);
 
     const text = await verifyInstalled(fixture);
     const json = await verifyInstalled(fixture, ["--json"]);
@@ -186,7 +184,7 @@ describe("hydra toolchain verify", () => {
   });
 
   test("reports the toolchain's and the LaunchDaemons' problems together and exits with code 1, also in JSON", async () => {
-    const fixture = installedToolchain(roots);
+    const fixture = installedToolchain(tempRoot);
     const bin = dirname(fixture.layout.bun);
     const daemon = join(daemonsOf(fixture), "org.r5nlabs.hydra.host.plist");
     chmodSync(bin, GROUP_WRITABLE_DIRECTORY);
@@ -228,7 +226,7 @@ describe("the root install script", () => {
   const options = { group: "acme-ci", pins: toolchainPins(INTEGRITY), stage: "/var/stage" };
 
   test("is valid sh, checks every artefact's digest and refuses quarantined downloads before using them", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const script = join(root, "install.sh");
     writeFileSync(script, renderInstallScript(options));
     const text = renderInstallScript(options);
@@ -270,7 +268,7 @@ describe("the root install script", () => {
   });
 
   test("stops at once when not run as root, before it reads the stage directory", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const stage = join(root, "stage");
     mkdirSync(stage);
     const script = join(root, "install.sh");
@@ -303,7 +301,7 @@ describe("the root install script", () => {
 
 describe("the hydra wrapper", () => {
   test("refuses root and runs the pinned Bun with a fixed environment, no .env files and no auto-install", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const wrapper = join(root, "hydra");
     const text = renderWrapper();
     writeFileSync(wrapper, text);

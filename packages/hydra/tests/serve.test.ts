@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { until } from "@r5n/cli-core/testing";
+import { tempDirectoryFactory, until } from "@r5n/cli-core/testing";
 import type { Alert } from "../src/alerts/types";
 import { createGitHubClient } from "../src/github";
 import { createScaleSetClient, type ScaleSetClient } from "../src/github/scaleset";
@@ -21,7 +21,7 @@ import {
 } from "../src/supervisor";
 import { type FakeDriver, fakeDriver } from "./helpers/fake-driver";
 import { type FakeScaleSetService, fakeScaleSetService, INSTALLATION_TOKEN, job } from "./helpers/fake-scaleset";
-import { budgetFor, type HostFixture, type Json, removeRoots, startFixture, tempRoot } from "./helpers/host";
+import { budgetFor, type HostFixture, type Json, startFixture } from "./helpers/host";
 import { LINUX_LABELS, linuxPoolConfig, linuxSlotSpecs, SERVE_TIMING } from "./helpers/pools";
 
 const POOL = "linux";
@@ -31,7 +31,6 @@ const spec = linuxSlotSpecs(IMAGE);
 
 type Fleet = { alerts: Alert[]; lines: string[]; source: DemandSource; supervisor: Supervisor };
 
-const roots: string[] = [];
 const fixtures: HostFixture[] = [];
 const fakes: FakeScaleSetService[] = [];
 const fleets: Fleet[] = [];
@@ -40,11 +39,11 @@ afterEach(async () => {
   await Promise.all(fleets.splice(0).map((fleet) => fleet.supervisor.stop()));
   await Promise.all(fixtures.splice(0).map((fixture) => fixture.daemon.stop()));
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  removeRoots(roots);
 });
+const tempRoot = tempDirectoryFactory("hydra-serve-");
 
 async function world(budget: Json = {}) {
-  const root = tempRoot(roots, "hydra-serve-");
+  const root = tempRoot();
   const host = await startFixture(budgetFor(root, budget));
   fixtures.push(host);
   const fake = fakeScaleSetService();

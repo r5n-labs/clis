@@ -1,13 +1,14 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { connectHost } from "../src/host/client";
 import { LiveReadingError, macosLiveSource } from "../src/host/live";
 import type { NetStatus } from "../src/net";
 import { CLI_PATH, runHydra } from "./helpers/cli";
 import { fakePfctl } from "./helpers/fake-pfctl";
-import { budgetJson, linuxRequest, removeRoots, tempRoot } from "./helpers/host";
+import { budgetJson, linuxRequest } from "./helpers/host";
 
 const EXECUTABLE_MODE = 0o755;
 const SUCCESS = 0;
@@ -15,9 +16,8 @@ const FAILURE = 1;
 const SOCKET_WAIT_MS = 10_000;
 const POLL_MS = 50;
 const PAGE_SIZE = 16_384;
-const roots: string[] = [];
 
-afterEach(() => removeRoots(roots));
+const tempRoot = tempDirectoryFactory("hydra-host-");
 
 type Shims = { inactive?: string; pressure?: string; sysctlExit?: number };
 
@@ -67,7 +67,7 @@ async function waitFor(path: string): Promise<void> {
 
 describe("live readings", () => {
   test("read memory pressure, CPUs, load and free and inactive memory from fixed tools", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const live = macosLiveSource(root, { env: { PATH: `${shims(root)}:/usr/bin:/bin` }, now: () => 42 });
 
     const reading = await live();
@@ -77,8 +77,8 @@ describe("live readings", () => {
   });
 
   test("read a warning level as warn and any unknown level as critical", async () => {
-    const warn = tempRoot(roots);
-    const odd = tempRoot(roots);
+    const warn = tempRoot();
+    const odd = tempRoot();
 
     expect((await macosLiveSource(warn, { env: { PATH: `${shims(warn, { pressure: "2" })}:/bin` } })()).pressure).toBe(
       "warn",
@@ -89,8 +89,8 @@ describe("live readings", () => {
   });
 
   test("fail rather than guess when a tool fails or prints too little", async () => {
-    const denied = tempRoot(roots);
-    const short = tempRoot(roots);
+    const denied = tempRoot();
+    const short = tempRoot();
 
     const failed = macosLiveSource(denied, { env: { PATH: `${shims(denied, { sysctlExit: 1 })}:/bin` } })();
     expect(failed).rejects.toThrow("sysctl exited with code 1: sysctl: denied");
@@ -103,7 +103,7 @@ describe("live readings", () => {
 
 describe.skipIf(process.platform !== "darwin")("host commands", () => {
   test("host serve grants leases on the fleet's socket, host status reports them, and SIGTERM stops it cleanly", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const bin = shims(root);
     const budget = budgetJson(root, {
       disk: { path: root },
@@ -177,7 +177,7 @@ describe.skipIf(process.platform !== "darwin")("host commands", () => {
   });
 
   test("host status says how to reach a daemon that does not answer", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const bin = shims(root);
     mkdirSync(join(root, "home"), { recursive: true });
     writeFileSync(join(root, "home", "config.json"), JSON.stringify({ fleet: { id: "acme" }, profiles: {} }));
@@ -190,7 +190,7 @@ describe.skipIf(process.platform !== "darwin")("host commands", () => {
   });
 
   test("host serve refuses fleet accounts that share a user id, and an account id prints no user id for", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const bin = shims(root);
     const budgetFile = join(root, "host.json");
     writeFileSync(budgetFile, JSON.stringify(budgetJson(root, { disk: { path: root } })), { mode: 0o644 });
@@ -208,7 +208,7 @@ describe.skipIf(process.platform !== "darwin")("host commands", () => {
   });
 
   test("host serve refuses a budget that names an account without a user id", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const bin = join(root, "bin");
     mkdirSync(bin);
     writeFileSync(join(bin, "id"), "#!/bin/sh\necho 'id: nobody-here: no such user' >&2\nexit 1\n", {

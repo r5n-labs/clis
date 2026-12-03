@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { until } from "@r5n/cli-core/testing";
+import { tempDirectoryFactory, until } from "@r5n/cli-core/testing";
 import { BudgetUnavailableError } from "../src/drivers/budget";
 import { stdinSecret } from "../src/drivers/secret";
 import type { SlotDriver } from "../src/drivers/types";
@@ -22,7 +22,6 @@ import {
   startSupervisor,
 } from "../src/supervisor";
 import { fakeDriver } from "./helpers/fake-driver";
-import { removeRoots, tempRoot } from "./helpers/host";
 import { linuxPoolConfig, linuxSlotSpecs, SERVE_TIMING } from "./helpers/pools";
 
 const POOL = "linux";
@@ -31,13 +30,12 @@ const MINUTE_MS = 60_000;
 const CONFIG = linuxPoolConfig("default");
 const spec = linuxSlotSpecs();
 
-const roots: string[] = [];
 const supervisors: Supervisor[] = [];
 
 afterEach(async () => {
   await Promise.all(supervisors.splice(0).map((supervisor) => supervisor.stop()));
-  removeRoots(roots);
 });
+const tempRoot = tempDirectoryFactory("hydra-serve-slots-");
 
 function fakeHost(options: { unreachableFirst?: number } = {}) {
   const pending = new Map<string, { reject(error: Error): void; resolve(lease: Lease): void }>();
@@ -128,7 +126,7 @@ async function supervise(options: {
 }
 
 function home(): string {
-  return join(tempRoot(roots, "hydra-serve-slots-"), "home");
+  return join(tempRoot(), "home");
 }
 
 describe("serve slots", () => {

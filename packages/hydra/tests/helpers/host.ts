@@ -1,5 +1,3 @@
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type HostBudget, parseHostBudget } from "../../src/host/budget";
 import { connectHost, type HostClient } from "../../src/host/client";
@@ -42,16 +40,6 @@ export function linuxRequest(slot: string, overrides: Partial<LeaseRequest> = {}
 
 export function macosRequest(slot: string, overrides: Partial<LeaseRequest> = {}): LeaseRequest {
   return { class: "macos-vm", cpus: 4, diskGiB: 60, memoryMiB: 8192, pool: "macos", priority: 90, slot, ...overrides };
-}
-
-export function tempRoot(roots: string[], prefix = "hydra-host-"): string {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
-  roots.push(root);
-  return root;
-}
-
-export function removeRoots(roots: string[]): void {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 }
 
 export type HostFixture = {

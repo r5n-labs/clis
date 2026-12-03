@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { parseHostBudget } from "../src/host/budget";
 import {
   anchorDifferences,
@@ -14,14 +15,12 @@ import {
   renderAnchor,
 } from "../src/net";
 import { type FakePfctl, fakePfctl } from "./helpers/fake-pfctl";
-import { removeRoots, tempRoot } from "./helpers/host";
 
 const PRIVATE_MODE = 0o600;
 const MODE_BITS = 0o777;
 const GUEST_RANGES = ["10.64.0.0/18", "10.80.0.0/20"];
-const roots: string[] = [];
 
-afterEach(() => removeRoots(roots));
+const tempRoot = tempDirectoryFactory("hydra-pf-");
 
 function host(extra: HostInterfaces = {}): HostInterfaces {
   return {
@@ -42,7 +41,7 @@ function host(extra: HostInterfaces = {}): HostInterfaces {
 type Firewall = { firewall: ReturnType<typeof pfFirewall>; lines: string[]; pf: FakePfctl; stateDir: string };
 
 function firewall(options: { interfaces?: () => HostInterfaces; pf?: FakePfctl; timeoutMs?: number } = {}): Firewall {
-  const root = tempRoot(roots, "hydra-pf-");
+  const root = tempRoot();
   const pf = options.pf ?? fakePfctl(join(root, "bin"));
   const lines: string[] = [];
   const stateDir = join(root, "state");
@@ -232,7 +231,7 @@ describe("pf firewall", () => {
   });
 
   test("refuses anchors, tables and files that are not Hydra's before running pfctl", async () => {
-    const root = tempRoot(roots, "hydra-pf-");
+    const root = tempRoot();
     const fake = fakePfctl(join(root, "bin"));
     const tool = pfctl({ binary: fake.binary });
 
@@ -298,7 +297,7 @@ describe("pf firewall", () => {
   });
 
   test("does not hold without the system's anchor point, and never edits the main ruleset", async () => {
-    const { firewall: pf, pf: fake } = firewall({ pf: fakePfctl(join(tempRoot(roots), "bin"), { mainRules: [] }) });
+    const { firewall: pf, pf: fake } = firewall({ pf: fakePfctl(join(tempRoot(), "bin"), { mainRules: [] }) });
 
     const status = await pf.check();
 
@@ -333,7 +332,7 @@ describe("pf firewall", () => {
   test("does not hold while a read-back differs from the rendered text, and does not reload it every check", async () => {
     const rule = "pass in quick inet proto udp from <hydra_guests> to any keep state";
     const { firewall: pf, pf: fake } = firewall({
-      pf: fakePfctl(join(tempRoot(roots), "bin"), { rewrite: { [rule]: `${rule} (if-bound)` } }),
+      pf: fakePfctl(join(tempRoot(), "bin"), { rewrite: { [rule]: `${rule} (if-bound)` } }),
     });
 
     const first = await pf.check();

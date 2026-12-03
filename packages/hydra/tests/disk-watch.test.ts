@@ -1,18 +1,18 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { Alert } from "../src/alerts/types";
 import type { PruneResult } from "../src/prune";
 import { createDiskWatch, createHostLink, DISK_WATCH_TIMING, type DiskReading } from "../src/supervisor";
-import { budgetFor, CALM, type HostFixture, removeRoots, startFixture, tempRoot } from "./helpers/host";
+import { budgetFor, CALM, type HostFixture, startFixture } from "./helpers/host";
 
 const HOUR_MS = 60 * 60 * 1000;
 const NOTHING: PruneResult = { failed: [], freedBytes: 0, images: [], logs: [] };
-const roots: string[] = [];
 const fixtures: HostFixture[] = [];
 
 afterEach(async () => {
   for (const fixture of fixtures.splice(0)) await fixture.daemon.stop();
-  removeRoots(roots);
 });
+const tempRoot = tempDirectoryFactory("hydra-host-");
 
 function watch(readings: (DiskReading | Error)[], result: PruneResult = NOTHING) {
   const clock = { at: 0 };
@@ -163,7 +163,7 @@ describe("createDiskWatch", () => {
   });
 
   test("reads the disk state the host daemon reports to the fleet", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const fixture = await startFixture(budgetFor(root), { ...CALM, diskFreeGiB: 120 });
     fixtures.push(fixture);
     const link = createHostLink({ connect: () => fixture.connect("acme"), slots: () => [] });
