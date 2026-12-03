@@ -22,11 +22,9 @@ import previousComments from "../../src/presets/comments-v1.json";
 import previousNaming from "../../src/presets/naming-v1.json";
 import previousTranslations from "../../src/presets/translations-v1.json";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
-import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewPlanner } from "../../src/services/ReviewPlanner";
-import { ReviewRunner } from "../../src/services/ReviewRunner";
 import { questionFingerprint } from "../../src/storage/fingerprints";
-import { cli, fixture, response } from "../helpers";
+import { cli, fixture } from "../helpers";
 
 async function configuredFixture() {
   const f = fixture();
@@ -227,11 +225,7 @@ test("configuration edits preserve cached naming answers and schedule only added
     return new ReviewPlanner(f.store).plan(await new ProjectScanner(createAnalysis()).scan(loaded), loaded.config);
   };
   const first = await plan();
-  await new ReviewRunner(f.store, {
-    async evaluate(payload) {
-      return response(payload);
-    },
-  }).run(first, new RequestBatcher().batches(first, f.loaded.config));
+  await f.evaluate(first);
   const cacheFiles = readdirSync(f.store.directory, { recursive: true });
   expect((await f.command("preset", "add", "comments")).code).toBe(0);
   const added = await plan();

@@ -3,9 +3,7 @@ import { createAnalysis } from "../../src/composition/analysis";
 import { parseQuestion } from "../../src/config/validation";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
-import { RequestBatcher } from "../../src/services/RequestBatcher";
-import { ReviewRunner } from "../../src/services/ReviewRunner";
-import { fixture, response } from "../helpers";
+import { fixture } from "../helpers";
 
 const QUESTION = parseQuestion({
   id: "quality",
@@ -194,12 +192,7 @@ test("unrelated method edits reuse cached reference checks; selected helper edit
   const source =
     "class_name Counter\nstatic func value():\n    return helper()\nstatic func helper():\n    return 1\nstatic func unrelated():\n    return 9\n";
   f.write("counter.gd", source);
-  const first = await f.plan();
-  await new ReviewRunner(f.store, {
-    async evaluate(payload) {
-      return response(payload);
-    },
-  }).run(first, new RequestBatcher().batches(first, f.loaded.config));
+  await f.evaluate();
   f.write("counter.gd", source.replace("return 9", "return 999"));
   expect((await f.plan()).items[0]?.evaluation).toBeDefined();
   f.write("counter.gd", source.replace("return 1", "return 2"));

@@ -5,12 +5,10 @@ import { parseConfig, parseQuestion } from "../../src/config/validation";
 import { reportData } from "../../src/reports/report-data";
 import type { reportIndex } from "../../src/reports/report-index";
 import { runSummary } from "../../src/reports/terminal";
-import { RequestBatcher } from "../../src/services/RequestBatcher";
-import { ReviewRunner } from "../../src/services/ReviewRunner";
 import { fingerprint, questionFingerprint } from "../../src/storage/fingerprints";
 import { ReviewSnapshotStore } from "../../src/verification/ReviewSnapshotStore";
 import { parseSubmission } from "../../src/verification/submission";
-import { cli, fixture, response } from "../helpers";
+import { cli, fixture } from "../helpers";
 
 const UNREADABLE_MODE = 0o000;
 
@@ -30,12 +28,7 @@ async function reviewed(source = "func first():\n    return 1\n\nfunc second():\
     }),
   );
   f.write("example.gd", source);
-  const plan = await f.plan();
-  await new ReviewRunner(f.store, {
-    async evaluate(payload) {
-      return response(payload);
-    },
-  }).run(plan, new RequestBatcher().batches(plan, f.loaded.config));
+  await f.evaluate();
   writeFileSync(f.loaded.path, JSON.stringify(f.loaded.config));
   const command = (args: string[]) => cli(f.loaded.root, [...args, "--config", f.loaded.path]);
   const overview = await command(["report", "create"]);
@@ -313,12 +306,7 @@ test("snapshot reader supports previous inline evidence and detects tampered fra
 test("queue metadata preserves evaluation and review identities, including existing stock configurations", async () => {
   const f = fixture();
   f.write("example.gd", "func value():\n    return 1\n");
-  const before = await f.plan();
-  await new ReviewRunner(f.store, {
-    async evaluate(payload) {
-      return response(payload);
-    },
-  }).run(before, new RequestBatcher().batches(before, f.loaded.config));
+  const before = await f.evaluate();
   const previous = reportData(before, 0);
   const question = f.loaded.config.questions.methods[0];
   if (!question) throw new Error("Missing question");
