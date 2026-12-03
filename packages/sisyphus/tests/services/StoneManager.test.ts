@@ -9,7 +9,6 @@ import { StoneManager } from "../../src/services/StoneManager";
 import type { SisyphusConfig } from "../../src/types";
 
 describe("StoneManager safe IDs", () => {
-  const originalCwd = process.cwd();
   let manager: StoneManager;
   let root: string;
   let stonesDir: string;
@@ -24,7 +23,6 @@ describe("StoneManager safe IDs", () => {
   });
 
   afterEach(() => {
-    process.chdir(originalCwd);
     rmSync(root, { force: true, recursive: true });
   });
 
@@ -163,7 +161,6 @@ describe("StoneManager safe IDs", () => {
 });
 
 describe("StoneManager storage", () => {
-  const originalCwd = process.cwd();
   let root: string;
   let configPath: string;
   let manager: StoneManager;
@@ -178,7 +175,6 @@ describe("StoneManager storage", () => {
   });
 
   afterEach(() => {
-    process.chdir(originalCwd);
     rmSync(root, { force: true, recursive: true });
   });
 
@@ -205,7 +201,6 @@ describe("StoneManager storage", () => {
 });
 
 describe("StoneManager archive", () => {
-  const originalCwd = process.cwd();
   let manager: StoneManager;
   let root: string;
 
@@ -218,7 +213,6 @@ describe("StoneManager archive", () => {
   });
 
   afterEach(() => {
-    process.chdir(originalCwd);
     rmSync(root, { force: true, recursive: true });
   });
 

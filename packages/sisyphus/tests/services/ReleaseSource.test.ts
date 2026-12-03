@@ -8,11 +8,9 @@ import { getReleaseMetadataPaths, hashReleasePlan, hashReleaseSource } from "../
 import type { SisyphusConfig } from "../../src/types";
 
 describe("hashReleaseSource", () => {
-  const originalCwd = process.cwd();
   const roots: string[] = [];
 
   afterEach(() => {
-    process.chdir(originalCwd);
     for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
   });
 

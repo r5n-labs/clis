@@ -6,11 +6,9 @@ import { WorkspaceScanner } from "../../src/services/WorkspaceScanner";
 import { createWorkspaceFixture } from "../helpers/workspace";
 
 describe("WorkspaceScanner.scan()", () => {
-  const originalCwd = process.cwd();
   let root: string | undefined;
 
   afterEach(() => {
-    process.chdir(originalCwd);
     if (root) rmSync(root, { force: true, recursive: true });
     root = undefined;
   });

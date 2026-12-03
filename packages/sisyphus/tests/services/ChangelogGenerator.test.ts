@@ -12,11 +12,9 @@ const WRITE_ONLY_MODE = 0o200;
 const READ_WRITE_MODE = 0o600;
 
 describe("ChangelogGenerator rollback", () => {
-  const originalCwd = process.cwd();
   let root: string | undefined;
 
   afterEach(() => {
-    process.chdir(originalCwd);
     if (root) rmSync(root, { force: true, recursive: true });
     root = undefined;
   });
@@ -73,11 +71,9 @@ describe("ChangelogGenerator rollback", () => {
 });
 
 describe("ChangelogGenerator existing history", () => {
-  const originalCwd = process.cwd();
   let root: string | undefined;
 
   afterEach(() => {
-    process.chdir(originalCwd);
     if (root) rmSync(root, { force: true, recursive: true });
     root = undefined;
   });
@@ -127,11 +123,9 @@ describe("ChangelogGenerator existing history", () => {
 });
 
 describe("ChangelogGenerator dependency updates", () => {
-  const originalCwd = process.cwd();
   let root: string | undefined;
 
   afterEach(() => {
-    process.chdir(originalCwd);
     if (root) rmSync(root, { force: true, recursive: true });
     root = undefined;
   });
@@ -189,12 +183,10 @@ describe("ChangelogGenerator dependency updates", () => {
 });
 
 describe("ChangelogGenerator entry order", () => {
-  const originalCwd = process.cwd();
   const existing = "# Changelog\n\n## 1.0.0\n\n- first release\n";
   let root: string | undefined;
 
   afterEach(() => {
-    process.chdir(originalCwd);
     if (root) rmSync(root, { force: true, recursive: true });
     root = undefined;
   });

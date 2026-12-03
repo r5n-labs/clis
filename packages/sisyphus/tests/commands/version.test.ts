@@ -88,7 +88,6 @@ async function executeInTty(root: string, args: CtxArgs, textAnswers: Record<str
 }
 
 describe("VersionCommand non-interactive flags", () => {
-  const originalCwd = process.cwd();
   let root: string;
   let config: ConfigManager<SisyphusConfig>;
 
@@ -102,7 +101,6 @@ describe("VersionCommand non-interactive flags", () => {
   });
 
   afterEach(() => {
-    process.chdir(originalCwd);
     rmSync(root, { force: true, recursive: true });
   });
 

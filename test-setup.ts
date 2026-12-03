@@ -1,6 +1,7 @@
-import { setDefaultTimeout } from "bun:test";
+import { afterEach, setDefaultTimeout } from "bun:test";
 
 const TEST_TIMEOUT_MS = 30_000;
+const STARTING_DIRECTORY = process.cwd();
 const CI_IDENTITY_VARIABLES = ["ACTIONS_ID_TOKEN_REQUEST_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_URL"];
 const NETWORK_GIT_GUARD = [
   ["protocol.allow", "never"],
@@ -8,6 +9,8 @@ const NETWORK_GIT_GUARD = [
 ] as const;
 
 setDefaultTimeout(TEST_TIMEOUT_MS);
+
+afterEach(() => process.chdir(STARTING_DIRECTORY));
 
 for (const name of CI_IDENTITY_VARIABLES) delete process.env[name];
 
