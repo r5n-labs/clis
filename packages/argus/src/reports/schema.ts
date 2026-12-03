@@ -21,7 +21,7 @@ const optional =
     value === undefined ? undefined : parse(value);
 const unresolved = array(object({ path: textValue, expressions: strings }));
 
-export const parseContext = object<ReviewContext>({
+const parseContext = object<ReviewContext>({
   language: textValue,
   path: textValue,
   source: string(),

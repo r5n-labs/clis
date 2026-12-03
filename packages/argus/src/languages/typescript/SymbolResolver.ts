@@ -1,9 +1,9 @@
 import type { ModuleIndex } from "./ModuleIndex";
 import { type Binding, type Expression, lookup, type ModuleSymbols, type Scope, type Unit, type Use } from "./symbols";
 
-export type Resolved = { kind: "unit"; unit: Unit } | { kind: "module"; module: ModuleSymbols };
-export type ResolutionEvidence = (unit: Unit) => void;
-export type UseResolution = Readonly<{ resolved: Resolved | undefined; included: readonly Unit[] }>;
+type Resolved = { kind: "unit"; unit: Unit } | { kind: "module"; module: ModuleSymbols };
+type ResolutionEvidence = (unit: Unit) => void;
+type UseResolution = Readonly<{ resolved: Resolved | undefined; included: readonly Unit[] }>;
 
 export class SymbolResolver {
   constructor(private readonly index: ModuleIndex) {}

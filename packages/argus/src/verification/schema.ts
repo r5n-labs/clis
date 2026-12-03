@@ -5,7 +5,7 @@ import { closed, textValue } from "../config/validation";
 export const VERDICTS = ["confirmed", "false_positive", "deferred", "uncertain"] as const;
 export type Verdict = (typeof VERDICTS)[number];
 export type Evidence = { path: string; sha256: string };
-export type VerificationResult = { reviewId: string; verdict: Verdict; rationale: string; evidence: Evidence[] };
+type VerificationResult = { reviewId: string; verdict: Verdict; rationale: string; evidence: Evidence[] };
 export type Reviewer = { model: string; promptVersion: string };
 export type Verification = VerificationResult & { reviewer: Reviewer; verifiedAt: string };
 export type VerificationImport = { version: number; reviewer: Reviewer; verdicts: VerificationResult[] };

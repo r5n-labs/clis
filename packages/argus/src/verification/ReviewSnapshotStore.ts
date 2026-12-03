@@ -43,11 +43,7 @@ const TEMPLATE_SUFFIXES = {
   "all-checks": "report-verdicts",
 } as const;
 export type TemplateSelection = keyof typeof TEMPLATE_SUFFIXES;
-export type VerdictTemplateSummary = {
-  path: string;
-  modified: number;
-  progress: { completed: number; total: number } | null;
-};
+type VerdictTemplateSummary = { path: string; modified: number; progress: { completed: number; total: number } | null };
 
 export class ReviewSnapshotStore {
   private readonly directory: string;

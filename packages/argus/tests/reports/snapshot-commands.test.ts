@@ -3,7 +3,7 @@ import { chmodSync, readFileSync, realpathSync, rmSync, writeFileSync } from "no
 import { join } from "node:path";
 import { parseConfig, parseQuestion } from "../../src/config/validation";
 import { reportData } from "../../src/reports/report-data";
-import type { ReportIndex } from "../../src/reports/report-index";
+import type { reportIndex } from "../../src/reports/report-index";
 import { runSummary } from "../../src/reports/terminal";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewRunner } from "../../src/services/ReviewRunner";
@@ -254,7 +254,7 @@ test("run ends with a compact summary and a fresh report command, including afte
   expect(run.stdout).toContain(f.loaded.path);
   expect(run.stdout).not.toContain("example.gd:");
   expect(run.stdout.split("\n").length).toBeLessThan(10);
-  const json: ReportIndex = JSON.parse((await f.command(["run", "--json"])).stdout);
+  const json: ReturnType<typeof reportIndex> = JSON.parse((await f.command(["run", "--json"])).stdout);
   expect(json.results).toHaveLength(6);
   expect(json.results.every((item) => item.verification?.verdict === "false_positive")).toBe(true);
 });

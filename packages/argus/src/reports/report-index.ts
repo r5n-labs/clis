@@ -15,5 +15,3 @@ export function reportIndex(report: Report) {
     })),
   };
 }
-
-export type ReportIndex = ReturnType<typeof reportIndex>;

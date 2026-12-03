@@ -1,7 +1,7 @@
 import type { Environment, IndexedClass } from "./reference-index";
 import type { MethodSymbols } from "./symbols";
 
-export type ScopeCheck = Readonly<{ kind: "scope"; path: string; origin: string; contract: boolean; within: boolean }>;
+type ScopeCheck = Readonly<{ kind: "scope"; path: string; origin: string; contract: boolean; within: boolean }>;
 export type ResolutionEffect =
   | Readonly<{ kind: "class"; owner: IndexedClass }>
   | Readonly<{ kind: "binding"; owner: IndexedClass; name: string }>
@@ -9,7 +9,7 @@ export type ResolutionEffect =
   | Readonly<{ kind: "unresolved"; path: string; note: string }>
   | Readonly<{ kind: "method"; owner: IndexedClass; method: MethodSymbols }>
   | Readonly<{ kind: "scene"; owner: IndexedClass }>;
-export type ResolutionTrace = readonly (ResolutionEffect | ScopeCheck)[];
+type ResolutionTrace = readonly (ResolutionEffect | ScopeCheck)[];
 
 export class TraceRecorder {
   readonly trace: (ResolutionEffect | ScopeCheck)[] = [];

@@ -4,7 +4,7 @@ import { closed, strings } from "../config/validation";
 import { REVIEW_PROTOCOL } from "../reports/review-protocol";
 import { hashValue, parseReviewer, type Reviewer, VERDICTS, type Verdict } from "./schema";
 
-export type SubmittedVerdict = { reviewId: string; verdict: Verdict | ""; rationale: string; evidence: string[] };
+type SubmittedVerdict = { reviewId: string; verdict: Verdict | ""; rationale: string; evidence: string[] };
 export type VerificationSubmission = {
   version: 2;
   snapshotId: string;

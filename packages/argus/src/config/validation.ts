@@ -9,8 +9,8 @@ import { upgradeBundledQuestion } from "../presets/upgrades";
 import { resolveModel } from "../providers/models";
 import type { ArgusConfig } from "./types";
 
-export const DEFAULT_KEEP_RUN_REPORTS = 20;
-export const MAX_KEEP_RUN_REPORTS = 1000;
+const DEFAULT_KEEP_RUN_REPORTS = 20;
+const MAX_KEEP_RUN_REPORTS = 1000;
 const MIN_KEEP_RUN_REPORTS = 1;
 
 export function record(value: unknown, label: string): Record<string, unknown> {

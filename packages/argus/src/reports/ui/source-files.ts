@@ -2,7 +2,7 @@ import { object, string } from "banditypes";
 import type { ReviewContext } from "../../domain/review-plan";
 import { sourceLanguage } from "./syntax/highlight";
 
-export type SourceView = { id: string; label: string; source: string; language: string };
+type SourceView = { id: string; label: string; source: string; language: string };
 const changeSource = object<{ before: string; after: string; diff: string }>({
   before: string(),
   after: string(),

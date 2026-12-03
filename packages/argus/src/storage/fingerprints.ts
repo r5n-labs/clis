@@ -9,7 +9,7 @@ const FLUSH_LENGTH = 65_536;
 const contextFingerprints = new WeakMap<ReviewContext, string>();
 
 type Write = (text: string) => void;
-export type ContextIdentity = { contextId: string; inputHash: string };
+type ContextIdentity = { contextId: string; inputHash: string };
 
 function encode(value: unknown, write: Write): void {
   if (Array.isArray(value)) {

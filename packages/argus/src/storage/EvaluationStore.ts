@@ -86,7 +86,7 @@ function replaceStaleLock(path: string, owner: string): boolean {
   }
 }
 
-export type JsonLayout = "pretty" | "compact";
+type JsonLayout = "pretty" | "compact";
 
 export function writeJson(path: string, value: unknown, layout: JsonLayout = "pretty"): void {
   mkdirSync(dirname(path), { recursive: true, mode: DIRECTORY_MODE });

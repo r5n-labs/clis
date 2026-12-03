@@ -4,7 +4,7 @@ import { createAnalysis } from "../../src/composition/analysis";
 import { collectChanges } from "../../src/contexts/ChangeContextBuilder";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import { changeDiffs } from "../../src/contexts/change-diff";
-import type { ReportIndex } from "../../src/reports/report-index";
+import type { reportIndex } from "../../src/reports/report-index";
 import { readBlobs } from "../../src/services/git-snapshot";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { writeJson } from "../../src/storage/EvaluationStore";
@@ -184,7 +184,7 @@ test("change reviews keep unresolved expressions out of JSON indexes and count t
   expect(expressions).toContain("mystery()");
   expect(saved?.contextReview.notes.join("\n")).not.toContain("mystery()");
   for (const output of [checked.stdout, created.stdout])
-    expect(changedTestResult((JSON.parse(output) as ReportIndex).results)?.contextReview.unresolvedCount).toBe(
-      expressions.length,
-    );
+    expect(
+      changedTestResult((JSON.parse(output) as ReturnType<typeof reportIndex>).results)?.contextReview.unresolvedCount,
+    ).toBe(expressions.length);
 });

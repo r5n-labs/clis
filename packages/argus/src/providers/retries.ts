@@ -6,12 +6,12 @@ const BACKOFF_FACTOR = 2;
 const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504, 520, 529]);
 const CREDENTIAL_STATUSES = new Set([401, 403]);
 const MILLISECONDS_PER_SECOND = 1000;
-export const MAX_RETRY_AFTER_MS = 300_000;
+const MAX_RETRY_AFTER_MS = 300_000;
 const SAVED_WORK = "Completed evaluations are saved. No invalid answers were marked as checked.";
 
 export type RetryNotice = { reason: string; retry: number; retries: number; delayMs: number };
 
-export type FailureDetails = { status?: number; cause?: unknown };
+type FailureDetails = { status?: number; cause?: unknown };
 
 export class RequestFailure extends Error {
   readonly status?: number;

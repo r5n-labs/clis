@@ -6,7 +6,7 @@ const CLOUDFLARE_MAX_QUESTIONS = 64;
 const CLOUDFLARE_MAX_CHOICES = 255;
 const CLOUDFLARE_MAX_REQUEST_BYTES = 13 * 1024 * 1024;
 
-export type ReviewModel = {
+type ReviewModel = {
   id: string;
   provider: "typesafe" | "cloudflare";
   requestModel: string;
