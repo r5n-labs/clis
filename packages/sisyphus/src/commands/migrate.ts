@@ -154,16 +154,7 @@ function stoneKey(data: {
 
 function isAlreadyMigrated(data: StoneData, pending: readonly Stone[]): boolean {
   const key = stoneKey(data);
-  return pending.some(
-    (stone) =>
-      stoneKey({
-        description: stone.description,
-        major: stone.major,
-        message: stone.message,
-        minor: stone.minor,
-        patch: stone.patch,
-      }) === key,
-  );
+  return pending.some((stone) => stoneKey(stone) === key);
 }
 
 async function createStones(manager: StoneManager, planned: readonly PlannedStone[]): Promise<string[]> {
