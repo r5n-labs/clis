@@ -19,6 +19,7 @@ import {
   makeRelease,
   makeRootBuildScript,
   type PublishPackageOptions,
+  patchJson,
   RELEASE_TAG,
   releaseFixtureFactory,
   STONE_FILE,
@@ -115,9 +116,7 @@ describe("ReleaseOrchestrator npm publication", () => {
     const accessLevels: string[] = [];
     const published = startRegistry(undefined, accessLevels);
     const pkg = makePublishPackage(root, "packages/restricted", "@fixture/restricted");
-    const manifestPath = join(root, pkg.file);
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    writeFileSync(manifestPath, JSON.stringify({ ...manifest, publishConfig: { access: "restricted" } }));
+    patchJson(join(root, pkg.file), { publishConfig: { access: "restricted" } });
     await commitPaths(root, "add restricted package", "packages/restricted");
     const orchestrator = await finalizeNpmRelease(root, pkg);
 
@@ -131,30 +130,18 @@ describe("ReleaseOrchestrator npm publication", () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
     const published = startRegistry();
-    const rootManifestPath = join(root, "package.json");
-    const rootManifest = JSON.parse(readFileSync(rootManifestPath, "utf8"));
-    writeFileSync(
-      rootManifestPath,
-      `${JSON.stringify({
-        ...rootManifest,
-        workspaces: {
-          catalog: { "left-pad": "1.3.0", typescript: "7.0.2" },
-          catalogs: { react19: { react: "19.3.1" } },
-          packages: ["packages/*"],
-        },
-      })}\n`,
-    );
+    patchJson(join(root, "package.json"), {
+      workspaces: {
+        catalog: { "left-pad": "1.3.0", typescript: "7.0.2" },
+        catalogs: { react19: { react: "19.3.1" } },
+        packages: ["packages/*"],
+      },
+    });
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public");
-    const manifestPath = join(root, pkg.file);
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    writeFileSync(
-      manifestPath,
-      `${JSON.stringify({
-        ...manifest,
-        dependencies: { "left-pad": "catalog:", react: "catalog:react19" },
-        devDependencies: { typescript: "catalog:" },
-      })}\n`,
-    );
+    patchJson(join(root, pkg.file), {
+      dependencies: { "left-pad": "catalog:", react: "catalog:react19" },
+      devDependencies: { typescript: "catalog:" },
+    });
     await commitPaths(root, "add catalogue package", "package.json", "packages/public");
     const orchestrator = await finalizeNpmRelease(root, pkg);
 
@@ -193,9 +180,7 @@ describe("ReleaseOrchestrator npm publication", () => {
     const { root } = fixture;
     const published = startRegistry();
     const pkg = makePublishPackage(root, "packages/invalid-access", "@fixture/invalid-access");
-    const manifestPath = join(root, pkg.file);
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    writeFileSync(manifestPath, JSON.stringify({ ...manifest, publishConfig: { access: "restriced" } }));
+    patchJson(join(root, pkg.file), { publishConfig: { access: "restriced" } });
     await commitPaths(root, "add invalid access", "packages/invalid-access");
     const orchestrator = await finalizeNpmRelease(root, pkg);
 
@@ -217,9 +202,7 @@ describe("ReleaseOrchestrator npm publication", () => {
     await orchestrator.finalizeExternalRelease([pkg], []);
     await orchestrator.prepareNpmPublish([pkg]);
 
-    const manifestPath = join(root, pkg.file);
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
-    writeFileSync(manifestPath, `${JSON.stringify({ ...manifest, private: true }, null, 2)}\n`);
+    patchJson(join(root, pkg.file), { private: true });
 
     await orchestrator.publishToNpm([pkg]);
 
@@ -339,9 +322,7 @@ describe("ReleaseOrchestrator npm publication", () => {
 
   test("rejects ignored pre-build files included by the package manifest", async () => {
     const { pkg, published, root } = await setupPublicPackage();
-    const manifestPath = join(root, pkg.file);
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
-    writeFileSync(manifestPath, `${JSON.stringify({ ...manifest, files: ["ignored.js"] }, null, 2)}\n`);
+    patchJson(join(root, pkg.file), { files: ["ignored.js"] });
     writeFileSync(join(root, "packages/public/.gitignore"), "build-count.txt\nignored.js\n");
     await commitPaths(root, "include ignored source", "packages/public");
     writeFileSync(join(root, "packages/public/ignored.js"), "unbound payload\n");
@@ -404,12 +385,7 @@ describe("ReleaseOrchestrator npm publication", () => {
     await Bun.$`git add tracked.js`.cwd(dependency).quiet();
     await Bun.$`git commit -q -m init`.cwd(dependency).quiet();
     await Bun.$`git -c protocol.file.allow=always submodule add -q ${dependency} packages/public/vendor/dependency`.quiet();
-    const manifestPath = join(root, pkg.file);
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
-    writeFileSync(
-      manifestPath,
-      `${JSON.stringify({ ...manifest, files: ["vendor/dependency/ignored.js"] }, null, 2)}\n`,
-    );
+    patchJson(join(root, pkg.file), { files: ["vendor/dependency/ignored.js"] });
     await commitPaths(root, "add nested dependency", "packages/public", ".gitmodules");
     const submodule = join(root, "packages/public/vendor/dependency");
     const excludePath = resolve(
@@ -537,12 +513,7 @@ describe("ReleaseOrchestrator npm publication", () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public").withVersions("1.0.0", "1.0.0");
-    const packagePath = join(root, pkg.file);
-    const manifest = JSON.parse(readFileSync(packagePath, "utf-8"));
-    writeFileSync(
-      packagePath,
-      `${JSON.stringify({ ...manifest, publishConfig: { registry: "https://npm.pkg.github.com" } }, null, 2)}\n`,
-    );
+    patchJson(join(root, pkg.file), { publishConfig: { registry: "https://npm.pkg.github.com" } });
     await commitPaths(root, "add registry package", "packages/public");
     const orchestrator = makeOrchestrator(root, { changelog: false, npm: true, tags: false });
 
@@ -561,12 +532,7 @@ describe("ReleaseOrchestrator npm publication", () => {
     if (!registry) throw new Error("Expected registry server");
     const recordedRegistry = registry.url;
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public").withVersions("1.0.0", "1.0.0");
-    const packagePath = join(root, pkg.file);
-    const manifest = JSON.parse(readFileSync(packagePath, "utf-8"));
-    writeFileSync(
-      packagePath,
-      `${JSON.stringify({ ...manifest, publishConfig: { registry: recordedRegistry } }, null, 2)}\n`,
-    );
+    patchJson(join(root, pkg.file), { publishConfig: { registry: recordedRegistry } });
     await commitPaths(root, "add scoped registry package", "packages/public");
     const orchestrator = await finalizeNpmRelease(root, pkg);
 
@@ -616,9 +582,7 @@ describe("ReleaseOrchestrator npm publication", () => {
       ["packages/public", first],
       ["packages/other", second],
     ] as const) {
-      const manifestPath = join(root, pkg.file);
-      const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
-      writeFileSync(manifestPath, `${JSON.stringify({ ...manifest, files: ["dist"] }, null, 2)}\n`);
+      patchJson(join(root, pkg.file), { files: ["dist"] });
       writeFileSync(join(root, directory, ".gitignore"), "build-count.txt\ndist\n");
     }
     writeFileSync(join(root, ".gitignore"), "root-build-count.txt\n");

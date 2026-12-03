@@ -25,6 +25,7 @@ import {
   makeRelease,
   makeRootBuildScript,
   PACKAGE_FILE,
+  patchJson,
   RELEASE_TAG,
   recordReleaseCommit,
   releaseFixtureFactory,
@@ -89,8 +90,7 @@ describe("ReleaseOrchestrator release resume", () => {
     [
       "changed owned metadata",
       (root: string): string => {
-        const manifest = JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8"));
-        writeFileSync(join(root, PACKAGE_FILE), `${JSON.stringify({ ...manifest, unexpected: true }, null, 2)}\n`);
+        patchJson(join(root, PACKAGE_FILE), { unexpected: true });
         return PACKAGE_FILE;
       },
     ],
@@ -401,9 +401,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const publicPkg = makePublishPackage(root, "packages/public", "@fixture/public").withVersions("1.0.0", "1.0.1");
     const otherPkg = makePublishPackage(root, "packages/other", "@fixture/other").withVersions("1.0.0", "1.0.1");
     for (const directory of ["packages/public", "packages/other"]) {
-      const manifestPath = join(root, directory, "package.json");
-      const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
-      writeFileSync(manifestPath, `${JSON.stringify({ ...manifest, files: ["dist"], version: "1.0.1" }, null, 2)}\n`);
+      patchJson(join(root, directory, "package.json"), { files: ["dist"], version: "1.0.1" });
       writeFileSync(join(root, directory, ".gitignore"), "build-count.txt\ndist\n");
     }
     writeFileSync(join(root, ".gitignore"), "root-build-count.txt\n");
@@ -496,11 +494,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const ledger = await createTestLedger(root, { npm: true, publishOnly: true }, [pkg], []);
     await recordReleaseCommit(ledger, root, head);
     await ledger.setNpmRegistry(pkg.name, "https://registry.npmjs.org/");
-    const rootManifest = JSON.parse(readFileSync(join(root, "package.json"), "utf-8"));
-    writeFileSync(
-      join(root, "package.json"),
-      `${JSON.stringify({ ...rootManifest, catalog: { example: "2.0.0" } }, null, 2)}\n`,
-    );
+    patchJson(join(root, "package.json"), { catalog: { example: "2.0.0" } });
 
     await expect(ReleaseOrchestrator.resume(makeConfig(root))).rejects.toThrow(
       "Release source path differs from the Git index: package.json",

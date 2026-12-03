@@ -29,6 +29,7 @@ import {
   makeRelease,
   PACKAGE_FILE,
   PACKAGE_NAME,
+  patchJson,
   RELEASE_TAG,
   releaseFixtureFactory,
   STONE_FILE,
@@ -189,12 +190,7 @@ describe("ReleaseOrchestrator release flow", () => {
     mkdirSync(join(root, "custom/stones"), { recursive: true });
     renameSync(join(root, STONE_FILE), join(root, customStoneFile));
 
-    const configPath = join(root, ".sisyphus/config.json");
-    const configJson = JSON.parse(readFileSync(configPath, "utf-8"));
-    writeFileSync(
-      configPath,
-      `${JSON.stringify({ ...configJson, stones: ["0001-testtest"], stonesPath: "custom/stones" }, null, 2)}\n`,
-    );
+    patchJson(join(root, ".sisyphus/config.json"), { stones: ["0001-testtest"], stonesPath: "custom/stones" });
     await commitPaths(root, "configure custom stones", "-A");
 
     const config = makeConfig(root);
@@ -463,8 +459,7 @@ describe("ReleaseOrchestrator release flow", () => {
     await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
     const releaseCommit = await git(root, "rev-parse", "HEAD");
-    const manifest = JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8"));
-    writeFileSync(join(root, PACKAGE_FILE), `${JSON.stringify({ ...manifest, userEdit: true }, null, 2)}\n`);
+    patchJson(join(root, PACKAGE_FILE), { userEdit: true });
 
     await expect(orchestrator.rollback(false)).rejects.toThrow("release-owned files changed after commit creation");
 
