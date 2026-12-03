@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createGitProvider } from "../../src/providers";
 import { createCommandShim, runProviderCall } from "../helpers/command-shim";
 
 const PR_RESPONSE = {
@@ -27,6 +28,16 @@ function fixture() {
 
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
+});
+
+describe("createGitProvider", () => {
+  test("refuses a Bitbucket remote as unsupported", async () => {
+    await expect(createGitProvider({ owner: "owner", provider: "bitbucket", repo: "repo" })).rejects.toMatchObject({
+      exitCode: 1,
+      hint: "Bitbucket support is coming soon",
+      message: "Bitbucket is not supported yet",
+    });
+  });
 });
 
 describe("GitHubProvider", () => {
