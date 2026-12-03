@@ -1,4 +1,4 @@
-import { closeSync, openSync, writeSync } from "node:fs";
+import { writeSync } from "node:fs";
 
 const FLUSH_LENGTH = 1_048_576;
 const STREAMED_DEPTH = 3;
@@ -41,8 +41,7 @@ function encode(value: Container, depth: number, write: Write): void {
   write("}");
 }
 
-export function writeCompactJson(path: string, value: unknown, mode: number): void {
-  const descriptor = openSync(path, "wx", mode);
+export function writeCompactJson(descriptor: number, value: unknown): void {
   let pending = "";
   const flush = () => {
     let buffer = Buffer.from(pending);
@@ -53,12 +52,8 @@ export function writeCompactJson(path: string, value: unknown, mode: number): vo
     pending += text;
     if (pending.length >= FLUSH_LENGTH) flush();
   };
-  try {
-    if (isContainer(value)) encode(value, STREAMED_DEPTH, write);
-    else write(String(JSON.stringify(value)));
-    write("\n");
-    flush();
-  } finally {
-    closeSync(descriptor);
-  }
+  if (isContainer(value)) encode(value, STREAMED_DEPTH, write);
+  else write(String(JSON.stringify(value)));
+  write("\n");
+  flush();
 }

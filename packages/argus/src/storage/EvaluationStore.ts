@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
-import { Exit, hasErrorCode } from "@r5n/cli-core";
+import { Exit, hasErrorCode, writeFileAtomically } from "@r5n/cli-core";
 import { array, object } from "banditypes";
 import { readJson } from "../config/loader";
 import { record, textValue } from "../config/validation";
@@ -86,14 +86,11 @@ type JsonLayout = "pretty" | "compact";
 
 export function writeJson(path: string, value: unknown, layout: JsonLayout = "pretty"): void {
   mkdirSync(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
-  const temporary = `${path}.${crypto.randomUUID()}.tmp`;
-  try {
-    if (layout === "compact") writeCompactJson(temporary, value, PRIVATE_MODE);
-    else writeFileSync(temporary, `${JSON.stringify(value, null, JSON_INDENT)}\n`, { flag: "wx", mode: PRIVATE_MODE });
-    renameSync(temporary, path);
-  } finally {
-    if (existsSync(temporary)) unlinkSync(temporary);
-  }
+  const content =
+    layout === "compact"
+      ? (descriptor: number) => writeCompactJson(descriptor, value)
+      : `${JSON.stringify(value, null, JSON_INDENT)}\n`;
+  writeFileAtomically(path, content, { mode: PRIVATE_MODE });
 }
 
 export class EvaluationStore {

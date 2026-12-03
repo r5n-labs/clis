@@ -1,7 +1,7 @@
-import { chmodSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { Exit } from "@r5n/cli-core";
+import { Exit, writeFileAtomically } from "@r5n/cli-core";
 import { JSON_INDENT } from "../constants";
 import type { Question, TargetGroup } from "../domain/question";
 import { presetQuestions } from "../presets";
@@ -134,17 +134,11 @@ export class ConfigEditor {
     if (readFileSync(this.path, "utf8") !== this.source)
       throw new Exit("Configuration changed while editing", "Run the command again to load the latest configuration");
     const savePath = realpathSync(this.path);
-    const temporaryPath = `${savePath}.${crypto.randomUUID()}.tmp`;
     const source = `${JSON.stringify(document, null, JSON_INDENT)}\n`;
     try {
-      const mode = statSync(savePath).mode;
-      writeFileSync(temporaryPath, source, { flag: "wx", mode });
-      chmodSync(temporaryPath, mode);
-      renameSync(temporaryPath, savePath);
+      writeFileAtomically(savePath, source, { mode: statSync(savePath).mode });
     } catch {
       throw new Exit(`Cannot save configuration: ${this.path}`, "Check file and directory permissions");
-    } finally {
-      rmSync(temporaryPath, { force: true });
     }
     this.document = document;
     this.source = source;
