@@ -2,7 +2,7 @@ import { errorMessage } from "@r5n/cli-core";
 import { guardArgv } from "./argv";
 import { runProcess } from "./process";
 import type { StdinSecret } from "./secret";
-import type { DriverId } from "./types";
+import type { DriverId, HostFinding } from "./types";
 
 export type ToolCall = {
   check?: boolean;
@@ -96,6 +96,15 @@ export function createToolRunner({ binary, callMs, driver, env, error: ToolError
   };
 
   return { recover, run, unavailable: () => unavailable };
+}
+
+export function unresponsiveFinding(tool: string): HostFinding {
+  return {
+    code: "unresponsive",
+    detail: `${TIMEOUTS_BEFORE_UNAVAILABLE} ${tool} calls in a row timed out, so Hydra starts no new guests on this driver`,
+    fix: "Running guests keep their jobs; new guests start again once a host check finds the tool answering",
+    level: "error",
+  };
 }
 
 function redact(text: string, secret: StdinSecret | undefined): string {

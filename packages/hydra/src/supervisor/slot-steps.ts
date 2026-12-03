@@ -4,6 +4,7 @@ import type { Alert } from "../alerts/types";
 import type { PoolConfig } from "../config/pools";
 import { guardedDestroy } from "../drivers/argv";
 import { BudgetUnavailableError } from "../drivers/budget";
+import { stripControl } from "../drivers/shared";
 import type { SlotDriver, SlotSpec, SlotState } from "../drivers/types";
 import { HostClientError } from "../host/client";
 import { DEFAULT_POOL_PRIORITY, poolClass } from "../host/fit";
@@ -365,7 +366,7 @@ function writeLog(directory: string, slot: string, text: string): void {
   const descriptor = openSync(join(directory, `${slot}.log`), flags, PRIVATE_FILE);
   try {
     fchmodSync(descriptor, PRIVATE_FILE);
-    writeSync(descriptor, text.replace(/[^\P{Cc}\n\t]/gu, ""));
+    writeSync(descriptor, stripControl(text));
   } finally {
     closeSync(descriptor);
   }

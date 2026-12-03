@@ -1,10 +1,10 @@
-import { statfsSync } from "node:fs";
-import { availableParallelism, freemem, homedir } from "node:os";
+import { homedir } from "node:os";
 import { GUEST_RUN_DIR } from "../../images/guest";
 import { isPublicIpv4 } from "../../net/ipv4";
 import { isFleetSlotName } from "../argv";
 import { DRIVERS } from "../catalogue";
-import { TIMEOUTS_BEFORE_UNAVAILABLE } from "../tool-runner";
+import { hostResources, stripControl, waiter } from "../shared";
+import { TIMEOUTS_BEFORE_UNAVAILABLE, unresponsiveFinding } from "../tool-runner";
 import type {
   Capacity,
   GoneProof,
@@ -61,11 +61,7 @@ type Fleet = { dns: readonly string[]; id: string; pool: NetworkPool; prefix: st
 const DRIVER = "apple-container";
 const FLEET_ID = /^[a-z0-9]+$/;
 const DIGEST_REFERENCE = /^[A-Za-z0-9][^\s@]*@sha256:[0-9a-f]{64}$/;
-const MIB = 1024 * 1024;
-const GIB = 1024 * MIB;
-const MS_PER_SECOND = 1000;
 const CONSOLE_LOG = "console.log";
-const CONTROL_CHARACTERS = /[^\P{Cc}\n\t]/gu;
 
 export function appleContainerDriver(options: AppleContainerOptions = {}): AppleContainerDriver {
   const limits = { ...DEFAULT_LIMITS, ...options.limits };
@@ -89,15 +85,7 @@ export function appleContainerDriver(options: AppleContainerOptions = {}): Apple
   const find = async (name: string): Promise<ContainerEntry | undefined> =>
     (await readContainers(tool)).find((container) => container.id === name);
 
-  const waitFor = async (deadlineMs: number, operation: string, name: string, done: () => Promise<boolean>) => {
-    const deadline = Date.now() + deadlineMs;
-    while (!(await done())) {
-      if (Date.now() >= deadline) {
-        throw new AppleContainerError("not-ready", operation, name, `no answer within ${deadlineMs / MS_PER_SECOND} s`);
-      }
-      await Bun.sleep(limits.pollMs);
-    }
-  };
+  const waitFor = waiter(limits.pollMs, AppleContainerError);
 
   const state = async (slot: SlotHandle): Promise<SlotState> => {
     own(slot, "read the state of a guest");
@@ -215,7 +203,7 @@ export function appleContainerDriver(options: AppleContainerOptions = {}): Apple
     const found = await find(slot.name);
     if (found?.labels[SECRET_BEARING_LABEL] !== "false") return;
     const output = await tool.run("read the logs of", slot.name, logsArgs(slot.name), { maxOutputChars: limit.bytes });
-    const text = output.stdout.replace(CONTROL_CHARACTERS, "");
+    const text = stripControl(output.stdout);
     yield { file: CONSOLE_LOG, text: text.slice(Math.max(0, text.length - limit.bytes)) };
   }
 
@@ -227,20 +215,14 @@ export function appleContainerDriver(options: AppleContainerOptions = {}): Apple
 
   const health = async () => {
     const findings: HostFinding[] = [...(await versionFindings(tool, APPLE_CONTAINER_VERSION)).findings];
-    if (tool.unavailable()) findings.push(unresponsiveFinding());
+    if (tool.unavailable()) findings.push(unresponsiveFinding("container"));
     if (fleet) findings.push(...(await poolFindings(fleet.pool)));
     return { findings };
   };
 
   const capacity = async (): Promise<Capacity> => {
     const known = needFleet("report its capacity");
-    const disk = statfsSync(homedir());
-    return {
-      cpus: availableParallelism(),
-      diskGiB: Math.floor((disk.bavail * disk.bsize) / GIB),
-      guests: (await known.pool.status()).free.length,
-      memoryMiB: Math.floor(freemem() / MIB),
-    };
+    return { ...hostResources(homedir()), guests: (await known.pool.status()).free.length };
   };
 
   return {
@@ -354,13 +336,4 @@ function toolFinding(error: unknown, pinned: string): HostFinding {
     };
   }
   return { code: "tool-failed", detail, fix: "Run container system version and fix what it reports", level: "error" };
-}
-
-function unresponsiveFinding(): HostFinding {
-  return {
-    code: "unresponsive",
-    detail: `${TIMEOUTS_BEFORE_UNAVAILABLE} container calls in a row timed out, so Hydra starts no new guests on this driver`,
-    fix: "Running guests keep their jobs; new guests start again once a host check finds the tool answering",
-    level: "error",
-  };
 }

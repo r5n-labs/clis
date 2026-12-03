@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, statfsSync } from "node:fs";
-import { availableParallelism, freemem, homedir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseGoldenName, variantFor } from "../../images/goldens";
 import { RUNNER_PROCESS, WORKER_PROCESS } from "../apple-container/commands";
@@ -7,7 +7,8 @@ import { EXIT_CODE_UNKNOWN } from "../apple-container/driver";
 import { isFleetSlotName } from "../argv";
 import { BudgetUnavailableError } from "../budget";
 import { DRIVERS, MACOS_GUESTS_PER_HOST } from "../catalogue";
-import { TIMEOUTS_BEFORE_UNAVAILABLE } from "../tool-runner";
+import { hostResources, stripControl, waiter } from "../shared";
+import { TIMEOUTS_BEFORE_UNAVAILABLE, unresponsiveFinding } from "../tool-runner";
 import type {
   Capacity,
   GoneProof,
@@ -53,12 +54,8 @@ type Fleet = { files: ReturnType<typeof slotFiles>; id: string; prefix: string }
 
 const DRIVER = "tart";
 const FLEET_ID = /^[a-z0-9]+$/;
-const MIB = 1024 * 1024;
-const GIB = 1024 * MIB;
-const MS_PER_SECOND = 1000;
 const LOG_TAIL_CHARS = 2000;
 const RUNNER_LOG = "Runner.log";
-const CONTROL_CHARACTERS = /[^\P{Cc}\n\t]/gu;
 const VM_LIMIT = /VZErrorDomain Code=6\b|virtualMachineLimitExceeded|number of virtual machines exceeds the limit/i;
 
 export function defaultTartStore(): string {
@@ -91,15 +88,7 @@ export function tartDriver(options: TartOptions = {}): TartDriver {
     throw new TartError("not-ready", operation, name, "Hydra holds no record of creating it");
   };
 
-  const waitFor = async (deadlineMs: number, operation: string, name: string, done: () => Promise<boolean>) => {
-    const deadline = Date.now() + deadlineMs;
-    while (!(await done())) {
-      if (Date.now() >= deadline) {
-        throw new TartError("not-ready", operation, name, `no answer within ${deadlineMs / MS_PER_SECOND} s`);
-      }
-      await Bun.sleep(limits.pollMs);
-    }
-  };
+  const waitFor = waiter(limits.pollMs, TartError);
 
   const runningMacosGuests = async (known: Fleet, except?: string): Promise<number> => {
     const guests = readStore(store).filter((entry) => entry.guestOs === "macos" && entry.name !== except);
@@ -239,7 +228,7 @@ export function tartDriver(options: TartOptions = {}): TartDriver {
     const meta = known.files.read(slot.name);
     if (meta?.secretBearing !== false) return;
     const output = await tool.run("read the logs of", slot.name, logArgs(slot.name), { maxOutputChars: limit.bytes });
-    const text = output.stdout.replace(CONTROL_CHARACTERS, "");
+    const text = stripControl(output.stdout);
     if (text) yield { file: RUNNER_LOG, text: text.slice(Math.max(0, text.length - limit.bytes)) };
   }
 
@@ -253,18 +242,15 @@ export function tartDriver(options: TartOptions = {}): TartDriver {
 
   const health = async () => {
     const findings = await hostFindings();
-    if (tool.unavailable()) findings.push(unresponsiveFinding());
+    if (tool.unavailable()) findings.push(unresponsiveFinding("tart"));
     return { findings };
   };
 
   const capacity = async (): Promise<Capacity> => {
     const known = needFleet("report its capacity");
-    const disk = statfsSync(existsSync(store) ? store : homedir());
     return {
-      cpus: availableParallelism(),
-      diskGiB: Math.floor((disk.bavail * disk.bsize) / GIB),
+      ...hostResources(existsSync(store) ? store : homedir()),
       guests: Math.max(0, MACOS_GUESTS_PER_HOST - (await runningMacosGuests(known))),
-      memoryMiB: Math.floor(freemem() / MIB),
     };
   };
 
@@ -292,18 +278,9 @@ function fleetOf(fleet: TartFleet): Fleet {
 
 function readTail(path: string): string {
   try {
-    const text = readFileSync(path, "utf8").replace(CONTROL_CHARACTERS, "").trim();
+    const text = stripControl(readFileSync(path, "utf8")).trim();
     return text.slice(Math.max(0, text.length - LOG_TAIL_CHARS));
   } catch {
     return "";
   }
-}
-
-function unresponsiveFinding(): HostFinding {
-  return {
-    code: "unresponsive",
-    detail: `${TIMEOUTS_BEFORE_UNAVAILABLE} tart calls in a row timed out, so Hydra starts no new guests on this driver`,
-    fix: "Running guests keep their jobs; new guests start again once a host check finds the tool answering",
-    level: "error",
-  };
 }
