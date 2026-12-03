@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { HUMAN_ONLY_OPERATIONS, MCP_TOOL_NAMES } from "../../src/services/mcp/tool-names";
 import { ariJson } from "../helpers/cli";
 import { seededRepo, type TestRepo } from "../helpers/git-repo";
-import { byId, MODERN_META, mcpSession, modernCall, type RpcMessage } from "./helpers";
+import { byId, MODERN_META, mcpSession, modernCall, PINNED_TOOLS, type RpcMessage } from "./helpers";
 
 type ListedTool = {
   name: string;
@@ -11,22 +10,18 @@ type ListedTool = {
 };
 type CommandNode = { path: string; commands?: CommandNode[] };
 
-const PINNED_TOOLS = [
-  "ari_block",
-  "ari_check",
-  "ari_context",
-  "ari_done",
-  "ari_knowledge_search",
-  "ari_list",
-  "ari_new",
-  "ari_next",
-  "ari_note",
-  "ari_ready",
-  "ari_show",
-  "ari_snapshot",
-  "ari_snapshot_list",
-  "ari_snapshot_show",
-  "ari_start",
+type HumanOnlyOperation = { operation: string; command: string; verb: string };
+
+const HUMAN_ONLY_OPERATIONS: readonly HumanOnlyOperation[] = [
+  { command: "ari approve", operation: "approve", verb: "approve" },
+  { command: "ari amend", operation: "amend", verb: "amend" },
+  { command: "ari resolve", operation: "resolve", verb: "resolve" },
+  { command: "ari trust", operation: "trust", verb: "trust" },
+  { command: "ari install", operation: "install", verb: "install" },
+  { command: "ari uninstall", operation: "uninstall", verb: "uninstall" },
+  { command: "ari snapshot restore", operation: "snapshot restore", verb: "restore" },
+  { command: "ari sleep", operation: "sleep apply", verb: "apply" },
+  { command: "ari knowledge restore", operation: "knowledge restore", verb: "restore" },
 ];
 const READ_ONLY_SNAPSHOT_TOOLS = ["ari_snapshot_list", "ari_snapshot_show"];
 const NAME_SEPARATOR = "_";
@@ -62,10 +57,9 @@ function nameWords(name: string): string[] {
 }
 
 describe("the tool set", () => {
-  test("is the one list in tool-names, which is the pinned set", async () => {
+  test("is the pinned set", async () => {
     const tools = await listedTools();
 
-    expect([...MCP_TOOL_NAMES].sort()).toEqual(PINNED_TOOLS);
     expect(tools.map((tool) => tool.name).sort()).toEqual(PINNED_TOOLS);
   });
 

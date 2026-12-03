@@ -8,6 +8,24 @@ export type RpcMessage = {
 };
 export type McpSession = { messages: RpcMessage[]; stdout: string; stderr: string; exitCode: number };
 
+export const PINNED_TOOLS = [
+  "ari_block",
+  "ari_check",
+  "ari_context",
+  "ari_done",
+  "ari_knowledge_search",
+  "ari_list",
+  "ari_new",
+  "ari_next",
+  "ari_note",
+  "ari_ready",
+  "ari_show",
+  "ari_snapshot",
+  "ari_snapshot_list",
+  "ari_snapshot_show",
+  "ari_start",
+];
+
 export const MODERN = "2026-07-28";
 export const MODERN_META = {
   "io.modelcontextprotocol/clientCapabilities": {},
