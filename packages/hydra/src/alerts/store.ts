@@ -1,5 +1,6 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { writeFileAtomically } from "@r5n/cli-core";
 import { array, boolean, enums, fail, number, object, optional, record, string } from "banditypes";
 import { SINK_NAMES, type SinkName } from "../config/alerts";
 import type { ReasonEntry, SinkWindow } from "./limiter";
@@ -115,13 +116,7 @@ export function fileAlertStore(home: string): AlertStore {
     },
     save(state) {
       mkdirSync(join(home, ALERTS_SUBDIR), { mode: PRIVATE_DIR, recursive: true });
-      const staged = `${path}.${process.pid}.tmp`;
-      try {
-        writeFileSync(staged, `${JSON.stringify(state)}\n`, { flag: "wx", mode: PRIVATE_FILE });
-        renameSync(staged, path);
-      } finally {
-        rmSync(staged, { force: true });
-      }
+      writeFileAtomically(path, `${JSON.stringify(state)}\n`, { mode: PRIVATE_FILE });
     },
   };
 }

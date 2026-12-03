@@ -1,6 +1,6 @@
-import { closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { errorMessage } from "@r5n/cli-core";
+import { errorMessage, writeFileAtomically } from "@r5n/cli-core";
 import {
   type AnchorState,
   anchorDifferences,
@@ -252,18 +252,5 @@ function readReference(path: string): string | undefined {
 }
 
 function writePrivate(path: string, text: string): void {
-  const staged = `${path}.${process.pid}.tmp`;
-  rmSync(staged, { force: true });
-  try {
-    const descriptor = openSync(staged, "wx", PRIVATE_FILE);
-    try {
-      writeFileSync(descriptor, text);
-      fsyncSync(descriptor);
-    } finally {
-      closeSync(descriptor);
-    }
-    renameSync(staged, path);
-  } finally {
-    rmSync(staged, { force: true });
-  }
+  writeFileAtomically(path, text, { durable: true, mode: PRIVATE_FILE });
 }

@@ -1,7 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { writeFileAtomically } from "@r5n/cli-core";
 import { object, string } from "banditypes";
 import { sha256Hex } from "../../domain/hash";
 
@@ -39,15 +39,8 @@ export function readTrustRecord(root: string): TrustRecord | null {
 export function writeTrustRecord(root: string, sha256: string, now: Date = new Date()): TrustRecord {
   const key = trustKey(root);
   const record: TrustRecord = { root: key, sha256, trustedAt: now.toISOString() };
-  const target = recordPath(key);
-  const temporary = `${target}.${process.pid}.${randomUUID()}.tmp`;
   mkdirSync(trustDirectory(), { recursive: true });
-  try {
-    writeFileSync(temporary, `${JSON.stringify(record, null, 2)}\n`, { mode: PRIVATE_MODE });
-    renameSync(temporary, target);
-  } finally {
-    rmSync(temporary, { force: true });
-  }
+  writeFileAtomically(recordPath(key), `${JSON.stringify(record, null, 2)}\n`, { mode: PRIVATE_MODE });
   return record;
 }
 

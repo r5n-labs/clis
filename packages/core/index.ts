@@ -35,6 +35,7 @@ export {
   text,
 } from "./src/prompts";
 export { canPrompt } from "./src/runtime";
+export { writeFileAtomically } from "./src/util/atomic-write";
 export { color } from "./src/util/color";
 export { errorCode, errorMessage, hasErrorCode } from "./src/util/errors";
 export { deepMerge } from "./src/util/index";

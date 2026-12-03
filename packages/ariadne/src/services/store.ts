@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { Exit, errorCode } from "@r5n/cli-core";
+import { Exit, errorCode, writeFileAtomically } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
 import { DEFAULT_CONFIG, parseConfig } from "../domain/config";
 import { parseContract } from "../domain/contract";
@@ -315,14 +315,8 @@ function listDirectory(directory: string): string[] {
 }
 
 export function writeAtomically(path: string, text: string | Uint8Array): void {
-  const temporary = temporaryFile(path);
-  try {
-    writeFileSync(temporary, text);
-    renameSync(temporary, path);
-  } catch (error) {
-    rmSync(temporary, { force: true });
-    throw error;
-  }
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileAtomically(path, text);
 }
 
 export function writeExclusively(path: string, text: string | Uint8Array, exists: () => Error): void {

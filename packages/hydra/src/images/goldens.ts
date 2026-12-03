@@ -1,15 +1,7 @@
 import { randomBytes } from "node:crypto";
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { writeFileAtomically } from "@r5n/cli-core";
 import { enums, fail, object, optional, string } from "banditypes";
 import { TartError } from "../drivers/tart/tool";
 import type { GuestOs } from "../drivers/types";
@@ -110,14 +102,9 @@ export function promotedGolden(home: string, guestOs: GuestOs, variant: GoldenVa
 export function writeGolden(home: string, record: GoldenRecord): void {
   const directory = join(home, GOLDENS_DIR);
   mkdirSync(directory, { mode: PRIVATE_DIR, recursive: true });
-  const path = join(directory, `${record.name}${RECORD_SUFFIX}`);
-  const staged = `${path}.${process.pid}.tmp`;
-  try {
-    writeFileSync(staged, `${JSON.stringify(record, null, 2)}\n`, { flag: "wx", mode: PRIVATE_FILE });
-    renameSync(staged, path);
-  } finally {
-    rmSync(staged, { force: true });
-  }
+  writeFileAtomically(join(directory, `${record.name}${RECORD_SUFFIX}`), `${JSON.stringify(record, null, 2)}\n`, {
+    mode: PRIVATE_FILE,
+  });
 }
 
 export async function hashGolden(store: string, name: string): Promise<GoldenHashes> {

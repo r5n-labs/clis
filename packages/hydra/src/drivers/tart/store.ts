@@ -1,18 +1,6 @@
-import {
-  closeSync,
-  constants,
-  existsSync,
-  fchmodSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeSync,
-} from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { writeFileAtomically } from "@r5n/cli-core";
 import { boolean, enums, number, object, optional, string } from "banditypes";
 import { runProcess } from "../process";
 import type { GuestOs } from "../types";
@@ -87,18 +75,7 @@ export function slotFiles(dir: string): SlotFiles {
     },
     write: (name, meta) => {
       ensure();
-      const file = path(name, ".json");
-      const staged = `${file}.${process.pid}.tmp`;
-      rmSync(staged, { force: true });
-      const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW;
-      const descriptor = openSync(staged, flags, PRIVATE_FILE);
-      try {
-        fchmodSync(descriptor, PRIVATE_FILE);
-        writeSync(descriptor, `${JSON.stringify(meta)}\n`);
-      } finally {
-        closeSync(descriptor);
-      }
-      renameSync(staged, file);
+      writeFileAtomically(path(name, ".json"), `${JSON.stringify(meta)}\n`, { mode: PRIVATE_FILE });
     },
   };
 }
