@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import type { Alert } from "../alerts/types";
 import type { DemandSource as DemandKind } from "../config/pools";
 import type { StdinSecret } from "../drivers/secret";
@@ -85,18 +86,6 @@ export function advertisedCapacity(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(MAX_CAPACITY, Math.floor(value))) : 0;
 }
 
-export function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) {
-      resolve();
-      return;
-    }
-    const timer = setTimeout(done, ms);
-    function done(): void {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", done);
-      resolve();
-    }
-    signal.addEventListener("abort", done, { once: true });
-  });
+export async function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
+  await delay(ms, undefined, { signal }).catch(() => undefined);
 }
