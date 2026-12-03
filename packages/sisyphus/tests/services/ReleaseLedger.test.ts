@@ -545,6 +545,20 @@ describe("ReleaseLedger", () => {
     );
   });
 
+  test.each([
+    ["registry.example", "must be an absolute HTTP or HTTPS URL"],
+    ["ftp://registry.example/", "must be a credential-free HTTP or HTTPS URL"],
+    ["https://user:secret@registry.example/", "must be a credential-free HTTP or HTTPS URL"],
+  ])("rejects the registry %s as %s", async (registry, message) => {
+    const root = await createRepository();
+    roots.push(root);
+    const ledger = await ReleaseLedger.create(input({ npm: true }), root);
+
+    await expect(ledger.setNpmRegistry(PACKAGE_NAME, registry)).rejects.toThrow(
+      `Invalid release ledger at operations.npmRegistries.${PACKAGE_NAME}: ${message}`,
+    );
+  });
+
   test("copies package artifacts durably and records their sha512 SRI", async () => {
     const root = await createRepository();
     roots.push(root);
