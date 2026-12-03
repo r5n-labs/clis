@@ -26,6 +26,16 @@ export function contractText(fields: ContractFields): string {
   return `---\n${lines.join("\n")}\n---\nA task used by the Ariadne service tests.\n`;
 }
 
+export function regressionProbe(title: string, run: string): ContractFields {
+  return {
+    checks: { probe: { expect: "regression", run } },
+    criteria: [{ checks: ["probe"], id: "AC-1", text: "The bug stays fixed" }],
+    pack: "bugfix",
+    scope: ["src/**"],
+    title,
+  };
+}
+
 export async function readyContract(repo: TestRepo, fields: ContractFields): Promise<string> {
   const { id } = await createTask(repo.root, fields.title, { clock });
   repo.write(contractFile(id), contractText(fields));

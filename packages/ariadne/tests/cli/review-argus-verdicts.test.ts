@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { until } from "@r5n/cli-core/testing";
 import { sha256Hex } from "../../src/domain/hash";
 import { type ArgusResult, argusFailure, argusReport, type FakeArgus } from "../helpers/argus";
-import { ari, ariJson, CLI_ENTRY, cliEnv } from "../helpers/cli";
+import { ari, ariJson, spawnAri } from "../helpers/cli";
 import type { TestRepo } from "../helpers/git-repo";
+import { hasLine } from "../helpers/process";
 import { ARGUS_CREDENTIALS, ARGUS_HEADING, argusReview, createArgusRepo, UNTRUSTED } from "../helpers/review";
 
 type Verdicts = { snapshotId: string; offered: number; answered: number; sent: number; saved: number };
@@ -28,6 +30,7 @@ const FAIL = { findings: [{ file: null, line: null, severity: "major", summary: 
 const FEATURE = "src/feature.txt";
 const SNAPSHOT = sha256Hex("snapshot");
 const PROMPT_VERSION = "review-protocol-test";
+const IMPORT_START_MS = 20_000;
 
 let repo: TestRepo;
 let fake: FakeArgus;
@@ -737,17 +740,8 @@ describe("an interrupt during the import", () => {
     snapshot(candidates(1));
     const started = join(fake.directory, "started");
     fake.hook(`if [ "$1" = verify ]; then echo "$3" > '${started}'; sleep 30; fi`);
-    const child = Bun.spawn([process.execPath, CLI_ENTRY, "review", "--json"], {
-      cwd: repo.root,
-      env: { ...cliEnv(repo), ...environment() },
-      stderr: "pipe",
-      stdin: "ignore",
-      stdout: "pipe",
-    });
-    const deadline = performance.now() + 20_000;
-    while (!(existsSync(started) && readFileSync(started, "utf8").endsWith("\n")) && performance.now() < deadline) {
-      await Bun.sleep(20);
-    }
+    const child = spawnAri(repo, ["review", "--json"], { env: environment() });
+    await until(() => hasLine(started), "argus to start the import", { timeoutMs: IMPORT_START_MS });
     const path = readFileSync(started, "utf8").trim();
     expect(existsSync(path)).toBe(true);
 

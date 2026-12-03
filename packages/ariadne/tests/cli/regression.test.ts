@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CLI_ENTRY, cliEnv, expectOk, startedTask } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { regressionProbe } from "../helpers/tasks";
 
 let repo: TestRepo;
 
@@ -18,18 +19,8 @@ afterEach(() => {
 
 test("the regression gate leaves the repository alone when git's location variables are inherited", async () => {
   const seen = join(repo.parent, "seen");
-  await startedTask(repo, {
-    checks: {
-      probe: {
-        expect: "regression",
-        run: `case "$PWD" in *ari-base-*) git rev-parse --show-toplevel > '${seen}'; rm -f .git;; esac; exit 1`,
-      },
-    },
-    criteria: [{ checks: ["probe"], id: "AC-1", text: "The bug stays fixed" }],
-    pack: "bugfix",
-    scope: ["src/**"],
-    title: "Inherit the git directory",
-  });
+  const probe = `case "$PWD" in *ari-base-*) git rev-parse --show-toplevel > '${seen}'; rm -f .git;; esac; exit 1`;
+  await startedTask(repo, regressionProbe("Inherit the git directory", probe));
   await expectOk(repo, ["done"]);
   const gitDirectory = join(repo.root, ".git");
   const index = readFileSync(join(gitDirectory, "index"));

@@ -11,12 +11,15 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { until } from "@r5n/cli-core/testing";
 import { version } from "../../package.json";
 import { sha256Hex } from "../../src/domain/hash";
 import { SKILLS } from "../../src/services/skills/registry";
-import { type AriResult, ari, CLI_ENTRY, cliEnv, expectOk, startedTask } from "../helpers/cli";
+import { type AriResult, ari, expectOk, spawnAri, startedTask } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 import { installationPath, prepareInstallation } from "../helpers/installation";
+import { alive, hasLine } from "../helpers/process";
+import { regressionProbe } from "../helpers/tasks";
 import { addEntries, configure, entry } from "../memory/helpers";
 
 type Check = { name: string; status: "ok" | "warn" | "fail"; detail: string; hint: string | null };
@@ -33,8 +36,6 @@ const SEALED = 0o000;
 const READABLE = 0o644;
 const READ_ONLY_DIRECTORY = 0o555;
 const WRITABLE_DIRECTORY = 0o755;
-const POLL_MS = 20;
-const WAIT_MS = 5000;
 const TWO_HOURS_SECONDS = 2 * 60 * 60;
 const SETUP = ["install", "--init", "--agent", "claude,codex", "--yes"];
 
@@ -93,21 +94,6 @@ function snapshot(directory: string, skip: readonly string[] = []): Record<strin
   };
   walk(directory);
   return entries;
-}
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function within(condition: () => boolean): Promise<boolean> {
-  const deadline = performance.now() + WAIT_MS;
-  while (!condition() && performance.now() < deadline) await Bun.sleep(POLL_MS);
-  return condition();
 }
 
 function age(path: string): void {
@@ -558,14 +544,7 @@ describe("ari doctor and the files an interrupted run leaves behind", () => {
   }
 
   function spawnDone(): Bun.Subprocess {
-    return Bun.spawn([process.execPath, CLI_ENTRY, "done"], {
-      cwd: repo.root,
-      detached: true,
-      env: { ...cliEnv(repo), ...environment() },
-      stderr: "pipe",
-      stdin: "ignore",
-      stdout: "pipe",
-    });
+    return spawnAri(repo, ["done"], { detached: true, env: environment() });
   }
 
   test("reports an old temporary base worktree of this repository, and deletes nothing", async () => {
@@ -573,26 +552,16 @@ describe("ari doctor and the files an interrupted run leaves behind", () => {
     await expectOk(repo, ["init"]);
     await repo.commitAll("base");
     const started = join(repo.parent, "started");
-    await startedTask(repo, {
-      checks: {
-        probe: {
-          expect: "regression",
-          run: `case "$PWD" in *ari-base-*) echo "$$ $PWD" > '${started}'; sleep 60;; esac; exit 1`,
-        },
-      },
-      criteria: [{ checks: ["probe"], id: "AC-1", text: "The bug stays fixed" }],
-      pack: "bugfix",
-      scope: ["src/**"],
-      title: "Leave a worktree behind",
-    });
+    const probe = `case "$PWD" in *ari-base-*) echo "$$ $PWD" > '${started}'; sleep 60;; esac; exit 1`;
+    await startedTask(repo, regressionProbe("Leave a worktree behind", probe));
     await expectOk(repo, ["done"]);
     const done = spawnDone();
-    expect(await within(() => existsSync(started) && readFileSync(started, "utf8").endsWith("\n"))).toBe(true);
+    await until(() => hasLine(started), "the started line");
     const [pid = "", directory = ""] = readFileSync(started, "utf8").trim().split(" ");
     done.kill("SIGKILL");
     await done.exited;
     killed(started);
-    expect(await within(() => !alive(Number(pid)))).toBe(true);
+    await until(() => !alive(Number(pid)), "the check to exit");
     expect(existsSync(directory)).toBe(true);
 
     expect(found((await doctor()).report, "temporary files").status).toBe("ok");
@@ -625,12 +594,12 @@ describe("ari doctor and the files an interrupted run leaves behind", () => {
       `echo "$$" > '${started}'; while test -e '${started}'; do sleep 0.1; done`,
     );
     const done = spawnDone();
-    expect(await within(() => existsSync(started) && readFileSync(started, "utf8").endsWith("\n"))).toBe(true);
+    await until(() => hasLine(started), "the started line");
     const indexes = (): string[] => readdirSync(temporary).filter((name) => name.startsWith("ari-index-"));
     expect(indexes()).toHaveLength(1);
     process.kill(-done.pid, "SIGKILL");
     await done.exited;
-    expect(await within(() => !alive(Number(readFileSync(started, "utf8").trim())))).toBe(true);
+    await until(() => !alive(Number(readFileSync(started, "utf8").trim())), "the filter to exit");
     const [index = ""] = indexes().map((name) => join(temporary, name));
     mkdirSync(join(temporary, "ari-index-000000000000-elsewhere"));
     age(join(temporary, "ari-index-000000000000-elsewhere"));

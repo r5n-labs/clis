@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ari, ariJson, expectOk } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { alive } from "../helpers/process";
 import { contractText } from "../helpers/tasks";
 
 type Turn = { stage: string; agent: string; model: string | null; timedOut: boolean; outcome: string };
@@ -174,7 +175,7 @@ describe("agent limits", () => {
     expect(report.outcome).toBe("blocked");
     expect(report.turns).toEqual([expect.objectContaining({ agent: "slow", outcome: "blocked", timedOut: true })]);
     const pid = Number(readFileSync(pidFile, "utf8").trim());
-    expect(() => process.kill(pid, 0)).toThrow();
+    expect(alive(pid)).toBe(false);
   });
 
   test("passes only the listed environment variables when env is set, never git's location", async () => {

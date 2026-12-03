@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { until } from "@r5n/cli-core/testing";
 import type { TaskRecord } from "../../src/domain/types";
-import { ari, CLI_ENTRY, cliEnv, startedTask } from "../helpers/cli";
+import { ari, spawnAri, startedTask } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
-
-const POLL_MS = 20;
 
 let repo: TestRepo;
 
@@ -18,10 +17,6 @@ beforeEach(async () => {
 afterEach(() => {
   repo.dispose();
 });
-
-async function waitFor(path: string): Promise<void> {
-  while (!existsSync(path)) await Bun.sleep(POLL_MS);
-}
 
 test.each<[string, (id: string) => string[], number, (record: TaskRecord) => unknown, unknown]>([
   [
@@ -47,14 +42,8 @@ test.each<[string, (id: string) => string[], number, (record: TaskRecord) => unk
     scope: ["src/**"],
     title: "Race the record",
   });
-  const done = Bun.spawn([process.execPath, CLI_ENTRY, "done"], {
-    cwd: repo.root,
-    env: cliEnv(repo),
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
-  });
-  await waitFor(started);
+  const done = spawnAri(repo, ["done"]);
+  await until(() => existsSync(started), "the check to start");
 
   const concurrent = await ari(repo, command(id));
   writeFileSync(release, "");

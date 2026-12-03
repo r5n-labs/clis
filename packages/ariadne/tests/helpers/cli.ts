@@ -19,6 +19,21 @@ export async function ari(repo: TestRepo, args: readonly string[], options: AriO
   });
 }
 
+export function spawnAri(
+  repo: TestRepo,
+  args: readonly string[],
+  options: { detached?: boolean; env?: Record<string, string> } = {},
+): Bun.Subprocess<"ignore", "pipe", "pipe"> {
+  return Bun.spawn([process.execPath, CLI_ENTRY, ...args], {
+    cwd: repo.root,
+    detached: options.detached,
+    env: { ...cliEnv(repo), ...options.env },
+    stderr: "pipe",
+    stdin: "ignore",
+    stdout: "pipe",
+  });
+}
+
 export async function ariJson<T>(repo: TestRepo, args: readonly string[], options: AriOptions = {}): Promise<T> {
   const result = await ari(repo, [...args, "--json"], options);
   if (result.stdout.length === 0) throw new Error(`ari ${args.join(" ")} printed nothing: ${result.stderr}`);
