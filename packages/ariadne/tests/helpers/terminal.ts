@@ -5,11 +5,13 @@ import type { TestRepo } from "./git-repo";
 
 export type Shown = { kind: string; message: string; initial: unknown };
 export type TerminalSession = { exitCode: number; stdout: string; stderr: string; shown: Shown[] };
-export type Answer = boolean | "<cancel>";
+export type Answer = string | boolean | readonly string[];
+
+export const CANCEL = "<cancel>";
+export const INITIAL = "<initial>";
 
 const PACKAGE_ROOT = resolve(import.meta.dir, "../..");
 const PROMPTS_PATH = Bun.resolveSync("@clack/prompts", PACKAGE_ROOT);
-const CANCEL = "<cancel>";
 
 export async function inTerminal(
   repo: TestRepo,
@@ -25,12 +27,20 @@ export async function inTerminal(
     const script = ${JSON.stringify(script)};
     const shown = [];
     const answer = (kind) => async (params) => {
-      shown.push({ initial: params.initialValue ?? null, kind, message: params.message });
+      const initial = params.initialValues ?? params.initialValue;
+      shown.push({ initial: initial ?? null, kind, message: params.message });
       const value = script[params.message];
       if (value === undefined) throw new Error("Unscripted prompt: " + params.message);
-      return value === ${JSON.stringify(CANCEL)} ? original.CANCEL_SYMBOL : value;
+      if (value === ${JSON.stringify(CANCEL)}) return original.CANCEL_SYMBOL;
+      return value === ${JSON.stringify(INITIAL)} ? initial : value;
     };
-    mock.module(${JSON.stringify(PROMPTS_PATH)}, () => ({ ...original, confirm: answer("confirm") }));
+    mock.module(${JSON.stringify(PROMPTS_PATH)}, () => ({
+      ...original,
+      confirm: answer("confirm"),
+      multiselect: answer("multiselect"),
+      select: answer("select"),
+      text: answer("text"),
+    }));
     Object.defineProperty(process.stdin, "isTTY", { value: true });
     Object.defineProperty(process.stdout, "isTTY", { value: true });
     process.on("exit", () => writeFileSync(${JSON.stringify(shownFile)}, JSON.stringify(shown)));
