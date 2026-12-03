@@ -6,20 +6,12 @@ import { readPackedManifest } from "./npm-pack";
 import { reconcileNpmPublication } from "./npm-reconcile";
 import { getScopeRegistryArgs } from "./npm-registry";
 import { runInContext } from "./run";
-import {
-  crossIrreversibleBoundary,
-  getPackageSetKey,
-  type PreparedNpmPackage,
-  type ReleaseSession,
-  requireLedger,
-} from "./session";
+import { crossIrreversibleBoundary, type PreparedNpmPackage, type ReleaseSession, requireLedger } from "./session";
 
 export async function publishToNpm(session: ReleaseSession, packages: Package[]): Promise<void> {
   if (session.options.dryRun) return;
 
-  if (session.npm.prepared?.key !== getPackageSetKey(packages)) {
-    await prepareNpmArtifacts(session, packages);
-  }
+  await prepareNpmArtifacts(session, packages);
 
   const preparedPackages = session.npm.prepared?.packages ?? [];
   if (preparedPackages.length === 0) return;

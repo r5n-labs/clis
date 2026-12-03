@@ -104,9 +104,7 @@ export function createReleaseSession(
   };
 }
 
-export async function getRepositoryRoot(session: ReleaseSession): Promise<string> {
-  if (session.repositoryRoot) return session.repositoryRoot;
-
+export async function resolveRepositoryRoot(): Promise<string> {
   const result = await runInContext(
     () => Bun.$`git rev-parse --show-toplevel`.quiet(),
     "Failed to resolve git repository root",
@@ -114,7 +112,11 @@ export async function getRepositoryRoot(session: ReleaseSession): Promise<string
   const root = result.stdout.toString().trim();
   if (!root) throw new Error("Git repository root is empty");
 
-  session.repositoryRoot = resolve(root);
+  return resolve(root);
+}
+
+export async function getRepositoryRoot(session: ReleaseSession): Promise<string> {
+  session.repositoryRoot ??= await resolveRepositoryRoot();
   return session.repositoryRoot;
 }
 

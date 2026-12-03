@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import type { ReleaseLedgerData } from "../release-ledger";
-import { getHeadCommit, toLiteralPathspec } from "./git-state";
+import { getHeadCommit, hasCommit, toLiteralPathspec } from "./git-state";
 import { runInContext } from "./run";
 
 export async function writeExpectedReleaseTree(
@@ -73,11 +73,6 @@ export async function checkoutReleaseCommitFromBase(data: ReleaseLedgerData): Pr
     () => Bun.$`git checkout --quiet --detach ${releaseCommit}`.quiet(),
     `Failed to check out release commit ${releaseCommit} from base commit ${baseCommit}`,
   );
-}
-
-async function hasCommit(oid: string): Promise<boolean> {
-  const result = await Bun.$`git cat-file -e ${`${oid}^{commit}`}`.quiet().nothrow();
-  return result.exitCode === 0;
 }
 
 async function hasCleanTrackedFiles(): Promise<boolean> {
