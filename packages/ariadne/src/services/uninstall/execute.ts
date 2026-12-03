@@ -1,6 +1,6 @@
 import { Exit, errorMessage } from "@r5n/cli-core";
 import { planGitHookRemoval, uninstallGitHooks } from "../hooks/git";
-import { removeAgentHooks, uninstallAgentHooks } from "../hooks/install";
+import { agentHooksFile, uninstallAgentHooks } from "../hooks/install";
 import { hookAdapter } from "../hooks/registry";
 import type { InstallAgent } from "../install/types";
 import { type FileView, overlayView } from "../integrations/file-view";
@@ -64,7 +64,7 @@ async function describe(
 ): Promise<Removed> {
   if (target.kind === "hooks") {
     const root = requiredRoot(context);
-    return removeAgentHooks(root, hookAdapter(agent), { forget: false, state: await stateDirectory(root), view });
+    return removeManagedFile(agentHooksFile(root, hookAdapter(agent), await stateDirectory(root)), view, false);
   }
   if (target.kind === "mcp") return removeManagedFile(mcpManagedFile(mcpTarget(agent), base), view, false);
   const skills = skillTarget(agent);
