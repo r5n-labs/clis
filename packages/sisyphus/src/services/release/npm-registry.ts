@@ -1,13 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { inferNpmPrereleaseTag } from "@r5n/tools/scripts/npm-tag";
 import { DEFAULT_NPM_TAG } from "../../constants";
 import type { Package } from "../../domain";
-import { parseSemver, prereleaseTag, type Semver } from "../../domain/semver";
+import { parseSemver, prereleaseTag } from "../../domain/semver";
+import { credentialFreeHttpUrl } from "../release-ledger/validate";
 import { getErrorDetail } from "./run";
 
 const NPM_TAG_PATTERN = /^[A-Za-z][0-9A-Za-z._-]*$/;
-const SNAPSHOT_TIMESTAMP_SUFFIX = /-\d{14,}$/;
 const SEMVER_LIKE_NPM_TAG_PATTERN =
   /^(?:[vV]?\d+(?:\.(?:\d+|[xX*])){0,2}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?|[xX])$/;
 
@@ -48,7 +49,7 @@ export function resolveReleaseNpmTag(packages: readonly Package[], configuredTag
       continue;
     }
 
-    const channel = prereleaseChannel(parsed);
+    const channel = prereleaseTag(parsed) ?? inferNpmPrereleaseTag(version);
     if (!channel || !isValidNpmTag(channel)) {
       throw new Exit(
         `Cannot derive an npm dist-tag for ${pkg.name}@${version}`,
@@ -67,16 +68,6 @@ export function resolveReleaseNpmTag(packages: readonly Package[], configuredTag
   );
 }
 
-function prereleaseChannel(parsed: Semver): string | undefined {
-  const canonical = prereleaseTag(parsed);
-  if (canonical) return canonical;
-
-  const [identifier] = parsed.prerelease;
-  if (typeof identifier !== "string") return undefined;
-
-  return identifier.replace(SNAPSHOT_TIMESTAMP_SUFFIX, "");
-}
-
 function getPackageScope(packageName: string): string | undefined {
   return packageName.startsWith("@") ? packageName.split("/")[0] : undefined;
 }
@@ -93,7 +84,7 @@ export async function resolveNpmRegistry(pkg: Package): Promise<string> {
     if (scopedResult.exitCode === 0) {
       const value = scopedResult.stdout.toString().trim();
       if (value && value !== "undefined" && value !== "null") {
-        const registry = parseNpmRegistry(value);
+        const registry = credentialFreeHttpUrl(value);
         if (registry) return registry;
         throw new Exit(
           `Invalid ${scope}:registry for ${pkg.name}`,
@@ -114,7 +105,7 @@ export async function resolveNpmRegistry(pkg: Package): Promise<string> {
       if (typeof configuredRegistry !== "string") {
         throw new Exit(`Invalid publishConfig.registry in ${pkg.name}`, "Registry must be an HTTP or HTTPS URL");
       }
-      const registry = parseNpmRegistry(configuredRegistry);
+      const registry = credentialFreeHttpUrl(configuredRegistry);
       if (!registry) {
         throw new Exit(
           `Invalid publishConfig.registry in ${pkg.name}`,
@@ -127,7 +118,7 @@ export async function resolveNpmRegistry(pkg: Package): Promise<string> {
 
   const environmentRegistry = process.env.NPM_CONFIG_REGISTRY ?? process.env.npm_config_registry;
   if (environmentRegistry) {
-    const registry = parseNpmRegistry(environmentRegistry);
+    const registry = credentialFreeHttpUrl(environmentRegistry);
     if (registry) return registry;
   }
 
@@ -135,7 +126,7 @@ export async function resolveNpmRegistry(pkg: Package): Promise<string> {
   if (result.exitCode === 0) {
     const value = result.stdout.toString().trim();
     if (value && value !== "undefined" && value !== "null") {
-      const registry = parseNpmRegistry(value);
+      const registry = credentialFreeHttpUrl(value);
       if (registry) return registry;
     }
   }
@@ -144,24 +135,6 @@ export async function resolveNpmRegistry(pkg: Package): Promise<string> {
     `Cannot resolve a credential-free npm registry for ${pkg.name}`,
     "Configure registry or @scope:registry as an HTTP or HTTPS URL without embedded credentials",
   );
-}
-
-function parseNpmRegistry(value: string): string | undefined {
-  try {
-    const url = new URL(value);
-    if (
-      (url.protocol !== "http:" && url.protocol !== "https:") ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash
-    ) {
-      return undefined;
-    }
-    return url.href;
-  } catch {
-    return undefined;
-  }
 }
 
 export function readPublishedPackage(

@@ -594,7 +594,7 @@ describe("RollCommand release metadata", () => {
     const ledger = await createTestLedger(
       root,
       { publishOnly: false },
-      [{ file: PACKAGE_FILE, isPrivate: true, name: PACKAGE_NAME, newVersion: "1.0.1", oldVersion: "1.0.0" }],
+      [{ file: PACKAGE_FILE, isPrivate: true, name: PACKAGE_NAME, newVersion: "1.0.1", version: "1.0.0" }],
       [],
     );
     expect(ledger.phase).toBe("planned");
@@ -609,7 +609,7 @@ describe("RollCommand release metadata", () => {
     const ledger = await createTestLedger(
       root,
       { npm: true, publishOnly: false },
-      [{ file: PACKAGE_FILE, isPrivate: false, name: PACKAGE_NAME, newVersion: "1.0.1", oldVersion: "1.0.0" }],
+      [{ file: PACKAGE_FILE, isPrivate: false, name: PACKAGE_NAME, newVersion: "1.0.1", version: "1.0.0" }],
       [],
     );
     const artifactPath = join(root, "artifact.tgz");

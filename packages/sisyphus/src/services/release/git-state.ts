@@ -32,6 +32,11 @@ export async function resolveRef(ref: string): Promise<string | null> {
   return result.stdout.toString().trim() || null;
 }
 
+export async function hasCommit(oid: string): Promise<boolean> {
+  const result = await Bun.$`git cat-file -e ${`${oid}^{commit}`}`.quiet().nothrow();
+  return result.exitCode === 0;
+}
+
 export async function getOwnedMutationFingerprint(paths: readonly string[]): Promise<string> {
   const pathspecs = paths.map((path) => toLiteralPathspec(path));
   const [status, staged, unstaged] = await Promise.all([

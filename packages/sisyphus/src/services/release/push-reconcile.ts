@@ -1,6 +1,7 @@
 import { Exit } from "@r5n/cli-core";
 import { CLI_BIN } from "../../constants";
 import type { ReleaseLedger, ReleaseLedgerPushOperation } from "../release-ledger";
+import { hasCommit } from "./git-state";
 import { type RemoteGitContext, runRemoteGit } from "./remote-git";
 import { getValidatedPushUrl, performAtomicPush, readRemoteRefs } from "./remote-url";
 
@@ -113,8 +114,7 @@ async function fetchMissingCommit(
   operation: ReleaseLedgerPushOperation,
   remote: RemoteGitContext,
 ): Promise<void> {
-  const exists = await Bun.$`git cat-file -e ${`${oid}^{commit}`}`.quiet().nothrow();
-  if (exists.exitCode === 0) return;
+  if (await hasCommit(oid)) return;
 
   const pushUrl = await getValidatedPushUrl(operation, remote.repositoryRoot);
   await runRemoteGit(

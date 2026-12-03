@@ -20,7 +20,7 @@ export {
   positionals,
 } from "./src/command";
 export * from "./src/config-manager";
-export { Exit, type ExitOptions, UsageError } from "./src/exit";
+export { Exit, type ExitOptions, FAILURE_EXIT_CODE, UsageError } from "./src/exit";
 export {
   cancel,
   confirm,
@@ -37,7 +37,7 @@ export {
 export { canPrompt } from "./src/runtime";
 export { writeFileAtomically } from "./src/util/atomic-write";
 export { color } from "./src/util/color";
-export { errorCode, errorMessage, hasErrorCode } from "./src/util/errors";
+export { attempt, attemptAsync, errorCode, errorMessage, hasErrorCode } from "./src/util/errors";
 export { deepMerge } from "./src/util/index";
 export { updateJson } from "./src/util/json-format";
 export { parseGlobalArgs } from "./src/util/mri-utils";

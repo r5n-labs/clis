@@ -85,7 +85,7 @@ const BASE_INPUT: CreateReleaseLedgerInput = {
     push: false,
     tags: true,
   },
-  packages: [{ file: PACKAGE_FILE, isPrivate: false, name: PACKAGE_NAME, newVersion: "1.0.1", oldVersion: "1.0.0" }],
+  packages: [{ file: PACKAGE_FILE, isPrivate: false, name: PACKAGE_NAME, newVersion: "1.0.1", version: "1.0.0" }],
   stones: [{ id: "0001-release", message: "ship it", patch: [PACKAGE_NAME] }],
 };
 const NEXT_STONE = { id: "0002-release", message: "ship again", patch: [PACKAGE_NAME] };
@@ -204,6 +204,15 @@ describe("ReleaseLedger", () => {
     expect(loaded?.data).toEqual(ledger.data);
     expect((await Bun.$`git status --porcelain`.cwd(root).quiet()).stdout.toString()).toBe("");
     expect(readFileSync(ledger.activePath, "utf-8").endsWith("\n")).toBe(true);
+  });
+
+  test("names the directory when it is not inside a repository", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "sisyphus-ledger-bare-"));
+    roots.push(directory);
+
+    await expect(ReleaseLedger.loadActive(directory)).rejects.toThrow(
+      `Failed to resolve repository root from ${directory}: `,
+    );
   });
 
   test("uses the worktree-specific git path", async () => {
@@ -536,6 +545,20 @@ describe("ReleaseLedger", () => {
     );
   });
 
+  test.each([
+    ["registry.example", "must be an absolute HTTP or HTTPS URL"],
+    ["ftp://registry.example/", "must be a credential-free HTTP or HTTPS URL"],
+    ["https://user:secret@registry.example/", "must be a credential-free HTTP or HTTPS URL"],
+  ])("rejects the registry %s as %s", async (registry, message) => {
+    const root = await createRepository();
+    roots.push(root);
+    const ledger = await ReleaseLedger.create(input({ npm: true }), root);
+
+    await expect(ledger.setNpmRegistry(PACKAGE_NAME, registry)).rejects.toThrow(
+      `Invalid release ledger at operations.npmRegistries.${PACKAGE_NAME}: ${message}`,
+    );
+  });
+
   test("copies package artifacts durably and records their sha512 SRI", async () => {
     const root = await createRepository();
     roots.push(root);
@@ -622,6 +645,52 @@ describe("ReleaseLedger", () => {
 
     await expect(ledger.setArtifact(PACKAGE_NAME, source)).rejects.toThrow("expected a real directory");
     expect(readdirSync(outside)).toEqual([]);
+  });
+
+  describe("refuses paths that are not regular files", () => {
+    const replaceWithSymlink = (path: string): void => {
+      renameSync(path, `${path}.target`);
+      symlinkSync(`${path}.target`, path, "file");
+    };
+
+    test.each([
+      {
+        act: (root: string) => ReleaseLedger.loadActive(root),
+        message: () => `Invalid package manifest for ${PACKAGE_NAME} at ${PACKAGE_FILE}: expected a regular file`,
+        name: "a package manifest symlink",
+        prepare: (root: string) => replaceWithSymlink(join(root, PACKAGE_FILE)),
+      },
+      {
+        act: (root: string) => ReleaseLedger.loadActive(root),
+        message: () => `Invalid package manifest for ${PACKAGE_NAME} at ${PACKAGE_FILE}: ENOENT`,
+        name: "a missing package manifest",
+        prepare: (root: string) => rmSync(join(root, PACKAGE_FILE)),
+      },
+      {
+        act: (root: string) => ReleaseLedger.loadActive(root),
+        message: (ledger: ReleaseLedger) =>
+          `Invalid release artifact at ${ledger.resolveArtifactPath(PACKAGE_NAME)}: expected a regular file`,
+        name: "an artefact symlink",
+        prepare: (_root: string, ledger: ReleaseLedger) => replaceWithSymlink(ledger.resolveArtifactPath(PACKAGE_NAME)),
+      },
+      {
+        act: (_root: string, ledger: ReleaseLedger) => ledger.setExpectedReleaseTree(TREE_OID),
+        message: (ledger: ReleaseLedger) =>
+          `Invalid active release ledger at ${ledger.activePath}: expected a regular file`,
+        name: "an active ledger symlink before a write",
+        prepare: (_root: string, ledger: ReleaseLedger) => replaceWithSymlink(ledger.activePath),
+      },
+    ])("rejects $name", async ({ act, message, prepare }) => {
+      const root = await createRepository();
+      roots.push(root);
+      const ledger = await ReleaseLedger.create(input({ npm: true }), root);
+      const source = join(root, "public.tgz");
+      writeFileSync(source, "artifact");
+      await ledger.setArtifact(PACKAGE_NAME, source);
+      prepare(root, ledger);
+
+      await expect(act(root, ledger)).rejects.toThrow(message(ledger));
+    });
   });
 
   test("self-heals a missing empty artifacts directory on resume and removal", async () => {
@@ -713,8 +782,11 @@ describe("ReleaseLedger", () => {
     expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: "" });
     const result = JSON.parse(stdout);
     expect(result.intercepted).toBe(true);
-    expect(result.history).toMatchObject({ phase: "completed", packages: BASE_INPUT.packages, stones: first.stones });
-    expect(result.active).toMatchObject({ phase: "planned", packages: BASE_INPUT.packages, stones: next.stones });
+    const packages = [
+      { file: PACKAGE_FILE, isPrivate: false, name: PACKAGE_NAME, newVersion: "1.0.1", oldVersion: "1.0.0" },
+    ];
+    expect(result.history).toMatchObject({ phase: "completed", packages, stones: first.stones });
+    expect(result.active).toMatchObject({ phase: "planned", packages, stones: next.stones });
     expect(result.active.id).not.toBe(result.history.id);
     expect((await ReleaseLedger.loadActive(root))?.id).toBe(result.active.id);
   });

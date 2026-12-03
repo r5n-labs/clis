@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { CLI_BIN } from "../../constants";
 import { ReleaseLedger, type ReleaseLedgerData } from "../release-ledger";
@@ -7,7 +6,7 @@ import { getHeadCommit, resolveRef } from "./git-state";
 import { inspectRemotePush } from "./push-reconcile";
 import type { RemoteGitContext } from "./remote-git";
 import { runInContext } from "./run";
-import type { ReleaseRuntime } from "./session";
+import { type ReleaseRuntime, resolveRepositoryRoot } from "./session";
 
 export type AbortOutcome = {
   commitDiscarded: boolean;
@@ -121,12 +120,4 @@ async function deleteReleaseTags(
     deleted.push(tag);
   }
   return deleted;
-}
-
-async function resolveRepositoryRoot(): Promise<string> {
-  const result = await runInContext(
-    () => Bun.$`git rev-parse --show-toplevel`.quiet(),
-    "Failed to resolve git repository root",
-  );
-  return resolve(result.stdout.toString().trim());
 }

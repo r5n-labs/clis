@@ -1,36 +1,29 @@
 import { createHash, randomUUID } from "node:crypto";
 import { link, lstat, mkdir, open, readFile, realpath, rename, rm, unlink } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { errorMessage, hasErrorCode } from "@r5n/cli-core";
 import { isEscapingPath } from "../ReleaseSource";
 import type { LedgerPaths, ReleaseLedgerArtifact, ReleaseLedgerData } from "./types";
 import { FULL_GIT_OID_PATTERN, ReleaseLedgerError, validateReleaseId } from "./types";
 import { acquireLedgerWriteLock, releaseLedgerWriteLock, syncPath } from "./write-lock";
 
+async function readGitPath(cwd: string, what: string, ...args: string[]): Promise<string> {
+  const result = await Bun.$`git rev-parse ${args}`.cwd(cwd).quiet().nothrow();
+  const failure = (reason: string) => new ReleaseLedgerError(`Failed to resolve ${what} from ${cwd}: ${reason}`);
+  if (result.exitCode !== 0) throw failure(result.stderr.toString().trim() || "git exited unsuccessfully");
+  const output = result.stdout.toString().trim();
+  if (!output) throw failure("empty git output");
+  return resolve(cwd, output);
+}
+
 export async function resolveLedgerPaths(cwd: string): Promise<LedgerPaths> {
-  const absoluteCwd = resolve(cwd);
-  const rootResult = await Bun.$`git rev-parse --show-toplevel`.cwd(absoluteCwd).quiet().nothrow();
-  if (rootResult.exitCode !== 0) {
-    throw new ReleaseLedgerError(
-      `Failed to resolve repository root from ${absoluteCwd}: ${rootResult.stderr.toString().trim() || "git exited unsuccessfully"}`,
-    );
-  }
-
-  const rootOutput = rootResult.stdout.toString().trim();
-  if (!rootOutput)
-    throw new ReleaseLedgerError(`Failed to resolve repository root from ${absoluteCwd}: empty git output`);
-  const repositoryRoot = isAbsolute(rootOutput) ? resolve(rootOutput) : resolve(absoluteCwd, rootOutput);
-  const pathResult = await Bun.$`git rev-parse --git-path sisyphus/release`.cwd(repositoryRoot).quiet().nothrow();
-  if (pathResult.exitCode !== 0) {
-    throw new ReleaseLedgerError(
-      `Failed to resolve release ledger git path from ${repositoryRoot}: ${pathResult.stderr.toString().trim() || "git exited unsuccessfully"}`,
-    );
-  }
-
-  const pathOutput = pathResult.stdout.toString().trim();
-  if (!pathOutput)
-    throw new ReleaseLedgerError(`Failed to resolve release ledger git path from ${repositoryRoot}: empty git output`);
-  const releaseDirectory = isAbsolute(pathOutput) ? resolve(pathOutput) : resolve(repositoryRoot, pathOutput);
+  const repositoryRoot = await readGitPath(resolve(cwd), "repository root", "--show-toplevel");
+  const releaseDirectory = await readGitPath(
+    repositoryRoot,
+    "release ledger git path",
+    "--git-path",
+    "sisyphus/release",
+  );
 
   return {
     activePath: join(releaseDirectory, "active.json"),
@@ -54,18 +47,18 @@ export async function resolveCommitTree(repositoryRoot: string, commit: string):
 
 export async function ensureLedgerStorage(paths: LedgerPaths, id: string): Promise<void> {
   await mkdir(paths.releaseDirectory, { recursive: true });
-  await assertDirectory(paths.releaseDirectory, "release directory");
+  await assertPathKind(paths.releaseDirectory, "release directory", "directory");
   await mkdir(paths.artifactsRoot, { recursive: true });
-  await assertDirectory(paths.artifactsRoot, "artifacts root");
+  await assertPathKind(paths.artifactsRoot, "artifacts root", "directory");
   await mkdir(getArtifactsDirectory(paths, id), { recursive: true });
   await assertArtifactStorage(paths, id);
 }
 
 async function assertArtifactStorage(paths: LedgerPaths, id: string): Promise<string> {
   const artifactsDirectory = getArtifactsDirectory(paths, id);
-  await assertDirectory(paths.releaseDirectory, "release directory");
-  await assertDirectory(paths.artifactsRoot, "artifacts root");
-  await assertDirectory(artifactsDirectory, `artifacts directory for release ${id}`);
+  await assertPathKind(paths.releaseDirectory, "release directory", "directory");
+  await assertPathKind(paths.artifactsRoot, "artifacts root", "directory");
+  await assertPathKind(artifactsDirectory, `artifacts directory for release ${id}`, "directory");
   const realRelease = await realpath(paths.releaseDirectory);
   const realArtifactsRoot = await realpath(paths.artifactsRoot);
   const realArtifacts = await realpath(artifactsDirectory);
@@ -75,9 +68,9 @@ async function assertArtifactStorage(paths: LedgerPaths, id: string): Promise<st
 }
 
 export async function ensureHistoryDirectory(paths: LedgerPaths): Promise<void> {
-  await assertDirectory(paths.releaseDirectory, "release directory");
+  await assertPathKind(paths.releaseDirectory, "release directory", "directory");
   await mkdir(paths.historyDirectory, { recursive: true });
-  await assertDirectory(paths.historyDirectory, "history directory");
+  await assertPathKind(paths.historyDirectory, "history directory", "directory");
   const realRelease = await realpath(paths.releaseDirectory);
   const realHistory = await realpath(paths.historyDirectory);
   assertContained(realRelease, realHistory, "History directory escapes the release directory");
@@ -108,15 +101,7 @@ export async function validatePackageFiles(data: ReleaseLedgerData, paths: Ledge
 
   for (const pkg of data.packages) {
     const packagePath = resolve(paths.repositoryRoot, pkg.file);
-    let packageStat: Awaited<ReturnType<typeof lstat>>;
-    try {
-      packageStat = await lstat(packagePath);
-    } catch (error) {
-      throw new ReleaseLedgerError(`Invalid package manifest for ${pkg.name} at ${pkg.file}: ${errorMessage(error)}`);
-    }
-    if (!packageStat.isFile() || packageStat.isSymbolicLink()) {
-      throw new ReleaseLedgerError(`Invalid package manifest for ${pkg.name} at ${pkg.file}: expected a regular file`);
-    }
+    await assertPathKind(packagePath, `package manifest for ${pkg.name}`, "file", pkg.file);
 
     const realPackagePath = await realpath(packagePath);
     assertContained(
@@ -129,15 +114,7 @@ export async function validatePackageFiles(data: ReleaseLedgerData, paths: Ledge
 
 export async function assertArtifactPathSafe(paths: LedgerPaths, id: string, artifactPath: string): Promise<void> {
   const realArtifacts = await assertArtifactStorage(paths, id);
-  let artifactStat: Awaited<ReturnType<typeof lstat>>;
-  try {
-    artifactStat = await lstat(artifactPath);
-  } catch (error) {
-    throw new ReleaseLedgerError(`Invalid release artifact at ${artifactPath}: ${errorMessage(error)}`);
-  }
-  if (!artifactStat.isFile() || artifactStat.isSymbolicLink()) {
-    throw new ReleaseLedgerError(`Invalid release artifact at ${artifactPath}: expected a regular file`);
-  }
+  await assertPathKind(artifactPath, "release artifact", "file");
   const realArtifact = await realpath(artifactPath);
   assertContained(realArtifacts, realArtifact, `Release artifact escapes artifacts directory: ${artifactPath}`);
 }
@@ -153,9 +130,9 @@ export async function atomicWriteJson(
   const lock = await acquireLedgerWriteLock(dirname(path));
 
   try {
-    await assertDirectory(dirname(path), "release directory");
+    await assertPathKind(dirname(path), "release directory", "directory");
     if (overwrite) {
-      await assertRegularFile(path, "active release ledger");
+      await assertPathKind(path, "active release ledger", "file");
       let current: { updatedAt?: unknown };
       try {
         current = JSON.parse(await readFile(path, "utf-8")) as { updatedAt?: unknown };
@@ -217,28 +194,22 @@ export async function calculateIntegrity(path: string): Promise<string> {
   return `sha512-${createHash("sha512").update(content).digest("base64")}`;
 }
 
-async function assertDirectory(path: string, label: string): Promise<void> {
-  let pathStat: Awaited<ReturnType<typeof lstat>>;
-  try {
-    pathStat = await lstat(path);
-  } catch (error) {
-    throw new ReleaseLedgerError(`Invalid ${label} at ${path}: ${errorMessage(error)}`);
-  }
-  if (!pathStat.isDirectory() || pathStat.isSymbolicLink()) {
-    throw new ReleaseLedgerError(`Invalid ${label} at ${path}: expected a real directory`);
-  }
-}
+const PATH_KIND_DESCRIPTIONS = { directory: "real directory", file: "regular file" } as const;
 
-async function assertRegularFile(path: string, label: string): Promise<void> {
+async function assertPathKind(
+  path: string,
+  label: string,
+  kind: keyof typeof PATH_KIND_DESCRIPTIONS,
+  shownPath: string = path,
+): Promise<void> {
   let pathStat: Awaited<ReturnType<typeof lstat>>;
   try {
     pathStat = await lstat(path);
   } catch (error) {
-    throw new ReleaseLedgerError(`Invalid ${label} at ${path}: ${errorMessage(error)}`);
+    throw new ReleaseLedgerError(`Invalid ${label} at ${shownPath}: ${errorMessage(error)}`);
   }
-  if (!pathStat.isFile() || pathStat.isSymbolicLink()) {
-    throw new ReleaseLedgerError(`Invalid ${label} at ${path}: expected a regular file`);
-  }
+  if (kind === "directory" ? pathStat.isDirectory() : pathStat.isFile()) return;
+  throw new ReleaseLedgerError(`Invalid ${label} at ${shownPath}: expected a ${PATH_KIND_DESCRIPTIONS[kind]}`);
 }
 
 export async function pathExists(path: string): Promise<boolean> {

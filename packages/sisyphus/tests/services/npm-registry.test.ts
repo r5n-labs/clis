@@ -82,6 +82,16 @@ describe("resolveReleaseNpmTag channel extraction", () => {
     expect((caught as Exit).hint).toBe("Use a prerelease identifier that is a valid npm dist-tag (e.g. beta, rc)");
   });
 
+  test("keeps a snapshot suffix on a canonical tag.N prerelease", () => {
+    expect(resolveReleaseNpmTag([makePackage("a", "1.0.0-nightly-20260805120000.1")], "latest")).toBe(
+      "nightly-20260805120000",
+    );
+  });
+
+  test.each(["1.0.0-0", "1.0.0-0.beta", "1.0.0--20260805120000"])("rejects %s as a source of a dist-tag", (version) => {
+    expect(() => resolveReleaseNpmTag([makePackage("a", version)], "latest")).toThrow("Cannot derive an npm dist-tag");
+  });
+
   test("rejects a version that is not valid SemVer", () => {
     expect(() => resolveReleaseNpmTag([makePackage("a", "not-a-version")], "latest")).toThrow(
       "Cannot derive an npm dist-tag",

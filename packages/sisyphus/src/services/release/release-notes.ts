@@ -8,15 +8,12 @@ export function getProviderRelease(
   commitUrlFn: CommitUrlFn,
 ): { notes: string; tag: string; title: string } {
   const version = pkg.newVersion ?? pkg.version;
+  const affected = stones.filter((stone) => stone.affectsPackage(pkg.name));
   return {
-    notes: formatReleaseNotes(filterStonesForPackage(stones, pkg.name), pkg, commitUrlFn),
+    notes: formatReleaseNotes(affected, pkg, commitUrlFn),
     tag: `${pkg.name}@${version}`,
     title: `${pkg.name} v${version}`,
   };
-}
-
-export function filterStonesForPackage(stones: Stone[], packageName: string): Stone[] {
-  return stones.filter((stone) => stone.affectsPackage(packageName));
 }
 
 function formatReleaseNotes(stones: Stone[], pkg: Package, commitUrlFn: CommitUrlFn): string {
@@ -58,12 +55,12 @@ function formatReleaseNotes(stones: Stone[], pkg: Package, commitUrlFn: CommitUr
   return lines.join("\n");
 }
 
-export function filterCommitsForPackage(commits: readonly CommitInfo[] | undefined, packageName: string): CommitInfo[] {
+function filterCommitsForPackage(commits: readonly CommitInfo[] | undefined, packageName: string): CommitInfo[] {
   if (!commits) return [];
   return commits.filter((commit) => commit.packages.includes(packageName));
 }
 
-export function formatCommitLine(commit: CommitInfo, commitUrlFn: CommitUrlFn): string {
+function formatCommitLine(commit: CommitInfo, commitUrlFn: CommitUrlFn): string {
   const hashDisplay = commitUrlFn ? `[\`${commit.hash}\`](${commitUrlFn(commit.hash)})` : `\`${commit.hash}\``;
   return `- ${hashDisplay} ${commit.subject}`;
 }

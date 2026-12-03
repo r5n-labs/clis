@@ -3,7 +3,7 @@ import { DEFAULT_NPM_TAG } from "../../constants";
 import type { Package, Stone } from "../../domain";
 import { ReleaseLedger, type ReleaseLedgerData, type ReleaseLedgerRemoteDestination } from "../release-ledger";
 import { getCommitTree, validateReleaseCommitCandidate } from "./commit-tree";
-import { getHeadCommit, validatePublishSources } from "./git-state";
+import { getHeadCommit, resolveRef, validatePublishSources } from "./git-state";
 import { resolveNpmRegistry, resolveReleaseNpmTag } from "./npm-registry";
 import { getReleaseProvider, initCommitLinks } from "./provider-release";
 import { getProviderRelease } from "./release-notes";
@@ -132,9 +132,8 @@ async function reconcileReleaseTags(session: ReleaseSession, data: ReleaseLedger
   if (!data.releaseCommit) throw new Error("Cannot reconcile release tags without a release commit");
 
   for (const tag of data.releaseTags) {
-    const ref = `refs/tags/${tag}`;
-    const result = await Bun.$`git rev-parse --verify ${ref}`.quiet().nothrow();
-    if (result.exitCode !== 0) {
+    const oid = await resolveRef(`refs/tags/${tag}`);
+    if (!oid) {
       await runInContext(
         () => Bun.$`git -c tag.gpgSign=false tag -- ${tag} ${data.releaseCommit}`.quiet(),
         `Failed to create tag ${tag}`,
@@ -142,7 +141,6 @@ async function reconcileReleaseTags(session: ReleaseSession, data: ReleaseLedger
       continue;
     }
 
-    const oid = result.stdout.toString().trim();
     if (oid !== data.releaseCommit) {
       throw new Exit(
         `Release tag ${tag} points to ${oid}, expected ${data.releaseCommit}`,
