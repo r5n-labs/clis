@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { link, lstat, mkdir, open, readFile, realpath, rename, rm, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { errorMessage, hasErrorCode } from "@r5n/cli-core";
 import { isEscapingPath } from "../ReleaseSource";
 import type { LedgerPaths, ReleaseLedgerArtifact, ReleaseLedgerData } from "./types";
-import { errorDetail, FULL_GIT_OID_PATTERN, isErrorCode, ReleaseLedgerError, validateReleaseId } from "./types";
+import { FULL_GIT_OID_PATTERN, ReleaseLedgerError, validateReleaseId } from "./types";
 import { acquireLedgerWriteLock, releaseLedgerWriteLock, syncPath } from "./write-lock";
 
 export async function resolveLedgerPaths(cwd: string): Promise<LedgerPaths> {
@@ -111,7 +112,7 @@ export async function validatePackageFiles(data: ReleaseLedgerData, paths: Ledge
     try {
       packageStat = await lstat(packagePath);
     } catch (error) {
-      throw new ReleaseLedgerError(`Invalid package manifest for ${pkg.name} at ${pkg.file}: ${errorDetail(error)}`);
+      throw new ReleaseLedgerError(`Invalid package manifest for ${pkg.name} at ${pkg.file}: ${errorMessage(error)}`);
     }
     if (!packageStat.isFile() || packageStat.isSymbolicLink()) {
       throw new ReleaseLedgerError(`Invalid package manifest for ${pkg.name} at ${pkg.file}: expected a regular file`);
@@ -132,7 +133,7 @@ export async function assertArtifactPathSafe(paths: LedgerPaths, id: string, art
   try {
     artifactStat = await lstat(artifactPath);
   } catch (error) {
-    throw new ReleaseLedgerError(`Invalid release artifact at ${artifactPath}: ${errorDetail(error)}`);
+    throw new ReleaseLedgerError(`Invalid release artifact at ${artifactPath}: ${errorMessage(error)}`);
   }
   if (!artifactStat.isFile() || artifactStat.isSymbolicLink()) {
     throw new ReleaseLedgerError(`Invalid release artifact at ${artifactPath}: expected a regular file`);
@@ -160,7 +161,7 @@ export async function atomicWriteJson(
         current = JSON.parse(await readFile(path, "utf-8")) as { updatedAt?: unknown };
       } catch (error) {
         throw new ReleaseLedgerError(
-          `Failed to read active release ledger at ${path} before writing: ${errorDetail(error)}`,
+          `Failed to read active release ledger at ${path} before writing: ${errorMessage(error)}`,
         );
       }
       if (current.updatedAt !== expectedUpdatedAt) {
@@ -182,7 +183,7 @@ export async function atomicWriteJson(
       try {
         await link(tempPath, path);
       } catch (error) {
-        if (isErrorCode(error, "EEXIST")) {
+        if (hasErrorCode(error, "EEXIST")) {
           throw new ReleaseLedgerError(`Cannot create release ledger: active ledger already exists at ${path}`);
         }
         throw error;
@@ -211,7 +212,7 @@ export async function calculateIntegrity(path: string): Promise<string> {
   try {
     content = await readFile(path);
   } catch (error) {
-    throw new ReleaseLedgerError(`Failed to read release artifact at ${path}: ${errorDetail(error)}`);
+    throw new ReleaseLedgerError(`Failed to read release artifact at ${path}: ${errorMessage(error)}`);
   }
   return `sha512-${createHash("sha512").update(content).digest("base64")}`;
 }
@@ -221,7 +222,7 @@ async function assertDirectory(path: string, label: string): Promise<void> {
   try {
     pathStat = await lstat(path);
   } catch (error) {
-    throw new ReleaseLedgerError(`Invalid ${label} at ${path}: ${errorDetail(error)}`);
+    throw new ReleaseLedgerError(`Invalid ${label} at ${path}: ${errorMessage(error)}`);
   }
   if (!pathStat.isDirectory() || pathStat.isSymbolicLink()) {
     throw new ReleaseLedgerError(`Invalid ${label} at ${path}: expected a real directory`);
@@ -233,7 +234,7 @@ async function assertRegularFile(path: string, label: string): Promise<void> {
   try {
     pathStat = await lstat(path);
   } catch (error) {
-    throw new ReleaseLedgerError(`Invalid ${label} at ${path}: ${errorDetail(error)}`);
+    throw new ReleaseLedgerError(`Invalid ${label} at ${path}: ${errorMessage(error)}`);
   }
   if (!pathStat.isFile() || pathStat.isSymbolicLink()) {
     throw new ReleaseLedgerError(`Invalid ${label} at ${path}: expected a regular file`);
@@ -245,7 +246,7 @@ export async function pathExists(path: string): Promise<boolean> {
     await lstat(path);
     return true;
   } catch (error) {
-    if (isErrorCode(error, "ENOENT")) return false;
+    if (hasErrorCode(error, "ENOENT")) return false;
     throw error;
   }
 }

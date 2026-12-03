@@ -164,11 +164,3 @@ export function isCanonicalTimestamp(value: string): boolean {
   const milliseconds = Date.parse(value);
   return Number.isFinite(milliseconds) && new Date(milliseconds).toISOString() === value;
 }
-
-export function isErrorCode(error: unknown, code: string): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === code;
-}
-
-export function errorDetail(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}

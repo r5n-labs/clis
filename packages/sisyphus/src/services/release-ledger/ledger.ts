@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { constants as FS_CONSTANTS } from "node:fs";
 import { copyFile, link, lstat, readFile, rename, rm, stat, unlink } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
+import { errorMessage, hasErrorCode } from "@r5n/cli-core";
 import {
   assertArtifactPathSafe,
   atomicWriteJson,
@@ -35,10 +36,8 @@ import type {
   ReleasePhase,
 } from "./types";
 import {
-  errorDetail,
   expectNonEmptyString,
   FULL_GIT_OID_PATTERN,
-  isErrorCode,
   RELEASE_LEDGER_SCHEMA_VERSION,
   RELEASE_PHASES,
   ReleaseLedgerError,
@@ -165,7 +164,7 @@ export class ReleaseLedger {
     try {
       activeStat = await lstat(paths.activePath);
     } catch (error) {
-      if (isErrorCode(error, "ENOENT")) {
+      if (hasErrorCode(error, "ENOENT")) {
         if (await pathExists(paths.removingPath)) {
           throw new ReleaseLedgerError(
             `Release cleanup is incomplete: an interrupted removal left ${paths.removingPath}; delete it and its artifacts directory to finish cleanup`,
@@ -174,7 +173,7 @@ export class ReleaseLedger {
         return null;
       }
       throw new ReleaseLedgerError(
-        `Failed to inspect active release ledger at ${paths.activePath}: ${errorDetail(error)}`,
+        `Failed to inspect active release ledger at ${paths.activePath}: ${errorMessage(error)}`,
       );
     }
 
@@ -186,9 +185,9 @@ export class ReleaseLedger {
     try {
       content = await readFile(paths.activePath, "utf-8");
     } catch (error) {
-      if (isErrorCode(error, "ENOENT")) return null;
+      if (hasErrorCode(error, "ENOENT")) return null;
       throw new ReleaseLedgerError(
-        `Failed to read active release ledger at ${paths.activePath}: ${errorDetail(error)}`,
+        `Failed to read active release ledger at ${paths.activePath}: ${errorMessage(error)}`,
       );
     }
 
@@ -197,7 +196,7 @@ export class ReleaseLedger {
       raw = JSON.parse(content);
     } catch (error) {
       throw new ReleaseLedgerError(
-        `Failed to parse active release ledger at ${paths.activePath}: ${errorDetail(error)}`,
+        `Failed to parse active release ledger at ${paths.activePath}: ${errorMessage(error)}`,
       );
     }
 
@@ -308,7 +307,7 @@ export class ReleaseLedger {
       sourceStat = await stat(sourceArtifactPath);
     } catch (error) {
       throw new ReleaseLedgerError(
-        `Cannot read source artifact for ${packageName} at ${sourceArtifactPath}: ${errorDetail(error)}`,
+        `Cannot read source artifact for ${packageName} at ${sourceArtifactPath}: ${errorMessage(error)}`,
       );
     }
     if (!sourceStat.isFile()) {
@@ -328,7 +327,7 @@ export class ReleaseLedger {
       try {
         await link(tempPath, destination);
       } catch (error) {
-        if (!isErrorCode(error, "EEXIST")) throw error;
+        if (!hasErrorCode(error, "EEXIST")) throw error;
         await assertArtifactPathSafe(this.paths, this.value.id, destination);
         if ((await calculateIntegrity(destination)) !== integrity) {
           const detail = this.value.artifacts[packageName]
@@ -534,7 +533,7 @@ export class ReleaseLedger {
     } catch (error) {
       if (error instanceof ReleaseLedgerError) throw error;
       throw new ReleaseLedgerError(
-        `Failed to move completed release ${this.value.id} to history: ${errorDetail(error)}`,
+        `Failed to move completed release ${this.value.id} to history: ${errorMessage(error)}`,
       );
     } finally {
       await releaseLedgerWriteLock(lock);
@@ -565,7 +564,7 @@ export class ReleaseLedger {
       await syncPath(this.releaseDirectory);
     } catch (error) {
       if (error instanceof ReleaseLedgerError) throw error;
-      throw new ReleaseLedgerError(`Failed to remove release ${this.value.id}: ${errorDetail(error)}`);
+      throw new ReleaseLedgerError(`Failed to remove release ${this.value.id}: ${errorMessage(error)}`);
     } finally {
       await releaseLedgerWriteLock(lock);
     }

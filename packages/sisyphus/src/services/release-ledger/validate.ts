@@ -1,4 +1,5 @@
 import { isAbsolute, relative, resolve } from "node:path";
+import { errorMessage } from "@r5n/cli-core";
 import type { StoneJson } from "../../domain";
 import { isEscapingPath } from "../ReleaseSource";
 import { getArtifactRelativePath } from "./storage";
@@ -22,7 +23,6 @@ import type {
   ReleasePhase,
 } from "./types";
 import {
-  errorDetail,
   expectNonEmptyString,
   expectString,
   FULL_GIT_OID_PATTERN,
@@ -68,7 +68,7 @@ export function serializeStones(inputs: readonly ReleaseLedgerStoneInput[]): Sto
     try {
       serialized = JSON.parse(JSON.stringify(source));
     } catch (error) {
-      throw new ReleaseLedgerError(`Invalid release ledger at create.stones[${index}]: ${errorDetail(error)}`);
+      throw new ReleaseLedgerError(`Invalid release ledger at create.stones[${index}]: ${errorMessage(error)}`);
     }
     return parseStone(serialized, `create.stones[${index}]`);
   });
