@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { git } from "@r5n/cli-core/testing";
 import type { ReleaseBuildConfig } from "../../src/types";
 import {
   CHANGELOG_FILE,
   type Fixture,
-  gitText,
   makeConfig,
   PACKAGE_FILE,
   PACKAGE_NAME,
@@ -73,9 +73,9 @@ describe("roll runs every read-only check before changing anything", () => {
     );
     return {
       files,
-      head: await gitText(fixture.root, ["rev-parse", "HEAD"]),
-      status: await gitText(fixture.root, ["status", "--porcelain"]),
-      tags: await gitText(fixture.root, ["tag", "--list"]),
+      head: await git(fixture.root, "rev-parse", "HEAD"),
+      status: await git(fixture.root, "status", "--porcelain"),
+      tags: await git(fixture.root, "tag", "--list"),
     };
   }
 
@@ -237,7 +237,7 @@ describe("roll --preview", () => {
     expect(generated?.content).toContain("1.0.1");
     expect(generated?.content).not.toBe(ORIGINAL_CHANGELOG);
     expect(readFileSync(join(fixture.root, CHANGELOG_FILE), "utf-8")).toBe(ORIGINAL_CHANGELOG);
-    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
+    expect(await git(fixture.root, "status", "--porcelain")).toBe("");
   });
 
   test("--keep leaves the reported changelogs on disk without prompting", async () => {

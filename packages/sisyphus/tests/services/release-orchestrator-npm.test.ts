@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { git } from "@r5n/cli-core/testing";
 import { Package } from "../../src/domain/Package";
 import { readPackedManifest } from "../../src/services/release/npm-pack";
 import { ReleaseLedger } from "../../src/services/release-ledger";
@@ -10,7 +11,6 @@ import { type NpmRegistryServer, serveNpmRegistry } from "../helpers/npm-registr
 import {
   CHANGELOG_FILE,
   type Fixture,
-  gitText,
   makeOrchestrator,
   makePackage,
   makePendingStone,
@@ -497,14 +497,14 @@ describe("ReleaseOrchestrator npm publication", () => {
     await orchestrator.updatePackageVersions([pkg]);
     await orchestrator.createCommit(stone, [pkg], [stone]);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
-    const releaseCommit = await gitText(root, ["rev-parse", "HEAD"]);
+    const releaseCommit = await git(root, "rev-parse", "HEAD");
 
     await expect(orchestrator.publishToNpm([pkg])).rejects.toThrow(
       "Publish source does not match the recorded release commit",
     );
     await expect(orchestrator.rollback(false)).rejects.toThrow("Cannot roll back release commit because HEAD changed");
 
-    expect(await gitText(root, ["rev-parse", "HEAD"])).not.toBe(releaseCommit);
+    expect(await git(root, "rev-parse", "HEAD")).not.toBe(releaseCommit);
     expect(published).toEqual([]);
     expect(orchestrator.hasCrossedIrreversibleBoundary()).toBe(false);
     expect((await ReleaseLedger.loadActive(root))?.data.releaseCommit).toBe(releaseCommit);
@@ -581,7 +581,7 @@ describe("ReleaseOrchestrator npm publication", () => {
     await orchestrator.createCommit(stone, [pkg], [stone]);
     await orchestrator.createGitTags([pkg]);
     await orchestrator.finalizeExternalRelease(releasePackages, [stone]);
-    const releaseHead = await gitText(root, ["rev-parse", "HEAD"]);
+    const releaseHead = await git(root, "rev-parse", "HEAD");
 
     await expect(orchestrator.publishToNpm([first, second])).rejects.toThrow("Failed to publish @fixture/public-b");
 
@@ -590,8 +590,8 @@ describe("ReleaseOrchestrator npm publication", () => {
     expect(published).toEqual(["@fixture/public-a", "@fixture/public-b"]);
     expect(orchestrator.hasCrossedIrreversibleBoundary()).toBe(true);
     expect(await orchestrator.rollback()).toBe(false);
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(releaseHead);
-    expect(await gitText(root, ["tag", "--list", RELEASE_TAG])).toBe(RELEASE_TAG);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(releaseHead);
+    expect(await git(root, "tag", "--list", RELEASE_TAG)).toBe(RELEASE_TAG);
     expect(existsSync(join(root, STONE_FILE))).toBe(false);
     expect(readFileSync(join(root, CHANGELOG_FILE), "utf-8")).toContain("ship it");
 

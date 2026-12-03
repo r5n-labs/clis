@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { runProcess } from "@r5n/cli-core/testing";
+import { git, runProcess } from "@r5n/cli-core/testing";
 import { runSis } from "../helpers/cli";
 import {
   CHANGELOG_FILE,
   type Fixture,
-  gitText,
   makeConfig,
   PACKAGE_FILE,
   PACKAGE_NAME,
@@ -132,17 +131,17 @@ describe("command mutation and prompt lifecycle", () => {
     writeFileSync(join(fixture.root, CHANGELOG_FILE), ORIGINAL_HISTORY);
     return {
       bytes: snapshot([CHANGELOG_FILE, PACKAGE_FILE, STONE_FILE, CONFIG_FILE]),
-      head: await gitText(fixture.root, ["rev-parse", "HEAD"]),
-      status: await gitText(fixture.root, ["status", "--porcelain"]),
+      head: await git(fixture.root, "rev-parse", "HEAD"),
+      status: await git(fixture.root, "status", "--porcelain"),
     };
   }
 
   async function expectRestored(before: Awaited<ReturnType<typeof preparePreview>>) {
     expect(snapshot([CHANGELOG_FILE, PACKAGE_FILE, STONE_FILE, CONFIG_FILE])).toEqual(before.bytes);
     expect(existsSync(join(fixture.root, "CHANGELOG.md"))).toBe(false);
-    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe(before.status);
-    expect(await gitText(fixture.root, ["rev-parse", "HEAD"])).toBe(before.head);
-    expect(await gitText(fixture.root, ["tag", "--list"])).toBe("");
+    expect(await git(fixture.root, "status", "--porcelain")).toBe(before.status);
+    expect(await git(fixture.root, "rev-parse", "HEAD")).toBe(before.head);
+    expect(await git(fixture.root, "tag", "--list")).toBe("");
     expect(existsSync(join(fixture.root, ".git/sisyphus/release/active.json"))).toBe(false);
   }
 
@@ -207,7 +206,7 @@ describe("command mutation and prompt lifecycle", () => {
       expect(readFileSync(join(fixture.root, CHANGELOG_FILE), "utf8")).toContain("1.0.1");
       expect(readFileSync(join(fixture.root, "CHANGELOG.md"), "utf8")).toContain("1.0.1");
       expect(snapshot([PACKAGE_FILE, STONE_FILE, CONFIG_FILE])).toEqual(before.bytes.slice(1));
-      expect(await gitText(fixture.root, ["rev-parse", "HEAD"])).toBe(before.head);
+      expect(await git(fixture.root, "rev-parse", "HEAD")).toBe(before.head);
     },
   );
 });

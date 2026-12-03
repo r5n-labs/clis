@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ConfigManager } from "@r5n/cli-core";
+import { git } from "@r5n/cli-core/testing";
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import type { SisyphusConfig } from "../../src/types";
 import { type RecordingSsh, routeThroughRecordingSsh } from "../helpers/recording-ssh";
 import {
   type Fixture,
-  gitText,
   makeConfig,
   PACKAGE_NAME,
   RELEASE_TAG,
@@ -37,7 +37,7 @@ describe("roll to a self-hosted provider named in the config", () => {
     makeConfig(fixture.root).set("provider", { type: "github" });
     await Bun.$`git commit -q -am "name the self-hosted provider"`.quiet();
     await Bun.$`git push -q origin main`.quiet();
-    baseCommit = await gitText(fixture.root, ["rev-parse", "HEAD"]);
+    baseCommit = await git(fixture.root, "rev-parse", "HEAD");
   });
 
   afterEach(() => {
@@ -51,7 +51,7 @@ describe("roll to a self-hosted provider named in the config", () => {
   }
 
   async function remoteRef(ref: string): Promise<string> {
-    return gitText(fixture.root, ["--git-dir", fixture.remote, "rev-parse", ref]);
+    return git(fixture.root, "--git-dir", fixture.remote, "rev-parse", ref);
   }
 
   async function startPushWhileUnreachable(): Promise<string> {
@@ -63,7 +63,7 @@ describe("roll to a self-hosted provider named in the config", () => {
     expect(reports[0]).toMatchObject({ status: "failed" });
     const active = await ReleaseLedger.loadActive(fixture.root);
     expect(active?.data.operations.push).toMatchObject({ destination: SELF_HOSTED_DESTINATION, state: "started" });
-    return gitText(fixture.root, ["rev-parse", "HEAD"]);
+    return git(fixture.root, "rev-parse", "HEAD");
   }
 
   test("previews changelog commit links on the configured host", async () => {
@@ -89,7 +89,7 @@ describe("roll to a self-hosted provider named in the config", () => {
 
     expect(error).toBeNull();
     expect(reports[0]).toMatchObject({ operations: { pushed: true }, status: "completed" });
-    const releaseCommit = await gitText(fixture.root, ["rev-parse", "HEAD"]);
+    const releaseCommit = await git(fixture.root, "rev-parse", "HEAD");
     expect(releaseCommit).not.toBe(baseCommit);
     expect(await remoteRef("refs/heads/main")).toBe(releaseCommit);
     expect(await remoteRef(`refs/tags/${RELEASE_TAG}^{}`)).toBe(releaseCommit);
@@ -118,7 +118,7 @@ describe("roll to a self-hosted provider named in the config", () => {
       mode: "abort",
       status: "aborted",
     });
-    expect(await gitText(fixture.root, ["rev-parse", "HEAD"])).toBe(baseCommit);
+    expect(await git(fixture.root, "rev-parse", "HEAD")).toBe(baseCommit);
     expect(await remoteRef("refs/heads/main")).toBe(baseCommit);
     expect(await ReleaseLedger.loadActive(fixture.root)).toBeNull();
   });

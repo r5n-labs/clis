@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigManager } from "@r5n/cli-core";
+import { git } from "@r5n/cli-core/testing";
 import { SISYPHUS_DEFAULT_CONFIG } from "../../src/constants";
 import { Package, Stone } from "../../src/domain";
 import {
@@ -27,11 +28,6 @@ const RELEASE_TAG = `${PACKAGE_NAME}@1.0.1`;
 const PREVIOUS_LAST_STONE = { commit: "previous-baseline", date: "2026-01-02T03:04:05.000Z" };
 const LEDGER_SENTINEL = "invalid-ledger-must-not-be-loaded-or-changed\n";
 const HTTP_SERVER_ERROR = 500;
-
-async function gitText(root: string, args: string[]): Promise<string> {
-  const result = await Bun.$`git ${args}`.cwd(root).quiet();
-  return result.stdout.toString().trim();
-}
 
 async function rejectEveryRequest(request: Request): Promise<Response> {
   await request.arrayBuffer();
@@ -121,7 +117,7 @@ describe("RollCommand release metadata", () => {
     writeFileSync(configPath, original);
     await Bun.$`git add .sisyphus/config.json`.quiet();
     await Bun.$`git commit -q -m "format release config"`.quiet();
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
 
     await runRoll(config);
 
@@ -135,15 +131,15 @@ describe("RollCommand release metadata", () => {
     );
     expect(released.lastStone.commit).toBe(baseline);
     expect(readFileSync(configPath, "utf8")).toBe(committed);
-    expect(await gitText(root, ["status", "--porcelain"])).toBe("");
+    expect(await git(root, "status", "--porcelain")).toBe("");
   });
 
   test("commits the pre-release baseline marker and leaves the exact config clean", async () => {
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
 
     await runRoll(config);
 
-    const releaseHead = await gitText(root, ["rev-parse", "HEAD"]);
+    const releaseHead = await git(root, "rev-parse", "HEAD");
     const configText = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
     const committedConfig = (await Bun.$`git show HEAD:.sisyphus/config.json`.cwd(root).quiet()).stdout.toString();
     const releasedConfig = JSON.parse(configText) as SisyphusConfig;
@@ -153,24 +149,24 @@ describe("RollCommand release metadata", () => {
     expect(Number.isNaN(Date.parse(releasedConfig.lastStone.date))).toBe(false);
     expect(releasedConfig.stones).toEqual([]);
     expect(committedConfig).toBe(configText);
-    expect(await gitText(root, ["status", "--porcelain"])).toBe("");
+    expect(await git(root, "status", "--porcelain")).toBe("");
     expect(existsSync(join(root, STONE_FILE))).toBe(false);
   });
 
   test("restores the exact previous marker, stones, files, and clean index on reversible failure", async () => {
     tagReleaseAfterCommit(root);
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
     const originalConfig = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
     const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
     const originalStone = readFileSync(join(root, STONE_FILE), "utf-8");
 
     await expect(runRoll(config, { tags: true })).rejects.toThrow(`Failed to create tag ${RELEASE_TAG}`);
 
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
     expect(readFileSync(join(root, ".sisyphus/config.json"), "utf-8")).toBe(originalConfig);
     expect(readFileSync(join(root, PACKAGE_FILE), "utf-8")).toBe(originalPackage);
     expect(readFileSync(join(root, STONE_FILE), "utf-8")).toBe(originalStone);
-    expect(await gitText(root, ["status", "--porcelain"])).toBe("");
+    expect(await git(root, "status", "--porcelain")).toBe("");
   });
 
   test("rolls back release-generated files when the commit hook fails", async () => {
@@ -180,18 +176,18 @@ describe("RollCommand release metadata", () => {
     writeFileSync(hookPath, "#!/bin/sh\nexit 1\n");
     chmodSync(hookPath, 0o755);
     remotes.push(await addPushRemote(root));
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
     const originalConfig = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
     const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
     const originalStone = readFileSync(join(root, STONE_FILE), "utf-8");
 
     await expect(runRoll(config, { push: true })).rejects.toThrow("Failed to create commit");
 
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
     expect(readFileSync(join(root, ".sisyphus/config.json"), "utf-8")).toBe(originalConfig);
     expect(readFileSync(join(root, PACKAGE_FILE), "utf-8")).toBe(originalPackage);
     expect(readFileSync(join(root, STONE_FILE), "utf-8")).toBe(originalStone);
-    expect(await gitText(root, ["status", "--porcelain"])).toBe("");
+    expect(await git(root, "status", "--porcelain")).toBe("");
     expect(await ReleaseLedger.loadActive(root)).toBeNull();
   });
 
@@ -234,13 +230,13 @@ describe("RollCommand release metadata", () => {
     );
     await Bun.$`git add ${PACKAGE_FILE}`.cwd(root).quiet();
     await Bun.$`git commit -q -m "make package publishable"`.cwd(root).quiet();
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
 
     registry = serveNpmRegistry(root, rejectEveryRequest);
 
     await expect(runRoll(config, { npm: true })).rejects.toThrow("Release incomplete after npm publication began");
 
-    const releaseHead = await gitText(root, ["rev-parse", "HEAD"]);
+    const releaseHead = await git(root, "rev-parse", "HEAD");
     const configText = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
     const committedConfig = (await Bun.$`git show HEAD:.sisyphus/config.json`.cwd(root).quiet()).stdout.toString();
     const releasedConfig = JSON.parse(configText) as SisyphusConfig;
@@ -250,7 +246,7 @@ describe("RollCommand release metadata", () => {
     expect(releasedConfig.lastStone).not.toEqual(PREVIOUS_LAST_STONE);
     expect(committedConfig).toBe(configText);
     expect(existsSync(join(root, STONE_FILE))).toBe(false);
-    expect(await gitText(root, ["status", "--porcelain"])).toBe("");
+    expect(await git(root, "status", "--porcelain")).toBe("");
   });
 
   test("preserves the recovery ledger when a package build moves HEAD", async () => {
@@ -276,7 +272,7 @@ describe("RollCommand release metadata", () => {
     );
 
     const active = await ReleaseLedger.loadActive(root);
-    const head = await gitText(root, ["rev-parse", "HEAD"]);
+    const head = await git(root, "rev-parse", "HEAD");
     expect(active?.data.releaseCommit).toBeDefined();
     expect(active?.data.releaseCommit).not.toBe(head);
     expect(readFileSync(join(root, PACKAGE_FILE), "utf-8")).toContain('"version": "1.0.1"');
@@ -289,14 +285,14 @@ describe("RollCommand release metadata", () => {
     writeFileSync(join(root, ".sisyphus/stones/...json"), '{"id":"..","message":"unsafe"}\n');
     await Bun.$`git add -A`.cwd(root).quiet();
     await Bun.$`git commit -q -m "add unsafe stone fixture"`.cwd(root).quiet();
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
     const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
 
     await expect(runRoll(config)).rejects.toThrow('Invalid stone ID ".."');
 
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
     expect(readFileSync(join(root, PACKAGE_FILE), "utf-8")).toBe(originalPackage);
-    expect(await gitText(root, ["status", "--porcelain"])).toBe("");
+    expect(await git(root, "status", "--porcelain")).toBe("");
   });
 
   test("rejects a semver-shaped npm dist-tag before creating a release ledger", async () => {
@@ -467,7 +463,7 @@ describe("RollCommand release metadata", () => {
     remotes.push(await addPushRemote(root));
 
     await expect(runRoll(config, { dryRun: true, publishOnly: true, tags: true })).resolves.toBeUndefined();
-    expect(await gitText(root, ["status", "--porcelain"])).toBe("");
+    expect(await git(root, "status", "--porcelain")).toBe("");
   });
 
   test("rejects mixed known and unknown stone packages before changing the release", async () => {
@@ -477,22 +473,22 @@ describe("RollCommand release metadata", () => {
     );
     await Bun.$`git add -A`.cwd(root).quiet();
     await Bun.$`git commit -q -m "record stale package reference"`.cwd(root).quiet();
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
 
     await expect(runRoll(config)).rejects.toThrow("Pending stones reference unknown packages: @fixture/gone");
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
-    expect(await gitText(root, ["status", "--porcelain"])).toBe("");
+    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
+    expect(await git(root, "status", "--porcelain")).toBe("");
     expect(existsSync(join(root, STONE_FILE))).toBe(true);
   });
 
   test("non-TTY roll without --yes refuses before changing anything", async () => {
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
     const result = await runSis(["roll"], { cwd: root });
 
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain("A non-interactive release requires --yes");
     expect(result.stderr).not.toContain("Proceed with release?");
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
     expect(existsSync(join(root, STONE_FILE))).toBe(true);
   });
 
@@ -505,7 +501,7 @@ describe("RollCommand release metadata", () => {
 
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain("A non-interactive release requires --yes");
-    expect(await gitText(root, ["tag", "--list"])).toBe("");
+    expect(await git(root, "tag", "--list")).toBe("");
   });
 
   test("rejects preview combined with dryRun before touching the workspace", async () => {
@@ -533,14 +529,14 @@ describe("RollCommand release metadata", () => {
 
   test("--json failure after a rollback does not report the discarded commit or ledger", async () => {
     tagReleaseAfterCommit(root);
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
 
     const { error, reports } = await runRollJson(config, { tags: true });
 
     expect(error).toBeInstanceOf(Error);
     expect(reports).toHaveLength(1);
     expect(reports[0]).toMatchObject({ releaseCommit: null, releaseId: null, status: "failed" });
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
     expect(await ReleaseLedger.loadActive(root)).toBeNull();
   });
 
@@ -555,15 +551,15 @@ describe("RollCommand release metadata", () => {
     await Bun.$`git add -A`.cwd(root).quiet();
     await Bun.$`git commit -q -m "hand-format sisyphus metadata"`.cwd(root).quiet();
     tagReleaseAfterCommit(root);
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
     const handFormattedConfig = new ConfigManager<SisyphusConfig>(configPath, structuredClone(SISYPHUS_DEFAULT_CONFIG));
 
     await expect(runRoll(handFormattedConfig, { tags: true })).rejects.toThrow(`Failed to create tag ${RELEASE_TAG}`);
 
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
     expect(readFileSync(configPath, "utf-8")).toBe(customConfigText);
     expect(readFileSync(stonePath, "utf-8")).toBe(customStoneText);
-    expect(await gitText(root, ["status", "--porcelain", "--", ".sisyphus/"])).toBe("");
+    expect(await git(root, "status", "--porcelain", "--", ".sisyphus/")).toBe("");
   });
 
   test("rejects abort combined with any other release flag", async () => {
@@ -645,11 +641,11 @@ describe("RollCommand release metadata", () => {
 
   test("skips ignored-only stones without failing and keeps them on disk", async () => {
     config.set("ignore", [PACKAGE_NAME]);
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
 
     await expect(runRoll(config)).resolves.toBeUndefined();
 
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
     expect(existsSync(join(root, STONE_FILE))).toBe(true);
     expect(JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8")).version).toBe("1.0.0");
   });
@@ -675,11 +671,11 @@ describe("RollCommand release metadata", () => {
     );
     await Bun.$`git add -A`.cwd(root).quiet();
     await Bun.$`git commit -q -m "add ignored stone"`.cwd(root).quiet();
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
 
     await expect(runRoll(config)).resolves.toBeUndefined();
 
-    expect(await gitText(root, ["rev-parse", "HEAD"])).not.toBe(baseline);
+    expect(await git(root, "rev-parse", "HEAD")).not.toBe(baseline);
     expect(JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8")).version).toBe("1.0.1");
     expect(existsSync(join(root, STONE_FILE))).toBe(false);
   });
@@ -696,7 +692,7 @@ describe("RollCommand release metadata", () => {
   });
 
   test("--json refuses to release without --yes and reports the refusal", async () => {
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
 
     const result = await runSis(["roll", "--json"], { cwd: root });
 
@@ -704,19 +700,19 @@ describe("RollCommand release metadata", () => {
     const report = JSON.parse(result.stdout);
     expect(report.status).toBe("failed");
     expect(report.error.message).toBe("--json requires --yes");
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
     expect(existsSync(join(root, STONE_FILE))).toBe(true);
     expect(JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8")).version).toBe("1.0.0");
   });
 
   test("--json --yes releases and prints exactly the report on stdout", async () => {
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
 
     const result = await runSis(["roll", "--json", "--yes"], { cwd: root });
 
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout).status).toBe("completed");
-    expect(await gitText(root, ["rev-parse", "HEAD"])).not.toBe(baseline);
+    expect(await git(root, "rev-parse", "HEAD")).not.toBe(baseline);
     expect(existsSync(join(root, STONE_FILE))).toBe(false);
   });
 

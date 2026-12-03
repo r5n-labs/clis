@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { git } from "@r5n/cli-core/testing";
 import { ReleaseOrchestrator } from "../../src/services/ReleaseOrchestrator";
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import {
   type Fixture,
-  gitText,
   makeConfig,
   makePackage,
   makePendingStone,
@@ -36,9 +36,9 @@ describe.each([false, true])("interrupted branch pushes with tags=%s", (tags) =>
   beforeEach(async () => {
     fixture = await setupReleaseFixture(false);
     process.chdir(fixture.root);
-    baseCommit = await gitText(fixture.root, ["rev-parse", "HEAD"]);
+    baseCommit = await git(fixture.root, "rev-parse", "HEAD");
     await Bun.$`git commit -q --allow-empty -m release`.quiet();
-    releaseCommit = await gitText(fixture.root, ["rev-parse", "HEAD"]);
+    releaseCommit = await git(fixture.root, "rev-parse", "HEAD");
     ledger = await ReleaseLedger.create({
       options: {
         changelog: false,
@@ -72,7 +72,7 @@ describe.each([false, true])("interrupted branch pushes with tags=%s", (tags) =>
   test("retries an interrupted push while the remote remains at an ancestor", async () => {
     await ReleaseOrchestrator.resume(makeConfig(fixture.root));
 
-    expect(await gitText(fixture.root, ["ls-remote", fixture.remote, "refs/heads/main"])).toContain(releaseCommit);
+    expect(await git(fixture.root, "ls-remote", fixture.remote, "refs/heads/main")).toContain(releaseCommit);
     expect(await ReleaseLedger.loadActive()).toBeNull();
   });
 
@@ -82,7 +82,7 @@ describe.each([false, true])("interrupted branch pushes with tags=%s", (tags) =>
     await ReleaseOrchestrator.resume(makeConfig(fixture.root));
 
     for (const ref of plannedRefs) {
-      expect(await gitText(fixture.root, ["ls-remote", fixture.remote, ref])).toContain(releaseCommit);
+      expect(await git(fixture.root, "ls-remote", fixture.remote, ref)).toContain(releaseCommit);
     }
     expect(await ReleaseLedger.loadActive()).toBeNull();
   });
@@ -94,7 +94,7 @@ describe.each([false, true])("interrupted branch pushes with tags=%s", (tags) =>
     await ReleaseOrchestrator.resume(makeConfig(fixture.root));
 
     for (const ref of plannedRefs) {
-      expect(await gitText(fixture.root, ["ls-remote", fixture.remote, ref])).toContain(releaseCommit);
+      expect(await git(fixture.root, "ls-remote", fixture.remote, ref)).toContain(releaseCommit);
     }
     expect(await ReleaseLedger.loadActive()).toBeNull();
   });
@@ -107,30 +107,30 @@ describe.each([false, true])("interrupted branch pushes with tags=%s", (tags) =>
       .cwd(other)
       .quiet();
     await Bun.$`git push origin HEAD`.cwd(other).quiet();
-    const advanced = await gitText(other, ["rev-parse", "HEAD"]);
+    const advanced = await git(other, "rev-parse", "HEAD");
 
     await ReleaseOrchestrator.resume(makeConfig(fixture.root));
 
-    expect(await gitText(fixture.root, ["ls-remote", fixture.remote, "refs/heads/main"])).toContain(advanced);
-    expect(await gitText(fixture.root, ["rev-parse", "HEAD"])).toBe(releaseCommit);
+    expect(await git(fixture.root, "ls-remote", fixture.remote, "refs/heads/main")).toContain(advanced);
+    expect(await git(fixture.root, "rev-parse", "HEAD")).toBe(releaseCommit);
     expect(await ReleaseLedger.loadActive()).toBeNull();
   });
 
   test("records a push to a divergent remote branch as not applied and keeps the recovery ledger", async () => {
     const other = join(fixture.root, ".git/other-checkout");
     await Bun.$`git clone -q --branch main ${fixture.remote} ${other}`.quiet();
-    expect(await gitText(other, ["rev-parse", "HEAD"])).toBe(baseCommit);
+    expect(await git(other, "rev-parse", "HEAD")).toBe(baseCommit);
     await Bun.$`git -c user.name=Test -c user.email=test@example.com -c commit.gpgsign=false commit --allow-empty -qm divergent`
       .cwd(other)
       .quiet();
     await Bun.$`git push origin HEAD`.cwd(other).quiet();
-    const divergent = await gitText(other, ["rev-parse", "HEAD"]);
+    const divergent = await git(other, "rev-parse", "HEAD");
 
     await expect(ReleaseOrchestrator.resume(makeConfig(fixture.root))).rejects.toThrow(
       "Remote refs diverged from the release: refs/heads/main; no release ref reached origin",
     );
 
-    expect(await gitText(fixture.root, ["ls-remote", fixture.remote, "refs/heads/main"])).toContain(divergent);
+    expect(await git(fixture.root, "ls-remote", fixture.remote, "refs/heads/main")).toContain(divergent);
     const active = await ReleaseLedger.loadActive();
     expect(active?.data.operations.push?.state).toBe("pending");
     expect(active?.hasExternalProgress()).toBe(false);
@@ -143,10 +143,8 @@ describe.each([false, true])("interrupted branch pushes with tags=%s", (tags) =>
       `Remote refs diverged from the release: refs/tags/${RELEASE_TAG}; no release ref reached origin`,
     );
 
-    expect(await gitText(fixture.root, ["ls-remote", fixture.remote, "refs/heads/main"])).toContain(baseCommit);
-    expect(await gitText(fixture.root, ["ls-remote", fixture.remote, `refs/tags/${RELEASE_TAG}`])).toContain(
-      baseCommit,
-    );
+    expect(await git(fixture.root, "ls-remote", fixture.remote, "refs/heads/main")).toContain(baseCommit);
+    expect(await git(fixture.root, "ls-remote", fixture.remote, `refs/tags/${RELEASE_TAG}`)).toContain(baseCommit);
     expect((await ReleaseLedger.loadActive())?.data.operations.push?.state).toBe("pending");
   });
 

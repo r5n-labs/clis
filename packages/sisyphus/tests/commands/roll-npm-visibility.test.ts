@@ -2,13 +2,13 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ConfigManager } from "@r5n/cli-core";
+import { git } from "@r5n/cli-core/testing";
 import { hashReleasePlan, hashReleaseSource, type ReleaseReport, StoneManager } from "../../src/services";
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import type { SisyphusConfig } from "../../src/types";
 import { type FakeNpmRegistry, type PackumentView, startFakeNpmRegistry } from "../helpers/npm-registry";
 import {
   type Fixture,
-  gitText,
   makeConfig,
   makePublishPackage,
   PACKAGE_FILE,
@@ -165,11 +165,11 @@ describe("RollCommand npm visibility", () => {
 
   test.each(invalidTimeouts)("rejects release.npmVisibilityTimeout %j before releasing", async (timeout) => {
     const { config, registry, root } = await prepareRelease(serveAsPublished, timeout);
-    const baseline = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
 
     await expect(runRoll(config, NPM_RELEASE)).rejects.toThrow("Invalid release.npmVisibilityTimeout");
 
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(baseline);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
     expect(await ReleaseLedger.loadActive(root)).toBeNull();
     expect(registry.published).toEqual([]);
   });

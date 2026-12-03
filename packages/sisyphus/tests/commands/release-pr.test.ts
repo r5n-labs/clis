@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { git } from "@r5n/cli-core/testing";
 import { createReleasePrCommand } from "../../src/commands/actions/release-pr";
 import type { GitProvider } from "../../src/providers";
 import { getReleaseMetadataPaths, hashReleaseSource } from "../../src/services/ReleaseSource";
@@ -9,7 +10,6 @@ import { runCommand } from "../helpers/context";
 import { findPromptingCalls, routeThroughRecordingSsh } from "../helpers/recording-ssh";
 import {
   type Fixture,
-  gitText,
   makeConfig,
   PACKAGE_FILE,
   PACKAGE_NAME,
@@ -106,13 +106,13 @@ describe("release PR checkout state", () => {
     writeFileSync(join(fixture.root, "unrelated.txt"), "uncommitted edits\n");
     writeFileSync(join(fixture.root, "untracked.txt"), "untracked work\n");
     await Bun.$`git add unrelated.txt`.quiet();
-    const originalStatus = await gitText(fixture.root, ["status", "--porcelain"]);
+    const originalStatus = await git(fixture.root, "status", "--porcelain");
 
     await expect(releasePr()).rejects.toThrow("Working tree must be clean before preparing a release PR");
 
-    expect(await gitText(fixture.root, ["branch", "--show-current"])).toBe("feature");
-    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe(originalStatus);
-    expect(await gitText(fixture.root, ["stash", "list"])).toBe("");
+    expect(await git(fixture.root, "branch", "--show-current")).toBe("feature");
+    expect(await git(fixture.root, "status", "--porcelain")).toBe(originalStatus);
+    expect(await git(fixture.root, "stash", "list")).toBe("");
     expect(readFileSync(join(fixture.root, "untracked.txt"), "utf8")).toBe("untracked work\n");
   });
 
@@ -134,16 +134,16 @@ describe("release PR checkout state", () => {
       await Bun.$`git checkout feature`.quiet();
     }
     if (detached) await Bun.$`git checkout --detach`.quiet();
-    const head = await gitText(fixture.root, ["rev-parse", "HEAD"]);
-    const refs = await gitText(fixture.root, ["show-ref", "--heads"]);
-    const remoteRefs = await gitText(fixture.root, ["ls-remote", "--heads", "origin"]);
+    const head = await git(fixture.root, "rev-parse", "HEAD");
+    const refs = await git(fixture.root, "show-ref", "--heads");
+    const remoteRefs = await git(fixture.root, "ls-remote", "--heads", "origin");
     if (fails) await expect(releasePr()).rejects.toThrow("Pending stones reference unknown packages: missing");
     else await releasePr();
-    expect(await gitText(fixture.root, ["show-ref", "--heads"])).toBe(refs);
-    expect(await gitText(fixture.root, ["rev-parse", "HEAD"])).toBe(head);
-    expect(await gitText(fixture.root, ["branch", "--show-current"])).toBe(detached ? "" : "feature");
-    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
-    expect(await gitText(fixture.root, ["ls-remote", "--heads", "origin"])).toBe(remoteRefs);
+    expect(await git(fixture.root, "show-ref", "--heads")).toBe(refs);
+    expect(await git(fixture.root, "rev-parse", "HEAD")).toBe(head);
+    expect(await git(fixture.root, "branch", "--show-current")).toBe(detached ? "" : "feature");
+    expect(await git(fixture.root, "status", "--porcelain")).toBe("");
+    expect(await git(fixture.root, "ls-remote", "--heads", "origin")).toBe(remoteRefs);
     expect(providerCalls).toEqual([]);
   });
 
@@ -156,24 +156,22 @@ describe("release PR checkout state", () => {
     await pushFixture();
     await releasePr(false);
     const historyPath = `packages/foo/${filename}`;
-    const releaseFiles = (await gitText(fixture.root, ["ls-tree", "-r", "--name-only", RELEASE_BRANCH])).split("\n");
+    const releaseFiles = (await git(fixture.root, "ls-tree", "-r", "--name-only", RELEASE_BRANCH)).split("\n");
     expect(releaseFiles).toContain(historyPath);
     expect(releaseFiles.includes(filename)).toBe(root);
-    expect(await gitText(fixture.root, ["show", `${RELEASE_BRANCH}:${historyPath}`])).toContain("1.0.1");
-    expect(JSON.parse(await gitText(fixture.root, ["show", `${RELEASE_BRANCH}:${PACKAGE_FILE}`])).version).toBe(
-      "1.0.1",
-    );
-    const prepared = JSON.parse(await gitText(fixture.root, ["show", `${RELEASE_BRANCH}:.sisyphus/config.json`]));
+    expect(await git(fixture.root, "show", `${RELEASE_BRANCH}:${historyPath}`)).toContain("1.0.1");
+    expect(JSON.parse(await git(fixture.root, "show", `${RELEASE_BRANCH}:${PACKAGE_FILE}`)).version).toBe("1.0.1");
+    const prepared = JSON.parse(await git(fixture.root, "show", `${RELEASE_BRANCH}:.sisyphus/config.json`));
     expect(prepared.currentRelease.packages[PACKAGE_NAME]).toEqual({ newVersion: "1.0.1", oldVersion: "1.0.0" });
     expect(prepared.currentRelease.stoneIds).toEqual(["0001-testtest"]);
     expect(releaseFiles).not.toContain(STONE_FILE);
     expect(releaseFiles).toContain(`.sisyphus/released/${prepared.currentRelease.timestamp}/0001-testtest.json`);
-    expect(await gitText(fixture.root, ["rev-parse", `origin/${RELEASE_BRANCH}`])).toBe(
-      await gitText(fixture.root, ["rev-parse", RELEASE_BRANCH]),
+    expect(await git(fixture.root, "rev-parse", `origin/${RELEASE_BRANCH}`)).toBe(
+      await git(fixture.root, "rev-parse", RELEASE_BRANCH),
     );
     expect(providerCalls).toEqual(["find", "label", "create"]);
-    expect(await gitText(fixture.root, ["branch", "--show-current"])).toBe("feature");
-    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
+    expect(await git(fixture.root, "branch", "--show-current")).toBe("feature");
+    expect(await git(fixture.root, "status", "--porcelain")).toBe("");
   });
 
   test("commits the release under the pull request title and describes the plan and changes in the body", async () => {
@@ -181,8 +179,8 @@ describe("release PR checkout state", () => {
 
     const [pr] = createdPrs;
     expect(pr?.title).toBe(`chore(release): ${PACKAGE_NAME}@1.0.1`);
-    expect(await gitText(fixture.root, ["log", "-1", "--format=%s", RELEASE_BRANCH])).toBe(pr?.title ?? "");
-    expect(await gitText(fixture.root, ["log", "-1", "--format=%b", RELEASE_BRANCH])).toBe(
+    expect(await git(fixture.root, "log", "-1", "--format=%s", RELEASE_BRANCH)).toBe(pr?.title ?? "");
+    expect(await git(fixture.root, "log", "-1", "--format=%b", RELEASE_BRANCH)).toBe(
       `- ${PACKAGE_NAME}@1.0.1\n\nOther changes\n- pending [foo]`,
     );
     expect(pr?.body).toContain("## Release plan");
@@ -199,8 +197,8 @@ describe("release PR checkout state", () => {
     expect(ssh.calls()).toContainEqual(expect.stringContaining("git-upload-pack"));
     expect(ssh.calls()).toContainEqual(expect.stringContaining("git-receive-pack"));
     expect(findPromptingCalls(ssh.calls())).toEqual([]);
-    expect(await gitText(fixture.root, ["--git-dir", fixture.remote, "rev-parse", RELEASE_BRANCH])).toBe(
-      await gitText(fixture.root, ["rev-parse", RELEASE_BRANCH]),
+    expect(await git(fixture.root, "--git-dir", fixture.remote, "rev-parse", RELEASE_BRANCH)).toBe(
+      await git(fixture.root, "rev-parse", RELEASE_BRANCH),
     );
   });
 
@@ -208,16 +206,16 @@ describe("release PR checkout state", () => {
     const config = makeConfig(fixture.root);
     config.set("changelog", { ...config.get("changelog"), filename: "HISTORY.md" });
     await pushFixture();
-    const cut = await gitText(fixture.root, ["rev-parse", "origin/main"]);
+    const cut = await git(fixture.root, "rev-parse", "origin/main");
     config.set("changelog", { ...config.get("changelog"), filename: "CHANGES.md" });
     await Bun.$`git commit -qam "rename history on the feature branch"`.quiet();
 
     await releasePr(false);
 
-    const releaseFiles = (await gitText(fixture.root, ["ls-tree", "-r", "--name-only", RELEASE_BRANCH])).split("\n");
+    const releaseFiles = (await git(fixture.root, "ls-tree", "-r", "--name-only", RELEASE_BRANCH)).split("\n");
     expect(releaseFiles).toContain("packages/foo/HISTORY.md");
     expect(releaseFiles).not.toContain("packages/foo/CHANGES.md");
-    const prepared = JSON.parse(await gitText(fixture.root, ["show", `${RELEASE_BRANCH}:.sisyphus/config.json`]));
+    const prepared = JSON.parse(await git(fixture.root, "show", `${RELEASE_BRANCH}:.sisyphus/config.json`));
     expect(prepared.changelog.filename).toBe("HISTORY.md");
     expect(prepared.lastStone.commit).toBe(cut);
     expect(JSON.parse(readFileSync(join(fixture.root, ".sisyphus/config.json"), "utf8")).changelog.filename).toBe(
@@ -235,12 +233,12 @@ describe("release PR checkout state", () => {
 
     await releasePr(false);
 
-    const releaseFiles = (await gitText(fixture.root, ["ls-tree", "-r", "--name-only", RELEASE_BRANCH])).split("\n");
-    const prepared = JSON.parse(await gitText(fixture.root, ["show", `${RELEASE_BRANCH}:.sisyphus/config.json`]));
+    const releaseFiles = (await git(fixture.root, "ls-tree", "-r", "--name-only", RELEASE_BRANCH)).split("\n");
+    const prepared = JSON.parse(await git(fixture.root, "show", `${RELEASE_BRANCH}:.sisyphus/config.json`));
     expect(prepared.currentRelease.stoneIds).toEqual(["0001-testtest"]);
     expect(releaseFiles).not.toContain("release/stones/0001-testtest.json");
     expect(releaseFiles).toContain(`release-meta/released/${prepared.currentRelease.timestamp}/0001-testtest.json`);
-    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
+    expect(await git(fixture.root, "status", "--porcelain")).toBe("");
 
     await Bun.$`git checkout -q ${RELEASE_BRANCH}`.quiet();
     expect(await hashReleaseSource(...getReleaseMetadataPaths(makeConfig(fixture.root)))).toBe(
@@ -251,8 +249,8 @@ describe("release PR checkout state", () => {
   test("staging failure prevents a release commit, push, and provider progression", async () => {
     writeFileSync(join(fixture.root, ".gitignore"), "CHANGELOG.md\n");
     await pushFixture();
-    const base = await gitText(fixture.root, ["rev-parse", "HEAD"]);
-    const remoteRefs = await gitText(fixture.root, ["ls-remote", "--heads", "origin"]);
+    const base = await git(fixture.root, "rev-parse", "HEAD");
+    const remoteRefs = await git(fixture.root, "ls-remote", "--heads", "origin");
     const stonesBefore = readdirSync(join(fixture.root, ".sisyphus/stones"));
     const failure = await releasePr(false).then(
       () => null,
@@ -260,11 +258,11 @@ describe("release PR checkout state", () => {
     );
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toContain("ignored by one of your .gitignore files");
-    expect(await gitText(fixture.root, ["rev-parse", RELEASE_BRANCH])).toBe(base);
-    expect(await gitText(fixture.root, ["ls-remote", "--heads", "origin"])).toBe(remoteRefs);
+    expect(await git(fixture.root, "rev-parse", RELEASE_BRANCH)).toBe(base);
+    expect(await git(fixture.root, "ls-remote", "--heads", "origin")).toBe(remoteRefs);
     expect(providerCalls).toEqual([]);
-    expect(await gitText(fixture.root, ["branch", "--show-current"])).toBe("feature");
-    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
+    expect(await git(fixture.root, "branch", "--show-current")).toBe("feature");
+    expect(await git(fixture.root, "status", "--porcelain")).toBe("");
     expect(readdirSync(join(fixture.root, ".sisyphus/stones"))).toEqual(stonesBefore);
   });
 
@@ -279,9 +277,9 @@ describe("release PR checkout state", () => {
 
     await expect(releasePr(false)).rejects.toThrow("ignored by one of your .gitignore files");
 
-    expect(await gitText(fixture.root, ["branch", "--show-current"])).toBe("feature");
+    expect(await git(fixture.root, "branch", "--show-current")).toBe("feature");
     expect(readFileSync(join(fixture.root, "local-data/notes.txt"), "utf8")).toBe("irreplaceable\n");
-    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
+    expect(await git(fixture.root, "status", "--porcelain")).toBe("");
     expect(readdirSync(join(fixture.root, ".sisyphus/stones"))).toEqual(stonesBefore);
     expect(existsSync(join(fixture.root, ".sisyphus/released"))).toBe(false);
   });
@@ -301,19 +299,13 @@ describe("release PR checkout state", () => {
 
     await Bun.$`bash -e -c ${commitStep.run}`.env({ ...process.env, BASE_REF: "feature", PR_NUMBER: "42" }).quiet();
 
-    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
-    expect(await gitText(fixture.root, ["rev-parse", "origin/feature"])).toBe(
-      await gitText(fixture.root, ["rev-parse", "HEAD"]),
-    );
-    expect(await gitText(fixture.root, ["log", "-1", "--format=%s", "origin/feature"])).toBe(
-      "chore: add stone from PR #42",
-    );
-    expect(await gitText(fixture.root, ["diff", "--name-status", "HEAD^", "HEAD"])).toBe(
+    expect(await git(fixture.root, "status", "--porcelain")).toBe("");
+    expect(await git(fixture.root, "rev-parse", "origin/feature")).toBe(await git(fixture.root, "rev-parse", "HEAD"));
+    expect(await git(fixture.root, "log", "-1", "--format=%s", "origin/feature")).toBe("chore: add stone from PR #42");
+    expect(await git(fixture.root, "diff", "--name-status", "HEAD^", "HEAD")).toBe(
       `A\t.sisyphus/stones/${stone.id}.json`,
     );
-    expect(JSON.parse(await gitText(fixture.root, ["show", `HEAD:.sisyphus/stones/${stone.id}.json`])).id).toBe(
-      stone.id,
-    );
-    expect(await gitText(fixture.root, ["show", "HEAD:.sisyphus/config.json"])).not.toContain(stone.id);
+    expect(JSON.parse(await git(fixture.root, "show", `HEAD:.sisyphus/stones/${stone.id}.json`)).id).toBe(stone.id);
+    expect(await git(fixture.root, "show", "HEAD:.sisyphus/config.json")).not.toContain(stone.id);
   });
 });

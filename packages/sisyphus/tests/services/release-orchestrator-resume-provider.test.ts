@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { git } from "@r5n/cli-core/testing";
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import { runSis } from "../helpers/cli";
 import { GITHUB_DESTINATION, routeGitHubRemote } from "../helpers/github-remote";
 import {
   type Fixture,
-  gitText,
   makePackage,
   makePendingStone,
   RELEASE_TAG,
@@ -38,7 +38,7 @@ async function resumeWithFailingGh(fixture: Fixture, gh: string, providerState: 
   const github = await routeGitHubRemote(root, remote);
   writeFileSync(join(root, ".git/github-bin/gh"), gh, { mode: EXECUTABLE_MODE });
   const pkg = makePackage();
-  const head = await gitText(root, ["rev-parse", "HEAD"]);
+  const head = await git(root, "rev-parse", "HEAD");
   const ledger = await ReleaseLedger.create(
     {
       options: {

@@ -2,10 +2,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { git } from "@r5n/cli-core/testing";
 import { type NpmRegistryServer, serveNpmRegistry } from "../helpers/npm-registry";
 import {
   type Fixture,
-  gitText,
   makeConfig,
   makePublishPackage,
   PACKAGE_NAME,
@@ -49,7 +49,7 @@ describe("roll registry pre-check", () => {
     makePublishPackage(root, "packages/foo", PACKAGE_NAME);
     await Bun.$`git add -A`.quiet();
     await Bun.$`git commit -q -m "publish foo"`.quiet();
-    return { config: makeConfig(root), head: await gitText(root, ["rev-parse", "HEAD"]), publishes, root };
+    return { config: makeConfig(root), head: await git(root, "rev-parse", "HEAD"), publishes, root };
   }
 
   async function remoteRefs(): Promise<string> {
@@ -75,7 +75,7 @@ describe("roll registry pre-check", () => {
     expect(publishes).toEqual([]);
     expect(await remoteRefs()).toBe(before);
     expect(await remoteRefs()).not.toContain(RELEASE_TAG);
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(head);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(head);
     expect(existsSync(join(root, ".git/sisyphus/release/active.json"))).toBe(false);
   });
 

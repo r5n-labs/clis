@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigManager } from "@r5n/cli-core";
+import { git } from "@r5n/cli-core/testing";
 import { SISYPHUS_DEFAULT_CONFIG } from "../../src/constants";
 import { BumpType } from "../../src/domain/BumpType";
 import { Package } from "../../src/domain/Package";
@@ -193,12 +194,7 @@ export function makePublishPackage(
   return new Package({ file, isPrivate: options.private ?? false, name, newVersion: "1.0.0", version: "1.0.0" });
 }
 
-export async function gitText(root: string, args: string[]): Promise<string> {
-  const result = await Bun.$`git ${args}`.cwd(root).quiet();
-  return result.stdout.toString().trim();
-}
-
 export async function recordReleaseCommit(ledger: ReleaseLedger, root: string, commit: string): Promise<void> {
-  await ledger.setExpectedReleaseTree(await gitText(root, ["rev-parse", `${commit}^{tree}`]));
+  await ledger.setExpectedReleaseTree(await git(root, "rev-parse", `${commit}^{tree}`));
   await ledger.setReleaseCommit(commit);
 }

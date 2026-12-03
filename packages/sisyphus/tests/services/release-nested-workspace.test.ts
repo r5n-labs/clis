@@ -3,9 +3,9 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { git } from "@r5n/cli-core/testing";
 import {
   type Fixture,
-  gitText,
   makeConfig,
   PACKAGE_FILE,
   PACKAGE_NAME,
@@ -69,7 +69,7 @@ describe("roll preflight", () => {
     fixture = await setupReleaseFixture(false);
     const { root } = fixture;
     process.chdir(root);
-    const head = await gitText(root, ["rev-parse", "HEAD"]);
+    const head = await git(root, "rev-parse", "HEAD");
 
     const { error } = await runRollJson(makeConfig(root, { outputs: ["../outside/**"] }), {
       ...COMMIT_ONLY,
@@ -78,7 +78,7 @@ describe("roll preflight", () => {
 
     if (!(error instanceof Exit)) throw new Error(`Expected an Exit, got ${String(error)}`);
     expect(error.message).toBe("Invalid release.build.outputs entry: ../outside/**");
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(head);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(head);
     expect(existsSync(join(root, STONE_FILE))).toBe(true);
   });
 });
