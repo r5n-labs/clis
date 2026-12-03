@@ -1,6 +1,7 @@
 import { args, color, Exit, log, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
 import { defaultTartStore } from "../../drivers/tart/driver";
+import { exitOnAsync } from "../../exit-on";
 import { homeOf } from "../../home";
 import { GoldenError, promoteGolden } from "../../images";
 
@@ -22,19 +23,14 @@ export const imagePromote = defineCommand({
     const name = ctx.positionals.golden;
     if (!name) throw new Exit("Name the golden to promote", "hydra image list shows the candidates");
     log.info(`Checking the disk and configuration of ${name} against its recorded hashes`);
-    const promoted = await promoteGolden({
-      approve: ctx.args.approve,
-      home: homeOf(ctx.config),
-      name,
-      store: defaultTartStore(),
-    }).catch((error: unknown) => {
-      if (!(error instanceof GoldenError)) throw error;
-      const hint =
+    const promoted = await exitOnAsync(
+      GoldenError,
+      (error) =>
         error.reason === "approval"
           ? "Review the candidate, then pass --approve with the disk SHA-256 that hydra image list shows"
-          : "hydra image list shows the recorded goldens";
-      throw new Exit(error.message, hint);
-    });
+          : "hydra image list shows the recorded goldens",
+      () => promoteGolden({ approve: ctx.args.approve, home: homeOf(ctx.config), name, store: defaultTartStore() }),
+    );
     log.success(
       `${color.bold(promoted.name)} is the promoted ${promoted.variant === "secret" ? "secret-bearing " : ""}${promoted.guestOs} golden`,
     );

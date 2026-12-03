@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { exitOn } from "../../exit-on";
 import { DEFAULT_BUDGET_PATH, type HostBudget, HostBudgetError, readHostBudget } from "../../host";
 
 export function budgetPath(flag: string | undefined): string {
@@ -6,10 +6,5 @@ export function budgetPath(flag: string | undefined): string {
 }
 
 export function readBudgetOrExit(path: string): HostBudget {
-  try {
-    return readHostBudget(path);
-  } catch (error) {
-    if (!(error instanceof HostBudgetError)) throw error;
-    throw new Exit(error.message, "Fix the file, then run hydra host-budget check");
-  }
+  return exitOn(HostBudgetError, "Fix the file, then run hydra host-budget check", () => readHostBudget(path));
 }

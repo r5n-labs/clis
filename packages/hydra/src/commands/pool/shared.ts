@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { type ConfigManager, Exit } from "@r5n/cli-core";
 import { parsePool } from "../../config/pool-schema";
 import type { PoolConfig } from "../../config/pools";
+import { exitOn, exitOnAsync } from "../../exit-on";
 import { githubConnection, resolveApiUrl } from "../../github";
 import { createScaleSetClient, type ScaleSetClient } from "../../github/scaleset";
 import { homeOf } from "../../home";
@@ -12,7 +13,6 @@ import {
   MAX_HOST_ID_LENGTH,
   readScaleSetRecords,
   ScaleSetLabelsError,
-  type ScaleSetRecord,
   scaleSetName,
   writeScaleSetRecords,
 } from "../../pools/scale-sets";
@@ -29,11 +29,7 @@ export function scaleSetClient(config: ConfigManager<HydraConfig>, url: string):
 }
 
 export function validPool(name: string, value: unknown, help: string): PoolConfig {
-  try {
-    return parsePool(name, value);
-  } catch (error) {
-    throw new Exit((error as Error).message, help);
-  }
+  return exitOn(Error, help, () => parsePool(name, value));
 }
 
 export function hostIdFrom(option: string | undefined): string {
@@ -56,17 +52,11 @@ export async function createScaleSet(
   const records = readScaleSetRecords(home);
   const known = records[name];
   if (known) return `Pool ${name} keeps scale set ${known.name} (id ${known.id})`;
-  let record: ScaleSetRecord;
-  let adopted: boolean;
-  try {
-    ({ adopted, record } = await ensurePoolScaleSet(
-      scaleSetClient(config, pool.url),
-      pool,
-      scaleSetName(fleet, name, host),
-    ));
-  } catch (error) {
-    throw new Exit((error as Error).message, error instanceof ScaleSetLabelsError ? LABELS_HINT : SCALE_SET_HINT);
-  }
+  const { adopted, record } = await exitOnAsync(
+    Error,
+    (error) => (error instanceof ScaleSetLabelsError ? LABELS_HINT : SCALE_SET_HINT),
+    () => ensurePoolScaleSet(scaleSetClient(config, pool.url), pool, scaleSetName(fleet, name, host)),
+  );
   writeScaleSetRecords(home, { ...records, [name]: record });
   return `${adopted ? "Adopted" : "Created"} scale set ${record.name} (id ${record.id}) in runner group ${record.runnerGroupId}`;
 }

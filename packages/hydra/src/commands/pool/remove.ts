@@ -1,6 +1,7 @@
 import { color, Exit, log, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
-import type { RunnerScaleSet, ScaleSetClient, ScaleSetDeletion } from "../../github/scaleset";
+import { exitOnAsync } from "../../exit-on";
+import type { ScaleSetClient, ScaleSetDeletion } from "../../github/scaleset";
 import { homeOf } from "../../home";
 import { readScaleSetRecords, type ScaleSetRecord, writeScaleSetRecords } from "../../pools/scale-sets";
 import { SCALE_SET_HINT, scaleSetClient, unfinishedSlotCount } from "./shared";
@@ -53,12 +54,7 @@ async function deleteRecorded(
   client: Pick<ScaleSetClient, "deleteScaleSet" | "getScaleSetById">,
   record: ScaleSetRecord,
 ): Promise<ScaleSetDeletion> {
-  let current: RunnerScaleSet | undefined;
-  try {
-    current = await client.getScaleSetById(record.id);
-  } catch (error) {
-    throw new Exit((error as Error).message, SCALE_SET_HINT);
-  }
+  const current = await exitOnAsync(Error, SCALE_SET_HINT, () => client.getScaleSetById(record.id));
   if (!current) return "gone";
   if (current.name !== record.name || current.runnerGroupId !== record.runnerGroupId) {
     throw new Exit(
@@ -66,9 +62,5 @@ async function deleteRecorded(
       "Hydra deletes only the scale set it recorded; check ledger/scalesets.json",
     );
   }
-  try {
-    return await client.deleteScaleSet(record.id);
-  } catch (error) {
-    throw new Exit((error as Error).message, SCALE_SET_HINT);
-  }
+  return exitOnAsync(Error, SCALE_SET_HINT, () => client.deleteScaleSet(record.id));
 }

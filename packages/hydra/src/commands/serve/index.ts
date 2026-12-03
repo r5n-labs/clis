@@ -7,6 +7,7 @@ import { configuredSinks } from "../../config/alerts";
 import { defineCommand } from "../../define-command";
 import type { NetworkPool } from "../../drivers/apple-container";
 import { probeHost } from "../../drivers/host";
+import { exitOn } from "../../exit-on";
 import { githubConnection, resolveApiUrl } from "../../github";
 import { createGuardReader, createGuardWatch, mintedRunners, readGuardRecord } from "../../guard";
 import { homeOf } from "../../home";
@@ -30,7 +31,7 @@ import {
   startSupervisor,
 } from "../../supervisor";
 import { NO_SINK_HINT } from "../alerts/report";
-import { readRecordOrExit } from "../guard/shared";
+import { LEDGER_HINT, readRecordOrExit } from "../guard/shared";
 import { demandSources, planPools, scaleSetClients, slotSpec } from "./pools";
 
 const serveArgs = args({
@@ -63,7 +64,7 @@ export const serve = defineCommand({
         "Run hydra guard record once the runner groups and policies are as they should be",
       );
     }
-    const ledger = openLedgerOrExit(home);
+    const ledger = exitOn(LedgerFileError, LEDGER_HINT, () => openLedger(home));
     const log = (line: string) => process.stdout.write(`${new Date().toISOString()} ${line}\n`);
 
     const queue = createAlertQueue({
@@ -113,7 +114,7 @@ export const serve = defineCommand({
       serving: (pool) =>
         (supervisor?.status().pools.find((entry) => entry.pool === pool)?.health ?? "serving") === "serving",
     });
-    const offers = hostOffersOrExit(() =>
+    const offers = exitOn(HostOffersError, "Split the pools between fleets", () =>
       createHostOffers({
         alert,
         assigned: (pool) => sources[pool]?.status().demand ?? 0,
@@ -185,25 +186,6 @@ export const serve = defineCommand({
 
 function guestsLive(ledger: SlotLedger): boolean {
   return ledger.slots().some((slot) => !isTerminal(slot.phase) || awaitsDestroy(slot));
-}
-
-function openLedgerOrExit(home: string): SlotLedger {
-  try {
-    return openLedger(home);
-  } catch (error) {
-    if (error instanceof LedgerFileError)
-      throw new Exit(error.message, "Repair the ledger, or restore it from a backup");
-    throw error;
-  }
-}
-
-function hostOffersOrExit<T>(create: () => T): T {
-  try {
-    return create();
-  } catch (error) {
-    if (error instanceof HostOffersError) throw new Exit(error.message, "Split the pools between fleets");
-    throw error;
-  }
 }
 
 async function prepareNetworks(networks: readonly NetworkPool[], log: (line: string) => void): Promise<void> {
