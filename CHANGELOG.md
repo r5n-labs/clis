@@ -1,5 +1,545 @@
 # Changelog
 
+## 2026-12-03 - @r5n/argus@0.6.2, @r5n/ariadne@0.6.0, @r5n/atlas@0.7.3, @r5n/cli-core@0.7.3, @r5n/hydra@1.1.3, @r5n/sisyphus@0.15.2, @r5n/tools@0.5.2
+
+**Packages**
+- 🐛 `@r5n/argus` 0.6.1 → 0.6.2
+- ✨ `@r5n/ariadne` 0.5.1 → 0.6.0
+- 🐛 `@r5n/atlas` 0.7.2 → 0.7.3
+- 🐛 `@r5n/cli-core` 0.7.2 → 0.7.3
+- 🐛 `@r5n/hydra` 1.1.2 → 1.1.3
+- 🐛 `@r5n/sisyphus` 0.15.1 → 0.15.2
+- 🐛 `@r5n/tools` 0.5.1 → 0.5.2
+
+### 🪨 Features
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`2af46ca`](https://github.com/r5n-labs/clis/commit/2af46ca) feat(ariadne): tell agents to remove their worktree and branch when the work is finished (#129)
+  <details>
+  <summary>Details</summary>
+
+  Agents that work in a worktree of their own leave it and its branch behind
+  when the task is over, and after a squash merge `git branch -d` no longer
+  removes the local branch, so the clutter stays until a person clears it.
+  
+  The managed AGENTS.md block now says that an agent removes the worktree and
+  the branch it created, local branches included, and never one it did not
+  create, one with uncommitted changes or one that a process still uses.
+  
+  A repository with the block installed is reported as out of date by
+  `ari doctor` and `ari install --check` until `ari install` rewrites it.
+  </details>
+
+</details>
+
+### 🪨 Refactoring
+**Packages:** `@r5n/atlas` · `@r5n/tools` · `@r5n/ariadne` · `@r5n/argus` · `@r5n/sisyphus` · `@r5n/hydra` · `@r5n/cli-core`
+
+<details>
+<summary>Commits (7)</summary>
+
+- [`d7f973b`](https://github.com/r5n-labs/clis/commit/d7f973b) refactor(atlas): share test scaffolding and the core error helpers (#126)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(atlas): use the error code helpers from cli-core
+  
+  Atlas kept its own errorCode and hasErrorCode although cli-core now
+  exports both. Every caller passes a Node.js or Bun system error, whose
+  string code the core helper reads the same way, so the local copies
+  only duplicated it.
+  
+  * refactor(atlas): stop exporting types that only their own module uses
+  
+  ExportReport, DiscoveredConfig, the three profile report types and the
+  test helper's CliResult and SpawnOptions are named nowhere outside the
+  file that declares them. Keeping them private narrows the module surface
+  and removes false unused-export reports.
+  
+  * test(atlas): share fixture plumbing through one helper module
+  
+  The service tests kept private copies of writeJson and writeText and four
+  versions of "run this and return what it threw", and every test rebuilt
+  the same home and project paths and the same export config by hand. They
+  now use the atlas test helper, which gains a synchronous twin of caught,
+  and the cli-core test support for spawning, polling and temporary
+  directories.
+  
+  The discovery tests check the thrown type with toBeInstanceOf(Exit),
+  which their private captureExit used to enforce. config.test.ts and
+  config-validation.test.ts keep their unresolved temporary roots: on macOS
+  those paths run through the /var symlink, so the resolved directories of
+  tempDirectoryFactory would stop them from showing that reported paths are
+  not canonicalised.
+  
+  * test(atlas): merge the export permission and chmod failure pairs
+  
+  The no-force and force exports under a restrictive umask differed only in
+  the force flag, and only the force test checked the written content. One
+  table over both flags now checks content and mode for each. The two
+  chmod failure tests built the same FileHandle prototype spy; a local
+  failChmod does it once and hands back the restore. Both permission rows
+  and both chmod tests still fail when writePrivateFile stops setting the
+  mode.
+  
+  * test(tools): share the fake registry, fixture repository and process capture
+  
+  publish-package and publish-artifact each built the same fake npm
+  registry, the five-line git init and commit sequence was written out
+  four times, and six tests spelled out the same spawn and capture. They
+  now come from tools/scripts/test-support.ts. Tools cannot import the
+  cli-core test support because cli-core depends on tools, so this module
+  keeps a small local copy.
+  
+  Both registry users now get the stricter environment publish-artifact
+  already had (NPM_CONFIG_FORCE=false, inherited NPM_CONFIG_TAG removed);
+  both only pin npm defaults, so no assertion depends on the change.
+  </details>
+- [`935d4ca`](https://github.com/r5n-labs/clis/commit/935d4ca) refactor(ariadne): remove duplicated test fixtures and dead code (#127)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(ariadne): drop dead store code and own-use exports
+  
+  initialiseStore had no production caller left: 'ari init' writes the
+  configuration through initialiseConfig, so only the test repository
+  helper used it. The helper now writes the default configuration itself.
+  
+  AriadneContext and SnapshotKind were never referenced, and 35 value
+  exports were only read inside their own module. Making them private
+  narrows each module's surface to what other modules actually use.
+  
+  * refactor(ariadne): read error codes and messages through cli-core
+  
+  record-lock kept a private errorCode cast, install and uninstall each
+  kept a messageOf copy, and six more sites cast errors to
+  NodeJS.ErrnoException to read the code. cli-core now exports
+  errorCode and errorMessage with the same results for every error these
+  sites see, so the copies go and the casts stop claiming a type the
+  value may not have. A thrown null or undefined is now rethrown as is
+  instead of failing with a TypeError on the property read.
+  
+  * test(ariadne): spawn the CLI and git through the shared runProcess
+  
+  The ari and runGit helpers each spelled out Bun.spawn with piped output
+  and the same three-way Promise.all. cli-core's testing subpath now
+  provides runProcess with the same stdin, env and capture behaviour.
+  runGit keeps its own environment (a per-repository global config with
+  an excludes file), so core's git helper, which points the global config
+  at /dev/null, is not a drop-in replacement and is not used here.
+  
+  * test(ariadne): share one review-argus fixture between the review tests
+  
+  The verdicts test was created by copying the review-argus set-up: the
+  reviewed pack, the argus config and fake, and the environment, review,
+  trust, prompt and section helpers. review.test.ts carried a third copy
+  of changedTask and the heredoc answer. They now come from
+  tests/helpers/review.ts. Every test stays in its file, and each file
+  keeps its own leads(), whose filter differs.
+  
+  * test(ariadne): move the install tests onto the shared installation helper
+  
+  tests/helpers/installation.ts arrived after install.test.ts and
+  install-interactive.test.ts, which kept their own fake agents, git
+  symlink and PATH list, while install-check and install-summary each
+  carried another copy of install and installJson. The helper now also
+  offers the install pair and the common SETUP flags. No test reads the
+  fake agents' version strings, so the helper's versions serve all files.
+  
+  * test(ariadne): share the process, polling and tree-hash helpers
+  
+  interrupt, doctor and runner each defined alive() and a polling loop,
+  four files spawned ari in the background by hand, the bugfix probe
+  contract was spelled out three times, and the snapshot tests hashed
+  directories with a copy of memory's snapshotTree. They now use
+  tests/helpers/process.ts, spawnAri, regressionProbe, snapshotTree and
+  cli-core's until. The polls keep their timeouts, now fail with a named
+  wait, and the concurrency wait is bounded instead of spinning until the
+  test timeout.
+  
+  * test(ariadne): seed and commit fixture repositories in one call
+  
+  Thirty-five test files opened their beforeEach with the same steps:
+  create a repository, write one or a few files, commit them as "base".
+  seededRepo does those steps, so each prelude says only which files the
+  repository starts with. The per-file beforeEach and afterEach hooks stay
+  where they were.
+  
+  * test(ariadne): keep the design section names and filled design in one helper
+  
+  Each design flow test copied the seven section names and the builder of
+  a filled design from the one before it, and the pack test listed the
+  names again. tests/helpers/design.ts now holds the literal list, the
+  feature criteria and designText. The list stays a test literal rather
+  than the source's DESIGN_SECTIONS, so the tests that count sections
+  still compare against an independent expectation.
+  
+  * test(ariadne): drive the interactive install through the shared inTerminal
+  
+  install-interactive.test.ts kept a 58-line copy of the terminal harness
+  from before tests/helpers/terminal.ts existed. inTerminal now also
+  answers select, multiselect and text prompts, accepts string and list
+  answers, and returns the initial value for "<initial>"; for a confirm
+  prompt it records the same shown entry as before, as the trust test
+  asserts. The copy also recorded each prompt's options, which no test
+  read, so that is not carried over.
+  
+  * test(ariadne): assert the built-in pack order once
+  
+  "implement the design's pack table in order" listed the eight pack
+  names, and the resolvePack tests for availablePacks and the
+  unknown-pack hint list them again in the same order. Reversing
+  BUILTIN_PACKS fails both resolvePack tests (and the gatesHash tests that
+  take the first pack), so the extra list adds no detection. The table
+  test keeps the pack contents check.
+  
+  * test(ariadne): fold the first MCP task-loop test into the design flow
+  
+  server.test.ts walked ari_new, ari_ready, ari_next, ari_start,
+  ari_check, ari_note, ari_done and ari_list with literal expectations,
+  and design-flow.test.ts runs every one of those tools against the CLI's
+  full document through sameAsCli. Only ari_knowledge_search had no other
+  test, so the design flow now searches for its decision through
+  sameAsCli and expects one match. Making the tool return no matches fails
+  the design flow, and so does making the shared search document return
+  none (which sameAsCli alone would not notice), so the server test can
+  go. The ari_block and ari_context test stays.
+  </details>
+- [`bc53952`](https://github.com/r5n-labs/clis/commit/bc53952) refactor(argus): remove duplicated test scaffolding and copied code (#125)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(argus): drop dead ArgusContext and exports used only in their own file
+  
+  ArgusContext had no user. MAX_RETRY_AFTER_MS, ReportIndex and thirty
+  types and constants were exported although nothing outside their own
+  module needs them, which widened each module's surface for no caller.
+  
+  The Retry-After bound test built both its header and its expected wait
+  from the exported cap, so changing the cap moved the test with it. It
+  now states the five-minute cap as literals, which pins it. The two
+  tests that named ReportIndex use ReturnType<typeof reportIndex>, the
+  same type the alias held.
+  
+  * refactor(argus): validate verdicts and config keys in one place each
+  
+  The verdict lookup with its "Unknown verification verdict" failure was
+  written three times, and the array and duplicate review ID check twice,
+  because the v2 submission and the snapshot index copied the v1 import.
+  They now share verdictValue and uniqueVerdicts, with the same messages.
+  
+  The closed config schema listed the eight settings that
+  "argus config set" may write a second time, so a new setting could be
+  added to one list and not the other. The schema now spreads SETTINGS,
+  which moves beside it into validation.ts.
+  
+  * refactor(argus): read errno codes through the core helpers
+  
+  EvaluationStore kept a private errorCode, and project-files and
+  ReviewSnapshotStore tested "code" in error inline. Every site compares
+  the code of a Node.js system error with a string literal, so core's
+  errorCode and hasErrorCode give the same answer and the private copy
+  can go.
+  
+  * test(argus): build git fixtures on the shared core helpers
+  
+  Nine test files each carried their own git runner and commit sequence,
+  and they disagreed about isolation: two ignored the user's global and
+  system configuration, three only the system one, and four neither. They
+  now use initRepository and gitSync from @r5n/cli-core/testing, so every
+  fixture repository is isolated the same way.
+  
+  The variants that matter stay explicit at their call sites: forced adds
+  in project-selection, an empty commit without adding files in
+  run-interactive, and a repository rooted above the project in cli.test.
+  gitInput in helpers.ts covers the two calls that feed git through
+  stdin.
+  
+  * test(argus): collect subprocess output through one helper
+  
+  cli(), the init hand-off runner and the two benchmark runners each
+  spawned a process and collected stdout, stderr and the exit code by
+  hand, and the benchmark copies repeated the credential scrub that cli()
+  already applied. runCommand wraps core's runProcess with that scrub, and
+  cli() is now a call to it, so every spawned command starts without
+  provider credentials.
+  
+  * test(argus): answer a whole plan through fixture().evaluate
+  
+  Eleven tests built a ReviewRunner with the stock answer and a fresh
+  RequestBatcher only to fill the cache before asserting on the next plan.
+  fixture().evaluate(plan?) does that once and returns the plan it
+  answered, so those tests state what they need instead of the runner
+  wiring. Tests where the evaluator itself is under test keep building
+  the runner directly.
+  
+  * test(argus): choose the stock answer through response(payload, choice)
+  
+  Three files carried the same insufficient() that rewrote the stock
+  answer to "insufficient_context", and handoff and the benchmark test
+  rewrote it to "misleading" or the expected label inline. response() now
+  takes the choice and fixture().evaluate() passes it through, so one
+  factory builds every answer.
+  
+  run-pipeline's default evaluator now wraps response() instead of
+  passing it by reference, because the evaluator also receives the
+  request index, which would otherwise arrive as the choice.
+  </details>
+- [`84a0d5c`](https://github.com/r5n-labs/clis/commit/84a0d5c) refactor(sisyphus): remove duplicated test scaffolding and dead code (#124)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(sisyphus): remove dead code and module-private exports
+  
+  UNKNOWN_HASH and the SisyphusContext type had no reference anywhere in
+  the repository. Ten other values were exported but only used inside
+  their own module, so their export keyword only widened the module
+  surface and produced false unused-export reports.
+  
+  * test(sisyphus): spawn the CLI and git through the core test helpers
+  
+  Twenty test files each carried their own copy of the Bun.spawn and
+  Promise.all capture block, eleven defined the CLI path, four spelled out
+  the isolated Git environment and six had a private git or runGit helper.
+  They now use runProcess, git, initRepository and isolatedGitEnv from
+  @r5n/cli-core/testing and a small tests/helpers/cli.ts with CLI_PATH and
+  runSis. The spawned commands, their working directories, environments
+  and stdin are unchanged; fixture repositories are now created with the
+  global Git configuration isolated, as the repository guide requires.
+  
+  * test(sisyphus): read release fixtures through the core git helper
+  
+  helpers/release-orchestrator.ts exported gitText and roll.test.ts kept a
+  byte-identical private copy; both trimmed stdout exactly as the core
+  git helper does, and no test asserts their error text. The 220 call
+  sites now use git from @r5n/cli-core/testing, which also isolates the
+  global Git configuration of the inspecting commands.
+  
+  * test(sisyphus): share release ledger and provider release seeds
+  
+  Nineteen tests spelled out all eight ledger options to change one or
+  two of them; createTestLedger supplies the defaults in the same key
+  order and keeps publishOnly explicit at every call site because it
+  changes ledger validation. The two provider resume files copied the same
+  pushed-release seed and PROVIDER_RELEASE constant, which now live in
+  helpers/github-remote.ts with the pushed refs as an argument. Nine tests
+  repeated the identical preflight-to-commit prologue, now
+  commitPlannedRelease; tests whose subject is the call order keep their
+  explicit steps.
+  
+  * test(sisyphus): share the npm publication prologue
+  
+  Twelve npm publication tests opened the same fixture, registry and
+  public package, and eleven built the orchestrator and ran the external
+  release initialisation and finalisation in the same three lines. Two
+  local helpers now hold those steps. The commits, manifest snapshots and
+  the two tests whose subject is preparing an artefact before the source
+  changes keep their explicit steps, as do the root build tests that build
+  the orchestrator before committing its configuration.
+  
+  * test(sisyphus): let one factory own the release fixture lifecycle
+  
+  Fifteen describe blocks in fourteen files repeated the same afterEach:
+  return to the original directory, then remove the fixture repository
+  and its bare remote. releaseFixtureFactory registers that cleanup once
+  per describe block, still changing directory before it removes
+  anything, and hands out fixtures it tracks itself. Blocks that also run
+  a registry keep their own afterEach for it, registered first so the
+  registry still stops before the fixture is removed.
+  
+  * test(sisyphus): table-drive the amended release commit recovery cases
+  
+  The unrelated-change and owned-metadata amendments ran the same release,
+  recovery and assertions and differed only in the file they amended. One
+  test.each keeps both cases, their names and every assertion. The GitHub
+  remote pair and the packed-artefact pair assert different things per
+  case, so they stay separate tests.
+  
+  * refactor(sisyphus): use the core error helpers in the release ledger
+  
+  errorDetail had the same body as errorMessage from @r5n/cli-core, and
+  isErrorCode accepted any object whose code equals the given string,
+  which is what hasErrorCode does. The ledger now uses the shared helpers,
+  so its messages and error-code checks are unchanged. ReleaseSource keeps
+  isFileSystemError because it also requires an Error instance.
+  </details>
+- [`86bbb44`](https://github.com/r5n-labs/clis/commit/86bbb44) refactor(hydra): remove duplicated test scaffolding and local helpers (#123)
+  <details>
+  <summary>Details</summary>
+
+  * chore(hydra): remove the unused selectProfile picker
+  
+  Its last callers went away when the CLIs moved to cli-core v1, so the
+  interactive profile picker and its select import were dead code.
+  
+  * refactor(hydra): stop exporting names only their own module uses
+  
+  accepts, the socketPath function, POLL_INTERVAL_MS and the Account,
+  InitResult and Migration types are used only inside the file that
+  declares them; no module or test imports them, so the exports only
+  widened the package's internal surface.
+  
+  * refactor(hydra): use cli-core errorMessage instead of local copies
+  
+  Nine modules each declared a private message, reason or errorText
+  helper with the same body as cli-core's errorMessage. Using the shared
+  helper leaves one definition of how an unknown failure becomes text.
+  
+  * refactor(hydra): keep one list of the non-routable IPv4 blocks
+  
+  The softnet block list, the pf hydra_block4 table and the public
+  address check each spelled out the same eleven blocks, and the
+  reference documents the first two as the same list. One exported
+  NON_ROUTABLE_BLOCKS in net/ipv4 removes the risk that they drift; the
+  public check adds the three documentation ranges to it. The rendered
+  order is unchanged.
+  
+  * test(hydra): spawn the CLI through one runHydra helper
+  
+  About twenty suites each declared CLI_PATH and copied the same
+  spawn-and-collect block, differing only in the environment and in which
+  fields they returned. tests/helpers/cli.ts now exports CLI_PATH and
+  runHydra, built on cli-core's runProcess; each suite keeps its own cwd,
+  HOME and environment. The plutil and sh helpers use runProcess directly.
+  
+  * test(hydra): wait with cli-core until instead of eight local copies
+  
+  Eight suites carried the same poll-until-deadline loop with their own
+  WAIT_MS and STEP_MS. cli-core's until has the same message and a 5 s
+  budget; the three suites that used 3 s only fail later when a wait
+  never ends.
+  
+  * test(hydra): share the Linux pool and serve fixtures
+  
+  The serve, serve-slots and guard-watch suites copied the same supervisor
+  timing, Linux PoolConfig and slot spec (differing only in runner group
+  and image), and host-budget and pools-config copied the same JSON Linux
+  pool. tests/helpers/pools.ts holds one of each, with the runner group
+  and image as parameters.
+  
+  * test(hydra): share the fake tools' state file and lock
+  
+  The fake container and tart tools had the same load, atomic save and
+  directory lock, differing only in the state type, because the tart fake
+  began as a copy of the container fake. tests/helpers/fake-state.ts now
+  holds them; both fakes still re-run themselves from the same directory,
+  so the child processes resolve the import.
+  
+  * test(hydra): table the GitHub URL parsing cases
+  
+  The seventeen one-sentence tests become one table of accepted URLs and
+  one of refused URLs. Every URL keeps its own row, including those that
+  shared a test, and the two describeGitHubTarget cases become a column
+  of the accepted table.
+  
+  * test(hydra): create host fixture directories with tempDirectoryFactory
+  
+  Fifteen suites tracked their temporary roots in a roots array and
+  removed them through the local tempRoot and removeRoots helpers, which
+  did what cli-core's tempDirectoryFactory does (real path, removal after
+  each test). The suites now use the factory and the local helpers are
+  gone. Where a suite's afterEach stops daemons, supervisors or fakes, the
+  factory is created after that hook so the directories are still removed
+  only once those have stopped.
+  
+  * test(hydra): use tempDirectoryFactory for per-test temporary roots
+  
+  Twenty-two suites kept a roots array, pushed each mkdtemp result into it
+  and removed them in afterEach, or made and removed one directory in
+  beforeEach and afterEach. They now take their directories from
+  cli-core's tempDirectoryFactory, created after any afterEach that stops
+  servers or fakes so the removal still runs last.
+  
+  job-hooks and legacy-fleet keep their own directories: they test path
+  canonicalisation and runner process matching, which a real-path root
+  would no longer exercise on macOS.
+  </details>
+- [`a6252ee`](https://github.com/r5n-labs/clis/commit/a6252ee) refactor(core): share error helpers and add a test-support subpath (#121)
+  <details>
+  <summary>Details</summary>
+
+  Eleven package-local copies of `error instanceof Error ? error.message : ...`
+  and six private `errorCode` variants with three different meanings exist across
+  the CLIs, and the tests of every package rebuild the same process, git,
+  temporary-directory and polling scaffolding (about 70 spawn sites and 80
+  temporary-directory sites).
+  
+  `errorMessage`, `errorCode` and `hasErrorCode` become one documented contract
+  in `@r5n/cli-core`: a code is returned only when it is a string, so a `null`
+  or a non-error no longer throws behind a cast.
+  
+  `@r5n/cli-core/testing` carries `runProcess`, `runProcessSync`, `git`,
+  `gitSync`, `initRepository`, `tempDirectoryFactory` and `until`. It lives
+  outside `src`, is not exported by the package index, and a Biome rule rejects
+  importing it from anything but tests, so no bundle can ship it.
+  `tempDirectoryFactory` is deliberately not named `use*`, which Biome reads as
+  a React hook.
+  </details>
+- [`0622664`](https://github.com/r5n-labs/clis/commit/0622664) refactor(tools): share the npm pack code with sisyphus (#122)
+  <details>
+  <summary>Details</summary>
+
+  The publish script and the Sisyphus release each carried their own copy
+  of the release-critical artifact code: running `npm pack --json`,
+  checking the returned identity, keeping the tarball inside the
+  destination directory, reading `package/package.json` back out of the
+  tar archive and comparing it with the prepared manifest. Two copies of
+  the code that guards what reaches npm can drift apart unnoticed.
+  
+  Move one copy into `tools/scripts/npm-pack-artifact.ts`, which uses plain
+  errors and does not import `@r5n/cli-core`, and import it from both
+  `package-artifact.ts` and Sisyphus's `npm-pack.ts`. Sisyphus already
+  depends on `@r5n/tools/scripts`, so no dependency edge is added. Every
+  check and error message is unchanged. Sisyphus keeps its own
+  `canonicalizeJson` for plan hashing; the manifest comparison now uses
+  the tools one on both sides.
+  </details>
+
+</details>
+
+### 🪨 CI
+**Packages:** `@r5n/tools` · `@r5n/sisyphus`
+
+<details>
+<summary>Commits (2)</summary>
+
+- [`4e460af`](https://github.com/r5n-labs/clis/commit/4e460af) ci: repeat a dependency install that hangs (#118)
+  <details>
+  <summary>Details</summary>
+
+  bun install 1.4.5 hung twice on 2026-12-03, in two of about thirty jobs: it
+  printed "Resolved, downloaded and extracted [1]" and then nothing until the
+  five-minute limit ended it. The install step retried only on an error, so a
+  timeout failed the job before any test ran, and the cause stayed unfound.
+  
+  The step now retries on a timeout as well and gives one attempt two minutes.
+  A normal install takes seconds, so a hung attempt costs two minutes, not
+  five, and the next attempt runs on a fresh process.
+  </details>
+- [`9b0b0c1`](https://github.com/r5n-labs/clis/commit/9b0b0c1) ci: release on a push to develop so that the release environment can match its branch (#117)
+  <details>
+  <summary>Details</summary>
+
+  The release job ran on pull_request: closed, where GITHUB_REF is
+  refs/pull/<n>/merge. The release environment accepts only develop, so the
+  first release after the environment was added was rejected before it started
+  (nothing was published). Allowing refs/pull/*/merge would have let any pull
+  request bring its own workflow file to the environment, leaving the reviewer
+  as the only gate.
+  
+  The workflow now runs on a push to develop and its job only when the head
+  commit starts with chore(release):, the same test that release-pr.yml uses to
+  skip its own commits. The run has refs/heads/develop and the workflow file
+  comes from the protected branch. Pushes that are not releases get a queue of
+  their own, so they cannot displace a release that waits for approval, and a
+  re-run no longer depends on a pull request.
+  </details>
+
+</details>
+
 ## 2026-12-03 - @r5n/argus@0.6.1, @r5n/ariadne@0.5.1, @r5n/atlas@0.7.2, @r5n/cli-core@0.7.2, @r5n/hydra@1.1.2, @r5n/sisyphus@0.15.1, @r5n/tools@0.5.1
 
 **Packages**

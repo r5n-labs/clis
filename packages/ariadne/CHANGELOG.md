@@ -1,5 +1,142 @@
 # @r5n/ariadne
 
+## ✨ 0.6.0 (2026-12-03)
+
+### 🪨 Features
+
+- [`2af46ca`](https://github.com/r5n-labs/clis/commit/2af46ca) feat(ariadne): tell agents to remove their worktree and branch when the work is finished (#129)
+  <details>
+  <summary>Details</summary>
+
+  Agents that work in a worktree of their own leave it and its branch behind
+  when the task is over, and after a squash merge `git branch -d` no longer
+  removes the local branch, so the clutter stays until a person clears it.
+  
+  The managed AGENTS.md block now says that an agent removes the worktree and
+  the branch it created, local branches included, and never one it did not
+  create, one with uncommitted changes or one that a process still uses.
+  
+  A repository with the block installed is reported as out of date by
+  `ari doctor` and `ari install --check` until `ari install` rewrites it.
+  </details>
+
+### 🪨 Refactoring
+
+- [`935d4ca`](https://github.com/r5n-labs/clis/commit/935d4ca) refactor(ariadne): remove duplicated test fixtures and dead code (#127)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(ariadne): drop dead store code and own-use exports
+  
+  initialiseStore had no production caller left: 'ari init' writes the
+  configuration through initialiseConfig, so only the test repository
+  helper used it. The helper now writes the default configuration itself.
+  
+  AriadneContext and SnapshotKind were never referenced, and 35 value
+  exports were only read inside their own module. Making them private
+  narrows each module's surface to what other modules actually use.
+  
+  * refactor(ariadne): read error codes and messages through cli-core
+  
+  record-lock kept a private errorCode cast, install and uninstall each
+  kept a messageOf copy, and six more sites cast errors to
+  NodeJS.ErrnoException to read the code. cli-core now exports
+  errorCode and errorMessage with the same results for every error these
+  sites see, so the copies go and the casts stop claiming a type the
+  value may not have. A thrown null or undefined is now rethrown as is
+  instead of failing with a TypeError on the property read.
+  
+  * test(ariadne): spawn the CLI and git through the shared runProcess
+  
+  The ari and runGit helpers each spelled out Bun.spawn with piped output
+  and the same three-way Promise.all. cli-core's testing subpath now
+  provides runProcess with the same stdin, env and capture behaviour.
+  runGit keeps its own environment (a per-repository global config with
+  an excludes file), so core's git helper, which points the global config
+  at /dev/null, is not a drop-in replacement and is not used here.
+  
+  * test(ariadne): share one review-argus fixture between the review tests
+  
+  The verdicts test was created by copying the review-argus set-up: the
+  reviewed pack, the argus config and fake, and the environment, review,
+  trust, prompt and section helpers. review.test.ts carried a third copy
+  of changedTask and the heredoc answer. They now come from
+  tests/helpers/review.ts. Every test stays in its file, and each file
+  keeps its own leads(), whose filter differs.
+  
+  * test(ariadne): move the install tests onto the shared installation helper
+  
+  tests/helpers/installation.ts arrived after install.test.ts and
+  install-interactive.test.ts, which kept their own fake agents, git
+  symlink and PATH list, while install-check and install-summary each
+  carried another copy of install and installJson. The helper now also
+  offers the install pair and the common SETUP flags. No test reads the
+  fake agents' version strings, so the helper's versions serve all files.
+  
+  * test(ariadne): share the process, polling and tree-hash helpers
+  
+  interrupt, doctor and runner each defined alive() and a polling loop,
+  four files spawned ari in the background by hand, the bugfix probe
+  contract was spelled out three times, and the snapshot tests hashed
+  directories with a copy of memory's snapshotTree. They now use
+  tests/helpers/process.ts, spawnAri, regressionProbe, snapshotTree and
+  cli-core's until. The polls keep their timeouts, now fail with a named
+  wait, and the concurrency wait is bounded instead of spinning until the
+  test timeout.
+  
+  * test(ariadne): seed and commit fixture repositories in one call
+  
+  Thirty-five test files opened their beforeEach with the same steps:
+  create a repository, write one or a few files, commit them as "base".
+  seededRepo does those steps, so each prelude says only which files the
+  repository starts with. The per-file beforeEach and afterEach hooks stay
+  where they were.
+  
+  * test(ariadne): keep the design section names and filled design in one helper
+  
+  Each design flow test copied the seven section names and the builder of
+  a filled design from the one before it, and the pack test listed the
+  names again. tests/helpers/design.ts now holds the literal list, the
+  feature criteria and designText. The list stays a test literal rather
+  than the source's DESIGN_SECTIONS, so the tests that count sections
+  still compare against an independent expectation.
+  
+  * test(ariadne): drive the interactive install through the shared inTerminal
+  
+  install-interactive.test.ts kept a 58-line copy of the terminal harness
+  from before tests/helpers/terminal.ts existed. inTerminal now also
+  answers select, multiselect and text prompts, accepts string and list
+  answers, and returns the initial value for "<initial>"; for a confirm
+  prompt it records the same shown entry as before, as the trust test
+  asserts. The copy also recorded each prompt's options, which no test
+  read, so that is not carried over.
+  
+  * test(ariadne): assert the built-in pack order once
+  
+  "implement the design's pack table in order" listed the eight pack
+  names, and the resolvePack tests for availablePacks and the
+  unknown-pack hint list them again in the same order. Reversing
+  BUILTIN_PACKS fails both resolvePack tests (and the gatesHash tests that
+  take the first pack), so the extra list adds no detection. The table
+  test keeps the pack contents check.
+  
+  * test(ariadne): fold the first MCP task-loop test into the design flow
+  
+  server.test.ts walked ari_new, ari_ready, ari_next, ari_start,
+  ari_check, ari_note, ari_done and ari_list with literal expectations,
+  and design-flow.test.ts runs every one of those tools against the CLI's
+  full document through sameAsCli. Only ari_knowledge_search had no other
+  test, so the design flow now searches for its decision through
+  sameAsCli and expects one match. Making the tool return no matches fails
+  the design flow, and so does making the shared search document return
+  none (which sameAsCli alone would not notice), so the server test can
+  go. The ari_block and ari_context test stays.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.2 → 0.7.3
+- `@r5n/tools` 0.5.1 → 0.5.2
+
 ## 🐛 0.5.1 (2026-12-03)
 
 ### 🪨 Tests

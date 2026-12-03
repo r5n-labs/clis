@@ -1,5 +1,141 @@
 # @r5n/tools
 
+## 🐛 0.5.2 (2026-12-03)
+
+### 🪨 Refactoring
+
+- [`d7f973b`](https://github.com/r5n-labs/clis/commit/d7f973b) refactor(atlas): share test scaffolding and the core error helpers (#126)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(atlas): use the error code helpers from cli-core
+  
+  Atlas kept its own errorCode and hasErrorCode although cli-core now
+  exports both. Every caller passes a Node.js or Bun system error, whose
+  string code the core helper reads the same way, so the local copies
+  only duplicated it.
+  
+  * refactor(atlas): stop exporting types that only their own module uses
+  
+  ExportReport, DiscoveredConfig, the three profile report types and the
+  test helper's CliResult and SpawnOptions are named nowhere outside the
+  file that declares them. Keeping them private narrows the module surface
+  and removes false unused-export reports.
+  
+  * test(atlas): share fixture plumbing through one helper module
+  
+  The service tests kept private copies of writeJson and writeText and four
+  versions of "run this and return what it threw", and every test rebuilt
+  the same home and project paths and the same export config by hand. They
+  now use the atlas test helper, which gains a synchronous twin of caught,
+  and the cli-core test support for spawning, polling and temporary
+  directories.
+  
+  The discovery tests check the thrown type with toBeInstanceOf(Exit),
+  which their private captureExit used to enforce. config.test.ts and
+  config-validation.test.ts keep their unresolved temporary roots: on macOS
+  those paths run through the /var symlink, so the resolved directories of
+  tempDirectoryFactory would stop them from showing that reported paths are
+  not canonicalised.
+  
+  * test(atlas): merge the export permission and chmod failure pairs
+  
+  The no-force and force exports under a restrictive umask differed only in
+  the force flag, and only the force test checked the written content. One
+  table over both flags now checks content and mode for each. The two
+  chmod failure tests built the same FileHandle prototype spy; a local
+  failChmod does it once and hands back the restore. Both permission rows
+  and both chmod tests still fail when writePrivateFile stops setting the
+  mode.
+  
+  * test(tools): share the fake registry, fixture repository and process capture
+  
+  publish-package and publish-artifact each built the same fake npm
+  registry, the five-line git init and commit sequence was written out
+  four times, and six tests spelled out the same spawn and capture. They
+  now come from tools/scripts/test-support.ts. Tools cannot import the
+  cli-core test support because cli-core depends on tools, so this module
+  keeps a small local copy.
+  
+  Both registry users now get the stricter environment publish-artifact
+  already had (NPM_CONFIG_FORCE=false, inherited NPM_CONFIG_TAG removed);
+  both only pin npm defaults, so no assertion depends on the change.
+  </details>
+- [`a6252ee`](https://github.com/r5n-labs/clis/commit/a6252ee) refactor(core): share error helpers and add a test-support subpath (#121)
+  <details>
+  <summary>Details</summary>
+
+  Eleven package-local copies of `error instanceof Error ? error.message : ...`
+  and six private `errorCode` variants with three different meanings exist across
+  the CLIs, and the tests of every package rebuild the same process, git,
+  temporary-directory and polling scaffolding (about 70 spawn sites and 80
+  temporary-directory sites).
+  
+  `errorMessage`, `errorCode` and `hasErrorCode` become one documented contract
+  in `@r5n/cli-core`: a code is returned only when it is a string, so a `null`
+  or a non-error no longer throws behind a cast.
+  
+  `@r5n/cli-core/testing` carries `runProcess`, `runProcessSync`, `git`,
+  `gitSync`, `initRepository`, `tempDirectoryFactory` and `until`. It lives
+  outside `src`, is not exported by the package index, and a Biome rule rejects
+  importing it from anything but tests, so no bundle can ship it.
+  `tempDirectoryFactory` is deliberately not named `use*`, which Biome reads as
+  a React hook.
+  </details>
+- [`0622664`](https://github.com/r5n-labs/clis/commit/0622664) refactor(tools): share the npm pack code with sisyphus (#122)
+  <details>
+  <summary>Details</summary>
+
+  The publish script and the Sisyphus release each carried their own copy
+  of the release-critical artifact code: running `npm pack --json`,
+  checking the returned identity, keeping the tarball inside the
+  destination directory, reading `package/package.json` back out of the
+  tar archive and comparing it with the prepared manifest. Two copies of
+  the code that guards what reaches npm can drift apart unnoticed.
+  
+  Move one copy into `tools/scripts/npm-pack-artifact.ts`, which uses plain
+  errors and does not import `@r5n/cli-core`, and import it from both
+  `package-artifact.ts` and Sisyphus's `npm-pack.ts`. Sisyphus already
+  depends on `@r5n/tools/scripts`, so no dependency edge is added. Every
+  check and error message is unchanged. Sisyphus keeps its own
+  `canonicalizeJson` for plan hashing; the manifest comparison now uses
+  the tools one on both sides.
+  </details>
+
+### 🪨 CI
+
+- [`4e460af`](https://github.com/r5n-labs/clis/commit/4e460af) ci: repeat a dependency install that hangs (#118)
+  <details>
+  <summary>Details</summary>
+
+  bun install 1.4.5 hung twice on 2026-12-03, in two of about thirty jobs: it
+  printed "Resolved, downloaded and extracted [1]" and then nothing until the
+  five-minute limit ended it. The install step retried only on an error, so a
+  timeout failed the job before any test ran, and the cause stayed unfound.
+  
+  The step now retries on a timeout as well and gives one attempt two minutes.
+  A normal install takes seconds, so a hung attempt costs two minutes, not
+  five, and the next attempt runs on a fresh process.
+  </details>
+- [`9b0b0c1`](https://github.com/r5n-labs/clis/commit/9b0b0c1) ci: release on a push to develop so that the release environment can match its branch (#117)
+  <details>
+  <summary>Details</summary>
+
+  The release job ran on pull_request: closed, where GITHUB_REF is
+  refs/pull/<n>/merge. The release environment accepts only develop, so the
+  first release after the environment was added was rejected before it started
+  (nothing was published). Allowing refs/pull/*/merge would have let any pull
+  request bring its own workflow file to the environment, leaving the reviewer
+  as the only gate.
+  
+  The workflow now runs on a push to develop and its job only when the head
+  commit starts with chore(release):, the same test that release-pr.yml uses to
+  skip its own commits. The run has refs/heads/develop and the workflow file
+  comes from the protected branch. Pushes that are not releases get a queue of
+  their own, so they cannot displace a release that waits for approval, and a
+  re-run no longer depends on a pull request.
+  </details>
+
 ## 🐛 0.5.1 (2026-12-03)
 
 ### 🪨 Bug fixes
