@@ -1,27 +1,17 @@
+import type { InstallFlags } from "../services/install/answers";
 import type { InstallCheck, InstallState, TargetReport } from "../services/install/types";
 import { targetName } from "./install-render";
-
-export type RerunFlags = {
-  agent?: string;
-  gitHooks?: boolean;
-  hooks?: boolean;
-  init?: boolean;
-  mcp?: boolean;
-  pack?: string;
-  reviewAgent?: string;
-  reviewModel?: string;
-  scope?: string;
-  skills?: boolean;
-  taskAgent?: string;
-  taskModel?: string;
-};
 
 const PLAN_CHECK = "install plan";
 const CHANGING: ReadonlySet<string> = new Set(["created", "updated"]);
 const PLAIN_WORD = /^[\w@%+=:,./-]+$/;
 const LISTED_TARGETS = 6;
 
-export function planDrift(state: InstallState, rows: readonly TargetReport[], flags: RerunFlags): InstallCheck | null {
+export function planDrift(
+  state: InstallState,
+  rows: readonly TargetReport[],
+  flags: InstallFlags,
+): InstallCheck | null {
   const changing = rows.filter((row) => CHANGING.has(row.action));
   if (changing.length === 0) return null;
   const names = [...new Set(changing.map((row) => targetName(state, row)))];
@@ -35,7 +25,7 @@ export function planDrift(state: InstallState, rows: readonly TargetReport[], fl
   };
 }
 
-function rerunCommand(flags: RerunFlags): string {
+function rerunCommand(flags: InstallFlags): string {
   const options: [string, string | boolean | undefined][] = [
     ["--init", flags.init],
     ["--pack", flags.pack],

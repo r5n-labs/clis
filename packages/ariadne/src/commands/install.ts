@@ -13,7 +13,7 @@ import {
   spinner,
 } from "@r5n/cli-core";
 import { type AriadneState, defineCommand } from "../define-command";
-import { type FlagAnswers, flagAnswers, hasChoices, unattendedAnswers } from "../services/install/answers";
+import { flagAnswers, hasChoices, type InstallFlags, unattendedAnswers } from "../services/install/answers";
 import { type ExecutionEvents, executePlan } from "../services/install/apply";
 import { INSTALL_AGENT_NAMES, planInstall } from "../services/install/planner";
 import { resumeCommands } from "../services/install/resume";
@@ -21,7 +21,7 @@ import { selfCheck } from "../services/install/self-check";
 import { detectInstallState } from "../services/install/state";
 import type { InstallAnswers, InstallCheck, InstallPlan, InstallState, TargetReport } from "../services/install/types";
 import { carryTrust } from "../services/trust/carry";
-import { planDrift, type RerunFlags } from "./install-check";
+import { planDrift } from "./install-check";
 import { promptAnswers } from "./install-prompts";
 import {
   checksText,
@@ -131,7 +131,7 @@ async function previewChecks(
   visual: boolean,
   state: InstallState,
   rows: readonly TargetReport[],
-  flags: RerunFlags,
+  flags: InstallFlags,
 ): Promise<InstallCheck[]> {
   const checks = await checked(
     visual,
@@ -167,21 +167,10 @@ async function upToDate(state: InstallState, root: string): Promise<Outcome | nu
 
 function safeDefaults(state: InstallState): InstallAnswers | null {
   try {
-    return unattendedAnswers(state, noChoices(), true);
+    return unattendedAnswers(state, flagAnswers({}), true);
   } catch {
     return null;
   }
-}
-
-function noChoices(): FlagAnswers {
-  return {
-    agents: undefined,
-    init: undefined,
-    kinds: undefined,
-    pack: undefined,
-    routing: undefined,
-    scope: undefined,
-  };
 }
 
 async function finish(
