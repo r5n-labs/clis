@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { CLI_ENTRY, cliEnv } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { installationPath, prepareInstallation } from "../helpers/installation";
 
 type Shown = { kind: string; message: string; initial: unknown; options: unknown[] | null };
 type Session = { exitCode: number; stdout: string; shown: Shown[] };
@@ -10,7 +11,6 @@ type Answer = string | boolean | readonly string[];
 
 const PACKAGE_ROOT = resolve(import.meta.dir, "../..");
 const PROMPTS_PATH = Bun.resolveSync("@clack/prompts", PACKAGE_ROOT);
-const EXECUTABLE_MODE = 0o755;
 const INITIAL = "<initial>";
 const CANCEL = "<cancel>";
 const FULL_SETUP: Record<string, Answer> = {
@@ -31,20 +31,7 @@ let repo: TestRepo;
 
 beforeEach(async () => {
   repo = await createRepo({ initialise: false });
-  repo.write("README.md", "# fixture\n");
-  await repo.commitAll("base");
-  const agents = join(repo.parent, "agents");
-  mkdirSync(agents);
-  for (const [name, version] of [
-    ["claude", "2.1.300 (Claude Code)"],
-    ["codex", "codex-cli 0.98.0"],
-  ] as const) {
-    writeFileSync(join(agents, name), `#!/bin/sh\necho "${version}"\n`);
-    chmodSync(join(agents, name), EXECUTABLE_MODE);
-  }
-  const tools = join(repo.parent, "tools");
-  mkdirSync(tools);
-  symlinkSync(Bun.which("git") ?? "/usr/bin/git", join(tools, "git"));
+  await prepareInstallation(repo);
 });
 
 afterEach(() => {
@@ -85,11 +72,9 @@ async function session(script: Record<string, Answer>, flags: readonly string[] 
     process.argv = [process.execPath, "ari", "install", ...${JSON.stringify(flags)}];
     await import(${JSON.stringify(CLI_ENTRY)});
   `;
-  const env = cliEnv(repo);
-  const path = [join(repo.parent, "bin"), join(repo.parent, "agents"), join(repo.parent, "tools"), "/usr/bin", "/bin"];
   const child = Bun.spawn([process.execPath, "--eval", source], {
     cwd: repo.root,
-    env: { ...env, PATH: path.join(":") },
+    env: { ...cliEnv(repo), PATH: installationPath(repo) },
     stderr: "pipe",
     stdin: "pipe",
     stdout: "pipe",
