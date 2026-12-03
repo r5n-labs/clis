@@ -14,7 +14,8 @@ import { CLI_BIN } from "../constants";
 import { defineCommand } from "../define-command";
 import type { CommitInfo, Package, StoneData } from "../domain";
 import { BumpType, nonEmpty } from "../domain";
-import type { DependentsOptions, PullRequestInfo } from "../services";
+import type { PullRequest } from "../providers";
+import type { DependentsOptions } from "../services";
 import {
   collectDependents,
   dependentsOptions,
@@ -160,17 +161,17 @@ export const pr = defineCommand({
   },
 });
 
-function displayPrSummary(pr: PullRequestInfo): void {
+function displayPrSummary(pr: PullRequest): void {
   log.info(`PR #${color.bold(String(pr.number))}: ${pr.title}`);
   log.info(`${color.dim("Author:")} ${pr.author}`);
-  log.info(`${color.dim("Branch:")} ${pr.branch}`);
+  log.info(`${color.dim("Branch:")} ${pr.headBranch}`);
 
   if (pr.labels.length > 0) {
     log.info(`${color.dim("Labels:")} ${pr.labels.map((l) => color.cyan(l)).join(", ")}`);
   }
 }
 
-function findSkipReason(config: ConfigManager<SisyphusConfig>, pr: PullRequestInfo): SkipReason | null {
+function findSkipReason(config: ConfigManager<SisyphusConfig>, pr: PullRequest): SkipReason | null {
   const skip = config.get("pr").skip;
 
   for (const label of pr.labels) {
