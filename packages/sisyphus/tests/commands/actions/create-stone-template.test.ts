@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { git, isolatedGitEnv } from "@r5n/cli-core/testing";
 
 const TEMPLATE_ROOT = join(import.meta.dir, "../../../src/commands/actions/templates/github");
 const CREATE_STONE_TEMPLATE = join(TEMPLATE_ROOT, "sis-create-stone.yml");
@@ -98,30 +99,25 @@ describe("create-stone dependencies", () => {
 
 describe("GitHub stone push", () => {
   let root: string;
-  const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
-
-  async function git(cwd: string, args: string[]): Promise<string> {
-    return (await Bun.$`git ${args}`.cwd(cwd).env(env).quiet()).stdout.toString().trim();
-  }
 
   async function clone(name: string): Promise<string> {
     const path = join(root, name);
-    await git(root, ["clone", "-q", "--branch", BASE_BRANCH, join(root, "remote.git"), path]);
-    await git(path, ["config", "user.name", "Fixture"]);
-    await git(path, ["config", "user.email", "fixture@example.com"]);
-    await git(path, ["config", "commit.gpgsign", "false"]);
+    await git(root, "clone", "-q", "--branch", BASE_BRANCH, join(root, "remote.git"), path);
+    await git(path, "config", "user.name", "Fixture");
+    await git(path, "config", "user.email", "fixture@example.com");
+    await git(path, "config", "commit.gpgsign", "false");
     return path;
   }
 
   beforeEach(async () => {
     root = mkdtempSync(join(tmpdir(), "sisyphus-stone-push-"));
-    await git(root, ["init", "-q", "--bare", "-b", BASE_BRANCH, "remote.git"]);
+    await git(root, "init", "-q", "--bare", "-b", BASE_BRANCH, "remote.git");
     const seed = join(root, "seed");
-    await git(root, ["init", "-q", "-b", BASE_BRANCH, seed]);
+    await git(root, "init", "-q", "-b", BASE_BRANCH, seed);
     writeFileSync(join(seed, "README.md"), "seed\n");
-    await git(seed, ["add", "."]);
-    await git(seed, ["-c", "user.name=F", "-c", "user.email=f@example.com", "commit", "-qm", "seed"]);
-    await git(seed, ["push", "-q", join(root, "remote.git"), `HEAD:${BASE_BRANCH}`]);
+    await git(seed, "add", ".");
+    await git(seed, "-c", "user.name=F", "-c", "user.email=f@example.com", "commit", "-qm", "seed");
+    await git(seed, "push", "-q", join(root, "remote.git"), `HEAD:${BASE_BRANCH}`);
   });
 
   afterEach(() => {
@@ -133,28 +129,28 @@ describe("GitHub stone push", () => {
     const step = workflow.jobs["handle-merge"]?.steps.find((candidate) => candidate.name === "Commit and push stone");
     if (!step?.run) throw new Error("Expected a stone commit step");
     const job = await clone("job");
-    await git(job, ["checkout", "-q", "--detach"]);
+    await git(job, "checkout", "-q", "--detach");
     mkdirSync(join(job, ".sisyphus/stones"), { recursive: true });
     writeFileSync(join(job, ".sisyphus/stones/0002-second.json"), '{"id":"0002-second"}\n');
     const other = await clone("other");
     mkdirSync(join(other, ".sisyphus/stones"), { recursive: true });
     writeFileSync(join(other, ".sisyphus/stones/0001-first.json"), '{"id":"0001-first"}\n');
-    await git(other, ["add", "."]);
-    await git(other, ["commit", "-qm", "chore: add stone from PR #1"]);
-    await git(other, ["push", "-q", "origin", `HEAD:${BASE_BRANCH}`]);
+    await git(other, "add", ".");
+    await git(other, "commit", "-qm", "chore: add stone from PR #1");
+    await git(other, "push", "-q", "origin", `HEAD:${BASE_BRANCH}`);
 
     const result = await Bun.$`bash -e -c ${step.run}`
       .cwd(job)
-      .env({ ...env, BASE_REF: BASE_BRANCH, PR_NUMBER: "2" })
+      .env(isolatedGitEnv({ BASE_REF: BASE_BRANCH, PR_NUMBER: "2" }))
       .nothrow()
       .quiet();
 
     expect(result.exitCode).toBe(0);
     const remote = join(root, "remote.git");
-    expect(await git(remote, ["log", "--format=%s", BASE_BRANCH])).toBe(
+    expect(await git(remote, "log", "--format=%s", BASE_BRANCH)).toBe(
       ["chore: add stone from PR #2", "chore: add stone from PR #1", "seed"].join("\n"),
     );
-    expect((await git(remote, ["ls-tree", "-r", "--name-only", BASE_BRANCH])).split("\n")).toEqual([
+    expect((await git(remote, "ls-tree", "-r", "--name-only", BASE_BRANCH)).split("\n")).toEqual([
       ".sisyphus/stones/0001-first.json",
       ".sisyphus/stones/0002-second.json",
       "README.md",

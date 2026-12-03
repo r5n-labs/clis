@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { runProcess } from "@r5n/cli-core/testing";
 
 type GitLabJob = { before_script: string[]; resource_group?: string; script: string[] };
 const TEMPLATE_PATH = join(import.meta.dir, "../../src/commands/actions/templates/gitlab/sis-create-stone.yml");
@@ -22,19 +23,11 @@ afterEach(() => {
   rmSync(root, { force: true, recursive: true });
 });
 
-async function runScript(script: string, env: Record<string, string> = {}) {
-  const child = Bun.spawn(["bash", "-eu", "-c", script], {
+function runScript(script: string, env: Record<string, string> = {}) {
+  return runProcess(["bash", "-eu", "-c", script], {
     cwd: root,
     env: { ...process.env, CI_PROJECT_PATH: PROJECT_PATH, CI_SERVER_URL: "https://gitlab.example", ...env },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return { exitCode, stderr, stdout };
 }
 
 describe("GitLab create-stone workflow", () => {

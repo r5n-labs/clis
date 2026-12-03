@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { runProcess } from "@r5n/cli-core/testing";
+import { runSis } from "../helpers/cli";
 import {
   CHANGELOG_FILE,
   type Fixture,
@@ -12,7 +14,6 @@ import {
   setupReleaseFixture,
 } from "../helpers/release-orchestrator";
 
-const CLI_PATH = resolve(import.meta.dir, "../../src/cli.ts");
 const ROLL_HELPER_PATH = resolve(import.meta.dir, "../helpers/roll.ts");
 const HELPERS_PATH = resolve(import.meta.dir, "../helpers/release-orchestrator.ts");
 const PROMPTS_PATH = Bun.resolveSync("@clack/prompts", resolve(import.meta.dir, "../.."));
@@ -32,19 +33,10 @@ describe("command mutation and prompt lifecycle", () => {
     rmSync(fixture.remote, { force: true, recursive: true });
   });
 
-  async function run(args: string[], source?: string) {
-    const child = Bun.spawn([process.execPath, ...(source ? ["--eval", source] : [CLI_PATH, ...args])], {
-      cwd: fixture.root,
-      stderr: "pipe",
-      stdin: "ignore",
-      stdout: "pipe",
-    });
-    const [exitCode, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    return { exitCode, stderr, stdout };
+  function run(args: string[], source?: string) {
+    return source
+      ? runProcess([process.execPath, "--eval", source], { cwd: fixture.root })
+      : runSis(args, { cwd: fixture.root });
   }
 
   function snapshot(files: string[]) {

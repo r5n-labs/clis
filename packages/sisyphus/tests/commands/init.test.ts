@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { runProcessSync } from "@r5n/cli-core/testing";
 import { SISYPHUS_DEFAULT_CONFIG } from "../../src/constants";
 
 const PACKAGE_ROOT = resolve(import.meta.dir, "../..");
@@ -56,15 +57,10 @@ describe("Sisyphus initialisation prompts", () => {
       });
       process.stdout.write(${JSON.stringify(SHOWN_MARKER)} + JSON.stringify(shown) + "\\n");
     `;
-    const child = Bun.spawnSync([process.execPath, "--eval", source], { cwd: root, stderr: "pipe", stdout: "pipe" });
-    const shown = child.stdout
-      .toString()
-      .split("\n")
-      .find((line) => line.startsWith(SHOWN_MARKER));
+    const { exitCode, stderr, stdout } = runProcessSync([process.execPath, "--eval", source], { cwd: root });
+    const shown = stdout.split("\n").find((line) => line.startsWith(SHOWN_MARKER));
 
-    if (child.exitCode !== 0 || !shown) {
-      throw new Error(`init form failed (${child.exitCode}): ${child.stderr.toString().trim()}`);
-    }
+    if (exitCode !== 0 || !shown) throw new Error(`init form failed (${exitCode}): ${stderr.trim()}`);
     return JSON.parse(shown.slice(SHOWN_MARKER.length));
   }
 

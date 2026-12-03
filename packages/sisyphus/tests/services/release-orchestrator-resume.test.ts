@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ReleaseOrchestrator } from "../../src/services/ReleaseOrchestrator";
 import { ReleaseLedger } from "../../src/services/release-ledger";
+import { runSis } from "../helpers/cli";
 import { GITHUB_DESTINATION, GITHUB_OWNER, GITHUB_REPO, routeGitHubRemote } from "../helpers/github-remote";
 import { type NpmRegistryServer, serveNpmRegistry } from "../helpers/npm-registry";
 import {
@@ -22,7 +23,6 @@ import {
   setupReleaseFixture,
 } from "../helpers/release-orchestrator";
 
-const CLI_PATH = join(import.meta.dir, "../../src/cli.ts");
 const HTTP_CREATED = 201;
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
@@ -188,18 +188,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const advanced = await gitText(root, ["commit-tree", `${head}^{tree}`, "-p", head, "-m", "advance"]);
     await Bun.$`git push -q ${remote} ${`${advanced}:refs/heads/main`}`.quiet();
 
-    const child = Bun.spawn([process.execPath, CLI_PATH, "roll", "--resume", "--json"], {
-      cwd: root,
-      env: github.env,
-      stderr: "pipe",
-      stdin: "ignore",
-      stdout: "pipe",
-    });
-    const [exitCode, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
+    const { exitCode, stderr, stdout } = await runSis(["roll", "--resume", "--json"], { cwd: root, env: github.env });
 
     expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: expect.any(String) });
     const report = JSON.parse(stdout);

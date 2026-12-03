@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { runProcess } from "@r5n/cli-core/testing";
 
 const EXECUTABLE_MODE = 0o755;
 const LOCK_CYCLES = 4;
@@ -34,16 +35,9 @@ for (let cycle = 0; cycle < ${LOCK_CYCLES}; cycle++) {
 }
 console.log("done");
 `;
-      const child = Bun.spawn([process.execPath, "--eval", source], {
+      const { stderr, stdout } = await runProcess([process.execPath, "--eval", source], {
         env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
-        stderr: "pipe",
-        stdout: "pipe",
       });
-      const [stdout, stderr] = await Promise.all([
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-        child.exited,
-      ]);
 
       expect({ stderr, stdout: stdout.trim() }).toEqual({ stderr: "", stdout: "done" });
       expect(readFileSync(log, "utf8").split("\n").filter(Boolean)).toHaveLength(1);

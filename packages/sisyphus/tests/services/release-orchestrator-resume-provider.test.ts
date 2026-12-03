@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ReleaseLedger } from "../../src/services/release-ledger";
+import { runSis } from "../helpers/cli";
 import { GITHUB_DESTINATION, routeGitHubRemote } from "../helpers/github-remote";
 import {
   type Fixture,
@@ -13,7 +14,6 @@ import {
   setupReleaseFixture,
 } from "../helpers/release-orchestrator";
 
-const CLI_PATH = join(import.meta.dir, "../../src/cli.ts");
 const EXECUTABLE_MODE = 0o755;
 const PROVIDER_RELEASE = {
   notes: [
@@ -71,14 +71,7 @@ async function resumeWithFailingGh(fixture: Fixture, gh: string, providerState: 
     await ledger.markProviderRelease(pkg.name, "started");
   }
 
-  const child = Bun.spawn([process.execPath, CLI_PATH, "roll", "--resume", "--json"], {
-    cwd: root,
-    env: github.env,
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
-  });
-  const [exitCode, stdout] = await Promise.all([child.exited, new Response(child.stdout).text()]);
+  const { exitCode, stdout } = await runSis(["roll", "--resume", "--json"], { cwd: root, env: github.env });
   return { exitCode, report: JSON.parse(stdout) } as ResumeOutcome;
 }
 

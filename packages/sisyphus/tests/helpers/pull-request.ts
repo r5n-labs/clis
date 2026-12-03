@@ -1,12 +1,13 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { git, initRepository } from "@r5n/cli-core/testing";
 import type { StoneJson } from "../../src/domain/Stone";
+import { runSis } from "./cli";
 import { createWorkspaceFixture } from "./workspace";
 
 const EXECUTABLE_MODE = 0o755;
 const GITHUB_PAGE_SIZE = 30;
 const HTTP_FAILURE = 503;
-const CLI_PATH = join(import.meta.dir, "../../src/cli.ts");
 
 export type ProviderName = "github" | "gitlab";
 
@@ -38,17 +39,6 @@ export type PrFixture = {
   env: NodeJS.ProcessEnv;
   server?: ReturnType<typeof Bun.serve>;
 };
-
-export async function prGit(root: string, args: string[]): Promise<string> {
-  const child = Bun.spawn(["git", ...args], { cwd: root, stderr: "pipe", stdout: "pipe" });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  if (exitCode !== 0) throw new Error(stderr);
-  return stdout.trim();
-}
 
 export function writeGitHubPrShim(bin: string): void {
   mkdirSync(bin, { recursive: true });
@@ -87,14 +77,9 @@ export async function createPrFixture(
   const root = createWorkspaceFixture([{ name: "@fixture/foo" }, { name: "@fixture/bar" }], "sisyphus-pr-command-");
   mkdirSync(join(root, ".sisyphus"));
   writeFileSync(join(root, ".sisyphus/config.json"), '{"stones":[]}\n');
-  await prGit(root, ["init", "-b", "main"]);
-  await prGit(root, ["config", "user.name", "Fixture"]);
-  await prGit(root, ["config", "user.email", "fixture@example.com"]);
-  await prGit(root, ["config", "commit.gpgsign", "false"]);
-  await prGit(root, ["config", "core.hooksPath", join(root, ".git/no-hooks")]);
-  await prGit(root, ["remote", "add", "origin", options.remote ?? `https://${provider}.com/current/project.git`]);
-  await prGit(root, ["add", "."]);
-  await prGit(root, ["commit", "-m", "chore: initial"]);
+  initRepository(root, { commit: "chore: initial" });
+  await git(root, "config", "core.hooksPath", join(root, ".git/no-hooks"));
+  await git(root, "remote", "add", "origin", options.remote ?? `https://${provider}.com/current/project.git`);
 
   const url =
     options.url ?? `https://${provider}.com/current/project/${provider === "github" ? "pull" : "-/merge_requests"}/7`;
@@ -167,18 +152,10 @@ export async function runPr(
   args: string[] = [],
 ): Promise<{ exitCode: number; output: string; stdout: string; stones: StoneJson[] }> {
   writeFileSync(join(fixture.root, "response.json"), JSON.stringify(fixture.response));
-  const child = Bun.spawn([process.execPath, CLI_PATH, "pr", "--url", fixture.response.pr.html_url, "--yes", ...args], {
+  const { exitCode, stderr, stdout } = await runSis(["pr", "--url", fixture.response.pr.html_url, "--yes", ...args], {
     cwd: fixture.root,
     env: fixture.env,
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
   const directory = join(fixture.root, ".sisyphus/stones");
   const stones = existsSync(directory)
     ? readdirSync(directory)

@@ -15,6 +15,7 @@ import {
 } from "../../src/services";
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import type { SisyphusConfig } from "../../src/types";
+import { runSis } from "../helpers/cli";
 import { type NpmRegistryServer, serveNpmRegistry } from "../helpers/npm-registry";
 import { type RollArgs, runRoll, runRollJson } from "../helpers/roll";
 
@@ -35,23 +36,6 @@ async function gitText(root: string, args: string[]): Promise<string> {
 async function rejectEveryRequest(request: Request): Promise<Response> {
   await request.arrayBuffer();
   return Response.json({ ok: false }, { status: HTTP_SERVER_ERROR });
-}
-
-const CLI_PATH = join(import.meta.dir, "../../src/cli.ts");
-
-async function runCli(cwd: string, args: string[]) {
-  const child = Bun.spawn([process.execPath, CLI_PATH, ...args], {
-    cwd,
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return { exitCode, stderr, stdout };
 }
 
 function tagReleaseAfterCommit(root: string): void {
@@ -375,20 +359,9 @@ describe("RollCommand release metadata", () => {
     const originalConfig = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
     const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
     const originalStone = readFileSync(join(root, STONE_FILE), "utf-8");
-    const cliPath = join(import.meta.dir, "../../src/cli.ts");
 
     for (const [argument, flag] of cases) {
-      const subprocess = Bun.spawn([process.execPath, cliPath, "roll", "--resume", argument], {
-        cwd: root,
-        stderr: "pipe",
-        stdin: "ignore",
-        stdout: "pipe",
-      });
-      const [stdout, stderr, exitCode] = await Promise.all([
-        new Response(subprocess.stdout).text(),
-        new Response(subprocess.stderr).text(),
-        subprocess.exited,
-      ]);
+      const { exitCode, stderr, stdout } = await runSis(["roll", "--resume", argument], { cwd: root });
 
       expect(exitCode).not.toBe(0);
       expect(`${stdout}\n${stderr}`).toContain(`--resume cannot be combined with ${flag}`);
@@ -514,7 +487,7 @@ describe("RollCommand release metadata", () => {
 
   test("non-TTY roll without --yes refuses before changing anything", async () => {
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
-    const result = await runCli(root, ["roll"]);
+    const result = await runSis(["roll"], { cwd: root });
 
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain("A non-interactive release requires --yes");
@@ -528,7 +501,7 @@ describe("RollCommand release metadata", () => {
     remotes.push(await addPushRemote(root));
     await expect(runRoll(config, { dryRun: true, publishOnly: true, tags: true })).resolves.toBeUndefined();
 
-    const result = await runCli(root, ["roll", "--publish-only", "--tags"]);
+    const result = await runSis(["roll", "--publish-only", "--tags"], { cwd: root });
 
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain("A non-interactive release requires --yes");
@@ -725,7 +698,7 @@ describe("RollCommand release metadata", () => {
   test("--json refuses to release without --yes and reports the refusal", async () => {
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
 
-    const result = await runCli(root, ["roll", "--json"]);
+    const result = await runSis(["roll", "--json"], { cwd: root });
 
     expect(result.exitCode).toBe(2);
     const report = JSON.parse(result.stdout);
@@ -739,7 +712,7 @@ describe("RollCommand release metadata", () => {
   test("--json --yes releases and prints exactly the report on stdout", async () => {
     const baseline = await gitText(root, ["rev-parse", "HEAD"]);
 
-    const result = await runCli(root, ["roll", "--json", "--yes"]);
+    const result = await runSis(["roll", "--json", "--yes"], { cwd: root });
 
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout).status).toBe("completed");
@@ -806,7 +779,7 @@ describe("RollCommand release metadata", () => {
   });
 
   test("--json emits exactly one document on stdout", async () => {
-    const result = await runCli(root, ["roll", "--dry-run", "--json", "--tags"]);
+    const result = await runSis(["roll", "--dry-run", "--json", "--tags"], { cwd: root });
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout.trim().startsWith("{")).toBe(true);
@@ -843,7 +816,7 @@ describe("RollCommand release metadata", () => {
   test("--json reports a failure on stdout and exits non-zero", async () => {
     rmSync(join(root, STONE_FILE));
 
-    const result = await runCli(root, ["roll", "--json", "--yes"]);
+    const result = await runSis(["roll", "--json", "--yes"], { cwd: root });
 
     expect(result.exitCode).toBe(1);
     const report = JSON.parse(result.stdout);
@@ -858,7 +831,7 @@ describe("RollCommand release metadata", () => {
     broken.release.tags = "yes";
     writeFileSync(configPath, `${JSON.stringify(broken, null, 2)}\n`);
 
-    const result = await runCli(root, ["roll", "--json", "--yes"]);
+    const result = await runSis(["roll", "--json", "--yes"], { cwd: root });
 
     expect(result.exitCode).toBe(1);
     const report = JSON.parse(result.stdout);

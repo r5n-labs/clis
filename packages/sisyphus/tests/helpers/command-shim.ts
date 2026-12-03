@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { runProcess } from "@r5n/cli-core/testing";
 
 const EXECUTABLE_MODE = 0o755;
 const CORE_PATH = resolve(import.meta.dir, "../../../core/index.ts");
@@ -74,18 +75,7 @@ try {
   console.log("RESULT " + JSON.stringify({ error: { message: error.message, hint: error instanceof Exit ? error.hint : undefined, tag: error._tag } }));
 }
 `;
-  const child = Bun.spawn([process.execPath, "--eval", source], {
-    cwd,
-    env,
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
-  });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
+  const { exitCode, stderr, stdout } = await runProcess([process.execPath, "--eval", source], { cwd, env });
   const line = stdout.split("\n").find((candidate) => candidate.startsWith("RESULT "));
   const parsed = line ? (JSON.parse(line.slice("RESULT ".length)) as { result?: unknown; error?: ErrorShape }) : {};
   return { exitCode, stderr, stdout, ...parsed };

@@ -3,6 +3,7 @@ import { copyFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ReleaseLedger } from "../../src/services/release-ledger";
+import { runSis } from "../helpers/cli";
 import { type FakeNpmRegistry, startFakeNpmRegistry } from "../helpers/npm-registry";
 import {
   type Fixture,
@@ -15,26 +16,9 @@ import {
 } from "../helpers/release-orchestrator";
 import { runRoll } from "../helpers/roll";
 
-const CLI_PATH = join(import.meta.dir, "../../src/cli.ts");
 const HTTP_SERVER_ERROR = 500;
 const RELEASED_VERSION = "1.0.1";
 const PUSHED_NPM_RELEASE = { changelog: false, createRelease: false, npm: true, push: true, tags: true };
-
-async function runCli(cwd: string, args: string[], env: Record<string, string | undefined>) {
-  const child = Bun.spawn([process.execPath, CLI_PATH, ...args], {
-    cwd,
-    env,
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
-  });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return { exitCode, stderr, stdout };
-}
 
 async function releaseDirectory(root: string): Promise<string> {
   return resolve(root, await gitText(root, ["rev-parse", "--git-path", "sisyphus/release"]));
@@ -91,7 +75,10 @@ describe("roll --resume from a fresh checkout", () => {
     rmSync(root, { force: true, recursive: true });
 
     const resume = () =>
-      runCli(checkout, ["roll", "--resume", "--json"], { ...process.env, NPM_CONFIG_USERCONFIG: userConfig });
+      runSis(["roll", "--resume", "--json"], {
+        cwd: checkout,
+        env: { ...process.env, NPM_CONFIG_USERCONFIG: userConfig },
+      });
     return { baseCommit, checkout, releaseCommit, remote, remoteRefs, resume };
   }
 

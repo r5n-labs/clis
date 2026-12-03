@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigManager } from "@r5n/cli-core";
+import { git, initRepository } from "@r5n/cli-core/testing";
 import { SISYPHUS_DEFAULT_CONFIG } from "../../src/constants";
 import { BumpType } from "../../src/domain/BumpType";
 import { Commit } from "../../src/domain/Commit";
@@ -12,38 +13,23 @@ import { WorkspaceScanner } from "../../src/services/WorkspaceScanner";
 import type { SisyphusConfig } from "../../src/types";
 import { createWorkspaceFixture } from "../helpers/workspace";
 
-async function runGit(cwd: string, args: string[]): Promise<string> {
-  const subprocess = Bun.spawn(["git", ...args], { cwd, stderr: "pipe", stdout: "pipe" });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(subprocess.stdout).text(),
-    new Response(subprocess.stderr).text(),
-    subprocess.exited,
-  ]);
-
-  if (exitCode !== 0) throw new Error(`git ${args.join(" ")} failed: ${stderr.trim()}`);
-  return stdout.trim();
-}
-
 async function initGitWorkspace(root: string): Promise<string> {
   mkdirSync(join(root, "packages/foo/src"), { recursive: true });
   mkdirSync(join(root, "packages/bar/src"), { recursive: true });
   writeFileSync(join(root, "packages/foo/src/index.ts"), "export const foo = 1;\n");
   writeFileSync(join(root, "packages/bar/src/index.ts"), "export const bar = 1;\n");
 
-  await runGit(root, ["init"]);
-  await runGit(root, ["config", "user.name", "Fixture"]);
-  await runGit(root, ["config", "user.email", "fixture@example.com"]);
-  await runGit(root, ["config", "commit.gpgsign", "false"]);
-  await runGit(root, ["add", "package.json", "packages"]);
-  await runGit(root, ["commit", "-m", "chore: initialize fixture"]);
-  return runGit(root, ["rev-parse", "HEAD"]);
+  initRepository(root);
+  await git(root, "add", "package.json", "packages");
+  await git(root, "commit", "-m", "chore: initialize fixture");
+  return git(root, "rev-parse", "HEAD");
 }
 
 async function commitBothPackages(root: string, message: string): Promise<void> {
   writeFileSync(join(root, "packages/foo/src/index.ts"), "export const foo = 2;\n");
   writeFileSync(join(root, "packages/bar/src/index.ts"), "export const bar = 2;\n");
-  await runGit(root, ["add", "packages"]);
-  await runGit(root, ["commit", "-m", message]);
+  await git(root, "add", "packages");
+  await git(root, "commit", "-m", message);
 }
 
 describe("CommitAnalyzer", () => {
@@ -87,29 +73,29 @@ describe("CommitAnalyzer", () => {
 
   test("skips Sisyphus's own release commit when commit.message is customised", async () => {
     config.set("commit", { ...SISYPHUS_DEFAULT_CONFIG.commit, message: "{message}" });
-    config.set("lastStone", { commit: await runGit(root, ["rev-parse", "HEAD"]), date: "2026-07-21" });
+    config.set("lastStone", { commit: await git(root, "rev-parse", "HEAD"), date: "2026-07-21" });
     writeFileSync(join(root, "packages/foo/src/index.ts"), "export const foo = 3;\n");
     writeFileSync(join(root, "packages/bar/src/index.ts"), "export const bar = 3;\n");
-    await runGit(root, ["commit", "-am", "feat: ship it\n\n- @fixture/foo@1.1.0\n- @fixture/bar@1.1.0"]);
+    await git(root, "commit", "-am", "feat: ship it\n\n- @fixture/foo@1.1.0\n- @fixture/bar@1.1.0");
 
     await expect(new CommitAnalyzer(config).analyze()).resolves.toEqual([]);
   });
 
   test("skips a release commit whose body lists the changes after the packages", async () => {
     config.set("commit", { ...SISYPHUS_DEFAULT_CONFIG.commit, message: "ship {versions}" });
-    config.set("lastStone", { commit: await runGit(root, ["rev-parse", "HEAD"]), date: "2026-07-21" });
+    config.set("lastStone", { commit: await git(root, "rev-parse", "HEAD"), date: "2026-07-21" });
     writeFileSync(join(root, "packages/foo/src/index.ts"), "export const foo = 3;\n");
     const body = "- @fixture/foo@1.1.0\n- @fixture/bar@1.1.0\n\nFeatures\n- add retries [foo]";
-    await runGit(root, ["commit", "-am", `ship @fixture/foo@1.1.0, @fixture/bar@1.1.0\n\n${body}`]);
+    await git(root, "commit", "-am", `ship @fixture/foo@1.1.0, @fixture/bar@1.1.0\n\n${body}`);
 
     await expect(new CommitAnalyzer(config).analyze()).resolves.toEqual([]);
   });
 
   test("analyses a commit that borrows the release subject but lists no packages first", async () => {
     config.set("commit", { ...SISYPHUS_DEFAULT_CONFIG.commit, message: "ship {versions}" });
-    config.set("lastStone", { commit: await runGit(root, ["rev-parse", "HEAD"]), date: "2026-07-21" });
+    config.set("lastStone", { commit: await git(root, "rev-parse", "HEAD"), date: "2026-07-21" });
     writeFileSync(join(root, "packages/foo/src/index.ts"), "export const foo = 3;\n");
-    await runGit(root, ["commit", "-am", "ship tweak\n\nFeatures\n- add retries"]);
+    await git(root, "commit", "-am", "ship tweak\n\nFeatures\n- add retries");
 
     const groups = await new CommitAnalyzer(config).analyze();
 
@@ -138,7 +124,7 @@ describe("CommitAnalyzer", () => {
   });
 
   test("preserves an empty range when the baseline is already HEAD", async () => {
-    expect(await Commit.since(await runGit(root, ["rev-parse", "HEAD"]))).toEqual([]);
+    expect(await Commit.since(await git(root, "rev-parse", "HEAD"))).toEqual([]);
   });
 
   test("rejects an explicitly empty baseline", async () => {
@@ -148,12 +134,12 @@ describe("CommitAnalyzer", () => {
   test.each(["żółw.ts", "line\nbreak.ts", "tab\tname.ts"])(
     "attributes an unusual-only change in %j to its package",
     async (filename) => {
-      const baseline = await runGit(root, ["rev-parse", "HEAD"]);
+      const baseline = await git(root, "rev-parse", "HEAD");
       config.set("lastStone", { commit: baseline, date: "2026-07-21" });
       const file = `packages/foo/src/${filename}`;
       writeFileSync(join(root, file), "export const added = true;\n");
-      await runGit(root, ["add", "--", file]);
-      await runGit(root, ["commit", "-m", "feat: add unusual path"]);
+      await git(root, "add", "--", file);
+      await git(root, "commit", "-m", "feat: add unusual path");
 
       const groups = await new CommitAnalyzer(config).analyze();
 
@@ -165,16 +151,16 @@ describe("CommitAnalyzer", () => {
   );
 
   test("preserves commit framing and exact paths through range and single-commit retrieval", async () => {
-    const baseline = await runGit(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
     const subject = "fix: preserve \x1f separators";
     const body = "Details\x1fwith separators\n\nAnother paragraph";
     const files = ["\nleading", "packages/foo/src/\x1f", "packages/foo/src/żółw.ts", "trailing \t"];
-    await runGit(root, ["commit", "--allow-empty", "-m", "chore: empty before"]);
+    await git(root, "commit", "--allow-empty", "-m", "chore: empty before");
     for (const file of files) writeFileSync(join(root, file), "changed\n");
-    await runGit(root, ["add", "--", ...files]);
-    await runGit(root, ["commit", "-m", subject, "-m", body]);
-    const hash = await runGit(root, ["rev-parse", "HEAD"]);
-    await runGit(root, ["commit", "--allow-empty", "-m", "chore: empty after"]);
+    await git(root, "add", "--", ...files);
+    await git(root, "commit", "-m", subject, "-m", body);
+    const hash = await git(root, "rev-parse", "HEAD");
+    await git(root, "commit", "--allow-empty", "-m", "chore: empty after");
 
     const commits = await Commit.since(baseline);
     expect(commits.map(({ subject, files }) => ({ files, subject }))).toEqual([
@@ -185,7 +171,7 @@ describe("CommitAnalyzer", () => {
     expect(commits.find((commit) => commit.hash === hash)).toMatchObject({ author: "Fixture", body });
     expect(await Commit.fromHash(hash)).toMatchObject({ author: "Fixture", body, files, hash, subject });
 
-    const initial = await runGit(root, ["rev-list", "--max-parents=0", "HEAD"]);
+    const initial = await git(root, "rev-list", "--max-parents=0", "HEAD");
     expect((await Commit.fromHash(initial))?.files).toEqual([
       "package.json",
       "packages/bar/package.json",
@@ -213,11 +199,11 @@ describe("CommitAnalyzer", () => {
     { body: undefined, bump: BumpType.Major, subject: "custom!: replace API", type: "other" },
     { body: undefined, bump: BumpType.Patch, subject: "custom: retain fallback", type: "other" },
   ])("classifies $subject with body $body as $bump", async ({ body, bump, subject, type }) => {
-    const baseline = await runGit(root, ["rev-parse", "HEAD"]);
+    const baseline = await git(root, "rev-parse", "HEAD");
     config.set("lastStone", { commit: baseline, date: "2026-07-21" });
     writeFileSync(join(root, "packages/foo/src/index.ts"), "export const foo = 3;\n");
-    await runGit(root, ["add", "packages/foo"]);
-    await runGit(root, ["commit", "-m", subject, ...(body ? ["-m", body] : [])]);
+    await git(root, "add", "packages/foo");
+    await git(root, "commit", "-m", subject, ...(body ? ["-m", body] : []));
 
     const groups = await new CommitAnalyzer(config).analyze();
 

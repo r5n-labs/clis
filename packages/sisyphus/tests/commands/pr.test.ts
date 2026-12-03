@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createPrFixture, type PrFixture, prGit, runPr } from "../helpers/pull-request";
+import { git } from "@r5n/cli-core/testing";
+import { createPrFixture, type PrFixture, runPr } from "../helpers/pull-request";
 
 const fixtures: PrFixture[] = [];
 const GITHUB_FILE_LIMIT = 3000;
@@ -184,14 +185,14 @@ describe("PR persisted commit selection", () => {
     const sharedSubject = "feat: shared change";
     const sharedBody = "Shared implementation detail";
     for (const name of ["foo", "bar"]) writeFileSync(join(f.root, `packages/${name}/shared.ts`), "export {};\n");
-    await prGit(f.root, ["add", "packages"]);
-    await prGit(f.root, ["commit", "-m", sharedSubject, "-m", sharedBody]);
-    const sharedHash = await prGit(f.root, ["rev-parse", "HEAD"]);
+    await git(f.root, "add", "packages");
+    await git(f.root, "commit", "-m", sharedSubject, "-m", sharedBody);
+    const sharedHash = await git(f.root, "rev-parse", "HEAD");
     const barSubject = "fix: bar only";
     writeFileSync(join(f.root, "packages/bar/only.ts"), "export {};\n");
-    await prGit(f.root, ["add", "packages"]);
-    await prGit(f.root, ["commit", "-m", barSubject]);
-    const barHash = await prGit(f.root, ["rev-parse", "HEAD"]);
+    await git(f.root, "add", "packages");
+    await git(f.root, "commit", "-m", barSubject);
+    const barHash = await git(f.root, "rev-parse", "HEAD");
     f.response.commits = [sharedHash, barHash];
     f.response.pr.merge_commit_sha = barHash;
 
