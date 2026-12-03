@@ -17,9 +17,9 @@ export const CLI_ENTRY = join(import.meta.dir, "..", "cli.ts");
 const CLI_TIMEOUT_MS = 20_000;
 const JSON_INDENT = 2;
 
-export type CliResult = { exitCode: number; stdout: string; stderr: string };
+type CliResult = { exitCode: number; stdout: string; stderr: string };
 
-export type SpawnOptions = { cwd: string; home: string; env?: Record<string, string> };
+type SpawnOptions = { cwd: string; home: string; env?: Record<string, string> };
 
 export function cliEnv(home: string, overrides: Record<string, string> = {}): Record<string, string> {
   const { FORCE_COLOR: _force, NO_COLOR: _noColor, ...inherited } = process.env;

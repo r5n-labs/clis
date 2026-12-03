@@ -6,13 +6,7 @@ import { canonicalPath, homeDirectory, resolvePath } from "../utils";
 
 export type DiscoveryOptions = { cwd?: string; env?: Record<string, string | undefined>; home?: string; uid?: number };
 
-export type DiscoveredConfig = {
-  cwd: string;
-  globalPath?: string;
-  home: string;
-  projectPath?: string;
-  projectRoot?: string;
-};
+type DiscoveredConfig = { cwd: string; globalPath?: string; home: string; projectPath?: string; projectRoot?: string };
 
 type TrustPolicy = { owners: ReadonlySet<number>; trustedDirectories: readonly string[] };
 

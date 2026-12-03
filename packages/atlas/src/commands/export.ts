@@ -11,7 +11,7 @@ const PROFILE_USAGE = "Usage: atlas export --profile <name,...>";
 const CWD_USAGE = "Usage: atlas export --cwd <dir>";
 const OUT_USAGE = "Usage: atlas export --out <path>";
 
-export type ExportReport = { path: string; profiles: string[]; keys: string[] };
+type ExportReport = { path: string; profiles: string[]; keys: string[] };
 
 export const exportEnv = defineCommand({
   args: args({
