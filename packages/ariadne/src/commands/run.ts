@@ -1,9 +1,7 @@
-import { args } from "@r5n/cli-core";
+import { args, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import { type RunReport, runAgent } from "../services/run-loop";
 import { optionalText, projectRoot } from "./shared";
-
-const FAILURE_EXIT_CODE = 1;
 
 export const run = defineCommand({
   args: args({

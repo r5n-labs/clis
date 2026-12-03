@@ -5,6 +5,7 @@ import {
   cancel,
   color,
   confirm,
+  FAILURE_EXIT_CODE,
   intro,
   log,
   note,
@@ -38,7 +39,6 @@ import {
 } from "./install-render";
 import { projectRoot } from "./shared";
 
-const FAILURE_EXIT_CODE = 1;
 const CHANGED: ReadonlySet<string> = new Set(["created", "updated"]);
 const NOTE_FORMAT = { format: (line: string) => line };
 

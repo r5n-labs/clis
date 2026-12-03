@@ -1,11 +1,9 @@
-import { args, log } from "@r5n/cli-core";
+import { args, FAILURE_EXIT_CODE, log } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import { argusLines } from "../services/review/argus-evidence";
 import { type ReviewReport, reviewTask } from "../services/review/command";
 import { describeFinding } from "../services/review/verdict";
 import { optionalText, projectRoot } from "./shared";
-
-const FAILURE_EXIT_CODE = 1;
 
 export const review = defineCommand({
   args: args({

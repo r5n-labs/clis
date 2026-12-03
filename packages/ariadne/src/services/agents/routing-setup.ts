@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { Exit, UsageError } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
 import { DEFAULT_ROLES, readAgentRef } from "../../domain/agents-config";
 import { configProblem } from "../../domain/config";
 import type { AgentRef, AgentRole } from "../../domain/types";
@@ -19,7 +19,6 @@ export type RoutingEdit = { next: string; changes: RoutingChange[] };
 
 type EntryPlan = { name: string; roles: AgentRole[]; action: InstallAction; entry: JsonObject | null };
 
-const FAILURE_EXIT_CODE = 1;
 const MODEL_SEPARATOR = ":";
 const DEFAULT_KEY = "routing.default";
 const REVIEW_KEY = "review.agent";

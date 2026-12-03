@@ -1,12 +1,10 @@
-import { args } from "@r5n/cli-core";
+import { args, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import type { NextAction } from "../domain/types";
 import { checkDocument, type DoneDocument, doneDocument, nextDocument } from "../services/documents";
 import { plural } from "../services/evidence";
 import { checkScope, type ScopeReport } from "../services/hooks/scope";
 import { projectRoot, renderGates } from "./shared";
-
-const FAILURE_EXIT_CODE = 1;
 
 export const next = defineCommand({
   description: "Print the one next action",

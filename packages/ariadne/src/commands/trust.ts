@@ -1,4 +1,4 @@
-import { args, canPrompt, UsageError } from "@r5n/cli-core";
+import { args, canPrompt, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import { readConfig } from "../services/store";
 import { askToTrust, commandLines } from "../services/trust/guard";
@@ -16,7 +16,6 @@ import { projectRoot } from "./shared";
 type TrustAction = "none" | "trusted" | "revoked";
 type TrustReport = TrustStatus & { action: TrustAction; environment: boolean };
 
-const FAILURE_EXIT_CODE = 1;
 const DIGEST_CHARACTERS = 12;
 
 export const trust = defineCommand({

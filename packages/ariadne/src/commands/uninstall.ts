@@ -5,6 +5,7 @@ import {
   cancel,
   color,
   confirm,
+  FAILURE_EXIT_CODE,
   intro,
   note,
   outro,
@@ -21,7 +22,6 @@ import type { UninstallKind, UninstallRow, UninstallSelection } from "../service
 import { commaList, projectRoot } from "./shared";
 import { countsText, keptText, planText, renderUninstall, type UninstallReport } from "./uninstall-render";
 
-const FAILURE_EXIT_CODE = 1;
 const NOTE_FORMAT = { format: (line: string) => line };
 
 const uninstallArgs = args({
