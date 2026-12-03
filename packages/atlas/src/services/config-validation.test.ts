@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { caughtSync } from "../testing/helpers";
 import { loadAtlasConfig, resolveAtlasEnv } from "./config";
 
 let fixtureRoot: string;
@@ -50,29 +51,19 @@ describe("Atlas config references", () => {
     mkdirSync(directory);
     const profile = kind === "env" ? { envFiles: ["directory"] } : { secrets: { TOKEN: { file: "directory" } } };
     const loaded = load({ defaults: { profiles: ["app"] }, profiles: { app: profile } });
-    const error = captureError(() => resolveAtlasEnv(loaded));
+    const error = caughtSync(() => resolveAtlasEnv(loaded)) as Exit;
     expect(error).toBeInstanceOf(Exit);
     expect(error.message).toContain("Failed to read");
     expect(error.message).toContain(directory);
     expect(error.cause).toBeInstanceOf(Error);
-    expect((error as Exit).hint).toContain("readable file");
+    expect(error.hint).toContain("readable file");
   });
 
   test("retains the underlying error when the config path is a directory", () => {
     mkdirSync(configPath);
-    const error = captureError(() => loadAtlasConfig({ cwd: project, home: join(fixtureRoot, "home") }));
+    const error = caughtSync(() => loadAtlasConfig({ cwd: project, home: join(fixtureRoot, "home") })) as Exit;
     expect(error).toBeInstanceOf(Exit);
     expect(error.message).toContain(`Failed to read Atlas config ${configPath}`);
     expect(error.cause).toBeInstanceOf(Error);
   });
 });
-
-function captureError(run: () => unknown): Error {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof Error) return error;
-    throw error;
-  }
-  throw new Error("Expected operation to throw");
-}

@@ -10,14 +10,13 @@ import type {
   PositionalDefinitions,
 } from "@r5n/cli-core";
 import { ConfigManager } from "@r5n/cli-core";
+import { type ProcessResult, runProcess } from "@r5n/cli-core/testing";
 import type { AtlasCliState } from "../types";
 
 export const CLI_ENTRY = join(import.meta.dir, "..", "cli.ts");
 
 const CLI_TIMEOUT_MS = 20_000;
 const JSON_INDENT = 2;
-
-type CliResult = { exitCode: number; stdout: string; stderr: string };
 
 type SpawnOptions = { cwd: string; home: string; env?: Record<string, string> };
 
@@ -26,21 +25,12 @@ export function cliEnv(home: string, overrides: Record<string, string> = {}): Re
   return { ...inherited, ...overrides, HOME: home, NO_COLOR: "1" } as Record<string, string>;
 }
 
-export async function spawnAtlas(argv: readonly string[], options: SpawnOptions): Promise<CliResult> {
-  const child = Bun.spawn([process.execPath, "--no-env-file", CLI_ENTRY, ...argv], {
+export async function spawnAtlas(argv: readonly string[], options: SpawnOptions): Promise<ProcessResult> {
+  return await runProcess([process.execPath, "--no-env-file", CLI_ENTRY, ...argv], {
     cwd: options.cwd,
     env: cliEnv(options.home, options.env),
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
-    timeout: CLI_TIMEOUT_MS,
+    timeoutMs: CLI_TIMEOUT_MS,
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return { exitCode, stderr, stdout };
 }
 
 export function writeJson(path: string, data: unknown): void {
@@ -90,4 +80,13 @@ export async function caught(promise: Promise<unknown>): Promise<unknown> {
     () => undefined,
     (error: unknown) => error,
   );
+}
+
+export function caughtSync(run: () => unknown): unknown {
+  try {
+    run();
+    return undefined;
+  } catch (error) {
+    return error;
+  }
 }

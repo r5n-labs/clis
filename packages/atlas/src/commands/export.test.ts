@@ -4,18 +4,15 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
-  realpathSync,
-  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { type FileHandle, open } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Exit, UsageError } from "@r5n/cli-core";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { caught, spawnAtlas, stateConfig, testContext, writeJson } from "../testing/helpers";
 import { exportEnv } from "./export";
 
@@ -24,20 +21,30 @@ const PUBLIC_FILE_MODE = 0o644;
 const PERMISSIONS_MASK = 0o777;
 const RESTRICTIVE_UMASK = 0o777;
 const USAGE_EXIT_CODE = 2;
+const WEB_CONFIG = {
+  defaults: { exportFile: ".env.generated", profiles: ["app:web"] },
+  profiles: { "app:web": { vars: { APP: "web" } } },
+};
 
+const tempRoot = tempDirectoryFactory("atlas-export-");
 const originalHome = process.env.HOME;
 let tmpRoot: string;
+let project: string;
 
 beforeEach(() => {
-  tmpRoot = realpathSync(mkdtempSync(join(tmpdir(), "atlas-export-")));
+  tmpRoot = tempRoot();
+  project = join(tmpRoot, "repo");
   process.env.HOME = join(tmpRoot, "home");
 });
 
 afterEach(() => {
   if (originalHome === undefined) delete process.env.HOME;
   else process.env.HOME = originalHome;
-  rmSync(tmpRoot, { force: true, recursive: true });
 });
+
+function writeConfig(config: unknown = WEB_CONFIG): void {
+  writeJson(join(project, ".atlas", "config.json"), config);
+}
 
 async function runExport(input: {
   cwd: string;
@@ -62,8 +69,7 @@ async function runExport(input: {
 
 describe("atlas export", () => {
   test("writes resolved env to the configured output file", async () => {
-    const project = join(tmpRoot, "repo");
-    writeJson(join(project, ".atlas", "config.json"), {
+    writeConfig({
       defaults: { exportFile: ".env.generated", profiles: ["app:web"] },
       profiles: { "app:web": { vars: { APP: "web", MODE: "test" } } },
     });
@@ -74,11 +80,7 @@ describe("atlas export", () => {
   });
 
   test("refuses to overwrite an existing output file without force", async () => {
-    const project = join(tmpRoot, "repo");
-    writeJson(join(project, ".atlas", "config.json"), {
-      defaults: { exportFile: ".env.generated", profiles: ["app:web"] },
-      profiles: { "app:web": { vars: { APP: "web" } } },
-    });
+    writeConfig();
     writeFileSync(join(project, ".env.generated"), "EXISTING=1\n", "utf8");
 
     await expect(runExport({ cwd: project })).rejects.toThrow(Exit);
@@ -86,12 +88,8 @@ describe("atlas export", () => {
   });
 
   test("allows only one concurrent no-force export to create the output file", async () => {
-    const project = join(tmpRoot, "repo");
     const outputPath = join(project, ".env.generated");
-    writeJson(join(project, ".atlas", "config.json"), {
-      defaults: { exportFile: ".env.generated", profiles: ["app:web"] },
-      profiles: { "app:web": { vars: { APP: "web" } } },
-    });
+    writeConfig();
 
     const outcomes = await Promise.allSettled([runExport({ cwd: project }), runExport({ cwd: project })]);
     const fulfilled = outcomes.filter((outcome) => outcome.status === "fulfilled");
@@ -104,12 +102,8 @@ describe("atlas export", () => {
   });
 
   test("creates new no-force exports with exact private permissions under a restrictive umask", async () => {
-    const project = join(tmpRoot, "repo");
     const outputPath = join(project, ".env.generated");
-    writeJson(join(project, ".atlas", "config.json"), {
-      defaults: { exportFile: ".env.generated", profiles: ["app:web"] },
-      profiles: { "app:web": { vars: { APP: "web" } } },
-    });
+    writeConfig();
     const previousUmask = process.umask(RESTRICTIVE_UMASK);
 
     try {
@@ -122,12 +116,8 @@ describe("atlas export", () => {
   });
 
   test("creates new force exports with exact private permissions under a restrictive umask", async () => {
-    const project = join(tmpRoot, "repo");
     const outputPath = join(project, ".env.generated");
-    writeJson(join(project, ".atlas", "config.json"), {
-      defaults: { exportFile: ".env.generated", profiles: ["app:web"] },
-      profiles: { "app:web": { vars: { APP: "web" } } },
-    });
+    writeConfig();
     const previousUmask = process.umask(RESTRICTIVE_UMASK);
 
     try {
@@ -141,12 +131,8 @@ describe("atlas export", () => {
   });
 
   test("tightens permissions when force-overwriting an existing export", async () => {
-    const project = join(tmpRoot, "repo");
     const outputPath = join(project, ".env.generated");
-    writeJson(join(project, ".atlas", "config.json"), {
-      defaults: { exportFile: ".env.generated", profiles: ["app:web"] },
-      profiles: { "app:web": { vars: { APP: "web" } } },
-    });
+    writeConfig();
     writeFileSync(outputPath, "EXISTING=1\n", "utf8");
     chmodSync(outputPath, PUBLIC_FILE_MODE);
 
@@ -157,13 +143,9 @@ describe("atlas export", () => {
   });
 
   test("preserves existing content when force chmod fails before truncation", async () => {
-    const project = join(tmpRoot, "repo");
     const outputPath = join(project, ".env.generated");
     const existingContent = "EXISTING=1\n";
-    writeJson(join(project, ".atlas", "config.json"), {
-      defaults: { exportFile: ".env.generated", profiles: ["app:web"] },
-      profiles: { "app:web": { vars: { APP: "web" } } },
-    });
+    writeConfig();
     writeFileSync(outputPath, existingContent, "utf8");
     const probeHandle = await open(outputPath, "r+");
     const fileHandlePrototype = Object.getPrototypeOf(probeHandle) as { chmod: FileHandle["chmod"] };
@@ -180,9 +162,8 @@ describe("atlas export", () => {
   });
 
   test("removes an incomplete no-force export when setting permissions fails", async () => {
-    const project = join(tmpRoot, "repo");
     const outputPath = join(project, ".env.generated");
-    writeJson(join(project, ".atlas", "config.json"), {
+    writeConfig({
       defaults: { exportFile: ".env.generated", profiles: ["app"] },
       profiles: { app: { vars: { APP: "web" } } },
     });
@@ -201,13 +182,9 @@ describe("atlas export", () => {
   });
 
   test("force replaces an output symlink without modifying its target", async () => {
-    const project = join(tmpRoot, "repo");
     const outputPath = join(project, ".env.generated");
     const targetPath = join(tmpRoot, "target.env");
-    writeJson(join(project, ".atlas", "config.json"), {
-      defaults: { exportFile: ".env.generated", profiles: ["app:web"] },
-      profiles: { "app:web": { vars: { APP: "web" } } },
-    });
+    writeConfig();
     writeFileSync(targetPath, "TARGET=preserved\n", "utf8");
     symlinkSync(targetPath, outputPath);
 
@@ -219,10 +196,7 @@ describe("atlas export", () => {
   });
 
   test("uses explicit profiles and output path when provided", async () => {
-    const project = join(tmpRoot, "repo");
-    writeJson(join(project, ".atlas", "config.json"), {
-      profiles: { "app:web": { vars: { APP: "web" } }, "env:prod": { vars: { MODE: "production" } } },
-    });
+    writeConfig({ profiles: { "app:web": { vars: { APP: "web" } }, "env:prod": { vars: { MODE: "production" } } } });
 
     await runExport({ cwd: project, out: ".env.prod", profile: "app:web,env:prod" });
 
@@ -230,12 +204,8 @@ describe("atlas export", () => {
   });
 
   test("resolves a relative --out against the caller's cwd rather than the project root", async () => {
-    const project = join(tmpRoot, "repo");
     const nested = join(project, "apps", "web");
-    writeJson(join(project, ".atlas", "config.json"), {
-      defaults: { profiles: ["app:web"] },
-      profiles: { "app:web": { vars: { APP: "web" } } },
-    });
+    writeConfig({ defaults: { profiles: ["app:web"] }, profiles: { "app:web": { vars: { APP: "web" } } } });
     mkdirSync(nested, { recursive: true });
 
     await runExport({ cwd: nested, out: "out.env" });
@@ -245,22 +215,14 @@ describe("atlas export", () => {
   });
 
   test.each(["", "   ", ",", " , , "])("rejects an explicitly empty profile value %j", async (profile) => {
-    const project = join(tmpRoot, "repo");
-    writeJson(join(project, ".atlas", "config.json"), {
-      defaults: { exportFile: ".env.generated", profiles: ["app:web"] },
-      profiles: { "app:web": { vars: { APP: "web" } } },
-    });
+    writeConfig();
 
     await expect(runExport({ cwd: project, profile })).rejects.toThrow("--profile must include at least one profile");
     expect(existsSync(join(project, ".env.generated"))).toBe(false);
   });
 
   test("rejects --stdout with --out before writing a file", async () => {
-    const project = join(tmpRoot, "repo");
-    writeJson(join(project, ".atlas", "config.json"), {
-      defaults: { profiles: ["app:web"] },
-      profiles: { "app:web": { vars: { APP: "web" } } },
-    });
+    writeConfig({ defaults: { profiles: ["app:web"] }, profiles: { "app:web": { vars: { APP: "web" } } } });
 
     const error = await caught(runExport({ cwd: project, out: ".env.prod", stdout: true }));
 
@@ -270,8 +232,7 @@ describe("atlas export", () => {
   });
 
   test("reports an unrepresentable value as a tagged user error without the value or a file", async () => {
-    const project = join(tmpRoot, "repo");
-    writeJson(join(project, ".atlas", "config.json"), {
+    writeConfig({
       defaults: { exportFile: ".env.generated", profiles: ["app"] },
       profiles: { app: { vars: { GREETING: 'line one\nsay "unrepresentable"' } } },
     });
@@ -296,8 +257,7 @@ describe("atlas export", () => {
       },
     },
   ])("refuses --cwd that is $name before resolving or writing anything", async ({ setup }) => {
-    const project = join(tmpRoot, "repo");
-    writeJson(join(project, ".atlas", "config.json"), {
+    writeConfig({
       defaults: { exportFile: ".env.generated", profiles: ["app"] },
       profiles: { app: { vars: { APP: "web" } } },
     });
@@ -314,11 +274,7 @@ describe("atlas export", () => {
 
 describe("atlas export through the CLI", () => {
   test("prints exactly the dotenv body with --stdout", async () => {
-    const project = join(tmpRoot, "repo");
-    writeJson(join(project, ".atlas", "config.json"), {
-      defaults: { profiles: ["app:web"] },
-      profiles: { "app:web": { vars: { APP: "web" } } },
-    });
+    writeConfig({ defaults: { profiles: ["app:web"] }, profiles: { "app:web": { vars: { APP: "web" } } } });
 
     const result = await spawnAtlas(["export", "--stdout"], { cwd: project, home: join(tmpRoot, "home") });
 
@@ -329,10 +285,7 @@ describe("atlas export through the CLI", () => {
     { argv: ["export", "--stdout", "-p", "broken"], message: "Atlas env file not found" },
     { argv: ["export", "--stdout", "--cwd", "missing"], message: "Working directory is not a directory" },
   ])("keeps stdout empty when --stdout fails: $message", async ({ argv, message }) => {
-    const project = join(tmpRoot, "repo");
-    writeJson(join(project, ".atlas", "config.json"), {
-      profiles: { broken: { envFiles: ["missing.env"] }, ok: { vars: { SECRET: "value" } } },
-    });
+    writeConfig({ profiles: { broken: { envFiles: ["missing.env"] }, ok: { vars: { SECRET: "value" } } } });
 
     const result = await spawnAtlas(argv, { cwd: project, home: join(tmpRoot, "home") });
 
@@ -342,8 +295,7 @@ describe("atlas export through the CLI", () => {
   });
 
   test("writes one JSON document describing the export with --json", async () => {
-    const project = join(tmpRoot, "repo");
-    writeJson(join(project, ".atlas", "config.json"), {
+    writeConfig({
       defaults: { exportFile: ".env.generated", profiles: ["app"] },
       profiles: { app: { vars: { MODE: "test", APP: "web" } } },
     });
@@ -360,8 +312,7 @@ describe("atlas export through the CLI", () => {
   });
 
   test("rejects --stdout with --json as a usage error document", async () => {
-    const project = join(tmpRoot, "repo");
-    writeJson(join(project, ".atlas", "config.json"), { profiles: {} });
+    writeConfig({ profiles: {} });
 
     const result = await spawnAtlas(["export", "--stdout", "--json"], { cwd: project, home: join(tmpRoot, "home") });
 
