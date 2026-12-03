@@ -71,6 +71,16 @@ export async function createRepo(options: { initialise?: boolean } = {}): Promis
   return repo;
 }
 
+export async function seededRepo(
+  files: Record<string, string>,
+  options: { initialise?: boolean } = {},
+): Promise<TestRepo> {
+  const repo = await createRepo(options);
+  for (const [path, text] of Object.entries(files)) repo.write(path, text);
+  await repo.commitAll("base");
+  return repo;
+}
+
 async function runGit(cwd: string, env: Record<string, string>, args: readonly string[]): Promise<string> {
   const { exitCode, stderr, stdout } = await runProcess(["git", ...args], { cwd, env });
   if (exitCode !== 0) throw new Error(`git ${args.join(" ")} failed in ${cwd}: ${stderr.trim()}`);

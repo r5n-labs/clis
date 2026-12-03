@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { parseEntry, serialiseEntry } from "../../src/domain/knowledge";
 import type { GateKind, GateResult, NextAction } from "../../src/domain/types";
 import { ari, ariJson, cliEnv, expectOk, startedTask } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import type { ContractFields } from "../helpers/tasks";
 
 type DoneResult = {
@@ -20,9 +20,7 @@ const FEATURE_CHECK = "ls src/feature.txt";
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
-  repo.write("README.md", "# fixture\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "README.md": "# fixture\n" }, { initialise: false });
 });
 
 afterEach(() => {

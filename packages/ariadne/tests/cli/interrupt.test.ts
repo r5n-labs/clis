@@ -3,16 +3,14 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { until } from "@r5n/cli-core/testing";
 import { expectOk, spawnAri, startedTask } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { alive, hasLine } from "../helpers/process";
 import { regressionProbe } from "../helpers/tasks";
 
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n" });
 });
 
 afterEach(() => {

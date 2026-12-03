@@ -3,7 +3,7 @@ import type { Exit } from "@r5n/cli-core";
 import { applyProposal } from "../../src/services/sleep-apply";
 import { listKnowledge } from "../../src/services/store";
 import { exitFrom } from "../helpers/errors";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { clock } from "../helpers/tasks";
 import {
   addEntries,
@@ -23,9 +23,7 @@ const NEXT_DAY = "2026-11-30T10:00:00.000Z";
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n" });
   addEntries(
     repo,
     entry({ id: "used-fact", text: "Bun runs every script here." }),

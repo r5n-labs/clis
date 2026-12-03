@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { HUMAN_ONLY_OPERATIONS, MCP_TOOL_NAMES } from "../../src/services/mcp/tool-names";
 import { ariJson } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { byId, MODERN_META, mcpSession, modernCall, type RpcMessage } from "./helpers";
 
 type ListedTool = {
@@ -34,9 +34,7 @@ const NAME_SEPARATOR = "_";
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("README.md", "# fixture\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "README.md": "# fixture\n" });
 });
 
 afterEach(() => {

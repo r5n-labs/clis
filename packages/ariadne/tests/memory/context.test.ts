@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { ContextPack } from "../../src/services/context";
 import { stateDirectory } from "../../src/services/store";
 import { completeStage } from "../../src/services/workflow";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { AT, clock } from "../helpers/tasks";
 import { activeTask, addEntries, ari, ariJson, basicTask, entry, finishActive } from "./helpers";
 
@@ -14,9 +14,7 @@ const FAILING_CHECK = "test -f src/done.txt || { echo missing done file; exit 1;
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n" });
 });
 
 afterEach(() => {

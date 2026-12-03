@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { MCP_TOOL_NAMES } from "../../src/services/mcp/tool-names";
 import { ariJson, expectOk } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { contractText } from "../helpers/tasks";
 import { byId, callTool, MODERN, MODERN_META, mcpSession, modernCall } from "./helpers";
 
@@ -20,9 +20,7 @@ const INITIALIZED = { jsonrpc: "2.0", method: "notifications/initialized" };
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
-  repo.write("README.md", "# fixture\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "README.md": "# fixture\n" }, { initialise: false });
   await expectOk(repo, ["init"]);
 });
 

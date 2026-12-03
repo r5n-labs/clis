@@ -5,17 +5,14 @@ import { applyProposal } from "../../src/services/sleep-apply";
 import { readConfig, readTask, writeRecord } from "../../src/services/store";
 import type { VerifyReport } from "../../src/services/verify";
 import { addNote } from "../../src/services/workflow";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { activeTask, ari, ariJson, basicTask, finishActive } from "./helpers";
 
 let repo: TestRepo;
 let first: string;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  repo.write("docs/readme.md", "# Docs\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n", "docs/readme.md": "# Docs\n" });
   first = await activeTask(
     repo,
     basicTask("Add the source", { invariants: ["test -f src/app.txt"], lock: ["src/app.txt"] }),

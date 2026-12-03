@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { listKnowledge, readConfig, readTask } from "../../src/services/store";
 import { ari as spawnAri } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { activeTask, ari, ariJson, basicTask } from "./helpers";
 
 const CONCURRENT_WRITERS = 8;
@@ -9,9 +9,7 @@ const CONCURRENT_WRITERS = 8;
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n" });
 });
 
 afterEach(() => {

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { GateResult } from "../../src/domain/types";
 import { SKILLS } from "../../src/services/skills/registry";
 import { ari, ariJson, expectOk } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { type ContractFields, contractText } from "../helpers/tasks";
 
 type NewResult = { id: string; contractPath: string; designs: { path: string; created: boolean }[] };
@@ -38,9 +38,7 @@ let repo: TestRepo;
 let knowledgeId = "none";
 
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
-  repo.write("README.md", "# fixture\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "README.md": "# fixture\n" }, { initialise: false });
 });
 
 afterEach(() => {

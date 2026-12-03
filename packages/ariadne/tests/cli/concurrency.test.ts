@@ -4,14 +4,12 @@ import { join } from "node:path";
 import { until } from "@r5n/cli-core/testing";
 import type { TaskRecord } from "../../src/domain/types";
 import { ari, spawnAri, startedTask } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n" });
 });
 
 afterEach(() => {

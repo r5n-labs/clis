@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { cpSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ari, expectOk } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { contractText } from "../helpers/tasks";
 import { callTool } from "./helpers";
 
@@ -42,9 +42,7 @@ let repo: TestRepo;
 let twins = 0;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("README.md", "# fixture\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "README.md": "# fixture\n" });
 });
 
 afterEach(() => {

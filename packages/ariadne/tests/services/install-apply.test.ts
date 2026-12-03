@@ -5,7 +5,7 @@ import { executePlan } from "../../src/services/install/apply";
 import { planInstall } from "../../src/services/install/planner";
 import { detectInstallState } from "../../src/services/install/state";
 import type { InstallAnswers, InstallPlan } from "../../src/services/install/types";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 
 const READ_ONLY = 0o555;
 const WRITABLE = 0o755;
@@ -14,9 +14,7 @@ let repo: TestRepo;
 let savedHome: string | undefined;
 
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
-  repo.write("README.md", "# fixture\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "README.md": "# fixture\n" }, { initialise: false });
   savedHome = process.env.HOME;
   process.env.HOME = join(repo.parent, "home");
 });
