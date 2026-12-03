@@ -8,14 +8,6 @@ export enum BumpType {
   Snapshot = "snapshot",
 }
 
-const BUMP_PRIORITY: Record<BumpType, number> = {
-  [BumpType.Major]: 5,
-  [BumpType.Minor]: 4,
-  [BumpType.Patch]: 3,
-  [BumpType.Dependency]: 2,
-  [BumpType.Snapshot]: 1,
-};
-
 export const BUMP_EMOJI: Record<BumpType, string> = {
   [BumpType.Major]: "🚨",
   [BumpType.Minor]: "✨",
@@ -41,5 +33,5 @@ export const BUMP_ORDER = [
 ] as const;
 
 export function higherBump(a: BumpType, b: BumpType): BumpType {
-  return BUMP_PRIORITY[a] >= BUMP_PRIORITY[b] ? a : b;
+  return BUMP_ORDER.indexOf(a) <= BUMP_ORDER.indexOf(b) ? a : b;
 }
