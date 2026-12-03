@@ -14,7 +14,7 @@ import type {
   TargetState,
 } from "../services/install/types";
 import { SKILLS } from "../services/skills/registry";
-import { renderChecks } from "./doctor-render";
+import { pad, renderChecks } from "./doctor-render";
 
 export type InstallReport = {
   root: string;
@@ -51,8 +51,8 @@ const NAME_WIDTH = 20;
 const RESULT_WIDTH = 26;
 const PATH_WIDTH = 13;
 const CELL_WIDTH = 8;
-const ACTION_WIDTH = 11;
-const FILE_WIDTH = 34;
+export const ACTION_WIDTH = 11;
+export const FILE_WIDTH = 34;
 const VERSION_WIDTH = 12;
 const VERSION_PATTERN = /\d+(?:\.\d+)+[\w.+-]*/;
 const ELLIPSIS = "…";
@@ -385,9 +385,4 @@ function row(label: string, value: string): string {
 function shortPath(path: string): string {
   const home = homedir();
   return path === home || path.startsWith(`${home}/`) ? `${HOME_PREFIX}${path.slice(home.length)}` : path;
-}
-
-export function pad(text: string, width: number): string {
-  const visible = Bun.stringWidth(text);
-  return visible >= width ? `${text} ` : `${text}${" ".repeat(width - visible)}`;
 }
