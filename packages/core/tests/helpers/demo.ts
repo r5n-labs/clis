@@ -94,17 +94,18 @@ export function jsonDocument(value: unknown): string {
 
 export type DemoTerminal = {
   output(): string;
+  raw(): string;
   waitFor(text: string, occurrence?: number): Promise<void>;
   press(keys: string): void;
   hangUp(): void;
   exited(): Promise<number>;
 };
 
-export type TerminalOptions = { ignoreHangUp?: boolean; stdinFromNull?: boolean };
+export type TerminalOptions = { ignoreHangUp?: boolean; stdinFromNull?: boolean; term?: string };
 
 export function demoInTerminal(
   argv: readonly string[],
-  { ignoreHangUp = false, stdinFromNull = false }: TerminalOptions = {},
+  { ignoreHangUp = false, stdinFromNull = false, term }: TerminalOptions = {},
 ): DemoTerminal {
   const decoder = new TextDecoder();
   let raw = "";
@@ -115,11 +116,12 @@ export function demoInTerminal(
     },
     rows: TERMINAL_ROWS,
   });
-  const { FORCE_COLOR: _force, ...inherited } = process.env;
+  const { FORCE_COLOR: _force, NO_COLOR: _noColor, ...inherited } = process.env;
   const command = [process.execPath, DEMO_CLI, ...argv];
   const script = stdinFromNull ? STDIN_FROM_NULL_SCRIPT : ignoreHangUp ? IGNORE_HANG_UP_SCRIPT : undefined;
   const cmd = script === undefined ? command : [SHELL, "-c", script, SHELL, ...command];
-  const child = Bun.spawn(cmd, { env: { ...inherited, NO_COLOR: "1" }, terminal });
+  const env = term === undefined ? { ...inherited, NO_COLOR: "1" } : { ...inherited, TERM: term };
+  const child = Bun.spawn(cmd, { env, terminal });
   const output = () => stripVTControlCharacters(raw);
 
   return {
@@ -132,6 +134,7 @@ export function demoInTerminal(
     },
     hangUp: () => terminal.close(),
     output,
+    raw: () => raw,
     press: (keys) => {
       terminal.write(keys);
     },
