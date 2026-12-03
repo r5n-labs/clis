@@ -1,6 +1,7 @@
-import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { writeFileAtomically } from "@r5n/cli-core";
 import { array, object, string } from "banditypes";
 import { guardArgv } from "../drivers/argv";
 import { runProcess } from "../drivers/process";
@@ -150,14 +151,9 @@ export function imageRecordPath(home: string, digest: string): string {
 
 function writeImageRecord(home: string, record: ImageRecord): void {
   mkdirSync(join(home, IMAGES_SUBDIR), { mode: PRIVATE_DIR, recursive: true });
-  const path = imageRecordPath(home, record.digest);
-  const staged = `${path}.${process.pid}.tmp`;
-  try {
-    writeFileSync(staged, `${JSON.stringify(record, null, 2)}\n`, { flag: "wx", mode: PRIVATE_FILE });
-    renameSync(staged, path);
-  } finally {
-    rmSync(staged, { force: true });
-  }
+  writeFileAtomically(imageRecordPath(home, record.digest), `${JSON.stringify(record, null, 2)}\n`, {
+    mode: PRIVATE_FILE,
+  });
 }
 
 function parseDigest(builder: ImageBuilder, stdout: string): string | undefined {

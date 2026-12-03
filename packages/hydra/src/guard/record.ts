@@ -1,5 +1,6 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { writeFileAtomically } from "@r5n/cli-core";
 import { array, boolean, enums, fail, number, object, optional, record, string } from "banditypes";
 import { APPROVAL_POLICIES } from "../github/policy";
 import { LEDGER_SUBDIR } from "../supervisor/ledger";
@@ -99,13 +100,7 @@ export function writeGuardRecord(home: string, guard: GuardRecord): void {
   mkdirSync(dirname(path), { mode: PRIVATE_DIR, recursive: true });
   checkPrivate(dirname(path), "directory");
   if (existsSync(path)) checkPrivate(path, "file");
-  const staged = `${path}.${process.pid}.tmp`;
-  rmSync(staged, { force: true });
-  writeFileSync(staged, `${JSON.stringify({ ...guard, v: RECORD_VERSION }, null, 2)}\n`, {
-    flag: "wx",
-    mode: PRIVATE_FILE,
-  });
-  renameSync(staged, path);
+  writeFileAtomically(path, `${JSON.stringify({ ...guard, v: RECORD_VERSION }, null, 2)}\n`, { mode: PRIVATE_FILE });
 }
 
 function checkPrivate(path: string, kind: "directory" | "file"): void {

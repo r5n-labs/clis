@@ -1,5 +1,6 @@
-import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { writeFileAtomically } from "@r5n/cli-core";
 import { array, object, string } from "banditypes";
 
 export const SERVING_FILE = "serving.json";
@@ -13,15 +14,8 @@ export function servingPath(home: string): string {
 }
 
 export function writeServingImages(home: string, images: readonly string[], now = new Date()): void {
-  const path = servingPath(home);
-  const staged = `${path}.${process.pid}.tmp`;
-  try {
-    const content = { images: [...new Set(images)].sort(), startedAt: now.toISOString() };
-    writeFileSync(staged, `${JSON.stringify(content, null, 2)}\n`, { flag: "wx", mode: PRIVATE_FILE });
-    renameSync(staged, path);
-  } finally {
-    rmSync(staged, { force: true });
-  }
+  const content = { images: [...new Set(images)].sort(), startedAt: now.toISOString() };
+  writeFileAtomically(servingPath(home), `${JSON.stringify(content, null, 2)}\n`, { mode: PRIVATE_FILE });
 }
 
 export function startServing(

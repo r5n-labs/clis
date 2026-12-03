@@ -1,6 +1,7 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
+import { writeFileAtomically } from "@r5n/cli-core";
 import { array, enums, fail, number, object, record, string } from "banditypes";
 import type { PoolConfig } from "../config/pools";
 import type { ScaleSetClient } from "../github/scaleset/client";
@@ -91,13 +92,9 @@ export function writeScaleSetRecords(home: string, records: ScaleSetRecords): vo
   mkdirSync(dirname(path), { mode: PRIVATE_DIR, recursive: true });
   checkPrivate(dirname(path), "directory");
   if (existsSync(path)) checkPrivate(path, "file");
-  const staged = `${path}.${process.pid}.tmp`;
-  rmSync(staged, { force: true });
-  writeFileSync(staged, `${JSON.stringify({ scaleSets: records, v: RECORDS_VERSION }, null, 2)}\n`, {
-    flag: "wx",
+  writeFileAtomically(path, `${JSON.stringify({ scaleSets: records, v: RECORDS_VERSION }, null, 2)}\n`, {
     mode: PRIVATE_FILE,
   });
-  renameSync(staged, path);
 }
 
 function checkPrivate(path: string, kind: "directory" | "file"): void {

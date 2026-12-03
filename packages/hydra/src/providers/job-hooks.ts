@@ -1,6 +1,6 @@
-import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, writeFileAtomically } from "@r5n/cli-core";
 import type { Cast } from "banditypes";
 import { array, boolean, fail, number, string } from "banditypes";
 import {
@@ -245,13 +245,6 @@ async function readOptional(path: string): Promise<string | null> {
 }
 
 async function writeScript(path: string, content: string): Promise<void> {
-  const staging = `${path}.${process.pid}.tmp`;
   await mkdir(dirname(path), { recursive: true });
-  try {
-    await writeFile(staging, content);
-    await chmod(staging, SCRIPT_MODE);
-    await rename(staging, path);
-  } finally {
-    await rm(staging, { force: true });
-  }
+  writeFileAtomically(path, content, { mode: SCRIPT_MODE });
 }
