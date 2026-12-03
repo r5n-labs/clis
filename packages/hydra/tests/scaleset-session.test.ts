@@ -7,6 +7,7 @@ import {
   type ScaleSetClient,
   type ServiceHttpOptions,
 } from "../src/github/scaleset";
+import { failureOf } from "./helpers/failure";
 import {
   type FakeScaleSetOptions,
   type FakeScaleSetService,
@@ -39,14 +40,7 @@ async function setup(options: FakeScaleSetOptions = {}, http: ServiceHttpOptions
   return { client, fake, scaleSetId: scaleSet.id };
 }
 
-async function failure(promise: Promise<unknown>): Promise<ScaleSetApiError> {
-  const error = await promise.then(
-    () => undefined,
-    (cause: unknown) => cause,
-  );
-  if (!(error instanceof ScaleSetApiError)) throw new Error(`Expected a ScaleSetApiError, got ${String(error)}`);
-  return error;
-}
+const failure = failureOf(ScaleSetApiError);
 
 afterEach(async () => {
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));

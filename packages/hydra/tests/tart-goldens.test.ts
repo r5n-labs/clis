@@ -14,6 +14,7 @@ import {
   promoteGolden,
   readGoldens,
 } from "../src/images";
+import { failureOf } from "./helpers/failure";
 import { fakeTartTool } from "./helpers/fake-tart";
 
 const BASE = `ghcr.io/acme/macos-base:26@sha256:${"ab".repeat(32)}`;
@@ -45,14 +46,7 @@ function setup(state: Parameters<typeof fakeTartTool>[0] = {}) {
   return { build, home, tool };
 }
 
-async function failure(promise: Promise<unknown>): Promise<Error> {
-  try {
-    await promise;
-  } catch (error) {
-    return error as Error;
-  }
-  throw new Error("expected a failure");
-}
+const failure = failureOf(Error);
 
 test("a golden build clones the pinned base, provisions it over stdin and records a candidate with hashes", async () => {
   const { build, home, tool } = setup();

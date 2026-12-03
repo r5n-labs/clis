@@ -11,6 +11,7 @@ import {
   type ScaleSetClientOptions,
   serviceUrlProblem,
 } from "../src/github/scaleset";
+import { failureOf } from "./helpers/failure";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 import {
   type FakeScaleSetOptions,
@@ -54,14 +55,7 @@ function bystander(): FakeGitHub {
   return fake;
 }
 
-async function failure(promise: Promise<unknown>): Promise<ScaleSetApiError> {
-  const error = await promise.then(
-    () => undefined,
-    (cause: unknown) => cause,
-  );
-  if (!(error instanceof ScaleSetApiError)) throw new Error(`Expected a ScaleSetApiError, got ${String(error)}`);
-  return error;
-}
+const failure = failureOf(ScaleSetApiError);
 
 function serviceRequests(fake: FakeScaleSetService) {
   return fake.requests.filter((request) => request.path.startsWith("/tenant/"));

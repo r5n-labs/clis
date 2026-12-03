@@ -6,6 +6,7 @@ import { stdinSecret } from "../src/drivers/secret";
 import { softnetBlockList, type TartError, type TartLimits, tartDriver } from "../src/drivers/tart";
 import type { SlotHandle, SlotSpec } from "../src/drivers/types";
 import { NON_ROUTABLE_BLOCKS } from "../src/net";
+import { failureOf } from "./helpers/failure";
 import { type FakeTartState, fakeTartTool } from "./helpers/fake-tart";
 
 const FLEET = "acme";
@@ -55,14 +56,7 @@ function setup(state: Partial<FakeTartState> = {}, limits = FAST) {
   return { driver: open(), open, tool };
 }
 
-async function failure(promise: Promise<unknown>): Promise<Error> {
-  try {
-    await promise;
-  } catch (error) {
-    return error as Error;
-  }
-  throw new Error("expected a failure");
-}
+const failure = failureOf(Error);
 
 describe("tart driver", () => {
   test("runs one job in a clone of the golden behind softnet and leaves nothing behind", async () => {

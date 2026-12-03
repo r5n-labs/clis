@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import {
-  type AppleContainerError,
+  AppleContainerError,
   type AppleContainerFailure,
   type AppleContainerLimits,
   appleContainerDriver,
@@ -9,6 +9,7 @@ import {
   type SlotSpec,
   stdinSecret,
 } from "../src/drivers";
+import { failureOf } from "./helpers/failure";
 import { type FakeContainerState, fakeContainerTool } from "./helpers/fake-container";
 
 const FLEET = "acme";
@@ -51,14 +52,7 @@ async function prepared(state: Partial<FakeContainerState> = {}, limits = FAST) 
   return context;
 }
 
-async function failure(promise: Promise<unknown>): Promise<AppleContainerError> {
-  try {
-    await promise;
-  } catch (error) {
-    return error as AppleContainerError;
-  }
-  throw new Error("expected a failure");
-}
+const failure = failureOf(AppleContainerError);
 
 function stranger(id: string, network: string) {
   return {
