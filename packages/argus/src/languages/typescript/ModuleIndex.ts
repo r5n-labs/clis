@@ -35,37 +35,23 @@ export class ModuleIndex {
   }
 
   exports(module: ModuleSymbols, name: string): readonly ExportBinding[] {
-    let names = this.exportNames.get(module);
-    if (!names) {
-      const index = new Map<string, ExportBinding[]>();
-      for (const entry of module.exports) {
-        const entries = index.get(entry.name);
-        if (entries) entries.push(entry);
-        else index.set(entry.name, [entry]);
-      }
-      names = index;
-      this.exportNames.set(module, names);
-    }
+    const names = this.exportNames.getOrInsertComputed(module, () =>
+      Map.groupBy(module.exports, (entry) => entry.name),
+    );
     return names.get(name) ?? [];
   }
 
   resolve(from: ModuleSymbols, reference: string): ModuleSymbols | undefined {
     if (!reference.startsWith(".")) return undefined;
     const { path, resolutions } = this.directory(from);
-    if (resolutions.has(reference)) return resolutions.get(reference);
-    const resolved = this.lookup(posix.join(path, reference));
-    resolutions.set(reference, resolved);
-    return resolved;
+    return resolutions.getOrInsertComputed(reference, () => this.lookup(posix.join(path, reference)));
   }
 
   private directory(module: ModuleSymbols): Directory {
-    const known = this.locations.get(module);
-    if (known) return known;
-    const path = posix.dirname(module.path);
-    const directory = this.directories.get(path) ?? { path, resolutions: new Map() };
-    this.directories.set(path, directory);
-    this.locations.set(module, directory);
-    return directory;
+    return this.locations.getOrInsertComputed(module, () => {
+      const path = posix.dirname(module.path);
+      return this.directories.getOrInsertComputed(path, () => ({ path, resolutions: new Map() }));
+    });
   }
 
   private lookup(path: string): ModuleSymbols | undefined {

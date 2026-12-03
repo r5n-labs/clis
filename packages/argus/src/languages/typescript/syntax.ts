@@ -83,7 +83,7 @@ export class ExpressionReader {
   }
 
   name(name: string): Expression {
-    return interned(this.names, name, () => ({ kind: "name", name }));
+    return this.names.getOrInsertComputed(name, () => ({ kind: "name", name }));
   }
 
   private interpret(node: Node): Expression {
@@ -94,7 +94,7 @@ export class ExpressionReader {
         return this.name(this.text(node));
       case "type_identifier": {
         const name = this.text(node);
-        return interned(this.types, name, () => ({ kind: "name", name, typePosition: true }));
+        return this.types.getOrInsertComputed(name, () => ({ kind: "name", name, typePosition: true }));
       }
       case "member_expression":
       case "nested_type_identifier": {
@@ -131,12 +131,6 @@ export class ExpressionReader {
         return MISSING;
     }
   }
-}
-
-function interned(known: Map<string, Expression>, name: string, create: () => Expression): Expression {
-  const expression = known.get(name) ?? create();
-  known.set(name, expression);
-  return expression;
 }
 
 export function patternNames(node: Node | null): string[] {

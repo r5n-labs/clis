@@ -132,9 +132,7 @@ export class ReferenceSelection {
           local.push(source);
           continue;
         }
-        const sources = related.get(path);
-        if (sources) sources.push(source);
-        else related.set(path, [source]);
+        related.getOrInsertComputed(path, () => []).push(source);
       }
     }
     return {
@@ -149,9 +147,7 @@ export class ReferenceSelection {
   private note(path: string, note: Note): void {
     if (note.selection === this.selection) return;
     note.selection = this.selection;
-    const notes = this.diagnostics.get(path);
-    if (notes) notes.push(note);
-    else this.diagnostics.set(path, [note]);
+    this.diagnostics.getOrInsertComputed(path, () => []).push(note);
   }
 
   private unresolved(): Selection["unresolved"] {

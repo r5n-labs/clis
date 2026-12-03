@@ -160,21 +160,11 @@ export function jsonBytes(text: string): number {
 }
 
 function unresolvedNote(module: ModuleRecord, text: string): Note {
-  let note = module.unresolved.get(text);
-  if (!note) {
-    note = createNote(`Unresolved expression: ${text}`);
-    module.unresolved.set(text, note);
-  }
-  return note;
+  return module.unresolved.getOrInsertComputed(text, () => createNote(`Unresolved expression: ${text}`));
 }
 
 function moduleNote(module: ModuleRecord, message: string): Note {
-  let note = module.notes.get(message);
-  if (!note) {
-    note = createNote(message);
-    module.notes.set(message, note);
-  }
-  return note;
+  return module.notes.getOrInsertComputed(message, () => createNote(message));
 }
 
 function createNote(message: string): Note {
