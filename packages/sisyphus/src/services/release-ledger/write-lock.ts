@@ -3,11 +3,10 @@ import { constants as FS_CONSTANTS, readFileSync } from "node:fs";
 import { link, lstat, open, readFile, rename, rm, unlink } from "node:fs/promises";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
+import { errorMessage, hasErrorCode } from "@r5n/cli-core";
 import type { LedgerWriteLock, StaleWriteLock, WriteLockMetadata } from "./types";
 import {
-  errorDetail,
   isCanonicalTimestamp,
-  isErrorCode,
   PROC_STAT_START_TIME_INDEX,
   PROCESS_IDENTITY_PATTERN,
   ReleaseLedgerError,
@@ -39,8 +38,8 @@ export async function acquireLedgerWriteLock(directory: string): Promise<LedgerW
       await link(ownerPath, lockPath);
     } catch (error) {
       await rm(ownerPath, { force: true });
-      if (!isErrorCode(error, "EEXIST")) {
-        throw new ReleaseLedgerError(`Failed to acquire release ledger lock at ${lockPath}: ${errorDetail(error)}`);
+      if (!hasErrorCode(error, "EEXIST")) {
+        throw new ReleaseLedgerError(`Failed to acquire release ledger lock at ${lockPath}: ${errorMessage(error)}`);
       }
       const stale = await inspectStaleWriteLock(lockPath);
       if (!stale) continue;
@@ -59,7 +58,7 @@ export async function acquireLedgerWriteLock(directory: string): Promise<LedgerW
         throw new AggregateError([error, releaseError], `Failed to durably acquire release ledger lock at ${lockPath}`);
       }
       throw new ReleaseLedgerError(
-        `Failed to durably acquire release ledger lock at ${lockPath}: ${errorDetail(error)}`,
+        `Failed to durably acquire release ledger lock at ${lockPath}: ${errorMessage(error)}`,
       );
     }
   }
@@ -78,7 +77,7 @@ async function writeLockOwner(ownerPath: string, metadata: WriteLockMetadata): P
     await handle.sync();
   } catch (error) {
     await rm(ownerPath, { force: true });
-    throw new ReleaseLedgerError(`Failed to create release ledger lock owner: ${errorDetail(error)}`);
+    throw new ReleaseLedgerError(`Failed to create release ledger lock owner: ${errorMessage(error)}`);
   } finally {
     await handle?.close();
   }
@@ -94,8 +93,8 @@ async function inspectStaleWriteLock(lockPath: string): Promise<StaleWriteLock |
     lockStat = await lockHandle.stat();
     lockContent = await lockHandle.readFile("utf-8");
   } catch (error) {
-    if (isErrorCode(error, "ENOENT")) return null;
-    throw new ReleaseLedgerError(`Failed to inspect release ledger lock at ${lockPath}: ${errorDetail(error)}`);
+    if (hasErrorCode(error, "ENOENT")) return null;
+    throw new ReleaseLedgerError(`Failed to inspect release ledger lock at ${lockPath}: ${errorMessage(error)}`);
   } finally {
     await lockHandle?.close();
   }
@@ -117,20 +116,20 @@ async function inspectStaleWriteLock(lockPath: string): Promise<StaleWriteLock |
   try {
     ownerStat = await lstat(ownerPath);
   } catch (error) {
-    if (isErrorCode(error, "ENOENT")) {
+    if (hasErrorCode(error, "ENOENT")) {
       try {
         await lstat(claimPath);
       } catch (claimError) {
-        if (isErrorCode(claimError, "ENOENT")) {
+        if (hasErrorCode(claimError, "ENOENT")) {
           return await failLocked(lockPath, lockStat, "stale lock ownership is incomplete");
         }
-        throw new ReleaseLedgerError(`Failed to inspect release ledger lock claim: ${errorDetail(claimError)}`);
+        throw new ReleaseLedgerError(`Failed to inspect release ledger lock claim: ${errorMessage(claimError)}`);
       }
       throw new ReleaseLedgerError(
         `Release ledger is locked by another process at ${lockPath}: stale lock recovery is incomplete (claim ${claimPath} remains; remove both after verifying the owner process is dead)`,
       );
     }
-    throw new ReleaseLedgerError(`Failed to inspect release ledger lock owner: ${errorDetail(error)}`);
+    throw new ReleaseLedgerError(`Failed to inspect release ledger lock owner: ${errorMessage(error)}`);
   }
 
   if (!ownerStat.isFile() || ownerStat.isSymbolicLink()) {
@@ -179,8 +178,8 @@ async function recoverStaleWriteLock(stale: StaleWriteLock): Promise<void> {
       await rename(stale.ownerPath, claimPath);
       await syncPath(dirname(stale.lockPath));
     } catch (error) {
-      if (isErrorCode(error, "ENOENT") || isErrorCode(error, "EEXIST")) return;
-      throw new ReleaseLedgerError(`Failed to claim stale release ledger lock: ${errorDetail(error)}`);
+      if (hasErrorCode(error, "ENOENT") || hasErrorCode(error, "EEXIST")) return;
+      throw new ReleaseLedgerError(`Failed to claim stale release ledger lock: ${errorMessage(error)}`);
     }
   }
 
@@ -189,8 +188,8 @@ async function recoverStaleWriteLock(stale: StaleWriteLock): Promise<void> {
   try {
     [currentStat, claimStat] = await Promise.all([lstat(stale.lockPath), lstat(claimPath)]);
   } catch (error) {
-    if (isErrorCode(error, "ENOENT")) return;
-    throw new ReleaseLedgerError(`Failed to verify stale release ledger lock: ${errorDetail(error)}`);
+    if (hasErrorCode(error, "ENOENT")) return;
+    throw new ReleaseLedgerError(`Failed to verify stale release ledger lock: ${errorMessage(error)}`);
   }
 
   if (!sameFileIdentity(stale.lockStat, currentStat)) return;
@@ -202,8 +201,8 @@ async function recoverStaleWriteLock(stale: StaleWriteLock): Promise<void> {
     await unlink(claimPath);
     await syncPath(dirname(stale.lockPath));
   } catch (error) {
-    if (isErrorCode(error, "ENOENT")) return;
-    throw new ReleaseLedgerError(`Failed to recover stale release ledger lock: ${errorDetail(error)}`);
+    if (hasErrorCode(error, "ENOENT")) return;
+    throw new ReleaseLedgerError(`Failed to recover stale release ledger lock: ${errorMessage(error)}`);
   }
 }
 
@@ -214,11 +213,11 @@ export async function releaseLedgerWriteLock(lock: LedgerWriteLock): Promise<voi
   try {
     [lockStat, ownerStat] = await Promise.all([lstat(lock.lockPath), lstat(lock.ownerPath)]);
   } catch (error) {
-    if (isErrorCode(error, "ENOENT")) {
+    if (hasErrorCode(error, "ENOENT")) {
       await rm(lock.ownerPath, { force: true });
       throw new ReleaseLedgerError("Failed to release ledger write lock: ownership record is missing");
     }
-    throw new ReleaseLedgerError(`Failed to inspect release ledger lock during release: ${errorDetail(error)}`);
+    throw new ReleaseLedgerError(`Failed to inspect release ledger lock during release: ${errorMessage(error)}`);
   }
 
   if (!sameFileIdentity(lockStat, ownerStat)) {
@@ -241,7 +240,7 @@ export async function releaseLedgerWriteLock(lock: LedgerWriteLock): Promise<voi
     await unlink(lock.ownerPath);
     await syncPath(dirname(lock.lockPath));
   } catch (error) {
-    throw new ReleaseLedgerError(`Failed to release ledger write lock: ${errorDetail(error)}`);
+    throw new ReleaseLedgerError(`Failed to release ledger write lock: ${errorMessage(error)}`);
   }
 }
 
@@ -292,7 +291,7 @@ function getProcessLiveness(metadata: WriteLockMetadata): "alive" | "dead" | "un
   try {
     process.kill(metadata.pid, 0);
   } catch (error) {
-    return isErrorCode(error, "ESRCH") ? "dead" : "unknown";
+    return hasErrorCode(error, "ESRCH") ? "dead" : "unknown";
   }
 
   const processStartedAt = getProcessStartedAt(metadata.pid);
@@ -371,8 +370,8 @@ async function sameFileAtPath(path: string, expected: Awaited<ReturnType<typeof 
   try {
     return sameFileIdentity(expected, await lstat(path));
   } catch (error) {
-    if (isErrorCode(error, "ENOENT")) return false;
-    throw new ReleaseLedgerError(`Failed to verify release ledger lock at ${path}: ${errorDetail(error)}`);
+    if (hasErrorCode(error, "ENOENT")) return false;
+    throw new ReleaseLedgerError(`Failed to verify release ledger lock at ${path}: ${errorMessage(error)}`);
   }
 }
 

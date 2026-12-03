@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { CLI_PATH } from "../../helpers/cli";
 import { createPrFixture, type PrFixture, writeGitHubPrShim } from "../../helpers/pull-request";
 
 const TEMPLATE_ROOT = join(import.meta.dir, "../../../src/commands/actions/templates/github");
 const CREATE_STONE_TEMPLATE = join(TEMPLATE_ROOT, "sis-create-stone.yml");
 const RELEASE_TEMPLATE = join(TEMPLATE_ROOT, "sis-release.yml");
-const CLI_PATH = join(import.meta.dir, "../../../src/cli.ts");
 const EXECUTABLE_MODE = 0o755;
 const EXPRESSION = /\$\{\{\s*([^}]+?)\s*\}\}/g;
 const RUNS_SIS = /(?:^|[\s(])sis\s/m;

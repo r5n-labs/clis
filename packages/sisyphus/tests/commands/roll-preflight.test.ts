@@ -1,18 +1,18 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { git } from "@r5n/cli-core/testing";
 import type { ReleaseBuildConfig } from "../../src/types";
 import {
   CHANGELOG_FILE,
   type Fixture,
-  gitText,
   makeConfig,
   PACKAGE_FILE,
   PACKAGE_NAME,
   RELEASE_TAG,
+  releaseFixtureFactory,
   STONE_FILE,
-  setupReleaseFixture,
 } from "../helpers/release-orchestrator";
 import { type RollArgs, runRollJson } from "../helpers/roll";
 
@@ -49,19 +49,13 @@ async function makePackagePublic(root: string, build: Partial<ReleaseBuildConfig
 type Snapshot = { files: Record<string, string>; head: string; status: string; tags: string };
 
 describe("roll runs every read-only check before changing anything", () => {
-  const originalCwd = process.cwd();
+  const setupFixture = releaseFixtureFactory();
   let fixture: Fixture;
 
   beforeEach(async () => {
-    fixture = await setupReleaseFixture(true);
+    fixture = await setupFixture(true);
     recordCommitAttempts(fixture.root);
     process.chdir(fixture.root);
-  });
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    rmSync(fixture.root, { force: true, recursive: true });
-    rmSync(fixture.remote, { force: true, recursive: true });
   });
 
   async function snapshot(): Promise<Snapshot> {
@@ -73,9 +67,9 @@ describe("roll runs every read-only check before changing anything", () => {
     );
     return {
       files,
-      head: await gitText(fixture.root, ["rev-parse", "HEAD"]),
-      status: await gitText(fixture.root, ["status", "--porcelain"]),
-      tags: await gitText(fixture.root, ["tag", "--list"]),
+      head: await git(fixture.root, "rev-parse", "HEAD"),
+      status: await git(fixture.root, "status", "--porcelain"),
+      tags: await git(fixture.root, "tag", "--list"),
     };
   }
 
@@ -211,18 +205,12 @@ describe("roll runs every read-only check before changing anything", () => {
 });
 
 describe("roll --preview", () => {
-  const originalCwd = process.cwd();
+  const setupFixture = releaseFixtureFactory();
   let fixture: Fixture;
 
   beforeEach(async () => {
-    fixture = await setupReleaseFixture(true);
+    fixture = await setupFixture(true);
     process.chdir(fixture.root);
-  });
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    rmSync(fixture.root, { force: true, recursive: true });
-    rmSync(fixture.remote, { force: true, recursive: true });
   });
 
   test("reports the generated changelog text and that the files were reverted", async () => {
@@ -237,7 +225,7 @@ describe("roll --preview", () => {
     expect(generated?.content).toContain("1.0.1");
     expect(generated?.content).not.toBe(ORIGINAL_CHANGELOG);
     expect(readFileSync(join(fixture.root, CHANGELOG_FILE), "utf-8")).toBe(ORIGINAL_CHANGELOG);
-    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe("");
+    expect(await git(fixture.root, "status", "--porcelain")).toBe("");
   });
 
   test("--keep leaves the reported changelogs on disk without prompting", async () => {

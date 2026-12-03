@@ -29,7 +29,6 @@ export const DEFAULT_STONES_DIR = "stones";
 export const DEFAULT_RELEASED_DIR = "released";
 
 export const SHORT_HASH_LENGTH = 7;
-export const UNKNOWN_HASH = "unknown";
 
 export const UNKNOWN_AUTHOR = "unknown";
 export const DEFAULT_VERSION = "0.0.0";
@@ -41,7 +40,7 @@ export const STONE_ID_PAD_LENGTH = 4;
 export const SHORT_UUID_LENGTH = 8;
 
 export const DEFAULT_CONFIG_FILE = "config.json";
-export const DEFAULT_CHANGELOG_FILE = "CHANGELOG.md";
+const DEFAULT_CHANGELOG_FILE = "CHANGELOG.md";
 
 export const SISYPHUS_DEFAULT_CONFIG: SisyphusConfig = {
   $schema: "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/packages/sisyphus/schema.json",

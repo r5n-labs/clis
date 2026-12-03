@@ -152,7 +152,7 @@ const configSchema = section("config", {
   tag: text("tag"),
 });
 
-export const SISYPHUS_CONFIG_PATH = `${DEFAULT_CONFIG_DIR}/${DEFAULT_CONFIG_FILE}`;
+const SISYPHUS_CONFIG_PATH = `${DEFAULT_CONFIG_DIR}/${DEFAULT_CONFIG_FILE}`;
 
 export function parseSisyphusConfig(config: SisyphusConfig): SisyphusConfig {
   return configSchema(config) as SisyphusConfig;

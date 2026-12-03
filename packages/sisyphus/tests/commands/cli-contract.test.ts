@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { git, initRepository, isolatedGitEnv } from "@r5n/cli-core/testing";
 import { version as packageVersion } from "../../package.json";
+import { CLI_PATH, runSis } from "../helpers/cli";
 import { createWorkspaceFixture } from "../helpers/workspace";
 
-const CLI_PATH = join(import.meta.dir, "../../src/cli.ts");
 const CONFIG_FILE = ".sisyphus/config.json";
 const STONES_DIR = ".sisyphus/stones";
 const USAGE_EXIT_CODE = 2;
@@ -12,38 +13,17 @@ const TERMINAL_COLUMNS = 120;
 
 let root: string;
 
-beforeEach(async () => {
+beforeEach(() => {
   root = createWorkspaceFixture([{ name: "@fixture/foo" }, { name: "@fixture/bar" }], "sisyphus-cli-contract-");
-  await git(["init", "-q", "-b", "main"]);
-  await git(["config", "user.name", "Fixture"]);
-  await git(["config", "user.email", "fixture@example.com"]);
-  await git(["config", "commit.gpgsign", "false"]);
-  await git(["add", "."]);
-  await git(["commit", "-qm", "chore: initial"]);
+  initRepository(root, { commit: "chore: initial" });
 });
 
 afterEach(() => {
   rmSync(root, { force: true, recursive: true });
 });
 
-async function git(args: string[]): Promise<string> {
-  return (await Bun.$`git ${args}`.cwd(root).quiet()).stdout.toString().trim();
-}
-
-async function sis(args: string[]) {
-  const child = Bun.spawn([process.execPath, CLI_PATH, ...args], {
-    cwd: root,
-    env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
-  });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return { exitCode, stderr, stdout };
+function sis(args: string[]) {
+  return runSis(args, { cwd: root, env: isolatedGitEnv() });
 }
 
 function writeConfig(text: string): void {
@@ -97,14 +77,14 @@ describe("broken config", () => {
 
 describe("init", () => {
   test("first init records HEAD as the baseline and later runs keep it", async () => {
-    const head = await git(["rev-parse", "HEAD"]);
+    const head = await git(root, "rev-parse", "HEAD");
 
     const created = await sis(["init", "--json"]);
     expect(created.exitCode).toBe(0);
     expect(JSON.parse(created.stdout)).toMatchObject({ status: "created" });
     expect(readConfig().lastStone).toMatchObject({ commit: head });
 
-    await git(["commit", "-q", "--allow-empty", "-m", "chore: later"]);
+    await git(root, "commit", "-q", "--allow-empty", "-m", "chore: later");
     const merged = await sis(["init", "--force", "--npm"]);
 
     expect(merged.exitCode).toBe(0);
@@ -216,7 +196,7 @@ describe("migrate", () => {
 
 describe("actions init", () => {
   test("pins generated GitHub workflows to the running Sisyphus version", async () => {
-    await git(["remote", "add", "origin", "https://github.com/acme/widgets.git"]);
+    await git(root, "remote", "add", "origin", "https://github.com/acme/widgets.git");
 
     const result = await sis(["actions", "init", "--all", "--yes"]);
 
@@ -229,7 +209,7 @@ describe("actions init", () => {
   });
 
   test("--dry-run previews over existing workflows without --yes or writing", async () => {
-    await git(["remote", "add", "origin", "https://github.com/acme/widgets.git"]);
+    await git(root, "remote", "add", "origin", "https://github.com/acme/widgets.git");
     await sis(["actions", "init", "--all", "--yes"]);
     const [workflow] = readdirSync(join(root, ".github/workflows"));
     const path = join(root, ".github/workflows", workflow ?? "");
@@ -243,7 +223,7 @@ describe("actions init", () => {
   });
 
   test("the GitLab include leaves the host pipeline's stages alone", async () => {
-    await git(["remote", "add", "origin", "https://gitlab.com/acme/widgets.git"]);
+    await git(root, "remote", "add", "origin", "https://gitlab.com/acme/widgets.git");
 
     const result = await sis(["actions", "init", "--all", "--yes"]);
 

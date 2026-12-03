@@ -1,13 +1,15 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { afterEach } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigManager } from "@r5n/cli-core";
+import { git } from "@r5n/cli-core/testing";
 import { SISYPHUS_DEFAULT_CONFIG } from "../../src/constants";
 import { BumpType } from "../../src/domain/BumpType";
 import { Package } from "../../src/domain/Package";
 import { Stone } from "../../src/domain/Stone";
 import { type ReleaseOptions, ReleaseOrchestrator } from "../../src/services/ReleaseOrchestrator";
-import type { ReleaseLedger } from "../../src/services/release-ledger";
+import { type CreateReleaseLedgerInput, ReleaseLedger } from "../../src/services/release-ledger";
 import type { ReleaseBuildConfig, SisyphusConfig } from "../../src/types";
 
 export const PACKAGE_NAME = "@fixture/foo";
@@ -27,6 +29,19 @@ export const BASE_OPTIONS: ReleaseOptions = {
 };
 
 export type Fixture = { root: string; remote: string };
+
+type LedgerOptions = CreateReleaseLedgerInput["options"];
+
+const TEST_LEDGER_OPTIONS: LedgerOptions = {
+  changelog: false,
+  createRelease: false,
+  dryRun: false,
+  npm: false,
+  npmTag: "latest",
+  publishOnly: false,
+  push: false,
+  tags: false,
+};
 
 export async function setupReleaseFixture(withChangelog: boolean): Promise<Fixture> {
   const root = mkdtempSync(join(tmpdir(), "sisyphus-roll-"));
@@ -66,6 +81,23 @@ export async function setupReleaseFixture(withChangelog: boolean): Promise<Fixtu
   await Bun.$`git push -q -u origin main`.cwd(root).quiet();
 
   return { remote, root };
+}
+
+export function releaseFixtureFactory(): (withChangelog: boolean) => Promise<Fixture> {
+  const originalCwd = process.cwd();
+  const created: Fixture[] = [];
+  afterEach(() => {
+    process.chdir(originalCwd);
+    for (const { remote, root } of created.splice(0)) {
+      rmSync(root, { force: true, recursive: true });
+      rmSync(remote, { force: true, recursive: true });
+    }
+  });
+  return async (withChangelog) => {
+    const fixture = await setupReleaseFixture(withChangelog);
+    created.push(fixture);
+    return fixture;
+  };
 }
 
 export function makeConfig(root: string, build?: Partial<ReleaseBuildConfig>): ConfigManager<SisyphusConfig> {
@@ -193,12 +225,29 @@ export function makePublishPackage(
   return new Package({ file, isPrivate: options.private ?? false, name, newVersion: "1.0.0", version: "1.0.0" });
 }
 
-export async function gitText(root: string, args: string[]): Promise<string> {
-  const result = await Bun.$`git ${args}`.cwd(root).quiet();
-  return result.stdout.toString().trim();
+export async function recordReleaseCommit(ledger: ReleaseLedger, root: string, commit: string): Promise<void> {
+  await ledger.setExpectedReleaseTree(await git(root, "rev-parse", `${commit}^{tree}`));
+  await ledger.setReleaseCommit(commit);
 }
 
-export async function recordReleaseCommit(ledger: ReleaseLedger, root: string, commit: string): Promise<void> {
-  await ledger.setExpectedReleaseTree(await gitText(root, ["rev-parse", `${commit}^{tree}`]));
-  await ledger.setReleaseCommit(commit);
+export function createTestLedger(
+  root: string,
+  options: Partial<LedgerOptions> & Pick<LedgerOptions, "publishOnly">,
+  packages: CreateReleaseLedgerInput["packages"] = [makePackage()],
+  stones: CreateReleaseLedgerInput["stones"] = [makePendingStone()],
+): Promise<ReleaseLedger> {
+  return ReleaseLedger.create({ options: { ...TEST_LEDGER_OPTIONS, ...options }, packages, stones }, root);
+}
+
+export async function commitPlannedRelease(
+  orchestrator: ReleaseOrchestrator,
+  root: string,
+  pkg: Package,
+  stone: Stone,
+): Promise<void> {
+  await orchestrator.preflight([pkg], [stone]);
+  await orchestrator.initializeExternalRelease([pkg], [stone], false);
+  await orchestrator.updatePackageVersions([pkg]);
+  rmSync(join(root, STONE_FILE));
+  await orchestrator.createCommit(stone, [pkg], [stone]);
 }

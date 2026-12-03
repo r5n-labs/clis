@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import {
   appendFileSync,
   chmodSync,
@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { git } from "@r5n/cli-core/testing";
 import { BumpType } from "../../src/domain/BumpType";
 import { Package } from "../../src/domain/Package";
 import { ReleaseOrchestrator } from "../../src/services/ReleaseOrchestrator";
@@ -19,8 +20,7 @@ import { StoneManager } from "../../src/services/StoneManager";
 import {
   BASE_OPTIONS,
   CHANGELOG_FILE,
-  type Fixture,
-  gitText,
+  commitPlannedRelease,
   makeConfig,
   makeOrchestrator,
   makePackage,
@@ -28,26 +28,15 @@ import {
   PACKAGE_FILE,
   PACKAGE_NAME,
   RELEASE_TAG,
+  releaseFixtureFactory,
   STONE_FILE,
-  setupReleaseFixture,
 } from "../helpers/release-orchestrator";
 
 describe("ReleaseOrchestrator release flow", () => {
-  const originalCwd = process.cwd();
-  let fixture: Fixture | undefined;
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    if (fixture) {
-      rmSync(fixture.root, { force: true, recursive: true });
-      rmSync(fixture.remote, { force: true, recursive: true });
-    }
-    fixture = undefined;
-  });
+  const setupFixture = releaseFixtureFactory();
 
   test("atomically pushes the current branch and exact release tags to the configured push remote", async () => {
-    fixture = await setupReleaseFixture(true);
-    const { root, remote } = fixture;
+    const { root, remote } = await setupFixture(true);
     process.chdir(root);
 
     const publishRemote = join(root, "publish.git");
@@ -60,7 +49,7 @@ describe("ReleaseOrchestrator release flow", () => {
     const orchestrator = makeOrchestrator(root, { push: true });
     const pkg = makePackage();
     const stone = makePendingStone();
-    const initialHead = await gitText(root, ["rev-parse", "HEAD"]);
+    const initialHead = await git(root, "rev-parse", "HEAD");
 
     await orchestrator.preflight([pkg], [stone]);
     await orchestrator.initializeExternalRelease([pkg], [stone], false);
@@ -73,33 +62,32 @@ describe("ReleaseOrchestrator release flow", () => {
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
     await orchestrator.pushRelease();
 
-    const head = await gitText(root, ["rev-parse", "HEAD"]);
+    const head = await git(root, "rev-parse", "HEAD");
     expect(head).not.toBe(initialHead);
-    expect(await gitText(root, ["log", "-1", "--pretty=%s"])).toBe(`chore(release): ${PACKAGE_NAME}@1.0.1`);
+    expect(await git(root, "log", "-1", "--pretty=%s")).toBe(`chore(release): ${PACKAGE_NAME}@1.0.1`);
 
-    const tagTarget = await gitText(root, ["rev-list", "-n", "1", RELEASE_TAG]);
+    const tagTarget = await git(root, "rev-list", "-n", "1", RELEASE_TAG);
     expect(tagTarget).toBe(head);
 
-    const remoteRefs = await gitText(root, ["ls-remote", publishRemote]);
+    const remoteRefs = await git(root, "ls-remote", publishRemote);
     const mainRef = remoteRefs.split("\n").find((line) => line.endsWith("refs/heads/main"));
     const tagRef = remoteRefs.split("\n").find((line) => line.endsWith(`refs/tags/${RELEASE_TAG}`));
     expect(mainRef?.startsWith(head)).toBe(true);
     expect(tagRef?.startsWith(head)).toBe(true);
     expect(remoteRefs).not.toContain("refs/tags/unrelated-local");
 
-    const originMain = (await gitText(root, ["ls-remote", remote, "refs/heads/main"])).split("\t")[0]?.trim();
+    const originMain = (await git(root, "ls-remote", remote, "refs/heads/main")).split("\t")[0]?.trim();
     expect(originMain).toBe(initialHead);
 
     expect(await orchestrator.rollback()).toBe(false);
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(head);
-    expect(await gitText(root, ["rev-parse", RELEASE_TAG])).toBe(head);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(head);
+    expect(await git(root, "rev-parse", RELEASE_TAG)).toBe(head);
     expect(existsSync(join(root, STONE_FILE))).toBe(false);
     expect(readFileSync(join(root, PACKAGE_FILE), "utf-8")).toContain('"version": "1.0.1"');
   });
 
   test("stages only release files - unrelated changes stay out of the commit", async () => {
-    fixture = await setupReleaseFixture(true);
-    const { root } = fixture;
+    const { root } = await setupFixture(true);
     process.chdir(root);
 
     const orchestrator = makeOrchestrator(root);
@@ -116,7 +104,7 @@ describe("ReleaseOrchestrator release flow", () => {
 
     await orchestrator.createCommit(stone, [pkg], [stone]);
 
-    const committed = (await gitText(root, ["show", "--name-status", "--pretty=format:", "HEAD"]))
+    const committed = (await git(root, "show", "--name-status", "--pretty=format:", "HEAD"))
       .split("\n")
       .filter(Boolean)
       .map((line) => line.split("\t"));
@@ -128,14 +116,13 @@ describe("ReleaseOrchestrator release flow", () => {
     expect(committedPaths).not.toContain("unrelated.txt");
     expect(committedPaths).not.toContain("junk.txt");
 
-    const status = await gitText(root, ["status", "--porcelain"]);
+    const status = await git(root, "status", "--porcelain");
     expect(status).toContain("M  unrelated.txt");
     expect(status).toContain("?? junk.txt");
   });
 
   test("createCommit succeeds without changelog files when changelog generation is off", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     const orchestrator = makeOrchestrator(root, { changelog: false });
@@ -148,20 +135,19 @@ describe("ReleaseOrchestrator release flow", () => {
 
     await orchestrator.createCommit(stone, [pkg], [stone]);
 
-    const committedPaths = (await gitText(root, ["show", "--name-only", "--pretty=format:", "HEAD"]))
+    const committedPaths = (await git(root, "show", "--name-only", "--pretty=format:", "HEAD"))
       .split("\n")
       .filter(Boolean);
     expect(committedPaths).toContain(PACKAGE_FILE);
     expect(committedPaths).toContain(STONE_FILE);
-    expect(await gitText(root, ["log", "-1", "--pretty=%s"])).toBe(`chore(release): ${PACKAGE_NAME}@1.0.1`);
-    expect(await gitText(root, ["log", "-1", "--pretty=%b"])).toBe(
+    expect(await git(root, "log", "-1", "--pretty=%s")).toBe(`chore(release): ${PACKAGE_NAME}@1.0.1`);
+    expect(await git(root, "log", "-1", "--pretty=%b")).toBe(
       `- ${PACKAGE_NAME}@1.0.1\n\nOther changes\n- ship it [foo]`,
     );
   });
 
   test("allows pre-existing unrelated changes inside the Sisyphus directory", async () => {
-    fixture = await setupReleaseFixture(true);
-    const { root } = fixture;
+    const { root } = await setupFixture(true);
     process.chdir(root);
 
     const unrelatedSisyphusFile = ".sisyphus/notes.txt";
@@ -180,16 +166,13 @@ describe("ReleaseOrchestrator release flow", () => {
     rmSync(join(root, STONE_FILE));
     await orchestrator.createCommit(stone, [pkg], [stone]);
 
-    const committedPaths = await gitText(root, ["show", "--name-only", "--pretty=format:", "HEAD"]);
+    const committedPaths = await git(root, "show", "--name-only", "--pretty=format:", "HEAD");
     expect(committedPaths).not.toContain(unrelatedSisyphusFile);
-    expect(await gitText(root, ["status", "--porcelain", "--", unrelatedSisyphusFile])).toContain(
-      unrelatedSisyphusFile,
-    );
+    expect(await git(root, "status", "--porcelain", "--", unrelatedSisyphusFile)).toContain(unrelatedSisyphusFile);
   });
 
   test("rejects a dirty changelog before changing release files", async () => {
-    fixture = await setupReleaseFixture(true);
-    const { root } = fixture;
+    const { root } = await setupFixture(true);
     process.chdir(root);
 
     appendFileSync(join(root, CHANGELOG_FILE), "dirty\n");
@@ -201,8 +184,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("rejects a dirty Sisyphus config before changing release files", async () => {
-    fixture = await setupReleaseFixture(true);
-    const { root } = fixture;
+    const { root } = await setupFixture(true);
     process.chdir(root);
 
     appendFileSync(join(root, ".sisyphus/config.json"), "\n");
@@ -214,8 +196,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("uses the configured custom stones path for preflight and commit", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     const customStoneFile = "custom/stones/0001-testtest.json";
@@ -242,15 +223,14 @@ describe("ReleaseOrchestrator release flow", () => {
     await manager.delete(stone.id);
     await orchestrator.createCommit(stone, [pkg], [stone]);
 
-    const committed = await gitText(root, ["show", "--name-status", "--pretty=format:", "HEAD"]);
+    const committed = await git(root, "show", "--name-status", "--pretty=format:", "HEAD");
     expect(committed).toContain(`D\t${customStoneFile}`);
     expect(committed).not.toContain(".sisyphus/config.json");
     expect(committed).not.toContain(STONE_FILE);
   });
 
   test("treats release paths containing Git pathspec metacharacters literally", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     const literalPackageFile = "packages/foo/package[release].json";
@@ -271,15 +251,14 @@ describe("ReleaseOrchestrator release flow", () => {
     rmSync(join(root, STONE_FILE));
     await orchestrator.createCommit(stone, [pkg], [stone]);
 
-    const committedPaths = await gitText(root, ["show", "--name-only", "--pretty=format:", "HEAD"]);
+    const committedPaths = await git(root, "show", "--name-only", "--pretty=format:", "HEAD");
     expect(committedPaths).toContain(literalPackageFile);
     expect(committedPaths).not.toContain(patternMatchFile);
-    expect(await gitText(root, ["status", "--porcelain", "--", patternMatchFile])).toContain(patternMatchFile);
+    expect(await git(root, "status", "--porcelain", "--", patternMatchFile)).toContain(patternMatchFile);
   });
 
   test("unstages only release-owned paths when the commit hook fails", async () => {
-    fixture = await setupReleaseFixture(true);
-    const { root } = fixture;
+    const { root } = await setupFixture(true);
     process.chdir(root);
 
     const hooksPath = join(root, ".git/test-hooks");
@@ -304,7 +283,7 @@ describe("ReleaseOrchestrator release flow", () => {
 
     await expect(orchestrator.createCommit(stone, [pkg], [stone])).rejects.toThrow("Failed to create commit");
 
-    const stagedPaths = (await gitText(root, ["diff", "--cached", "--name-only"])).split("\n").filter(Boolean);
+    const stagedPaths = (await git(root, "diff", "--cached", "--name-only")).split("\n").filter(Boolean);
     expect(stagedPaths).toEqual(["unrelated.txt"]);
     const active = await ReleaseLedger.loadActive(root);
     expect(active?.data.expectedReleaseTree).toMatch(/^[0-9a-f]{40}$/);
@@ -312,8 +291,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("unstages partially added release paths when git add fails", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     writeFileSync(join(root, ".gitignore"), `${CHANGELOG_FILE}\n`);
@@ -334,13 +312,12 @@ describe("ReleaseOrchestrator release flow", () => {
 
     await expect(orchestrator.createCommit(stone, [pkg], [stone])).rejects.toThrow("Failed to stage release files");
 
-    const stagedPaths = (await gitText(root, ["diff", "--cached", "--name-only"])).split("\n").filter(Boolean);
+    const stagedPaths = (await git(root, "diff", "--cached", "--name-only")).split("\n").filter(Boolean);
     expect(stagedPaths).toEqual(["unrelated.txt"]);
   });
 
   test("untouched default release author creates a valid commit", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     writeFileSync(join(root, ".sisyphus/config.json"), "{}\n");
@@ -356,12 +333,11 @@ describe("ReleaseOrchestrator release flow", () => {
 
     await orchestrator.createCommit(stone, [pkg], [stone]);
 
-    expect(await gitText(root, ["log", "-1", "--pretty=%an <%ae>"])).toBe("r5n-bot <r5n-bot@users.noreply.github.com>");
+    expect(await git(root, "log", "-1", "--pretty=%an <%ae>")).toBe("r5n-bot <r5n-bot@users.noreply.github.com>");
   });
 
   test("rejects an incomplete custom author in preflight before changing release paths", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     writeFileSync(
@@ -381,13 +357,12 @@ describe("ReleaseOrchestrator release flow", () => {
     await expect(orchestrator.preflight([pkg], [stone])).rejects.toThrow("Invalid release commit author");
 
     expect(JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8")).version).toBe("1.0.0");
-    const stagedPaths = (await gitText(root, ["diff", "--cached", "--name-only"])).split("\n").filter(Boolean);
+    const stagedPaths = (await git(root, "diff", "--cached", "--name-only")).split("\n").filter(Boolean);
     expect(stagedPaths).toEqual(["unrelated.txt"]);
   });
 
   test("records a rejected atomic push as not applied and keeps the release abortable", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root, remote } = fixture;
+    const { root, remote } = await setupFixture(false);
     process.chdir(root);
 
     const updateHook = join(remote, "hooks/update");
@@ -397,13 +372,9 @@ describe("ReleaseOrchestrator release flow", () => {
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
     const pkg = makePackage();
     const stone = makePendingStone();
-    const initialRemoteHead = await gitText(root, ["rev-parse", "origin/main"]);
+    const initialRemoteHead = await git(root, "rev-parse", "origin/main");
 
-    await orchestrator.preflight([pkg], [stone]);
-    await orchestrator.initializeExternalRelease([pkg], [stone], false);
-    await orchestrator.updatePackageVersions([pkg]);
-    rmSync(join(root, STONE_FILE));
-    await orchestrator.createCommit(stone, [pkg], [stone]);
+    await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.createGitTags([pkg]);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
 
@@ -419,20 +390,19 @@ describe("ReleaseOrchestrator release flow", () => {
     expect(error.hint).toContain("sis roll --resume");
     expect(String((error.cause as Error).message)).toContain("Failed to atomically push release refs");
     expect(orchestrator.createIncompleteReleaseError(error)).toBe(error);
-    const remoteHead = (await gitText(root, ["ls-remote", remote, "refs/heads/main"])).split("\t")[0]?.trim();
+    const remoteHead = (await git(root, "ls-remote", remote, "refs/heads/main")).split("\t")[0]?.trim();
     expect(remoteHead).toBe(initialRemoteHead);
-    expect(await gitText(root, ["ls-remote", remote, `refs/tags/${RELEASE_TAG}`])).toBe("");
+    expect(await git(root, "ls-remote", remote, `refs/tags/${RELEASE_TAG}`)).toBe("");
     expect(await orchestrator.rollback()).toBe(false);
     const ledger = await ReleaseLedger.loadActive(root);
     expect(ledger?.data.operations.push?.state).toBe("pending");
     expect(ledger?.hasExternalProgress()).toBe(false);
-    expect(await gitText(root, ["tag", "--list", RELEASE_TAG])).toBe(RELEASE_TAG);
+    expect(await git(root, "tag", "--list", RELEASE_TAG)).toBe(RELEASE_TAG);
     expect(existsSync(join(root, STONE_FILE))).toBe(false);
   });
 
   test("pushRelease pushes only the exact tags recorded by a publish-only release", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root, remote } = fixture;
+    const { root, remote } = await setupFixture(false);
     process.chdir(root);
 
     await Bun.$`git tag unrelated-local`.quiet();
@@ -444,14 +414,13 @@ describe("ReleaseOrchestrator release flow", () => {
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
     await orchestrator.pushRelease();
 
-    const remoteRefs = await gitText(root, ["ls-remote", remote, "refs/tags/*"]);
+    const remoteRefs = await git(root, "ls-remote", remote, "refs/tags/*");
     expect(remoteRefs).toContain(`refs/tags/${RELEASE_TAG}`);
     expect(remoteRefs).not.toContain("refs/tags/unrelated-local");
   });
 
   test("rejects a publish-only release whose checkout diverges from the release commit", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
@@ -470,39 +439,36 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("completes a clean publish-only tags release with checkout validation end-to-end", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root, remote } = fixture;
+    const { root, remote } = await setupFixture(false);
     process.chdir(root);
 
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
     const pkg = makePackage();
     const stone = makePendingStone();
-    const head = await gitText(root, ["rev-parse", "HEAD"]);
+    const head = await git(root, "rev-parse", "HEAD");
     await orchestrator.initializeExternalRelease([pkg], [stone], true);
     await orchestrator.createGitTags([pkg]);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
     await orchestrator.pushRelease();
     await orchestrator.completeRelease();
 
-    expect((await gitText(root, ["ls-remote", remote, `refs/tags/${RELEASE_TAG}`])).startsWith(head)).toBe(true);
+    expect((await git(root, "ls-remote", remote, `refs/tags/${RELEASE_TAG}`)).startsWith(head)).toBe(true);
     expect(await ReleaseLedger.loadActive(root)).toBeNull();
   });
 
   test("creates lightweight release tags even when tag signing is enabled", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
     await Bun.$`git config tag.gpgSign true`.quiet();
 
     const orchestrator = makeOrchestrator(root, { changelog: false });
     await orchestrator.createGitTags([makePackage()]);
 
-    expect(await gitText(root, ["cat-file", "-t", `refs/tags/${RELEASE_TAG}`])).toBe("commit");
+    expect(await git(root, "cat-file", "-t", `refs/tags/${RELEASE_TAG}`)).toBe("commit");
   });
 
   test("pushRelease resolves remote.pushDefault and pushes exact tags from detached HEAD", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root, remote } = fixture;
+    const { root, remote } = await setupFixture(false);
     process.chdir(root);
 
     await Bun.$`git config remote.pushDefault origin`.quiet();
@@ -517,82 +483,67 @@ describe("ReleaseOrchestrator release flow", () => {
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
     await orchestrator.pushRelease();
 
-    const remoteRefs = await gitText(root, ["ls-remote", remote, "refs/tags/*"]);
+    const remoteRefs = await git(root, "ls-remote", remote, "refs/tags/*");
     expect(remoteRefs).toContain(`refs/tags/${RELEASE_TAG}`);
     expect(remoteRefs).not.toContain("refs/tags/unrelated-local");
   });
 
   test("rejects detached HEAD before crossing the remote push boundary", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
     const pkg = makePackage();
     const stone = makePendingStone();
 
-    await orchestrator.preflight([pkg], [stone]);
-    await orchestrator.initializeExternalRelease([pkg], [stone], false);
-    await orchestrator.updatePackageVersions([pkg]);
-    rmSync(join(root, STONE_FILE));
-    await orchestrator.createCommit(stone, [pkg], [stone]);
+    await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.createGitTags([pkg]);
-    const releaseCommit = await gitText(root, ["rev-parse", "HEAD"]);
+    const releaseCommit = await git(root, "rev-parse", "HEAD");
     await Bun.$`git checkout --detach -q`.quiet();
 
     await expect(orchestrator.finalizeExternalRelease([pkg], [stone])).rejects.toThrow("detached HEAD");
     expect(orchestrator.hasCrossedIrreversibleBoundary()).toBe(false);
     await expect(orchestrator.rollback()).rejects.toThrow("Cannot roll back release commit because HEAD changed");
-    expect(await gitText(root, ["rev-parse", "refs/heads/main"])).toBe(releaseCommit);
-    expect(await gitText(root, ["tag", "--list", RELEASE_TAG])).toBe(RELEASE_TAG);
+    expect(await git(root, "rev-parse", "refs/heads/main")).toBe(releaseCommit);
+    expect(await git(root, "tag", "--list", RELEASE_TAG)).toBe(RELEASE_TAG);
   });
 
   test("preserves post-commit edits to release-owned files instead of rolling them back", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
     const pkg = makePackage();
     const stone = makePendingStone();
-    await orchestrator.preflight([pkg], [stone]);
-    await orchestrator.initializeExternalRelease([pkg], [stone], false);
-    await orchestrator.updatePackageVersions([pkg]);
-    rmSync(join(root, STONE_FILE));
-    await orchestrator.createCommit(stone, [pkg], [stone]);
+    await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
-    const releaseCommit = await gitText(root, ["rev-parse", "HEAD"]);
+    const releaseCommit = await git(root, "rev-parse", "HEAD");
     const manifest = JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8"));
     writeFileSync(join(root, PACKAGE_FILE), `${JSON.stringify({ ...manifest, userEdit: true }, null, 2)}\n`);
 
     await expect(orchestrator.rollback(false)).rejects.toThrow("release-owned files changed after commit creation");
 
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(releaseCommit);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(releaseCommit);
     expect(readFileSync(join(root, PACKAGE_FILE), "utf-8")).toContain('"userEdit": true');
     expect(await ReleaseLedger.loadActive(root)).not.toBeNull();
   });
 
   test("preserves a release tag that moved after creation instead of deleting it", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
-    const baseCommit = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseCommit = await git(root, "rev-parse", "HEAD");
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
     const pkg = makePackage();
     const stone = makePendingStone();
-    await orchestrator.preflight([pkg], [stone]);
-    await orchestrator.initializeExternalRelease([pkg], [stone], false);
-    await orchestrator.updatePackageVersions([pkg]);
-    rmSync(join(root, STONE_FILE));
-    await orchestrator.createCommit(stone, [pkg], [stone]);
+    await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.createGitTags([pkg]);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
-    const releaseCommit = await gitText(root, ["rev-parse", "HEAD"]);
+    const releaseCommit = await git(root, "rev-parse", "HEAD");
     await Bun.$`git tag -f ${RELEASE_TAG} ${baseCommit}`.quiet();
 
     await expect(orchestrator.rollback(false)).rejects.toThrow(`tag ${RELEASE_TAG} changed after creation`);
 
-    expect(await gitText(root, ["rev-parse", "HEAD"])).toBe(releaseCommit);
-    expect(await gitText(root, ["rev-parse", `refs/tags/${RELEASE_TAG}`])).toBe(baseCommit);
+    expect(await git(root, "rev-parse", "HEAD")).toBe(releaseCommit);
+    expect(await git(root, "rev-parse", `refs/tags/${RELEASE_TAG}`)).toBe(baseCommit);
     expect(await ReleaseLedger.loadActive(root)).not.toBeNull();
   });
 });

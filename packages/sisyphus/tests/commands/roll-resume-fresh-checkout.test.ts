@@ -2,11 +2,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { copyFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { git } from "@r5n/cli-core/testing";
 import { ReleaseLedger } from "../../src/services/release-ledger";
+import { runSis } from "../helpers/cli";
 import { type FakeNpmRegistry, startFakeNpmRegistry } from "../helpers/npm-registry";
 import {
   type Fixture,
-  gitText,
   makeConfig,
   makePublishPackage,
   PACKAGE_NAME,
@@ -15,29 +16,12 @@ import {
 } from "../helpers/release-orchestrator";
 import { runRoll } from "../helpers/roll";
 
-const CLI_PATH = join(import.meta.dir, "../../src/cli.ts");
 const HTTP_SERVER_ERROR = 500;
 const RELEASED_VERSION = "1.0.1";
 const PUSHED_NPM_RELEASE = { changelog: false, createRelease: false, npm: true, push: true, tags: true };
 
-async function runCli(cwd: string, args: string[], env: Record<string, string | undefined>) {
-  const child = Bun.spawn([process.execPath, CLI_PATH, ...args], {
-    cwd,
-    env,
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
-  });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return { exitCode, stderr, stdout };
-}
-
 async function releaseDirectory(root: string): Promise<string> {
-  return resolve(root, await gitText(root, ["rev-parse", "--git-path", "sisyphus/release"]));
+  return resolve(root, await git(root, "rev-parse", "--git-path", "sisyphus/release"));
 }
 
 describe("roll --resume from a fresh checkout", () => {
@@ -66,18 +50,18 @@ describe("roll --resume from a fresh checkout", () => {
     await Bun.$`git add -A`.quiet();
     await Bun.$`git commit -q -m "publish foo"`.quiet();
     await Bun.$`git push -q origin main`.quiet();
-    const baseCommit = await gitText(root, ["rev-parse", "HEAD"]);
+    const baseCommit = await git(root, "rev-parse", "HEAD");
 
     await expect(runRoll(makeConfig(root), PUSHED_NPM_RELEASE)).rejects.toThrow(
       "Release incomplete after remote push began",
     );
-    const releaseCommit = await gitText(root, ["rev-parse", "HEAD"]);
-    const remoteRefs = await gitText(remote, ["for-each-ref", "--format=%(refname) %(objectname)"]);
+    const releaseCommit = await git(root, "rev-parse", "HEAD");
+    const remoteRefs = await git(remote, "for-each-ref", "--format=%(refname) %(objectname)");
     expect(remoteRefs.split("\n")).toEqual([
       `refs/heads/main ${releaseCommit}`,
       `refs/tags/${RELEASE_TAG} ${releaseCommit}`,
     ]);
-    expect(await gitText(remote, ["rev-parse", `${releaseCommit}^`])).toBe(baseCommit);
+    expect(await git(remote, "rev-parse", `${releaseCommit}^`)).toBe(baseCommit);
     expect(registry.published).toEqual([PACKAGE_NAME]);
 
     const checkout = mkdtempSync(join(tmpdir(), "sisyphus-rerun-"));
@@ -91,7 +75,10 @@ describe("roll --resume from a fresh checkout", () => {
     rmSync(root, { force: true, recursive: true });
 
     const resume = () =>
-      runCli(checkout, ["roll", "--resume", "--json"], { ...process.env, NPM_CONFIG_USERCONFIG: userConfig });
+      runSis(["roll", "--resume", "--json"], {
+        cwd: checkout,
+        env: { ...process.env, NPM_CONFIG_USERCONFIG: userConfig },
+      });
     return { baseCommit, checkout, releaseCommit, remote, remoteRefs, resume };
   }
 
@@ -108,8 +95,8 @@ describe("roll --resume from a fresh checkout", () => {
     expect(registry?.published).toEqual([PACKAGE_NAME]);
     expect(await ReleaseLedger.loadActive(checkout)).toBeNull();
     expect(existsSync(join(await releaseDirectory(checkout), "history", `${report.releaseId}.json`))).toBe(true);
-    expect(await gitText(remote, ["for-each-ref", "--format=%(refname) %(objectname)"])).toBe(remoteRefs);
-    expect(await gitText(checkout, ["tag", "--points-at", releaseCommit])).toBe(RELEASE_TAG);
+    expect(await git(remote, "for-each-ref", "--format=%(refname) %(objectname)")).toBe(remoteRefs);
+    expect(await git(checkout, "tag", "--points-at", releaseCommit)).toBe(RELEASE_TAG);
   });
 
   test("leaves a modified base checkout in place and stops before any external operation", async () => {
@@ -120,7 +107,7 @@ describe("roll --resume from a fresh checkout", () => {
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain(`Check out ${releaseCommit} before resuming`);
-    expect(await gitText(checkout, ["rev-parse", "HEAD"])).toBe(baseCommit);
+    expect(await git(checkout, "rev-parse", "HEAD")).toBe(baseCommit);
     expect(readFileSync(join(checkout, "unrelated.txt"), "utf-8")).toBe("local change\n");
     expect(registry?.published).toEqual([PACKAGE_NAME]);
     expect((await ReleaseLedger.loadActive(checkout))?.data.operations.npm[PACKAGE_NAME]?.state).toBe("started");

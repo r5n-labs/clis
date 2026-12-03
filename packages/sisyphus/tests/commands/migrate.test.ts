@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isolatedGitEnv } from "@r5n/cli-core/testing";
+import { runSis } from "../helpers/cli";
 import { createWorkspaceFixture } from "../helpers/workspace";
 
-const CLI_PATH = join(import.meta.dir, "../../src/cli.ts");
 const STONES_DIR = ".sisyphus/stones";
 const GOOD_CHANGESET = '---\n"@fixture/foo": patch\n---\nGood change\n';
 const EMPTY_CHANGESET = "---\n---\n";
@@ -14,7 +15,7 @@ beforeEach(async () => {
   root = createWorkspaceFixture([{ name: "@fixture/foo" }], "sisyphus-migrate-");
   await Bun.$`git init -q -b main && git -c user.name=F -c user.email=f@example.com commit -q --allow-empty -m init`
     .cwd(root)
-    .env({ ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" })
+    .env(isolatedGitEnv())
     .quiet();
   mkdirSync(join(root, ".sisyphus"));
   writeFileSync(join(root, ".sisyphus/config.json"), "{}\n");
@@ -35,18 +36,10 @@ function stoneFiles(): string[] {
 }
 
 async function migrate(args: string[]) {
-  const child = Bun.spawn([process.execPath, CLI_PATH, "migrate", "--json", ...args], {
+  const { exitCode, stderr, stdout } = await runSis(["migrate", "--json", ...args], {
     cwd: root,
-    env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
+    env: isolatedGitEnv(),
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
   return { document: JSON.parse(stdout), exitCode, stderr };
 }
 

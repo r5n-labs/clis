@@ -19,7 +19,7 @@ import {
 import { runInContext } from "./run";
 import { getRepositoryRoot, type ReleaseSession } from "./session";
 
-export function needsReleaseLedger(session: ReleaseSession, publishOnly: boolean): boolean {
+function needsReleaseLedger(session: ReleaseSession, publishOnly: boolean): boolean {
   const { options } = session;
   return options.npm || options.push || options.createRelease || (publishOnly && options.tags);
 }

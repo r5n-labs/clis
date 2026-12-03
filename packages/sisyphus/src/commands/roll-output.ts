@@ -116,7 +116,7 @@ export function recordWarning(state: RollState, message: string): void {
   if (!state.ctx.json) log.warn(color.yellow(message));
 }
 
-export function buildReport(
+function buildReport(
   state: RollState,
   status: ReleaseReportStatus,
   extra: Partial<ReleaseReportInput> = {},

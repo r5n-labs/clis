@@ -1,18 +1,18 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { git, runProcess } from "@r5n/cli-core/testing";
+import { runSis } from "../helpers/cli";
 import {
   CHANGELOG_FILE,
   type Fixture,
-  gitText,
   makeConfig,
   PACKAGE_FILE,
   PACKAGE_NAME,
+  releaseFixtureFactory,
   STONE_FILE,
-  setupReleaseFixture,
 } from "../helpers/release-orchestrator";
 
-const CLI_PATH = resolve(import.meta.dir, "../../src/cli.ts");
 const ROLL_HELPER_PATH = resolve(import.meta.dir, "../helpers/roll.ts");
 const HELPERS_PATH = resolve(import.meta.dir, "../helpers/release-orchestrator.ts");
 const PROMPTS_PATH = Bun.resolveSync("@clack/prompts", resolve(import.meta.dir, "../.."));
@@ -21,30 +21,17 @@ const SECOND_STONE = ".sisyphus/stones/0002-testtest.json";
 const ORIGINAL_HISTORY = "# Changelog\r\n\r\nOlder release: café  \r\n";
 
 describe("command mutation and prompt lifecycle", () => {
+  const setupFixture = releaseFixtureFactory();
   let fixture: Fixture;
 
   beforeEach(async () => {
-    fixture = await setupReleaseFixture(true);
+    fixture = await setupFixture(true);
   });
 
-  afterEach(() => {
-    rmSync(fixture.root, { force: true, recursive: true });
-    rmSync(fixture.remote, { force: true, recursive: true });
-  });
-
-  async function run(args: string[], source?: string) {
-    const child = Bun.spawn([process.execPath, ...(source ? ["--eval", source] : [CLI_PATH, ...args])], {
-      cwd: fixture.root,
-      stderr: "pipe",
-      stdin: "ignore",
-      stdout: "pipe",
-    });
-    const [exitCode, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    return { exitCode, stderr, stdout };
+  function run(args: string[], source?: string) {
+    return source
+      ? runProcess([process.execPath, "--eval", source], { cwd: fixture.root })
+      : runSis(args, { cwd: fixture.root });
   }
 
   function snapshot(files: string[]) {
@@ -140,17 +127,17 @@ describe("command mutation and prompt lifecycle", () => {
     writeFileSync(join(fixture.root, CHANGELOG_FILE), ORIGINAL_HISTORY);
     return {
       bytes: snapshot([CHANGELOG_FILE, PACKAGE_FILE, STONE_FILE, CONFIG_FILE]),
-      head: await gitText(fixture.root, ["rev-parse", "HEAD"]),
-      status: await gitText(fixture.root, ["status", "--porcelain"]),
+      head: await git(fixture.root, "rev-parse", "HEAD"),
+      status: await git(fixture.root, "status", "--porcelain"),
     };
   }
 
   async function expectRestored(before: Awaited<ReturnType<typeof preparePreview>>) {
     expect(snapshot([CHANGELOG_FILE, PACKAGE_FILE, STONE_FILE, CONFIG_FILE])).toEqual(before.bytes);
     expect(existsSync(join(fixture.root, "CHANGELOG.md"))).toBe(false);
-    expect(await gitText(fixture.root, ["status", "--porcelain"])).toBe(before.status);
-    expect(await gitText(fixture.root, ["rev-parse", "HEAD"])).toBe(before.head);
-    expect(await gitText(fixture.root, ["tag", "--list"])).toBe("");
+    expect(await git(fixture.root, "status", "--porcelain")).toBe(before.status);
+    expect(await git(fixture.root, "rev-parse", "HEAD")).toBe(before.head);
+    expect(await git(fixture.root, "tag", "--list")).toBe("");
     expect(existsSync(join(fixture.root, ".git/sisyphus/release/active.json"))).toBe(false);
   }
 
@@ -215,7 +202,7 @@ describe("command mutation and prompt lifecycle", () => {
       expect(readFileSync(join(fixture.root, CHANGELOG_FILE), "utf8")).toContain("1.0.1");
       expect(readFileSync(join(fixture.root, "CHANGELOG.md"), "utf8")).toContain("1.0.1");
       expect(snapshot([PACKAGE_FILE, STONE_FILE, CONFIG_FILE])).toEqual(before.bytes.slice(1));
-      expect(await gitText(fixture.root, ["rev-parse", "HEAD"])).toBe(before.head);
+      expect(await git(fixture.root, "rev-parse", "HEAD")).toBe(before.head);
     },
   );
 });

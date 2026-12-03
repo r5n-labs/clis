@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigManager } from "@r5n/cli-core";
+import { git, initRepository, runProcess } from "@r5n/cli-core/testing";
 import { version } from "../../src/commands/version";
 import { SISYPHUS_DEFAULT_CONFIG } from "../../src/constants";
 import type { StoneJson } from "../../src/domain/Stone";
 import type { SisyphusConfig } from "../../src/types";
+import { runSis } from "../helpers/cli";
 import { runCommand } from "../helpers/context";
 import { createWorkspaceFixture } from "../helpers/workspace";
 
@@ -31,18 +33,6 @@ const UNCONFIRMED_SELECTIONS = [
   },
   { args: { all: true }, error: "--all requires a valid --bump", label: "--all without --bump or a message" },
 ].flatMap((selection) => [false, true].map((interactive) => ({ ...selection, interactive })));
-
-async function runGit(cwd: string, args: string[]): Promise<string> {
-  const subprocess = Bun.spawn(["git", ...args], { cwd, stderr: "pipe", stdout: "pipe" });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(subprocess.stdout).text(),
-    new Response(subprocess.stderr).text(),
-    subprocess.exited,
-  ]);
-
-  if (exitCode !== 0) throw new Error(`git ${args.join(" ")} failed: ${stderr.trim()}`);
-  return stdout.trim();
-}
 
 function makeCtx(
   config: ConfigManager<SisyphusConfig>,
@@ -90,17 +80,7 @@ async function executeInTty(root: string, args: CtxArgs, textAnswers: Record<str
     });
     process.stdout.write(${JSON.stringify(PROMPTS_MARKER)} + JSON.stringify(asked) + "\\n");
   `;
-  const subprocess = Bun.spawn([process.execPath, "--eval", source], {
-    cwd: root,
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(subprocess.stdout).text(),
-    new Response(subprocess.stderr).text(),
-    subprocess.exited,
-  ]);
+  const { exitCode, stderr, stdout } = await runProcess([process.execPath, "--eval", source], { cwd: root });
   const asked = stdout.split("\n").find((line) => line.startsWith(PROMPTS_MARKER));
 
   if (exitCode !== 0 || !asked) throw new Error(`version in a TTY failed (${exitCode}): ${stderr.trim()}`);
@@ -185,11 +165,8 @@ describe("VersionCommand non-interactive flags", () => {
     const [stone] = readStones();
     expect(stone?.tag).toBe("beta");
 
-    const cliPath = join(import.meta.dir, "../../src/cli.ts");
-    const subprocess = Bun.spawn(
+    const { exitCode, stderr, stdout } = await runSis(
       [
-        process.execPath,
-        cliPath,
         "version",
         "--patch",
         "@fixture/bar",
@@ -200,13 +177,8 @@ describe("VersionCommand non-interactive flags", () => {
         "--tag",
         " rc1 ",
       ],
-      { cwd: root, stderr: "pipe", stdin: "ignore", stdout: "pipe" },
+      { cwd: root },
     );
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(subprocess.stdout).text(),
-      new Response(subprocess.stderr).text(),
-      subprocess.exited,
-    ]);
 
     expect(exitCode).toBe(0);
     expect(`${stdout}\n${stderr}`).toContain("1.0.1-rc1.0");
@@ -220,26 +192,10 @@ describe("VersionCommand non-interactive flags", () => {
     ]);
 
     try {
-      const cliPath = join(import.meta.dir, "../../src/cli.ts");
-      const subprocess = Bun.spawn(
-        [
-          process.execPath,
-          cliPath,
-          "version",
-          "--patch",
-          "@fx/core",
-          "--message",
-          "fix: graduate",
-          "--yes",
-          "--dry-run",
-        ],
-        { cwd: prereleaseRoot, stderr: "pipe", stdin: "ignore", stdout: "pipe" },
+      const { exitCode, stderr, stdout } = await runSis(
+        ["version", "--patch", "@fx/core", "--message", "fix: graduate", "--yes", "--dry-run"],
+        { cwd: prereleaseRoot },
       );
-      const [stdout, stderr, exitCode] = await Promise.all([
-        new Response(subprocess.stdout).text(),
-        new Response(subprocess.stderr).text(),
-        subprocess.exited,
-      ]);
 
       const output = `${stdout}\n${stderr}`;
       expect(exitCode).toBe(0);
@@ -319,16 +275,10 @@ describe("VersionCommand non-interactive flags", () => {
   });
 
   test("headless flag-only invocation without --yes creates a stone when stdout is not a TTY", async () => {
-    const cliPath = join(import.meta.dir, "../../src/cli.ts");
-    const subprocess = Bun.spawn(
-      [process.execPath, cliPath, "version", "--all", "--bump", "patch", "--message", "release: headless"],
-      { cwd: root, stderr: "pipe", stdin: "ignore", stdout: "pipe" },
+    const { exitCode, stderr, stdout } = await runSis(
+      ["version", "--all", "--bump", "patch", "--message", "release: headless"],
+      { cwd: root },
     );
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(subprocess.stdout).text(),
-      new Response(subprocess.stderr).text(),
-      subprocess.exited,
-    ]);
 
     expect(exitCode).toBe(0);
     expect(`${stdout}\n${stderr}`).toContain("created");
@@ -338,18 +288,7 @@ describe("VersionCommand non-interactive flags", () => {
   });
 
   test("message-only invocation without a TTY routes to the direct path instead of the multiselect", async () => {
-    const cliPath = join(import.meta.dir, "../../src/cli.ts");
-    const subprocess = Bun.spawn([process.execPath, cliPath, "version", "--message", "release: headless"], {
-      cwd: root,
-      stderr: "pipe",
-      stdin: "ignore",
-      stdout: "pipe",
-    });
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(subprocess.stdout).text(),
-      new Response(subprocess.stderr).text(),
-      subprocess.exited,
-    ]);
+    const { exitCode, stderr, stdout } = await runSis(["version", "--message", "release: headless"], { cwd: root });
 
     expect(exitCode).not.toBe(0);
     expect(`${stdout}\n${stderr}`).toContain("At least one of --major");
@@ -358,16 +297,10 @@ describe("VersionCommand non-interactive flags", () => {
   });
 
   test("message with package selection and no TTY creates the stone without prompt output", async () => {
-    const cliPath = join(import.meta.dir, "../../src/cli.ts");
-    const subprocess = Bun.spawn(
-      [process.execPath, cliPath, "version", "--message", "release: headless direct", "--patch", "@fixture/foo"],
-      { cwd: root, stderr: "pipe", stdin: "ignore", stdout: "pipe" },
+    const { exitCode, stderr, stdout } = await runSis(
+      ["version", "--message", "release: headless direct", "--patch", "@fixture/foo"],
+      { cwd: root },
     );
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(subprocess.stdout).text(),
-      new Response(subprocess.stderr).text(),
-      subprocess.exited,
-    ]);
 
     expect(exitCode).toBe(0);
     expect(`${stdout}\n${stderr}`).not.toContain("Select packages");
@@ -378,18 +311,7 @@ describe("VersionCommand non-interactive flags", () => {
   });
 
   test.each(["--patch @fixture/foo", "--bump patch --yes"])("%s without a message or TTY fails fast", async (flags) => {
-    const cliPath = join(import.meta.dir, "../../src/cli.ts");
-    const subprocess = Bun.spawn([process.execPath, cliPath, "version", ...flags.split(" ")], {
-      cwd: root,
-      stderr: "pipe",
-      stdin: "ignore",
-      stdout: "pipe",
-    });
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(subprocess.stdout).text(),
-      new Response(subprocess.stderr).text(),
-      subprocess.exited,
-    ]);
+    const { exitCode, stderr, stdout } = await runSis(["version", ...flags.split(" ")], { cwd: root });
 
     expect(exitCode).not.toBe(0);
     expect(`${stdout}\n${stderr}`).toContain("Message is required");
@@ -397,18 +319,7 @@ describe("VersionCommand non-interactive flags", () => {
   });
 
   test("--all without --bump exits nonzero with closed stdin", async () => {
-    const cliPath = join(import.meta.dir, "../../src/cli.ts");
-    const subprocess = Bun.spawn([process.execPath, cliPath, "version", "--all", "--message", "release: x"], {
-      cwd: root,
-      stderr: "pipe",
-      stdin: "ignore",
-      stdout: "pipe",
-    });
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(subprocess.stdout).text(),
-      new Response(subprocess.stderr).text(),
-      subprocess.exited,
-    ]);
+    const { exitCode, stderr, stdout } = await runSis(["version", "--all", "--message", "release: x"], { cwd: root });
 
     expect(exitCode).not.toBe(0);
     expect(`${stdout}\n${stderr}`).toContain("--all requires a valid --bump");
@@ -472,12 +383,8 @@ describe("VersionCommand non-interactive flags", () => {
   });
 
   test("--fromCommits with a recorded baseline reports no conventional commits instead of failing", async () => {
-    await runGit(root, ["init"]);
-    await runGit(root, ["config", "user.name", "Fixture"]);
-    await runGit(root, ["config", "user.email", "fixture@example.com"]);
-    await runGit(root, ["add", "."]);
-    await runGit(root, ["commit", "-m", "chore: initialize fixture"]);
-    const baseCommit = await runGit(root, ["rev-parse", "HEAD"]);
+    initRepository(root, { commit: "chore: initialize fixture" });
+    const baseCommit = await git(root, "rev-parse", "HEAD");
     config.set("lastStone", { commit: baseCommit, date: "2026-07-28" });
 
     const ctx = makeCtx(config, { fromCommits: true, yes: true });

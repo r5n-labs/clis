@@ -1,6 +1,15 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ReleaseLedgerRemoteDestination } from "../../src/services/release-ledger";
+import { git } from "@r5n/cli-core/testing";
+import type { ReleaseLedger, ReleaseLedgerRemoteDestination } from "../../src/services/release-ledger";
+import {
+  createTestLedger,
+  type Fixture,
+  makePackage,
+  PACKAGE_NAME,
+  RELEASE_TAG,
+  recordReleaseCommit,
+} from "./release-orchestrator";
 
 const EXECUTABLE_MODE = 0o755;
 const GITHUB_HOST = "git@github.com";
@@ -12,6 +21,21 @@ export const GITHUB_DESTINATION: ReleaseLedgerRemoteDestination = {
   owner: GITHUB_OWNER,
   provider: "github",
   repo: GITHUB_REPO,
+};
+
+export const PROVIDER_RELEASE = {
+  notes: [
+    "`@fixture/foo` 1.0.0 → 1.0.1",
+    "",
+    "<details>",
+    "<summary>Stones (1)</summary>",
+    "",
+    "### ship it",
+    "",
+    "</details>",
+  ].join("\n"),
+  tag: RELEASE_TAG,
+  title: "@fixture/foo v1.0.1",
 };
 
 export type GitHubRemote = { env: Record<string, string | undefined>; ghCalls: () => string[][] };
@@ -71,4 +95,25 @@ export async function routeGitHubRemote(root: string, remote: string): Promise<G
         .filter(Boolean)
         .map((line) => JSON.parse(line) as string[]),
   };
+}
+
+export async function seedPushedProviderRelease(
+  { remote, root }: Fixture,
+  pushedRefs: readonly string[],
+): Promise<{ head: string; ledger: ReleaseLedger }> {
+  const head = await git(root, "rev-parse", "HEAD");
+  const ledger = await createTestLedger(root, { createRelease: true, publishOnly: true, push: true, tags: true }, [
+    makePackage(),
+  ]);
+  await recordReleaseCommit(ledger, root, head);
+  await ledger.configurePush("origin", GITHUB_DESTINATION, [
+    { destination: "refs/heads/main", oid: head, source: "refs/heads/main" },
+    { destination: `refs/tags/${RELEASE_TAG}`, oid: head, source: `refs/tags/${RELEASE_TAG}` },
+  ]);
+  await ledger.configureProviderRelease(PACKAGE_NAME, PROVIDER_RELEASE);
+  await ledger.setPhase("local-ready");
+  await ledger.markPush("started");
+  await Bun.$`git push -q ${remote} ${pushedRefs.map((ref) => `${head}:${ref}`)}`.cwd(root).quiet();
+  await ledger.markPush("completed");
+  return { head, ledger };
 }

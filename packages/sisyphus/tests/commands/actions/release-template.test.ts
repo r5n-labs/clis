@@ -12,6 +12,7 @@ import {
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { runProcess } from "@r5n/cli-core/testing";
 import { resolveLedgerPaths } from "../../../src/services/release-ledger/storage";
 
 const TEMPLATE_ROOT = join(import.meta.dir, "../../../src/commands/actions/templates");
@@ -134,13 +135,10 @@ function writeLedgerFiles(root: string, files: string[]): void {
 }
 
 async function runShell(script: string, cwd: string, env: Record<string, string> = {}) {
-  const child = Bun.spawn(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
+  const { exitCode, stderr } = await runProcess(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
     cwd,
     env: { ...process.env, ...env },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
   return { exitCode, stderr };
 }
 

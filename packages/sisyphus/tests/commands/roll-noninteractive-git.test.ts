@@ -1,22 +1,16 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { git } from "@r5n/cli-core/testing";
 import { findPromptingCalls, routeThroughRecordingSsh } from "../helpers/recording-ssh";
-import { type Fixture, gitText, makeConfig, RELEASE_TAG, setupReleaseFixture } from "../helpers/release-orchestrator";
+import { type Fixture, makeConfig, RELEASE_TAG, releaseFixtureFactory } from "../helpers/release-orchestrator";
 import { runRollJson } from "../helpers/roll";
 
 describe("roll network Git without a way to prompt", () => {
-  const originalCwd = process.cwd();
+  const setupFixture = releaseFixtureFactory();
   let fixture: Fixture;
 
   beforeEach(async () => {
-    fixture = await setupReleaseFixture(false);
+    fixture = await setupFixture(false);
     process.chdir(fixture.root);
-  });
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    rmSync(fixture.root, { force: true, recursive: true });
-    rmSync(fixture.remote, { force: true, recursive: true });
   });
 
   test("--json pushes with prompts disabled and SSH batch mode on the configured command", async () => {
@@ -34,11 +28,9 @@ describe("roll network Git without a way to prompt", () => {
     expect(reports[0]).toMatchObject({ operations: { pushed: true }, status: "completed" });
     expect(ssh.calls()).toContainEqual(expect.stringContaining("git-receive-pack"));
     expect(findPromptingCalls(ssh.calls())).toEqual([]);
-    const releaseCommit = await gitText(fixture.root, ["rev-parse", "HEAD"]);
-    expect(await gitText(fixture.root, ["--git-dir", fixture.remote, "rev-parse", "refs/heads/main"])).toBe(
-      releaseCommit,
-    );
-    expect(await gitText(fixture.root, ["--git-dir", fixture.remote, "rev-parse", `refs/tags/${RELEASE_TAG}^{}`])).toBe(
+    const releaseCommit = await git(fixture.root, "rev-parse", "HEAD");
+    expect(await git(fixture.root, "--git-dir", fixture.remote, "rev-parse", "refs/heads/main")).toBe(releaseCommit);
+    expect(await git(fixture.root, "--git-dir", fixture.remote, "rev-parse", `refs/tags/${RELEASE_TAG}^{}`)).toBe(
       releaseCommit,
     );
   });

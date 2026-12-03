@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { runSis } from "../helpers/cli";
 import { createPrFixture, type PrFixture, type PrFixtureOptions, runPr } from "../helpers/pull-request";
 
-const CLI_PATH = join(import.meta.dir, "../../src/cli.ts");
 const fixtures: PrFixture[] = [];
 const GITLAB_REMOTE = "https://gitlab.example.com/current/project.git";
 const GITLAB_MR_URL = "https://gitlab.example.com/current/project/-/merge_requests/7";
@@ -23,18 +23,6 @@ function providerCalls(f: PrFixture): string[][] {
     .split("\n")
     .filter(Boolean)
     .map((line) => JSON.parse(line) as string[]);
-}
-
-async function sis(f: PrFixture, args: string[]) {
-  const child = Bun.spawn([process.execPath, CLI_PATH, ...args], {
-    cwd: f.root,
-    env: f.env,
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
-  });
-  const [exitCode, stdout] = await Promise.all([child.exited, new Response(child.stdout).text()]);
-  return { exitCode, stdout };
 }
 
 afterEach(() => {
@@ -128,7 +116,7 @@ describe("pull requests on self-hosted providers", () => {
     const f = await fixture("github", { remote: "git@github-work:current/project.git" });
     configure(f, { host: "github.example.com", type: "github" });
 
-    const result = await sis(f, ["actions", "init", "--all", "--dry-run", "--json"]);
+    const result = await runSis(["actions", "init", "--all", "--dry-run", "--json"], { cwd: f.root, env: f.env });
 
     expect(result.exitCode).toBe(0);
     const document = JSON.parse(result.stdout);
