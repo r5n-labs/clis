@@ -48,7 +48,7 @@ export async function executePlan(
       rows.push(...done);
       events.done?.(target, done);
     } catch (error) {
-      const row = { ...report(target, "failed", errorMessage(error)), hint: hintOf(error) };
+      const row = { ...report(target, "failed", errorMessage(error)), hint: hintOf(error, RETRY_HINT) };
       rows.push(row);
       events.failed?.(target, row);
       failed = true;
@@ -191,7 +191,7 @@ function required(agent: InstallAgent | null): InstallAgent {
   throw new Error("This target needs an agent");
 }
 
-function hintOf(error: unknown): string {
+export function hintOf(error: unknown, retry: string): string {
   if (error instanceof Exit && error.hint !== undefined && error.hint.length > 0) return error.hint;
-  return RETRY_HINT;
+  return retry;
 }
