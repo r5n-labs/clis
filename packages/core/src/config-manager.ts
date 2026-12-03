@@ -6,6 +6,7 @@ import { log } from "./prompts";
 import { stderrOutput } from "./runtime";
 import { deepMerge } from "./util";
 import { color } from "./util/color";
+import { errorMessage, hasErrorCode } from "./util/errors";
 import { withFileLock } from "./util/file-lock";
 import { followLinks } from "./util/follow-links";
 import { updateJson } from "./util/json-format";
@@ -142,7 +143,7 @@ export class ConfigManager<T extends object> {
 
   private saveFailure(cause: unknown): Exit {
     return new Exit(
-      `Cannot save config at ${this.configPath}: ${reasonOf(cause)}`,
+      `Cannot save config at ${this.configPath}: ${errorMessage(cause)}`,
       `Check that ${path.dirname(this.configPath)} is writable and that no other process is saving the file`,
       undefined,
       { cause, tag: CONFIG_ERROR_TAG },
@@ -168,7 +169,7 @@ export class ConfigManager<T extends object> {
 
   private loadFailure(cause: unknown): Exit {
     return new Exit(
-      `Cannot read config at ${this.configPath}: ${reasonOf(cause)}`,
+      `Cannot read config at ${this.configPath}: ${errorMessage(cause)}`,
       "Repair the file and try again",
       undefined,
       { cause, tag: CONFIG_ERROR_TAG },
@@ -179,7 +180,7 @@ export class ConfigManager<T extends object> {
     try {
       return fs.readFileSync(this.configPath, "utf-8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      if (hasErrorCode(error, "ENOENT")) return undefined;
       throw error;
     }
   }
@@ -189,8 +190,4 @@ function parseObject(content: string): object {
   const value: unknown = JSON.parse(content);
   if (Array.isArray(value)) throw new Error("Config must be an object");
   return configSchema(value);
-}
-
-function reasonOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
 }
