@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { preparePackageArtifact } from "./package-artifact";
+import { initCommittedRepository, runProcess } from "./test-support";
 
 const roots: string[] = [];
 const EXECUTABLE_MODE = 0o755;
@@ -70,11 +71,7 @@ async function createPackageFixture(
       2,
     )}\n`,
   );
-  await Bun.$`git init -q -b main`.cwd(root).quiet();
-  await Bun.$`git config user.email artifact@test.local`.cwd(root).quiet();
-  await Bun.$`git config user.name "Artifact Test"`.cwd(root).quiet();
-  await Bun.$`git add -A`.cwd(root).quiet();
-  await Bun.$`git -c commit.gpgsign=false commit -q -m init`.cwd(root).quiet();
+  await initCommittedRepository(root);
   return { artifactPath: join(artifactRoot, "package.tgz"), manifestPath, packageDirectory, root };
 }
 
@@ -184,11 +181,7 @@ describe("preparePackageArtifact", () => {
     const dependency = mkdtempSync(join(tmpdir(), "package-artifact-nested-source-"));
     roots.push(dependency);
     writeFileSync(join(dependency, "tracked.js"), "export const tracked = true;\n");
-    await Bun.$`git init -q -b main`.cwd(dependency).quiet();
-    await Bun.$`git config user.email artifact@test.local`.cwd(dependency).quiet();
-    await Bun.$`git config user.name "Artifact Test"`.cwd(dependency).quiet();
-    await Bun.$`git add tracked.js`.cwd(dependency).quiet();
-    await Bun.$`git -c commit.gpgsign=false commit -q -m init`.cwd(dependency).quiet();
+    await initCommittedRepository(dependency);
     await Bun.$`git -c protocol.file.allow=always submodule add -q ${dependency} packages/example/vendor/dependency`
       .cwd(fixture.root)
       .quiet();
@@ -251,17 +244,10 @@ describe("preparePackageArtifact", () => {
     );
     chmodSync(join(shimRoot, "npm"), EXECUTABLE_MODE);
     const invocation = `import { preparePackageArtifact } from ${JSON.stringify(join(import.meta.dir, "package-artifact.ts"))}; await preparePackageArtifact(${JSON.stringify(fixture.packageDirectory)}, ${JSON.stringify(fixture.artifactPath)});`;
-    const child = Bun.spawn([process.execPath, "-e", invocation], {
+    const { exitCode, stderr, stdout } = await runProcess([process.execPath, "-e", invocation], {
       cwd: fixture.packageDirectory,
       env: { ...process.env, PATH: `${shimRoot}:${originalPath}` },
-      stderr: "pipe",
-      stdout: "pipe",
     });
-    const [exitCode, stderr, stdout] = await Promise.all([
-      child.exited,
-      new Response(child.stderr).text(),
-      new Response(child.stdout).text(),
-    ]);
 
     expect(
       exitCode,
@@ -280,11 +266,7 @@ describe("preparePackageArtifact", () => {
     const dependency = mkdtempSync(join(tmpdir(), "package-artifact-submodule-"));
     roots.push(dependency);
     writeFileSync(join(dependency, "source.txt"), "tracked dependency\n");
-    await Bun.$`git init -q -b main`.cwd(dependency).quiet();
-    await Bun.$`git config user.email artifact@test.local`.cwd(dependency).quiet();
-    await Bun.$`git config user.name "Artifact Test"`.cwd(dependency).quiet();
-    await Bun.$`git add source.txt`.cwd(dependency).quiet();
-    await Bun.$`git -c commit.gpgsign=false commit -q -m init`.cwd(dependency).quiet();
+    await initCommittedRepository(dependency);
     await Bun.$`git -c protocol.file.allow=always submodule add -q ${dependency} vendor/dependency`
       .cwd(fixture.root)
       .quiet();

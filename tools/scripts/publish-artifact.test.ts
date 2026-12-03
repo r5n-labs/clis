@@ -3,14 +3,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseNpmPackOutput } from "./npm-pack-output";
+import { fakeRegistryFactory, runProcess } from "./test-support";
 
 const roots: string[] = [];
-const registries: ReturnType<typeof Bun.serve>[] = [];
+const fakeRegistry = fakeRegistryFactory();
 const PACKAGE_NAME = "@fixture/publish-artifact";
-const NOT_FOUND_STATUS = 404;
 
 afterEach(() => {
-  for (const registry of registries.splice(0)) registry.stop(true);
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
 
@@ -34,50 +33,14 @@ async function publishFixture(
   const filename = parseNpmPackOutput(pack.stdout.toString())?.filename;
   if (typeof filename !== "string") throw new Error("Expected npm pack to produce an artifact filename");
   const artifactPath = join(artifactDirectory, filename);
-  const publications: { access: string; "dist-tags": Record<string, string> }[] = [];
-  const requests: string[] = [];
-  const registry = Bun.serve({
-    port: 0,
-    async fetch(request) {
-      requests.push(request.method);
-      if (request.method === "PUT") {
-        publications.push(await request.json());
-        return Response.json({ ok: true });
-      }
-      return Response.json({ error: "not_found" }, { status: NOT_FOUND_STATUS });
-    },
-  });
-  registries.push(registry);
-  const npmConfig = join(root, "npmrc");
-  const tokenConfig = options.withoutCredentials ? "" : `//${registry.url.host}/:_authToken=test-token\n`;
-  writeFileSync(npmConfig, `registry=${registry.url}\n${tokenConfig}`);
-  const globalConfig = join(root, "global-npmrc");
-  writeFileSync(globalConfig, "");
-  const env: Record<string, string | undefined> = {
-    ...process.env,
-    NPM_CONFIG_FETCH_RETRIES: "0",
-    NPM_CONFIG_FORCE: "false",
-    NPM_CONFIG_GLOBALCONFIG: globalConfig,
-    NPM_CONFIG_PROVENANCE: "false",
-    NPM_CONFIG_REGISTRY: String(registry.url),
-    NPM_CONFIG_USERCONFIG: npmConfig,
-  };
-  delete env.NPM_CONFIG_TAG;
-  delete env.npm_config_tag;
+  const registry = fakeRegistry(root, { credentials: !options.withoutCredentials });
   const invocation = `import { publishPackageArtifact } from ${JSON.stringify(join(import.meta.dir, "package-artifact.ts"))}; await publishPackageArtifact(${JSON.stringify(artifactPath)}, ${JSON.stringify({ cwd: packageDirectory, dryRun: options.dryRun })});`;
-  const child = Bun.spawn([process.execPath, "-e", invocation], {
+  const { exitCode, stderr, stdout } = await runProcess([process.execPath, "-e", invocation], {
     cwd: packageDirectory,
-    env,
-    stderr: "pipe",
-    stdout: "pipe",
+    env: registry.env,
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
 
-  return { exitCode, output: `${stdout}\n${stderr}`, publications, requests };
+  return { ...registry, exitCode, output: `${stdout}\n${stderr}` };
 }
 
 describe("publishPackageArtifact", () => {
