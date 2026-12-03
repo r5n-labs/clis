@@ -2,6 +2,7 @@ import { UsageError } from "@r5n/cli-core";
 import { KNOWLEDGE_KINDS } from "../domain/knowledge";
 import type { InvalidTask } from "../domain/next";
 import type { GateResult, KnowledgeEntry, KnowledgeKind, NextAction, Task, TaskStatus } from "../domain/types";
+import { TASK_STATUSES } from "../domain/types";
 import { buildContext, type ContextPack } from "./context";
 import type { ScaffoldedDesign } from "./design-scaffold";
 import { addGlobalNote, isKnowledgeKind, type KnowledgeSearch, searchKnowledge } from "./knowledge";
@@ -21,6 +22,7 @@ import {
   type TaskView,
 } from "./workflow";
 
+export { TASK_STATUSES };
 export type Reported<T> = { data: T; failed: boolean; warnings?: string[] };
 export type TaskSummary = { id: string; title: string; pack: string; status: string };
 export type TaskList = { tasks: TaskSummary[]; invalid: InvalidTask[] };
@@ -46,8 +48,6 @@ export type NoteDocument =
 export type NoteInput = { text: string; global: boolean; kind?: string; scope?: readonly string[] };
 export type NewTaskInput = { title: string; pack?: string; scope: readonly string[] };
 export type SnapshotInput = { task?: string; reason?: string };
-
-export const TASK_STATUSES: readonly TaskStatus[] = ["draft", "ready", "active", "blocked", "done"];
 
 const DEFAULT_KIND: KnowledgeKind = "fact";
 

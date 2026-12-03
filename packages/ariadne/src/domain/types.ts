@@ -20,7 +20,8 @@ export type Contract = {
   body: string;
 };
 
-export type TaskStatus = "draft" | "ready" | "active" | "blocked" | "done";
+export const TASK_STATUSES = ["draft", "ready", "active", "blocked", "done"] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
 
 export type CheckSelection = "all" | "criteria" | `expect:${CheckExpectation}`;
 
@@ -66,17 +67,19 @@ export type StageEvidence = {
 
 export type FailedAttempt = { stage: string; at: string; treeHash: string; gates: GateResult[] };
 
-export type HistoryType =
-  | "created"
-  | "ready"
-  | "started"
-  | "advanced"
-  | "done"
-  | "failed"
-  | "amended"
-  | "blocked"
-  | "resolved"
-  | "approved";
+export const HISTORY_TYPES = [
+  "created",
+  "ready",
+  "started",
+  "advanced",
+  "done",
+  "failed",
+  "amended",
+  "blocked",
+  "resolved",
+  "approved",
+] as const;
+export type HistoryType = (typeof HISTORY_TYPES)[number];
 
 export type HistoryEvent = {
   at: string;
@@ -170,17 +173,19 @@ export type AriConfig = {
   routing: { default: AgentRef | null; stages: Record<string, AgentRef>; review: AgentRef | null };
 };
 
-export type JournalEventType =
-  | "edit"
-  | "shell"
-  | "tool"
-  | "check"
-  | "done"
-  | "context"
-  | "note"
-  | "stop"
-  | "compact"
-  | "session";
+export const JOURNAL_EVENT_TYPES = [
+  "edit",
+  "shell",
+  "tool",
+  "check",
+  "done",
+  "context",
+  "note",
+  "stop",
+  "compact",
+  "session",
+] as const;
+export type JournalEventType = (typeof JOURNAL_EVENT_TYPES)[number];
 
 export type JournalEvent = {
   at: string;

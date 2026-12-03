@@ -1,17 +1,17 @@
-import type {
-  Approval,
-  CheckEvidence,
-  FailedAttempt,
-  GateKind,
-  GateResult,
-  HistoryEvent,
-  HistoryType,
-  JournalEvent,
-  JournalEventType,
-  Note,
-  StageEvidence,
-  TaskRecord,
-  TaskStatus,
+import {
+  type Approval,
+  type CheckEvidence,
+  type FailedAttempt,
+  type GateKind,
+  type GateResult,
+  HISTORY_TYPES,
+  type HistoryEvent,
+  JOURNAL_EVENT_TYPES,
+  type JournalEvent,
+  type Note,
+  type StageEvidence,
+  TASK_STATUSES,
+  type TaskRecord,
 } from "../domain/types";
 import {
   childPath,
@@ -29,7 +29,6 @@ import {
   withValidation,
 } from "../domain/validate";
 
-export const TASK_STATUSES: readonly TaskStatus[] = ["draft", "ready", "active", "blocked", "done"];
 const STAGE_EXPECTATIONS = ["pass", "fail"] as const;
 const GATE_KINDS: readonly GateKind[] = [
   "criteria",
@@ -43,30 +42,6 @@ const GATE_KINDS: readonly GateKind[] = [
   "approval",
   "review",
   "command",
-];
-const HISTORY_TYPES: readonly HistoryType[] = [
-  "created",
-  "ready",
-  "started",
-  "advanced",
-  "done",
-  "failed",
-  "amended",
-  "blocked",
-  "resolved",
-  "approved",
-];
-const JOURNAL_EVENT_TYPES: readonly JournalEventType[] = [
-  "edit",
-  "shell",
-  "tool",
-  "check",
-  "done",
-  "context",
-  "note",
-  "stop",
-  "compact",
-  "session",
 ];
 const RECORD_KEYS = [
   "approvals",
