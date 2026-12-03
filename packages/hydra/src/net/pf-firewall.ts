@@ -1,5 +1,6 @@
 import { closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { errorMessage } from "@r5n/cli-core";
 import {
   type AnchorState,
   anchorDifferences,
@@ -105,7 +106,7 @@ export function pfFirewall(options: PfFirewallOptions): HostFirewall {
     log(`took a pf enable reference${previous ? ", replacing the one recorded before" : ""}`);
     if (!previous || previous === fresh) return;
     await pfctl.release(previous).catch((error: unknown) => {
-      const detail = `The pf enable reference recorded before this one could not be released: ${message(error)}`;
+      const detail = `The pf enable reference recorded before this one could not be released: ${errorMessage(error)}`;
       log(detail);
       findings.push({
         code: "reference-release",
@@ -199,7 +200,7 @@ export function pfFirewall(options: PfFirewallOptions): HostFirewall {
     } catch (error) {
       findings.push({
         code: "pf-failed",
-        detail: message(error),
+        detail: errorMessage(error),
         fix: "Run the host daemon as root, check that pfctl answers, and run hydra net verify",
         level: "error",
       });
@@ -265,8 +266,4 @@ function writePrivate(path: string, text: string): void {
   } finally {
     rmSync(staged, { force: true });
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

@@ -1,3 +1,4 @@
+import { errorMessage } from "@r5n/cli-core";
 import type { Alert } from "../alerts/types";
 import type { DiskState } from "../host/live";
 import { type PruneResult, pruneSummary } from "../prune/apply";
@@ -64,7 +65,7 @@ export function createDiskWatch(options: DiskWatchOptions): DiskWatch {
       if (worse) options.alert({ detail, reason: "disk-pressure" });
       return { reading, worse };
     } catch (error) {
-      if (!readFailed) options.log(`could not read the host's free disk space: ${message(error)}`);
+      if (!readFailed) options.log(`could not read the host's free disk space: ${errorMessage(error)}`);
       readFailed = true;
       return { worse: false };
     }
@@ -85,7 +86,7 @@ export function createDiskWatch(options: DiskWatchOptions): DiskWatch {
       if (result.images.length + result.logs.length > 0) options.log(`pruned ${pruneSummary(result)}`);
       for (const failure of result.failed) options.log(`could not prune ${failure.item}: ${failure.detail}`);
     } catch (error) {
-      options.log(`could not prune: ${message(error)}`);
+      options.log(`could not prune: ${errorMessage(error)}`);
     }
   };
 
@@ -120,8 +121,4 @@ export function createDiskWatch(options: DiskWatchOptions): DiskWatch {
       loop = undefined;
     },
   };
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

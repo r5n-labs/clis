@@ -1,3 +1,4 @@
+import { errorMessage } from "@r5n/cli-core";
 import { stdinSecret } from "../drivers/secret";
 import { type ScaleSetClient, sameLabels } from "../github/scaleset/client";
 import { ScaleSetApiError } from "../github/scaleset/http";
@@ -102,7 +103,7 @@ export function createScaleSetDemand(options: ScaleSetDemandOptions): DemandSour
         const conflict = error instanceof ScaleSetApiError && error.failure === "conflict";
         conflictSince = conflict ? (conflictSince ?? clock.now()) : undefined;
         const late = conflictSince !== undefined && clock.now() - conflictSince >= retry.alertAfterMs;
-        enter(conflict ? "conflict" : "retrying", errorText(error));
+        enter(conflict ? "conflict" : "retrying", errorMessage(error));
         if (late && !alerted) {
           alerted = true;
           options.alert?.({
@@ -140,7 +141,7 @@ export function createScaleSetDemand(options: ScaleSetDemandOptions): DemandSour
         options.alert?.({ detail: error.message, pool, reason: "unknown-message" });
         return "degraded";
       }
-      enter("retrying", errorText(error));
+      enter("retrying", errorMessage(error));
       return "retry";
     }
   }
@@ -205,8 +206,4 @@ export function createScaleSetDemand(options: ScaleSetDemandOptions): DemandSour
       enter("stopped");
     },
   };
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

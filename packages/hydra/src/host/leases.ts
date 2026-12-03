@@ -1,5 +1,6 @@
 import { closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { errorMessage } from "@r5n/cli-core";
 import { array, enums, fail, object, string } from "banditypes";
 import { isFleetId, isPoolName } from "../config/pool-schema";
 import { HOST_CLASSES, type HostClass, MAX_PRIORITY, wholeNumber } from "./budget";
@@ -70,12 +71,12 @@ export function loadLeases(path: string): Lease[] {
     text = readFileSync(path, "utf-8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw new LeaseFileError(path, "read", message(error), { cause: error });
+    throw new LeaseFileError(path, "read", errorMessage(error), { cause: error });
   }
   try {
     return fileSchema(JSON.parse(text)).leases;
   } catch (error) {
-    throw new LeaseFileError(path, "read", `it is not a valid lease file (${message(error)})`, { cause: error });
+    throw new LeaseFileError(path, "read", `it is not a valid lease file (${errorMessage(error)})`, { cause: error });
   }
 }
 
@@ -92,7 +93,7 @@ export function saveLeases(path: string, leases: readonly Lease[]): void {
     renameSync(staged, path);
     syncDirectory(dirname(path));
   } catch (error) {
-    throw new LeaseFileError(path, "write", message(error), { cause: error });
+    throw new LeaseFileError(path, "write", errorMessage(error), { cause: error });
   } finally {
     rmSync(staged, { force: true });
   }
@@ -116,8 +117,4 @@ function syncDirectory(path: string): void {
   } finally {
     closeSync(descriptor);
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

@@ -1,4 +1,5 @@
 import { statfs } from "node:fs/promises";
+import { errorMessage } from "@r5n/cli-core";
 import type { DiskThresholds } from "./budget";
 
 export type PressureLevel = "normal" | "warn" | "critical";
@@ -86,7 +87,7 @@ async function freeDiskGiB(path: string): Promise<number> {
     const stats = await statfs(path);
     return (stats.bavail * stats.bsize) / BYTES_PER_GIB;
   } catch (error) {
-    throw new LiveReadingError(`free space on ${path}`, message(error), { cause: error });
+    throw new LiveReadingError(`free space on ${path}`, errorMessage(error), { cause: error });
   }
 }
 
@@ -116,10 +117,6 @@ async function capture(argv: readonly string[], env: ToolEnv, reading: string): 
     return stdout;
   } catch (error) {
     if (error instanceof LiveReadingError) throw error;
-    throw new LiveReadingError(reading, `${argv[0]} could not start (${message(error)})`, { cause: error });
+    throw new LiveReadingError(reading, `${argv[0]} could not start (${errorMessage(error)})`, { cause: error });
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
