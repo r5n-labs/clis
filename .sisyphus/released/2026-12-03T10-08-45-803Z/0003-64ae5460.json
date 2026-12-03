@@ -1,0 +1,48 @@
+{
+  "commits": [
+    {
+      "body": "The setup action ran the installer that bun.sh serves at job time, so a change\nto that script reached every job, including the release job that holds the\nOIDC credentials. oven-sh/setup-bun is pinned to a commit, downloads the\nrequested release and, with no-cache, never restores an executable that an\nearlier run saved.\n\nThe release archive still comes from GitHub without a checksum check, as it\ndid with the installer. Two tests fail on a downloaded installer or on a step\nthat does not use the pinned action.",
+      "hash": "6ea73dc",
+      "message": "install Bun through the pinned setup-bun action (#114)",
+      "packages": [
+        "@r5n/tools"
+      ],
+      "subject": "ci: install Bun through the pinned setup-bun action (#114)",
+      "type": "ci"
+    },
+    {
+      "body": "npm trusted publishing checks the repository and the workflow file name,\nand the environment only when the publisher names one. It never checks the\nbranch, so anyone who can run release.yml from any ref could publish. This\nmakes the workflow ready for the rules that close that, which live in the\nrepository and npm settings:\n\n- The release job runs in the \"release\" environment, so required reviewers\n  and a deployment branch rule can be attached to it, and the OIDC token\n  carries the environment for the npm publisher to require.\n- release.yml no longer has workflow_dispatch, so a release cannot be\n  started by hand. A failed publish is recovered by re-running the run.\n- checkout, upload-artifact and download-artifact are pinned to the commits\n  of v7.0.1, v7.0.2 and v8.0.2, which the moving major tags point at today,\n  so the code that runs does not change. A test fails on any action that is\n  not pinned to a full SHA, and Dependabot keeps the pins current.\n\nThe guide lists the settings that remain.",
+      "hash": "7b86df6",
+      "message": "pin every action to a commit, run the release in an environment and drop the manual release (#113)",
+      "packages": [
+        "@r5n/tools"
+      ],
+      "subject": "ci: pin every action to a commit, run the release in an environment and drop the manual release (#113)",
+      "type": "ci"
+    },
+    {
+      "body": "Every release starts as a pull_request closed run, and GitHub gives such a\nrun a read-only cache scope: the \"Save release state\" step was denied with\n\"cache write denied: token has no writable scopes\". A publish that failed\nhalfway therefore left no ledger for roll --resume, and the documented\nrecovery, Re-run failed jobs, started from nothing.\n\nArtifacts have no such scope. The job now uploads the ledger as the\nsisyphus-release-state artifact, including hidden files because it lives\nunder .git, and replaces it on every attempt. Attempts after the first ask\nfor the artifacts of the same run and download the one that they find; a\nfailure to list them stops the job instead of resuming from nothing.\n\nThe ledger is no longer restored across runs. A restored ledger names the\ncommit that roll --resume checks out and publishes, and an artifact that a\nlater run could take from any other run of the repository could be written\nby any workflow with write access. Caches were kept apart by their ref\nscope; artifacts of the run itself are not.\n\nThe GitHub template keeps the cache: download-artifact and upload-artifact\nv4 and later do not support GitHub Enterprise Server, which the template\nsupports. Its tests now name the actions of each workflow separately and\ncover the new step with a stubbed gh, including the failure to list.",
+      "hash": "2b1f02f",
+      "message": "keep the release ledger as a run artifact instead of a cache (#109)",
+      "packages": [
+        "@r5n/sisyphus",
+        "@r5n/tools"
+      ],
+      "subject": "ci: keep the release ledger as a run artifact instead of a cache (#109)",
+      "type": "ci"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/atlas",
+    "@r5n/cli-core",
+    "@r5n/hydra"
+  ],
+  "id": "0003-64ae5460",
+  "message": "CI",
+  "patch": [
+    "@r5n/tools",
+    "@r5n/sisyphus"
+  ]
+}

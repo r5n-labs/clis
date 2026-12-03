@@ -1,5 +1,33 @@
 # @r5n/ariadne
 
+## 🐛 0.5.1 (2026-12-03)
+
+### 🪨 Tests
+
+- [`9bf1b43`](https://github.com/r5n-labs/clis/commit/9bf1b43) test(ariadne): stop the git that an interrupted run leaves behind before ageing its index (#110)
+  <details>
+  <summary>Details</summary>
+
+  The test that ages the temporary index of a killed "ari done" only killed
+  ari itself. The git that ari had started, still running a clean filter,
+  carried on once the test removed the filter's marker file, and wrote the
+  index into the directory. That bumped the directory's modification time
+  after the test had set it two hours back, so doctor saw a fresh directory
+  and reported "ok" instead of the expected warning.
+  
+  The window is narrow, which is why it failed on some runs only: in CI it
+  broke the release run and a pull request run, and a copy of the test with a
+  filter that finishes 0.8 to 0.9 seconds late fails five times in nine. The
+  test now starts "ari done" in its own process group, kills the whole group
+  and waits for the filter's shell to be gone before it ages anything, as the
+  base worktree test next to it already does for its check. The same
+  late filter passes fifteen times in fifteen.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.1 → 0.7.2
+- `@r5n/tools` 0.5.0 → 0.5.1
+
 ## ✨ 0.5.0 (2026-12-02)
 
 ### 🪨 Features

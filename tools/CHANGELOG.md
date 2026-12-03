@@ -1,5 +1,87 @@
 # @r5n/tools
 
+## 🐛 0.5.1 (2026-12-03)
+
+### 🪨 Bug fixes
+
+- [`833506c`](https://github.com/r5n-labs/clis/commit/833506c) fix(hydra): declare the repository that npm provenance checks (#115)
+  <details>
+  <summary>Details</summary>
+
+  Hydra was the only published package whose manifest had no repository field.
+  npm compares that field with the source repository of a provenance statement,
+  so enabling provenance would have failed the hydra publish while the other
+  four passed.
+  
+  A test now requires every published package to name this repository.
+  </details>
+
+### 🪨 CI
+
+- [`6ea73dc`](https://github.com/r5n-labs/clis/commit/6ea73dc) ci: install Bun through the pinned setup-bun action (#114)
+  <details>
+  <summary>Details</summary>
+
+  The setup action ran the installer that bun.sh serves at job time, so a change
+  to that script reached every job, including the release job that holds the
+  OIDC credentials. oven-sh/setup-bun is pinned to a commit, downloads the
+  requested release and, with no-cache, never restores an executable that an
+  earlier run saved.
+  
+  The release archive still comes from GitHub without a checksum check, as it
+  did with the installer. Two tests fail on a downloaded installer or on a step
+  that does not use the pinned action.
+  </details>
+- [`7b86df6`](https://github.com/r5n-labs/clis/commit/7b86df6) ci: pin every action to a commit, run the release in an environment and drop the manual release (#113)
+  <details>
+  <summary>Details</summary>
+
+  npm trusted publishing checks the repository and the workflow file name,
+  and the environment only when the publisher names one. It never checks the
+  branch, so anyone who can run release.yml from any ref could publish. This
+  makes the workflow ready for the rules that close that, which live in the
+  repository and npm settings:
+  
+  - The release job runs in the "release" environment, so required reviewers
+    and a deployment branch rule can be attached to it, and the OIDC token
+    carries the environment for the npm publisher to require.
+  - release.yml no longer has workflow_dispatch, so a release cannot be
+    started by hand. A failed publish is recovered by re-running the run.
+  - checkout, upload-artifact and download-artifact are pinned to the commits
+    of v7.0.1, v7.0.2 and v8.0.2, which the moving major tags point at today,
+    so the code that runs does not change. A test fails on any action that is
+    not pinned to a full SHA, and Dependabot keeps the pins current.
+  
+  The guide lists the settings that remain.
+  </details>
+- [`2b1f02f`](https://github.com/r5n-labs/clis/commit/2b1f02f) ci: keep the release ledger as a run artifact instead of a cache (#109)
+  <details>
+  <summary>Details</summary>
+
+  Every release starts as a pull_request closed run, and GitHub gives such a
+  run a read-only cache scope: the "Save release state" step was denied with
+  "cache write denied: token has no writable scopes". A publish that failed
+  halfway therefore left no ledger for roll --resume, and the documented
+  recovery, Re-run failed jobs, started from nothing.
+  
+  Artifacts have no such scope. The job now uploads the ledger as the
+  sisyphus-release-state artifact, including hidden files because it lives
+  under .git, and replaces it on every attempt. Attempts after the first ask
+  for the artifacts of the same run and download the one that they find; a
+  failure to list them stops the job instead of resuming from nothing.
+  
+  The ledger is no longer restored across runs. A restored ledger names the
+  commit that roll --resume checks out and publishes, and an artifact that a
+  later run could take from any other run of the repository could be written
+  by any workflow with write access. Caches were kept apart by their ref
+  scope; artifacts of the run itself are not.
+  
+  The GitHub template keeps the cache: download-artifact and upload-artifact
+  v4 and later do not support GitHub Enterprise Server, which the template
+  supports. Its tests now name the actions of each workflow separately and
+  cover the new step with a stubbed gh, including the failure to list.
+  </details>
+
 ## ✨ 0.5.0 (2026-12-01)
 
 ### 🪨 Features

@@ -1,5 +1,25 @@
 # @r5n/hydra
 
+## 🐛 1.1.2 (2026-12-03)
+
+### 🪨 Bug fixes
+
+- [`833506c`](https://github.com/r5n-labs/clis/commit/833506c) fix(hydra): declare the repository that npm provenance checks (#115)
+  <details>
+  <summary>Details</summary>
+
+  Hydra was the only published package whose manifest had no repository field.
+  npm compares that field with the source repository of a provenance statement,
+  so enabling provenance would have failed the hydra publish while the other
+  four passed.
+  
+  A test now requires every published package to name this repository.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.1 → 0.7.2
+- `@r5n/tools` 0.5.0 → 0.5.1
+
 ## 📦 1.1.1 (2026-12-01)
 
 ### Dependency updates
