@@ -1,15 +1,13 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { PruneReport } from "../src/commands/prune";
-import type { ImageRecord } from "../src/images/linux-oci";
 import { imageRecordPath } from "../src/images/linux-oci";
-import { SLOT_LOGS_DIR, writeServingImages } from "../src/prune";
+import { writeServingImages } from "../src/prune";
 import { hydraEnv, runHydra } from "./helpers/cli";
+import { DAY_MS, pruneFixtures } from "./helpers/prune-fixtures";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const PRIVATE_FILE = 0o600;
 const EXECUTABLE = 0o755;
 const SUCCESS = 0;
 const FAILURE = 1;
@@ -32,33 +30,7 @@ function fixture(containerExit = 0) {
   return { bin, calls, home, root };
 }
 
-function image(home: string, hex: string, daysAgo: number): ImageRecord {
-  const digest = `sha256:${hex.repeat(64)}`;
-  const record: ImageRecord = {
-    arch: "arm64",
-    builder: "container",
-    builtAt: new Date(Date.now() - daysAgo * DAY_MS).toISOString(),
-    digest,
-    kind: "linux",
-    reference: `localhost/hydra/runner-linux@${digest}`,
-    runner: "2.338.2",
-    tag: "localhost/hydra/runner-linux:2.338.2-arm64",
-    variant: "plain",
-  };
-  mkdirSync(join(home, "images"), { recursive: true });
-  writeFileSync(imageRecordPath(home, digest), JSON.stringify(record), { mode: PRIVATE_FILE });
-  return record;
-}
-
-function slotLog(home: string, name: string, daysAgo: number): string {
-  const directory = join(home, SLOT_LOGS_DIR);
-  mkdirSync(directory, { mode: 0o700, recursive: true });
-  const path = join(directory, name);
-  writeFileSync(path, "runner log\n", { mode: PRIVATE_FILE });
-  const at = new Date(Date.now() - daysAgo * DAY_MS);
-  utimesSync(path, at, at);
-  return path;
-}
+const { image, slotLog } = pruneFixtures(Date.now);
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
   return runHydra(argv, { cwd: f.root, env: hydraEnv(f.root, { PATH: `${f.bin}:/usr/bin:/bin` }) });
