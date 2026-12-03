@@ -424,7 +424,8 @@ describe("runner lifecycle", () => {
 
     const unconfirmed = await run(f, ["legacy", "profile", "remove", "default"]);
     expect(unconfirmed.exitCode).not.toBe(SUCCESS);
-    expect(unconfirmed.output).toContain("Pass --yes");
+    expect(unconfirmed.output).toContain("Runner removal requires confirmation");
+    expect(unconfirmed.output).toContain("Pass --yes to remove the profile and its runners without a prompt");
     const failed = await run(f, ["legacy", "profile", "remove", "default", "--yes"], { HYDRA_FAIL_ID: "runner-2" });
     expect(failed.exitCode).not.toBe(SUCCESS);
     const remaining = JSON.parse(readFileSync(f.configPath, "utf8")) as HydraConfig;
