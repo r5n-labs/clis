@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { sha256Hex } from "../../src/domain/hash";
-import { type ArgusResult, argusFailure, argusReport, type FakeArgus, fakeArgus } from "../helpers/argus";
-import { ari, ariJson, CLI_ENTRY, cliEnv, expectOk, startedTask } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { type ArgusResult, argusFailure, argusReport, type FakeArgus } from "../helpers/argus";
+import { ari, ariJson, CLI_ENTRY, cliEnv } from "../helpers/cli";
+import type { TestRepo } from "../helpers/git-repo";
+import { ARGUS_CREDENTIALS, ARGUS_HEADING, argusReview, createArgusRepo, UNTRUSTED } from "../helpers/review";
 
 type Verdicts = { snapshotId: string; offered: number; answered: number; sent: number; saved: number };
 type Review = {
@@ -27,26 +28,6 @@ const FAIL = { findings: [{ file: null, line: null, severity: "major", summary: 
 const FEATURE = "src/feature.txt";
 const SNAPSHOT = sha256Hex("snapshot");
 const PROMPT_VERSION = "review-protocol-test";
-const HEADING = "## Candidates from a decision model (not verified defects)";
-const UNTRUSTED = { ARI_TRUST_CONFIG: "0" };
-const REVIEW_PACK = [
-  "name: reviewed",
-  "description: Implement, then an agent reviews",
-  "stages:",
-  "  - name: implement",
-  "    instruction: Implement and let the reviewer look.",
-  "    gates:",
-  "      - { kind: review }",
-  "      - { kind: scope }",
-  "",
-].join("\n");
-const CREDENTIALS = {
-  CLOUDFLARE_ACCOUNT_ID: "account-marker",
-  CLOUDFLARE_API_TOKEN: "cloudflare-marker",
-  CLOUDFLARE_AUTH_TOKEN: "auth-marker",
-  TYPESAFE_API_KEY: "typesafe-marker",
-  TYPESAFE_API_URL: "http://127.0.0.1:9/v1/systemone",
-};
 
 let repo: TestRepo;
 let fake: FakeArgus;
@@ -54,19 +35,17 @@ let seen: string;
 let argusConfig: string;
 let reviews: string;
 
+const { changedTask, environment, prompt, review, section, trust } = argusReview<Review & Failure>(() => ({
+  argusConfig,
+  fake,
+  repo,
+  seen,
+}));
+
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
-  seen = join(repo.parent, "prompt.txt");
-  argusConfig = join(repo.parent, "argus-state", "config.json");
+  ({ argusConfig, fake, repo, seen } = await createArgusRepo());
   reviews = join(dirname(argusConfig), "reviews");
   mkdirSync(reviews, { recursive: true });
-  writeFileSync(argusConfig, "{}\n");
-  fake = fakeArgus(repo.parent);
-  repo.write("README.md", "# fixture\n");
-  repo.write(".ari/packs/reviewed.yaml", REVIEW_PACK);
-  await repo.commitAll("base");
-  await expectOk(repo, ["init"]);
-  await repo.commitAll("init");
 });
 
 afterEach(() => {
@@ -107,18 +86,6 @@ function answer(index: number, verdict: string, rationale: string): object {
   return { id: shortId(index), rationale, verdict };
 }
 
-async function changedTask(pack = "basic"): Promise<string> {
-  const id = await startedTask(repo, {
-    checks: { feature: { run: `test -f ${FEATURE}` } },
-    criteria: [{ checks: ["feature"], id: "AC-1", text: "The feature file exists" }],
-    pack,
-    scope: ["src/**"],
-    title: "Add the feature",
-  });
-  repo.write(FEATURE, "done\n");
-  return id;
-}
-
 function candidates(count: number, change: (index: number) => Partial<ArgusResult> = () => ({})): ArgusResult[] {
   return Array.from({ length: count }, (_, index) => ({
     confidence: 0.9 - index / 100,
@@ -155,27 +122,6 @@ function imported(): Submission {
 
 function importedPath(): string {
   return readFileSync(join(fake.directory, "imported.path"), "utf8").trim();
-}
-
-function environment(extra: Record<string, string> = {}): Record<string, string> {
-  return { PATH: `${fake.directory}:${cliEnv(repo).PATH}`, ...extra };
-}
-
-async function review(flags: string[] = [], env: Record<string, string> = {}) {
-  const result = await ari(repo, ["review", ...flags, "--json"], { env: environment(env) });
-  return { ...result, report: JSON.parse(result.stdout) as Review & Failure };
-}
-
-function prompt(): string {
-  return readFileSync(seen, "utf8");
-}
-
-function section(): string {
-  const text = prompt();
-  const start = text.indexOf(HEADING);
-  if (start === -1) return "";
-  const end = text.indexOf("\n\n## ", start);
-  return text.slice(start, end === -1 ? undefined : end);
 }
 
 function leads(): string[] {
@@ -614,7 +560,7 @@ describe("when argus cannot give the IDs", () => {
       expect(report.argus).not.toHaveProperty("verdicts");
       expect(report.argus?.warnings[0]).toContain("argus gave no evidence");
       expect(report.argus?.warnings[0]).toContain(problem);
-      expect(prompt()).not.toContain(HEADING);
+      expect(prompt()).not.toContain(ARGUS_HEADING);
     },
   );
 
@@ -699,11 +645,6 @@ describe("the flags", () => {
 });
 
 describe("the safety of starting argus for verdicts", () => {
-  async function trust(): Promise<void> {
-    const result = await ari(repo, ["trust", "--yes", "--json"], { env: environment(UNTRUSTED) });
-    expect(result.exitCode).toBe(0);
-  }
-
   test("an untrusted configuration that gains verdicts is refused before argus starts, and trust lists the commands", async () => {
     configure(PASS, { argus: { verdicts: false } });
     await changedTask();
@@ -735,7 +676,7 @@ describe("the safety of starting argus for verdicts", () => {
     configure(answers(answer(0, "confirmed", "Real.")));
     await changedTask();
     snapshot(candidates(1));
-    const hidden = { ARI_HIDDEN: "hidden-marker", ...CREDENTIALS };
+    const hidden = { ARI_HIDDEN: "hidden-marker", ...ARGUS_CREDENTIALS };
 
     expect((await review([], hidden)).exitCode).toBe(0);
 

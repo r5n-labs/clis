@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ari, ariJson, expectOk, startedTask } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { answer, changedTask } from "../helpers/review";
 
 type Finding = { severity: string; file: string | null; line: number | null; summary: string };
 type Review = {
@@ -58,25 +59,9 @@ function reviewer(script: string, extra: Record<string, unknown> = {}): Record<s
   return { command: ["sh", "-c", `${record}; ${script}`, "judge", "{prompt}"], roles: ["review"], ...extra };
 }
 
-function answer(text: string): string {
-  return `cat <<'ARI_EOF'\n${text}\nARI_EOF`;
-}
-
 function configure(agents: Record<string, unknown>, rest: Record<string, unknown> = {}): void {
   const config = JSON.parse(repo.read(".ari/config.json"));
   repo.write(".ari/config.json", JSON.stringify({ ...config, agents, ...rest }, null, 2));
-}
-
-async function changedTask(pack = "basic"): Promise<string> {
-  const id = await startedTask(repo, {
-    checks: { feature: { run: "test -f src/feature.txt" } },
-    criteria: [{ checks: ["feature"], id: "AC-1", text: "The feature file exists" }],
-    pack,
-    scope: ["src/**"],
-    title: "Add the feature",
-  });
-  repo.write("src/feature.txt", "done\n");
-  return id;
 }
 
 async function review(...flags: string[]): Promise<{ exitCode: number; report: Review }> {
@@ -87,7 +72,7 @@ async function review(...flags: string[]): Promise<{ exitCode: number; report: R
 describe("ari review", () => {
   test("runs the reviewer on a copy of the change with the contract and diff, and records nothing", async () => {
     configure({ judge: reviewer(answer(PASS)) });
-    const id = await changedTask();
+    const id = await changedTask(repo);
     const record = repo.read(`.ari/tasks/${id}.json`);
 
     const { exitCode, report } = await review("--agent", "judge");
@@ -121,7 +106,7 @@ describe("ari review", () => {
       broad: reviewer(`env > '${dump}.broad'; ${answer(PASS)}`, { inheritEnv: true }),
       plain: reviewer(`env > '${dump}.plain'; ${answer(PASS)}`),
     });
-    await changedTask();
+    await changedTask(repo);
     const options = { env: { ARI_HIDDEN: "visible-only-when-inherited" } };
 
     expect((await ari(repo, ["review", "--agent", "plain", "--json"], options)).exitCode).toBe(0);
@@ -134,7 +119,7 @@ describe("ari review", () => {
 
   test("exits 1 with the findings when the reviewer fails the change, and accepts one fenced JSON block", async () => {
     configure({ judge: reviewer(answer(`\`\`\`json\n${FAIL}\n\`\`\``)) });
-    await changedTask();
+    await changedTask(repo);
 
     const { exitCode, report } = await review("--agent", "judge");
 
@@ -180,7 +165,7 @@ describe("ari review", () => {
     ],
   ])("fails closed on %s", async (_, script, problem) => {
     configure({ judge: reviewer(script) });
-    await changedTask();
+    await changedTask(repo);
 
     const { exitCode, report } = await review("--agent", "judge");
 
@@ -194,7 +179,7 @@ describe("ari review", () => {
       judge: reviewer(`sleep 30; ${answer(PASS)}`, { timeoutSeconds: 1 }),
       writer: reviewer(`echo sneaky >> '${join(repo.root, "src/feature.txt")}'; ${answer(PASS)}`),
     });
-    await changedTask();
+    await changedTask(repo);
 
     const slow = await review("--agent", "judge");
     expect(slow.report).toMatchObject({ ok: false, timedOut: true });
@@ -212,7 +197,7 @@ describe("ari review", () => {
       },
       { review: { agent: "second", command: null }, routing: { review: "judge:sharp" } },
     );
-    await changedTask();
+    await changedTask(repo);
 
     expect((await review()).report).toMatchObject({ agent: "judge", model: "sharp" });
     expect(readFileSync(seen, "utf8")).toContain("args=--model sharp\n");
@@ -229,7 +214,7 @@ describe("ari review", () => {
 
   test("refuses a task agent and a task that has not started", async () => {
     configure({ judge: reviewer(answer(PASS)), worker: { command: ["sh", "-c", "true", "w", "{prompt}"] } });
-    await changedTask();
+    await changedTask(repo);
     const refused = await ari(repo, ["review", "--agent", "worker", "--json"]);
     expect(JSON.parse(refused.stdout).error).toMatchObject({ _tag: "AgentRoleMismatch" });
 
@@ -242,7 +227,7 @@ describe("ari review", () => {
 describe("the review gate with review.agent", () => {
   test("passes ari done on a pass and keeps the findings in the evidence", async () => {
     configure({ judge: reviewer(answer(PASS)) }, { review: { agent: "judge", command: null } });
-    const id = await changedTask("reviewed");
+    const id = await changedTask(repo, "reviewed");
 
     const done = await ariJson<{ outcome: string; gates: Gate[] }>(repo, ["done"]);
 
@@ -261,7 +246,7 @@ describe("the review gate with review.agent", () => {
 
   test("fails ari done on a fail or a malformed answer, and on a tree that a later gate changes", async () => {
     configure({ judge: reviewer(answer(FAIL)) }, { review: { agent: "judge" } });
-    await changedTask("reviewed");
+    await changedTask(repo, "reviewed");
 
     const failed = await ari(repo, ["done", "--json"]);
     expect(failed.exitCode).toBe(1);
@@ -300,7 +285,7 @@ describe("the review gate with review.agent", () => {
       ),
     );
     configure({ judge: reviewer(answer(PASS)), second: reviewer(answer(FAIL)) }, { review: { agent: "judge" } });
-    await changedTask("two-reviews");
+    await changedTask(repo, "two-reviews");
 
     const failed = await ari(repo, ["done", "--json"]);
     expect(failed.exitCode).toBe(1);
@@ -318,7 +303,7 @@ describe("the review gate with review.agent", () => {
 
   test("freezes the reviewer's configuration with the gates", async () => {
     configure({ judge: reviewer(answer(PASS)) }, { review: { agent: "judge" } });
-    await changedTask("reviewed");
+    await changedTask(repo, "reviewed");
 
     configure({ judge: reviewer(answer(PASS), { timeoutSeconds: 5 }) }, { review: { agent: "judge" } });
     expect((await ariJson<{ gatesChanged: boolean }>(repo, ["check"])).gatesChanged).toBe(true);
