@@ -89,13 +89,7 @@ export function sourceLayout(source: string, root: Node): SourceLayout {
 
 function memoised<T>(read: (entry: IndexedNode) => T): (entry: IndexedNode) => T {
   const known = new Map<IndexedNode, T>();
-  return (entry) => {
-    const cached = known.get(entry);
-    if (cached !== undefined) return cached;
-    const value = read(entry);
-    known.set(entry, value);
-    return value;
-  };
+  return (entry) => known.getOrInsertComputed(entry, read);
 }
 
 function trailing(nodes: readonly Node[], index: number): boolean {

@@ -60,11 +60,7 @@ export class TraceRecorder {
   }
 
   private first(group: unknown, value: unknown): boolean {
-    const seen = this.effects.get(group);
-    if (!seen) {
-      this.effects.set(group, new Set([value]));
-      return true;
-    }
+    const seen = this.effects.getOrInsertComputed(group, () => new Set());
     if (seen.has(value)) return false;
     seen.add(value);
     return true;
@@ -79,9 +75,8 @@ export class ResolutionTraces {
   }
 
   set(environment: Environment, remainingDepth: number, trace: ResolutionTrace): void {
-    const key = environment.method ?? environment.owner;
-    const traces = this.traces.get(key);
-    if (traces) traces.set(remainingDepth, trace);
-    else this.traces.set(key, new Map([[remainingDepth, trace]]));
+    this.traces
+      .getOrInsertComputed(environment.method ?? environment.owner, () => new Map())
+      .set(remainingDepth, trace);
   }
 }

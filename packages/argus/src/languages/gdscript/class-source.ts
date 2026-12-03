@@ -28,9 +28,7 @@ export class ClassSource {
         this.unbound.push(declaration);
         continue;
       }
-      const entries = this.bound.get(declaration.binding);
-      if (entries) entries.push(declaration);
-      else this.bound.set(declaration.binding, [declaration]);
+      this.bound.getOrInsertComputed(declaration.binding, () => []).push(declaration);
     }
   }
 
@@ -64,13 +62,10 @@ export class ClassSource {
   }
 
   latestMethodBytes(name: string): number {
-    let bytes = this.methodBytes.get(name);
-    if (bytes === undefined) {
+    return this.methodBytes.getOrInsertComputed(name, () => {
       const entry = this.owner.methods.get(name)?.at(-1);
-      bytes = serialisedBytes(entry ? [entry.comments, entry.source].filter(Boolean).join(PART_SEPARATOR) : "");
-      this.methodBytes.set(name, bytes);
-    }
-    return bytes;
+      return serialisedBytes(entry ? [entry.comments, entry.source].filter(Boolean).join(PART_SEPARATOR) : "");
+    });
   }
 
   addition(selected: ReadonlySet<DeclarationSymbols>, method: MethodSymbols): ClassAddition {
@@ -89,16 +84,13 @@ export class ClassSource {
   }
 
   private methodUses(method: MethodSymbols): readonly string[] {
-    let uses = this.uses.get(method);
-    if (!uses) {
+    return this.uses.getOrInsertComputed(method, () => {
       const names = new Set<string>();
       for (const use of method.uses)
         if (this.bound.has(use.name) && !names.has(use.name) && !localBinding(use, method.bindings))
           names.add(use.name);
-      uses = [...names];
-      this.uses.set(method, uses);
-    }
-    return uses;
+      return [...names];
+    });
   }
 
   private reachNames(
@@ -126,22 +118,13 @@ export class ClassSource {
   }
 
   private bytesOf(declaration: DeclarationSymbols): number {
-    let bytes = this.declarationBytes.get(declaration);
-    if (bytes === undefined) {
-      bytes = partBytes([declaration.source]);
-      this.declarationBytes.set(declaration, bytes);
-    }
-    return bytes;
+    return this.declarationBytes.getOrInsertComputed(declaration, () => partBytes([declaration.source]));
   }
 
   private methodPartBytes(name: string): number {
-    let bytes = this.renderedBytes.get(name);
-    if (bytes === undefined) {
-      const methods = this.owner.methods.get(name) ?? [];
-      bytes = partBytes(methods.flatMap((method) => [method.comments, method.source]));
-      this.renderedBytes.set(name, bytes);
-    }
-    return bytes;
+    return this.renderedBytes.getOrInsertComputed(name, () =>
+      partBytes((this.owner.methods.get(name) ?? []).flatMap((method) => [method.comments, method.source])),
+    );
   }
 }
 

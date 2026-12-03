@@ -45,9 +45,7 @@ export class ReferenceEvidence {
   }
 
   includeBinding(owner: IndexedClass, name: string): void {
-    const used = this.usedBindings.get(owner) ?? new Set<string>();
-    used.add(name);
-    this.usedBindings.set(owner, used);
+    this.usedBindings.getOrInsertComputed(owner, () => new Set()).add(name);
   }
 
   addData(path: string, source: string, merge = false): void {
@@ -60,14 +58,11 @@ export class ReferenceEvidence {
   }
 
   includeClass(owner: IndexedClass): void {
-    if (this.selected.has(owner)) return;
-    this.selected.set(owner, new Map());
+    this.selected.getOrInsertComputed(owner, () => new Map());
   }
 
   recordUnresolved(path: string, note: string): void {
-    const expressions = this.unresolved.get(path);
-    if (expressions) expressions.add(note);
-    else this.unresolved.set(path, new Set([note]));
+    this.unresolved.getOrInsertComputed(path, () => new Set()).add(note);
   }
 
   private relatedSource(source: string, isMethod: boolean): Map<string, string> {
