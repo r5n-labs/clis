@@ -1,7 +1,5 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { createGitProvider } from "../../src/providers";
 import { createCommandShim, runProviderCall } from "../helpers/command-shim";
 
@@ -18,17 +16,12 @@ const PR_RESPONSE = {
   user: { login: "bot" },
 };
 
-const roots: string[] = [];
+const createRoot = tempDirectoryFactory("sisyphus-providers-");
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), "sisyphus-providers-"));
-  roots.push(root);
+  const root = createRoot();
   return { root, shim: createCommandShim(root, ["gh", "glab"]) };
 }
-
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
 
 describe("createGitProvider", () => {
   test("refuses a Bitbucket remote as unsupported", async () => {

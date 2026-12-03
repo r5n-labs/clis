@@ -1,23 +1,17 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { Package } from "../../src/domain/Package";
 import { type ChangesetConfig, type ChangesetContent, ChangesetParser } from "../../src/services/ChangesetParser";
 
-const roots: string[] = [];
+const createRoot = tempDirectoryFactory("sisyphus-changeset-");
 
-function fixture(content: string) {
-  const root = mkdtempSync(join(tmpdir(), "sisyphus-changeset-"));
-  roots.push(root);
+function fixture(content: string, root = createRoot()) {
   mkdirSync(join(root, ".changeset"));
   writeFileSync(join(root, ".changeset/change.md"), content);
   return new ChangesetParser(root);
 }
-
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
 
 const changeset = (packages: Record<string, string>, summary: string): ChangesetContent => ({
   filename: "change.md",
@@ -100,8 +94,9 @@ More details after the rule.
 
   describe("config.json", () => {
     function withConfig(config: unknown) {
-      const parser = fixture('---\n"@fixture/core": patch\n---\nSummary\n');
-      writeFileSync(join(roots.at(-1) ?? "", ".changeset/config.json"), JSON.stringify(config));
+      const root = createRoot();
+      const parser = fixture('---\n"@fixture/core": patch\n---\nSummary\n', root);
+      writeFileSync(join(root, ".changeset/config.json"), JSON.stringify(config));
       return parser;
     }
 

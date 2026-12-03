@@ -1,22 +1,17 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { chmodSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigManager } from "@r5n/cli-core";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { SISYPHUS_DEFAULT_CONFIG } from "../../src/constants";
 import { getReleaseMetadataPaths, hashReleasePlan, hashReleaseSource } from "../../src/services/ReleaseSource";
 import type { SisyphusConfig } from "../../src/types";
 
 describe("hashReleaseSource", () => {
-  const roots: string[] = [];
-
-  afterEach(() => {
-    for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-  });
+  const createRoot = tempDirectoryFactory("sisyphus-source-");
 
   test("tracks repository source while excluding Sisyphus release metadata", async () => {
-    const root = mkdtempSync(join(tmpdir(), "sisyphus-source-"));
-    roots.push(root);
+    const root = createRoot();
     mkdirSync(join(root, ".sisyphus"), { recursive: true });
     writeFileSync(join(root, "source.ts"), "export const value = 1;\n");
     writeFileSync(join(root, ".sisyphus/config.json"), '{"stones":[]}\n');
@@ -39,8 +34,7 @@ describe("hashReleaseSource", () => {
   });
 
   test("excludes a relocated Sisyphus directory, stones directory and config from the release source", async () => {
-    const root = mkdtempSync(join(tmpdir(), "sisyphus-relocated-source-"));
-    roots.push(root);
+    const root = createRoot();
     mkdirSync(join(root, ".sisyphus"), { recursive: true });
     mkdirSync(join(root, "release/stones"), { recursive: true });
     mkdirSync(join(root, "release-meta/released"), { recursive: true });
@@ -66,8 +60,7 @@ describe("hashReleaseSource", () => {
   });
 
   test("rejects release metadata outside the repository", async () => {
-    const root = mkdtempSync(join(tmpdir(), "sisyphus-outside-source-"));
-    roots.push(root);
+    const root = createRoot();
     await Bun.$`git init -q -b main`.cwd(root).quiet();
     process.chdir(root);
 
@@ -77,8 +70,7 @@ describe("hashReleaseSource", () => {
   });
 
   test("hashes new files as tracked once staged, matching the committed state", async () => {
-    const root = mkdtempSync(join(tmpdir(), "sisyphus-staged-source-"));
-    roots.push(root);
+    const root = createRoot();
     mkdirSync(join(root, ".sisyphus"), { recursive: true });
     writeFileSync(join(root, "source.ts"), "export const value = 1;\n");
     await Bun.$`git init -q -b main`.cwd(root).quiet();
@@ -102,8 +94,7 @@ describe("hashReleaseSource", () => {
   });
 
   test("hashes tracked symlink targets without following them", async () => {
-    const root = mkdtempSync(join(tmpdir(), "sisyphus-symlink-source-"));
-    roots.push(root);
+    const root = createRoot();
     mkdirSync(join(root, ".sisyphus"), { recursive: true });
     symlinkSync("missing-first-target", join(root, "current"));
     await Bun.$`git init -q -b main`.cwd(root).quiet();
@@ -118,9 +109,8 @@ describe("hashReleaseSource", () => {
   });
 
   test("hashes clean gitlinks and rejects dirty checked-out submodules", async () => {
-    const root = mkdtempSync(join(tmpdir(), "sisyphus-gitlink-source-"));
-    const submoduleSource = mkdtempSync(join(tmpdir(), "sisyphus-submodule-source-"));
-    roots.push(root, submoduleSource);
+    const root = createRoot();
+    const submoduleSource = createRoot();
     mkdirSync(join(root, ".sisyphus"), { recursive: true });
     writeFileSync(join(submoduleSource, "source.txt"), "clean\n");
     await Bun.$`git init -q -b main`.cwd(submoduleSource).quiet();
