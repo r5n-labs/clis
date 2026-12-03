@@ -52,7 +52,7 @@ const MS_PER_SECOND = 1000;
 const ROOT_UID = 0;
 const UID_PATTERN = /^\d+$/;
 
-export function socketPath(budget: HostBudget, fleet: string): string {
+function socketPath(budget: HostBudget, fleet: string): string {
   return join(budget.socketDir, `${fleet}.sock`);
 }
 

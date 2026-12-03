@@ -9,7 +9,7 @@ export type MigratedPool = { name: string; notes: string[]; pool: PoolConfig; pr
 
 export type SkippedProfile = { profile: string; reason: string };
 
-export type Migration = { pools: MigratedPool[]; skipped: SkippedProfile[] };
+type Migration = { pools: MigratedPool[]; skipped: SkippedProfile[] };
 
 export type MigrationOptions = { arch: string; taken: readonly string[] };
 

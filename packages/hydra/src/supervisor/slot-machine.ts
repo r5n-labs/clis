@@ -123,7 +123,7 @@ export function requestedSlot(slot: SlotHandle, at: string): SlotRecord {
   return { driver: slot.driver, name: slot.name, phase: "requested", pool: slot.pool, requestedAt: at, since: at };
 }
 
-export function accepts(record: SlotRecord, kind: SlotEventKind): boolean {
+function accepts(record: SlotRecord, kind: SlotEventKind): boolean {
   if (!ACCEPTED_IN[kind].includes(record.phase)) return false;
   if (kind === "minted") return record.runner === undefined;
   if (RUNNER_EVENTS.includes(kind)) return record.runner !== undefined;

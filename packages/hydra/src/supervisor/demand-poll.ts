@@ -32,7 +32,7 @@ export type PollDemandOptions = DemandHooks & {
   url: string;
 };
 
-export const POLL_INTERVAL_MS = 20_000;
+const POLL_INTERVAL_MS = 20_000;
 
 const HTTP_CONFLICT = 409;
 const RELEASES: Record<"busy" | "deleted" | "gone", RunnerRelease> = { busy: "busy", deleted: "removed", gone: "gone" };
