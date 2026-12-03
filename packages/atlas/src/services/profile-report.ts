@@ -2,7 +2,7 @@ import { color } from "@r5n/cli-core";
 import type { ConfigLayer, LoadedAtlasConfig, ProfileConfig } from "../types";
 import { resolveExportFile } from "./config";
 
-export type ProfileSummary = {
+type ProfileSummary = {
   name: string;
   description: string | null;
   layer: ConfigLayer;
@@ -10,14 +10,14 @@ export type ProfileSummary = {
   shadows: string | null;
 };
 
-export type ProfileListReport = {
+type ProfileListReport = {
   globalPath: string | null;
   projectPath: string | null;
   defaults: { profiles: string[]; exportFile: string };
   profiles: ProfileSummary[];
 };
 
-export type ProfileShowReport = Omit<ProfileSummary, "description"> & { profile: ProfileConfig };
+type ProfileShowReport = Omit<ProfileSummary, "description"> & { profile: ProfileConfig };
 
 const JSON_INDENT = 2;
 

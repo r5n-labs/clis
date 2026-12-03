@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, w
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MINIMUM_BUN_VERSION } from "../builder";
+import { runProcess } from "./test-support";
 
 type WorkflowStep = { if?: string; name?: string; run?: string; uses?: string; with?: Record<string, string> };
 type Workflow = {
@@ -41,18 +42,10 @@ afterEach(() => {
 });
 
 async function runShell(script: string, extraEnv: Record<string, string> = {}) {
-  const child = Bun.spawn(["bash", "-e", "-c", script], {
+  return await runProcess(["bash", "-e", "-c", script], {
     cwd: fixture,
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...extraEnv },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return { exitCode, stderr, stdout };
 }
 
 describe("repository release workflow", () => {

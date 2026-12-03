@@ -2,17 +2,16 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fakeRegistryFactory, initCommittedRepository, runProcess } from "./test-support";
 
 const roots: string[] = [];
-const registries: ReturnType<typeof Bun.serve>[] = [];
+const fakeRegistry = fakeRegistryFactory();
 const PUBLISH_SCRIPT = join(import.meta.dir, "publish-package.ts");
 const PACKAGE_NAME = "@fixture/publish-wrapper";
-const NOT_FOUND_STATUS = 404;
 const JSON_INDENT = 2;
 const USAGE_PATTERN = /Usage: bun \.\/publish-package\.ts \.\/packages\/hydra \[--dry-run\]/;
 
 afterEach(() => {
-  for (const registry of registries.splice(0)) registry.stop(true);
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
 
@@ -40,56 +39,18 @@ async function createFixture() {
       'await Bun.write("package.json", JSON.stringify({ ...manifest, prepared: true }));',
     ].join("\n"),
   );
-  await Bun.$`git init -q -b main`.cwd(root).quiet();
-  await Bun.$`git config user.email wrapper@test.local`.cwd(root).quiet();
-  await Bun.$`git config user.name "Wrapper Test"`.cwd(root).quiet();
-  await Bun.$`git add -A`.cwd(root).quiet();
-  await Bun.$`git -c commit.gpgsign=false commit -q -m init`.cwd(root).quiet();
-
-  const requests: string[] = [];
-  const published: string[] = [];
-  const registry = Bun.serve({
-    port: 0,
-    async fetch(request) {
-      requests.push(request.method);
-      if (request.method === "PUT") {
-        const publication = (await request.json()) as { name: string };
-        published.push(publication.name);
-        return Response.json({ ok: true });
-      }
-      return Response.json({ error: "not_found" }, { status: NOT_FOUND_STATUS });
-    },
-  });
-  registries.push(registry);
-  const npmConfig = join(root, ".git", "npmrc");
-  const globalConfig = join(root, ".git", "global-npmrc");
-  writeFileSync(npmConfig, `registry=${registry.url}\n//${registry.url.host}/:_authToken=test-token\n`);
-  writeFileSync(globalConfig, "");
-  const env = {
-    ...process.env,
-    NPM_CONFIG_FETCH_RETRIES: "0",
-    NPM_CONFIG_GLOBALCONFIG: globalConfig,
-    NPM_CONFIG_PROVENANCE: "false",
-    NPM_CONFIG_REGISTRY: String(registry.url),
-    NPM_CONFIG_USERCONFIG: npmConfig,
-  };
+  await initCommittedRepository(root);
+  const registry = fakeRegistry(join(root, ".git"));
 
   async function invoke(args: string[]) {
-    const child = Bun.spawn([process.execPath, PUBLISH_SCRIPT, ...args], {
+    const { exitCode, stderr, stdout } = await runProcess([process.execPath, PUBLISH_SCRIPT, ...args], {
       cwd: root,
-      env,
-      stderr: "pipe",
-      stdout: "pipe",
+      env: registry.env,
     });
-    const [exitCode, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
     return { exitCode, output: `${stdout}\n${stderr}` };
   }
 
-  return { invoke, manifestPath, originalManifest, preparationCountPath, published, requests };
+  return { ...registry, invoke, manifestPath, originalManifest, preparationCountPath };
 }
 
 describe("publish-package entry point", () => {
@@ -106,7 +67,7 @@ describe("publish-package entry point", () => {
     expect(result.exitCode).toBe(0);
     expect(readFileSync(fixture.preparationCountPath, "utf8")).toBe("1");
     expect(readFileSync(fixture.manifestPath, "utf8")).toBe(fixture.originalManifest);
-    expect(fixture.published).toEqual(dryRun ? [] : [PACKAGE_NAME]);
+    expect(fixture.publications.map((publication) => publication.name)).toEqual(dryRun ? [] : [PACKAGE_NAME]);
     if (dryRun) expect(fixture.requests).toEqual([]);
   });
 

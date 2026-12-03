@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, readFileSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import { Exit, UsageError } from "@r5n/cli-core";
+import { tempDirectoryFactory, until } from "@r5n/cli-core/testing";
 import { CLI_SHEBANG } from "@r5n/tools/builder";
 import { version } from "../../package.json";
 import {
@@ -19,7 +19,6 @@ import { run } from "./run";
 
 const CHILD_KEEPALIVE_INTERVAL_MS = 1_000;
 const EXECUTABLE_FILE_MODE = 0o755;
-const FILE_POLL_INTERVAL_MS = 10;
 const SIGNAL_EXIT_CODE = 42;
 const CHILD_EXIT_CODE = 7;
 const SECOND_SIGNAL_GRACE_MS = 300;
@@ -28,19 +27,16 @@ const USAGE_EXIT_CODE = 2;
 const TERMINAL_COLUMNS = 80;
 const TERMINAL_ROWS = 24;
 
+const tempRoot = tempDirectoryFactory("atlas-run-");
 let tmpRoot: string;
 let home: string;
 let project: string;
 
 beforeEach(() => {
-  tmpRoot = realpathSync(mkdtempSync(join(tmpdir(), "atlas-run-")));
+  tmpRoot = tempRoot();
   home = join(tmpRoot, "home");
   project = join(tmpRoot, "repo");
   writeJson(join(project, ".atlas", "config.json"), { profiles: {} });
-});
-
-afterEach(() => {
-  rmSync(tmpRoot, { force: true, recursive: true });
 });
 
 function runContext(input: { command: string[]; cwd?: string; profile?: string }) {
@@ -56,11 +52,7 @@ function writerCommand(path: string, body = "spawned"): string[] {
 }
 
 async function waitForFile(path: string): Promise<string> {
-  const deadline = Date.now() + TEST_TIMEOUT_MS;
-  while (!existsSync(path)) {
-    if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${path}`);
-    await Bun.sleep(FILE_POLL_INTERVAL_MS);
-  }
+  await until(() => existsSync(path), path, { timeoutMs: TEST_TIMEOUT_MS });
   return readFileSync(path, "utf8");
 }
 

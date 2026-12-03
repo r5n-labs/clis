@@ -1,8 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { errorMessage } from "@r5n/cli-core";
+import { runProcessSync, tempDirectoryFactory } from "@r5n/cli-core/testing";
+import { caughtSync } from "../testing/helpers";
 import { DotenvUnrepresentableValueError, parseDotenv, serializeDotenv } from "./dotenv";
+
+const tempDirectory = tempDirectoryFactory("atlas-dotenv-round-trip-");
 
 describe("parseDotenv", () => {
   test("parses comments, export prefixes, quoted values, empty values, and inline comments", () => {
@@ -46,7 +50,7 @@ PLAIN=ok
 
   test("reports malformed lines without echoing secret-bearing input", () => {
     const secretBearingLine = "sensitive-value-without-equals";
-    const message = getErrorMessage(() => parseDotenv(`# heading\n${secretBearingLine}\n`));
+    const message = errorMessage(caughtSync(() => parseDotenv(`# heading\n${secretBearingLine}\n`)));
 
     expect(message).toBe("Invalid dotenv syntax at line 2: expected KEY=VALUE");
     expect(message).not.toContain(secretBearingLine);
@@ -253,7 +257,7 @@ describe("serializeDotenv", () => {
     const secretValue = "sensitive-value";
 
     for (const key of ["BAD-KEY", "BAD=KEY", "BAD\nINJECTED", "1BAD"]) {
-      const message = getErrorMessage(() => serializeDotenv({ [key]: secretValue }));
+      const message = errorMessage(caughtSync(() => serializeDotenv({ [key]: secretValue })));
 
       expect(message).toBe("Invalid dotenv key at entry 1");
       expect(message).not.toContain(key);
@@ -278,7 +282,7 @@ describe("serializeDotenv", () => {
     const mixedQuoteValue = `"sensitive' # value`;
 
     for (const value of [nulValue, mixedQuoteValue]) {
-      const message = getErrorMessage(() => serializeDotenv({ SECRET: value }));
+      const message = errorMessage(caughtSync(() => serializeDotenv({ SECRET: value })));
 
       expect(message).toBe("Unrepresentable dotenv value for key SECRET");
       expect(message).not.toContain(value);
@@ -289,7 +293,7 @@ describe("serializeDotenv", () => {
     const values = [" leading\\", " leading\\\\\\", "#hash\\"];
 
     for (const value of values) {
-      const message = getErrorMessage(() => serializeDotenv({ AFTER: "safe", SECRET: value }));
+      const message = errorMessage(caughtSync(() => serializeDotenv({ AFTER: "safe", SECRET: value })));
 
       expect(message).toBe("Unrepresentable dotenv value for key SECRET");
       expect(message).not.toContain(value);
@@ -300,7 +304,7 @@ describe("serializeDotenv", () => {
     const values = [String.raw`\$`, String.raw`a\$`, String.raw` trailing\$`];
 
     for (const value of values) {
-      const message = getErrorMessage(() => serializeDotenv({ SECRET: value }));
+      const message = errorMessage(caughtSync(() => serializeDotenv({ SECRET: value })));
 
       expect(message).toBe("Unrepresentable dotenv value for key SECRET");
       expect(message).not.toContain(value);
@@ -308,38 +312,17 @@ describe("serializeDotenv", () => {
   });
 });
 
-function getErrorMessage(run: () => unknown): string {
-  try {
-    run();
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-
-  throw new Error("Expected operation to throw");
-}
-
 function loadWithBun(input: string, keys: string[]): Record<string, string> {
-  const directory = mkdtempSync(join(tmpdir(), "atlas-dotenv-round-trip-"));
-  const path = join(directory, ".env");
+  const path = join(tempDirectory(), ".env");
+  writeFileSync(path, input, "utf8");
+  const expression = `process.stdout.write(JSON.stringify(Object.fromEntries(${JSON.stringify(
+    keys,
+  )}.map((key) => [key, process.env[key]]))))`;
+  const result = runProcessSync([process.execPath, `--env-file=${path}`, "--eval", expression], { env: {} });
 
-  try {
-    writeFileSync(path, input, "utf8");
-    const expression = `process.stdout.write(JSON.stringify(Object.fromEntries(${JSON.stringify(
-      keys,
-    )}.map((key) => [key, process.env[key]]))))`;
-    const result = Bun.spawnSync({
-      cmd: [process.execPath, `--env-file=${path}`, "--eval", expression],
-      env: {},
-      stderr: "pipe",
-      stdout: "pipe",
-    });
-
-    if (result.exitCode !== 0) {
-      throw new Error(`Bun env-file loader exited with code ${result.exitCode}`);
-    }
-
-    return JSON.parse(result.stdout.toString()) as Record<string, string>;
-  } finally {
-    rmSync(directory, { force: true, recursive: true });
+  if (result.exitCode !== 0) {
+    throw new Error(`Bun env-file loader exited with code ${result.exitCode}`);
   }
+
+  return JSON.parse(result.stdout) as Record<string, string>;
 }

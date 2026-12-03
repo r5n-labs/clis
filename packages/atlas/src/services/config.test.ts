@@ -1,38 +1,24 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { errorMessage } from "@r5n/cli-core";
+import { caughtSync, writeJson, writeText } from "../testing/helpers";
 import { loadAtlasConfig, resolveAtlasEnv } from "./config";
 
 let tmpRoot: string;
+let home: string;
+let project: string;
 
 beforeEach(() => {
   tmpRoot = mkdtempSync(join(tmpdir(), "atlas-config-"));
+  home = join(tmpRoot, "home");
+  project = join(tmpRoot, "repo");
 });
 
 afterEach(() => {
   rmSync(tmpRoot, { force: true, recursive: true });
 });
-
-function writeJson(path: string, data: unknown): void {
-  mkdirSync(join(path, ".."), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`, "utf8");
-}
-
-function writeText(path: string, body: string): void {
-  mkdirSync(join(path, ".."), { recursive: true });
-  writeFileSync(path, body, "utf8");
-}
-
-function getErrorMessage(run: () => unknown): string {
-  try {
-    run();
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-
-  throw new Error("Expected operation to throw");
-}
 
 function configWithProfileName(name: string): unknown {
   const profiles = Object.create(null) as Record<string, unknown>;
@@ -48,8 +34,6 @@ function envWithOwnSource(source: string, value: string): Record<string, string 
 
 describe("loadAtlasConfig discovery", () => {
   test("finds global config and nearest project config from nested cwd", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
     const nested = join(project, "apps", "web");
 
     writeJson(join(home, ".atlas", "config.json"), { profiles: { team: { vars: { TEAM: "r5n" } } } });
@@ -64,7 +48,6 @@ describe("loadAtlasConfig discovery", () => {
   });
 
   test("uses the closest project config when directories are nested", () => {
-    const home = join(tmpRoot, "home");
     const outer = join(tmpRoot, "outer");
     const inner = join(outer, "inner");
 
@@ -78,31 +61,27 @@ describe("loadAtlasConfig discovery", () => {
   });
 
   test("does not use the global config as a discovered project config", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(home, "projects", "app");
+    const cwd = join(home, "projects", "app");
 
     writeJson(join(home, ".atlas", "config.json"), {
       defaults: { exportFile: ".env.global", profiles: ["team"] },
       profiles: { team: { vars: { TEAM: "r5n" } } },
     });
-    mkdirSync(project, { recursive: true });
+    mkdirSync(cwd, { recursive: true });
 
-    const loaded = loadAtlasConfig({ cwd: project, home });
+    const loaded = loadAtlasConfig({ cwd, home });
     const resolved = resolveAtlasEnv(loaded);
 
     expect(loaded.globalPath).toBe(join(home, ".atlas", "config.json"));
     expect(loaded.projectPath).toBeUndefined();
     expect(loaded.projectRoot).toBeUndefined();
     expect(loaded.config.defaults?.profiles).toEqual(["team"]);
-    expect(resolved.exportFile).toBe(join(project, ".env.global"));
+    expect(resolved.exportFile).toBe(join(cwd, ".env.global"));
   });
 });
 
 describe("loadAtlasConfig", () => {
   test("merges global defaults with project defaults and lets project profiles override globals", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
-
     writeJson(join(home, ".atlas", "config.json"), {
       defaults: { exportFile: ".env.global", profiles: ["team"] },
       profiles: { "app:web": { vars: { APP: "global" } }, team: { vars: { TEAM: "r5n" } } },
@@ -193,12 +172,10 @@ describe("loadAtlasConfig", () => {
   ];
 
   test.each(malformedConfigCases)("rejects %s with a value-free field path", (_name, config, expectedReason) => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
     const configPath = join(project, ".atlas", "config.json");
     writeJson(configPath, config);
 
-    const message = getErrorMessage(() => loadAtlasConfig({ cwd: project, home }));
+    const message = errorMessage(caughtSync(() => loadAtlasConfig({ cwd: project, home })));
 
     expect(message).toBe(`Invalid Atlas config at ${configPath}: ${expectedReason}`);
     expect(message).not.toContain("banditype");
@@ -206,8 +183,6 @@ describe("loadAtlasConfig", () => {
   });
 
   test("defaults profiles only when the profiles section is absent", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
     writeJson(join(project, ".atlas", "config.json"), { defaults: { exportFile: ".env.generated" } });
 
     const loaded = loadAtlasConfig({ cwd: project, home });
@@ -240,12 +215,10 @@ describe("loadAtlasConfig", () => {
   test.each(invalidEnvKeyCases)(
     "rejects invalid environment variable keys in %s",
     (_section, config, fieldPath, rejectedValue) => {
-      const home = join(tmpRoot, "home");
-      const project = join(tmpRoot, "repo");
       const configPath = join(project, ".atlas", "config.json");
       writeJson(configPath, config);
 
-      const message = getErrorMessage(() => loadAtlasConfig({ cwd: project, home }));
+      const message = errorMessage(caughtSync(() => loadAtlasConfig({ cwd: project, home })));
 
       expect(message).toBe(
         `Invalid Atlas config at ${configPath}: ${fieldPath} must be a valid environment variable name matching [A-Za-z_][A-Za-z0-9_]*`,
@@ -257,12 +230,10 @@ describe("loadAtlasConfig", () => {
   test.each(["constructor", "toString", "__proto__"])(
     "rejects configured prototype-sensitive profile name %s",
     (profileName) => {
-      const home = join(tmpRoot, "home");
-      const project = join(tmpRoot, "repo");
       const configPath = join(project, ".atlas", "config.json");
       writeJson(configPath, configWithProfileName(profileName));
 
-      expect(getErrorMessage(() => loadAtlasConfig({ cwd: project, home }))).toBe(
+      expect(errorMessage(caughtSync(() => loadAtlasConfig({ cwd: project, home })))).toBe(
         `Invalid Atlas config at ${configPath}: profiles[${JSON.stringify(profileName)}] must not use a prototype-sensitive profile name`,
       );
     },
@@ -271,9 +242,6 @@ describe("loadAtlasConfig", () => {
 
 describe("resolveAtlasEnv", () => {
   test("resolves defaults, selected profiles, extends, env files, vars, and file secrets in precedence order", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
-
     writeJson(join(home, ".atlas", "config.json"), {
       defaults: { profiles: ["team"] },
       profiles: { team: { vars: { SHARED: "global", TEAM: "r5n" } } },
@@ -313,9 +281,6 @@ describe("resolveAtlasEnv", () => {
   });
 
   test("resolves env and file secrets, preserving whitespace when trim is false", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
-
     writeJson(join(project, ".atlas", "config.json"), {
       profiles: {
         secret: {
@@ -333,8 +298,6 @@ describe("resolveAtlasEnv", () => {
   });
 
   test("preserves defined empty and whitespace-only env secret values", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
     writeJson(join(project, ".atlas", "config.json"), {
       profiles: { secret: { secrets: { EMPTY: { env: "EMPTY_SOURCE" }, WHITESPACE: { env: "WHITESPACE_SOURCE" } } } },
     });
@@ -350,8 +313,6 @@ describe("resolveAtlasEnv", () => {
   });
 
   test.each(["constructor", "toString", "__proto__"])("treats inherited env secret source %s as absent", (source) => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
     writeJson(join(project, ".atlas", "config.json"), {
       profiles: { secret: { secrets: { TOKEN: { env: source, optional: true } } } },
     });
@@ -363,8 +324,6 @@ describe("resolveAtlasEnv", () => {
   });
 
   test.each(["constructor", "toString", "__proto__"])("resolves own empty env secret source %s", (source) => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
     writeJson(join(project, ".atlas", "config.json"), {
       profiles: { secret: { secrets: { TOKEN: { env: source } } } },
     });
@@ -378,8 +337,6 @@ describe("resolveAtlasEnv", () => {
   test.each(["constructor", "toString", "__proto__"])(
     "does not resolve absent inherited profile name %s for run/export selections or defaults",
     (profileName) => {
-      const home = join(tmpRoot, "home");
-      const project = join(tmpRoot, "repo");
       writeJson(join(project, ".atlas", "config.json"), { profiles: {} });
 
       const loaded = loadAtlasConfig({ cwd: project, home });
@@ -396,8 +353,6 @@ describe("resolveAtlasEnv", () => {
   );
 
   test("applies inherited profiles once and does not reapply duplicate requested roots", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
     writeJson(join(project, ".atlas", "config.json"), {
       profiles: { base: { vars: { BASE: "yes" } }, web: { extends: ["base"], vars: { APP: "web" } } },
     });
@@ -411,9 +366,6 @@ describe("resolveAtlasEnv", () => {
   });
 
   test("throws on missing required profiles, missing required secrets, and profile cycles", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
-
     writeJson(join(project, ".atlas", "config.json"), {
       profiles: {
         cycleA: { extends: ["cycleB"] },
@@ -432,8 +384,6 @@ describe("resolveAtlasEnv", () => {
   });
 
   test("reports the offending env file path and line without echoing its contents", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
     const envFilePath = join(project, ".env.broken");
     const secretBearingLine = "sensitive-value-without-equals";
 
@@ -441,7 +391,7 @@ describe("resolveAtlasEnv", () => {
     writeText(envFilePath, `# heading\n${secretBearingLine}\n`);
 
     const loaded = loadAtlasConfig({ cwd: project, home });
-    const message = getErrorMessage(() => resolveAtlasEnv(loaded, { profiles: ["web"] }));
+    const message = errorMessage(caughtSync(() => resolveAtlasEnv(loaded, { profiles: ["web"] })));
 
     expect(message).toBe(`Invalid dotenv file ${envFilePath}: Invalid dotenv syntax at line 2: expected KEY=VALUE`);
     expect(message).not.toContain(secretBearingLine);
@@ -451,13 +401,11 @@ describe("resolveAtlasEnv", () => {
     { profile: { vars: { TOKEN: "nul-secret\u0000tail" } }, source: "the vars of profile app" },
     { profile: { secrets: { TOKEN: { file: "token.txt" } } }, source: "the secrets of profile app" },
   ])("refuses a NUL byte from $source without echoing the value", ({ profile, source }) => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
     writeJson(join(project, ".atlas", "config.json"), { profiles: { app: profile } });
     writeText(join(project, "token.txt"), "nul-secret\0tail");
 
-    const message = getErrorMessage(() =>
-      resolveAtlasEnv(loadAtlasConfig({ cwd: project, home }), { profiles: ["app"] }),
+    const message = errorMessage(
+      caughtSync(() => resolveAtlasEnv(loadAtlasConfig({ cwd: project, home }), { profiles: ["app"] })),
     );
 
     expect(message).toBe(`Value of TOKEN from ${source} contains a NUL byte`);
@@ -467,15 +415,12 @@ describe("resolveAtlasEnv", () => {
     { name: "secret file", profile: { secrets: { TOKEN: { file: "latin1.bin" } } } },
     { name: "env file", profile: { envFiles: ["latin1.bin"] } },
   ])("refuses a $name that is not valid UTF-8 instead of mangling it", ({ profile }) => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
     const path = join(project, "latin1.bin");
     writeJson(join(project, ".atlas", "config.json"), { profiles: { app: profile } });
-    mkdirSync(project, { recursive: true });
-    writeFileSync(path, Buffer.from("TOKEN=caf\xe9\n", "latin1"));
+    writeText(path, Buffer.from("TOKEN=caf\xe9\n", "latin1"));
 
-    const message = getErrorMessage(() =>
-      resolveAtlasEnv(loadAtlasConfig({ cwd: project, home }), { profiles: ["app"] }),
+    const message = errorMessage(
+      caughtSync(() => resolveAtlasEnv(loadAtlasConfig({ cwd: project, home }), { profiles: ["app"] })),
     );
 
     expect(message).toStartWith("Failed to read");
@@ -484,8 +429,6 @@ describe("resolveAtlasEnv", () => {
   });
 
   test("keeps a leading byte order mark in an untrimmed secret", () => {
-    const home = join(tmpRoot, "home");
-    const project = join(tmpRoot, "repo");
     writeJson(join(project, ".atlas", "config.json"), {
       profiles: { app: { secrets: { TOKEN: { file: "bom.txt", trim: false } } } },
     });

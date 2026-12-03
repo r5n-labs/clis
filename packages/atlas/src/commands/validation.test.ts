@@ -1,39 +1,22 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { spawnAtlas } from "../testing/helpers";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
+import { spawnAtlas, writeJson } from "../testing/helpers";
 
 const COMMAND_NOT_FOUND_EXIT_CODE = 127;
 const USAGE_EXIT_CODE = 2;
+const tempRoot = tempDirectoryFactory("atlas-validation-");
 let fixtureRoot: string;
 let project: string;
 
 beforeEach(() => {
-  fixtureRoot = realpathSync(mkdtempSync(join(tmpdir(), "atlas-validation-")));
+  fixtureRoot = tempRoot();
   project = join(fixtureRoot, "project");
-  mkdirSync(join(project, ".atlas"), { recursive: true });
-  writeFileSync(
-    join(project, ".atlas", "config.json"),
-    JSON.stringify({
-      defaults: { exportFile: ".env.generated", profiles: ["app"] },
-      profiles: { app: { vars: { APP: "default" } } },
-    }),
-  );
-});
-
-afterEach(() => {
-  rmSync(fixtureRoot, { force: true, recursive: true });
+  writeJson(join(project, ".atlas", "config.json"), {
+    defaults: { exportFile: ".env.generated", profiles: ["app"] },
+    profiles: { app: { vars: { APP: "default" } } },
+  });
 });
 
 function runAtlas(argv: readonly string[]) {

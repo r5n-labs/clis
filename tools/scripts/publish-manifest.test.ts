@@ -9,6 +9,7 @@ import {
   PublishManifestError,
   renderPublishManifest,
 } from "./publish-manifest";
+import { runProcess } from "./test-support";
 
 const catalogs: CatalogMap = { default: { "left-pad": "1.3.0" }, react19: { react: "19.0.0" } };
 
@@ -254,17 +255,10 @@ describe("prepare-publish dependency membership", () => {
         JSON.stringify({ name: "constructor", version: "2.0.0" }),
       );
     }
-    const child = Bun.spawn([process.execPath, join(import.meta.dir, "prepare-publish.ts"), packageDirectory], {
-      cwd: root,
-      stdout: "pipe",
-      stderr: "pipe",
-      stdin: "ignore",
-    });
-    const [exitCode, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
+    const { exitCode, stderr, stdout } = await runProcess(
+      [process.execPath, join(import.meta.dir, "prepare-publish.ts"), packageDirectory],
+      { cwd: root },
+    );
 
     if (expected) {
       expect(exitCode).toBe(0);
