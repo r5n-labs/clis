@@ -15,7 +15,7 @@ import {
 import { type AriadneState, defineCommand } from "../define-command";
 import { flagAnswers, hasChoices, type InstallFlags, unattendedAnswers } from "../services/install/answers";
 import { type ExecutionEvents, executePlan } from "../services/install/apply";
-import { INSTALL_AGENT_NAMES, planInstall } from "../services/install/planner";
+import { CHANGED_ACTIONS, INSTALL_AGENT_NAMES, planInstall } from "../services/install/planner";
 import { resumeCommands } from "../services/install/resume";
 import { selfCheck } from "../services/install/self-check";
 import { detectInstallState } from "../services/install/state";
@@ -39,7 +39,6 @@ import {
 } from "./install-render";
 import { projectRoot } from "./shared";
 
-const CHANGED: ReadonlySet<string> = new Set(["created", "updated"]);
 const NOTE_FORMAT = { format: (line: string) => line };
 
 const installArgs = args({
@@ -110,7 +109,7 @@ async function runInstall(ctx: InstallContext): Promise<number> {
   const plan = planInstall(state, answers);
   const preview = await executePlan(root, plan, "preview");
   if (visual) showPlan(state, plan, preview.rows, !asking);
-  const changes = preview.rows.some((row) => CHANGED.has(row.action));
+  const changes = preview.rows.some((row) => CHANGED_ACTIONS.has(row.action));
   if (preview.failed || dryRun) {
     const rows = preview.rows.map(dryRun ? planned : notWritten);
     const checks = check && !preview.failed ? await previewChecks(visual, state, preview.rows, ctx.args) : [];
@@ -145,11 +144,11 @@ async function previewChecks(
 }
 
 function planned(row: TargetReport): TargetReport {
-  return CHANGED.has(row.action) ? { ...row, undo: null } : row;
+  return CHANGED_ACTIONS.has(row.action) ? { ...row, undo: null } : row;
 }
 
 function notWritten(row: TargetReport): TargetReport {
-  return CHANGED.has(row.action) ? { ...row, action: "pending", undo: null } : row;
+  return CHANGED_ACTIONS.has(row.action) ? { ...row, action: "pending", undo: null } : row;
 }
 
 type Outcome = { plan: InstallPlan; rows: TargetReport[]; checks: InstallCheck[] };
@@ -161,7 +160,7 @@ async function upToDate(state: InstallState, root: string): Promise<Outcome | nu
   if (defaults === null || defaults.agents.length === 0) return null;
   const plan = planInstall(state, defaults);
   const preview = await executePlan(root, plan, "preview");
-  if (preview.failed || preview.rows.some((row) => CHANGED.has(row.action))) return null;
+  if (preview.failed || preview.rows.some((row) => CHANGED_ACTIONS.has(row.action))) return null;
   return { checks: await checked(true, root, preview.rows), plan, rows: preview.rows };
 }
 
@@ -206,7 +205,7 @@ function closing(state: InstallState, report: InstallReport): void {
   if (failure !== undefined) {
     log.error(warningText(`${targetName(state, failure)}: ${failure.reason ?? ""}`, failure.hint ?? ""));
     outro(
-      report.targets.some((row) => CHANGED.has(row.action)) && !report.dryRun
+      report.targets.some((row) => CHANGED_ACTIONS.has(row.action)) && !report.dryRun
         ? "Stopped; run 'ari install' again to finish"
         : "Nothing was written",
     );

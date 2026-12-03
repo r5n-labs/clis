@@ -12,7 +12,7 @@ import { combineActions, installSkills, requireWritten, skillManagedFile, skillT
 import { SKILLS } from "../skills/registry";
 import { CONFIG_PATH, stateDirectory } from "../store";
 import { undoCommand } from "./commands";
-import { AGENTS_MD_TARGET, CONFIG_TARGET } from "./planner";
+import { AGENTS_MD_TARGET, CONFIG_TARGET, INSTALLED_ACTIONS } from "./planner";
 import type { InstallAgent, InstallPlan, PlannedTarget, TargetAction, TargetReport } from "./types";
 
 export type ExecutionMode = "preview" | "apply";
@@ -23,7 +23,6 @@ export type ExecutionEvents = {
 };
 export type Execution = { rows: TargetReport[]; failed: boolean };
 
-const INSTALLED_ACTIONS: ReadonlySet<TargetAction> = new Set(["created", "updated", "unchanged"]);
 const RETRY_HINT = "Fix the cause, then run 'ari install' again; it keeps what is already done";
 
 type Scopes = Record<InstallScope, ScopeBase>;

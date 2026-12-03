@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { color } from "@r5n/cli-core";
 import { describeModel, type RoutingChoice } from "../services/agents/routing-setup";
 import { fromInstallCheck } from "../services/doctor/result";
-import { AGENT_KINDS, agentInfo, INSTALL_AGENT_NAMES, KIND_LABELS } from "../services/install/planner";
+import { AGENT_KINDS, agentInfo, CHANGED_ACTIONS, INSTALL_AGENT_NAMES, KIND_LABELS } from "../services/install/planner";
 import type {
   AgentInfo,
   AgentKind,
@@ -58,7 +58,6 @@ const VERSION_PATTERN = /\d+(?:\.\d+)+[\w.+-]*/;
 const ELLIPSIS = "…";
 const HOME_PREFIX = "~";
 const CONFIG_FILE = ".ari/config.json";
-const CHANGED_ACTIONS: ReadonlySet<TargetAction> = new Set(["created", "updated"]);
 const INDENT = "  ";
 const LEGEND = `${color.green("✓")} installed  ${color.yellow("↑")} update  ${color.dim("·")} not installed  ${color.dim("–")} not supported`;
 

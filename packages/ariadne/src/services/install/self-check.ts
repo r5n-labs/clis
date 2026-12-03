@@ -14,10 +14,10 @@ import { SKILLS } from "../skills/registry";
 import { SKILL_MARKER } from "../skills/template";
 import { readConfig } from "../store";
 import { installCommand } from "./commands";
+import { INSTALLED_ACTIONS } from "./planner";
 import type { InstallCheck, TargetReport } from "./types";
 
 const HANDSHAKE_TIMEOUT_MS = 5000;
-const INSTALLED: ReadonlySet<string> = new Set(["created", "updated", "unchanged"]);
 const PROTOCOL_VERSION = "2025-11-25";
 const LIST_ID = 2;
 const EXPECTED_TOOL = "ari_next";
@@ -28,7 +28,7 @@ const GIT_HOOKS = ".git/hooks";
 const INSTALL_HINT = "Install ari globally (bun add -g @r5n/ariadne), then run 'ari install' again";
 
 export async function selfCheck(root: string, rows: readonly TargetReport[]): Promise<InstallCheck[]> {
-  const installed = rows.filter((row) => INSTALLED.has(row.action));
+  const installed = rows.filter((row) => INSTALLED_ACTIONS.has(row.action));
   const files = await Promise.all(uniqueFiles(installed).map((row) => checkInstalledFile(root, row)));
   if (!installed.some((row) => AGENT_KINDS.has(row.kind))) return files;
   const ari = Bun.which("ari");

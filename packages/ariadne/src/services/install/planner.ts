@@ -11,6 +11,7 @@ import type {
   InstallWarning,
   PlannedTarget,
   Problem,
+  TargetAction,
   TargetState,
   TargetStatus,
 } from "./types";
@@ -32,6 +33,8 @@ export type RoutingCandidate = { name: string; roles: readonly string[]; model: 
 export const INSTALL_AGENT_NAMES: readonly InstallAgent[] = ["claude", "codex", "gemini", "cursor", "copilot"];
 export const AGENT_KINDS: readonly AgentKind[] = ["hooks", "mcp", "skill"];
 export const KIND_LABELS: Readonly<Record<AgentKind, string>> = { hooks: "hooks", mcp: "MCP server", skill: "skill" };
+export const INSTALLED_ACTIONS: ReadonlySet<TargetAction> = new Set(["created", "updated", "unchanged"]);
+export const CHANGED_ACTIONS: ReadonlySet<TargetAction> = new Set(["created", "updated"]);
 export const CONFIG_TARGET = "config";
 export const AGENTS_MD_TARGET = "agents-md";
 export const GIT_TARGET = "git";
