@@ -9,6 +9,7 @@ const SHARED_MODE = 0o644;
 const PRIVATE_MODE = 0o600;
 const CLOSED_UMASK = 0o277;
 const OPEN_UMASK = 0o022;
+const MAX_FILE_NAME_LENGTH = 255;
 const tempDirectory = tempDirectoryFactory("core-atomic-write-");
 
 function withUmask<T>(mask: number, run: () => T): T {
@@ -41,6 +42,15 @@ test("creates a file that does not exist yet", () => {
   writeFileAtomically(path, "created");
 
   expect(readFileSync(path, "utf8")).toBe("created");
+});
+
+test("writes a file whose name is at the file-name limit", () => {
+  const directory = tempDirectory();
+  const name = "a".repeat(MAX_FILE_NAME_LENGTH);
+
+  writeFileAtomically(join(directory, name), "long");
+
+  expect(readdirSync(directory)).toEqual([name]);
 });
 
 test("writes bytes without converting them to text", () => {

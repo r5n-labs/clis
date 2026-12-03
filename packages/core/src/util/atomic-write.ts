@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { closeSync, fchmodSync, fsyncSync, openSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 
 export function writeFileAtomically(
   path: string,
@@ -8,7 +8,7 @@ export function writeFileAtomically(
   { durable = false, mode }: { durable?: boolean; mode?: number } = {},
 ): void {
   const directory = dirname(path);
-  const temporary = join(directory, `.${basename(path)}.${process.pid}.${randomUUID()}.tmp`);
+  const temporary = join(directory, `.${process.pid}.${randomUUID()}.tmp`);
   try {
     const descriptor = openSync(temporary, "wx", mode);
     try {
