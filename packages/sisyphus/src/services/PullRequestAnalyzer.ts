@@ -1,6 +1,6 @@
 import type { ConfigManager } from "@r5n/cli-core";
 import { Exit } from "@r5n/cli-core";
-import { OTHER_COMMIT_TYPE, SHORT_HASH_LENGTH } from "../constants";
+import { FEATURE_COMMIT_TYPE, OTHER_COMMIT_TYPE, SHORT_HASH_LENGTH } from "../constants";
 import { BumpType, Commit, type CommitInfo, higherBump } from "../domain";
 import {
   createGitProvider,
@@ -21,7 +21,6 @@ type AnalysedCommits = { commits: CommitInfo[]; affectedPackages: Set<string> };
 
 const IDENTITY_FORMAT = "%an%x00%ae%x00%aI%x00%s";
 const MERGE_PARENT_COUNT = 2;
-const FEATURE_COMMIT_TYPE = "feat";
 
 export type PrAnalysisResult = {
   pr: PullRequest;

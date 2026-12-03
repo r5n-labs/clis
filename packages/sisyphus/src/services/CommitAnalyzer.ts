@@ -1,33 +1,16 @@
 import { type ConfigManager, Exit } from "@r5n/cli-core";
-import { COMMIT_TYPE_ORDER, COMMIT_TYPE_ORDER_FALLBACK, SISYPHUS_DEFAULT_CONFIG } from "../constants";
 import {
-  BumpType,
-  Commit,
-  type CommitInfo,
-  nonEmpty,
-  OTHER_COMMIT_TYPE,
-  type Package,
-  type StoneData,
-} from "../domain";
+  COMMIT_TYPE_ORDER,
+  COMMIT_TYPE_ORDER_FALLBACK,
+  FEATURE_COMMIT_TYPE,
+  SISYPHUS_DEFAULT_CONFIG,
+} from "../constants";
+import { BumpType, Commit, type CommitInfo, nonEmpty, type Package, type StoneData } from "../domain";
 import type { SisyphusConfig } from "../types";
 import { buildPackagePathMap, findAffectedPackages } from "../utils";
 import { collectDependents, type DependentsOptions, isIgnoredPackage } from "./dependency-graph";
 import { StoneManager } from "./StoneManager";
 import { WorkspaceScanner } from "./WorkspaceScanner";
-
-const COMMIT_TYPE_TO_BUMP: Record<string, BumpType> = {
-  build: BumpType.Patch,
-  chore: BumpType.Patch,
-  ci: BumpType.Patch,
-  docs: BumpType.Patch,
-  feat: BumpType.Minor,
-  fix: BumpType.Patch,
-  perf: BumpType.Patch,
-  refactor: BumpType.Patch,
-  style: BumpType.Patch,
-  test: BumpType.Patch,
-  [OTHER_COMMIT_TYPE]: BumpType.Patch,
-};
 
 const TEMPLATE_PLACEHOLDER = /\{message\}|\{packages\}|\{versions\}/;
 const REGEXP_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/g;
@@ -116,7 +99,8 @@ export class CommitAnalyzer {
       }
       if (affectedPackages.size === 0) continue;
 
-      const bump = commit.breaking ? BumpType.Major : COMMIT_TYPE_TO_BUMP[commit.type] || BumpType.Patch;
+      const releaseBump = commit.type === FEATURE_COMMIT_TYPE ? BumpType.Minor : BumpType.Patch;
+      const bump = commit.breaking ? BumpType.Major : releaseBump;
       const groupKey = `${commit.type}${commit.breaking ? "!" : ""}`;
 
       let group = typeGroups.get(groupKey);
