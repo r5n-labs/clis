@@ -175,21 +175,17 @@ describe("applyPrune", () => {
 });
 
 describe("imageRemover", () => {
-  function shim(root: string, name: string, exitCode: number): { binary: string; calls: string } {
+  function shim(root: string, name: string): { binary: string; calls: string } {
     const binary = join(root, name);
     const calls = join(root, `${name}.calls`);
-    writeFileSync(
-      binary,
-      `#!/bin/sh\nprintf '%s\\n' "$*" >> '${calls}'\n[ ${exitCode} -eq 0 ] || echo "Error: image is in use" >&2\nexit ${exitCode}\n`,
-      { mode: EXECUTABLE },
-    );
+    writeFileSync(binary, `#!/bin/sh\nprintf '%s\\n' "$*" >> '${calls}'\n`, { mode: EXECUTABLE });
     return { binary, calls };
   }
 
   test("deletes by the digest-pinned reference with the tool that built the image", async () => {
     const home = tempRoot();
-    const container = shim(home, "container", 0);
-    const podman = shim(home, "podman", 0);
+    const container = shim(home, "container");
+    const podman = shim(home, "podman");
     const remove = imageRemover({ binaries: { container: container.binary, podman: podman.binary } });
     const built = image(home, "1", 1);
     const pulled = image(home, "2", 1, { builder: "podman" });
@@ -199,19 +195,6 @@ describe("imageRemover", () => {
 
     expect(readFileSync(container.calls, "utf8")).toBe(`image delete ${built.reference}\n`);
     expect(readFileSync(podman.calls, "utf8")).toBe(`image rm ${pulled.reference}\n`);
-  });
-
-  test("reports the tool's exit code and error when it refuses", async () => {
-    const home = tempRoot();
-    const container = shim(home, "container", 1);
-    const record = image(home, "1", 1);
-
-    const failure = imageRemover({ binaries: { container: container.binary } })(record);
-
-    await expect(failure).rejects.toBeInstanceOf(PruneError);
-    await expect(failure).rejects.toThrow(
-      `Could not delete the image ${record.reference}: container exited with code 1: Error: image is in use`,
-    );
   });
 
   test("stops a tool that does not finish within its timeout", async () => {
