@@ -4,6 +4,7 @@ import { GUEST_RUN_DIR } from "../../images/guest";
 import { isPublicIpv4 } from "../../net/ipv4";
 import { isFleetSlotName } from "../argv";
 import { DRIVERS } from "../catalogue";
+import { TIMEOUTS_BEFORE_UNAVAILABLE } from "../tool-runner";
 import type {
   Capacity,
   GoneProof,
@@ -39,7 +40,6 @@ import {
   type ContainerTool,
   containerTool,
   DEFAULT_LIMITS,
-  TIMEOUTS_BEFORE_UNAVAILABLE,
 } from "./tool";
 
 export type AppleContainerFleet = { dns?: readonly string[]; id: string; networks: NetworkRange };

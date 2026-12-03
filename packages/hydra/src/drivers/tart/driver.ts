@@ -7,6 +7,7 @@ import { EXIT_CODE_UNKNOWN } from "../apple-container/driver";
 import { isFleetSlotName } from "../argv";
 import { BudgetUnavailableError } from "../budget";
 import { DRIVERS, MACOS_GUESTS_PER_HOST } from "../catalogue";
+import { TIMEOUTS_BEFORE_UNAVAILABLE } from "../tool-runner";
 import type {
   Capacity,
   GoneProof,
@@ -33,15 +34,7 @@ import {
 import { softnetFindings, storeFindings, tartVersionFindings } from "./host";
 import { softnetBlockList } from "./softnet";
 import { endVm, inStore, readStore, runsVm, type SlotMeta, slotFiles, vmDirectory } from "./store";
-import {
-  DEFAULT_TART_LIMITS,
-  TART_TIMEOUTS_BEFORE_UNAVAILABLE,
-  TART_TOOL,
-  TartError,
-  type TartLimits,
-  tartEnvironment,
-  tartTool,
-} from "./tool";
+import { DEFAULT_TART_LIMITS, TART_TOOL, TartError, type TartLimits, tartEnvironment, tartTool } from "./tool";
 
 export type TartFleet = { id: string; stateDir: string };
 
@@ -127,7 +120,7 @@ export function tartDriver(options: TartOptions = {}): TartDriver {
         "unavailable",
         "create",
         spec.name,
-        `${TART_TIMEOUTS_BEFORE_UNAVAILABLE} tart calls in a row timed out; a host check that finds the tool answering lifts this`,
+        `${TIMEOUTS_BEFORE_UNAVAILABLE} tart calls in a row timed out; a host check that finds the tool answering lifts this`,
       );
     }
     if (!inStore(store, spec.image)) {
@@ -309,7 +302,7 @@ function readTail(path: string): string {
 function unresponsiveFinding(): HostFinding {
   return {
     code: "unresponsive",
-    detail: `${TART_TIMEOUTS_BEFORE_UNAVAILABLE} tart calls in a row timed out, so Hydra starts no new guests on this driver`,
+    detail: `${TIMEOUTS_BEFORE_UNAVAILABLE} tart calls in a row timed out, so Hydra starts no new guests on this driver`,
     fix: "Running guests keep their jobs; new guests start again once a host check finds the tool answering",
     level: "error",
   };
