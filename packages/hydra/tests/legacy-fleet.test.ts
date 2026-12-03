@@ -359,6 +359,9 @@ describe("hydra legacy", () => {
     expect(preview.output).toContain("  would move runner-1 · id 11 · idle\n");
     expect(preview.output).toContain("  would create hydra-drain\n");
     expect(preview.output).toContain("  leave runner-3 · it is registered as runner-30, not as runner-3\n");
+    expect(preview.output).toContain(
+      "Would move 3 runner(s) into hydra-drain. Run hydra legacy drain --yes to move them.",
+    );
     expect(calls(f.api, "POST", "PUT", "DELETE")).toEqual([]);
 
     const result = await run(f, ["legacy", "drain", "--yes"]);
@@ -469,6 +472,7 @@ describe("hydra legacy", () => {
     const preview = await run(f, ["legacy", "deregister", "--dry-run"]);
     expect(preview.exitCode).toBe(SUCCESS);
     expect(preview.output).toContain("  would deregister runner-2 · id 12 · offline\n");
+    expect(preview.output).toContain("Would deregister 2 runner(s). Run hydra legacy deregister --yes to do it.");
     expect(calls(f.api, "DELETE")).toEqual([]);
 
     const result = await run(f, ["legacy", "deregister", "--yes"]);
@@ -497,6 +501,10 @@ describe("hydra legacy", () => {
     expect(existsSync(join(wiped, ".runner"))).toBe(true);
 
     rmSync(join(wiped, "notes.txt"));
+    const preview = await run(f, ["legacy", "wipe", "--dry-run"]);
+    expect(preview.exitCode).toBe(SUCCESS);
+    expect(preview.output).toContain("Would wipe 2 runner(s). Run hydra legacy wipe --yes to do it.");
+    expect(existsSync(wiped)).toBe(true);
     const result = await run(f, ["legacy", "wipe", "--yes"]);
 
     expect(result.exitCode).toBe(SUCCESS);
