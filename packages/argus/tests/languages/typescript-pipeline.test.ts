@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { initRepository } from "@r5n/cli-core/testing";
 import { createAnalysis } from "../../src/composition/analysis";
 import { parseQuestion } from "../../src/config/validation";
 import { collectChanges } from "../../src/contexts/ChangeContextBuilder";
@@ -18,32 +19,11 @@ const QUESTION = parseQuestion({
   include: ["entry.ts"],
 });
 
-function commitFixture(root: string): void {
-  const git = (...args: string[]) => {
-    const result = Bun.spawnSync(["git", ...args], { cwd: root, stdout: "pipe", stderr: "pipe" });
-    if (result.exitCode) throw new Error(result.stderr.toString());
-  };
-  git("init", "--quiet");
-  git("add", ".");
-  git(
-    "-c",
-    "user.name=Fixture",
-    "-c",
-    "user.email=fixture@example.invalid",
-    "-c",
-    "commit.gpgsign=false",
-    "commit",
-    "--quiet",
-    "-m",
-    "fixture",
-  );
-}
-
 test("production TypeScript keeps baseline and working-tree dependencies isolated", async () => {
   const f = fixture();
   f.write("entry.ts", 'import { price } from "./price"; export function total() { return price(); }');
   f.write("price.ts", "export function price() { return 10; }");
-  commitFixture(f.loaded.root);
+  initRepository(f.loaded.root, { commit: "fixture" });
   f.write("entry.ts", 'import { price } from "./price"; export function total() { return price() * 2; }');
   f.write("price.ts", "export function price() { return 20; }");
   const project = await new ProjectScanner(createAnalysis()).scan(f.loaded, "HEAD");
@@ -100,7 +80,7 @@ test("top-level calls supply file and change dependencies without broadening unr
   const source = 'import { setup } from "./setup"; setup(1); export function untouched() { return "UNCHANGED"; }';
   f.write("entry.ts", source);
   f.write("setup.ts", 'export function setup(value: number) { return "BEFORE" + value; }');
-  commitFixture(f.loaded.root);
+  initRepository(f.loaded.root, { commit: "fixture" });
   const first = await f.plan();
   const file = first.items.find((entry) => entry.target.group === "files");
   expect(file?.context.related.find((entry) => entry.path === "setup.ts")?.source).toContain("BEFORE");

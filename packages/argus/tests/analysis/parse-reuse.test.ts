@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { initRepository } from "@r5n/cli-core/testing";
 import type { Node } from "web-tree-sitter";
 import { createAnalysis } from "../../src/composition/analysis";
 import { collectChanges } from "../../src/contexts/ChangeContextBuilder";
@@ -8,28 +9,12 @@ import { fixture } from "../helpers";
 
 const UNCHANGED_FILES = 6;
 
-function git(cwd: string, ...args: string[]): void {
-  const result = Bun.spawnSync(["git", ...args], {
-    cwd,
-    env: { ...Bun.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  if (result.exitCode) throw new Error(result.stderr.toString());
-}
-
-function commitAll(cwd: string): void {
-  git(cwd, "init", "--quiet");
-  git(cwd, "add", ".");
-  git(cwd, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--quiet", "-m", "base");
-}
-
 test("a change scan parses each unchanged baseline file once and shares it with the working tree", async () => {
   const f = fixture("all");
   for (let index = 0; index < UNCHANGED_FILES; index++)
     f.write(`stable${index}.ts`, `export function stable${index}(): number {\n  return ${index};\n}\n`);
   f.write("changed.ts", "export function changed(): number {\n  return 1;\n}\n");
-  commitAll(f.loaded.root);
+  initRepository(f.loaded.root, { commit: "base" });
   f.write("changed.ts", "export function changed(): number {\n  return 2;\n}\n");
   const read = TreeSitterParser.prototype.read;
   const reads: string[] = [];

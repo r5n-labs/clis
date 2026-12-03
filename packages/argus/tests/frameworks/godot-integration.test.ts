@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import { initRepository } from "@r5n/cli-core/testing";
 import type { EvidenceSink } from "../../src/analysis/contracts";
 import { createAnalysis } from "../../src/composition/analysis";
 import type { Project, SourceFile } from "../../src/domain/source-target";
@@ -33,16 +34,6 @@ function countFileScans(project: Project): () => number {
   };
   project.files = counted;
   return () => scans;
-}
-
-function git(cwd: string, ...args: string[]): void {
-  const result = Bun.spawnSync(["git", ...args], {
-    cwd,
-    env: { ...Bun.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  if (result.exitCode) throw new Error(result.stderr.toString());
 }
 
 test("scene wiring for every method comes from one scene index per project", async () => {
@@ -118,21 +109,7 @@ test("a baseline scene that only parses as text does not stop a change review", 
     "player.tscn",
     '[gd_scene format=3]\n[ext_resource type="Script" path="res://player.gd" id="1"]\n[node name="Root" type="Node"\nscript = ExtResource("1")\n',
   );
-  git(f.loaded.root, "init", "--quiet");
-  git(f.loaded.root, "add", ".");
-  git(
-    f.loaded.root,
-    "-c",
-    "user.name=Fixture",
-    "-c",
-    "user.email=fixture@example.invalid",
-    "-c",
-    "commit.gpgsign=false",
-    "commit",
-    "--quiet",
-    "-m",
-    "broken scene",
-  );
+  initRepository(f.loaded.root, { commit: "broken scene" });
   f.write("player.gd", "extends Node\nfunc speed():\n\treturn 2\n");
   f.write(
     "player.tscn",

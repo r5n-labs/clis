@@ -2,6 +2,7 @@ import { afterEach } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { isolatedGitEnv, runProcessSync } from "@r5n/cli-core/testing";
 import { createAnalysis } from "../src/composition/analysis";
 import type { LoadedConfig } from "../src/config/types";
 import type { ApiPayload } from "../src/domain/review-plan";
@@ -35,6 +36,12 @@ export async function cli(cwd: string, args: string[], env: Record<string, strin
     child.exited,
   ]);
   return { stdout, stderr, code };
+}
+
+export function gitInput(cwd: string, input: string, ...args: string[]): string {
+  const result = runProcessSync(["git", ...args], { cwd, env: isolatedGitEnv(), stdin: input });
+  if (result.exitCode !== 0) throw new Error(`git ${args.join(" ")} failed in ${cwd}: ${result.stderr.trim()}`);
+  return result.stdout.trim();
 }
 
 afterEach(() => {

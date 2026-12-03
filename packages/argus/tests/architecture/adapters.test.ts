@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { initRepository } from "@r5n/cli-core/testing";
 import { AnalysisRegistry } from "../../src/analysis/AnalysisRegistry";
 import type { TargetContextPolicy } from "../../src/analysis/contracts";
 import { parseQuestion } from "../../src/config/validation";
@@ -86,24 +87,7 @@ test("Git baselines use the registered adapter and preserve independent dependen
   f.write(FIXTURE_CONFIG, "mode=baseline");
   f.write("entry.ts", 'import { price } from "./price.ts";\nexport function total() { return price(); }');
   f.write("price.ts", "export function price() { return 10; }");
-  const git = (...args: string[]) => {
-    const result = Bun.spawnSync(["git", ...args], { cwd: f.loaded.root, stdout: "pipe", stderr: "pipe" });
-    if (result.exitCode) throw new Error(result.stderr.toString());
-  };
-  git("init", "--quiet");
-  git("add", ".");
-  git(
-    "-c",
-    "user.name=Fixture",
-    "-c",
-    "user.email=fixture@example.invalid",
-    "-c",
-    "commit.gpgsign=false",
-    "commit",
-    "--quiet",
-    "-m",
-    "fixture",
-  );
+  initRepository(f.loaded.root, { commit: "fixture" });
   f.write("entry.ts", 'import { price } from "./price.ts";\nexport function total() { return price() * 2; }');
   f.write("price.ts", "export function price() { return 20; }");
   f.write(FIXTURE_CONFIG, "mode=current");
