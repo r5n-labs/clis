@@ -1,9 +1,14 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   type ArgvRefusalReason,
   ArgvRefusedError,
   AUTO_DRIVER,
   checkDriver,
+  containerTool,
+  DEFAULT_LIMITS,
   type DestroyRefusalReason,
   DestroyRefusedError,
   DRIVER_IDS,
@@ -19,6 +24,7 @@ import {
   type SlotHandle,
   stdinSecret,
 } from "../src/drivers";
+import { DEFAULT_TART_LIMITS, tartTool } from "../src/drivers/tart";
 import { fakeDriver } from "./helpers/fake-driver";
 
 const MAC: HostFacts = {
@@ -423,4 +429,38 @@ describe("stdinSecret", () => {
   test.each(["", `${JIT_VALUE}\n`, `${JIT_VALUE}\rinjected`])("refuses a value that is not one line: %p", (value) => {
     expect(() => stdinSecret(value)).toThrow("A stdin secret must be one non-empty line");
   });
+});
+
+describe("driver tools", () => {
+  const EXECUTABLE = 0o755;
+  const roots: string[] = [];
+  const TOOLS = [
+    ["container", (binary: string) => containerTool(binary, DEFAULT_LIMITS)],
+    ["tart", (binary: string) => tartTool(binary, DEFAULT_TART_LIMITS, {})],
+  ] as const;
+  const ECHO_TOOL =
+    '#!/bin/sh\nvalue=$(cat)\necho "out $value"\nfor i in $(seq 1 12); do echo "err $i$value" >&2; done\nexit 3\n';
+  const STDERR_TAIL = Array.from({ length: 10 }, (_, index) => `err ${index + 3}`).join("\n");
+
+  afterEach(() => {
+    for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
+  });
+
+  test.each(TOOLS)(
+    "the %s tool redacts a secret from both streams and keeps the last stderr lines",
+    async (_, open) => {
+      const root = mkdtempSync(join(tmpdir(), "hydra-tool-"));
+      roots.push(root);
+      const binary = join(root, "tool");
+      writeFileSync(binary, ECHO_TOOL, { mode: EXECUTABLE });
+      const tool = open(binary);
+
+      const output = await tool.run("probe", "guest", [], { check: false, stdin: stdinSecret(JIT_VALUE) });
+
+      expect(output).toEqual({ exitCode: 3, stderr: "[redacted]", stdout: "[redacted]" });
+      await expect(tool.run("probe", "guest", [])).rejects.toThrow(
+        `Could not probe guest: ${binary} exited with code 3\n${STDERR_TAIL}`,
+      );
+    },
+  );
 });

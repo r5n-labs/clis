@@ -26,6 +26,7 @@ export type FakeTartState = {
   cloneOs: "darwin" | "linux";
   fail: Record<string, string>;
   guestVersion: string;
+  hang: string[];
   logs: string;
   processesAfterAccept: string[];
   provisioned?: string;
@@ -50,6 +51,7 @@ export type FakeTartTool = {
 const EXECUTABLE = 0o755;
 const CALLS_FILE = "calls.log";
 const FAILURE = 1;
+const HANG_MS = 120_000;
 const RUN_POLL_MS = 50;
 const { load, save } = stateFiles<FakeTartState>();
 
@@ -62,6 +64,7 @@ export function fakeTartTool(initial: Partial<FakeTartState> = {}): FakeTartTool
     cloneOs: "darwin",
     fail: {},
     guestVersion: "26.4",
+    hang: [],
     logs: "",
     processesAfterAccept: ["launchd", "Runner.Listener"],
     readyAfterBoot: true,
@@ -112,6 +115,7 @@ async function main(root: string, args: string[]): Promise<number> {
   const stdin = interactive ? await Bun.stdin.text() : "";
   appendFileSync(join(root, CALLS_FILE), `${JSON.stringify({ args, stdin })}\n`);
   const verb = args[0] ?? "";
+  if (load(root).hang.includes(verb)) await Bun.sleep(HANG_MS);
   if (verb === "run") return run(root, args);
   return locked(root, () => respond(root, args, verb, stdin));
 }
