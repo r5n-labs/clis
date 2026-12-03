@@ -1,14 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { inferNpmPrereleaseTag } from "@r5n/tools/scripts/npm-tag";
 import { DEFAULT_NPM_TAG } from "../../constants";
 import type { Package } from "../../domain";
-import { parseSemver, prereleaseTag, type Semver } from "../../domain/semver";
+import { parseSemver, prereleaseTag } from "../../domain/semver";
 import { credentialFreeHttpUrl } from "../release-ledger/validate";
 import { getErrorDetail } from "./run";
 
 const NPM_TAG_PATTERN = /^[A-Za-z][0-9A-Za-z._-]*$/;
-const SNAPSHOT_TIMESTAMP_SUFFIX = /-\d{14,}$/;
 const SEMVER_LIKE_NPM_TAG_PATTERN =
   /^(?:[vV]?\d+(?:\.(?:\d+|[xX*])){0,2}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?|[xX])$/;
 
@@ -49,7 +49,7 @@ export function resolveReleaseNpmTag(packages: readonly Package[], configuredTag
       continue;
     }
 
-    const channel = prereleaseChannel(parsed);
+    const channel = prereleaseTag(parsed) ?? inferNpmPrereleaseTag(version);
     if (!channel || !isValidNpmTag(channel)) {
       throw new Exit(
         `Cannot derive an npm dist-tag for ${pkg.name}@${version}`,
@@ -66,16 +66,6 @@ export function resolveReleaseNpmTag(packages: readonly Package[], configuredTag
     `Release mixes npm dist-tags (${[...channels].sort().join(", ")})`,
     "Roll stable and prerelease packages separately, or give every prerelease the same tag",
   );
-}
-
-function prereleaseChannel(parsed: Semver): string | undefined {
-  const canonical = prereleaseTag(parsed);
-  if (canonical) return canonical;
-
-  const [identifier] = parsed.prerelease;
-  if (typeof identifier !== "string") return undefined;
-
-  return identifier.replace(SNAPSHOT_TIMESTAMP_SUFFIX, "");
 }
 
 function getPackageScope(packageName: string): string | undefined {
