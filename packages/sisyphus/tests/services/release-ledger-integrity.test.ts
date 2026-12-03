@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import * as storage from "../../src/services/release-ledger/storage";
+import { createTestLedger } from "../helpers/release-orchestrator";
 
 const PACKAGE_COUNT = 4;
 const REGISTRY = "https://registry.npmjs.org/";
@@ -28,28 +29,17 @@ async function createRepository(): Promise<string> {
 }
 
 async function createNpmLedger(root: string): Promise<ReleaseLedger> {
-  return ReleaseLedger.create(
-    {
-      options: {
-        changelog: false,
-        createRelease: false,
-        dryRun: false,
-        npm: true,
-        npmTag: "latest",
-        publishOnly: false,
-        push: false,
-        tags: false,
-      },
-      packages: Array.from({ length: PACKAGE_COUNT }, (_, index) => ({
-        file: `packages/pkg-${index}/package.json`,
-        isPrivate: false,
-        name: packageName(index),
-        newVersion: "1.0.1",
-        oldVersion: "1.0.0",
-      })),
-      stones: [{ id: "0001-release", message: "ship it", patch: [packageName(0)] }],
-    },
+  return createTestLedger(
     root,
+    { npm: true, publishOnly: false },
+    Array.from({ length: PACKAGE_COUNT }, (_, index) => ({
+      file: `packages/pkg-${index}/package.json`,
+      isPrivate: false,
+      name: packageName(index),
+      newVersion: "1.0.1",
+      oldVersion: "1.0.0",
+    })),
+    [{ id: "0001-release", message: "ship it", patch: [packageName(0)] }],
   );
 }
 

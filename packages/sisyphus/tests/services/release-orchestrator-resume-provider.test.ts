@@ -1,34 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { git } from "@r5n/cli-core/testing";
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import { runSis } from "../helpers/cli";
-import { GITHUB_DESTINATION, routeGitHubRemote } from "../helpers/github-remote";
-import {
-  type Fixture,
-  makePackage,
-  makePendingStone,
-  RELEASE_TAG,
-  recordReleaseCommit,
-  setupReleaseFixture,
-} from "../helpers/release-orchestrator";
+import { routeGitHubRemote, seedPushedProviderRelease } from "../helpers/github-remote";
+import { type Fixture, PACKAGE_NAME, RELEASE_TAG, setupReleaseFixture } from "../helpers/release-orchestrator";
 
 const EXECUTABLE_MODE = 0o755;
-const PROVIDER_RELEASE = {
-  notes: [
-    "`@fixture/foo` 1.0.0 → 1.0.1",
-    "",
-    "<details>",
-    "<summary>Stones (1)</summary>",
-    "",
-    "### ship it",
-    "",
-    "</details>",
-  ].join("\n"),
-  tag: RELEASE_TAG,
-  title: "@fixture/foo v1.0.1",
-};
 
 type ResumeOutcome = { exitCode: number; report: { error?: { causes?: string[]; hint?: string; message: string } } };
 
@@ -37,38 +15,10 @@ async function resumeWithFailingGh(fixture: Fixture, gh: string, providerState: 
   process.chdir(root);
   const github = await routeGitHubRemote(root, remote);
   writeFileSync(join(root, ".git/github-bin/gh"), gh, { mode: EXECUTABLE_MODE });
-  const pkg = makePackage();
-  const head = await git(root, "rev-parse", "HEAD");
-  const ledger = await ReleaseLedger.create(
-    {
-      options: {
-        changelog: false,
-        createRelease: true,
-        dryRun: false,
-        npm: false,
-        npmTag: "latest",
-        publishOnly: true,
-        push: true,
-        tags: true,
-      },
-      packages: [pkg],
-      stones: [makePendingStone()],
-    },
-    root,
-  );
-  await recordReleaseCommit(ledger, root, head);
-  await ledger.configurePush("origin", GITHUB_DESTINATION, [
-    { destination: "refs/heads/main", oid: head, source: "refs/heads/main" },
-    { destination: `refs/tags/${RELEASE_TAG}`, oid: head, source: `refs/tags/${RELEASE_TAG}` },
-  ]);
-  await ledger.configureProviderRelease(pkg.name, PROVIDER_RELEASE);
-  await ledger.setPhase("local-ready");
-  await ledger.markPush("started");
-  await Bun.$`git push -q ${remote} ${`${head}:refs/tags/${RELEASE_TAG}`} ${`${head}:refs/heads/main`}`.quiet();
-  await ledger.markPush("completed");
+  const { ledger } = await seedPushedProviderRelease(fixture, [`refs/tags/${RELEASE_TAG}`, "refs/heads/main"]);
   if (providerState === "started") {
     await ledger.setPhase("external");
-    await ledger.markProviderRelease(pkg.name, "started");
+    await ledger.markProviderRelease(PACKAGE_NAME, "started");
   }
 
   const { exitCode, stdout } = await runSis(["roll", "--resume", "--json"], { cwd: root, env: github.env });

@@ -20,6 +20,7 @@ import { StoneManager } from "../../src/services/StoneManager";
 import {
   BASE_OPTIONS,
   CHANGELOG_FILE,
+  commitPlannedRelease,
   type Fixture,
   makeConfig,
   makeOrchestrator,
@@ -397,11 +398,7 @@ describe("ReleaseOrchestrator release flow", () => {
     const stone = makePendingStone();
     const initialRemoteHead = await git(root, "rev-parse", "origin/main");
 
-    await orchestrator.preflight([pkg], [stone]);
-    await orchestrator.initializeExternalRelease([pkg], [stone], false);
-    await orchestrator.updatePackageVersions([pkg]);
-    rmSync(join(root, STONE_FILE));
-    await orchestrator.createCommit(stone, [pkg], [stone]);
+    await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.createGitTags([pkg]);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
 
@@ -529,11 +526,7 @@ describe("ReleaseOrchestrator release flow", () => {
     const pkg = makePackage();
     const stone = makePendingStone();
 
-    await orchestrator.preflight([pkg], [stone]);
-    await orchestrator.initializeExternalRelease([pkg], [stone], false);
-    await orchestrator.updatePackageVersions([pkg]);
-    rmSync(join(root, STONE_FILE));
-    await orchestrator.createCommit(stone, [pkg], [stone]);
+    await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.createGitTags([pkg]);
     const releaseCommit = await git(root, "rev-parse", "HEAD");
     await Bun.$`git checkout --detach -q`.quiet();
@@ -552,11 +545,7 @@ describe("ReleaseOrchestrator release flow", () => {
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
     const pkg = makePackage();
     const stone = makePendingStone();
-    await orchestrator.preflight([pkg], [stone]);
-    await orchestrator.initializeExternalRelease([pkg], [stone], false);
-    await orchestrator.updatePackageVersions([pkg]);
-    rmSync(join(root, STONE_FILE));
-    await orchestrator.createCommit(stone, [pkg], [stone]);
+    await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
     const releaseCommit = await git(root, "rev-parse", "HEAD");
     const manifest = JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8"));
@@ -577,11 +566,7 @@ describe("ReleaseOrchestrator release flow", () => {
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
     const pkg = makePackage();
     const stone = makePendingStone();
-    await orchestrator.preflight([pkg], [stone]);
-    await orchestrator.initializeExternalRelease([pkg], [stone], false);
-    await orchestrator.updatePackageVersions([pkg]);
-    rmSync(join(root, STONE_FILE));
-    await orchestrator.createCommit(stone, [pkg], [stone]);
+    await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.createGitTags([pkg]);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
     const releaseCommit = await git(root, "rev-parse", "HEAD");

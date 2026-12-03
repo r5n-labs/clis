@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigManager } from "@r5n/cli-core";
@@ -8,7 +8,7 @@ import { BumpType } from "../../src/domain/BumpType";
 import { Package } from "../../src/domain/Package";
 import { Stone } from "../../src/domain/Stone";
 import { type ReleaseOptions, ReleaseOrchestrator } from "../../src/services/ReleaseOrchestrator";
-import type { ReleaseLedger } from "../../src/services/release-ledger";
+import { type CreateReleaseLedgerInput, ReleaseLedger } from "../../src/services/release-ledger";
 import type { ReleaseBuildConfig, SisyphusConfig } from "../../src/types";
 
 export const PACKAGE_NAME = "@fixture/foo";
@@ -28,6 +28,19 @@ export const BASE_OPTIONS: ReleaseOptions = {
 };
 
 export type Fixture = { root: string; remote: string };
+
+type LedgerOptions = CreateReleaseLedgerInput["options"];
+
+const TEST_LEDGER_OPTIONS: LedgerOptions = {
+  changelog: false,
+  createRelease: false,
+  dryRun: false,
+  npm: false,
+  npmTag: "latest",
+  publishOnly: false,
+  push: false,
+  tags: false,
+};
 
 export async function setupReleaseFixture(withChangelog: boolean): Promise<Fixture> {
   const root = mkdtempSync(join(tmpdir(), "sisyphus-roll-"));
@@ -197,4 +210,26 @@ export function makePublishPackage(
 export async function recordReleaseCommit(ledger: ReleaseLedger, root: string, commit: string): Promise<void> {
   await ledger.setExpectedReleaseTree(await git(root, "rev-parse", `${commit}^{tree}`));
   await ledger.setReleaseCommit(commit);
+}
+
+export function createTestLedger(
+  root: string,
+  options: Partial<LedgerOptions> & Pick<LedgerOptions, "publishOnly">,
+  packages: CreateReleaseLedgerInput["packages"] = [makePackage()],
+  stones: CreateReleaseLedgerInput["stones"] = [makePendingStone()],
+): Promise<ReleaseLedger> {
+  return ReleaseLedger.create({ options: { ...TEST_LEDGER_OPTIONS, ...options }, packages, stones }, root);
+}
+
+export async function commitPlannedRelease(
+  orchestrator: ReleaseOrchestrator,
+  root: string,
+  pkg: Package,
+  stone: Stone,
+): Promise<void> {
+  await orchestrator.preflight([pkg], [stone]);
+  await orchestrator.initializeExternalRelease([pkg], [stone], false);
+  await orchestrator.updatePackageVersions([pkg]);
+  rmSync(join(root, STONE_FILE));
+  await orchestrator.createCommit(stone, [pkg], [stone]);
 }

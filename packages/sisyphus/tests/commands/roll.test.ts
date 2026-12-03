@@ -18,6 +18,7 @@ import { ReleaseLedger } from "../../src/services/release-ledger";
 import type { SisyphusConfig } from "../../src/types";
 import { runSis } from "../helpers/cli";
 import { type NpmRegistryServer, serveNpmRegistry } from "../helpers/npm-registry";
+import { createTestLedger } from "../helpers/release-orchestrator";
 import { type RollArgs, runRoll, runRollJson } from "../helpers/roll";
 
 const PACKAGE_NAME = "@fixture/foo";
@@ -590,20 +591,12 @@ describe("RollCommand release metadata", () => {
   });
 
   test("abort removes a planned ledger with no external progress", async () => {
-    const ledger = await ReleaseLedger.create({
-      options: {
-        changelog: false,
-        createRelease: false,
-        dryRun: false,
-        npm: false,
-        npmTag: "latest",
-        publishOnly: false,
-        push: false,
-        tags: false,
-      },
-      packages: [{ file: PACKAGE_FILE, isPrivate: true, name: PACKAGE_NAME, newVersion: "1.0.1", oldVersion: "1.0.0" }],
-      stones: [],
-    });
+    const ledger = await createTestLedger(
+      root,
+      { publishOnly: false },
+      [{ file: PACKAGE_FILE, isPrivate: true, name: PACKAGE_NAME, newVersion: "1.0.1", oldVersion: "1.0.0" }],
+      [],
+    );
     expect(ledger.phase).toBe("planned");
     expect(await ReleaseLedger.loadActive(root)).not.toBeNull();
 
@@ -613,22 +606,12 @@ describe("RollCommand release metadata", () => {
   });
 
   test("abort refuses once an external operation has started", async () => {
-    const ledger = await ReleaseLedger.create({
-      options: {
-        changelog: false,
-        createRelease: false,
-        dryRun: false,
-        npm: true,
-        npmTag: "latest",
-        publishOnly: false,
-        push: false,
-        tags: false,
-      },
-      packages: [
-        { file: PACKAGE_FILE, isPrivate: false, name: PACKAGE_NAME, newVersion: "1.0.1", oldVersion: "1.0.0" },
-      ],
-      stones: [],
-    });
+    const ledger = await createTestLedger(
+      root,
+      { npm: true, publishOnly: false },
+      [{ file: PACKAGE_FILE, isPrivate: false, name: PACKAGE_NAME, newVersion: "1.0.1", oldVersion: "1.0.0" }],
+      [],
+    );
     const artifactPath = join(root, "artifact.tgz");
     writeFileSync(artifactPath, "artifact-bytes");
     await ledger.setArtifact(PACKAGE_NAME, artifactPath);

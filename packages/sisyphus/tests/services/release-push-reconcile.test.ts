@@ -6,10 +6,9 @@ import { git } from "@r5n/cli-core/testing";
 import { ReleaseOrchestrator } from "../../src/services/ReleaseOrchestrator";
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import {
+  createTestLedger,
   type Fixture,
   makeConfig,
-  makePackage,
-  makePendingStone,
   RELEASE_TAG,
   recordReleaseCommit,
   setupReleaseFixture,
@@ -39,20 +38,7 @@ describe.each([false, true])("interrupted branch pushes with tags=%s", (tags) =>
     baseCommit = await git(fixture.root, "rev-parse", "HEAD");
     await Bun.$`git commit -q --allow-empty -m release`.quiet();
     releaseCommit = await git(fixture.root, "rev-parse", "HEAD");
-    ledger = await ReleaseLedger.create({
-      options: {
-        changelog: false,
-        createRelease: false,
-        dryRun: false,
-        npm: false,
-        npmTag: "latest",
-        publishOnly: true,
-        push: true,
-        tags,
-      },
-      packages: [makePackage()],
-      stones: [makePendingStone()],
-    });
+    ledger = await createTestLedger(fixture.root, { publishOnly: true, push: true, tags });
     await recordReleaseCommit(ledger, fixture.root, releaseCommit);
     await ledger.configurePush(
       "origin",

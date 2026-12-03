@@ -6,9 +6,17 @@ import { git } from "@r5n/cli-core/testing";
 import { ReleaseOrchestrator } from "../../src/services/ReleaseOrchestrator";
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import { runSis } from "../helpers/cli";
-import { GITHUB_DESTINATION, GITHUB_OWNER, GITHUB_REPO, routeGitHubRemote } from "../helpers/github-remote";
+import {
+  GITHUB_OWNER,
+  GITHUB_REPO,
+  PROVIDER_RELEASE,
+  routeGitHubRemote,
+  seedPushedProviderRelease,
+} from "../helpers/github-remote";
 import { type NpmRegistryServer, serveNpmRegistry } from "../helpers/npm-registry";
 import {
+  commitPlannedRelease,
+  createTestLedger,
   type Fixture,
   makeConfig,
   makeOrchestrator,
@@ -19,7 +27,6 @@ import {
   PACKAGE_FILE,
   RELEASE_TAG,
   recordReleaseCommit,
-  STONE_FILE,
   setupReleaseFixture,
 } from "../helpers/release-orchestrator";
 
@@ -27,20 +34,6 @@ const HTTP_CREATED = 201;
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const HTTP_SERVER_ERROR = 500;
-const PROVIDER_RELEASE = {
-  notes: [
-    "`@fixture/foo` 1.0.0 → 1.0.1",
-    "",
-    "<details>",
-    "<summary>Stones (1)</summary>",
-    "",
-    "### ship it",
-    "",
-    "</details>",
-  ].join("\n"),
-  tag: RELEASE_TAG,
-  title: "@fixture/foo v1.0.1",
-};
 
 async function writePackedArtifact(root: string, artifactPath: string, manifest: object): Promise<void> {
   const source = join(root, ".git/artifact-fixture");
@@ -77,11 +70,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const stone = makePendingStone();
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
 
-    await orchestrator.preflight([pkg], [stone]);
-    await orchestrator.initializeExternalRelease([pkg], [stone], false);
-    await orchestrator.updatePackageVersions([pkg]);
-    rmSync(join(root, STONE_FILE));
-    await orchestrator.createCommit(stone, [pkg], [stone]);
+    await commitPlannedRelease(orchestrator, root, pkg, stone);
     const releaseCommit = await git(root, "rev-parse", "HEAD");
     const releaseTree = await git(root, "rev-parse", "HEAD^{tree}");
     const interrupted = await ReleaseLedger.loadActive(root);
@@ -105,11 +94,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
     const baseCommit = await git(root, "rev-parse", "HEAD");
 
-    await orchestrator.preflight([pkg], [stone]);
-    await orchestrator.initializeExternalRelease([pkg], [stone], false);
-    await orchestrator.updatePackageVersions([pkg]);
-    rmSync(join(root, STONE_FILE));
-    await orchestrator.createCommit(stone, [pkg], [stone]);
+    await commitPlannedRelease(orchestrator, root, pkg, stone);
     writeFileSync(join(root, "unrelated.txt"), "amended unrelated change\n");
     await Bun.$`git add unrelated.txt`.quiet();
     await Bun.$`git commit -q --amend --no-edit`.quiet();
@@ -132,11 +117,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
     const baseCommit = await git(root, "rev-parse", "HEAD");
 
-    await orchestrator.preflight([pkg], [stone]);
-    await orchestrator.initializeExternalRelease([pkg], [stone], false);
-    await orchestrator.updatePackageVersions([pkg]);
-    rmSync(join(root, STONE_FILE));
-    await orchestrator.createCommit(stone, [pkg], [stone]);
+    await commitPlannedRelease(orchestrator, root, pkg, stone);
     const manifest = JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8"));
     writeFileSync(join(root, PACKAGE_FILE), `${JSON.stringify({ ...manifest, unexpected: true }, null, 2)}\n`);
     await Bun.$`git add ${PACKAGE_FILE}`.quiet();
@@ -156,35 +137,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const { root, remote } = fixture;
     process.chdir(root);
     const github = await routeGitHubRemote(root, remote);
-    const pkg = makePackage();
-    const head = await git(root, "rev-parse", "HEAD");
-    const ledger = await ReleaseLedger.create(
-      {
-        options: {
-          changelog: false,
-          createRelease: true,
-          dryRun: false,
-          npm: false,
-          npmTag: "latest",
-          publishOnly: true,
-          push: true,
-          tags: true,
-        },
-        packages: [pkg],
-        stones: [makePendingStone()],
-      },
-      root,
-    );
-    await recordReleaseCommit(ledger, root, head);
-    await ledger.configurePush("origin", GITHUB_DESTINATION, [
-      { destination: "refs/heads/main", oid: head, source: "refs/heads/main" },
-      { destination: `refs/tags/${RELEASE_TAG}`, oid: head, source: `refs/tags/${RELEASE_TAG}` },
-    ]);
-    await ledger.configureProviderRelease(pkg.name, PROVIDER_RELEASE);
-    await ledger.setPhase("local-ready");
-    await ledger.markPush("started");
-    await Bun.$`git push -q ${remote} ${`${head}:refs/tags/${RELEASE_TAG}`}`.quiet();
-    await ledger.markPush("completed");
+    const { head } = await seedPushedProviderRelease(fixture, [`refs/tags/${RELEASE_TAG}`]);
     const advanced = await git(root, "commit-tree", `${head}^{tree}`, "-p", head, "-m", "advance");
     await Bun.$`git push -q ${remote} ${`${advanced}:refs/heads/main`}`.quiet();
 
@@ -218,23 +171,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const { root } = fixture;
     process.chdir(root);
     const baseCommit = await git(root, "rev-parse", "HEAD");
-    const ledger = await ReleaseLedger.create(
-      {
-        options: {
-          changelog: false,
-          createRelease: false,
-          dryRun: false,
-          npm: false,
-          npmTag: "latest",
-          publishOnly: false,
-          push: false,
-          tags: true,
-        },
-        packages: [makePackage()],
-        stones: [makePendingStone()],
-      },
-      root,
-    );
+    const ledger = await createTestLedger(root, { publishOnly: false, tags: true });
     await ledger.setExpectedReleaseTree(await git(root, "rev-parse", `${baseCommit}^{tree}`));
     await Bun.$`git commit -q --allow-empty -m "release commit"`.quiet();
     const head = await git(root, "rev-parse", "HEAD");
@@ -253,23 +190,7 @@ describe("ReleaseOrchestrator release resume", () => {
     process.chdir(root);
     await Bun.$`git init -q --bare ${replacementRemote}`.quiet();
     const head = await git(root, "rev-parse", "HEAD");
-    const ledger = await ReleaseLedger.create(
-      {
-        options: {
-          changelog: false,
-          createRelease: false,
-          dryRun: false,
-          npm: false,
-          npmTag: "latest",
-          publishOnly: true,
-          push: true,
-          tags: false,
-        },
-        packages: [makePackage()],
-        stones: [makePendingStone()],
-      },
-      root,
-    );
+    const ledger = await createTestLedger(root, { publishOnly: true, push: true });
     await recordReleaseCommit(ledger, root, head);
     await ledger.configurePush("origin", { canonicalUrl: pathToFileURL(remote).href }, [
       { destination: "refs/heads/main", oid: head, source: "refs/heads/main" },
@@ -296,23 +217,7 @@ describe("ReleaseOrchestrator release resume", () => {
     await Bun.$`git add push-only.txt`.quiet();
     await Bun.$`git commit -q -m "push destination commit"`.quiet();
     const head = await git(root, "rev-parse", "HEAD");
-    const ledger = await ReleaseLedger.create(
-      {
-        options: {
-          changelog: false,
-          createRelease: false,
-          dryRun: false,
-          npm: false,
-          npmTag: "latest",
-          publishOnly: true,
-          push: true,
-          tags: false,
-        },
-        packages: [makePackage()],
-        stones: [makePendingStone()],
-      },
-      root,
-    );
+    const ledger = await createTestLedger(root, { publishOnly: true, push: true });
     await recordReleaseCommit(ledger, root, head);
     await ledger.configurePush("origin", { canonicalUrl: pathToFileURL(pushRemote).href }, [
       { destination: "refs/heads/main", oid: head, source: "refs/heads/main" },
@@ -380,11 +285,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const pkg = makePackage();
     const stone = makePendingStone();
 
-    await orchestrator.preflight([pkg], [stone]);
-    await orchestrator.initializeExternalRelease([pkg], [stone], false);
-    await orchestrator.updatePackageVersions([pkg]);
-    rmSync(join(root, STONE_FILE));
-    await orchestrator.createCommit(stone, [pkg], [stone]);
+    await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
 
     const ledger = await ReleaseLedger.loadActive(root);
@@ -403,11 +304,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const pkg = makePackage();
     const stone = makePendingStone();
 
-    await orchestrator.preflight([pkg], [stone]);
-    await orchestrator.initializeExternalRelease([pkg], [stone], false);
-    await orchestrator.updatePackageVersions([pkg]);
-    rmSync(join(root, STONE_FILE));
-    await orchestrator.createCommit(stone, [pkg], [stone]);
+    await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
 
     const ledger = await ReleaseLedger.loadActive(root);
@@ -423,23 +320,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const artifactSource = join(root, "published.tgz");
     await writePackedArtifact(root, artifactSource, { name: pkg.name, version: "1.0.1" });
     const head = await git(root, "rev-parse", "HEAD");
-    const ledger = await ReleaseLedger.create(
-      {
-        options: {
-          changelog: false,
-          createRelease: false,
-          dryRun: false,
-          npm: true,
-          npmTag: "latest",
-          publishOnly: true,
-          push: false,
-          tags: false,
-        },
-        packages: [pkg],
-        stones: [],
-      },
-      root,
-    );
+    const ledger = await createTestLedger(root, { npm: true, publishOnly: true }, [pkg], []);
     await recordReleaseCommit(ledger, root, head);
     const artifact = await ledger.setArtifact(pkg.name, artifactSource);
     const requests: string[] = [];
@@ -528,23 +409,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const artifactSource = join(root, ".git/published.tgz");
     await writePackedArtifact(root, artifactSource, { name: pkg.name, version: "1.0.1" });
     const head = await git(root, "rev-parse", "HEAD");
-    const ledger = await ReleaseLedger.create(
-      {
-        options: {
-          changelog: false,
-          createRelease: false,
-          dryRun: false,
-          npm: true,
-          npmTag: "latest",
-          publishOnly: true,
-          push: false,
-          tags: false,
-        },
-        packages: [pkg],
-        stones: [],
-      },
-      root,
-    );
+    const ledger = await createTestLedger(root, { npm: true, publishOnly: true }, [pkg], []);
     await recordReleaseCommit(ledger, root, head);
     const artifact = await ledger.setArtifact(pkg.name, artifactSource);
 
@@ -593,23 +458,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const artifactSource = join(root, ".git/published.tgz");
     await writePackedArtifact(root, artifactSource, { name: publicPkg.name, version: "1.0.1" });
     const head = await git(root, "rev-parse", "HEAD");
-    const ledger = await ReleaseLedger.create(
-      {
-        options: {
-          changelog: false,
-          createRelease: false,
-          dryRun: false,
-          npm: true,
-          npmTag: "latest",
-          publishOnly: true,
-          push: false,
-          tags: false,
-        },
-        packages: [publicPkg, otherPkg],
-        stones: [],
-      },
-      root,
-    );
+    const ledger = await createTestLedger(root, { npm: true, publishOnly: true }, [publicPkg, otherPkg], []);
     await recordReleaseCommit(ledger, root, head);
     const artifact = await ledger.setArtifact(publicPkg.name, artifactSource);
 
@@ -652,23 +501,7 @@ describe("ReleaseOrchestrator release resume", () => {
     await Bun.$`git add packages/public`.quiet();
     await Bun.$`git commit -q -m "add package"`.quiet();
     const head = await git(root, "rev-parse", "HEAD");
-    const ledger = await ReleaseLedger.create(
-      {
-        options: {
-          changelog: false,
-          createRelease: false,
-          dryRun: false,
-          npm: true,
-          npmTag: "latest",
-          publishOnly: true,
-          push: true,
-          tags: true,
-        },
-        packages: [pkg],
-        stones: [],
-      },
-      root,
-    );
+    const ledger = await createTestLedger(root, { npm: true, publishOnly: true, push: true, tags: true }, [pkg], []);
     await recordReleaseCommit(ledger, root, head);
     const artifactSource = join(root, ".git/invalid-access.tgz");
     await writePackedArtifact(root, artifactSource, {
@@ -704,23 +537,7 @@ describe("ReleaseOrchestrator release resume", () => {
     await Bun.$`git add packages/public`.quiet();
     await Bun.$`git commit -q -m "add public package"`.quiet();
     const head = await git(root, "rev-parse", "HEAD");
-    const ledger = await ReleaseLedger.create(
-      {
-        options: {
-          changelog: false,
-          createRelease: false,
-          dryRun: false,
-          npm: true,
-          npmTag: "latest",
-          publishOnly: true,
-          push: false,
-          tags: false,
-        },
-        packages: [pkg],
-        stones: [],
-      },
-      root,
-    );
+    const ledger = await createTestLedger(root, { npm: true, publishOnly: true }, [pkg], []);
     await recordReleaseCommit(ledger, root, head);
     await ledger.setNpmRegistry(pkg.name, "https://registry.npmjs.org/");
     const rootManifest = JSON.parse(readFileSync(join(root, "package.json"), "utf-8"));
@@ -750,23 +567,7 @@ describe("ReleaseOrchestrator release resume", () => {
     await Bun.$`git checkout --detach -q ${releaseCommit}`.quiet();
     await Bun.$`git tag moved-tag ${laterCommit}`.quiet();
 
-    const ledger = await ReleaseLedger.create(
-      {
-        options: {
-          changelog: false,
-          createRelease: false,
-          dryRun: false,
-          npm: false,
-          npmTag: "latest",
-          publishOnly: true,
-          push: true,
-          tags: true,
-        },
-        packages: [makePackage()],
-        stones: [makePendingStone()],
-      },
-      root,
-    );
+    const ledger = await createTestLedger(root, { publishOnly: true, push: true, tags: true });
     await recordReleaseCommit(ledger, root, releaseCommit);
     await ledger.configurePush("origin", { canonicalUrl: pathToFileURL(remote).href }, [
       { destination: "refs/tags/moved-tag", oid: releaseCommit, source: "refs/tags/moved-tag" },
@@ -784,23 +585,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const { root } = fixture;
     process.chdir(root);
     const pkg = makePackage();
-    const ledger = await ReleaseLedger.create(
-      {
-        options: {
-          changelog: false,
-          createRelease: false,
-          dryRun: false,
-          npm: false,
-          npmTag: "latest",
-          publishOnly: true,
-          push: false,
-          tags: false,
-        },
-        packages: [pkg],
-        stones: [makePendingStone()],
-      },
-      root,
-    );
+    const ledger = await createTestLedger(root, { publishOnly: true }, [pkg]);
     const baseTree = await git(root, "rev-parse", "HEAD^{tree}");
     await Bun.$`git commit -q --allow-empty -m "same tree child"`.quiet();
 
@@ -815,23 +600,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const { root } = fixture;
     process.chdir(root);
     const head = await git(root, "rev-parse", "HEAD");
-    const ledger = await ReleaseLedger.create(
-      {
-        options: {
-          changelog: false,
-          createRelease: false,
-          dryRun: false,
-          npm: false,
-          npmTag: "latest",
-          publishOnly: true,
-          push: false,
-          tags: false,
-        },
-        packages: [makePackage()],
-        stones: [makePendingStone()],
-      },
-      root,
-    );
+    const ledger = await createTestLedger(root, { publishOnly: true });
     await ledger.setReleaseCommit(head);
     const legacy = ledger.data;
     delete legacy.expectedReleaseTree;
@@ -847,23 +616,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const { root } = fixture;
     process.chdir(root);
     const head = await git(root, "rev-parse", "HEAD");
-    const ledger = await ReleaseLedger.create(
-      {
-        options: {
-          changelog: false,
-          createRelease: false,
-          dryRun: false,
-          npm: false,
-          npmTag: "latest",
-          publishOnly: false,
-          push: true,
-          tags: false,
-        },
-        packages: [makePackage()],
-        stones: [makePendingStone()],
-      },
-      root,
-    );
+    const ledger = await createTestLedger(root, { publishOnly: false, push: true });
     await ledger.setExpectedReleaseTree(await git(root, "rev-parse", `${head}^{tree}`));
 
     await expect(ReleaseOrchestrator.resume(makeConfig(root))).rejects.toThrow(
@@ -877,23 +630,7 @@ describe("ReleaseOrchestrator release resume", () => {
     fixture = await setupReleaseFixture(false);
     const { root } = fixture;
     process.chdir(root);
-    const ledger = await ReleaseLedger.create(
-      {
-        options: {
-          changelog: false,
-          createRelease: false,
-          dryRun: false,
-          npm: false,
-          npmTag: "latest",
-          publishOnly: false,
-          push: false,
-          tags: false,
-        },
-        packages: [makePackage()],
-        stones: [makePendingStone()],
-      },
-      root,
-    );
+    const ledger = await createTestLedger(root, { publishOnly: false });
     const completed = { ...ledger.data, phase: "completed" };
     writeFileSync(ledger.activePath, `${JSON.stringify(completed, null, 2)}\n`);
     writeFileSync(join(root, "later.txt"), "later\n");
