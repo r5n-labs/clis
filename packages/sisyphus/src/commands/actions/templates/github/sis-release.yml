@@ -15,6 +15,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'sisyphus-release'))
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
       id-token: write
     steps:
@@ -33,11 +34,32 @@ jobs:
           rm -rf "$RELEASE_DIR"
 
       - name: Restore release state
+        if: github.server_url != 'https://github.com'
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.SIS_RELEASE_DIR }}
           key: sisyphus-release-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: sisyphus-release-${{ github.run_id }}-
+
+      - name: Find release state of an earlier attempt
+        id: earlier-attempt
+        if: github.server_url == 'https://github.com' && github.run_attempt > 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          ARTIFACTS="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts")"
+          SAVED="$(jq '[.artifacts[] | select(.name == "sisyphus-release-state" and (.expired | not))] | length' <<<"$ARTIFACTS")"
+          if [ "$SAVED" != "0" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore release state from the artifact
+        if: steps.earlier-attempt.outputs.found == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: sisyphus-release-state
+          path: ${{ env.SIS_RELEASE_DIR }}
 
       - name: Remove cached release lock
         run: rm -f "$SIS_RELEASE_DIR/.write.lock" "$SIS_RELEASE_DIR"/.write.lock.*.owner "$SIS_RELEASE_DIR"/.write.lock.*.claim
@@ -77,8 +99,18 @@ jobs:
           fi
 
       - name: Save release state
-        if: always() && steps.release-state.outputs.save == 'true'
+        if: always() && github.server_url != 'https://github.com' && steps.release-state.outputs.save == 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ env.SIS_RELEASE_DIR }}
           key: sisyphus-release-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save release state as an artifact
+        if: always() && github.server_url == 'https://github.com' && steps.release-state.outputs.save == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sisyphus-release-state
+          path: ${{ env.SIS_RELEASE_DIR }}
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 30
