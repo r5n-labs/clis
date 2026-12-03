@@ -47,11 +47,7 @@ export function uninstallAgentHooks(root: string, adapter: HookAdapter, state: s
   return { action, agent: adapter.name, file: adapter.file };
 }
 
-export function agentHooksRemoval(
-  adapter: HookAdapter,
-  before: string | null,
-  receipt: InstallReceipt | null,
-): Removal {
+function agentHooksRemoval(adapter: HookAdapter, before: string | null, receipt: InstallReceipt | null): Removal {
   if (before === null) return NO_REMOVAL;
   const settings = parseJsonObject(adapter.file, before);
   if (!hasManagedHooks(settings, adapter)) return NO_REMOVAL;

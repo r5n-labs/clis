@@ -11,7 +11,7 @@ import {
   ValidationError,
 } from "./validate";
 
-export const ARGUS_MODES = ["cached", "run"] as const;
+const ARGUS_MODES = ["cached", "run"] as const;
 
 export type ArgusMode = (typeof ARGUS_MODES)[number];
 export type ReviewArgus = {
@@ -26,19 +26,19 @@ export type ReviewArgus = {
 export type ArgusStep = "check" | "run" | "snapshot" | "import";
 export type ArgusInvocation = { configPath: string; base: string; only: string | null; file?: string };
 
-export const ARGUS_URL_VARIABLE = "TYPESAFE_API_URL";
-export const ARGUS_CREDENTIAL_VARIABLES: readonly string[] = [
+const ARGUS_URL_VARIABLE = "TYPESAFE_API_URL";
+const ARGUS_CREDENTIAL_VARIABLES: readonly string[] = [
   "TYPESAFE_API_KEY",
   "CLOUDFLARE_ACCOUNT_ID",
   "CLOUDFLARE_API_TOKEN",
   "CLOUDFLARE_AUTH_TOKEN",
 ];
-export const DEFAULT_ARGUS_COMMAND: readonly string[] = ["argus"];
-export const DEFAULT_ARGUS_MODE: ArgusMode = "cached";
-export const DEFAULT_ARGUS_LIMIT = 25;
-export const DEFAULT_ARGUS_BYTES = 6000;
-export const MAX_ARGUS_LIMIT = 1000;
-export const MAX_ARGUS_BYTES = 20_000;
+const DEFAULT_ARGUS_COMMAND: readonly string[] = ["argus"];
+const DEFAULT_ARGUS_MODE: ArgusMode = "cached";
+const DEFAULT_ARGUS_LIMIT = 25;
+const DEFAULT_ARGUS_BYTES = 6000;
+const MAX_ARGUS_LIMIT = 1000;
+const MAX_ARGUS_BYTES = 20_000;
 
 const ARGUS_KEYS = ["config", "command", "mode", "limit", "maxBytes", "timeoutSeconds", "verdicts"];
 
@@ -61,7 +61,7 @@ export function readReviewArgus(value: unknown): ReviewArgus {
   };
 }
 
-export function argusVariables(mode: ArgusMode): string[] {
+function argusVariables(mode: ArgusMode): string[] {
   return mode === "run" ? [ARGUS_URL_VARIABLE, ...ARGUS_CREDENTIAL_VARIABLES] : [ARGUS_URL_VARIABLE];
 }
 

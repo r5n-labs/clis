@@ -25,7 +25,7 @@ export function installManagedFile(target: ManagedFile): InstallAction {
   return action;
 }
 
-export function managedRemoval(target: ManagedFile, before: string | null, receipt: InstallReceipt | null): Removal {
+function managedRemoval(target: ManagedFile, before: string | null, receipt: InstallReceipt | null): Removal {
   if (before === null || !target.managed(before)) return NO_REMOVAL;
   if (receipt?.installed !== before) {
     const remaining = target.remove(before);

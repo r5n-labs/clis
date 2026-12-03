@@ -51,7 +51,7 @@ export const TASK_STATUSES: readonly TaskStatus[] = ["draft", "ready", "active",
 
 const DEFAULT_KIND: KnowledgeKind = "fact";
 
-export function taskSummary(task: Task): TaskSummary {
+function taskSummary(task: Task): TaskSummary {
   return { id: task.contract.id, pack: task.contract.pack, status: task.record.status, title: task.contract.title };
 }
 

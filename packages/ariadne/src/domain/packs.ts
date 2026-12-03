@@ -23,7 +23,7 @@ import {
   withValidation,
 } from "./validate";
 
-export const DEFAULT_ARTIFACT_MIN_BYTES = 200;
+const DEFAULT_ARTIFACT_MIN_BYTES = 200;
 
 const DESIGN_PATH = ".ari/designs/{id}.md";
 const TASK_ID_PLACEHOLDER = /\{id\}/g;

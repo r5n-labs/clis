@@ -65,16 +65,9 @@ export function outsideAri(paths: readonly string[]): string[] {
   return paths.filter((path) => !isAriPath(path));
 }
 
-export function requireInitialised(root: string): void {
+function requireInitialised(root: string): void {
   if (existsSync(join(root, ARI_DIRECTORY))) return;
   throw new Exit("Ariadne is not initialised in this repository", "Run 'ari init'");
-}
-
-export function initialiseStore(root: string): boolean {
-  const path = join(root, CONFIG_PATH);
-  if (existsSync(path)) return false;
-  writeAtomically(path, defaultConfigText());
-  return true;
 }
 
 export function defaultConfigText(): string {

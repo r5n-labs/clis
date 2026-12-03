@@ -7,7 +7,7 @@ const FIELD_LIMIT = 120;
 const CONFIDENCE_DIGITS = 2;
 const NEWLINE = "\n";
 
-export const ARGUS_HEADING = "## Candidates from a decision model (not verified defects)";
+const ARGUS_HEADING = "## Candidates from a decision model (not verified defects)";
 
 const INTRODUCTION = [
   "A decision model answered review questions about the files that this change touches, and flagged the answers below.",

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { initialiseStore } from "../../src/services/store";
+import { CONFIG_PATH, defaultConfigText } from "../../src/services/store";
 
 export type TestRepo = {
   parent: string;
@@ -65,7 +65,8 @@ export async function createRepo(options: { initialise?: boolean } = {}): Promis
   await git("config", "user.name", "Ari Tester");
   await git("config", "user.email", "ari@example.test");
   await git("config", "commit.gpgsign", "false");
-  if (options.initialise !== false) initialiseStore(root);
+  if (options.initialise === false) return repo;
+  write(CONFIG_PATH, defaultConfigText());
   return repo;
 }
 

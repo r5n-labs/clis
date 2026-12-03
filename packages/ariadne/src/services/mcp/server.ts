@@ -15,7 +15,7 @@ const INSTRUCTIONS = [
   "Ask a human with ari_block when stuck. Approving a stage, amending a contract, answering a blocked task and restoring a snapshot are for humans only (ari approve, ari amend, ari resolve, ari snapshot restore).",
 ].join(" ");
 
-export function ariMcpServer(cwd: string): McpServer {
+function ariMcpServer(cwd: string): McpServer {
   return createMcpServer({
     info: SERVER_INFO,
     instructions: INSTRUCTIONS,

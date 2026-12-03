@@ -14,7 +14,7 @@ import type {
 } from "./types";
 
 export const BUDGET_EXHAUSTED = "attempt budget exhausted";
-export const FAILED_ATTEMPTS_STAT = "failedAttempts";
+const FAILED_ATTEMPTS_STAT = "failedAttempts";
 
 export type FrozenHashes = {
   contractHash: string;
@@ -35,7 +35,7 @@ const STATUS_HINTS: Record<TaskStatus, (id: string) => string> = {
   ready: (id) => `Run 'ari start ${id}'`,
 };
 
-export function historyEvent(type: HistoryType, at: string, details: EventDetails = {}): HistoryEvent {
+function historyEvent(type: HistoryType, at: string, details: EventDetails = {}): HistoryEvent {
   return { at, by: details.by ?? null, detail: details.detail ?? null, stage: details.stage ?? null, type };
 }
 
