@@ -34,6 +34,15 @@ const STORED_COUNT_ERROR = "profiles.default.numberOfMachines must be a positive
 
 afterEach(cleanupFleets);
 
+async function packRunnerArchive(root: string): Promise<string> {
+  const shared = addDownload(root);
+  const packed = Bun.spawn(["tar", "czf", join(root, "runner.tar.gz"), "-C", shared, "."]);
+  expect(await packed.exited).toBe(SUCCESS);
+  rmSync(shared, { recursive: true });
+  mkdirSync(shared);
+  return shared;
+}
+
 describe("runner lifecycle", () => {
   test.each(["github/fleet", "notgithub/fleet"])(
     "reads the terminal version beneath %s even for a dangling link",
@@ -429,12 +438,7 @@ describe("runner lifecycle", () => {
 
   test("failed downloads leave no reusable cache and a later attempt recovers", async () => {
     const f = fixture();
-    const shared = addDownload(f.root);
-    const archive = join(f.root, "runner.tar.gz");
-    const packed = Bun.spawn(["tar", "czf", archive, "-C", shared, "."]);
-    expect(await packed.exited).toBe(SUCCESS);
-    rmSync(shared, { recursive: true });
-    mkdirSync(shared);
+    await packRunnerArchive(f.root);
     script(join(f.bin, "curl"), "#!/bin/sh\necho 'curl: (22) The requested URL returned error: 404' >&2\nexit 22\n");
 
     const failed = await run(f, ["legacy", "create", "default", "1"]);
@@ -485,12 +489,7 @@ describe("runner lifecycle", () => {
 
   test("concurrent downloads publish one complete version and discard their staging directories", async () => {
     const f = fixture();
-    const shared = addDownload(f.root);
-    const archive = join(f.root, "runner.tar.gz");
-    const packed = Bun.spawn(["tar", "czf", archive, "-C", shared, "."]);
-    expect(await packed.exited).toBe(SUCCESS);
-    rmSync(shared, { recursive: true });
-    mkdirSync(shared);
+    const shared = await packRunnerArchive(f.root);
     script(
       join(f.bin, "curl"),
       `#!/bin/sh

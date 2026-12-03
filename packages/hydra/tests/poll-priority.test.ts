@@ -89,6 +89,15 @@ function api(queue: string[][]) {
   return { github, mints };
 }
 
+function tartPlan(driver: FakeDriver): PoolPlan {
+  return {
+    drivers: { macos: driver, release: driver },
+    images: { macos: "acme-golden", release: "acme-golden" },
+    networks: [],
+    unavailable: {},
+  };
+}
+
 function spec(pool: string, name: string): SlotSpec {
   return {
     ...VM.resources,
@@ -221,13 +230,7 @@ describe("macOS VMs shared by priority", () => {
     const { github, mints } = api(queue);
     const root = tempRoot();
     const ledger = openLedger(join(root, "home"));
-    const driver = fakeDriver({ id: "tart" });
-    const plan: PoolPlan = {
-      drivers: { macos: driver, release: driver },
-      images: { macos: "acme-golden", release: "acme-golden" },
-      networks: [],
-      unavailable: {},
-    };
+    const plan = tartPlan(fakeDriver({ id: "tart" }));
     const wired = demandSources(POOLS, plan, { apiUrl: "", capacity: () => 0, github, ledger, records: {} });
     sources.push(...Object.values(wired));
 
@@ -247,13 +250,7 @@ describe("macOS VMs shared by priority", () => {
     const { github } = api([EITHER, RELEASE]);
     const root = tempRoot();
     const ledger = openLedger(join(root, "home"));
-    const driver = fakeDriver({ id: "tart" });
-    const plan: PoolPlan = {
-      drivers: { macos: driver, release: driver },
-      images: { macos: "acme-golden", release: "acme-golden" },
-      networks: [],
-      unavailable: {},
-    };
+    const plan = tartPlan(fakeDriver({ id: "tart" }));
     const wired = demandSources(POOLS, plan, {
       apiUrl: "",
       capacity: () => 0,
