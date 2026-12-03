@@ -170,17 +170,22 @@ describe.skipIf(process.platform !== "darwin")("host commands", () => {
     expect(existsSync(socket)).toBe(false);
   });
 
-  test("host status says how to reach a daemon that does not answer", async () => {
+  test("host status and net verify say how to reach a daemon that does not answer", async () => {
     const root = tempRoot();
     const bin = shims(root);
     mkdirSync(join(root, "home"), { recursive: true });
     writeFileSync(join(root, "home", "config.json"), JSON.stringify({ fleet: { id: "acme" }, profiles: {} }));
 
-    const { exitCode, output } = await run(root, bin, ["host", "status"]);
+    for (const command of [
+      ["host", "status"],
+      ["net", "verify"],
+    ]) {
+      const { exitCode, output } = await run(root, bin, command);
 
-    expect(exitCode).toBe(FAILURE);
-    expect(output).toContain("Cannot reach the host daemon on /var/run/hydra/acme.sock");
-    expect(output).toContain("Start the host daemon with hydra host serve, or pass --socket");
+      expect(exitCode).toBe(FAILURE);
+      expect(output).toContain("Cannot reach the host daemon on /var/run/hydra/acme.sock");
+      expect(output).toContain("Start the host daemon with hydra host serve, or pass --socket");
+    }
   });
 
   test("host serve refuses fleet accounts that share a user id, and an account id prints no user id for", async () => {
