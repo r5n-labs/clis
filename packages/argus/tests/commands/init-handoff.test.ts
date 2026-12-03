@@ -1,26 +1,13 @@
 import { expect, test } from "bun:test";
 import { join, resolve } from "node:path";
 import { initRepository } from "@r5n/cli-core/testing";
-import { cli, fixture } from "../helpers";
+import { cli, fixture, runCommand } from "../helpers";
 
-async function runNext(cwd: string, command: string) {
-  const child = Bun.spawn(["sh", "-c", `argus() { "$ARGUS_BUN" "$ARGUS_SOURCE" "$@"; }\n${command} --json`], {
+function runNext(cwd: string, command: string) {
+  return runCommand(["sh", "-c", `argus() { "$ARGUS_BUN" "$ARGUS_SOURCE" "$@"; }\n${command} --json`], {
     cwd,
-    env: {
-      ...process.env,
-      TYPESAFE_API_KEY: "",
-      ARGUS_BUN: process.execPath,
-      ARGUS_SOURCE: resolve(import.meta.dir, "../../src/cli.ts"),
-    },
-    stdout: "pipe",
-    stderr: "pipe",
+    env: { ARGUS_BUN: process.execPath, ARGUS_SOURCE: resolve(import.meta.dir, "../../src/cli.ts") },
   });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return { stdout, stderr, code };
 }
 
 test("init emits a runnable next command for config paths with spaces and shell punctuation", async () => {

@@ -2,7 +2,7 @@ import { afterEach } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { isolatedGitEnv, runProcessSync } from "@r5n/cli-core/testing";
+import { isolatedGitEnv, runProcess, runProcessSync } from "@r5n/cli-core/testing";
 import { createAnalysis } from "../src/composition/analysis";
 import type { LoadedConfig } from "../src/config/types";
 import type { ApiPayload } from "../src/domain/review-plan";
@@ -15,27 +15,22 @@ import { EvaluationStore } from "../src/storage/EvaluationStore";
 const directories: string[] = [];
 const CLI = resolve(import.meta.dir, "../src/cli.ts");
 
-export async function cli(cwd: string, args: string[], env: Record<string, string> = {}) {
-  const child = Bun.spawn(["bun", CLI, ...args], {
-    cwd,
-    stdout: "pipe",
-    stderr: "pipe",
-    env: {
-      ...Bun.env,
-      TYPESAFE_API_KEY: "",
-      CLOUDFLARE_ACCOUNT_ID: "",
-      CLOUDFLARE_API_TOKEN: "",
-      CLOUDFLARE_AUTH_TOKEN: "",
-      TYPESAFE_API_URL: "",
-      ...env,
-    },
-  });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return { stdout, stderr, code };
+const UNSET_PROVIDER_ENV = {
+  TYPESAFE_API_KEY: "",
+  CLOUDFLARE_ACCOUNT_ID: "",
+  CLOUDFLARE_API_TOKEN: "",
+  CLOUDFLARE_AUTH_TOKEN: "",
+  TYPESAFE_API_URL: "",
+};
+
+export async function runCommand(command: string[], options: { cwd?: string; env?: Record<string, string> } = {}) {
+  const env = { ...Bun.env, ...UNSET_PROVIDER_ENV, ...options.env };
+  const { exitCode, stderr, stdout } = await runProcess(command, { cwd: options.cwd, env });
+  return { stdout, stderr, code: exitCode };
+}
+
+export function cli(cwd: string, args: string[], env: Record<string, string> = {}) {
+  return runCommand(["bun", CLI, ...args], { cwd, env });
 }
 
 export function gitInput(cwd: string, input: string, ...args: string[]): string {

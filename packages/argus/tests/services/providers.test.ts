@@ -7,7 +7,7 @@ import { CloudflareClient } from "../../src/providers/cloudflare/CloudflareClien
 import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewRunner } from "../../src/services/ReviewRunner";
 import { writeJson } from "../../src/storage/EvaluationStore";
-import { cli, fixture, response } from "../helpers";
+import { cli, fixture, response, runCommand } from "../helpers";
 
 const ACCOUNT = "0123456789abcdef0123456789abcdef";
 
@@ -172,28 +172,16 @@ test("Cloudflare question limits apply offline while TypeSafe keeps its configur
 test("benchmark uses Cloudflare selection and stays offline without --live", async () => {
   const f = fixture();
   const script = resolve(import.meta.dir, "../../benchmarks/run.ts");
-  const run = async (live: boolean) => {
-    const child = Bun.spawn(
-      ["bun", script, "--model", "clef", "--output", join(f.directory, "benchmark"), ...(live ? ["--live"] : [])],
-      {
-        stdout: "pipe",
-        stderr: "pipe",
-        env: {
-          ...Bun.env,
-          TYPESAFE_API_KEY: "",
-          CLOUDFLARE_ACCOUNT_ID: "",
-          CLOUDFLARE_API_TOKEN: "",
-          CLOUDFLARE_AUTH_TOKEN: "",
-        },
-      },
-    );
-    const [stdout, stderr, code] = await Promise.all([
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-      child.exited,
+  const run = (live: boolean) =>
+    runCommand([
+      "bun",
+      script,
+      "--model",
+      "clef",
+      "--output",
+      join(f.directory, "benchmark"),
+      ...(live ? ["--live"] : []),
     ]);
-    return { stdout, stderr, code };
-  };
   const offline = await run(false);
   expect(offline.code).toBe(0);
   expect(JSON.parse(offline.stdout).evaluated).toBe(0);
