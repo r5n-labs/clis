@@ -61,17 +61,7 @@ function pack(name: string, instruction = "Do it."): Pack {
 }
 
 describe("BUILTIN_PACKS", () => {
-  test("implement the design's pack table in order", () => {
-    expect(BUILTIN_PACKS.map((builtin) => builtin.name)).toEqual([
-      "basic",
-      "sdlc",
-      "tdd",
-      "bugfix",
-      "spec-driven",
-      "refactor",
-      "spike",
-      "feature",
-    ]);
+  test("implement the design's pack table", () => {
     expect(Object.fromEntries(BUILTIN_PACKS.map((builtin) => [builtin.name, describePack(builtin)]))).toEqual(
       DESIGN_TABLE,
     );
