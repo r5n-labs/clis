@@ -2,7 +2,7 @@
 
 Private build, configuration and publication utilities for the R5N CLI monorepo. This directory is tracked with the rest of the repository and requires no separate clone or submodule initialisation.
 
-CLI packages import `bunPackageBuilder` from `@r5n/tools/builder`. It type-checks the package, bundles its entrypoints, enforces an optional size budget and marks CLI output executable. For `type: "cli"` it owns the shebang (see [Trust model](#trust-model)) and, with `maxStartupMs` or `maxRssMb`, runs the built CLI with `--version` five times and fails when the best run exceeds either budget. While startup is over its budget it pauses and measures again, up to four times, so short load on the machine does not fail a build. Explicit entrypoints work without a package `exports` field.
+CLI packages import `bunPackageBuilder` from `@r5n/tools/builder`. It type-checks the package, bundles its entrypoints, enforces an optional size budget and marks CLI output executable. For `type: "cli"` it owns the shebang (see [Trust model](#trust-model)) and, with `maxStartupMs` or `maxRssMb`, runs the built CLI with `--version` five times and fails when the best run exceeds either budget. While startup is over its budget it pauses and measures again, up to four times, so short load on the machine does not fail a build.
 
 ## Trust model
 
