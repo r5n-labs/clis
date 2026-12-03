@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { attempt, writeFileAtomically } from "@r5n/cli-core";
+import { attempt, errorMessage, writeFileAtomically } from "@r5n/cli-core";
 import { array, object, string } from "banditypes";
 import { guardArgv } from "../drivers/argv";
 import { runProcess } from "../drivers/process";
@@ -186,7 +186,7 @@ async function startTool(argv: readonly string[], options: ToolOptions, operatio
   try {
     return await runProcess(argv, { echo: options.stream, timeoutMs: options.timeoutMs });
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = errorMessage(error);
     throw new ImageBuildError(operation, tag, `${argv[0]} could not start (${reason})`, { cause: error });
   }
 }

@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { attempt, writeFileAtomically } from "@r5n/cli-core";
+import { attempt, hasErrorCode, writeFileAtomically } from "@r5n/cli-core";
 import { boolean, enums, number, object, optional, string } from "banditypes";
 import { runProcess } from "../process";
 import type { GuestOs } from "../types";
@@ -97,7 +97,7 @@ export async function endVm(pid: number | undefined, name: string, graceMs: numb
   try {
     process.kill(pid, "SIGKILL");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+    if (!hasErrorCode(error, "ESRCH")) throw error;
   }
   return vmExited(pid, name, KILL_WAIT_MS);
 }
@@ -107,7 +107,7 @@ function alive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
+    return hasErrorCode(error, "EPERM");
   }
 }
 

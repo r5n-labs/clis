@@ -1,3 +1,4 @@
+import { errorMessage } from "@r5n/cli-core";
 import { AUTO_ORDER, DRIVERS, GUEST_OS_NAMES, HOST_OS_NAMES } from "./catalogue";
 import { type HostFacts, KVM_DEVICE, majorVersion } from "./host";
 import {
@@ -212,7 +213,7 @@ async function driverFindings(
       ),
     ];
   } catch (cause) {
-    const reason = cause instanceof Error ? cause.message : String(cause);
+    const reason = errorMessage(cause);
     return [
       error("check-failed", `The ${id} host check failed: ${reason}`, "Fix the cause and run hydra driver check again"),
     ];

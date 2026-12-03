@@ -1,6 +1,6 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { Exit, writeFileAtomically } from "@r5n/cli-core";
+import { Exit, hasErrorCode, writeFileAtomically } from "@r5n/cli-core";
 import type { Cast } from "banditypes";
 import { array, boolean, fail, number, string } from "banditypes";
 import {
@@ -211,7 +211,7 @@ async function modifiedAt(path: string): Promise<Date | null> {
   try {
     return (await stat(path)).mtime;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    if (hasErrorCode(error, "ENOENT")) return null;
     throw error;
   }
 }
@@ -239,7 +239,7 @@ async function readOptional(path: string): Promise<string | null> {
   try {
     return await readFile(path, "utf-8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    if (hasErrorCode(error, "ENOENT")) return null;
     throw error;
   }
 }

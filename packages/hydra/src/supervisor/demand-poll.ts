@@ -1,3 +1,4 @@
+import { errorMessage } from "@r5n/cli-core";
 import { stdinSecret } from "../drivers/secret";
 import { GitHubApiError, type GitHubClient } from "../github/client";
 import { DEFAULT_RUNNER_GROUP_ID, findLabelledRunner, generateRunnerJit, type RestJitRunner } from "../github/jit";
@@ -77,7 +78,7 @@ export function createPollDemand(options: PollDemandOptions): DemandSource {
       } catch (error) {
         if (signal.aborted) return;
         queued = 0;
-        enter("retrying", error instanceof Error ? error.message : String(error));
+        enter("retrying", errorMessage(error));
       }
       await clock.sleep(intervalMs, signal);
     }

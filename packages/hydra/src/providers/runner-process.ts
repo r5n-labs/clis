@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorCode, errorMessage } from "@r5n/cli-core";
 import { awaitRunnerExit, type HostProcess, PID_FILE, pidFileState, processSnapshot, runsJob } from "./processes";
 import { RUNNER_FILE } from "./runner-file";
 
@@ -132,10 +132,10 @@ function signalRunner(id: string, pid: number): void {
       process.kill(target, "SIGTERM");
       return;
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
+      const code = errorCode(error);
       if (code === "ESRCH") continue;
       throw new Exit(
-        `Cannot signal runner ${id} (pid ${pid}): ${code ?? (error as Error).message}`,
+        `Cannot signal runner ${id} (pid ${pid}): ${code ?? errorMessage(error)}`,
         "Nothing was stopped; check who owns that process",
         undefined,
         { cause: error, tag: "RunnerSignalRefused" },

@@ -1,4 +1,4 @@
-import { attemptAsync, Exit } from "@r5n/cli-core";
+import { attemptAsync, Exit, errorMessage } from "@r5n/cli-core";
 import type { Cast } from "banditypes";
 import { type EtagCache, isEntityTag } from "./etag-cache";
 
@@ -140,7 +140,7 @@ export function createGitHubClient({ apiUrl, auth }: GitHubClientOptions): GitHu
         continue;
       }
 
-      const detail = [wait === undefined ? "" : rateLimitDetail(response), await errorMessage(response)]
+      const detail = [wait === undefined ? "" : rateLimitDetail(response), await responseMessage(response)]
         .filter(Boolean)
         .join("; ");
       throw new GitHubApiError(operation, method, path, response.status, scrub(detail, token));
@@ -288,7 +288,7 @@ function rateLimitDetail(response: Response): string {
   return "rate limited";
 }
 
-async function errorMessage(response: Response): Promise<string> {
+async function responseMessage(response: Response): Promise<string> {
   const data = await attemptAsync(async (): Promise<unknown> => JSON.parse(await response.text()));
   const message = (data as { message?: unknown } | null | undefined)?.message;
   return typeof message === "string" ? message : "";
@@ -298,7 +298,7 @@ function networkFailure(error: unknown): string {
   if (error instanceof Error && error.name === "TimeoutError") {
     return `timed out after ${REQUEST_TIMEOUT_MS / MS_PER_SECOND} s`;
   }
-  return error instanceof Error ? error.message : String(error);
+  return errorMessage(error);
 }
 
 function scrub(text: string, token: string): string {

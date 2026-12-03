@@ -1,7 +1,7 @@
 import { createPrivateKey, type KeyObject, sign } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import { open, stat } from "node:fs/promises";
-import { type ConfigManager, Exit } from "@r5n/cli-core";
+import { type ConfigManager, Exit, errorCode } from "@r5n/cli-core";
 import { fail, object, string } from "banditypes";
 import type { AppCredentialsConfig, CredentialsConfig, HydraConfig } from "../types";
 import {
@@ -85,7 +85,7 @@ export async function privateKeyProblem(path: string): Promise<string | undefine
   try {
     return keyFileProblem(await stat(path));
   } catch (error) {
-    return `cannot be read (${(error as NodeJS.ErrnoException).code ?? "unknown error"})`;
+    return `cannot be read (${errorCode(error) ?? "unknown error"})`;
   }
 }
 
@@ -160,7 +160,7 @@ async function readPrivateKey(path: string): Promise<KeyObject> {
     handle = await open(path, KEY_OPEN_FLAGS);
   } catch (error) {
     throw new GitHubCredentialsError(
-      `Cannot open the GitHub App private key ${path} (${(error as NodeJS.ErrnoException).code ?? "unknown error"})`,
+      `Cannot open the GitHub App private key ${path} (${errorCode(error) ?? "unknown error"})`,
       hint,
     );
   }

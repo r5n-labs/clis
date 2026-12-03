@@ -1,5 +1,6 @@
 import { closeSync, constants, fchmodSync, mkdirSync, openSync, writeSync } from "node:fs";
 import { join } from "node:path";
+import { errorMessage } from "@r5n/cli-core";
 import type { Alert } from "../alerts/types";
 import type { PoolConfig } from "../config/pools";
 import { guardedDestroy } from "../drivers/argv";
@@ -83,7 +84,7 @@ export function leaseRequest(pool: string, config: PoolConfig, slot: string): Le
 }
 
 export function faultDetail(error: unknown): string {
-  const text = (error instanceof Error ? error.message : String(error)).replace(CONTROL_CHARACTERS, " ").trim();
+  const text = errorMessage(error).replace(CONTROL_CHARACTERS, " ").trim();
   if (looksLikeSecret(text)) return SECRET_DETAIL;
   const bounded = text.length > MAX_DETAIL_LENGTH ? `${text.slice(0, MAX_DETAIL_LENGTH - 1)}…` : text;
   return bounded || "an unknown error";

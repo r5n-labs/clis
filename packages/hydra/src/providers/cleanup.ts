@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile, readlink, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { attempt } from "@r5n/cli-core";
+import { attempt, errorCode, errorMessage, hasErrorCode } from "@r5n/cli-core";
 import { fail, number } from "banditypes";
 import {
   DEFAULT_CLEANUP_AUTO,
@@ -92,7 +92,7 @@ async function isRunnerActive(runnerDir: string): Promise<boolean> {
   try {
     content = await readFile(join(runnerDir, PID_FILE), "utf-8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    if (hasErrorCode(error, "ENOENT")) return false;
     throw error;
   }
   const pid = attempt(() => runnerPidSchema(Number(content.trim())));
@@ -101,7 +101,7 @@ async function isRunnerActive(runnerDir: string): Promise<boolean> {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
+    const code = errorCode(error);
     if (code === "EPERM") return true;
     if (code === "ESRCH") return false;
     throw error;
@@ -211,7 +211,7 @@ async function cleanupShared({
   try {
     referenced = await collectReferencedVersions(await runnerDirectories(entries, profileDirectories));
   } catch (error) {
-    return { ...outcome, error: (error as Error).message };
+    return { ...outcome, error: errorMessage(error) };
   }
 
   for (const version of selectRemovableVersions(installed, referenced)) {
@@ -231,8 +231,8 @@ async function runnerDirectories(entries: RunnerEntry[], profileDirectories: rea
     try {
       children = await readdir(parent, { withFileTypes: true });
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      throw new Error(`cannot read ${parent}: ${(error as NodeJS.ErrnoException).code ?? (error as Error).message}`);
+      if (hasErrorCode(error, "ENOENT")) continue;
+      throw new Error(`cannot read ${parent}: ${errorCode(error) ?? errorMessage(error)}`);
     }
     for (const child of children) if (child.isDirectory()) directories.add(join(parent, child.name));
   }
@@ -248,9 +248,9 @@ async function collectReferencedVersions(directories: readonly string[]): Promis
       const version = parseExternalsVersion(await readlink(link));
       if (version) referenced.push(version);
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
+      const code = errorCode(error);
       if (code && NO_REFERENCE_CODES.has(code)) continue;
-      throw new Error(`cannot read ${link}: ${code ?? (error as Error).message}`);
+      throw new Error(`cannot read ${link}: ${code ?? errorMessage(error)}`);
     }
   }
 

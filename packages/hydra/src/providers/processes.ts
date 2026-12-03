@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { readFile, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { attempt, attemptAsync, Exit } from "@r5n/cli-core";
+import { attempt, attemptAsync, Exit, hasErrorCode } from "@r5n/cli-core";
 
 export type HostProcess = { command: string; elapsedSeconds?: number; pgid: number; pid: number };
 
@@ -107,7 +107,7 @@ export function signalGroup(pid: number): void {
   try {
     process.kill(-pid, "SIGTERM");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+    if (!hasErrorCode(error, "ESRCH")) throw error;
   }
 }
 

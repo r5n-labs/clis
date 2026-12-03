@@ -1,3 +1,4 @@
+import { errorMessage } from "@r5n/cli-core";
 import { array, enums, object } from "banditypes";
 import { asFields, onlyKeys } from "../config/fields";
 import type { NetStatus } from "../net/pf-firewall";
@@ -164,6 +165,6 @@ function attempt<T>(run: () => T, id: number | null, message?: string): T {
   try {
     return run();
   } catch (error) {
-    throw new HostProtocolError(id, message ?? (error instanceof Error ? error.message : String(error)));
+    throw new HostProtocolError(id, message ?? errorMessage(error));
   }
 }

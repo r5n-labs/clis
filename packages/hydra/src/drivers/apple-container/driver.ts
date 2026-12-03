@@ -1,4 +1,5 @@
 import { homedir } from "node:os";
+import { errorMessage } from "@r5n/cli-core";
 import { GUEST_RUN_DIR } from "../../images/guest";
 import { isPublicIpv4 } from "../../net/ipv4";
 import { isFleetSlotName } from "../argv";
@@ -311,14 +312,14 @@ async function poolFindings(pool: NetworkPool): Promise<readonly HostFinding[]> 
   try {
     return (await pool.status()).findings;
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = errorMessage(error);
     return [{ code: "network-pool", detail, fix: "Check that container network list answers", level: "error" }];
   }
 }
 
 function toolFinding(error: unknown, pinned: string): HostFinding {
   const reason = error instanceof AppleContainerError ? error.reason : "failed";
-  const detail = error instanceof Error ? error.message : String(error);
+  const detail = errorMessage(error);
   if (reason === "missing") {
     return {
       code: "tool-missing",
