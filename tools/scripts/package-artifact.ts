@@ -1,11 +1,12 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { lstat, readlink, realpath, rm } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { relative, resolve, sep } from "node:path";
 import { $, type Subprocess } from "bun";
 import { resolveNpmAccess } from "./npm-access";
 import { packNpmArtifact, readPackedManifest, sameJsonDocument } from "./npm-pack-artifact";
 import { parseNpmPackOutput } from "./npm-pack-output";
 import { inferNpmPrereleaseTag } from "./npm-tag";
+import { isEscapingPath } from "./path-escape";
 
 type PublishArtifactOptions = { cwd?: string; dryRun?: boolean };
 
@@ -196,11 +197,7 @@ async function readCleanPackageSource(packageDirectory: string, manifestPath: st
   await validateIgnoredBuildInputs(repositoryRoot);
 
   const repositoryRelativeManifest = relative(repositoryRoot, manifestPath);
-  if (
-    repositoryRelativeManifest === ".." ||
-    repositoryRelativeManifest.startsWith(`..${sep}`) ||
-    isAbsolute(repositoryRelativeManifest)
-  ) {
+  if (isEscapingPath(repositoryRelativeManifest)) {
     throw new Error(`Package manifest is outside the repository: ${manifestPath}`);
   }
   await validateExistingPackInputs(packageDirectory, repositoryRoot);
@@ -287,7 +284,7 @@ async function validateExistingPackInputs(packageDirectory: string, repositoryRo
     if (typeof path !== "string" || !path) throw new Error("npm pack returned an invalid package file path");
     const absolutePath = resolve(packageDirectory, path);
     const packageRelativePath = relative(packageDirectory, absolutePath);
-    if (packageRelativePath === ".." || packageRelativePath.startsWith(`..${sep}`) || isAbsolute(packageRelativePath)) {
+    if (isEscapingPath(packageRelativePath)) {
       throw new Error(`Package includes a file outside its directory: ${path}`);
     }
     const repositoryPath = relative(repositoryRoot, absolutePath).split(sep).join("/");
@@ -342,12 +339,7 @@ async function validateRepositoryCheckout(
 
     const absolutePath = resolve(repositoryRoot, path);
     const repositoryRelativePath = relative(repositoryRoot, absolutePath);
-    if (
-      repositoryRelativePath === ".." ||
-      repositoryRelativePath.startsWith(`..${sep}`) ||
-      isAbsolute(repositoryRelativePath) ||
-      repositoryRelativePath.split(sep).join("/") !== path
-    ) {
+    if (isEscapingPath(repositoryRelativePath) || repositoryRelativePath.split(sep).join("/") !== path) {
       throw new Error(`Repository path escapes the repository: ${path}`);
     }
 
@@ -397,9 +389,7 @@ async function validateRepositoryCheckout(
       resolve(topLevel) !== absolutePath ||
       resolve(superproject) !== repositoryRoot ||
       !moduleRelativePath ||
-      moduleRelativePath === ".." ||
-      moduleRelativePath.startsWith(`..${sep}`) ||
-      isAbsolute(moduleRelativePath)
+      isEscapingPath(moduleRelativePath)
     ) {
       throw new Error(`Repository gitlink is not initialized: ${path}`);
     }

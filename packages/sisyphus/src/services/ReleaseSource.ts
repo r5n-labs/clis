@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, open, readlink, realpath } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { type ConfigManager, Exit } from "@r5n/cli-core";
+import { isEscapingPath } from "@r5n/tools/scripts/path-escape";
 import type { StoneJson } from "../domain";
 import type { PackageRelease, SisyphusConfig } from "../types";
 import { StoneManager } from "./StoneManager";
+
+export { isEscapingPath };
 
 const REGULAR_FILE_MODES = new Set(["100644", "100755"]);
 const SYMLINK_MODE = "120000";
@@ -200,10 +203,6 @@ export function canonicalizeJson(value: unknown): unknown {
       .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
       .map(([key, entry]) => [key, canonicalizeJson(entry)]),
   );
-}
-
-export function isEscapingPath(path: string): boolean {
-  return path === ".." || path.startsWith(`..${sep}`) || isAbsolute(path);
 }
 
 async function toMetadataGitPath(repositoryRoot: string, path: string): Promise<string> {
