@@ -140,6 +140,7 @@ describe("message sessions", () => {
       expect.objectContaining({ acquireJobUrl: "https://example.com/acquire/1", runnerRequestId: 1 }),
     ]);
     expect(message?.jobsAssigned.map((assigned) => assigned.runnerRequestId)).toEqual([2, 0]);
+    expect(message?.jobsAssigned[0]).not.toHaveProperty("messageType");
     expect(message?.jobsAssigned[1]).toMatchObject({ jobId: "", repositoryName: "", requestLabels: [] });
     expect(message?.jobsStarted).toEqual([
       expect.objectContaining({ runnerId: 101, runnerName: "acme-linux-1-aaaaaa", runnerRequestId: 3 }),

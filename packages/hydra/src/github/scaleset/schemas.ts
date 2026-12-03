@@ -59,15 +59,7 @@ export const statisticsSchema: Banditype<ScaleSetStatistics> = object({
   totalIdleRunners: count,
   totalRegisteredRunners: count,
   totalRunningJobs: count,
-}).map((stats) => ({
-  totalAcquiredJobs: stats.totalAcquiredJobs,
-  totalAssignedJobs: stats.totalAssignedJobs,
-  totalAvailableJobs: stats.totalAvailableJobs,
-  totalBusyRunners: stats.totalBusyRunners,
-  totalIdleRunners: stats.totalIdleRunners,
-  totalRegisteredRunners: stats.totalRegisteredRunners,
-  totalRunningJobs: stats.totalRunningJobs,
-}));
+});
 
 const labelSchema = object({ name: required, type: text });
 
@@ -91,7 +83,7 @@ export const scaleSetSchema: Cast<RunnerScaleSet> = object({
     createdOn: set.createdOn,
     disableUpdate: set.RunnerSetting.disableUpdate,
     id: set.id,
-    labels: set.labels.map((label) => ({ name: label.name, type: label.type })),
+    labels: set.labels,
     name: set.name,
     runnerGroupId: set.runnerGroupId,
     runnerGroupName: set.runnerGroupName,
@@ -157,21 +149,7 @@ const baseSchema: Cast<JobMessageBase> = object({
   runnerRequestId: count,
   scaleSetAssignTime: text,
   workflowRunId: count,
-}).map((job) => ({
-  eventName: job.eventName,
-  finishTime: job.finishTime,
-  jobDisplayName: job.jobDisplayName,
-  jobId: job.jobId,
-  jobWorkflowRef: job.jobWorkflowRef,
-  ownerName: job.ownerName,
-  queueTime: job.queueTime,
-  repositoryName: job.repositoryName,
-  requestLabels: job.requestLabels,
-  runnerAssignTime: job.runnerAssignTime,
-  runnerRequestId: job.runnerRequestId,
-  scaleSetAssignTime: job.scaleSetAssignTime,
-  workflowRunId: job.workflowRunId,
-}));
+});
 
 const availableExtra = object({ acquireJobUrl: text });
 const runnerExtra = object({ runnerId: count, runnerName: text });
