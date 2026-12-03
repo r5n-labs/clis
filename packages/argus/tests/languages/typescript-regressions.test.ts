@@ -372,13 +372,19 @@ test("runner names used only in defaults are not shadowed", async () => {
   ).toHaveLength(1);
 });
 
-test("corrected callback evidence participates in cache invalidation", async () => {
+test.each([
+  [
+    "corrected callback evidence participates in cache invalidation",
+    'import { helper } from "./helper"; export function run() { values.map(function helper() { return "PRIVATE"; }); return helper(); }',
+  ],
+  [
+    "parameter defaults retain lexical helper evidence and invalidate cached answers",
+    'import { helper } from "./helper"; export function run(value = helper()) { const helper = () => "BODY_WRONG"; return value; }',
+  ],
+])("%s", async (_name, source) => {
   const f = fixture();
   f.loaded.config.questions.methods = [QUESTION];
-  f.write(
-    "entry.ts",
-    'import { helper } from "./helper"; export function run() { values.map(function helper() { return "PRIVATE"; }); return helper(); }',
-  );
+  f.write("entry.ts", source);
   f.write("helper.ts", 'export function helper() { return "FIRST"; }');
   await f.evaluate();
   f.write("helper.ts", 'export function helper() { return "SECOND"; }');
@@ -415,21 +421,6 @@ test("parameter defaults resolve earlier parameters and the body retains paramet
   expect(f.context("run").source).toContain("PARAMETER_RIGHT");
   expect(f.context("run").source).not.toContain("OUTER_WRONG");
   expect(f.context("run").unresolved).toEqual([]);
-});
-
-test("parameter defaults retain lexical helper evidence and invalidate cached answers", async () => {
-  const f = fixture();
-  f.loaded.config.questions.methods = [QUESTION];
-  f.write(
-    "entry.ts",
-    'import { helper } from "./helper"; export function run(value = helper()) { const helper = () => "BODY_WRONG"; return value; }',
-  );
-  f.write("helper.ts", 'export function helper() { return "FIRST"; }');
-  await f.evaluate();
-  f.write("helper.ts", 'export function helper() { return "SECOND"; }');
-  const item = (await f.plan()).items.find((entry) => entry.target.name === "run");
-  expect(JSON.stringify(item?.context)).toContain("SECOND");
-  expect(item?.evaluation).toBeUndefined();
 });
 
 test.each([
