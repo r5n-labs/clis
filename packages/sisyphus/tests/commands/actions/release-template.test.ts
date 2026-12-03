@@ -23,7 +23,9 @@ const EXECUTABLE_MODE = 0o755;
 const RELEASE_DIR_EXPRESSION = "$" + "{{ env.SIS_RELEASE_DIR }}";
 const RUN_ID_EXPRESSION = "$" + "{{ github.run_id }}";
 const RUN_ATTEMPT_EXPRESSION = "$" + "{{ github.run_attempt }}";
-const BASE_REF_EXPRESSION = "$" + "{{ github.event.pull_request.base.ref || github.ref_name }}";
+const REPOSITORY_QUEUE_EXPRESSION =
+  "$" +
+  "{{ startsWith(github.event.head_commit.message, 'chore(release):') && format('sisyphus-release-{0}', github.ref_name) || format('no-release-{0}', github.run_id) }}";
 
 type WorkflowStep = {
   env?: Record<string, string>;
@@ -222,11 +224,11 @@ describe("release workflow templates", () => {
     },
   );
 
-  test("repository workflow has no cache step and queues releases per base branch", async () => {
+  test("repository workflow has no cache step and queues only release commits, per branch", async () => {
     const workflow = await readReleaseWorkflow(REPOSITORY_RELEASE_WORKFLOW);
 
     expect(workflow.jobs.release.steps.some(usesAction("actions/cache"))).toBe(false);
-    expect(workflow.concurrency.group).toBe(`sisyphus-release-${BASE_REF_EXPRESSION}`);
+    expect(workflow.concurrency.group).toBe(REPOSITORY_QUEUE_EXPRESSION);
   });
 
   test("GitHub template uses artifacts on github.com and the cache on every other host", async () => {
