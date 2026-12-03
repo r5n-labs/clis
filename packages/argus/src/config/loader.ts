@@ -1,11 +1,9 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { ARGUS_DIR } from "../constants";
 import type { ArgusConfig, LoadedConfig } from "./types";
 import { parseConfig, record } from "./validation";
-
-const FAILURE_EXIT_CODE = 1;
 
 type ConfigDocument = { path: string; source: string; document: Record<string, unknown>; config: ArgusConfig };
 

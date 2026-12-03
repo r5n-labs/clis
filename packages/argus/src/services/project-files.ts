@@ -11,12 +11,11 @@ import {
   realpathSync,
 } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import { Exit, errorCode } from "@r5n/cli-core";
+import { Exit, errorCode, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import type { FileMode } from "../domain/source-target";
 
 const OWNER_EXECUTABLE = 0o100;
 const PERMISSION_ERRORS = new Set(["EACCES", "EPERM"]);
-const FAILURE_EXIT_CODE = 1;
 const KIBIBYTE = 1024;
 const BINARY_SNIFF_BYTES = 8 * KIBIBYTE;
 const HASH_CHUNK_BYTES = 1024 * KIBIBYTE;

@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { REQUEST_TIMEOUT_MS } from "../../constants";
 import type { ApiPayload } from "../../domain/review-plan";
 import type { Evaluator } from "../Evaluator";
@@ -15,8 +15,6 @@ import {
 import { serialisePayload } from "./payload";
 import type { ApiResponse } from "./schemas";
 import { parseResponse } from "./schemas";
-
-const FAILURE_EXIT_CODE = 1;
 
 export type ClientOptions = { retries?: number; scheduler?: RequestScheduler; onRetry?: (notice: RetryNotice) => void };
 type Provider = {
