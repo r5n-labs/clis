@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { MIGRATING_URL } from "../src/legacy/deprecation";
 import { runHydra } from "./helpers/cli";
 
@@ -9,17 +9,13 @@ const SUCCESS = 0;
 const FAILURE = 1;
 const DEPRECATION = "Profiles are deprecated: pools run each job in a fresh guest that Hydra destroys afterwards";
 const DAMAGED_CONFIG = "{broken";
-const roots: string[] = [];
 
 const { HYDRA_HOME: _inheritedHome, ...baseEnv } = process.env;
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const tempRoot = tempDirectoryFactory("hydra-legacy-commands-");
 
 function fixture(config?: string) {
-  const root = mkdtempSync(join(tmpdir(), "hydra-legacy-commands-"));
-  roots.push(root);
+  const root = tempRoot();
   const home = join(root, "home");
   mkdirSync(home);
   if (config !== undefined) writeFileSync(join(home, "config.json"), config);

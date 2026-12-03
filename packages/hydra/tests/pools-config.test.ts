@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { loadConfig } from "../src/config/load";
 import { runHydra } from "./helpers/cli";
 import { linuxPool } from "./helpers/pools";
@@ -10,15 +10,12 @@ const SUCCESS = 0;
 const FAILURE = 1;
 const PRINTED_JSON = /^\{\n[\s\S]*?\n\}$/m;
 const ARCH_LABELS: Record<string, string> = { arm64: "ARM64", x64: "X64" };
-const roots: string[] = [];
 
 type Json = Record<string, unknown>;
 
 type RefusedPools = [string, Record<string, Json>, string];
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const tempRoot = tempDirectoryFactory("hydra-pools-");
 
 const macosPool = (overrides: Json = {}): Json => ({
   ceiling: 2,
@@ -36,8 +33,7 @@ const macosPool = (overrides: Json = {}): Json => ({
 });
 
 function home(config: Json): string {
-  const root = mkdtempSync(join(tmpdir(), "hydra-pools-"));
-  roots.push(root);
+  const root = tempRoot();
   writeFileSync(join(root, "config.json"), JSON.stringify(config, null, 2));
   return root;
 }

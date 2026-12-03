@@ -1,24 +1,22 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { runHydra } from "./helpers/cli";
 
 let fixture: string;
 let configPath: string;
 let workspaceMarker: string;
 
+const tempRoot = tempDirectoryFactory("hydra-mutating-options-");
+
 beforeEach(() => {
-  fixture = mkdtempSync(join(tmpdir(), "hydra-mutating-options-"));
+  fixture = tempRoot();
   mkdirSync(join(fixture, ".hydra"));
   configPath = join(fixture, ".hydra", "config.json");
   mkdirSync(join(fixture, "runner-1", "_work"), { recursive: true });
   workspaceMarker = join(fixture, "runner-1", "_work", "checkout.txt");
   writeFileSync(workspaceMarker, "preserve checkout");
-});
-
-afterEach(() => {
-  rmSync(fixture, { force: true, recursive: true });
 });
 
 describe("Hydra mutating command option validation", () => {

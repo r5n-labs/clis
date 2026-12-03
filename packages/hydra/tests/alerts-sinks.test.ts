@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { type Clock, commandSink, type Delivery, discordSink, parseWebhookUrl } from "../src/alerts";
 import type { DiscordSinkConfig } from "../src/config/alerts";
 import {
@@ -19,17 +19,15 @@ const OPEN_MODE = 0o644;
 const EXECUTABLE_MODE = 0o755;
 const USER_AGENT = "DiscordBot (https://example.com, 1.0.0)";
 const SHELL_VARIABLES: ReadonlySet<string> = new Set(["OLDPWD", "PWD", "SHLVL", "_", "__CF_USER_TEXT_ENCODING"]);
-const roots: string[] = [];
 const servers: FakeDiscord[] = [];
 
 afterEach(async () => {
   for (const server of servers.splice(0)) await server.stop();
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
+const tempRoot = tempDirectoryFactory("hydra-alert-sinks-");
 
 function directory(): string {
-  const root = mkdtempSync(join(tmpdir(), "hydra-alert-sinks-"));
-  roots.push(root);
+  const root = tempRoot();
   return root;
 }
 

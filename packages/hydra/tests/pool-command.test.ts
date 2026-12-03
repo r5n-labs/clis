@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { createGitHubClient } from "../src/github";
 import { createScaleSetClient } from "../src/github/scaleset";
 import { readScaleSetRecords, writeScaleSetRecords } from "../src/pools/scale-sets";
@@ -47,17 +47,15 @@ const ADD = [
   "build1",
 ];
 
-const roots: string[] = [];
 const fakes: FakeScaleSetService[] = [];
 
 afterEach(async () => {
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
+const tempRoot = tempDirectoryFactory("hydra-pool-");
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), "hydra-pool-"));
-  roots.push(root);
+  const root = tempRoot();
   const bin = join(root, "bin");
   const home = join(root, "home");
   mkdirSync(bin);

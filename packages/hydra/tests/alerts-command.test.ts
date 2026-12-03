@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { DISCORD_API_URL_ENV } from "../src/alerts";
 import { loadConfig } from "../src/config/load";
 import { runHydra } from "./helpers/cli";
@@ -21,19 +21,17 @@ const OPEN_MODE = 0o644;
 const EXECUTABLE_MODE = 0o755;
 const SUCCESS = 0;
 const FAILURE = 1;
-const roots: string[] = [];
 const servers: FakeDiscord[] = [];
 
 type Json = Record<string, unknown>;
 
 afterEach(async () => {
   for (const server of servers.splice(0)) await server.stop();
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
+const tempRoot = tempDirectoryFactory("hydra-alerts-");
 
 function fixture(config: Json = {}) {
-  const root = mkdtempSync(join(tmpdir(), "hydra-alerts-"));
-  roots.push(root);
+  const root = tempRoot();
   const home = join(root, "home");
   const credentials = join(home, "credentials");
   mkdirSync(credentials, { recursive: true });

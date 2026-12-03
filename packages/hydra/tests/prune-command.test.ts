@@ -1,7 +1,7 @@
-import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { PruneReport } from "../src/commands/prune";
 import type { ImageRecord } from "../src/images/linux-oci";
 import { imageRecordPath } from "../src/images/linux-oci";
@@ -13,15 +13,11 @@ const PRIVATE_FILE = 0o600;
 const EXECUTABLE = 0o755;
 const SUCCESS = 0;
 const FAILURE = 1;
-const roots: string[] = [];
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const tempRoot = tempDirectoryFactory("hydra-prune-command-");
 
 function fixture(containerExit = 0) {
-  const root = mkdtempSync(join(tmpdir(), "hydra-prune-command-"));
-  roots.push(root);
+  const root = tempRoot();
   const bin = join(root, "bin");
   const home = join(root, "home");
   const calls = join(root, "container.calls");

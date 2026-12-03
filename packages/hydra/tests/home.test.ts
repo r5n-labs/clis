@@ -1,16 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { API_URL_ENV } from "../src/github";
 import { type HomeSource, resolveHome, resolveStatePath } from "../src/home";
 import type { HydraConfig } from "../src/types";
@@ -27,7 +18,6 @@ const PRIVATE_DIRECTORY_MODE = 0o700;
 const URL = "https://github.com/acme/app";
 const GH_TOKEN = "gh-login-token";
 const REMOVAL_TOKEN = "removal-secret";
-const roots: string[] = [];
 const sleepers: Bun.Subprocess[] = [];
 const fakes: FakeGitHub[] = [];
 
@@ -36,12 +26,11 @@ const { HYDRA_HOME: _inheritedHome, ...baseEnv } = process.env;
 afterEach(async () => {
   for (const sleeper of sleepers.splice(0)) sleeper.kill();
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
+const tempRoot = tempDirectoryFactory("hydra-home-");
 
 function fixture() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "hydra-home-")));
-  roots.push(root);
+  const root = tempRoot();
   const user = join(root, "user");
   mkdirSync(user);
   return { root, user };

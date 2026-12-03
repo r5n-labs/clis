@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
 import { CLI_PATH, runHydra } from "./helpers/cli";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
@@ -36,7 +36,6 @@ const TERMINAL_COLUMNS = 200;
 const ORG_RUNNERS = "/orgs/acme/actions/runners";
 const UNRECORDED = "not recorded in this home";
 const UNREADABLE_HOME = "{ not json";
-const roots: string[] = [];
 const fakes: FakeGitHub[] = [];
 
 const FLEET: Runner[] = [
@@ -90,8 +89,7 @@ function registration(directory: string, runner: { agentId?: number; agentName: 
 }
 
 function fixture(options: FixtureOptions = {}) {
-  const root = mkdtempSync(join(tmpdir(), "hydra-reconcile-"));
-  roots.push(root);
+  const root = tempRoot();
   const bin = join(root, "bin");
   const user = join(root, "user");
   mkdirSync(bin);
@@ -223,8 +221,8 @@ function deletions(api: FakeGitHub): string[] {
 
 afterEach(async () => {
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
+const tempRoot = tempDirectoryFactory("hydra-reconcile-");
 
 describe("runners compared with GitHub", () => {
   test("status --github places every runner here, on GitHub or in both, across pages", async () => {

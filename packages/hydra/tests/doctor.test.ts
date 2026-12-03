@@ -1,7 +1,7 @@
-import { afterEach, expect, test } from "bun:test";
-import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { expect, test } from "bun:test";
+import { appendFileSync, chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { API_URL_ENV } from "../src/github";
 import { resolveJobHooks, writeJobHooks } from "../src/providers/job-hooks";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
@@ -13,15 +13,11 @@ const OPEN_KEY_MODE = 0o644;
 const SEQUENTIAL_LOOKUPS_MS = 4_500;
 const SUCCESS = 0;
 const FAILURE = 1;
-const roots: string[] = [];
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const tempRoot = tempDirectoryFactory("hydra-doctor-");
 
 test("doctor reports DNS servers, timed lookups and each runner's job hooks", async () => {
-  const root = mkdtempSync(join(tmpdir(), "hydra-doctor-"));
-  roots.push(root);
+  const root = tempRoot();
   const bin = join(root, "bin");
   mkdirSync(bin);
   mkdirSync(join(root, ".hydra"));
@@ -99,8 +95,7 @@ async function hydra(root: string, argv: readonly string[], apiUrl: string) {
 }
 
 test("doctor names the GitHub App credentials and API root and flags a key file others can read", async () => {
-  const root = mkdtempSync(join(tmpdir(), "hydra-doctor-"));
-  roots.push(root);
+  const root = tempRoot();
   mkdirSync(join(root, ".hydra"));
   const keyPath = join(root, "app.pem");
   writeFileSync(keyPath, "not read by doctor");
@@ -118,8 +113,7 @@ test("doctor names the GitHub App credentials and API root and flags a key file 
 });
 
 test("an API root Hydra refuses fails no local command and doctor reports it", async () => {
-  const root = mkdtempSync(join(tmpdir(), "hydra-doctor-"));
-  roots.push(root);
+  const root = tempRoot();
   mkdirSync(join(root, ".hydra"));
   const directory = join(root, "runners");
   const profile: Profile = {
@@ -161,8 +155,7 @@ test("an API root Hydra refuses fails no local command and doctor reports it", a
 });
 
 function lookupFixture(profiles: Record<string, string[]>) {
-  const root = mkdtempSync(join(tmpdir(), "hydra-doctor-"));
-  roots.push(root);
+  const root = tempRoot();
   const bin = join(root, "bin");
   mkdirSync(bin);
   mkdirSync(join(root, ".hydra"));

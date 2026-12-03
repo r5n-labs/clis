@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { PoolConfig } from "../src/config/pools";
 import { createGitHubClient } from "../src/github";
 import {
@@ -42,12 +42,11 @@ const RELEASE: PoolConfig = {
 };
 
 const fakes: FakePolicyGitHub[] = [];
-const roots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
+const tempRoot = tempDirectoryFactory("hydra-guard-");
 
 function world(): FakePolicyGitHub {
   const fake = fakePolicyGitHub({
@@ -332,8 +331,7 @@ describe("guard findings", () => {
 describe("guard record file", () => {
   test("is written privately and read back as written", async () => {
     const fake = world();
-    const home = mkdtempSync(join(tmpdir(), "hydra-guard-"));
-    roots.push(home);
+    const home = tempRoot();
     const record = {
       pools: { linux: baselineOf(await snapshot(fake), NO_LEDGER) },
       recordedAt: "2026-01-01T00:00:00.000Z",
@@ -346,8 +344,7 @@ describe("guard record file", () => {
   });
 
   test("is refused when other users can write its directory, and absent before the first record", async () => {
-    const home = mkdtempSync(join(tmpdir(), "hydra-guard-"));
-    roots.push(home);
+    const home = tempRoot();
     expect(readGuardRecord(home)).toBeUndefined();
     writeGuardRecord(home, { pools: {}, recordedAt: "2026-01-01T00:00:00.000Z" });
 

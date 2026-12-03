@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { statSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import {
   type Alert,
   type AlertSink,
@@ -25,11 +25,8 @@ const DELIVERED: Delivery = { outcome: "delivered", status: 200 };
 const PRIVATE_DIR = 0o700;
 const PRIVATE_FILE = 0o600;
 const MODE_BITS = 0o777;
-const roots: string[] = [];
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const tempRoot = tempDirectoryFactory("hydra-alert-queue-");
 
 type FakeSink = AlertSink & { change(): void; texts: string[] };
 
@@ -244,8 +241,7 @@ describe("the alert queue", () => {
   });
 
   test("keeps its queue in a private file that a restarted queue picks up", async () => {
-    const home = mkdtempSync(join(tmpdir(), "hydra-alert-queue-"));
-    roots.push(home);
+    const home = tempRoot();
     const failing = fakeSink("discord", () => ({ detail: "Discord returned 502", outcome: "failed", status: 502 }));
     const first = queueOf([failing], clock(), fileAlertStore(home));
     first.queue.raise(quarantine());

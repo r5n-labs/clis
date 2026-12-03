@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { GuardCheck } from "../src/commands/guard/check";
 import { openLedger } from "../src/supervisor";
 import { runHydra } from "./helpers/cli";
@@ -35,17 +35,15 @@ const RELEASE = {
   url: "https://github.com/acme/app",
 };
 
-const roots: string[] = [];
 const fakes: FakePolicyGitHub[] = [];
 
 afterEach(async () => {
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
+const tempRoot = tempDirectoryFactory("hydra-guard-command-");
 
 function fixture(pools: Record<string, unknown> = { linux: LINUX, release: RELEASE }) {
-  const root = mkdtempSync(join(tmpdir(), "hydra-guard-command-"));
-  roots.push(root);
+  const root = tempRoot();
   const bin = join(root, "bin");
   const home = join(root, "home");
   mkdirSync(bin);

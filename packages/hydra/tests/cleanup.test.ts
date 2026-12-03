@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, symlink, utimes, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { isAutoCleanupDue, performCleanup, resolveCleanupConfig, totalFreedBytes } from "../src/providers/cleanup";
 import { parseExternalsVersion } from "../src/providers/runner-version";
 import type { RunnerEntry } from "../src/types";
@@ -98,13 +98,11 @@ describe("totalFreedBytes", () => {
 describe("performCleanup", () => {
   let root: string;
 
-  beforeEach(async () => {
-    root = mkdtempSync(join(tmpdir(), "hydra-cleanup-"));
-    await mkdir(root, { recursive: true });
-  });
+  const tempRoot = tempDirectoryFactory("hydra-cleanup-");
 
-  afterEach(() => {
-    rmSync(root, { force: true, recursive: true });
+  beforeEach(async () => {
+    root = tempRoot();
+    await mkdir(root, { recursive: true });
   });
 
   const writeAged = async (path: string, ageMs: number, content = "log") => {

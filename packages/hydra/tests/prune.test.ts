@@ -1,17 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  utimesSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { ImageRecord } from "../src/images/linux-oci";
 import { imageRecordPath } from "../src/images/linux-oci";
 import {
@@ -33,15 +23,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const PRIVATE_FILE = 0o600;
 const OPEN_FILE = 0o666;
 const EXECUTABLE = 0o755;
-const roots: string[] = [];
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const tempRoot = tempDirectoryFactory("hydra-prune-");
 
 function tempHome(): string {
-  const root = mkdtempSync(join(tmpdir(), "hydra-prune-"));
-  roots.push(root);
+  const root = tempRoot();
   return root;
 }
 

@@ -1,16 +1,7 @@
-import { afterEach, expect, test } from "bun:test";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { expect, test } from "bun:test";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { renderContainerfile } from "../src/images/containerfile";
 import { runTool } from "../src/images/linux-oci";
 import { IMAGE_ARCHES } from "../src/images/pins";
@@ -27,17 +18,13 @@ const FAILURE = 1;
 const DIGEST = `sha256:${"ab12".repeat(16)}`;
 const SHORT_TIMEOUT_MS = 200;
 const HELD_PIPE_LIMIT_MS = 8000;
-const roots: string[] = [];
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const tempRoot = tempDirectoryFactory("hydra-image-test-");
 
 type Tool = { build?: string; inspect: string };
 
 function fixture(tools: Partial<Record<"container" | "podman", Tool>>) {
-  const root = mkdtempSync(join(tmpdir(), "hydra-image-test-"));
-  roots.push(root);
+  const root = tempRoot();
   const bin = join(root, "bin");
   const home = join(root, "home");
   const log = join(root, "tool.log");
