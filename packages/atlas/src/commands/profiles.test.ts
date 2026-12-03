@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
-import { caught, spawnAtlas, stateConfig, testContext, writeJson } from "../testing/helpers";
+import { caught, spawnAtlas, testContext, writeJson } from "../testing/helpers";
 import { profilesList, profilesShow } from "./profiles";
 
 const USAGE_EXIT_CODE = 2;
@@ -40,12 +40,7 @@ describe("atlas profiles list", () => {
       profiles: { "app:web": { description: "Web app", vars: { APP: "web" } } },
     });
     mkdirSync(nested, { recursive: true });
-    const { ctx, results } = testContext(profilesList, {
-      args: { cwd: nested },
-      config: stateConfig(tmpRoot),
-      json: true,
-      positionals: {},
-    });
+    const { ctx, results } = testContext(profilesList, { args: { cwd: nested }, json: true, positionals: {} });
 
     await profilesList.run?.(ctx);
 
@@ -104,7 +99,6 @@ describe("atlas profiles show", () => {
     writeJson(projectPath, { profiles: { "app:web": { description: "Web app", vars: { APP: "web" } } } });
     const { ctx, results } = testContext(profilesShow, {
       args: { cwd: project },
-      config: stateConfig(tmpRoot),
       json: true,
       positionals: { profile: "app:web" },
     });
@@ -126,11 +120,7 @@ describe("atlas profiles show", () => {
     "rejects the inherited Object.prototype name %s",
     async (name) => {
       writeJson(join(project, ".atlas", "config.json"), { profiles: {} });
-      const { ctx } = testContext(profilesShow, {
-        args: { cwd: project },
-        config: stateConfig(tmpRoot),
-        positionals: { profile: name },
-      });
+      const { ctx } = testContext(profilesShow, { args: { cwd: project }, positionals: { profile: name } });
 
       const error = await caught(profilesShow.run?.(ctx) ?? Promise.resolve());
 

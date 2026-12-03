@@ -13,7 +13,7 @@ import { type FileHandle, open } from "node:fs/promises";
 import { join } from "node:path";
 import { Exit, UsageError } from "@r5n/cli-core";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
-import { caught, spawnAtlas, stateConfig, testContext, writeJson } from "../testing/helpers";
+import { caught, spawnAtlas, testContext, writeJson } from "../testing/helpers";
 import { exportEnv } from "./export";
 
 const PRIVATE_FILE_MODE = 0o600;
@@ -69,7 +69,6 @@ async function runExport(input: {
       profile: input.profile,
       stdout: input.stdout ?? false,
     },
-    config: stateConfig(tmpRoot),
     positionals: {},
   });
   return await exportEnv.run?.(ctx);

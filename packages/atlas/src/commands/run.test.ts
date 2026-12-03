@@ -5,16 +5,7 @@ import { Exit, UsageError } from "@r5n/cli-core";
 import { tempDirectoryFactory, until } from "@r5n/cli-core/testing";
 import { CLI_SHEBANG } from "@r5n/tools/builder";
 import { version } from "../../package.json";
-import {
-  CLI_ENTRY,
-  caught,
-  cliEnv,
-  spawnAtlas,
-  stateConfig,
-  testContext,
-  writeJson,
-  writeText,
-} from "../testing/helpers";
+import { CLI_ENTRY, caught, cliEnv, spawnAtlas, testContext, writeJson, writeText } from "../testing/helpers";
 import { run } from "./run";
 
 const CHILD_KEEPALIVE_INTERVAL_MS = 1_000;
@@ -42,7 +33,6 @@ beforeEach(() => {
 function runContext(input: { command: string[]; cwd?: string; profile?: string }) {
   return testContext(run, {
     args: { cwd: input.cwd, profile: input.profile },
-    config: stateConfig(tmpRoot),
     positionals: { command: input.command },
   });
 }
