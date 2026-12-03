@@ -233,6 +233,14 @@ describe("Bun installation in the setup action", () => {
 });
 
 describe("dependency install retry", () => {
+  const MAX_INSTALL_TIMEOUT_MINUTES = 3;
+
+  test("repeats an install that hangs, and gives a hung attempt little time", () => {
+    const options = setupAction.runs.steps.find((step) => step.with?.command)?.with;
+    expect(options?.retry_on).toBe("any");
+    expect(Number(options?.timeout_minutes)).toBeLessThanOrEqual(MAX_INSTALL_TIMEOUT_MINUTES);
+  });
+
   test("keeps the committed lockfile and repeats a frozen install", async () => {
     const options = setupAction.runs.steps.find((step) => step.with?.command)?.with;
     if (!options?.command) throw new Error("Missing dependency install step");
