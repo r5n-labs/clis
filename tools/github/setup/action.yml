@@ -28,10 +28,10 @@ runs:
       if: inputs.install-retry == 'true'
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
       with:
-        timeout_minutes: 5
+        timeout_minutes: 2
         max_attempts: 3
         retry_wait_seconds: 1
-        retry_on: error
+        retry_on: any
         command: bun install --frozen-lockfile
 
     - name: 📦 Install dependencies
