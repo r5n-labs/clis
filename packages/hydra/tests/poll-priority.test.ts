@@ -21,12 +21,12 @@ import {
 import { type FakeDriver, fakeDriver } from "./helpers/fake-driver";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 import { budgetFor, type HostFixture, removeRoots, startFixture, tempRoot } from "./helpers/host";
+import { SERVE_TIMING } from "./helpers/pools";
 
 const RELEASE = ["self-hosted", "macOS", "ARM64", "acme-release"];
 const MACOS = ["self-hosted", "macOS", "ARM64", "acme-macos"];
 const EITHER = ["self-hosted", "macOS"];
 const POLL_MS = 10;
-const TIMING = { healthMs: 50, pollMs: 10, retryMs: 20, stopMs: 1_000, tickMs: 20, undestroyedRetryMs: 50 };
 const VM: Omit<PoolConfig, "labels" | "priority" | "runnerGroup"> = {
   ceiling: 2,
   demand: "poll",
@@ -157,7 +157,7 @@ async function fleet(queue: string[][]) {
     pools: POOLS,
     sources: pollSources(github, ledger, () => holder.supervisor?.tick()),
     spec,
-    timing: TIMING,
+    timing: SERVE_TIMING,
   });
   holder.supervisor = supervisor;
   supervisors.push(supervisor);

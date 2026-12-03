@@ -2,10 +2,9 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { until } from "@r5n/cli-core/testing";
-import type { PoolConfig } from "../src/config/pools";
 import { BudgetUnavailableError } from "../src/drivers/budget";
 import { stdinSecret } from "../src/drivers/secret";
-import type { SlotDriver, SlotSpec } from "../src/drivers/types";
+import type { SlotDriver } from "../src/drivers/types";
 import { HostClientError } from "../src/host";
 import type { Lease } from "../src/host/leases";
 import {
@@ -24,21 +23,13 @@ import {
 } from "../src/supervisor";
 import { fakeDriver } from "./helpers/fake-driver";
 import { removeRoots, tempRoot } from "./helpers/host";
+import { linuxPoolConfig, linuxSlotSpecs, SERVE_TIMING } from "./helpers/pools";
 
 const POOL = "linux";
 const T0 = Date.parse("2026-01-01T00:00:00.000Z");
 const MINUTE_MS = 60_000;
-const TIMING = { healthMs: 50, pollMs: 10, retryMs: 20, stopMs: 1_000, tickMs: 20, undestroyedRetryMs: 50 };
-const CONFIG: PoolConfig = {
-  ceiling: "none",
-  demand: "scaleset",
-  driver: "apple-container",
-  guestOs: "linux",
-  labels: ["self-hosted", "Linux", "ARM64", "acme-linux"],
-  resources: { cpus: 2, diskGiB: 30, memoryMiB: 4096 },
-  runnerGroup: "default",
-  url: "https://github.com/acme",
-};
+const CONFIG = linuxPoolConfig("default");
+const spec = linuxSlotSpecs();
 
 const roots: string[] = [];
 const supervisors: Supervisor[] = [];
@@ -47,19 +38,6 @@ afterEach(async () => {
   await Promise.all(supervisors.splice(0).map((supervisor) => supervisor.stop()));
   removeRoots(roots);
 });
-
-function spec(pool: string, name: string): SlotSpec {
-  return {
-    ...CONFIG.resources,
-    docker: false,
-    foreignArch: false,
-    guestOs: "linux",
-    image: "",
-    name,
-    pool,
-    secretBearing: false,
-  };
-}
 
 function fakeHost(options: { unreachableFirst?: number } = {}) {
   const pending = new Map<string, { reject(error: Error): void; resolve(lease: Lease): void }>();
@@ -143,7 +121,7 @@ async function supervise(options: {
     runnerLeft: options.runnerLeft,
     sources: { [POOL]: options.source },
     spec,
-    timing: TIMING,
+    timing: SERVE_TIMING,
   });
   supervisors.push(supervisor);
   return supervisor;
@@ -185,7 +163,7 @@ describe("serve slots", () => {
     await until(() => host.pending.size === 3, "three lease requests");
     desired.count = 2;
     await until(() => host.released.length > 0, "one request to be withdrawn");
-    await Bun.sleep(TIMING.tickMs * 5);
+    await Bun.sleep(SERVE_TIMING.tickMs * 5);
 
     expect(host.released).toHaveLength(1);
     expect(ledger.slots()).toHaveLength(3);
@@ -290,7 +268,7 @@ describe("serve slots", () => {
     const { releases, source } = fakeSource(demand);
     await supervise({ driver, host: fakeHost().link, ledger, source });
 
-    await Bun.sleep(TIMING.tickMs * 5);
+    await Bun.sleep(SERVE_TIMING.tickMs * 5);
     expect(releases).toEqual([]);
     expect(ledger.get(name)?.phase).toBe("online");
 

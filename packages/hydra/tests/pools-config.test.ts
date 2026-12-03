@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadConfig } from "../src/config/load";
 import { runHydra } from "./helpers/cli";
+import { linuxPool } from "./helpers/pools";
 
 const SUCCESS = 0;
 const FAILURE = 1;
@@ -17,18 +18,6 @@ type RefusedPools = [string, Record<string, Json>, string];
 
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
-
-const linuxPool = (overrides: Json = {}): Json => ({
-  ceiling: "none",
-  demand: "scaleset",
-  driver: "apple-container",
-  guestOs: "linux",
-  labels: ["self-hosted", "Linux", "ARM64", "acme-linux"],
-  resources: { cpus: 2, diskGiB: 30, memoryMiB: 3072 },
-  runnerGroup: "ci",
-  url: "https://github.com/acme",
-  ...overrides,
 });
 
 const macosPool = (overrides: Json = {}): Json => ({

@@ -6,24 +6,13 @@ import { HostBudgetError, parseHostBudget, readHostBudget } from "../src/host/bu
 import { poolClass } from "../src/host/fit";
 import { runHydra } from "./helpers/cli";
 import { budgetJson, type Json, removeRoots, tempRoot } from "./helpers/host";
+import { linuxPool } from "./helpers/pools";
 
 const SUCCESS = 0;
 const FAILURE = 1;
 const roots: string[] = [];
 
 afterEach(() => removeRoots(roots));
-
-const linuxPool = (overrides: Json = {}): Json => ({
-  ceiling: "none",
-  demand: "scaleset",
-  driver: "apple-container",
-  guestOs: "linux",
-  labels: ["self-hosted", "Linux", "ARM64", "acme-linux"],
-  resources: { cpus: 2, diskGiB: 30, memoryMiB: 3072 },
-  runnerGroup: "ci",
-  url: "https://github.com/acme",
-  ...overrides,
-});
 
 function writeJson(path: string, value: unknown, mode = 0o644): string {
   writeFileSync(path, JSON.stringify(value, null, 2));

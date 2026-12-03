@@ -2,9 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { until } from "@r5n/cli-core/testing";
 import type { Alert } from "../src/alerts/types";
-import type { PoolConfig } from "../src/config/pools";
 import { stdinSecret } from "../src/drivers/secret";
-import type { SlotSpec } from "../src/drivers/types";
 import { createGitHubClient } from "../src/github";
 import {
   baselineOf,
@@ -28,20 +26,12 @@ import {
 import { fakeDriver } from "./helpers/fake-driver";
 import { closedForks, type FakePolicyGitHub, fakeGroup, fakePolicyGitHub } from "./helpers/fake-policy";
 import { removeRoots, tempRoot } from "./helpers/host";
+import { linuxPoolConfig, linuxSlotSpecs, SERVE_TIMING } from "./helpers/pools";
 
 const POOL = "linux";
 const TOKEN = `ghs_${"w".repeat(36)}`;
-const TIMING = { healthMs: 50, pollMs: 10, retryMs: 20, stopMs: 1_000, tickMs: 20, undestroyedRetryMs: 50 };
-const CONFIG: PoolConfig = {
-  ceiling: "none",
-  demand: "scaleset",
-  driver: "apple-container",
-  guestOs: "linux",
-  labels: ["self-hosted", "Linux", "ARM64", "acme-linux"],
-  resources: { cpus: 2, diskGiB: 30, memoryMiB: 4096 },
-  runnerGroup: "ci",
-  url: "https://github.com/acme",
-};
+const CONFIG = linuxPoolConfig("ci");
+const spec = linuxSlotSpecs();
 
 const fakes: FakePolicyGitHub[] = [];
 const watches: GuardWatch[] = [];
@@ -195,19 +185,6 @@ describe("guard watch", () => {
   });
 });
 
-function spec(pool: string, name: string): SlotSpec {
-  return {
-    ...CONFIG.resources,
-    docker: false,
-    foreignArch: false,
-    guestOs: "linux",
-    image: "",
-    name,
-    pool,
-    secretBearing: false,
-  };
-}
-
 function grantingHost(): HostLink {
   return {
     close: () => undefined,
@@ -254,7 +231,7 @@ describe("a held pool in the supervisor", () => {
       pools: { [POOL]: CONFIG },
       sources: { [POOL]: source },
       spec,
-      timing: TIMING,
+      timing: SERVE_TIMING,
     });
     supervisors.push(supervisor);
     await until(() => ledger.slots()[0]?.phase === "online", "the first slot to come online");
@@ -262,7 +239,7 @@ describe("a held pool in the supervisor", () => {
 
     held.detail = "runner 103 in runner group ci of acme was not minted by this fleet";
     await until(() => ledger.get(first)?.phase === "verified", "the idle slot to be retired");
-    await Bun.sleep(TIMING.tickMs * 5);
+    await Bun.sleep(SERVE_TIMING.tickMs * 5);
 
     expect([...new Set(releases)]).toEqual([first]);
     expect(ledger.slots()).toHaveLength(1);
