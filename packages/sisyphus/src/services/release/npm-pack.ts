@@ -1,47 +1,15 @@
-import { cp, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { parseNpmPackOutput } from "@r5n/tools/scripts/npm-pack-output";
 import type { Package } from "../../domain";
-import { canonicalizeJson, isEscapingPath } from "../ReleaseSource";
+import { isEscapingPath } from "../ReleaseSource";
 import { type BuildOutputMatcher, EMPTY_BUILD_OUTPUT_MATCHER } from "./build-output-matcher";
 
-export type PackedPackageIdentity = { name: string; version: string };
+export { packNpmArtifact, readPackedManifest, sameJsonDocument } from "@r5n/tools/scripts/npm-pack-artifact";
 
-const TAR_BLOCK_SIZE = 512;
-const TAR_NAME_LENGTH = 100;
-const TAR_SIZE_OFFSET = 124;
-const TAR_SIZE_LENGTH = 12;
-const TAR_PREFIX_OFFSET = 345;
-const TAR_PREFIX_LENGTH = 155;
-const PACKED_MANIFEST_PATH = "package/package.json";
 const MAX_REPORTED_IGNORED_INPUTS = 20;
-
-export async function packNpmArtifact(packageDirectory: string, artifactPath: string): Promise<PackedPackageIdentity> {
-  const artifactDirectory = dirname(artifactPath);
-  const result = await Bun.$`npm pack --ignore-scripts --json --pack-destination ${artifactDirectory}`
-    .cwd(packageDirectory)
-    .quiet();
-  const packed = parseNpmPackOutput(result.stdout.toString());
-  if (
-    typeof packed?.filename !== "string" ||
-    !packed.filename ||
-    typeof packed.name !== "string" ||
-    !packed.name ||
-    typeof packed.version !== "string" ||
-    !packed.version
-  ) {
-    throw new Error("npm pack did not return a valid artifact identity");
-  }
-
-  const generatedPath = resolve(artifactDirectory, packed.filename);
-  if (isEscapingPath(relative(artifactDirectory, generatedPath))) {
-    throw new Error("npm pack returned an artifact outside the destination directory");
-  }
-  if (generatedPath !== resolve(artifactPath)) await rename(generatedPath, artifactPath);
-  return { name: packed.name, version: packed.version };
-}
 
 async function listPackFilePaths(pkg: Package, packageDirectory: string): Promise<string[]> {
   const result = await Bun.$`npm pack --dry-run --ignore-scripts --json`.cwd(packageDirectory).quiet();
@@ -177,37 +145,4 @@ export async function collectTrackedPaths(repositoryRoot: string, prefix = ""): 
     for (const nestedPath of nestedPaths) paths.add(nestedPath);
   }
   return paths;
-}
-
-export async function readPackedManifest(artifactPath: string): Promise<string> {
-  const compressed = new Uint8Array(await Bun.file(artifactPath).arrayBuffer());
-  const archive = Bun.gunzipSync(compressed);
-  const decoder = new TextDecoder();
-
-  for (let offset = 0; offset + TAR_BLOCK_SIZE <= archive.length; ) {
-    const name = readTarString(archive, offset, TAR_NAME_LENGTH, decoder);
-    if (!name) break;
-    const prefix = readTarString(archive, offset + TAR_PREFIX_OFFSET, TAR_PREFIX_LENGTH, decoder);
-    const path = prefix ? `${prefix}/${name}` : name;
-    const sizeText = readTarString(archive, offset + TAR_SIZE_OFFSET, TAR_SIZE_LENGTH, decoder).trim();
-    const size = Number.parseInt(sizeText, 8);
-    if (!Number.isSafeInteger(size) || size < 0) throw new Error(`Invalid tar entry size for ${path}`);
-    const contentOffset = offset + TAR_BLOCK_SIZE;
-    const contentEnd = contentOffset + size;
-    if (contentEnd > archive.length) throw new Error(`Truncated tar entry for ${path}`);
-    if (path === PACKED_MANIFEST_PATH) return decoder.decode(archive.subarray(contentOffset, contentEnd));
-    offset = contentOffset + Math.ceil(size / TAR_BLOCK_SIZE) * TAR_BLOCK_SIZE;
-  }
-
-  throw new Error("Packed artifact does not contain package/package.json");
-}
-
-export function readTarString(archive: Uint8Array, offset: number, length: number, decoder: TextDecoder): string {
-  const field = archive.subarray(offset, offset + length);
-  const terminator = field.indexOf(0);
-  return decoder.decode(terminator < 0 ? field : field.subarray(0, terminator));
-}
-
-export function sameJsonDocument(first: string, second: string): boolean {
-  return JSON.stringify(canonicalizeJson(JSON.parse(first))) === JSON.stringify(canonicalizeJson(JSON.parse(second)));
 }
