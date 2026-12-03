@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { KNOWLEDGE_KINDS } from "../../src/domain/knowledge";
 import { BUILTIN_PACKS, GATE_KINDS } from "../../src/domain/packs";
 import { agentsBlockText } from "../../src/services/agents-md";
-import { MCP_TOOL_NAMES } from "../../src/services/mcp/tool-names";
+import { MCP_TOOLS } from "../../src/services/mcp/tools";
 import { SKILLS } from "../../src/services/skills/registry";
 import { SKILL_MARKER } from "../../src/services/skills/template";
 import { ari } from "../helpers/cli";
@@ -27,7 +27,7 @@ beforeAll(async () => {
     gates: GATE_KINDS,
     kinds: KNOWLEDGE_KINDS,
     packs: BUILTIN_PACKS.map((pack) => pack.name),
-    tools: MCP_TOOL_NAMES,
+    tools: MCP_TOOLS.map((tool) => tool.name),
   };
 });
 
@@ -157,9 +157,9 @@ describe("the skills", () => {
     expect(findDrift(agentsBlockText(null), vocabulary)).toEqual([]);
   });
 
-  test("the MCP tools that the skills name are all in the shared tool list", () => {
+  test("the MCP tools that the skills name are all in the tool table", () => {
     const named = SKILLS.flatMap((skill) => skill.text.match(/\bari_[a-z_]+\b/g) ?? []);
     expect(named.length).toBeGreaterThan(0);
-    for (const tool of named) expect(MCP_TOOL_NAMES).toContain(tool);
+    for (const tool of named) expect(vocabulary.tools).toContain(tool);
   });
 });
