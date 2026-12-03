@@ -31,7 +31,6 @@ await bunPackageBuilder({
   maxRssMb: MAX_RSS_MB,
   maxSize: MAX_BUNDLE_KB,
   maxStartupMs: MAX_STARTUP_MS,
-  packages: "bundle",
   target: "bun",
   type: "cli",
 });

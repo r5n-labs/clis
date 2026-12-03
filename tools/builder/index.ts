@@ -1,4 +1,3 @@
-const SIZE_BUDGETS_KB = { l: 500, m: 200, s: 100, xl: 1000, xs: 50 };
 const BYTES_PER_KB = 1024;
 const BYTES_PER_MB = BYTES_PER_KB * BYTES_PER_KB;
 const STARTUP_SAMPLES = 5;
@@ -8,15 +7,11 @@ const STARTUP_PRECISION = 1;
 export const MINIMUM_BUN_VERSION = "1.4.5";
 export const CLI_SHEBANG = "#!/usr/bin/env -S bun --no-env-file --config=/dev/null";
 
-type SizeBudget = keyof typeof SIZE_BUDGETS_KB | number;
-
 interface BuilderOptions {
   entrypoints: string[];
   maxRssMb?: number;
-  maxSize?: SizeBudget;
+  maxSize?: number;
   maxStartupMs?: number;
-  name?: string;
-  packages?: "bundle" | "external";
 }
 
 type StartupSample = { rssMb: number; startupMs: number };
@@ -83,11 +78,9 @@ export async function bunPackageBuilder({
   maxSize,
   maxStartupMs,
   type,
-  packages = "external",
   entrypoints,
   ...options
 }: BuilderOptions & Partial<Parameters<typeof Bun.build>[0]> & { type?: "cli" }): Promise<boolean> {
-  // The repository requires Bun ^1.4.5. `bun check`, Bun's built-in type checker, first shipped in 1.4.3.
   if (!Bun.semver.satisfies(Bun.version, `>=${MINIMUM_BUN_VERSION}`)) {
     throw new Error(
       `Build needs Bun ${MINIMUM_BUN_VERSION} or newer, including \`bun check\`; running ${Bun.version}. Aborting build.`,
@@ -117,7 +110,7 @@ export async function bunPackageBuilder({
     entrypoints,
     minify: true,
     outdir: "./dist",
-    packages,
+    packages: "bundle",
     sourcemap: "none",
     throw: false,
     ...options,
@@ -137,12 +130,11 @@ export async function bunPackageBuilder({
   const sizeInKB = (totalSize / BYTES_PER_KB).toFixed(2);
 
   if (maxSize) {
-    const budgetKB = typeof maxSize === "number" ? maxSize : SIZE_BUDGETS_KB[maxSize];
     const actualKB = totalSize / BYTES_PER_KB;
 
-    if (actualKB > budgetKB) {
-      const overBy = (actualKB - budgetKB).toFixed(2);
-      throw new Error(`❌ ${packageName} exceeds size budget: ${sizeInKB}KB > ${budgetKB}KB (over by ${overBy}KB)`);
+    if (actualKB > maxSize) {
+      const overBy = (actualKB - maxSize).toFixed(2);
+      throw new Error(`❌ ${packageName} exceeds size budget: ${sizeInKB}KB > ${maxSize}KB (over by ${overBy}KB)`);
     }
   }
 

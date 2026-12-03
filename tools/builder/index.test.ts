@@ -55,7 +55,7 @@ describe("bunPackageBuilder", () => {
     writeFileSync(join(fixture, "probe.d.ts"), 'declare module "probe-dependency" { export const probe: string; }\n');
     writeFileSync(join(fixture, "input.ts"), 'import { probe } from "probe-dependency";\nconsole.log(probe);\n');
 
-    await bunPackageBuilder({ entrypoints: ["./input.ts"], packages: "bundle", target: "bun" });
+    await bunPackageBuilder({ entrypoints: ["./input.ts"], target: "bun" });
 
     expect(await Bun.file(join(fixture, "dist/input.js")).text()).toContain("bundled-probe");
   });
