@@ -9,8 +9,8 @@ const COMMENT = "comment";
 const SCRIPT_ANNOTATION = /^@(?:tool|icon|static_unload)\b/;
 const RESOURCE_PREFIX = "res://";
 
-export type NodeFacts = Readonly<{ comments: string[]; strings: string[]; references: string[]; calls: string[] }>;
-export type LeadingContext = { start: Node; comments: string[] };
+type NodeFacts = Readonly<{ comments: string[]; strings: string[]; references: string[]; calls: string[] }>;
+type LeadingContext = { start: Node; comments: string[] };
 export type SourceLayout = Readonly<{
   lines(start: number, end: number): string;
   leadingContext(node: Node, parent?: Node | null): LeadingContext;

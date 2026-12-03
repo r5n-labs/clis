@@ -6,8 +6,8 @@ const PART_SEPARATOR = "\n\n";
 export const QUOTES_BYTES = 2;
 const SEPARATOR_BYTES = serialisedBytes(PART_SEPARATOR) - QUOTES_BYTES;
 
-export type MethodSelection = ReadonlyMap<string, MethodSymbols>;
-export type ClassAddition = Readonly<{ bytes: number; declarations: ReadonlySet<DeclarationSymbols> }>;
+type MethodSelection = ReadonlyMap<string, MethodSymbols>;
+type ClassAddition = Readonly<{ bytes: number; declarations: ReadonlySet<DeclarationSymbols> }>;
 
 export function serialisedBytes(source: string): number {
   return Buffer.byteLength(JSON.stringify(source));

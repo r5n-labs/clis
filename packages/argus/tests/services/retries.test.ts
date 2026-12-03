@@ -3,14 +3,13 @@ import { Exit } from "@r5n/cli-core";
 import { parseQuestion } from "../../src/config/validation";
 import { createEvaluator } from "../../src/providers/create-evaluator";
 import { RequestScheduler } from "../../src/providers/RequestScheduler";
-import { MAX_RETRY_AFTER_MS, type RetryNotice } from "../../src/providers/retries";
+import type { RetryNotice } from "../../src/providers/retries";
 import { TypeSafeClient } from "../../src/providers/typesafe/TypeSafeClient";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewRunner } from "../../src/services/ReviewRunner";
 import { fixture, response } from "../helpers";
 
 const ACCOUNT = "0123456789abcdef0123456789abcdef";
-const MILLISECONDS_PER_SECOND = 1000;
 
 function scheduler() {
   let now = 0;
@@ -263,16 +262,13 @@ test("a Retry-After within the bound is still honoured", async () => {
     async () => {
       calls++;
       return calls === 1
-        ? new Response("slow down", {
-            status: 429,
-            headers: { "Retry-After": String(MAX_RETRY_AFTER_MS / MILLISECONDS_PER_SECOND) },
-          })
+        ? new Response("slow down", { status: 429, headers: { "Retry-After": "300" } })
         : Response.json(response(f.payload));
     },
     { scheduler: time.clock },
   );
   await client.evaluate(f.payload);
-  expect(time.waits).toEqual([MAX_RETRY_AFTER_MS]);
+  expect(time.waits).toEqual([300_000]);
 });
 
 test.each([

@@ -5,9 +5,7 @@ import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import { TestRunnerConvention } from "../../src/frameworks/test-runners/TestRunnerConvention";
 import { TypeScriptAdapter } from "../../src/languages/typescript/TypeScriptAdapter";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
-import { RequestBatcher } from "../../src/services/RequestBatcher";
-import { ReviewRunner } from "../../src/services/ReviewRunner";
-import { fixture, response } from "../helpers";
+import { fixture } from "../helpers";
 
 const QUESTION = parseQuestion({
   id: "contract",
@@ -386,11 +384,7 @@ test("corrected callback evidence participates in cache invalidation", async () 
     'import { helper } from "./helper"; export function run() { values.map(function helper() { return "PRIVATE"; }); return helper(); }',
   );
   f.write("helper.ts", 'export function helper() { return "FIRST"; }');
-  const plan = await f.plan();
-  await new ReviewRunner(f.store, { evaluate: async (payload) => response(payload) }).run(
-    plan,
-    new RequestBatcher().batches(plan, f.loaded.config),
-  );
+  await f.evaluate();
   f.write("helper.ts", 'export function helper() { return "SECOND"; }');
   const item = (await f.plan()).items.find((entry) => entry.target.name === "run");
   expect(JSON.stringify(item?.context)).toContain("SECOND");
@@ -435,11 +429,7 @@ test("parameter defaults retain lexical helper evidence and invalidate cached an
     'import { helper } from "./helper"; export function run(value = helper()) { const helper = () => "BODY_WRONG"; return value; }',
   );
   f.write("helper.ts", 'export function helper() { return "FIRST"; }');
-  const plan = await f.plan();
-  await new ReviewRunner(f.store, { evaluate: async (payload) => response(payload) }).run(
-    plan,
-    new RequestBatcher().batches(plan, f.loaded.config),
-  );
+  await f.evaluate();
   f.write("helper.ts", 'export function helper() { return "SECOND"; }');
   const item = (await f.plan()).items.find((entry) => entry.target.name === "run");
   expect(JSON.stringify(item?.context)).toContain("SECOND");

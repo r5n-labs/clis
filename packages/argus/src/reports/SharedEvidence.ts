@@ -5,8 +5,8 @@ import type { ReviewContext } from "../domain/review-plan";
 import { fingerprint } from "../storage/fingerprints";
 import type { Report } from "./report-data";
 
-export type EvidenceFragment = { path: string; source: string };
-export type ReferencedContext = Omit<ReviewContext, "source" | "related"> & {
+type EvidenceFragment = { path: string; source: string };
+type ReferencedContext = Omit<ReviewContext, "source" | "related"> & {
   sourceId: string;
   related: { path: string; evidenceId: string }[];
 };

@@ -1,7 +1,7 @@
 import type { Node } from "web-tree-sitter";
 
 export type SiblingPosition = Readonly<{ nodes: readonly Node[]; index: number }>;
-export type SiblingIndex = Readonly<{
+type SiblingIndex = Readonly<{
   named(node: Node, parent?: Node | null): SiblingPosition;
   all(node: Node, parent?: Node | null): SiblingPosition;
 }>;

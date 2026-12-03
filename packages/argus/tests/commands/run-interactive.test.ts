@@ -1,31 +1,15 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { gitSync, initRepository } from "@r5n/cli-core/testing";
 import { cli, fixture } from "../helpers";
 import { DOWN, ENTER, ESCAPE, interactive } from "../terminal";
 
 async function changeFixture() {
   const f = fixture();
   expect((await cli(f.loaded.root, ["init", "--preset", "all"])).code).toBe(0);
-  for (const args of [
-    ["init", "--quiet"],
-    [
-      "-c",
-      "user.name=Fixture",
-      "-c",
-      "user.email=fixture@example.invalid",
-      "-c",
-      "commit.gpgsign=false",
-      "commit",
-      "--allow-empty",
-      "--quiet",
-      "-m",
-      "fixture",
-    ],
-  ]) {
-    const result = Bun.spawnSync(["git", ...args], { cwd: f.loaded.root, stdout: "pipe", stderr: "pipe" });
-    if (result.exitCode) throw new Error(result.stderr.toString());
-  }
+  initRepository(f.loaded.root);
+  gitSync(f.loaded.root, "commit", "--allow-empty", "--quiet", "-m", "fixture");
   return f;
 }
 

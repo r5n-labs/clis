@@ -4,7 +4,7 @@ import type { Expression } from "./symbols";
 const HEX_RADIX = 16;
 const MAX_CODE_POINT = 0x10ffff;
 const ESCAPES: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", v: "\v", "0": "\0" };
-export const VALUE_WRAPPERS = new Set([
+const VALUE_WRAPPERS = new Set([
   "parenthesized_expression",
   "as_expression",
   "satisfies_expression",

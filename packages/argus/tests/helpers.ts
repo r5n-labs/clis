@@ -2,39 +2,43 @@ import { afterEach } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { isolatedGitEnv, runProcess, runProcessSync } from "@r5n/cli-core/testing";
 import { createAnalysis } from "../src/composition/analysis";
 import type { LoadedConfig } from "../src/config/types";
-import type { ApiPayload } from "../src/domain/review-plan";
+import type { ApiPayload, ReviewPlan } from "../src/domain/review-plan";
 import { defaultConfig } from "../src/presets";
 import type { ApiResponse } from "../src/providers/systemone/schemas";
 import { ProjectScanner } from "../src/services/ProjectScanner";
+import { RequestBatcher } from "../src/services/RequestBatcher";
 import { ReviewPlanner } from "../src/services/ReviewPlanner";
+import { ReviewRunner } from "../src/services/ReviewRunner";
 import { EvaluationStore } from "../src/storage/EvaluationStore";
 
 const directories: string[] = [];
 const CLI = resolve(import.meta.dir, "../src/cli.ts");
 
-export async function cli(cwd: string, args: string[], env: Record<string, string> = {}) {
-  const child = Bun.spawn(["bun", CLI, ...args], {
-    cwd,
-    stdout: "pipe",
-    stderr: "pipe",
-    env: {
-      ...Bun.env,
-      TYPESAFE_API_KEY: "",
-      CLOUDFLARE_ACCOUNT_ID: "",
-      CLOUDFLARE_API_TOKEN: "",
-      CLOUDFLARE_AUTH_TOKEN: "",
-      TYPESAFE_API_URL: "",
-      ...env,
-    },
-  });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return { stdout, stderr, code };
+const UNSET_PROVIDER_ENV = {
+  TYPESAFE_API_KEY: "",
+  CLOUDFLARE_ACCOUNT_ID: "",
+  CLOUDFLARE_API_TOKEN: "",
+  CLOUDFLARE_AUTH_TOKEN: "",
+  TYPESAFE_API_URL: "",
+};
+
+export async function runCommand(command: string[], options: { cwd?: string; env?: Record<string, string> } = {}) {
+  const env = { ...Bun.env, ...UNSET_PROVIDER_ENV, ...options.env };
+  const { exitCode, stderr, stdout } = await runProcess(command, { cwd: options.cwd, env });
+  return { stdout, stderr, code: exitCode };
+}
+
+export function cli(cwd: string, args: string[], env: Record<string, string> = {}) {
+  return runCommand(["bun", CLI, ...args], { cwd, env });
+}
+
+export function gitInput(cwd: string, input: string, ...args: string[]): string {
+  const result = runProcessSync(["git", ...args], { cwd, env: isolatedGitEnv(), stdin: input });
+  if (result.exitCode !== 0) throw new Error(`git ${args.join(" ")} failed in ${cwd}: ${result.stderr.trim()}`);
+  return result.stdout.trim();
 }
 
 afterEach(() => {
@@ -53,6 +57,8 @@ export function fixture(preset: "naming" | "all" = "naming") {
     config: defaultConfig(root, preset),
   };
   const store = new EvaluationStore(join(loaded.stateDir, "cache"));
+  const plan = async (endpoint?: string) =>
+    new ReviewPlanner(store, endpoint).plan(await new ProjectScanner(createAnalysis()).scan(loaded), loaded.config);
   return {
     directory,
     loaded,
@@ -62,22 +68,25 @@ export function fixture(preset: "naming" | "all" = "naming") {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, source);
     },
-    async plan(endpoint?: string) {
-      return new ReviewPlanner(store, endpoint).plan(
-        await new ProjectScanner(createAnalysis()).scan(loaded),
-        loaded.config,
+    plan,
+    async evaluate(target?: ReviewPlan, choice?: string) {
+      const evaluated = target ?? (await plan());
+      await new ReviewRunner(store, { evaluate: async (payload) => response(payload, choice) }).run(
+        evaluated,
+        new RequestBatcher().batches(evaluated, loaded.config),
       );
+      return evaluated;
     },
   };
 }
 
-export function response(payload: ApiPayload): ApiResponse {
+export function response(payload: ApiPayload, selected?: string): ApiResponse {
   return {
     model: payload.model,
     answers: Object.fromEntries(
       Object.entries(payload.questions).map(([key, question]) => {
         const choices = Object.keys(question.criteria);
-        const choice = choices[0];
+        const choice = selected ?? choices[0];
         if (!choice) throw new Error("Expected choices");
         return [
           key,

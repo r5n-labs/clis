@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { gitSync, initRepository } from "@r5n/cli-core/testing";
 import { createAnalysis } from "../../src/composition/analysis";
 import { collectChanges } from "../../src/contexts/ChangeContextBuilder";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
-import { fixture } from "../helpers";
+import { fixture, gitInput } from "../helpers";
 
 const SOURCE = "func value():\n    return 1\n";
 const INVALID_SOURCE = "func broken(\n";
@@ -12,36 +13,10 @@ const EXCLUDED_DIRECTORIES = [".git", ".godot", ".argus", "addons", "node_module
 const REGULAR_MODE = 0o644;
 const EXECUTABLE_MODE = 0o755;
 
-function git(root: string, args: string[], input?: string): string {
-  const result = Bun.spawnSync(["git", ...args], {
-    cwd: root,
-    stdout: "pipe",
-    stderr: "pipe",
-    ...(input === undefined ? {} : { stdin: Buffer.from(input) }),
-  });
-  if (result.exitCode) throw new Error(result.stderr.toString());
-  return result.stdout.toString();
-}
-
 function commitFixture(root: string): void {
-  for (const args of [
-    ["init", "--quiet"],
-    ["add", "--force", "."],
-    [
-      "-c",
-      "user.name=Fixture",
-      "-c",
-      "user.email=fixture@example.invalid",
-      "-c",
-      "commit.gpgsign=false",
-      "commit",
-      "--quiet",
-      "-m",
-      "fixture",
-    ],
-  ]) {
-    git(root, args);
-  }
+  initRepository(root);
+  gitSync(root, "add", "--force", ".");
+  gitSync(root, "commit", "--quiet", "-m", "fixture");
 }
 
 test("default scanning excludes generated directories at every depth", async () => {
@@ -74,7 +49,7 @@ test("change membership and patches retain captured tracked, untracked and ignor
     f.write(path, captured);
   for (const path of ["deleted.gd", "empty-deleted.gd"]) rmSync(join(f.loaded.root, path));
   f.write("empty-new.gd", "");
-  git(f.loaded.root, ["add", "staged.gd"]);
+  gitSync(f.loaded.root, "add", "staged.gd");
   const project = await new ProjectScanner(createAnalysis()).scan(f.loaded, "HEAD");
   for (const path of ["reverted.gd", "deleted.gd", "ignored-tracked.gd"]) f.write(path, SOURCE);
   f.write("empty-deleted.gd", "");
@@ -95,14 +70,14 @@ test("change membership and patches retain captured tracked, untracked and ignor
   ]);
   const restored = join(f.directory, "restored");
   mkdirSync(restored);
-  git(restored, ["init", "--quiet"]);
+  gitSync(restored, "init", "--quiet");
   for (const [path, source] of baseline) writeFileSync(join(restored, path), source);
   for (const target of changes) {
     const evidence = JSON.parse(target.source);
     const after = project.files.get(target.path)?.source;
     expect(evidence.before).toBe(baseline.get(target.path) ?? "");
     expect(evidence.after).toBe(after ?? "");
-    git(restored, ["apply", "-"], evidence.diff);
+    gitInput(restored, evidence.diff, "apply", "-");
     if (after === undefined) expect(existsSync(join(restored, target.path))).toBe(false);
     else expect(readFileSync(join(restored, target.path), "utf8")).toBe(after);
   }
@@ -153,11 +128,11 @@ test.each([true, false])("captured file modes respect core.filemode=%s", async (
   f.write("mode.gd", SOURCE);
   chmodSync(join(f.loaded.root, "mode.gd"), REGULAR_MODE);
   commitFixture(f.loaded.root);
-  git(f.loaded.root, ["config", "core.filemode", String(honourFileMode)]);
+  gitSync(f.loaded.root, "config", "core.filemode", String(honourFileMode));
   chmodSync(join(f.loaded.root, "mode.gd"), EXECUTABLE_MODE);
   const project = await new ProjectScanner(createAnalysis()).scan(f.loaded, "HEAD");
   chmodSync(join(f.loaded.root, "mode.gd"), REGULAR_MODE);
-  git(f.loaded.root, ["config", "core.filemode", String(!honourFileMode)]);
+  gitSync(f.loaded.root, "config", "core.filemode", String(!honourFileMode));
   const changes = await collectChanges(f.loaded, project);
   expect(changes).toHaveLength(honourFileMode ? 1 : 0);
   if (honourFileMode) {
@@ -174,11 +149,11 @@ test("captured sparse-checkout omissions are not reported as deleted source", as
   f.write("sparse.gd", SOURCE);
   f.write("deleted.gd", SOURCE);
   commitFixture(f.loaded.root);
-  git(f.loaded.root, ["update-index", "--skip-worktree", "sparse.gd"]);
+  gitSync(f.loaded.root, "update-index", "--skip-worktree", "sparse.gd");
   rmSync(join(f.loaded.root, "sparse.gd"));
   rmSync(join(f.loaded.root, "deleted.gd"));
   const project = await new ProjectScanner(createAnalysis()).scan(f.loaded, "HEAD");
-  git(f.loaded.root, ["update-index", "--no-skip-worktree", "sparse.gd"]);
+  gitSync(f.loaded.root, "update-index", "--no-skip-worktree", "sparse.gd");
   const changes = await collectChanges(f.loaded, project);
   expect(changes.map((target) => target.path)).toEqual(["deleted.gd"]);
   const evidence = JSON.parse(changes[0]?.source ?? "{}");
@@ -198,10 +173,10 @@ test.each([
     f.write("line-endings.gd", SOURCE);
     f.write("genuine.gd", SOURCE);
     f.write(".gitattributes", attributes);
-    git(f.loaded.root, ["init", "--quiet"]);
-    git(f.loaded.root, ["config", "core.autocrlf", String(autocrlf)]);
+    gitSync(f.loaded.root, "init", "--quiet");
+    gitSync(f.loaded.root, "config", "core.autocrlf", String(autocrlf));
     commitFixture(f.loaded.root);
-    const base = git(f.loaded.root, ["rev-parse", "HEAD"]).trim();
+    const base = gitSync(f.loaded.root, "rev-parse", "HEAD");
     const captured = SOURCE.replace("return 1", "return 2").replaceAll("\n", "\r\n");
     f.write("line-endings.gd", SOURCE.replaceAll("\n", "\r\n"));
     f.write("genuine.gd", captured);
@@ -209,7 +184,7 @@ test.each([
     f.write("genuine.gd", SOURCE.replace("return 1", "return 99"));
     f.write("line-endings.gd", SOURCE);
     f.write(".gitattributes", "*.gd -text\n");
-    git(f.loaded.root, ["config", "core.autocrlf", "false"]);
+    gitSync(f.loaded.root, "config", "core.autocrlf", "false");
     commitFixture(f.loaded.root);
     const changes = await collectChanges(f.loaded, project);
     expect(changes.map((target) => target.path)).toEqual(literal ? ["genuine.gd", "line-endings.gd"] : ["genuine.gd"]);

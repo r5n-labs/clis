@@ -9,14 +9,8 @@ test("benchmark detects missed candidates and false positives, and never scores 
     const question = presetQuestions([example.preset])[0]?.question;
     if (!question) throw new Error("Missing preset");
     expect(question.criteria[example.expected]).toBeDefined();
-    const result = response({ model: "fixture", state: example.context, questions: { q0: question } });
-    const answer = result.answers.q0;
-    if (!answer) throw new Error("Missing answer");
-    answer.choice = example.expected;
-    answer.probabilities = Object.fromEntries(
-      Object.keys(question.criteria).map((choice) => [choice, Number(choice === example.expected)]),
-    );
-    return { example, question, response: result };
+    const payload = { model: "fixture", state: example.context, questions: { q0: question } };
+    return { example, question, payload, response: response(payload, example.expected) };
   });
   expect(scoreCases(rows)).toMatchObject({
     candidateRecall: 1,
@@ -30,12 +24,9 @@ test("benchmark detects missed candidates and false positives, and never scores 
   answer.choice = "verified";
   answer.probabilities = { verified: 1, unverified_promise: 0, insufficient_context: 0 };
   expect(scoreCases(rows).candidateRecall).toBeLessThan(1);
-  const falsePositive = rows.find((row) => row.example.id === "base-hook")?.response.answers.q0;
+  const falsePositive = rows.find((row) => row.example.id === "base-hook");
   if (!falsePositive) throw new Error("Missing negative example");
-  falsePositive.choice = "misleading";
-  falsePositive.probabilities = Object.fromEntries(
-    Object.keys(falsePositive.probabilities).map((choice) => [choice, Number(choice === "misleading")]),
-  );
+  falsePositive.response = response(falsePositive.payload, "misleading");
   expect(scoreCases(rows).candidatePrecisionAgainstLabels).toBeLessThan(1);
   expect(scoreCases(rows.map((row) => ({ ...row, response: undefined })))).toMatchObject({
     evaluated: 0,

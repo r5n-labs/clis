@@ -11,7 +11,7 @@ import {
   realpathSync,
 } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorCode } from "@r5n/cli-core";
 import type { FileMode } from "../domain/source-target";
 
 const OWNER_EXECUTABLE = 0o100;
@@ -28,7 +28,7 @@ const exclusions = new WeakMap<readonly string[], Map<string, boolean>>();
 const realRoots = new Map<string, string>();
 
 function isPermissionError(error: unknown): boolean {
-  return error instanceof Error && "code" in error && PERMISSION_ERRORS.has(String(error.code));
+  return PERMISSION_ERRORS.has(errorCode(error) ?? "");
 }
 
 function readDirectory(root: string, directory: string) {

@@ -3,7 +3,7 @@ import type { ReferenceProvider } from "../../src/analysis/contracts";
 import { createAnalysis } from "../../src/composition/analysis";
 import { parseQuestion } from "../../src/config/validation";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
-import type { ApiPayload, ReviewContext, ReviewPlan } from "../../src/domain/review-plan";
+import type { ReviewContext, ReviewPlan } from "../../src/domain/review-plan";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { ReviewPlanner } from "../../src/services/ReviewPlanner";
 import { ReviewRunner } from "../../src/services/ReviewRunner";
@@ -39,15 +39,6 @@ async function methodsProject(files: Record<string, string>) {
   const analysis = createAnalysis();
   const project = await new ProjectScanner(analysis).scan(f.loaded);
   return { analysis, project, methods: project.targets.filter((target) => target.group === "methods") };
-}
-
-async function insufficient(payload: ApiPayload) {
-  const result = response(payload);
-  for (const answer of Object.values(result.answers)) {
-    answer.choice = "insufficient_context";
-    for (const key of Object.keys(answer.probabilities)) answer.probabilities[key] = key === answer.choice ? 1 : 0;
-  }
-  return result;
 }
 
 async function trackContexts(plan: () => Promise<ReviewPlan>) {
@@ -173,7 +164,9 @@ test.each([
     sharedQuestion(id, { context: "target", include: ["owner.gd"], criteria }),
   );
   const checks = EXPANDED_METHODS * QUESTION_IDS.length;
-  const session = new ReviewSession(new ReviewRunner(f.store, { evaluate: insufficient }));
+  const session = new ReviewSession(
+    new ReviewRunner(f.store, { evaluate: async (payload) => response(payload, "insufficient_context") }),
+  );
   await session.run(await f.plan(), f.loaded.config, { limit: 0, followUpLimit: 0 }, () => {});
   const { plan, built } = await trackContexts(() => f.plan());
   expect(plan.items.map((item) => item.expanded ?? false)).toEqual(Array(checks).fill(expanded));

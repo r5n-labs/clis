@@ -15,7 +15,7 @@ import { ReviewPlanner } from "../../src/services/ReviewPlanner";
 import { ReviewRunner } from "../../src/services/ReviewRunner";
 import { EvaluationStore, writeJson } from "../../src/storage/EvaluationStore";
 import { contextFingerprint, fingerprint, questionFingerprint } from "../../src/storage/fingerprints";
-import { cli, fixture, response } from "../helpers";
+import { cli, fixture, response, runCommand } from "../helpers";
 
 const KEY = "fixture-key";
 const SECRET = "hunter2";
@@ -257,24 +257,10 @@ test("the benchmark keeps responses from a custom endpoint apart from the defaul
   const server = endpointFixture();
   try {
     const benchmark = async (live: boolean, env: Record<string, string>) => {
-      const child = Bun.spawn(["bun", BENCHMARK, "--output", output, ...(live ? ["--live"] : [])], {
-        stdout: "pipe",
-        stderr: "pipe",
-        env: {
-          ...Bun.env,
-          TYPESAFE_API_KEY: "",
-          TYPESAFE_API_URL: "",
-          CLOUDFLARE_ACCOUNT_ID: "",
-          CLOUDFLARE_API_TOKEN: "",
-          CLOUDFLARE_AUTH_TOKEN: "",
-          ...env,
-        },
-      });
-      const [stdout, stderr, code] = await Promise.all([
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-        child.exited,
-      ]);
+      const { stdout, stderr, code } = await runCommand(
+        ["bun", BENCHMARK, "--output", output, ...(live ? ["--live"] : [])],
+        { env },
+      );
       expect({ code, stderr }).toEqual({ code: 0, stderr: "" });
       return JSON.parse(stdout).evaluated as number;
     };

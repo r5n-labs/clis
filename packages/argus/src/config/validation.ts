@@ -9,9 +9,21 @@ import { upgradeBundledQuestion } from "../presets/upgrades";
 import { resolveModel } from "../providers/models";
 import type { ArgusConfig } from "./types";
 
-export const DEFAULT_KEEP_RUN_REPORTS = 20;
-export const MAX_KEEP_RUN_REPORTS = 1000;
+const DEFAULT_KEEP_RUN_REPORTS = 20;
+const MAX_KEEP_RUN_REPORTS = 1000;
 const MIN_KEEP_RUN_REPORTS = 1;
+
+export const SETTINGS = [
+  "root",
+  "model",
+  "include",
+  "exclude",
+  "maxQuestions",
+  "maxRequestBytes",
+  "keepRunReports",
+  "keepRequestPayloads",
+] as const;
+export type Setting = (typeof SETTINGS)[number];
 
 export function record(value: unknown, label: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Exit(`${label} must be an object`);
@@ -126,19 +138,7 @@ export function parseReviewQueue(value: unknown): ReviewQueue {
 }
 
 export function parseConfig(value: unknown): ArgusConfig {
-  const raw = closed(value, "config", [
-    "$schema",
-    "version",
-    "root",
-    "model",
-    "include",
-    "exclude",
-    "maxQuestions",
-    "maxRequestBytes",
-    "keepRunReports",
-    "keepRequestPayloads",
-    "questions",
-  ]);
+  const raw = closed(value, "config", ["$schema", "version", ...SETTINGS, "questions"]);
   const questions = closed(raw.questions, "questions", GROUPS);
   if (raw.$schema !== undefined) textValue(raw.$schema);
   const config = object<ArgusConfig>({

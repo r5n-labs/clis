@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, hasErrorCode } from "@r5n/cli-core";
 import { object } from "banditypes";
 import { readJson } from "../config/loader";
 import type { LoadedConfig } from "../config/types";
@@ -43,11 +43,7 @@ const TEMPLATE_SUFFIXES = {
   "all-checks": "report-verdicts",
 } as const;
 export type TemplateSelection = keyof typeof TEMPLATE_SUFFIXES;
-export type VerdictTemplateSummary = {
-  path: string;
-  modified: number;
-  progress: { completed: number; total: number } | null;
-};
+type VerdictTemplateSummary = { path: string; modified: number; progress: { completed: number; total: number } | null };
 
 export class ReviewSnapshotStore {
   private readonly directory: string;
@@ -129,7 +125,7 @@ export class ReviewSnapshotStore {
         mode: TEMPLATE_FILE_MODE,
       });
     } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+      if (!hasErrorCode(error, "EEXIST")) throw error;
     }
     report.verdictFile = path;
     return path;

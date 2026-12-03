@@ -6,10 +6,8 @@ import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import type { ContextMode } from "../../src/domain/question";
 import { TypeScriptAdapter } from "../../src/languages/typescript/TypeScriptAdapter";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
-import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewPlanner } from "../../src/services/ReviewPlanner";
-import { ReviewRunner } from "../../src/services/ReviewRunner";
-import { fixture, response } from "../helpers";
+import { fixture } from "../helpers";
 
 const QUESTION = parseQuestion({
   id: "comments",
@@ -196,10 +194,7 @@ test("owned comment edits change context hashes while unrelated comment edits pr
   const first = await f.plan();
   const item = first.items.find((entry) => entry.target.name === "run");
   if (!item) throw new Error("Missing run");
-  await new ReviewRunner(f.store, { evaluate: async (payload) => response(payload) }).run(
-    first,
-    new RequestBatcher().batches(first, f.loaded.config),
-  );
+  await f.evaluate(first);
   f.write("entry.ts", source.replace("PREDECESSOR_ONLY", "PREDECESSOR_EDITED").replace("OTHER_ONLY", "OTHER_EDITED"));
   const unchanged = (await f.plan()).items.find((entry) => entry.target.name === "run");
   expect(unchanged?.inputHash).toBe(item.inputHash);
@@ -215,11 +210,7 @@ test("selected dependency trailing-comment edits invalidate the caller's cached 
   f.loaded.config.questions.methods = [QUESTION];
   f.write("entry.ts", 'import { value } from "./dependency"; export function run(){return value;}');
   f.write("dependency.ts", "export const value=2; // FIRST_TRAILING");
-  const first = await f.plan();
-  await new ReviewRunner(f.store, { evaluate: async (payload) => response(payload) }).run(
-    first,
-    new RequestBatcher().batches(first, f.loaded.config),
-  );
+  await f.evaluate();
   f.write("dependency.ts", "export const value=2; // SECOND_TRAILING");
   const changed = (await f.plan()).items.find((entry) => entry.target.name === "run");
   expect(JSON.stringify(changed?.context)).toContain("SECOND_TRAILING");

@@ -6,7 +6,7 @@ import { nodePosition, syntaxNotUnderstood } from "./syntax-error";
 
 declare const ARGUS_RUNTIME_WASM: string | undefined;
 
-export type Grammar = Readonly<{ label: string; specifier: string; embedded?: string }>;
+type Grammar = Readonly<{ label: string; specifier: string; embedded?: string }>;
 
 let runtime: Promise<void> | undefined;
 

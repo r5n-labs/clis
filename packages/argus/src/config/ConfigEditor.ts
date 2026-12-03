@@ -7,19 +7,7 @@ import type { Question, TargetGroup } from "../domain/question";
 import { presetQuestions } from "../presets";
 import { loadConfigDocument } from "./loader";
 import type { ArgusConfig } from "./types";
-import { parseConfig, parseQuestion, record } from "./validation";
-
-export const SETTINGS = [
-  "root",
-  "model",
-  "include",
-  "exclude",
-  "maxQuestions",
-  "maxRequestBytes",
-  "keepRunReports",
-  "keepRequestPayloads",
-] as const;
-export type Setting = (typeof SETTINGS)[number];
+import { parseConfig, parseQuestion, record, type Setting } from "./validation";
 
 export class ConfigEditor {
   readonly path: string;

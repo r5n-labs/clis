@@ -1,7 +1,6 @@
 import { confirm, Exit, select } from "@r5n/cli-core";
-import { SETTINGS, type Setting } from "../../config/ConfigEditor";
 import type { ArgusConfig } from "../../config/types";
-import { positiveInteger, runReportLimit } from "../../config/validation";
+import { positiveInteger, runReportLimit, SETTINGS, type Setting } from "../../config/validation";
 import { promptList, promptNumber, promptText } from "./prompt-values";
 
 export function settingName(value: string): Setting {

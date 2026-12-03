@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 
 declare const ARGUS_REPORT_SCRIPT: string | undefined;
 declare const ARGUS_REPORT_STYLE: string | undefined;
-export type ViewerAssets = { script: string; style: string };
+type ViewerAssets = { script: string; style: string };
 let developmentAssets: Promise<ViewerAssets> | undefined;
 
 export async function buildViewerAssets(): Promise<ViewerAssets> {

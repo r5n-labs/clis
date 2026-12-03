@@ -6,8 +6,8 @@ import { lazyParser, type TreeSitterParser } from "../../syntax/TreeSitterParser
 
 declare const ARGUS_GODOT_RESOURCE_WASM: string | undefined;
 
-export type ResourceReference = Readonly<{ kind: "sub_resource" | "ext_resource"; id: string }>;
-export type ResourceValue = Readonly<{ text: string; string?: string; reference?: ResourceReference }>;
+type ResourceReference = Readonly<{ kind: "sub_resource" | "ext_resource"; id: string }>;
+type ResourceValue = Readonly<{ text: string; string?: string; reference?: ResourceReference }>;
 export type ResourceSection = Readonly<{
   kind: string;
   header: string;

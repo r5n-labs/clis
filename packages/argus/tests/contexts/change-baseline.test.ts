@@ -1,63 +1,23 @@
 import { expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
+import { initRepository } from "@r5n/cli-core/testing";
 import { createAnalysis } from "../../src/composition/analysis";
 import { collectChanges } from "../../src/contexts/ChangeContextBuilder";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import { changeDiffs } from "../../src/contexts/change-diff";
-import type { ReportIndex } from "../../src/reports/report-index";
+import type { reportIndex } from "../../src/reports/report-index";
 import { readBlobs } from "../../src/services/git-snapshot";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { writeJson } from "../../src/storage/EvaluationStore";
 import { ReviewSnapshotStore } from "../../src/verification/ReviewSnapshotStore";
-import { cli, fixture } from "../helpers";
+import { cli, fixture, gitInput } from "../helpers";
 
 const LARGE_BLOB_CHARACTERS = 70_000;
 const REPEATED_IDS = 3000;
 const POOLED_CHANGES = 20;
 
-function git(cwd: string, ...args: string[]): string {
-  const result = Bun.spawnSync(["git", ...args], {
-    cwd,
-    env: { ...Bun.env, GIT_CONFIG_NOSYSTEM: "1" },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  if (result.exitCode) throw new Error(result.stderr.toString());
-  return result.stdout.toString();
-}
-
-function commitAll(cwd: string, message: string): void {
-  git(cwd, "init", "--quiet");
-  git(cwd, "add", ".");
-  git(
-    cwd,
-    "-c",
-    "user.name=Fixture",
-    "-c",
-    "user.email=fixture@example.invalid",
-    "-c",
-    "commit.gpgsign=false",
-    "commit",
-    "--quiet",
-    "-m",
-    message,
-  );
-}
-
 function changedTestResult<T extends { group: string; path: string }>(results: T[]): T | undefined {
   return results.find((item) => item.group === "changes" && item.path === "test.gd");
-}
-
-function storeBlob(cwd: string, content: string): string {
-  const result = Bun.spawnSync(["git", "hash-object", "-w", "--stdin"], {
-    cwd,
-    env: { ...Bun.env, GIT_CONFIG_NOSYSTEM: "1" },
-    stdin: Buffer.from(content),
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  if (result.exitCode) throw new Error(result.stderr.toString());
-  return result.stdout.toString().trim();
 }
 
 test("a baseline file with invalid syntax is supplied as text instead of blocking change reviews", async () => {
@@ -65,7 +25,7 @@ test("a baseline file with invalid syntax is supplied as text instead of blockin
   writeJson(f.loaded.path, f.loaded.config);
   f.write("a.ts", "export function stable() { return 1; }\n");
   f.write("b.ts", "export function broken( { return 2;\n");
-  commitAll(f.loaded.root, "broken baseline");
+  initRepository(f.loaded.root, { commit: "broken baseline" });
   f.write("b.ts", "export function repaired() { return 2; }\n");
   const result = await cli(f.loaded.root, ["check", "--config", f.loaded.path, "--base", "HEAD", "--json"]);
   expect(result.stderr).not.toContain("syntax not understood");
@@ -81,9 +41,9 @@ test("a baseline file with invalid syntax is supplied as text instead of blockin
 
 test("baseline blobs are read in one batch with their exact contents, and a missing blob fails clearly", async () => {
   const f = fixture();
-  git(f.loaded.root, "init", "--quiet");
+  initRepository(f.loaded.root);
   const contents = ["", "line one\nline two\n", "zażółć 🦊\r\nno trailing newline", "x".repeat(LARGE_BLOB_CHARACTERS)];
-  const ids = contents.map((content) => storeBlob(f.loaded.root, content));
+  const ids = contents.map((content) => gitInput(f.loaded.root, content, "hash-object", "-w", "--stdin"));
   const blobs = await readBlobs(f.loaded.root, [...ids, ...Array.from({ length: REPEATED_IDS }, () => ids[1] ?? "")]);
   expect(ids.map((id) => blobs.get(id))).toEqual(contents);
   expect(blobs.size).toBe(contents.length);
@@ -100,7 +60,7 @@ test("unchanged baseline files reuse the parsed working-tree files", async () =>
   f.loaded.config.include = ["**/*.ts"];
   f.write("stable.ts", "export function stable() { return 1; }\n");
   f.write("changed.ts", "export function changed() { return 1; }\n");
-  commitAll(f.loaded.root, "baseline");
+  initRepository(f.loaded.root, { commit: "baseline" });
   f.write("changed.ts", "export function changed() { return 2; }\n");
   const analysis = createAnalysis();
   const parsed: string[] = [];
@@ -129,7 +89,7 @@ test("a reused baseline file still resolves its dependencies in the baseline ver
   f.write("price.ts", "export function price() { return 10; }\n");
   f.write("middle.ts", 'import { price } from "./price";\nexport function middle() { return price(); }\n');
   f.write("entry.ts", 'import { middle } from "./middle";\nexport function entry() { return middle(); }\n');
-  commitAll(f.loaded.root, "baseline");
+  initRepository(f.loaded.root, { commit: "baseline" });
   f.write("price.ts", "export function price() { return 20; }\n");
   f.write("entry.ts", 'import { middle } from "./middle";\nexport function entry() { return middle() * 2; }\n');
   const project = await new ProjectScanner(createAnalysis()).scan(f.loaded, "HEAD");
@@ -167,7 +127,7 @@ test("change reviews keep unresolved expressions out of JSON indexes and count t
   f.write("counter.gd", "class_name Counter\nfunc value():\n    return 1\n");
   f.write("test.gd", "func test_value():\n    return 1\n");
   writeJson(f.loaded.path, f.loaded.config);
-  commitAll(f.loaded.root, "baseline");
+  initRepository(f.loaded.root, { commit: "baseline" });
   f.write(
     "test.gd",
     "func test_value():\n    var receiver = Counter.new()\n    receiver = mystery()\n    receiver.value()\n",
@@ -184,7 +144,7 @@ test("change reviews keep unresolved expressions out of JSON indexes and count t
   expect(expressions).toContain("mystery()");
   expect(saved?.contextReview.notes.join("\n")).not.toContain("mystery()");
   for (const output of [checked.stdout, created.stdout])
-    expect(changedTestResult((JSON.parse(output) as ReportIndex).results)?.contextReview.unresolvedCount).toBe(
-      expressions.length,
-    );
+    expect(
+      changedTestResult((JSON.parse(output) as ReturnType<typeof reportIndex>).results)?.contextReview.unresolvedCount,
+    ).toBe(expressions.length);
 });

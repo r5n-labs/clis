@@ -4,7 +4,7 @@ import { writeJson } from "./EvaluationStore";
 
 const RUN_REPORT_NAME = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z\.json$/;
 
-export type SavedRunReport = { path: string; pruned: string[]; failures: string[] };
+type SavedRunReport = { path: string; pruned: string[]; failures: string[] };
 
 export function runReportPath(stateDir: string, now = new Date()): string {
   return join(stateDir, "reports", `${now.toISOString().replaceAll(":", "-")}.json`);

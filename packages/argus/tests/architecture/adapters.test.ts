@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { initRepository } from "@r5n/cli-core/testing";
 import { AnalysisRegistry } from "../../src/analysis/AnalysisRegistry";
 import type { TargetContextPolicy } from "../../src/analysis/contracts";
 import { parseQuestion } from "../../src/config/validation";
@@ -11,8 +12,7 @@ import { TranslationEvidence } from "../../src/reviews/translations/TranslationE
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewPlanner } from "../../src/services/ReviewPlanner";
-import { ReviewRunner } from "../../src/services/ReviewRunner";
-import { fixture, response } from "../helpers";
+import { fixture } from "../helpers";
 import {
   CatalogueFixtureAdapter,
   FIXTURE_CONFIG,
@@ -45,10 +45,8 @@ test("a non-Godot adapter runs through scanning, reference context, caching and 
   expect(item?.context.language).toBe("TypeScript fixture");
   expect(item?.context.related).toEqual([{ path: "price.ts", source: "export function price() { return 10; }" }]);
   expect(JSON.stringify(item?.context)).not.toMatch(/Godot|res:\/\/|GDScript/);
-  const runner = new ReviewRunner(f.store, { evaluate: async (payload) => response(payload) });
-  const batcher = new RequestBatcher();
-  await runner.run(before, batcher.batches(before, f.loaded.config));
-  expect(batcher.batches(await plan(), f.loaded.config)).toHaveLength(0);
+  await f.evaluate(before);
+  expect(new RequestBatcher().batches(await plan(), f.loaded.config)).toHaveLength(0);
   const report = reportData(await plan(), 0);
   expect(Object.values(report.contexts).some((context) => context.source.includes("return price()"))).toBe(true);
   f.write("price.ts", "export function price() { return 20; }");
@@ -86,24 +84,7 @@ test("Git baselines use the registered adapter and preserve independent dependen
   f.write(FIXTURE_CONFIG, "mode=baseline");
   f.write("entry.ts", 'import { price } from "./price.ts";\nexport function total() { return price(); }');
   f.write("price.ts", "export function price() { return 10; }");
-  const git = (...args: string[]) => {
-    const result = Bun.spawnSync(["git", ...args], { cwd: f.loaded.root, stdout: "pipe", stderr: "pipe" });
-    if (result.exitCode) throw new Error(result.stderr.toString());
-  };
-  git("init", "--quiet");
-  git("add", ".");
-  git(
-    "-c",
-    "user.name=Fixture",
-    "-c",
-    "user.email=fixture@example.invalid",
-    "-c",
-    "commit.gpgsign=false",
-    "commit",
-    "--quiet",
-    "-m",
-    "fixture",
-  );
+  initRepository(f.loaded.root, { commit: "fixture" });
   f.write("entry.ts", 'import { price } from "./price.ts";\nexport function total() { return price() * 2; }');
   f.write("price.ts", "export function price() { return 20; }");
   f.write(FIXTURE_CONFIG, "mode=current");

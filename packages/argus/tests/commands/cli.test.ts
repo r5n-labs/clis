@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { gitSync, initRepository } from "@r5n/cli-core/testing";
 import { createAnalysis } from "../../src/composition/analysis";
 import { parseConfig, parseQuestion } from "../../src/config/validation";
 import { collectChanges } from "../../src/contexts/ChangeContextBuilder";
@@ -165,34 +166,14 @@ test("Jev client sends the expected HTTP request and validates the response at t
 
 test("change review handles modified, new and deleted paths relative to a project subdirectory", async () => {
   const f = fixture("all");
-  const git = (...args: string[]) => {
-    const result = Bun.spawnSync(["git", ...args], {
-      cwd: f.directory,
-      env: { ...Bun.env, GIT_CONFIG_NOSYSTEM: "1" },
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    if (result.exitCode !== 0) throw new Error(result.stderr.toString());
-  };
-  git("init", "--quiet");
+  initRepository(f.directory);
   f.write("old.gd", "func value():\n    return 1\n");
   f.write("deleted.gd", "func removed():\n    pass\n");
   f.write("caller.gd", "func amount():\n    return Cost.value()\n");
   f.write("cost.gd", "class_name Cost\nstatic func value():\n    return 10\n");
-  git("add", "project");
-  git(
-    "-c",
-    "user.name=Argus Test",
-    "-c",
-    "user.email=argus@example.invalid",
-    "-c",
-    "commit.gpgsign=false",
-    "commit",
-    "--quiet",
-    "-m",
-    "fixture",
-  );
-  git("rm", "project/deleted.gd");
+  gitSync(f.directory, "add", "project");
+  gitSync(f.directory, "commit", "--quiet", "-m", "fixture");
+  gitSync(f.directory, "rm", "project/deleted.gd");
   f.write("old.gd", "func value():\n    return 2\n");
   f.write("caller.gd", "func amount():\n    return Cost.value() + 1\n");
   f.write("cost.gd", "class_name Cost\nstatic func value():\n    return 20\n");
@@ -219,28 +200,10 @@ test.each(["excluded", "excluded/", "excluded/**"])(
   async (exclude) => {
     const f = fixture();
     f.loaded.config.exclude.push(exclude);
-    const git = (...args: string[]) => {
-      const result = Bun.spawnSync(["git", ...args], { cwd: f.loaded.root, stdout: "pipe", stderr: "pipe" });
-      if (result.exitCode) throw new Error(result.stderr.toString());
-    };
-    git("init", "--quiet");
     f.write("public.gd", "func value():\n    return 1\n");
     f.write("excluded/modified.gd", "func value():\n    return 1\n");
     f.write("excluded/deleted.gd", "func value():\n    return 1\n");
-    git("add", ".");
-    git(
-      "-c",
-      "user.name=Fixture",
-      "-c",
-      "user.email=fixture@example.invalid",
-      "-c",
-      "commit.gpgsign=false",
-      "commit",
-      "--quiet",
-      "--allow-empty",
-      "-m",
-      "baseline",
-    );
+    initRepository(f.loaded.root, { commit: "baseline" });
     f.write("excluded/internal.gd", 'func value():\n    return "DO_NOT_REVIEW"\n');
     f.write("excluded/modified.gd", "func value():\n    return 2\n");
     unlinkSync(join(f.loaded.root, "excluded/deleted.gd"));
