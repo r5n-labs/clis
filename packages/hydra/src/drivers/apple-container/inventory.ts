@@ -1,3 +1,4 @@
+import { attempt } from "@r5n/cli-core";
 import { array, banditype, object, string, unknown } from "banditypes";
 import { AppleContainerError, type ContainerTool } from "./tool";
 
@@ -56,7 +57,7 @@ const configurationSchema = object({
 });
 const statusSchema = object({ networks: list, startedDate: unknown(), state: text });
 const containerSchema = object({ configuration: configurationSchema, networks: list, status: unknown() });
-const subnetOf = banditype((value) => safely(() => object({ ipv4Subnet: text })(value))?.ipv4Subnet);
+const subnetOf = banditype((value) => attempt(() => object({ ipv4Subnet: text })(value))?.ipv4Subnet);
 const networkSchema = object({
   configuration: object({ ipv4Subnet: text, labels, name: text }),
   id: text,
@@ -94,14 +95,14 @@ function toContainer(entry: ReturnType<typeof containerSchema>): ContainerEntry 
   const { configuration } = entry;
   const status = statusOf(entry.status, entry.networks ?? []);
   const attached = [...(configuration.networks ?? []), ...status.networks].flatMap((item) => {
-    const network = safely(() => attachment(item).network);
+    const network = attempt(() => attachment(item).network);
     return network ? [network] : [];
   });
   return {
     id: configuration.id,
     labels: configuration.labels,
     mounts: (configuration.mounts ?? []).map((item) => {
-      const parsed = safely(() => mount(item));
+      const parsed = attempt(() => mount(item));
       return { destination: parsed?.destination ?? "", tmpfs: parsed?.type ?? false };
     }),
     networks: [...new Set(attached)],
@@ -117,7 +118,7 @@ function toContainer(entry: ReturnType<typeof containerSchema>): ContainerEntry 
 
 function statusOf(value: unknown, legacyNetworks: unknown[]) {
   if (typeof value === "string") return { networks: legacyNetworks, started: false, state: containerState(value) };
-  const status = safely(() => statusSchema(value));
+  const status = attempt(() => statusSchema(value));
   return {
     networks: status?.networks ?? [],
     started: status?.startedDate !== undefined && status?.startedDate !== null,
@@ -127,14 +128,6 @@ function statusOf(value: unknown, legacyNetworks: unknown[]) {
 
 function containerState(value: string | undefined): ContainerState {
   return STATES.find((state) => state === value) ?? "unknown";
-}
-
-function safely<T>(read: () => T): T | undefined {
-  try {
-    return read();
-  } catch {
-    return undefined;
-  }
 }
 
 function parseJson<T>(stdout: string, operation: string, target: string, parse: (value: unknown) => T): T {

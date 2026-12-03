@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { attemptAsync, Exit } from "@r5n/cli-core";
 import type { Cast } from "banditypes";
 import { type EtagCache, isEntityTag } from "./etag-cache";
 
@@ -289,13 +289,9 @@ function rateLimitDetail(response: Response): string {
 }
 
 async function errorMessage(response: Response): Promise<string> {
-  try {
-    const data: unknown = JSON.parse(await response.text());
-    const message = (data as { message?: unknown } | null)?.message;
-    return typeof message === "string" ? message : "";
-  } catch {
-    return "";
-  }
+  const data = await attemptAsync(async (): Promise<unknown> => JSON.parse(await response.text()));
+  const message = (data as { message?: unknown } | null | undefined)?.message;
+  return typeof message === "string" ? message : "";
 }
 
 function networkFailure(error: unknown): string {

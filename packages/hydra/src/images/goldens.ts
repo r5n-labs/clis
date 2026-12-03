@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { writeFileAtomically } from "@r5n/cli-core";
+import { attemptAsync, writeFileAtomically } from "@r5n/cli-core";
 import { enums, fail, object, optional, string } from "banditypes";
 import { TartError } from "../drivers/tart/tool";
 import type { GuestOs } from "../drivers/types";
@@ -113,12 +113,8 @@ export async function hashGolden(store: string, name: string): Promise<GoldenHas
 }
 
 export async function goldenIntact(store: string, record: GoldenRecord): Promise<boolean> {
-  try {
-    const hashes = await hashGolden(store, record.name);
-    return hashes.config === record.sha256.config && hashes.disk === record.sha256.disk;
-  } catch {
-    return false;
-  }
+  const hashes = await attemptAsync(() => hashGolden(store, record.name));
+  return hashes !== undefined && hashes.config === record.sha256.config && hashes.disk === record.sha256.disk;
 }
 
 export function goldenChecker(home: string, store: string, now: () => number = Date.now): GoldenCheck {

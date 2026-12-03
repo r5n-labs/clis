@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile, readlink, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { attempt } from "@r5n/cli-core";
 import { fail, number } from "banditypes";
 import {
   DEFAULT_CLEANUP_AUTO,
@@ -94,12 +95,8 @@ async function isRunnerActive(runnerDir: string): Promise<boolean> {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
     throw error;
   }
-  let pid: number;
-  try {
-    pid = runnerPidSchema(Number(content.trim()));
-  } catch {
-    return false;
-  }
+  const pid = attempt(() => runnerPidSchema(Number(content.trim())));
+  if (pid === undefined) return false;
   try {
     process.kill(pid, 0);
     return true;

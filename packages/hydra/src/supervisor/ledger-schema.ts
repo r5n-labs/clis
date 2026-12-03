@@ -1,3 +1,4 @@
+import { attempt } from "@r5n/cli-core";
 import { type Cast, enums, fail, number, string, unknown } from "banditypes";
 import { MAX_POOL_NAME_LENGTH } from "../config/pool-schema";
 import { DRIVER_IDS, type DriverId } from "../drivers/types";
@@ -78,12 +79,8 @@ export function entryProblem(value: unknown): EntryProblem | undefined {
 }
 
 export function nameableSlot(value: unknown): string | undefined {
-  try {
-    const slot = slotName(value);
-    return looksLikeSecret(slot) ? undefined : slot;
-  } catch {
-    return undefined;
-  }
+  const slot = attempt(() => slotName(value));
+  return slot === undefined || looksLikeSecret(slot) ? undefined : slot;
 }
 
 export function isLedgerEventKind(kind: unknown): kind is LedgerEvent["kind"] {

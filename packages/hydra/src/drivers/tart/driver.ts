@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { attempt } from "@r5n/cli-core";
 import { parseGoldenName, variantFor } from "../../images/goldens";
 import { RUNNER_PROCESS, WORKER_PROCESS } from "../apple-container/commands";
 import { EXIT_CODE_UNKNOWN } from "../apple-container/driver";
@@ -277,10 +278,6 @@ function fleetOf(fleet: TartFleet): Fleet {
 }
 
 function readTail(path: string): string {
-  try {
-    const text = stripControl(readFileSync(path, "utf8")).trim();
-    return text.slice(Math.max(0, text.length - LOG_TAIL_CHARS));
-  } catch {
-    return "";
-  }
+  const text = stripControl(attempt(() => readFileSync(path, "utf8")) ?? "").trim();
+  return text.slice(Math.max(0, text.length - LOG_TAIL_CHARS));
 }

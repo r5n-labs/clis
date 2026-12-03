@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { writeFileAtomically } from "@r5n/cli-core";
+import { attempt, writeFileAtomically } from "@r5n/cli-core";
 import { array, object, string } from "banditypes";
 import { guardArgv } from "../drivers/argv";
 import { runProcess } from "../drivers/process";
@@ -162,12 +162,7 @@ function parseDigest(builder: ImageBuilder, stdout: string): string | undefined 
 }
 
 function containerDigest(stdout: string): string | undefined {
-  try {
-    const [image] = containerInspect(JSON.parse(stdout));
-    return image?.configuration.descriptor.digest;
-  } catch {
-    return undefined;
-  }
+  return attempt(() => containerInspect(JSON.parse(stdout))[0]?.configuration.descriptor.digest);
 }
 
 function failure(builder: ImageBuilder, result: ToolResult): string {
