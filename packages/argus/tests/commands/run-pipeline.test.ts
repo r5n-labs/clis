@@ -11,16 +11,11 @@ const METHOD_SOURCE = "func confidential_total():\n    return 42\n";
 
 type Answer = (payload: ApiPayload, index: number) => ReturnType<typeof response>;
 
-function insufficient(payload: ApiPayload) {
-  const result = response(payload);
-  for (const answer of Object.values(result.answers)) {
-    answer.choice = "insufficient_context";
-    for (const key of Object.keys(answer.probabilities)) answer.probabilities[key] = key === answer.choice ? 1 : 0;
-  }
-  return result;
-}
-
-async function runInProcess(f: ReturnType<typeof fixture>, args: string[] = [], answer: Answer = response) {
+async function runInProcess(
+  f: ReturnType<typeof fixture>,
+  args: string[] = [],
+  answer: Answer = (payload) => response(payload),
+) {
   const originalFetch = globalThis.fetch;
   const originalKey = process.env.TYPESAFE_API_KEY;
   const batches = spyOn(RequestBatcher.prototype, "batches");
@@ -83,7 +78,9 @@ test("run batches pending requests once per plan state instead of recomputing th
 
 test("an expanded follow-up adds exactly one batching pass for the refreshed plan", async () => {
   const f = followUpFixture();
-  const result = await runInProcess(f, [], (payload, index) => (index ? response(payload) : insufficient(payload)));
+  const result = await runInProcess(f, [], (payload, index) =>
+    response(payload, index ? undefined : "insufficient_context"),
+  );
   expect(result.code).toBe(0);
   expect(result.payloads).toHaveLength(2);
   expect(result.payloads[1]?.state.related.length).toBeGreaterThan(0);

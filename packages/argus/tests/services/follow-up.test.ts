@@ -16,14 +16,6 @@ function prepared() {
   f.loaded.config.questions.methods = f.loaded.config.questions.methods.map((q) => ({ ...q, include: ["owner.gd"] }));
   return f;
 }
-function insufficient(payload: ApiPayload) {
-  const result = response(payload);
-  for (const answer of Object.values(result.answers)) {
-    answer.choice = "insufficient_context";
-    for (const key of Object.keys(answer.probabilities)) answer.probabilities[key] = key === answer.choice ? 1 : 0;
-  }
-  return result;
-}
 
 test("an unresolved local answer gets one expanded request, cached against the exact added evidence", async () => {
   const f = prepared();
@@ -31,7 +23,7 @@ test("an unresolved local answer gets one expanded request, cached against the e
   const runner = new ReviewRunner(f.store, {
     async evaluate(payload) {
       requests.push(payload);
-      return requests.length === 1 ? insufficient(payload) : response(payload);
+      return requests.length === 1 ? response(payload, "insufficient_context") : response(payload);
     },
   });
   const plan = await f.plan();
@@ -58,7 +50,7 @@ test("overall limit includes follow-ups and pending expansion resumes without re
   const runner = new ReviewRunner(f.store, {
     async evaluate(payload) {
       requests.push(payload);
-      return insufficient(payload);
+      return response(payload, "insufficient_context");
     },
   });
   await new ReviewSession(runner).run(await f.plan(), f.loaded.config, { limit: 1, followUpLimit: 10 }, () => {});
@@ -79,7 +71,7 @@ test("follow-up limit zero disables extra billing while retaining the pending ex
     new ReviewRunner(f.store, {
       async evaluate(payload) {
         calls++;
-        return insufficient(payload);
+        return response(payload, "insufficient_context");
       },
     }),
   );
@@ -97,7 +89,7 @@ test("a pending follow-up keeps the initial insufficient answer as a context rev
   const session = new ReviewSession(
     new ReviewRunner(f.store, {
       async evaluate(payload) {
-        return insufficient(payload);
+        return response(payload, "insufficient_context");
       },
     }),
   );
@@ -126,7 +118,7 @@ test("initial questions sharing expanded evidence remain eligible when follow-up
     new ReviewRunner(f.store, {
       async evaluate(payload) {
         requests.push(payload);
-        return requests.length === 1 ? insufficient(payload) : response(payload);
+        return requests.length === 1 ? response(payload, "insufficient_context") : response(payload);
       },
     }),
   );
@@ -162,7 +154,7 @@ test("no additional evidence means no follow-up and an explicit context note", a
     new ReviewRunner(f.store, {
       async evaluate(payload) {
         calls++;
-        return insufficient(payload);
+        return response(payload, "insufficient_context");
       },
     }),
   ).run(plan, f.loaded.config, { limit: 0, followUpLimit: 10 }, () => {});
@@ -183,13 +175,13 @@ test("oversized expansion retains the initial answer without billing or truncati
   const context = structuredClone(initial.context);
   const inputHash = initial.inputHash;
   const payload = structuredClone(batch.payload);
-  const answer = insufficient(payload).answers.q0;
+  const answer = response(payload, "insufficient_context").answers.q0;
   if (!answer) throw new Error("Missing initial answer");
   await new ReviewSession(
     new ReviewRunner(f.store, {
       async evaluate(payload) {
         requests.push(structuredClone(payload));
-        return insufficient(payload);
+        return response(payload, "insufficient_context");
       },
     }),
   ).run(plan, f.loaded.config, { limit: 0, followUpLimit: 10 }, () => {});
@@ -214,7 +206,7 @@ test("the follow-up cap counts only submitted expanded requests across both phas
     new ReviewRunner(f.store, {
       async evaluate(payload) {
         requests.push(structuredClone(payload));
-        return insufficient(payload);
+        return response(payload, "insufficient_context");
       },
     }),
   );

@@ -8,13 +8,11 @@ import { llmParts, reviewCandidates } from "../../src/reports/llm";
 import { llmSummary } from "../../src/reports/llm-summary";
 import { type Report, reportData } from "../../src/reports/report-data";
 import { selectCandidate } from "../../src/reports/selection";
-import { RequestBatcher } from "../../src/services/RequestBatcher";
-import { ReviewRunner } from "../../src/services/ReviewRunner";
 import { checksum } from "../../src/storage/fingerprints";
 import { ReviewSnapshotStore } from "../../src/verification/ReviewSnapshotStore";
 import { parseSubmission } from "../../src/verification/submission";
 import { VerificationStore } from "../../src/verification/VerificationStore";
-import { cli, fixture, response } from "../helpers";
+import { cli, fixture } from "../helpers";
 
 async function reviewedFixture(source = "func delete_all():\n    return 1\n") {
   const f = fixture();
@@ -22,18 +20,7 @@ async function reviewedFixture(source = "func delete_all():\n    return 1\n") {
   f.loaded.config.root = f.loaded.root;
   f.write("example.gd", source);
   const plan = await f.plan();
-  await new ReviewRunner(f.store, {
-    async evaluate(payload) {
-      const result = response(payload);
-      for (const answer of Object.values(result.answers)) {
-        answer.choice = "misleading";
-        answer.probabilities = Object.fromEntries(
-          Object.keys(answer.probabilities).map((choice) => [choice, Number(choice === "misleading")]),
-        );
-      }
-      return result;
-    },
-  }).run(plan, new RequestBatcher().batches(plan, f.loaded.config));
+  await f.evaluate(plan, "misleading");
   const report = reportData(plan, 0);
   const item = report.results[0];
   if (!item) throw new Error("Missing result");

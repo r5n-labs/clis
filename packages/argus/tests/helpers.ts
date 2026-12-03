@@ -69,9 +69,9 @@ export function fixture(preset: "naming" | "all" = "naming") {
       writeFileSync(file, source);
     },
     plan,
-    async evaluate(target?: ReviewPlan) {
+    async evaluate(target?: ReviewPlan, choice?: string) {
       const evaluated = target ?? (await plan());
-      await new ReviewRunner(store, { evaluate: async (payload) => response(payload) }).run(
+      await new ReviewRunner(store, { evaluate: async (payload) => response(payload, choice) }).run(
         evaluated,
         new RequestBatcher().batches(evaluated, loaded.config),
       );
@@ -80,13 +80,13 @@ export function fixture(preset: "naming" | "all" = "naming") {
   };
 }
 
-export function response(payload: ApiPayload): ApiResponse {
+export function response(payload: ApiPayload, selected?: string): ApiResponse {
   return {
     model: payload.model,
     answers: Object.fromEntries(
       Object.entries(payload.questions).map(([key, question]) => {
         const choices = Object.keys(question.criteria);
-        const choice = choices[0];
+        const choice = selected ?? choices[0];
         if (!choice) throw new Error("Expected choices");
         return [
           key,
