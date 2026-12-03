@@ -1,4 +1,4 @@
-import { attempt } from "@r5n/cli-core";
+import { attempt, errorMessage } from "@r5n/cli-core";
 import { macosGuestCap } from "../drivers/select";
 import { AUTO_DRIVER, type GuestOs } from "../drivers/types";
 import { parseGitHubUrl } from "../providers/github-url";
@@ -93,7 +93,7 @@ function migrateProfile(
   try {
     return { name, notes, pool: parsePool(name, pool), profile };
   } catch (cause) {
-    return { profile, reason: `its pool would be refused: ${cause instanceof Error ? cause.message : String(cause)}` };
+    return { profile, reason: `its pool would be refused: ${errorMessage(cause)}` };
   }
 }
 

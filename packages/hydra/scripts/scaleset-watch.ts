@@ -1,3 +1,4 @@
+import { errorMessage } from "@r5n/cli-core";
 import { boolean, fail, nullable, number, object, optional, string } from "banditypes";
 import { createGitHubClient, GitHubApiError, type GitHubClient, resolveApiUrl } from "../src/github/client";
 import { SCALESET_UPSTREAM } from "../src/github/scaleset/upstream";
@@ -164,7 +165,7 @@ async function main(env: Record<string, string | undefined>): Promise<number> {
     console.log(describe(outcome, SCALESET_UPSTREAM));
     return EXIT_SUCCESS;
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(errorMessage(error));
     return EXIT_FAILURE;
   }
 }

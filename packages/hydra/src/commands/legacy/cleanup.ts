@@ -1,4 +1,4 @@
-import { args, type ConfigManager, color, Exit, log } from "@r5n/cli-core";
+import { args, type ConfigManager, color, Exit, errorMessage, log } from "@r5n/cli-core";
 import { consented } from "../../consent";
 import { DEFAULT_CLEANUP_OLDER_THAN_DAYS } from "../../constants";
 import { defineCommand } from "../../define-command";
@@ -105,8 +105,7 @@ export async function maybeAutoCleanup(config: ConfigManager<HydraConfig>): Prom
     if (freed > 0) log.info(color.dim(`Auto cleanup freed ${formatFileSize(freed)}`));
     if (report.shared?.error) log.warn(color.yellow(`Auto cleanup kept every runner version: ${report.shared.error}`));
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    log.warn(color.yellow(`Auto cleanup failed: ${message}`));
+    log.warn(color.yellow(`Auto cleanup failed: ${errorMessage(error)}`));
   }
 }
 

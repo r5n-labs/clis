@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { writeFileAtomically } from "@r5n/cli-core";
+import { hasErrorCode, writeFileAtomically } from "@r5n/cli-core";
 import { array, boolean, enums, fail, number, object, optional, record, string } from "banditypes";
 import { SINK_NAMES, type SinkName } from "../config/alerts";
 import type { ReasonEntry, SinkWindow } from "./limiter";
@@ -105,7 +105,7 @@ export function fileAlertStore(home: string): AlertStore {
       try {
         content = readFileSync(path, "utf-8");
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyQueueState();
+        if (hasErrorCode(error, "ENOENT")) return emptyQueueState();
         throw new Error(`Cannot read the alert queue ${path}`, { cause: error });
       }
       try {

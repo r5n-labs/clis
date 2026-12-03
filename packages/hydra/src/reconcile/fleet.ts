@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { attempt, type ConfigManager, Exit } from "@r5n/cli-core";
+import { attempt, type ConfigManager, Exit, errorMessage } from "@r5n/cli-core";
 import {
   deleteRunner,
   GitHubApiError,
@@ -181,7 +181,7 @@ export function profileTarget(profileName: string, url: string): GitHubTarget {
     return parseGitHubUrl(url);
   } catch (error) {
     throw new Exit(
-      `profiles.${profileName}.url: ${(error as Error).message}`,
+      `profiles.${profileName}.url: ${errorMessage(error)}`,
       "Use a github.com repository or organisation URL",
     );
   }

@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { type ConfigManager, Exit } from "@r5n/cli-core";
+import { type ConfigManager, Exit, hasErrorCode } from "@r5n/cli-core";
 import { loadConfig } from "./config/load";
 import { homeOf } from "./home";
 import type { HydraConfig, Profile, RunnerEntry } from "./types";
@@ -63,7 +63,7 @@ async function acquire(lock: string): Promise<void> {
       mkdirSync(lock);
       return;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      if (!hasErrorCode(error, "EEXIST")) throw error;
     }
     if (lockAge(lock) > STALE_LOCK_MS) {
       rmSync(lock, { force: true, recursive: true });

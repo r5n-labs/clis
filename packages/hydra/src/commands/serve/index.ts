@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { args, Exit } from "@r5n/cli-core";
+import { args, Exit, errorMessage } from "@r5n/cli-core";
 import { version } from "../../../package.json";
 import { createAlertQueue, createSinks, fileAlertStore } from "../../alerts";
 import type { Alert } from "../../alerts/types";
@@ -195,7 +195,7 @@ async function prepareNetworks(networks: readonly NetworkPool[], log: (line: str
       if (report.created.length > 0) log(`created the guest networks ${report.created.join(", ")}`);
       for (const finding of report.findings) log(`network ${finding.level}: ${finding.detail}`);
     } catch (error) {
-      log(`could not prepare the guest networks: ${error instanceof Error ? error.message : String(error)}`);
+      log(`could not prepare the guest networks: ${errorMessage(error)}`);
     }
   }
 }

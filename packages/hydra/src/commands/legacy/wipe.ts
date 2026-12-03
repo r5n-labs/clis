@@ -1,6 +1,6 @@
 import { readdir, rm, rmdir } from "node:fs/promises";
 import { join } from "node:path";
-import { type ConfigManager, color, Exit, log } from "@r5n/cli-core";
+import { type ConfigManager, color, Exit, errorMessage, log } from "@r5n/cli-core";
 import { checkConsentArgs, consentArgs, proceedWith } from "../../consent";
 import { defineCommand } from "../../define-command";
 import { type GitHubConnection, getRunner } from "../../github";
@@ -150,7 +150,7 @@ async function fsStep<T>(runner: OwnRunner, hint: string, step: () => Promise<T>
   try {
     return await step();
   } catch (error) {
-    throw new Exit(`Cannot wipe ${runner.name} in ${runner.directory}: ${(error as Error).message}`, hint);
+    throw new Exit(`Cannot wipe ${runner.name} in ${runner.directory}: ${errorMessage(error)}`, hint);
   }
 }
 

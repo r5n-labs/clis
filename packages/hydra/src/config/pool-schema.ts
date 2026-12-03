@@ -1,4 +1,4 @@
-import { attempt } from "@r5n/cli-core";
+import { attempt, errorMessage } from "@r5n/cli-core";
 import { array, boolean, enums, fail, number, string } from "banditypes";
 import { planNetworks } from "../drivers/apple-container/networks";
 import { macosGuestCap, needsRefusals } from "../drivers/select";
@@ -101,7 +101,7 @@ function parseNetworks(value: unknown, fleet: string): void {
   try {
     planNetworks(fleet, networks as FleetNetworks);
   } catch (error) {
-    throw new Error(`fleet.networks: ${(error as Error).message}`);
+    throw new Error(`fleet.networks: ${errorMessage(error)}`);
   }
 }
 

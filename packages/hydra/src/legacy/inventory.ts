@@ -1,6 +1,6 @@
 import { lstat, readdir } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { type ConfigManager, Exit } from "@r5n/cli-core";
+import { type ConfigManager, Exit, hasErrorCode } from "@r5n/cli-core";
 import { type GitHubConnection, type GitHubRunner, listRunners } from "../github";
 import { HOME_ENV, HOME_FLAG } from "../home";
 import { type GitHubTarget, parseGitHubUrl } from "../providers/github-url";
@@ -199,7 +199,7 @@ export async function directoryKind(directory: string): Promise<DirectoryKind> {
   try {
     return (await lstat(directory)).isDirectory() ? "directory" : "other";
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "other";
+    return hasErrorCode(error, "ENOENT") ? "missing" : "other";
   }
 }
 

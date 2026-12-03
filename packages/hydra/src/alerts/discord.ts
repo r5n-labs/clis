@@ -1,4 +1,4 @@
-import { attemptAsync, Exit } from "@r5n/cli-core";
+import { attemptAsync, Exit, errorMessage } from "@r5n/cli-core";
 import { number, object, optional, string } from "banditypes";
 import { type DiscordSinkConfig, isWebhook } from "../config/alerts";
 import { fileStamp, readSecretFile } from "./secret-file";
@@ -129,7 +129,7 @@ export function discordSink(config: DiscordSinkConfig, options: DiscordSinkOptio
       try {
         target = await readDiscordTarget(config);
       } catch (error) {
-        return { detail: (error as Error).message, outcome: "failed" };
+        return { detail: errorMessage(error), outcome: "failed" };
       }
 
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {

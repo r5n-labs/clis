@@ -1,6 +1,6 @@
 import { lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, type Stats } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
-import { attempt } from "@r5n/cli-core";
+import { attempt, errorMessage, hasErrorCode } from "@r5n/cli-core";
 import { type ToolchainLayout, toolchainLayout } from "./layout";
 
 export type ToolchainFinding = { detail: string; fix: string; path: string };
@@ -200,10 +200,10 @@ function readManifest(path: string): { entries: Map<string, string>; problems: T
   try {
     text = readFileSync(path, "utf-8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    if (hasErrorCode(error, "ENOENT")) return undefined;
     return {
       entries: new Map(),
-      problems: [{ detail: `cannot be read (${(error as Error).message})`, fix: RESTORE_HINT, path }],
+      problems: [{ detail: `cannot be read (${errorMessage(error)})`, fix: RESTORE_HINT, path }],
     };
   }
   const entries = new Map<string, string>();

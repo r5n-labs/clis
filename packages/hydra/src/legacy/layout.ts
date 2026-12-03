@@ -1,5 +1,6 @@
 import { readdir, readFile, readlink } from "node:fs/promises";
 import { join } from "node:path";
+import { hasErrorCode } from "@r5n/cli-core";
 import { parseExternalsVersion } from "../providers/runner-version";
 
 export type RunnerLayout = { kind: "copied" | "missing" | "self-updated" | "shared" | "unknown"; version?: string };
@@ -37,7 +38,7 @@ export async function runnerLayout(directory: string): Promise<RunnerLayout> {
     const own = target.match(SELF_UPDATED_EXTERNALS)?.[1];
     return own ? { kind: "self-updated", version: own } : { kind: "unknown" };
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EINVAL" ? { kind: "copied" } : { kind: "missing" };
+    return hasErrorCode(error, "EINVAL") ? { kind: "copied" } : { kind: "missing" };
   }
 }
 
