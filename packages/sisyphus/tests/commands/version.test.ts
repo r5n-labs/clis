@@ -391,31 +391,21 @@ describe("VersionCommand non-interactive flags", () => {
     expect(readStones()).toEqual([]);
   });
 
-  test("trims a single message source and optional description", async () => {
+  test.each([
+    ["trims a single message source and optional description", "  More detail  ", "  fix: foo  ", "More detail"],
+    ["normalizes a whitespace-only optional description to undefined", "   ", "fix: foo", undefined],
+  ])("%s", async (_name, description, message, expected) => {
     const ctx = makeCtx(
       config,
       { patch: "@fixture/foo", yes: true },
-      { interactive: false, positionals: { description: "  More detail  ", message: "  fix: foo  " } },
+      { interactive: false, positionals: { description, message } },
     );
 
     await runCommand(version, ctx);
 
     const [stone] = readStones();
     expect(stone?.message).toBe("fix: foo");
-    expect(stone?.description).toBe("More detail");
-  });
-
-  test("normalizes a whitespace-only optional description to undefined", async () => {
-    const ctx = makeCtx(
-      config,
-      { patch: "@fixture/foo", yes: true },
-      { interactive: false, positionals: { description: "   ", message: "fix: foo" } },
-    );
-
-    await runCommand(version, ctx);
-
-    const [stone] = readStones();
-    expect(stone?.description).toBeUndefined();
+    expect(stone?.description).toBe(expected);
   });
 
   test("rejects whitespace messages and simultaneous positional and flag messages", async () => {
