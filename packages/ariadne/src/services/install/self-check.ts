@@ -5,7 +5,7 @@ import { gitHooksInstalled } from "../hooks/git";
 import { agentHooksInstalled } from "../hooks/install";
 import { hookAdapter } from "../hooks/registry";
 import { isJsonObject, type JsonObject, settingsText } from "../hooks/settings-file";
-import { type InstallScope, type ScopeBase, scopeBase } from "../integrations/scope";
+import { scopeBase } from "../integrations/scope";
 import { onInterrupt } from "../interrupts";
 import { mcpManagedFile, mcpTarget } from "../mcp/install";
 import { signalGroup } from "../process-group";
@@ -15,8 +15,6 @@ import { SKILL_MARKER } from "../skills/template";
 import { readConfig } from "../store";
 import { installCommand } from "./commands";
 import type { InstallCheck, TargetReport } from "./types";
-
-export type SelfCheckOptions = { timeoutMs?: number; ari?: string | null };
 
 const HANDSHAKE_TIMEOUT_MS = 5000;
 const INSTALLED: ReadonlySet<string> = new Set(["created", "updated", "unchanged"]);
@@ -29,19 +27,12 @@ const CONFIG_FILE = ".ari/config.json";
 const GIT_HOOKS = ".git/hooks";
 const INSTALL_HINT = "Install ari globally (bun add -g @r5n/ariadne), then run 'ari install' again";
 
-export async function selfCheck(
-  root: string,
-  rows: readonly TargetReport[],
-  options: SelfCheckOptions = {},
-): Promise<InstallCheck[]> {
+export async function selfCheck(root: string, rows: readonly TargetReport[]): Promise<InstallCheck[]> {
   const installed = rows.filter((row) => INSTALLED.has(row.action));
   const files = await Promise.all(uniqueFiles(installed).map((row) => checkInstalledFile(root, row)));
   if (!installed.some((row) => AGENT_KINDS.has(row.kind))) return files;
-  const ari = options.ari === undefined ? Bun.which("ari") : options.ari;
-  const server =
-    ari !== null && installed.some((row) => row.kind === "mcp")
-      ? [await checkMcpServer(ari, root, options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS)]
-      : [];
+  const ari = Bun.which("ari");
+  const server = ari !== null && installed.some((row) => row.kind === "mcp") ? [await checkMcpServer(ari, root)] : [];
   return [checkAriOnPath(ari), ...server, ...files];
 }
 
@@ -49,14 +40,6 @@ export function checkAriOnPath(ari: string | null): InstallCheck {
   return ari === null
     ? failed("ari on PATH", "ari is not on PATH, so agents cannot start it", INSTALL_HINT)
     : passed("ari on PATH", ari);
-}
-
-export function checkMcpServer(
-  ari: string,
-  root: string,
-  timeoutMs: number = HANDSHAKE_TIMEOUT_MS,
-): Promise<InstallCheck> {
-  return handshake(ari, root, timeoutMs);
 }
 
 function uniqueFiles(rows: readonly TargetReport[]): TargetReport[] {
@@ -111,11 +94,11 @@ async function contains(root: string, row: TargetReport): Promise<string | null>
     case "hooks":
       return agentHooksInstalled(root, hookAdapter(agent)) ? null : "has no ari hook entries";
     case "mcp": {
-      const managed = mcpManagedFile(mcpTarget(agent), await scopeOf(root, row.scope));
+      const managed = mcpManagedFile(mcpTarget(agent), await scopeBase(row.scope, root));
       return managed.managed(settingsText(managed.base, managed.file)) ? null : "does not register the ari server";
     }
     case "skill": {
-      const [target, base] = [skillTarget(agent), await scopeOf(root, row.scope)];
+      const [target, base] = [skillTarget(agent), await scopeBase(row.scope, root)];
       const wrong = SKILLS.filter((skill) => {
         const managed = skillManagedFile(target, base, skill);
         const text = settingsText(managed.base, managed.file) ?? "";
@@ -152,11 +135,7 @@ function describe(row: TargetReport, file: string): string {
   }
 }
 
-async function scopeOf(root: string, scope: InstallScope): Promise<ScopeBase> {
-  return scopeBase(scope, root);
-}
-
-async function handshake(ari: string, root: string, timeoutMs: number): Promise<InstallCheck> {
+export async function checkMcpServer(ari: string, root: string): Promise<InstallCheck> {
   const name = "ari mcp serve";
   const child = Bun.spawn([ari, "mcp", "serve"], {
     cwd: root,
@@ -168,13 +147,13 @@ async function handshake(ari: string, root: string, timeoutMs: number): Promise<
   });
   const stop = (): void => signalGroup(child.pid, "SIGKILL");
   const release = onInterrupt(stop);
-  const timer = setTimeout(stop, timeoutMs);
+  const timer = setTimeout(stop, HANDSHAKE_TIMEOUT_MS);
   try {
     child.stdin.write(handshakeMessages());
     await child.stdin.flush();
     const reply = await listReply(child.stdout);
     await child.stdin.end();
-    return verdict(name, reply, timeoutMs, await new Response(child.stderr).text());
+    return verdict(name, reply, await new Response(child.stderr).text());
   } catch (error) {
     return failed(
       name,
@@ -230,10 +209,11 @@ function parseLine(line: string): JsonObject | null {
   }
 }
 
-function verdict(name: string, reply: JsonObject | null, timeoutMs: number, stderr: string): InstallCheck {
+function verdict(name: string, reply: JsonObject | null, stderr: string): InstallCheck {
   if (reply === null) {
     const cause = stderr.trim().split("\n").at(-1) ?? "";
-    const detail = cause.length > 0 ? `stopped without answering: ${cause}` : `did not answer within ${timeoutMs} ms`;
+    const detail =
+      cause.length > 0 ? `stopped without answering: ${cause}` : `did not answer within ${HANDSHAKE_TIMEOUT_MS} ms`;
     return failed(name, detail, "Run 'ari mcp serve' in this repository to see why");
   }
   const tools = toolNames(reply);

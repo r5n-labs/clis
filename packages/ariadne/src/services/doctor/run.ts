@@ -3,7 +3,7 @@ import type { AriConfig } from "../../domain/types";
 import { checkMcpServer } from "../install/self-check";
 import { detectInstallState, detectUserTargets } from "../install/state";
 import type { TargetState } from "../install/types";
-import { type ScopeBase, scopeBase } from "../integrations/scope";
+import { scopeBase } from "../integrations/scope";
 import { repositoryRoot } from "../repo";
 import { checkAgentBinaries } from "./agent-binaries";
 import { checkConfiguration, checkTrust } from "./configuration";
@@ -30,7 +30,6 @@ type Section = { checks: DoctorCheck[]; skipped: DoctorSkip[] };
 
 const GIT = "git on PATH";
 const MCP_SERVER_COMMAND = "ari mcp serve";
-const MCP_SERVER_TIMEOUT_MS = 5000;
 const REPORT_COMMAND = "ari doctor --json";
 const NOT_A_REPOSITORY = "not inside a git working tree";
 const NO_GIT = "git is not on PATH";
@@ -88,7 +87,9 @@ async function repositorySection(root: string): Promise<Section> {
     const state = await detectInstallState(root, config);
     return [...targetChecks(state.targets), ...coverageChecks(state), ...(await serverChecks(root, state.targets))];
   });
-  const scopes = await attempt("receipts", async () => [checkReceipts(await receiptScopes(root))]);
+  const scopes = await attempt("receipts", async () => [
+    checkReceipts(await Promise.all([scopeBase("project", root), scopeBase("user", root)])),
+  ]);
   const leftovers = await attempt("temporary files", async () => [await checkLeftovers(root)]);
   const dependent = config === null ? { first: [], last: [] } : await configured(root, config);
   const skip = configuration.skipReason;
@@ -107,15 +108,11 @@ async function configured(root: string, config: AriConfig): Promise<{ first: Doc
   return { first, last: [...agents, ...tasks, ...memory, ...snapshots] };
 }
 
-async function receiptScopes(root: string): Promise<ScopeBase[]> {
-  return [await scopeBase("project", root), await scopeBase("user", root)];
-}
-
 async function serverChecks(root: string, targets: readonly TargetState[]): Promise<DoctorCheck[]> {
   const registered = targets.some((target) => target.kind === "mcp" && target.status !== "missing");
   const ari = Bun.which("ari");
   if (!registered || ari === null) return [];
-  return [fromInstallCheck(await checkMcpServer(ari, root, MCP_SERVER_TIMEOUT_MS), MCP_SERVER_COMMAND)];
+  return [fromInstallCheck(await checkMcpServer(ari, root), MCP_SERVER_COMMAND)];
 }
 
 async function attempt(name: string, run: () => DoctorCheck[] | Promise<DoctorCheck[]>): Promise<DoctorCheck[]> {

@@ -1,5 +1,5 @@
 import type { AriConfig } from "../../domain/types";
-import { readTrustRecord, removeTrustRecord, trustKey, writeTrustRecord } from "./record";
+import { readTrustRecord, trustKey, writeTrustRecord } from "./record";
 import { type TrustedCommand, trustSubject } from "./subject";
 
 export type TrustState = "trusted" | "untrusted" | "changed" | "not-required";
@@ -43,10 +43,6 @@ export function grantTrust(root: string, config: AriConfig): TrustStatus {
   if (status.state === "not-required") return status;
   const record = writeTrustRecord(root, status.sha256);
   return { ...status, state: "trusted", trustedAt: record.trustedAt, trustedSha256: record.sha256 };
-}
-
-export function revokeTrust(root: string): boolean {
-  return removeTrustRecord(root);
 }
 
 function stateOf(commands: number, current: string, trusted: string | null): TrustState {

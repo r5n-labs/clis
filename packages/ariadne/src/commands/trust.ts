@@ -2,10 +2,10 @@ import { args, canPrompt, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import { readConfig } from "../services/store";
 import { askToTrust, commandLines } from "../services/trust/guard";
+import { removeTrustRecord } from "../services/trust/record";
 import {
   grantTrust,
   needsTrust,
-  revokeTrust,
   TRUST_ENVIRONMENT_VARIABLE,
   type TrustStatus,
   trustedByEnvironment,
@@ -33,7 +33,7 @@ export const trust = defineCommand({
     const config = readConfig(root);
     const environment = trustedByEnvironment();
     if (ctx.args.revoke) {
-      const revoked = revokeTrust(root);
+      const revoked = removeTrustRecord(root);
       const report = { ...trustStatus(root, config), action: revoked ? "revoked" : "none", environment } as const;
       ctx.output.result(report, renderTrust);
       return undefined;

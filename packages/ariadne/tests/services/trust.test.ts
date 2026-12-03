@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseConfig } from "../../src/domain/config";
-import { grantTrust, revokeTrust, trustedByEnvironment, trustStatus } from "../../src/services/trust/status";
+import { removeTrustRecord } from "../../src/services/trust/record";
+import { grantTrust, trustedByEnvironment, trustStatus } from "../../src/services/trust/status";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 
 type ConfigInput = Record<string, unknown>;
@@ -233,8 +234,8 @@ describe("the trust record", () => {
     const edited = parseConfig({ ...BASE, regression: { setup: ["bun install"] } });
     expect(trustStatus(repo.root, edited)).toMatchObject({ state: "changed", trustedSha256: granted.sha256 });
 
-    expect(revokeTrust(repo.root)).toBe(true);
-    expect(revokeTrust(repo.root)).toBe(false);
+    expect(removeTrustRecord(repo.root)).toBe(true);
+    expect(removeTrustRecord(repo.root)).toBe(false);
     expect(trustStatus(repo.root, config).state).toBe("untrusted");
   });
 
