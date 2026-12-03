@@ -56,21 +56,18 @@ async function runShell(script: string, extraEnv: Record<string, string> = {}) {
 }
 
 describe("repository release workflow", () => {
-  test("publishes only after a merged release PR, and cannot be started by hand", () => {
-    const condition = releaseWorkflow.jobs.release?.if ?? "";
-    expect(Object.keys(releaseWorkflow.on)).toEqual(["pull_request"]);
-    expect(condition).not.toContain("workflow_dispatch");
-    expect(condition).toContain("github.event.pull_request.merged == true");
-    expect(condition).toContain("contains(github.event.pull_request.labels.*.name, 'sisyphus-release')");
+  test("publishes only a release commit that lands on develop, and cannot be started by hand", () => {
+    expect(releaseWorkflow.on).toEqual({ push: { branches: ["develop"] } });
+    expect(releaseWorkflow.jobs.release?.if).toBe("startsWith(github.event.head_commit.message, 'chore(release):')");
   });
 
   test("runs in the release environment, which is where the publishing rules are attached", () => {
     expect(releaseWorkflow.jobs.release?.environment).toBe("release");
   });
 
-  test("checks out the merge commit so that tags bind to the reviewed release", () => {
+  test("checks out the pushed release commit so that tags bind to the reviewed release", () => {
     const checkout = releaseSteps.find((step) => step.uses?.startsWith("actions/checkout@"));
-    expect(checkout?.with?.ref).toBe("$" + "{{ github.event.pull_request.merge_commit_sha || github.sha }}");
+    expect(checkout?.with?.ref).toBe("$" + "{{ github.sha }}");
   });
 
   test("publishes the prepared release or resumes an unfinished one, and never pushes a branch", () => {
@@ -139,8 +136,9 @@ test("identity", async () => {
     expect(result.exitCode).toBe(0);
   });
 
-  test("queues releases per base branch and keeps the ledger as an artifact, not a cache", () => {
-    expect(releaseWorkflow.concurrency.group).toContain("github.event.pull_request.base.ref");
+  test("queues releases per branch, leaves other pushes out of that queue, and keeps the ledger as an artifact", () => {
+    expect(releaseWorkflow.concurrency.group).toContain("format('sisyphus-release-{0}', github.ref_name)");
+    expect(releaseWorkflow.concurrency.group).toContain("format('no-release-{0}', github.run_id)");
     expect(releaseSteps.some((step) => step.uses?.startsWith("actions/cache"))).toBe(false);
     const restore = findStep(releaseSteps, "Restore release state");
     const save = findStep(releaseSteps, "Save release state");

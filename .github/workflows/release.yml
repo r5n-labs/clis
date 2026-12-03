@@ -1,12 +1,11 @@
 name: Release
 
 on:
-  pull_request:
-    types: [closed]
+  push:
     branches: [develop]
 
 concurrency:
-  group: sisyphus-release-${{ github.event.pull_request.base.ref || github.ref_name }}
+  group: ${{ startsWith(github.event.head_commit.message, 'chore(release):') && format('sisyphus-release-{0}', github.ref_name) || format('no-release-{0}', github.run_id) }}
   cancel-in-progress: false
 
 env:
@@ -22,8 +21,7 @@ jobs:
     name: Release
     runs-on: macos-latest
     environment: release
-    if: >-
-      github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'sisyphus-release')
+    if: startsWith(github.event.head_commit.message, 'chore(release):')
     outputs:
       published: ${{ steps.roll.outputs.published }}
       publishedPackages: ${{ steps.roll.outputs.publishedPackages }}
@@ -33,7 +31,7 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          ref: ${{ github.sha }}
 
       - name: Checkout submodules
         env:
