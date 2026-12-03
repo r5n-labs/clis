@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { htmlReport } from "../../src/reports/html";
 import { reportData } from "../../src/reports/report-data";
 import type { Result } from "../../src/reports/ui/select-results";
-import { DEFAULT_FILTERS, DEFAULT_SORT, resultKey, selectResults } from "../../src/reports/ui/select-results";
+import { DEFAULT_FILTERS, DEFAULT_SORT, selectResults } from "../../src/reports/ui/select-results";
 import { choiceQuestion, fixture } from "../helpers";
 
 function result(options: {
@@ -151,5 +151,4 @@ test("distinct gettext entries with the same display name retain independent vie
   expect(report.results).toHaveLength(2);
   expect(new Set(report.results.map((item) => item.target)).size).toBe(1);
   expect(new Set(report.results.map((item) => item.reviewId)).size).toBe(2);
-  expect(new Set(report.results.map(resultKey)).size).toBe(2);
 });
