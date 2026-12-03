@@ -51,12 +51,21 @@ const githubWorkflows = [
     saveAction: "actions/upload-artifact@",
   },
   {
-    name: "GitHub template",
+    name: "GitHub template on github.com",
+    path: GITHUB_RELEASE_TEMPLATE,
+    restoreAction: "actions/download-artifact@",
+    saveAction: "actions/upload-artifact@",
+  },
+  {
+    name: "GitHub template on other hosts",
     path: GITHUB_RELEASE_TEMPLATE,
     restoreAction: "actions/cache/restore@",
     saveAction: "actions/cache/save@",
   },
 ];
+const artifactWorkflows = githubWorkflows.filter(({ saveAction }) => saveAction.includes("upload-artifact"));
+const GITHUB_COM = "github.server_url == 'https://github.com'";
+const OTHER_HOSTS = "github.server_url != 'https://github.com'";
 
 const ledgerStates = [
   { files: ["active.json"], name: "an incomplete release", persisted: true },
@@ -71,7 +80,7 @@ const githubLedgerCases = githubWorkflows.flatMap(({ name, path, saveAction }) =
 
 type ReleaseWorkflow = {
   concurrency: { group: string; "cancel-in-progress": boolean };
-  jobs: { release: { steps: WorkflowStep[] } };
+  jobs: { release: { permissions?: Record<string, string>; steps: WorkflowStep[] } };
   permissions?: Record<string, string>;
 };
 
@@ -178,45 +187,74 @@ describe("release workflow templates", () => {
       expect(saveStep.with?.path).toBe(RELEASE_DIR_EXPRESSION);
       expect(await readFile(path, "utf-8")).not.toContain(LEDGER_DIRECTORY);
 
-      const inspectId = saveStep.if?.match(/^always\(\) && steps\.([\w-]+)\.outputs\.save == 'true'$/)?.[1];
+      const inspectId = saveStep.if?.match(/^always\(\) && .*steps\.([\w-]+)\.outputs\.save == 'true'$/)?.[1];
       expect(findStepIndex(steps, (step) => step.id === inspectId)).toBeGreaterThan(resume);
       expect(findStep(steps, (step) => step.id === inspectId).if).toBe("always()");
     },
   );
 
-  test("repository workflow keeps the ledger as an artifact of the run, because a closed pull request cannot write a cache", async () => {
-    const workflow = await readReleaseWorkflow(REPOSITORY_RELEASE_WORKFLOW);
-    const steps = workflow.jobs.release.steps;
-    const download = findStep(steps, usesAction("actions/download-artifact@"));
-    const upload = findStep(steps, usesAction("actions/upload-artifact@"));
-    const find = findStep(steps, (step) => step.name === FIND_STEP_NAME);
+  test.each(artifactWorkflows)(
+    "$name keeps the ledger as an artifact of the run, because a closed pull request cannot write a cache",
+    async ({ path }) => {
+      const workflow = await readReleaseWorkflow(path);
+      const steps = workflow.jobs.release.steps;
+      const download = findStep(steps, usesAction("actions/download-artifact@"));
+      const upload = findStep(steps, usesAction("actions/upload-artifact@"));
+      const find = findStep(steps, (step) => step.name === FIND_STEP_NAME);
+      const permissions = workflow.jobs.release.permissions ?? workflow.permissions;
 
-    expect(steps.some(usesAction("actions/cache"))).toBe(false);
-    expect(download.with?.name).toBe(LEDGER_ARTIFACT);
-    expect(download.with?.["run-id"]).toBeUndefined();
-    expect(download.with?.["github-token"]).toBeUndefined();
-    expect(download.if).toBe(`steps.${find.id}.outputs.found == 'true'`);
-    expect(findStepIndex(steps, (step) => step === find)).toBeLessThan(
-      findStepIndex(steps, (step) => step === download),
-    );
-    expect(find.if).toBe("github.run_attempt > 1");
-    expect(upload.with).toMatchObject({
-      "include-hidden-files": true,
-      name: LEDGER_ARTIFACT,
-      overwrite: true,
-      "retention-days": 30,
-    });
-    expect(workflow.permissions?.actions).toBe("read");
+      expect(download.with?.name).toBe(LEDGER_ARTIFACT);
+      expect(download.with?.["run-id"]).toBeUndefined();
+      expect(download.with?.["github-token"]).toBeUndefined();
+      expect(download.if).toBe(`steps.${find.id}.outputs.found == 'true'`);
+      expect(findStepIndex(steps, (step) => step === find)).toBeLessThan(
+        findStepIndex(steps, (step) => step === download),
+      );
+      expect(find.if).toContain("github.run_attempt > 1");
+      expect(upload.with).toMatchObject({
+        "include-hidden-files": true,
+        name: LEDGER_ARTIFACT,
+        overwrite: true,
+        "retention-days": 30,
+      });
+      expect(permissions?.actions).toBe("read");
+      expect(workflow.concurrency["cancel-in-progress"]).toBe(false);
+    },
+  );
+
+  test("repository workflow has no cache step and queues releases per base branch", async () => {
+    const workflow = await readReleaseWorkflow(REPOSITORY_RELEASE_WORKFLOW);
+
+    expect(workflow.jobs.release.steps.some(usesAction("actions/cache"))).toBe(false);
     expect(workflow.concurrency.group).toBe(`sisyphus-release-${BASE_REF_EXPRESSION}`);
-    expect(workflow.concurrency["cancel-in-progress"]).toBe(false);
+  });
+
+  test("GitHub template uses artifacts on github.com and the cache on every other host", async () => {
+    const steps = await readReleaseSteps(GITHUB_RELEASE_TEMPLATE);
+    const artifactSteps = steps.filter(
+      (step) =>
+        step.name === FIND_STEP_NAME ||
+        usesAction("actions/download-artifact@")(step) ||
+        usesAction("actions/upload-artifact@")(step),
+    );
+    const cacheSteps = steps.filter(usesAction("actions/cache/"));
+
+    expect(artifactSteps).toHaveLength(3);
+    expect(cacheSteps).toHaveLength(2);
+    for (const step of artifactSteps.filter(
+      (candidate) => candidate.name === FIND_STEP_NAME || candidate.uses?.includes("upload"),
+    )) {
+      expect(step.if).toContain(GITHUB_COM);
+    }
+    for (const step of cacheSteps) expect(step.if).toContain(OTHER_HOSTS);
   });
 
   describe("finding the release state of an earlier attempt", () => {
     const artifact = (name: string, expired: boolean) => ({ expired, id: 1, name });
     const listing = (artifacts: unknown[]) => JSON.stringify({ artifacts, total_count: artifacts.length });
 
-    async function find(response: string, exitCode = 0) {
-      const steps = await readReleaseSteps(REPOSITORY_RELEASE_WORKFLOW);
+    async function find(response: string, exitCode = 0, path = REPOSITORY_RELEASE_WORKFLOW) {
+      const steps = await readReleaseSteps(path);
       const step = findStep(steps, (candidate) => candidate.name === FIND_STEP_NAME);
       const bin = join(root, "bin");
       mkdirSync(bin);
@@ -236,30 +274,32 @@ describe("release workflow templates", () => {
       return { calls: readFileSync(calls, "utf-8"), output: readFileSync(githubOutput, "utf-8"), result };
     }
 
-    test("asks for the artifacts of this run and reports a saved ledger", async () => {
-      const { calls, output, result } = await find(listing([artifact(LEDGER_ARTIFACT, false)]));
+    describe.each(artifactWorkflows)("in the $name", ({ path }) => {
+      test("asks for the artifacts of this run and reports a saved ledger", async () => {
+        const { calls, output, result } = await find(listing([artifact(LEDGER_ARTIFACT, false)]), 0, path);
 
-      expect(result.exitCode).toBe(0);
-      expect(calls).toBe("api repos/owner/repo/actions/runs/4242/artifacts\n");
-      expect(output).toBe("found=true\n");
-    });
+        expect(result.exitCode).toBe(0);
+        expect(calls).toBe("api repos/owner/repo/actions/runs/4242/artifacts\n");
+        expect(output).toBe("found=true\n");
+      });
 
-    test.each([
-      ["no artifact", listing([])],
-      ["an expired ledger", listing([artifact(LEDGER_ARTIFACT, true)])],
-      ["only artifacts with other names", listing([artifact("coverage", false)])],
-    ])("reports nothing for %s", async (_name, response) => {
-      const { output, result } = await find(response);
+      test.each([
+        ["no artifact", listing([])],
+        ["an expired ledger", listing([artifact(LEDGER_ARTIFACT, true)])],
+        ["only artifacts with other names", listing([artifact("coverage", false)])],
+      ])("reports nothing for %s", async (_name, response) => {
+        const { output, result } = await find(response, 0, path);
 
-      expect(result.exitCode).toBe(0);
-      expect(output).toBe("");
-    });
+        expect(result.exitCode).toBe(0);
+        expect(output).toBe("");
+      });
 
-    test("fails instead of starting without a ledger when the artifacts cannot be listed", async () => {
-      const { output, result } = await find("", 1);
+      test("fails instead of starting without a ledger when the artifacts cannot be listed", async () => {
+        const { output, result } = await find("", 1, path);
 
-      expect(result.exitCode).not.toBe(0);
-      expect(output).toBe("");
+        expect(result.exitCode).not.toBe(0);
+        expect(output).toBe("");
+      });
     });
   });
 
