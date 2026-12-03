@@ -1,5 +1,5 @@
 import { Exit } from "@r5n/cli-core";
-import { AGENTS_FILE } from "../agents-md";
+import { AGENTS_FILE, BLOCK_BEGIN } from "../agents-md";
 import { DETACHED_GIT_ENVIRONMENT } from "../git-environment";
 import { gitHooksInstalled } from "../hooks/git";
 import { agentHooksInstalled } from "../hooks/install";
@@ -12,7 +12,7 @@ import { signalGroup } from "../process-group";
 import { skillManagedFile, skillTarget } from "../skills/install";
 import { SKILLS } from "../skills/registry";
 import { SKILL_MARKER } from "../skills/template";
-import { readConfig } from "../store";
+import { CONFIG_PATH, readConfig } from "../store";
 import { installCommand } from "./commands";
 import { INSTALLED_ACTIONS } from "./planner";
 import type { InstallCheck, TargetReport } from "./types";
@@ -22,8 +22,6 @@ const PROTOCOL_VERSION = "2025-11-25";
 const LIST_ID = 2;
 const EXPECTED_TOOL = "ari_next";
 const AGENT_KINDS: ReadonlySet<string> = new Set(["hooks", "mcp", "skill", "git"]);
-const BLOCK_BEGIN = "<!-- ari:begin -->";
-const CONFIG_FILE = ".ari/config.json";
 const GIT_HOOKS = ".git/hooks";
 const INSTALL_HINT = "Install ari globally (bun add -g @r5n/ariadne), then run 'ari install' again";
 
@@ -55,7 +53,7 @@ function uniqueFiles(rows: readonly TargetReport[]): TargetReport[] {
 
 async function checkInstalledFile(root: string, row: TargetReport): Promise<InstallCheck> {
   const name = checkName(row);
-  const file = row.kind === "routing" ? CONFIG_FILE : row.kind === "git" ? GIT_HOOKS : (row.file ?? "");
+  const file = row.kind === "routing" ? CONFIG_PATH : row.kind === "git" ? GIT_HOOKS : (row.file ?? "");
   try {
     const found = await contains(root, row);
     return found === null ? passed(name, describe(row, file)) : failed(name, `${file}: ${found}`, repairHint(row));
@@ -131,7 +129,7 @@ function describe(row: TargetReport, file: string): string {
       return "pre-commit and pre-push run ari";
     case "config":
     case "routing":
-      return row.file === AGENTS_FILE ? "AGENTS.md has the ari block" : `${CONFIG_FILE} is valid`;
+      return row.file === AGENTS_FILE ? "AGENTS.md has the ari block" : `${CONFIG_PATH} is valid`;
   }
 }
 
