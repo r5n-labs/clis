@@ -10,7 +10,7 @@ import type { TreeSitterParser } from "../../syntax/TreeSitterParser";
 import { GDScriptReferences } from "./GDScriptReferences";
 import { gdscriptParser } from "./parser";
 import type { ScriptRuntime } from "./runtime";
-import { StandaloneRuntime } from "./runtime";
+import { STANDALONE_RUNTIME } from "./runtime";
 import { memberAnnotation, type SourceLayout, sourceLayout } from "./source-layout";
 import { classSymbols } from "./source-symbols";
 import { InvalidLiteral } from "./string-literals";
@@ -46,7 +46,7 @@ export class GDScriptAdapter extends SourceAdapter {
   private readonly parsedSymbols = new WeakMap<SourceFile, ClassSymbols[]>();
 
   constructor(
-    private readonly runtime: (project: Project) => ScriptRuntime = () => new StandaloneRuntime(),
+    private readonly runtime: (project: Project) => ScriptRuntime = () => STANDALONE_RUNTIME,
     private readonly prepareRuntime: () => Promise<void> = async () => undefined,
   ) {
     super();

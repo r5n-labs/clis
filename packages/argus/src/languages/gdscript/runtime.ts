@@ -8,16 +8,8 @@ export interface ScriptRuntime {
   node(script: string, node: string): { reference: string; evidence: EvidenceSource[] } | undefined;
 }
 
-export class StandaloneRuntime implements ScriptRuntime {
-  resource(): undefined {
-    return undefined;
-  }
-
-  singleton(): undefined {
-    return undefined;
-  }
-
-  node(): undefined {
-    return undefined;
-  }
-}
+export const STANDALONE_RUNTIME: ScriptRuntime = {
+  resource: () => undefined,
+  singleton: () => undefined,
+  node: () => undefined,
+};
