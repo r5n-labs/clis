@@ -14,6 +14,7 @@ import { updateJson } from "./util/json-format";
 
 const JSON_INDENT = 2;
 const CONFIG_ERROR_TAG = "ConfigError";
+const REPAIR_HINT = "Repair the file and try again";
 const configSchema = instance(Object);
 
 export type ConfigManagerOptions<T> = { parse?(config: T): T; strict?: boolean };
@@ -94,12 +95,7 @@ export class ConfigManager<T extends object> {
   }
 
   private unreadable(cause: unknown): Exit {
-    return new Exit(
-      `Cannot overwrite unreadable config at ${this.configPath}`,
-      "Repair the file and try again",
-      undefined,
-      { cause, tag: CONFIG_ERROR_TAG },
-    );
+    return configError(`Cannot overwrite unreadable config at ${this.configPath}`, REPAIR_HINT, cause);
   }
 
   private readStored(): T {
@@ -136,12 +132,8 @@ export class ConfigManager<T extends object> {
   }
 
   private saveFailure(cause: unknown): Exit {
-    return new Exit(
-      `Cannot save config at ${this.configPath}: ${errorMessage(cause)}`,
-      `Check that ${path.dirname(this.configPath)} is writable and that no other process is saving the file`,
-      undefined,
-      { cause, tag: CONFIG_ERROR_TAG },
-    );
+    const hint = `Check that ${path.dirname(this.configPath)} is writable and that no other process is saving the file`;
+    return configError(`Cannot save config at ${this.configPath}: ${errorMessage(cause)}`, hint, cause);
   }
 
   private load(): LoadedConfig<T> {
@@ -162,12 +154,7 @@ export class ConfigManager<T extends object> {
   }
 
   private loadFailure(cause: unknown): Exit {
-    return new Exit(
-      `Cannot read config at ${this.configPath}: ${errorMessage(cause)}`,
-      "Repair the file and try again",
-      undefined,
-      { cause, tag: CONFIG_ERROR_TAG },
-    );
+    return configError(`Cannot read config at ${this.configPath}: ${errorMessage(cause)}`, REPAIR_HINT, cause);
   }
 
   private readConfigFile(): string | undefined {
@@ -178,6 +165,10 @@ export class ConfigManager<T extends object> {
       throw error;
     }
   }
+}
+
+function configError(message: string, hint: string, cause: unknown): Exit {
+  return new Exit(message, hint, undefined, { cause, tag: CONFIG_ERROR_TAG });
 }
 
 function parseObject(content: string): object {
