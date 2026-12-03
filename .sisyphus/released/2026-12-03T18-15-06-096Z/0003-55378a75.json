@@ -1,0 +1,38 @@
+{
+  "commits": [
+    {
+      "body": "bun install 1.4.5 hung twice on 2026-12-03, in two of about thirty jobs: it\nprinted \"Resolved, downloaded and extracted [1]\" and then nothing until the\nfive-minute limit ended it. The install step retried only on an error, so a\ntimeout failed the job before any test ran, and the cause stayed unfound.\n\nThe step now retries on a timeout as well and gives one attempt two minutes.\nA normal install takes seconds, so a hung attempt costs two minutes, not\nfive, and the next attempt runs on a fresh process.",
+      "hash": "4e460af",
+      "message": "repeat a dependency install that hangs (#118)",
+      "packages": [
+        "@r5n/tools"
+      ],
+      "subject": "ci: repeat a dependency install that hangs (#118)",
+      "type": "ci"
+    },
+    {
+      "body": "The release job ran on pull_request: closed, where GITHUB_REF is\nrefs/pull/<n>/merge. The release environment accepts only develop, so the\nfirst release after the environment was added was rejected before it started\n(nothing was published). Allowing refs/pull/*/merge would have let any pull\nrequest bring its own workflow file to the environment, leaving the reviewer\nas the only gate.\n\nThe workflow now runs on a push to develop and its job only when the head\ncommit starts with chore(release):, the same test that release-pr.yml uses to\nskip its own commits. The run has refs/heads/develop and the workflow file\ncomes from the protected branch. Pushes that are not releases get a queue of\ntheir own, so they cannot displace a release that waits for approval, and a\nre-run no longer depends on a pull request.",
+      "hash": "9b0b0c1",
+      "message": "release on a push to develop so that the release environment can match its branch (#117)",
+      "packages": [
+        "@r5n/sisyphus",
+        "@r5n/tools"
+      ],
+      "subject": "ci: release on a push to develop so that the release environment can match its branch (#117)",
+      "type": "ci"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/atlas",
+    "@r5n/cli-core",
+    "@r5n/hydra"
+  ],
+  "id": "0003-55378a75",
+  "message": "CI",
+  "patch": [
+    "@r5n/tools",
+    "@r5n/sisyphus"
+  ]
+}

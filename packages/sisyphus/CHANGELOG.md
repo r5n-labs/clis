@@ -1,5 +1,132 @@
 # @r5n/sisyphus
 
+## 🐛 0.15.2 (2026-12-03)
+
+### 🪨 Refactoring
+
+- [`84a0d5c`](https://github.com/r5n-labs/clis/commit/84a0d5c) refactor(sisyphus): remove duplicated test scaffolding and dead code (#124)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(sisyphus): remove dead code and module-private exports
+  
+  UNKNOWN_HASH and the SisyphusContext type had no reference anywhere in
+  the repository. Ten other values were exported but only used inside
+  their own module, so their export keyword only widened the module
+  surface and produced false unused-export reports.
+  
+  * test(sisyphus): spawn the CLI and git through the core test helpers
+  
+  Twenty test files each carried their own copy of the Bun.spawn and
+  Promise.all capture block, eleven defined the CLI path, four spelled out
+  the isolated Git environment and six had a private git or runGit helper.
+  They now use runProcess, git, initRepository and isolatedGitEnv from
+  @r5n/cli-core/testing and a small tests/helpers/cli.ts with CLI_PATH and
+  runSis. The spawned commands, their working directories, environments
+  and stdin are unchanged; fixture repositories are now created with the
+  global Git configuration isolated, as the repository guide requires.
+  
+  * test(sisyphus): read release fixtures through the core git helper
+  
+  helpers/release-orchestrator.ts exported gitText and roll.test.ts kept a
+  byte-identical private copy; both trimmed stdout exactly as the core
+  git helper does, and no test asserts their error text. The 220 call
+  sites now use git from @r5n/cli-core/testing, which also isolates the
+  global Git configuration of the inspecting commands.
+  
+  * test(sisyphus): share release ledger and provider release seeds
+  
+  Nineteen tests spelled out all eight ledger options to change one or
+  two of them; createTestLedger supplies the defaults in the same key
+  order and keeps publishOnly explicit at every call site because it
+  changes ledger validation. The two provider resume files copied the same
+  pushed-release seed and PROVIDER_RELEASE constant, which now live in
+  helpers/github-remote.ts with the pushed refs as an argument. Nine tests
+  repeated the identical preflight-to-commit prologue, now
+  commitPlannedRelease; tests whose subject is the call order keep their
+  explicit steps.
+  
+  * test(sisyphus): share the npm publication prologue
+  
+  Twelve npm publication tests opened the same fixture, registry and
+  public package, and eleven built the orchestrator and ran the external
+  release initialisation and finalisation in the same three lines. Two
+  local helpers now hold those steps. The commits, manifest snapshots and
+  the two tests whose subject is preparing an artefact before the source
+  changes keep their explicit steps, as do the root build tests that build
+  the orchestrator before committing its configuration.
+  
+  * test(sisyphus): let one factory own the release fixture lifecycle
+  
+  Fifteen describe blocks in fourteen files repeated the same afterEach:
+  return to the original directory, then remove the fixture repository
+  and its bare remote. releaseFixtureFactory registers that cleanup once
+  per describe block, still changing directory before it removes
+  anything, and hands out fixtures it tracks itself. Blocks that also run
+  a registry keep their own afterEach for it, registered first so the
+  registry still stops before the fixture is removed.
+  
+  * test(sisyphus): table-drive the amended release commit recovery cases
+  
+  The unrelated-change and owned-metadata amendments ran the same release,
+  recovery and assertions and differed only in the file they amended. One
+  test.each keeps both cases, their names and every assertion. The GitHub
+  remote pair and the packed-artefact pair assert different things per
+  case, so they stay separate tests.
+  
+  * refactor(sisyphus): use the core error helpers in the release ledger
+  
+  errorDetail had the same body as errorMessage from @r5n/cli-core, and
+  isErrorCode accepted any object whose code equals the given string,
+  which is what hasErrorCode does. The ledger now uses the shared helpers,
+  so its messages and error-code checks are unchanged. ReleaseSource keeps
+  isFileSystemError because it also requires an Error instance.
+  </details>
+- [`0622664`](https://github.com/r5n-labs/clis/commit/0622664) refactor(tools): share the npm pack code with sisyphus (#122)
+  <details>
+  <summary>Details</summary>
+
+  The publish script and the Sisyphus release each carried their own copy
+  of the release-critical artifact code: running `npm pack --json`,
+  checking the returned identity, keeping the tarball inside the
+  destination directory, reading `package/package.json` back out of the
+  tar archive and comparing it with the prepared manifest. Two copies of
+  the code that guards what reaches npm can drift apart unnoticed.
+  
+  Move one copy into `tools/scripts/npm-pack-artifact.ts`, which uses plain
+  errors and does not import `@r5n/cli-core`, and import it from both
+  `package-artifact.ts` and Sisyphus's `npm-pack.ts`. Sisyphus already
+  depends on `@r5n/tools/scripts`, so no dependency edge is added. Every
+  check and error message is unchanged. Sisyphus keeps its own
+  `canonicalizeJson` for plan hashing; the manifest comparison now uses
+  the tools one on both sides.
+  </details>
+
+### 🪨 CI
+
+- [`9b0b0c1`](https://github.com/r5n-labs/clis/commit/9b0b0c1) ci: release on a push to develop so that the release environment can match its branch (#117)
+  <details>
+  <summary>Details</summary>
+
+  The release job ran on pull_request: closed, where GITHUB_REF is
+  refs/pull/<n>/merge. The release environment accepts only develop, so the
+  first release after the environment was added was rejected before it started
+  (nothing was published). Allowing refs/pull/*/merge would have let any pull
+  request bring its own workflow file to the environment, leaving the reviewer
+  as the only gate.
+  
+  The workflow now runs on a push to develop and its job only when the head
+  commit starts with chore(release):, the same test that release-pr.yml uses to
+  skip its own commits. The run has refs/heads/develop and the workflow file
+  comes from the protected branch. Pushes that are not releases get a queue of
+  their own, so they cannot displace a release that waits for approval, and a
+  re-run no longer depends on a pull request.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.2 → 0.7.3
+- `@r5n/tools` 0.5.1 → 0.5.2
+
 ## 🐛 0.15.1 (2026-12-03)
 
 ### 🪨 Bug fixes

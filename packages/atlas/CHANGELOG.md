@@ -1,5 +1,71 @@
 # @r5n/atlas
 
+## 🐛 0.7.3 (2026-12-03)
+
+### 🪨 Refactoring
+
+- [`d7f973b`](https://github.com/r5n-labs/clis/commit/d7f973b) refactor(atlas): share test scaffolding and the core error helpers (#126)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(atlas): use the error code helpers from cli-core
+  
+  Atlas kept its own errorCode and hasErrorCode although cli-core now
+  exports both. Every caller passes a Node.js or Bun system error, whose
+  string code the core helper reads the same way, so the local copies
+  only duplicated it.
+  
+  * refactor(atlas): stop exporting types that only their own module uses
+  
+  ExportReport, DiscoveredConfig, the three profile report types and the
+  test helper's CliResult and SpawnOptions are named nowhere outside the
+  file that declares them. Keeping them private narrows the module surface
+  and removes false unused-export reports.
+  
+  * test(atlas): share fixture plumbing through one helper module
+  
+  The service tests kept private copies of writeJson and writeText and four
+  versions of "run this and return what it threw", and every test rebuilt
+  the same home and project paths and the same export config by hand. They
+  now use the atlas test helper, which gains a synchronous twin of caught,
+  and the cli-core test support for spawning, polling and temporary
+  directories.
+  
+  The discovery tests check the thrown type with toBeInstanceOf(Exit),
+  which their private captureExit used to enforce. config.test.ts and
+  config-validation.test.ts keep their unresolved temporary roots: on macOS
+  those paths run through the /var symlink, so the resolved directories of
+  tempDirectoryFactory would stop them from showing that reported paths are
+  not canonicalised.
+  
+  * test(atlas): merge the export permission and chmod failure pairs
+  
+  The no-force and force exports under a restrictive umask differed only in
+  the force flag, and only the force test checked the written content. One
+  table over both flags now checks content and mode for each. The two
+  chmod failure tests built the same FileHandle prototype spy; a local
+  failChmod does it once and hands back the restore. Both permission rows
+  and both chmod tests still fail when writePrivateFile stops setting the
+  mode.
+  
+  * test(tools): share the fake registry, fixture repository and process capture
+  
+  publish-package and publish-artifact each built the same fake npm
+  registry, the five-line git init and commit sequence was written out
+  four times, and six tests spelled out the same spawn and capture. They
+  now come from tools/scripts/test-support.ts. Tools cannot import the
+  cli-core test support because cli-core depends on tools, so this module
+  keeps a small local copy.
+  
+  Both registry users now get the stricter environment publish-artifact
+  already had (NPM_CONFIG_FORCE=false, inherited NPM_CONFIG_TAG removed);
+  both only pin npm defaults, so no assertion depends on the change.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.2 → 0.7.3
+- `@r5n/tools` 0.5.1 → 0.5.2
+
 ## 📦 0.7.2 (2026-12-03)
 
 ### Dependency updates

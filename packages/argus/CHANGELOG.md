@@ -1,5 +1,94 @@
 # @r5n/argus
 
+## 🐛 0.6.2 (2026-12-03)
+
+### 🪨 Refactoring
+
+- [`bc53952`](https://github.com/r5n-labs/clis/commit/bc53952) refactor(argus): remove duplicated test scaffolding and copied code (#125)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(argus): drop dead ArgusContext and exports used only in their own file
+  
+  ArgusContext had no user. MAX_RETRY_AFTER_MS, ReportIndex and thirty
+  types and constants were exported although nothing outside their own
+  module needs them, which widened each module's surface for no caller.
+  
+  The Retry-After bound test built both its header and its expected wait
+  from the exported cap, so changing the cap moved the test with it. It
+  now states the five-minute cap as literals, which pins it. The two
+  tests that named ReportIndex use ReturnType<typeof reportIndex>, the
+  same type the alias held.
+  
+  * refactor(argus): validate verdicts and config keys in one place each
+  
+  The verdict lookup with its "Unknown verification verdict" failure was
+  written three times, and the array and duplicate review ID check twice,
+  because the v2 submission and the snapshot index copied the v1 import.
+  They now share verdictValue and uniqueVerdicts, with the same messages.
+  
+  The closed config schema listed the eight settings that
+  "argus config set" may write a second time, so a new setting could be
+  added to one list and not the other. The schema now spreads SETTINGS,
+  which moves beside it into validation.ts.
+  
+  * refactor(argus): read errno codes through the core helpers
+  
+  EvaluationStore kept a private errorCode, and project-files and
+  ReviewSnapshotStore tested "code" in error inline. Every site compares
+  the code of a Node.js system error with a string literal, so core's
+  errorCode and hasErrorCode give the same answer and the private copy
+  can go.
+  
+  * test(argus): build git fixtures on the shared core helpers
+  
+  Nine test files each carried their own git runner and commit sequence,
+  and they disagreed about isolation: two ignored the user's global and
+  system configuration, three only the system one, and four neither. They
+  now use initRepository and gitSync from @r5n/cli-core/testing, so every
+  fixture repository is isolated the same way.
+  
+  The variants that matter stay explicit at their call sites: forced adds
+  in project-selection, an empty commit without adding files in
+  run-interactive, and a repository rooted above the project in cli.test.
+  gitInput in helpers.ts covers the two calls that feed git through
+  stdin.
+  
+  * test(argus): collect subprocess output through one helper
+  
+  cli(), the init hand-off runner and the two benchmark runners each
+  spawned a process and collected stdout, stderr and the exit code by
+  hand, and the benchmark copies repeated the credential scrub that cli()
+  already applied. runCommand wraps core's runProcess with that scrub, and
+  cli() is now a call to it, so every spawned command starts without
+  provider credentials.
+  
+  * test(argus): answer a whole plan through fixture().evaluate
+  
+  Eleven tests built a ReviewRunner with the stock answer and a fresh
+  RequestBatcher only to fill the cache before asserting on the next plan.
+  fixture().evaluate(plan?) does that once and returns the plan it
+  answered, so those tests state what they need instead of the runner
+  wiring. Tests where the evaluator itself is under test keep building
+  the runner directly.
+  
+  * test(argus): choose the stock answer through response(payload, choice)
+  
+  Three files carried the same insufficient() that rewrote the stock
+  answer to "insufficient_context", and handoff and the benchmark test
+  rewrote it to "misleading" or the expected label inline. response() now
+  takes the choice and fixture().evaluate() passes it through, so one
+  factory builds every answer.
+  
+  run-pipeline's default evaluator now wraps response() instead of
+  passing it by reference, because the evaluator also receives the
+  request index, which would otherwise arrive as the choice.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.2 → 0.7.3
+- `@r5n/tools` 0.5.1 → 0.5.2
+
 ## 📦 0.6.1 (2026-12-03)
 
 ### Dependency updates

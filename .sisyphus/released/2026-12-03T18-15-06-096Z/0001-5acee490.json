@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "Agents that work in a worktree of their own leave it and its branch behind\nwhen the task is over, and after a squash merge `git branch -d` no longer\nremoves the local branch, so the clutter stays until a person clears it.\n\nThe managed AGENTS.md block now says that an agent removes the worktree and\nthe branch it created, local branches included, and never one it did not\ncreate, one with uncommitted changes or one that a process still uses.\n\nA repository with the block installed is reported as out of date by\n`ari doctor` and `ari install --check` until `ari install` rewrites it.",
+      "hash": "2af46ca",
+      "message": "tell agents to remove their worktree and branch when the work is finished (#129)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "feat(ariadne): tell agents to remove their worktree and branch when the work is finished (#129)",
+      "type": "feat"
+    }
+  ],
+  "id": "0001-5acee490",
+  "message": "Features",
+  "minor": [
+    "@r5n/ariadne"
+  ]
+}

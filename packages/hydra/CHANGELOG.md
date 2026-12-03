@@ -1,5 +1,105 @@
 # @r5n/hydra
 
+## 🐛 1.1.3 (2026-12-03)
+
+### 🪨 Refactoring
+
+- [`86bbb44`](https://github.com/r5n-labs/clis/commit/86bbb44) refactor(hydra): remove duplicated test scaffolding and local helpers (#123)
+  <details>
+  <summary>Details</summary>
+
+  * chore(hydra): remove the unused selectProfile picker
+  
+  Its last callers went away when the CLIs moved to cli-core v1, so the
+  interactive profile picker and its select import were dead code.
+  
+  * refactor(hydra): stop exporting names only their own module uses
+  
+  accepts, the socketPath function, POLL_INTERVAL_MS and the Account,
+  InitResult and Migration types are used only inside the file that
+  declares them; no module or test imports them, so the exports only
+  widened the package's internal surface.
+  
+  * refactor(hydra): use cli-core errorMessage instead of local copies
+  
+  Nine modules each declared a private message, reason or errorText
+  helper with the same body as cli-core's errorMessage. Using the shared
+  helper leaves one definition of how an unknown failure becomes text.
+  
+  * refactor(hydra): keep one list of the non-routable IPv4 blocks
+  
+  The softnet block list, the pf hydra_block4 table and the public
+  address check each spelled out the same eleven blocks, and the
+  reference documents the first two as the same list. One exported
+  NON_ROUTABLE_BLOCKS in net/ipv4 removes the risk that they drift; the
+  public check adds the three documentation ranges to it. The rendered
+  order is unchanged.
+  
+  * test(hydra): spawn the CLI through one runHydra helper
+  
+  About twenty suites each declared CLI_PATH and copied the same
+  spawn-and-collect block, differing only in the environment and in which
+  fields they returned. tests/helpers/cli.ts now exports CLI_PATH and
+  runHydra, built on cli-core's runProcess; each suite keeps its own cwd,
+  HOME and environment. The plutil and sh helpers use runProcess directly.
+  
+  * test(hydra): wait with cli-core until instead of eight local copies
+  
+  Eight suites carried the same poll-until-deadline loop with their own
+  WAIT_MS and STEP_MS. cli-core's until has the same message and a 5 s
+  budget; the three suites that used 3 s only fail later when a wait
+  never ends.
+  
+  * test(hydra): share the Linux pool and serve fixtures
+  
+  The serve, serve-slots and guard-watch suites copied the same supervisor
+  timing, Linux PoolConfig and slot spec (differing only in runner group
+  and image), and host-budget and pools-config copied the same JSON Linux
+  pool. tests/helpers/pools.ts holds one of each, with the runner group
+  and image as parameters.
+  
+  * test(hydra): share the fake tools' state file and lock
+  
+  The fake container and tart tools had the same load, atomic save and
+  directory lock, differing only in the state type, because the tart fake
+  began as a copy of the container fake. tests/helpers/fake-state.ts now
+  holds them; both fakes still re-run themselves from the same directory,
+  so the child processes resolve the import.
+  
+  * test(hydra): table the GitHub URL parsing cases
+  
+  The seventeen one-sentence tests become one table of accepted URLs and
+  one of refused URLs. Every URL keeps its own row, including those that
+  shared a test, and the two describeGitHubTarget cases become a column
+  of the accepted table.
+  
+  * test(hydra): create host fixture directories with tempDirectoryFactory
+  
+  Fifteen suites tracked their temporary roots in a roots array and
+  removed them through the local tempRoot and removeRoots helpers, which
+  did what cli-core's tempDirectoryFactory does (real path, removal after
+  each test). The suites now use the factory and the local helpers are
+  gone. Where a suite's afterEach stops daemons, supervisors or fakes, the
+  factory is created after that hook so the directories are still removed
+  only once those have stopped.
+  
+  * test(hydra): use tempDirectoryFactory for per-test temporary roots
+  
+  Twenty-two suites kept a roots array, pushed each mkdtemp result into it
+  and removed them in afterEach, or made and removed one directory in
+  beforeEach and afterEach. They now take their directories from
+  cli-core's tempDirectoryFactory, created after any afterEach that stops
+  servers or fakes so the removal still runs last.
+  
+  job-hooks and legacy-fleet keep their own directories: they test path
+  canonicalisation and runner process matching, which a real-path root
+  would no longer exercise on macOS.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.2 → 0.7.3
+- `@r5n/tools` 0.5.1 → 0.5.2
+
 ## 🐛 1.1.2 (2026-12-03)
 
 ### 🪨 Bug fixes

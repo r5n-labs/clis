@@ -1,5 +1,34 @@
 # @r5n/cli-core
 
+## 🐛 0.7.3 (2026-12-03)
+
+### 🪨 Refactoring
+
+- [`a6252ee`](https://github.com/r5n-labs/clis/commit/a6252ee) refactor(core): share error helpers and add a test-support subpath (#121)
+  <details>
+  <summary>Details</summary>
+
+  Eleven package-local copies of `error instanceof Error ? error.message : ...`
+  and six private `errorCode` variants with three different meanings exist across
+  the CLIs, and the tests of every package rebuild the same process, git,
+  temporary-directory and polling scaffolding (about 70 spawn sites and 80
+  temporary-directory sites).
+  
+  `errorMessage`, `errorCode` and `hasErrorCode` become one documented contract
+  in `@r5n/cli-core`: a code is returned only when it is a string, so a `null`
+  or a non-error no longer throws behind a cast.
+  
+  `@r5n/cli-core/testing` carries `runProcess`, `runProcessSync`, `git`,
+  `gitSync`, `initRepository`, `tempDirectoryFactory` and `until`. It lives
+  outside `src`, is not exported by the package index, and a Biome rule rejects
+  importing it from anything but tests, so no bundle can ship it.
+  `tempDirectoryFactory` is deliberately not named `use*`, which Biome reads as
+  a React hook.
+  </details>
+
+### Dependency updates
+- `@r5n/tools` 0.5.1 → 0.5.2
+
 ## 📦 0.7.2 (2026-12-03)
 
 ### Dependency updates
