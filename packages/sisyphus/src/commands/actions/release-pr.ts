@@ -179,7 +179,7 @@ async function collectReleaseData(config: ConfigManager<SisyphusConfig>, dryRun:
 
   if (collected.length === 0) return { generated: [], packages: [], stones: [] };
 
-  const ignore = config.get("ignore") ?? [];
+  const ignore = config.get("ignore");
   const { stones, skipped } = stripIgnoredFromStones(collected, ignore);
   if (skipped.length > 0) {
     log.warn(color.yellow(`Excluded by config.ignore: ${skipped.join(", ")}`));

@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorMessage, hasErrorCode } from "@r5n/cli-core";
 import {
   array,
   banditype,
@@ -105,8 +105,7 @@ function readFrontmatter(content: string): { frontmatter: unknown; summary: stri
   try {
     frontmatter = Bun.YAML.parse(lines.slice(FRONTMATTER_CONTENT, closing).join("\n"));
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new ChangesetFileError(`its front matter is not valid YAML (${detail})`);
+    throw new ChangesetFileError(`its front matter is not valid YAML (${errorMessage(error)})`);
   }
   return {
     frontmatter,
@@ -205,8 +204,7 @@ export class ChangesetParser {
       return packages ? { _tag: "Parsed", changeset: { filename, packages, summary } } : { _tag: "Empty", filename };
     } catch (error) {
       if (error instanceof ChangesetFileError) return { _tag: "Invalid", filename, reason: error.message };
-      const reason = error instanceof Error ? error.message : String(error);
-      return { _tag: "Invalid", filename, reason: `it cannot be read (${reason})` };
+      return { _tag: "Invalid", filename, reason: `it cannot be read (${errorMessage(error)})` };
     }
   }
 
@@ -216,8 +214,8 @@ export class ChangesetParser {
     try {
       content = await readFile(configPath, "utf-8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-      errors.push(`Failed to read ${configPath}: ${error instanceof Error ? error.message : String(error)}`);
+      if (hasErrorCode(error, "ENOENT")) return null;
+      errors.push(`Failed to read ${configPath}: ${errorMessage(error)}`);
       return null;
     }
 

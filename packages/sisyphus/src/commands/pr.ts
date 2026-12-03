@@ -107,7 +107,7 @@ export const pr = defineCommand({
       throw new Exit("No packages selected");
     }
 
-    const ignore = ctx.config.get("ignore") ?? [];
+    const ignore = ctx.config.get("ignore");
 
     if (ctx.args.packages) {
       const ignoredRequested = selected.filter((name) => isIgnoredPackage(name, ignore));

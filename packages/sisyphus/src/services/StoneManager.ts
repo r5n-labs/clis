@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { type ConfigManager, color, Exit, log } from "@r5n/cli-core";
+import { type ConfigManager, color, Exit, hasErrorCode, log } from "@r5n/cli-core";
 import { DEFAULT_CONFIG_DIR, DEFAULT_RELEASED_DIR, DEFAULT_STONES_DIR } from "../constants";
 import { Stone, type StoneData, type StoneJson } from "../domain";
 import type { SisyphusConfig } from "../types";
@@ -83,7 +83,7 @@ export class StoneManager {
     try {
       return await readdir(this.stonesPath);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      if (hasErrorCode(error, "ENOENT")) return [];
       throw error;
     }
   }

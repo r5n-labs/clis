@@ -1,6 +1,6 @@
 import { color, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
-import { BUMP_COLORS, BumpType, type Stone } from "../../domain";
+import { BUMP_COLORS, BUMP_ORDER, type Stone } from "../../domain";
 import { openStoneManager, resolveStone } from "./resolve-stone";
 
 const SEPARATOR_LENGTH = 40;
@@ -33,15 +33,8 @@ function renderStone(stone: Stone, path: string): string {
   if (stone.description) lines.push(`${color.dim("Description:")} ${stone.description}`);
   lines.push("");
 
-  const bumpTypes = [
-    { bump: BumpType.Major, packages: stone.major },
-    { bump: BumpType.Minor, packages: stone.minor },
-    { bump: BumpType.Patch, packages: stone.patch },
-    { bump: BumpType.Dependency, packages: stone.dependency },
-    { bump: BumpType.Snapshot, packages: stone.snapshot },
-  ];
-
-  for (const { bump, packages } of bumpTypes) {
+  for (const bump of BUMP_ORDER) {
+    const packages = stone.getPackages(bump);
     if (packages.length > 0) lines.push(`${BUMP_COLORS[bump](bump)}: ${packages.join(", ")}`);
   }
 

@@ -103,7 +103,7 @@ export class CommitAnalyzer {
     trackedPackages: Map<string, Set<string>>,
   ): Promise<CommitGroup[]> {
     const { packages, packageNames } = await WorkspaceScanner.scan({ filter: options.filter, single: options.single });
-    const ignore = this.config.get("ignore") ?? [];
+    const ignore = this.config.get("ignore");
     const names = new Set(packageNames.filter((name) => !isIgnoredPackage(name, ignore)));
     const filteredPackages = new Map([...packages].filter(([name]) => names.has(name)));
     const packagePaths = buildPackagePathMap(filteredPackages);

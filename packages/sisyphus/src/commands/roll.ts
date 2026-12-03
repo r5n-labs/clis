@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { canPrompt, color, confirm, Exit } from "@r5n/cli-core";
+import { canPrompt, color, confirm, Exit, hasErrorCode } from "@r5n/cli-core";
 import { CLI_BIN, DEFAULT_NPM_TAG } from "../constants";
 import { defineCommand } from "../define-command";
 import { Package, Stone } from "../domain";
@@ -97,7 +97,7 @@ async function executeRoll(state: RollState): Promise<number | undefined> {
 
   const { packages } = await WorkspaceScanner.scan({ single: ctx.config.get("single") });
 
-  const ignore = ctx.config.get("ignore") ?? [];
+  const ignore = ctx.config.get("ignore");
   const { skipped, stones: plannedStones } = stripIgnoredFromStones(stones, ignore);
   if (skipped.length > 0) recordWarning(state, `Excluded by config.ignore: ${skipped.join(", ")}`);
 
@@ -145,7 +145,7 @@ async function executeRoll(state: RollState): Promise<number | undefined> {
 }
 
 function planPackages(state: RollState, packages: Package[]): Package[] {
-  const { kept, skipped } = excludeIgnored(packages, state.ctx.config.get("ignore") ?? []);
+  const { kept, skipped } = excludeIgnored(packages, state.ctx.config.get("ignore"));
   if (skipped.length > 0) recordWarning(state, `Excluded by config.ignore: ${skipped.join(", ")}`);
 
   const { cycle, ordered } = orderForRelease(kept);
@@ -204,7 +204,7 @@ async function readChangelog(file: string): Promise<string | null> {
   try {
     return await readFile(file, "utf-8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    if (hasErrorCode(error, "ENOENT")) return null;
     throw error;
   }
 }

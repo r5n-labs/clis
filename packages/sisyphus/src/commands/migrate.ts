@@ -294,26 +294,26 @@ function displayConfigMapping(config: ChangesetConfig): void {
 
 function migrateConfig(config: ConfigManager<SisyphusConfig>, changesetConfig: ChangesetConfig): void {
   if (changesetConfig.ignore?.length) {
-    const currentIgnore = config.get("ignore") ?? [];
+    const currentIgnore = config.get("ignore");
     const merged = [...new Set([...currentIgnore, ...changesetConfig.ignore])];
     config.set("ignore", merged);
   }
 
   if (changesetConfig.commit === true) {
-    const currentCommit = config.get("commit") ?? {};
-    const currentRelease = config.get("release") ?? {};
+    const currentCommit = config.get("commit");
+    const currentRelease = config.get("release");
 
     config.set("commit", { ...currentCommit, author: currentCommit.author ?? "Sisyphus" });
     config.set("release", { ...currentRelease, push: true });
   }
 
   if (changesetConfig.access === "public") {
-    const currentRelease = config.get("release") ?? {};
+    const currentRelease = config.get("release");
     config.set("release", { ...currentRelease, npm: true });
   }
 
   if (changesetConfig.changelog === false) {
-    const currentChangelog = config.get("changelog") ?? {};
+    const currentChangelog = config.get("changelog");
     config.set("changelog", { ...currentChangelog, generate: false });
   }
 }

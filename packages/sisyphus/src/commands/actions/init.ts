@@ -17,6 +17,8 @@ import {
 
 const PROVIDER_LABELS: Record<CiProvider, string> = { github: "GitHub Actions", gitlab: "GitLab CI" };
 
+const ALL_WORKFLOWS = Object.keys(WORKFLOW_CONFIGS) as WorkflowType[];
+
 const COMMIT_STEP = "Commit and push these files to enable the workflows.";
 
 const NEXT_STEPS: Record<CiProvider, string[]> = {
@@ -138,7 +140,7 @@ async function selectWorkflows(ctx: InitContext): Promise<WorkflowType[]> {
   }
 
   return multiselect({
-    initialValues: Object.keys(WORKFLOW_CONFIGS) as WorkflowType[],
+    initialValues: ALL_WORKFLOWS,
     message: "Select workflows to create",
     options: Object.entries(WORKFLOW_CONFIGS).map(([key, config]) => ({
       hint: config.description,
@@ -150,7 +152,7 @@ async function selectWorkflows(ctx: InitContext): Promise<WorkflowType[]> {
 }
 
 function getWorkflowsFromFlags(ctx: InitContext): WorkflowType[] {
-  if (ctx.args.all) return Object.keys(WORKFLOW_CONFIGS) as WorkflowType[];
+  if (ctx.args.all) return ALL_WORKFLOWS;
 
   const selected: WorkflowType[] = [];
   if (ctx.args.createStone) selected.push("create-stone");

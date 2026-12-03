@@ -1,5 +1,4 @@
 import type { ConfigManager } from "@r5n/cli-core";
-import { SISYPHUS_DEFAULT_CONFIG } from "../constants";
 import {
   BUMP_ORDER,
   BumpType,
@@ -38,14 +37,9 @@ export function isIgnoredPackage(name: string, patterns: readonly string[]): boo
 }
 
 export function dependentsOptions(config: ConfigManager<SisyphusConfig>, tag?: string): DependentsOptions {
-  const dependents = config.get("dependents") ?? SISYPHUS_DEFAULT_CONFIG.dependents;
+  const dependents = config.get("dependents");
 
-  return {
-    ignore: config.get("ignore") ?? [],
-    kinds: dependents.kinds,
-    tag,
-    updateInternal: dependents.updateInternal,
-  };
+  return { ignore: config.get("ignore"), kinds: dependents.kinds, tag, updateInternal: dependents.updateInternal };
 }
 
 export function isRangeInvalidated(specifier: string, oldVersion: string, newVersion: string): boolean {

@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorMessage } from "@r5n/cli-core";
 import { array, boolean, fail, object, string } from "banditypes";
 import { DEFAULT_BRANCH, UNKNOWN_AUTHOR } from "../constants";
 import {
@@ -81,9 +81,8 @@ export class GitLabProvider extends GitProvider {
   }
 
   private requestFailed(operation: string, error: unknown): Exit {
-    const detail = error instanceof Error ? error.message : String(error);
     return new Exit(
-      `Failed to ${operation} on ${this.owner}/${this.repo}: ${detail}`,
+      `Failed to ${operation} on ${this.owner}/${this.repo}: ${errorMessage(error)}`,
       "Check GitLab access and retry",
       1,
       { cause: error, tag: PROVIDER_REQUEST_FAILED },

@@ -1,4 +1,4 @@
-import { color, Exit, log, note } from "@r5n/cli-core";
+import { color, Exit, errorMessage, log, note } from "@r5n/cli-core";
 import { CLI_BIN, DEFAULT_NPM_TAG } from "../constants";
 import { BumpType, Package, Stone } from "../domain";
 import {
@@ -129,7 +129,7 @@ export async function executePublishOnly(state: RollState): Promise<number | und
   const releaseStones = await new StoneManager(ctx.config)
     .getReleasedStones(currentRelease.timestamp, currentRelease.stoneIds)
     .catch((error: unknown) => {
-      throw new Exit(error instanceof Error ? error.message : String(error), RECREATE_HINT);
+      throw new Exit(errorMessage(error), RECREATE_HINT);
     });
   if (releaseStones.length === 0) {
     throw new Exit("No archived stones found for currentRelease", RECREATE_HINT);
