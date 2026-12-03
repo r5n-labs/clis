@@ -5,7 +5,7 @@ import { type CandidateEntry, candidateEntry } from "../reports/candidates";
 import { reviewCandidates } from "../reports/llm";
 import type { Report } from "../reports/report-data";
 import { REVIEW_PROTOCOL } from "../reports/review-protocol";
-import { hashValue, VERDICTS } from "./schema";
+import { hashValue, verdictValue } from "./schema";
 
 const INDEX_VERSION = 1;
 const INDEX_FIELDS = ["version", "snapshotId", "root", "protocol", "candidates"];
@@ -31,11 +31,7 @@ const parseEntry = object<CandidateEntry>({
   question: textValue,
   answer: textValue,
   confidence: nullable(number()),
-  verification: nullable((value) => {
-    const verdict = VERDICTS.find((entry) => entry === value);
-    if (!verdict) throw new Exit("Unknown verification verdict");
-    return verdict;
-  }),
+  verification: nullable(verdictValue),
 });
 
 const parseIndex = object<SnapshotIndex>({
