@@ -10,7 +10,7 @@ import {
 } from "../domain";
 import type { ChangelogSections } from "../types";
 
-export const SUBJECT_MAX_PACKAGES = 3;
+const SUBJECT_MAX_PACKAGES = 3;
 const REASON_MAX_DEPENDENCIES = 3;
 const MAX_SCOPE_PACKAGES = 3;
 const NOTE_MAX_LENGTH = 240;
@@ -39,7 +39,7 @@ export type ReleasePackage = {
 
 export type ReleaseDigest = { packages: ReleasePackage[]; groups: ReleaseChangeGroup[] };
 
-export function orderPackagesForDisplay<T extends Pick<Package, "bump" | "isPrivate">>(packages: readonly T[]): T[] {
+function orderPackagesForDisplay<T extends Pick<Package, "bump" | "isPrivate">>(packages: readonly T[]): T[] {
   return [...packages].sort((a, b) => Number(a.isPrivate) - Number(b.isPrivate) || bumpRank(a) - bumpRank(b));
 }
 

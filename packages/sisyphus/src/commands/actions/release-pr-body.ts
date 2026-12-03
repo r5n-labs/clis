@@ -11,7 +11,7 @@ import {
 import type { ChangelogSections, ReleaseConfig } from "../../types";
 
 export const RELEASE_BRANCH = "sisyphus/release";
-export const RELEASE_PR_TITLE_PREFIX = "chore(release):";
+const RELEASE_PR_TITLE_PREFIX = "chore(release):";
 
 export type ReleasePrContext = {
   sections: ChangelogSections;

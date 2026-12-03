@@ -39,7 +39,7 @@ export type PackageOptions = {
   isPrivate?: boolean;
 };
 
-export function collectWorkspaceDependencies(json: PackageJson): WorkspaceDependency[] {
+function collectWorkspaceDependencies(json: PackageJson): WorkspaceDependency[] {
   const dependencies: WorkspaceDependency[] = [];
 
   for (const kind of DEPENDENCY_KINDS) {

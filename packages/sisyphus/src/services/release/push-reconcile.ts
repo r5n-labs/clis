@@ -8,7 +8,7 @@ const NOT_ANCESTOR_EXIT_CODE = 1;
 
 export const PUSH_NOT_APPLIED = "ReleasePushNotApplied";
 
-export const PUSH_NOT_APPLIED_HINT = `No release ref reached the remote. Run ${CLI_BIN} roll --abort to discard the release commit and tags, update the branch and roll again; or fix the remote and run ${CLI_BIN} roll --resume to retry the push`;
+const PUSH_NOT_APPLIED_HINT = `No release ref reached the remote. Run ${CLI_BIN} roll --abort to discard the release commit and tags, update the branch and roll again; or fix the remote and run ${CLI_BIN} roll --resume to retry the push`;
 
 type PushRef = ReleaseLedgerPushOperation["refs"][number];
 
@@ -97,11 +97,7 @@ export async function explainFailedPush(
   return createPushNotAppliedError(operation, `Remote ${operation.remote} rejected the release push`, error);
 }
 
-export function createPushNotAppliedError(
-  operation: ReleaseLedgerPushOperation,
-  message: string,
-  cause?: unknown,
-): Exit {
+function createPushNotAppliedError(operation: ReleaseLedgerPushOperation, message: string, cause?: unknown): Exit {
   return new Exit(`${message}; no release ref reached ${operation.remote}`, PUSH_NOT_APPLIED_HINT, 1, {
     cause,
     tag: PUSH_NOT_APPLIED,
