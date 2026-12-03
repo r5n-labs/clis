@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { DISCORD_API_URL_ENV } from "../src/alerts";
 import { loadConfig } from "../src/config/load";
-import { runHydra } from "./helpers/cli";
+import { hydraEnv, runHydra } from "./helpers/cli";
 import {
   BOT_TOKEN,
   CHANNEL_ID,
@@ -62,13 +62,7 @@ function discord(reply?: DiscordReply): FakeDiscord {
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[], apiUrl?: string) {
   return runHydra(argv, {
     cwd: f.root,
-    env: {
-      ...process.env,
-      HOME: f.root,
-      HYDRA_HOME: f.home,
-      NO_COLOR: "1",
-      ...(apiUrl ? { [DISCORD_API_URL_ENV]: apiUrl } : {}),
-    },
+    env: hydraEnv(f.root, { HOME: f.root, ...(apiUrl ? { [DISCORD_API_URL_ENV]: apiUrl } : {}) }),
   });
 }
 

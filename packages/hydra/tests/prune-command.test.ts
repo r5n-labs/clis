@@ -6,7 +6,7 @@ import type { PruneReport } from "../src/commands/prune";
 import type { ImageRecord } from "../src/images/linux-oci";
 import { imageRecordPath } from "../src/images/linux-oci";
 import { SLOT_LOGS_DIR, writeServingImages } from "../src/prune";
-import { runHydra } from "./helpers/cli";
+import { hydraEnv, runHydra } from "./helpers/cli";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PRIVATE_FILE = 0o600;
@@ -61,16 +61,7 @@ function slotLog(home: string, name: string, daysAgo: number): string {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
-  return runHydra(argv, {
-    cwd: f.root,
-    env: {
-      ...process.env,
-      HOME: join(f.root, "user"),
-      HYDRA_HOME: f.home,
-      NO_COLOR: "1",
-      PATH: `${f.bin}:/usr/bin:/bin`,
-    },
-  });
+  return runHydra(argv, { cwd: f.root, env: hydraEnv(f.root, { PATH: `${f.bin}:/usr/bin:/bin` }) });
 }
 
 function calls(f: ReturnType<typeof fixture>): string[] {

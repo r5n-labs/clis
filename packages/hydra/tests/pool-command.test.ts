@@ -6,7 +6,7 @@ import { createGitHubClient } from "../src/github";
 import { createScaleSetClient } from "../src/github/scaleset";
 import { readScaleSetRecords, writeScaleSetRecords } from "../src/pools/scale-sets";
 import { openLedger } from "../src/supervisor";
-import { runHydra } from "./helpers/cli";
+import { hydraEnv, runHydra } from "./helpers/cli";
 import { UNREACHABLE_API_URL } from "./helpers/fake-github";
 import { type FakeScaleSetService, fakeScaleSetService, INSTALLATION_TOKEN } from "./helpers/fake-scaleset";
 
@@ -69,14 +69,7 @@ function fixture() {
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[], apiUrl = f.fake.url) {
   return runHydra(argv, {
     cwd: f.root,
-    env: {
-      ...process.env,
-      HOME: join(f.root, "user"),
-      HYDRA_GITHUB_API_URL: apiUrl,
-      HYDRA_HOME: f.home,
-      NO_COLOR: "1",
-      PATH: `${f.bin}:/usr/bin:/bin`,
-    },
+    env: hydraEnv(f.root, { HYDRA_GITHUB_API_URL: apiUrl, PATH: `${f.bin}:/usr/bin:/bin` }),
   });
 }
 

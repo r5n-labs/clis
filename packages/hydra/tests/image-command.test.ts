@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { type GoldenRecord, writeGolden } from "../src/images";
-import { runHydra } from "./helpers/cli";
+import { hydraEnv, runHydra } from "./helpers/cli";
 
 const PRIVATE_DIR = 0o700;
 const SUCCESS = 0;
@@ -41,10 +41,7 @@ function fixture() {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
-  return runHydra(argv, {
-    cwd: f.root,
-    env: { ...process.env, HOME: join(f.root, "user"), HYDRA_HOME: f.home, NO_COLOR: "1" },
-  });
+  return runHydra(argv, { cwd: f.root, env: hydraEnv(f.root) });
 }
 
 test("image list prints each recorded golden, newest first, and --json writes them as one document", async () => {

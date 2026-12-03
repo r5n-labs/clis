@@ -6,7 +6,7 @@ import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { connectHost } from "../src/host/client";
 import { LiveReadingError, macosLiveSource } from "../src/host/live";
 import type { NetStatus } from "../src/net";
-import { CLI_PATH, runHydra } from "./helpers/cli";
+import { CLI_PATH, type HydraEnv, hydraEnv, runHydra } from "./helpers/cli";
 import { fakePfctl } from "./helpers/fake-pfctl";
 import { budgetJson, linuxRequest } from "./helpers/host";
 
@@ -43,14 +43,8 @@ function shims(root: string, options: Shims = {}): string {
   return bin;
 }
 
-function env(root: string, bin: string): Record<string, string | undefined> {
-  return {
-    ...process.env,
-    HOME: join(root, "user"),
-    HYDRA_HOME: join(root, "home"),
-    NO_COLOR: "1",
-    PATH: `${bin}:/usr/bin:/bin`,
-  };
+function env(root: string, bin: string): HydraEnv {
+  return hydraEnv(root, { PATH: `${bin}:/usr/bin:/bin` });
 }
 
 async function run(root: string, bin: string, argv: readonly string[]) {

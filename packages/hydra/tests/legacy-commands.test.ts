@@ -3,14 +3,12 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { MIGRATING_URL } from "../src/legacy/deprecation";
-import { runHydra } from "./helpers/cli";
+import { hydraEnv, runHydra } from "./helpers/cli";
 
 const SUCCESS = 0;
 const FAILURE = 1;
 const DEPRECATION = "Profiles are deprecated: pools run each job in a fresh guest that Hydra destroys afterwards";
 const DAMAGED_CONFIG = "{broken";
-
-const { HYDRA_HOME: _inheritedHome, ...baseEnv } = process.env;
 
 const tempRoot = tempDirectoryFactory("hydra-legacy-commands-");
 
@@ -23,7 +21,7 @@ function fixture(config?: string) {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
-  return runHydra(argv, { cwd: f.root, env: { ...baseEnv, HOME: f.root, HYDRA_HOME: f.home, NO_COLOR: "1" } });
+  return runHydra(argv, { cwd: f.root, env: hydraEnv(f.root, { HOME: f.root }) });
 }
 
 describe("0.x commands under hydra legacy", () => {

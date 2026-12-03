@@ -5,7 +5,7 @@ import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { renderContainerfile } from "../src/images/containerfile";
 import { runTool } from "../src/images/linux-oci";
 import { IMAGE_ARCHES } from "../src/images/pins";
-import { runHydra } from "./helpers/cli";
+import { hydraEnv, runHydra } from "./helpers/cli";
 
 const ASSETS = resolve(import.meta.dir, "../assets/guest");
 const EXECUTABLE_MODE = 0o755;
@@ -50,16 +50,7 @@ function fixture(tools: Partial<Record<"container" | "podman", Tool>>) {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
-  return runHydra(argv, {
-    cwd: f.root,
-    env: {
-      ...process.env,
-      HOME: join(f.root, "user"),
-      HYDRA_HOME: f.home,
-      NO_COLOR: "1",
-      PATH: `${f.bin}:/usr/bin:/bin`,
-    },
-  });
+  return runHydra(argv, { cwd: f.root, env: hydraEnv(f.root, { PATH: `${f.bin}:/usr/bin:/bin` }) });
 }
 
 function toolCalls(f: ReturnType<typeof fixture>): string[] {

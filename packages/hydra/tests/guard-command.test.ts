@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { GuardCheck } from "../src/commands/guard/check";
 import { openLedger } from "../src/supervisor";
-import { runHydra } from "./helpers/cli";
+import { hydraEnv, runHydra } from "./helpers/cli";
 import { closedForks, type FakePolicyGitHub, fakeGroup, fakePolicyGitHub } from "./helpers/fake-policy";
 
 const EXECUTABLE_MODE = 0o755;
@@ -78,14 +78,7 @@ function fixture(pools: Record<string, unknown> = { linux: LINUX, release: RELEA
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
   return runHydra(argv, {
     cwd: f.root,
-    env: {
-      ...process.env,
-      HOME: join(f.root, "user"),
-      HYDRA_GITHUB_API_URL: f.fake.url,
-      HYDRA_HOME: f.home,
-      NO_COLOR: "1",
-      PATH: `${f.bin}:/usr/bin:/bin`,
-    },
+    env: hydraEnv(f.root, { HYDRA_GITHUB_API_URL: f.fake.url, PATH: `${f.bin}:/usr/bin:/bin` }),
   });
 }
 

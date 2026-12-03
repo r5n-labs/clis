@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DriverCheck } from "../src/commands/driver/check";
 import type { DriverListing } from "../src/commands/driver/list";
-import { runHydra } from "./helpers/cli";
+import { hydraEnv, runHydra } from "./helpers/cli";
 import { fakeContainerTool } from "./helpers/fake-container";
 
 const EXECUTABLE_MODE = 0o755;
@@ -39,16 +39,7 @@ function fixture(host: Host) {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[], extraPath = "") {
-  return runHydra(argv, {
-    cwd: f.root,
-    env: {
-      ...process.env,
-      HOME: join(f.root, "user"),
-      HYDRA_HOME: f.home,
-      NO_COLOR: "1",
-      PATH: `${extraPath}${f.bin}:/usr/bin:/bin`,
-    },
-  });
+  return runHydra(argv, { cwd: f.root, env: hydraEnv(f.root, { PATH: `${extraPath}${f.bin}:/usr/bin:/bin` }) });
 }
 
 test("driver list shows what each driver guarantees, whether this host fits it and what auto picks, also as JSON", async () => {
