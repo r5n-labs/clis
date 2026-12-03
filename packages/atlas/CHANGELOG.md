@@ -1,5 +1,11 @@
 # @r5n/atlas
 
+## 📦 0.7.4 (2026-12-03)
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.3 → 0.7.4
+- `@r5n/tools` 0.5.2 → 0.5.3
+
 ## 🐛 0.7.3 (2026-12-03)
 
 ### 🪨 Refactoring

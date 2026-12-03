@@ -1,5 +1,213 @@
 # Changelog
 
+## 2026-12-03 - @r5n/argus@0.6.3, @r5n/ariadne@0.6.1, @r5n/atlas@0.7.4, @r5n/cli-core@0.7.4, @r5n/hydra@1.1.4, @r5n/sisyphus@0.15.3, @r5n/tools@0.5.3
+
+**Packages**
+- 🐛 `@r5n/argus` 0.6.2 → 0.6.3
+- 🐛 `@r5n/ariadne` 0.6.0 → 0.6.1
+- 📦 `@r5n/atlas` 0.7.3 → 0.7.4
+- 🐛 `@r5n/cli-core` 0.7.3 → 0.7.4
+- 🐛 `@r5n/hydra` 1.1.3 → 1.1.4
+- 🐛 `@r5n/sisyphus` 0.15.2 → 0.15.3
+- 🐛 `@r5n/tools` 0.5.2 → 0.5.3
+
+### 🪨 Refactoring
+**Packages:** `@r5n/cli-core` · `@r5n/sisyphus` · `@r5n/argus` · `@r5n/ariadne` · `@r5n/hydra` · `@r5n/tools`
+
+<details>
+<summary>Commits (4)</summary>
+
+- [`f28e3f3`](https://github.com/r5n-labs/clis/commit/f28e3f3) refactor(core): export the failure exit code and add attempt helpers (#135)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(core): export the failure exit code and add attempt helpers
+  
+  Packages redeclare the same exit-code constant in many modules and repeat
+  the same try/catch that turns a throw into undefined. Exporting the
+  constant core already owns, and adding attempt and attemptAsync for the
+  lookup that only means "absent", lets each package delete its copies.
+  
+  * test(sisyphus): pin the ledger path validation messages
+  
+  The regular-file, package-manifest and repository-root failure messages had no
+  test, so folding the lstat blocks and the git path lookups into shared helpers
+  could have changed them unnoticed. Pin each message against the current code
+  first.
+  
+  * refactor(sisyphus): share the ledger path checks and git path lookups
+  
+  assertDirectory, assertRegularFile and the two inline lstat blocks differed only
+  in the expected kind and the message subject, and the repository root and git
+  path lookups were the same eleven lines twice. One assertPathKind and one
+  readGitPath now produce the same messages. The isSymbolicLink half of each check
+  was redundant because lstat never follows a link.
+  
+  * test(sisyphus): pin the registry URL rejection reasons
+  
+  Only the credential-free message was covered. The absolute-URL message and the
+  protocol check had no test, and both are about to move behind a shared parser.
+  
+  * refactor(sisyphus): parse credential-free registry URLs in one place
+  
+  The ledger and the npm registry resolver each re-implemented the same five-way
+  check (HTTP or HTTPS, no credentials, query or fragment). They now share
+  credentialFreeHttpUrl, so the two cannot drift. Both error messages are
+  unchanged.
+  
+  * test(sisyphus): pin the dist-tag channel edge cases
+  
+  A canonical tag.N prerelease keeps its snapshot suffix, while a numeric or
+  timestamp-only first identifier is rejected. Both are about to share a channel
+  parser with the package artifact script, so pin the current outcomes first.
+  
+  * refactor(sisyphus): derive the npm dist-tag channel with the shared helper
+  
+  prereleaseChannel and its snapshot-suffix regex duplicated
+  inferNpmPrereleaseTag from the package artifact script. The canonical tag.N
+  form still wins first, so its suffix handling is unchanged, and the inputs the
+  two helpers treat differently are all rejected as invalid dist-tags with the
+  same error.
+  
+  * refactor(sisyphus): drop the oldVersion alias from the ledger package input
+  
+  The only production caller passes version, so the alias and its mismatch check
+  guarded a case the type no longer allows. The stored oldVersion field is
+  untouched, so persisted ledgers and --json output are unchanged.
+  
+  * refactor(sisyphus): reuse the release helpers that already exist
+  
+  abort re-implemented the repository root lookup, publishToNpm repeated the
+  prepared-key guard that prepareNpmArtifacts already starts with, the tag
+  reconciliation hand-rolled resolveRef, push-reconcile inlined hasCommit and
+  release-notes kept a one-line wrapper over Stone.affectsPackage. Each now calls
+  the existing helper, and the unused exports in release-notes are dropped.
+  Abort now rejects an empty git root like the rest of the release path, which
+  git rev-parse --show-toplevel never produces on success.
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  </details>
+- [`eff6195`](https://github.com/r5n-labs/clis/commit/eff6195) refactor(core): write files atomically through one helper (#132)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(core): add writeFileAtomically
+  
+  Four packages carry seventeen copies of the write-a-temporary-file-then-rename
+  routine, with small differences in the temporary name, the mode handling and the
+  cleanup. One shared helper fixes the contract: an exclusively created hidden
+  temporary file in the target's directory, a mode that the umask cannot narrow,
+  optional fsync of the file and the directory, and removal of the temporary file
+  on every failure with the original error rethrown.
+  
+  * refactor(core): write the config file through writeFileAtomically
+  
+  ConfigManager carried its own temporary-file-and-rename routine. It now passes
+  the content and the existing file's mode to the shared helper; the temporary
+  file is hidden and carries the process id, and a failed save still removes it.
+  
+  * refactor(hydra): write records through writeFileAtomically
+  
+  Ten stores each staged a '<path>.<pid>.tmp' file and renamed it over the record,
+  with their own flags, cleanup and, in two of them, fsync. They now call the
+  shared helper. The lease file and the pf anchor files keep their fsync through
+  'durable'; the pf files gain the directory fsync the lease file already had, and
+  the scale set, guard and tart slot writers now remove their temporary file when
+  a write fails.
+  
+  * refactor(core): keep the temporary file name independent of the target's
+  
+  The temporary name embedded the target's base name, so a target whose name is at
+  the 255-byte file-name limit could not be written: the existing ariadne store
+  test that writes such a record failed with ENAMETOOLONG. The name is now
+  '.<pid>.<uuid>.tmp', which also fits every target the previous per-package
+  names could write.
+  
+  * refactor(ariadne): write records through writeFileAtomically
+  
+  The store's writeAtomically, the trust record, the knowledge rewrite and the
+  hook settings writer each staged and renamed a temporary file themselves. They
+  now call the shared helper and keep only what is theirs: the directory is
+  created first, and the settings writer still canonicalises the path and
+  passes the existing file's mode. The link-based writeExclusively and
+  publishExclusively stay, because a new contract must never replace a file.
+  
+  * refactor(core): let writeFileAtomically stream through a writer
+  
+  Argus writes run reports and snapshot indexes as compact JSON in 1 MiB chunks
+  so that a large report never exists as one string, and a test pins that.
+  Content may now be a function that writes to the open descriptor, which keeps
+  the temporary-file lifecycle in one place without forcing the document into
+  memory.
+  
+  * refactor(argus): write the cache and the config through writeFileAtomically
+  
+  writeJson and ConfigEditor each staged a temporary file and renamed it. The
+  compact layout keeps streaming: writeCompactJson now takes the descriptor that
+  the helper opens, so it no longer opens and closes the file itself.
+  </details>
+- [`de55a5b`](https://github.com/r5n-labs/clis/commit/de55a5b) refactor(tools): remove the unused builder README badge and entrypoint derivation (#131)
+  <details>
+  <summary>Details</summary>
+
+  bunPackageBuilder carried two features that no caller reaches. All five
+  package build scripts pass explicit entrypoints and none passes
+  updateReadme, so the README size badge writer and the fallback that
+  derived entrypoints from package.json (types for CLIs, exports[].bun
+  otherwise) never ran, and no README in the repository holds a size badge
+  for it to rewrite.
+  
+  entrypoints is now a required option, so a caller that forgets it fails at
+  type check instead of falling into a guess. An empty list still stops the
+  build with "No entrypoints provided for build". The unused imports and the
+  manifest fields only the fallback read are gone, the badge test is deleted
+  with the feature, and the tools guide and README no longer describe either
+  option. All five CLI bundles build byte for byte as before.
+  </details>
+- [`999f821`](https://github.com/r5n-labs/clis/commit/999f821) refactor(ariadne): drop the copied MCP tool name list (#130)
+  <details>
+  <summary>Details</summary>
+
+  tool-names.ts kept a hand-written third copy of the 15 MCP tool names next
+  to the tool table in tools.ts, which is the real source of the names, and
+  the pinned list in the tool-set test. Only tests imported it, so it
+  guarded nothing at run time and every tool change had to be made in three
+  places.
+  
+  The pinned list now lives once, in the shared MCP test helpers, and both
+  the server test and the tool-set test compare the live tool listing with
+  it. The skills drift test takes its tool names from the tool table itself,
+  so a renamed tool is also caught when a skill still names the old one.
+  
+  HUMAN_ONLY_OPERATIONS had no production caller either; its only consumer is
+  the tool-set test, so it moves into that test and the file is deleted.
+  Nothing the installed skills or the managed AGENTS.md block print has
+  changed, so ari doctor reports no install as out of date. The package guide
+  now names the tool table as the source and the tests as the pin.
+  </details>
+
+</details>
+
 ## 2026-12-03 - @r5n/argus@0.6.2, @r5n/ariadne@0.6.0, @r5n/atlas@0.7.3, @r5n/cli-core@0.7.3, @r5n/hydra@1.1.3, @r5n/sisyphus@0.15.2, @r5n/tools@0.5.2
 
 **Packages**

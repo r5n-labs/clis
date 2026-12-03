@@ -1,5 +1,162 @@
 # @r5n/cli-core
 
+## 🐛 0.7.4 (2026-12-03)
+
+### 🪨 Refactoring
+
+- [`f28e3f3`](https://github.com/r5n-labs/clis/commit/f28e3f3) refactor(core): export the failure exit code and add attempt helpers (#135)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(core): export the failure exit code and add attempt helpers
+  
+  Packages redeclare the same exit-code constant in many modules and repeat
+  the same try/catch that turns a throw into undefined. Exporting the
+  constant core already owns, and adding attempt and attemptAsync for the
+  lookup that only means "absent", lets each package delete its copies.
+  
+  * test(sisyphus): pin the ledger path validation messages
+  
+  The regular-file, package-manifest and repository-root failure messages had no
+  test, so folding the lstat blocks and the git path lookups into shared helpers
+  could have changed them unnoticed. Pin each message against the current code
+  first.
+  
+  * refactor(sisyphus): share the ledger path checks and git path lookups
+  
+  assertDirectory, assertRegularFile and the two inline lstat blocks differed only
+  in the expected kind and the message subject, and the repository root and git
+  path lookups were the same eleven lines twice. One assertPathKind and one
+  readGitPath now produce the same messages. The isSymbolicLink half of each check
+  was redundant because lstat never follows a link.
+  
+  * test(sisyphus): pin the registry URL rejection reasons
+  
+  Only the credential-free message was covered. The absolute-URL message and the
+  protocol check had no test, and both are about to move behind a shared parser.
+  
+  * refactor(sisyphus): parse credential-free registry URLs in one place
+  
+  The ledger and the npm registry resolver each re-implemented the same five-way
+  check (HTTP or HTTPS, no credentials, query or fragment). They now share
+  credentialFreeHttpUrl, so the two cannot drift. Both error messages are
+  unchanged.
+  
+  * test(sisyphus): pin the dist-tag channel edge cases
+  
+  A canonical tag.N prerelease keeps its snapshot suffix, while a numeric or
+  timestamp-only first identifier is rejected. Both are about to share a channel
+  parser with the package artifact script, so pin the current outcomes first.
+  
+  * refactor(sisyphus): derive the npm dist-tag channel with the shared helper
+  
+  prereleaseChannel and its snapshot-suffix regex duplicated
+  inferNpmPrereleaseTag from the package artifact script. The canonical tag.N
+  form still wins first, so its suffix handling is unchanged, and the inputs the
+  two helpers treat differently are all rejected as invalid dist-tags with the
+  same error.
+  
+  * refactor(sisyphus): drop the oldVersion alias from the ledger package input
+  
+  The only production caller passes version, so the alias and its mismatch check
+  guarded a case the type no longer allows. The stored oldVersion field is
+  untouched, so persisted ledgers and --json output are unchanged.
+  
+  * refactor(sisyphus): reuse the release helpers that already exist
+  
+  abort re-implemented the repository root lookup, publishToNpm repeated the
+  prepared-key guard that prepareNpmArtifacts already starts with, the tag
+  reconciliation hand-rolled resolveRef, push-reconcile inlined hasCommit and
+  release-notes kept a one-line wrapper over Stone.affectsPackage. Each now calls
+  the existing helper, and the unused exports in release-notes are dropped.
+  Abort now rejects an empty git root like the rest of the release path, which
+  git rev-parse --show-toplevel never produces on success.
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  </details>
+- [`eff6195`](https://github.com/r5n-labs/clis/commit/eff6195) refactor(core): write files atomically through one helper (#132)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(core): add writeFileAtomically
+  
+  Four packages carry seventeen copies of the write-a-temporary-file-then-rename
+  routine, with small differences in the temporary name, the mode handling and the
+  cleanup. One shared helper fixes the contract: an exclusively created hidden
+  temporary file in the target's directory, a mode that the umask cannot narrow,
+  optional fsync of the file and the directory, and removal of the temporary file
+  on every failure with the original error rethrown.
+  
+  * refactor(core): write the config file through writeFileAtomically
+  
+  ConfigManager carried its own temporary-file-and-rename routine. It now passes
+  the content and the existing file's mode to the shared helper; the temporary
+  file is hidden and carries the process id, and a failed save still removes it.
+  
+  * refactor(hydra): write records through writeFileAtomically
+  
+  Ten stores each staged a '<path>.<pid>.tmp' file and renamed it over the record,
+  with their own flags, cleanup and, in two of them, fsync. They now call the
+  shared helper. The lease file and the pf anchor files keep their fsync through
+  'durable'; the pf files gain the directory fsync the lease file already had, and
+  the scale set, guard and tart slot writers now remove their temporary file when
+  a write fails.
+  
+  * refactor(core): keep the temporary file name independent of the target's
+  
+  The temporary name embedded the target's base name, so a target whose name is at
+  the 255-byte file-name limit could not be written: the existing ariadne store
+  test that writes such a record failed with ENAMETOOLONG. The name is now
+  '.<pid>.<uuid>.tmp', which also fits every target the previous per-package
+  names could write.
+  
+  * refactor(ariadne): write records through writeFileAtomically
+  
+  The store's writeAtomically, the trust record, the knowledge rewrite and the
+  hook settings writer each staged and renamed a temporary file themselves. They
+  now call the shared helper and keep only what is theirs: the directory is
+  created first, and the settings writer still canonicalises the path and
+  passes the existing file's mode. The link-based writeExclusively and
+  publishExclusively stay, because a new contract must never replace a file.
+  
+  * refactor(core): let writeFileAtomically stream through a writer
+  
+  Argus writes run reports and snapshot indexes as compact JSON in 1 MiB chunks
+  so that a large report never exists as one string, and a test pins that.
+  Content may now be a function that writes to the open descriptor, which keeps
+  the temporary-file lifecycle in one place without forcing the document into
+  memory.
+  
+  * refactor(argus): write the cache and the config through writeFileAtomically
+  
+  writeJson and ConfigEditor each staged a temporary file and renamed it. The
+  compact layout keeps streaming: writeCompactJson now takes the descriptor that
+  the helper opens, so it no longer opens and closes the file itself.
+  </details>
+
+### Dependency updates
+- `@r5n/tools` 0.5.2 → 0.5.3
+
 ## 🐛 0.7.3 (2026-12-03)
 
 ### 🪨 Refactoring

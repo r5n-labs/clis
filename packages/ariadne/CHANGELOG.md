@@ -1,5 +1,94 @@
 # @r5n/ariadne
 
+## 🐛 0.6.1 (2026-12-03)
+
+### 🪨 Refactoring
+
+- [`eff6195`](https://github.com/r5n-labs/clis/commit/eff6195) refactor(core): write files atomically through one helper (#132)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(core): add writeFileAtomically
+  
+  Four packages carry seventeen copies of the write-a-temporary-file-then-rename
+  routine, with small differences in the temporary name, the mode handling and the
+  cleanup. One shared helper fixes the contract: an exclusively created hidden
+  temporary file in the target's directory, a mode that the umask cannot narrow,
+  optional fsync of the file and the directory, and removal of the temporary file
+  on every failure with the original error rethrown.
+  
+  * refactor(core): write the config file through writeFileAtomically
+  
+  ConfigManager carried its own temporary-file-and-rename routine. It now passes
+  the content and the existing file's mode to the shared helper; the temporary
+  file is hidden and carries the process id, and a failed save still removes it.
+  
+  * refactor(hydra): write records through writeFileAtomically
+  
+  Ten stores each staged a '<path>.<pid>.tmp' file and renamed it over the record,
+  with their own flags, cleanup and, in two of them, fsync. They now call the
+  shared helper. The lease file and the pf anchor files keep their fsync through
+  'durable'; the pf files gain the directory fsync the lease file already had, and
+  the scale set, guard and tart slot writers now remove their temporary file when
+  a write fails.
+  
+  * refactor(core): keep the temporary file name independent of the target's
+  
+  The temporary name embedded the target's base name, so a target whose name is at
+  the 255-byte file-name limit could not be written: the existing ariadne store
+  test that writes such a record failed with ENAMETOOLONG. The name is now
+  '.<pid>.<uuid>.tmp', which also fits every target the previous per-package
+  names could write.
+  
+  * refactor(ariadne): write records through writeFileAtomically
+  
+  The store's writeAtomically, the trust record, the knowledge rewrite and the
+  hook settings writer each staged and renamed a temporary file themselves. They
+  now call the shared helper and keep only what is theirs: the directory is
+  created first, and the settings writer still canonicalises the path and
+  passes the existing file's mode. The link-based writeExclusively and
+  publishExclusively stay, because a new contract must never replace a file.
+  
+  * refactor(core): let writeFileAtomically stream through a writer
+  
+  Argus writes run reports and snapshot indexes as compact JSON in 1 MiB chunks
+  so that a large report never exists as one string, and a test pins that.
+  Content may now be a function that writes to the open descriptor, which keeps
+  the temporary-file lifecycle in one place without forcing the document into
+  memory.
+  
+  * refactor(argus): write the cache and the config through writeFileAtomically
+  
+  writeJson and ConfigEditor each staged a temporary file and renamed it. The
+  compact layout keeps streaming: writeCompactJson now takes the descriptor that
+  the helper opens, so it no longer opens and closes the file itself.
+  </details>
+- [`999f821`](https://github.com/r5n-labs/clis/commit/999f821) refactor(ariadne): drop the copied MCP tool name list (#130)
+  <details>
+  <summary>Details</summary>
+
+  tool-names.ts kept a hand-written third copy of the 15 MCP tool names next
+  to the tool table in tools.ts, which is the real source of the names, and
+  the pinned list in the tool-set test. Only tests imported it, so it
+  guarded nothing at run time and every tool change had to be made in three
+  places.
+  
+  The pinned list now lives once, in the shared MCP test helpers, and both
+  the server test and the tool-set test compare the live tool listing with
+  it. The skills drift test takes its tool names from the tool table itself,
+  so a renamed tool is also caught when a skill still names the old one.
+  
+  HUMAN_ONLY_OPERATIONS had no production caller either; its only consumer is
+  the tool-set test, so it moves into that test and the file is deleted.
+  Nothing the installed skills or the managed AGENTS.md block print has
+  changed, so ari doctor reports no install as out of date. The package guide
+  now names the tool table as the source and the tests as the pin.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.3 → 0.7.4
+- `@r5n/tools` 0.5.2 → 0.5.3
+
 ## ✨ 0.6.0 (2026-12-03)
 
 ### 🪨 Features

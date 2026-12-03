@@ -1,5 +1,28 @@
 # @r5n/tools
 
+## 🐛 0.5.3 (2026-12-03)
+
+### 🪨 Refactoring
+
+- [`de55a5b`](https://github.com/r5n-labs/clis/commit/de55a5b) refactor(tools): remove the unused builder README badge and entrypoint derivation (#131)
+  <details>
+  <summary>Details</summary>
+
+  bunPackageBuilder carried two features that no caller reaches. All five
+  package build scripts pass explicit entrypoints and none passes
+  updateReadme, so the README size badge writer and the fallback that
+  derived entrypoints from package.json (types for CLIs, exports[].bun
+  otherwise) never ran, and no README in the repository holds a size badge
+  for it to rewrite.
+  
+  entrypoints is now a required option, so a caller that forgets it fails at
+  type check instead of falling into a guess. An empty list still stops the
+  build with "No entrypoints provided for build". The unused imports and the
+  manifest fields only the fallback read are gone, the badge test is deleted
+  with the feature, and the tools guide and README no longer describe either
+  option. All five CLI bundles build byte for byte as before.
+  </details>
+
 ## 🐛 0.5.2 (2026-12-03)
 
 ### 🪨 Refactoring
