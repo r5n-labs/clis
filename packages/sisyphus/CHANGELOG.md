@@ -1,5 +1,104 @@
 # @r5n/sisyphus
 
+## 🐛 0.15.3 (2026-12-03)
+
+### 🪨 Refactoring
+
+- [`f28e3f3`](https://github.com/r5n-labs/clis/commit/f28e3f3) refactor(core): export the failure exit code and add attempt helpers (#135)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(core): export the failure exit code and add attempt helpers
+  
+  Packages redeclare the same exit-code constant in many modules and repeat
+  the same try/catch that turns a throw into undefined. Exporting the
+  constant core already owns, and adding attempt and attemptAsync for the
+  lookup that only means "absent", lets each package delete its copies.
+  
+  * test(sisyphus): pin the ledger path validation messages
+  
+  The regular-file, package-manifest and repository-root failure messages had no
+  test, so folding the lstat blocks and the git path lookups into shared helpers
+  could have changed them unnoticed. Pin each message against the current code
+  first.
+  
+  * refactor(sisyphus): share the ledger path checks and git path lookups
+  
+  assertDirectory, assertRegularFile and the two inline lstat blocks differed only
+  in the expected kind and the message subject, and the repository root and git
+  path lookups were the same eleven lines twice. One assertPathKind and one
+  readGitPath now produce the same messages. The isSymbolicLink half of each check
+  was redundant because lstat never follows a link.
+  
+  * test(sisyphus): pin the registry URL rejection reasons
+  
+  Only the credential-free message was covered. The absolute-URL message and the
+  protocol check had no test, and both are about to move behind a shared parser.
+  
+  * refactor(sisyphus): parse credential-free registry URLs in one place
+  
+  The ledger and the npm registry resolver each re-implemented the same five-way
+  check (HTTP or HTTPS, no credentials, query or fragment). They now share
+  credentialFreeHttpUrl, so the two cannot drift. Both error messages are
+  unchanged.
+  
+  * test(sisyphus): pin the dist-tag channel edge cases
+  
+  A canonical tag.N prerelease keeps its snapshot suffix, while a numeric or
+  timestamp-only first identifier is rejected. Both are about to share a channel
+  parser with the package artifact script, so pin the current outcomes first.
+  
+  * refactor(sisyphus): derive the npm dist-tag channel with the shared helper
+  
+  prereleaseChannel and its snapshot-suffix regex duplicated
+  inferNpmPrereleaseTag from the package artifact script. The canonical tag.N
+  form still wins first, so its suffix handling is unchanged, and the inputs the
+  two helpers treat differently are all rejected as invalid dist-tags with the
+  same error.
+  
+  * refactor(sisyphus): drop the oldVersion alias from the ledger package input
+  
+  The only production caller passes version, so the alias and its mismatch check
+  guarded a case the type no longer allows. The stored oldVersion field is
+  untouched, so persisted ledgers and --json output are unchanged.
+  
+  * refactor(sisyphus): reuse the release helpers that already exist
+  
+  abort re-implemented the repository root lookup, publishToNpm repeated the
+  prepared-key guard that prepareNpmArtifacts already starts with, the tag
+  reconciliation hand-rolled resolveRef, push-reconcile inlined hasCommit and
+  release-notes kept a one-line wrapper over Stone.affectsPackage. Each now calls
+  the existing helper, and the unused exports in release-notes are dropped.
+  Abort now rejects an empty git root like the rest of the release path, which
+  git rev-parse --show-toplevel never produces on success.
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  
+  * release
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.3 → 0.7.4
+- `@r5n/tools` 0.5.2 → 0.5.3
+
 ## 🐛 0.15.2 (2026-12-03)
 
 ### 🪨 Refactoring
