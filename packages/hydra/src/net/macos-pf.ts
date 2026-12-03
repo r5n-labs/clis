@@ -1,23 +1,10 @@
 import { networkInterfaces } from "node:os";
 import type { HostBudget } from "../host/budget";
-import { type Cidr, contains, parseCidr, parseIpv4 } from "./ipv4";
+import { type Cidr, contains, NON_ROUTABLE_BLOCKS, parseCidr, parseIpv4 } from "./ipv4";
 
 export const PF_ANCHOR = "com.apple/hydra";
 export const PF_ANCHOR_POINT = 'anchor "com.apple/*"';
 export const PF_TABLES = ["hydra_guests", "hydra_block4", "hydra_self"] as const;
-export const BLOCKED_DESTINATIONS: readonly string[] = [
-  "0.0.0.0/8",
-  "10.0.0.0/8",
-  "100.64.0.0/10",
-  "127.0.0.0/8",
-  "169.254.0.0/16",
-  "172.16.0.0/12",
-  "192.0.0.0/24",
-  "192.168.0.0/16",
-  "198.18.0.0/15",
-  "224.0.0.0/4",
-  "240.0.0.0/4",
-];
 
 export type PfTable = (typeof PF_TABLES)[number];
 
@@ -78,7 +65,7 @@ export function renderAnchor(inputs: AnchorInputs): RenderedAnchor {
     `pass in quick inet proto icmp from <${GUESTS}> to any keep state`,
   ];
   const tables: Record<PfTable, string[]> = {
-    hydra_block4: [...BLOCKED_DESTINATIONS],
+    hydra_block4: [...NON_ROUTABLE_BLOCKS],
     hydra_guests: [...inputs.guestRanges],
     hydra_self: [...inputs.self],
   };

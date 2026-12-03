@@ -5,9 +5,9 @@ import { parseHostBudget } from "../src/host/budget";
 import {
   anchorDifferences,
   anchorInputs,
-  BLOCKED_DESTINATIONS,
   guestRanges,
   type HostInterfaces,
+  NON_ROUTABLE_BLOCKS,
   PF_ANCHOR,
   pfctl,
   pfFirewall,
@@ -80,12 +80,12 @@ describe("pf anchor rendering", () => {
     expect(rendered.tables.hydra_guests).toEqual(GUEST_RANGES);
     expect(rendered.tables.hydra_self).toEqual(["10.64.0.1", "127.0.0.1", "169.254.10.2", "192.0.2.10"]);
     for (const range of ["10.0.0.0/8", "100.64.0.0/10", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16"]) {
-      expect(BLOCKED_DESTINATIONS).toContain(range);
+      expect(NON_ROUTABLE_BLOCKS).toContain(range);
     }
-    expect(BLOCKED_DESTINATIONS).toContain("224.0.0.0/4");
+    expect(NON_ROUTABLE_BLOCKS).toContain("224.0.0.0/4");
     expect(rendered.text.split("\n").slice(0, 3)).toEqual([
       "table <hydra_guests> const { 10.64.0.0/18, 10.80.0.0/20 }",
-      `table <hydra_block4> const { ${BLOCKED_DESTINATIONS.join(", ")} }`,
+      `table <hydra_block4> const { ${NON_ROUTABLE_BLOCKS.join(", ")} }`,
       "table <hydra_self> persist { 10.64.0.1, 127.0.0.1, 169.254.10.2, 192.0.2.10 }",
     ]);
   });
