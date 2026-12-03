@@ -218,6 +218,20 @@ describe("repository CI workflow", () => {
   });
 });
 
+describe("Bun installation in the setup action", () => {
+  const DOWNLOAD_AND_RUN = /\b(?:curl|wget)\b|bun\.sh\/install/;
+  const installer = setupAction.runs.steps.find((step) => step.uses?.startsWith("oven-sh/setup-bun@"));
+
+  test("uses the pinned setup-bun action with the requested version and no shared cache", () => {
+    expect(installer?.with?.["bun-version"]).toMatch(/^\$\{\{ inputs\.bun-version \}\}$/);
+    expect(String(installer?.with?.["no-cache"])).toBe("true");
+  });
+
+  test("never downloads an installer and runs it", () => {
+    for (const step of setupAction.runs.steps) expect(step.run ?? "", step.name).not.toMatch(DOWNLOAD_AND_RUN);
+  });
+});
+
 describe("dependency install retry", () => {
   test("keeps the committed lockfile and repeats a frozen install", async () => {
     const options = setupAction.runs.steps.find((step) => step.with?.command)?.with;
