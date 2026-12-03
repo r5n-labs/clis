@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { Exit, errorMessage } from "@r5n/cli-core";
 import { type RoutingChoice, routingEdit } from "../agents/routing-setup";
 import { AGENTS_FILE, agentsBlockText, configText, initialiseConfig, upsertAgentsBlock } from "../agents-md";
@@ -6,6 +5,7 @@ import { installGitHooks, planGitHooks } from "../hooks/git";
 import { agentHooksText } from "../hooks/install";
 import { hookAdapter, installHooks } from "../hooks/registry";
 import { type InstallAction, plannedAction, settingsText, writeSettings } from "../hooks/settings-file";
+import { type FileView, overlayView } from "../integrations/file-view";
 import { displayPath, type InstallScope, type ScopeBase, scopeBase } from "../integrations/scope";
 import { installMcp, mcpManagedFile, mcpTarget } from "../mcp/install";
 import { combineActions, installSkills, requireWritten, skillManagedFile, skillTarget } from "../skills/install";
@@ -26,10 +26,6 @@ export type Execution = { rows: TargetReport[]; failed: boolean };
 const INSTALLED_ACTIONS: ReadonlySet<TargetAction> = new Set(["created", "updated", "unchanged"]);
 const RETRY_HINT = "Fix the cause, then run 'ari install' again; it keeps what is already done";
 
-type FileView = {
-  read(base: string, file: string): string | null;
-  write(base: string, file: string, text: string): void;
-};
 type Scopes = Record<InstallScope, ScopeBase>;
 type Context = { root: string; plan: InstallPlan; scopes: Scopes; view: FileView; mode: ExecutionMode };
 
@@ -39,7 +35,7 @@ export async function executePlan(
   mode: ExecutionMode,
   events: ExecutionEvents = {},
 ): Promise<Execution> {
-  const context: Context = { mode, plan, root, scopes: await scopes(root), view: fileView(mode) };
+  const context: Context = { mode, plan, root, scopes: await scopes(root), view: overlayView() };
   const rows: TargetReport[] = [];
   let failed = false;
   for (const target of plan.targets) {
@@ -154,16 +150,6 @@ function previewWrite(
   const next = edit(before);
   view.write(base, file, next);
   return plannedAction(before, next);
-}
-
-function fileView(mode: ExecutionMode): FileView {
-  const overlay = new Map<string, string>();
-  return {
-    read: (base, file) => overlay.get(join(base, file)) ?? settingsText(base, file),
-    write: (base, file, text) => {
-      if (mode === "preview") overlay.set(join(base, file), text);
-    },
-  };
 }
 
 async function scopes(root: string): Promise<Scopes> {
