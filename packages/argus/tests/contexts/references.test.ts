@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createAnalysis } from "../../src/composition/analysis";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
+import type { ReviewContext } from "../../src/domain/review-plan";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { choiceQuestion, fixture } from "../helpers";
 
@@ -8,6 +9,9 @@ const QUESTION = choiceQuestion("quality", "references", "Does this test establi
   yes: "Established",
   no: "Not established",
 });
+
+const mentions = (context: ReviewContext, text: string) =>
+  context.unresolved?.flatMap((entry) => entry.expressions).some((entry) => entry.includes(text)) ?? false;
 
 test("fixture-loaded scripts supply possible implementations for dynamic receivers without claiming resolution", async () => {
   const result = await context({
@@ -68,11 +72,7 @@ test("typed parameters, casts, preload aliases and declared returns resolve acro
   expect(result.context.related.find((entry) => entry.path === "factory.gd")?.source).toContain("func create");
   expect(result.context.related.find((entry) => entry.path === "counter.gd")?.source).toContain("func value");
   expect(result.context.related.every((entry) => !entry.source.includes("func unrelated"))).toBe(true);
-  expect(
-    result.context.unresolved
-      ?.flatMap((entry) => entry.expressions)
-      .some((entry) => entry.includes("find_something()")),
-  ).toBe(true);
+  expect(mentions(result.context, "find_something()")).toBe(true);
 });
 
 test("typed fields and local test helpers bring their cross-file dependencies", async () => {
@@ -94,14 +94,8 @@ test("ambiguous or reassigned inferred receivers stay explicitly unresolved", as
     "counter.gd": "class_name Counter\nfunc value():\n    return 1\n",
   });
   expect(result.context.related.find((entry) => entry.path === "counter.gd")?.source).not.toContain("func value");
-  expect(
-    result.context.unresolved
-      ?.flatMap((entry) => entry.expressions)
-      .some((entry) => entry.includes("receiver.value()")),
-  ).toBe(true);
-  expect(
-    result.context.unresolved?.flatMap((entry) => entry.expressions).some((entry) => entry.includes("dynamic.call()")),
-  ).toBe(true);
+  expect(mentions(result.context, "receiver.value()")).toBe(true);
+  expect(mentions(result.context, "dynamic.call()")).toBe(true);
 });
 
 test("duplicate global names are not guessed and untyped locals shadow global classes", async () => {
@@ -112,14 +106,8 @@ test("duplicate global names are not guessed and untyped locals shadow global cl
     "second.gd": "class_name Duplicate\nstatic func value():\n    return 2\n",
   });
   expect(result.context.related).toHaveLength(0);
-  expect(
-    result.context.unresolved?.flatMap((entry) => entry.expressions).some((entry) => entry.includes("Counter.value()")),
-  ).toBe(true);
-  expect(
-    result.context.unresolved
-      ?.flatMap((entry) => entry.expressions)
-      .some((entry) => entry.includes("Duplicate.value()")),
-  ).toBe(true);
+  expect(mentions(result.context, "Counter.value()")).toBe(true);
+  expect(mentions(result.context, "Duplicate.value()")).toBe(true);
 });
 
 test("inheritance and recursive call cycles terminate with each method included once", async () => {
@@ -226,9 +214,7 @@ test("external methods keep local helpers but mark further cross-file calls unre
   });
   expect(result.context.related.map((entry) => entry.path)).toEqual(["first.gd"]);
   expect(result.context.related[0]?.source).toContain("func helper");
-  expect(
-    result.context.unresolved?.flatMap((entry) => entry.expressions).some((entry) => entry.includes("Second.value()")),
-  ).toBe(true);
+  expect(mentions(result.context, "Second.value()")).toBe(true);
   expect(result.context.referenceScope).toContain("Further cross-file dependencies are unresolved");
 });
 
@@ -249,9 +235,7 @@ test("plain path strings are not mistaken for loaded script instances", async ()
     "counter.gd": "class_name Counter\nstatic func value():\n    return 1\n",
   });
   expect(result.context.related).toHaveLength(0);
-  expect(
-    result.context.unresolved?.flatMap((entry) => entry.expressions).some((entry) => entry.includes("PATH.value()")),
-  ).toBe(true);
+  expect(mentions(result.context, "PATH.value()")).toBe(true);
 });
 
 test.each(['"res://co\\u0075nter.gd"', '"""res://counter.gd"""', 'r"res://counter.gd"'])(
