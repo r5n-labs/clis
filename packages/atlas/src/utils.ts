@@ -18,15 +18,6 @@ export function resolveWorkingDirectory(value: string | undefined, usage: string
   return path;
 }
 
-export function hasErrorCode(error: unknown, code: string): boolean {
-  return errorCode(error) === code;
-}
-
-export function errorCode(error: unknown): string | undefined {
-  if (!(error instanceof Error) || !("code" in error)) return undefined;
-  return typeof error.code === "string" ? error.code : undefined;
-}
-
 export function homeDirectory(): string {
   return process.env.HOME || homedir();
 }

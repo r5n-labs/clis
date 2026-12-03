@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type FileHandle, link, lstat, open, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { Exit } from "@r5n/cli-core";
-import { hasErrorCode } from "../utils";
+import { Exit, hasErrorCode } from "@r5n/cli-core";
 
 const PRIVATE_FILE_MODE = 0o600;
 
