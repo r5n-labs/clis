@@ -1,6 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { rankBm25 } from "../domain/bm25";
 import { matchesAny } from "../domain/glob";
@@ -19,6 +18,7 @@ import {
   readConfig,
   stateDirectory,
   taskIds,
+  writeAtomically,
   writeKnowledgeEntry,
 } from "./store";
 import type { Clock } from "./workflow";
@@ -119,16 +119,7 @@ export function dateOf(at: string): string {
 }
 
 export function rewriteEntry(root: string, entry: KnowledgeEntry): void {
-  const path = entryPath(root, entry.id);
-  const temporary = join(dirname(path), `.${basename(path)}.${process.pid}.${randomUUID()}.tmp`);
-  mkdirSync(dirname(path), { recursive: true });
-  try {
-    writeFileSync(temporary, serialiseEntry(entry));
-    renameSync(temporary, path);
-  } catch (error) {
-    rmSync(temporary, { force: true });
-    throw error;
-  }
+  writeAtomically(entryPath(root, entry.id), serialiseEntry(entry));
 }
 
 function usageCounts(tasks: readonly Task[]): Map<string, number> {

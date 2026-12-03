@@ -1,7 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { Exit, writeFileAtomically } from "@r5n/cli-core";
 import { editJson, withoutComments } from "./json-edit";
 import { canonicalPath } from "./projects";
 
@@ -66,14 +65,7 @@ export function plannedAction(before: string | null, next: string): InstallActio
 export function writeAtomically(path: string, text: string, mode?: number): void {
   const target = canonicalPath(path);
   mkdirSync(dirname(target), { recursive: true });
-  const temporary = join(dirname(target), `.${basename(target)}.${process.pid}.${randomUUID()}.tmp`);
-  try {
-    writeFileSync(temporary, text);
-    if (mode !== undefined) chmodSync(temporary, mode);
-    renameSync(temporary, target);
-  } finally {
-    rmSync(temporary, { force: true });
-  }
+  writeFileAtomically(target, text, { mode });
 }
 
 function existingMode(path: string): number | undefined {
