@@ -81,7 +81,23 @@ describe("ReleaseOrchestrator release resume", () => {
     expect(remoteHead).toBe(releaseCommit);
   });
 
-  test("rejects an amended release commit with an unrelated tracked change during recovery", async () => {
+  test.each([
+    [
+      "an unrelated tracked change",
+      (root: string): string => {
+        writeFileSync(join(root, "unrelated.txt"), "amended unrelated change\n");
+        return "unrelated.txt";
+      },
+    ],
+    [
+      "changed owned metadata",
+      (root: string): string => {
+        const manifest = JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8"));
+        writeFileSync(join(root, PACKAGE_FILE), `${JSON.stringify({ ...manifest, unexpected: true }, null, 2)}\n`);
+        return PACKAGE_FILE;
+      },
+    ],
+  ])("rejects an amended release commit with %s during recovery", async (_change, amend) => {
     fixture = await setupFixture(false);
     const { root, remote } = fixture;
     process.chdir(root);
@@ -91,32 +107,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const baseCommit = await git(root, "rev-parse", "HEAD");
 
     await commitPlannedRelease(orchestrator, root, pkg, stone);
-    writeFileSync(join(root, "unrelated.txt"), "amended unrelated change\n");
-    await Bun.$`git add unrelated.txt`.quiet();
-    await Bun.$`git commit -q --amend --no-edit`.quiet();
-
-    await expect(ReleaseOrchestrator.resume(makeConfig(root))).rejects.toThrow("Release commit tree for release");
-
-    const active = await ReleaseLedger.loadActive(root);
-    const remoteHead = (await git(root, "ls-remote", remote, "refs/heads/main")).split("\t")[0]?.trim();
-    expect(active?.data.releaseCommit).toBeUndefined();
-    expect(active?.data.operations.push).toBeUndefined();
-    expect(remoteHead).toBe(baseCommit);
-  });
-
-  test("rejects an amended release commit with changed owned metadata during recovery", async () => {
-    fixture = await setupFixture(false);
-    const { root, remote } = fixture;
-    process.chdir(root);
-    const pkg = makePackage();
-    const stone = makePendingStone();
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
-    const baseCommit = await git(root, "rev-parse", "HEAD");
-
-    await commitPlannedRelease(orchestrator, root, pkg, stone);
-    const manifest = JSON.parse(readFileSync(join(root, PACKAGE_FILE), "utf-8"));
-    writeFileSync(join(root, PACKAGE_FILE), `${JSON.stringify({ ...manifest, unexpected: true }, null, 2)}\n`);
-    await Bun.$`git add ${PACKAGE_FILE}`.quiet();
+    await Bun.$`git add ${amend(root)}`.quiet();
     await Bun.$`git commit -q --amend --no-edit`.quiet();
 
     await expect(ReleaseOrchestrator.resume(makeConfig(root))).rejects.toThrow("Release commit tree for release");
