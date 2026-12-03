@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { errorCode, writeFileAtomically } from "../../index";
 import { tempDirectoryFactory } from "../../testing";
@@ -126,4 +126,37 @@ test("a durable write publishes the content and replaces an existing file", () =
   expect(readFileSync(path, "utf8")).toBe("second");
   expect(permissions(path)).toBe(PRIVATE_MODE);
   expect(readdirSync(directory)).toEqual(["leases.json"]);
+});
+
+test("streams content through a writer and publishes it only when the writer returns", () => {
+  const directory = tempDirectory();
+  const path = join(directory, "report.json");
+  writeFileSync(path, "old");
+  let visibleWhileWriting = "";
+
+  writeFileAtomically(path, (descriptor) => {
+    writeSync(descriptor, "first,");
+    visibleWhileWriting = readFileSync(path, "utf8");
+    writeSync(descriptor, "second");
+  });
+
+  expect(visibleWhileWriting).toBe("old");
+  expect(readFileSync(path, "utf8")).toBe("first,second");
+  expect(readdirSync(directory)).toEqual(["report.json"]);
+});
+
+test("keeps the existing file unchanged and leaves no temporary file when the writer throws", () => {
+  const directory = tempDirectory();
+  const path = join(directory, "report.json");
+  writeFileSync(path, "kept");
+
+  expect(() =>
+    writeFileAtomically(path, (descriptor) => {
+      writeSync(descriptor, "partial");
+      throw new Error("encoder failed");
+    }),
+  ).toThrow("encoder failed");
+
+  expect(readFileSync(path, "utf8")).toBe("kept");
+  expect(readdirSync(directory)).toEqual(["report.json"]);
 });

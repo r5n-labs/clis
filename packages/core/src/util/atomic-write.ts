@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 
 export function writeFileAtomically(
   path: string,
-  content: string | Uint8Array,
+  content: string | Uint8Array | ((descriptor: number) => void),
   { durable = false, mode }: { durable?: boolean; mode?: number } = {},
 ): void {
   const directory = dirname(path);
@@ -12,7 +12,8 @@ export function writeFileAtomically(
   try {
     const descriptor = openSync(temporary, "wx", mode);
     try {
-      writeFileSync(descriptor, content);
+      if (typeof content === "function") content(descriptor);
+      else writeFileSync(descriptor, content);
       if (mode !== undefined) fchmodSync(descriptor, mode);
       if (durable) fsyncSync(descriptor);
     } finally {
