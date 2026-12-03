@@ -2,7 +2,6 @@ import { Exit } from "@r5n/cli-core";
 import { BUMP_EMOJI, BumpType } from "../domain/BumpType";
 import { requirePrereleaseTag } from "../domain/prerelease-tag";
 import {
-  compareSemver,
   formatSemver,
   hasSameCore,
   incrementSemver,
@@ -56,14 +55,16 @@ export class VersionCalculator {
     const next =
       effectiveTag === undefined ? target : VersionCalculator.applyPrerelease(target, current, effectiveTag, version);
 
-    if (compareSemver(next, current) <= 0) {
+    const nextVersion = formatSemver(next);
+
+    if (Bun.semver.order(nextVersion, version) <= 0) {
       throw new Exit(
-        `A ${bump} bump would move ${version} to ${formatSemver(next)}, which is not a later version`,
+        `A ${bump} bump would move ${version} to ${nextVersion}, which is not a later version`,
         "Prerelease tags must increase in semver precedence (alpha < beta < rc)",
       );
     }
 
-    return formatSemver(next);
+    return nextVersion;
   }
 
   static formatLabel(name: string, version: string, bump: BumpType, tag?: string, newVersion?: string): string {

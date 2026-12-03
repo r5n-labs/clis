@@ -65,13 +65,6 @@ export function hasSameCore(left: Semver, right: Semver): boolean {
   return left.major === right.major && left.minor === right.minor && left.patch === right.patch;
 }
 
-export function compareSemver(left: Semver, right: Semver): number {
-  const core = left.major - right.major || left.minor - right.minor || left.patch - right.patch;
-  if (core !== 0) return core < 0 ? -1 : 1;
-
-  return comparePrerelease(left.prerelease, right.prerelease);
-}
-
 export function incrementSemver(version: Semver, release: SemverRelease): Semver {
   const prerelease = isPrerelease(version);
 
@@ -115,32 +108,4 @@ function emptyMetadata(major: number, minor: number, patch: number): Semver {
 
 function toIdentifier(part: string): SemverIdentifier {
   return NUMERIC_IDENTIFIER_PATTERN.test(part) ? Number.parseInt(part, DECIMAL_RADIX) : part;
-}
-
-function comparePrerelease(left: readonly SemverIdentifier[], right: readonly SemverIdentifier[]): number {
-  if (left.length === 0 && right.length === 0) return 0;
-  if (left.length === 0) return 1;
-  if (right.length === 0) return -1;
-
-  const length = Math.max(left.length, right.length);
-
-  for (let index = 0; index < length; index += 1) {
-    const leftPart = left[index];
-    const rightPart = right[index];
-
-    if (leftPart === undefined) return -1;
-    if (rightPart === undefined) return 1;
-    if (leftPart === rightPart) continue;
-
-    const leftNumeric = typeof leftPart === "number";
-    const rightNumeric = typeof rightPart === "number";
-
-    if (leftNumeric && rightNumeric) return leftPart < rightPart ? -1 : 1;
-    if (leftNumeric) return -1;
-    if (rightNumeric) return 1;
-
-    return leftPart < rightPart ? -1 : 1;
-  }
-
-  return 0;
 }
