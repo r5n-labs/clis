@@ -1,4 +1,4 @@
-import { Exit, UsageError } from "@r5n/cli-core";
+import { Exit, errorMessage, UsageError } from "@r5n/cli-core";
 import { stateDirectory } from "../store";
 import { HOOK_ADAPTERS, renderDecision } from "./adapters";
 import { GIT_HOOK_NAMES, gitHooksInstalled, type InstalledGitHooks, installGitHooks, uninstallGitHooks } from "./git";
@@ -103,7 +103,7 @@ export async function respondToHook(agent: string, event: string, stdin: string,
     return { expired, stdout: renderDecision(adapter, hookEvent, decision), warning };
   } catch (error) {
     if (!PERMISSION_EVENTS.has(hookEvent)) throw error;
-    const reason = `ari could not check this ${hookEvent} event: ${error instanceof Error ? error.message : String(error)}`;
+    const reason = `ari could not check this ${hookEvent} event: ${errorMessage(error)}`;
     return { expired: false, stdout: renderDecision(adapter, hookEvent, { kind: "deny", reason }), warning: reason };
   }
 }

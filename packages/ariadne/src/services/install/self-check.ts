@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorMessage } from "@r5n/cli-core";
 import { AGENTS_FILE, BLOCK_BEGIN } from "../agents-md";
 import { DETACHED_GIT_ENVIRONMENT } from "../git-environment";
 import { gitHooksInstalled } from "../hooks/git";
@@ -153,11 +153,7 @@ export async function checkMcpServer(ari: string, root: string): Promise<Install
     await child.stdin.end();
     return verdict(name, reply, await new Response(child.stderr).text());
   } catch (error) {
-    return failed(
-      name,
-      `'ari mcp serve' failed: ${error instanceof Error ? error.message : String(error)}`,
-      INSTALL_HINT,
-    );
+    return failed(name, `'ari mcp serve' failed: ${errorMessage(error)}`, INSTALL_HINT);
   } finally {
     clearTimeout(timer);
     stop();

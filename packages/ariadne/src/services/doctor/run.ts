@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorMessage } from "@r5n/cli-core";
 import type { AriConfig } from "../../domain/types";
 import { checkMcpServer } from "../install/self-check";
 import { detectInstallState, detectUserTargets } from "../install/state";
@@ -128,6 +128,5 @@ function stopped(name: string, error: unknown): DoctorCheck {
     const how = error.hint === undefined || error.hint.length === 0 ? "Fix it by hand" : error.hint.replace(/\.$/, "");
     return fail(name, error.message, `${how}, then run 'ari doctor' again`);
   }
-  const message = error instanceof Error ? error.message : String(error);
-  return fail(name, `the check stopped unexpectedly: ${message}`, REPORT_COMMAND);
+  return fail(name, `the check stopped unexpectedly: ${errorMessage(error)}`, REPORT_COMMAND);
 }

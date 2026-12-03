@@ -1,5 +1,5 @@
 import { join, resolve } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorMessage } from "@r5n/cli-core";
 import { object, string } from "banditypes";
 import type { JournalEvent } from "../../domain/types";
 import { buildContext } from "../context";
@@ -145,9 +145,8 @@ async function sleepAtStop(root: string): Promise<void> {
   try {
     await sleepWhenPending(root);
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
     throw new Exit(
-      `the sleep pass at stop failed (${reason})`,
+      `the sleep pass at stop failed (${errorMessage(error)})`,
       "Run 'ari sleep' to see the failure, or set knowledge.sleepOnStop to false",
     );
   }
@@ -160,8 +159,7 @@ function briefDecision(workspace: ActiveWorkspace, warnings: string[]): HookDeci
     warnings.push(...brief.warnings);
     return { kind: "context", text: brief.text };
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    warnings.push(`ari could not build the session brief (${reason})`);
+    warnings.push(`ari could not build the session brief (${errorMessage(error)})`);
     return ALLOW;
   }
 }
