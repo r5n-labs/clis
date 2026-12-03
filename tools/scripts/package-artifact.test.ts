@@ -75,6 +75,34 @@ async function createPackageFixture(
   return { artifactPath: join(artifactRoot, "package.tgz"), manifestPath, packageDirectory, root };
 }
 
+type PackageFixture = Awaited<ReturnType<typeof createPackageFixture>>;
+
+async function addSubmodule(root: string, path: string): Promise<void> {
+  const dependency = mkdtempSync(join(tmpdir(), "package-artifact-submodule-"));
+  roots.push(dependency);
+  writeFileSync(join(dependency, "tracked.txt"), "tracked dependency\n");
+  await initCommittedRepository(dependency);
+  await Bun.$`git -c protocol.file.allow=always submodule add -q ${dependency} ${path}`.cwd(root).quiet();
+}
+
+const preparationScript = ({ artifactPath, packageDirectory }: PackageFixture) =>
+  `import { preparePackageArtifact } from ${JSON.stringify(join(import.meta.dir, "package-artifact.ts"))}; await preparePackageArtifact(${JSON.stringify(packageDirectory)}, ${JSON.stringify(artifactPath)});`;
+
+async function startPausedPreparation(options: PackageFixtureOptions = {}) {
+  const markerRoot = mkdtempSync(join(tmpdir(), "package-artifact-marker-"));
+  roots.push(markerRoot);
+  const marker = join(markerRoot, "prepare.pid");
+  const fixture = await createPackageFixture({ ...options, pauseMarker: marker });
+  const originalManifest = readFileSync(fixture.manifestPath, "utf-8");
+  const child = Bun.spawn([process.execPath, "-e", preparationScript(fixture)], {
+    cwd: fixture.packageDirectory,
+    stderr: "pipe",
+    stdout: "pipe",
+  });
+  while (!existsSync(marker)) await Bun.sleep(MARKER_POLL_MS);
+  return { child, fixture, originalManifest };
+}
+
 describe("preparePackageArtifact", () => {
   test("packs a controlled manifest rewrite and restores the source manifest", async () => {
     const fixture = await createPackageFixture();
@@ -178,13 +206,7 @@ describe("preparePackageArtifact", () => {
 
   test("rejects ignored package inputs inside a clean submodule", async () => {
     const fixture = await createPackageFixture();
-    const dependency = mkdtempSync(join(tmpdir(), "package-artifact-nested-source-"));
-    roots.push(dependency);
-    writeFileSync(join(dependency, "tracked.js"), "export const tracked = true;\n");
-    await initCommittedRepository(dependency);
-    await Bun.$`git -c protocol.file.allow=always submodule add -q ${dependency} packages/example/vendor/dependency`
-      .cwd(fixture.root)
-      .quiet();
+    await addSubmodule(fixture.root, "packages/example/vendor/dependency");
     const manifest = JSON.parse(readFileSync(fixture.manifestPath, "utf-8"));
     writeFileSync(
       fixture.manifestPath,
@@ -243,8 +265,7 @@ describe("preparePackageArtifact", () => {
       ].join("\n"),
     );
     chmodSync(join(shimRoot, "npm"), EXECUTABLE_MODE);
-    const invocation = `import { preparePackageArtifact } from ${JSON.stringify(join(import.meta.dir, "package-artifact.ts"))}; await preparePackageArtifact(${JSON.stringify(fixture.packageDirectory)}, ${JSON.stringify(fixture.artifactPath)});`;
-    const { exitCode, stderr, stdout } = await runProcess([process.execPath, "-e", invocation], {
+    const { exitCode, stderr, stdout } = await runProcess([process.execPath, "-e", preparationScript(fixture)], {
       cwd: fixture.packageDirectory,
       env: { ...process.env, PATH: `${shimRoot}:${originalPath}` },
     });
@@ -263,13 +284,7 @@ describe("preparePackageArtifact", () => {
 
   test("rejects an ordinary directory restored at an indexed gitlink", async () => {
     const fixture = await createPackageFixture();
-    const dependency = mkdtempSync(join(tmpdir(), "package-artifact-submodule-"));
-    roots.push(dependency);
-    writeFileSync(join(dependency, "source.txt"), "tracked dependency\n");
-    await initCommittedRepository(dependency);
-    await Bun.$`git -c protocol.file.allow=always submodule add -q ${dependency} vendor/dependency`
-      .cwd(fixture.root)
-      .quiet();
+    await addSubmodule(fixture.root, "vendor/dependency");
     await Bun.$`git -c commit.gpgsign=false commit -q -am "add dependency"`.cwd(fixture.root).quiet();
     rmSync(join(fixture.root, "vendor/dependency"), { force: true, recursive: true });
     mkdirSync(join(fixture.root, "vendor/dependency"), { recursive: true });
@@ -296,18 +311,7 @@ describe("preparePackageArtifact", () => {
   });
 
   test("restores the manifest when interrupted during preparation", async () => {
-    const markerRoot = mkdtempSync(join(tmpdir(), "package-artifact-marker-"));
-    roots.push(markerRoot);
-    const marker = join(markerRoot, "prepare.pid");
-    const fixture = await createPackageFixture({ pauseMarker: marker });
-    const originalManifest = readFileSync(fixture.manifestPath, "utf-8");
-    const invocation = `import { preparePackageArtifact } from ${JSON.stringify(join(import.meta.dir, "package-artifact.ts"))}; await preparePackageArtifact(${JSON.stringify(fixture.packageDirectory)}, ${JSON.stringify(fixture.artifactPath)});`;
-    const child = Bun.spawn([process.execPath, "-e", invocation], {
-      cwd: fixture.packageDirectory,
-      stderr: "pipe",
-      stdout: "pipe",
-    });
-    while (!existsSync(marker)) await Bun.sleep(MARKER_POLL_MS);
+    const { child, fixture, originalManifest } = await startPausedPreparation();
     expect(readFileSync(fixture.manifestPath, "utf-8")).not.toBe(originalManifest);
 
     child.kill("SIGTERM");
@@ -318,22 +322,10 @@ describe("preparePackageArtifact", () => {
   });
 
   test("stops package preparation before restoring the manifest when interrupted", async () => {
-    const markerRoot = mkdtempSync(join(tmpdir(), "package-artifact-marker-"));
-    roots.push(markerRoot);
-    const marker = join(markerRoot, "prepare.pid");
-    const fixture = await createPackageFixture({
+    const { child, fixture, originalManifest } = await startPausedPreparation({
       pauseBeforeRewrite: true,
-      pauseMarker: marker,
       pauseMs: SHORT_PAUSED_PREPARE_MS,
     });
-    const originalManifest = readFileSync(fixture.manifestPath, "utf-8");
-    const invocation = `import { preparePackageArtifact } from ${JSON.stringify(join(import.meta.dir, "package-artifact.ts"))}; await preparePackageArtifact(${JSON.stringify(fixture.packageDirectory)}, ${JSON.stringify(fixture.artifactPath)});`;
-    const child = Bun.spawn([process.execPath, "-e", invocation], {
-      cwd: fixture.packageDirectory,
-      stderr: "pipe",
-      stdout: "pipe",
-    });
-    while (!existsSync(marker)) await Bun.sleep(MARKER_POLL_MS);
 
     child.kill("SIGTERM");
     const exitCode = await child.exited;
