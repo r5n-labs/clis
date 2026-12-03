@@ -146,6 +146,12 @@ describe("the design flow over MCP", () => {
         DECISION,
       ]);
       expect(decision.data as Noted).toMatchObject({ entry: { kind: "decision" }, target: "knowledge" });
+      const search = await sameAsCli("ari_knowledge_search", { query: "features" }, [
+        "knowledge",
+        "search",
+        "features",
+      ]);
+      expect((search.data as { matches: unknown[] }).matches).toHaveLength(1);
       await sameAsCli("ari_note", { text: "The loader is the risk" }, ["note", "The loader is the risk"]);
       const context = await sameAsCli("ari_context", {}, ["context"]);
       expect((context.data as { text: string }).text).toContain(DECISION);
