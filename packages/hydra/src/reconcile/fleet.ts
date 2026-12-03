@@ -7,7 +7,6 @@ import {
   type GitHubConnection,
   type GitHubRunner,
   getRunner,
-  githubConnection,
   isOffline,
   listRunners,
   type RunnerDeletion,
@@ -40,10 +39,6 @@ type HomeScopes = { homeNames: ReadonlySet<string>; scopes: LocalScope[] };
 const PERMISSION_STATUSES: ReadonlySet<number> = new Set([401, 403, 404]);
 const LIST_HINT = "Nothing was changed; retry once GitHub answers";
 const DELETE_HINT = "Registrations reported as deleted stay deleted; run hydra legacy reconcile again to finish";
-
-export function connectFleet(config: ConfigManager<HydraConfig>): GitHubConnection {
-  return githubConnection(config);
-}
 
 export async function compareFleet(
   config: ConfigManager<HydraConfig>,

@@ -49,15 +49,19 @@ export function resolveRunnerIds(input: string[], available: string[]): string[]
   return input;
 }
 
+export function requireProfiles(config: ConfigManager<HydraConfig>): HydraConfig["profiles"] {
+  const profiles = config.get("profiles");
+  if (Object.keys(profiles).length === 0) {
+    throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
+  }
+  return profiles;
+}
+
 export function resolveProfile(
   config: ConfigManager<HydraConfig>,
   positionalProfile?: string,
 ): { name: string; profile: Profile } {
-  const profiles = config.get("profiles");
-
-  if (Object.keys(profiles).length === 0) {
-    throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
-  }
+  const profiles = requireProfiles(config);
 
   const name = positionalProfile ?? config.get("defaultProfile") ?? DEFAULT_PROFILE;
   const profile = Object.hasOwn(profiles, name) ? profiles[name] : undefined;

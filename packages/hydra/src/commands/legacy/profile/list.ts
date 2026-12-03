@@ -1,7 +1,8 @@
-import { color, Exit, log, note } from "@r5n/cli-core";
+import { color, log, note } from "@r5n/cli-core";
 import { defineCommand } from "../../../define-command";
 import { warnProfilesDeprecated } from "../../../legacy/deprecation";
 import { createProvider } from "../../../providers";
+import { requireProfiles } from "../../../utils";
 
 export type ProfileSummary = {
   default: boolean;
@@ -23,10 +24,7 @@ export const profileList = defineCommand({
   examples: ["hydra legacy profile list --json"],
   run: async (ctx) => {
     warnProfilesDeprecated();
-    const profiles = Object.entries(ctx.config.get("profiles"));
-    if (profiles.length === 0) {
-      throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
-    }
+    const profiles = Object.entries(requireProfiles(ctx.config));
 
     const entries = ctx.config.get("runners") ?? [];
     const defaultProfile = ctx.config.get("defaultProfile");

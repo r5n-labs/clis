@@ -1,16 +1,12 @@
-import { args, color, Exit, log } from "@r5n/cli-core";
+import { args, type ConfigManager, color, log } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
+import { githubConnection } from "../../github";
 import { warnProfilesDeprecated } from "../../legacy/deprecation";
 import type { RunnerInfo } from "../../providers";
 import { createProvider } from "../../providers";
-import {
-  compareFleet,
-  comparisonLines,
-  connectFleet,
-  isStale,
-  type ScopeDocument,
-  scopeDocument,
-} from "../../reconcile";
+import { compareFleet, comparisonLines, isStale, type ScopeDocument, scopeDocument } from "../../reconcile";
+import type { HydraConfig } from "../../types";
+import { requireProfiles } from "../../utils";
 
 export type StatusRunner = { id: string; name: string; pid?: number; status: RunnerInfo["status"] };
 
@@ -43,10 +39,7 @@ export const legacyStatus = defineCommand({
   examples: ["hydra legacy status", "hydra legacy status --github --json"],
   run: async (ctx) => {
     warnProfilesDeprecated();
-    const profiles = Object.entries(ctx.config.get("profiles"));
-    if (profiles.length === 0) {
-      throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
-    }
+    const profiles = Object.entries(requireProfiles(ctx.config));
 
     const entries = ctx.config.get("runners") ?? [];
     const result: StatusResult = { profiles: [], running: 0, total: 0 };
@@ -78,8 +71,8 @@ export const legacyStatus = defineCommand({
   },
 });
 
-async function printGitHubComparison(config: Parameters<typeof connectFleet>[0]): Promise<StatusResult["github"]> {
-  const { scopes, unreadableHomes } = await compareFleet(config, connectFleet(config));
+async function printGitHubComparison(config: ConfigManager<HydraConfig>): Promise<StatusResult["github"]> {
+  const { scopes, unreadableHomes } = await compareFleet(config, githubConnection(config));
   if (scopes.length === 0) {
     log.info(color.dim("No GitHub profiles to compare."));
     return { scopes: [], stale: 0, unreadableHomes };

@@ -1,11 +1,10 @@
 import { color, Exit, log } from "@r5n/cli-core";
 import { checkConsentArgs, consentArgs, proceedWith } from "../../consent";
 import { defineCommand } from "../../define-command";
-import type { GitHubConnection } from "../../github";
+import { type GitHubConnection, githubConnection } from "../../github";
 import { warnProfilesDeprecated } from "../../legacy/deprecation";
 import {
   compareFleet,
-  connectFleet,
   deleteStaleRunner,
   githubState,
   hasRunnerFile,
@@ -19,6 +18,7 @@ import {
   scopeDocument,
   scopeHeading,
 } from "../../reconcile";
+import { requireProfiles } from "../../utils";
 
 type StaleRegistration = { row: RecordedRow; scope: ScopeComparison };
 
@@ -49,11 +49,9 @@ export const legacyReconcile = defineCommand({
   run: async (ctx) => {
     warnProfilesDeprecated();
     checkConsentArgs(ctx.args);
-    if (Object.keys(ctx.config.get("profiles")).length === 0) {
-      throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
-    }
+    requireProfiles(ctx.config);
 
-    const github = connectFleet(ctx.config);
+    const github = githubConnection(ctx.config);
     const { scopes, unreadableHomes } = await compareFleet(ctx.config, github);
     const result: ReconcileResult = {
       deleted: [],

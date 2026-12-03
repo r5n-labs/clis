@@ -13,6 +13,7 @@ import {
   totalFreedBytes,
 } from "../../providers";
 import type { CleanupTarget, HydraConfig } from "../../types";
+import { requireProfiles } from "../../utils";
 
 const DAYS_UNSET = 0;
 
@@ -49,10 +50,7 @@ export const legacyCleanup = defineCommand({
   examples: ["hydra legacy cleanup --dry-run", "hydra legacy cleanup --work --yes", "hydra legacy cleanup --json"],
   run: async (ctx) => {
     warnProfilesDeprecated();
-    const profiles = ctx.config.get("profiles");
-    if (Object.keys(profiles).length === 0) {
-      throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
-    }
+    requireProfiles(ctx.config);
 
     const resolved = resolveCleanupConfig(ctx.config.get("cleanup"));
     const explicit = (["logs", "work", "shared"] as const).filter((target) => ctx.args[target]);

@@ -1,7 +1,7 @@
 import { lstat, readdir } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { type ConfigManager, Exit, hasErrorCode } from "@r5n/cli-core";
-import { type GitHubConnection, type GitHubRunner, listRunners } from "../github";
+import { type GitHubConnection, type GitHubRunner, githubConnection, listRunners } from "../github";
 import { HOME_ENV, HOME_FLAG } from "../home";
 import { type GitHubTarget, parseGitHubUrl } from "../providers/github-url";
 import {
@@ -11,7 +11,7 @@ import {
   readPid,
   runnerProcessState,
 } from "../providers/processes";
-import { connectFleet, guarded, profileTarget, scopeKey, urlScopeKey } from "../reconcile/fleet";
+import { guarded, profileTarget, scopeKey, urlScopeKey } from "../reconcile/fleet";
 import type { HydraConfig, Profile, RunnerEntry } from "../types";
 import { type Registration, type RunnerLayout, readRegistration, runnerLayout } from "./layout";
 
@@ -213,6 +213,6 @@ export async function openFleet(
   if (Object.keys(config.get("profiles")).length === 0) {
     throw new Exit("No profiles configured", `Select the 0.x fleet's home with ${HOME_FLAG} <path> or ${HOME_ENV}`);
   }
-  const github = connectFleet(config);
+  const github = githubConnection(config);
   return { github, inventory: await takeInventory(config, github) };
 }
