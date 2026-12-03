@@ -60,10 +60,11 @@ export class TranslationEvidence implements ReviewContextContributor {
     for (const [position, target] of project.targets.entries()) {
       if (target.group !== "translations" || !target.translation) continue;
       positions.set(target, position);
-      append(parallel, identityKey(target.translation), target);
-      const catalogue = catalogues.get(target.path) ?? new Map<string, SourceTarget[]>();
-      append(catalogue, target.translation.id, target);
-      catalogues.set(target.path, catalogue);
+      parallel.getOrInsertComputed(identityKey(target.translation), () => []).push(target);
+      catalogues
+        .getOrInsertComputed(target.path, () => new Map())
+        .getOrInsertComputed(target.translation.id, () => [])
+        .push(target);
     }
     const index = { targets: project.targets.length, parallel, catalogues, positions };
     this.indexes.set(project, index);
@@ -86,10 +87,4 @@ function sharedText(
 
 function identityKey(identity: NonNullable<SourceTarget["translation"]>): string {
   return JSON.stringify([identity.id, identity.context]);
-}
-
-function append<K, V>(map: Map<K, V[]>, key: K, value: V): void {
-  const values = map.get(key);
-  if (values) values.push(value);
-  else map.set(key, [value]);
 }

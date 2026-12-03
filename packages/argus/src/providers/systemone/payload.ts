@@ -16,18 +16,13 @@ export function questionKey(index: number): string {
 }
 
 export function envelopeBytes(model: string, state: ReviewContext): number {
-  const known = envelopes.get(state) ?? new Map<string, number>();
-  envelopes.set(state, known);
-  const cached = known.get(model);
-  if (cached !== undefined) return cached;
-  const bytes = Buffer.byteLength(serialisePayload({ model, state, questions: {} }));
-  known.set(model, bytes);
-  return bytes;
+  return envelopes
+    .getOrInsertComputed(state, () => new Map())
+    .getOrInsertComputed(model, () => Buffer.byteLength(serialisePayload({ model, state, questions: {} })));
 }
 
 export function questionBytes(index: number, question: ApiQuestion): number {
-  const body = questionBodies.get(question) ?? Buffer.byteLength(JSON.stringify(question));
-  questionBodies.set(question, body);
+  const body = questionBodies.getOrInsertComputed(question, () => Buffer.byteLength(JSON.stringify(question)));
   return Buffer.byteLength(`${index ? SEPARATOR : ""}${JSON.stringify(questionKey(index))}:`) + body;
 }
 

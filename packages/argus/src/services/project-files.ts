@@ -46,9 +46,7 @@ function readDirectory(root: string, directory: string) {
 }
 
 function glob(pattern: string): Bun.Glob {
-  const known = globs.get(pattern) ?? new Bun.Glob(pattern);
-  globs.set(pattern, known);
-  return known;
+  return globs.getOrInsertComputed(pattern, () => new Bun.Glob(pattern));
 }
 
 export function matches(path: string, patterns: readonly string[]): boolean {
@@ -56,13 +54,14 @@ export function matches(path: string, patterns: readonly string[]): boolean {
 }
 
 export function isExcluded(path: string, patterns: readonly string[]): boolean {
-  const known = exclusions.get(patterns) ?? new Map<string, boolean>();
-  exclusions.set(patterns, known);
+  const known = exclusions.getOrInsertComputed(patterns, () => new Map());
   let ancestor = "";
   for (const part of path.replace(/\/$/, "").split("/")) {
     ancestor = ancestor ? `${ancestor}/${part}` : part;
-    const excluded = known.get(ancestor) ?? (matches(ancestor, patterns) || matches(`${ancestor}/`, patterns));
-    known.set(ancestor, excluded);
+    const excluded = known.getOrInsertComputed(
+      ancestor,
+      () => matches(ancestor, patterns) || matches(`${ancestor}/`, patterns),
+    );
     if (excluded) return true;
   }
   return false;
@@ -123,9 +122,7 @@ function withProjectFile<T>(root: string, path: string, read: (descriptor: numbe
 }
 
 function realRoot(root: string): string {
-  const known = realRoots.get(root) ?? realpathSync(root);
-  realRoots.set(root, known);
-  return known;
+  return realRoots.getOrInsertComputed(root, () => realpathSync(root));
 }
 
 function readContents<T>(root: string, path: string, read: (descriptor: number) => T): T {

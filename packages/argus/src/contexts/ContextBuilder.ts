@@ -70,11 +70,7 @@ export class ContextBuilder {
     if (target.group === "changes") return this.collectEvidence(target, question, mode, expanded);
     const { evidence } = this.targetMemo(target);
     const key = `${question.context}:${expanded}`;
-    const known = evidence.get(key);
-    if (known) return known;
-    const collected = this.collectEvidence(target, question, mode, expanded);
-    evidence.set(key, collected);
-    return collected;
+    return evidence.getOrInsertComputed(key, () => this.collectEvidence(target, question, mode, expanded));
   }
 
   private collectEvidence(target: SourceTarget, question: Question, mode: ContextMode, expanded: boolean): Evidence {
@@ -113,12 +109,10 @@ export class ContextBuilder {
   }
 
   private questionBytes(question: Question): number {
-    const known = this.questions.get(question);
-    if (known !== undefined) return known;
-    const { reviewQueues: _reviewQueues, ...contextQuestion } = question;
-    const bytes = Buffer.byteLength(JSON.stringify(contextQuestion));
-    this.questions.set(question, bytes);
-    return bytes;
+    return this.questions.getOrInsertComputed(question, () => {
+      const { reviewQueues: _reviewQueues, ...contextQuestion } = question;
+      return Buffer.byteLength(JSON.stringify(contextQuestion));
+    });
   }
 
   private targetMemo(target: SourceTarget): TargetMemo {
