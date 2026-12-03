@@ -5,14 +5,10 @@ import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { API_URL_ENV } from "../src/github";
 import { type HomeSource, resolveHome, resolveStatePath } from "../src/home";
 import type { HydraConfig } from "../src/types";
-import { runHydra } from "./helpers/cli";
+import { EXECUTABLE_MODE, FAILURE, runHydra, SUCCESS, USAGE } from "./helpers/cli";
 import { type FakeGitHub, fakeGitHub, UNREACHABLE_API_URL } from "./helpers/fake-github";
 
-const SUCCESS = 0;
-const FAILURE = 1;
-const USAGE = 2;
 const MODE_MASK = 0o777;
-const EXECUTABLE_MODE = 0o755;
 const SLEEP_SECONDS = "60";
 const PRIVATE_DIRECTORY_MODE = 0o700;
 const URL = "https://github.com/acme/app";

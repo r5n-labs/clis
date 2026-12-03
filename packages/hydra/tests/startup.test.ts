@@ -3,9 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { type RequestKind, requestKind, requestsJson } from "../src/startup";
-import { CLI_PATH } from "./helpers/cli";
-
-const FAILURE = 1;
+import { CLI_PATH, FAILURE } from "./helpers/cli";
 
 const URL = "https://github.com/acme/app";
 

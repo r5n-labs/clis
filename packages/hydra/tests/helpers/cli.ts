@@ -3,6 +3,12 @@ import { runProcess } from "@r5n/cli-core/testing";
 
 export const CLI_PATH = resolve(import.meta.dir, "../../src/cli.ts");
 
+export const SUCCESS = 0;
+export const FAILURE = 1;
+export const USAGE = 2;
+export const EXECUTABLE_MODE = 0o755;
+export const PRIVATE_FILE = 0o600;
+
 export type HydraRunOptions = { bun?: readonly string[]; cwd?: string; env?: Record<string, string | undefined> };
 
 export type HydraEnv = Record<string, string | undefined>;

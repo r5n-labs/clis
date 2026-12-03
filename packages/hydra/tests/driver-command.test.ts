@@ -4,12 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DriverCheck } from "../src/commands/driver/check";
 import type { DriverListing } from "../src/commands/driver/list";
-import { hydraEnv, runHydra } from "./helpers/cli";
+import { EXECUTABLE_MODE, FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 import { fakeContainerTool } from "./helpers/fake-container";
 
-const EXECUTABLE_MODE = 0o755;
-const SUCCESS = 0;
-const FAILURE = 1;
 const roots: string[] = [];
 
 afterEach(() => {

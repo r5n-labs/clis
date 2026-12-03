@@ -2,9 +2,9 @@ import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ImageRecord, imageRecordPath } from "../../src/images/linux-oci";
 import { SLOT_LOGS_DIR } from "../../src/prune";
+import { PRIVATE_FILE } from "./cli";
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
-export const PRIVATE_FILE = 0o600;
 const PRIVATE_DIRECTORY = 0o700;
 
 export function pruneFixtures(now: () => number) {

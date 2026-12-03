@@ -16,7 +16,8 @@ import {
   stopServing,
   writeServingImages,
 } from "../src/prune";
-import { DAY_MS, PRIVATE_FILE, pruneFixtures } from "./helpers/prune-fixtures";
+import { PRIVATE_FILE } from "./helpers/cli";
+import { DAY_MS, pruneFixtures } from "./helpers/prune-fixtures";
 
 const NOW = Date.parse("2026-03-01T12:00:00.000Z");
 const OPEN_FILE = 0o666;

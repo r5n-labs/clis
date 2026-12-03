@@ -5,12 +5,9 @@ import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { BudgetCheck } from "../src/commands/host-budget/check";
 import { HostBudgetError, parseHostBudget, readHostBudget } from "../src/host/budget";
 import { poolClass } from "../src/host/fit";
-import { hydraEnv, runHydra } from "./helpers/cli";
+import { FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 import { budgetJson, type Json } from "./helpers/host";
 import { linuxPool } from "./helpers/pools";
-
-const SUCCESS = 0;
-const FAILURE = 1;
 
 const tempRoot = tempDirectoryFactory("hydra-host-");
 

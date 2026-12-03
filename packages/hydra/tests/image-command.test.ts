@@ -3,11 +3,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { type GoldenRecord, writeGolden } from "../src/images";
-import { hydraEnv, runHydra } from "./helpers/cli";
+import { FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 
 const PRIVATE_DIR = 0o700;
-const SUCCESS = 0;
-const FAILURE = 1;
 
 const PROMOTED: GoldenRecord = {
   base: `ghcr.io/cirruslabs/macos-tahoe-xcode@sha256:${"a".repeat(64)}`,

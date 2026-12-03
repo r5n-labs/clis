@@ -3,10 +3,8 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { MIGRATING_URL } from "../src/legacy/deprecation";
-import { hydraEnv, runHydra } from "./helpers/cli";
+import { FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 
-const SUCCESS = 0;
-const FAILURE = 1;
 const DEPRECATION = "Profiles are deprecated: pools run each job in a fresh guest that Hydra destroys afterwards";
 const DAMAGED_CONFIG = "{broken";
 

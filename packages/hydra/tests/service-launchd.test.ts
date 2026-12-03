@@ -14,12 +14,11 @@ import {
 } from "../src/service";
 import { currentAccount } from "../src/service/account";
 import { SERVICE_PATH } from "../src/toolchain";
-import { runHydra } from "./helpers/cli";
+import { FAILURE, runHydra } from "./helpers/cli";
 
 const CLI = `/opt/hydra/lib/hydra/${manifest.version}/dist/cli.js`;
 const RUNTIME = ["/opt/hydra/bin/bun", "--no-env-file", "--no-install", CLI];
 const ROOT_UID = 0;
-const FAILURE = 1;
 const PLIST_MODE = 0o644;
 const GROUP_WRITABLE = 0o664;
 const onMacos = process.platform === "darwin";

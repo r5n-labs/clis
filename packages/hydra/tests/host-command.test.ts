@@ -6,13 +6,10 @@ import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { connectHost } from "../src/host/client";
 import { LiveReadingError, macosLiveSource } from "../src/host/live";
 import type { NetStatus } from "../src/net";
-import { CLI_PATH, type HydraEnv, hydraEnv, runHydra } from "./helpers/cli";
+import { CLI_PATH, EXECUTABLE_MODE, FAILURE, type HydraEnv, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 import { fakePfctl } from "./helpers/fake-pfctl";
 import { budgetJson, linuxRequest } from "./helpers/host";
 
-const EXECUTABLE_MODE = 0o755;
-const SUCCESS = 0;
-const FAILURE = 1;
 const SOCKET_WAIT_MS = 10_000;
 const POLL_MS = 50;
 const PAGE_SIZE = 16_384;

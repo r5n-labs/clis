@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { DISCORD_API_URL_ENV } from "../src/alerts";
 import { loadConfig } from "../src/config/load";
-import { hydraEnv, runHydra } from "./helpers/cli";
+import { EXECUTABLE_MODE, FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 import {
   BOT_TOKEN,
   CHANNEL_ID,
@@ -18,9 +18,6 @@ import {
 
 const SECRET_MODE = 0o600;
 const OPEN_MODE = 0o644;
-const EXECUTABLE_MODE = 0o755;
-const SUCCESS = 0;
-const FAILURE = 1;
 const servers: FakeDiscord[] = [];
 
 type Json = Record<string, unknown>;

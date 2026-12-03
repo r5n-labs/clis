@@ -9,7 +9,7 @@ import { MAX_OFFER_POOLS } from "../src/host/offers";
 import { imageRecordPath } from "../src/images";
 import { readScaleSetRecords, writeScaleSetRecords } from "../src/pools/scale-sets";
 import { openLedger } from "../src/supervisor";
-import { hydraEnv, runHydra } from "./helpers/cli";
+import { EXECUTABLE_MODE, FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 import { UNREACHABLE_API_URL } from "./helpers/fake-github";
 import {
   type FakeScaleSetOptions,
@@ -18,12 +18,9 @@ import {
   INSTALLATION_TOKEN,
 } from "./helpers/fake-scaleset";
 
-const EXECUTABLE_MODE = 0o755;
 const PRIVATE_MODE = 0o600;
 const MODE_BITS = 0o777;
 const SHARED_DIR_MODE = 0o777;
-const SUCCESS = 0;
-const FAILURE = 1;
 const NAME_INDEX = 2;
 const LABELS = "self-hosted,Linux,ARM64,acme-linux";
 const ADD = [

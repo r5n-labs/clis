@@ -4,14 +4,11 @@ import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { GuardCheck } from "../src/commands/guard/check";
 import { openLedger } from "../src/supervisor";
-import { hydraEnv, runHydra } from "./helpers/cli";
+import { EXECUTABLE_MODE, FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 import { closedForks, type FakePolicyGitHub, fakeGroup, fakePolicyGitHub } from "./helpers/fake-policy";
 
-const EXECUTABLE_MODE = 0o755;
 const PRIVATE_DIR_MODE = 0o700;
 const TOKEN = `ghs_${"c".repeat(36)}`;
-const SUCCESS = 0;
-const FAILURE = 1;
 const MINTED = "hydra-acme-linux-0aaaaa";
 const RESOURCES = { cpus: 2, diskGiB: 30, memoryMiB: 4096 };
 const LINUX = {

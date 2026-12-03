@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Subprocess } from "bun";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
-import { runHydra } from "./helpers/cli";
+import { EXECUTABLE_MODE, runHydra, SUCCESS } from "./helpers/cli";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 
 type FakeGroup = { allows_public_repositories?: boolean; default?: boolean; visibility?: string };
@@ -33,14 +33,12 @@ type FakeOptions = {
 type Fixture = ReturnType<typeof fixture>;
 
 const GH_TOKEN = "gh-login-token";
-const EXECUTABLE_MODE = 0o755;
 const READ_ONLY_MODE = 0o500;
 const ROOT_UID = 0;
 const IDLE_SECONDS = "300";
 const NO_CONTENT = 204;
 const CREATED = 201;
 const NOT_FOUND = 404;
-const SUCCESS = 0;
 const DRAIN_GROUP_ID = 7;
 const DEFAULT_GROUP_ID = 1;
 const START_TIMEOUT_MS = 10_000;

@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
-import { CLI_PATH, runHydra } from "./helpers/cli";
+import { CLI_PATH, EXECUTABLE_MODE, runHydra, SUCCESS, USAGE } from "./helpers/cli";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 
 type Runner = { busy: boolean; id: number; name: string; status: "offline" | "online" };
@@ -24,14 +24,11 @@ type FixtureOptions = FakeOptions & {
 };
 
 const GH_TOKEN = "gh-login-token";
-const EXECUTABLE_MODE = 0o755;
 const NO_CONTENT = 204;
 const NOT_FOUND = 404;
 const FORBIDDEN = 403;
 const UNPROCESSABLE = 422;
 const PAGE_ONE_SIZE = 3;
-const SUCCESS = 0;
-const USAGE = 2;
 const TERMINAL_COLUMNS = 200;
 const ORG_RUNNERS = "/orgs/acme/actions/runners";
 const UNRECORDED = "not recorded in this home";

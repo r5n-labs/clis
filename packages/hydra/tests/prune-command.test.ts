@@ -5,12 +5,8 @@ import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { PruneReport } from "../src/commands/prune";
 import { imageRecordPath } from "../src/images/linux-oci";
 import { writeServingImages } from "../src/prune";
-import { hydraEnv, runHydra } from "./helpers/cli";
+import { EXECUTABLE_MODE, FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 import { DAY_MS, pruneFixtures } from "./helpers/prune-fixtures";
-
-const EXECUTABLE = 0o755;
-const SUCCESS = 0;
-const FAILURE = 1;
 
 const tempRoot = tempDirectoryFactory("hydra-prune-command-");
 
@@ -25,7 +21,7 @@ function fixture(containerExit = 0) {
   writeFileSync(
     join(bin, "container"),
     `#!/bin/sh\nprintf '%s\\n' "$*" >> '${calls}'\n[ ${containerExit} -eq 0 ] || echo "Error: image is in use" >&2\nexit ${containerExit}\n`,
-    { mode: EXECUTABLE },
+    { mode: EXECUTABLE_MODE },
   );
   return { bin, calls, home, root };
 }

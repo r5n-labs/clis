@@ -17,7 +17,7 @@ import {
   SERVICE_PATH,
   toolchainPins,
 } from "../src/toolchain";
-import { runHydra } from "./helpers/cli";
+import { FAILURE, runHydra, SUCCESS } from "./helpers/cli";
 import { installedToolchain, type ToolchainFixture, toolchainFile } from "./helpers/toolchain";
 import type { ToolchainPaths } from "./helpers/toolchain-preload";
 
@@ -25,8 +25,6 @@ const TOOLCHAIN_PRELOAD = resolve(import.meta.dir, "helpers/toolchain-preload.ts
 const DIGEST = Buffer.alloc(64, 0xab);
 const INTEGRITY = `sha512-${DIGEST.toString("base64")}`;
 const SHA256 = /^[0-9a-f]{64}$/;
-const SUCCESS = 0;
-const FAILURE = 1;
 const GROUP_WRITABLE_DIRECTORY = 0o775;
 const GROUP_WRITABLE_FILE = 0o664;
 const PREFIX = "/opt/hydra";
