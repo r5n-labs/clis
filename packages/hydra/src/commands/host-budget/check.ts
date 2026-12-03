@@ -2,8 +2,7 @@ import { availableParallelism } from "node:os";
 import { color, Exit, log } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
 import { cpuLimit, type FitFinding, fleetFindings, gib, HOST_CLASSES, type HostBudget } from "../../host";
-import { budgetPath, readBudgetOrExit } from "../host/budget-file";
-import { budgetArgs } from "./print";
+import { budgetArgs, budgetPath, readBudgetOrExit } from "../host/budget-file";
 
 export type BudgetCheck = {
   budget: HostBudget;

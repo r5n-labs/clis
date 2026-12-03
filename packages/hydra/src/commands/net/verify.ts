@@ -1,31 +1,19 @@
-import { args, color, Exit, log } from "@r5n/cli-core";
+import { color, Exit, log } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
-import { connectHost, DEFAULT_SOCKET_DIR, HostClientError } from "../../host";
 import type { NetStatus } from "../../net";
-import { defaultSocket } from "../host/status";
-
-const verifyArgs = args({
-  socket: {
-    description: "Ask the host daemon on this socket",
-    displayDefault: `${DEFAULT_SOCKET_DIR}/<fleet id>.sock`,
-    type: "string",
-  },
-});
+import { askHost, defaultSocket, socketArgs } from "../host/status";
 
 const ANSWER_TIMEOUT_MS = 120_000;
 
 export const netVerify = defineCommand({
   name: "verify",
   description: "Ask the host daemon to compare the loaded pf anchor with the rendered one, and report the pf reference",
-  args: verifyArgs,
+  args: socketArgs,
   json: true,
   examples: ["hydra net verify", "hydra net verify --json"],
   run: async (ctx) => {
     const socket = ctx.args.socket || defaultSocket(ctx.config.get("fleet")?.id);
-    const net = await ask(socket).catch((error: unknown) => {
-      if (!(error instanceof HostClientError)) throw error;
-      throw new Exit(error.message, "Start the host daemon with hydra host serve, or pass --socket");
-    });
+    const net = await askHost(socket, (client) => client.netStatus(), ANSWER_TIMEOUT_MS);
     if (!ctx.json) log.info(netLines(socket, net).join("\n"));
     ctx.output.result(net);
     if (net.state === "ok" && net.enforced) return;
@@ -52,13 +40,4 @@ export function netLines(socket: string, net: NetStatus): string[] {
         `${finding.level === "error" ? color.red("✗") : color.yellow("!")} ${finding.detail}\n  ${color.dim(finding.fix)}`,
     ),
   ];
-}
-
-async function ask(socket: string): Promise<NetStatus> {
-  const client = await connectHost(socket, ANSWER_TIMEOUT_MS);
-  try {
-    return await client.netStatus();
-  } finally {
-    client.close();
-  }
 }

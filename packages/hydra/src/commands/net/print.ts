@@ -1,7 +1,6 @@
 import { defineCommand } from "../../define-command";
 import { anchorInputs, guestRanges, renderAnchor } from "../../net";
-import { budgetPath, readBudgetOrExit } from "../host/budget-file";
-import { budgetArgs } from "../host-budget/print";
+import { budgetArgs, budgetPath, readBudgetOrExit } from "../host/budget-file";
 
 export const netPrint = defineCommand({
   name: "print",
