@@ -4,6 +4,7 @@ import { Exit } from "@r5n/cli-core";
 import { DEFAULT_NPM_TAG } from "../../constants";
 import type { Package } from "../../domain";
 import { parseSemver, prereleaseTag, type Semver } from "../../domain/semver";
+import { credentialFreeHttpUrl } from "../release-ledger/validate";
 import { getErrorDetail } from "./run";
 
 const NPM_TAG_PATTERN = /^[A-Za-z][0-9A-Za-z._-]*$/;
@@ -93,7 +94,7 @@ export async function resolveNpmRegistry(pkg: Package): Promise<string> {
     if (scopedResult.exitCode === 0) {
       const value = scopedResult.stdout.toString().trim();
       if (value && value !== "undefined" && value !== "null") {
-        const registry = parseNpmRegistry(value);
+        const registry = credentialFreeHttpUrl(value);
         if (registry) return registry;
         throw new Exit(
           `Invalid ${scope}:registry for ${pkg.name}`,
@@ -114,7 +115,7 @@ export async function resolveNpmRegistry(pkg: Package): Promise<string> {
       if (typeof configuredRegistry !== "string") {
         throw new Exit(`Invalid publishConfig.registry in ${pkg.name}`, "Registry must be an HTTP or HTTPS URL");
       }
-      const registry = parseNpmRegistry(configuredRegistry);
+      const registry = credentialFreeHttpUrl(configuredRegistry);
       if (!registry) {
         throw new Exit(
           `Invalid publishConfig.registry in ${pkg.name}`,
@@ -127,7 +128,7 @@ export async function resolveNpmRegistry(pkg: Package): Promise<string> {
 
   const environmentRegistry = process.env.NPM_CONFIG_REGISTRY ?? process.env.npm_config_registry;
   if (environmentRegistry) {
-    const registry = parseNpmRegistry(environmentRegistry);
+    const registry = credentialFreeHttpUrl(environmentRegistry);
     if (registry) return registry;
   }
 
@@ -135,7 +136,7 @@ export async function resolveNpmRegistry(pkg: Package): Promise<string> {
   if (result.exitCode === 0) {
     const value = result.stdout.toString().trim();
     if (value && value !== "undefined" && value !== "null") {
-      const registry = parseNpmRegistry(value);
+      const registry = credentialFreeHttpUrl(value);
       if (registry) return registry;
     }
   }
@@ -144,24 +145,6 @@ export async function resolveNpmRegistry(pkg: Package): Promise<string> {
     `Cannot resolve a credential-free npm registry for ${pkg.name}`,
     "Configure registry or @scope:registry as an HTTP or HTTPS URL without embedded credentials",
   );
-}
-
-function parseNpmRegistry(value: string): string | undefined {
-  try {
-    const url = new URL(value);
-    if (
-      (url.protocol !== "http:" && url.protocol !== "https:") ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash
-    ) {
-      return undefined;
-    }
-    return url.href;
-  } catch {
-    return undefined;
-  }
 }
 
 export function readPublishedPackage(

@@ -525,24 +525,18 @@ export function validateDryRun(value: unknown): false {
   return false;
 }
 
+export function credentialFreeHttpUrl(value: string): string | undefined {
+  const url = URL.parse(value);
+  const isCredentialFree = url && (url.protocol === "http:" || url.protocol === "https:");
+  return isCredentialFree && !url.username && !url.password && !url.search && !url.hash ? url.href : undefined;
+}
+
 export function normalizeRegistryUrl(value: unknown, path: string): string {
   const registry = expectNonEmptyString(value, path);
-  let url: URL;
-  try {
-    url = new URL(registry);
-  } catch {
-    invalid(path, "must be an absolute HTTP or HTTPS URL");
-  }
-  if (
-    (url.protocol !== "http:" && url.protocol !== "https:") ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash
-  ) {
-    invalid(path, "must be a credential-free HTTP or HTTPS URL");
-  }
-  return url.href;
+  if (!URL.canParse(registry)) invalid(path, "must be an absolute HTTP or HTTPS URL");
+  const href = credentialFreeHttpUrl(registry);
+  if (!href) invalid(path, "must be a credential-free HTTP or HTTPS URL");
+  return href;
 }
 
 function validateOperationWindow(
