@@ -560,6 +560,7 @@ describe("ari doctor and the files an interrupted run leaves behind", () => {
   function spawnDone(): Bun.Subprocess {
     return Bun.spawn([process.execPath, CLI_ENTRY, "done"], {
       cwd: repo.root,
+      detached: true,
       env: { ...cliEnv(repo), ...environment() },
       stderr: "pipe",
       stdin: "ignore",
@@ -627,9 +628,9 @@ describe("ari doctor and the files an interrupted run leaves behind", () => {
     expect(await within(() => existsSync(started) && readFileSync(started, "utf8").endsWith("\n"))).toBe(true);
     const indexes = (): string[] => readdirSync(temporary).filter((name) => name.startsWith("ari-index-"));
     expect(indexes()).toHaveLength(1);
-    done.kill("SIGKILL");
+    process.kill(-done.pid, "SIGKILL");
     await done.exited;
-    rmSync(started);
+    expect(await within(() => !alive(Number(readFileSync(started, "utf8").trim())))).toBe(true);
     const [index = ""] = indexes().map((name) => join(temporary, name));
     mkdirSync(join(temporary, "ari-index-000000000000-elsewhere"));
     age(join(temporary, "ari-index-000000000000-elsewhere"));
