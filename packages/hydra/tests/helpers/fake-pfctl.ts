@@ -1,14 +1,6 @@
-import {
-  appendFileSync,
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { readCalls, stateFiles, writeShim } from "./fake-state";
 
 export type FakeAnchor = { rules: string[]; tables: Record<string, string[]> };
 
@@ -33,13 +25,13 @@ export type FakePfctl = {
 
 export const STOCK_MAIN_RULES = ['scrub-anchor "com.apple/*" all fragment reassemble', 'anchor "com.apple/*" all'];
 
-const EXECUTABLE = 0o755;
 const MODE_BITS = 0o777;
 const STATE_FILE = "pfctl-state.json";
 const CALLS_FILE = "pfctl-calls.log";
 const HANG_MS = 120_000;
 const FAILURE = 1;
 const FIRST_TOKEN = 7_000_000_001;
+const { load, save } = stateFiles<FakePfState>(STATE_FILE);
 const TABLE_LINE = /^table <([a-z0-9_]+)> \w+(?: \{ (.*) \})?$/;
 
 export function fakePfctl(dir: string, initial: Partial<FakePfState> = {}): FakePfctl {
@@ -57,18 +49,10 @@ export function fakePfctl(dir: string, initial: Partial<FakePfState> = {}): Fake
     tokens: [],
     ...initial,
   });
-  writeFileSync(binary, `#!/bin/sh\nexec '${process.execPath}' '${import.meta.path}' '${dir}' "$@"\n`);
-  chmodSync(binary, EXECUTABLE);
+  writeShim(binary, import.meta.path, dir);
   return {
     binary,
-    calls: () => {
-      const path = join(dir, CALLS_FILE);
-      if (!existsSync(path)) return [];
-      return readFileSync(path, "utf8")
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line) as string[]);
-    },
+    calls: () => readCalls<string[]>(join(dir, CALLS_FILE)),
     read: () => load(dir),
     update: (change) => {
       const state = load(dir);
@@ -76,16 +60,6 @@ export function fakePfctl(dir: string, initial: Partial<FakePfState> = {}): Fake
       save(dir, state);
     },
   };
-}
-
-function load(dir: string): FakePfState {
-  return JSON.parse(readFileSync(join(dir, STATE_FILE), "utf8")) as FakePfState;
-}
-
-function save(dir: string, state: FakePfState): void {
-  const path = join(dir, STATE_FILE);
-  writeFileSync(`${path}.tmp`, JSON.stringify(state));
-  renameSync(`${path}.tmp`, path);
 }
 
 function option(args: readonly string[], name: string): string | undefined {

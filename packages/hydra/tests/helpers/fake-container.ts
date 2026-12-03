@@ -1,7 +1,7 @@
-import { appendFileSync, chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { locked, stateFiles } from "./fake-state";
+import { locked, readCalls, stateFiles, writeShim } from "./fake-state";
 
 export type FakeContainer = {
   accepted?: string;
@@ -42,12 +42,11 @@ export type FakeContainerTool = {
   update(change: (state: FakeContainerState) => void): void;
 };
 
-const EXECUTABLE = 0o755;
 const CALLS_FILE = "calls.log";
 const HANG_MS = 120_000;
 const FAILURE = 1;
 const STARTED_AT = 815_000_000;
-const { load, save } = stateFiles<FakeContainerState>();
+const { load, save, update } = stateFiles<FakeContainerState>();
 
 export function fakeContainerTool(initial: Partial<FakeContainerState> = {}): FakeContainerTool {
   const root = mkdtempSync(join(tmpdir(), "hydra-container-"));
@@ -67,26 +66,13 @@ export function fakeContainerTool(initial: Partial<FakeContainerState> = {}): Fa
     ...initial,
   };
   save(root, state);
-  writeFileSync(binary, `#!/bin/sh\nexec '${process.execPath}' '${import.meta.path}' '${root}' "$@"\n`);
-  chmodSync(binary, EXECUTABLE);
+  writeShim(binary, import.meta.path, root);
   return {
     binary,
-    calls: () => {
-      const path = join(root, CALLS_FILE);
-      if (!existsSync(path)) return [];
-      return readFileSync(path, "utf8")
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line) as FakeCall);
-    },
+    calls: () => readCalls<FakeCall>(join(root, CALLS_FILE)),
     read: () => load(root),
     root,
-    update: (change) =>
-      locked(root, () => {
-        const current = load(root);
-        change(current);
-        save(root, current);
-      }),
+    update: (change) => update(root, change),
   };
 }
 

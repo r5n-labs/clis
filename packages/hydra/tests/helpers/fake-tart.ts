@@ -1,17 +1,7 @@
-import {
-  appendFileSync,
-  chmodSync,
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { locked, STATE_FILE, stateFiles } from "./fake-state";
+import { locked, readCalls, STATE_FILE, stateFiles, writeShim } from "./fake-state";
 
 export type FakeVm = {
   accepted?: string;
@@ -48,12 +38,11 @@ export type FakeTartTool = {
   vm(name: string, os: "darwin" | "linux", running?: boolean): void;
 };
 
-const EXECUTABLE = 0o755;
 const CALLS_FILE = "calls.log";
 const FAILURE = 1;
 const HANG_MS = 120_000;
 const RUN_POLL_MS = 50;
-const { load, save } = stateFiles<FakeTartState>();
+const { load, save, update: updateState } = stateFiles<FakeTartState>();
 
 export function fakeTartTool(initial: Partial<FakeTartState> = {}): FakeTartTool {
   const root = mkdtempSync(join(tmpdir(), "hydra-tart-"));
@@ -72,24 +61,11 @@ export function fakeTartTool(initial: Partial<FakeTartState> = {}): FakeTartTool
     vms: {},
     ...initial,
   });
-  writeFileSync(binary, `#!/bin/sh\nexec '${process.execPath}' '${import.meta.path}' '${root}' "$@"\n`);
-  chmodSync(binary, EXECUTABLE);
-  const update = (change: (state: FakeTartState) => void) =>
-    locked(root, () => {
-      const current = load(root);
-      change(current);
-      save(root, current);
-    });
+  writeShim(binary, import.meta.path, root);
+  const update = (change: (state: FakeTartState) => void) => updateState(root, change);
   return {
     binary,
-    calls: () => {
-      const path = join(root, CALLS_FILE);
-      if (!existsSync(path)) return [];
-      return readFileSync(path, "utf8")
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line) as FakeTartCall);
-    },
+    calls: () => readCalls<FakeTartCall>(join(root, CALLS_FILE)),
     read: () => load(root),
     root,
     store,
