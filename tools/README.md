@@ -19,7 +19,7 @@ The guarantee has limits:
 
 Run `bun test tools --timeout 30000` and `bun check -p tools` from the repository root to validate the utilities.
 
-The setup composite action installs Bun beneath `runner.temp`, so concurrent self-hosted jobs do not overwrite the same executable. Its optional `bun-version` input defaults to `latest`; dependency installation preserves the frozen lockfile on retries.
+The setup composite action installs Bun through `oven-sh/setup-bun`, pinned to a commit, rather than by running a script downloaded at job time. It skips the Actions cache (`no-cache`), so a job never restores an executable that an earlier run saved. Its optional `bun-version` input defaults to `latest`; dependency installation preserves the frozen lockfile on retries.
 
 Publication honours `publishConfig.access` from the packed manifest (`public` or `restricted`), defaulting to `public` when omitted. Private workspace packages remain excluded from Sisyphus publication.
 
