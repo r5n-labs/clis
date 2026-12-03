@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorMessage } from "@r5n/cli-core";
 import { type RoutingChoice, routingEdit } from "../agents/routing-setup";
 import { AGENTS_FILE, agentsBlockText, configText, initialiseConfig, upsertAgentsBlock } from "../agents-md";
 import { installGitHooks, planGitHooks } from "../hooks/git";
@@ -53,7 +53,7 @@ export async function executePlan(
       rows.push(...done);
       events.done?.(target, done);
     } catch (error) {
-      const row = { ...report(target, "failed", messageOf(error)), hint: hintOf(error) };
+      const row = { ...report(target, "failed", errorMessage(error)), hint: hintOf(error) };
       rows.push(row);
       events.failed?.(target, row);
       failed = true;
@@ -204,10 +204,6 @@ function actionOf(action: InstallAction): TargetAction {
 function required(agent: InstallAgent | null): InstallAgent {
   if (agent !== null) return agent;
   throw new Error("This target needs an agent");
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function hintOf(error: unknown): string {

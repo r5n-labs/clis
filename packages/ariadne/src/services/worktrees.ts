@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorCode } from "@r5n/cli-core";
 import type { ActivePointer } from "../domain/types";
 import { worktreeRoots } from "./repo";
 import { readActive, stateDirectory } from "./store";
@@ -31,7 +31,7 @@ function canonicalPath(path: string): string {
   try {
     return realpathSync(path);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === NOT_FOUND) return resolve(path);
+    if (errorCode(error) === NOT_FOUND) return resolve(path);
     throw error;
   }
 }

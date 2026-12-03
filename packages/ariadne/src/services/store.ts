@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorCode } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
 import { DEFAULT_CONFIG, parseConfig } from "../domain/config";
 import { parseContract } from "../domain/contract";
@@ -309,7 +309,7 @@ function listDirectory(directory: string): string[] {
   try {
     return readdirSync(directory);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === NOT_FOUND) return [];
+    if (errorCode(error) === NOT_FOUND) return [];
     throw error;
   }
 }
@@ -331,7 +331,7 @@ export function writeExclusively(path: string, text: string | Uint8Array, exists
     writeFileSync(temporary, text);
     publishExclusively(temporary, path);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === ALREADY_EXISTS) throw exists();
+    if (errorCode(error) === ALREADY_EXISTS) throw exists();
     throw error;
   } finally {
     rmSync(temporary, { force: true });
@@ -342,7 +342,7 @@ function publishExclusively(temporary: string, path: string): void {
   try {
     linkSync(temporary, path);
   } catch (error) {
-    if (!LINK_UNSUPPORTED.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    if (!LINK_UNSUPPORTED.has(errorCode(error) ?? "")) throw error;
     if (existsSync(path)) throw Object.assign(new Error(`${path} already exists`), { code: ALREADY_EXISTS });
     renameSync(temporary, path);
   }

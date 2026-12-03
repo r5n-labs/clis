@@ -1,5 +1,6 @@
 import { lstatSync, type Stats, statSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { errorCode } from "@r5n/cli-core";
 
 const ABSENT: readonly (string | undefined)[] = ["ENOENT", "ENOTDIR", "ELOOP"];
 
@@ -25,7 +26,7 @@ function present(read: () => Stats): Stats | null {
   try {
     return read();
   } catch (error) {
-    if (ABSENT.includes((error as NodeJS.ErrnoException).code)) return null;
+    if (ABSENT.includes(errorCode(error))) return null;
     throw error;
   }
 }

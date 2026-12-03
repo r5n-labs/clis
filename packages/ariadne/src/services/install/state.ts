@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorCode } from "@r5n/cli-core";
 import { agentRoles } from "../../domain/agents-config";
 import { availablePacks } from "../../domain/packs";
 import type { AriConfig } from "../../domain/types";
@@ -255,8 +255,8 @@ async function attemptAsync<T>(
 
 function problemOf(error: unknown, file: string): Problem {
   if (error instanceof Exit) return { hint: error.hint ?? "", message: error.message };
-  const code = (error as NodeJS.ErrnoException).code;
-  if (error instanceof Error && typeof code === "string" && FILE_ERRORS.has(code)) {
+  const code = errorCode(error);
+  if (error instanceof Error && code !== undefined && FILE_ERRORS.has(code)) {
     return {
       hint: `Check that ${file} is a readable file, then run the command again`,
       message: `${file} cannot be read (${code})`,

@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorMessage } from "@r5n/cli-core";
 import { planGitHookRemoval, uninstallGitHooks } from "../hooks/git";
 import { removeAgentHooks, uninstallAgentHooks } from "../hooks/install";
 import { hookAdapter } from "../hooks/registry";
@@ -38,7 +38,7 @@ export async function executeUninstall(
     try {
       rows.push(...(await removeTarget(context, target)));
     } catch (error) {
-      const failed = row(target, "failed", { hint: hintOf(error), reason: messageOf(error) });
+      const failed = row(target, "failed", { hint: hintOf(error), reason: errorMessage(error) });
       rows.push({ ...failed, file: fileOf(target) });
     }
   }
@@ -142,10 +142,6 @@ function requiredRoot({ root }: Context): string {
 function required(agent: InstallAgent | null): InstallAgent {
   if (agent !== null) return agent;
   throw new Error("This uninstall target needs an agent");
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function hintOf(error: unknown): string {

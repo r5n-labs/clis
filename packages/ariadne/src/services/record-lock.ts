@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorCode } from "@r5n/cli-core";
 
 const ALREADY_EXISTS = "EEXIST";
 const NOT_FOUND = "ENOENT";
@@ -87,8 +87,4 @@ function alive(pid: number): boolean {
   } catch (error) {
     return errorCode(error) !== NO_SUCH_PROCESS;
   }
-}
-
-function errorCode(error: unknown): string | undefined {
-  return (error as NodeJS.ErrnoException).code;
 }
