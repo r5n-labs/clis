@@ -140,6 +140,21 @@ describe("hydra toolchain print", () => {
     expect(script.output).toContain("--script needs --stage and --group");
     expect(list.exitCode).toBe(FAILURE);
     expect(list.output).toContain("--stage and --group go with --script");
+
+    const relative = await hydra([
+      "toolchain",
+      "print",
+      "--integrity",
+      INTEGRITY,
+      "--script",
+      "--stage",
+      "stage",
+      "--group",
+      "acme-ci",
+    ]);
+
+    expect(relative.exitCode).toBe(FAILURE);
+    expect(relative.output).toContain("--stage must be an absolute path without control characters");
   });
 });
 

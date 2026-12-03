@@ -210,6 +210,30 @@ test("guard check and serve refuse a home without a guard record", async () => {
   expect(f.fake.requests).toEqual([]);
 });
 
+test("a damaged guard record or slot ledger stops guard check and serve with how to repair it", async () => {
+  const f = fixture();
+  expect((await hydra(f, ["guard", "record"])).exitCode).toBe(SUCCESS);
+  const recordFile = join(f.home, "ledger/guard.json");
+  const ledgerFile = join(f.home, "ledger/slots.jsonl");
+  const valid = readFileSync(recordFile, "utf8");
+
+  writeFileSync(recordFile, "{ damaged");
+  const record = await hydra(f, ["guard", "check"]);
+  expect(record.exitCode).toBe(FAILURE);
+  expect(record.output).toContain("is not a valid guard record");
+  expect(record.output).toContain("Repair or remove it, then run hydra guard record");
+
+  writeFileSync(recordFile, valid);
+  appendFileSync(ledgerFile, "{ damaged\n");
+  const check = await hydra(f, ["guard", "check"]);
+  const serve = await hydra(f, ["serve"]);
+  expect(check.exitCode).toBe(FAILURE);
+  expect(check.output).toContain("Repair the ledger, or restore it from a backup");
+  expect(serve.exitCode).toBe(FAILURE);
+  expect(serve.output).toContain("Slot ledger");
+  expect(serve.output).toContain("Repair the ledger, or restore it from a backup");
+});
+
 test("a GitHub refusal stops guard record with the access it needs", async () => {
   const f = fixture();
   f.fake.state.failures = Number.POSITIVE_INFINITY;

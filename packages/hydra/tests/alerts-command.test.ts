@@ -146,6 +146,20 @@ describe("hydra alerts set", () => {
     expectNoSecret(output);
   });
 
+  test("refuses a Discord setting that cannot be used and shows how to give it", async () => {
+    const f = fixture();
+    const notAWebhook = f.secret("other", "https://example.com/hook");
+
+    const relative = await hydra(f, ["alerts", "set", "discord", "--webhook-file", "webhook.txt"]);
+    const unusable = await hydra(f, ["alerts", "set", "discord", "--webhook-file", notAWebhook]);
+
+    for (const result of [relative, unusable]) {
+      expect(result.exitCode).toBe(FAILURE);
+      expect(result.output).toContain("Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>");
+    }
+    expect(f.config().alerts).toBeUndefined();
+  });
+
   test("records a command given as a JSON argv and refuses one that is not an absolute executable", async () => {
     const f = fixture();
     const program = join(f.root, "notify");

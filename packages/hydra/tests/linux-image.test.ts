@@ -151,6 +151,21 @@ test.each([
   expect(existsSync(context)).toBe(false);
 });
 
+test("a failed build of a Linux image or a Tart golden says to fix the error and run it again", async () => {
+  const f = fixture({ container: { build: "echo 'no space left' >&2; exit 3", inspect: CONTAINER_INSPECT } });
+  writeFileSync(join(f.bin, "tart"), "#!/bin/sh\necho 'tart refuses' >&2\nexit 1\n", { mode: EXECUTABLE_MODE });
+  const pinned = `ghcr.io/acme/macos-base:26@sha256:${"ab".repeat(32)}`;
+
+  const linux = await hydra(f, ["image", "build", "linux", "--arch", "arm64"]);
+  const golden = await hydra(f, ["image", "build", "macos", "--base", pinned]);
+
+  expect(linux.exitCode).toBe(FAILURE);
+  expect(linux.output).toContain("no space left");
+  expect(golden.exitCode).toBe(FAILURE);
+  expect(golden.output).toContain("tart refuses");
+  for (const result of [linux, golden]) expect(result.output).toContain("Fix the build error above and run it again");
+});
+
 test("image build linux --dry-run prints the Containerfile and runs no tool", async () => {
   const f = fixture({ container: { inspect: CONTAINER_INSPECT } });
 
