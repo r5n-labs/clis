@@ -1,3 +1,4 @@
+import { afterEach } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -80,6 +81,23 @@ export async function setupReleaseFixture(withChangelog: boolean): Promise<Fixtu
   await Bun.$`git push -q -u origin main`.cwd(root).quiet();
 
   return { remote, root };
+}
+
+export function releaseFixtureFactory(): (withChangelog: boolean) => Promise<Fixture> {
+  const originalCwd = process.cwd();
+  const created: Fixture[] = [];
+  afterEach(() => {
+    process.chdir(originalCwd);
+    for (const { remote, root } of created.splice(0)) {
+      rmSync(root, { force: true, recursive: true });
+      rmSync(remote, { force: true, recursive: true });
+    }
+  });
+  return async (withChangelog) => {
+    const fixture = await setupReleaseFixture(withChangelog);
+    created.push(fixture);
+    return fixture;
+  };
 }
 
 export function makeConfig(root: string, build?: Partial<ReleaseBuildConfig>): ConfigManager<SisyphusConfig> {

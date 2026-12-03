@@ -5,12 +5,11 @@ import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { git } from "@r5n/cli-core/testing";
 import {
-  type Fixture,
   makeConfig,
   PACKAGE_FILE,
   PACKAGE_NAME,
+  releaseFixtureFactory,
   STONE_FILE,
-  setupReleaseFixture,
 } from "../helpers/release-orchestrator";
 import { runRollJson } from "../helpers/roll";
 
@@ -53,21 +52,10 @@ describe("roll from a nested workspace", () => {
 });
 
 describe("roll preflight", () => {
-  const originalCwd = process.cwd();
-  let fixture: Fixture | undefined;
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    if (fixture) {
-      rmSync(fixture.root, { force: true, recursive: true });
-      rmSync(fixture.remote, { force: true, recursive: true });
-    }
-    fixture = undefined;
-  });
+  const setupFixture = releaseFixtureFactory();
 
   test("rejects an invalid release build config before bumping versions or committing", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
     const head = await git(root, "rev-parse", "HEAD");
 

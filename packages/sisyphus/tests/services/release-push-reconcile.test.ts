@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { git } from "@r5n/cli-core/testing";
@@ -11,7 +11,7 @@ import {
   makeConfig,
   RELEASE_TAG,
   recordReleaseCommit,
-  setupReleaseFixture,
+  releaseFixtureFactory,
 } from "../helpers/release-orchestrator";
 
 const EXECUTABLE_MODE = 0o755;
@@ -25,7 +25,7 @@ function rejectEveryPush(root: string): void {
 }
 
 describe.each([false, true])("interrupted branch pushes with tags=%s", (tags) => {
-  const originalCwd = process.cwd();
+  const setupFixture = releaseFixtureFactory();
   const plannedRefs = tags ? ["refs/heads/main", `refs/tags/${RELEASE_TAG}`] : ["refs/heads/main"];
   let fixture: Fixture;
   let releaseCommit: string;
@@ -33,7 +33,7 @@ describe.each([false, true])("interrupted branch pushes with tags=%s", (tags) =>
   let ledger: ReleaseLedger;
 
   beforeEach(async () => {
-    fixture = await setupReleaseFixture(false);
+    fixture = await setupFixture(false);
     process.chdir(fixture.root);
     baseCommit = await git(fixture.root, "rev-parse", "HEAD");
     await Bun.$`git commit -q --allow-empty -m release`.quiet();
@@ -47,12 +47,6 @@ describe.each([false, true])("interrupted branch pushes with tags=%s", (tags) =>
     );
     await ledger.setPhase("local-ready");
     await ledger.markPush("started");
-  });
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    rmSync(fixture.root, { force: true, recursive: true });
-    rmSync(fixture.remote, { force: true, recursive: true });
   });
 
   test("retries an interrupted push while the remote remains at an ancestor", async () => {

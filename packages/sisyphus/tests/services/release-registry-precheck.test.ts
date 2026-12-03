@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { git } from "@r5n/cli-core/testing";
@@ -10,7 +10,7 @@ import {
   makePublishPackage,
   PACKAGE_NAME,
   RELEASE_TAG,
-  setupReleaseFixture,
+  releaseFixtureFactory,
 } from "../helpers/release-orchestrator";
 import { runRollJson } from "../helpers/roll";
 
@@ -18,23 +18,19 @@ const HTTP_NOT_FOUND = 404;
 const NPM_PUSH_RELEASE = { changelog: false, createRelease: false, npm: true, push: true, tags: true };
 
 describe("roll registry pre-check", () => {
-  const originalCwd = process.cwd();
   let fixture: Fixture | undefined;
   let registry: NpmRegistryServer | undefined;
 
   afterEach(() => {
     registry?.stop();
     registry = undefined;
-    process.chdir(originalCwd);
-    if (fixture) {
-      rmSync(fixture.root, { force: true, recursive: true });
-      rmSync(fixture.remote, { force: true, recursive: true });
-    }
     fixture = undefined;
   });
 
+  const setupFixture = releaseFixtureFactory();
+
   async function prepare(view: (name: string) => Response) {
-    fixture = await setupReleaseFixture(false);
+    fixture = await setupFixture(false);
     const { root } = fixture;
     process.chdir(root);
     const publishes: string[] = [];

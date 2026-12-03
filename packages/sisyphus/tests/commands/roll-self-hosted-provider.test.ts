@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { rmSync, writeFileSync } from "node:fs";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ConfigManager } from "@r5n/cli-core";
 import { git } from "@r5n/cli-core/testing";
@@ -11,8 +11,8 @@ import {
   makeConfig,
   PACKAGE_NAME,
   RELEASE_TAG,
+  releaseFixtureFactory,
   STONE_FILE,
-  setupReleaseFixture,
 } from "../helpers/release-orchestrator";
 import { runRollJson } from "../helpers/roll";
 
@@ -25,25 +25,19 @@ const SELF_HOSTED_DESTINATION = {
 };
 
 describe("roll to a self-hosted provider named in the config", () => {
-  const originalCwd = process.cwd();
+  const setupFixture = releaseFixtureFactory();
   let fixture: Fixture;
   let ssh: RecordingSsh;
   let baseCommit: string;
 
   beforeEach(async () => {
-    fixture = await setupReleaseFixture(false);
+    fixture = await setupFixture(false);
     process.chdir(fixture.root);
     ssh = await routeThroughRecordingSsh(fixture.root, fixture.remote);
     makeConfig(fixture.root).set("provider", { type: "github" });
     await Bun.$`git commit -q -am "name the self-hosted provider"`.quiet();
     await Bun.$`git push -q origin main`.quiet();
     baseCommit = await git(fixture.root, "rev-parse", "HEAD");
-  });
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    rmSync(fixture.root, { force: true, recursive: true });
-    rmSync(fixture.remote, { force: true, recursive: true });
   });
 
   function config(): ConfigManager<SisyphusConfig> {

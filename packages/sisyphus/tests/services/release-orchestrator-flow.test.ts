@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import {
   appendFileSync,
   chmodSync,
@@ -21,7 +21,6 @@ import {
   BASE_OPTIONS,
   CHANGELOG_FILE,
   commitPlannedRelease,
-  type Fixture,
   makeConfig,
   makeOrchestrator,
   makePackage,
@@ -29,26 +28,15 @@ import {
   PACKAGE_FILE,
   PACKAGE_NAME,
   RELEASE_TAG,
+  releaseFixtureFactory,
   STONE_FILE,
-  setupReleaseFixture,
 } from "../helpers/release-orchestrator";
 
 describe("ReleaseOrchestrator release flow", () => {
-  const originalCwd = process.cwd();
-  let fixture: Fixture | undefined;
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    if (fixture) {
-      rmSync(fixture.root, { force: true, recursive: true });
-      rmSync(fixture.remote, { force: true, recursive: true });
-    }
-    fixture = undefined;
-  });
+  const setupFixture = releaseFixtureFactory();
 
   test("atomically pushes the current branch and exact release tags to the configured push remote", async () => {
-    fixture = await setupReleaseFixture(true);
-    const { root, remote } = fixture;
+    const { root, remote } = await setupFixture(true);
     process.chdir(root);
 
     const publishRemote = join(root, "publish.git");
@@ -99,8 +87,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("stages only release files - unrelated changes stay out of the commit", async () => {
-    fixture = await setupReleaseFixture(true);
-    const { root } = fixture;
+    const { root } = await setupFixture(true);
     process.chdir(root);
 
     const orchestrator = makeOrchestrator(root);
@@ -135,8 +122,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("createCommit succeeds without changelog files when changelog generation is off", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     const orchestrator = makeOrchestrator(root, { changelog: false });
@@ -161,8 +147,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("allows pre-existing unrelated changes inside the Sisyphus directory", async () => {
-    fixture = await setupReleaseFixture(true);
-    const { root } = fixture;
+    const { root } = await setupFixture(true);
     process.chdir(root);
 
     const unrelatedSisyphusFile = ".sisyphus/notes.txt";
@@ -187,8 +172,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("rejects a dirty changelog before changing release files", async () => {
-    fixture = await setupReleaseFixture(true);
-    const { root } = fixture;
+    const { root } = await setupFixture(true);
     process.chdir(root);
 
     appendFileSync(join(root, CHANGELOG_FILE), "dirty\n");
@@ -200,8 +184,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("rejects a dirty Sisyphus config before changing release files", async () => {
-    fixture = await setupReleaseFixture(true);
-    const { root } = fixture;
+    const { root } = await setupFixture(true);
     process.chdir(root);
 
     appendFileSync(join(root, ".sisyphus/config.json"), "\n");
@@ -213,8 +196,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("uses the configured custom stones path for preflight and commit", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     const customStoneFile = "custom/stones/0001-testtest.json";
@@ -248,8 +230,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("treats release paths containing Git pathspec metacharacters literally", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     const literalPackageFile = "packages/foo/package[release].json";
@@ -277,8 +258,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("unstages only release-owned paths when the commit hook fails", async () => {
-    fixture = await setupReleaseFixture(true);
-    const { root } = fixture;
+    const { root } = await setupFixture(true);
     process.chdir(root);
 
     const hooksPath = join(root, ".git/test-hooks");
@@ -311,8 +291,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("unstages partially added release paths when git add fails", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     writeFileSync(join(root, ".gitignore"), `${CHANGELOG_FILE}\n`);
@@ -338,8 +317,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("untouched default release author creates a valid commit", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     writeFileSync(join(root, ".sisyphus/config.json"), "{}\n");
@@ -359,8 +337,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("rejects an incomplete custom author in preflight before changing release paths", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     writeFileSync(
@@ -385,8 +362,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("records a rejected atomic push as not applied and keeps the release abortable", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root, remote } = fixture;
+    const { root, remote } = await setupFixture(false);
     process.chdir(root);
 
     const updateHook = join(remote, "hooks/update");
@@ -426,8 +402,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("pushRelease pushes only the exact tags recorded by a publish-only release", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root, remote } = fixture;
+    const { root, remote } = await setupFixture(false);
     process.chdir(root);
 
     await Bun.$`git tag unrelated-local`.quiet();
@@ -445,8 +420,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("rejects a publish-only release whose checkout diverges from the release commit", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
@@ -465,8 +439,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("completes a clean publish-only tags release with checkout validation end-to-end", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root, remote } = fixture;
+    const { root, remote } = await setupFixture(false);
     process.chdir(root);
 
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
@@ -484,8 +457,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("creates lightweight release tags even when tag signing is enabled", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
     await Bun.$`git config tag.gpgSign true`.quiet();
 
@@ -496,8 +468,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("pushRelease resolves remote.pushDefault and pushes exact tags from detached HEAD", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root, remote } = fixture;
+    const { root, remote } = await setupFixture(false);
     process.chdir(root);
 
     await Bun.$`git config remote.pushDefault origin`.quiet();
@@ -518,8 +489,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("rejects detached HEAD before crossing the remote push boundary", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
 
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
@@ -539,8 +509,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("preserves post-commit edits to release-owned files instead of rolling them back", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
     const pkg = makePackage();
@@ -559,8 +528,7 @@ describe("ReleaseOrchestrator release flow", () => {
   });
 
   test("preserves a release tag that moved after creation instead of deleting it", async () => {
-    fixture = await setupReleaseFixture(false);
-    const { root } = fixture;
+    const { root } = await setupFixture(false);
     process.chdir(root);
     const baseCommit = await git(root, "rev-parse", "HEAD");
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true });

@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { git, runProcess } from "@r5n/cli-core/testing";
 import { runSis } from "../helpers/cli";
@@ -9,8 +9,8 @@ import {
   makeConfig,
   PACKAGE_FILE,
   PACKAGE_NAME,
+  releaseFixtureFactory,
   STONE_FILE,
-  setupReleaseFixture,
 } from "../helpers/release-orchestrator";
 
 const ROLL_HELPER_PATH = resolve(import.meta.dir, "../helpers/roll.ts");
@@ -21,15 +21,11 @@ const SECOND_STONE = ".sisyphus/stones/0002-testtest.json";
 const ORIGINAL_HISTORY = "# Changelog\r\n\r\nOlder release: café  \r\n";
 
 describe("command mutation and prompt lifecycle", () => {
+  const setupFixture = releaseFixtureFactory();
   let fixture: Fixture;
 
   beforeEach(async () => {
-    fixture = await setupReleaseFixture(true);
-  });
-
-  afterEach(() => {
-    rmSync(fixture.root, { force: true, recursive: true });
-    rmSync(fixture.remote, { force: true, recursive: true });
+    fixture = await setupFixture(true);
   });
 
   function run(args: string[], source?: string) {

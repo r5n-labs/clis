@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "@r5n/cli-core/testing";
@@ -9,8 +9,8 @@ import {
   makeConfig,
   PACKAGE_FILE,
   RELEASE_TAG,
+  releaseFixtureFactory,
   STONE_FILE,
-  setupReleaseFixture,
 } from "../helpers/release-orchestrator";
 import { runRoll, runRollJson } from "../helpers/roll";
 
@@ -25,20 +25,14 @@ function rejectRemoteTags(remote: string): string {
 }
 
 describe("roll after the remote rejects the release push", () => {
-  const originalCwd = process.cwd();
+  const setupFixture = releaseFixtureFactory();
   let fixture: Fixture;
   let baseCommit: string;
 
   beforeEach(async () => {
-    fixture = await setupReleaseFixture(false);
+    fixture = await setupFixture(false);
     process.chdir(fixture.root);
     baseCommit = await git(fixture.root, "rev-parse", "HEAD");
-  });
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    rmSync(fixture.root, { force: true, recursive: true });
-    rmSync(fixture.remote, { force: true, recursive: true });
   });
 
   test("leaves a release that names both recovery paths", async () => {

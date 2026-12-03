@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "@r5n/cli-core/testing";
 import { createReleasePrCommand } from "../../src/commands/actions/release-pr";
@@ -13,30 +13,24 @@ import {
   makeConfig,
   PACKAGE_FILE,
   PACKAGE_NAME,
+  releaseFixtureFactory,
   STONE_FILE,
-  setupReleaseFixture,
 } from "../helpers/release-orchestrator";
 
 const RELEASE_BRANCH = "sisyphus/release";
 
 describe("release PR checkout state", () => {
-  const originalCwd = process.cwd();
+  const setupFixture = releaseFixtureFactory();
   let fixture: Fixture;
   let providerCalls: string[];
   let createdPrs: { body: string; title: string }[];
 
   beforeEach(async () => {
-    fixture = await setupReleaseFixture(false);
+    fixture = await setupFixture(false);
     providerCalls = [];
     createdPrs = [];
     process.chdir(fixture.root);
     await Bun.$`git checkout -qb feature`.quiet();
-  });
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    rmSync(fixture.root, { force: true, recursive: true });
-    rmSync(fixture.remote, { force: true, recursive: true });
   });
 
   function fakeProvider(): GitProvider {

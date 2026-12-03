@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { rmSync, writeFileSync } from "node:fs";
+import { describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import { runSis } from "../helpers/cli";
 import { routeGitHubRemote, seedPushedProviderRelease } from "../helpers/github-remote";
-import { type Fixture, PACKAGE_NAME, RELEASE_TAG, setupReleaseFixture } from "../helpers/release-orchestrator";
+import { type Fixture, PACKAGE_NAME, RELEASE_TAG, releaseFixtureFactory } from "../helpers/release-orchestrator";
 
 const EXECUTABLE_MODE = 0o755;
 
@@ -26,20 +26,10 @@ async function resumeWithFailingGh(fixture: Fixture, gh: string, providerState: 
 }
 
 describe("ReleaseOrchestrator provider release resume", () => {
-  const originalCwd = process.cwd();
-  let fixture: Fixture | undefined;
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    if (fixture) {
-      rmSync(fixture.root, { force: true, recursive: true });
-      rmSync(fixture.remote, { force: true, recursive: true });
-    }
-    fixture = undefined;
-  });
+  const setupFixture = releaseFixtureFactory();
 
   test("reports a provider request failure during resume as an incomplete release", async () => {
-    fixture = await setupReleaseFixture(false);
+    const fixture = await setupFixture(false);
     const gh = '#!/bin/sh\nif [ "$1" = auth ]; then exit 0; fi\necho "HTTP 502: Bad Gateway" >&2\nexit 1\n';
 
     const { exitCode, report } = await resumeWithFailingGh(fixture, gh, "pending");
@@ -56,7 +46,7 @@ describe("ReleaseOrchestrator provider release resume", () => {
   });
 
   test("keeps the reconcile refusal when the provider cannot confirm a started release", async () => {
-    fixture = await setupReleaseFixture(false);
+    const fixture = await setupFixture(false);
     const gh = [
       "#!/bin/sh",
       'if [ "$1" = auth ]; then exit 0; fi',

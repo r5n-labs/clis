@@ -1,23 +1,16 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { git } from "@r5n/cli-core/testing";
 import { findPromptingCalls, routeThroughRecordingSsh } from "../helpers/recording-ssh";
-import { type Fixture, makeConfig, RELEASE_TAG, setupReleaseFixture } from "../helpers/release-orchestrator";
+import { type Fixture, makeConfig, RELEASE_TAG, releaseFixtureFactory } from "../helpers/release-orchestrator";
 import { runRollJson } from "../helpers/roll";
 
 describe("roll network Git without a way to prompt", () => {
-  const originalCwd = process.cwd();
+  const setupFixture = releaseFixtureFactory();
   let fixture: Fixture;
 
   beforeEach(async () => {
-    fixture = await setupReleaseFixture(false);
+    fixture = await setupFixture(false);
     process.chdir(fixture.root);
-  });
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    rmSync(fixture.root, { force: true, recursive: true });
-    rmSync(fixture.remote, { force: true, recursive: true });
   });
 
   test("--json pushes with prompts disabled and SSH batch mode on the configured command", async () => {
