@@ -6,16 +6,30 @@ import { defineCommand } from "../../define-command";
 import { detectProvider } from "../../providers";
 import type { SisyphusConfig } from "../../types";
 import {
-  type CiGenerator,
-  createCiGenerator,
+  type CiProvider,
+  GITLAB_INCLUDE_INSTRUCTION,
   GITLAB_STAGE,
-  GitHubCiGenerator,
-  GitLabCiGenerator,
+  generateWorkflows,
+  requireCiProvider,
   WORKFLOW_CONFIGS,
   type WorkflowType,
 } from "./CiGenerator";
 
-const PROVIDER_LABELS = { bitbucket: "Bitbucket Pipelines", github: "GitHub Actions", gitlab: "GitLab CI" };
+const PROVIDER_LABELS: Record<CiProvider, string> = { github: "GitHub Actions", gitlab: "GitLab CI" };
+
+const COMMIT_STEP = "Commit and push these files to enable the workflows.";
+
+const NEXT_STEPS: Record<CiProvider, string[]> = {
+  github: [
+    'Enable "Allow GitHub Actions to create and approve pull requests" in Settings → Actions → General → Workflow permissions.',
+    COMMIT_STEP,
+  ],
+  gitlab: [
+    `Add the include and the ${GITLAB_STAGE} stage to your .gitlab-ci.yml (append ${GITLAB_STAGE} to an existing stages list):\n${GITLAB_INCLUDE_INSTRUCTION}`,
+    "Add a GITLAB_TOKEN CI/CD variable (Personal Access Token with api + write_repository scopes); it is required for creating release merge requests. Settings → CI/CD → Variables",
+    COMMIT_STEP,
+  ],
+};
 
 const initArgs = args({
   all: { alias: "a", default: false, description: "Install all workflows", type: "boolean" },
@@ -48,8 +62,7 @@ export const actionsInit = defineCommand({
     const sisyphusVersion = ctx.cli.version;
     if (!sisyphusVersion) throw new Error("The Sisyphus version is required to pin generated workflows");
 
-    const provider = await detectProvider(ctx.config.get("provider"));
-    const generator = createCiGenerator(provider, sisyphusVersion);
+    const provider = requireCiProvider(await detectProvider(ctx.config.get("provider")));
 
     log.info(`Detected ${color.bold(PROVIDER_LABELS[provider])} repository\n`);
 
@@ -66,15 +79,15 @@ export const actionsInit = defineCommand({
       return;
     }
 
-    const existing = generator.getExistingFiles(selected);
-    const files = (await generator.generate(selected)).map((file) => ({
+    const files = (await generateWorkflows(provider, sisyphusVersion, selected)).map((file) => ({
       ...file,
-      exists: existing.includes(file.path),
+      exists: existsSync(file.path),
     }));
+    const existing = files.filter((file) => file.exists).map((file) => file.path);
     const result: ActionsInitResult = {
       dryRun: ctx.args.dryRun,
       files,
-      nextSteps: nextSteps(generator),
+      nextSteps: NEXT_STEPS[provider],
       provider,
       sisyphusVersion,
     };
@@ -114,25 +127,6 @@ async function confirmOverwrite(ctx: InitContext, existing: readonly string[]): 
   }
   log.warn(`The following files already exist:\n${existing.map((f) => `  ${f}`).join("\n")}`);
   return confirm({ initialValue: false, message: "Overwrite existing files?" });
-}
-
-function nextSteps(generator: CiGenerator): string[] {
-  if (generator instanceof GitLabCiGenerator) {
-    return [
-      `Add the include and the ${GITLAB_STAGE} stage to your .gitlab-ci.yml (append ${GITLAB_STAGE} to an existing stages list):\n${generator.getIncludeInstruction()}`,
-      "Add a GITLAB_TOKEN CI/CD variable (Personal Access Token with api + write_repository scopes); it is required for creating release merge requests. Settings → CI/CD → Variables",
-      "Commit and push these files to enable the workflows.",
-    ];
-  }
-
-  if (generator instanceof GitHubCiGenerator) {
-    return [
-      'Enable "Allow GitHub Actions to create and approve pull requests" in Settings → Actions → General → Workflow permissions.',
-      "Commit and push these files to enable the workflows.",
-    ];
-  }
-
-  return ["Commit and push these files to enable the workflows."];
 }
 
 async function selectWorkflows(ctx: InitContext): Promise<WorkflowType[]> {
