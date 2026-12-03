@@ -91,13 +91,12 @@ describe("GitHubProvider", () => {
        await provider.findPr({ head: "sisyphus/release" });
        await provider.updatePr(9, { title: "release" });
        await provider.ensureLabelExists("sisyphus-release");
-       await provider.deleteRelease("pkg@1.0.0");
        await provider.createRelease({ notes: "n", tag: "pkg@1.0.0", title: "t" });`,
     );
 
     expect(run.error).toBeUndefined();
     const calls = shim.calls();
-    expect(calls).toHaveLength(6);
+    expect(calls).toHaveLength(5);
     for (const call of calls) {
       const args = call.join(" ");
       expect(args.includes("--repo current/project") || args.includes(" api repos/current/project")).toBe(true);
@@ -120,7 +119,6 @@ describe("GitHubProvider", () => {
        await provider.findPr({ head: "sisyphus/release" });
        await provider.updatePr(9, { title: "release" });
        await provider.ensureLabelExists("sisyphus-release");
-       await provider.deleteRelease("pkg@1.0.0");
        await provider.createRelease({ notes: "n", tag: "pkg@1.0.0", title: "t" });
        await provider.getRelease("pkg@1.0.0").catch(() => null);`,
       { host: "github.example.com" },
@@ -128,7 +126,7 @@ describe("GitHubProvider", () => {
 
     expect(run.error).toBeUndefined();
     const calls = shim.calls().filter((call) => call[1] !== "--version" && !(call[0] === "gh" && call[1] === "auth"));
-    expect(calls).toHaveLength(7);
+    expect(calls).toHaveLength(6);
     for (const call of calls) {
       const args = call.join(" ");
       expect(

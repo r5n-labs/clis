@@ -205,12 +205,6 @@ export class GitLabProvider extends GitProvider {
     });
   }
 
-  async deleteRelease(tag: string): Promise<void> {
-    try {
-      await this.api(`/projects/${this.projectPath}/releases/${encodeURIComponent(tag)}`, { method: "DELETE" });
-    } catch {}
-  }
-
   private async resolveAuth(): Promise<Record<string, string>> {
     if (process.env.GITLAB_TOKEN) return { "PRIVATE-TOKEN": process.env.GITLAB_TOKEN };
     if (process.env.CI_JOB_TOKEN) return { "JOB-TOKEN": process.env.CI_JOB_TOKEN };

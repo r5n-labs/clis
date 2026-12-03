@@ -1,11 +1,9 @@
 import { Exit } from "@r5n/cli-core";
 import type { ProviderConfig } from "../types";
-import { BitbucketProvider } from "./BitbucketProvider";
 import { GitHubProvider } from "./GitHubProvider";
 import { GitLabProvider } from "./GitLabProvider";
 import { type Provider, type PrUrlInfo, PUBLIC_HOSTS, type RemoteInfo, remoteHost } from "./GitProvider";
 
-export { BitbucketProvider } from "./BitbucketProvider";
 export { GitHubProvider } from "./GitHubProvider";
 export { GitLabProvider } from "./GitLabProvider";
 export {
@@ -51,7 +49,7 @@ function createProvider(info: RemoteInfo) {
     case "gitlab":
       return new GitLabProvider(info);
     case "bitbucket":
-      return new BitbucketProvider(info);
+      throw new Exit("Bitbucket is not supported yet", "Bitbucket support is coming soon");
     default:
       throw new Exit(`Unsupported provider: ${info.provider}`);
   }

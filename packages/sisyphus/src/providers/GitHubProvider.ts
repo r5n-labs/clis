@@ -288,12 +288,6 @@ export class GitHubProvider extends GitProvider {
     );
   }
 
-  async deleteRelease(tag: string): Promise<void> {
-    try {
-      await Bun.$`gh release delete ${tag} --repo ${this.repository} --yes`.quiet();
-    } catch {}
-  }
-
   private mapRestApiResponse(data: GitHubRestPrResponse): PullRequest {
     return {
       author: data.user?.login ?? UNKNOWN_AUTHOR,
