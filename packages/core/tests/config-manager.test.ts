@@ -1,24 +1,22 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import {
   chmodSync,
   lstatSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigManager } from "../src/config-manager";
 import { Exit } from "../src/exit";
+import { tempDirectoryFactory } from "../testing";
 import { demo, jsonDocument } from "./helpers/demo";
 
-const roots: string[] = [];
+const tempDirectory = tempDirectoryFactory("core-config-");
 const PRIVATE_MODE = 0o600;
 const READ_ONLY_DIRECTORY_MODE = 0o555;
 const WRITABLE_DIRECTORY_MODE = 0o755;
@@ -29,8 +27,7 @@ const LONG_AGO = new Date(0);
 const CONFIG_WRITER = `${import.meta.dir}/fixtures/config-writer.ts`;
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), "core-config-"));
-  roots.push(root);
+  const root = tempDirectory();
   return { path: join(root, "config.json"), root };
 }
 
@@ -42,10 +39,6 @@ function caught(action: () => void): unknown {
   }
   return undefined;
 }
-
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
 
 describe("ConfigManager", () => {
   test.each(["{broken", "null", "[]", '"text"'])("never overwrites invalid config %s", (content) => {

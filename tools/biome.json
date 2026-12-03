@@ -78,7 +78,15 @@
         "useNamingConvention": "off",
         "useNumberNamespace": "error",
         "useSelfClosingElements": "error",
-        "useSingleVarDeclarator": "error"
+        "useSingleVarDeclarator": "error",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "@r5n/cli-core/testing": "Test support belongs to tests; importing it from src ships it in a bundle."
+            }
+          }
+        }
       },
       "suspicious": {
         "noConditionalExpect": "off",
@@ -88,5 +96,11 @@
       }
     }
   },
-  "root": false
+  "root": false,
+  "overrides": [
+    {
+      "includes": ["**/*.test.ts", "**/tests/**", "**/testing/**", "tools/**/*.test.ts"],
+      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+    }
+  ]
 }

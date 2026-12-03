@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { errorCode } from "./errors";
 
 const LOCK_SUFFIX = ".lock";
 const BREAK_SUFFIX = ".break";
@@ -66,8 +67,4 @@ function readIfPresent(path: string): string | undefined {
     if (errorCode(error) === "ENOENT") return undefined;
     throw error;
   }
-}
-
-function errorCode(error: unknown): unknown {
-  return error instanceof Error ? Reflect.get(error, "code") : undefined;
 }

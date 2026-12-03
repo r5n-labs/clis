@@ -191,3 +191,11 @@ A file that cannot be read or parsed, or that `parse` rejects, is handled on tha
 `set` and `delete` read the current file, change one key and replace the file; `save` writes the whole configuration. Each write holds `<path>.lock` (or the target's lock when the path is a symbolic link) while it reads and writes, so processes that write different keys at the same time keep each other's changes. A lock older than 5 seconds is treated as left by a process that died and is taken over; a write that cannot obtain the lock within 10 seconds fails. A missing parent directory is created, and a symbolic link, or a chain of them, is kept even when its final target does not exist yet. A link that cannot be followed, such as one through a missing directory followed by `..`, makes the write fail.
 
 A write that fails, for example because the directory is read-only, throws an `Exit` with tag `ConfigError`, exit code 1 and the message `Cannot save config at <path>: <reason>`. A file that became unreadable since it was loaded is never overwritten.
+
+## Helpers
+
+`errorMessage(error)` returns an `Error`'s message and `String(error)` for anything else. `errorCode(error)` returns the string `code` of any object, such as a Node.js system error, and `undefined` for everything else; `hasErrorCode(error, code)` compares it. They replace casts to `NodeJS.ErrnoException`, which throw on `null` and lie about the type.
+
+## Test support
+
+`@r5n/cli-core/testing` holds helpers for the tests of every CLI: `runProcess` and `runProcessSync` (spawn and collect `exitCode`, `stdout` and `stderr`), `git`, `gitSync` and `initRepository` (git with the user's configuration isolated), `tempDirectoryFactory` (directories that are removed after each test) and `until` (poll until a condition holds). It is not part of the package index, and a Biome rule rejects importing it from anything but tests, so it never reaches a bundle.
