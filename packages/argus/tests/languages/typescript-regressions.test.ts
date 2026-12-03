@@ -1,18 +1,14 @@
 import { expect, test } from "bun:test";
 import { createAnalysis } from "../../src/composition/analysis";
-import { parseQuestion } from "../../src/config/validation";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import { TestRunnerConvention } from "../../src/frameworks/test-runners/TestRunnerConvention";
 import { TypeScriptAdapter } from "../../src/languages/typescript/TypeScriptAdapter";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
-import { fixture } from "../helpers";
+import { choiceQuestion, fixture } from "../helpers";
 
-const QUESTION = parseQuestion({
-  id: "contract",
-  type: "choice",
-  context: "references",
-  instructions: "Check the implementation",
-  criteria: { yes: "Correct", no: "Incorrect" },
+const QUESTION = choiceQuestion("contract", "references", "Check the implementation", {
+  yes: "Correct",
+  no: "Incorrect",
 });
 
 async function analyse(source: string, files: Record<string, string> = {}) {

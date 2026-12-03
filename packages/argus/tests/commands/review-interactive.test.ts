@@ -1,10 +1,9 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, readFileSync, realpathSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseQuestion } from "../../src/config/validation";
 import { ReviewSnapshotStore } from "../../src/verification/ReviewSnapshotStore";
 import { parseSubmission } from "../../src/verification/submission";
-import { cli, fixture } from "../helpers";
+import { choiceQuestion, cli, fixture } from "../helpers";
 import { DOWN, ENTER, ESCAPE, interactive } from "../terminal";
 
 async function reviewFixture() {
@@ -12,15 +11,13 @@ async function reviewFixture() {
   f.loaded.root = realpathSync(f.loaded.root);
   f.loaded.config.root = f.loaded.root;
   f.loaded.config.questions.methods = [
-    parseQuestion({
-      id: "contract",
-      type: "choice",
-      context: "target",
-      contextFiles: ["worker.gd"],
-      instructions: "Does this method satisfy its contract?",
-      criteria: { problem: "Needs review", okay: "Clear" },
-      flag: ["problem"],
-    }),
+    choiceQuestion(
+      "contract",
+      "target",
+      "Does this method satisfy its contract?",
+      { problem: "Needs review", okay: "Clear" },
+      { contextFiles: ["worker.gd"], flag: ["problem"] },
+    ),
   ];
   f.write("example.gd", "func value():\n    return Worker.VALUE\n");
   f.write("worker.gd", "class_name Worker\nconst VALUE = 42\n");

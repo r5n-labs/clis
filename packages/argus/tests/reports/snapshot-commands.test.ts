@@ -8,7 +8,7 @@ import { runSummary } from "../../src/reports/terminal";
 import { fingerprint, questionFingerprint } from "../../src/storage/fingerprints";
 import { ReviewSnapshotStore } from "../../src/verification/ReviewSnapshotStore";
 import { parseSubmission } from "../../src/verification/submission";
-import { cli, fixture } from "../helpers";
+import { choiceQuestion, cli, fixture } from "../helpers";
 
 const UNREADABLE_MODE = 0o000;
 
@@ -17,15 +17,13 @@ async function reviewed(source = "func first():\n    return 1\n\nfunc second():\
   f.loaded.root = realpathSync(f.loaded.root);
   f.loaded.config.root = f.loaded.root;
   f.loaded.config.questions.methods = ["findings", "context", "documentation"].map((queue) =>
-    parseQuestion({
-      id: queue,
-      type: "choice",
-      context: "target",
-      instructions: `Check ${queue}`,
-      criteria: { problem: "Candidate", okay: "Clear" },
-      flag: ["problem"],
-      reviewQueues: { problem: queue },
-    }),
+    choiceQuestion(
+      queue,
+      "target",
+      `Check ${queue}`,
+      { problem: "Candidate", okay: "Clear" },
+      { flag: ["problem"], reviewQueues: { problem: queue } },
+    ),
   );
   f.write("example.gd", source);
   await f.evaluate();

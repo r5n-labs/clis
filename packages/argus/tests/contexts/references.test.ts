@@ -1,16 +1,12 @@
 import { expect, test } from "bun:test";
 import { createAnalysis } from "../../src/composition/analysis";
-import { parseQuestion } from "../../src/config/validation";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
-import { fixture } from "../helpers";
+import { choiceQuestion, fixture } from "../helpers";
 
-const QUESTION = parseQuestion({
-  id: "quality",
-  type: "choice",
-  context: "references",
-  instructions: "Does this test establish the claimed behaviour?",
-  criteria: { yes: "Established", no: "Not established" },
+const QUESTION = choiceQuestion("quality", "references", "Does this test establish the claimed behaviour?", {
+  yes: "Established",
+  no: "Not established",
 });
 
 test("fixture-loaded scripts supply possible implementations for dynamic receivers without claiming resolution", async () => {

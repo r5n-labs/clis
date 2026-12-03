@@ -1,14 +1,13 @@
 import { expect, test } from "bun:test";
 import type { ReferenceProvider } from "../../src/analysis/contracts";
 import { createAnalysis } from "../../src/composition/analysis";
-import { parseQuestion } from "../../src/config/validation";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import type { ReviewContext, ReviewPlan } from "../../src/domain/review-plan";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { ReviewPlanner } from "../../src/services/ReviewPlanner";
 import { ReviewRunner } from "../../src/services/ReviewRunner";
 import { ReviewSession } from "../../src/services/ReviewSession";
-import { fixture, response } from "../helpers";
+import { choiceQuestion, fixture, response } from "../helpers";
 
 const QUESTION_IDS = ["first", "second", "third"];
 const EXPANDED_METHODS = 40;
@@ -18,14 +17,7 @@ const INITIAL_REQUEST_BYTES = 10_000;
 const UNCOLLECTED_CONTEXTS = 8;
 
 function sharedQuestion(id: string, settings: Record<string, unknown> = {}) {
-  return parseQuestion({
-    id,
-    type: "choice",
-    context: "class",
-    instructions: "Check the method",
-    criteria: { yes: "Fine", no: "Problem" },
-    ...settings,
-  });
+  return choiceQuestion(id, "class", "Check the method", { yes: "Fine", no: "Problem" }, settings);
 }
 
 function sharedQuestions() {

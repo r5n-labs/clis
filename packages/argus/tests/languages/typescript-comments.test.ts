@@ -1,21 +1,14 @@
 import { expect, test } from "bun:test";
 import { createAnalysis } from "../../src/composition/analysis";
-import { parseQuestion } from "../../src/config/validation";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import type { ContextMode } from "../../src/domain/question";
 import { TypeScriptAdapter } from "../../src/languages/typescript/TypeScriptAdapter";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { ReviewPlanner } from "../../src/services/ReviewPlanner";
-import { fixture } from "../helpers";
+import { choiceQuestion, fixture } from "../helpers";
 import { countingNavigation } from "../navigation-reads";
 
-const QUESTION = parseQuestion({
-  id: "comments",
-  type: "choice",
-  context: "references",
-  instructions: "Check comments",
-  criteria: { yes: "Accurate", no: "Inaccurate" },
-});
+const QUESTION = choiceQuestion("comments", "references", "Check comments", { yes: "Accurate", no: "Inaccurate" });
 const MODES: ContextMode[] = ["target", "class", "references", "file"];
 const COMMENT_RUN_LINES = 300;
 const RUN_GROWTH = 4;

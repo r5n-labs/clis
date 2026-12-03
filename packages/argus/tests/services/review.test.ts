@@ -1,13 +1,12 @@
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseQuestion } from "../../src/config/validation";
 import type { Evaluation } from "../../src/domain/evaluation";
 import type { ApiPayload } from "../../src/domain/review-plan";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewRunner } from "../../src/services/ReviewRunner";
 import { EvaluationStore } from "../../src/storage/EvaluationStore";
-import { fixture, response } from "../helpers";
+import { choiceQuestion, fixture, response } from "../helpers";
 
 const SOURCE =
   "class_name Example\nextends Node\nvar count: int = 0\n\nfunc increment() -> void:\n    count += 1\n\nfunc get_count() -> int:\n    return count\n";
@@ -27,12 +26,9 @@ test("only new or edited questions run; relocation, question order and report th
   await runner.run(first, batcher.batches(first, f.loaded.config));
   expect(sent).toEqual([1, 1]);
   expect(batcher.batches(await f.plan(), f.loaded.config)).toHaveLength(0);
-  const extra = parseQuestion({
-    id: "side-effects",
-    type: "choice",
-    context: "class",
-    instructions: "Is there mutation?",
-    criteria: { yes: "Mutates state", no: "No mutation" },
+  const extra = choiceQuestion("side-effects", "class", "Is there mutation?", {
+    yes: "Mutates state",
+    no: "No mutation",
   });
   f.loaded.config.questions.methods.push(extra);
   const added = await f.plan();

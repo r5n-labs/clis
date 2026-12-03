@@ -1,19 +1,15 @@
 import { expect, test } from "bun:test";
-import { parseQuestion } from "../../src/config/validation";
 import type { ContextMode } from "../../src/domain/question";
-import { fixture } from "../helpers";
+import { choiceQuestion, fixture } from "../helpers";
 
 const MODES: ContextMode[] = ["class", "references"];
 
 function inheritedFixture(mode: ContextMode, source = "func enabled():\n    return flag\n") {
   const f = fixture();
   f.loaded.config.questions.methods = [
-    parseQuestion({
-      id: "inherited-contract",
-      type: "choice",
-      context: mode,
-      instructions: "Check the inherited contract",
-      criteria: { yes: "Matches", no: "Does not match" },
+    choiceQuestion("inherited-contract", mode, "Check the inherited contract", {
+      yes: "Matches",
+      no: "Does not match",
     }),
   ];
   f.write("derived.gd", `class_name Derived\nextends Intermediate\n${source}`);
