@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { awaitNpmVisibility, describeNpmVisibility } from "../../src/services/release/npm-visibility";
 import type { ReleaseLedgerData } from "../../src/services/release-ledger";
 import { type NpmRegistryServer, serveNpmRegistry } from "../helpers/npm-registry";
@@ -12,7 +12,7 @@ const TIMEOUT_SECONDS = 1;
 const HTTP_UNAUTHORIZED = 401;
 const WALL_CLOCK_LIMIT_MS = 15_000;
 
-const roots: string[] = [];
+const makeRoot = tempDirectoryFactory("sisyphus-visibility-");
 const servers: NpmRegistryServer[] = [];
 
 function publishedLedger(root: string, registry: string): ReleaseLedgerData {
@@ -25,8 +25,7 @@ function publishedLedger(root: string, registry: string): ReleaseLedgerData {
 }
 
 function fixture(fetch: (request: Request) => Response | Promise<Response>) {
-  const root = mkdtempSync(join(tmpdir(), "sisyphus-visibility-"));
-  roots.push(root);
+  const root = makeRoot();
   mkdirSync(join(root, ".git"), { recursive: true });
   mkdirSync(join(root, "packages/foo"), { recursive: true });
   const server = serveNpmRegistry(root, fetch);
@@ -36,7 +35,6 @@ function fixture(fetch: (request: Request) => Response | Promise<Response>) {
 
 afterEach(() => {
   for (const server of servers.splice(0)) server.stop();
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
 
 describe("awaitNpmVisibility", () => {
@@ -52,8 +50,7 @@ describe("awaitNpmVisibility", () => {
   });
 
   test("stops probing an unresponsive registry close to the configured timeout", async () => {
-    const root = mkdtempSync(join(tmpdir(), "sisyphus-visibility-"));
-    roots.push(root);
+    const root = makeRoot();
     mkdirSync(join(root, "packages/foo"), { recursive: true });
     const server = Bun.serve({
       fetch(request, self) {

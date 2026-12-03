@@ -4,7 +4,6 @@ import {
   existsSync,
   linkSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -13,8 +12,9 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { hostname, tmpdir } from "node:os";
+import { hostname } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { initRepository, tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { ReleaseOrchestrator } from "../../src/services/ReleaseOrchestrator";
 import {
   type CreateReleaseLedgerInput,
@@ -90,15 +90,13 @@ const BASE_INPUT: CreateReleaseLedgerInput = {
 };
 const NEXT_STONE = { id: "0002-release", message: "ship again", patch: [PACKAGE_NAME] };
 
-async function createRepository(): Promise<string> {
-  const root = mkdtempSync(join(tmpdir(), "sisyphus-ledger-"));
+const makeRoot = tempDirectoryFactory("sisyphus-ledger-");
+
+function createRepository(): string {
+  const root = makeRoot();
   mkdirSync(join(root, dirname(PACKAGE_FILE)), { recursive: true });
   writeFileSync(join(root, PACKAGE_FILE), `${JSON.stringify({ name: PACKAGE_NAME, version: "1.0.0" }, null, 2)}\n`);
-  await Bun.$`git init -q -b main`.cwd(root).quiet();
-  await Bun.$`git config user.email ledger@test.local`.cwd(root).quiet();
-  await Bun.$`git config user.name "Ledger Test"`.cwd(root).quiet();
-  await Bun.$`git add -A`.cwd(root).quiet();
-  await Bun.$`git commit -q -m init`.cwd(root).quiet();
+  initRepository(root, { commit: "init" });
   return root;
 }
 
@@ -183,17 +181,14 @@ function staleCurrentProcessLock(releaseDirectory: string): { lockPath: string; 
 }
 
 describe("ReleaseLedger", () => {
-  const roots: string[] = [];
   const lockHolders: WriteLockHolder[] = [];
 
   afterEach(async () => {
     await Promise.all(lockHolders.splice(0).map(stopWriteLockHolder));
-    for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
   });
 
   test("stores and loads active state outside the worktree without dirtying git status", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const nested = join(root, "packages/public");
 
     const ledger = await ReleaseLedger.create(input(), nested);
@@ -207,8 +202,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("names the directory when it is not inside a repository", async () => {
-    const directory = mkdtempSync(join(tmpdir(), "sisyphus-ledger-bare-"));
-    roots.push(directory);
+    const directory = makeRoot();
 
     await expect(ReleaseLedger.loadActive(directory)).rejects.toThrow(
       `Failed to resolve repository root from ${directory}: `,
@@ -216,10 +210,9 @@ describe("ReleaseLedger", () => {
   });
 
   test("uses the worktree-specific git path", async () => {
-    const root = await createRepository();
-    const worktree = mkdtempSync(join(tmpdir(), "sisyphus-ledger-worktree-"));
+    const root = createRepository();
+    const worktree = makeRoot();
     rmSync(worktree, { recursive: true });
-    roots.push(root, worktree);
     await Bun.$`git worktree add -q -b ledger-worktree ${worktree}`.cwd(root).quiet();
     mkdirSync(join(worktree, "nested"));
 
@@ -233,8 +226,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("isolates nested snapshot edits from the active ledger and persisted data", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const options = input({ createRelease: true, npm: true, push: true });
     options.stones = [
       {
@@ -291,16 +283,14 @@ describe("ReleaseLedger", () => {
   });
 
   test("rejects an active ledger collision", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     await ReleaseLedger.create(input(), root);
 
     await expect(ReleaseLedger.create(input(), root)).rejects.toThrow("active ledger already exists");
   });
 
   test("allows only one concurrent ledger creator", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
 
     const results = await Promise.allSettled([
       ReleaseLedger.create(input(), root),
@@ -313,8 +303,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("records the base tree when creating a publish-only ledger", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const expectedTree = (await Bun.$`git rev-parse HEAD^{tree}`.cwd(root).quiet()).stdout.toString().trim();
 
     const ledger = await ReleaseLedger.create(input({ publishOnly: true }), root);
@@ -324,9 +313,8 @@ describe("ReleaseLedger", () => {
   });
 
   test("sets the expected release tree once before the release commit", async () => {
-    const root = await createRepository();
-    const committedRoot = await createRepository();
-    roots.push(root, committedRoot);
+    const root = createRepository();
+    const committedRoot = createRepository();
     const ledger = await ReleaseLedger.create(input(), root);
     const committedLedger = await ReleaseLedger.create(input(), committedRoot);
 
@@ -346,8 +334,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("recovers subprocess locks left by process death before later writes and removal", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input(), root);
     const writeHolder = spawnWriteLockHolder(ledger.releaseDirectory);
     lockHolders.push(writeHolder);
@@ -374,8 +361,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("fails closed while a subprocess lock owner is live", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input(), root);
     const holder = spawnWriteLockHolder(ledger.releaseDirectory);
     lockHolders.push(holder);
@@ -390,8 +376,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("fails closed for a live lock owner across timezone environments", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input(), root);
     const holder = spawnWriteLockHolder(ledger.releaseDirectory, { TZ: "UTC" });
     lockHolders.push(holder);
@@ -411,8 +396,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("serializes concurrent writers recovering the same dead subprocess lock", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input(), root);
     const first = await ReleaseLedger.loadActive(root);
     const second = await ReleaseLedger.loadActive(root);
@@ -431,8 +415,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("recovers a stale lock when its PID belongs to a newer process", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input(), root);
     const { lockPath, ownerPath } = staleCurrentProcessLock(ledger.releaseDirectory);
 
@@ -444,8 +427,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("fails closed when stale lock recovery was interrupted after claiming", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input(), root);
     const { lockPath, ownerPath } = staleCurrentProcessLock(ledger.releaseDirectory);
     const claimPath = ownerPath.replace(/\.owner$/, ".claim");
@@ -459,8 +441,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("fails closed without deleting a legacy lock that lacks process identity", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input(), root);
     const { lockPath, ownerPath } = installWriteLock(ledger.releaseDirectory, {
       acquiredAt: new Date().toISOString(),
@@ -477,8 +458,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("fails closed without deleting malformed lock metadata", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input(), root);
     const lockPath = join(ledger.releaseDirectory, ".write.lock");
     const malformed = `${randomUUID()}\n`;
@@ -489,9 +469,8 @@ describe("ReleaseLedger", () => {
   });
 
   test("fails closed for corrupt JSON and unknown schema versions", async () => {
-    const corruptRoot = await createRepository();
-    const schemaRoot = await createRepository();
-    roots.push(corruptRoot, schemaRoot);
+    const corruptRoot = createRepository();
+    const schemaRoot = createRepository();
     const corrupt = await ReleaseLedger.create(input(), corruptRoot);
     const unknown = await ReleaseLedger.create(input(), schemaRoot);
     writeFileSync(corrupt.activePath, "not json\n");
@@ -502,8 +481,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("enforces operation transitions and refuses cleanup after external progress", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input({ createRelease: true, npm: true, push: true }), root);
     const source = join(root, "public.tgz");
     writeFileSync(source, "artifact");
@@ -533,8 +511,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("rejects credential-bearing registry query strings and fragments", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input({ npm: true }), root);
 
     await expect(ledger.setNpmRegistry(PACKAGE_NAME, "https://registry.example/?token=secret")).rejects.toThrow(
@@ -550,8 +527,7 @@ describe("ReleaseLedger", () => {
     ["ftp://registry.example/", "must be a credential-free HTTP or HTTPS URL"],
     ["https://user:secret@registry.example/", "must be a credential-free HTTP or HTTPS URL"],
   ])("rejects the registry %s as %s", async (registry, message) => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input({ npm: true }), root);
 
     await expect(ledger.setNpmRegistry(PACKAGE_NAME, registry)).rejects.toThrow(
@@ -560,8 +536,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("copies package artifacts durably and records their sha512 SRI", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input({ npm: true }), root);
     const source = join(root, "public.tgz");
     const content = Buffer.from("immutable package artifact");
@@ -577,8 +552,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("a stale writer cannot replace a durable artifact before failing CAS", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const first = await ReleaseLedger.create(input({ npm: true }), root);
     const stale = await ReleaseLedger.loadActive(root);
     if (!stale) throw new Error("Expected active release ledger");
@@ -595,8 +569,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("a stale handle cannot remove a ledger after external progress starts", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const current = await ReleaseLedger.create(input({ npm: true }), root);
     const stale = await ReleaseLedger.loadActive(root);
     if (!stale) throw new Error("Expected active release ledger");
@@ -614,8 +587,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("rejects package traversal and artifact metadata outside its durable directory", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input({ npm: true }), root);
     const source = join(root, "public.tgz");
     writeFileSync(source, "artifact");
@@ -633,8 +605,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("refuses an artifacts-directory symlink before copying data", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input({ npm: true }), root);
     const outside = join(root, "outside");
     const source = join(root, "public.tgz");
@@ -681,8 +652,7 @@ describe("ReleaseLedger", () => {
         prepare: (_root: string, ledger: ReleaseLedger) => replaceWithSymlink(ledger.activePath),
       },
     ])("rejects $name", async ({ act, message, prepare }) => {
-      const root = await createRepository();
-      roots.push(root);
+      const root = createRepository();
       const ledger = await ReleaseLedger.create(input({ npm: true }), root);
       const source = join(root, "public.tgz");
       writeFileSync(source, "artifact");
@@ -694,8 +664,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("self-heals a missing empty artifacts directory on resume and removal", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input(), root);
     rmSync(ledger.artifactsDirectory, { recursive: true });
 
@@ -710,8 +679,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("a missing artefact does not block the active-release check or removing a ledger with no external progress", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input({ npm: true }), root);
     const source = join(root, "public.tgz");
     writeFileSync(source, "artifact");
@@ -735,8 +703,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("atomically moves completed state to history and keeps durable artifacts", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await ReleaseLedger.create(input({ npm: true }), root);
     const source = join(root, "public.tgz");
     writeFileSync(source, "artifact");
@@ -760,8 +727,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("preserves both releases when another completion and creation race with archival", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const first = input({ tags: false });
     const next = nextReleaseInput();
     const child = Bun.spawn(
@@ -792,8 +758,7 @@ describe("ReleaseLedger", () => {
   });
 
   test("a stale completed handle cannot archive the next active release", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const first = await ReleaseLedger.create(input({ tags: false }), root);
     const historyPath = join(first.releaseDirectory, "history", `${first.id}.json`);
     mkdirSync(dirname(historyPath), { recursive: true });
