@@ -1,21 +1,13 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { until } from "@r5n/cli-core/testing";
 import { expectOk, spawnAri, startedTask } from "../helpers/cli";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { alive, hasLine } from "../helpers/process";
 import { regressionProbe } from "../helpers/tasks";
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
 test.each<[NodeJS.Signals, number]>([
   ["SIGINT", 130],

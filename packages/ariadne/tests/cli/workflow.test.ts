@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { parseEntry, serialiseEntry } from "../../src/domain/knowledge";
 import type { GateKind, GateResult, NextAction } from "../../src/domain/types";
 import { ari, ariJson, cliEnv, expectOk, startedTask } from "../helpers/cli";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import type { ContractFields } from "../helpers/tasks";
 
 type DoneResult = {
@@ -17,15 +17,7 @@ type ScopeResult = { ok: boolean; task: string | null; outside: string[] };
 
 const FEATURE_CHECK = "ls src/feature.txt";
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "README.md": "# fixture\n" }, { initialise: false });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }, { initialise: false }));
 
 function featureContract(overrides: Partial<ContractFields> = {}): ContractFields {
   return {

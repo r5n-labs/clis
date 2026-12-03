@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SKILLS } from "../../src/services/skills/registry";
 import { SKILL_MARKER } from "../../src/services/skills/template";
 import { ari, ariJson } from "../helpers/cli";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 
 type Change = { agent: string; scope: string; file: string; action: string; skill: string; reason?: string };
 type FileState = { scope: string; skill: string; file: string; installed: boolean; current: boolean };
@@ -22,15 +22,7 @@ const DIRECTORIES = {
 };
 const LEGACY_TEXT = `---\nname: ariadne\ndescription: The single skill of an older ari.\n---\n${SKILL_MARKER}\n\n# Ariadne\n\nThe old text.\n`;
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "README.md": "# fixture\n" }, { initialise: false });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }, { initialise: false }));
 
 function file(agent: keyof typeof DIRECTORIES, skill: string): string {
   return `${DIRECTORIES[agent]}/${skill}/SKILL.md`;

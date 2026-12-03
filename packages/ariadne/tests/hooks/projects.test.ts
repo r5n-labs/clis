@@ -1,21 +1,19 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
+import { beforeEach, describe, expect, jest, test } from "bun:test";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { evaluateHook } from "../../src/services/hooks/policy";
 import { ari, expectOk, startedTask } from "../helpers/cli";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 
 const TASK = "add-the-feature";
 const CONTRACT = `.ari/tasks/${TASK}.md`;
 const AGENT_HOOK_TIMEOUT_MILLISECONDS = 30_000;
 
-let repo: TestRepo;
+const repo = perTestRepo(() =>
+  seededRepo({ "src/app.ts": "a\n", "src/locked.txt": "frozen\n", "docs/guide.md": "guide\n" }, { initialise: false }),
+);
 
 beforeEach(async () => {
-  repo = await seededRepo(
-    { "src/app.ts": "a\n", "src/locked.txt": "frozen\n", "docs/guide.md": "guide\n" },
-    { initialise: false },
-  );
   await expectOk(repo, ["init"]);
   await startedTask(repo, {
     checks: { app: { run: "test -f src/app.ts" } },
@@ -24,10 +22,6 @@ beforeEach(async () => {
     scope: ["src/**"],
     title: "Add the feature",
   });
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 async function edit(path: string, cwd = repo.root): Promise<string> {

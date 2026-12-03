@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -6,21 +6,13 @@ import { Exit } from "@r5n/cli-core";
 import type { GateKind, GateResult } from "../../src/domain/types";
 import { contractFile, listKnowledge } from "../../src/services/store";
 import { amendTask, completeStage, startTask } from "../../src/services/workflow";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { type CheckFields, type ContractFields, clock, contractText, readyContract } from "../helpers/tasks";
 
 const GREETING_TEST = "grep -q hello src/greeting.txt\n";
 const CRITERIA = [{ checks: ["probe"], id: "AC-1", text: "The behaviour is proven by its check" }];
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await createRepo();
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => createRepo());
 
 function gate(gates: readonly GateResult[], kind: GateKind): GateResult {
   const found = gates.find((candidate) => candidate.gate === kind);

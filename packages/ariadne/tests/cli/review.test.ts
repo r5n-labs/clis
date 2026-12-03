@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ari, ariJson, expectOk, startedTask } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { answer, changedTask } from "../helpers/review";
 
 type Finding = { severity: string; file: string | null; line: number | null; summary: string };
@@ -37,21 +37,16 @@ const REVIEW_PACK = [
   "",
 ].join("\n");
 
-let repo: TestRepo;
+const repo = perTestRepo(() => createRepo({ initialise: false }));
 let seen: string;
 
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
   seen = join(repo.parent, "reviewer.log");
   repo.write("README.md", "# fixture\n");
   repo.write(".ari/packs/reviewed.yaml", REVIEW_PACK);
   await repo.commitAll("base");
   await expectOk(repo, ["init"]);
   await repo.commitAll("init");
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 function reviewer(script: string, extra: Record<string, unknown> = {}): Record<string, unknown> {

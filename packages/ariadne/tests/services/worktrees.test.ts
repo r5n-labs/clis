@@ -1,20 +1,12 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { stateDirectory } from "../../src/services/store";
 import { completeStage, next, showTask, startTask } from "../../src/services/workflow";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { type ContractFields, clock, readyContract } from "../helpers/tasks";
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await createRepo();
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => createRepo());
 
 function fields(title: string, area: string): ContractFields {
   return {

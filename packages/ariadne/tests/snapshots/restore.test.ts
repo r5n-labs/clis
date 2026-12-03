@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sha256Hex } from "../../src/domain/hash";
 import { ari, ariJson, expectOk } from "../helpers/cli";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import {
   DESIGN,
   designText,
@@ -23,15 +23,7 @@ type Gate = { gate: string; ok: boolean; summary: string };
 const OUTSIDE = "OUTSIDE-CONTENT\n";
 const BINARY = Buffer.from([0xff, 0xfe, 0x00, 0x41, 0x0d, 0x0a, 0x80]);
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
 function restore(id: string, args: readonly string[] = []): Promise<Restored> {
   return ariJson<Restored>(repo, ["snapshot", "restore", id, ...args]);

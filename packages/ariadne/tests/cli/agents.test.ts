@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ari, ariJson, expectOk } from "../helpers/cli";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 
 type Change = { name: string; action: string; preset?: string; entry?: Record<string, unknown> };
 type Listing = {
@@ -47,15 +47,10 @@ const PRESETS = {
   },
 };
 
-let repo: TestRepo;
+const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }, { initialise: false }));
 
 beforeEach(async () => {
-  repo = await seededRepo({ "README.md": "# fixture\n" }, { initialise: false });
   await expectOk(repo, ["init"]);
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 function config(): Record<string, unknown> & { agents: Record<string, Record<string, unknown>> } {

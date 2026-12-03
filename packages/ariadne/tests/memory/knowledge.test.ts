@@ -1,24 +1,19 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import type { KnowledgeEntry } from "../../src/domain/types";
 import type { KnowledgeListing, KnowledgeSearch, KnowledgeView } from "../../src/services/knowledge";
 import { listKnowledge } from "../../src/services/store";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { activeTask, addEntries, ari, ariJson, basicTask, entry, finishActive } from "./helpers";
 
-let repo: TestRepo;
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
 beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n" });
   addEntries(
     repo,
     entry({ id: "profile-rule", kind: "constraint", text: "Profile resolution stays synchronous." }),
     entry({ id: "runner-fact", text: "The runners are macOS machines." }),
     entry({ id: "old-fact", status: "archived", text: "Profiles were resolved lazily." }),
   );
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 function ids(entries: readonly KnowledgeEntry[]): string[] {

@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import type { GateResult } from "../../src/domain/types";
 import { ari, ariJson, expectOk } from "../helpers/cli";
 import { designText, FEATURE_CRITERIA, SECTION_NAMES } from "../helpers/design";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { type ContractFields, contractText } from "../helpers/tasks";
 
 type NewResult = {
@@ -39,15 +39,7 @@ const LEAN_PACK = [
   "",
 ].join("\n");
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "README.md": "# fixture\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }));
 
 function headings(text: string): string[] {
   return [...text.matchAll(/^## .+$/gm)].map((match) => match[0]);

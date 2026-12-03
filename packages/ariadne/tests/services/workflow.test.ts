@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { BUDGET_EXHAUSTED } from "../../src/domain/record";
@@ -19,7 +19,7 @@ import {
   showTask,
   startTask,
 } from "../../src/services/workflow";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { AT, type ContractFields, clock, contractText, readyContract } from "../helpers/tasks";
 
 const TREE_HASH = /^[0-9a-f]{40}$/;
@@ -34,17 +34,12 @@ const SHIP_PACK = [
   "",
 ].join("\n");
 
-let repo: TestRepo;
+const repo = perTestRepo(() => createRepo());
 let base: string;
 
 beforeEach(async () => {
-  repo = await createRepo();
   repo.write("src/app.txt", "v1\n");
   base = await repo.commitAll("base");
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 function gate(gates: readonly GateResult[], kind: GateKind): GateResult {

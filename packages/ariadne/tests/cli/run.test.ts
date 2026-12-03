@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ari, expectOk } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { contractText } from "../helpers/tasks";
 
 type RunReport = {
@@ -22,19 +22,14 @@ type RunReport = {
 
 const PROMPT_SEPARATOR = "\n=== turn ===\n";
 
-let repo: TestRepo;
+const repo = perTestRepo(() => createRepo({ initialise: false }));
 let promptLog: string;
 
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
   promptLog = join(repo.parent, "prompts.log");
   repo.write("README.md", "# fixture\n");
   await repo.commitAll("base");
   await expectOk(repo, ["init"]);
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 function configureAgent(script: string): void {

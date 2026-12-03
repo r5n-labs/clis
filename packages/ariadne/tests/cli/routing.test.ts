@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ari, ariJson, expectOk } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { alive } from "../helpers/process";
 import { contractText } from "../helpers/tasks";
 
@@ -11,19 +11,14 @@ type RunReport = { agent: string | null; outcome: string; turns: Turn[] };
 
 const FEATURE = "src/feature.txt";
 
-let repo: TestRepo;
+const repo = perTestRepo(() => createRepo({ initialise: false }));
 let log: string;
 
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
   log = join(repo.parent, "agents.log");
   repo.write("README.md", "# fixture\n");
   await repo.commitAll("base");
   await expectOk(repo, ["init"]);
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 function agent(name: string, script: string, extra: Record<string, unknown> = {}): Record<string, unknown> {

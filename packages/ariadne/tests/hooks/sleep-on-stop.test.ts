@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ari } from "../helpers/cli";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import {
   activeTask,
   basicTask,
@@ -13,17 +13,12 @@ import {
   recordContextIds,
 } from "../memory/helpers";
 
-let repo: TestRepo;
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 let finished: string;
 
 beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n" });
   finished = await doneTask(repo, "Ship it", "src/done.txt");
   await recordContextIds(repo, finished, ["late-entry"]);
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 function journalExists(): boolean {

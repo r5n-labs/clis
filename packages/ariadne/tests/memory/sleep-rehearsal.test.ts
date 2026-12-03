@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import type { Exit } from "@r5n/cli-core";
 import { applyProposal } from "../../src/services/sleep-apply";
 import { listKnowledge } from "../../src/services/store";
 import { exitFrom } from "../helpers/errors";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { clock } from "../helpers/tasks";
 import {
   addEntries,
@@ -20,10 +20,9 @@ import {
 
 const NEXT_DAY = "2026-11-30T10:00:00.000Z";
 
-let repo: TestRepo;
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
 beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n" });
   addEntries(
     repo,
     entry({ id: "used-fact", text: "Bun runs every script here." }),
@@ -31,10 +30,6 @@ beforeEach(async () => {
     entry({ created: "2026-01-01", id: "build-a", text: "The build uses Bun 1.4." }),
     entry({ created: "2026-02-01", id: "build-b", text: "the  build uses bun 1.4." }),
   );
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 async function refused(run: () => Promise<unknown>): Promise<Exit> {

@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import {
   addEntries,
   ari,
@@ -21,15 +21,7 @@ type Preview = { dryRun: true; changes: Change[]; archived: unknown[]; pruned: u
 
 const MERGED = "bun-installs-are-fast-and-quick";
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
 describe("ari sleep --dry-run", () => {
   test("shows the archived entries with a diff, writes nothing, and matches what the real pass then does", async () => {

@@ -1,14 +1,13 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import type { ReplayReport } from "../../src/services/replay";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { activeTask, addEntries, ari, ariJson, basicTask, entry, finishActive } from "./helpers";
 
-let repo: TestRepo;
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n", "docs/readme.md": "# Docs\n" }));
 let source: string;
 let docs: string;
 
 beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n", "docs/readme.md": "# Docs\n" });
   source = await activeTask(
     repo,
     basicTask("Fix the source", {
@@ -31,10 +30,6 @@ beforeEach(async () => {
     entry({ id: "source-gotcha", kind: "gotcha", sources: [source], text: "The proof needs done.txt." }),
   );
   await repo.commitAll("finish tasks");
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 describe("ari replay", () => {
