@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { type GoldenRecord, writeGolden } from "../src/images";
+import { runHydra } from "./helpers/cli";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const PRIVATE_DIR = 0o700;
 const SUCCESS = 0;
 const roots: string[] = [];
@@ -45,18 +45,10 @@ function fixture() {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+  return runHydra(argv, {
     cwd: f.root,
     env: { ...process.env, HOME: join(f.root, "user"), HYDRA_HOME: f.home, NO_COLOR: "1" },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: `${stdout}${stderr}`, stdout };
 }
 
 test("image list prints each recorded golden, newest first, and --json writes them as one document", async () => {

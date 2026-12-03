@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { DISCORD_API_URL_ENV } from "../src/alerts";
 import { loadConfig } from "../src/config/load";
+import { runHydra } from "./helpers/cli";
 import {
   BOT_TOKEN,
   CHANNEL_ID,
@@ -15,7 +16,6 @@ import {
   WEBHOOK_URL,
 } from "./helpers/fake-discord";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const SECRET_MODE = 0o600;
 const OPEN_MODE = 0o644;
 const EXECUTABLE_MODE = 0o755;
@@ -62,7 +62,7 @@ function discord(reply?: DiscordReply): FakeDiscord {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[], apiUrl?: string) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+  return runHydra(argv, {
     cwd: f.root,
     env: {
       ...process.env,
@@ -71,15 +71,7 @@ async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[], api
       NO_COLOR: "1",
       ...(apiUrl ? { [DISCORD_API_URL_ENV]: apiUrl } : {}),
     },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: `${stdout}${stderr}` };
 }
 
 function expectNoSecret(output: string): void {

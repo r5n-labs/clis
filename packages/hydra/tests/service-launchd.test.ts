@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import { runProcess } from "@r5n/cli-core/testing";
 import manifest from "../package.json";
 import {
   fleetService,
@@ -13,9 +14,9 @@ import {
 } from "../src/service";
 import { currentAccount } from "../src/service/account";
 import { SERVICE_PATH } from "../src/toolchain";
+import { runHydra } from "./helpers/cli";
 import { removeRoots, tempRoot } from "./helpers/host";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const CLI = `/opt/hydra/lib/hydra/${manifest.version}/dist/cli.js`;
 const RUNTIME = ["/opt/hydra/bin/bun", "--no-env-file", "--no-install", CLI];
 const ROOT_UID = 0;
@@ -32,28 +33,13 @@ type Plist = Record<string, unknown>;
 async function parsePlist(text: string): Promise<Plist> {
   const path = join(tempRoot(roots, "hydra-plist-"), "service.plist");
   writeFileSync(path, text);
-  const proc = Bun.spawn(["/usr/bin/plutil", "-convert", "json", "-o", "-", path], { stderr: "pipe", stdout: "pipe" });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
+  const { exitCode, stderr, stdout } = await runProcess(["/usr/bin/plutil", "-convert", "json", "-o", "-", path]);
   if (exitCode !== 0) throw new Error(`plutil refused the property list: ${stderr}`);
   return JSON.parse(stdout) as Plist;
 }
 
 async function hydra(argv: readonly string[], env: Record<string, string>) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
-    env: { ...process.env, ...env },
-    stderr: "pipe",
-    stdout: "pipe",
-  });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: stdout + stderr, stdout };
+  return runHydra(argv, { env: { ...process.env, ...env } });
 }
 
 function fleetHome(): string {

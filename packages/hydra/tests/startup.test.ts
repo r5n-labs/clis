@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { type RequestKind, requestKind, requestsJson } from "../src/startup";
+import { CLI_PATH } from "./helpers/cli";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const FAILURE = 1;
 const roots: string[] = [];
 

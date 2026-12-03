@@ -10,13 +10,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { API_URL_ENV } from "../src/github";
 import { type HomeSource, resolveHome, resolveStatePath } from "../src/home";
 import type { HydraConfig } from "../src/types";
+import { runHydra } from "./helpers/cli";
 import { type FakeGitHub, fakeGitHub, UNREACHABLE_API_URL } from "./helpers/fake-github";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const SUCCESS = 0;
 const FAILURE = 1;
 const USAGE = 2;
@@ -54,19 +54,7 @@ function directory(...parts: string[]): string {
 }
 
 async function run(argv: readonly string[], cwd: string, env: Record<string, string>) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
-    cwd,
-    env: { ...baseEnv, [API_URL_ENV]: UNREACHABLE_API_URL, ...env },
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
-  });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: stdout + stderr };
+  return runHydra(argv, { cwd, env: { ...baseEnv, [API_URL_ENV]: UNREACHABLE_API_URL, ...env } });
 }
 
 function legacyHome(parent: string): { config: string; home: string } {

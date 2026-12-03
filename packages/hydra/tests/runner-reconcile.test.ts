@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
+import { CLI_PATH, runHydra } from "./helpers/cli";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 
 type Runner = { busy: boolean; id: number; name: string; status: "offline" | "online" };
@@ -22,7 +23,6 @@ type FixtureOptions = FakeOptions & {
   url?: string;
 };
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const GH_TOKEN = "gh-login-token";
 const EXECUTABLE_MODE = 0o755;
 const NO_CONTENT = 204;
@@ -205,7 +205,7 @@ async function runOnTerminal(f: ReturnType<typeof fixture>, args: readonly strin
 }
 
 async function run(f: ReturnType<typeof fixture>, args: readonly string[]) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...args], {
+  return runHydra(args, {
     cwd: f.root,
     env: {
       ...process.env,
@@ -214,15 +214,7 @@ async function run(f: ReturnType<typeof fixture>, args: readonly string[]) {
       HYDRA_HOME: join(f.root, ".hydra"),
       PATH: `${f.bin}:${process.env.PATH}`,
     },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: stdout + stderr, stdout };
 }
 
 function deletions(api: FakeGitHub): string[] {

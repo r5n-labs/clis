@@ -1,15 +1,15 @@
 import { afterEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { createGitHubClient } from "../src/github";
 import { createScaleSetClient } from "../src/github/scaleset";
 import { readScaleSetRecords, writeScaleSetRecords } from "../src/pools/scale-sets";
 import { openLedger } from "../src/supervisor";
+import { runHydra } from "./helpers/cli";
 import { UNREACHABLE_API_URL } from "./helpers/fake-github";
 import { type FakeScaleSetService, fakeScaleSetService, INSTALLATION_TOKEN } from "./helpers/fake-scaleset";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const EXECUTABLE_MODE = 0o755;
 const PRIVATE_MODE = 0o600;
 const MODE_BITS = 0o777;
@@ -69,7 +69,7 @@ function fixture() {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[], apiUrl = f.fake.url) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+  return runHydra(argv, {
     cwd: f.root,
     env: {
       ...process.env,
@@ -79,15 +79,7 @@ async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[], api
       NO_COLOR: "1",
       PATH: `${f.bin}:/usr/bin:/bin`,
     },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: `${stdout}${stderr}` };
 }
 
 function config(f: ReturnType<typeof fixture>) {

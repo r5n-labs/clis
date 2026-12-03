@@ -14,8 +14,8 @@ import { join, resolve } from "node:path";
 import { renderContainerfile } from "../src/images/containerfile";
 import { runTool } from "../src/images/linux-oci";
 import { IMAGE_ARCHES } from "../src/images/pins";
+import { runHydra } from "./helpers/cli";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const ASSETS = resolve(import.meta.dir, "../assets/guest");
 const EXECUTABLE_MODE = 0o755;
 const PERMISSION_BITS = 0o777;
@@ -63,7 +63,7 @@ function fixture(tools: Partial<Record<"container" | "podman", Tool>>) {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+  return runHydra(argv, {
     cwd: f.root,
     env: {
       ...process.env,
@@ -72,15 +72,7 @@ async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
       NO_COLOR: "1",
       PATH: `${f.bin}:/usr/bin:/bin`,
     },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: `${stdout}${stderr}` };
 }
 
 function toolCalls(f: ReturnType<typeof fixture>): string[] {

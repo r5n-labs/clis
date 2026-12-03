@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { loadConfig } from "../src/config/load";
+import { runHydra } from "./helpers/cli";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const SUCCESS = 0;
 const FAILURE = 1;
 const PRINTED_JSON = /^\{\n[\s\S]*?\n\}$/m;
@@ -303,18 +303,10 @@ describe("hydra migrate", () => {
   };
 
   async function hydra(directory: string, argv: readonly string[]) {
-    const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+    return runHydra(argv, {
       cwd: directory,
       env: { ...process.env, HOME: directory, HYDRA_HOME: directory, NO_COLOR: "1" },
-      stderr: "pipe",
-      stdout: "pipe",
     });
-    const [exitCode, stdout, stderr] = await Promise.all([
-      proc.exited,
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
-    ]);
-    return { exitCode, stdout, output: `${stdout}${stderr}` };
   }
 
   test("--dry-run prints loadable v2 pools for the GitHub profiles, says why it skips others and writes nothing", async () => {

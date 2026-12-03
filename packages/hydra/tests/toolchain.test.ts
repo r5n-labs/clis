@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { runProcess } from "@r5n/cli-core/testing";
 import manifest from "../package.json";
 import type { ToolchainVerification } from "../src/commands/toolchain/verify";
 import { APPLE_CONTAINER_VERSION } from "../src/drivers/apple-container/driver";
@@ -16,11 +17,11 @@ import {
   SERVICE_PATH,
   toolchainPins,
 } from "../src/toolchain";
+import { runHydra } from "./helpers/cli";
 import { removeRoots, tempRoot } from "./helpers/host";
 import { installedToolchain, type ToolchainFixture, toolchainFile } from "./helpers/toolchain";
 import type { ToolchainPaths } from "./helpers/toolchain-preload";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const TOOLCHAIN_PRELOAD = resolve(import.meta.dir, "helpers/toolchain-preload.ts");
 const DIGEST = Buffer.alloc(64, 0xab);
 const INTEGRITY = `sha512-${DIGEST.toString("base64")}`;
@@ -36,18 +37,11 @@ afterEach(() => removeRoots(roots));
 
 async function hydra(argv: readonly string[], bunArgv: readonly string[] = [], env: Record<string, string> = {}) {
   const root = tempRoot(roots, "hydra-toolchain-");
-  const proc = Bun.spawn([process.execPath, ...bunArgv, CLI_PATH, ...argv], {
+  return runHydra(argv, {
     cwd: root,
     env: { ...process.env, HOME: root, HYDRA_HOME: join(root, ".hydra"), NO_COLOR: "1", ...env },
-    stderr: "pipe",
-    stdout: "pipe",
+    bun: bunArgv,
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: stdout + stderr, stderr, stdout };
 }
 
 function daemonsOf(fixture: ToolchainFixture): string {
@@ -65,10 +59,8 @@ function verifyInstalled(fixture: ToolchainFixture, argv: readonly string[] = []
   });
 }
 
-async function sh(argv: readonly string[]) {
-  const proc = Bun.spawn(["/bin/sh", ...argv], { stderr: "pipe", stdout: "pipe" });
-  const [exitCode, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
-  return { exitCode, stderr };
+function sh(argv: readonly string[]) {
+  return runProcess(["/bin/sh", ...argv]);
 }
 
 describe("pinned artefacts", () => {

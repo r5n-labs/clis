@@ -1,13 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
 import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { API_URL_ENV } from "../src/github";
 import { resolveJobHooks, writeJobHooks } from "../src/providers/job-hooks";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
+import { runHydra } from "./helpers/cli";
 import { UNREACHABLE_API_URL } from "./helpers/fake-github";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const EXECUTABLE_MODE = 0o755;
 const OPEN_KEY_MODE = 0o644;
 const SEQUENTIAL_LOOKUPS_MS = 4_500;
@@ -67,7 +67,7 @@ test("doctor reports DNS servers, timed lookups and each runner's job hooks", as
   const config: HydraConfig = { defaultProfile: "default", profiles: { default: profile }, runners };
   writeFileSync(join(root, ".hydra/config.json"), JSON.stringify(config));
 
-  const proc = Bun.spawn([process.execPath, CLI_PATH, "doctor"], {
+  const { exitCode, output } = await runHydra(["doctor"], {
     cwd: root,
     env: {
       ...process.env,
@@ -76,15 +76,7 @@ test("doctor reports DNS servers, timed lookups and each runner's job hooks", as
       HYDRA_HOME: join(root, ".hydra"),
       PATH: `${bin}:/usr/bin:/bin`,
     },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  const output = stdout + stderr;
 
   expect(exitCode).toBe(FAILURE);
   expect(output).toContain("DNS servers 192.0.2.53, 192.0.2.54\n");
@@ -100,18 +92,10 @@ test("doctor reports DNS servers, timed lookups and each runner's job hooks", as
 });
 
 async function hydra(root: string, argv: readonly string[], apiUrl: string) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+  return runHydra(argv, {
     cwd: root,
     env: { ...process.env, [API_URL_ENV]: apiUrl, HOME: root, HYDRA_HOME: join(root, ".hydra") },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: stdout + stderr };
 }
 
 test("doctor names the GitHub App credentials and API root and flags a key file others can read", async () => {
@@ -215,18 +199,10 @@ function lookupFixture(profiles: Record<string, string[]>) {
 }
 
 async function doctor(root: string, bin: string, argv: readonly string[] = []) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, "doctor", ...argv], {
+  return runHydra(["doctor", ...argv], {
     cwd: root,
     env: { ...process.env, HOME: join(root, "user"), HYDRA_HOME: join(root, ".hydra"), PATH: `${bin}:/usr/bin:/bin` },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, stderr, stdout };
 }
 
 test("doctor looks each distinct host up once, concurrently, across profiles that share hosts", async () => {

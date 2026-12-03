@@ -1,12 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import type { GuardCheck } from "../src/commands/guard/check";
 import { openLedger } from "../src/supervisor";
+import { runHydra } from "./helpers/cli";
 import { closedForks, type FakePolicyGitHub, fakeGroup, fakePolicyGitHub } from "./helpers/fake-policy";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const EXECUTABLE_MODE = 0o755;
 const PRIVATE_DIR_MODE = 0o700;
 const TOKEN = `ghs_${"c".repeat(36)}`;
@@ -78,7 +78,7 @@ function fixture(pools: Record<string, unknown> = { linux: LINUX, release: RELEA
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+  return runHydra(argv, {
     cwd: f.root,
     env: {
       ...process.env,
@@ -88,15 +88,7 @@ async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
       NO_COLOR: "1",
       PATH: `${f.bin}:/usr/bin:/bin`,
     },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: `${stdout}${stderr}`, stderr, stdout };
 }
 
 function recorded(f: ReturnType<typeof fixture>) {

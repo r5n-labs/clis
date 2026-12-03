@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { connectHost } from "../src/host/client";
 import { LiveReadingError, macosLiveSource } from "../src/host/live";
 import type { NetStatus } from "../src/net";
+import { CLI_PATH, runHydra } from "./helpers/cli";
 import { fakePfctl } from "./helpers/fake-pfctl";
 import { budgetJson, linuxRequest, removeRoots, tempRoot } from "./helpers/host";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const EXECUTABLE_MODE = 0o755;
 const SUCCESS = 0;
 const FAILURE = 1;
@@ -54,18 +54,7 @@ function env(root: string, bin: string): Record<string, string | undefined> {
 }
 
 async function run(root: string, bin: string, argv: readonly string[]) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
-    cwd: root,
-    env: env(root, bin),
-    stderr: "pipe",
-    stdout: "pipe",
-  });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: `${stdout}${stderr}`, stdout };
+  return runHydra(argv, { cwd: root, env: env(root, bin) });
 }
 
 async function waitFor(path: string): Promise<void> {

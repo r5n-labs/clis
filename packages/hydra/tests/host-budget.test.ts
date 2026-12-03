@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import type { BudgetCheck } from "../src/commands/host-budget/check";
 import { HostBudgetError, parseHostBudget, readHostBudget } from "../src/host/budget";
 import { poolClass } from "../src/host/fit";
+import { runHydra } from "./helpers/cli";
 import { budgetJson, type Json, removeRoots, tempRoot } from "./helpers/host";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const SUCCESS = 0;
 const FAILURE = 1;
 const roots: string[] = [];
@@ -32,18 +32,10 @@ function writeJson(path: string, value: unknown, mode = 0o644): string {
 }
 
 async function hydra(root: string, argv: readonly string[]) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+  return runHydra(argv, {
     cwd: root,
     env: { ...process.env, HOME: join(root, "user"), HYDRA_HOME: join(root, "home"), NO_COLOR: "1" },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: `${stdout}${stderr}`, stderr, stdout };
 }
 
 function home(root: string, config: Json): void {

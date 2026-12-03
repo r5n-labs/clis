@@ -2,10 +2,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HydraConfig, RunnerEntry } from "../src/types";
+import { CLI_PATH } from "./helpers/cli";
 import {
   addDownload,
   addRunner,
-  CLI_PATH,
   cleanupFleets,
   FAILURE,
   type Fleet,
