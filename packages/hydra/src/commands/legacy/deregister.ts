@@ -1,5 +1,5 @@
 import { color, log } from "@r5n/cli-core";
-import { checkConsentArgs, consentArgs, consented } from "../../consent";
+import { checkConsentArgs, consentArgs, proceedWith } from "../../consent";
 import { defineCommand } from "../../define-command";
 import { actionLine, leaveLine, processHint, processText } from "../../legacy/format";
 import { isOwn, type OwnRunner, openFleet, refreshProcess } from "../../legacy/inventory";
@@ -47,19 +47,12 @@ export const legacyDeregister = defineCommand({
       dryRun: ctx.args.dryRun,
       planned: plan.map((runner) => runner.name),
     };
-    if (plan.length === 0) {
-      log.info(color.dim("Nothing to deregister."));
-      ctx.output.result(result);
-      return;
-    }
-    if (ctx.args.dryRun) {
-      log.info(
-        `Would deregister ${plan.length} runner(s). Run ${color.green("hydra legacy deregister --yes")} to do it.`,
-      );
-      ctx.output.result(result);
-      return;
-    }
-    if (!(await consented(ctx, `Delete ${plan.length} registration(s) from GitHub?`))) return;
+    const proceed = await proceedWith(ctx, result, plan.length, {
+      dry: `Would deregister ${plan.length} runner(s). Run ${color.green("hydra legacy deregister --yes")} to do it.`,
+      empty: "Nothing to deregister.",
+      question: `Delete ${plan.length} registration(s) from GitHub?`,
+    });
+    if (!proceed) return;
 
     for (const runner of plan) {
       const state = await refreshProcess(runner);

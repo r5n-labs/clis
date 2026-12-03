@@ -1,5 +1,5 @@
 import { color, Exit, log } from "@r5n/cli-core";
-import { checkConsentArgs, consentArgs, consented } from "../../consent";
+import { checkConsentArgs, consentArgs, proceedWith } from "../../consent";
 import { defineCommand } from "../../define-command";
 import type { GitHubConnection } from "../../github";
 import { warnProfilesDeprecated } from "../../legacy/deprecation";
@@ -77,20 +77,13 @@ export const legacyReconcile = defineCommand({
         "Repair or move the home named above, then run hydra legacy reconcile again",
       );
     }
-    if (stale.length === 0) {
-      log.info(color.dim("Nothing to delete."));
-      ctx.output.result(result);
-      return;
-    }
-    if (ctx.args.dryRun) {
-      log.info(
-        `Would delete ${stale.length} registration(s). Run ${color.green("hydra legacy reconcile --yes")} to delete them.`,
-      );
-      ctx.output.result(result);
-      return;
-    }
-    const question = `Delete ${stale.length} registration(s) from GitHub?`;
-    if (!(await consented(ctx, question, "Deleting registrations requires confirmation"))) return;
+    const proceed = await proceedWith(ctx, result, stale.length, {
+      dry: `Would delete ${stale.length} registration(s). Run ${color.green("hydra legacy reconcile --yes")} to delete them.`,
+      empty: "Nothing to delete.",
+      question: `Delete ${stale.length} registration(s) from GitHub?`,
+      refusal: "Deleting registrations requires confirmation",
+    });
+    if (!proceed) return;
 
     result.deleted = await deleteStale(github, stale);
     ctx.output.result(result);

@@ -1,7 +1,7 @@
 import { readdir, rm, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { type ConfigManager, color, Exit, log } from "@r5n/cli-core";
-import { checkConsentArgs, consentArgs, consented } from "../../consent";
+import { checkConsentArgs, consentArgs, proceedWith } from "../../consent";
 import { defineCommand } from "../../define-command";
 import { type GitHubConnection, getRunner } from "../../github";
 import { actionLine, leaveLine, processHint, processText } from "../../legacy/format";
@@ -82,17 +82,12 @@ export const legacyWipe = defineCommand({
       planned: [...plan, ...records].map((runner) => runner.name),
       wiped: [] as string[],
     };
-    if (total === 0) {
-      log.info(color.dim("Nothing to wipe."));
-      ctx.output.result(result);
-      return;
-    }
-    if (ctx.args.dryRun) {
-      log.info(`Would wipe ${total} runner(s). Run ${color.green("hydra legacy wipe --yes")} to do it.`);
-      ctx.output.result(result);
-      return;
-    }
-    if (!(await consented(ctx, `Delete ${plan.length} runner directory(ies) and ${total} record(s)?`))) return;
+    const proceed = await proceedWith(ctx, result, total, {
+      dry: `Would wipe ${total} runner(s). Run ${color.green("hydra legacy wipe --yes")} to do it.`,
+      empty: "Nothing to wipe.",
+      question: `Delete ${plan.length} runner directory(ies) and ${total} record(s)?`,
+    });
+    if (!proceed) return;
 
     for (const runner of plan) {
       const kept = await keepReason(github, runner);
