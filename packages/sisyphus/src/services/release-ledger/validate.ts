@@ -44,18 +44,9 @@ export function hasExternalProgress(data: ReleaseLedgerData): boolean {
 }
 
 export function serializePackages(inputs: readonly ReleaseLedgerPackageInput[]): ReleaseLedgerPackage[] {
-  return inputs.map((input, index) => {
-    const path = `create.packages[${index}]`;
-    const oldVersion = input.oldVersion ?? input.version;
-    if (input.oldVersion !== undefined && input.version !== undefined && input.oldVersion !== input.version) {
-      invalid(path, "oldVersion and version must match when both are provided");
-    }
-
-    return parsePackage(
-      { file: input.file, isPrivate: input.isPrivate, name: input.name, newVersion: input.newVersion, oldVersion },
-      path,
-    );
-  });
+  return inputs.map(({ file, isPrivate, name, newVersion, version }, index) =>
+    parsePackage({ file, isPrivate, name, newVersion, oldVersion: version }, `create.packages[${index}]`),
+  );
 }
 
 export function serializeStones(inputs: readonly ReleaseLedgerStoneInput[]): StoneJson[] {

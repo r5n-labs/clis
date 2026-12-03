@@ -40,7 +40,6 @@ export type ReleaseLedgerPackage = {
 export type ReleaseLedgerPackageInput = {
   name: string;
   file: string;
-  oldVersion?: string;
   version?: string;
   newVersion?: string;
   isPrivate: boolean;

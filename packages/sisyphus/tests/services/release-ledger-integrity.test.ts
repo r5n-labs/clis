@@ -37,7 +37,7 @@ async function createNpmLedger(root: string): Promise<ReleaseLedger> {
       isPrivate: false,
       name: packageName(index),
       newVersion: "1.0.1",
-      oldVersion: "1.0.0",
+      version: "1.0.0",
     })),
     [{ id: "0001-release", message: "ship it", patch: [packageName(0)] }],
   );

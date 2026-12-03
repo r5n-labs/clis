@@ -85,7 +85,7 @@ const BASE_INPUT: CreateReleaseLedgerInput = {
     push: false,
     tags: true,
   },
-  packages: [{ file: PACKAGE_FILE, isPrivate: false, name: PACKAGE_NAME, newVersion: "1.0.1", oldVersion: "1.0.0" }],
+  packages: [{ file: PACKAGE_FILE, isPrivate: false, name: PACKAGE_NAME, newVersion: "1.0.1", version: "1.0.0" }],
   stones: [{ id: "0001-release", message: "ship it", patch: [PACKAGE_NAME] }],
 };
 const NEXT_STONE = { id: "0002-release", message: "ship again", patch: [PACKAGE_NAME] };
@@ -782,8 +782,11 @@ describe("ReleaseLedger", () => {
     expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: "" });
     const result = JSON.parse(stdout);
     expect(result.intercepted).toBe(true);
-    expect(result.history).toMatchObject({ phase: "completed", packages: BASE_INPUT.packages, stones: first.stones });
-    expect(result.active).toMatchObject({ phase: "planned", packages: BASE_INPUT.packages, stones: next.stones });
+    const packages = [
+      { file: PACKAGE_FILE, isPrivate: false, name: PACKAGE_NAME, newVersion: "1.0.1", oldVersion: "1.0.0" },
+    ];
+    expect(result.history).toMatchObject({ phase: "completed", packages, stones: first.stones });
+    expect(result.active).toMatchObject({ phase: "planned", packages, stones: next.stones });
     expect(result.active.id).not.toBe(result.history.id);
     expect((await ReleaseLedger.loadActive(root))?.id).toBe(result.active.id);
   });
