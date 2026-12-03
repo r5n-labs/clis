@@ -1,7 +1,10 @@
 import { describe, expect, expectTypeOf, test } from "bun:test";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import {
   type ArgDefinition,
   args,
+  type CliDefinition,
   type Command,
   type CommandContext,
   ConfigManager,
@@ -102,6 +105,23 @@ describe("command definitions", () => {
     { commands: [defineCommand({ description: "Shadow", name: "help", run })], error: 'command named "help"' },
   ])("rejects CLI command lists that collide: $error", ({ commands, error }) => {
     expect(() => defineCli({ commands, config: config(), name: "test" })).toThrow(error);
+  });
+});
+
+describe("cli state", () => {
+  test("opens a per-CLI state file under the home directory for a CLI that declares none", async () => {
+    const paths: string[] = [];
+    const read = defineCommand({
+      description: "Read",
+      name: "read",
+      run: async (ctx) => void paths.push(ctx.config.path),
+    });
+
+    await defineCli({ bin: "probe", commands: [read], name: "Probe" }).run(["read"]);
+
+    expect(paths).toEqual([join(homedir(), ".probe", "cli-state.json")]);
+    expectTypeOf<{ commands: []; name: string }>().toExtend<CliDefinition<Record<string, never>>>();
+    expectTypeOf<CliDefinition<{ value: string }>>().toExtend<{ config: ConfigManager<{ value: string }> }>();
   });
 });
 

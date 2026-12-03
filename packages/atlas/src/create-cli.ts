@@ -1,18 +1,12 @@
-import { join } from "node:path";
-import { type Cli, ConfigManager, defineCli } from "@r5n/cli-core";
+import { type Cli, defineCli } from "@r5n/cli-core";
 import { version } from "../package.json";
 import { exportEnv, init, profiles, run } from "./commands";
-import { ATLAS_DIR, CLI_BIN, CLI_DESCRIPTION, CLI_NAME, CLI_STATE_FILE } from "./constants";
-import type { AtlasCliState } from "./types";
-import { homeDirectory } from "./utils";
+import { CLI_BIN, CLI_DESCRIPTION, CLI_NAME } from "./constants";
 
-export function createAtlasCli(
-  config = new ConfigManager<AtlasCliState>(join(homeDirectory(), ATLAS_DIR, CLI_STATE_FILE), {}),
-): Cli {
+export function createAtlasCli(): Cli {
   return defineCli({
     bin: CLI_BIN,
     commands: [init, profiles, run, exportEnv],
-    config,
     description: CLI_DESCRIPTION,
     interactive: { clearOnStart: false },
     name: CLI_NAME,

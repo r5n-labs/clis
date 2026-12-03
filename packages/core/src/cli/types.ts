@@ -9,15 +9,17 @@ export type InteractiveOptions = {
   clearOnStart?: boolean;
 };
 
+type StateOption<TConfig extends object> =
+  Record<string, never> extends TConfig ? { config?: ConfigManager<TConfig> } : { config: ConfigManager<TConfig> };
+
 export type CliDefinition<TConfig extends object> = {
   name: string;
   bin?: string;
   version?: string;
   description?: string;
-  config: ConfigManager<TConfig>;
   commands: readonly Command<TConfig>[];
   interactive?: InteractiveOptions;
-};
+} & StateOption<TConfig>;
 
 export type Cli = { run(argv?: readonly string[]): Promise<number>; main(argv?: readonly string[]): Promise<void> };
 

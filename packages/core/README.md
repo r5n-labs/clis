@@ -39,6 +39,8 @@ void cli.main();
 
 `createCommandFactory<TConfig>()` returns `defineCommand` bound to the CLI's configuration type, so `ctx.config`, `ctx.args` and `ctx.positionals` are fully inferred. Each CLI exports its factory from one module.
 
+`config` is required when the configuration type has required keys. A CLI whose configuration type is empty (`object` or `Record<string, never>`) may omit it and gets a `ConfigManager` for `~/.<bin>/cli-state.json`, which is read only if a command uses `ctx.config`.
+
 ## Command definition
 
 | Field | Default | Meaning |

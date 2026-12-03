@@ -1,4 +1,7 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { validateSiblings } from "../command";
+import { ConfigManager } from "../config-manager";
 import { SUCCESS_EXIT_CODE } from "../exit";
 import { guardOutput } from "../runtime";
 import { HELP_COMMAND } from "./global-args";
@@ -6,6 +9,7 @@ import { superviseProcess } from "./process-lifecycle";
 import { execute, optionScope, requestsJson } from "./route";
 import type { Cli, CliDefinition, CliRuntime, InteractiveOptions } from "./types";
 
+const STATE_FILE = "cli-state.json";
 const DEFAULT_INTERACTIVE: Required<InteractiveOptions> = {
   clearOnStart: true,
   exitHint: "Close the CLI",
@@ -21,15 +25,11 @@ export function defineCli<TConfig extends object>(definition: CliDefinition<TCon
     throw new Error(`${owner} cannot define a command named "${HELP_COMMAND}": the framework provides it`);
   }
 
+  const bin = definition.bin ?? definition.name;
   const cli: CliRuntime<TConfig> = {
     commands: definition.commands,
-    config: definition.config,
-    info: {
-      bin: definition.bin ?? definition.name,
-      description: definition.description,
-      name: definition.name,
-      version: definition.version,
-    },
+    config: definition.config ?? new ConfigManager(join(homedir(), `.${bin}`, STATE_FILE), {} as TConfig),
+    info: { bin, description: definition.description, name: definition.name, version: definition.version },
     interactive: { ...DEFAULT_INTERACTIVE, ...definition.interactive },
   };
 
