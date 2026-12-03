@@ -1,7 +1,7 @@
 import { boolean, fail, number, object, optional, string } from "banditypes";
 import type { GitHubClient } from "./client";
 import type { EtagCache } from "./etag-cache";
-import { type GitHubRunner, githubRunnerSchema } from "./runners";
+import { type GitHubRunner, githubRunnerSchema, noContent } from "./runners";
 
 export type RunnerGroup = {
   allowsPublicRepositories?: boolean;
@@ -30,7 +30,6 @@ const groupSchema = object({
   }),
 );
 const memberSchema = object({ id: idSchema });
-const noContent = (): undefined => undefined;
 
 export function runnerGroupsPath(org: string): string {
   return `/orgs/${encodeURIComponent(org)}/actions/runner-groups`;

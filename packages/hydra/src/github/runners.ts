@@ -13,7 +13,7 @@ const OFFLINE = "offline";
 
 const runnerIdSchema = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
 export const githubRunnerSchema = object({ busy: boolean(), id: runnerIdSchema, name: string(), status: string() });
-const noContent = (): undefined => undefined;
+export const noContent = (): undefined => undefined;
 
 export function runnersPath(target: GitHubTarget): string {
   const scope =

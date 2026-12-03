@@ -14,6 +14,7 @@ import {
   type DemandSource,
   type DemandState,
   type MintedRunner,
+  REST_RELEASES,
   type RunnerRelease,
   SYSTEM_DEMAND_CLOCK,
 } from "./demand";
@@ -35,7 +36,6 @@ export type PollDemandOptions = DemandHooks & {
 const POLL_INTERVAL_MS = 20_000;
 
 const HTTP_CONFLICT = 409;
-const RELEASES: Record<"busy" | "deleted" | "gone", RunnerRelease> = { busy: "busy", deleted: "removed", gone: "gone" };
 
 export function createPollDemand(options: PollDemandOptions): DemandSource {
   const { github, labels, pool, reader } = options;
@@ -121,7 +121,7 @@ export function createPollDemand(options: PollDemandOptions): DemandSource {
     pool,
 
     async release(runner): Promise<RunnerRelease> {
-      return RELEASES[await deleteRunner(github, target, runner.id)];
+      return REST_RELEASES[await deleteRunner(github, target, runner.id)];
     },
 
     async start(): Promise<void> {

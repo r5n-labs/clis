@@ -1,12 +1,15 @@
 import type { Alert } from "../alerts/types";
 import type { DemandSource as DemandKind } from "../config/pools";
 import type { StdinSecret } from "../drivers/secret";
+import type { RunnerDeletion } from "../github/runners";
 import { MAX_CAPACITY } from "../github/scaleset/session";
 import type { SlotPhase, SlotRecord, SlotRunner } from "./slot-machine";
 
 export type MintedRunner = { jit: StdinSecret; runner: SlotRunner };
 
 export type RunnerRelease = "busy" | "gone" | "removed";
+
+export const REST_RELEASES: Record<RunnerDeletion, RunnerRelease> = { busy: "busy", deleted: "removed", gone: "gone" };
 
 export type DemandState =
   | "idle"
