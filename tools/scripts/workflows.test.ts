@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MINIMUM_BUN_VERSION } from "../builder";
@@ -8,7 +8,8 @@ type WorkflowStep = { if?: string; name?: string; run?: string; uses?: string; w
 type Workflow = {
   concurrency: { group: string };
   env: { BUN_VERSION: string };
-  jobs: Record<string, { if?: string; steps: WorkflowStep[] }>;
+  jobs: Record<string, { environment?: string; if?: string; steps: WorkflowStep[] }>;
+  on: Record<string, unknown>;
 };
 type SetupAction = { runs: { steps: WorkflowStep[] } };
 
@@ -55,11 +56,16 @@ async function runShell(script: string, extraEnv: Record<string, string> = {}) {
 }
 
 describe("repository release workflow", () => {
-  test("publishes only after a merged release PR, or on a manual run", () => {
+  test("publishes only after a merged release PR, and cannot be started by hand", () => {
     const condition = releaseWorkflow.jobs.release?.if ?? "";
-    expect(condition).toContain("github.event_name == 'workflow_dispatch'");
+    expect(Object.keys(releaseWorkflow.on)).toEqual(["pull_request"]);
+    expect(condition).not.toContain("workflow_dispatch");
     expect(condition).toContain("github.event.pull_request.merged == true");
     expect(condition).toContain("contains(github.event.pull_request.labels.*.name, 'sisyphus-release')");
+  });
+
+  test("runs in the release environment, which is where the publishing rules are attached", () => {
+    expect(releaseWorkflow.jobs.release?.environment).toBe("release");
   });
 
   test("checks out the merge commit so that tags bind to the reviewed release", () => {
@@ -157,6 +163,27 @@ test("identity", async () => {
     const dependabot = readYaml(".github/dependabot.yml") as { updates: { "package-ecosystem": string }[] };
     expect(dependabot.updates.map((update) => update["package-ecosystem"])).toContain("bun");
     expect(dependabot.updates.map((update) => update["package-ecosystem"])).not.toContain("npm");
+  });
+});
+
+describe("every action that the repository runs", () => {
+  const FULL_SHA = /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/;
+  const workflowFiles = readdirSync(join(REPOSITORY_ROOT, ".github/workflows")).map(
+    (file) => `.github/workflows/${file}`,
+  );
+  const actionFiles = readdirSync(join(REPOSITORY_ROOT, "tools/github")).map((dir) => `tools/github/${dir}/action.yml`);
+
+  function usedActions(path: string): string[] {
+    const document = readYaml(path) as {
+      jobs?: Record<string, { steps: WorkflowStep[] }>;
+      runs?: { steps: WorkflowStep[] };
+    };
+    const steps = document.runs?.steps ?? Object.values(document.jobs ?? {}).flatMap((job) => job.steps);
+    return steps.flatMap((step) => (step.uses ? [step.uses] : [])).filter((uses) => !uses.startsWith("./"));
+  }
+
+  test.each([...workflowFiles, ...actionFiles])("%s pins what it uses to a full commit SHA", (path) => {
+    for (const uses of usedActions(path)) expect(uses, `${path}: ${uses}`).toMatch(FULL_SHA);
   });
 });
 
