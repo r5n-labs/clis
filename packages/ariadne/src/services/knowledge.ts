@@ -33,7 +33,7 @@ export type ListOptions = { all?: boolean };
 export type ArchiveOptions = { force?: boolean };
 export type AddOptions = { clock?: Clock; sources?: readonly string[] };
 
-export const PROTECTED_KINDS: readonly KnowledgeKind[] = ["constraint", "decision"];
+const PROTECTED_KINDS: readonly KnowledgeKind[] = ["constraint", "decision"];
 export const KNOWLEDGE_ID_WORDS = 6;
 export const ISO_DATE_LENGTH = 10;
 
@@ -131,7 +131,7 @@ export function rewriteEntry(root: string, entry: KnowledgeEntry): void {
   }
 }
 
-export function usageCounts(tasks: readonly Task[]): Map<string, number> {
+function usageCounts(tasks: readonly Task[]): Map<string, number> {
   const counts = new Map<string, number>();
   for (const task of tasks) {
     if (task.record.status !== "done") continue;

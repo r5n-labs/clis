@@ -7,7 +7,6 @@ export const SNAPSHOT_KINDS = ["save", "restore"] as const;
 
 export type SnapshotTrigger = (typeof SNAPSHOT_TRIGGERS)[number];
 export type AutomaticTrigger = Exclude<SnapshotTrigger, "manual">;
-export type SnapshotKind = (typeof SNAPSHOT_KINDS)[number];
 
 export type SnapshotContract = { sha256: string; text: string };
 export type SnapshotRecord = { pack: string; stage: number; stageName: string | null; status: TaskStatus };

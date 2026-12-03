@@ -27,7 +27,7 @@ const AGENT_KINDS: ReadonlySet<string> = new Set(["hooks", "mcp", "skill", "git"
 const BLOCK_BEGIN = "<!-- ari:begin -->";
 const CONFIG_FILE = ".ari/config.json";
 const GIT_HOOKS = ".git/hooks";
-export const INSTALL_HINT = "Install ari globally (bun add -g @r5n/ariadne), then run 'ari install' again";
+const INSTALL_HINT = "Install ari globally (bun add -g @r5n/ariadne), then run 'ari install' again";
 
 export async function selfCheck(
   root: string,
@@ -70,7 +70,7 @@ function uniqueFiles(rows: readonly TargetReport[]): TargetReport[] {
   });
 }
 
-export async function checkInstalledFile(root: string, row: TargetReport): Promise<InstallCheck> {
+async function checkInstalledFile(root: string, row: TargetReport): Promise<InstallCheck> {
   const name = checkName(row);
   const file = row.kind === "routing" ? CONFIG_FILE : row.kind === "git" ? GIT_HOOKS : (row.file ?? "");
   try {

@@ -7,7 +7,7 @@ export type ReadAnswers = { answers: CandidateAnswer[]; warnings: string[] };
 type Entry = CandidateAnswer & { id: string };
 
 export const ANSWERS_KEY = "candidates";
-export const ARGUS_VERDICTS: readonly ArgusVerdict[] = ["confirmed", "false_positive", "deferred", "uncertain"];
+const ARGUS_VERDICTS: readonly ArgusVerdict[] = ["confirmed", "false_positive", "deferred", "uncertain"];
 
 const ANSWER_KEYS = ["id", "verdict", "rationale"];
 const WARNING_PREFIX = "argus verdicts: ";

@@ -3,14 +3,15 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { until } from "@r5n/cli-core/testing";
 import { runCommand } from "../../src/services/runner";
+import { alive } from "../helpers/process";
 
 const TIMEOUT_SECONDS = 10;
 const SHORT_TIMEOUT_SECONDS = 0.5;
 const PROMPT_RETURN_MS = 5000;
 const TAIL_BYTES = 8192;
 const REAP_WAIT_MS = 2000;
-const POLL_MS = 20;
 
 let directory: string;
 
@@ -22,19 +23,8 @@ afterEach(() => {
   rmSync(directory, { force: true, recursive: true });
 });
 
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function reaped(pid: number): Promise<boolean> {
-  const deadline = performance.now() + REAP_WAIT_MS;
-  while (alive(pid) && performance.now() < deadline) await Bun.sleep(POLL_MS);
-  return !alive(pid);
+function reaped(pid: number): Promise<void> {
+  return until(() => !alive(pid), `process ${pid} to be reaped`, { timeoutMs: REAP_WAIT_MS });
 }
 
 describe("runCommand", () => {
@@ -61,7 +51,7 @@ describe("runCommand", () => {
     expect(outcome.exitCode).toBeNull();
     expect(performance.now() - started).toBeLessThan(PROMPT_RETURN_MS);
     expect(Number.isInteger(grandchild)).toBe(true);
-    expect(await reaped(grandchild)).toBe(true);
+    await reaped(grandchild);
   });
 
   test("returns once the command exits and stops a background process that keeps its output open", async () => {
@@ -73,7 +63,7 @@ describe("runCommand", () => {
     expect(outcome).toMatchObject({ exitCode: 0, timedOut: false });
     expect(performance.now() - started).toBeLessThan(PROMPT_RETURN_MS);
     expect(Number.isInteger(straggler)).toBe(true);
-    expect(await reaped(straggler)).toBe(true);
+    await reaped(straggler);
   });
 
   test("stops a background process that redirected its output once the command exits", async () => {
@@ -85,7 +75,7 @@ describe("runCommand", () => {
     const detached = Number(outcome.outputTail);
     expect(outcome).toMatchObject({ exitCode: 0, timedOut: false });
     expect(Number.isInteger(detached)).toBe(true);
-    expect(await reaped(detached)).toBe(true);
+    await reaped(detached);
   });
 
   test("records the outcome when only a process it may not signal is left in the group", async () => {

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { type AriResult, ari, startedTask } from "../helpers/cli";
+import { ari, startedTask } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
-import { installationPath, prepareInstallation } from "../helpers/installation";
+import { installer, prepareInstallation, SETUP } from "../helpers/installation";
 import { addEntries, configure, entry, writeProposal } from "../memory/helpers";
 
 type Row = {
@@ -16,9 +16,9 @@ type Row = {
 };
 type Report = { ok: boolean; upToDate: boolean; dryRun: boolean; targets: Row[]; resume: string[] };
 
-const SETUP = ["--init", "--agent", "claude,codex", "--yes"];
-
 let repo: TestRepo;
+
+const { install, installJson } = installer<Report>(() => repo);
 
 beforeEach(async () => {
   repo = await createRepo({ initialise: false });
@@ -39,19 +39,9 @@ async function startTask(title: string): Promise<string> {
   });
 }
 
-function install(args: readonly string[]): Promise<AriResult> {
-  return ari(repo, ["install", ...args], { env: { PATH: installationPath(repo) } });
-}
-
-async function installJson(args: readonly string[]): Promise<Report> {
-  const result = await install([...args, "--json"]);
-  if (result.stdout.length === 0) throw new Error(`ari install printed nothing: ${result.stderr}`);
-  return JSON.parse(result.stdout) as Report;
-}
-
 describe("the ari install summary", () => {
   test("gives every installed row the command that undoes it, and none to config rows", async () => {
-    const report = await installJson(SETUP);
+    const { report } = await installJson(SETUP);
 
     expect(report.targets.map((row) => [row.kind, row.agent, row.undo])).toEqual([
       ["config", null, null],
@@ -68,13 +58,13 @@ describe("the ari install summary", () => {
   });
 
   test("names a user-scope target's undo with its scope, and gives none to one that was skipped or not written", async () => {
-    const report = await installJson([...SETUP, "--mcp", "--scope", "user"]);
+    const { report } = await installJson([...SETUP, "--mcp", "--scope", "user"]);
 
     expect(report.targets.filter((row) => row.scope === "user").map((row) => [row.action, row.undo])).toEqual([
       ["skipped", null],
       ["created", "ari mcp uninstall --agent codex --scope user"],
     ]);
-    const dryRun = await installJson([...SETUP, "--dry-run"]);
+    const { report: dryRun } = await installJson([...SETUP, "--dry-run"]);
     expect(dryRun.dryRun).toBe(true);
     expect(dryRun.targets.every((row) => row.undo === null)).toBe(true);
     expect(dryRun.resume).toEqual([]);
@@ -95,7 +85,7 @@ describe("the ari install summary", () => {
   });
 
   test("offers only ari next while there is no task", async () => {
-    const report = await installJson(SETUP);
+    const { report } = await installJson(SETUP);
 
     expect(report.resume).toEqual(["ari next"]);
   });
@@ -103,7 +93,7 @@ describe("the ari install summary", () => {
   test("offers ari list and ari context while a task is active here", async () => {
     await startTask("First task");
 
-    const report = await installJson(["--agent", "claude,codex", "--yes"]);
+    const { report } = await installJson(["--agent", "claude,codex", "--yes"]);
 
     expect(report.resume).toEqual(["ari next", "ari list", "ari context"]);
   });
@@ -112,7 +102,7 @@ describe("the ari install summary", () => {
     const id = await startTask("Orphaned task");
     rmSync(join(repo.root, ".git/ari/active.json"));
 
-    const report = await installJson(["--agent", "claude,codex", "--yes"]);
+    const { report } = await installJson(["--agent", "claude,codex", "--yes"]);
 
     expect(report.resume).toEqual(["ari next", "ari list", `ari start ${id}`]);
   });
@@ -126,12 +116,12 @@ describe("the ari install summary", () => {
       entry({ id: "fact-b", text: "Bun installs are quick." }),
     );
 
-    const due = await installJson(["--agent", "claude,codex", "--yes"]);
+    const { report: due } = await installJson(["--agent", "claude,codex", "--yes"]);
     expect(due.resume).toEqual(["ari next", "ari sleep"]);
 
     const proposal = writeProposal(repo, { archive: ["fact-b"] });
     expect((await ari(repo, ["sleep", "--apply", proposal])).exitCode).toBe(0);
-    const undoable = await installJson(["--agent", "claude,codex", "--yes"]);
+    const { report: undoable } = await installJson(["--agent", "claude,codex", "--yes"]);
 
     expect(undoable.resume).toEqual(["ari next", "ari sleep --undo"]);
   });

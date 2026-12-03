@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { ariJson } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { DESIGN, designText, type Restored, type Saved, snapshotIds, startSdlc, tree } from "../snapshots/helpers";
 import { callTool } from "./helpers";
 
@@ -11,9 +11,7 @@ type Failure = { error: { _tag: string; message: string; hint?: string } };
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n" });
 });
 
 afterEach(() => {

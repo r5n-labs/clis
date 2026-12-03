@@ -3,7 +3,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { evaluateHook } from "../../src/services/hooks/policy";
 import { ari, expectOk, startedTask } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 
 const TASK = "add-the-feature";
 const CONTRACT = `.ari/tasks/${TASK}.md`;
@@ -12,11 +12,10 @@ const AGENT_HOOK_TIMEOUT_MILLISECONDS = 30_000;
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
-  repo.write("src/app.ts", "a\n");
-  repo.write("src/locked.txt", "frozen\n");
-  repo.write("docs/guide.md", "guide\n");
-  await repo.commitAll("base");
+  repo = await seededRepo(
+    { "src/app.ts": "a\n", "src/locked.txt": "frozen\n", "docs/guide.md": "guide\n" },
+    { initialise: false },
+  );
   await expectOk(repo, ["init"]);
   await startedTask(repo, {
     checks: { app: { run: "test -f src/app.ts" } },

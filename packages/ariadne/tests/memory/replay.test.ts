@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { ReplayReport } from "../../src/services/replay";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { activeTask, addEntries, ari, ariJson, basicTask, entry, finishActive } from "./helpers";
 
 let repo: TestRepo;
@@ -8,10 +8,7 @@ let source: string;
 let docs: string;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  repo.write("docs/readme.md", "# Docs\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n", "docs/readme.md": "# Docs\n" });
   source = await activeTask(
     repo,
     basicTask("Fix the source", {

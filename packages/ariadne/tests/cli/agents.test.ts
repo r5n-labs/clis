@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ari, ariJson, expectOk } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 
 type Change = { name: string; action: string; preset?: string; entry?: Record<string, unknown> };
 type Listing = {
@@ -50,9 +50,7 @@ const PRESETS = {
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
-  repo.write("README.md", "# fixture\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "README.md": "# fixture\n" }, { initialise: false });
   await expectOk(repo, ["init"]);
 });
 

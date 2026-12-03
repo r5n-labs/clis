@@ -2,15 +2,13 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { KnowledgeEntry } from "../../src/domain/types";
 import type { KnowledgeListing, KnowledgeSearch, KnowledgeView } from "../../src/services/knowledge";
 import { listKnowledge } from "../../src/services/store";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { activeTask, addEntries, ari, ariJson, basicTask, entry, finishActive } from "./helpers";
 
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n" });
   addEntries(
     repo,
     entry({ id: "profile-rule", kind: "constraint", text: "Profile resolution stays synchronous." }),

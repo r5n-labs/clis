@@ -8,7 +8,7 @@ import { applyProposal } from "../../src/services/sleep-apply";
 import { undoSleep } from "../../src/services/sleep-undo";
 import { appendJournal, readConfig, readTask, stateDirectory } from "../../src/services/store";
 import { exitFrom } from "../helpers/errors";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { AT, clock } from "../helpers/tasks";
 import {
   addEntries,
@@ -29,9 +29,7 @@ const MERGED = "bun-installs-are-fast-and-quick";
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n" });
 });
 
 afterEach(() => {

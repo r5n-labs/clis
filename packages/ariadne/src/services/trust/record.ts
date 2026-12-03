@@ -13,7 +13,7 @@ const RECORD_EXTENSION = ".json";
 const PRIVATE_MODE = 0o600;
 const recordSchema = object({ root: string(), sha256: string(), trustedAt: string() });
 
-export function trustDirectory(): string {
+function trustDirectory(): string {
   const home = process.env.HOME;
   return join(home === undefined || home === "" ? homedir() : home, USER_STATE, TRUST_DIRECTORY);
 }

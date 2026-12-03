@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { initialiseStore } from "../../src/services/store";
+import { runProcess } from "@r5n/cli-core/testing";
+import { CONFIG_PATH, defaultConfigText } from "../../src/services/store";
 
 export type TestRepo = {
   parent: string;
@@ -65,17 +66,23 @@ export async function createRepo(options: { initialise?: boolean } = {}): Promis
   await git("config", "user.name", "Ari Tester");
   await git("config", "user.email", "ari@example.test");
   await git("config", "commit.gpgsign", "false");
-  if (options.initialise !== false) initialiseStore(root);
+  if (options.initialise === false) return repo;
+  write(CONFIG_PATH, defaultConfigText());
+  return repo;
+}
+
+export async function seededRepo(
+  files: Record<string, string>,
+  options: { initialise?: boolean } = {},
+): Promise<TestRepo> {
+  const repo = await createRepo(options);
+  for (const [path, text] of Object.entries(files)) repo.write(path, text);
+  await repo.commitAll("base");
   return repo;
 }
 
 async function runGit(cwd: string, env: Record<string, string>, args: readonly string[]): Promise<string> {
-  const child = Bun.spawn(["git", ...args], { cwd, env, stderr: "pipe", stdin: "ignore", stdout: "pipe" });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
+  const { exitCode, stderr, stdout } = await runProcess(["git", ...args], { cwd, env });
   if (exitCode !== 0) throw new Error(`git ${args.join(" ")} failed in ${cwd}: ${stderr.trim()}`);
   return stdout.trim();
 }

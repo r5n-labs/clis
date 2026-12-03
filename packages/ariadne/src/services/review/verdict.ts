@@ -17,7 +17,7 @@ export type ParsedVerdict = ({ verdict: ReviewVerdict; problem: null } | { verdi
 };
 
 export const REVIEW_SEVERITIES: readonly ReviewSeverity[] = ["critical", "major", "minor", "info"];
-export const BLOCKING_SEVERITIES: readonly ReviewSeverity[] = ["critical", "major"];
+const BLOCKING_SEVERITIES: readonly ReviewSeverity[] = ["critical", "major"];
 
 const VERDICTS = ["pass", "fail"] as const;
 const VERDICT_KEYS = ["verdict", "findings"];

@@ -14,7 +14,7 @@ import {
   ValidationError,
 } from "./validate";
 
-export const AGENT_ROLES: readonly AgentRole[] = ["task", "review"];
+const AGENT_ROLES: readonly AgentRole[] = ["task", "review"];
 export const DEFAULT_ROLES: readonly AgentRole[] = ["task"];
 export const PROMPT_PLACEHOLDER = "{prompt}";
 export const MODEL_PLACEHOLDER = "{model}";
@@ -38,7 +38,7 @@ export function readAgents(value: unknown): Record<string, AgentConfig> {
   return Object.fromEntries(entries);
 }
 
-export function readAgent(value: unknown, path: string): AgentConfig {
+function readAgent(value: unknown, path: string): AgentConfig {
   const raw = readObject(value, path, AGENT_KEYS);
   const agent: AgentConfig = { command: readCommand(raw.command, childPath(path, "command")) };
   if (raw.reviewCommand !== undefined) {
@@ -83,7 +83,7 @@ function readStageRef(value: unknown, path: string): AgentRef {
   throw new ValidationError(`${path} must name an agent; leave the stage out to use routing.default`);
 }
 
-export function parseAgentRef(text: string, path: string): AgentRef {
+function parseAgentRef(text: string, path: string): AgentRef {
   const separator = text.indexOf(MODEL_SEPARATOR);
   if (separator === -1) return { agent: readName(text, path), model: null };
   const agent = readName(text.slice(0, separator), `${path} (agent)`);

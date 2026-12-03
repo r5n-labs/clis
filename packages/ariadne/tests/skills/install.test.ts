@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { SKILLS } from "../../src/services/skills/registry";
 import { SKILL_MARKER } from "../../src/services/skills/template";
 import { ari, ariJson } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 
 type Change = { agent: string; scope: string; file: string; action: string; skill: string; reason?: string };
 type FileState = { scope: string; skill: string; file: string; installed: boolean; current: boolean };
@@ -25,9 +25,7 @@ const LEGACY_TEXT = `---\nname: ariadne\ndescription: The single skill of an old
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
-  repo.write("README.md", "# fixture\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "README.md": "# fixture\n" }, { initialise: false });
 });
 
 afterEach(() => {

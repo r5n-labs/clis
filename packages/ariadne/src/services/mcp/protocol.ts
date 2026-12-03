@@ -17,8 +17,8 @@ type Params = Record<string, unknown>;
 type Era = { kind: "modern"; version: string } | { kind: "legacy"; version: string };
 type Request = { id: RequestId; method: string; params: Params };
 
-export const MODERN_VERSIONS: readonly string[] = ["2026-07-28"];
-export const LEGACY_VERSIONS: readonly string[] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const MODERN_VERSIONS: readonly string[] = ["2026-07-28"];
+const LEGACY_VERSIONS: readonly string[] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const JSON_RPC = "2.0";
 const PARSE_ERROR = -32700;

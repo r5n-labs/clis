@@ -2,9 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { PREVIOUS_AGENTS_BLOCK } from "../helpers/agents-block";
-import { type AriResult, ari } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
-import { installationPath, prepareInstallation } from "../helpers/installation";
+import { installer, prepareInstallation, SETUP } from "../helpers/installation";
 
 type Check = { name: string; ok: boolean; detail: string; hint: string | null };
 type Report = {
@@ -16,9 +15,9 @@ type Report = {
   checks: Check[];
 };
 
-const SETUP = ["--init", "--agent", "claude,codex", "--yes"];
-
 let repo: TestRepo;
+
+const { install, installJson } = installer<Report>(() => repo);
 
 beforeEach(async () => {
   repo = await createRepo({ initialise: false });
@@ -28,16 +27,6 @@ beforeEach(async () => {
 afterEach(() => {
   repo.dispose();
 });
-
-function install(args: readonly string[], withAri = true): Promise<AriResult> {
-  return ari(repo, ["install", ...args], { env: { PATH: installationPath(repo, withAri) } });
-}
-
-async function installJson(args: readonly string[], withAri = true): Promise<{ result: AriResult; report: Report }> {
-  const result = await install([...args, "--json"], withAri);
-  if (result.stdout.length === 0) throw new Error(`ari install printed nothing: ${result.stderr}`);
-  return { report: JSON.parse(result.stdout) as Report, result };
-}
 
 async function untracked(): Promise<string> {
   return repo.git("status", "--porcelain", "--untracked-files=all");
@@ -116,7 +105,7 @@ describe("ari install --check", () => {
   test("fails on a check that does not pass even when nothing would change", async () => {
     expect((await install(SETUP)).exitCode).toBe(0);
 
-    const { report, result } = await installJson([...SETUP, "--check"], false);
+    const { report, result } = await installJson([...SETUP, "--check"], { withAri: false });
 
     expect(result.exitCode).toBe(1);
     expect(report).toMatchObject({ ok: false, upToDate: true });

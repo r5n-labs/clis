@@ -56,7 +56,7 @@ export async function replay(root: string, options: ReplayOptions = {}): Promise
   };
 }
 
-export function checkRun(evidence: CheckEvidence): CheckRun {
+function checkRun(evidence: CheckEvidence): CheckRun {
   return {
     command: evidence.command,
     exitCode: evidence.exitCode,

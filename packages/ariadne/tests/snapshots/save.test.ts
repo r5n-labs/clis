@@ -5,7 +5,7 @@ import { hashContract } from "../../src/domain/contract";
 import { sha256Hex } from "../../src/domain/hash";
 import { saveSnapshot } from "../../src/services/snapshots/save";
 import { ari, ariJson, expectOk } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { clock } from "../helpers/tasks";
 import { addEntries, entry } from "../memory/helpers";
 import {
@@ -34,9 +34,7 @@ type View = { entry: Entry; integrity: { ok: boolean; problems: string[] } };
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n" });
 });
 
 afterEach(() => {

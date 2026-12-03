@@ -5,7 +5,7 @@ import { type AgentProcessResult, minimalEnvironment, runTrustedProcess } from "
 
 export type ArgusContext = { root: string; config: AriConfig; argus: ReviewArgus };
 
-export const ARGUS_START_FAILED = "ArgusStartFailed";
+const ARGUS_START_FAILED = "ArgusStartFailed";
 export const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 
 const FAILURE_EXIT_CODE = 1;

@@ -1,80 +1,39 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CLI_ENTRY, cliEnv, expectOk, startedTask } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
-
-const POLL_MS = 20;
-const REAP_WAIT_MS = 5000;
+import { until } from "@r5n/cli-core/testing";
+import { expectOk, spawnAri, startedTask } from "../helpers/cli";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { alive, hasLine } from "../helpers/process";
+import { regressionProbe } from "../helpers/tasks";
 
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n" });
 });
 
 afterEach(() => {
   repo.dispose();
 });
 
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function spawnAri(args: readonly string[], env: Record<string, string> = {}): Bun.Subprocess {
-  return Bun.spawn([process.execPath, CLI_ENTRY, ...args], {
-    cwd: repo.root,
-    env: { ...cliEnv(repo), ...env },
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
-  });
-}
-
-function hasLine(path: string): boolean {
-  return existsSync(path) && readFileSync(path, "utf8").endsWith("\n");
-}
-
-async function within(condition: () => boolean): Promise<boolean> {
-  const deadline = performance.now() + REAP_WAIT_MS;
-  while (!condition() && performance.now() < deadline) await Bun.sleep(POLL_MS);
-  return condition();
-}
-
 test.each<[NodeJS.Signals, number]>([
   ["SIGINT", 130],
   ["SIGTERM", 143],
 ])("%s during the regression gate stops the check and removes the base worktree", async (signal, exitCode) => {
   const started = join(repo.parent, "started");
-  await startedTask(repo, {
-    checks: {
-      probe: {
-        expect: "regression",
-        run: `case "$PWD" in *ari-base-*) echo "$$ $PWD" > '${started}'; sleep 60;; esac; exit 1`,
-      },
-    },
-    criteria: [{ checks: ["probe"], id: "AC-1", text: "The bug stays fixed" }],
-    pack: "bugfix",
-    scope: ["src/**"],
-    title: "Interrupt the regression gate",
-  });
+  const probe = `case "$PWD" in *ari-base-*) echo "$$ $PWD" > '${started}'; sleep 60;; esac; exit 1`;
+  await startedTask(repo, regressionProbe("Interrupt the regression gate", probe));
   await expectOk(repo, ["done"]);
-  const done = spawnAri(["done"]);
-  expect(await within(() => hasLine(started))).toBe(true);
+  const done = spawnAri(repo, ["done"]);
+  await until(() => hasLine(started), "the started line");
   const [pid = "", directory = ""] = readFileSync(started, "utf8").trim().split(" ");
 
   done.kill(signal);
   await done.exited;
 
   expect(done.exitCode).toBe(exitCode);
-  expect(await within(() => !alive(Number(pid)))).toBe(true);
+  await until(() => !alive(Number(pid)), "the check to exit");
   expect(existsSync(directory)).toBe(false);
   expect(await repo.git("worktree", "list", "--porcelain")).not.toContain("ari-base-");
 });
@@ -91,15 +50,15 @@ test("SIGTERM during 'ari run' stops the agent with its processes and records no
     title: "Interrupt the agent",
   });
   const record = repo.read(`.ari/tasks/${id}.json`);
-  const run = spawnAri(["run", "--agent", "fake"]);
-  expect(await within(() => hasLine(started))).toBe(true);
+  const run = spawnAri(repo, ["run", "--agent", "fake"]);
+  await until(() => hasLine(started), "the started line");
   const pids = readFileSync(started, "utf8").trim().split(" ").map(Number);
 
   run.kill("SIGTERM");
   await run.exited;
 
   expect(run.exitCode).toBe(143);
-  expect(await within(() => !pids.some(alive))).toBe(true);
+  await until(() => !pids.some(alive), "the agent processes to exit");
   expect(repo.read("src/app.txt")).toBe("v1\n");
   expect(repo.read(`.ari/tasks/${id}.json`)).toBe(record);
 });
@@ -116,15 +75,15 @@ test("SIGINT during 'ari review' stops the reviewer and removes its copy of the 
     scope: ["src/**"],
     title: "Interrupt the reviewer",
   });
-  const review = spawnAri(["review", "--agent", "judge"]);
-  expect(await within(() => hasLine(started))).toBe(true);
+  const review = spawnAri(repo, ["review", "--agent", "judge"]);
+  await until(() => hasLine(started), "the started line");
   const [shell = "", sleeper = "", directory = ""] = readFileSync(started, "utf8").trim().split(" ");
 
   review.kill("SIGINT");
   await review.exited;
 
   expect(review.exitCode).toBe(130);
-  expect(await within(() => !alive(Number(shell)) && !alive(Number(sleeper)))).toBe(true);
+  await until(() => !alive(Number(shell)) && !alive(Number(sleeper)), "the reviewer processes to exit");
   expect(directory).toContain("ari-base-");
   expect(existsSync(directory)).toBe(false);
   expect(await repo.git("worktree", "list", "--porcelain")).not.toContain("ari-base-");
@@ -143,8 +102,8 @@ test("SIGTERM while git hashes the working tree removes the temporary index", as
   });
   repo.write(".git/info/attributes", "src/app.txt filter=slow\n");
   await repo.git("config", "filter.slow.clean", `echo > '${started}'; while test -e '${started}'; do sleep 0.1; done`);
-  const done = spawnAri(["done"], { TMPDIR: temporary });
-  expect(await within(() => hasLine(started))).toBe(true);
+  const done = spawnAri(repo, ["done"], { env: { TMPDIR: temporary } });
+  await until(() => hasLine(started), "the started line");
   expect(indexes()).toHaveLength(1);
 
   done.kill("SIGTERM");

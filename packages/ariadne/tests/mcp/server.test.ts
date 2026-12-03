@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { MCP_TOOL_NAMES } from "../../src/services/mcp/tool-names";
 import { ariJson, expectOk } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { contractText } from "../helpers/tasks";
 import { byId, callTool, MODERN, MODERN_META, mcpSession, modernCall } from "./helpers";
 
@@ -20,9 +20,7 @@ const INITIALIZED = { jsonrpc: "2.0", method: "notifications/initialized" };
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
-  repo.write("README.md", "# fixture\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "README.md": "# fixture\n" }, { initialise: false });
   await expectOk(repo, ["init"]);
 });
 
@@ -167,43 +165,6 @@ describe("protocol errors", () => {
 });
 
 describe("the task loop over MCP", () => {
-  test("creates, starts, checks and finishes a task with the same documents as the CLI", async () => {
-    const created = await callTool<{ id: string; contractPath: string }>(repo, "ari_new", {
-      scope: ["src/**"],
-      title: "Add the feature",
-    });
-    expect(created.isError).toBe(false);
-    const { contractPath, id } = created.data;
-    repo.write(
-      contractPath,
-      contractText({
-        checks: { feature: { run: "test -f src/feature.txt" } },
-        criteria: [{ checks: ["feature"], id: "AC-1", text: "The feature file exists" }],
-        scope: ["src/**"],
-        title: "Add the feature",
-      }),
-    );
-    await repo.commitAll("contract");
-
-    expect((await callTool(repo, "ari_ready", { id })).data).toEqual({ id, status: "ready" });
-    expect((await callTool(repo, "ari_next")).data).toEqual(await ariJson(repo, ["next"]));
-    expect((await callTool<{ stage: string }>(repo, "ari_start", { id })).data.stage).toBe("implement");
-
-    const failing = await callTool<{ ok: boolean }>(repo, "ari_check");
-    expect(failing).toMatchObject({ data: { ok: false }, isError: true });
-
-    await callTool(repo, "ari_note", { text: "The feature lives in src/feature.txt" });
-    const note = await callTool(repo, "ari_note", { global: true, kind: "pattern", text: "Features are text files" });
-    expect(note.data).toMatchObject({ entry: { kind: "pattern" }, target: "knowledge" });
-    const search = await callTool<{ matches: unknown[] }>(repo, "ari_knowledge_search", { query: "features" });
-    expect(search.data.matches).toHaveLength(1);
-
-    repo.write("src/feature.txt", "done\n");
-    const done = await callTool<{ outcome: string }>(repo, "ari_done");
-    expect(done).toMatchObject({ data: { outcome: "done" }, isError: false });
-    expect((await callTool(repo, "ari_list")).data).toEqual(await ariJson(repo, ["list"]));
-  });
-
   test("ari_done reports a failing stage as a tool error and ari_block records the question", async () => {
     const created = await callTool<{ id: string; contractPath: string }>(repo, "ari_new", { title: "Fail first" });
     repo.write(

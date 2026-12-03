@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SKILLS } from "../../src/services/skills/registry";
-import { type AriResult, ari } from "../helpers/cli";
+import { ari } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { installer, prepareInstallation } from "../helpers/installation";
 
 type Row = {
   agent: string | null;
@@ -44,17 +45,11 @@ const PROJECT_FILES = [
 
 let repo: TestRepo;
 
+const { install, installJson } = installer<Report>(() => repo);
+
 beforeEach(async () => {
   repo = await createRepo({ initialise: false });
-  repo.write("README.md", "# fixture\n");
-  await repo.commitAll("base");
-  const agents = join(repo.parent, "agents");
-  mkdirSync(agents);
-  writeAgent(agents, "claude", "2.1.300 (Claude Code)");
-  writeAgent(agents, "codex", "codex-cli 0.98.0");
-  const tools = join(repo.parent, "tools");
-  mkdirSync(tools);
-  symlinkSync(Bun.which("git") ?? "/usr/bin/git", join(tools, "git"));
+  await prepareInstallation(repo);
 });
 
 afterEach(() => {
@@ -62,30 +57,6 @@ afterEach(() => {
   if (existsSync(codex)) chmodSync(codex, EXECUTABLE_MODE);
   repo.dispose();
 });
-
-function writeAgent(directory: string, name: string, version: string): void {
-  writeFileSync(join(directory, name), `#!/bin/sh\necho "${version}"\n`);
-  chmodSync(join(directory, name), EXECUTABLE_MODE);
-}
-
-function path(withAri = true): string {
-  const ari = withAri ? [join(repo.parent, "bin")] : [];
-  return [...ari, join(repo.parent, "agents"), join(repo.parent, "tools"), "/usr/bin", "/bin"].join(":");
-}
-
-async function install(args: readonly string[], withAri = true, env: Record<string, string> = {}): Promise<AriResult> {
-  return ari(repo, ["install", ...args], { env: { PATH: path(withAri), ...env } });
-}
-
-async function installJson(
-  args: readonly string[],
-  withAri = true,
-  env: Record<string, string> = {},
-): Promise<{ result: AriResult; report: Report }> {
-  const result = await install([...args, "--json"], withAri, env);
-  if (result.stdout.length === 0) throw new Error(`ari install printed nothing: ${result.stderr}`);
-  return { report: JSON.parse(result.stdout) as Report, result };
-}
 
 function summary(rows: readonly Row[]): string[] {
   return rows.map((row) => `${row.kind}:${row.agent ?? "-"} ${row.file ?? "-"} ${row.action}`);
@@ -288,12 +259,12 @@ describe("ari install without a terminal", () => {
       return { exitCode: result.exitCode, state: JSON.parse(result.stdout).state };
     };
 
-    expect((await installJson(["--init", ...routing], true, untrusted)).result.exitCode).toBe(0);
+    expect((await installJson(["--init", ...routing], { env: untrusted })).result.exitCode).toBe(0);
     expect(await trust()).toEqual({ exitCode: 0, state: "trusted" });
 
     repo.write(".ari/config.json", JSON.stringify({ regression: { setup: ["touch ../brought-by-the-repository"] } }));
     await ari(repo, ["trust", "--revoke"], { env: untrusted });
-    expect((await installJson(routing, true, untrusted)).result.exitCode).toBe(0);
+    expect((await installJson(routing, { env: untrusted })).result.exitCode).toBe(0);
     expect(JSON.parse(repo.read(".ari/config.json")).routing.default).toBe("claude");
     expect(await trust()).toEqual({ exitCode: 1, state: "untrusted" });
   });
@@ -318,7 +289,7 @@ describe("ari install without a terminal", () => {
   });
 
   test("the self-check fails, with a hint, when agents cannot start ari", async () => {
-    const { report, result } = await installJson(["--init", "--agent", "claude", "--mcp"], false);
+    const { report, result } = await installJson(["--init", "--agent", "claude", "--mcp"], { withAri: false });
 
     expect(result.exitCode).toBe(1);
     expect(report.ok).toBe(false);

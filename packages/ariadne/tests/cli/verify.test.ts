@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { GateKind, StageEvidence, TaskRecord } from "../../src/domain/types";
 import type { VerifyReport } from "../../src/services/verify";
 import { ari, CLI_ENTRY, cliEnv, expectOk, startedTask } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { type ContractFields, contractText } from "../helpers/tasks";
 
 const CHECK = "test -f src/done.txt";
@@ -13,10 +13,7 @@ const UNKNOWN_HASH = "0".repeat(64);
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  repo.write("docs/readme.md", "# Docs\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n", "docs/readme.md": "# Docs\n" });
 });
 
 afterEach(() => {

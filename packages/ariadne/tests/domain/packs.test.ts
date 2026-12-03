@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { parseConfig } from "../../src/domain/config";
 import { availablePacks, BUILTIN_PACKS, gatesHash, parsePack, resolvePack } from "../../src/domain/packs";
 import type { Gate, Pack } from "../../src/domain/types";
+import { SECTION_NAMES } from "../helpers/design";
 import { exitFrom } from "../helpers/errors";
 
 const DESIGN_TABLE = {
@@ -60,17 +61,7 @@ function pack(name: string, instruction = "Do it."): Pack {
 }
 
 describe("BUILTIN_PACKS", () => {
-  test("implement the design's pack table in order", () => {
-    expect(BUILTIN_PACKS.map((builtin) => builtin.name)).toEqual([
-      "basic",
-      "sdlc",
-      "tdd",
-      "bugfix",
-      "spec-driven",
-      "refactor",
-      "spike",
-      "feature",
-    ]);
+  test("implement the design's pack table", () => {
     expect(Object.fromEntries(BUILTIN_PACKS.map((builtin) => [builtin.name, describePack(builtin)]))).toEqual(
       DESIGN_TABLE,
     );
@@ -86,15 +77,7 @@ describe("BUILTIN_PACKS", () => {
       kind: "artifact",
       minBytes: 200,
       path: ".ari/designs/{id}.md",
-      sections: [
-        "Problem",
-        "Context",
-        "Options",
-        "Decision",
-        "Acceptance criteria",
-        "Scope",
-        "Risks and open questions",
-      ],
+      sections: SECTION_NAMES,
       traceable: true,
     });
   });

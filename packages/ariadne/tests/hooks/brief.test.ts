@@ -3,7 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTask } from "../../src/services/workflow";
 import { ari, ariJson } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, seededRepo, type TestRepo } from "../helpers/git-repo";
 import { clock, readyContract } from "../helpers/tasks";
 import { activeTask, addEntries, basicTask, doneTask, entry } from "../memory/helpers";
 
@@ -15,9 +15,7 @@ const BYTE_LIMIT = 700;
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n" });
 });
 
 afterEach(() => {

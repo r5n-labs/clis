@@ -18,7 +18,7 @@ import {
   withValidation,
 } from "./validate";
 
-export const DEFAULT_ATTEMPT_BUDGET = 3;
+const DEFAULT_ATTEMPT_BUDGET = 3;
 
 const CRITERIA_EXEMPT_PACK = "spike";
 const CHECK_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9._-]*$/;

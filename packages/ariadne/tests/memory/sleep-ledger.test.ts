@@ -5,7 +5,7 @@ import { sha256Hex } from "../../src/domain/hash";
 import { sleep } from "../../src/services/sleep";
 import { applyProposal } from "../../src/services/sleep-apply";
 import { appendJournal, listKnowledge, stateDirectory } from "../../src/services/store";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { AT, clock } from "../helpers/tasks";
 import { addEntries, doneTask, entry, ledgerEntry, ledgerIds, seedProposalFixture, writeProposal } from "./helpers";
 
@@ -14,9 +14,7 @@ const FIRST_ID = "20261129T100000000Z";
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n" });
 });
 
 afterEach(() => {

@@ -40,7 +40,7 @@ export async function runConfigSpecs(
   return runSpecs(specs, expect, cwd);
 }
 
-export function checkEvidence(name: string, expect: StageExpectation, outcome: CommandOutcome): CheckEvidence {
+function checkEvidence(name: string, expect: StageExpectation, outcome: CommandOutcome): CheckEvidence {
   const ok = expect === "pass" ? commandPassed(outcome) : commandFailed(outcome);
   return { ...outcome, expect, name, ok };
 }

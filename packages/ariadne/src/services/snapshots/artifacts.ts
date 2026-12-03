@@ -9,7 +9,7 @@ import type { SnapshotArtifact } from "./types";
 
 export type ArtifactRead = { artifact: SnapshotArtifact | null; warning: string | null };
 
-export const ARTIFACT_LIMIT_BYTES = 1_048_576;
+const ARTIFACT_LIMIT_BYTES = 1_048_576;
 
 const DESIGNS_PREFIX = ".ari/designs/";
 

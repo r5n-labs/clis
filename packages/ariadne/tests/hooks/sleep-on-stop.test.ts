@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ari } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import {
   activeTask,
   basicTask,
@@ -17,9 +17,7 @@ let repo: TestRepo;
 let finished: string;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n" });
   finished = await doneTask(repo, "Ship it", "src/done.txt");
   await recordContextIds(repo, finished, ["late-entry"]);
 });

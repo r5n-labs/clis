@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { sha256Hex } from "../../src/domain/hash";
 import { ari, ariJson, startedTask } from "../helpers/cli";
 import type { TestRepo } from "../helpers/git-repo";
 import type { ContractFields } from "../helpers/tasks";
+import { snapshotTree } from "../memory/helpers";
 
 export type Saved = {
   saved: boolean;
@@ -103,17 +103,7 @@ export function writeEntry(repo: TestRepo, id: string, entry: object): void {
 }
 
 export function tree(repo: TestRepo, ...paths: string[]): Record<string, string> {
-  const hashes: Record<string, string> = {};
-  const visit = (path: string): void => {
-    if (!existsSync(path)) return;
-    if (!statSync(path).isDirectory()) {
-      hashes[path] = sha256Hex(readFileSync(path));
-      return;
-    }
-    for (const name of readdirSync(path)) visit(join(path, name));
-  };
-  for (const path of paths) visit(join(repo.root, path));
-  return hashes;
+  return snapshotTree(...paths.map((path) => join(repo.root, path)));
 }
 
 export function isRoot(): boolean {

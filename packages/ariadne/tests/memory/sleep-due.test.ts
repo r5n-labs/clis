@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readSleepFacts } from "../../src/services/sleep";
 import { type SleepFacts, sleepDue } from "../../src/services/sleep-due";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { addEntries, ari, ariJson, configure, doneTask, entry, ledgerIds, recordContextIds } from "./helpers";
 
 type DueDocument = { due: { due: boolean; reasons: string[] }; sleep: { pruned: unknown[] } | null };
@@ -11,9 +11,7 @@ const QUIET: SleepFacts = { activeBytes: 100, clusters: 0, decisions: 0, journal
 let repo: TestRepo;
 
 beforeEach(async () => {
-  repo = await createRepo();
-  repo.write("src/app.txt", "v1\n");
-  await repo.commitAll("base");
+  repo = await seededRepo({ "src/app.txt": "v1\n" });
 });
 
 afterEach(() => {

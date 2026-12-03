@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync }
 import { join, relative } from "node:path";
 import { type AriResult, ari } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
-import { installationPath, prepareInstallation } from "../helpers/installation";
+import { installationPath, prepareInstallation, SETUP } from "../helpers/installation";
 import { inTerminal } from "../helpers/terminal";
 
 type Row = {
@@ -25,7 +25,6 @@ type Report = {
   kept: { what: string; how: string }[];
 };
 
-const SETUP = ["--init", "--agent", "claude,codex", "--yes"];
 const CONFIRM = "Remove these?";
 const TEAM_SETTINGS = '{\n  // team settings\n  "permissions": { "allow": ["Bash(make test)"] }\n}\n';
 const TEAM_SERVERS = '{"mcpServers":{"docs":{"command":"docs-mcp"}}}';
