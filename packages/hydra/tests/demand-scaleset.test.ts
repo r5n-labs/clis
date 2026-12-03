@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { until } from "@r5n/cli-core/testing";
 import type { Alert } from "../src/alerts/types";
 import { createGitHubClient } from "../src/github";
 import { createScaleSetClient, type ScaleSetClient } from "../src/github/scaleset";
@@ -8,8 +9,6 @@ import { type FakeScaleSetService, fakeScaleSetService, INSTALLATION_TOKEN, job 
 const LABELS = ["self-hosted", "Linux", "ARM64", "acme-linux"];
 const POOL = "linux";
 const OWNER = "acme-build1";
-const WAIT_MS = 3_000;
-const STEP_MS = 5;
 const FAST_RETRY = { alertAfterMs: 60, retryMs: 5, slowRetryMs: 10 };
 
 const fakes: FakeScaleSetService[] = [];
@@ -53,14 +52,6 @@ function source(
   });
   sources.push(demand);
   return { alerts, demand };
-}
-
-async function until(condition: () => boolean, what: string): Promise<void> {
-  const deadline = Date.now() + WAIT_MS;
-  while (!condition()) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
-    await Bun.sleep(STEP_MS);
-  }
 }
 
 describe("scale set demand", () => {

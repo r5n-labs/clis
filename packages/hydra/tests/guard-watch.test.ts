@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
+import { until } from "@r5n/cli-core/testing";
 import type { Alert } from "../src/alerts/types";
 import type { PoolConfig } from "../src/config/pools";
 import { stdinSecret } from "../src/drivers/secret";
@@ -30,8 +31,6 @@ import { removeRoots, tempRoot } from "./helpers/host";
 
 const POOL = "linux";
 const TOKEN = `ghs_${"w".repeat(36)}`;
-const WAIT_MS = 5_000;
-const STEP_MS = 5;
 const TIMING = { healthMs: 50, pollMs: 10, retryMs: 20, stopMs: 1_000, tickMs: 20, undestroyedRetryMs: 50 };
 const CONFIG: PoolConfig = {
   ceiling: "none",
@@ -55,14 +54,6 @@ afterEach(async () => {
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
   removeRoots(roots);
 });
-
-async function until(check: () => boolean, what: string): Promise<void> {
-  const deadline = Date.now() + WAIT_MS;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
-    await Bun.sleep(STEP_MS);
-  }
-}
 
 async function guarded(options: { intervalMs?: number; retryMs?: number } = {}) {
   const fake = fakePolicyGitHub({

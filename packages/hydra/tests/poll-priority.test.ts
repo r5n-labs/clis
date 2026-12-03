@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
+import { until } from "@r5n/cli-core/testing";
 import { demandSources, type PoolPlan } from "../src/commands/serve/pools";
 import type { PoolConfig } from "../src/config/pools";
 import type { SlotHandle, SlotSpec } from "../src/drivers/types";
@@ -24,8 +25,6 @@ import { budgetFor, type HostFixture, removeRoots, startFixture, tempRoot } from
 const RELEASE = ["self-hosted", "macOS", "ARM64", "acme-release"];
 const MACOS = ["self-hosted", "macOS", "ARM64", "acme-macos"];
 const EITHER = ["self-hosted", "macOS"];
-const WAIT_MS = 5_000;
-const STEP_MS = 5;
 const POLL_MS = 10;
 const TIMING = { healthMs: 50, pollMs: 10, retryMs: 20, stopMs: 1_000, tickMs: 20, undestroyedRetryMs: 50 };
 const VM: Omit<PoolConfig, "labels" | "priority" | "runnerGroup"> = {
@@ -61,14 +60,6 @@ afterEach(async () => {
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
   removeRoots(roots);
 });
-
-async function until(check: () => boolean, what: string): Promise<void> {
-  const deadline = Date.now() + WAIT_MS;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
-    await Bun.sleep(STEP_MS);
-  }
-}
 
 function api(queue: string[][]) {
   const mints: { name: string; runner_group_id: number }[] = [];

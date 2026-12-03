@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { until } from "@r5n/cli-core/testing";
 import type { Alert } from "../src/alerts/types";
 import type { PoolConfig } from "../src/config/pools";
 import type { OfferRequest, PoolOffer } from "../src/host/offers";
@@ -19,8 +20,6 @@ import { removeRoots } from "./helpers/host";
 const LABELS = ["self-hosted", "Linux", "ARM64", "acme-linux"];
 const MINUTE_MS = 60_000;
 const SECOND_MS = 1000;
-const WAIT_MS = 3_000;
-const STEP_MS = 5;
 const roots: string[] = [];
 const trackers: HostOffers[] = [];
 
@@ -75,14 +74,6 @@ function tracker(options: Partial<HostOffersOptions> & Pick<HostOffersOptions, "
 
 function answer(entries: Record<string, number>): PoolOffer[] {
   return Object.entries(entries).map(([pool, offer]) => ({ active: true, offer, pool }));
-}
-
-async function until(condition: () => boolean, what: string): Promise<void> {
-  const deadline = Date.now() + WAIT_MS;
-  while (!condition()) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
-    await Bun.sleep(STEP_MS);
-  }
 }
 
 describe("advertised capacity from host offers", () => {

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { until } from "@r5n/cli-core/testing";
 import { createGitHubClient, type GitHubClient } from "../src/github";
 import {
   claimQueuedJobs,
@@ -123,14 +124,6 @@ function pool(
 }
 
 const signal = () => new AbortController().signal;
-
-async function until(check: () => boolean): Promise<void> {
-  const deadline = Date.now() + 5_000;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error("Timed out waiting for the fake GitHub API");
-    await Bun.sleep(5);
-  }
-}
 
 describe("claiming queued jobs", () => {
   const pools = (releaseRoom: number, macosRoom: number) => [
@@ -291,7 +284,7 @@ describe("the queued job board", () => {
 
     const macos = board.reader("macos").queued(stopping.signal);
     const release = board.reader("release").queued(signal());
-    await until(() => fake.requests.some((request) => request.path.includes("/actions/runs?")));
+    await until(() => fake.requests.some((request) => request.path.includes("/actions/runs?")), "the fake GitHub API");
     stopping.abort();
     gate.resolve();
 

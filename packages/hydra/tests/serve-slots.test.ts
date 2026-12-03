@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { until } from "@r5n/cli-core/testing";
 import type { PoolConfig } from "../src/config/pools";
 import { BudgetUnavailableError } from "../src/drivers/budget";
 import { stdinSecret } from "../src/drivers/secret";
@@ -25,8 +26,6 @@ import { fakeDriver } from "./helpers/fake-driver";
 import { removeRoots, tempRoot } from "./helpers/host";
 
 const POOL = "linux";
-const WAIT_MS = 5_000;
-const STEP_MS = 5;
 const T0 = Date.parse("2026-01-01T00:00:00.000Z");
 const MINUTE_MS = 60_000;
 const TIMING = { healthMs: 50, pollMs: 10, retryMs: 20, stopMs: 1_000, tickMs: 20, undestroyedRetryMs: 50 };
@@ -48,14 +47,6 @@ afterEach(async () => {
   await Promise.all(supervisors.splice(0).map((supervisor) => supervisor.stop()));
   removeRoots(roots);
 });
-
-async function until(check: () => boolean, what: string): Promise<void> {
-  const deadline = Date.now() + WAIT_MS;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
-    await Bun.sleep(STEP_MS);
-  }
-}
 
 function spec(pool: string, name: string): SlotSpec {
   return {

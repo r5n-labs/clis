@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { until } from "@r5n/cli-core/testing";
 import { createGitHubClient, jobMatches } from "../src/github";
 import { createPollDemand, createQueuedJobBoard, type DemandSource, type SlotRecord } from "../src/supervisor";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
@@ -6,8 +7,6 @@ import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 const LABELS = ["self-hosted", "macOS", "ARM64", "acme-release"];
 const POOL = "release";
 const GROUP_ID = 3;
-const WAIT_MS = 3_000;
-const STEP_MS = 5;
 const RUNNER_ID = 41;
 const JIT = Buffer.from(`{"runner":"release-0a0b0c","secret":"${"s".repeat(64)}"}`).toString("base64");
 
@@ -116,14 +115,6 @@ function poll(fake: FakeGitHub, slots: () => readonly SlotRecord[], runnerGroup 
   });
   sources.push(demand);
   return demand;
-}
-
-async function until(condition: () => boolean, what: string): Promise<void> {
-  const deadline = Date.now() + WAIT_MS;
-  while (!condition()) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
-    await Bun.sleep(STEP_MS);
-  }
 }
 
 describe("polled demand", () => {
