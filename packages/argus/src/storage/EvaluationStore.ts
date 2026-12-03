@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, hasErrorCode } from "@r5n/cli-core";
 import { array, object } from "banditypes";
 import { readJson } from "../config/loader";
 import { record, textValue } from "../config/validation";
@@ -19,16 +19,12 @@ const LOCKED_HINT = "If a previous run was terminated, verify it is no longer ru
 const RECLAIMING_HINT =
   "Another Argus process is replacing a stale run.lock; retry, or remove run.lock.reclaim if no Argus process is running";
 
-function errorCode(error: unknown): unknown {
-  return error instanceof Error && "code" in error ? error.code : undefined;
-}
-
 function processExists(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return errorCode(error) !== "ESRCH";
+    return !hasErrorCode(error, "ESRCH");
   }
 }
 
@@ -46,7 +42,7 @@ function createLock(path: string, owner: string): boolean {
     writeFileSync(path, owner, { flag: "wx", mode: PRIVATE_MODE });
     return true;
   } catch (error) {
-    if (errorCode(error) === "EEXIST") return false;
+    if (hasErrorCode(error, "EEXIST")) return false;
     throw new Exit(
       `Cannot create Argus cache lock: ${path}`,
       "Check permissions and free space in the cache directory",
@@ -60,7 +56,7 @@ function holdsLock(path: string, owner: string): boolean {
   try {
     return readFileSync(path, "utf8") === owner;
   } catch (error) {
-    if (errorCode(error) === "ENOENT") return false;
+    if (hasErrorCode(error, "ENOENT")) return false;
     throw error;
   }
 }
@@ -75,7 +71,7 @@ function replaceStaleLock(path: string, owner: string): boolean {
     try {
       renameSync(path, retired);
     } catch (error) {
-      if (errorCode(error) === "ENOENT") return createLock(path, owner);
+      if (hasErrorCode(error, "ENOENT")) return createLock(path, owner);
       throw error;
     }
     unlinkSync(retired);
@@ -149,7 +145,7 @@ export class EvaluationStore {
       try {
         source = readFileSync(path, "utf8");
       } catch (error) {
-        if (errorCode(error) === "ENOENT") continue;
+        if (hasErrorCode(error, "ENOENT")) continue;
         throw new Exit(`Cannot read evaluation journal: ${path}`, "Check permissions on the cache directory", 1, {
           cause: error,
         });
