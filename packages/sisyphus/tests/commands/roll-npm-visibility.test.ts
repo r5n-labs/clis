@@ -102,7 +102,6 @@ describe("RollCommand npm visibility", () => {
   async function prepareRelease(view: PackumentView, timeout: unknown, publishStatus?: number) {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     registry = startFakeNpmRegistry(root, view, publishStatus);
     makePublishPackage(root, "packages/foo", PACKAGE_NAME);
     const config = makeConfig(root);

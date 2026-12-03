@@ -96,6 +96,7 @@ export function releaseFixtureFactory(): (withChangelog: boolean) => Promise<Fix
   return async (withChangelog) => {
     const fixture = await setupReleaseFixture(withChangelog);
     created.push(fixture);
+    process.chdir(fixture.root);
     return fixture;
   };
 }

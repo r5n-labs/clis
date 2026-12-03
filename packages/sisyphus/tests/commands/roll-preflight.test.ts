@@ -55,7 +55,6 @@ describe("roll runs every read-only check before changing anything", () => {
   beforeEach(async () => {
     fixture = await setupFixture(true);
     recordCommitAttempts(fixture.root);
-    process.chdir(fixture.root);
   });
 
   async function snapshot(): Promise<Snapshot> {
@@ -210,7 +209,6 @@ describe("roll --preview", () => {
 
   beforeEach(async () => {
     fixture = await setupFixture(true);
-    process.chdir(fixture.root);
   });
 
   test("reports the generated changelog text and that the files were reverted", async () => {

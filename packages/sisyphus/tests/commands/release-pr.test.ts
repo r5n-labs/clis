@@ -29,7 +29,6 @@ describe("release PR checkout state", () => {
     fixture = await setupFixture(false);
     providerCalls = [];
     createdPrs = [];
-    process.chdir(fixture.root);
     await Bun.$`git checkout -qb feature`.quiet();
   });
 

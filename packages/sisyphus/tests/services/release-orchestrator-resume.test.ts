@@ -61,7 +61,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("recovers the exact release commit tree after commit recording is interrupted", async () => {
     fixture = await setupFixture(false);
     const { root, remote } = fixture;
-    process.chdir(root);
     const pkg = makePackage();
     const stone = makePendingStone();
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
@@ -100,7 +99,6 @@ describe("ReleaseOrchestrator release resume", () => {
   ])("rejects an amended release commit with %s during recovery", async (_change, amend) => {
     fixture = await setupFixture(false);
     const { root, remote } = fixture;
-    process.chdir(root);
     const pkg = makePackage();
     const stone = makePendingStone();
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
@@ -122,7 +120,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("creates provider releases after the remote branch advances past the pushed release commit", async () => {
     fixture = await setupFixture(false);
     const { root, remote } = fixture;
-    process.chdir(root);
     const github = await routeGitHubRemote(root, remote);
     const { head } = await seedPushedProviderRelease(fixture, [`refs/tags/${RELEASE_TAG}`]);
     const advanced = await git(root, "commit-tree", `${head}^{tree}`, "-p", head, "-m", "advance");
@@ -156,7 +153,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("recreates missing local release tags at the recorded commit before completing", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const baseCommit = await git(root, "rev-parse", "HEAD");
     const ledger = await createTestLedger(root, { publishOnly: false, tags: true });
     await ledger.setExpectedReleaseTree(await git(root, "rev-parse", `${baseCommit}^{tree}`));
@@ -174,7 +170,6 @@ describe("ReleaseOrchestrator release resume", () => {
     fixture = await setupFixture(false);
     const { root, remote } = fixture;
     const replacementRemote = join(root, ".git/replacement.git");
-    process.chdir(root);
     await Bun.$`git init -q --bare ${replacementRemote}`.quiet();
     const head = await git(root, "rev-parse", "HEAD");
     const ledger = await createTestLedger(root, { publishOnly: true, push: true });
@@ -197,7 +192,6 @@ describe("ReleaseOrchestrator release resume", () => {
     fixture = await setupFixture(false);
     const { root, remote: fetchRemote } = fixture;
     const pushRemote = join(root, ".git/push.git");
-    process.chdir(root);
     await Bun.$`git init -q --bare ${pushRemote}`.quiet();
     await Bun.$`git remote set-url --push origin ${pushRemote}`.quiet();
     writeFileSync(join(root, "push-only.txt"), "push destination\n");
@@ -224,7 +218,6 @@ describe("ReleaseOrchestrator release resume", () => {
     fixture = await setupFixture(false);
     const { root, remote } = fixture;
     const secondRemote = join(root, ".git/second-push.git");
-    process.chdir(root);
     await Bun.$`git init -q --bare ${secondRemote}`.quiet();
     await Bun.$`git remote set-url --add --push origin ${remote}`.quiet();
     await Bun.$`git remote set-url --add --push origin ${secondRemote}`.quiet();
@@ -244,7 +237,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("rejects credential-bearing push URLs without persisting them", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const credentialUrl = "https://release-user:release-secret@github.com/fixture/repo.git";
     await Bun.$`git remote set-url --push origin ${credentialUrl}`.quiet();
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
@@ -264,7 +256,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("accepts a credential-free GitHub remote with checkout-managed authentication", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const remoteUrl = "https://github.com/fixture/repo.git";
     await Bun.$`git remote set-url --push origin ${remoteUrl}`.quiet();
     await Bun.$`git config http.https://github.com/.extraheader checkout-managed-auth`.quiet();
@@ -284,7 +275,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("accepts an ssh push remote with a username and preserves it in the recorded destination", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const remoteUrl = "ssh://git@github.com/fixture/repo.git";
     await Bun.$`git remote set-url --push origin ${remoteUrl}`.quiet();
     const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
@@ -302,7 +292,6 @@ describe("ReleaseOrchestrator release resume", () => {
   async function startNpmPublication(handle: (request: Request, integrity: string) => Promise<Response>) {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public").withVersions("1.0.0", "1.0.1");
     const artifactSource = join(root, "published.tgz");
     await writePackedArtifact(root, artifactSource, { name: pkg.name, version: "1.0.1" });
@@ -385,7 +374,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("does not re-run the root build or clean outputs when every artifact is already in the ledger", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public").withVersions("1.0.0", "1.0.1");
     const rootCommand = makeRootBuildScript(root, { "packages/public/dist/types.d.ts": "export {};\n" });
     writeFileSync(join(root, ".gitignore"), "root-build-count.txt\n");
@@ -423,7 +411,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("re-runs the root build and cleans outputs on resume when an artifact is missing", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const publicPkg = makePublishPackage(root, "packages/public", "@fixture/public").withVersions("1.0.0", "1.0.1");
     const otherPkg = makePublishPackage(root, "packages/other", "@fixture/other").withVersions("1.0.0", "1.0.1");
     for (const directory of ["packages/public", "packages/other"]) {
@@ -482,7 +469,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("rejects invalid access in a reused artifact before starting push or npm publication", async () => {
     fixture = await setupFixture(false);
     const { root, remote } = fixture;
-    process.chdir(root);
     const remoteBefore = await git(root, "ls-remote", remote);
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public");
     await Bun.$`git add packages/public`.quiet();
@@ -519,7 +505,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("refuses to build a missing resume artifact from dirty root metadata", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public").withVersions("1.0.0", "1.0.1");
     await Bun.$`git add packages/public`.quiet();
     await Bun.$`git commit -q -m "add public package"`.quiet();
@@ -545,7 +530,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("pushes the ledger object ID even if a local source tag moves", async () => {
     fixture = await setupFixture(false);
     const { root, remote } = fixture;
-    process.chdir(root);
     const releaseCommit = await git(root, "rev-parse", "HEAD");
     writeFileSync(join(root, "later.txt"), "later\n");
     await Bun.$`git add later.txt`.quiet();
@@ -570,7 +554,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("rejects a publish-only resume from a same-tree child commit", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const pkg = makePackage();
     const ledger = await createTestLedger(root, { publishOnly: true }, [pkg]);
     const baseTree = await git(root, "rev-parse", "HEAD^{tree}");
@@ -585,7 +568,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("refuses to resume a legacy release commit without its expected tree", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const head = await git(root, "rev-parse", "HEAD");
     const ledger = await createTestLedger(root, { publishOnly: true });
     await ledger.setReleaseCommit(head);
@@ -601,7 +583,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("refuses to resume a release that stopped before its release commit was created", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const head = await git(root, "rev-parse", "HEAD");
     const ledger = await createTestLedger(root, { publishOnly: false, push: true });
     await ledger.setExpectedReleaseTree(await git(root, "rev-parse", `${head}^{tree}`));
@@ -616,7 +597,6 @@ describe("ReleaseOrchestrator release resume", () => {
   test("finalizes a completed active ledger without requiring the original HEAD", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const ledger = await createTestLedger(root, { publishOnly: false });
     const completed = { ...ledger.data, phase: "completed" };
     writeFileSync(ledger.activePath, `${JSON.stringify(completed, null, 2)}\n`);

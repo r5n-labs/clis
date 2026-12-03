@@ -10,7 +10,6 @@ describe("roll network Git without a way to prompt", () => {
 
   beforeEach(async () => {
     fixture = await setupFixture(false);
-    process.chdir(fixture.root);
   });
 
   test("--json pushes with prompts disabled and SSH batch mode on the configured command", async () => {

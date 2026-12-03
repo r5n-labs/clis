@@ -56,7 +56,6 @@ describe("roll preflight", () => {
 
   test("rejects an invalid release build config before bumping versions or committing", async () => {
     const { root } = await setupFixture(false);
-    process.chdir(root);
     const head = await git(root, "rev-parse", "HEAD");
 
     const { error } = await runRollJson(makeConfig(root, { outputs: ["../outside/**"] }), {

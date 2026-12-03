@@ -12,7 +12,6 @@ type ResumeOutcome = { exitCode: number; report: { error?: { causes?: string[]; 
 
 async function resumeWithFailingGh(fixture: Fixture, gh: string, providerState: "pending" | "started") {
   const { root, remote } = fixture;
-  process.chdir(root);
   const github = await routeGitHubRemote(root, remote);
   writeFileSync(join(root, ".git/github-bin/gh"), gh, { mode: EXECUTABLE_MODE });
   const { ledger } = await seedPushedProviderRelease(fixture, [`refs/tags/${RELEASE_TAG}`, "refs/heads/main"]);

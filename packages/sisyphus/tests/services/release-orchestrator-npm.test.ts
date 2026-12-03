@@ -59,7 +59,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   async function setupPublicPackage(options?: PublishPackageOptions) {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const published = startRegistry();
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public", options);
     return { pkg, published, root };
@@ -83,7 +82,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("skips private packages and publishes constructor's prepared artifact", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const published = startRegistry();
 
     const privatePackage = makePublishPackage(root, "packages/private", "@fixture/private", { private: true });
@@ -114,7 +112,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("preserves restricted publication access from the immutable artifact", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const accessLevels: string[] = [];
     const published = startRegistry(undefined, accessLevels);
     const pkg = makePublishPackage(root, "packages/restricted", "@fixture/restricted");
@@ -134,7 +131,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("packs catalogue dependencies at their exact root catalogue versions", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const published = startRegistry();
     const rootManifestPath = join(root, "package.json");
     const rootManifest = JSON.parse(readFileSync(rootManifestPath, "utf8"));
@@ -178,7 +174,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("does not cross the npm boundary when all packages are private", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
 
     const first = makePublishPackage(root, "packages/private-a", "@fixture/private-a", { private: true });
     const second = makePublishPackage(root, "packages/private-b", "@fixture/private-b", { private: true });
@@ -199,7 +194,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("rejects invalid publication access before recording an external operation", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const published = startRegistry();
     const pkg = makePublishPackage(root, "packages/invalid-access", "@fixture/invalid-access");
     const manifestPath = join(root, pkg.file);
@@ -218,7 +212,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("publishes the immutable prepared artifact when the source manifest changes", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const published = startRegistry();
 
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public");
@@ -243,7 +236,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("refuses to publish a prepared artefact that changed after it was recorded", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const published = startRegistry();
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public");
     await Bun.$`git add packages/public`.quiet();
@@ -271,7 +263,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("fails closed on an unreadable package manifest before publication", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
 
     const invalidFile = "packages/invalid/package.json";
     mkdirSync(join(root, "packages/invalid"), { recursive: true });
@@ -294,7 +285,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("prepares every public package once before publication and restores manifests on failure", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const published = startRegistry();
 
     const first = makePublishPackage(root, "packages/public-a", "@fixture/public-a");
@@ -320,7 +310,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("rejects and restores a prepared package with the wrong identity before publication", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const published = startRegistry();
     const sourcePackage = makePublishPackage(root, "packages/public", "@fixture/wrong");
     const pkg = new Package({
@@ -460,7 +449,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("preserves the recovery ledger when a build moves HEAD after the release commit", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const published = startRegistry();
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public", { commitChanges: true }).withVersions(
       "1.0.0",
@@ -526,7 +514,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("preserves local release state when a later npm publication fails", async () => {
     fixture = await setupFixture(true);
     const { root } = fixture;
-    process.chdir(root);
     const published = startRegistry("@fixture/public-b");
 
     const first = makePublishPackage(root, "packages/public-a", "@fixture/public-a");
@@ -569,7 +556,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("pins publishConfig.registry in the durable npm plan", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public").withVersions("1.0.0", "1.0.0");
     const packagePath = join(root, pkg.file);
     const manifest = JSON.parse(readFileSync(packagePath, "utf-8"));
@@ -592,7 +578,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("forces the recorded registry when scoped npm configuration later changes", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const recordedRequests = startRegistry();
     if (!registry) throw new Error("Expected registry server");
     const recordedRegistry = registry.url;
@@ -645,7 +630,6 @@ describe("ReleaseOrchestrator npm publication", () => {
   test("runs the configured root build once and packs its declared outputs", async () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const published = startRegistry();
     const first = makePublishPackage(root, "packages/public", "@fixture/public");
     const second = makePublishPackage(root, "packages/other", "@fixture/other");

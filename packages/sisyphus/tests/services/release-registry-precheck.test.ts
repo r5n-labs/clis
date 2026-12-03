@@ -32,7 +32,6 @@ describe("roll registry pre-check", () => {
   async function prepare(view: (name: string) => Response) {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const publishes: string[] = [];
     registry = serveNpmRegistry(root, (request) => {
       const name = decodeURIComponent(new URL(request.url).pathname.slice(1));
