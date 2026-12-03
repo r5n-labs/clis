@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { runProcess } from "@r5n/cli-core/testing";
 import { CONFIG_PATH, defaultConfigText } from "../../src/services/store";
 
 export type TestRepo = {
@@ -71,12 +72,7 @@ export async function createRepo(options: { initialise?: boolean } = {}): Promis
 }
 
 async function runGit(cwd: string, env: Record<string, string>, args: readonly string[]): Promise<string> {
-  const child = Bun.spawn(["git", ...args], { cwd, env, stderr: "pipe", stdin: "ignore", stdout: "pipe" });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
+  const { exitCode, stderr, stdout } = await runProcess(["git", ...args], { cwd, env });
   if (exitCode !== 0) throw new Error(`git ${args.join(" ")} failed in ${cwd}: ${stderr.trim()}`);
   return stdout.trim();
 }
