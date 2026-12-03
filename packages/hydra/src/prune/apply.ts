@@ -1,4 +1,5 @@
 import { lstatSync, unlinkSync } from "node:fs";
+import { errorMessage } from "@r5n/cli-core";
 import { runProcess } from "../drivers/process";
 import { deleteImageArgv, type ImageBuilder, type ImageRecord } from "../images/linux-oci";
 import { formatFileSize } from "../providers/log-files";
@@ -36,7 +37,7 @@ export function imageRemover(options: ImageRemoverOptions = {}): ImageRemover {
     const [tool, ...rest] = deleteImageArgv(record.builder, record.reference);
     const argv = [options.binaries?.[record.builder] ?? (tool as string), ...rest];
     const result = await runProcess(argv, { timeoutMs }).catch((error: unknown) => {
-      throw new PruneError("delete the image", record.reference, `${tool} could not start (${message(error)})`, {
+      throw new PruneError("delete the image", record.reference, `${tool} could not start (${errorMessage(error)})`, {
         cause: error,
       });
     });
@@ -70,7 +71,7 @@ export async function applyPrune(
       unlinkRegular(path);
       result.images.push(record.reference);
     } catch (error) {
-      result.failed.push({ detail: message(error), item: record.reference });
+      result.failed.push({ detail: errorMessage(error), item: record.reference });
     }
   }
   for (const log of plan.logs) {
@@ -80,7 +81,7 @@ export async function applyPrune(
       result.logs.push(log.name);
       result.freedBytes += log.bytes;
     } catch (error) {
-      result.failed.push({ detail: message(error), item: log.path });
+      result.failed.push({ detail: errorMessage(error), item: log.path });
     }
   }
   return result;
@@ -101,8 +102,4 @@ function unlinkRegular(path: string): void {
   if (!stats) return;
   if (!stats.isFile()) throw new PruneError("remove", path, "it is no longer a regular file");
   unlinkSync(path);
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

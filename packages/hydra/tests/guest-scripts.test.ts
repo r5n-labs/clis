@@ -1,7 +1,7 @@
-import { afterEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { type GuestLayout, guestFiles, guestLayout } from "../src/images/guest";
 
 const EXECUTABLE_MODE = 0o755;
@@ -14,17 +14,13 @@ const POLL_MS = 50;
 const WAIT_LIMIT_MS = 5000;
 const JIT = "eyJydW5uZXIiOiJhY21lLWxpbnV4LTFhMmIzYyJ9SGVsbG8rV29ybGQ/PQ==";
 const WRAPPED_COMMANDS = ["cat", "chmod", "find", "ln", "ls", "mkdir", "mv", "rm", "sleep", "sort"];
-const roots: string[] = [];
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const tempRoot = tempDirectoryFactory("hydra-guest-");
 
 type Guest = ReturnType<typeof guestFixture>;
 
 function guestFixture(options: { docker?: boolean; jitWaitSeconds?: number } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "hydra-guest-"));
-  roots.push(root);
+  const root = tempRoot();
   const dirs = Object.fromEntries(
     ["guest", "run", "state", "runner/bin", "home", "shims", "workspace"].map((name) => [name, join(root, name)]),
   ) as Record<"guest" | "home" | "run" | "runner/bin" | "shims" | "state" | "workspace", string>;

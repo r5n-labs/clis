@@ -13,7 +13,7 @@ const DEFAULT_NAME_PREFIX = "runner";
 const PRIVATE_DIRECTORY_MODE = 0o700;
 const URL_FORMAT = "https://github.com/<owner>/<repo> or https://github.com/<org>";
 
-export type InitResult = { created: boolean; profile: string; settings: Profile };
+type InitResult = { created: boolean; profile: string; settings: Profile };
 
 export const legacyInit = defineCommand({
   name: "init",

@@ -1,5 +1,6 @@
 import { mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { errorMessage } from "@r5n/cli-core";
 import { type HostFirewall, offNetStatus } from "../net/pf-firewall";
 import { admit, cpuLimit, gib, type Hold, refusal, totals, type Waiting } from "./admission";
 import { type HostBudget, ownershipProblem } from "./budget";
@@ -52,7 +53,7 @@ const MS_PER_SECOND = 1000;
 const ROOT_UID = 0;
 const UID_PATTERN = /^\d+$/;
 
-export function socketPath(budget: HostBudget, fleet: string): string {
+function socketPath(budget: HostBudget, fleet: string): string {
   return join(budget.socketDir, `${fleet}.sock`);
 }
 
@@ -105,7 +106,7 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
     if (scheduled || waiting.length === 0) return;
     scheduled = setTimeout(() => {
       scheduled = undefined;
-      runAdmission().catch((error: unknown) => stamp(`admission failed: ${message(error)}`));
+      runAdmission().catch((error: unknown) => stamp(`admission failed: ${errorMessage(error)}`));
     }, SCHEDULE_DELAY_MS);
   };
 
@@ -122,7 +123,7 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
         try {
           await readLive();
         } catch (error) {
-          const reason = `the host's live state cannot be read (${message(error)})`;
+          const reason = `the host's live state cannot be read (${errorMessage(error)})`;
           holds = new Map(waiting.map((entry) => [entry.seq, { reason, scope: "shared" }]));
           stamp(`granted nothing: ${reason}`);
           return;
@@ -140,7 +141,7 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
         try {
           persist([...leases, ...pass.granted.map((grant) => grant.lease)]);
         } catch (error) {
-          stamp(`granted nothing: ${message(error)}`);
+          stamp(`granted nothing: ${errorMessage(error)}`);
           return;
         }
         for (const grant of pass.granted) {
@@ -187,7 +188,7 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
     try {
       await readLive();
     } catch (error) {
-      connection.send(failed(id, "unavailable", `the host's live state cannot be read (${message(error)})`));
+      connection.send(failed(id, "unavailable", `the host's live state cannot be read (${errorMessage(error)})`));
       return;
     }
     connection.send({ id, offers: offersOf(fleet), ok: true });
@@ -246,7 +247,7 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
     try {
       persist(leases.filter((other) => other !== held));
     } catch (error) {
-      connection.send(failed(id, "unavailable", message(error)));
+      connection.send(failed(id, "unavailable", errorMessage(error)));
       return;
     }
     stamp(`released ${describe(fleet, held)}`);
@@ -264,7 +265,7 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
       try {
         persist([...leases, ...adopted]);
       } catch (error) {
-        connection.send(failed(id, "unavailable", message(error)));
+        connection.send(failed(id, "unavailable", errorMessage(error)));
         return;
       }
     }
@@ -322,11 +323,11 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
         return lease(fleet, connection, request.id, request.request);
       case "net.status":
         return netStatus(connection, request.id).catch((error: unknown) =>
-          connection.send(failed(request.id, "unavailable", message(error))),
+          connection.send(failed(request.id, "unavailable", errorMessage(error))),
         );
       case "offer":
         return offer(fleet, connection, request.id, request.pools).catch((error: unknown) =>
-          connection.send(failed(request.id, "unavailable", message(error))),
+          connection.send(failed(request.id, "unavailable", errorMessage(error))),
         );
       case "release":
         return release(fleet, connection, request.id, request.slot);
@@ -334,7 +335,7 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
         return report(fleet, connection, request.id, request.slots);
       case "status":
         return status(fleet, connection, request.id).catch((error: unknown) =>
-          connection.send(failed(request.id, "unavailable", message(error))),
+          connection.send(failed(request.id, "unavailable", errorMessage(error))),
         );
     }
   };
@@ -360,12 +361,14 @@ export async function startHostDaemon(options: HostDaemonOptions): Promise<HostD
     }
   } catch (error) {
     await stopServers();
-    throw new HostDaemonError(`Could not open the fleet sockets: ${message(error)}`, "Run hydra host serve as root", {
-      cause: error,
-    });
+    throw new HostDaemonError(
+      `Could not open the fleet sockets: ${errorMessage(error)}`,
+      "Run hydra host serve as root",
+      { cause: error },
+    );
   }
   const guardFirewall = (active: HostFirewall) =>
-    checkFirewall(active).catch((error: unknown) => stamp(`pf check failed: ${message(error)}`));
+    checkFirewall(active).catch((error: unknown) => stamp(`pf check failed: ${errorMessage(error)}`));
   if (firewall) await guardFirewall(firewall);
   const tick = setInterval(schedule, options.tickMs ?? TICK_MS);
   const firewallTick = firewall
@@ -431,7 +434,7 @@ function spawnId(account: string) {
     });
   } catch (error) {
     throw new HostDaemonError(
-      `Could not look up the account ${account}: ${message(error)}`,
+      `Could not look up the account ${account}: ${errorMessage(error)}`,
       "Put the id tool on the daemon's PATH",
       { cause: error },
     );
@@ -448,7 +451,7 @@ function prepareDirectory(path: string, mode: number): void {
   try {
     mkdirSync(path, { mode, recursive: true });
   } catch (error) {
-    throw new HostDaemonError(`Could not create ${path}: ${message(error)}`, "Run hydra host serve as root", {
+    throw new HostDaemonError(`Could not create ${path}: ${errorMessage(error)}`, "Run hydra host serve as root", {
       cause: error,
     });
   }
@@ -458,8 +461,4 @@ function prepareDirectory(path: string, mode: number): void {
 
 function describe(fleet: string, request: LeaseRequest): string {
   return `${fleet}/${request.slot} (${request.pool}, ${request.class}, ${request.cpus} vCPU, ${gib(request.memoryMiB)}, ${request.diskGiB} GiB disk)`;
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

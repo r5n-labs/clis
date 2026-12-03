@@ -1,3 +1,4 @@
+import { errorMessage } from "@r5n/cli-core";
 import type { Alert } from "../alerts/types";
 import { NO_CEILING, type PoolConfig } from "../config/pools";
 import { DEFAULT_POOL_PRIORITY, poolClass } from "../host/fit";
@@ -84,7 +85,7 @@ export function createHostOffers(options: HostOffersOptions): HostOffers {
       if (alerted || clock.now() - failingSince < alertAfterMs) return;
       alerted = true;
       options.alert?.({
-        detail: `the host daemon has offered no capacity for ${Math.round(alertAfterMs / MS_PER_SECOND)} s, so no new guest starts: ${errorText(error)}`,
+        detail: `the host daemon has offered no capacity for ${Math.round(alertAfterMs / MS_PER_SECOND)} s, so no new guest starts: ${errorMessage(error)}`,
         reason: "host-daemon-unreachable",
       });
     }
@@ -138,8 +139,4 @@ export function createHostOffers(options: HostOffersOptions): HostOffers {
       loop = undefined;
     },
   };
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

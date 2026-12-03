@@ -1,20 +1,18 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import {
   appendFileSync,
   chmodSync,
   copyFileSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   renameSync,
-  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { guardedDestroy } from "../src/drivers/argv";
 import type { SlotHandle, SlotSpec } from "../src/drivers/types";
 import { LedgerEntryError, LedgerFileError, ledgerPath, openLedger, type SlotLedger } from "../src/supervisor/ledger";
@@ -51,15 +49,11 @@ const TO_BUSY: readonly SlotEvent[] = [
   { kind: "online" },
   { kind: "job-started" },
 ];
-const roots: string[] = [];
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const tempRoot = tempDirectoryFactory("hydra-ledger-test-");
 
 function home(): string {
-  const root = mkdtempSync(join(tmpdir(), "hydra-ledger-test-"));
-  roots.push(root);
+  const root = tempRoot();
   return join(root, "home");
 }
 

@@ -1,23 +1,22 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
+import { runHydra } from "./helpers/cli";
 
 let fixture: string;
 let configPath: string;
 let workspaceMarker: string;
 
+const tempRoot = tempDirectoryFactory("hydra-mutating-options-");
+
 beforeEach(() => {
-  fixture = mkdtempSync(join(tmpdir(), "hydra-mutating-options-"));
+  fixture = tempRoot();
   mkdirSync(join(fixture, ".hydra"));
   configPath = join(fixture, ".hydra", "config.json");
   mkdirSync(join(fixture, "runner-1", "_work"), { recursive: true });
   workspaceMarker = join(fixture, "runner-1", "_work", "checkout.txt");
   writeFileSync(workspaceMarker, "preserve checkout");
-});
-
-afterEach(() => {
-  rmSync(fixture, { force: true, recursive: true });
 });
 
 describe("Hydra mutating command option validation", () => {
@@ -101,18 +100,10 @@ describe("Hydra mutating command option validation", () => {
     });
     writeFileSync(configPath, original);
 
-    const child = Bun.spawn([process.execPath, join(import.meta.dir, "../src/cli.ts"), ...argv], {
+    const { exitCode, stderr, stdout } = await runHydra(argv, {
       cwd: fixture,
       env: { ...process.env, HOME: join(fixture, "user"), HYDRA_HOME: join(fixture, ".hydra") },
-      stderr: "pipe",
-      stdin: "ignore",
-      stdout: "pipe",
     });
-    const [exitCode, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
     expect(exitCode).toBe(expectedExitCode);
     expect(stdout + stderr).toContain(output);
     expect(readFileSync(configPath, "utf8")).toBe(original);

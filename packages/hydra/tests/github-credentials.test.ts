@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { generateKeyPairSync, verify } from "node:crypto";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { APP_CREDENTIALS_HINT, appCredentials, GitHubCredentialsError } from "../src/github";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 
@@ -15,12 +15,10 @@ const MS_PER_SECOND = 1_000;
 const HOUR_MS = 3_600_000;
 const FOUR_MINUTES_MS = 240_000;
 const TOKEN_PATH = `/app/installations/${INSTALLATION_ID}/access_tokens`;
-const roots: string[] = [];
 const fakes: FakeGitHub[] = [];
 
 function keyFile(mode = KEY_MODE) {
-  const root = mkdtempSync(join(tmpdir(), "hydra-credentials-"));
-  roots.push(root);
+  const root = tempRoot();
   const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const path = join(root, "app.pem");
   writeFileSync(path, privateKey.export({ format: "pem", type: "pkcs1" }));
@@ -59,8 +57,8 @@ function claims(fake: FakeGitHub, index: number) {
 
 afterEach(async () => {
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
+const tempRoot = tempDirectoryFactory("hydra-credentials-");
 
 describe("GitHub App credentials", () => {
   test("mint an installation token with a signed RS256 JWT and reuse it while it is fresh", async () => {

@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import { runProcess, tempDirectoryFactory } from "@r5n/cli-core/testing";
 import manifest from "../package.json";
 import {
   fleetService,
@@ -13,9 +14,8 @@ import {
 } from "../src/service";
 import { currentAccount } from "../src/service/account";
 import { SERVICE_PATH } from "../src/toolchain";
-import { removeRoots, tempRoot } from "./helpers/host";
+import { runHydra } from "./helpers/cli";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const CLI = `/opt/hydra/lib/hydra/${manifest.version}/dist/cli.js`;
 const RUNTIME = ["/opt/hydra/bin/bun", "--no-env-file", "--no-install", CLI];
 const ROOT_UID = 0;
@@ -23,41 +23,25 @@ const FAILURE = 1;
 const PLIST_MODE = 0o644;
 const GROUP_WRITABLE = 0o664;
 const onMacos = process.platform === "darwin";
-const roots: string[] = [];
 
-afterEach(() => removeRoots(roots));
+const tempRoot = tempDirectoryFactory("hydra-service-");
 
 type Plist = Record<string, unknown>;
 
 async function parsePlist(text: string): Promise<Plist> {
-  const path = join(tempRoot(roots, "hydra-plist-"), "service.plist");
+  const path = join(tempRoot(), "service.plist");
   writeFileSync(path, text);
-  const proc = Bun.spawn(["/usr/bin/plutil", "-convert", "json", "-o", "-", path], { stderr: "pipe", stdout: "pipe" });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
+  const { exitCode, stderr, stdout } = await runProcess(["/usr/bin/plutil", "-convert", "json", "-o", "-", path]);
   if (exitCode !== 0) throw new Error(`plutil refused the property list: ${stderr}`);
   return JSON.parse(stdout) as Plist;
 }
 
 async function hydra(argv: readonly string[], env: Record<string, string>) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
-    env: { ...process.env, ...env },
-    stderr: "pipe",
-    stdout: "pipe",
-  });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: stdout + stderr, stdout };
+  return runHydra(argv, { env: { ...process.env, ...env } });
 }
 
 function fleetHome(): string {
-  const root = tempRoot(roots, "hydra-service-");
+  const root = tempRoot();
   mkdirSync(join(root, ".hydra"));
   writeFileSync(join(root, ".hydra/config.json"), JSON.stringify({ fleet: { id: "acme" }, profiles: {} }));
   return join(root, ".hydra");
@@ -165,7 +149,7 @@ describe("refusals", () => {
   });
 
   test("a home without a fleet and misplaced flags are refused", async () => {
-    const root = tempRoot(roots, "hydra-service-");
+    const root = tempRoot();
     const noFleet = await hydra(["service", "print"], { HYDRA_HOME: join(root, ".hydra") });
     const budget = await hydra(["service", "print", "--budget", "/etc/hydra/host.json"], { HYDRA_HOME: fleetHome() });
     const socket = await hydra(["service", "print", "--host", "--socket", "/tmp/x.sock"], { HYDRA_HOME: fleetHome() });
@@ -195,7 +179,7 @@ describe("the root script that installs a property list", () => {
   });
 
   test("is valid sh and stops at once when not run as root", async () => {
-    const root = tempRoot(roots, "hydra-service-");
+    const root = tempRoot();
     const stage = join(root, "stage");
     mkdirSync(stage);
     const script = join(root, "install.sh");
@@ -213,7 +197,7 @@ describe("the root script that installs a property list", () => {
 
 describe.if(onMacos)("installed services", () => {
   test("a hydra property list with the quarantine attribute or a writable mode is reported; others are ignored", async () => {
-    const directory = tempRoot(roots, "hydra-daemons-");
+    const directory = tempRoot();
     const host = join(directory, `${HOST_SERVICE_LABEL}.plist`);
     const fleet = join(directory, "org.r5nlabs.hydra.fleet.acme.plist");
     const open = join(directory, "org.r5nlabs.hydra.fleet.zeta.plist");
@@ -235,7 +219,7 @@ describe.if(onMacos)("installed services", () => {
   });
 
   test("only root may own an installed property list", async () => {
-    const directory = tempRoot(roots, "hydra-daemons-");
+    const directory = tempRoot();
     const host = join(directory, `${HOST_SERVICE_LABEL}.plist`);
     writeFileSync(host, hostService().plist, { mode: PLIST_MODE });
 

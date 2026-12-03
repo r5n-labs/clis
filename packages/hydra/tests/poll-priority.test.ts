@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
+import { tempDirectoryFactory, until } from "@r5n/cli-core/testing";
 import { demandSources, type PoolPlan } from "../src/commands/serve/pools";
 import type { PoolConfig } from "../src/config/pools";
 import type { SlotHandle, SlotSpec } from "../src/drivers/types";
@@ -19,15 +20,13 @@ import {
 } from "../src/supervisor";
 import { type FakeDriver, fakeDriver } from "./helpers/fake-driver";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
-import { budgetFor, type HostFixture, removeRoots, startFixture, tempRoot } from "./helpers/host";
+import { budgetFor, type HostFixture, startFixture } from "./helpers/host";
+import { SERVE_TIMING } from "./helpers/pools";
 
 const RELEASE = ["self-hosted", "macOS", "ARM64", "acme-release"];
 const MACOS = ["self-hosted", "macOS", "ARM64", "acme-macos"];
 const EITHER = ["self-hosted", "macOS"];
-const WAIT_MS = 5_000;
-const STEP_MS = 5;
 const POLL_MS = 10;
-const TIMING = { healthMs: 50, pollMs: 10, retryMs: 20, stopMs: 1_000, tickMs: 20, undestroyedRetryMs: 50 };
 const VM: Omit<PoolConfig, "labels" | "priority" | "runnerGroup"> = {
   ceiling: 2,
   demand: "poll",
@@ -48,7 +47,6 @@ const GROUPS = [
 const APP = { archived: false, name: "app", owner: { login: "acme" }, private: true };
 const JIT = Buffer.from(`{"secret":"${"s".repeat(64)}"}`).toString("base64");
 
-const roots: string[] = [];
 const fixtures: HostFixture[] = [];
 const fakes: FakeGitHub[] = [];
 const supervisors: Supervisor[] = [];
@@ -59,16 +57,8 @@ afterEach(async () => {
   await Promise.all(sources.splice(0).map((source) => source.stop()));
   await Promise.all(fixtures.splice(0).map((fixture) => fixture.daemon.stop()));
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  removeRoots(roots);
 });
-
-async function until(check: () => boolean, what: string): Promise<void> {
-  const deadline = Date.now() + WAIT_MS;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
-    await Bun.sleep(STEP_MS);
-  }
-}
+const tempRoot = tempDirectoryFactory("hydra-priority-");
 
 function api(queue: string[][]) {
   const mints: { name: string; runner_group_id: number }[] = [];
@@ -144,7 +134,7 @@ function pollSources(github: GitHubClient, ledger: SlotLedger, tick: () => void)
 }
 
 async function fleet(queue: string[][]) {
-  const root = tempRoot(roots, "hydra-priority-");
+  const root = tempRoot();
   const host = await startFixture(budgetFor(root, { memoryMiB: 32_768 }));
   fixtures.push(host);
   const { github } = api(queue);
@@ -166,7 +156,7 @@ async function fleet(queue: string[][]) {
     pools: POOLS,
     sources: pollSources(github, ledger, () => holder.supervisor?.tick()),
     spec,
-    timing: TIMING,
+    timing: SERVE_TIMING,
   });
   holder.supervisor = supervisor;
   supervisors.push(supervisor);
@@ -229,7 +219,7 @@ describe("macOS VMs shared by priority", () => {
   test("serve polls organisation pools in the runner group each names", async () => {
     const queue: string[][] = [];
     const { github, mints } = api(queue);
-    const root = tempRoot(roots, "hydra-priority-");
+    const root = tempRoot();
     const ledger = openLedger(join(root, "home"));
     const driver = fakeDriver({ id: "tart" });
     const plan: PoolPlan = {
@@ -255,7 +245,7 @@ describe("macOS VMs shared by priority", () => {
 
   test("a priority pool that takes no new jobs leaves the jobs it shares to the other pools", async () => {
     const { github } = api([EITHER, RELEASE]);
-    const root = tempRoot(roots, "hydra-priority-");
+    const root = tempRoot();
     const ledger = openLedger(join(root, "home"));
     const driver = fakeDriver({ id: "tart" });
     const plan: PoolPlan = {

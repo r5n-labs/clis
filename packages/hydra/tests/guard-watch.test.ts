@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
+import { tempDirectoryFactory, until } from "@r5n/cli-core/testing";
 import type { Alert } from "../src/alerts/types";
-import type { PoolConfig } from "../src/config/pools";
 import { stdinSecret } from "../src/drivers/secret";
-import type { SlotSpec } from "../src/drivers/types";
 import { createGitHubClient } from "../src/github";
 import {
   baselineOf,
@@ -26,43 +25,23 @@ import {
 } from "../src/supervisor";
 import { fakeDriver } from "./helpers/fake-driver";
 import { closedForks, type FakePolicyGitHub, fakeGroup, fakePolicyGitHub } from "./helpers/fake-policy";
-import { removeRoots, tempRoot } from "./helpers/host";
+import { linuxPoolConfig, linuxSlotSpecs, SERVE_TIMING } from "./helpers/pools";
 
 const POOL = "linux";
 const TOKEN = `ghs_${"w".repeat(36)}`;
-const WAIT_MS = 5_000;
-const STEP_MS = 5;
-const TIMING = { healthMs: 50, pollMs: 10, retryMs: 20, stopMs: 1_000, tickMs: 20, undestroyedRetryMs: 50 };
-const CONFIG: PoolConfig = {
-  ceiling: "none",
-  demand: "scaleset",
-  driver: "apple-container",
-  guestOs: "linux",
-  labels: ["self-hosted", "Linux", "ARM64", "acme-linux"],
-  resources: { cpus: 2, diskGiB: 30, memoryMiB: 4096 },
-  runnerGroup: "ci",
-  url: "https://github.com/acme",
-};
+const CONFIG = linuxPoolConfig("ci");
+const spec = linuxSlotSpecs();
 
 const fakes: FakePolicyGitHub[] = [];
 const watches: GuardWatch[] = [];
 const supervisors: Supervisor[] = [];
-const roots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(watches.splice(0).map((watch) => watch.stop()));
   await Promise.all(supervisors.splice(0).map((supervisor) => supervisor.stop()));
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  removeRoots(roots);
 });
-
-async function until(check: () => boolean, what: string): Promise<void> {
-  const deadline = Date.now() + WAIT_MS;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
-    await Bun.sleep(STEP_MS);
-  }
-}
+const tempRoot = tempDirectoryFactory("hydra-guard-serve-");
 
 async function guarded(options: { intervalMs?: number; retryMs?: number } = {}) {
   const fake = fakePolicyGitHub({
@@ -204,19 +183,6 @@ describe("guard watch", () => {
   });
 });
 
-function spec(pool: string, name: string): SlotSpec {
-  return {
-    ...CONFIG.resources,
-    docker: false,
-    foreignArch: false,
-    guestOs: "linux",
-    image: "",
-    name,
-    pool,
-    secretBearing: false,
-  };
-}
-
 function grantingHost(): HostLink {
   return {
     close: () => undefined,
@@ -235,7 +201,7 @@ function grantingHost(): HostLink {
 
 describe("a held pool in the supervisor", () => {
   test("starts no slot, retires its idle runner and serves again once let go", async () => {
-    const ledger = openLedger(join(tempRoot(roots, "hydra-guard-serve-"), "home"));
+    const ledger = openLedger(join(tempRoot(), "home"));
     const desired = { count: 1 };
     const releases: string[] = [];
     const source: DemandSource = {
@@ -263,7 +229,7 @@ describe("a held pool in the supervisor", () => {
       pools: { [POOL]: CONFIG },
       sources: { [POOL]: source },
       spec,
-      timing: TIMING,
+      timing: SERVE_TIMING,
     });
     supervisors.push(supervisor);
     await until(() => ledger.slots()[0]?.phase === "online", "the first slot to come online");
@@ -271,7 +237,7 @@ describe("a held pool in the supervisor", () => {
 
     held.detail = "runner 103 in runner group ci of acme was not minted by this fleet";
     await until(() => ledger.get(first)?.phase === "verified", "the idle slot to be retired");
-    await Bun.sleep(TIMING.tickMs * 5);
+    await Bun.sleep(SERVE_TIMING.tickMs * 5);
 
     expect([...new Set(releases)]).toEqual([first]);
     expect(ledger.slots()).toHaveLength(1);

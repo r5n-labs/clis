@@ -1,5 +1,6 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync, type Stats } from "node:fs";
 import { isAbsolute } from "node:path";
+import { errorMessage } from "@r5n/cli-core";
 import { enums, fail, number, string } from "banditypes";
 import { asFields, type Fields, onlyKeys, optional, required } from "../config/fields";
 import { isFleetId, MAX_FLEET_ID_LENGTH } from "../config/pool-schema";
@@ -95,12 +96,12 @@ export function readHostBudget(path: string): HostBudget {
     text = readOwnedFile(path);
   } catch (error) {
     if (error instanceof HostBudgetError) throw error;
-    throw new HostBudgetError(path, `cannot be read (${reason(error)})`, { cause: error });
+    throw new HostBudgetError(path, `cannot be read (${errorMessage(error)})`, { cause: error });
   }
   try {
     return parseHostBudget(JSON.parse(text));
   } catch (error) {
-    throw new HostBudgetError(path, `is not valid: ${reason(error)}`, { cause: error });
+    throw new HostBudgetError(path, `is not valid: ${errorMessage(error)}`, { cause: error });
   }
 }
 
@@ -249,8 +250,4 @@ function parseCeilings(value: unknown, label: string, macosVmCap: number): Fleet
     throw new Error(`${label}.macos-vm must be at most macosVmCap (${macosVmCap})`);
   }
   return ceilings as FleetBudget["ceilings"];
-}
-
-function reason(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

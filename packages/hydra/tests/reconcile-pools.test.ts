@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { Alert } from "../src/alerts/types";
 import type { NetworkPoolStatus } from "../src/drivers/apple-container";
 import type { SlotDriver } from "../src/drivers/types";
@@ -23,7 +24,6 @@ import {
   fakeScaleSetService,
   INSTALLATION_TOKEN,
 } from "./helpers/fake-scaleset";
-import { removeRoots, tempRoot } from "./helpers/host";
 
 const FLEET = "acme";
 const POOL = "linux";
@@ -34,13 +34,12 @@ const URL_OF_ORG = "https://github.com/acme";
 const RUNNERS_PATH = "/orgs/acme/actions/runners";
 const RUNNER_PATH = /^\/orgs\/acme\/actions\/runners\/(\d+)$/;
 
-const roots: string[] = [];
 const fakes: FakeScaleSetService[] = [];
 
 afterEach(async () => {
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  removeRoots(roots);
 });
+const tempRoot = tempDirectoryFactory("hydra-reconcile-");
 
 type Harness = {
   alerts: Alert[];
@@ -88,7 +87,7 @@ async function harness(overrides: Partial<ReconcileOptions> = {}): Promise<Harne
   });
   const { scaleSet } = await client.ensureScaleSet({ labels: LABELS, name: "acme-linux-build1", runnerGroupId: 1 });
   const record: ScaleSetRecord = { id: scaleSet.id, labels: LABELS, name: scaleSet.name, runnerGroupId: 1 };
-  const root = tempRoot(roots, "hydra-reconcile-");
+  const root = tempRoot();
   const ledger = openLedger(root);
   const clock = { now: T0 };
   const manual: DemandClock = { now: () => clock.now, sleep: async () => undefined };

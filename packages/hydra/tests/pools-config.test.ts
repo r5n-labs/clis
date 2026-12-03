@@ -1,35 +1,21 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { describe, expect, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { loadConfig } from "../src/config/load";
+import { runHydra } from "./helpers/cli";
+import { linuxPool } from "./helpers/pools";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const SUCCESS = 0;
 const FAILURE = 1;
 const PRINTED_JSON = /^\{\n[\s\S]*?\n\}$/m;
 const ARCH_LABELS: Record<string, string> = { arm64: "ARM64", x64: "X64" };
-const roots: string[] = [];
 
 type Json = Record<string, unknown>;
 
 type RefusedPools = [string, Record<string, Json>, string];
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
-
-const linuxPool = (overrides: Json = {}): Json => ({
-  ceiling: "none",
-  demand: "scaleset",
-  driver: "apple-container",
-  guestOs: "linux",
-  labels: ["self-hosted", "Linux", "ARM64", "acme-linux"],
-  resources: { cpus: 2, diskGiB: 30, memoryMiB: 3072 },
-  runnerGroup: "ci",
-  url: "https://github.com/acme",
-  ...overrides,
-});
+const tempRoot = tempDirectoryFactory("hydra-pools-");
 
 const macosPool = (overrides: Json = {}): Json => ({
   ceiling: 2,
@@ -47,8 +33,7 @@ const macosPool = (overrides: Json = {}): Json => ({
 });
 
 function home(config: Json): string {
-  const root = mkdtempSync(join(tmpdir(), "hydra-pools-"));
-  roots.push(root);
+  const root = tempRoot();
   writeFileSync(join(root, "config.json"), JSON.stringify(config, null, 2));
   return root;
 }
@@ -303,18 +288,10 @@ describe("hydra migrate", () => {
   };
 
   async function hydra(directory: string, argv: readonly string[]) {
-    const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+    return runHydra(argv, {
       cwd: directory,
       env: { ...process.env, HOME: directory, HYDRA_HOME: directory, NO_COLOR: "1" },
-      stderr: "pipe",
-      stdout: "pipe",
     });
-    const [exitCode, stdout, stderr] = await Promise.all([
-      proc.exited,
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
-    ]);
-    return { exitCode, stdout, output: `${stdout}${stderr}` };
   }
 
   test("--dry-run prints loadable v2 pools for the GitHub profiles, says why it skips others and writes nothing", async () => {

@@ -1,16 +1,7 @@
-import {
-  appendFileSync,
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmdirSync,
-  writeFileSync,
-} from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { locked, stateFiles } from "./fake-state";
 
 export type FakeContainer = {
   accepted?: string;
@@ -52,13 +43,11 @@ export type FakeContainerTool = {
 };
 
 const EXECUTABLE = 0o755;
-const STATE_FILE = "state.json";
 const CALLS_FILE = "calls.log";
 const HANG_MS = 120_000;
 const FAILURE = 1;
 const STARTED_AT = 815_000_000;
-const LOCK_DIR = "lock";
-const LOCK_WAIT_MS = 2;
+const { load, save } = stateFiles<FakeContainerState>();
 
 export function fakeContainerTool(initial: Partial<FakeContainerState> = {}): FakeContainerTool {
   const root = mkdtempSync(join(tmpdir(), "hydra-container-"));
@@ -99,33 +88,6 @@ export function fakeContainerTool(initial: Partial<FakeContainerState> = {}): Fa
         save(root, current);
       }),
   };
-}
-
-function load(root: string): FakeContainerState {
-  return JSON.parse(readFileSync(join(root, STATE_FILE), "utf8")) as FakeContainerState;
-}
-
-function save(root: string, state: FakeContainerState): void {
-  const path = join(root, STATE_FILE);
-  writeFileSync(`${path}.tmp`, JSON.stringify(state));
-  renameSync(`${path}.tmp`, path);
-}
-
-function locked<T>(root: string, work: () => T): T {
-  const lock = join(root, LOCK_DIR);
-  for (;;) {
-    try {
-      mkdirSync(lock);
-      break;
-    } catch {
-      Bun.sleepSync(LOCK_WAIT_MS);
-    }
-  }
-  try {
-    return work();
-  } finally {
-    rmdirSync(lock);
-  }
 }
 
 function option(args: readonly string[], name: string): string[] {

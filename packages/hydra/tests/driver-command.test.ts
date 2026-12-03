@@ -1,12 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import type { DriverCheck } from "../src/commands/driver/check";
 import type { DriverListing } from "../src/commands/driver/list";
+import { runHydra } from "./helpers/cli";
 import { fakeContainerTool } from "./helpers/fake-container";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const EXECUTABLE_MODE = 0o755;
 const SUCCESS = 0;
 const FAILURE = 1;
@@ -39,7 +39,7 @@ function fixture(host: Host) {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[], extraPath = "") {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+  return runHydra(argv, {
     cwd: f.root,
     env: {
       ...process.env,
@@ -48,15 +48,7 @@ async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[], ext
       NO_COLOR: "1",
       PATH: `${extraPath}${f.bin}:/usr/bin:/bin`,
     },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: `${stdout}${stderr}`, stderr, stdout };
 }
 
 test("driver list shows what each driver guarantees, whether this host fits it and what auto picks, also as JSON", async () => {

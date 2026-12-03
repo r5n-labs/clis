@@ -1,6 +1,6 @@
 import { isAbsolute } from "node:path";
 
-export type Account = { home: string; name: string };
+type Account = { home: string; name: string };
 
 export class AccountLookupError extends Error {
   readonly _tag = "AccountLookupError";

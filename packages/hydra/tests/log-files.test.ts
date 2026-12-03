@@ -1,8 +1,7 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, utimes, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { discoverLogFiles, formatFileSize, pickLogFile, tailLines } from "../src/providers/log-files";
 import type { RunnerLogFile } from "../src/providers/types";
 
@@ -87,13 +86,11 @@ describe("formatFileSize", () => {
 describe("discoverLogFiles", () => {
   let diagDir: string;
 
-  beforeEach(async () => {
-    diagDir = mkdtempSync(join(tmpdir(), "hydra-logs-"));
-    await mkdir(diagDir, { recursive: true });
-  });
+  const tempRoot = tempDirectoryFactory("hydra-logs-");
 
-  afterEach(() => {
-    rmSync(diagDir, { force: true, recursive: true });
+  beforeEach(async () => {
+    diagDir = tempRoot();
+    await mkdir(diagDir, { recursive: true });
   });
 
   const writeLog = async (name: string, mtime: Date, content = "log") => {

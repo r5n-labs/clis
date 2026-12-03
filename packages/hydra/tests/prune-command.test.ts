@@ -1,27 +1,23 @@
-import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { PruneReport } from "../src/commands/prune";
 import type { ImageRecord } from "../src/images/linux-oci";
 import { imageRecordPath } from "../src/images/linux-oci";
 import { SLOT_LOGS_DIR, writeServingImages } from "../src/prune";
+import { runHydra } from "./helpers/cli";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PRIVATE_FILE = 0o600;
 const EXECUTABLE = 0o755;
 const SUCCESS = 0;
 const FAILURE = 1;
-const roots: string[] = [];
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const tempRoot = tempDirectoryFactory("hydra-prune-command-");
 
 function fixture(containerExit = 0) {
-  const root = mkdtempSync(join(tmpdir(), "hydra-prune-command-"));
-  roots.push(root);
+  const root = tempRoot();
   const bin = join(root, "bin");
   const home = join(root, "home");
   const calls = join(root, "container.calls");
@@ -65,7 +61,7 @@ function slotLog(home: string, name: string, daysAgo: number): string {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+  return runHydra(argv, {
     cwd: f.root,
     env: {
       ...process.env,
@@ -74,15 +70,7 @@ async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
       NO_COLOR: "1",
       PATH: `${f.bin}:/usr/bin:/bin`,
     },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: `${stdout}${stderr}`, stderr, stdout };
 }
 
 function calls(f: ReturnType<typeof fixture>): string[] {

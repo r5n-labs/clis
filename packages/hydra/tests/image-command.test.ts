@@ -1,13 +1,12 @@
-import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { type GoldenRecord, writeGolden } from "../src/images";
+import { runHydra } from "./helpers/cli";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const PRIVATE_DIR = 0o700;
 const SUCCESS = 0;
-const roots: string[] = [];
 
 const PROMOTED: GoldenRecord = {
   base: `ghcr.io/cirruslabs/macos-tahoe-xcode@sha256:${"a".repeat(64)}`,
@@ -31,13 +30,10 @@ const CANDIDATE: GoldenRecord = {
   variant: "secret",
 };
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const tempRoot = tempDirectoryFactory("hydra-image-command-");
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), "hydra-image-command-"));
-  roots.push(root);
+  const root = tempRoot();
   const home = join(root, "home");
   mkdirSync(home, { mode: PRIVATE_DIR });
   writeFileSync(join(home, "config.json"), JSON.stringify({ profiles: {} }));
@@ -45,18 +41,10 @@ function fixture() {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+  return runHydra(argv, {
     cwd: f.root,
     env: { ...process.env, HOME: join(f.root, "user"), HYDRA_HOME: f.home, NO_COLOR: "1" },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: `${stdout}${stderr}`, stdout };
 }
 
 test("image list prints each recorded golden, newest first, and --json writes them as one document", async () => {

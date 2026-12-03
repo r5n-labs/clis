@@ -2,34 +2,24 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { HostClientError } from "../src/host/client";
 import { distinctAccountUids, HostDaemonError, startHostDaemon } from "../src/host/daemon";
 import { LeaseFileError, leaseFilePath } from "../src/host/leases";
 import { MAX_LINE_BYTES } from "../src/host/protocol";
 import { type HostFirewall, type NetStatus, offNetStatus } from "../src/net/pf-firewall";
-import {
-  budgetFor,
-  CALM,
-  type HostFixture,
-  linuxRequest,
-  macosRequest,
-  removeRoots,
-  settled,
-  startFixture,
-  tempRoot,
-} from "./helpers/host";
+import { budgetFor, CALM, type HostFixture, linuxRequest, macosRequest, settled, startFixture } from "./helpers/host";
 
 const PRIVATE_MODE = 0o600;
 const MODE_BITS = 0o777;
-const roots: string[] = [];
 const fixtures: HostFixture[] = [];
 
 afterEach(async () => {
   for (const fixture of fixtures.splice(0)) await fixture.daemon.stop();
-  removeRoots(roots);
 });
+const tempRoot = tempDirectoryFactory("hydra-host-");
 
-async function fixture(overrides: Record<string, unknown> = {}, root = tempRoot(roots)) {
+async function fixture(overrides: Record<string, unknown> = {}, root = tempRoot()) {
   const started = await startFixture(budgetFor(root, overrides));
   fixtures.push(started);
   return started;
@@ -41,7 +31,7 @@ function recorded(root: string) {
 
 describe("host daemon", () => {
   test("grants a lease on the fleet's own socket and records it in a private lease file first", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const host = await fixture({}, root);
     const acme = await host.connect("acme");
 
@@ -80,7 +70,7 @@ describe("host daemon", () => {
       },
     };
     const firewall: HostFirewall = { check: async () => net.current, status: () => net.current };
-    const host = await startFixture(budgetFor(tempRoot(roots)), CALM, firewall);
+    const host = await startFixture(budgetFor(tempRoot()), CALM, firewall);
     fixtures.push(host);
     const acme = await host.connect("acme");
 
@@ -106,7 +96,7 @@ describe("host daemon", () => {
   });
 
   test("survives a restart with every recorded lease and never grants beyond what they leave", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const first = await startFixture(budgetFor(root));
     const acme = await first.connect("acme");
     await acme.lease(linuxRequest("linux-1", { memoryMiB: 8192 }));
@@ -128,7 +118,7 @@ describe("host daemon", () => {
   });
 
   test("takes a fleet's report: adopts slots it lists without a lease and names leases it no longer lists", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const host = await fixture({}, root);
     const acme = await host.connect("acme");
     await acme.lease(linuxRequest("linux-1"));
@@ -243,7 +233,7 @@ describe("host daemon", () => {
   });
 
   test("refuses to start from an unreadable lease file or one that names fleets the budget lost", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const budget = budgetFor(root);
     const options = {
       budget,

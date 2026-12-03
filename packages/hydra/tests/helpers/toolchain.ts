@@ -1,7 +1,6 @@
 import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type ToolchainLayout, toolchainLayout } from "../../src/toolchain";
-import { tempRoot } from "./host";
 
 const ROOT_UID = 0;
 const SOFTNET_MODE = 0o4750;
@@ -20,8 +19,8 @@ export function sha256(content: string): string {
   return new Bun.CryptoHasher("sha256").update(content).digest("hex");
 }
 
-export function installedToolchain(roots: string[], options: { unrecorded?: boolean } = {}): ToolchainFixture {
-  const root = tempRoot(roots, "hydra-walk-");
+export function installedToolchain(tempRoot: () => string, options: { unrecorded?: boolean } = {}): ToolchainFixture {
+  const root = tempRoot();
   const layout = toolchainLayout(join(root, "opt/hydra"), join(root, "usr/local"));
   const tart = join(layout.prefix, "tart.app/Contents/MacOS/tart");
   const container = join(layout.containerRoot, "bin/container");

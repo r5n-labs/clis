@@ -1,12 +1,11 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { describe, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { type RequestKind, requestKind, requestsJson } from "../src/startup";
+import { CLI_PATH } from "./helpers/cli";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const FAILURE = 1;
-const roots: string[] = [];
 
 const URL = "https://github.com/acme/app";
 
@@ -87,16 +86,13 @@ describe("requestsJson", () => {
   });
 });
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const tempRoot = tempDirectoryFactory("hydra-startup-");
 
 describe("startup failures", () => {
   test.each(["--json", "--json=true", "-jg"])(
     "an unreadable config.json with %s writes one JSON error",
     async (flag) => {
-      const root = mkdtempSync(join(tmpdir(), "hydra-startup-"));
-      roots.push(root);
+      const root = tempRoot();
       mkdirSync(join(root, ".hydra"));
       writeFileSync(join(root, ".hydra/config.json"), "{bad");
       const proc = Bun.spawn([process.execPath, CLI_PATH, "--home", join(root, ".hydra"), "legacy", "status", flag], {

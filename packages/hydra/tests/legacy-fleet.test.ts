@@ -11,9 +11,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import type { Subprocess } from "bun";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
+import { runHydra } from "./helpers/cli";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 
 type FakeGroup = { allows_public_repositories?: boolean; default?: boolean; visibility?: string };
@@ -31,7 +32,6 @@ type FakeOptions = {
 
 type Fixture = ReturnType<typeof fixture>;
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const GH_TOKEN = "gh-login-token";
 const EXECUTABLE_MODE = 0o755;
 const READ_ONLY_MODE = 0o500;
@@ -255,7 +255,7 @@ function fixture(options: FakeOptions = {}) {
 }
 
 async function run(f: Fixture, args: readonly string[], env: Record<string, string> = {}) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...args], {
+  return runHydra(args, {
     cwd: f.root,
     env: {
       ...process.env,
@@ -265,15 +265,7 @@ async function run(f: Fixture, args: readonly string[], env: Record<string, stri
       PATH: `${f.bin}:${process.env.PATH}`,
       ...env,
     },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: stdout + stderr, stdout };
 }
 
 async function waitForListener(directory: string) {

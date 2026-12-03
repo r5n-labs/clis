@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
+import { CLI_PATH, runHydra } from "./helpers/cli";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 
 type Runner = { busy: boolean; id: number; name: string; status: "offline" | "online" };
@@ -22,7 +23,6 @@ type FixtureOptions = FakeOptions & {
   url?: string;
 };
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const GH_TOKEN = "gh-login-token";
 const EXECUTABLE_MODE = 0o755;
 const NO_CONTENT = 204;
@@ -36,7 +36,6 @@ const TERMINAL_COLUMNS = 200;
 const ORG_RUNNERS = "/orgs/acme/actions/runners";
 const UNRECORDED = "not recorded in this home";
 const UNREADABLE_HOME = "{ not json";
-const roots: string[] = [];
 const fakes: FakeGitHub[] = [];
 
 const FLEET: Runner[] = [
@@ -90,8 +89,7 @@ function registration(directory: string, runner: { agentId?: number; agentName: 
 }
 
 function fixture(options: FixtureOptions = {}) {
-  const root = mkdtempSync(join(tmpdir(), "hydra-reconcile-"));
-  roots.push(root);
+  const root = tempRoot();
   const bin = join(root, "bin");
   const user = join(root, "user");
   mkdirSync(bin);
@@ -205,7 +203,7 @@ async function runOnTerminal(f: ReturnType<typeof fixture>, args: readonly strin
 }
 
 async function run(f: ReturnType<typeof fixture>, args: readonly string[]) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...args], {
+  return runHydra(args, {
     cwd: f.root,
     env: {
       ...process.env,
@@ -214,15 +212,7 @@ async function run(f: ReturnType<typeof fixture>, args: readonly string[]) {
       HYDRA_HOME: join(f.root, ".hydra"),
       PATH: `${f.bin}:${process.env.PATH}`,
     },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: stdout + stderr, stdout };
 }
 
 function deletions(api: FakeGitHub): string[] {
@@ -231,8 +221,8 @@ function deletions(api: FakeGitHub): string[] {
 
 afterEach(async () => {
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
+const tempRoot = tempDirectoryFactory("hydra-reconcile-");
 
 describe("runners compared with GitHub", () => {
   test("status --github places every runner here, on GitHub or in both, across pages", async () => {

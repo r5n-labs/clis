@@ -6,13 +6,12 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  renameSync,
-  rmdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { locked, STATE_FILE, stateFiles } from "./fake-state";
 
 export type FakeVm = {
   accepted?: string;
@@ -49,12 +48,10 @@ export type FakeTartTool = {
 };
 
 const EXECUTABLE = 0o755;
-const STATE_FILE = "state.json";
 const CALLS_FILE = "calls.log";
 const FAILURE = 1;
-const LOCK_DIR = "lock";
-const LOCK_WAIT_MS = 2;
 const RUN_POLL_MS = 50;
+const { load, save } = stateFiles<FakeTartState>();
 
 export function fakeTartTool(initial: Partial<FakeTartState> = {}): FakeTartTool {
   const root = mkdtempSync(join(tmpdir(), "hydra-tart-"));
@@ -108,33 +105,6 @@ function writeVm(store: string, name: string, os: string): void {
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, "config.json"), JSON.stringify({ arch: "arm64", os, version: 1 }));
   writeFileSync(join(directory, "disk.img"), `disk of ${name}`);
-}
-
-function load(root: string): FakeTartState {
-  return JSON.parse(readFileSync(join(root, STATE_FILE), "utf8")) as FakeTartState;
-}
-
-function save(root: string, state: FakeTartState): void {
-  const path = join(root, STATE_FILE);
-  writeFileSync(`${path}.tmp`, JSON.stringify(state));
-  renameSync(`${path}.tmp`, path);
-}
-
-function locked<T>(root: string, work: () => T): T {
-  const lock = join(root, LOCK_DIR);
-  for (;;) {
-    try {
-      mkdirSync(lock);
-      break;
-    } catch {
-      Bun.sleepSync(LOCK_WAIT_MS);
-    }
-  }
-  try {
-    return work();
-  } finally {
-    rmdirSync(lock);
-  }
 }
 
 async function main(root: string, args: string[]): Promise<number> {

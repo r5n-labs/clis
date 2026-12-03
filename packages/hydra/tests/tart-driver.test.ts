@@ -3,8 +3,9 @@ import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { BudgetUnavailableError } from "../src/drivers/budget";
 import { stdinSecret } from "../src/drivers/secret";
-import { SOFTNET_BLOCKS, softnetBlockList, type TartError, type TartLimits, tartDriver } from "../src/drivers/tart";
+import { softnetBlockList, type TartError, type TartLimits, tartDriver } from "../src/drivers/tart";
 import type { SlotHandle, SlotSpec } from "../src/drivers/types";
+import { NON_ROUTABLE_BLOCKS } from "../src/net";
 import { type FakeTartState, fakeTartTool } from "./helpers/fake-tart";
 
 const FLEET = "acme";
@@ -242,7 +243,7 @@ test("the softnet block list covers private and special ranges and adds the host
     v6: [{ address: "fe80::1", cidr: null, family: "IPv6", internal: false, mac: "", netmask: "", scopeid: 0 }],
   });
 
-  expect(blocks).toEqual([...SOFTNET_BLOCKS, "203.0.113.7/32"]);
+  expect(blocks).toEqual([...NON_ROUTABLE_BLOCKS, "203.0.113.7/32"]);
   expect(blocks).toContain("100.64.0.0/10");
   expect(blocks).toContain("169.254.0.0/16");
 });

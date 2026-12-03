@@ -1,29 +1,18 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { chmodSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { BudgetCheck } from "../src/commands/host-budget/check";
 import { HostBudgetError, parseHostBudget, readHostBudget } from "../src/host/budget";
 import { poolClass } from "../src/host/fit";
-import { budgetJson, type Json, removeRoots, tempRoot } from "./helpers/host";
+import { runHydra } from "./helpers/cli";
+import { budgetJson, type Json } from "./helpers/host";
+import { linuxPool } from "./helpers/pools";
 
-const CLI_PATH = resolve(import.meta.dir, "../src/cli.ts");
 const SUCCESS = 0;
 const FAILURE = 1;
-const roots: string[] = [];
 
-afterEach(() => removeRoots(roots));
-
-const linuxPool = (overrides: Json = {}): Json => ({
-  ceiling: "none",
-  demand: "scaleset",
-  driver: "apple-container",
-  guestOs: "linux",
-  labels: ["self-hosted", "Linux", "ARM64", "acme-linux"],
-  resources: { cpus: 2, diskGiB: 30, memoryMiB: 3072 },
-  runnerGroup: "ci",
-  url: "https://github.com/acme",
-  ...overrides,
-});
+const tempRoot = tempDirectoryFactory("hydra-host-");
 
 function writeJson(path: string, value: unknown, mode = 0o644): string {
   writeFileSync(path, JSON.stringify(value, null, 2));
@@ -32,18 +21,10 @@ function writeJson(path: string, value: unknown, mode = 0o644): string {
 }
 
 async function hydra(root: string, argv: readonly string[]) {
-  const proc = Bun.spawn([process.execPath, CLI_PATH, ...argv], {
+  return runHydra(argv, {
     cwd: root,
     env: { ...process.env, HOME: join(root, "user"), HYDRA_HOME: join(root, "home"), NO_COLOR: "1" },
-    stderr: "pipe",
-    stdout: "pipe",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode, output: `${stdout}${stderr}`, stderr, stdout };
 }
 
 function home(root: string, config: Json): void {
@@ -143,7 +124,7 @@ describe("host budget", () => {
   });
 
   test("refuses a budget file that its group or other users can write", () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const path = writeJson(join(root, "host.json"), budgetJson(root), 0o664);
 
     expect(() => readHostBudget(path)).toThrow(HostBudgetError);
@@ -153,7 +134,7 @@ describe("host budget", () => {
   });
 
   test("refuses a budget path that is not a regular file without waiting on it", () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const path = join(root, "host.json");
     expect(Bun.spawnSync(["mkfifo", path]).exitCode).toBe(SUCCESS);
 
@@ -169,7 +150,7 @@ describe("host budget", () => {
   });
 
   test("host-budget print shows the budget with its defaults", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const path = writeJson(join(root, "host.json"), budgetJson(root));
 
     const { exitCode, stdout } = await hydra(root, ["host-budget", "print", "--budget", path]);
@@ -179,7 +160,7 @@ describe("host budget", () => {
   });
 
   test("host-budget check passes pools that fit their fleet's share and warns where the host admits fewer, also in JSON", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const path = writeJson(join(root, "host.json"), budgetJson(root));
     home(root, { fleet: { id: "zeta" }, pools: { linux: linuxPool({ priority: 60 }) } });
 
@@ -218,7 +199,7 @@ describe("host budget", () => {
   });
 
   test("host-budget check of a home without a fleet checks no pools, and its JSON names no fleet", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const path = writeJson(join(root, "host.json"), budgetJson(root));
     home(root, {});
 
@@ -234,7 +215,7 @@ describe("host budget", () => {
   });
 
   test("host-budget check fails a pool its fleet may not lease or that exceeds the whole budget, also in JSON", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const path = writeJson(join(root, "host.json"), budgetJson(root));
     const native = linuxPool({ driver: "native", guestOs: "macos", labels: ["self-hosted", "macOS"] });
     const large = linuxPool({ resources: { cpus: 2, diskGiB: 30, memoryMiB: 32_768 } });
@@ -261,7 +242,7 @@ describe("host budget", () => {
   });
 
   test("host-budget check names a missing or invalid budget file and how to fix it", async () => {
-    const root = tempRoot(roots);
+    const root = tempRoot();
     const missing = join(root, "host.json");
 
     const { exitCode, output } = await hydra(root, ["host-budget", "check", "--budget", missing]);

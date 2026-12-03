@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory, until } from "@r5n/cli-core/testing";
 import type { Alert } from "../src/alerts/types";
-import type { PoolConfig } from "../src/config/pools";
-import type { SlotSpec } from "../src/drivers/types";
 import { createGitHubClient } from "../src/github";
 import { createScaleSetClient, type ScaleSetClient } from "../src/github/scaleset";
 import { connectHost } from "../src/host";
@@ -22,28 +21,16 @@ import {
 } from "../src/supervisor";
 import { type FakeDriver, fakeDriver } from "./helpers/fake-driver";
 import { type FakeScaleSetService, fakeScaleSetService, INSTALLATION_TOKEN, job } from "./helpers/fake-scaleset";
-import { budgetFor, type HostFixture, type Json, removeRoots, startFixture, tempRoot } from "./helpers/host";
+import { budgetFor, type HostFixture, type Json, startFixture } from "./helpers/host";
+import { LINUX_LABELS, linuxPoolConfig, linuxSlotSpecs, SERVE_TIMING } from "./helpers/pools";
 
-const LABELS = ["self-hosted", "Linux", "ARM64", "acme-linux"];
 const POOL = "linux";
 const IMAGE = `localhost/hydra/runner-linux@sha256:${"a".repeat(64)}`;
-const WAIT_MS = 5_000;
-const STEP_MS = 5;
-const TIMING = { healthMs: 50, pollMs: 10, retryMs: 20, stopMs: 1_000, tickMs: 20, undestroyedRetryMs: 50 };
-const CONFIG: PoolConfig = {
-  ceiling: "none",
-  demand: "scaleset",
-  driver: "apple-container",
-  guestOs: "linux",
-  labels: LABELS,
-  resources: { cpus: 2, diskGiB: 30, memoryMiB: 4096 },
-  runnerGroup: "default",
-  url: "https://github.com/acme",
-};
+const CONFIG = linuxPoolConfig("default");
+const spec = linuxSlotSpecs(IMAGE);
 
 type Fleet = { alerts: Alert[]; lines: string[]; source: DemandSource; supervisor: Supervisor };
 
-const roots: string[] = [];
 const fixtures: HostFixture[] = [];
 const fakes: FakeScaleSetService[] = [];
 const fleets: Fleet[] = [];
@@ -52,32 +39,11 @@ afterEach(async () => {
   await Promise.all(fleets.splice(0).map((fleet) => fleet.supervisor.stop()));
   await Promise.all(fixtures.splice(0).map((fixture) => fixture.daemon.stop()));
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  removeRoots(roots);
 });
-
-async function until(check: () => boolean, what: string): Promise<void> {
-  const deadline = Date.now() + WAIT_MS;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
-    await Bun.sleep(STEP_MS);
-  }
-}
-
-function spec(pool: string, name: string): SlotSpec {
-  return {
-    ...CONFIG.resources,
-    docker: false,
-    foreignArch: false,
-    guestOs: "linux",
-    image: IMAGE,
-    name,
-    pool,
-    secretBearing: false,
-  };
-}
+const tempRoot = tempDirectoryFactory("hydra-serve-");
 
 async function world(budget: Json = {}) {
-  const root = tempRoot(roots, "hydra-serve-");
+  const root = tempRoot();
   const host = await startFixture(budgetFor(root, budget));
   fixtures.push(host);
   const fake = fakeScaleSetService();
@@ -88,13 +54,17 @@ async function world(budget: Json = {}) {
     http: { maxRetries: 0, retryBaseMs: 1, retryMaxMs: 2 },
     url: "https://github.com/acme",
   });
-  const { scaleSet } = await client.ensureScaleSet({ labels: LABELS, name: "acme-linux-build1", runnerGroupId: 1 });
+  const { scaleSet } = await client.ensureScaleSet({
+    labels: LINUX_LABELS,
+    name: "acme-linux-build1",
+    runnerGroupId: 1,
+  });
   return { client, driver: fakeDriver(), fake, home: join(root, "home"), host, scaleSetId: scaleSet.id };
 }
 
 type World = Awaited<ReturnType<typeof world>>;
 
-async function serve(scene: World, ledger: SlotLedger, offerIntervalMs = TIMING.tickMs): Promise<Fleet> {
+async function serve(scene: World, ledger: SlotLedger, offerIntervalMs = SERVE_TIMING.tickMs): Promise<Fleet> {
   const alerts: Alert[] = [];
   const lines: string[] = [];
   const pools = { [POOL]: CONFIG };
@@ -115,7 +85,7 @@ async function serve(scene: World, ledger: SlotLedger, offerIntervalMs = TIMING.
     alert: (alert) => alerts.push(alert),
     capacity: () => offers.capacity(POOL),
     client: scene.client as ScaleSetClient,
-    labels: LABELS,
+    labels: LINUX_LABELS,
     onDemand: async () => holder.supervisor?.tick(),
     ownerName: "acme-linux-build1",
     pool: POOL,
@@ -133,7 +103,7 @@ async function serve(scene: World, ledger: SlotLedger, offerIntervalMs = TIMING.
     pools,
     sources: { [POOL]: source },
     spec,
-    timing: TIMING,
+    timing: SERVE_TIMING,
   });
   holder.supervisor = supervisor;
   const fleet = { alerts, lines, source, supervisor };
@@ -230,7 +200,7 @@ describe("hydra serve", () => {
     await until(() => ledger.slots()[0]?.phase === "online", "the runner to come online");
     const again = scene.fake.enqueue(scene.scaleSetId, [job("JobAssigned", 1)], { totalAssignedJobs: 1 });
     await until(() => scene.fake.acks.includes(again), "the repeated message to be handled");
-    await Bun.sleep(TIMING.tickMs * 5);
+    await Bun.sleep(SERVE_TIMING.tickMs * 5);
 
     expect(ledger.slots()).toHaveLength(1);
     expect(scene.fake.runners.size).toBe(1);
@@ -329,7 +299,7 @@ describe("hydra serve", () => {
 
     scene.fake.enqueue(scene.scaleSetId, [job("JobAssigned", 1)], { totalAssignedJobs: 1 });
     await until(() => scene.fake.acks.length > 0, "the message to be handled");
-    await Bun.sleep(TIMING.tickMs * 5);
+    await Bun.sleep(SERVE_TIMING.tickMs * 5);
 
     expect(fleet.source.desired()).toBe(0);
     expect(ledger.slots()).toEqual([]);
