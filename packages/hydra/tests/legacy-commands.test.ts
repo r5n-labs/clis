@@ -55,12 +55,16 @@ describe("0.x commands under hydra legacy", () => {
 
     const status = await hydra(f, ["legacy", "status"]);
     const profiles = await hydra(f, ["legacy", "profile", "list"]);
+    const reconcile = await hydra(f, ["legacy", "reconcile"]);
+    const cleanup = await hydra(f, ["legacy", "cleanup"]);
+    const remove = await hydra(f, ["legacy", "remove"]);
     const inventory = await hydra(f, ["legacy", "inventory"]);
 
-    for (const result of [status, profiles]) {
+    for (const result of [status, profiles, reconcile, cleanup, remove]) {
       expect(result.exitCode).toBe(FAILURE);
       expect(result.output).toContain(DEPRECATION);
       expect(result.output).toContain(`Move this fleet to pools: ${MIGRATING_URL}`);
+      expect(result.output).toContain("No profiles configured");
       expect(result.output).toContain("Run hydra legacy init to set up a profile");
     }
     expect(inventory.exitCode).toBe(FAILURE);
