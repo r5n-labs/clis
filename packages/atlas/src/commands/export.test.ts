@@ -46,6 +46,14 @@ function writeConfig(config: unknown = WEB_CONFIG): void {
   writeJson(join(project, ".atlas", "config.json"), config);
 }
 
+async function failChmod(): Promise<() => void> {
+  const probe = await open(join(tmpRoot, "probe"), "w");
+  const prototype = Object.getPrototypeOf(probe) as { chmod: FileHandle["chmod"] };
+  await probe.close();
+  const chmodSpy = spyOn(prototype, "chmod").mockRejectedValue(new Error("chmod failed"));
+  return () => chmodSpy.mockRestore();
+}
+
 async function runExport(input: {
   cwd: string;
   force?: boolean;
@@ -101,34 +109,23 @@ describe("atlas export", () => {
     expect(readFileSync(outputPath, "utf8")).toBe("APP=web\n");
   });
 
-  test("creates new no-force exports with exact private permissions under a restrictive umask", async () => {
-    const outputPath = join(project, ".env.generated");
-    writeConfig();
-    const previousUmask = process.umask(RESTRICTIVE_UMASK);
+  test.each([false, true])(
+    "creates new exports with exact private permissions under a restrictive umask (force=%p)",
+    async (force) => {
+      const outputPath = join(project, ".env.generated");
+      writeConfig();
+      const previousUmask = process.umask(RESTRICTIVE_UMASK);
 
-    try {
-      await runExport({ cwd: project });
-    } finally {
-      process.umask(previousUmask);
-    }
+      try {
+        await runExport({ cwd: project, force });
+      } finally {
+        process.umask(previousUmask);
+      }
 
-    expect(statSync(outputPath).mode & PERMISSIONS_MASK).toBe(PRIVATE_FILE_MODE);
-  });
-
-  test("creates new force exports with exact private permissions under a restrictive umask", async () => {
-    const outputPath = join(project, ".env.generated");
-    writeConfig();
-    const previousUmask = process.umask(RESTRICTIVE_UMASK);
-
-    try {
-      await runExport({ cwd: project, force: true });
-    } finally {
-      process.umask(previousUmask);
-    }
-
-    expect(readFileSync(outputPath, "utf8")).toBe("APP=web\n");
-    expect(statSync(outputPath).mode & PERMISSIONS_MASK).toBe(PRIVATE_FILE_MODE);
-  });
+      expect(readFileSync(outputPath, "utf8")).toBe("APP=web\n");
+      expect(statSync(outputPath).mode & PERMISSIONS_MASK).toBe(PRIVATE_FILE_MODE);
+    },
+  );
 
   test("tightens permissions when force-overwriting an existing export", async () => {
     const outputPath = join(project, ".env.generated");
@@ -147,15 +144,12 @@ describe("atlas export", () => {
     const existingContent = "EXISTING=1\n";
     writeConfig();
     writeFileSync(outputPath, existingContent, "utf8");
-    const probeHandle = await open(outputPath, "r+");
-    const fileHandlePrototype = Object.getPrototypeOf(probeHandle) as { chmod: FileHandle["chmod"] };
-    await probeHandle.close();
-    const chmodSpy = spyOn(fileHandlePrototype, "chmod").mockRejectedValue(new Error("chmod failed"));
+    const restoreChmod = await failChmod();
 
     try {
       await expect(runExport({ cwd: project, force: true })).rejects.toThrow("chmod failed");
     } finally {
-      chmodSpy.mockRestore();
+      restoreChmod();
     }
 
     expect(readFileSync(outputPath, "utf8")).toBe(existingContent);
@@ -163,18 +157,12 @@ describe("atlas export", () => {
 
   test("removes an incomplete no-force export when setting permissions fails", async () => {
     const outputPath = join(project, ".env.generated");
-    writeConfig({
-      defaults: { exportFile: ".env.generated", profiles: ["app"] },
-      profiles: { app: { vars: { APP: "web" } } },
-    });
-    const probe = await open(join(tmpRoot, "probe"), "w");
-    const prototype = Object.getPrototypeOf(probe) as { chmod: FileHandle["chmod"] };
-    await probe.close();
-    const chmodSpy = spyOn(prototype, "chmod").mockRejectedValue(new Error("chmod failed"));
+    writeConfig();
+    const restoreChmod = await failChmod();
     try {
       await expect(runExport({ cwd: project })).rejects.toThrow("chmod failed");
     } finally {
-      chmodSpy.mockRestore();
+      restoreChmod();
     }
     expect(existsSync(outputPath)).toBe(false);
     await runExport({ cwd: project });
