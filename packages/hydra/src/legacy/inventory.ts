@@ -11,7 +11,7 @@ import {
   readPid,
   runnerProcessState,
 } from "../providers/processes";
-import { connectFleet, guarded, profileTarget, scopeKey } from "../reconcile/fleet";
+import { connectFleet, guarded, profileTarget, scopeKey, urlScopeKey } from "../reconcile/fleet";
 import type { HydraConfig, Profile, RunnerEntry } from "../types";
 import { type Registration, type RunnerLayout, readRegistration, runnerLayout } from "./layout";
 
@@ -183,12 +183,7 @@ function registrationScope(
 }
 
 function registrationKey(registration: Registration | undefined): string | undefined {
-  if (!registration?.gitHubUrl) return undefined;
-  try {
-    return scopeKey(parseGitHubUrl(registration.gitHubUrl));
-  } catch {
-    return undefined;
-  }
+  return registration?.gitHubUrl ? urlScopeKey(registration.gitHubUrl) : undefined;
 }
 
 async function subdirectories(directory: string): Promise<string[]> {

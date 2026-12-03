@@ -1,3 +1,4 @@
+import { attempt } from "@r5n/cli-core";
 import { array, boolean, enums, fail, number, string } from "banditypes";
 import { planNetworks } from "../drivers/apple-container/networks";
 import { macosGuestCap, needsRefusals } from "../drivers/select";
@@ -209,12 +210,8 @@ export function poolUrl(target: GitHubTarget): string {
 }
 
 function githubTarget(value: string): GitHubTarget | undefined {
-  try {
-    const target = parseGitHubUrl(value);
-    return poolUrl(target) === value && validNames(target) ? target : undefined;
-  } catch {
-    return undefined;
-  }
+  const target = attempt(() => parseGitHubUrl(value));
+  return target && poolUrl(target) === value && validNames(target) ? target : undefined;
 }
 
 function validNames(target: GitHubTarget): boolean {

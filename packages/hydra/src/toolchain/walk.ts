@@ -1,5 +1,6 @@
 import { lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, type Stats } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
+import { attempt } from "@r5n/cli-core";
 import { type ToolchainLayout, toolchainLayout } from "./layout";
 
 export type ToolchainFinding = { detail: string; fix: string; path: string };
@@ -55,7 +56,7 @@ function requiredFiles(layout: ToolchainLayout): string[] {
     layout.hydra,
     layout.bun,
     layout.softnet,
-    resolved(layout.tart) ?? layout.tart,
+    attempt(() => realpathSync(layout.tart)) ?? layout.tart,
     layout.cli,
     join(layout.containerRoot, "bin", "container"),
   ];
@@ -167,7 +168,7 @@ function followPath(path: string, steps: string[]): Followed {
     }
     links += 1;
     if (links > MAX_LINKS) return { end: "loop", links };
-    const target = linkTarget(next);
+    const target = attempt(() => readlinkSync(next));
     if (target === undefined) return { end: "missing", links };
     current = isAbsolute(target) ? "/" : current;
     pending.unshift(...target.split("/").filter(Boolean));
@@ -190,28 +191,8 @@ function chain(path: string): string[] {
   return parent === path ? [path] : [...chain(parent), path];
 }
 
-function resolved(path: string): string | undefined {
-  try {
-    return realpathSync(path);
-  } catch {
-    return undefined;
-  }
-}
-
-function linkTarget(path: string): string | undefined {
-  try {
-    return readlinkSync(path);
-  } catch {
-    return undefined;
-  }
-}
-
 function lstatOrUndefined(path: string): Stats | undefined {
-  try {
-    return lstatSync(path);
-  } catch {
-    return undefined;
-  }
+  return attempt(() => lstatSync(path));
 }
 
 function readManifest(path: string): { entries: Map<string, string>; problems: ToolchainFinding[] } | undefined {

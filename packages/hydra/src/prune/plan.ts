@@ -1,5 +1,6 @@
 import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { attempt } from "@r5n/cli-core";
 import { type ImageRecord, isLinuxImageRecord } from "../images/linux-oci";
 import { imageRecords, type RecordedImage } from "../images/records";
 
@@ -101,9 +102,5 @@ function ownPrivate(path: string, kind: "directory" | "file"): boolean {
 }
 
 function lstatOrUndefined(path: string) {
-  try {
-    return lstatSync(path);
-  } catch {
-    return undefined;
-  }
+  return attempt(() => lstatSync(path));
 }

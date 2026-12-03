@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { writeFileAtomically } from "@r5n/cli-core";
+import { attempt, writeFileAtomically } from "@r5n/cli-core";
 import { array, object, string } from "banditypes";
 
 export const SERVING_FILE = "serving.json";
@@ -45,9 +45,5 @@ export function readServingImages(home: string): string[] | undefined {
   const stats = lstatSync(path, { throwIfNoEntry: false });
   if (!stats) return [];
   if (!stats.isFile() || stats.uid !== process.getuid?.() || (stats.mode & WRITABLE_BY_OTHERS) !== 0) return undefined;
-  try {
-    return servingSchema(JSON.parse(readFileSync(path, "utf8"))).images;
-  } catch {
-    return undefined;
-  }
+  return attempt(() => servingSchema(JSON.parse(readFileSync(path, "utf8"))).images);
 }

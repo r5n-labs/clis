@@ -1,6 +1,7 @@
+import { attempt } from "@r5n/cli-core";
 import { macosGuestCap } from "../drivers/select";
 import { AUTO_DRIVER, type GuestOs } from "../drivers/types";
-import { type GitHubTarget, parseGitHubUrl } from "../providers/github-url";
+import { parseGitHubUrl } from "../providers/github-url";
 import type { Profile } from "../types";
 import { MAX_POOL_NAME_LENGTH, parsePool, poolUrl } from "./pool-schema";
 import type { DemandSource, PoolConfig, PoolResources } from "./pools";
@@ -55,7 +56,7 @@ function migrateProfile(
     return { profile, reason: `pools serve GitHub only, and this profile uses ${settings.provider}` };
   }
   if (settings.os === "windows") return { profile, reason: "no slot driver runs Windows guests" };
-  const github = target(settings.url);
+  const github = attempt(() => parseGitHubUrl(settings.url));
   if (!github) return { profile, reason: "its url is not a GitHub organisation or repository URL" };
 
   const guestOs = GUEST_OS[settings.os];
@@ -122,12 +123,4 @@ function slug(text: string, length: number): string {
     .replace(EDGE_HYPHENS, "")
     .slice(0, length)
     .replace(EDGE_HYPHENS, "");
-}
-
-function target(url: string): GitHubTarget | undefined {
-  try {
-    return parseGitHubUrl(url);
-  } catch {
-    return undefined;
-  }
 }

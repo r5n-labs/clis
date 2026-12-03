@@ -2,7 +2,7 @@ import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { ArgDefinition, ConfigManager } from "@r5n/cli-core";
-import { UsageError } from "@r5n/cli-core";
+import { attempt, UsageError } from "@r5n/cli-core";
 import type { HydraConfig } from "./types";
 
 export const HOME_DIR_NAME = ".hydra";
@@ -120,11 +120,7 @@ function ancestors(directory: string): string[] {
 }
 
 function isHome(directory: string): boolean {
-  try {
-    return statSync(join(directory, CONFIG_FILE)).isFile();
-  } catch {
-    return false;
-  }
+  return attempt(() => statSync(join(directory, CONFIG_FILE)).isFile()) === true;
 }
 
 function sameDirectory(left: string, right: string): boolean {
@@ -160,10 +156,6 @@ function countState(home: string): OtherHome["counts"] {
 }
 
 function readHomeConfig(home: string): { profiles?: unknown; runners?: unknown } | undefined {
-  try {
-    const config: unknown = JSON.parse(readFileSync(join(home, CONFIG_FILE), "utf-8"));
-    return typeof config === "object" && config !== null ? config : undefined;
-  } catch {
-    return undefined;
-  }
+  const config: unknown = attempt(() => JSON.parse(readFileSync(join(home, CONFIG_FILE), "utf-8")));
+  return typeof config === "object" && config !== null ? config : undefined;
 }

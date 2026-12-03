@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { attemptAsync, Exit } from "@r5n/cli-core";
 import { number, object, optional, string } from "banditypes";
 import { type DiscordSinkConfig, isWebhook } from "../config/alerts";
 import { fileStamp, readSecretFile } from "./secret-file";
@@ -179,18 +179,10 @@ function headerSeconds(response: Response, name: string): number | undefined {
   return value === null || value.trim() === "" ? undefined : Number(value);
 }
 
-async function messageId(response: Response): Promise<string | undefined> {
-  try {
-    return messageSchema(await response.json()).id;
-  } catch {
-    return undefined;
-  }
+function messageId(response: Response): Promise<string | undefined> {
+  return attemptAsync(async () => messageSchema(await response.json()).id);
 }
 
-async function retryAfter(response: Response): Promise<number | undefined> {
-  try {
-    return rateLimitSchema(await response.json()).retry_after;
-  } catch {
-    return undefined;
-  }
+function retryAfter(response: Response): Promise<number | undefined> {
+  return attemptAsync(async () => rateLimitSchema(await response.json()).retry_after);
 }
