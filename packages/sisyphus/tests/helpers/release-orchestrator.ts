@@ -73,14 +73,18 @@ export async function setupReleaseFixture(withChangelog: boolean): Promise<Fixtu
   await Bun.$`git config commit.gpgsign false`.cwd(root).quiet();
   await Bun.$`git config tag.gpgSign false`.cwd(root).quiet();
   await Bun.$`git config core.hooksPath ${join(root, ".git/no-hooks")}`.cwd(root).quiet();
-  await Bun.$`git add -A`.cwd(root).quiet();
-  await Bun.$`git commit -q -m init`.cwd(root).quiet();
+  await commitPaths(root, "init", "-A");
 
   await Bun.$`git init -q --bare`.cwd(remote).quiet();
   await Bun.$`git remote add origin ${remote}`.cwd(root).quiet();
   await Bun.$`git push -q -u origin main`.cwd(root).quiet();
 
   return { remote, root };
+}
+
+export async function commitPaths(root: string, message: string, ...paths: string[]): Promise<void> {
+  await Bun.$`git add ${paths}`.cwd(root).quiet();
+  await Bun.$`git commit -q --no-verify -m ${message}`.cwd(root).quiet();
 }
 
 export function releaseFixtureFactory(): (withChangelog: boolean) => Promise<Fixture> {

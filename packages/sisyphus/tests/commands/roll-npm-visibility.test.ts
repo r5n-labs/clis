@@ -8,6 +8,7 @@ import { ReleaseLedger } from "../../src/services/release-ledger";
 import type { SisyphusConfig } from "../../src/types";
 import { type FakeNpmRegistry, type PackumentView, startFakeNpmRegistry } from "../helpers/npm-registry";
 import {
+  commitPaths,
   type Fixture,
   makeConfig,
   makePublishPackage,
@@ -108,8 +109,7 @@ describe("RollCommand npm visibility", () => {
     if (timeout !== undefined) {
       config.set("release", { ...config.get("release"), npmVisibilityTimeout: timeout as number });
     }
-    await Bun.$`git add -A`.quiet();
-    await Bun.$`git commit -q -m "publish foo with visibility timeout"`.quiet();
+    await commitPaths(root, "publish foo with visibility timeout", "-A");
     return { config, registry, root };
   }
 
@@ -127,8 +127,7 @@ describe("RollCommand npm visibility", () => {
     };
     const stoneJson = stones.map((stone) => stone.toJson());
     config.set("currentRelease", { ...plan, planHash: hashReleasePlan(plan, stoneJson) });
-    await Bun.$`git add -A`.quiet();
-    await Bun.$`git commit -q -m "prepare publish-only release"`.quiet();
+    await commitPaths(root, "prepare publish-only release", "-A");
   }
 
   test.each(cases)("$name", async ({ readsRegistry, timeout, view, visible, warnings }) => {

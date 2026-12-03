@@ -11,6 +11,7 @@ import { ReleaseLedger } from "../../src/services/release-ledger";
 import { type NpmRegistryServer, serveNpmRegistry } from "../helpers/npm-registry";
 import {
   CHANGELOG_FILE,
+  commitPaths,
   type Fixture,
   makeOrchestrator,
   makePackage,
@@ -86,8 +87,7 @@ describe("ReleaseOrchestrator npm publication", () => {
 
     const privatePackage = makePublishPackage(root, "packages/private", "@fixture/private", { private: true });
     const publicPackage = makePublishPackage(root, "packages/public", "constructor");
-    await Bun.$`git add packages/private packages/public`.quiet();
-    await Bun.$`git commit -q -m "add publish packages"`.quiet();
+    await commitPaths(root, "add publish packages", "packages/private", "packages/public");
     const originalManifest = readFileSync(join(root, publicPackage.file), "utf-8");
     const orchestrator = makeOrchestrator(root, { changelog: false, npm: true, tags: false });
     await orchestrator.initializeExternalRelease([privatePackage, publicPackage], [], true);
@@ -118,8 +118,7 @@ describe("ReleaseOrchestrator npm publication", () => {
     const manifestPath = join(root, pkg.file);
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
     writeFileSync(manifestPath, JSON.stringify({ ...manifest, publishConfig: { access: "restricted" } }));
-    await Bun.$`git add packages/restricted`.quiet();
-    await Bun.$`git commit -q -m "add restricted package"`.quiet();
+    await commitPaths(root, "add restricted package", "packages/restricted");
     const orchestrator = await finalizeNpmRelease(root, pkg);
 
     await orchestrator.publishToNpm([pkg]);
@@ -156,8 +155,7 @@ describe("ReleaseOrchestrator npm publication", () => {
         devDependencies: { typescript: "catalog:" },
       })}\n`,
     );
-    await Bun.$`git add package.json packages/public`.quiet();
-    await Bun.$`git commit -q -m "add catalogue package"`.quiet();
+    await commitPaths(root, "add catalogue package", "package.json", "packages/public");
     const orchestrator = await finalizeNpmRelease(root, pkg);
 
     await orchestrator.publishToNpm([pkg]);
@@ -177,8 +175,7 @@ describe("ReleaseOrchestrator npm publication", () => {
 
     const first = makePublishPackage(root, "packages/private-a", "@fixture/private-a", { private: true });
     const second = makePublishPackage(root, "packages/private-b", "@fixture/private-b", { private: true });
-    await Bun.$`git add packages/private-a packages/private-b`.quiet();
-    await Bun.$`git commit -q -m "add private packages"`.quiet();
+    await commitPaths(root, "add private packages", "packages/private-a", "packages/private-b");
     const orchestrator = makeOrchestrator(root, { changelog: false, npm: true, tags: false });
     await orchestrator.initializeExternalRelease([first, second], [], true);
     await orchestrator.finalizeExternalRelease([first, second], []);
@@ -199,8 +196,7 @@ describe("ReleaseOrchestrator npm publication", () => {
     const manifestPath = join(root, pkg.file);
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
     writeFileSync(manifestPath, JSON.stringify({ ...manifest, publishConfig: { access: "restriced" } }));
-    await Bun.$`git add packages/invalid-access`.quiet();
-    await Bun.$`git commit -q -m "add invalid access"`.quiet();
+    await commitPaths(root, "add invalid access", "packages/invalid-access");
     const orchestrator = await finalizeNpmRelease(root, pkg);
 
     await expect(orchestrator.prepareNpmPublish([pkg])).rejects.toThrow("Failed to prepare @fixture/invalid-access");
@@ -215,8 +211,7 @@ describe("ReleaseOrchestrator npm publication", () => {
     const published = startRegistry();
 
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public");
-    await Bun.$`git add packages/public`.quiet();
-    await Bun.$`git commit -q -m "add public package"`.quiet();
+    await commitPaths(root, "add public package", "packages/public");
     const orchestrator = makeOrchestrator(root, { changelog: false, npm: true, tags: false });
     await orchestrator.initializeExternalRelease([pkg], [], true);
     await orchestrator.finalizeExternalRelease([pkg], []);
@@ -238,8 +233,7 @@ describe("ReleaseOrchestrator npm publication", () => {
     const { root } = fixture;
     const published = startRegistry();
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public");
-    await Bun.$`git add packages/public`.quiet();
-    await Bun.$`git commit -q -m "add public package"`.quiet();
+    await commitPaths(root, "add public package", "packages/public");
     const orchestrator = makeOrchestrator(root, { changelog: false, npm: true, tags: false });
     await orchestrator.initializeExternalRelease([pkg], [], true);
     await orchestrator.finalizeExternalRelease([pkg], []);
@@ -267,8 +261,7 @@ describe("ReleaseOrchestrator npm publication", () => {
     const invalidFile = "packages/invalid/package.json";
     mkdirSync(join(root, "packages/invalid"), { recursive: true });
     writeFileSync(join(root, invalidFile), "not json\n");
-    await Bun.$`git add packages/invalid`.quiet();
-    await Bun.$`git commit -q -m "add invalid package"`.quiet();
+    await commitPaths(root, "add invalid package", "packages/invalid");
     const invalidPackage = new Package({
       file: invalidFile,
       name: "@fixture/invalid",
@@ -289,8 +282,7 @@ describe("ReleaseOrchestrator npm publication", () => {
 
     const first = makePublishPackage(root, "packages/public-a", "@fixture/public-a");
     const second = makePublishPackage(root, "packages/public-b", "@fixture/public-b", { preparationFails: true });
-    await Bun.$`git add packages/public-a packages/public-b`.quiet();
-    await Bun.$`git commit -q -m "add public packages"`.quiet();
+    await commitPaths(root, "add public packages", "packages/public-a", "packages/public-b");
     const firstManifest = readFileSync(join(root, first.file), "utf-8");
     const secondManifest = readFileSync(join(root, second.file), "utf-8");
     const orchestrator = makeOrchestrator(root, { changelog: false, npm: true, tags: false });
@@ -318,8 +310,7 @@ describe("ReleaseOrchestrator npm publication", () => {
       newVersion: "1.0.0",
       version: "1.0.0",
     });
-    await Bun.$`git add packages/public`.quiet();
-    await Bun.$`git commit -q -m "add mismatched public package"`.quiet();
+    await commitPaths(root, "add mismatched public package", "packages/public");
     const originalManifest = readFileSync(join(root, pkg.file), "utf-8");
     const orchestrator = await finalizeNpmRelease(root, pkg);
 
@@ -332,8 +323,7 @@ describe("ReleaseOrchestrator npm publication", () => {
 
   test("aborts before publication when a build changes another tracked source file", async () => {
     const { pkg, published, root } = await setupPublicPackage({ sourceChanges: true });
-    await Bun.$`git add packages/public`.quiet();
-    await Bun.$`git commit -q -m "add public package"`.quiet();
+    await commitPaths(root, "add public package", "packages/public");
     const originalManifest = readFileSync(join(root, pkg.file), "utf-8");
     const orchestrator = await finalizeNpmRelease(root, pkg);
 
@@ -353,8 +343,7 @@ describe("ReleaseOrchestrator npm publication", () => {
     const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
     writeFileSync(manifestPath, `${JSON.stringify({ ...manifest, files: ["ignored.js"] }, null, 2)}\n`);
     writeFileSync(join(root, "packages/public/.gitignore"), "build-count.txt\nignored.js\n");
-    await Bun.$`git add packages/public`.quiet();
-    await Bun.$`git commit -q -m "include ignored source"`.quiet();
+    await commitPaths(root, "include ignored source", "packages/public");
     writeFileSync(join(root, "packages/public/ignored.js"), "unbound payload\n");
     const orchestrator = await finalizeNpmRelease(root, pkg);
 
@@ -378,8 +367,7 @@ describe("ReleaseOrchestrator npm publication", () => {
       'await Bun.write("dist/output.js", await Bun.file("payload.txt").text());\n',
     );
     writeFileSync(join(root, "packages/public/.gitignore"), "build-count.txt\ndist/\npayload.txt\n");
-    await Bun.$`git add packages/public`.quiet();
-    await Bun.$`git commit -q -m "copy ignored source"`.quiet();
+    await commitPaths(root, "copy ignored source", "packages/public");
     writeFileSync(join(root, "packages/public/payload.txt"), "unbound build input\n");
     const orchestrator = await finalizeNpmRelease(root, pkg);
 
@@ -392,8 +380,7 @@ describe("ReleaseOrchestrator npm publication", () => {
 
   test("rejects tracked release source hidden by assume-unchanged", async () => {
     const { pkg, published, root } = await setupPublicPackage();
-    await Bun.$`git add packages/public`.quiet();
-    await Bun.$`git commit -q -m "add public package"`.quiet();
+    await commitPaths(root, "add public package", "packages/public");
     await Bun.$`git update-index --assume-unchanged packages/public/prepare.ts`.quiet();
     writeFileSync(join(root, "packages/public/prepare.ts"), "await Bun.write('hidden.js', 'payload');\n");
     const orchestrator = makeOrchestrator(root, { changelog: false, npm: true, tags: false });
@@ -423,8 +410,7 @@ describe("ReleaseOrchestrator npm publication", () => {
       manifestPath,
       `${JSON.stringify({ ...manifest, files: ["vendor/dependency/ignored.js"] }, null, 2)}\n`,
     );
-    await Bun.$`git add packages/public .gitmodules`.quiet();
-    await Bun.$`git commit -q -m "add nested dependency"`.quiet();
+    await commitPaths(root, "add nested dependency", "packages/public", ".gitmodules");
     const submodule = join(root, "packages/public/vendor/dependency");
     const excludePath = resolve(
       submodule,
@@ -454,8 +440,7 @@ describe("ReleaseOrchestrator npm publication", () => {
       "1.0.0",
       "1.0.1",
     );
-    await Bun.$`git add packages/public`.quiet();
-    await Bun.$`git commit -q -m "add public package"`.quiet();
+    await commitPaths(root, "add public package", "packages/public");
     const orchestrator = makeOrchestrator(root, { changelog: false, npm: true, tags: false });
     const stone = makePendingStone();
     await orchestrator.preflight([pkg], [stone]);
@@ -479,8 +464,7 @@ describe("ReleaseOrchestrator npm publication", () => {
 
   test("rejects source changes that occur while the package artifact is packed", async () => {
     const { pkg, published, root } = await setupPublicPackage({ packSourceChanges: true });
-    await Bun.$`git add packages/public`.quiet();
-    await Bun.$`git commit -q -m "add public package"`.quiet();
+    await commitPaths(root, "add public package", "packages/public");
     const originalManifest = readFileSync(join(root, pkg.file), "utf-8");
     const orchestrator = await finalizeNpmRelease(root, pkg);
 
@@ -496,8 +480,7 @@ describe("ReleaseOrchestrator npm publication", () => {
 
   test("rejects manifest changes that occur while the artifact is packed", async () => {
     const { pkg, published, root } = await setupPublicPackage({ packManifestChanges: true });
-    await Bun.$`git add packages/public`.quiet();
-    await Bun.$`git commit -q -m "add public package"`.quiet();
+    await commitPaths(root, "add public package", "packages/public");
     const originalManifest = readFileSync(join(root, pkg.file), "utf-8");
     const orchestrator = await finalizeNpmRelease(root, pkg);
 
@@ -518,8 +501,7 @@ describe("ReleaseOrchestrator npm publication", () => {
 
     const first = makePublishPackage(root, "packages/public-a", "@fixture/public-a");
     const second = makePublishPackage(root, "packages/public-b", "@fixture/public-b");
-    await Bun.$`git add packages/public-a packages/public-b`.quiet();
-    await Bun.$`git commit -q -m "add public packages"`.quiet();
+    await commitPaths(root, "add public packages", "packages/public-a", "packages/public-b");
 
     const orchestrator = makeOrchestrator(root, { npm: true });
     const pkg = makePackage();
@@ -563,8 +545,7 @@ describe("ReleaseOrchestrator npm publication", () => {
       packagePath,
       `${JSON.stringify({ ...manifest, publishConfig: { registry: "https://npm.pkg.github.com" } }, null, 2)}\n`,
     );
-    await Bun.$`git add packages/public`.quiet();
-    await Bun.$`git commit -q -m "add registry package"`.quiet();
+    await commitPaths(root, "add registry package", "packages/public");
     const orchestrator = makeOrchestrator(root, { changelog: false, npm: true, tags: false });
 
     await orchestrator.initializeExternalRelease([pkg], [], true);
@@ -588,8 +569,7 @@ describe("ReleaseOrchestrator npm publication", () => {
       packagePath,
       `${JSON.stringify({ ...manifest, publishConfig: { registry: recordedRegistry } }, null, 2)}\n`,
     );
-    await Bun.$`git add packages/public`.quiet();
-    await Bun.$`git commit -q -m "add scoped registry package"`.quiet();
+    await commitPaths(root, "add scoped registry package", "packages/public");
     const orchestrator = await finalizeNpmRelease(root, pkg);
 
     const unexpectedRequests: string[] = [];
@@ -653,8 +633,7 @@ describe("ReleaseOrchestrator npm publication", () => {
       { changelog: false, npm: true, tags: false },
       { outputs: ["packages/*/dist/**", "root-build-count.txt"], root: [rootCommand] },
     );
-    await Bun.$`git add -A`.quiet();
-    await Bun.$`git commit -q -m "declare build outputs"`.quiet();
+    await commitPaths(root, "declare build outputs", "-A");
 
     await orchestrator.initializeExternalRelease([first, second], [], true);
     await orchestrator.finalizeExternalRelease([first, second], []);
@@ -673,8 +652,7 @@ describe("ReleaseOrchestrator npm publication", () => {
       { changelog: false, npm: true, tags: false },
       { outputs: ["packages/*/dist/**"] },
     );
-    await Bun.$`git add -A`.quiet();
-    await Bun.$`git commit -q -m "declare ignores"`.quiet();
+    await commitPaths(root, "declare ignores", "-A");
     writeFileSync(join(root, "packages/public/payload.txt"), "unbound payload\n");
 
     await orchestrator.initializeExternalRelease([pkg], [], true);
@@ -693,8 +671,7 @@ describe("ReleaseOrchestrator npm publication", () => {
       { changelog: false, npm: true, tags: false },
       { outputs: ["packages/public/prepare.ts"] },
     );
-    await Bun.$`git add -A`.quiet();
-    await Bun.$`git commit -q -m "commit sources"`.quiet();
+    await commitPaths(root, "commit sources", "-A");
 
     await orchestrator.initializeExternalRelease([pkg], [], true);
     await orchestrator.finalizeExternalRelease([pkg], []);
@@ -716,8 +693,7 @@ describe("ReleaseOrchestrator npm publication", () => {
       { changelog: false, npm: true, tags: false },
       { outputs: ["packages/*/dist/**", "root-build-count.txt"], root: [rootCommand] },
     );
-    await Bun.$`git add -A`.quiet();
-    await Bun.$`git commit -q -m "declare build outputs"`.quiet();
+    await commitPaths(root, "declare build outputs", "-A");
     mkdirSync(join(root, "packages/public/dist"), { recursive: true });
     writeFileSync(join(root, "packages/public/dist/stale.js"), "export const stale = 1;\n");
 
@@ -743,8 +719,7 @@ describe("ReleaseOrchestrator npm publication", () => {
       { changelog: false, npm: true, tags: false },
       { command: [], outputs: ["packages/*/dist/**"], root: [argv] },
     );
-    await Bun.$`git add -A`.quiet();
-    await Bun.$`git commit -q -m "add arg recorder"`.quiet();
+    await commitPaths(root, "add arg recorder", "-A");
 
     await orchestrator.initializeExternalRelease([pkg], [], true);
     await orchestrator.finalizeExternalRelease([pkg], []);
@@ -762,8 +737,7 @@ describe("ReleaseOrchestrator npm publication", () => {
       { changelog: false, npm: true, tags: false },
       { root: [["bun", "failing-build.ts"]] },
     );
-    await Bun.$`git add -A`.quiet();
-    await Bun.$`git commit -q -m "add failing build"`.quiet();
+    await commitPaths(root, "add failing build", "-A");
 
     await orchestrator.initializeExternalRelease([pkg], [], true);
     await orchestrator.finalizeExternalRelease([pkg], []);

@@ -15,6 +15,7 @@ import {
 } from "../helpers/github-remote";
 import { type NpmRegistryServer, serveNpmRegistry } from "../helpers/npm-registry";
 import {
+  commitPaths,
   commitPlannedRelease,
   createTestLedger,
   type Fixture,
@@ -195,8 +196,7 @@ describe("ReleaseOrchestrator release resume", () => {
     await Bun.$`git init -q --bare ${pushRemote}`.quiet();
     await Bun.$`git remote set-url --push origin ${pushRemote}`.quiet();
     writeFileSync(join(root, "push-only.txt"), "push destination\n");
-    await Bun.$`git add push-only.txt`.quiet();
-    await Bun.$`git commit -q -m "push destination commit"`.quiet();
+    await commitPaths(root, "push destination commit", "push-only.txt");
     const head = await git(root, "rev-parse", "HEAD");
     const ledger = await createTestLedger(root, { publishOnly: true, push: true });
     await recordReleaseCommit(ledger, root, head);
@@ -425,8 +425,7 @@ describe("ReleaseOrchestrator release resume", () => {
       "packages/public/dist/types.d.ts": "export {};\n",
     });
     makeConfig(root, { outputs: ["packages/*/dist/**", "root-build-count.txt"], root: [rootCommand] });
-    await Bun.$`git add -A`.quiet();
-    await Bun.$`git commit -q -m "declare build outputs"`.quiet();
+    await commitPaths(root, "declare build outputs", "-A");
     mkdirSync(join(root, "packages/other/dist"), { recursive: true });
     writeFileSync(join(root, "packages/other/dist/stale.js"), "export const stale = 1;\n");
     const artifactSource = join(root, ".git/published.tgz");
@@ -471,8 +470,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const { root, remote } = fixture;
     const remoteBefore = await git(root, "ls-remote", remote);
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public");
-    await Bun.$`git add packages/public`.quiet();
-    await Bun.$`git commit -q -m "add package"`.quiet();
+    await commitPaths(root, "add package", "packages/public");
     const head = await git(root, "rev-parse", "HEAD");
     const ledger = await createTestLedger(root, { npm: true, publishOnly: true, push: true, tags: true }, [pkg], []);
     await recordReleaseCommit(ledger, root, head);
@@ -506,8 +504,7 @@ describe("ReleaseOrchestrator release resume", () => {
     fixture = await setupFixture(false);
     const { root } = fixture;
     const pkg = makePublishPackage(root, "packages/public", "@fixture/public").withVersions("1.0.0", "1.0.1");
-    await Bun.$`git add packages/public`.quiet();
-    await Bun.$`git commit -q -m "add public package"`.quiet();
+    await commitPaths(root, "add public package", "packages/public");
     const head = await git(root, "rev-parse", "HEAD");
     const ledger = await createTestLedger(root, { npm: true, publishOnly: true }, [pkg], []);
     await recordReleaseCommit(ledger, root, head);
@@ -532,8 +529,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const { root, remote } = fixture;
     const releaseCommit = await git(root, "rev-parse", "HEAD");
     writeFileSync(join(root, "later.txt"), "later\n");
-    await Bun.$`git add later.txt`.quiet();
-    await Bun.$`git commit -q -m later`.quiet();
+    await commitPaths(root, "later", "later.txt");
     const laterCommit = await git(root, "rev-parse", "HEAD");
     await Bun.$`git checkout --detach -q ${releaseCommit}`.quiet();
     await Bun.$`git tag moved-tag ${laterCommit}`.quiet();
@@ -601,8 +597,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const completed = { ...ledger.data, phase: "completed" };
     writeFileSync(ledger.activePath, `${JSON.stringify(completed, null, 2)}\n`);
     writeFileSync(join(root, "later.txt"), "later\n");
-    await Bun.$`git add later.txt`.quiet();
-    await Bun.$`git commit -q -m later`.quiet();
+    await commitPaths(root, "later", "later.txt");
 
     await ReleaseOrchestrator.resume(makeConfig(root));
 

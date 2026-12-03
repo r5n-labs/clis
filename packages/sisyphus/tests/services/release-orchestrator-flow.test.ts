@@ -20,6 +20,7 @@ import { StoneManager } from "../../src/services/StoneManager";
 import {
   BASE_OPTIONS,
   CHANGELOG_FILE,
+  commitPaths,
   commitPlannedRelease,
   makeConfig,
   makeOrchestrator,
@@ -148,8 +149,7 @@ describe("ReleaseOrchestrator release flow", () => {
 
     const unrelatedSisyphusFile = ".sisyphus/notes.txt";
     writeFileSync(join(root, unrelatedSisyphusFile), "tracked\n");
-    await Bun.$`git add ${unrelatedSisyphusFile}`.quiet();
-    await Bun.$`git commit -q -m "add notes"`.quiet();
+    await commitPaths(root, "add notes", unrelatedSisyphusFile);
     writeFileSync(join(root, unrelatedSisyphusFile), "unrelated change\n");
 
     const orchestrator = makeOrchestrator(root);
@@ -202,8 +202,7 @@ describe("ReleaseOrchestrator release flow", () => {
       configPath,
       `${JSON.stringify({ ...configJson, stones: ["0001-testtest"], stonesPath: "custom/stones" }, null, 2)}\n`,
     );
-    await Bun.$`git add -A`.quiet();
-    await Bun.$`git commit -q -m "configure custom stones"`.quiet();
+    await commitPaths(root, "configure custom stones", "-A");
 
     const config = makeConfig(root);
     const manager = new StoneManager(config);
@@ -230,8 +229,7 @@ describe("ReleaseOrchestrator release flow", () => {
     const packageJson = `${JSON.stringify({ name: PACKAGE_NAME, private: true, version: "1.0.0" }, null, 2)}\n`;
     writeFileSync(join(root, literalPackageFile), packageJson);
     writeFileSync(join(root, patternMatchFile), "tracked\n");
-    await Bun.$`git add -A`.quiet();
-    await Bun.$`git commit -q -m "add literal package path"`.quiet();
+    await commitPaths(root, "add literal package path", "-A");
     writeFileSync(join(root, patternMatchFile), "unrelated change\n");
 
     const pkg = new Package({ bump: BumpType.Patch, file: literalPackageFile, name: PACKAGE_NAME, version: "1.0.0" });
@@ -285,8 +283,7 @@ describe("ReleaseOrchestrator release flow", () => {
     const { root } = await setupFixture(false);
 
     writeFileSync(join(root, ".gitignore"), `${CHANGELOG_FILE}\n`);
-    await Bun.$`git add .gitignore`.quiet();
-    await Bun.$`git commit -q -m "ignore generated changelog"`.quiet();
+    await commitPaths(root, "ignore generated changelog", ".gitignore");
 
     writeFileSync(join(root, "unrelated.txt"), "staged unrelated change\n");
     await Bun.$`git add unrelated.txt`.quiet();
@@ -310,8 +307,7 @@ describe("ReleaseOrchestrator release flow", () => {
     const { root } = await setupFixture(false);
 
     writeFileSync(join(root, ".sisyphus/config.json"), "{}\n");
-    await Bun.$`git add .sisyphus/config.json`.quiet();
-    await Bun.$`git commit -q -m "use defaults"`.quiet();
+    await commitPaths(root, "use defaults", ".sisyphus/config.json");
 
     const orchestrator = makeOrchestrator(root, { changelog: false });
     const pkg = makePackage();
@@ -332,8 +328,7 @@ describe("ReleaseOrchestrator release flow", () => {
       join(root, ".sisyphus/config.json"),
       `${JSON.stringify({ commit: { author: "Custom Bot", email: "", message: "release: {message}" } }, null, 2)}\n`,
     );
-    await Bun.$`git add .sisyphus/config.json`.quiet();
-    await Bun.$`git commit -q -m "configure incomplete author"`.quiet();
+    await commitPaths(root, "configure incomplete author", ".sisyphus/config.json");
 
     writeFileSync(join(root, "unrelated.txt"), "staged unrelated change\n");
     await Bun.$`git add unrelated.txt`.quiet();

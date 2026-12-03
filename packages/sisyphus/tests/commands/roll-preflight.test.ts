@@ -6,6 +6,7 @@ import { git } from "@r5n/cli-core/testing";
 import type { ReleaseBuildConfig } from "../../src/types";
 import {
   CHANGELOG_FILE,
+  commitPaths,
   type Fixture,
   makeConfig,
   PACKAGE_FILE,
@@ -42,8 +43,7 @@ async function makePackagePublic(root: string, build: Partial<ReleaseBuildConfig
   writeFileSync(join(root, TRACKED_OUTPUT), "export {};\n");
   const config = makeConfig(root);
   config.set("release", { ...config.get("release"), build: { ...config.get("release").build, ...build } });
-  await Bun.$`git add -A`.cwd(root).quiet();
-  await Bun.$`git commit -q --no-verify -m "publish the package"`.cwd(root).quiet();
+  await commitPaths(root, "publish the package", "-A");
 }
 
 type Snapshot = { files: Record<string, string>; head: string; status: string; tags: string };

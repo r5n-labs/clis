@@ -7,6 +7,7 @@ import { ReleaseLedger } from "../../src/services/release-ledger";
 import { runSis } from "../helpers/cli";
 import { type FakeNpmRegistry, startFakeNpmRegistry } from "../helpers/npm-registry";
 import {
+  commitPaths,
   type Fixture,
   makeConfig,
   makePublishPackage,
@@ -47,8 +48,7 @@ describe("roll --resume from a fresh checkout", () => {
     process.chdir(root);
     registry = startFakeNpmRegistry(root, (packument) => packument, HTTP_SERVER_ERROR);
     makePublishPackage(root, "packages/foo", PACKAGE_NAME);
-    await Bun.$`git add -A`.quiet();
-    await Bun.$`git commit -q -m "publish foo"`.quiet();
+    await commitPaths(root, "publish foo", "-A");
     await Bun.$`git push -q origin main`.quiet();
     const baseCommit = await git(root, "rev-parse", "HEAD");
 
