@@ -1,5 +1,5 @@
-import { args, type ConfigManager, color, confirm, Exit, log, UsageError } from "@r5n/cli-core";
-import { hasTerminal } from "../../consent";
+import { args, type ConfigManager, color, Exit, log } from "@r5n/cli-core";
+import { consented } from "../../consent";
 import { DEFAULT_CLEANUP_OLDER_THAN_DAYS } from "../../constants";
 import { defineCommand } from "../../define-command";
 import { homeOf, statePaths } from "../../home";
@@ -58,14 +58,15 @@ export const legacyCleanup = defineCommand({
     const explicit = (["logs", "work", "shared"] as const).filter((target) => ctx.args[target]);
     const requested = explicit.length > 0 ? [...explicit] : resolved.targets;
     const olderThanDays = ctx.args.days > DAYS_UNSET ? ctx.args.days : resolved.olderThanDays;
-    const clearWork = requested.includes("work") && !ctx.args.dryRun && !ctx.args.yes;
-    if (clearWork && (ctx.json || !hasTerminal())) {
-      throw new UsageError(
+    const keepWork =
+      requested.includes("work") &&
+      !ctx.args.dryRun &&
+      !(await consented(
+        ctx,
+        WORK_QUESTION,
         "Clearing workspaces requires confirmation",
         "Pass --yes to clear them, or --dry-run to preview what would be removed",
-      );
-    }
-    const keepWork = clearWork && !(await confirm({ initialValue: false, message: WORK_QUESTION }));
+      ));
     const targets = keepWork ? requested.filter((target) => target !== "work") : requested;
 
     const report = await runCleanup(ctx.config, targets, olderThanDays, ctx.args.dryRun);

@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { color, confirm, Exit, log, positionals, spinner, UsageError } from "@r5n/cli-core";
-import { checkConsentArgs, consentArgs, hasTerminal } from "../../consent";
+import { color, Exit, log, positionals, spinner } from "@r5n/cli-core";
+import { checkConsentArgs, consentArgs, consented } from "../../consent";
 import { defineCommand } from "../../define-command";
 import { warnProfilesDeprecated } from "../../legacy/deprecation";
 import { createProvider, RUNNER_FILE } from "../../providers";
@@ -57,7 +57,15 @@ export const legacyRemove = defineCommand({
       ctx.output.result(result);
       return;
     }
-    if (requested.length === 0 && !ctx.args.yes && !(await confirmRemoveAll(profileName, plan.length, ctx.json))) {
+    const declined =
+      requested.length === 0 &&
+      !(await consented(
+        ctx,
+        `Stop, deregister and delete all ${plan.length} runner(s) of "${profileName}"?`,
+        `Removing every runner of profile "${profileName}" requires confirmation`,
+        `Pass --yes to remove all ${plan.length}, --dry-run to list them, or name the runner ids`,
+      ));
+    if (declined) {
       ctx.output.result(result);
       return;
     }
@@ -82,19 +90,6 @@ export const legacyRemove = defineCommand({
     ctx.output.result(result);
   },
 });
-
-async function confirmRemoveAll(profile: string, count: number, json: boolean): Promise<boolean> {
-  if (json || !hasTerminal()) {
-    throw new UsageError(
-      `Removing every runner of profile "${profile}" requires confirmation`,
-      `Pass --yes to remove all ${count}, --dry-run to list them, or name the runner ids`,
-    );
-  }
-  return confirm({
-    initialValue: false,
-    message: `Stop, deregister and delete all ${count} runner(s) of "${profile}"?`,
-  });
-}
 
 function planText(plan: RemovalPlan[], dryRun: boolean): string {
   const verb = dryRun ? "would remove" : "remove";
