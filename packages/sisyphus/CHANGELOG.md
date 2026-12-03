@@ -1,5 +1,70 @@
 # @r5n/sisyphus
 
+## 🐛 0.15.1 (2026-12-03)
+
+### 🪨 Bug fixes
+
+- [`3981101`](https://github.com/r5n-labs/clis/commit/3981101) fix(sisyphus): keep the generated release ledger as an artifact on github.com (#112)
+  <details>
+  <summary>Details</summary>
+
+  The pull request release workflow that "actions init --release" generates
+  starts from a pull_request closed run, and GitHub gives such a run a
+  read-only cache scope. Its "Save release state" step was denied, so a
+  publish that failed halfway left no ledger for roll --resume and the
+  documented recovery, Re-run failed jobs, started from nothing.
+  
+  On github.com the generated workflow now uploads the ledger as the
+  sisyphus-release-state artifact of the run, including hidden files because
+  the ledger lives under .git, and replaces it on every attempt. Attempts
+  after the first list the artifacts of the same run and download the one
+  that they find; if the listing fails the job stops instead of resuming from
+  nothing. The job gains actions: read for this.
+  
+  Other hosts keep the cache. upload-artifact and download-artifact v4 and
+  later do not support GitHub Enterprise Server, which the template
+  supports, so the artifact steps run only when github.server_url is
+  https://github.com and the cache steps only elsewhere.
+  
+  The tests cover both paths of the template, the host conditions and the
+  find step against a stubbed gh, and the documentation says which host uses
+  which.
+  </details>
+
+### 🪨 CI
+
+- [`2b1f02f`](https://github.com/r5n-labs/clis/commit/2b1f02f) ci: keep the release ledger as a run artifact instead of a cache (#109)
+  <details>
+  <summary>Details</summary>
+
+  Every release starts as a pull_request closed run, and GitHub gives such a
+  run a read-only cache scope: the "Save release state" step was denied with
+  "cache write denied: token has no writable scopes". A publish that failed
+  halfway therefore left no ledger for roll --resume, and the documented
+  recovery, Re-run failed jobs, started from nothing.
+  
+  Artifacts have no such scope. The job now uploads the ledger as the
+  sisyphus-release-state artifact, including hidden files because it lives
+  under .git, and replaces it on every attempt. Attempts after the first ask
+  for the artifacts of the same run and download the one that they find; a
+  failure to list them stops the job instead of resuming from nothing.
+  
+  The ledger is no longer restored across runs. A restored ledger names the
+  commit that roll --resume checks out and publishes, and an artifact that a
+  later run could take from any other run of the repository could be written
+  by any workflow with write access. Caches were kept apart by their ref
+  scope; artifacts of the run itself are not.
+  
+  The GitHub template keeps the cache: download-artifact and upload-artifact
+  v4 and later do not support GitHub Enterprise Server, which the template
+  supports. Its tests now name the actions of each workflow separately and
+  cover the new step with a stubbed gh, including the failure to list.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.1 → 0.7.2
+- `@r5n/tools` 0.5.0 → 0.5.1
+
 ## ✨ 0.15.0 (2026-12-01)
 
 ### 🪨 Features

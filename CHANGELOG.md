@@ -1,5 +1,162 @@
 # Changelog
 
+## 2026-12-03 - @r5n/argus@0.6.1, @r5n/ariadne@0.5.1, @r5n/atlas@0.7.2, @r5n/cli-core@0.7.2, @r5n/hydra@1.1.2, @r5n/sisyphus@0.15.1, @r5n/tools@0.5.1
+
+**Packages**
+- 📦 `@r5n/argus` 0.6.0 → 0.6.1
+- 🐛 `@r5n/ariadne` 0.5.0 → 0.5.1
+- 📦 `@r5n/atlas` 0.7.1 → 0.7.2
+- 📦 `@r5n/cli-core` 0.7.1 → 0.7.2
+- 🐛 `@r5n/hydra` 1.1.1 → 1.1.2
+- 🐛 `@r5n/sisyphus` 0.15.0 → 0.15.1
+- 🐛 `@r5n/tools` 0.5.0 → 0.5.1
+
+### 🪨 Bug fixes
+**Packages:** `@r5n/hydra` · `@r5n/tools` · `@r5n/sisyphus`
+
+<details>
+<summary>Commits (2)</summary>
+
+- [`833506c`](https://github.com/r5n-labs/clis/commit/833506c) fix(hydra): declare the repository that npm provenance checks (#115)
+  <details>
+  <summary>Details</summary>
+
+  Hydra was the only published package whose manifest had no repository field.
+  npm compares that field with the source repository of a provenance statement,
+  so enabling provenance would have failed the hydra publish while the other
+  four passed.
+  
+  A test now requires every published package to name this repository.
+  </details>
+- [`3981101`](https://github.com/r5n-labs/clis/commit/3981101) fix(sisyphus): keep the generated release ledger as an artifact on github.com (#112)
+  <details>
+  <summary>Details</summary>
+
+  The pull request release workflow that "actions init --release" generates
+  starts from a pull_request closed run, and GitHub gives such a run a
+  read-only cache scope. Its "Save release state" step was denied, so a
+  publish that failed halfway left no ledger for roll --resume and the
+  documented recovery, Re-run failed jobs, started from nothing.
+  
+  On github.com the generated workflow now uploads the ledger as the
+  sisyphus-release-state artifact of the run, including hidden files because
+  the ledger lives under .git, and replaces it on every attempt. Attempts
+  after the first list the artifacts of the same run and download the one
+  that they find; if the listing fails the job stops instead of resuming from
+  nothing. The job gains actions: read for this.
+  
+  Other hosts keep the cache. upload-artifact and download-artifact v4 and
+  later do not support GitHub Enterprise Server, which the template
+  supports, so the artifact steps run only when github.server_url is
+  https://github.com and the cache steps only elsewhere.
+  
+  The tests cover both paths of the template, the host conditions and the
+  find step against a stubbed gh, and the documentation says which host uses
+  which.
+  </details>
+
+</details>
+
+### 🪨 Tests
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`9bf1b43`](https://github.com/r5n-labs/clis/commit/9bf1b43) test(ariadne): stop the git that an interrupted run leaves behind before ageing its index (#110)
+  <details>
+  <summary>Details</summary>
+
+  The test that ages the temporary index of a killed "ari done" only killed
+  ari itself. The git that ari had started, still running a clean filter,
+  carried on once the test removed the filter's marker file, and wrote the
+  index into the directory. That bumped the directory's modification time
+  after the test had set it two hours back, so doctor saw a fresh directory
+  and reported "ok" instead of the expected warning.
+  
+  The window is narrow, which is why it failed on some runs only: in CI it
+  broke the release run and a pull request run, and a copy of the test with a
+  filter that finishes 0.8 to 0.9 seconds late fails five times in nine. The
+  test now starts "ari done" in its own process group, kills the whole group
+  and waits for the filter's shell to be gone before it ages anything, as the
+  base worktree test next to it already does for its check. The same
+  late filter passes fifteen times in fifteen.
+  </details>
+
+</details>
+
+### 🪨 CI
+**Packages:** `@r5n/tools` · `@r5n/sisyphus`
+
+<details>
+<summary>Commits (3)</summary>
+
+- [`6ea73dc`](https://github.com/r5n-labs/clis/commit/6ea73dc) ci: install Bun through the pinned setup-bun action (#114)
+  <details>
+  <summary>Details</summary>
+
+  The setup action ran the installer that bun.sh serves at job time, so a change
+  to that script reached every job, including the release job that holds the
+  OIDC credentials. oven-sh/setup-bun is pinned to a commit, downloads the
+  requested release and, with no-cache, never restores an executable that an
+  earlier run saved.
+  
+  The release archive still comes from GitHub without a checksum check, as it
+  did with the installer. Two tests fail on a downloaded installer or on a step
+  that does not use the pinned action.
+  </details>
+- [`7b86df6`](https://github.com/r5n-labs/clis/commit/7b86df6) ci: pin every action to a commit, run the release in an environment and drop the manual release (#113)
+  <details>
+  <summary>Details</summary>
+
+  npm trusted publishing checks the repository and the workflow file name,
+  and the environment only when the publisher names one. It never checks the
+  branch, so anyone who can run release.yml from any ref could publish. This
+  makes the workflow ready for the rules that close that, which live in the
+  repository and npm settings:
+  
+  - The release job runs in the "release" environment, so required reviewers
+    and a deployment branch rule can be attached to it, and the OIDC token
+    carries the environment for the npm publisher to require.
+  - release.yml no longer has workflow_dispatch, so a release cannot be
+    started by hand. A failed publish is recovered by re-running the run.
+  - checkout, upload-artifact and download-artifact are pinned to the commits
+    of v7.0.1, v7.0.2 and v8.0.2, which the moving major tags point at today,
+    so the code that runs does not change. A test fails on any action that is
+    not pinned to a full SHA, and Dependabot keeps the pins current.
+  
+  The guide lists the settings that remain.
+  </details>
+- [`2b1f02f`](https://github.com/r5n-labs/clis/commit/2b1f02f) ci: keep the release ledger as a run artifact instead of a cache (#109)
+  <details>
+  <summary>Details</summary>
+
+  Every release starts as a pull_request closed run, and GitHub gives such a
+  run a read-only cache scope: the "Save release state" step was denied with
+  "cache write denied: token has no writable scopes". A publish that failed
+  halfway therefore left no ledger for roll --resume, and the documented
+  recovery, Re-run failed jobs, started from nothing.
+  
+  Artifacts have no such scope. The job now uploads the ledger as the
+  sisyphus-release-state artifact, including hidden files because it lives
+  under .git, and replaces it on every attempt. Attempts after the first ask
+  for the artifacts of the same run and download the one that they find; a
+  failure to list them stops the job instead of resuming from nothing.
+  
+  The ledger is no longer restored across runs. A restored ledger names the
+  commit that roll --resume checks out and publishes, and an artifact that a
+  later run could take from any other run of the repository could be written
+  by any workflow with write access. Caches were kept apart by their ref
+  scope; artifacts of the run itself are not.
+  
+  The GitHub template keeps the cache: download-artifact and upload-artifact
+  v4 and later do not support GitHub Enterprise Server, which the template
+  supports. Its tests now name the actions of each workflow separately and
+  cover the new step with a stubbed gh, including the failure to list.
+  </details>
+
+</details>
+
 ## 2026-12-02 - @r5n/argus@0.6.0, @r5n/ariadne@0.5.0
 
 **Packages**

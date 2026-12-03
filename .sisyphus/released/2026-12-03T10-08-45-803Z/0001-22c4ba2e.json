@@ -1,0 +1,40 @@
+{
+  "commits": [
+    {
+      "body": "Hydra was the only published package whose manifest had no repository field.\nnpm compares that field with the source repository of a provenance statement,\nso enabling provenance would have failed the hydra publish while the other\nfour passed.\n\nA test now requires every published package to name this repository.",
+      "hash": "833506c",
+      "message": "declare the repository that npm provenance checks (#115)",
+      "packages": [
+        "@r5n/hydra",
+        "@r5n/tools"
+      ],
+      "scope": "hydra",
+      "subject": "fix(hydra): declare the repository that npm provenance checks (#115)",
+      "type": "fix"
+    },
+    {
+      "body": "The pull request release workflow that \"actions init --release\" generates\nstarts from a pull_request closed run, and GitHub gives such a run a\nread-only cache scope. Its \"Save release state\" step was denied, so a\npublish that failed halfway left no ledger for roll --resume and the\ndocumented recovery, Re-run failed jobs, started from nothing.\n\nOn github.com the generated workflow now uploads the ledger as the\nsisyphus-release-state artifact of the run, including hidden files because\nthe ledger lives under .git, and replaces it on every attempt. Attempts\nafter the first list the artifacts of the same run and download the one\nthat they find; if the listing fails the job stops instead of resuming from\nnothing. The job gains actions: read for this.\n\nOther hosts keep the cache. upload-artifact and download-artifact v4 and\nlater do not support GitHub Enterprise Server, which the template\nsupports, so the artifact steps run only when github.server_url is\nhttps://github.com and the cache steps only elsewhere.\n\nThe tests cover both paths of the template, the host conditions and the\nfind step against a stubbed gh, and the documentation says which host uses\nwhich.",
+      "hash": "3981101",
+      "message": "keep the generated release ledger as an artifact on github.com (#112)",
+      "packages": [
+        "@r5n/sisyphus"
+      ],
+      "scope": "sisyphus",
+      "subject": "fix(sisyphus): keep the generated release ledger as an artifact on github.com (#112)",
+      "type": "fix"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/atlas",
+    "@r5n/cli-core"
+  ],
+  "id": "0001-22c4ba2e",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/hydra",
+    "@r5n/tools",
+    "@r5n/sisyphus"
+  ]
+}

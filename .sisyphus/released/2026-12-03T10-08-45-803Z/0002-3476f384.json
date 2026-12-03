@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "The test that ages the temporary index of a killed \"ari done\" only killed\nari itself. The git that ari had started, still running a clean filter,\ncarried on once the test removed the filter's marker file, and wrote the\nindex into the directory. That bumped the directory's modification time\nafter the test had set it two hours back, so doctor saw a fresh directory\nand reported \"ok\" instead of the expected warning.\n\nThe window is narrow, which is why it failed on some runs only: in CI it\nbroke the release run and a pull request run, and a copy of the test with a\nfilter that finishes 0.8 to 0.9 seconds late fails five times in nine. The\ntest now starts \"ari done\" in its own process group, kills the whole group\nand waits for the filter's shell to be gone before it ages anything, as the\nbase worktree test next to it already does for its check. The same\nlate filter passes fifteen times in fifteen.",
+      "hash": "9bf1b43",
+      "message": "stop the git that an interrupted run leaves behind before ageing its index (#110)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "test(ariadne): stop the git that an interrupted run leaves behind before ageing its index (#110)",
+      "type": "test"
+    }
+  ],
+  "id": "0002-3476f384",
+  "message": "Tests",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}
