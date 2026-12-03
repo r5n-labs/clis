@@ -206,6 +206,15 @@ describe("ReleaseLedger", () => {
     expect(readFileSync(ledger.activePath, "utf-8").endsWith("\n")).toBe(true);
   });
 
+  test("names the directory when it is not inside a repository", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "sisyphus-ledger-bare-"));
+    roots.push(directory);
+
+    await expect(ReleaseLedger.loadActive(directory)).rejects.toThrow(
+      `Failed to resolve repository root from ${directory}: `,
+    );
+  });
+
   test("uses the worktree-specific git path", async () => {
     const root = await createRepository();
     const worktree = mkdtempSync(join(tmpdir(), "sisyphus-ledger-worktree-"));
@@ -622,6 +631,52 @@ describe("ReleaseLedger", () => {
 
     await expect(ledger.setArtifact(PACKAGE_NAME, source)).rejects.toThrow("expected a real directory");
     expect(readdirSync(outside)).toEqual([]);
+  });
+
+  describe("refuses paths that are not regular files", () => {
+    const replaceWithSymlink = (path: string): void => {
+      renameSync(path, `${path}.target`);
+      symlinkSync(`${path}.target`, path, "file");
+    };
+
+    test.each([
+      {
+        act: (root: string) => ReleaseLedger.loadActive(root),
+        message: () => `Invalid package manifest for ${PACKAGE_NAME} at ${PACKAGE_FILE}: expected a regular file`,
+        name: "a package manifest symlink",
+        prepare: (root: string) => replaceWithSymlink(join(root, PACKAGE_FILE)),
+      },
+      {
+        act: (root: string) => ReleaseLedger.loadActive(root),
+        message: () => `Invalid package manifest for ${PACKAGE_NAME} at ${PACKAGE_FILE}: ENOENT`,
+        name: "a missing package manifest",
+        prepare: (root: string) => rmSync(join(root, PACKAGE_FILE)),
+      },
+      {
+        act: (root: string) => ReleaseLedger.loadActive(root),
+        message: (ledger: ReleaseLedger) =>
+          `Invalid release artifact at ${ledger.resolveArtifactPath(PACKAGE_NAME)}: expected a regular file`,
+        name: "an artefact symlink",
+        prepare: (_root: string, ledger: ReleaseLedger) => replaceWithSymlink(ledger.resolveArtifactPath(PACKAGE_NAME)),
+      },
+      {
+        act: (_root: string, ledger: ReleaseLedger) => ledger.setExpectedReleaseTree(TREE_OID),
+        message: (ledger: ReleaseLedger) =>
+          `Invalid active release ledger at ${ledger.activePath}: expected a regular file`,
+        name: "an active ledger symlink before a write",
+        prepare: (_root: string, ledger: ReleaseLedger) => replaceWithSymlink(ledger.activePath),
+      },
+    ])("rejects $name", async ({ act, message, prepare }) => {
+      const root = await createRepository();
+      roots.push(root);
+      const ledger = await ReleaseLedger.create(input({ npm: true }), root);
+      const source = join(root, "public.tgz");
+      writeFileSync(source, "artifact");
+      await ledger.setArtifact(PACKAGE_NAME, source);
+      prepare(root, ledger);
+
+      await expect(act(root, ledger)).rejects.toThrow(message(ledger));
+    });
   });
 
   test("self-heals a missing empty artifacts directory on resume and removal", async () => {
