@@ -5,6 +5,7 @@ import { Exit } from "./exit";
 import { log } from "./prompts";
 import { stderrOutput } from "./runtime";
 import { deepMerge } from "./util";
+import { writeFileAtomically } from "./util/atomic-write";
 import { color } from "./util/color";
 import { errorMessage, hasErrorCode } from "./util/errors";
 import { withFileLock } from "./util/file-lock";
@@ -127,18 +128,11 @@ export class ConfigManager<T extends object> {
   }
 
   private write(savePath: string, config: T): void {
-    const temporaryPath = `${savePath}.${crypto.randomUUID()}.tmp`;
-    try {
-      const mode = this.exists() ? fs.statSync(this.configPath).mode : undefined;
-      const content = this.exists()
-        ? updateJson(fs.readFileSync(this.configPath, "utf-8"), config)
-        : `${JSON.stringify(config, null, JSON_INDENT)}\n`;
-      fs.writeFileSync(temporaryPath, content, { flag: "wx", mode });
-      if (mode !== undefined) fs.chmodSync(temporaryPath, mode);
-      fs.renameSync(temporaryPath, savePath);
-    } finally {
-      fs.rmSync(temporaryPath, { force: true });
-    }
+    const mode = this.exists() ? fs.statSync(this.configPath).mode : undefined;
+    const content = this.exists()
+      ? updateJson(fs.readFileSync(this.configPath, "utf-8"), config)
+      : `${JSON.stringify(config, null, JSON_INDENT)}\n`;
+    writeFileAtomically(savePath, content, { mode });
   }
 
   private saveFailure(cause: unknown): Exit {
