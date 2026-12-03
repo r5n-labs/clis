@@ -32,6 +32,7 @@ import {
 } from "../../supervisor";
 import { NO_SINK_HINT } from "../alerts/report";
 import { LEDGER_HINT, readRecordOrExit } from "../guard/shared";
+import { stopSignal } from "../stop-signal";
 import { demandSources, planPools, scaleSetClients, slotSpec } from "./pools";
 
 const serveArgs = args({
@@ -42,7 +43,6 @@ const serveArgs = args({
   },
 });
 
-const STOP_SIGNALS = ["SIGINT", "SIGTERM"] as const;
 const DELIVER_EVERY_MS = 30_000;
 
 export const serve = defineCommand({
@@ -198,14 +198,4 @@ async function prepareNetworks(networks: readonly NetworkPool[], log: (line: str
       log(`could not prepare the guest networks: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-}
-
-function stopSignal(): Promise<void> {
-  return new Promise((resolve) => {
-    const stop = () => {
-      for (const signal of STOP_SIGNALS) process.off(signal, stop);
-      resolve();
-    };
-    for (const signal of STOP_SIGNALS) process.on(signal, stop);
-  });
 }

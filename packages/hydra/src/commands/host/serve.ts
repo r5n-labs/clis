@@ -10,9 +10,8 @@ import {
   startHostDaemon,
 } from "../../host";
 import { guestRanges, pfctl, pfFirewall } from "../../net";
+import { stopSignal } from "../stop-signal";
 import { budgetArgs, budgetPath, readBudgetOrExit } from "./budget-file";
-
-const STOP_SIGNALS = ["SIGINT", "SIGTERM"] as const;
 
 export const hostServe = defineCommand({
   name: "serve",
@@ -54,14 +53,4 @@ function startFailure(error: unknown): unknown {
     );
   }
   return error;
-}
-
-function stopSignal(): Promise<void> {
-  return new Promise((resolve) => {
-    const stop = () => {
-      for (const signal of STOP_SIGNALS) process.off(signal, stop);
-      resolve();
-    };
-    for (const signal of STOP_SIGNALS) process.on(signal, stop);
-  });
 }
