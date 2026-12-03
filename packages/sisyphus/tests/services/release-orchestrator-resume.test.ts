@@ -20,10 +20,9 @@ import {
   createTestLedger,
   type Fixture,
   makeConfig,
-  makeOrchestrator,
   makePackage,
-  makePendingStone,
   makePublishPackage,
+  makeRelease,
   makeRootBuildScript,
   PACKAGE_FILE,
   RELEASE_TAG,
@@ -62,9 +61,7 @@ describe("ReleaseOrchestrator release resume", () => {
   test("recovers the exact release commit tree after commit recording is interrupted", async () => {
     fixture = await setupFixture(false);
     const { root, remote } = fixture;
-    const pkg = makePackage();
-    const stone = makePendingStone();
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false, push: true, tags: false });
 
     await commitPlannedRelease(orchestrator, root, pkg, stone);
     const releaseCommit = await git(root, "rev-parse", "HEAD");
@@ -100,9 +97,7 @@ describe("ReleaseOrchestrator release resume", () => {
   ])("rejects an amended release commit with %s during recovery", async (_change, amend) => {
     fixture = await setupFixture(false);
     const { root, remote } = fixture;
-    const pkg = makePackage();
-    const stone = makePendingStone();
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false, push: true, tags: false });
     const baseCommit = await git(root, "rev-parse", "HEAD");
 
     await commitPlannedRelease(orchestrator, root, pkg, stone);
@@ -221,9 +216,7 @@ describe("ReleaseOrchestrator release resume", () => {
     await Bun.$`git init -q --bare ${secondRemote}`.quiet();
     await Bun.$`git remote set-url --add --push origin ${remote}`.quiet();
     await Bun.$`git remote set-url --add --push origin ${secondRemote}`.quiet();
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false, push: true, tags: false });
     await orchestrator.initializeExternalRelease([pkg], [stone], true);
 
     await expect(orchestrator.finalizeExternalRelease([pkg], [stone])).rejects.toThrow(
@@ -239,9 +232,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const { root } = fixture;
     const credentialUrl = "https://release-user:release-secret@github.com/fixture/repo.git";
     await Bun.$`git remote set-url --push origin ${credentialUrl}`.quiet();
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false, push: true, tags: false });
     await orchestrator.initializeExternalRelease([pkg], [stone], true);
 
     await expect(orchestrator.finalizeExternalRelease([pkg], [stone])).rejects.toThrow(
@@ -259,9 +250,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const remoteUrl = "https://github.com/fixture/repo.git";
     await Bun.$`git remote set-url --push origin ${remoteUrl}`.quiet();
     await Bun.$`git config http.https://github.com/.extraheader checkout-managed-auth`.quiet();
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false, push: true, tags: false });
 
     await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
@@ -277,9 +266,7 @@ describe("ReleaseOrchestrator release resume", () => {
     const { root } = fixture;
     const remoteUrl = "ssh://git@github.com/fixture/repo.git";
     await Bun.$`git remote set-url --push origin ${remoteUrl}`.quiet();
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false, push: true, tags: false });
 
     await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);

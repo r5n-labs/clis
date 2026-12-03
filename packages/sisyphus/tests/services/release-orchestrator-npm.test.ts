@@ -14,9 +14,9 @@ import {
   commitPaths,
   type Fixture,
   makeOrchestrator,
-  makePackage,
   makePendingStone,
   makePublishPackage,
+  makeRelease,
   makeRootBuildScript,
   type PublishPackageOptions,
   RELEASE_TAG,
@@ -503,9 +503,7 @@ describe("ReleaseOrchestrator npm publication", () => {
     const second = makePublishPackage(root, "packages/public-b", "@fixture/public-b");
     await commitPaths(root, "add public packages", "packages/public-a", "packages/public-b");
 
-    const orchestrator = makeOrchestrator(root, { npm: true });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { npm: true });
     const releasePackages = [pkg, first, second];
 
     await orchestrator.preflight([pkg], [stone]);

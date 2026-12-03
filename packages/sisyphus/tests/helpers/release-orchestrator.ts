@@ -121,6 +121,13 @@ export function makeOrchestrator(
   return new ReleaseOrchestrator(makeConfig(root, build), { ...BASE_OPTIONS, ...options });
 }
 
+export function makeRelease(
+  root: string,
+  options: Partial<ReleaseOptions> = {},
+): { orchestrator: ReleaseOrchestrator; pkg: Package; stone: Stone } {
+  return { orchestrator: makeOrchestrator(root, options), pkg: makePackage(), stone: makePendingStone() };
+}
+
 export function makeRootBuildScript(root: string, emits: Record<string, string> = {}): string[] {
   const lines = [
     'const countFile = Bun.file("root-build-count.txt");',

@@ -26,6 +26,7 @@ import {
   makeOrchestrator,
   makePackage,
   makePendingStone,
+  makeRelease,
   PACKAGE_FILE,
   PACKAGE_NAME,
   RELEASE_TAG,
@@ -46,9 +47,7 @@ describe("ReleaseOrchestrator release flow", () => {
     await Bun.$`git config branch.main.pushRemote publish`.quiet();
     await Bun.$`git tag unrelated-local`.quiet();
 
-    const orchestrator = makeOrchestrator(root, { push: true });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { push: true });
     const initialHead = await git(root, "rev-parse", "HEAD");
 
     await orchestrator.preflight([pkg], [stone]);
@@ -89,9 +88,7 @@ describe("ReleaseOrchestrator release flow", () => {
   test("stages only release files - unrelated changes stay out of the commit", async () => {
     const { root } = await setupFixture(true);
 
-    const orchestrator = makeOrchestrator(root);
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root);
 
     await orchestrator.preflight([pkg], [stone]);
     await orchestrator.updatePackageVersions([pkg]);
@@ -123,9 +120,7 @@ describe("ReleaseOrchestrator release flow", () => {
   test("createCommit succeeds without changelog files when changelog generation is off", async () => {
     const { root } = await setupFixture(false);
 
-    const orchestrator = makeOrchestrator(root, { changelog: false });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false });
 
     await orchestrator.preflight([pkg], [stone]);
     await orchestrator.updatePackageVersions([pkg]);
@@ -152,9 +147,7 @@ describe("ReleaseOrchestrator release flow", () => {
     await commitPaths(root, "add notes", unrelatedSisyphusFile);
     writeFileSync(join(root, unrelatedSisyphusFile), "unrelated change\n");
 
-    const orchestrator = makeOrchestrator(root);
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root);
 
     await orchestrator.preflight([pkg], [stone]);
     await orchestrator.updatePackageVersions([pkg]);
@@ -260,9 +253,7 @@ describe("ReleaseOrchestrator release flow", () => {
     writeFileSync(join(root, "unrelated.txt"), "staged unrelated change\n");
     await Bun.$`git add unrelated.txt`.quiet();
 
-    const orchestrator = makeOrchestrator(root, { push: true });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { push: true });
 
     await orchestrator.preflight([pkg], [stone]);
     await orchestrator.initializeExternalRelease([pkg], [stone], false);
@@ -288,9 +279,7 @@ describe("ReleaseOrchestrator release flow", () => {
     writeFileSync(join(root, "unrelated.txt"), "staged unrelated change\n");
     await Bun.$`git add unrelated.txt`.quiet();
 
-    const orchestrator = makeOrchestrator(root);
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root);
 
     await orchestrator.preflight([pkg], [stone]);
     await orchestrator.updatePackageVersions([pkg]);
@@ -309,9 +298,7 @@ describe("ReleaseOrchestrator release flow", () => {
     writeFileSync(join(root, ".sisyphus/config.json"), "{}\n");
     await commitPaths(root, "use defaults", ".sisyphus/config.json");
 
-    const orchestrator = makeOrchestrator(root, { changelog: false });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false });
     await orchestrator.preflight([pkg], [stone]);
     await orchestrator.updatePackageVersions([pkg]);
     rmSync(join(root, STONE_FILE));
@@ -333,9 +320,7 @@ describe("ReleaseOrchestrator release flow", () => {
     writeFileSync(join(root, "unrelated.txt"), "staged unrelated change\n");
     await Bun.$`git add unrelated.txt`.quiet();
 
-    const orchestrator = makeOrchestrator(root, { changelog: false });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false });
 
     await expect(orchestrator.preflight([pkg], [stone])).rejects.toThrow("Invalid release commit author");
 
@@ -351,9 +336,7 @@ describe("ReleaseOrchestrator release flow", () => {
     writeFileSync(updateHook, '#!/bin/sh\ncase "$1" in\n  refs/tags/*) exit 1 ;;\nesac\nexit 0\n');
     chmodSync(updateHook, 0o755);
 
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false, push: true });
     const initialRemoteHead = await git(root, "rev-parse", "origin/main");
 
     await commitPlannedRelease(orchestrator, root, pkg, stone);
@@ -387,9 +370,7 @@ describe("ReleaseOrchestrator release flow", () => {
     const { root, remote } = await setupFixture(false);
 
     await Bun.$`git tag unrelated-local`.quiet();
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false, push: true });
     await orchestrator.initializeExternalRelease([pkg], [stone], true);
     await orchestrator.createGitTags([pkg]);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
@@ -403,9 +384,7 @@ describe("ReleaseOrchestrator release flow", () => {
   test("rejects a publish-only release whose checkout diverges from the release commit", async () => {
     const { root } = await setupFixture(false);
 
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false, push: true });
     await orchestrator.initializeExternalRelease([pkg], [stone], true);
     await orchestrator.createGitTags([pkg]);
     writeFileSync(join(root, "unrelated.txt"), "soft reset leftover\n");
@@ -421,9 +400,7 @@ describe("ReleaseOrchestrator release flow", () => {
   test("completes a clean publish-only tags release with checkout validation end-to-end", async () => {
     const { root, remote } = await setupFixture(false);
 
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false, push: true });
     const head = await git(root, "rev-parse", "HEAD");
     await orchestrator.initializeExternalRelease([pkg], [stone], true);
     await orchestrator.createGitTags([pkg]);
@@ -452,9 +429,7 @@ describe("ReleaseOrchestrator release flow", () => {
     await Bun.$`git tag unrelated-local`.quiet();
     await Bun.$`git checkout --detach -q`.quiet();
 
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false, push: true });
     await orchestrator.initializeExternalRelease([pkg], [stone], true);
     await orchestrator.createGitTags([pkg]);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
@@ -468,9 +443,7 @@ describe("ReleaseOrchestrator release flow", () => {
   test("rejects detached HEAD before crossing the remote push boundary", async () => {
     const { root } = await setupFixture(false);
 
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false, push: true });
 
     await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.createGitTags([pkg]);
@@ -486,9 +459,7 @@ describe("ReleaseOrchestrator release flow", () => {
 
   test("preserves post-commit edits to release-owned files instead of rolling them back", async () => {
     const { root } = await setupFixture(false);
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true, tags: false });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false, push: true, tags: false });
     await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
     const releaseCommit = await git(root, "rev-parse", "HEAD");
@@ -505,9 +476,7 @@ describe("ReleaseOrchestrator release flow", () => {
   test("preserves a release tag that moved after creation instead of deleting it", async () => {
     const { root } = await setupFixture(false);
     const baseCommit = await git(root, "rev-parse", "HEAD");
-    const orchestrator = makeOrchestrator(root, { changelog: false, push: true });
-    const pkg = makePackage();
-    const stone = makePendingStone();
+    const { orchestrator, pkg, stone } = makeRelease(root, { changelog: false, push: true });
     await commitPlannedRelease(orchestrator, root, pkg, stone);
     await orchestrator.createGitTags([pkg]);
     await orchestrator.finalizeExternalRelease([pkg], [stone]);
