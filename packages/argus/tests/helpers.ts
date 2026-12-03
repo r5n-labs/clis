@@ -5,11 +5,13 @@ import { dirname, join, resolve } from "node:path";
 import { isolatedGitEnv, runProcess, runProcessSync } from "@r5n/cli-core/testing";
 import { createAnalysis } from "../src/composition/analysis";
 import type { LoadedConfig } from "../src/config/types";
-import type { ApiPayload } from "../src/domain/review-plan";
+import type { ApiPayload, ReviewPlan } from "../src/domain/review-plan";
 import { defaultConfig } from "../src/presets";
 import type { ApiResponse } from "../src/providers/systemone/schemas";
 import { ProjectScanner } from "../src/services/ProjectScanner";
+import { RequestBatcher } from "../src/services/RequestBatcher";
 import { ReviewPlanner } from "../src/services/ReviewPlanner";
+import { ReviewRunner } from "../src/services/ReviewRunner";
 import { EvaluationStore } from "../src/storage/EvaluationStore";
 
 const directories: string[] = [];
@@ -55,6 +57,8 @@ export function fixture(preset: "naming" | "all" = "naming") {
     config: defaultConfig(root, preset),
   };
   const store = new EvaluationStore(join(loaded.stateDir, "cache"));
+  const plan = async (endpoint?: string) =>
+    new ReviewPlanner(store, endpoint).plan(await new ProjectScanner(createAnalysis()).scan(loaded), loaded.config);
   return {
     directory,
     loaded,
@@ -64,11 +68,14 @@ export function fixture(preset: "naming" | "all" = "naming") {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, source);
     },
-    async plan(endpoint?: string) {
-      return new ReviewPlanner(store, endpoint).plan(
-        await new ProjectScanner(createAnalysis()).scan(loaded),
-        loaded.config,
+    plan,
+    async evaluate(target?: ReviewPlan) {
+      const evaluated = target ?? (await plan());
+      await new ReviewRunner(store, { evaluate: async (payload) => response(payload) }).run(
+        evaluated,
+        new RequestBatcher().batches(evaluated, loaded.config),
       );
+      return evaluated;
     },
   };
 }

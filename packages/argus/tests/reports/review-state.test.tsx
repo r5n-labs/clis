@@ -11,18 +11,12 @@ import { parseReport } from "../../src/reports/schema";
 import { ReportApp } from "../../src/reports/ui/ReportApp";
 import { ResultDetails } from "../../src/reports/ui/ResultDetails";
 import { DEFAULT_FILTERS, DEFAULT_SORT, selectResults } from "../../src/reports/ui/select-results";
-import { RequestBatcher } from "../../src/services/RequestBatcher";
-import { ReviewRunner } from "../../src/services/ReviewRunner";
 import { ReviewSnapshotStore } from "../../src/verification/ReviewSnapshotStore";
 import { VerificationStore } from "../../src/verification/VerificationStore";
-import { fixture, response } from "../helpers";
+import { fixture } from "../helpers";
 
 async function evaluated(f: ReturnType<typeof fixture>) {
-  const plan = await f.plan();
-  await new ReviewRunner(f.store, { evaluate: async (payload) => response(payload) }).run(
-    plan,
-    new RequestBatcher().batches(plan, f.loaded.config),
-  );
+  const plan = await f.evaluate();
   return { plan, report: reportData(plan, 0) };
 }
 

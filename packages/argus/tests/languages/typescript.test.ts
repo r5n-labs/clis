@@ -5,9 +5,7 @@ import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import { TestRunnerConvention } from "../../src/frameworks/test-runners/TestRunnerConvention";
 import { TypeScriptAdapter } from "../../src/languages/typescript/TypeScriptAdapter";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
-import { RequestBatcher } from "../../src/services/RequestBatcher";
-import { ReviewRunner } from "../../src/services/ReviewRunner";
-import { fixture, response } from "../helpers";
+import { fixture } from "../helpers";
 
 const QUESTION = parseQuestion({
   id: "quality",
@@ -237,11 +235,7 @@ test("selected dependency edits invalidate cached answers while unrelated implem
   f.write("entry.ts", 'import { value } from "./value"; export function total() { return value(); }');
   const dependency = "export function value() { return 1; } export function unrelated() { return 9; }";
   f.write("value.ts", dependency);
-  const first = await f.plan();
-  await new ReviewRunner(f.store, { evaluate: async (payload) => response(payload) }).run(
-    first,
-    new RequestBatcher().batches(first, f.loaded.config),
-  );
+  await f.evaluate();
   f.write("value.ts", dependency.replace("return 9", "return 999"));
   expect((await f.plan()).items.find((entry) => entry.target.name === "total")?.evaluation).toBeDefined();
   f.write("value.ts", dependency.replace("return 1", "return 2"));

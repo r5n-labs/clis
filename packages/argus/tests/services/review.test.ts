@@ -82,11 +82,7 @@ test("questions sharing context are batched after cached questions are removed",
   if (!naming) throw new Error("Missing naming preset");
   naming.context = "file";
   const batcher = new RequestBatcher();
-  const initial = await f.plan();
-  await new ReviewRunner(f.store, { evaluate: async (payload) => response(payload) }).run(
-    initial,
-    batcher.batches(initial, f.loaded.config),
-  );
+  await f.evaluate();
   f.loaded.config.questions.methods.push({ ...naming, id: "other", instructions: "Another question" });
   const plan = await f.plan();
   expect(plan.items.filter((item) => item.evaluation).map((item) => item.question.id)).toEqual([

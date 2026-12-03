@@ -12,8 +12,7 @@ import { TranslationEvidence } from "../../src/reviews/translations/TranslationE
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewPlanner } from "../../src/services/ReviewPlanner";
-import { ReviewRunner } from "../../src/services/ReviewRunner";
-import { fixture, response } from "../helpers";
+import { fixture } from "../helpers";
 import {
   CatalogueFixtureAdapter,
   FIXTURE_CONFIG,
@@ -46,10 +45,8 @@ test("a non-Godot adapter runs through scanning, reference context, caching and 
   expect(item?.context.language).toBe("TypeScript fixture");
   expect(item?.context.related).toEqual([{ path: "price.ts", source: "export function price() { return 10; }" }]);
   expect(JSON.stringify(item?.context)).not.toMatch(/Godot|res:\/\/|GDScript/);
-  const runner = new ReviewRunner(f.store, { evaluate: async (payload) => response(payload) });
-  const batcher = new RequestBatcher();
-  await runner.run(before, batcher.batches(before, f.loaded.config));
-  expect(batcher.batches(await plan(), f.loaded.config)).toHaveLength(0);
+  await f.evaluate(before);
+  expect(new RequestBatcher().batches(await plan(), f.loaded.config)).toHaveLength(0);
   const report = reportData(await plan(), 0);
   expect(Object.values(report.contexts).some((context) => context.source.includes("return price()"))).toBe(true);
   f.write("price.ts", "export function price() { return 20; }");

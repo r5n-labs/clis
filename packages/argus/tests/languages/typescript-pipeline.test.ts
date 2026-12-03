@@ -7,8 +7,7 @@ import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import { reportData } from "../../src/reports/report-data";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
-import { ReviewRunner } from "../../src/services/ReviewRunner";
-import { fixture, response } from "../helpers";
+import { fixture } from "../helpers";
 
 const QUESTION = parseQuestion({
   id: "implementation",
@@ -58,10 +57,7 @@ test.each([
     expect(evidence).toContain(`export default ${before};`);
     for (const declaration of declarations) expect(evidence).toContain(declaration);
     expect(evidence).not.toContain("UNUSED_SIBLING");
-    await new ReviewRunner(f.store, { evaluate: async (payload) => response(payload) }).run(
-      first,
-      new RequestBatcher().batches(first, f.loaded.config),
-    );
+    await f.evaluate(first);
     expect((await f.plan()).items.find((entry) => entry.target.name === "run")?.evaluation).toBeDefined();
     f.write("value.ts", source.replace(`export default ${before};`, `export default ${after};`));
     const changed = (await f.plan()).items.find((entry) => entry.target.name === "run");
@@ -86,10 +82,7 @@ test("top-level calls supply file and change dependencies without broadening unr
   expect(file?.context.related.find((entry) => entry.path === "setup.ts")?.source).toContain("BEFORE");
   const method = first.items.find((entry) => entry.target.name === "untouched");
   expect(method?.context.related).toEqual([]);
-  await new ReviewRunner(f.store, { evaluate: async (payload) => response(payload) }).run(
-    first,
-    new RequestBatcher().batches(first, f.loaded.config),
-  );
+  await f.evaluate(first);
   f.write("setup.ts", 'export function setup(value: number) { return "AFTER" + value; }');
   const changed = await f.plan();
   const changedFile = changed.items.find((entry) => entry.target.group === "files");
@@ -118,11 +111,7 @@ test("TypeScript report evidence is exactly the evaluated context and respects e
   );
   f.write("price/index.ts", "export function price() { return 10; }");
   f.write("hidden/secret.ts", "export function secret() { return 'EXCLUDED_EVIDENCE'; }");
-  const plan = await f.plan();
-  await new ReviewRunner(f.store, { evaluate: async (payload) => response(payload) }).run(
-    plan,
-    new RequestBatcher().batches(plan, f.loaded.config),
-  );
+  await f.evaluate();
   const checked = await f.plan();
   expect(new RequestBatcher().batches(checked, f.loaded.config)).toHaveLength(0);
   const item = checked.items.find((entry) => entry.target.name === "total");
