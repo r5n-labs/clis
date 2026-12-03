@@ -1,5 +1,5 @@
 import type { ConfigManager } from "@r5n/cli-core";
-import { Exit, select, UsageError } from "@r5n/cli-core";
+import { Exit, UsageError } from "@r5n/cli-core";
 import { fail, number } from "banditypes";
 import { DEFAULT_PROFILE } from "./constants";
 import type { HydraConfig, Profile } from "./types";
@@ -67,20 +67,4 @@ export function resolveProfile(
   }
 
   return { name, profile };
-}
-
-export async function selectProfile(config: ConfigManager<HydraConfig>): Promise<string> {
-  const profiles = config.get("profiles");
-  const names = Object.keys(profiles);
-
-  if (names.length === 0) {
-    throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
-  }
-
-  if (names.length === 1) return names[0] as string;
-
-  return select({
-    message: "Select profile",
-    options: names.map((name) => ({ label: name, value: name, hint: profiles[name]?.url })),
-  });
 }
