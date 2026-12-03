@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { GateResult } from "../../src/domain/types";
 import { SKILLS } from "../../src/services/skills/registry";
 import { ari, ariJson, expectOk } from "../helpers/cli";
+import { designText, SECTION_NAMES } from "../helpers/design";
 import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { type ContractFields, contractText } from "../helpers/tasks";
 
@@ -22,15 +23,6 @@ const TITLE = "Add profile inheritance";
 const TASK = "add-profile-inheritance";
 const DESIGN = `.ari/designs/${TASK}.md`;
 const DECISION = "Profiles inherit by merging the parent environment before the child's";
-const SECTIONS = [
-  "Problem",
-  "Context",
-  "Options",
-  "Decision",
-  "Acceptance criteria",
-  "Scope",
-  "Risks and open questions",
-];
 const REVIEW_PASS =
   '{"verdict":"pass","findings":[{"severity":"info","file":null,"line":null,"summary":"Reads well"}]}';
 
@@ -74,10 +66,7 @@ function design(): string {
     Decision: `${DECISION}, because that keeps the child's values on top.`,
     Options: "1. Merge the parent first: cheap and predictable.\n2. Merge lazily on read: flexible but slower.",
   };
-  const sections = SECTIONS.map(
-    (name) => `## ${name}\n${bodies[name] ?? `What the design says about ${name.toLowerCase()}.`}`,
-  );
-  return `# ${TITLE}\n\n${sections.join("\n\n")}\n`;
+  return designText(TITLE, bodies, (name) => `What the design says about ${name.toLowerCase()}.`);
 }
 
 function configureReviewAgent(): void {
@@ -141,7 +130,7 @@ describe("the sequence that the skills prescribe, from request to a reviewed fea
     const empty = await ariJson<CheckResult>(repo, ["check"]);
     expect(empty).toMatchObject({ ok: false, stage: "design" });
     const emptySections = artifactOf(empty).details.filter((line) => line.startsWith("Fill the section"));
-    expect(emptySections).toHaveLength(SECTIONS.length);
+    expect(emptySections).toHaveLength(SECTION_NAMES.length);
     expect(artifactOf(empty).details.filter((line) => line.startsWith("Add '- AC-"))).toHaveLength(2);
 
     repo.write(DESIGN, design());

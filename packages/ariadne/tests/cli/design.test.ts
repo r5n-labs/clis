@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import type { GateResult } from "../../src/domain/types";
 import { ari, ariJson, expectOk } from "../helpers/cli";
+import { designText, FEATURE_CRITERIA, SECTION_NAMES } from "../helpers/design";
 import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { type ContractFields, contractText } from "../helpers/tasks";
 
@@ -25,15 +26,6 @@ type NextResult = { action: string; stage: string | null; instruction: string };
 type Failure = { error: { message: string; hint: string } };
 type VerifyResult = { failed: string[]; tasks: { task: string; ok: boolean; problems: string[] }[] };
 
-const SECTION_NAMES = [
-  "Problem",
-  "Context",
-  "Options",
-  "Decision",
-  "Acceptance criteria",
-  "Scope",
-  "Risks and open questions",
-];
 const PLACEHOLDER = "TODO(ari): write this section";
 const FEATURE_CHECK = "ls src/feature.txt";
 const LEAN_PACK = [
@@ -76,12 +68,7 @@ function featureContract(overrides: Partial<ContractFields> = {}): ContractField
 }
 
 function design(overrides: Record<string, string> = {}): string {
-  const bodies: Record<string, string> = {
-    "Acceptance criteria": "- AC-1: The feature file exists\n- AC-2: The feature file is documented",
-    ...overrides,
-  };
-  const sections = SECTION_NAMES.map((name) => `## ${name}\n${bodies[name] ?? `Text about ${name.toLowerCase()}.`}`);
-  return `# Add the thing\n\n${sections.join("\n\n")}\n`;
+  return designText("Add the thing", { "Acceptance criteria": FEATURE_CRITERIA, ...overrides });
 }
 
 async function startedFeature(fields: ContractFields = featureContract()): Promise<string> {

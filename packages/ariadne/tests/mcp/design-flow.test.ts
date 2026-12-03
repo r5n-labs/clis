@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { cpSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ari, expectOk } from "../helpers/cli";
+import { designText, FEATURE_CRITERIA, SECTION_NAMES } from "../helpers/design";
 import { seededRepo, type TestRepo } from "../helpers/git-repo";
 import { contractText } from "../helpers/tasks";
 import { callTool } from "./helpers";
@@ -24,15 +25,6 @@ type Noted = { target: string; entry: { id: string; kind: string } };
 const TITLE = "Add the thing";
 const ID = "add-the-thing";
 const DESIGN = `.ari/designs/${ID}.md`;
-const SECTIONS = [
-  "Problem",
-  "Context",
-  "Options",
-  "Decision",
-  "Acceptance criteria",
-  "Scope",
-  "Risks and open questions",
-];
 const DECISION = "Features are plain text files under src";
 const TIMESTAMP_ID = /^\d{8}T\d{9}Z(?:-\d+)?$/;
 const VOLATILE_KEYS = new Set(["at", "created", "durationMs"]);
@@ -70,14 +62,6 @@ async function sameAsCli(tool: string, args: object, command: readonly string[])
   } finally {
     rmSync(twin, { force: true, recursive: true });
   }
-}
-
-function filledDesign(): string {
-  const bodies: Record<string, string> = {
-    "Acceptance criteria": "- AC-1: The feature file exists\n- AC-2: The feature file is documented",
-  };
-  const sections = SECTIONS.map((name) => `## ${name}\n${bodies[name] ?? `Text about ${name.toLowerCase()}.`}`);
-  return `# ${TITLE}\n\n${sections.join("\n\n")}\n`;
 }
 
 function gateOf(checked: Checked, kind: string): Gate {
@@ -126,9 +110,9 @@ describe("the design flow over MCP", () => {
 
       const template = await sameAsCli("ari_check", {}, ["check"]);
       expect(template.isError).toBe(true);
-      expect(gateOf(template.data as Checked, "artifact").details.length).toBeGreaterThan(SECTIONS.length);
+      expect(gateOf(template.data as Checked, "artifact").details.length).toBeGreaterThan(SECTION_NAMES.length);
 
-      repo.write(DESIGN, filledDesign());
+      repo.write(DESIGN, designText(TITLE, { "Acceptance criteria": FEATURE_CRITERIA }));
       const filled = await sameAsCli("ari_check", {}, ["check"]);
       expect(gateOf(filled.data as Checked, "artifact")).toMatchObject({ details: [], ok: true });
       expect(gateOf(filled.data as Checked, "approval").ok).toBe(false);
