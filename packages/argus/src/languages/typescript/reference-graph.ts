@@ -1,3 +1,4 @@
+import { jsonBytes } from "../../analysis/json-bytes";
 import type { ModuleIndex } from "./ModuleIndex";
 import type { SymbolResolver } from "./SymbolResolver";
 import type { ModuleSymbols, Unit } from "./symbols";
@@ -153,10 +154,6 @@ export class ReferenceGraph {
 
 function pathRanks(paths: string[]): ReadonlyMap<string, number> {
   return new Map(paths.sort((a, b) => a.localeCompare(b)).map((path, rank) => [path, rank]));
-}
-
-export function jsonBytes(text: string): number {
-  return Buffer.byteLength(JSON.stringify(text));
 }
 
 function unresolvedNote(module: ModuleRecord, text: string): Note {

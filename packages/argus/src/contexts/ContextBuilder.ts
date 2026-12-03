@@ -1,4 +1,5 @@
 import { Exit } from "@r5n/cli-core";
+import { jsonBytes } from "../analysis/json-bytes";
 import { MAX_REQUEST_BYTES } from "../constants";
 import type { ContextMode, Question } from "../domain/question";
 import type { ReviewContext } from "../domain/review-plan";
@@ -104,14 +105,14 @@ export class ContextBuilder {
         unresolved = this.changeReferences(target, question, related, notes, expanded);
       }
     }
-    const bytes = Buffer.byteLength(JSON.stringify({ source, related: [...related], unresolved }));
+    const bytes = jsonBytes({ source, related: [...related], unresolved });
     return { source, related, unresolved, scope, notes, bytes };
   }
 
   private questionBytes(question: Question): number {
     return this.questions.getOrInsertComputed(question, () => {
       const { reviewQueues: _reviewQueues, ...contextQuestion } = question;
-      return Buffer.byteLength(JSON.stringify(contextQuestion));
+      return jsonBytes(contextQuestion);
     });
   }
 

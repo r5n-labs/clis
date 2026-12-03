@@ -1,17 +1,14 @@
+import { jsonBytes } from "../../analysis/json-bytes";
 import { localBinding } from "./lexical-bindings";
 import type { IndexedClass } from "./reference-index";
 import type { DeclarationSymbols, MethodSymbols } from "./symbols";
 
 const PART_SEPARATOR = "\n\n";
 export const QUOTES_BYTES = 2;
-const SEPARATOR_BYTES = serialisedBytes(PART_SEPARATOR) - QUOTES_BYTES;
+const SEPARATOR_BYTES = jsonBytes(PART_SEPARATOR) - QUOTES_BYTES;
 
 type MethodSelection = ReadonlyMap<string, MethodSymbols>;
 type ClassAddition = Readonly<{ bytes: number; declarations: ReadonlySet<DeclarationSymbols> }>;
-
-export function serialisedBytes(source: string): number {
-  return Buffer.byteLength(JSON.stringify(source));
-}
 
 export class ClassSource {
   private readonly bound = new Map<string, DeclarationSymbols[]>();
@@ -64,7 +61,7 @@ export class ClassSource {
   latestMethodBytes(name: string): number {
     return this.methodBytes.getOrInsertComputed(name, () => {
       const entry = this.owner.methods.get(name)?.at(-1);
-      return serialisedBytes(entry ? [entry.comments, entry.source].filter(Boolean).join(PART_SEPARATOR) : "");
+      return jsonBytes(entry ? [entry.comments, entry.source].filter(Boolean).join(PART_SEPARATOR) : "");
     });
   }
 
@@ -130,6 +127,6 @@ export class ClassSource {
 
 function partBytes(parts: readonly string[]): number {
   let bytes = 0;
-  for (const part of parts) if (part) bytes += serialisedBytes(part) - QUOTES_BYTES + SEPARATOR_BYTES;
+  for (const part of parts) if (part) bytes += jsonBytes(part) - QUOTES_BYTES + SEPARATOR_BYTES;
   return bytes;
 }

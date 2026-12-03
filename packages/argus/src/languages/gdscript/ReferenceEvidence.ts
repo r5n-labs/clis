@@ -1,6 +1,7 @@
 import type { ReferenceOptions } from "../../analysis/contracts";
+import { jsonBytes } from "../../analysis/json-bytes";
 import type { SourceTarget } from "../../domain/source-target";
-import { QUOTES_BYTES, serialisedBytes } from "./class-source";
+import { QUOTES_BYTES } from "./class-source";
 import { classSource, type IndexedClass, type ReferenceIndex } from "./reference-index";
 import type { DeclarationSymbols, MethodSymbols } from "./symbols";
 
@@ -98,7 +99,7 @@ export class ReferenceEvidence {
           .join("\n\n"),
       );
     for (const [path, text] of this.data) {
-      const bytes = serialisedBytes(text);
+      const bytes = jsonBytes(text);
       if (bytes > remaining) {
         this.recordUnresolved(this.target.path, `Omitted by context allowance: ${path}`);
         continue;
@@ -139,7 +140,7 @@ export class ReferenceEvidence {
       if (path !== this.target.path && !related.has(path)) continue;
       const selected: string[] = [];
       for (const expression of [...expressions].sort()) {
-        const bytes = serialisedBytes(expression);
+        const bytes = jsonBytes(expression);
         if (bytes > remaining) {
           omitted++;
           continue;

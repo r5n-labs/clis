@@ -1,3 +1,4 @@
+import { jsonBytes } from "../../analysis/json-bytes";
 import type { ApiQuestion } from "../../domain/question";
 import type { ApiPayload, ReviewContext } from "../../domain/review-plan";
 import { resolveModel } from "../models";
@@ -22,7 +23,7 @@ export function envelopeBytes(model: string, state: ReviewContext): number {
 }
 
 export function questionBytes(index: number, question: ApiQuestion): number {
-  const body = questionBodies.getOrInsertComputed(question, () => Buffer.byteLength(JSON.stringify(question)));
+  const body = questionBodies.getOrInsertComputed(question, () => jsonBytes(question));
   return Buffer.byteLength(`${index ? SEPARATOR : ""}${JSON.stringify(questionKey(index))}:`) + body;
 }
 

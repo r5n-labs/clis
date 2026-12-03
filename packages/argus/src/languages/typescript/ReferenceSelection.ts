@@ -1,6 +1,7 @@
 import type { ReferenceOptions, ReferenceSelection as Selection } from "../../analysis/contracts";
+import { jsonBytes } from "../../analysis/json-bytes";
 import type { SourceTarget } from "../../domain/source-target";
-import { jsonBytes, type ModuleRecord, type Note, type ReferenceGraph, type UnitRecord } from "./reference-graph";
+import type { ModuleRecord, Note, ReferenceGraph, UnitRecord } from "./reference-graph";
 import { renderedCoverage, renderOrder } from "./render-order";
 import type { SymbolResolver } from "./SymbolResolver";
 import type { Scope, Unit } from "./symbols";
