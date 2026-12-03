@@ -1,6 +1,5 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { initRepository } from "@r5n/cli-core/testing";
-import type { Node } from "web-tree-sitter";
 import { createAnalysis } from "../../src/composition/analysis";
 import { collectChanges } from "../../src/contexts/ChangeContextBuilder";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
@@ -16,17 +15,7 @@ test("a change scan parses each unchanged baseline file once and shares it with 
   f.write("changed.ts", "export function changed(): number {\n  return 1;\n}\n");
   initRepository(f.loaded.root, { commit: "base" });
   f.write("changed.ts", "export function changed(): number {\n  return 2;\n}\n");
-  const read = TreeSitterParser.prototype.read;
-  const reads: string[] = [];
-  TreeSitterParser.prototype.read = function <T>(
-    this: TreeSitterParser,
-    path: string,
-    source: string,
-    extract: (root: Node) => T,
-  ): T {
-    reads.push(path);
-    return read.call(this, path, source, extract) as T;
-  };
+  const read = spyOn(TreeSitterParser.prototype, "read");
   try {
     const project = await new ProjectScanner(createAnalysis()).scan(f.loaded, "HEAD");
     const changes = await collectChanges(f.loaded, project);
@@ -35,9 +24,10 @@ test("a change scan parses each unchanged baseline file once and shares it with 
     expect(baseline?.files.get("stable0.ts")).toBe(project.files.get("stable0.ts"));
     expect(baseline?.files.get("changed.ts")?.source).toContain("return 1;");
     expect(project.files.get("changed.ts")?.source).toContain("return 2;");
+    const reads = read.mock.calls.map(([path]) => path);
+    expect(reads.filter((path) => path.startsWith("stable"))).toHaveLength(UNCHANGED_FILES);
+    expect(reads.filter((path) => path === "changed.ts")).toHaveLength(2);
   } finally {
-    TreeSitterParser.prototype.read = read;
+    read.mockRestore();
   }
-  expect(reads.filter((path) => path.startsWith("stable"))).toHaveLength(UNCHANGED_FILES);
-  expect(reads.filter((path) => path === "changed.ts")).toHaveLength(2);
 });
