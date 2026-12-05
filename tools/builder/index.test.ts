@@ -49,6 +49,17 @@ describe("bunPackageBuilder", () => {
     expect(await Bun.file(join(fixture, "dist/input.js")).text()).toContain("built");
   });
 
+  test("bundles installed dependencies into the output", async () => {
+    mkdirSync(join(fixture, "node_modules/probe-dependency"), { recursive: true });
+    writeFileSync(join(fixture, "node_modules/probe-dependency/index.js"), 'export const probe = "bundled-probe";\n');
+    writeFileSync(join(fixture, "probe.d.ts"), 'declare module "probe-dependency" { export const probe: string; }\n');
+    writeFileSync(join(fixture, "input.ts"), 'import { probe } from "probe-dependency";\nconsole.log(probe);\n');
+
+    await bunPackageBuilder({ entrypoints: ["./input.ts"], target: "bun" });
+
+    expect(await Bun.file(join(fixture, "dist/input.js")).text()).toContain("bundled-probe");
+  });
+
   test("rejects an empty entrypoint list", async () => {
     await expect(bunPackageBuilder({ entrypoints: [] })).rejects.toThrow("No entrypoints provided for build");
   });

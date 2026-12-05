@@ -1,6 +1,7 @@
 import { rename } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { parseNpmPackOutput } from "./npm-pack-output";
+import { isEscapingPath } from "./path-escape";
 
 type PackedPackageIdentity = { name: string; version: string };
 
@@ -31,11 +32,7 @@ export async function packNpmArtifact(packageDirectory: string, artifactPath: st
 
   const generatedPath = resolve(artifactDirectory, packed.filename);
   const artifactRelativePath = relative(artifactDirectory, generatedPath);
-  if (
-    artifactRelativePath === ".." ||
-    artifactRelativePath.startsWith(`..${sep}`) ||
-    isAbsolute(artifactRelativePath)
-  ) {
+  if (isEscapingPath(artifactRelativePath)) {
     throw new Error("npm pack returned an artifact outside the destination directory");
   }
   if (generatedPath !== resolve(artifactPath)) await rename(generatedPath, artifactPath);

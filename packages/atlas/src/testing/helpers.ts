@@ -1,4 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type {
   ArgDefinitions,
@@ -43,18 +44,9 @@ export function writeText(path: string, body: string | Uint8Array): void {
   writeFileSync(path, body);
 }
 
-export function stateConfig(root: string): ConfigManager<AtlasCliState> {
-  return new ConfigManager<AtlasCliState>(join(root, "cli-state.json"), {});
-}
-
 export function testContext<TArgs extends ArgDefinitions, TPositionals extends PositionalDefinitions>(
   _command: Command<AtlasCliState, TArgs, TPositionals>,
-  input: {
-    args: InferArgs<TArgs>;
-    positionals: InferPositionals<TPositionals>;
-    config: ConfigManager<AtlasCliState>;
-    json?: boolean;
-  },
+  input: { args: InferArgs<TArgs>; positionals: InferPositionals<TPositionals>; json?: boolean },
 ) {
   const results: unknown[] = [];
   const output: Output = {
@@ -66,7 +58,7 @@ export function testContext<TArgs extends ArgDefinitions, TPositionals extends P
   const ctx: CommandContext<AtlasCliState, TArgs, TPositionals> = {
     args: input.args,
     cli: { bin: "atlas", name: "ATLAS" },
-    config: input.config,
+    config: new ConfigManager<AtlasCliState>(join(tmpdir(), "atlas-test-cli-state.json"), {}),
     interactive: false,
     json: input.json ?? false,
     output,

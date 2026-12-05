@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { demo, demoIntoReader, demoWithStdoutFile, jsonDocument } from "./helpers/demo";
+import { demo, demoInTerminal, demoIntoReader, demoWithStdoutFile, jsonDocument } from "./helpers/demo";
 
 const BIG_RESULT_ITEMS = 50_000;
 const RETURNED_EXIT_CODE = 3;
@@ -477,5 +477,18 @@ Exit codes:
 
     expect(output).not.toContain("\x1b[97mExit code");
     expect(output).toContain("(default: \x1b[1m1\x1b[0m)");
+  });
+
+  test("falls back to the basic colour codes on a terminal that Bun cannot colour", async () => {
+    const cli = demoInTerminal(["--help"], { term: "dumb" });
+
+    await cli.waitFor("Run demo <command> --help");
+    const raw = cli.raw();
+
+    for (const code of ["\x1b[1m", "\x1b[2m", "\x1b[32m", "\x1b[33m", "\x1b[35m", "\x1b[36m"]) {
+      expect(raw).toContain(code);
+    }
+    expect(raw).not.toContain("\x1b[38;");
+    expect(await cli.exited()).toBe(0);
   });
 });

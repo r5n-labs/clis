@@ -23,6 +23,4 @@ The setup composite action installs Bun through `oven-sh/setup-bun`, pinned to a
 
 Publication honours `publishConfig.access` from the packed manifest (`public` or `restricted`), defaulting to `public` when omitted. Private workspace packages remain excluded from Sisyphus publication.
 
-`bun --filter @r5n/tools setup-monorepo` scaffolds missing configuration, adds workspace entries and installs development tools. It preserves existing scripts and workspace catalogues and stops on a failed setup command. It modifies the repository in which it runs.
-
 Publication goes through each CLI package's `package:dryRun` and `package:publish` scripts. They prepare an immutable tarball from verified source and restore the original manifest even after failures. Run them from a pristine worktree: ignored files outside `node_modules` are rejected because they could influence the build. Prereleases use their version's channel as the npm tag (for example, `beta`, `rc` or `nightly`), unless the packed manifest sets `publishConfig.tag`. Dry runs use npm's offline mode without `--force`, retain tag validation and need no registry credentials; they do not verify registry availability or authorisation.

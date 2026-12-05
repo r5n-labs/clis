@@ -30,12 +30,7 @@ async function runInProcess(
   }) as typeof fetch;
   process.env.TYPESAFE_API_KEY = "fixture-key";
   try {
-    const code = await createArgusCli(join(f.directory, "cli-state.json")).run([
-      "run",
-      "--config",
-      f.loaded.path,
-      ...args,
-    ]);
+    const code = await createArgusCli().run(["run", "--config", f.loaded.path, ...args]);
     return { code, batchPasses: batches.mock.calls.length, payloads, stderr: error.mock.calls.flat().join("\n") };
   } finally {
     globalThis.fetch = originalFetch;

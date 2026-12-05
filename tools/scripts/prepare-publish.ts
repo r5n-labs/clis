@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import type { CatalogMap, PackageManifest, RootManifest, WorkspaceVersionMap } from "./publish-manifest";
+import type { PackageManifest, RootManifest, WorkspaceVersionMap } from "./publish-manifest";
 import {
   extractCatalogs,
   extractWorkspaceGlobs,
@@ -10,10 +10,10 @@ import {
 
 const HINT_INDENT = "    ";
 
-const packages = Bun.argv.slice(2);
+const [pkg, ...extraArguments] = Bun.argv.slice(2);
 
-if (packages.length === 0) {
-  console.error("No packages provided. Usage: bun ./prepare-publish.ts ./packages/hydra ./packages/sisyphus");
+if (!pkg || extraArguments.length > 0) {
+  console.error("Exactly one package is required. Usage: bun ./prepare-publish.ts ./packages/hydra");
   process.exit(1);
 }
 
@@ -56,41 +56,21 @@ function describeFailure(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-console.info(`Preparing ${packages.length} package${packages.length > 1 ? "s" : ""} for publish`);
+console.info("Preparing 1 package for publish");
 
-const errors: Array<{ pkg: string; error: string }> = [];
-let catalogs: CatalogMap | null = null;
-let workspaceVersions: WorkspaceVersionMap | null = null;
-
-for (const pkg of packages) {
+try {
   const pkgPath = resolve(pkg);
   const pkgFilePath = `${pkgPath}/package.json`;
+  if (!existsSync(pkgFilePath)) throw new Error(`package.json not found at ${pkgFilePath}`);
 
-  try {
-    if (!existsSync(pkgFilePath)) {
-      errors.push({ error: `package.json not found at ${pkgFilePath}`, pkg });
-      continue;
-    }
+  const { rootDir, rootPkg } = await loadRootPackage(pkgPath);
+  const catalogs = extractCatalogs(rootPkg);
+  const workspaceVersions = await collectWorkspaceVersions(rootDir, rootPkg);
+  const publishText = renderPublishManifest(await Bun.file(pkgFilePath).text(), catalogs, workspaceVersions);
 
-    if (!catalogs || !workspaceVersions) {
-      const { rootDir, rootPkg } = await loadRootPackage(pkgPath);
-      catalogs = extractCatalogs(rootPkg);
-      workspaceVersions = await collectWorkspaceVersions(rootDir, rootPkg);
-    }
-
-    const publishText = renderPublishManifest(await Bun.file(pkgFilePath).text(), catalogs, workspaceVersions);
-
-    await Bun.write(pkgFilePath, publishText);
-    console.info(`✅ Processed ${pkg}`);
-  } catch (error) {
-    errors.push({ error: describeFailure(error), pkg });
-  }
-}
-
-if (errors.length > 0) {
-  console.error("\n❌ Errors occurred:");
-  errors.forEach(({ pkg, error }) => {
-    console.error(`  - ${pkg}: ${error}`);
-  });
+  await Bun.write(pkgFilePath, publishText);
+  console.info(`✅ Processed ${pkg}`);
+} catch (error) {
+  console.error(`\n❌ Errors occurred:\n  - ${pkg}: ${describeFailure(error)}`);
   process.exit(1);
 }

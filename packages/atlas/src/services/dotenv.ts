@@ -13,6 +13,15 @@ const FIRST_VALUE_CHARACTER_INDEX = 1;
 const NOT_FOUND_INDEX = -1;
 const QUOTE_CHARACTERS = ['"', "'", "`"] as const;
 const LEADING_COMMENT_PATTERN = /^\s+#/;
+const DOUBLE_QUOTED_ESCAPE_PATTERN = /\\([nrt"\\$])/g;
+const DOUBLE_QUOTED_ESCAPES: Readonly<Record<string, string>> = {
+  $: "$",
+  '"': '"',
+  "\\": "\\",
+  n: "\n",
+  r: "\r",
+  t: "\t",
+};
 
 type QuoteCharacter = (typeof QUOTE_CHARACTERS)[number];
 
@@ -166,53 +175,14 @@ function stripInlineComment(value: string): string {
 }
 
 function decodeDoubleQuotedValue(value: string): string {
-  let decoded = "";
-
-  for (let index = 0; index < value.length; index += 1) {
-    const character = value[index];
-    if (character !== "\\" || index + FIRST_VALUE_CHARACTER_INDEX >= value.length) {
-      decoded += character;
-      continue;
-    }
-
-    const escaped = value[index + FIRST_VALUE_CHARACTER_INDEX];
-    const replacement = decodeDoubleQuotedCharacter(escaped);
-    if (replacement === undefined) {
-      decoded += character;
-      continue;
-    }
-
-    decoded += replacement;
-    index += FIRST_VALUE_CHARACTER_INDEX;
-  }
-
-  return decoded;
-}
-
-function decodeDoubleQuotedCharacter(character: string | undefined): string | undefined {
-  if (character === "n") return "\n";
-  if (character === "r") return "\r";
-  if (character === "t") return "\t";
-  if (character === '"') return '"';
-  if (character === "\\") return "\\";
-  if (character === "$") return "$";
-  return undefined;
+  return value.replace(
+    DOUBLE_QUOTED_ESCAPE_PATTERN,
+    (match, escaped: string) => DOUBLE_QUOTED_ESCAPES[escaped] ?? match,
+  );
 }
 
 function decodeDollarEscapes(value: string): string {
-  let decoded = "";
-
-  for (let index = 0; index < value.length; index += 1) {
-    if (value[index] === "\\" && value[index + FIRST_VALUE_CHARACTER_INDEX] === "$") {
-      decoded += "$";
-      index += FIRST_VALUE_CHARACTER_INDEX;
-      continue;
-    }
-
-    decoded += value[index];
-  }
-
-  return decoded;
+  return value.replaceAll("\\$", "$");
 }
 
 function formatValue(value: string, key: string): string {

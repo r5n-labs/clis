@@ -43,34 +43,25 @@ export type CommandDefinition<
   examples?: readonly string[];
 };
 
-export type CommandShape = {
+type CommandFields = {
   readonly name: string;
   readonly description: string;
   readonly args: ArgDefinitions;
   readonly positionals: PositionalDefinitions;
-  readonly subcommands: readonly CommandShape[];
   readonly json: boolean;
   readonly prompts: boolean;
   readonly passthrough: boolean;
   readonly strict: boolean;
   readonly examples: readonly string[];
-  readonly run?: unknown;
 };
+
+export type CommandShape = CommandFields & { readonly subcommands: readonly CommandShape[]; readonly run?: unknown };
 
 export type Command<
   TConfig extends object = object,
   TArgs extends ArgDefinitions = ArgDefinitions,
   TPositionals extends PositionalDefinitions = PositionalDefinitions,
-> = {
-  readonly name: string;
-  readonly description: string;
-  readonly args: ArgDefinitions;
-  readonly positionals: PositionalDefinitions;
+> = CommandFields & {
   readonly subcommands: readonly Command<TConfig>[];
-  readonly json: boolean;
-  readonly prompts: boolean;
-  readonly passthrough: boolean;
-  readonly strict: boolean;
-  readonly examples: readonly string[];
   run?(ctx: CommandContext<TConfig, TArgs, TPositionals>): RunResult;
 };
