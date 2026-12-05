@@ -111,6 +111,7 @@ describe("parseConfig", () => {
     [{ testGlobs: ["src/checks/"] }, "testGlobs[0] ends with /, so it matches no file; use a pattern such as dir/**"],
     [{ regression: { setup: [""] } }, "regression.setup[0] must not be empty"],
     [{ review: { command: "  " } }, "review.command must be a command or null"],
+    [{ review: { command: 5 } }, "review.command must be a string or null"],
     [{ context: { journalTail: -1 } }, "context.journalTail must be a non-negative integer"],
     [{ context: { budget: 1.5 } }, "context.budget must be a positive integer"],
     [{ knowledge: { duplicateSimilarity: 1.5 } }, "knowledge.duplicateSimilarity must be a number greater than 0"],
