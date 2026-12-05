@@ -26,7 +26,12 @@ const BASIC_FOREGROUND = {
 const colorize = (code: string) => (text: string) =>
   isColorEnabled && !jsonMode.active ? `${code}${text}${RESET}` : text;
 
-const foreground = (name: keyof typeof BASIC_FOREGROUND) => colorize(Bun.color(name, "ansi") || BASIC_FOREGROUND[name]);
+const isWellFormed = (code: string) => [...code].every((char) => char === "\x1b" || char >= " ");
+
+const foreground = (name: keyof typeof BASIC_FOREGROUND) => {
+  const code = Bun.color(name, "ansi");
+  return colorize(code && isWellFormed(code) ? code : BASIC_FOREGROUND[name]);
+};
 
 export const color = {
   bgCyan: colorize("\x1b[46m"),
