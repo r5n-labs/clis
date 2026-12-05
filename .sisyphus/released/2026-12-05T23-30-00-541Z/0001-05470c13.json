@@ -1,0 +1,31 @@
+{
+  "commits": [
+    {
+      "body": "Run the test suite on Linux in CI and fix what it found.\n\n- core: finish an interactive menu cleanly when its terminal goes away.\n- ariadne: allow a hooked command to write to its own output streams.\n- hydra: report toolchain findings in the same order on every file system.\n\nThe other failures were test assumptions. The launcher check gains one more Bun release and a behavioural test.",
+      "hash": "ebc03e1",
+      "message": "repair what the first Linux test run found (#149)",
+      "packages": [
+        "@r5n/ariadne",
+        "@r5n/cli-core",
+        "@r5n/hydra",
+        "@r5n/sisyphus",
+        "@r5n/tools"
+      ],
+      "subject": "fix: repair what the first Linux test run found (#149)",
+      "type": "fix"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/atlas"
+  ],
+  "id": "0001-05470c13",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/ariadne",
+    "@r5n/cli-core",
+    "@r5n/hydra",
+    "@r5n/sisyphus",
+    "@r5n/tools"
+  ]
+}

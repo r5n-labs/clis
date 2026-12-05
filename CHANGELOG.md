@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026-12-05 - @r5n/argus@0.6.6, @r5n/ariadne@0.6.4, @r5n/atlas@0.7.7, @r5n/cli-core@0.7.7, @r5n/hydra@1.1.7, @r5n/sisyphus@0.15.7, @r5n/tools@0.5.6
+
+**Packages**
+- 📦 `@r5n/argus` 0.6.5 → 0.6.6
+- 🐛 `@r5n/ariadne` 0.6.3 → 0.6.4
+- 📦 `@r5n/atlas` 0.7.6 → 0.7.7
+- 🐛 `@r5n/cli-core` 0.7.6 → 0.7.7
+- 🐛 `@r5n/hydra` 1.1.6 → 1.1.7
+- 🐛 `@r5n/sisyphus` 0.15.6 → 0.15.7
+- 🐛 `@r5n/tools` 0.5.5 → 0.5.6
+
+### 🪨 Bug fixes
+**Packages:** `@r5n/ariadne` · `@r5n/cli-core` · `@r5n/hydra` · `@r5n/sisyphus` · `@r5n/tools`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`ebc03e1`](https://github.com/r5n-labs/clis/commit/ebc03e1) fix: repair what the first Linux test run found (#149)
+  <details>
+  <summary>Details</summary>
+
+  Run the test suite on Linux in CI and fix what it found.
+  
+  - core: finish an interactive menu cleanly when its terminal goes away.
+  - ariadne: allow a hooked command to write to its own output streams.
+  - hydra: report toolchain findings in the same order on every file system.
+  
+  The other failures were test assumptions. The launcher check gains one more Bun release and a behavioural test.
+  </details>
+
+</details>
+
 ## 2026-12-05 - @r5n/argus@0.6.5, @r5n/ariadne@0.6.3, @r5n/atlas@0.7.6, @r5n/cli-core@0.7.6, @r5n/hydra@1.1.6, @r5n/sisyphus@0.15.6, @r5n/tools@0.5.5
 
 **Packages**
