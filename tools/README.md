@@ -6,16 +6,16 @@ CLI packages import `bunPackageBuilder` from `@r5n/tools/builder`. It type-check
 
 ## Trust model
 
-Built CLIs start with `#!/usr/bin/env -S bun --no-env-file --config=/dev/null`, so running one inside a repository you do not trust does not execute that repository's code merely by starting Bun:
+Built CLIs start with `#!/usr/bin/env -S bun --env-file=/dev/null --no-env-file --config=/dev/null`, so running one inside a repository you do not trust does not execute that repository's code merely by starting Bun:
 
-- `--no-env-file` stops Bun loading `.env`, `.env.local` and `.env.<NODE_ENV>` from the current directory.
+- `--env-file=/dev/null` and `--no-env-file` stop Bun loading `.env`, `.env.local` and `.env.<NODE_ENV>` from the current directory.
 - `--config=/dev/null` replaces the `bunfig.toml` that Bun otherwise reads from the current directory, so its `preload` scripts and other runtime settings never apply. The long `=` form is required: on Bun 1.4.5, `-c=/dev/null` still reads the local file, and `--config /dev/null` makes Bun read the local file and then run `/dev/null` as the script.
 
 The guarantee has limits:
 
 - It holds only when the file is executed directly (an installed bin, or `./dist/cli.js`). `bun dist/cli.js`, `bun --bun src/cli.ts` and the root `bun sis`-style shortcuts ignore the first line and read the local `bunfig.toml` and `.env` files.
 - It covers Bun's start-up only. Commands that deliberately run repository code, such as `sis roll` running the declared release build or `atlas run` starting a child process, still execute that code with the caller's privileges.
-- `env -S` and `/dev/null` are POSIX features: the shebang targets macOS and Linux. The cwd `bunfig.toml` test in `builder/index.test.ts` runs on macOS in CI.
+- `env -S` is not part of POSIX: the shebang targets macOS and Linux with GNU coreutils 8.30 or newer. The cwd `bunfig.toml` test in `builder/index.test.ts` runs on macOS in CI, and the CI `Linux` job checks the built launcher lines in Docker.
 
 Run `bun test tools --timeout 30000` and `bun check -p tools` from the repository root to validate the utilities.
 
