@@ -41,3 +41,4 @@ export { attempt, attemptAsync, errorCode, errorMessage, hasErrorCode } from "./
 export { deepMerge } from "./src/util/index";
 export { updateJson } from "./src/util/json-format";
 export { parseGlobalArgs } from "./src/util/mri-utils";
+export { readTextIfPresent, readTextIfPresentSync } from "./src/util/read-text";

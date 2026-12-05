@@ -1,6 +1,6 @@
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { Exit, hasErrorCode, writeFileAtomically } from "@r5n/cli-core";
+import { Exit, hasErrorCode, readTextIfPresent, writeFileAtomically } from "@r5n/cli-core";
 import type { Cast } from "banditypes";
 import { array, boolean, fail, string } from "banditypes";
 import {
@@ -154,7 +154,7 @@ export async function writeJobHooks(runnerDir: string, hooks: JobHooksConfig): P
   for (const kind of JOB_HOOK_KINDS) {
     const path = jobHookPath(runnerDir, kind);
     const script = renderJobHook(kind, runnerDir, hooks);
-    const existing = await readOptional(path);
+    const existing = await readTextIfPresent(path);
     const desired = script ?? (existing === null ? null : renderDisabledHook());
     if (desired !== null && desired !== existing) {
       await writeScript(path, desired);
@@ -164,7 +164,7 @@ export async function writeJobHooks(runnerDir: string, hooks: JobHooksConfig): P
   }
 
   const envPath = join(resolve(runnerDir), ENV_FILE);
-  const current = (await readOptional(envPath)) ?? "";
+  const current = (await readTextIfPresent(envPath)) ?? "";
   const next = mergeHookEnv(current, assignments);
   if (next === current) return { envChanged: false, scriptsChanged };
 
@@ -174,7 +174,7 @@ export async function writeJobHooks(runnerDir: string, hooks: JobHooksConfig): P
 
 export async function inspectJobHooks(runnerDir: string, hooks: JobHooksConfig): Promise<JobHookInspection> {
   const envPath = join(resolve(runnerDir), ENV_FILE);
-  const env = (await readOptional(envPath)) ?? "";
+  const env = (await readTextIfPresent(envPath)) ?? "";
   const state = (kind: JobHookKind) =>
     hookState(
       jobHookPath(runnerDir, kind),
@@ -195,7 +195,7 @@ async function hookState(path: string, value: string | undefined, expected: stri
   }
   if (value === undefined) return "missing";
   if (value !== path) return "foreign";
-  return (await readOptional(path)) === expected ? "configured" : "outdated";
+  return (await readTextIfPresent(path)) === expected ? "configured" : "outdated";
 }
 
 function lastEnvValue(content: string, key: string): string | undefined {
@@ -232,15 +232,6 @@ function field<T>(schema: Cast<T>, value: unknown, fallback: T, label: string, e
     return schema(value);
   } catch {
     throw new Exit(`Invalid ${label}: expected ${expected}`, CONFIG_HINT);
-  }
-}
-
-async function readOptional(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, "utf-8");
-  } catch (error) {
-    if (hasErrorCode(error, "ENOENT")) return null;
-    throw error;
   }
 }
 

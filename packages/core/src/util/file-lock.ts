@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { errorCode } from "./errors";
+import { readTextIfPresentSync } from "./read-text";
 
 const LOCK_SUFFIX = ".lock";
 const BREAK_SUFFIX = ".break";
@@ -28,7 +29,7 @@ function acquire(lockPath: string, token: string): void {
 }
 
 function release(lockPath: string, token: string): void {
-  if (readIfPresent(lockPath) === token) fs.rmSync(lockPath, { force: true });
+  if (readTextIfPresentSync(lockPath) === token) fs.rmSync(lockPath, { force: true });
 }
 
 function breakStale(lockPath: string, token: string): void {
@@ -58,13 +59,4 @@ function tryCreate(path: string, token: string): boolean {
 function isStale(path: string): boolean {
   const modified = fs.statSync(path, { throwIfNoEntry: false })?.mtimeMs;
   return modified !== undefined && Date.now() - modified > STALE_AFTER_MS;
-}
-
-function readIfPresent(path: string): string | undefined {
-  try {
-    return fs.readFileSync(path, "utf8");
-  } catch (error) {
-    if (errorCode(error) === "ENOENT") return undefined;
-    throw error;
-  }
 }

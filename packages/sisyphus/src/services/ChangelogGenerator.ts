@@ -1,6 +1,6 @@
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { type ConfigManager, hasErrorCode } from "@r5n/cli-core";
+import { type ConfigManager, readTextIfPresent } from "@r5n/cli-core";
 import { BULLET_POINT, COMMIT_TYPE_ORDER, COMMIT_TYPE_ORDER_FALLBACK } from "../constants";
 import type { CommitInfo, Package, Stone } from "../domain";
 import { BUMP_EMOJI, DEPENDENCY_KINDS } from "../domain";
@@ -100,7 +100,7 @@ export class ChangelogGenerator {
   }
 
   private async writeEntry(path: string, entry: string, defaultTitle: string) {
-    const existing = await this.readExisting(path);
+    const existing = await readTextIfPresent(path);
     if (!this.originals.has(path)) {
       this.originals.set(path, existing);
     }
@@ -110,15 +110,6 @@ export class ChangelogGenerator {
     const entries = this.config.append ? [rest, entry] : [entry, rest];
 
     await writeFile(path, `${[title, ...entries.filter(Boolean)].join("\n\n")}\n`, "utf-8");
-  }
-
-  private async readExisting(path: string): Promise<string | null> {
-    try {
-      return await readFile(path, "utf-8");
-    } catch (error) {
-      if (hasErrorCode(error, "ENOENT")) return null;
-      throw error;
-    }
   }
 
   private firstLine(content: string): string {

@@ -1,5 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { hasErrorCode } from "@r5n/cli-core";
+import { readTextIfPresent } from "@r5n/cli-core";
 
 export type HostLookup = { addresses: string[]; durationMs: number; host: string; timedOut: boolean };
 
@@ -13,7 +12,7 @@ const GETENT_ADDRESS = /^(\S+)\s/gm;
 export async function listDnsServers(): Promise<string[]> {
   const [output, pattern] = Bun.which("scutil")
     ? [(await capture(["scutil", "--dns"])).output, SCUTIL_NAMESERVER]
-    : [await readResolvConf(), RESOLV_CONF_NAMESERVER];
+    : [(await readTextIfPresent(RESOLV_CONF)) ?? "", RESOLV_CONF_NAMESERVER];
   return unique(matches(output, pattern));
 }
 
@@ -40,15 +39,6 @@ async function capture(command: string[]): Promise<{ output: string; timedOut: b
   const proc = Bun.spawn(command, { stderr: "ignore", stdin: "ignore", stdout: "pipe", timeout: LOOKUP_TIMEOUT_MS });
   const [output] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
   return { output, timedOut: proc.signalCode !== null };
-}
-
-async function readResolvConf(): Promise<string> {
-  try {
-    return await readFile(RESOLV_CONF, "utf-8");
-  } catch (error) {
-    if (hasErrorCode(error, "ENOENT")) return "";
-    throw error;
-  }
 }
 
 function matches(output: string, pattern: RegExp): string[] {
