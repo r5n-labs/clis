@@ -4,17 +4,20 @@ import { dirname, join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { toolchainLayout, walkToolchain } from "../src/toolchain";
 import { installedToolchain, sha256, type ToolchainFixture, toolchainFile } from "./helpers/toolchain";
+import { beyondHost } from "./helpers/toolchain-host";
 
 const ROOT_UID = 0;
 const OPEN_DIRECTORY = 0o775;
+const STICKY_OPEN_DIRECTORY = 0o1777;
 const OTHER_WRITABLE_FILE = 0o646;
 const PLAIN_MODE = 0o755;
 const UNREADABLE = 0o000;
 
 const tempRoot = tempDirectoryFactory("hydra-walk-");
 
-function walk(fixture: ToolchainFixture, owners = fixture.owners) {
-  return walkToolchain({ layout: fixture.layout, owners, pathDirs: fixture.pathDirs });
+async function walk(fixture: ToolchainFixture) {
+  const report = await walkToolchain({ layout: fixture.layout, owners: fixture.owners, pathDirs: fixture.pathDirs });
+  return { ...report, findings: beyondHost(report.findings, fixture.openAbove) };
 }
 
 test("an intact toolchain passes: every recorded file matches and every path is writable only by its owner", async () => {
@@ -49,6 +52,15 @@ test("a directory its group can write fails, naming the directory", async () => 
   expect(findings.map(({ detail, path }) => ({ detail, path }))).toEqual([
     { detail: "is writable by its group or by other users", path: dirname(fixture.layout.bun) },
   ]);
+});
+
+test("a sticky directory others can write, such as /tmp, fails above the toolchain", async () => {
+  const fixture = installedToolchain(tempRoot);
+  chmodSync(fixture.root, STICKY_OPEN_DIRECTORY);
+
+  const { findings } = await walk(fixture);
+
+  expect(findings.map((finding) => finding.path)).toEqual([fixture.root]);
 });
 
 test("a file others can write fails", async () => {
@@ -89,7 +101,7 @@ test("a file changed after the install fails on its checksum", async () => {
 test("only root may own anything Hydra runs from", async () => {
   const fixture = installedToolchain(tempRoot);
 
-  const { findings } = await walk(fixture, [ROOT_UID]);
+  const { findings } = await walkToolchain({ layout: fixture.layout, owners: [ROOT_UID], pathDirs: fixture.pathDirs });
 
   expect(findings).toContainEqual({
     detail: `is owned by uid ${process.getuid?.()}, not root`,
@@ -137,14 +149,14 @@ test("a link in a directory on the service PATH that leads somewhere others can 
 
   expect(findings).toEqual([
     {
-      detail: `is writable by its group or by other users (reached from ${link})`,
-      fix: `Make ${elsewhere} owned by root and writable only by root, or move it out of the path Hydra runs from`,
-      path: elsewhere,
-    },
-    {
       detail: "leads through a link to a missing file",
       fix: "Remove the link",
       path: join(fixture.layout.containerRoot, "bin/gone"),
+    },
+    {
+      detail: `is writable by its group or by other users (reached from ${link})`,
+      fix: `Make ${elsewhere} owned by root and writable only by root, or move it out of the path Hydra runs from`,
+      path: elsewhere,
     },
   ]);
 });

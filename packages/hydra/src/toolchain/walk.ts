@@ -114,7 +114,7 @@ function pathDirectory(directory: string, walker: Walker): void {
   } catch {
     return;
   }
-  for (const name of names) walker.check(join(directory, name));
+  for (const name of names.sort()) walker.check(join(directory, name));
 }
 
 function pathWalker(owners: readonly number[]): Walker {
