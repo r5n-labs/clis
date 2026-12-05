@@ -1,5 +1,4 @@
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { appendFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { locked, readCalls, STATE_FILE, stateFiles, writeShim } from "./fake-state";
 
@@ -44,8 +43,7 @@ const HANG_MS = 120_000;
 const RUN_POLL_MS = 50;
 const { load, save, update: updateState } = stateFiles<FakeTartState>();
 
-export function fakeTartTool(initial: Partial<FakeTartState> = {}): FakeTartTool {
-  const root = mkdtempSync(join(tmpdir(), "hydra-tart-"));
+export function fakeTartTool(root: string, initial: Partial<FakeTartState> = {}): FakeTartTool {
   const binary = join(root, "tart");
   const store = join(root, "store");
   mkdirSync(join(store, "vms"), { mode: 0o700, recursive: true });

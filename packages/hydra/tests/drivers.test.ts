@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import {
   type ArgvRefusalReason,
   ArgvRefusedError,
@@ -433,7 +433,7 @@ describe("stdinSecret", () => {
 
 describe("driver tools", () => {
   const EXECUTABLE = 0o755;
-  const roots: string[] = [];
+  const tempRoot = tempDirectoryFactory("hydra-tool-");
   const TOOLS = [
     ["container", (binary: string) => containerTool(binary, DEFAULT_LIMITS)],
     ["tart", (binary: string) => tartTool(binary, DEFAULT_TART_LIMITS, {})],
@@ -442,15 +442,10 @@ describe("driver tools", () => {
     '#!/bin/sh\nvalue=$(cat)\necho "out $value"\nfor i in $(seq 1 12); do echo "err $i$value" >&2; done\nexit 3\n';
   const STDERR_TAIL = Array.from({ length: 10 }, (_, index) => `err ${index + 3}`).join("\n");
 
-  afterEach(() => {
-    for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-  });
-
   test.each(TOOLS)(
     "the %s tool redacts a secret from both streams and keeps the last stderr lines",
     async (_, open) => {
-      const root = mkdtempSync(join(tmpdir(), "hydra-tool-"));
-      roots.push(root);
+      const root = tempRoot();
       const binary = join(root, "tool");
       writeFileSync(binary, ECHO_TOOL, { mode: EXECUTABLE });
       const tool = open(binary);

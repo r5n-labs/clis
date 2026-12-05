@@ -1,5 +1,4 @@
-import { appendFileSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { locked, readCalls, stateFiles, writeShim } from "./fake-state";
 
@@ -48,8 +47,7 @@ const FAILURE = 1;
 const STARTED_AT = 815_000_000;
 const { load, save, update } = stateFiles<FakeContainerState>();
 
-export function fakeContainerTool(initial: Partial<FakeContainerState> = {}): FakeContainerTool {
-  const root = mkdtempSync(join(tmpdir(), "hydra-container-"));
+export function fakeContainerTool(root: string, initial: Partial<FakeContainerState> = {}): FakeContainerTool {
   const binary = join(root, "container");
   const state: FakeContainerState = {
     containers: [],

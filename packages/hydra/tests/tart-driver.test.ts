@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { BudgetUnavailableError } from "../src/drivers/budget";
 import { stdinSecret } from "../src/drivers/secret";
 import { softnetBlockList, type TartError, type TartLimits, tartDriver } from "../src/drivers/tart";
@@ -16,11 +17,10 @@ const JIT_VALUE = "eyJydW5uZXIiOiJtYWNvcy0xYTJiM2MiLCJ3b3JrIjoiX3dvcmsifQ==";
 const FAST: Partial<TartLimits> = { exitMs: 300, pollMs: 20, readyMs: 3000, runnerMs: 3000, stopMs: 3000 };
 const HANG_LIMITS: Partial<TartLimits> = { ...FAST, callMs: 600 };
 const BLOCKS = ["10.0.0.0/8", "192.168.0.0/16"];
-const roots: string[] = [];
+const tempRoot = tempDirectoryFactory("hydra-tart-");
 const handles: SlotHandle[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
   handles.splice(0);
 });
 
@@ -41,8 +41,7 @@ function spec(name: string, overrides: Partial<SlotSpec> = {}): SlotSpec {
 }
 
 function setup(state: Partial<FakeTartState> = {}, limits = FAST) {
-  const tool = fakeTartTool(state);
-  roots.push(tool.root);
+  const tool = fakeTartTool(tempRoot(), state);
   tool.vm(GENERAL, "darwin");
   tool.vm(SECRET, "darwin");
   const open = () =>

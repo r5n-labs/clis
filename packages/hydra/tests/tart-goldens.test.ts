@@ -1,7 +1,7 @@
-import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { expect, test } from "bun:test";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { TartError } from "../src/drivers/tart";
 import {
   buildTartGolden,
@@ -22,16 +22,11 @@ import { fakeTartTool } from "./helpers/fake-tart";
 
 const BASE = `ghcr.io/acme/macos-base:26@sha256:${"ab".repeat(32)}`;
 const FAST: Partial<GoldenLimits> = { bootMs: 3000, pollMs: 20, stopMs: 3000 };
-const roots: string[] = [];
+const tempRoot = tempDirectoryFactory("hydra-golden-");
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
-
-function setup(state: Parameters<typeof fakeTartTool>[0] = {}) {
-  const tool = fakeTartTool(state);
-  const home = mkdtempSync(join(tmpdir(), "hydra-golden-home-"));
-  roots.push(tool.root, home);
+function setup(state: Parameters<typeof fakeTartTool>[1] = {}) {
+  const tool = fakeTartTool(tempRoot(), state);
+  const home = tempRoot();
   const build = (secretBearing: boolean, overrides: Partial<Parameters<typeof buildTartGolden>[0]> = {}) =>
     buildTartGolden({
       base: BASE,
@@ -149,8 +144,7 @@ test("serve re-checks a golden before cloning it, hourly when secret-bearing and
 });
 
 test("golden records another user could write are ignored", () => {
-  const home = mkdtempSync(join(tmpdir(), "hydra-golden-home-"));
-  roots.push(home);
+  const home = tempRoot();
   mkdirSync(join(home, "goldens"), { mode: 0o777 });
   writeFileSync(join(home, "goldens", "golden-macos-general-0a1b2c3d4e5f.json"), "{}");
   expect(readGoldens(home)).toEqual([]);
