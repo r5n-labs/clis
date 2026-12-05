@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { type ConfigManager, color, Exit, hasErrorCode, log } from "@r5n/cli-core";
 import { DEFAULT_CONFIG_DIR, DEFAULT_RELEASED_DIR, DEFAULT_STONES_DIR } from "../constants";
@@ -98,7 +98,11 @@ export class StoneManager {
   }
 
   async delete(id: string): Promise<void> {
-    await rm(this.getFilePath(id), { force: true });
+    try {
+      await unlink(this.getFilePath(id));
+    } catch (error) {
+      if (!hasErrorCode(error, "ENOENT")) throw error;
+    }
   }
 
   async create(data: StoneData): Promise<Stone> {
