@@ -1,4 +1,4 @@
-import { basename, isAbsolute, join, resolve } from "node:path";
+import { basename, isAbsolute, join, normalize, resolve } from "node:path";
 import { isDirectory } from "./projects";
 import { baseName, gitCall, type ShellCommand } from "./shell-words";
 import type { WriteTarget } from "./write-policy";
@@ -35,6 +35,8 @@ const BACKUP_SUFFIX = /^\.\w+$/;
 const TARGET_DIRECTORY = /^(?:-[a-zA-Z]*t$|--target-directory)/;
 const STAGED = /^(?:--staged|-[A-Za-z]*S)/;
 const WORKTREE = /^(?:--worktree|-[A-Za-z]*W)/;
+const OWN_OUTPUT = /^\/(?:dev\/(?:stdout|stderr|fd\/[12])|proc\/(?:self|thread-self)\/fd\/[12])$/;
+const OTHER_DESCRIPTOR = /^\/(?:dev\/(?:stdin|fd\/\d+)|proc\/(?:self|thread-self)\/fd\/\d+)$/;
 const DD_OUTPUT = "of=";
 const END_OF_OPTIONS = "--";
 const CURRENT = ".";
@@ -62,6 +64,11 @@ export function shellSteps(commands: readonly ShellCommand[], cwd: string): Shel
 export function simpleWords({ words }: ShellCommand): string[] {
   const start = words.findIndex((word) => !ASSIGNMENT.test(word) && !PREFIXES.has(word));
   return start === -1 ? [] : [baseName(words[start] ?? ""), ...words.slice(start + 1)];
+}
+
+export function namesOtherDescriptor(path: string): boolean {
+  const spelt = normalize(path);
+  return OTHER_DESCRIPTOR.test(spelt) && !OWN_OUTPUT.test(spelt);
 }
 
 function operands(args: readonly string[], valued = ""): string[] {
@@ -106,6 +113,8 @@ function targets(
   return paths.flatMap((path) => {
     if (base === null && !isAbsolute(path)) return null;
     const target = resolve(base ?? path, path);
+    if (OWN_OUTPUT.test(target)) return [];
+    if (OTHER_DESCRIPTOR.test(target)) return null;
     const existing = kind !== "removed" && isDirectory(target);
     if (existing && kind === "directory") return [];
     return { kind: existing ? "directory" : kind, path: target };
