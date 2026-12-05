@@ -210,14 +210,16 @@ describe("imageRemover", () => {
     );
   });
 
-  test("reports a tool that cannot start", async () => {
-    const home = tempRoot();
-    const record = image(home, "1", 1);
+  test.each([
+    ["cannot start", "/nonexistent/container", "could not start"],
+    ["refuses", "/usr/bin/false", "exited with code 1"],
+  ])("reports a tool that %s", async (_case, binary, detail) => {
+    const record = image(tempRoot(), "1", 1);
 
-    const failure = imageRemover({ binaries: { container: join(home, "missing") } })(record);
+    const failure = imageRemover({ binaries: { container: binary } })(record);
 
     await expect(failure).rejects.toBeInstanceOf(PruneError);
-    await expect(failure).rejects.toThrow(`Could not delete the image ${record.reference}: container could not start`);
+    await expect(failure).rejects.toThrow(`Could not delete the image ${record.reference}: container ${detail}`);
   });
 });
 
