@@ -3,8 +3,8 @@ import { ConfigManager, Exit } from "@r5n/cli-core";
 import { array, boolean, enums, fail, number, string } from "banditypes";
 import { DEFAULT_CONFIG } from "../constants";
 import { HOME_FLAG, resolveStatePath, statePaths } from "../home";
+import { positiveInteger } from "../schema";
 import type { HydraConfig, Profile, RunnerEntry } from "../types";
-import { runnerCountSchema } from "../utils";
 import { parseAlerts } from "./alert-schema";
 import { asFields, onlyKeys, optional, required } from "./fields";
 import { parseFleet, parsePools } from "./pool-schema";
@@ -19,7 +19,6 @@ const osSchema = enums(["osx", "linux", "windows"] as const);
 const providerSchema = enums(["github", "gitlab"] as const);
 const targetsSchema = array(enums(["logs", "work", "shared"] as const));
 const credentialsModeSchema = enums(["app", "gh"] as const);
-const positiveIdSchema = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
 const absolutePathSchema = string().map((value) => (isAbsolute(value) ? value : fail()));
 const CREDENTIAL_KEYS: Record<"app" | "gh", readonly string[]> = {
   app: ["mode", "appId", "installationId", "privateKeyPath"],
@@ -70,7 +69,7 @@ function parseProfile(value: unknown, label: string, home: string): Profile {
   required(profile.provider, providerSchema, `${label}.provider`, "github or gitlab");
   optional(profile.labels, string(), `${label}.labels`, "a comma-separated string");
   optional(profile.runnerGroup, string(), `${label}.runnerGroup`, "a string");
-  optional(profile.numberOfMachines, runnerCountSchema, `${label}.numberOfMachines`, "a positive safe integer");
+  optional(profile.numberOfMachines, positiveInteger, `${label}.numberOfMachines`, "a positive safe integer");
   optional(profile.overwrite, boolean(), `${label}.overwrite`, "a boolean");
   optional(profile.run, boolean(), `${label}.run`, "a boolean");
   if (profile.jobHooks !== undefined) asFields(profile.jobHooks, `${label}.jobHooks`);
@@ -92,7 +91,7 @@ function parseRunners(value: unknown, home: string): RunnerEntry[] {
       optional(entry[key], string(), `${label}.${key}`, "a string");
     }
     optional(entry.provider, providerSchema, `${label}.provider`, "github or gitlab");
-    optional(entry.agentId, positiveIdSchema, `${label}.agentId`, "a positive GitHub runner id");
+    optional(entry.agentId, positiveInteger, `${label}.agentId`, "a positive GitHub runner id");
 
     const typed = item as RunnerEntry;
     return { ...typed, directory: resolveStatePath(home, typed.directory) };
@@ -117,7 +116,7 @@ function parseCredentials(value: unknown): void {
   onlyKeys(credentials, CREDENTIAL_KEYS[mode], "credentials", `the ${mode} mode`);
   if (mode === "gh") return;
 
-  required(credentials.appId, positiveIdSchema, "credentials.appId", "a GitHub App id");
-  required(credentials.installationId, positiveIdSchema, "credentials.installationId", "an installation id");
+  required(credentials.appId, positiveInteger, "credentials.appId", "a GitHub App id");
+  required(credentials.installationId, positiveInteger, "credentials.installationId", "an installation id");
   required(credentials.privateKeyPath, absolutePathSchema, "credentials.privateKeyPath", "an absolute path");
 }

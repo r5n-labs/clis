@@ -1,7 +1,8 @@
 import { enums } from "banditypes";
 import { NO_CEILING } from "../config/pools";
+import { wholeNumber } from "../schema";
 import { type AdmissionState, admit, refusal, type Waiting } from "./admission";
-import { type ClassCeiling, wholeNumber } from "./budget";
+import type { ClassCeiling } from "./budget";
 import { LEASE_REQUEST_FIELDS, type LeaseRequest } from "./leases";
 
 export type OfferRequest = Omit<LeaseRequest, "slot"> & { assigned: number; ceiling: ClassCeiling };

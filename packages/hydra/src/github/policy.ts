@@ -1,4 +1,5 @@
-import { array, boolean, enums, fail, number, object, optional, string } from "banditypes";
+import { array, boolean, enums, object, optional, string } from "banditypes";
+import { positiveInteger } from "../schema";
 import type { GitHubClient } from "./client";
 import { repositoryPath } from "./queued-jobs";
 import { runnerGroupsPath } from "./runner-groups";
@@ -36,7 +37,6 @@ export type RepositoryVisibility = "internal" | "private" | "public";
 
 const PUBLIC: RepositoryVisibility = "public";
 
-const idSchema = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
 const approvalSchema = object({ approval_policy: enums(APPROVAL_POLICIES) }).map((value) => value.approval_policy);
 const privateForkSchema = object({
   require_approval_for_fork_pr_workflows: boolean(),
@@ -54,7 +54,7 @@ const privateForkSchema = object({
 const groupSchema = object({
   allows_public_repositories: boolean(),
   default: boolean(),
-  id: idSchema,
+  id: positiveInteger,
   name: string(),
   restricted_to_workflows: boolean().or(optional()),
   selected_workflows: array(string()).or(optional()),
@@ -70,7 +70,7 @@ const groupSchema = object({
     visibility: group.visibility,
   }),
 );
-const accessSchema = object({ full_name: string(), id: idSchema }).map(
+const accessSchema = object({ full_name: string(), id: positiveInteger }).map(
   (repository): RepositoryAccess => ({ id: repository.id, name: repository.full_name }),
 );
 const repositorySchema = object({

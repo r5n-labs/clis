@@ -1,10 +1,11 @@
 import { attempt, errorMessage } from "@r5n/cli-core";
-import { array, boolean, enums, fail, number, string } from "banditypes";
+import { array, boolean, enums, fail, string } from "banditypes";
 import { planNetworks } from "../drivers/apple-container/networks";
 import { macosGuestCap, needsRefusals } from "../drivers/select";
 import { AUTO_DRIVER, DRIVER_IDS, type DriverChoice, type GuestOs } from "../drivers/types";
 import { isPublicIpv4 } from "../net/ipv4";
 import { type GitHubTarget, parseGitHubUrl } from "../providers/github-url";
+import { wholeNumber } from "../schema";
 import { asFields, onlyKeys, optional, required } from "./fields";
 import {
   type Ceiling,
@@ -53,8 +54,6 @@ const OWNER_PATTERN = /^[A-Za-z0-9_-]+$/;
 const REPOSITORY_PATTERN = /^[A-Za-z0-9._-]+$/;
 const URL_EXPECTED = `${GITHUB_ORIGIN}/<org> or ${GITHUB_ORIGIN}/<owner>/<repo>, with nothing else`;
 
-const wholeNumber = (minimum: number, maximum = Number.MAX_SAFE_INTEGER) =>
-  number().map((value) => (Number.isSafeInteger(value) && value >= minimum && value <= maximum ? value : fail()));
 const groupSchema = string().map((value) =>
   value.trim().length > 0 && !CONTROL_CHARACTERS.test(value) ? value : fail(),
 );

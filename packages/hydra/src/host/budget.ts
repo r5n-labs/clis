@@ -7,6 +7,7 @@ import { isFleetId, MAX_FLEET_ID_LENGTH } from "../config/pool-schema";
 import { NO_CEILING } from "../config/pools";
 import { MACOS_GUESTS_PER_HOST } from "../drivers/catalogue";
 import { type Cidr, isPrivateBlock, overlaps, parseCidr } from "../net/ipv4";
+import { wholeNumber } from "../schema";
 
 export const HOST_CLASSES = ["linux", "macos-vm", "native"] as const;
 
@@ -80,8 +81,6 @@ const GUEST_RANGE_EXPECTED =
 const DISK_KEYS = ["criticalGiB", "lowGiB", "path", "warnGiB"];
 const FLEET_KEYS = ["account", "ceilings", "guestRange", "maxPriority", "weight"];
 
-export const wholeNumber = (minimum: number, maximum = Number.MAX_SAFE_INTEGER) =>
-  number().map((value) => (Number.isSafeInteger(value) && value >= minimum && value <= maximum ? value : fail()));
 const ratio = number().map((value) => (Number.isFinite(value) && value > 0 && value <= MAX_RATIO ? value : fail()));
 const absolutePath = string().map((value) => (isAbsolute(value) ? value : fail()));
 const ceilingSchema = wholeNumber(1).or(enums([NO_CEILING] as const));

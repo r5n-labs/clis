@@ -1,4 +1,5 @@
-import { array, fail, number, object, string } from "banditypes";
+import { array, object, string } from "banditypes";
+import { positiveInteger } from "../schema";
 import type { GitHubClient } from "./client";
 import { createEtagCache, type EtagCache } from "./etag-cache";
 
@@ -18,8 +19,7 @@ export const QUEUED_JOB_ETAG_ENTRIES = 4096;
 
 const QUEUED = "queued";
 
-const idSchema = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
-const runSchema = object({ id: idSchema });
+const runSchema = object({ id: positiveInteger });
 const jobSchema = object({ labels: array(string()), status: string() });
 
 export function jobMatches(jobLabels: readonly string[], poolLabels: readonly string[]): boolean {

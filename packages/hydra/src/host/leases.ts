@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { errorMessage, hasErrorCode, writeFileAtomically } from "@r5n/cli-core";
 import { array, enums, fail, object, string } from "banditypes";
 import { isFleetId, isPoolName } from "../config/pool-schema";
-import { HOST_CLASSES, type HostClass, MAX_PRIORITY, wholeNumber } from "./budget";
+import { wholeNumber } from "../schema";
+import { HOST_CLASSES, type HostClass, MAX_PRIORITY } from "./budget";
 
 export type LeaseRequest = {
   class: HostClass;

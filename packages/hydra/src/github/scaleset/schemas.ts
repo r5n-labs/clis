@@ -10,6 +10,7 @@ import {
   optional,
   string,
 } from "banditypes";
+import { positiveInteger } from "../../schema";
 import type {
   JitConfig,
   JobAvailable,
@@ -39,7 +40,6 @@ const count = number()
   .or(optional())
   .or(nullable())
   .map((value) => (value == null ? 0 : Number.isSafeInteger(value) && value >= 0 ? value : fail()));
-const positiveId = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
 const optionalId = count.map((value) => (value > 0 ? value : undefined));
 const required = string().map((value) => (value.trim() === "" ? fail() : value));
 const flag = boolean()
@@ -65,7 +65,7 @@ const labelSchema = object({ name: required, type: text });
 
 export const scaleSetSchema: Cast<RunnerScaleSet> = object({
   createdOn: text,
-  id: positiveId,
+  id: positiveInteger,
   labels: array(labelSchema)
     .or(optional())
     .or(nullable())
@@ -92,14 +92,14 @@ export const scaleSetSchema: Cast<RunnerScaleSet> = object({
 );
 
 export const runnerGroupSchema: Cast<ScaleSetRunnerGroup> = object({
-  id: positiveId,
+  id: positiveInteger,
   isDefaultGroup: flag,
   name: required,
   size: count,
 }).map((group) => ({ id: group.id, isDefault: group.isDefaultGroup, name: group.name, size: group.size }));
 
 export const runnerSchema: Cast<ScaleSetRunner> = object({
-  id: positiveId,
+  id: positiveInteger,
   name: required,
   runnerScaleSetId: optionalId,
 }).map((runner) => ({

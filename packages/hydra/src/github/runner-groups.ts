@@ -1,4 +1,5 @@
-import { boolean, fail, number, object, optional, string } from "banditypes";
+import { boolean, object, optional, string } from "banditypes";
+import { positiveInteger } from "../schema";
 import type { GitHubClient } from "./client";
 import type { EtagCache } from "./etag-cache";
 import { type GitHubRunner, githubRunnerSchema, noContent } from "./runners";
@@ -13,11 +14,10 @@ export type RunnerGroup = {
 
 const SELECTED_VISIBILITY = "selected";
 
-const idSchema = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
 const groupSchema = object({
   allows_public_repositories: boolean().or(optional()),
   default: boolean(),
-  id: idSchema,
+  id: positiveInteger,
   name: string(),
   visibility: string(),
 }).map(
@@ -29,7 +29,7 @@ const groupSchema = object({
     visibility: group.visibility,
   }),
 );
-const memberSchema = object({ id: idSchema });
+const memberSchema = object({ id: positiveInteger });
 
 export function runnerGroupsPath(org: string): string {
   return `/orgs/${encodeURIComponent(org)}/actions/runner-groups`;
