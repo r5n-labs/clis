@@ -107,6 +107,12 @@ describe("roll runs every read-only check before changing anything", () => {
       prepare: async () => writeFileSync(join(fixture.root, "packages/foo/untracked.ts"), "export {};\n"),
     },
     {
+      args: { ...RELEASE_ARGS, changelog: false, npm: true, push: false, tags: false },
+      message: "Invalid release.build.outputs entry: ../outside/**",
+      name: "a build output outside the repository",
+      prepare: async () => void makeConfig(fixture.root, { outputs: ["../outside/**"] }),
+    },
+    {
       args: NPM_RELEASE_ARGS,
       message: STRAY_IGNORED_MESSAGE,
       name: "a stray ignored file in an npm release",

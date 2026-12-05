@@ -3,14 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { git } from "@r5n/cli-core/testing";
-import {
-  makeConfig,
-  PACKAGE_FILE,
-  PACKAGE_NAME,
-  releaseFixtureFactory,
-  STONE_FILE,
-} from "../helpers/release-orchestrator";
+import { makeConfig, PACKAGE_FILE, PACKAGE_NAME, STONE_FILE } from "../helpers/release-orchestrator";
 import { runRollJson } from "../helpers/roll";
 
 const COMMIT_ONLY = { changelog: false, createRelease: false, npm: false, push: false, tags: false };
@@ -48,24 +41,5 @@ describe("roll from a nested workspace", () => {
     expect(error._tag).toBe("NotRepositoryRoot");
     expect(error.message).toContain("Releases must run from the Git repository root");
     expect(existsSync(join(workspace, STONE_FILE))).toBe(true);
-  });
-});
-
-describe("roll preflight", () => {
-  const setupFixture = releaseFixtureFactory();
-
-  test("rejects an invalid release build config before bumping versions or committing", async () => {
-    const { root } = await setupFixture(false);
-    const head = await git(root, "rev-parse", "HEAD");
-
-    const { error } = await runRollJson(makeConfig(root, { outputs: ["../outside/**"] }), {
-      ...COMMIT_ONLY,
-      npm: true,
-    });
-
-    if (!(error instanceof Exit)) throw new Error(`Expected an Exit, got ${String(error)}`);
-    expect(error.message).toBe("Invalid release.build.outputs entry: ../outside/**");
-    expect(await git(root, "rev-parse", "HEAD")).toBe(head);
-    expect(existsSync(join(root, STONE_FILE))).toBe(true);
   });
 });

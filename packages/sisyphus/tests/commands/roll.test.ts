@@ -106,6 +106,18 @@ describe("RollCommand release metadata", () => {
     remotes = [];
   });
 
+  async function captureRepository(): Promise<() => Promise<void>> {
+    const baseline = await git(root, "rev-parse", "HEAD");
+    const files = [".sisyphus/config.json", PACKAGE_FILE, STONE_FILE].map(
+      (file) => [file, readFileSync(join(root, file), "utf-8")] as const,
+    );
+    return async () => {
+      expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
+      for (const [file, text] of files) expect(readFileSync(join(root, file), "utf-8")).toBe(text);
+      expect(await git(root, "status", "--porcelain")).toBe("");
+    };
+  }
+
   test("preserves JSON formatting in the release commit without Git hooks", async () => {
     const configPath = join(root, ".sisyphus/config.json");
     const original = `${JSON.stringify(config.getAll(), null, 2)}\n`
@@ -154,18 +166,11 @@ describe("RollCommand release metadata", () => {
 
   test("restores the exact previous marker, stones, files, and clean index on reversible failure", async () => {
     tagReleaseAfterCommit(root);
-    const baseline = await git(root, "rev-parse", "HEAD");
-    const originalConfig = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
-    const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
-    const originalStone = readFileSync(join(root, STONE_FILE), "utf-8");
+    const expectRestored = await captureRepository();
 
     await expect(runRoll(config, { tags: true })).rejects.toThrow(`Failed to create tag ${RELEASE_TAG}`);
 
-    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
-    expect(readFileSync(join(root, ".sisyphus/config.json"), "utf-8")).toBe(originalConfig);
-    expect(readFileSync(join(root, PACKAGE_FILE), "utf-8")).toBe(originalPackage);
-    expect(readFileSync(join(root, STONE_FILE), "utf-8")).toBe(originalStone);
-    expect(await git(root, "status", "--porcelain")).toBe("");
+    await expectRestored();
   });
 
   test("rolls back release-generated files when the commit hook fails", async () => {
@@ -175,18 +180,11 @@ describe("RollCommand release metadata", () => {
     writeFileSync(hookPath, "#!/bin/sh\nexit 1\n");
     chmodSync(hookPath, 0o755);
     remotes.push(await addPushRemote(root));
-    const baseline = await git(root, "rev-parse", "HEAD");
-    const originalConfig = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
-    const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
-    const originalStone = readFileSync(join(root, STONE_FILE), "utf-8");
+    const expectRestored = await captureRepository();
 
     await expect(runRoll(config, { push: true })).rejects.toThrow("Failed to create commit");
 
-    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
-    expect(readFileSync(join(root, ".sisyphus/config.json"), "utf-8")).toBe(originalConfig);
-    expect(readFileSync(join(root, PACKAGE_FILE), "utf-8")).toBe(originalPackage);
-    expect(readFileSync(join(root, STONE_FILE), "utf-8")).toBe(originalStone);
-    expect(await git(root, "status", "--porcelain")).toBe("");
+    await expectRestored();
     expect(await ReleaseLedger.loadActive(root)).toBeNull();
   });
 
@@ -542,15 +540,14 @@ describe("RollCommand release metadata", () => {
     writeFileSync(stonePath, customStoneText);
     await commitPaths(root, "hand-format sisyphus metadata", "-A");
     tagReleaseAfterCommit(root);
-    const baseline = await git(root, "rev-parse", "HEAD");
+    const expectRestored = await captureRepository();
     const handFormattedConfig = new ConfigManager<SisyphusConfig>(configPath, structuredClone(SISYPHUS_DEFAULT_CONFIG));
 
     await expect(runRoll(handFormattedConfig, { tags: true })).rejects.toThrow(`Failed to create tag ${RELEASE_TAG}`);
 
-    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
+    await expectRestored();
     expect(readFileSync(configPath, "utf-8")).toBe(customConfigText);
     expect(readFileSync(stonePath, "utf-8")).toBe(customStoneText);
-    expect(await git(root, "status", "--porcelain", "--", ".sisyphus/")).toBe("");
   });
 
   test("rejects abort combined with any other release flag", async () => {
