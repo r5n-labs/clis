@@ -84,28 +84,6 @@
   the existing helper, and the unused exports in release-notes are dropped.
   Abort now rejects an empty git root like the rest of the release path, which
   git rev-parse --show-toplevel never produces on success.
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
   </details>
 - [`eff6195`](https://github.com/r5n-labs/clis/commit/eff6195) refactor(core): write files atomically through one helper (#132)
   <details>

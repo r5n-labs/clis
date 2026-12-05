@@ -71,28 +71,6 @@
   the existing helper, and the unused exports in release-notes are dropped.
   Abort now rejects an empty git root like the rest of the release path, which
   git rev-parse --show-toplevel never produces on success.
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
-  
-  * release
   </details>
 
 ### Dependency updates
