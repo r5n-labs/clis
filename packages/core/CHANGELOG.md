@@ -1,5 +1,10 @@
 # @r5n/cli-core
 
+## 📦 0.7.6 (2026-12-05)
+
+### Dependency updates
+- `@r5n/tools` 0.5.4 → 0.5.5
+
 ## 🐛 0.7.5 (2026-12-05)
 
 ### 🪨 Refactoring

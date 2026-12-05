@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026-12-05 - @r5n/argus@0.6.5, @r5n/ariadne@0.6.3, @r5n/atlas@0.7.6, @r5n/cli-core@0.7.6, @r5n/hydra@1.1.6, @r5n/sisyphus@0.15.6, @r5n/tools@0.5.5
+
+**Packages**
+- 🐛 `@r5n/argus` 0.6.4 → 0.6.5
+- 🐛 `@r5n/ariadne` 0.6.2 → 0.6.3
+- 🐛 `@r5n/atlas` 0.7.5 → 0.7.6
+- 📦 `@r5n/cli-core` 0.7.5 → 0.7.6
+- 🐛 `@r5n/hydra` 1.1.5 → 1.1.6
+- 🐛 `@r5n/sisyphus` 0.15.5 → 0.15.6
+- 🐛 `@r5n/tools` 0.5.4 → 0.5.5
+
+### 🪨 Update the launcher line that starts the CLI
+**Packages:** `@r5n/ariadne` · `@r5n/hydra` · `@r5n/sisyphus`
+
+
+
+### 🪨 Build
+**Packages:** `@r5n/argus` · `@r5n/atlas` · `@r5n/tools`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`a531269`](https://github.com/r5n-labs/clis/commit/a531269) build(tools): update the launcher line of every CLI (#150)
+  <details>
+  <summary>Details</summary>
+
+  Every published CLI starts through the same launcher line. It already names the Bun config file; name the environment file the same way, check the built launchers on Linux and state the oldest Bun release argus runs on.
+  </details>
+
+</details>
+
 ## 2026-12-05 - @r5n/sisyphus@0.15.5
 
 **Packages**

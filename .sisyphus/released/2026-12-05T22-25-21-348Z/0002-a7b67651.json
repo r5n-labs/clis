@@ -1,0 +1,30 @@
+{
+  "commits": [
+    {
+      "body": "Every published CLI starts through the same launcher line. It already names the Bun config file; name the environment file the same way, check the built launchers on Linux and state the oldest Bun release argus runs on.",
+      "hash": "a531269",
+      "message": "update the launcher line of every CLI (#150)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/atlas",
+        "@r5n/tools"
+      ],
+      "scope": "tools",
+      "subject": "build(tools): update the launcher line of every CLI (#150)",
+      "type": "build"
+    }
+  ],
+  "dependency": [
+    "@r5n/ariadne",
+    "@r5n/cli-core",
+    "@r5n/hydra",
+    "@r5n/sisyphus"
+  ],
+  "id": "0002-a7b67651",
+  "message": "Build",
+  "patch": [
+    "@r5n/argus",
+    "@r5n/atlas",
+    "@r5n/tools"
+  ]
+}

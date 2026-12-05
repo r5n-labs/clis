@@ -1,5 +1,15 @@
 # @r5n/hydra
 
+## 🐛 1.1.6 (2026-12-05)
+
+### 🪨 Update the launcher line that starts the CLI
+
+
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.5 → 0.7.6
+- `@r5n/tools` 0.5.4 → 0.5.5
+
 ## 🐛 1.1.5 (2026-12-05)
 
 ### 🪨 Refactoring
