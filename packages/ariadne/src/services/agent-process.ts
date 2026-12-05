@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { agentRoles, MODEL_PLACEHOLDER, PROMPT_PLACEHOLDER } from "../domain/agents-config";
 import type { AgentConfig, AgentRef, AgentRole, AriConfig } from "../domain/types";
 import { DETACHED_GIT_ENVIRONMENT } from "./git-environment";
@@ -25,7 +25,6 @@ export type TrustedProcessOptions = AgentProcessOptions & {
 export type AgentProcessResult = { exitCode: number; timedOut: boolean; stdout: string; overflowed: boolean };
 
 const STDERR_DESCRIPTOR = 2;
-const FAILURE_EXIT_CODE = 1;
 const AGENT_GRACE_MS = 5000;
 const MS_PER_SECOND = 1000;
 const MAX_TIMER_MS = 2_147_483_647;

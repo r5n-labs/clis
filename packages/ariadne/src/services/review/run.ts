@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { PROMPT_PLACEHOLDER } from "../../domain/agents-config";
 import { sha256Hex } from "../../domain/hash";
 import type { AriConfig, CheckEvidence, GateResult, Task } from "../../domain/types";
@@ -59,7 +59,6 @@ const SNAPSHOT_IDENTITY = {
 const DIFF_OPTIONS = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-renames"];
 const OUTSIDE_REVIEW = [":(glob,exclude).ari/tasks/*.json", ":(glob,exclude).ari/knowledge/**"];
 const REVIEW_CHECK_PREFIX = "review:";
-const FAILURE_EXIT_CODE = 1;
 
 export async function agentReviewGate(target: Omit<ReviewTarget, "contractText">): Promise<GateResult> {
   const { config, root, task } = target;
