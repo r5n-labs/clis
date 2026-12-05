@@ -1,31 +1,27 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigManager, Exit } from "@r5n/cli-core";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { SISYPHUS_DEFAULT_CONFIG } from "../../src/constants";
 import { BumpType, Stone } from "../../src/domain";
 import { StoneManager } from "../../src/services/StoneManager";
 import type { SisyphusConfig } from "../../src/types";
 
+const createRoot = tempDirectoryFactory("sisyphus-stones-");
+
 describe("StoneManager safe IDs", () => {
-  const originalCwd = process.cwd();
   let manager: StoneManager;
   let root: string;
   let stonesDir: string;
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "sisyphus-stones-"));
+    root = createRoot();
     stonesDir = join(root, ".sisyphus/stones");
     mkdirSync(stonesDir, { recursive: true });
     process.chdir(root);
     const config = new ConfigManager<SisyphusConfig>(join(root, ".sisyphus/config.json"), SISYPHUS_DEFAULT_CONFIG);
     manager = new StoneManager(config);
-  });
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    rmSync(root, { force: true, recursive: true });
   });
 
   test("list rejects unsafe filename-derived IDs before loading files", async () => {
@@ -163,23 +159,17 @@ describe("StoneManager safe IDs", () => {
 });
 
 describe("StoneManager storage", () => {
-  const originalCwd = process.cwd();
   let root: string;
   let configPath: string;
   let manager: StoneManager;
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "sisyphus-storage-"));
+    root = createRoot();
     configPath = join(root, ".sisyphus/config.json");
     process.chdir(root);
     const config = new ConfigManager<SisyphusConfig>(configPath, SISYPHUS_DEFAULT_CONFIG);
     config.save();
     manager = new StoneManager(config);
-  });
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    rmSync(root, { force: true, recursive: true });
   });
 
   test("listing a repository without a stones directory reads nothing and creates nothing", async () => {
@@ -205,21 +195,15 @@ describe("StoneManager storage", () => {
 });
 
 describe("StoneManager archive", () => {
-  const originalCwd = process.cwd();
   let manager: StoneManager;
   let root: string;
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "sisyphus-archive-"));
+    root = createRoot();
     mkdirSync(join(root, ".sisyphus/stones"), { recursive: true });
     process.chdir(root);
     const config = new ConfigManager<SisyphusConfig>(join(root, ".sisyphus/config.json"), SISYPHUS_DEFAULT_CONFIG);
     manager = new StoneManager(config);
-  });
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    rmSync(root, { force: true, recursive: true });
   });
 
   test("archives the planned stone rather than the bytes left on disk", async () => {

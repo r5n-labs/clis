@@ -64,13 +64,7 @@ describe("resolveReleaseNpmTag channel extraction", () => {
     expect(() => resolveReleaseNpmTag(packages, "latest")).toThrow("Release mixes npm dist-tags");
   });
 
-  test("rejects a prerelease identifier that is not a valid dist-tag", () => {
-    expect(() => resolveReleaseNpmTag([makePackage("a", "2.0.0-v2.0")], "latest")).toThrow(
-      "Cannot derive an npm dist-tag",
-    );
-  });
-
-  test("hints at a valid prerelease identifier instead of release.tag", () => {
+  test("rejects a prerelease identifier that is not a valid dist-tag and hints at a valid one", () => {
     let caught: unknown;
     try {
       resolveReleaseNpmTag([makePackage("a", "2.0.0-v2.0")], "latest");
@@ -79,6 +73,7 @@ describe("resolveReleaseNpmTag channel extraction", () => {
     }
 
     expect(caught).toBeInstanceOf(Exit);
+    expect((caught as Exit).message).toContain("Cannot derive an npm dist-tag");
     expect((caught as Exit).hint).toBe("Use a prerelease identifier that is a valid npm dist-tag (e.g. beta, rc)");
   });
 

@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorMessage, hasErrorCode } from "@r5n/cli-core";
 import {
   array,
   banditype,
@@ -15,8 +15,7 @@ import {
   string,
   unknown,
 } from "banditypes";
-import { BumpType, nonEmpty, type Package, type StoneData } from "../domain";
-import { collectDependents, type DependentsOptions } from "./dependency-graph";
+import { nonEmpty, type StoneData } from "../domain";
 
 const CHANGESET_DIR = ".changeset";
 const CONFIG_FILE = "config.json";
@@ -56,8 +55,6 @@ const changesetConfigSchema = objectLoose<ChangesetConfig>({
   linked: field("linked", packageGroups),
   updateInternalDependencies: field("updateInternalDependencies", enums(["patch", "minor"] as const)),
 });
-
-export type StoneDataContext = { packages: ReadonlyMap<string, Package>; dependents: DependentsOptions };
 
 export type ChangesetContent = { packages: Record<string, string>; summary: string; filename: string };
 
@@ -105,8 +102,7 @@ function readFrontmatter(content: string): { frontmatter: unknown; summary: stri
   try {
     frontmatter = Bun.YAML.parse(lines.slice(FRONTMATTER_CONTENT, closing).join("\n"));
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new ChangesetFileError(`its front matter is not valid YAML (${detail})`);
+    throw new ChangesetFileError(`its front matter is not valid YAML (${errorMessage(error)})`);
   }
   return {
     frontmatter,
@@ -205,8 +201,7 @@ export class ChangesetParser {
       return packages ? { _tag: "Parsed", changeset: { filename, packages, summary } } : { _tag: "Empty", filename };
     } catch (error) {
       if (error instanceof ChangesetFileError) return { _tag: "Invalid", filename, reason: error.message };
-      const reason = error instanceof Error ? error.message : String(error);
-      return { _tag: "Invalid", filename, reason: `it cannot be read (${reason})` };
+      return { _tag: "Invalid", filename, reason: `it cannot be read (${errorMessage(error)})` };
     }
   }
 
@@ -216,8 +211,8 @@ export class ChangesetParser {
     try {
       content = await readFile(configPath, "utf-8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-      errors.push(`Failed to read ${configPath}: ${error instanceof Error ? error.message : String(error)}`);
+      if (hasErrorCode(error, "ENOENT")) return null;
+      errors.push(`Failed to read ${configPath}: ${errorMessage(error)}`);
       return null;
     }
 
@@ -230,7 +225,7 @@ export class ChangesetParser {
     }
   }
 
-  toStoneData(changeset: ChangesetContent, context?: StoneDataContext): StoneData {
+  toStoneData(changeset: ChangesetContent): StoneData {
     const major: string[] = [];
     const minor: string[] = [];
     const patch: string[] = [];
@@ -259,28 +254,11 @@ export class ChangesetParser {
       );
     }
 
-    const unknownPackages = context
-      ? Object.keys(changeset.packages).filter((name) => !context.packages.has(name))
-      : [];
-    if (unknownPackages.length > 0) {
-      throw new Exit(
-        `Changeset ${changeset.filename}: ${unknownPackages.join(", ")} ${unknownPackages.length === 1 ? "is" : "are"} not a workspace package`,
-        "Fix the package names in the changeset before migrating",
-      );
-    }
-    const seeds = [
-      ...major.map((name) => ({ bump: BumpType.Major, name })),
-      ...minor.map((name) => ({ bump: BumpType.Minor, name })),
-      ...patch.map((name) => ({ bump: BumpType.Patch, name })),
-    ];
-    const dependency = context ? nonEmpty(collectDependents(seeds, context.packages, context.dependents)) : undefined;
-
     const lines = changeset.summary.split("\n");
     const firstLine = lines[0]?.trim() || "Migrated from changeset";
     const restOfSummary = lines.slice(1).join("\n").trim();
 
     return {
-      dependency,
       description: restOfSummary || undefined,
       major: nonEmpty(major),
       message: firstLine,

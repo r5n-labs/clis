@@ -34,7 +34,6 @@ describe.each([false, true])("interrupted branch pushes with tags=%s", (tags) =>
 
   beforeEach(async () => {
     fixture = await setupFixture(false);
-    process.chdir(fixture.root);
     baseCommit = await git(fixture.root, "rev-parse", "HEAD");
     await Bun.$`git commit -q --allow-empty -m release`.quiet();
     releaseCommit = await git(fixture.root, "rev-parse", "HEAD");

@@ -193,7 +193,7 @@ function validateManualSelectionInput(ctx: VersionContext, input: NormalizedVers
 
 async function scanPackages(ctx: VersionContext, filter: string | undefined) {
   const scan = await WorkspaceScanner.scan({ filter, single: ctx.config.get("single") });
-  const ignore = ctx.config.get("ignore") ?? [];
+  const ignore = ctx.config.get("ignore");
   const packageNames = scan.packageNames.filter((name) => !isIgnoredPackage(name, ignore));
 
   if (packageNames.length === 0) {
@@ -221,7 +221,7 @@ async function executeDirect(ctx: VersionContext, input: NormalizedVersionInput)
 
   const { packages, packageNames } = await scanPackages(ctx, input.filter);
   const selection = resolveSelection(ctx, input, packageNames);
-  validatePackages(selection, packages, packageNames, ctx.config.get("ignore") ?? [], input.filter);
+  validatePackages(selection, packages, packageNames, ctx.config.get("ignore"), input.filter);
 
   const stoneData = buildStoneData({
     ctx,

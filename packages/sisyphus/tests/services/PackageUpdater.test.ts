@@ -1,17 +1,16 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { Package } from "../../src/domain/Package";
 import { PackageUpdater } from "../../src/services/PackageUpdater";
+
+const createRoot = tempDirectoryFactory("sisyphus-updater-");
 
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "sisyphus-updater-"));
-});
-afterEach(() => {
-  rmSync(root, { force: true, recursive: true });
+  root = createRoot();
 });
 
 async function updateManifest(content: string, newVersion: string): Promise<string> {

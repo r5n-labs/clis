@@ -31,7 +31,7 @@ export const stoneMerge = defineCommand({
     await manager.save(stone);
 
     const shouldDelete = await resolveDelete(ctx.args.delete, ctx.interactive);
-    if (shouldDelete) await manager.deleteMany(stones.map((s) => s.id));
+    if (shouldDelete) for (const original of stones) await manager.delete(original.id);
 
     printResult(stone.id, conflicts);
     ctx.output.result({ conflicts, deleted: shouldDelete, id: stone.id, mergedFrom: stones.map((s) => s.id) });

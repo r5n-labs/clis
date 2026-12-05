@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { SISYPHUS_DEFAULT_CONFIG } from "../../src/constants";
 import { BumpType } from "../../src/domain/BumpType";
 import { Package } from "../../src/domain/Package";
@@ -11,18 +11,13 @@ import { ChangelogGenerator } from "../../src/services/ChangelogGenerator";
 const WRITE_ONLY_MODE = 0o200;
 const READ_WRITE_MODE = 0o600;
 
+const createRoot = tempDirectoryFactory("sisyphus-changelog-");
+
 describe("ChangelogGenerator rollback", () => {
-  const originalCwd = process.cwd();
   let root: string | undefined;
 
-  afterEach(() => {
-    process.chdir(originalCwd);
-    if (root) rmSync(root, { force: true, recursive: true });
-    root = undefined;
-  });
-
   test("preserves the first snapshot when root and package changelogs are the same file", async () => {
-    root = mkdtempSync(join(tmpdir(), "sisyphus-changelog-"));
+    root = createRoot();
     process.chdir(root);
 
     const original = "# Changelog\n\nExisting release\n";
@@ -44,7 +39,7 @@ describe("ChangelogGenerator rollback", () => {
   test.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
     "preserves unreadable existing history through generation failure and rollback",
     async () => {
-      root = mkdtempSync(join(tmpdir(), "sisyphus-changelog-"));
+      root = createRoot();
       const path = join(root, "CHANGELOG.md");
       const original = "# Changelog\n\nExisting release\n";
       writeFileSync(path, original);
@@ -73,17 +68,10 @@ describe("ChangelogGenerator rollback", () => {
 });
 
 describe("ChangelogGenerator existing history", () => {
-  const originalCwd = process.cwd();
   let root: string | undefined;
 
-  afterEach(() => {
-    process.chdir(originalCwd);
-    if (root) rmSync(root, { force: true, recursive: true });
-    root = undefined;
-  });
-
   async function generateOver(existing: string | null): Promise<string> {
-    root = mkdtempSync(join(tmpdir(), "sisyphus-changelog-"));
+    root = createRoot();
     process.chdir(root);
     if (existing !== null) writeFileSync("CHANGELOG.md", existing);
     const generator = new ChangelogGenerator({ ...SISYPHUS_DEFAULT_CONFIG.changelog, packageHeader: "{version}" });
@@ -127,14 +115,7 @@ describe("ChangelogGenerator existing history", () => {
 });
 
 describe("ChangelogGenerator dependency updates", () => {
-  const originalCwd = process.cwd();
   let root: string | undefined;
-
-  afterEach(() => {
-    process.chdir(originalCwd);
-    if (root) rmSync(root, { force: true, recursive: true });
-    root = undefined;
-  });
 
   function released(name: string, dependsOn: string[], bump: BumpType): Package {
     mkdirSync(join(root ?? "", name), { recursive: true });
@@ -153,7 +134,7 @@ describe("ChangelogGenerator dependency updates", () => {
   }
 
   test("lists the package's own bumped workspace dependencies, not the stone's direct packages", async () => {
-    root = mkdtempSync(join(tmpdir(), "sisyphus-changelog-deps-"));
+    root = createRoot();
     process.chdir(root);
     const packages = [
       released("a", [], BumpType.Patch),
@@ -175,7 +156,7 @@ describe("ChangelogGenerator dependency updates", () => {
   });
 
   test("ignores dependency kinds that are not configured to propagate", async () => {
-    root = mkdtempSync(join(tmpdir(), "sisyphus-changelog-deps-"));
+    root = createRoot();
     process.chdir(root);
     const packages = [released("a", [], BumpType.Patch), released("c", ["a"], BumpType.Patch)];
     const stone = Stone.fromJson({ id: "0001-testtest", message: "fix", patch: ["a", "c"] });
@@ -189,18 +170,11 @@ describe("ChangelogGenerator dependency updates", () => {
 });
 
 describe("ChangelogGenerator entry order", () => {
-  const originalCwd = process.cwd();
   const existing = "# Changelog\n\n## 1.0.0\n\n- first release\n";
   let root: string | undefined;
 
-  afterEach(() => {
-    process.chdir(originalCwd);
-    if (root) rmSync(root, { force: true, recursive: true });
-    root = undefined;
-  });
-
   async function generateWith(append: boolean): Promise<{ pkg: string; root: string }> {
-    root = mkdtempSync(join(tmpdir(), "sisyphus-changelog-order-"));
+    root = createRoot();
     process.chdir(root);
     mkdirSync("pkg");
     writeFileSync("CHANGELOG.md", existing);

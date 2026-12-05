@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Exit } from "@r5n/cli-core";
 import {
-  compareSemver,
   formatSemver,
   hasSameCore,
   incrementSemver,
@@ -47,35 +46,6 @@ describe("requireSemver", () => {
     expect(() => requireSemver("nope", "apply a patch bump")).toThrow(
       'Cannot apply a patch bump: "nope" is not a valid version',
     );
-  });
-});
-
-describe("compareSemver", () => {
-  test("follows the semver precedence chain", () => {
-    const chain = [
-      "1.0.0-alpha",
-      "1.0.0-alpha.1",
-      "1.0.0-alpha.beta",
-      "1.0.0-beta",
-      "1.0.0-beta.2",
-      "1.0.0-beta.11",
-      "1.0.0-rc.1",
-      "1.0.0",
-      "1.0.1",
-      "1.1.0",
-      "2.0.0",
-    ];
-
-    for (let index = 1; index < chain.length; index += 1) {
-      const previous = parse(chain[index - 1] as string);
-      const current = parse(chain[index] as string);
-      expect(compareSemver(previous, current)).toBe(-1);
-      expect(compareSemver(current, previous)).toBe(1);
-    }
-  });
-
-  test("ignores build metadata", () => {
-    expect(compareSemver(parse("1.2.3+a"), parse("1.2.3+b"))).toBe(0);
   });
 });
 

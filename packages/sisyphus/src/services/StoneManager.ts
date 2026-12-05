@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { type ConfigManager, color, Exit, log } from "@r5n/cli-core";
+import { type ConfigManager, color, Exit, hasErrorCode, log } from "@r5n/cli-core";
 import { DEFAULT_CONFIG_DIR, DEFAULT_RELEASED_DIR, DEFAULT_STONES_DIR } from "../constants";
 import { Stone, type StoneData, type StoneJson } from "../domain";
 import type { SisyphusConfig } from "../types";
@@ -83,7 +83,7 @@ export class StoneManager {
     try {
       return await readdir(this.stonesPath);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      if (hasErrorCode(error, "ENOENT")) return [];
       throw error;
     }
   }
@@ -97,25 +97,8 @@ export class StoneManager {
     await writeFile(filePath, content, "utf-8");
   }
 
-  async delete(id: string): Promise<boolean> {
-    const filePath = this.getFilePath(id);
-
-    if (!existsSync(filePath)) {
-      return false;
-    }
-
-    await unlink(filePath);
-    return true;
-  }
-
-  async deleteMany(ids: string[]): Promise<number> {
-    let deleted = 0;
-    for (const id of ids) {
-      if (await this.delete(id)) {
-        deleted++;
-      }
-    }
-    return deleted;
+  async delete(id: string): Promise<void> {
+    await rm(this.getFilePath(id), { force: true });
   }
 
   async create(data: StoneData): Promise<Stone> {
@@ -176,15 +159,6 @@ export class StoneManager {
     }
 
     return stones;
-  }
-
-  async listReleasedTimestamps(): Promise<string[]> {
-    if (!existsSync(this.releasedPath)) return [];
-
-    const entries = await readdir(this.releasedPath, { withFileTypes: true });
-    return entries
-      .filter((entry) => entry.isDirectory() && RELEASE_TIMESTAMP_PATTERN.test(entry.name))
-      .map((entry) => entry.name);
   }
 
   async getTrackedCommitPackages(): Promise<Map<string, Set<string>>> {

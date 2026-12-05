@@ -6,6 +6,7 @@ import { git } from "@r5n/cli-core/testing";
 import type { ReleaseBuildConfig } from "../../src/types";
 import {
   CHANGELOG_FILE,
+  commitPaths,
   type Fixture,
   makeConfig,
   PACKAGE_FILE,
@@ -42,8 +43,7 @@ async function makePackagePublic(root: string, build: Partial<ReleaseBuildConfig
   writeFileSync(join(root, TRACKED_OUTPUT), "export {};\n");
   const config = makeConfig(root);
   config.set("release", { ...config.get("release"), build: { ...config.get("release").build, ...build } });
-  await Bun.$`git add -A`.cwd(root).quiet();
-  await Bun.$`git commit -q --no-verify -m "publish the package"`.cwd(root).quiet();
+  await commitPaths(root, "publish the package", "-A");
 }
 
 type Snapshot = { files: Record<string, string>; head: string; status: string; tags: string };
@@ -55,7 +55,6 @@ describe("roll runs every read-only check before changing anything", () => {
   beforeEach(async () => {
     fixture = await setupFixture(true);
     recordCommitAttempts(fixture.root);
-    process.chdir(fixture.root);
   });
 
   async function snapshot(): Promise<Snapshot> {
@@ -106,6 +105,12 @@ describe("roll runs every read-only check before changing anything", () => {
       message: "Repository has uncommitted changes outside the release files",
       name: "an untracked source in an npm release",
       prepare: async () => writeFileSync(join(fixture.root, "packages/foo/untracked.ts"), "export {};\n"),
+    },
+    {
+      args: { ...RELEASE_ARGS, changelog: false, npm: true, push: false, tags: false },
+      message: "Invalid release.build.outputs entry: ../outside/**",
+      name: "a build output outside the repository",
+      prepare: async () => void makeConfig(fixture.root, { outputs: ["../outside/**"] }),
     },
     {
       args: NPM_RELEASE_ARGS,
@@ -210,7 +215,6 @@ describe("roll --preview", () => {
 
   beforeEach(async () => {
     fixture = await setupFixture(true);
-    process.chdir(fixture.root);
   });
 
   test("reports the generated changelog text and that the files were reverted", async () => {

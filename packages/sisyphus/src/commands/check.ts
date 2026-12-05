@@ -37,7 +37,7 @@ export const check = defineCommand({
   examples: ["sis check", "sis check --json"],
   run: async (ctx) => {
     const single = ctx.config.get("single");
-    const ignore = ctx.config.get("ignore") ?? [];
+    const ignore = ctx.config.get("ignore");
     const scan = await WorkspaceScanner.scan({ single });
     const rootScan = single ? null : await WorkspaceScanner.scan({ single: true });
     const root = rootScan?.packages.values().next().value ?? scan.packages.values().next().value;

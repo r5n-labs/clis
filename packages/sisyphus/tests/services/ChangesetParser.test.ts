@@ -1,23 +1,16 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Package } from "../../src/domain/Package";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { type ChangesetConfig, type ChangesetContent, ChangesetParser } from "../../src/services/ChangesetParser";
 
-const roots: string[] = [];
+const createRoot = tempDirectoryFactory("sisyphus-changeset-");
 
-function fixture(content: string) {
-  const root = mkdtempSync(join(tmpdir(), "sisyphus-changeset-"));
-  roots.push(root);
+function fixture(content: string, root = createRoot()) {
   mkdirSync(join(root, ".changeset"));
   writeFileSync(join(root, ".changeset/change.md"), content);
   return new ChangesetParser(root);
 }
-
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
 
 const changeset = (packages: Record<string, string>, summary: string): ChangesetContent => ({
   filename: "change.md",
@@ -100,8 +93,9 @@ More details after the rule.
 
   describe("config.json", () => {
     function withConfig(config: unknown) {
-      const parser = fixture('---\n"@fixture/core": patch\n---\nSummary\n');
-      writeFileSync(join(roots.at(-1) ?? "", ".changeset/config.json"), JSON.stringify(config));
+      const root = createRoot();
+      const parser = fixture('---\n"@fixture/core": patch\n---\nSummary\n', root);
+      writeFileSync(join(root, ".changeset/config.json"), JSON.stringify(config));
       return parser;
     }
 
@@ -125,35 +119,6 @@ More details after the rule.
 
       expect(result.errors).toEqual([]);
       expect(result.config).toEqual(config);
-    });
-  });
-
-  describe("workspace context", () => {
-    const packages = new Map([
-      ["lib", new Package({ file: "packages/lib/package.json", name: "lib", version: "1.0.0" })],
-      [
-        "app",
-        new Package({
-          file: "packages/app/package.json",
-          name: "app",
-          version: "1.0.0",
-          workspaceDependencies: [{ kind: "dependencies", name: "lib", specifier: "workspace:*" }],
-        }),
-      ],
-    ]);
-    const dependents = { kinds: ["dependencies" as const], updateInternal: "always" as const };
-
-    test("adds the workspace dependents a migrated bump requires", () => {
-      const data = new ChangesetParser().toStoneData(changeset({ lib: "patch" }, "Fix lib"), { dependents, packages });
-
-      expect(data.patch).toEqual(["lib"]);
-      expect(data.dependency).toEqual(["app"]);
-    });
-
-    test("rejects a package that is not in the workspace", () => {
-      expect(() =>
-        new ChangesetParser().toStoneData(changeset({ missing: "patch" }, "Fix"), { dependents, packages }),
-      ).toThrow("Changeset change.md: missing is not a workspace package");
     });
   });
 });

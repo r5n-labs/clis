@@ -1,5 +1,5 @@
 import { rm } from "node:fs/promises";
-import { color } from "@r5n/cli-core";
+import { color, errorMessage } from "@r5n/cli-core";
 import { CLI_BIN } from "../constants";
 import type { Package, Stone } from "../domain";
 import { awaitNpmVisibility, describeNpmVisibility, ReleaseOrchestrator, StoneManager } from "../services";
@@ -158,10 +158,7 @@ export async function verifyNpmVisibility(state: RollState, reporter: RollReport
     reporter.stop("Npm registry visibility checked");
   } catch (error) {
     reporter.stop("Npm registry visibility check failed");
-    recordWarning(
-      state,
-      `Could not check npm registry visibility: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    recordWarning(state, `Could not check npm registry visibility: ${errorMessage(error)}`);
     return;
   }
 

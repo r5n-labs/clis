@@ -76,5 +76,4 @@ export abstract class GitProvider {
 
   abstract getRelease(tag: string): Promise<GitRelease | null>;
   abstract createRelease(options: CreateReleaseOptions): Promise<void>;
-  abstract deleteRelease(tag: string): Promise<void>;
 }

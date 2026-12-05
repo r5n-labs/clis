@@ -9,6 +9,7 @@ import { StoneManager } from "../../src/services/StoneManager";
 import { runCommand } from "../helpers/context";
 import { findPromptingCalls, routeThroughRecordingSsh } from "../helpers/recording-ssh";
 import {
+  commitPaths,
   type Fixture,
   makeConfig,
   PACKAGE_FILE,
@@ -29,7 +30,6 @@ describe("release PR checkout state", () => {
     fixture = await setupFixture(false);
     providerCalls = [];
     createdPrs = [];
-    process.chdir(fixture.root);
     await Bun.$`git checkout -qb feature`.quiet();
   });
 
@@ -74,8 +74,7 @@ describe("release PR checkout state", () => {
   }
 
   async function pushFixture() {
-    await Bun.$`git add -A`.quiet();
-    await Bun.$`git commit -qm "configure fixture"`.quiet();
+    await commitPaths(fixture.root, "configure fixture", "-A");
     await Bun.$`git push origin HEAD:main`.quiet();
   }
 

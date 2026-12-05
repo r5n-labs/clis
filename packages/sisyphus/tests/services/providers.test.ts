@@ -1,7 +1,6 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
+import { createGitProvider } from "../../src/providers";
 import { createCommandShim, runProviderCall } from "../helpers/command-shim";
 
 const PR_RESPONSE = {
@@ -17,16 +16,21 @@ const PR_RESPONSE = {
   user: { login: "bot" },
 };
 
-const roots: string[] = [];
+const createRoot = tempDirectoryFactory("sisyphus-providers-");
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), "sisyphus-providers-"));
-  roots.push(root);
+  const root = createRoot();
   return { root, shim: createCommandShim(root, ["gh", "glab"]) };
 }
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
+describe("createGitProvider", () => {
+  test("refuses a Bitbucket remote as unsupported", async () => {
+    await expect(createGitProvider({ owner: "owner", provider: "bitbucket", repo: "repo" })).rejects.toMatchObject({
+      exitCode: 1,
+      hint: "Bitbucket support is coming soon",
+      message: "Bitbucket is not supported yet",
+    });
+  });
 });
 
 describe("GitHubProvider", () => {
@@ -80,13 +84,12 @@ describe("GitHubProvider", () => {
        await provider.findPr({ head: "sisyphus/release" });
        await provider.updatePr(9, { title: "release" });
        await provider.ensureLabelExists("sisyphus-release");
-       await provider.deleteRelease("pkg@1.0.0");
        await provider.createRelease({ notes: "n", tag: "pkg@1.0.0", title: "t" });`,
     );
 
     expect(run.error).toBeUndefined();
     const calls = shim.calls();
-    expect(calls).toHaveLength(6);
+    expect(calls).toHaveLength(5);
     for (const call of calls) {
       const args = call.join(" ");
       expect(args.includes("--repo current/project") || args.includes(" api repos/current/project")).toBe(true);
@@ -109,7 +112,6 @@ describe("GitHubProvider", () => {
        await provider.findPr({ head: "sisyphus/release" });
        await provider.updatePr(9, { title: "release" });
        await provider.ensureLabelExists("sisyphus-release");
-       await provider.deleteRelease("pkg@1.0.0");
        await provider.createRelease({ notes: "n", tag: "pkg@1.0.0", title: "t" });
        await provider.getRelease("pkg@1.0.0").catch(() => null);`,
       { host: "github.example.com" },
@@ -117,7 +119,7 @@ describe("GitHubProvider", () => {
 
     expect(run.error).toBeUndefined();
     const calls = shim.calls().filter((call) => call[1] !== "--version" && !(call[0] === "gh" && call[1] === "auth"));
-    expect(calls).toHaveLength(7);
+    expect(calls).toHaveLength(6);
     for (const call of calls) {
       const args = call.join(" ");
       expect(

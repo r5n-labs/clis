@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, spyOn, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { initRepository, tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { ReleaseLedger } from "../../src/services/release-ledger";
 import * as storage from "../../src/services/release-ledger/storage";
 import { createTestLedger } from "../helpers/release-orchestrator";
@@ -13,18 +13,16 @@ function packageName(index: number): string {
   return `@fixture/pkg-${index}`;
 }
 
-async function createRepository(): Promise<string> {
-  const root = mkdtempSync(join(tmpdir(), "sisyphus-ledger-integrity-"));
+const makeRoot = tempDirectoryFactory("sisyphus-ledger-integrity-");
+
+function createRepository(): string {
+  const root = makeRoot();
   for (let index = 0; index < PACKAGE_COUNT; index += 1) {
     const file = join(root, `packages/pkg-${index}/package.json`);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, `${JSON.stringify({ name: packageName(index), version: "1.0.0" })}\n`);
   }
-  await Bun.$`git init -q -b main`.cwd(root).quiet();
-  await Bun.$`git config user.email ledger@test.local`.cwd(root).quiet();
-  await Bun.$`git config user.name "Ledger Test"`.cwd(root).quiet();
-  await Bun.$`git add -A`.cwd(root).quiet();
-  await Bun.$`git commit -q -m init`.cwd(root).quiet();
+  initRepository(root, { commit: "init" });
   return root;
 }
 
@@ -52,15 +50,8 @@ async function recordArtifacts(ledger: ReleaseLedger, root: string): Promise<voi
 }
 
 describe("release ledger artefact integrity", () => {
-  const roots: string[] = [];
-
-  afterEach(() => {
-    for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-  });
-
   test("hashes each artefact once when it is recorded instead of on every ledger write", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await createNpmLedger(root);
     const integrity = spyOn(storage, "calculateIntegrity");
 
@@ -80,8 +71,7 @@ describe("release ledger artefact integrity", () => {
   });
 
   test("re-verifies every artefact when the ledger is loaded and before an artefact is published", async () => {
-    const root = await createRepository();
-    roots.push(root);
+    const root = createRepository();
     const ledger = await createNpmLedger(root);
     await recordArtifacts(ledger, root);
     const tampered = packageName(PACKAGE_COUNT - 1);

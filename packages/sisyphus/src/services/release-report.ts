@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorMessage } from "@r5n/cli-core";
 import type { Package, Stone } from "../domain";
 import type { NpmVisibility } from "./release/npm-visibility";
 import type { ReleaseLedgerData } from "./release-ledger";
@@ -166,11 +166,10 @@ function hasCompletedProviderReleases(ledger: ReleaseLedgerData | null): boolean
 }
 
 function describeError(error: unknown): { message: string; hint?: string; causes?: string[] } {
-  const message = error instanceof Error ? error.message : String(error);
   const hint = error instanceof Exit ? error.hint : undefined;
   const causes = collectCauses(error);
 
-  return { ...(causes.length > 0 ? { causes } : {}), ...(hint ? { hint } : {}), message };
+  return { ...(causes.length > 0 ? { causes } : {}), ...(hint ? { hint } : {}), message: errorMessage(error) };
 }
 
 function collectCauses(error: unknown, seen = new Set<unknown>()): string[] {

@@ -1,24 +1,18 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { runProcess } from "@r5n/cli-core/testing";
+import { runProcess, tempDirectoryFactory } from "@r5n/cli-core/testing";
 
 const EXECUTABLE_MODE = 0o755;
 const LOCK_CYCLES = 4;
 const WRITE_LOCK_PATH = resolve(import.meta.dir, "../../src/services/release-ledger/write-lock.ts");
-const roots: string[] = [];
-
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const makeRoot = tempDirectoryFactory("sisyphus-write-lock-");
 
 describe("release ledger write lock", () => {
   test.skipIf(process.platform !== "darwin")(
     "identifies its own process once rather than spawning ps for every lock",
     async () => {
-      const root = mkdtempSync(join(tmpdir(), "sisyphus-write-lock-"));
-      roots.push(root);
+      const root = makeRoot();
       const bin = join(root, "bin");
       const log = join(root, "ps-calls");
       const ledger = join(root, "ledger");

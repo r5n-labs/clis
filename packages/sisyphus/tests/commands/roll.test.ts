@@ -18,7 +18,7 @@ import { ReleaseLedger } from "../../src/services/release-ledger";
 import type { SisyphusConfig } from "../../src/types";
 import { runSis } from "../helpers/cli";
 import { type NpmRegistryServer, serveNpmRegistry } from "../helpers/npm-registry";
-import { createTestLedger } from "../helpers/release-orchestrator";
+import { commitPaths, createTestLedger } from "../helpers/release-orchestrator";
 import { type RollArgs, runRoll, runRollJson } from "../helpers/roll";
 
 const PACKAGE_NAME = "@fixture/foo";
@@ -94,8 +94,7 @@ describe("RollCommand release metadata", () => {
     await Bun.$`git config commit.gpgsign false`.cwd(root).quiet();
     await Bun.$`git config tag.gpgSign false`.cwd(root).quiet();
     await Bun.$`git config core.hooksPath ${join(root, ".git/no-hooks")}`.cwd(root).quiet();
-    await Bun.$`git add -A`.cwd(root).quiet();
-    await Bun.$`git commit -q -m init`.cwd(root).quiet();
+    await commitPaths(root, "init", "-A");
   });
 
   afterEach(() => {
@@ -107,6 +106,18 @@ describe("RollCommand release metadata", () => {
     remotes = [];
   });
 
+  async function captureRepository(): Promise<() => Promise<void>> {
+    const baseline = await git(root, "rev-parse", "HEAD");
+    const files = [".sisyphus/config.json", PACKAGE_FILE, STONE_FILE].map(
+      (file) => [file, readFileSync(join(root, file), "utf-8")] as const,
+    );
+    return async () => {
+      expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
+      for (const [file, text] of files) expect(readFileSync(join(root, file), "utf-8")).toBe(text);
+      expect(await git(root, "status", "--porcelain")).toBe("");
+    };
+  }
+
   test("preserves JSON formatting in the release commit without Git hooks", async () => {
     const configPath = join(root, ".sisyphus/config.json");
     const original = `${JSON.stringify(config.getAll(), null, 2)}\n`
@@ -116,8 +127,7 @@ describe("RollCommand release metadata", () => {
       )
       .replace('[\n    "0001-rollsafe"\n  ]', '["0001-rollsafe"]');
     writeFileSync(configPath, original);
-    await Bun.$`git add .sisyphus/config.json`.quiet();
-    await Bun.$`git commit -q -m "format release config"`.quiet();
+    await commitPaths(root, "format release config", ".sisyphus/config.json");
     const baseline = await git(root, "rev-parse", "HEAD");
 
     await runRoll(config);
@@ -156,18 +166,11 @@ describe("RollCommand release metadata", () => {
 
   test("restores the exact previous marker, stones, files, and clean index on reversible failure", async () => {
     tagReleaseAfterCommit(root);
-    const baseline = await git(root, "rev-parse", "HEAD");
-    const originalConfig = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
-    const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
-    const originalStone = readFileSync(join(root, STONE_FILE), "utf-8");
+    const expectRestored = await captureRepository();
 
     await expect(runRoll(config, { tags: true })).rejects.toThrow(`Failed to create tag ${RELEASE_TAG}`);
 
-    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
-    expect(readFileSync(join(root, ".sisyphus/config.json"), "utf-8")).toBe(originalConfig);
-    expect(readFileSync(join(root, PACKAGE_FILE), "utf-8")).toBe(originalPackage);
-    expect(readFileSync(join(root, STONE_FILE), "utf-8")).toBe(originalStone);
-    expect(await git(root, "status", "--porcelain")).toBe("");
+    await expectRestored();
   });
 
   test("rolls back release-generated files when the commit hook fails", async () => {
@@ -177,18 +180,11 @@ describe("RollCommand release metadata", () => {
     writeFileSync(hookPath, "#!/bin/sh\nexit 1\n");
     chmodSync(hookPath, 0o755);
     remotes.push(await addPushRemote(root));
-    const baseline = await git(root, "rev-parse", "HEAD");
-    const originalConfig = readFileSync(join(root, ".sisyphus/config.json"), "utf-8");
-    const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
-    const originalStone = readFileSync(join(root, STONE_FILE), "utf-8");
+    const expectRestored = await captureRepository();
 
     await expect(runRoll(config, { push: true })).rejects.toThrow("Failed to create commit");
 
-    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
-    expect(readFileSync(join(root, ".sisyphus/config.json"), "utf-8")).toBe(originalConfig);
-    expect(readFileSync(join(root, PACKAGE_FILE), "utf-8")).toBe(originalPackage);
-    expect(readFileSync(join(root, STONE_FILE), "utf-8")).toBe(originalStone);
-    expect(await git(root, "status", "--porcelain")).toBe("");
+    await expectRestored();
     expect(await ReleaseLedger.loadActive(root)).toBeNull();
   });
 
@@ -229,8 +225,7 @@ describe("RollCommand release metadata", () => {
         2,
       )}\n`,
     );
-    await Bun.$`git add ${PACKAGE_FILE}`.cwd(root).quiet();
-    await Bun.$`git commit -q -m "make package publishable"`.cwd(root).quiet();
+    await commitPaths(root, "make package publishable", PACKAGE_FILE);
     const baseline = await git(root, "rev-parse", "HEAD");
 
     registry = serveNpmRegistry(root, rejectEveryRequest);
@@ -264,8 +259,7 @@ describe("RollCommand release metadata", () => {
         2,
       )}\n`,
     );
-    await Bun.$`git add ${PACKAGE_FILE}`.cwd(root).quiet();
-    await Bun.$`git commit -q -m "make package move head"`.cwd(root).quiet();
+    await commitPaths(root, "make package move head", PACKAGE_FILE);
     registry = serveNpmRegistry(root, rejectEveryRequest);
 
     await expect(runRoll(config, { npm: true })).rejects.toThrow(
@@ -284,8 +278,7 @@ describe("RollCommand release metadata", () => {
     rmSync(join(root, STONE_FILE));
     config.set("stones", []);
     writeFileSync(join(root, ".sisyphus/stones/...json"), '{"id":"..","message":"unsafe"}\n');
-    await Bun.$`git add -A`.cwd(root).quiet();
-    await Bun.$`git commit -q -m "add unsafe stone fixture"`.cwd(root).quiet();
+    await commitPaths(root, "add unsafe stone fixture", "-A");
     const baseline = await git(root, "rev-parse", "HEAD");
     const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
 
@@ -298,8 +291,7 @@ describe("RollCommand release metadata", () => {
 
   test("rejects a semver-shaped npm dist-tag before creating a release ledger", async () => {
     config.set("tag", "1.2.3");
-    await Bun.$`git add .sisyphus/config.json`.cwd(root).quiet();
-    await Bun.$`git commit -q -m "configure invalid npm tag"`.cwd(root).quiet();
+    await commitPaths(root, "configure invalid npm tag", ".sisyphus/config.json");
 
     await expect(runRoll(config, { npm: true })).rejects.toThrow("Invalid npm dist-tag");
 
@@ -391,8 +383,7 @@ describe("RollCommand release metadata", () => {
         stones.map((stone) => stone.toJson()),
       ),
     });
-    await Bun.$`git add -A`.cwd(root).quiet();
-    await Bun.$`git commit -q -m "prepare publish-only release"`.cwd(root).quiet();
+    await commitPaths(root, "prepare publish-only release", "-A");
   }
 
   test("publish-only binds currentRelease packages to the complete archived release plan", async () => {
@@ -459,8 +450,7 @@ describe("RollCommand release metadata", () => {
       timestamp,
     };
     config.set("currentRelease", { ...plan, planHash: hashReleasePlan(plan, [stone.toJson()]) });
-    await Bun.$`git add -A`.cwd(root).quiet();
-    await Bun.$`git commit -q -m "prepare graduating release"`.cwd(root).quiet();
+    await commitPaths(root, "prepare graduating release", "-A");
     remotes.push(await addPushRemote(root));
 
     await expect(runRoll(config, { dryRun: true, publishOnly: true, tags: true })).resolves.toBeUndefined();
@@ -472,8 +462,7 @@ describe("RollCommand release metadata", () => {
     await manager.save(
       Stone.fromJson({ id: STONE_ID, message: "Release renamed package", patch: [PACKAGE_NAME, "@fixture/gone"] }),
     );
-    await Bun.$`git add -A`.cwd(root).quiet();
-    await Bun.$`git commit -q -m "record stale package reference"`.cwd(root).quiet();
+    await commitPaths(root, "record stale package reference", "-A");
     const baseline = await git(root, "rev-parse", "HEAD");
 
     await expect(runRoll(config)).rejects.toThrow("Pending stones reference unknown packages: @fixture/gone");
@@ -549,18 +538,16 @@ describe("RollCommand release metadata", () => {
     const stonePath = join(root, STONE_FILE);
     const customStoneText = `${JSON.stringify(JSON.parse(readFileSync(stonePath, "utf-8")))}\n`;
     writeFileSync(stonePath, customStoneText);
-    await Bun.$`git add -A`.cwd(root).quiet();
-    await Bun.$`git commit -q -m "hand-format sisyphus metadata"`.cwd(root).quiet();
+    await commitPaths(root, "hand-format sisyphus metadata", "-A");
     tagReleaseAfterCommit(root);
-    const baseline = await git(root, "rev-parse", "HEAD");
+    const expectRestored = await captureRepository();
     const handFormattedConfig = new ConfigManager<SisyphusConfig>(configPath, structuredClone(SISYPHUS_DEFAULT_CONFIG));
 
     await expect(runRoll(handFormattedConfig, { tags: true })).rejects.toThrow(`Failed to create tag ${RELEASE_TAG}`);
 
-    expect(await git(root, "rev-parse", "HEAD")).toBe(baseline);
+    await expectRestored();
     expect(readFileSync(configPath, "utf-8")).toBe(customConfigText);
     expect(readFileSync(stonePath, "utf-8")).toBe(customStoneText);
-    expect(await git(root, "status", "--porcelain", "--", ".sisyphus/")).toBe("");
   });
 
   test("rejects abort combined with any other release flag", async () => {
@@ -652,8 +639,7 @@ describe("RollCommand release metadata", () => {
     await manager.save(
       Stone.fromJson({ id: "0002-ignored", message: "feat: ghost", patch: ["@fixture/ghost"], tag: "beta" }),
     );
-    await Bun.$`git add -A`.cwd(root).quiet();
-    await Bun.$`git commit -q -m "add ignored stone"`.cwd(root).quiet();
+    await commitPaths(root, "add ignored stone", "-A");
     const baseline = await git(root, "rev-parse", "HEAD");
 
     await expect(runRoll(config)).resolves.toBeUndefined();
@@ -707,8 +693,7 @@ describe("RollCommand release metadata", () => {
     await manager.save(
       Stone.fromJson({ id: "0004-mixed", message: "fix: mixed", patch: [PACKAGE_NAME, "@fixture/ghost"] }),
     );
-    await Bun.$`git add -A`.cwd(root).quiet();
-    await Bun.$`git commit -q -m "record mixed stone"`.cwd(root).quiet();
+    await commitPaths(root, "record mixed stone", "-A");
     const { reports } = await runRollJson(config, { dryRun: true });
     const report = reports[0] as { status: string; warnings: string[]; packages: { name: string }[] };
 
@@ -738,8 +723,7 @@ describe("RollCommand release metadata", () => {
         snapshot: ["@fixture/bar"],
       }),
     );
-    await Bun.$`git add -A`.cwd(root).quiet();
-    await Bun.$`git commit -q -m "split release channels"`.cwd(root).quiet();
+    await commitPaths(root, "split release channels", "-A");
     const { error, reports } = await runRollJson(config, { dryRun: true, npm: true });
     const report = reports[0] as {
       blockers: { message: string; hint?: string }[];

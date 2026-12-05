@@ -5,6 +5,7 @@ export const CLI_BIN = "sis";
 export const BULLET_POINT = "🪨";
 
 export const OTHER_COMMIT_TYPE = "other";
+export const FEATURE_COMMIT_TYPE = "feat";
 
 export const COMMIT_TYPE_ORDER: Record<string, number> = {
   build: 23,

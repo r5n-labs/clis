@@ -33,7 +33,6 @@ async function commitBothPackages(root: string, message: string): Promise<void> 
 }
 
 describe("CommitAnalyzer", () => {
-  const originalCwd = process.cwd();
   let root: string;
   let config: ConfigManager<SisyphusConfig>;
 
@@ -52,7 +51,6 @@ describe("CommitAnalyzer", () => {
   });
 
   afterEach(() => {
-    process.chdir(originalCwd);
     rmSync(root, { force: true, recursive: true });
   });
 
@@ -216,7 +214,6 @@ describe("CommitAnalyzer", () => {
 });
 
 describe("CommitAnalyzer per-package commit dedup", () => {
-  const originalCwd = process.cwd();
   let root: string;
   let config: ConfigManager<SisyphusConfig>;
 
@@ -235,7 +232,6 @@ describe("CommitAnalyzer per-package commit dedup", () => {
   });
 
   afterEach(() => {
-    process.chdir(originalCwd);
     rmSync(root, { force: true, recursive: true });
   });
 

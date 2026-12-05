@@ -32,7 +32,6 @@ describe("roll to a self-hosted provider named in the config", () => {
 
   beforeEach(async () => {
     fixture = await setupFixture(false);
-    process.chdir(fixture.root);
     ssh = await routeThroughRecordingSsh(fixture.root, fixture.remote);
     makeConfig(fixture.root).set("provider", { type: "github" });
     await Bun.$`git commit -q -am "name the self-hosted provider"`.quiet();

@@ -237,6 +237,19 @@ describe("actions init", () => {
   });
 });
 
+describe("roll", () => {
+  test("reports misspelled options as a JSON usage error before release preflight", async () => {
+    const { exitCode, stderr, stdout } = await sis(["roll", "--dry-rum", "--json"]);
+
+    expect(exitCode).toBe(USAGE_EXIT_CODE);
+    expect(JSON.parse(stdout)).toMatchObject({
+      error: { _tag: "UsageError", exitCode: USAGE_EXIT_CODE, message: "Unknown option: --dry-rum" },
+    });
+    expect(stderr).toContain("Unknown option: --dry-rum");
+    expect(existsSync(join(root, ".sisyphus"))).toBe(false);
+  });
+});
+
 describe("terminal detection", () => {
   test("a terminal on stdout with closed stdin does not count as interactive", async () => {
     await sis(["init"]);

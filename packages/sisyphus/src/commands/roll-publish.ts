@@ -1,4 +1,4 @@
-import { color, Exit, log, note } from "@r5n/cli-core";
+import { color, Exit, errorMessage, log, note } from "@r5n/cli-core";
 import { CLI_BIN, DEFAULT_NPM_TAG } from "../constants";
 import { BumpType, Package, Stone } from "../domain";
 import {
@@ -34,50 +34,37 @@ function setFlags(entries: Array<[boolean, string]>): string[] {
   return entries.filter(([present]) => present).map(([, flag]) => flag);
 }
 
+type RecordedMode = "abort" | "resume";
+
+const RECORDED_MODE_HINTS: Record<RecordedMode, string> = {
+  abort: "Abort discards the incomplete release recorded in the recovery ledger",
+  resume: "Resume uses the operation settings recorded in the active release ledger",
+};
+
+function incompatibleWith(mode: RecordedMode, args: RollContext["args"]): string[] {
+  return setFlags([
+    [args.changelog !== undefined, "--changelog"],
+    [args.createRelease !== undefined, "--create-release"],
+    [args.dryRun !== undefined, "--dry-run"],
+    [args.keep, "--keep"],
+    [args.noCommit, "--no-commit"],
+    [args.npm !== undefined, "--npm"],
+    [args.preview, "--preview"],
+    [args.publishOnly, "--publish-only"],
+    [args.push !== undefined, "--push"],
+    [mode === "abort" && args.resume, "--resume"],
+    [args.tags !== undefined, "--tags"],
+  ]);
+}
+
 export function validateModeFlags(ctx: RollContext): void {
   const { args } = ctx;
+  const mode: RecordedMode | undefined = args.abort ? "abort" : args.resume ? "resume" : undefined;
 
-  if (args.abort) {
-    const incompatible = setFlags([
-      [args.changelog !== undefined, "--changelog"],
-      [args.createRelease !== undefined, "--create-release"],
-      [args.dryRun !== undefined, "--dry-run"],
-      [args.keep, "--keep"],
-      [args.noCommit, "--no-commit"],
-      [args.npm !== undefined, "--npm"],
-      [args.preview, "--preview"],
-      [args.publishOnly, "--publish-only"],
-      [args.push !== undefined, "--push"],
-      [args.resume, "--resume"],
-      [args.tags !== undefined, "--tags"],
-    ]);
+  if (mode) {
+    const incompatible = incompatibleWith(mode, args);
     if (incompatible.length > 0) {
-      throw new Exit(
-        `--abort cannot be combined with ${incompatible.join(", ")}`,
-        "Abort discards the incomplete release recorded in the recovery ledger",
-      );
-    }
-    return;
-  }
-
-  if (args.resume) {
-    const incompatible = setFlags([
-      [args.changelog !== undefined, "--changelog"],
-      [args.createRelease !== undefined, "--create-release"],
-      [args.dryRun !== undefined, "--dry-run"],
-      [args.keep, "--keep"],
-      [args.noCommit, "--no-commit"],
-      [args.npm !== undefined, "--npm"],
-      [args.preview, "--preview"],
-      [args.publishOnly, "--publish-only"],
-      [args.push !== undefined, "--push"],
-      [args.tags !== undefined, "--tags"],
-    ]);
-    if (incompatible.length > 0) {
-      throw new Exit(
-        `--resume cannot be combined with ${incompatible.join(", ")}`,
-        "Resume uses the operation settings recorded in the active release ledger",
-      );
+      throw new Exit(`--${mode} cannot be combined with ${incompatible.join(", ")}`, RECORDED_MODE_HINTS[mode]);
     }
     return;
   }
@@ -129,7 +116,7 @@ export async function executePublishOnly(state: RollState): Promise<number | und
   const releaseStones = await new StoneManager(ctx.config)
     .getReleasedStones(currentRelease.timestamp, currentRelease.stoneIds)
     .catch((error: unknown) => {
-      throw new Exit(error instanceof Error ? error.message : String(error), RECREATE_HINT);
+      throw new Exit(errorMessage(error), RECREATE_HINT);
     });
   if (releaseStones.length === 0) {
     throw new Exit("No archived stones found for currentRelease", RECREATE_HINT);

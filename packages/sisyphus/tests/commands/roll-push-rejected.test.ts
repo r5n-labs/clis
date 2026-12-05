@@ -31,7 +31,6 @@ describe("roll after the remote rejects the release push", () => {
 
   beforeEach(async () => {
     fixture = await setupFixture(false);
-    process.chdir(fixture.root);
     baseCommit = await git(fixture.root, "rev-parse", "HEAD");
   });
 

@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorMessage } from "@r5n/cli-core";
 import { array, boolean, fail, object, string } from "banditypes";
 import { DEFAULT_BRANCH, UNKNOWN_AUTHOR } from "../constants";
 import {
@@ -81,9 +81,8 @@ export class GitLabProvider extends GitProvider {
   }
 
   private requestFailed(operation: string, error: unknown): Exit {
-    const detail = error instanceof Error ? error.message : String(error);
     return new Exit(
-      `Failed to ${operation} on ${this.owner}/${this.repo}: ${detail}`,
+      `Failed to ${operation} on ${this.owner}/${this.repo}: ${errorMessage(error)}`,
       "Check GitLab access and retry",
       1,
       { cause: error, tag: PROVIDER_REQUEST_FAILED },
@@ -203,12 +202,6 @@ export class GitLabProvider extends GitProvider {
       body: JSON.stringify({ description: options.notes, name: options.title, tag_name: options.tag }),
       method: "POST",
     });
-  }
-
-  async deleteRelease(tag: string): Promise<void> {
-    try {
-      await this.api(`/projects/${this.projectPath}/releases/${encodeURIComponent(tag)}`, { method: "DELETE" });
-    } catch {}
   }
 
   private async resolveAuth(): Promise<Record<string, string>> {

@@ -1,6 +1,6 @@
 import type { ConfigManager } from "@r5n/cli-core";
 import { Exit } from "@r5n/cli-core";
-import { OTHER_COMMIT_TYPE, SHORT_HASH_LENGTH } from "../constants";
+import { FEATURE_COMMIT_TYPE, OTHER_COMMIT_TYPE, SHORT_HASH_LENGTH } from "../constants";
 import { BumpType, Commit, type CommitInfo, higherBump } from "../domain";
 import {
   createGitProvider,
@@ -21,23 +21,9 @@ type AnalysedCommits = { commits: CommitInfo[]; affectedPackages: Set<string> };
 
 const IDENTITY_FORMAT = "%an%x00%ae%x00%aI%x00%s";
 const MERGE_PARENT_COUNT = 2;
-const FEATURE_COMMIT_TYPE = "feat";
-
-export type PullRequestInfo = {
-  number: number;
-  title: string;
-  body: string;
-  branch: string;
-  baseBranch: string;
-  labels: string[];
-  author: string;
-  url: string;
-  merged: boolean;
-  mergeCommitSha: string | null;
-};
 
 export type PrAnalysisResult = {
-  pr: PullRequestInfo;
+  pr: PullRequest;
   commits: CommitInfo[];
   packages: Set<string>;
   suggestedBump: BumpType | null;
@@ -51,7 +37,7 @@ export class PullRequestAnalyzer {
   async analyze(url?: string): Promise<PrAnalysisResult> {
     const provider = await this.getProvider();
 
-    const pr = url ? await this.fetchFromUrl(provider, url) : await this.fetchFromCurrentBranch(provider);
+    const pr = url ? await this.fetchFromUrl(provider, url) : await provider.getPrFromCurrentBranch();
 
     const isSinglePackage = this.config.get("single");
     const { packages } = await WorkspaceScanner.scan({ single: isSinglePackage });
@@ -68,12 +54,12 @@ export class PullRequestAnalyzer {
     return { commits, packages: affectedPackages, pr, suggestedBump };
   }
 
-  private async analyzeBeforeMerge(pr: PullRequestInfo, ctx: AnalysisContext): Promise<AnalysedCommits> {
-    const parsedCommits = await Commit.inRange(pr.baseBranch, pr.branch);
+  private async analyzeBeforeMerge(pr: PullRequest, ctx: AnalysisContext): Promise<AnalysedCommits> {
+    const parsedCommits = await Commit.inRange(pr.baseBranch, pr.headBranch);
     return this.processCommits(parsedCommits, ctx);
   }
 
-  private async analyzeAfterMerge(pr: PullRequestInfo, ctx: AnalysisContext): Promise<AnalysedCommits> {
+  private async analyzeAfterMerge(pr: PullRequest, ctx: AnalysisContext): Promise<AnalysedCommits> {
     const mergeMethod = await this.detectMergeMethod(pr.mergeCommitSha);
 
     if (mergeMethod === "squash") {
@@ -83,7 +69,7 @@ export class PullRequestAnalyzer {
     return this.analyzeMergeCommit(pr, ctx);
   }
 
-  private async analyzeSquashMerge(pr: PullRequestInfo, ctx: AnalysisContext): Promise<AnalysedCommits> {
+  private async analyzeSquashMerge(pr: PullRequest, ctx: AnalysisContext): Promise<AnalysedCommits> {
     const hashes = await ctx.provider.getPrCommits(pr.number);
     if (pr.mergeCommitSha) {
       const landed = hashes.includes(pr.mergeCommitSha)
@@ -137,7 +123,7 @@ export class PullRequestAnalyzer {
     return result.exitCode === 0 ? result.stdout.toString() : null;
   }
 
-  private async analyzeMergeCommit(pr: PullRequestInfo, ctx: AnalysisContext): Promise<AnalysedCommits> {
+  private async analyzeMergeCommit(pr: PullRequest, ctx: AnalysisContext): Promise<AnalysedCommits> {
     if (!pr.mergeCommitSha) {
       return { affectedPackages: new Set(), commits: [] };
     }
@@ -196,12 +182,7 @@ export class PullRequestAnalyzer {
     return this.provider;
   }
 
-  private async fetchFromCurrentBranch(provider: GitProvider): Promise<PullRequestInfo> {
-    const pr = await provider.getPrFromCurrentBranch();
-    return this.mapPullRequest(pr);
-  }
-
-  private async fetchFromUrl(provider: GitProvider, url: string): Promise<PullRequestInfo> {
+  private async fetchFromUrl(provider: GitProvider, url: string): Promise<PullRequest> {
     const remoteInfo = await detectRemoteInfo(this.config.get("provider"));
     const urlInfo = parsePrUrl(url, remoteInfo ?? undefined);
 
@@ -228,12 +209,7 @@ export class PullRequestAnalyzer {
       );
     }
 
-    const pr = await provider.getPr(urlInfo.number);
-    return this.mapPullRequest(pr);
-  }
-
-  private mapPullRequest({ headBranch, ...pr }: PullRequest): PullRequestInfo {
-    return { ...pr, branch: headBranch };
+    return provider.getPr(urlInfo.number);
   }
 
   inferBumpFromLabels(labels: string[]): BumpType | null {

@@ -1,5 +1,5 @@
 import { afterEach } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigManager } from "@r5n/cli-core";
@@ -73,14 +73,23 @@ export async function setupReleaseFixture(withChangelog: boolean): Promise<Fixtu
   await Bun.$`git config commit.gpgsign false`.cwd(root).quiet();
   await Bun.$`git config tag.gpgSign false`.cwd(root).quiet();
   await Bun.$`git config core.hooksPath ${join(root, ".git/no-hooks")}`.cwd(root).quiet();
-  await Bun.$`git add -A`.cwd(root).quiet();
-  await Bun.$`git commit -q -m init`.cwd(root).quiet();
+  await commitPaths(root, "init", "-A");
 
   await Bun.$`git init -q --bare`.cwd(remote).quiet();
   await Bun.$`git remote add origin ${remote}`.cwd(root).quiet();
   await Bun.$`git push -q -u origin main`.cwd(root).quiet();
 
   return { remote, root };
+}
+
+export async function commitPaths(root: string, message: string, ...paths: string[]): Promise<void> {
+  await Bun.$`git add ${paths}`.cwd(root).quiet();
+  await Bun.$`git commit -q --no-verify -m ${message}`.cwd(root).quiet();
+}
+
+export function patchJson(path: string, patch: Record<string, unknown>): void {
+  const current = JSON.parse(readFileSync(path, "utf-8"));
+  writeFileSync(path, `${JSON.stringify({ ...current, ...patch }, null, 2)}\n`);
 }
 
 export function releaseFixtureFactory(): (withChangelog: boolean) => Promise<Fixture> {
@@ -96,6 +105,7 @@ export function releaseFixtureFactory(): (withChangelog: boolean) => Promise<Fix
   return async (withChangelog) => {
     const fixture = await setupReleaseFixture(withChangelog);
     created.push(fixture);
+    process.chdir(fixture.root);
     return fixture;
   };
 }
@@ -114,6 +124,13 @@ export function makeOrchestrator(
   build?: Partial<ReleaseBuildConfig>,
 ): ReleaseOrchestrator {
   return new ReleaseOrchestrator(makeConfig(root, build), { ...BASE_OPTIONS, ...options });
+}
+
+export function makeRelease(
+  root: string,
+  options: Partial<ReleaseOptions> = {},
+): { orchestrator: ReleaseOrchestrator; pkg: Package; stone: Stone } {
+  return { orchestrator: makeOrchestrator(root, options), pkg: makePackage(), stone: makePendingStone() };
 }
 
 export function makeRootBuildScript(root: string, emits: Record<string, string> = {}): string[] {

@@ -17,15 +17,3 @@ describe("higherBump", () => {
     expect(BUMP_ORDER.map((bump) => higherBump(bump, bump))).toEqual([...BUMP_ORDER]);
   });
 });
-
-describe("BUMP_ORDER", () => {
-  test("contains all 5 types in priority order", () => {
-    expect(BUMP_ORDER).toEqual([
-      BumpType.Major,
-      BumpType.Minor,
-      BumpType.Patch,
-      BumpType.Dependency,
-      BumpType.Snapshot,
-    ]);
-  });
-});

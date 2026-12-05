@@ -1,6 +1,6 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { ConfigManager } from "@r5n/cli-core";
+import { type ConfigManager, hasErrorCode } from "@r5n/cli-core";
 import { BULLET_POINT, COMMIT_TYPE_ORDER, COMMIT_TYPE_ORDER_FALLBACK } from "../constants";
 import type { CommitInfo, Package, Stone } from "../domain";
 import { BUMP_EMOJI, DEPENDENCY_KINDS } from "../domain";
@@ -116,7 +116,7 @@ export class ChangelogGenerator {
     try {
       return await readFile(path, "utf-8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      if (hasErrorCode(error, "ENOENT")) return null;
       throw error;
     }
   }

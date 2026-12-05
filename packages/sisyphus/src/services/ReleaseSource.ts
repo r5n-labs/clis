@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, open, readlink, realpath } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import { type ConfigManager, Exit } from "@r5n/cli-core";
+import { type ConfigManager, Exit, hasErrorCode } from "@r5n/cli-core";
 import { isEscapingPath } from "@r5n/tools/scripts/path-escape";
 import type { StoneJson } from "../domain";
 import type { PackageRelease, SisyphusConfig } from "../types";
@@ -220,7 +220,7 @@ async function resolvePhysicalPath(path: string): Promise<string> {
   const parent = dirname(path);
   if (parent === path) return path;
   const physicalParent = await realpath(parent).catch((error: unknown) => {
-    if (isFileSystemError(error, "ENOENT")) return resolvePhysicalPath(parent);
+    if (hasErrorCode(error, "ENOENT")) return resolvePhysicalPath(parent);
     throw error;
   });
   return join(physicalParent, basename(path));
@@ -319,18 +319,14 @@ async function lstatIfExists(path: string) {
   try {
     return await lstat(path);
   } catch (error) {
-    if (isFileSystemError(error, "ENOENT")) return null;
+    if (hasErrorCode(error, "ENOENT")) return null;
     throw error;
   }
 }
 
-function isFileSystemError(error: unknown, code: string): error is NodeJS.ErrnoException {
-  return error instanceof Error && "code" in error && error.code === code;
-}
-
 async function updateRegularFileHash(sourceHash: ReturnType<typeof createHash>, path: string, displayPath: string) {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW).catch((error: unknown) => {
-    if (isFileSystemError(error, "ELOOP")) {
+    if (hasErrorCode(error, "ELOOP")) {
       throw new Exit(`Release source path is not a regular file: ${displayPath}`);
     }
     throw error;

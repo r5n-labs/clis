@@ -5,6 +5,7 @@ import { Exit } from "@r5n/cli-core";
 import { git } from "@r5n/cli-core/testing";
 import { type NpmRegistryServer, serveNpmRegistry } from "../helpers/npm-registry";
 import {
+  commitPaths,
   type Fixture,
   makeConfig,
   makePublishPackage,
@@ -32,7 +33,6 @@ describe("roll registry pre-check", () => {
   async function prepare(view: (name: string) => Response) {
     fixture = await setupFixture(false);
     const { root } = fixture;
-    process.chdir(root);
     const publishes: string[] = [];
     registry = serveNpmRegistry(root, (request) => {
       const name = decodeURIComponent(new URL(request.url).pathname.slice(1));
@@ -43,8 +43,7 @@ describe("roll registry pre-check", () => {
       return view(name);
     });
     makePublishPackage(root, "packages/foo", PACKAGE_NAME);
-    await Bun.$`git add -A`.quiet();
-    await Bun.$`git commit -q -m "publish foo"`.quiet();
+    await commitPaths(root, "publish foo", "-A");
     return { config: makeConfig(root), head: await git(root, "rev-parse", "HEAD"), publishes, root };
   }
 
