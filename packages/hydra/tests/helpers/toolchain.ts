@@ -1,16 +1,30 @@
-import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type ToolchainLayout, toolchainLayout } from "../../src/toolchain";
+import { openAncestors } from "./toolchain-host";
 
 const ROOT_UID = 0;
 const SOFTNET_MODE = 0o4750;
 const MANIFEST_MODE = 0o644;
 const PLAIN_MODE = 0o755;
 
-export type ToolchainFixture = { layout: ToolchainLayout; owners: number[]; pathDirs: string[]; root: string };
+export type ToolchainFixture = {
+  layout: ToolchainLayout;
+  openAbove: string[];
+  owners: number[];
+  pathDirs: string[];
+  root: string;
+};
+
+function toolchainDirectory(path: string): void {
+  if (existsSync(path)) return;
+  toolchainDirectory(dirname(path));
+  mkdirSync(path);
+  chmodSync(path, PLAIN_MODE);
+}
 
 export function toolchainFile(path: string, content: string, mode = PLAIN_MODE): void {
-  mkdirSync(dirname(path), { recursive: true });
+  toolchainDirectory(dirname(path));
   writeFileSync(path, content);
   chmodSync(path, mode);
 }
@@ -40,5 +54,6 @@ export function installedToolchain(tempRoot: () => string, options: { unrecorded
     .map(([path, content]) => `${sha256(content)}  ${path}\n`);
   toolchainFile(layout.manifest, lines.join(""), MANIFEST_MODE);
   const owners = [ROOT_UID, process.getuid?.() ?? ROOT_UID];
-  return { layout, owners, pathDirs: [join(layout.prefix, "bin"), join(layout.containerRoot, "bin")], root };
+  const pathDirs = [join(layout.prefix, "bin"), join(layout.containerRoot, "bin")];
+  return { layout, openAbove: openAncestors(root), owners, pathDirs, root };
 }

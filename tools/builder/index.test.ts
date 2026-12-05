@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bunPackageBuilder } from "./index";
+import { bunPackageBuilder, CLI_SHEBANG } from "./index";
 
 const CLI_MAIN = "dist/cli.js";
 const CLI_ENTRYPOINT = "./cli.js";
@@ -78,8 +78,21 @@ describe("bunPackageBuilder", () => {
     await bunPackageBuilder({ banner: "#!/usr/bin/env bun", entrypoints: [CLI_ENTRYPOINT], type: "cli" });
 
     const output = await Bun.file(join(fixture, CLI_MAIN)).text();
-    expect(output.split("\n")[0]).toBe("#!/usr/bin/env -S bun --env-file=/dev/null --no-env-file --config=/dev/null");
+    expect(output.split("\n")[0]).toBe(CLI_SHEBANG);
     expect(await runDirectly(join(fixture, CLI_MAIN), caller)).toEqual({ exitCode: 0, stdout: "unset\n" });
+  });
+
+  test("ships a launcher whose empty env file alone keeps the caller's .env files out", async () => {
+    useCliFixture('console.log(process.env.R5N_ENV_PROBE ?? "unset");\n');
+    const caller = join(fixture, "caller");
+    mkdirSync(caller);
+    writeFileSync(join(caller, ".env"), "R5N_ENV_PROBE=leaked\n");
+    const main = join(fixture, CLI_MAIN);
+
+    await bunPackageBuilder({ entrypoints: [CLI_ENTRYPOINT], type: "cli" });
+    writeFileSync(main, (await Bun.file(main).text()).replace(" --no-env-file", ""));
+
+    expect(await runDirectly(main, caller)).toEqual({ exitCode: 0, stdout: "unset\n" });
   });
 
   test("ships CLIs that ignore the caller's bunfig.toml preload scripts", async () => {

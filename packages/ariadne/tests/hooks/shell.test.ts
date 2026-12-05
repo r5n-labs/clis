@@ -133,6 +133,22 @@ const RULES: Rule[] = [
   },
   {
     allow: [
+      "make 2> /dev/stdout | tee /dev/stderr > /dev/fd/2",
+      "echo x > /proc/self/fd/2",
+      "cd /dev && echo x > stderr",
+      "cat < docs/guide.md > /dev/stderr",
+      "tee /dev/fd/3 3>&1 < docs/guide.md",
+    ],
+    ask: [
+      `tee /dev/stdin < ${RECORD}`,
+      "echo x < src/locked.ts > /dev/stdin",
+      "echo x 3< src/locked.ts > /dev/fd/3",
+      "echo x < src/locked.ts > /proc/self/fd/0",
+    ],
+    rule: "stream and descriptor paths",
+  },
+  {
+    allow: [
       "rm src/app.ts",
       "rm -rf dist",
       "rm src/guide-link.md",

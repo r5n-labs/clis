@@ -12,7 +12,7 @@ import {
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { runProcess } from "@r5n/cli-core/testing";
+import { gitSync, initRepository, runProcess } from "@r5n/cli-core/testing";
 import { resolveLedgerPaths } from "../../../src/services/release-ledger/storage";
 
 const TEMPLATE_ROOT = join(import.meta.dir, "../../../src/commands/actions/templates");
@@ -145,9 +145,9 @@ async function runShell(script: string, cwd: string, env: Record<string, string>
 describe("release workflow templates", () => {
   let root: string;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     root = realpathSync(mkdtempSync(join(tmpdir(), "sisyphus-release-template-")));
-    await Bun.$`git init -q -b main`.cwd(root).quiet();
+    initRepository(root);
   });
 
   afterEach(() => {
@@ -320,9 +320,9 @@ describe("release workflow templates", () => {
     async ({ path }) => {
       const steps = await readReleaseSteps(path);
       const reset = findStep(steps, runsScript("SIS_RELEASE_DIR="));
-      await Bun.$`git commit -q --allow-empty -m init`.cwd(root).quiet();
+      gitSync(root, "commit", "-q", "--allow-empty", "-m", "init");
       const worktree = join(root, "linked");
-      await Bun.$`git worktree add -q ${worktree}`.cwd(root).quiet();
+      gitSync(root, "worktree", "add", "-q", worktree);
       const releaseDirectory = (await resolveLedgerPaths(worktree)).releaseDirectory;
       writeLedgerFiles(root, ["active.json"]);
       mkdirSync(releaseDirectory, { recursive: true });

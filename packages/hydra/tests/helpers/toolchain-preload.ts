@@ -1,9 +1,11 @@
 import { plugin } from "bun";
+import { beyondHost } from "./toolchain-host";
 
 type Walk = typeof import("../../src/toolchain/walk");
 type Launchd = typeof import("../../src/service/launchd");
 
 export type ToolchainPaths = {
+  openAbove: string[];
   service: Parameters<Launchd["installedServiceFindings"]>[0];
   walk: Parameters<Walk["walkToolchain"]>[0];
 };
@@ -17,7 +19,10 @@ plugin({
   setup(build) {
     build.onLoad({ filter: /\/src\/toolchain\/walk\.ts$/ }, async ({ path }) => {
       const real = (await import(`${path}?real`)) as Walk;
-      const walkToolchain: Walk["walkToolchain"] = (options) => real.walkToolchain({ ...paths.walk, ...options });
+      const walkToolchain: Walk["walkToolchain"] = async (options) => {
+        const report = await real.walkToolchain({ ...paths.walk, ...options });
+        return { ...report, findings: beyondHost(report.findings, paths.openAbove) };
+      };
       return { exports: { ...real, walkToolchain }, loader: "object" };
     });
     build.onLoad({ filter: /\/src\/service\/launchd\.ts$/ }, async ({ path }) => {

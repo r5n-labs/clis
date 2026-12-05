@@ -71,7 +71,7 @@ tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, shared 
 | `package.json` `packageManager` and the `tools/builder/index.ts` floor | `bun@^1.4.5`, `>=1.4.5` |
 | `.github/workflows/*.yml` `BUN_VERSION` | `1.4.5` (exact: every job installs the same release through `tools/github/setup`, which wraps the pinned `oven-sh/setup-bun`) |
 | Release workflow `NPM_VERSION` | `11.21.3` (latest npm 11), bootstrapped into `$RUNNER_TEMP` |
-| `ci.yml` `BUN_IMAGES` | digest-pinned `oven/bun` 1.2.20 and `BUN_VERSION`; move the second with `BUN_VERSION` |
+| `ci.yml` `BUN_IMAGES` | digest-pinned `oven/bun` 1.2.20, 1.3.2 (the last release before `--no-env-file`) and `BUN_VERSION`; move the last with `BUN_VERSION` |
 | Everything else | the root `workspaces.catalog`; `bun.lock` records it, and publishing resolves `catalog:` and drops `devDependencies` |
 
 ## Code Style

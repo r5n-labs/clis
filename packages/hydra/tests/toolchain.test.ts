@@ -45,8 +45,9 @@ function daemonsOf(fixture: ToolchainFixture): string {
 }
 
 function verifyInstalled(fixture: ToolchainFixture, argv: readonly string[] = []) {
-  const { layout, owners, pathDirs } = fixture;
+  const { layout, openAbove, owners, pathDirs } = fixture;
   const paths: ToolchainPaths = {
+    openAbove,
     service: { directory: daemonsOf(fixture), owners },
     walk: { layout, owners, pathDirs },
   };
