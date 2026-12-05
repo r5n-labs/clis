@@ -1,5 +1,130 @@
 # @r5n/atlas
 
+## 🐛 0.7.5 (2026-12-05)
+
+### 🪨 Refactoring
+
+- [`ff78dbc`](https://github.com/r5n-labs/clis/commit/ff78dbc) refactor(core): shrink core, atlas and tools (#138)
+  <details>
+  <summary>Details</summary>
+
+  * test(core): pin the basic colour fallback on a terminal Bun cannot colour
+  
+  Bun.color returns an empty string for the ansi format when TERM is unset or
+  dumb and FORCE_COLOR is absent, and core then uses its own sixteen-colour
+  table. Nothing exercised that path, so shrinking the colour module could have
+  changed the codes unnoticed. Run the help in a pseudo terminal with TERM=dumb
+  and assert the basic codes.
+  
+  * refactor(core): shrink the colour module to the keys the CLIs use
+  
+  The module generated bright and background variants for nine colours through
+  three reduce builders, a bright-colour map and a validity check on Bun's own
+  named-colour output. The repository only uses eight foregrounds, five
+  decorations and bgCyan, and type checking shows no other key is read. Keep
+  Bun.color first so truecolour terminals still get their own codes, with one
+  sixteen-colour table for terminals Bun cannot colour; the output of every
+  remaining key is unchanged in every environment checked.
+  
+  * refactor(atlas): decode dotenv escapes with replace calls
+  
+  Two character loops and a one-case lookup function decoded double-quoted
+  escapes and the escaped dollar. A single replace with one escape table does
+  the same: a backslash pair is consumed left to right, an unknown escape and a
+  trailing backslash stay literal. Parsing 3.3 million generated values through
+  parseDotenv gave identical results before and after.
+  
+  * refactor(tools): prepare one package per prepare-publish run
+  
+  Every package script passes a single '.', yet the script looped over any
+  number of packages with a memoised catalogue read, an error accumulator and a
+  combined report. Prepare the one package directly and print the same lines
+  for the supported case. A second package argument is now rejected, so nothing
+  that used to be prepared can silently be skipped.
+  
+  * refactor(tools): share one path containment predicate
+  
+  Five checks in the package and npm pack scripts each spelled the same
+  three-way test for a path that leaves its base directory over three to six
+  lines, and sisyphus kept a sixth copy as an export. Move the predicate to
+  tools/scripts/path-escape.ts, use it at every site and re-export it from
+  ReleaseSource so the sisyphus importers do not change. A table test pins the
+  parent, parent-prefixed, absolute and look-alike cases.
+  
+  * refactor(core): build config errors in one helper
+  
+  The unreadable, save and load failures each constructed an Exit with the same
+  tag, default exit code and cause option. One helper takes the message, hint
+  and cause; messages, hints, tags and causes are unchanged. The two reads that
+  merge the file over the defaults stay separate: load applies parse to a file
+  it found but not to the defaults of a missing file, so sharing them would
+  change what a strict config reports.
+  
+  * test(tools): pin that the builder bundles installed dependencies
+  
+  CLIs must ship as one file with no runtime dependencies, which the builder
+  only guarantees when it is told to bundle packages. Build a fixture that
+  imports an installed package and assert its code is in the output, so moving
+  that choice into the builder's defaults cannot silently drop it.
+  
+  * refactor(tools): bundle packages by default and take numeric size budgets
+  
+  Every CLI build script passed packages: "bundle", so the builder defaults to
+  it and the five scripts drop the line; the pinned fixture build keeps the
+  default honest. The named size presets were used once, by atlas, which now
+  declares its 100 KB limit as a constant like the other four. Remove the
+  never-passed name option and the explanatory comment. The non-CLI build mode
+  stays: the builder tests and other monorepos build without a banner.
+  
+  * test(tools): share the submodule and paused-preparation setups
+  
+  Two gitlink tests each built a dependency repository and added it as a
+  submodule, and two interruption tests each created a marker directory, spawned
+  the same preparation script and polled for the marker. Extract addSubmodule,
+  preparationScript and startPausedPreparation; assertions and test names are
+  unchanged, and breaking the interrupt restore or the gitlink check still fails
+  the same tests.
+  
+  * test(atlas): build the unused CLI state config inside testContext
+  
+  No atlas command reads ctx.config, and ConfigManager does no I/O until first
+  use, so each test passed a config that nothing touched. Let testContext supply
+  an inert one and drop the stateConfig helper with its five call sites.
+  
+  * refactor(core): open the state config of a CLI that declares none
+  
+  Atlas, ariadne and argus each built a ConfigManager for a cli-state.json that
+  no command reads or writes, and argus exposed its path as a test seam. Make
+  config optional in defineCli when the configuration type is empty and open
+  ~/.<bin>/cli-state.json lazily, as those three did; a configuration type with
+  required keys still demands one at compile time. Delete the three
+  constructions, the CLI_STATE_FILE constant and the argus statePath parameter.
+  
+  * refactor(core): share the command field list between the command types
+  
+  CommandShape and Command repeated nine identical readonly fields. Declare them
+  once and add only what differs: the recursive subcommands element type and the
+  run signature. The types are structural, so nothing changes for callers; the
+  whole repository still type checks.
+  
+  * refactor(tools): remove the unused monorepo scaffolder
+  
+  Nothing in this repository calls setup-monorepo; only its own test ran
+  it. Dropping the script, its package entry and its documentation removes
+  about 380 lines that had to be kept in step with the tooling it copied.
+  
+  * fix(core): reject malformed colour codes from older Bun again
+  
+  Bun 1.3 writes the colour index of its sixteen-colour codes as a raw
+  byte, which can be a tab or a line feed. The check that fell back to the
+  basic code was dropped as dead because Bun 1.4.5 writes digits, but no
+  published CLI declares a Bun floor, so older runtimes still run this.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.4 → 0.7.5
+- `@r5n/tools` 0.5.3 → 0.5.4
+
 ## 📦 0.7.4 (2026-12-03)
 
 ### Dependency updates

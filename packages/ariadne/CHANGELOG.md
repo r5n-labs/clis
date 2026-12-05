@@ -1,5 +1,319 @@
 # @r5n/ariadne
 
+## 🐛 0.6.2 (2026-12-05)
+
+### 🪨 Refactoring
+
+- [`4204d43`](https://github.com/r5n-labs/clis/commit/4204d43) refactor(ariadne): share install, store and config helpers (#142)
+  <details>
+  <summary>Details</summary>
+
+  * test(ariadne): register the per-test repository through one helper
+  
+  Forty-six test files carried the same nine lines: a module-level `let repo`,
+  a `beforeEach` that assigns it and an `afterEach` that disposes it. The new
+  `perTestRepo` helper registers both hooks and returns a getter-backed view of
+  the current repository, so each file declares its fixture in one line and
+  keeps using `repo.root`, `repo.write` and the rest unchanged.
+  
+  The helper is not called `useRepo` because Biome's React hook rules flag any
+  `use*` call outside a component. Files whose `afterEach` does more than
+  dispose the repository, or that restore environment variables around it, keep
+  their own hooks so that the disposal order does not change.
+  
+  * test(ariadne): build the expected run turns with one helper
+  
+  Six expectations in run.test.ts spelled out the same nine-line turn object and
+  differed by at most three fields. The `turn` helper holds the defaults, so
+  each expectation names only what the scenario changes. The assertions still
+  compare the whole `turns` array, so the JSON contract is pinned as before.
+  
+  * refactor(ariadne): derive the status and event unions from their value lists
+  
+  TaskStatus, HistoryType and JournalEventType were each written twice: as a
+  type union in domain/types.ts and as a value array in the record schema, and
+  the task statuses a third time in documents.ts. The types now derive from the
+  arrays, which live next to them, so a new status or event type is added in one
+  place. Element order is unchanged, so the "must be one of" messages are
+  byte-identical.
+  
+  The gate kinds stay as they are: the record schema lists them in storage
+  order while domain/packs.ts derives its list from the reader table, and
+  sharing one list would reorder the corrupt-record message.
+  
+  * test(ariadne): start the bugfix-pack scenarios through one helper
+  
+  All seven bugfix-pack tests built the same regression-probe contract and then
+  started the task. The `startBugfix` helper takes the title and the probe
+  command, with overrides for the scope and invariants that two scenarios need,
+  so the tests show only what differs between them. Each test still asserts the
+  same gate details, worktree cleanup and symlink handling.
+  
+  * refactor(ariadne): take the failure exit code from cli-core in services
+  
+  Eight service modules declared their own constant with the same value.
+  
+  * refactor(ariadne): build the hooks installer on ManagedFile
+  
+  The hooks installer carried its own copy of the algorithm that
+  integrations/managed-file.ts already runs for MCP servers and skills:
+  keep the original text in a receipt, restore it byte for byte when the
+  file is unchanged, and strip only ari's entries otherwise. Describe the
+  settings file as a ManagedFile instead and let installManagedFile,
+  removeManagedFile and uninstallManagedFile do the work.
+  
+  The doctor receipt check and the uninstall preview now reach hooks the
+  same way as the other two kinds, which removes the hooks special case
+  and the second disk read from the receipt check. The receipt store name
+  is passed explicitly everywhere, so its hidden default goes away. The
+  installed bytes, receipts and every report are unchanged.
+  
+  * refactor(ariadne): inline the MCP command factory
+  
+  integrationCommands was a generic factory with one caller, so the
+  Integration interface, its two helper types and the generic parameters
+  only described a single command. Write the three MCP subcommands
+  directly in mcp.ts, shaped like skills.ts, with the descriptions and
+  examples moved verbatim so the help JSON is unchanged.
+  
+  * refactor(ariadne): use core's failure exit code
+  
+  Thirteen command and service files each declared their own
+  FAILURE_EXIT_CODE = 1, a copy of the constant that cli-core already
+  defines and now exports. Import it instead so the exit code has one
+  definition.
+  
+  * refactor(ariadne): reuse InstallFlags and flagAnswers in the install command
+  
+  RerunFlags repeated the twelve optional fields of InstallFlags, and
+  noChoices wrote out the all-undefined FlagAnswers that flagAnswers({})
+  already returns. Use the existing type and call the existing function.
+  
+  * refactor(ariadne): share agent and kind flag parsing between install and uninstall
+  
+  ari uninstall re-implemented the --agent list parsing of ari install
+  and built the same set from --hooks, --mcp, --skills and --git-hooks.
+  Export parseAgents and kindFlags from the install answers and name the
+  command in the error message, which keeps the text of both messages
+  byte for byte.
+  
+  * refactor(ariadne): preview installs through the shared overlay view
+  
+  install/apply.ts kept its own FileView and a fileView(mode) factory
+  whose write was a no-op in apply mode, which never touches the view at
+  all: every apply branch writes through the installers directly. The
+  overlayView that uninstall already uses gives the same preview
+  behaviour, so drop the local type and factory.
+  
+  * refactor(ariadne): remove single-use forwarders and an unused option bag
+  
+  checkMcpServer only forwarded to handshake, and both of its callers
+  passed the same five-second timeout that self-check already declares, so
+  the function now is the handshake and takes no timeout. selfCheck lost
+  the options parameter that no caller passes, scopeOf and receiptScopes
+  were one-line wrappers with a single use, revokeTrust only called
+  removeTrustRecord, and resume carried a synchronous and an asynchronous
+  copy of the same quiet-on-Exit guard; one guard that accepts both is
+  enough.
+  
+  * refactor(ariadne): keep one pad and one set of column widths for the renderers
+  
+  doctor-render and install-render each defined the same pad function, and
+  install-render and uninstall-render each declared ACTION_WIDTH and
+  FILE_WIDTH. The table columns of the two commands must line up, so
+  export a single copy of each and import it where it is used.
+  
+  * refactor(ariadne): declare the install action sets once
+  
+  The created/updated/unchanged and created/updated action sets were
+  spelled out in five places across the install planner, applier,
+  self-check and the command renderers. Declare both next to the planner
+  that owns the target actions and import them.
+  
+  * refactor(ariadne): import the block marker and config path instead of copying them
+  
+  install/state.ts and install/self-check.ts each repeated the AGENTS.md
+  block marker that agents-md.ts defines, and self-check repeated the
+  config path that store.ts exports. Export the marker and import both.
+  The block text is untouched.
+  
+  * refactor(ariadne): share the failed-row hint between install and uninstall
+  
+  install/apply.ts and uninstall/execute.ts each had a hintOf that
+  returned an Exit's own hint or a retry hint, differing only in the retry
+  text. Export one that takes the retry text. The two required() helpers
+  stay apart because their messages differ and can reach a failed row.
+  
+  * refactor(ariadne): format caught errors with core's errorMessage
+  
+  Seven sites in the hooks, install and doctor modules spelled out
+  error instanceof Error ? error.message : String(error), which is
+  errorMessage in cli-core. Use it so there is one rule for the text of a
+  caught error.
+  
+  * refactor(ariadne): share the git exit codes between the hooks and repo modules
+  
+  hooks/git.ts, hooks/write-policy.ts and hooks/projects.ts each declared
+  the SUCCESS, FATAL and CONFIG_UNSET exit codes that services/repo.ts
+  already defines for the same git commands. Export them from repo.ts and
+  import them. NOT_IGNORED stays local because only the hooks use it.
+  
+  * refactor(ariadne): drop the one-line forwarders from the document layer
+  
+  Six functions in documents.ts only returned another service call with the
+  same type. Commands and MCP tools now call that service, and documents.ts
+  keeps the documents it actually shapes.
+  
+  * refactor(ariadne): read the journal through one reader
+  
+  Finishing a stage parsed the journal with its own copy of the line filter.
+  It now flattens journalBatches, which skips the same blank, corrupt,
+  invalid and foreign-task lines.
+  
+  * refactor(ariadne): derive config field paths from the field names
+  
+  Each optional field repeated its own name in a default lookup and in the
+  path of its error message. One reader per section builds both, so the
+  messages stay the same and the names appear once.
+  
+  * test(ariadne): pin the entry id fallback for words without a slug
+  
+  Resolving a task now allocates its decision through the same helper as notes, so the fallback to the entry kind needs a test of its own.
+  
+  * refactor(ariadne): share the clock, entry paths and entry creation
+  
+  Eight modules declared the same system clock, two built the same knowledge
+  entry path, two extracted context ids from a journal and two installers
+  wrapped their own builder only to export it. Resolving a task now creates
+  its decision through createEntry, which also retries an id that another
+  process takes first instead of failing.
+  
+  * test(ariadne): pin the type error of review.command
+  
+  The field's path is now built from the section and key names, and no test
+  noticed a wrong review section in this message.
+  </details>
+- [`ff78dbc`](https://github.com/r5n-labs/clis/commit/ff78dbc) refactor(core): shrink core, atlas and tools (#138)
+  <details>
+  <summary>Details</summary>
+
+  * test(core): pin the basic colour fallback on a terminal Bun cannot colour
+  
+  Bun.color returns an empty string for the ansi format when TERM is unset or
+  dumb and FORCE_COLOR is absent, and core then uses its own sixteen-colour
+  table. Nothing exercised that path, so shrinking the colour module could have
+  changed the codes unnoticed. Run the help in a pseudo terminal with TERM=dumb
+  and assert the basic codes.
+  
+  * refactor(core): shrink the colour module to the keys the CLIs use
+  
+  The module generated bright and background variants for nine colours through
+  three reduce builders, a bright-colour map and a validity check on Bun's own
+  named-colour output. The repository only uses eight foregrounds, five
+  decorations and bgCyan, and type checking shows no other key is read. Keep
+  Bun.color first so truecolour terminals still get their own codes, with one
+  sixteen-colour table for terminals Bun cannot colour; the output of every
+  remaining key is unchanged in every environment checked.
+  
+  * refactor(atlas): decode dotenv escapes with replace calls
+  
+  Two character loops and a one-case lookup function decoded double-quoted
+  escapes and the escaped dollar. A single replace with one escape table does
+  the same: a backslash pair is consumed left to right, an unknown escape and a
+  trailing backslash stay literal. Parsing 3.3 million generated values through
+  parseDotenv gave identical results before and after.
+  
+  * refactor(tools): prepare one package per prepare-publish run
+  
+  Every package script passes a single '.', yet the script looped over any
+  number of packages with a memoised catalogue read, an error accumulator and a
+  combined report. Prepare the one package directly and print the same lines
+  for the supported case. A second package argument is now rejected, so nothing
+  that used to be prepared can silently be skipped.
+  
+  * refactor(tools): share one path containment predicate
+  
+  Five checks in the package and npm pack scripts each spelled the same
+  three-way test for a path that leaves its base directory over three to six
+  lines, and sisyphus kept a sixth copy as an export. Move the predicate to
+  tools/scripts/path-escape.ts, use it at every site and re-export it from
+  ReleaseSource so the sisyphus importers do not change. A table test pins the
+  parent, parent-prefixed, absolute and look-alike cases.
+  
+  * refactor(core): build config errors in one helper
+  
+  The unreadable, save and load failures each constructed an Exit with the same
+  tag, default exit code and cause option. One helper takes the message, hint
+  and cause; messages, hints, tags and causes are unchanged. The two reads that
+  merge the file over the defaults stay separate: load applies parse to a file
+  it found but not to the defaults of a missing file, so sharing them would
+  change what a strict config reports.
+  
+  * test(tools): pin that the builder bundles installed dependencies
+  
+  CLIs must ship as one file with no runtime dependencies, which the builder
+  only guarantees when it is told to bundle packages. Build a fixture that
+  imports an installed package and assert its code is in the output, so moving
+  that choice into the builder's defaults cannot silently drop it.
+  
+  * refactor(tools): bundle packages by default and take numeric size budgets
+  
+  Every CLI build script passed packages: "bundle", so the builder defaults to
+  it and the five scripts drop the line; the pinned fixture build keeps the
+  default honest. The named size presets were used once, by atlas, which now
+  declares its 100 KB limit as a constant like the other four. Remove the
+  never-passed name option and the explanatory comment. The non-CLI build mode
+  stays: the builder tests and other monorepos build without a banner.
+  
+  * test(tools): share the submodule and paused-preparation setups
+  
+  Two gitlink tests each built a dependency repository and added it as a
+  submodule, and two interruption tests each created a marker directory, spawned
+  the same preparation script and polled for the marker. Extract addSubmodule,
+  preparationScript and startPausedPreparation; assertions and test names are
+  unchanged, and breaking the interrupt restore or the gitlink check still fails
+  the same tests.
+  
+  * test(atlas): build the unused CLI state config inside testContext
+  
+  No atlas command reads ctx.config, and ConfigManager does no I/O until first
+  use, so each test passed a config that nothing touched. Let testContext supply
+  an inert one and drop the stateConfig helper with its five call sites.
+  
+  * refactor(core): open the state config of a CLI that declares none
+  
+  Atlas, ariadne and argus each built a ConfigManager for a cli-state.json that
+  no command reads or writes, and argus exposed its path as a test seam. Make
+  config optional in defineCli when the configuration type is empty and open
+  ~/.<bin>/cli-state.json lazily, as those three did; a configuration type with
+  required keys still demands one at compile time. Delete the three
+  constructions, the CLI_STATE_FILE constant and the argus statePath parameter.
+  
+  * refactor(core): share the command field list between the command types
+  
+  CommandShape and Command repeated nine identical readonly fields. Declare them
+  once and add only what differs: the recursive subcommands element type and the
+  run signature. The types are structural, so nothing changes for callers; the
+  whole repository still type checks.
+  
+  * refactor(tools): remove the unused monorepo scaffolder
+  
+  Nothing in this repository calls setup-monorepo; only its own test ran
+  it. Dropping the script, its package entry and its documentation removes
+  about 380 lines that had to be kept in step with the tooling it copied.
+  
+  * fix(core): reject malformed colour codes from older Bun again
+  
+  Bun 1.3 writes the colour index of its sixteen-colour codes as a raw
+  byte, which can be a tab or a line feed. The check that fell back to the
+  basic code was dropped as dead because Bun 1.4.5 writes digits, but no
+  published CLI declares a Bun floor, so older runtimes still run this.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.4 → 0.7.5
+- `@r5n/tools` 0.5.3 → 0.5.4
+
 ## 🐛 0.6.1 (2026-12-03)
 
 ### 🪨 Refactoring

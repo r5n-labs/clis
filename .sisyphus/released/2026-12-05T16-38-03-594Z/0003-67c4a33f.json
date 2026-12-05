@@ -1,0 +1,29 @@
+{
+  "commits": [
+    {
+      "body": "A release test that loses its working directory runs git, including a\npush, in the real repository. The preload now lets git use local paths\nonly, and the two fixtures with a stand-in ssh open that transport in\ntheir own repository.",
+      "hash": "0db36c6",
+      "message": "stop tests from reaching network git remotes (#137)",
+      "packages": [
+        "@r5n/sisyphus",
+        "@r5n/tools"
+      ],
+      "scope": "tools",
+      "subject": "test(tools): stop tests from reaching network git remotes (#137)",
+      "type": "test"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/atlas",
+    "@r5n/cli-core",
+    "@r5n/hydra"
+  ],
+  "id": "0003-67c4a33f",
+  "message": "Tests",
+  "patch": [
+    "@r5n/sisyphus",
+    "@r5n/tools"
+  ]
+}

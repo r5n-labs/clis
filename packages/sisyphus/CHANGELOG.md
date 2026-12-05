@@ -1,5 +1,360 @@
 # @r5n/sisyphus
 
+## 🐛 0.15.4 (2026-12-05)
+
+### 🪨 Refactoring
+
+- [`ef7bb9c`](https://github.com/r5n-labs/clis/commit/ef7bb9c) refactor(core): share the optional text read and lock metadata parsing (#145)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(sisyphus): parse write lock metadata through core's attempt helpers
+  
+  Three blocks assigned null on a parse or read failure. attempt and
+  attemptAsync give the same absent value to the same checks, and the two
+  metadata records are compared field by field from their own keys.
+  
+  * refactor(core): read optional text files through one helper
+  
+  Six places read a file and treated only "no such file" as absent, each
+  with its own try block. readTextIfPresent and readTextIfPresentSync in
+  cli-core do it once; every other failure is still thrown unchanged.
+  </details>
+- [`a1c5747`](https://github.com/r5n-labs/clis/commit/a1c5747) refactor(sisyphus): drop dead release surface and share test fixtures (#139)
+  <details>
+  <summary>Details</summary>
+
+  * test(sisyphus): change into the fixture root inside the release fixture factory
+  
+  Every test that used the factory called process.chdir on the root straight
+  after setting the fixture up, and the factory already restores the original
+  working directory after each test. Owning both halves in the factory removes
+  sixty-eight copies of the line.
+  
+  * test(sisyphus): add a commitPaths helper for the release fixtures
+  
+  The fifty-odd git add and git commit pairs that put fixture packages and
+  config edits under version control differ only in the paths and the message.
+  One helper stages the paths and commits with hooks skipped, as the fixture
+  already disables hooks.
+  
+  * test(sisyphus): use the shared temp directory and repository helpers in the ledger tests
+  
+  Four ledger test files each copied a mkdtemp and rm roots array, and two
+  copied the git init, config, add and commit sequence that initRepository
+  already provides. The factory also resolves real paths, so the path
+  comparisons in the tests get stricter rather than looser.
+  
+  * test(sisyphus): add a makeRelease helper for the orchestrator, package and stone
+  
+  Twenty-two orchestrator tests started with the same three lines building an
+  orchestrator, the fixture package and the pending stone, which
+  commitPlannedRelease then consumes. One helper returns the triple.
+  
+  * test(sisyphus): add a patchJson helper for manifest and config edits
+  
+  Fourteen release tests read a JSON file, spread it into a new object with one
+  or two changed keys and wrote it back. patchJson does that in one call. The
+  four compact writes now use the pretty layout, which no test asserts on, and
+  the one site that needs the current scripts keeps its explicit read.
+  
+  * test(sisyphus): table the preflight refusal and repository restore checks
+  
+  The invalid build output refusal joins the preflight table, which also
+  checks the ledger, tags and commit marker. Two dist-tag tests with one
+  input become one, and the repeated restore assertions move into a helper.
+  
+  * test(sisyphus): pin the unsupported Bitbucket provider outcome
+  
+  createGitProvider is the public boundary that reports a Bitbucket remote
+  as unsupported, but nothing asserted its message, hint or exit code. Pin
+  them so the stub class behind it can be replaced safely.
+  
+  * refactor(sisyphus): drop the Bitbucket provider stub and the unused deleteRelease
+  
+  Every BitbucketProvider method threw the same Exit, and createGitProvider
+  called ensureAvailable straight after construction, so only that one
+  error was ever observable. Throw it from createProvider instead; message,
+  hint and exit code are unchanged and now pinned by a test.
+  
+  deleteRelease had no caller, and its two swallowing catch blocks went
+  with it.
+  
+  * refactor(sisyphus): compare release versions with Bun.semver.order
+  
+  The hand-written SemVer precedence comparator was used once, to refuse a
+  bump that does not move the version forward. Bun.semver.order implements
+  the same precedence, so delete the comparator and its test, which only
+  restated the SemVer rules. The bump regression tests still pin the
+  refused backwards prerelease tag.
+  
+  Checked against the old comparator on 350,000 random version pairs and
+  on 200,000 random bump, tag and graduation calls through the whole of
+  VersionCalculator.bump: no difference in result, message or hint.
+  
+  * refactor(sisyphus): replace the CI generator classes with one function
+  
+  An abstract class, two subclasses and a factory served two providers and
+  one caller. generateWorkflows now reads the templates and returns the
+  files to write, and the files it returns already say which of them exist,
+  so the separate existing-file lookup goes. The next steps become a table
+  keyed by provider.
+  
+  An unsupported provider still fails with the same plain error before
+  anything is logged. Checked against the old CLI on 27 runs across GitHub,
+  GitLab and Bitbucket remotes: identical stdout, stderr, exit codes and
+  written files.
+  
+  * refactor(sisyphus): remove unused StoneManager surface
+  
+  listReleasedTimestamps had no caller. deleteMany had one, and its count
+  and delete's boolean result were never read, so delete now removes the
+  file if it exists and returns nothing, and stone merge loops over delete
+  the way roll already does.
+  
+  * refactor(sisyphus): derive bump precedence from BUMP_ORDER
+  
+  BUMP_PRIORITY restated the order BUMP_ORDER already carries, so higherBump
+  now compares positions in BUMP_ORDER and ties still keep the first bump.
+  The BUMP_ORDER test only copied the constant back to itself; the
+  higherBump table now pins the order through behaviour.
+  
+  * refactor(sisyphus): use the provider pull request type in the analyser
+  
+  PullRequestInfo copied PullRequest and renamed headBranch to branch, so
+  every fetch mapped the provider result into a near-identical object. Pass
+  the provider result through and read headBranch directly.
+  
+  * test(sisyphus): restore the working directory once in the test preload
+  
+  Twenty-odd tests each saved the starting directory and chdir'd back in
+  their own afterEach, and a new test that forgot would leave every later
+  file in a deleted directory. The root preload now restores it after every
+  test, so the copies in the six files outside the release tests go.
+  
+  The roll, release and ledger test files keep their own copies for now;
+  they are owned by the release-path work and the preload makes them
+  redundant rather than wrong.
+  
+  * test(sisyphus): use tempDirectoryFactory for per-file fixture roots
+  
+  Six service tests kept their own roots array, mkdtempSync calls and a
+  cleanup afterEach. The shared factory from @r5n/cli-core/testing does the
+  same, already serves hydra and atlas, and returns the resolved path.
+  Fixtures built by createWorkspaceFixture and the release and ledger tests
+  are left alone.
+  
+  * test(sisyphus): table the two optional-description tests of version
+  
+  The trimming test and the whitespace-only test differed only in the
+  description and message positionals and in the expected description. Both
+  cases and their names are kept as rows; dropping the trim or the empty
+  check still fails the matching row. The three CommitAnalyzer release-commit
+  tests were not tabled: the table came out two lines longer.
+  
+  * refactor(sisyphus): drop local copies of core error helpers and dead fallbacks
+  
+  Several modules re-implemented errorMessage and hasErrorCode with casts
+  to NodeJS.ErrnoException and a private isFileSystemError; they now use
+  the helpers from @r5n/cli-core.
+  
+  ConfigManager merges the defaults and the strict schema rejects a config
+  missing ignore, commit, release, changelog or dependents, so the
+  nullish fallbacks on those keys could never run. Stone show now walks
+  BUMP_ORDER instead of repeating the five bumps, and actions init builds
+  the list of all workflows once.
+  
+  * refactor(sisyphus): share the abort and resume flag conflict list
+  
+  validateModeFlags spelled the same eleven flags out twice, with
+  --resume as the only extra entry for --abort. One list now serves both
+  modes, keeping --resume between --push and --tags so the error message
+  reads as before.
+  
+  Checked against the old function over every combination of the roll
+  flags (186,624 argument sets): identical errors, hints and exit codes.
+  
+  * test(sisyphus): move the roll option error test into the CLI contract suite
+  
+  The file held one test and a hand-rolled temp directory fixture. The
+  contract suite already spawns the CLI in a fixture and asserts the JSON
+  error shape, so the test lives there unchanged in what it asserts: a
+  misspelled option is a JSON usage error with exit code 2 and creates
+  nothing. Making roll non-strict still fails it.
+  
+  * refactor(sisyphus): replace the commit type to bump table with the rule it encodes
+  
+  Every entry of COMMIT_TYPE_TO_BUMP was patch except feat, and the lookup
+  fell back to patch, so the table was the rule 'feat is minor, anything
+  else is patch' that PullRequestAnalyzer already wrote as an expression.
+  FEATURE_COMMIT_TYPE now lives in constants and both analysers use it.
+  
+  Checked against the old CLI by analysing commits of 23 subjects, including
+  breaking, unknown and prototype-named types: identical stones and output.
+  
+  * refactor(sisyphus): key migrated stones straight from the Stone
+  
+  stoneKey already accepts anything with a message, a description and the
+  three bump lists, which is exactly what a Stone exposes, so
+  isAlreadyMigrated no longer rebuilds an object field by field.
+  
+  * refactor(sisyphus): drop runtime re-checks of typed ledger transitions
+  
+  setPhase and transitionOperation re-validated arguments whose types
+  already forbid anything else, and every caller passes a literal. An
+  unknown value still fails closed in the ordering and transition checks
+  that follow.
+  
+  * refactor(sisyphus): remove the unreachable workspace mode of toStoneData
+  
+  migrate is the only production caller and passes no context, so the
+  unknown-package refusal and the dependent collection ran only in the two
+  tests written for them.
+  </details>
+- [`ff78dbc`](https://github.com/r5n-labs/clis/commit/ff78dbc) refactor(core): shrink core, atlas and tools (#138)
+  <details>
+  <summary>Details</summary>
+
+  * test(core): pin the basic colour fallback on a terminal Bun cannot colour
+  
+  Bun.color returns an empty string for the ansi format when TERM is unset or
+  dumb and FORCE_COLOR is absent, and core then uses its own sixteen-colour
+  table. Nothing exercised that path, so shrinking the colour module could have
+  changed the codes unnoticed. Run the help in a pseudo terminal with TERM=dumb
+  and assert the basic codes.
+  
+  * refactor(core): shrink the colour module to the keys the CLIs use
+  
+  The module generated bright and background variants for nine colours through
+  three reduce builders, a bright-colour map and a validity check on Bun's own
+  named-colour output. The repository only uses eight foregrounds, five
+  decorations and bgCyan, and type checking shows no other key is read. Keep
+  Bun.color first so truecolour terminals still get their own codes, with one
+  sixteen-colour table for terminals Bun cannot colour; the output of every
+  remaining key is unchanged in every environment checked.
+  
+  * refactor(atlas): decode dotenv escapes with replace calls
+  
+  Two character loops and a one-case lookup function decoded double-quoted
+  escapes and the escaped dollar. A single replace with one escape table does
+  the same: a backslash pair is consumed left to right, an unknown escape and a
+  trailing backslash stay literal. Parsing 3.3 million generated values through
+  parseDotenv gave identical results before and after.
+  
+  * refactor(tools): prepare one package per prepare-publish run
+  
+  Every package script passes a single '.', yet the script looped over any
+  number of packages with a memoised catalogue read, an error accumulator and a
+  combined report. Prepare the one package directly and print the same lines
+  for the supported case. A second package argument is now rejected, so nothing
+  that used to be prepared can silently be skipped.
+  
+  * refactor(tools): share one path containment predicate
+  
+  Five checks in the package and npm pack scripts each spelled the same
+  three-way test for a path that leaves its base directory over three to six
+  lines, and sisyphus kept a sixth copy as an export. Move the predicate to
+  tools/scripts/path-escape.ts, use it at every site and re-export it from
+  ReleaseSource so the sisyphus importers do not change. A table test pins the
+  parent, parent-prefixed, absolute and look-alike cases.
+  
+  * refactor(core): build config errors in one helper
+  
+  The unreadable, save and load failures each constructed an Exit with the same
+  tag, default exit code and cause option. One helper takes the message, hint
+  and cause; messages, hints, tags and causes are unchanged. The two reads that
+  merge the file over the defaults stay separate: load applies parse to a file
+  it found but not to the defaults of a missing file, so sharing them would
+  change what a strict config reports.
+  
+  * test(tools): pin that the builder bundles installed dependencies
+  
+  CLIs must ship as one file with no runtime dependencies, which the builder
+  only guarantees when it is told to bundle packages. Build a fixture that
+  imports an installed package and assert its code is in the output, so moving
+  that choice into the builder's defaults cannot silently drop it.
+  
+  * refactor(tools): bundle packages by default and take numeric size budgets
+  
+  Every CLI build script passed packages: "bundle", so the builder defaults to
+  it and the five scripts drop the line; the pinned fixture build keeps the
+  default honest. The named size presets were used once, by atlas, which now
+  declares its 100 KB limit as a constant like the other four. Remove the
+  never-passed name option and the explanatory comment. The non-CLI build mode
+  stays: the builder tests and other monorepos build without a banner.
+  
+  * test(tools): share the submodule and paused-preparation setups
+  
+  Two gitlink tests each built a dependency repository and added it as a
+  submodule, and two interruption tests each created a marker directory, spawned
+  the same preparation script and polled for the marker. Extract addSubmodule,
+  preparationScript and startPausedPreparation; assertions and test names are
+  unchanged, and breaking the interrupt restore or the gitlink check still fails
+  the same tests.
+  
+  * test(atlas): build the unused CLI state config inside testContext
+  
+  No atlas command reads ctx.config, and ConfigManager does no I/O until first
+  use, so each test passed a config that nothing touched. Let testContext supply
+  an inert one and drop the stateConfig helper with its five call sites.
+  
+  * refactor(core): open the state config of a CLI that declares none
+  
+  Atlas, ariadne and argus each built a ConfigManager for a cli-state.json that
+  no command reads or writes, and argus exposed its path as a test seam. Make
+  config optional in defineCli when the configuration type is empty and open
+  ~/.<bin>/cli-state.json lazily, as those three did; a configuration type with
+  required keys still demands one at compile time. Delete the three
+  constructions, the CLI_STATE_FILE constant and the argus statePath parameter.
+  
+  * refactor(core): share the command field list between the command types
+  
+  CommandShape and Command repeated nine identical readonly fields. Declare them
+  once and add only what differs: the recursive subcommands element type and the
+  run signature. The types are structural, so nothing changes for callers; the
+  whole repository still type checks.
+  
+  * refactor(tools): remove the unused monorepo scaffolder
+  
+  Nothing in this repository calls setup-monorepo; only its own test ran
+  it. Dropping the script, its package entry and its documentation removes
+  about 380 lines that had to be kept in step with the tooling it copied.
+  
+  * fix(core): reject malformed colour codes from older Bun again
+  
+  Bun 1.3 writes the colour index of its sixteen-colour codes as a raw
+  byte, which can be a tab or a line feed. The check that fell back to the
+  basic code was dropped as dead because Bun 1.4.5 writes digits, but no
+  published CLI declares a Bun floor, so older runtimes still run this.
+  </details>
+
+### 🪨 Documentation
+
+- [`43ee4bb`](https://github.com/r5n-labs/clis/commit/43ee4bb) docs: remove stray release entries from the changelogs (#143)
+  <details>
+  <summary>Details</summary>
+
+  The squash body of #135 carried eleven empty "release" commit subjects that
+  a test run had created by accident, and the 2026-12-03 release copied them
+  into the root, core and sisyphus changelogs.
+  </details>
+
+### 🪨 Tests
+
+- [`0db36c6`](https://github.com/r5n-labs/clis/commit/0db36c6) test(tools): stop tests from reaching network git remotes (#137)
+  <details>
+  <summary>Details</summary>
+
+  A release test that loses its working directory runs git, including a
+  push, in the real repository. The preload now lets git use local paths
+  only, and the two fixtures with a stand-in ssh open that transport in
+  their own repository.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.4 → 0.7.5
+- `@r5n/tools` 0.5.3 → 0.5.4
+
 ## 🐛 0.15.3 (2026-12-03)
 
 ### 🪨 Refactoring
