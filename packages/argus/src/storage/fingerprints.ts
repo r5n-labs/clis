@@ -61,11 +61,7 @@ export function fingerprint(value: unknown): string {
 }
 
 export function contextFingerprint(context: ReviewContext): string {
-  const known = contextFingerprints.get(context);
-  if (known) return known;
-  const id = fingerprint(context);
-  contextFingerprints.set(context, id);
-  return id;
+  return contextFingerprints.getOrInsertComputed(context, () => fingerprint(context));
 }
 
 export function contextIdentity(root: string, target: SourceTarget, context: ReviewContext): ContextIdentity {

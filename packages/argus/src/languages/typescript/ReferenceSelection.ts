@@ -1,6 +1,7 @@
 import type { ReferenceOptions, ReferenceSelection as Selection } from "../../analysis/contracts";
+import { jsonBytes } from "../../analysis/json-bytes";
 import type { SourceTarget } from "../../domain/source-target";
-import { jsonBytes, type ModuleRecord, type Note, type ReferenceGraph, type UnitRecord } from "./reference-graph";
+import type { ModuleRecord, Note, ReferenceGraph, UnitRecord } from "./reference-graph";
 import { renderedCoverage, renderOrder } from "./render-order";
 import type { SymbolResolver } from "./SymbolResolver";
 import type { Scope, Unit } from "./symbols";
@@ -132,9 +133,7 @@ export class ReferenceSelection {
           local.push(source);
           continue;
         }
-        const sources = related.get(path);
-        if (sources) sources.push(source);
-        else related.set(path, [source]);
+        related.getOrInsertComputed(path, () => []).push(source);
       }
     }
     return {
@@ -149,9 +148,7 @@ export class ReferenceSelection {
   private note(path: string, note: Note): void {
     if (note.selection === this.selection) return;
     note.selection = this.selection;
-    const notes = this.diagnostics.get(path);
-    if (notes) notes.push(note);
-    else this.diagnostics.set(path, [note]);
+    this.diagnostics.getOrInsertComputed(path, () => []).push(note);
   }
 
   private unresolved(): Selection["unresolved"] {

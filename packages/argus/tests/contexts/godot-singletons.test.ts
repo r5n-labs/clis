@@ -1,18 +1,14 @@
 import { expect, test } from "bun:test";
-import { parseQuestion } from "../../src/config/validation";
-import { fixture } from "../helpers";
+import { choiceQuestion, fixture } from "../helpers";
 
 const PROTOTYPE_NAMES = ["toString", "constructor", "__proto__"];
 
 async function singletonContext(name: string, files: Record<string, string>) {
   const f = fixture();
   f.loaded.config.questions.methods = [
-    parseQuestion({
-      id: "singleton-contract",
-      type: "choice",
-      context: "references",
-      instructions: "Check the singleton contract",
-      criteria: { yes: "Matches", no: "Does not match" },
+    choiceQuestion("singleton-contract", "references", "Check the singleton contract", {
+      yes: "Matches",
+      no: "Does not match",
     }),
   ];
   f.write("target.gd", `func value():\n    return ${name}.value()\n`);

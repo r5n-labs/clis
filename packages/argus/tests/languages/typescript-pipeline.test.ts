@@ -1,22 +1,20 @@
 import { expect, test } from "bun:test";
 import { initRepository } from "@r5n/cli-core/testing";
 import { createAnalysis } from "../../src/composition/analysis";
-import { parseQuestion } from "../../src/config/validation";
 import { collectChanges } from "../../src/contexts/ChangeContextBuilder";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import { reportData } from "../../src/reports/report-data";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
-import { fixture } from "../helpers";
+import { choiceQuestion, fixture } from "../helpers";
 
-const QUESTION = parseQuestion({
-  id: "implementation",
-  type: "choice",
-  context: "references",
-  instructions: "Check the implementation",
-  criteria: { yes: "Correct", no: "Incorrect" },
-  include: ["entry.ts"],
-});
+const QUESTION = choiceQuestion(
+  "implementation",
+  "references",
+  "Check the implementation",
+  { yes: "Correct", no: "Incorrect" },
+  { include: ["entry.ts"] },
+);
 
 test("production TypeScript keeps baseline and working-tree dependencies isolated", async () => {
   const f = fixture();

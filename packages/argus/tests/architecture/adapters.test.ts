@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { initRepository } from "@r5n/cli-core/testing";
 import { AnalysisRegistry } from "../../src/analysis/AnalysisRegistry";
 import type { TargetContextPolicy } from "../../src/analysis/contracts";
-import { parseQuestion } from "../../src/config/validation";
 import { collectChanges } from "../../src/contexts/ChangeContextBuilder";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import { GettextAdapter } from "../../src/formats/gettext/GettextAdapter";
@@ -12,7 +11,7 @@ import { TranslationEvidence } from "../../src/reviews/translations/TranslationE
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewPlanner } from "../../src/services/ReviewPlanner";
-import { fixture } from "../helpers";
+import { choiceQuestion, fixture } from "../helpers";
 import {
   CatalogueFixtureAdapter,
   FIXTURE_CONFIG,
@@ -57,13 +56,7 @@ test("translation review consumes semantic identities and usages across independ
   const f = fixture();
   f.loaded.config.include = ["**/*.ts", "**/*.po", "**/*.catalogue"];
   f.loaded.config.questions.translations = [
-    parseQuestion({
-      id: "translation",
-      type: "choice",
-      instructions: "Check text",
-      context: "target",
-      criteria: { yes: "Correct", no: "Wrong" },
-    }),
+    choiceQuestion("translation", "target", "Check text", { yes: "Correct", no: "Wrong" }),
   ];
   f.write("source.po", 'msgid "screen.title"\nmsgstr "Screen title"\n');
   f.write("target.catalogue", "screen.title = Translated title");

@@ -23,7 +23,7 @@ export function classSymbols({
   const methods = scope.namedChildren.filter((node) => METHODS.has(node.type));
   const bindings = scope.namedChildren.filter((node) => BINDINGS.has(node.type)).map(binding);
   markDuplicates(bindings);
-  const members = byName(bindings);
+  const members = Map.groupBy(bindings, (entry) => entry.name);
   const namedClass = scope.namedChildren.find((node) => node.type === "class_name_statement");
   const baseNode =
     definition?.childForFieldName("extends")?.namedChildren[0] ??
@@ -155,9 +155,7 @@ function assignments(nodes: readonly Node[]): Assignments {
     const text = left.text;
     if (text.startsWith(SELF_PREFIX)) self.add(text.slice(SELF_PREFIX.length));
     if (left.type !== "identifier") continue;
-    const positions = names.get(text);
-    if (positions) positions.push(left.startIndex);
-    else names.set(text, [left.startIndex]);
+    names.getOrInsertComputed(text, () => []).push(left.startIndex);
   }
   return { self, names };
 }
@@ -173,16 +171,6 @@ function isAssigned(entry: SourceBinding, assigned: Assignments, locals: readonl
 
 function markAmbiguous(entry: SourceBinding): void {
   entry.value = unknown(`Ambiguous binding: ${entry.name}`);
-}
-
-function byName(bindings: readonly SourceBinding[]): ReadonlyMap<string, readonly SourceBinding[]> {
-  const result = new Map<string, SourceBinding[]>();
-  for (const entry of bindings) {
-    const entries = result.get(entry.name);
-    if (entries) entries.push(entry);
-    else result.set(entry.name, [entry]);
-  }
-  return result;
 }
 
 function scopedNodes(root: Node): Node[] {

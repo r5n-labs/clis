@@ -6,6 +6,7 @@ import type {
   ReferenceProvider,
   ReferenceSelection,
 } from "../../analysis/contracts";
+import { jsonBytes } from "../../analysis/json-bytes";
 import type { Project, SourceFile, SourceTarget } from "../../domain/source-target";
 import { attribute, type ResourceSection, resourceSections } from "./parser";
 import { resourceEvidence, sceneWiring } from "./records";
@@ -17,10 +18,6 @@ const LOCAL_SCOPE =
   "Godot resource contract review: the complete resource only. Files it names through res:// paths are deliberately omitted at this context depth, so their absence is an extraction limit, not evidence about their contents.";
 const SCOPE =
   "Godot resource references: the complete resource plus each res:// file it names, attached whole while it fits the context allowance. A scene that does not fit is narrowed to its wiring (ext_resource, node and connection records); anything still too large, and anything outside the reviewed project, is listed as omitted. Scripts and resources loaded at runtime from computed paths are not resolved.";
-
-function serialisedBytes(source: string): number {
-  return Buffer.byteLength(JSON.stringify(source));
-}
 
 export class GodotResourceContext implements ReferenceProvider {
   private literals?: ReadonlyMap<string, readonly LiteralUsage[]>;
@@ -34,7 +31,7 @@ export class GodotResourceContext implements ReferenceProvider {
     const related = new Map<string, string>();
     const notes: string[] = [];
     if (options.depth === 0) return { source: target.source, related, scope: LOCAL_SCOPE };
-    let remaining = Math.max(0, (options.sourceBytes ?? SELECTED_SOURCE_BYTES) - serialisedBytes(target.source));
+    let remaining = Math.max(0, (options.sourceBytes ?? SELECTED_SOURCE_BYTES) - jsonBytes(target.source));
     for (const reference of target.references) {
       if (!reference.startsWith(RESOURCE_PREFIX)) continue;
       const file = this.project.files.get(reference.slice(RESOURCE_PREFIX.length));
@@ -50,7 +47,7 @@ export class GodotResourceContext implements ReferenceProvider {
       }
       if (source !== file.source) notes.push(`Narrowed to scene wiring by context allowance: ${file.path}`);
       related.set(file.path, source);
-      remaining -= serialisedBytes(source);
+      remaining -= jsonBytes(source);
     }
     return {
       source: target.source,
@@ -70,10 +67,10 @@ export class GodotResourceContext implements ReferenceProvider {
   }
 
   private referencedSource(file: SourceFile, remaining: number): string | undefined {
-    if (serialisedBytes(file.source) <= remaining) return file.source;
+    if (jsonBytes(file.source) <= remaining) return file.source;
     if (file.adapterId !== this.adapterId || !file.path.endsWith(SCENE_EXTENSION)) return undefined;
     const wiring = `Scene wiring only; sub-resource definitions and node properties outside the wiring records are omitted:\n${sceneWiring(file)}`;
-    return serialisedBytes(wiring) <= remaining ? wiring : undefined;
+    return jsonBytes(wiring) <= remaining ? wiring : undefined;
   }
 
   private literalIndex(): ReadonlyMap<string, readonly LiteralUsage[]> {

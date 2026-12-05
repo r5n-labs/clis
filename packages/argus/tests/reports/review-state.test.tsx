@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { parseConfig, parseQuestion } from "../../src/config/validation";
+import { parseConfig } from "../../src/config/validation";
 import { reviewCandidates } from "../../src/reports/llm";
 import { reviewQueue } from "../../src/reports/queues";
 import { ReviewCatalogue } from "../../src/reports/ReviewCatalogue";
@@ -13,7 +13,7 @@ import { ResultDetails } from "../../src/reports/ui/ResultDetails";
 import { DEFAULT_FILTERS, DEFAULT_SORT, selectResults } from "../../src/reports/ui/select-results";
 import { ReviewSnapshotStore } from "../../src/verification/ReviewSnapshotStore";
 import { VerificationStore } from "../../src/verification/VerificationStore";
-import { fixture } from "../helpers";
+import { choiceQuestion, fixture } from "../helpers";
 
 async function evaluated(f: ReturnType<typeof fixture>) {
   const plan = await f.evaluate();
@@ -42,15 +42,13 @@ test("group-specific question queues survive dictionary deduplication and snapsh
   const f = fixture();
   f.loaded.root = realpathSync(f.loaded.root);
   f.loaded.config.root = f.loaded.root;
-  const question = parseQuestion({
-    id: "shared",
-    type: "choice",
-    context: "target",
-    instructions: "Shared instructions",
-    criteria: { missing: "Missing evidence", clear: "Clear" },
-    flag: [],
-    reviewQueues: { missing: "findings" },
-  });
+  const question = choiceQuestion(
+    "shared",
+    "target",
+    "Shared instructions",
+    { missing: "Missing evidence", clear: "Clear" },
+    { flag: [], reviewQueues: { missing: "findings" } },
+  );
   f.loaded.config.questions.methods = [question];
   f.loaded.config.questions.files = [{ ...question, reviewQueues: { missing: "context" } }];
   expect(parseConfig(f.loaded.config).questions.files[0]?.reviewQueues?.missing).toBe("context");
@@ -87,18 +85,16 @@ test.each([
   f.loaded.root = realpathSync(f.loaded.root);
   f.loaded.config.root = f.loaded.root;
   f.loaded.config.questions.methods = [
-    parseQuestion({
-      id: choice,
-      type: "choice",
-      context: "target",
-      instructions: "Check the selected category",
-      criteria: Object.fromEntries([
+    choiceQuestion(
+      choice,
+      "target",
+      "Check the selected category",
+      Object.fromEntries([
         [choice, "Needs inspection"],
         ["clear", "Clear"],
       ]),
-      flag: [choice],
-      reviewQueues,
-    }),
+      { flag: [choice], reviewQueues },
+    ),
   ];
   f.write("value.ts", "export function value() { return 1; }");
   const { report } = await evaluated(f);
@@ -114,15 +110,13 @@ test("Needs review uses the same outstanding candidates as handoff, including cu
   const cases = ["flagged", "settled", "insufficient", "custom", "blocked", "uncertain", "pending", "clear"];
   f.write("value.ts", cases.map((name) => `export function ${name}() { return 1; }`).join("\n"));
   f.loaded.config.questions.methods = [
-    parseQuestion({
-      id: "review",
-      type: "choice",
-      context: "target",
-      instructions: "Check the contract",
-      criteria: { wrong: "Wrong", insufficient_context: "Unknown", custom: "Inspect context", clear: "Clear" },
-      flag: ["wrong"],
-      reviewQueues: { custom: "context" },
-    }),
+    choiceQuestion(
+      "review",
+      "target",
+      "Check the contract",
+      { wrong: "Wrong", insufficient_context: "Unknown", custom: "Inspect context", clear: "Clear" },
+      { flag: ["wrong"], reviewQueues: { custom: "context" } },
+    ),
   ];
   const { plan } = await evaluated(f);
   for (const item of plan.items) {
@@ -190,12 +184,9 @@ test.each(["pending", "blocked"])(
     const f = fixture();
     f.write("value.ts", "export function value() { return 1; }");
     f.loaded.config.questions.methods = [
-      parseQuestion({
-        id: "question",
-        type: "choice",
-        context: "target",
-        instructions: "Exact question instructions",
-        criteria: { wrong: "Exact wrong criterion", clear: "Clear" },
+      choiceQuestion("question", "target", "Exact question instructions", {
+        wrong: "Exact wrong criterion",
+        clear: "Clear",
       }),
     ];
     if (status === "blocked") f.loaded.config.maxRequestBytes = 1;

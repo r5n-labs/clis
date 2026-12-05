@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import type { Node } from "web-tree-sitter";
 import { ONE_BASED_LINE } from "../constants";
 
@@ -7,7 +7,6 @@ const SYNTAX_ERROR_TAG = "SyntaxNotUnderstood";
 export type SourcePosition = Readonly<{ line: number; column?: number }>;
 
 const ONE_BASED_COLUMN = 1;
-const FAILURE_EXIT_CODE = 1;
 const DEFAULT_HINT = "Fix the invalid syntax, or exclude the file; Argus will not silently omit evidence";
 
 export function nodePosition(node: Node): SourcePosition {

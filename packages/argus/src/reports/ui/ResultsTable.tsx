@@ -4,7 +4,7 @@ import { isReviewCandidate } from "../candidates";
 import type { Report } from "../report-data";
 import { ResultDetails } from "./ResultDetails";
 import type { Result, Sort, SortKey } from "./select-results";
-import { confidence, label, resultKey } from "./select-results";
+import { confidence, label } from "./select-results";
 
 const COLUMNS: { key: SortKey; title: string }[] = [
   { key: "target", title: "Target" },
@@ -66,7 +66,7 @@ export function ResultsTable({
         </thead>
         <tbody>
           {results.map((item) => {
-            const key = resultKey(item);
+            const key = item.reviewId;
             const open = expanded === key;
             const answer = item.evaluation?.answer;
             const needsReview = isReviewCandidate(item, report?.questions ?? {});

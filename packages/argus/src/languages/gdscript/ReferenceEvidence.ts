@@ -1,6 +1,7 @@
 import type { ReferenceOptions } from "../../analysis/contracts";
+import { jsonBytes } from "../../analysis/json-bytes";
 import type { SourceTarget } from "../../domain/source-target";
-import { QUOTES_BYTES, serialisedBytes } from "./class-source";
+import { QUOTES_BYTES } from "./class-source";
 import { classSource, type IndexedClass, type ReferenceIndex } from "./reference-index";
 import type { DeclarationSymbols, MethodSymbols } from "./symbols";
 
@@ -45,9 +46,7 @@ export class ReferenceEvidence {
   }
 
   includeBinding(owner: IndexedClass, name: string): void {
-    const used = this.usedBindings.get(owner) ?? new Set<string>();
-    used.add(name);
-    this.usedBindings.set(owner, used);
+    this.usedBindings.getOrInsertComputed(owner, () => new Set()).add(name);
   }
 
   addData(path: string, source: string, merge = false): void {
@@ -60,14 +59,11 @@ export class ReferenceEvidence {
   }
 
   includeClass(owner: IndexedClass): void {
-    if (this.selected.has(owner)) return;
-    this.selected.set(owner, new Map());
+    this.selected.getOrInsertComputed(owner, () => new Map());
   }
 
   recordUnresolved(path: string, note: string): void {
-    const expressions = this.unresolved.get(path);
-    if (expressions) expressions.add(note);
-    else this.unresolved.set(path, new Set([note]));
+    this.unresolved.getOrInsertComputed(path, () => new Set()).add(note);
   }
 
   private relatedSource(source: string, isMethod: boolean): Map<string, string> {
@@ -103,7 +99,7 @@ export class ReferenceEvidence {
           .join("\n\n"),
       );
     for (const [path, text] of this.data) {
-      const bytes = serialisedBytes(text);
+      const bytes = jsonBytes(text);
       if (bytes > remaining) {
         this.recordUnresolved(this.target.path, `Omitted by context allowance: ${path}`);
         continue;
@@ -144,7 +140,7 @@ export class ReferenceEvidence {
       if (path !== this.target.path && !related.has(path)) continue;
       const selected: string[] = [];
       for (const expression of [...expressions].sort()) {
-        const bytes = serialisedBytes(expression);
+        const bytes = jsonBytes(expression);
         if (bytes > remaining) {
           omitted++;
           continue;

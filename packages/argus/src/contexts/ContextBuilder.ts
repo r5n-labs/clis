@@ -1,4 +1,5 @@
 import { Exit } from "@r5n/cli-core";
+import { jsonBytes } from "../analysis/json-bytes";
 import { MAX_REQUEST_BYTES } from "../constants";
 import type { ContextMode, Question } from "../domain/question";
 import type { ReviewContext } from "../domain/review-plan";
@@ -70,11 +71,7 @@ export class ContextBuilder {
     if (target.group === "changes") return this.collectEvidence(target, question, mode, expanded);
     const { evidence } = this.targetMemo(target);
     const key = `${question.context}:${expanded}`;
-    const known = evidence.get(key);
-    if (known) return known;
-    const collected = this.collectEvidence(target, question, mode, expanded);
-    evidence.set(key, collected);
-    return collected;
+    return evidence.getOrInsertComputed(key, () => this.collectEvidence(target, question, mode, expanded));
   }
 
   private collectEvidence(target: SourceTarget, question: Question, mode: ContextMode, expanded: boolean): Evidence {
@@ -108,17 +105,15 @@ export class ContextBuilder {
         unresolved = this.changeReferences(target, question, related, notes, expanded);
       }
     }
-    const bytes = Buffer.byteLength(JSON.stringify({ source, related: [...related], unresolved }));
+    const bytes = jsonBytes({ source, related: [...related], unresolved });
     return { source, related, unresolved, scope, notes, bytes };
   }
 
   private questionBytes(question: Question): number {
-    const known = this.questions.get(question);
-    if (known !== undefined) return known;
-    const { reviewQueues: _reviewQueues, ...contextQuestion } = question;
-    const bytes = Buffer.byteLength(JSON.stringify(contextQuestion));
-    this.questions.set(question, bytes);
-    return bytes;
+    return this.questions.getOrInsertComputed(question, () => {
+      const { reviewQueues: _reviewQueues, ...contextQuestion } = question;
+      return jsonBytes(contextQuestion);
+    });
   }
 
   private targetMemo(target: SourceTarget): TargetMemo {

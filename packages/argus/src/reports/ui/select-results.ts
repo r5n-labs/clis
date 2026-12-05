@@ -102,7 +102,3 @@ export function label(value: string): string {
 export function confidence(value: number | undefined): string {
   return value === undefined ? "—" : `${Math.round(value * PERCENT)}%`;
 }
-
-export function resultKey(item: Result): string {
-  return item.reviewId;
-}

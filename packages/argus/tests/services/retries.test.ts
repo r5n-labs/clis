@@ -1,13 +1,12 @@
 import { expect, test } from "bun:test";
 import { Exit } from "@r5n/cli-core";
-import { parseQuestion } from "../../src/config/validation";
 import { createEvaluator } from "../../src/providers/create-evaluator";
 import { RequestScheduler } from "../../src/providers/RequestScheduler";
 import type { RetryNotice } from "../../src/providers/retries";
 import { TypeSafeClient } from "../../src/providers/typesafe/TypeSafeClient";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewRunner } from "../../src/services/ReviewRunner";
-import { fixture, response } from "../helpers";
+import { choiceQuestion, fixture, response } from "../helpers";
 
 const ACCOUNT = "0123456789abcdef0123456789abcdef";
 
@@ -90,16 +89,15 @@ test.each(["constructor", "__proto__"])("accepts and caches the declared answer 
   const f = fixture();
   f.write("value.ts", "export function value() { return 1; }");
   f.loaded.config.questions.methods = [
-    parseQuestion({
-      id: "custom",
-      type: "choice",
-      context: "target",
-      instructions: "Check the selected category",
-      criteria: Object.fromEntries([
+    choiceQuestion(
+      "custom",
+      "target",
+      "Check the selected category",
+      Object.fromEntries([
         [choice, "Needs inspection"],
         ["clear", "Clear"],
       ]),
-    }),
+    ),
   ];
   const plan = await f.plan();
   const batches = new RequestBatcher().batches(plan, f.loaded.config);

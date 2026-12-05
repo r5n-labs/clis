@@ -1,17 +1,13 @@
 import { expect, test } from "bun:test";
 import { createAnalysis } from "../../src/composition/analysis";
-import { parseQuestion } from "../../src/config/validation";
 import { ContextBuilder } from "../../src/contexts/ContextBuilder";
 import { presetQuestions } from "../../src/presets";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
-import { fixture } from "../helpers";
+import { choiceQuestion, fixture } from "../helpers";
 
-const local = parseQuestion({
-  id: "contract",
-  type: "choice",
-  context: "class",
-  instructions: "Check the local contract",
-  criteria: { matches: "Matches", insufficient_context: "Unknown" },
+const local = choiceQuestion("contract", "class", "Check the local contract", {
+  matches: "Matches",
+  insufficient_context: "Unknown",
 });
 async function review(
   files: Record<string, string>,

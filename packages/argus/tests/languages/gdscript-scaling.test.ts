@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { Node } from "web-tree-sitter";
 import { createAnalysis } from "../../src/composition/analysis";
 import type { SourceTarget } from "../../src/domain/source-target";
@@ -6,6 +6,7 @@ import { GDScriptAdapter } from "../../src/languages/gdscript/GDScriptAdapter";
 import { ReferenceResolver } from "../../src/languages/gdscript/ReferenceResolver";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { fixture } from "../helpers";
+import { countingNavigation } from "../navigation-reads";
 
 const COMMENT_RUN_LINES = 300;
 const MEMBERS = 40;
@@ -14,57 +15,14 @@ const GROWTH = 4;
 const SELECTION_PASSES = 4;
 const RESOLUTIONS_PER_METHOD = 24;
 const CALLERS = 4;
-const NAVIGATION = ["parent", "previousSibling", "previousNamedSibling", "nextSibling", "nextNamedSibling"] as const;
 
-async function counting<T>(install: (count: () => void) => () => void, work: () => Promise<T>) {
-  let calls = 0;
-  const restore = install(() => calls++);
+async function counting<T>(spy: { mock: { calls: readonly unknown[] }; mockRestore(): void }, work: () => Promise<T>) {
   try {
     const result = await work();
-    return { result, calls };
+    return { result, calls: spy.mock.calls.length };
   } finally {
-    restore();
+    spy.mockRestore();
   }
-}
-
-function navigation(count: () => void): () => void {
-  const originals = NAVIGATION.map((name) => [name, Object.getOwnPropertyDescriptor(Node.prototype, name)] as const);
-  for (const [name, descriptor] of originals) {
-    const read = descriptor?.get;
-    if (!read) throw new Error(`Missing ${name} accessor`);
-    Object.defineProperty(Node.prototype, name, {
-      ...descriptor,
-      get() {
-        count();
-        return read.call(this);
-      },
-    });
-  }
-  return () => {
-    for (const [name, descriptor] of originals) if (descriptor) Object.defineProperty(Node.prototype, name, descriptor);
-  };
-}
-
-function serialisation(count: () => void): () => void {
-  const original = JSON.stringify;
-  JSON.stringify = ((...input: Parameters<typeof JSON.stringify>) => {
-    count();
-    return original(...input);
-  }) as typeof JSON.stringify;
-  return () => {
-    JSON.stringify = original;
-  };
-}
-
-function resolutions(count: () => void): () => void {
-  const original = ReferenceResolver.prototype.resolve;
-  ReferenceResolver.prototype.resolve = function (...input: Parameters<typeof original>) {
-    count();
-    return original.apply(this, input);
-  };
-  return () => {
-    ReferenceResolver.prototype.resolve = original;
-  };
 }
 
 function interconnected(methods: number): string {
@@ -91,17 +49,6 @@ async function scan(files: Record<string, string>) {
   return { project, select };
 }
 
-function searches(count: () => void): () => void {
-  const original = Node.prototype.descendantsOfType;
-  Node.prototype.descendantsOfType = function (...input: Parameters<typeof original>) {
-    count();
-    return original.apply(this, input);
-  };
-  return () => {
-    Node.prototype.descendantsOfType = original;
-  };
-}
-
 function commentedScript(lines: number): string {
   const run = Array.from({ length: lines }, (_, index) => `# legacy ${index}`).join("\n");
   return `extends Node\nvar speed = 1 # pixels\n${run}\n@rpc("any_peer")\nfunc kept():\n\tpass\n`;
@@ -118,7 +65,7 @@ function memberScript(methods: number): string {
 
 test("a long comment run before a method is attributed without walking the run node by node", async () => {
   const parse = (lines: number) =>
-    counting(navigation, () => new GDScriptAdapter().parse("legacy.gd", commentedScript(lines)));
+    countingNavigation(() => new GDScriptAdapter().parse("legacy.gd", commentedScript(lines)));
   const short = await parse(COMMENT_RUN_LINES);
   const long = await parse(COMMENT_RUN_LINES * GROWTH);
   expect(long.calls).toBe(short.calls);
@@ -130,7 +77,9 @@ test("a long comment run before a method is attributed without walking the run n
 
 test("a script is searched for node types once however many methods and members it holds", async () => {
   const parse = (methods: number) =>
-    counting(searches, () => new GDScriptAdapter().parse("data.gd", memberScript(methods)));
+    counting(spyOn(Node.prototype, "descendantsOfType"), () =>
+      new GDScriptAdapter().parse("data.gd", memberScript(methods)),
+    );
   const short = await parse(METHODS);
   const long = await parse(METHODS * GROWTH);
   expect(long.calls).toBe(short.calls);
@@ -138,7 +87,7 @@ test("a script is searched for node types once however many methods and members 
 
 test("class members are checked for duplicates once per class rather than once per method", async () => {
   const parse = (methods: number) =>
-    counting(serialisation, () => new GDScriptAdapter().parse("data.gd", memberScript(methods)));
+    counting(spyOn(JSON, "stringify"), () => new GDScriptAdapter().parse("data.gd", memberScript(methods)));
   const short = await parse(METHODS);
   const long = await parse(METHODS * GROWTH);
   expect(long.calls - short.calls).toBeLessThan(MEMBERS);
@@ -175,7 +124,7 @@ test("method selections and callers read a script's targets through one index pe
 test("interconnected methods resolve their operations once per project, not once per target", async () => {
   const total = METHODS * GROWTH;
   const { select } = await scan({ "chain.gd": `extends Node\nvar rate = 1\n${interconnected(total)}` });
-  const { calls } = await counting(resolutions, async () => {
+  const { calls } = await counting(spyOn(ReferenceResolver.prototype, "resolve"), async () => {
     for (let index = 0; index < total; index++) {
       const { source } = select("chain.gd", `m${index}`, 1);
       for (let other = 0; other < total; other++) expect(source).toContain(`func m${other}(value):`);
@@ -196,7 +145,7 @@ test("a related class is measured once per project however many methods its call
     const [first, ...others] = callers;
     const expected = select(first ?? "", "run", 1).related.get("service.gd");
     for (let index = 0; index < methods; index++) expect(expected).toContain(`func m${index}(value):`);
-    const { calls } = await counting(serialisation, async () => {
+    const { calls } = await counting(spyOn(JSON, "stringify"), async () => {
       for (const path of others) expect(select(path, "run", 1).related.get("service.gd")).toBe(expected);
     });
     return calls;

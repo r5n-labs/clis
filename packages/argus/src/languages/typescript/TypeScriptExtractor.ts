@@ -492,11 +492,8 @@ export class TypeScriptExtractor {
     if (!this.members) {
       const members = new Map<string, Binding[]>();
       for (const unit of this.module.units)
-        for (const [name, bindings] of unit.members?.bindings ?? []) {
-          const known = members.get(name);
-          if (known) known.push(...bindings);
-          else members.set(name, [...bindings]);
-        }
+        for (const [name, bindings] of unit.members?.bindings ?? [])
+          members.getOrInsertComputed(name, () => []).push(...bindings);
       this.members = members;
     }
     return this.members;
@@ -518,32 +515,17 @@ export class TypeScriptExtractor {
       fact.shared = { expression, scope, unresolved };
       return fact.shared;
     }
-    const uses = this.usesIn(scope);
-    fact.shared = uses.get(expression) ?? { expression, scope };
-    uses.set(expression, fact.shared);
+    const uses = this.namedUses.getOrInsertComputed(scope, () => new Map());
+    fact.shared = uses.getOrInsertComputed(expression, () => ({ expression, scope }));
     return fact.shared;
-  }
-
-  private usesIn(scope: Scope): Map<Expression, Use> {
-    const known = this.namedUses.get(scope);
-    if (known) return known;
-    const uses = new Map<Expression, Use>();
-    this.namedUses.set(scope, uses);
-    return uses;
   }
 
   private declarationsIn(scope: Scope | undefined): readonly Unit[] {
     if (!scope) return [];
-    if (!this.declarations) {
-      const declarations = new Map<Scope, Unit[]>();
-      for (const unit of this.module.units) {
-        if (unit.kind !== "declaration") continue;
-        const known = declarations.get(unit.scope);
-        if (known) known.push(unit);
-        else declarations.set(unit.scope, [unit]);
-      }
-      this.declarations = declarations;
-    }
+    this.declarations ??= Map.groupBy(
+      this.module.units.filter((unit) => unit.kind === "declaration"),
+      (unit) => unit.scope,
+    );
     return this.declarations.get(scope) ?? [];
   }
 

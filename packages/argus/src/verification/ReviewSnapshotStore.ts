@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { Exit, hasErrorCode } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE, hasErrorCode } from "@r5n/cli-core";
 import { object } from "banditypes";
 import { readJson } from "../config/loader";
 import type { LoadedConfig } from "../config/types";
@@ -33,7 +33,6 @@ type SnapshotIdentity = {
   files: Record<string, string>;
 };
 
-const FAILURE_EXIT_CODE = 1;
 const INDEX_HINT =
   "Run 'argus report create' and list the snapshot it saves; show, batch and export still read this one without its index";
 const TEMPLATE_FILE_MODE = 0o600;

@@ -53,9 +53,8 @@ export class TypeScriptReferences implements ReferenceProvider {
               ? this.resolver.resolveUse(use).resolved
               : this.resolver.resolve(use.expression.callee, use.scope, () => {});
           if (callee?.kind !== "unit") continue;
-          const entries = callers.get(callee.unit.id) ?? [];
+          const entries = callers.getOrInsertComputed(callee.unit.id, () => []);
           if (entries.at(-1) !== caller) entries.push(caller);
-          callers.set(callee.unit.id, entries);
         }
       }
     }

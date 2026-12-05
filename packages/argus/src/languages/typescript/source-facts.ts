@@ -90,8 +90,7 @@ export class SourceFacts {
   uses(node: Node): readonly UseFact[] {
     const facts: UseFact[] = [];
     for (const entry of this.groups.uses.within(node)) {
-      if (!this.useFacts.has(entry)) this.useFacts.set(entry, this.readUse(entry));
-      const fact = this.useFacts.get(entry);
+      const fact = this.useFacts.getOrInsertComputed(entry, () => this.readUse(entry));
       if (fact) facts.push(fact);
     }
     return facts;
@@ -115,34 +114,22 @@ export class SourceFacts {
   }
 
   private text(entry: IndexedNode): string {
-    let text = this.texts.get(entry);
-    if (text === undefined) {
-      text = this.shared(this.source.slice(entry.start, entry.end));
-      this.texts.set(entry, text);
-    }
-    return text;
+    return this.texts.getOrInsertComputed(entry, () => this.shared(this.source.slice(entry.start, entry.end)));
   }
 
   private shared(text: string): string {
     if (text.length > MAX_SHARED_CHARACTERS) return text;
-    const known = this.interned.get(text);
-    if (known !== undefined) return known;
-    this.interned.set(text, text);
-    return text;
+    return this.interned.getOrInsert(text, text);
   }
 
   private callee(entry: IndexedNode): string {
-    let callee = this.callees.get(entry);
-    if (callee === undefined) {
+    return this.callees.getOrInsertComputed(entry, () => {
       const node = entry.node.childForFieldName("function") ?? entry.node.childForFieldName("constructor");
-      callee = node ? this.shared(this.source.slice(node.startIndex, node.endIndex)) : "<dynamic>";
-      this.callees.set(entry, callee);
-    }
-    return callee;
+      return node ? this.shared(this.source.slice(node.startIndex, node.endIndex)) : "<dynamic>";
+    });
   }
 
   private literal(entry: IndexedNode): string | undefined {
-    if (!this.literals.has(entry)) this.literals.set(entry, literal(entry.node));
-    return this.literals.get(entry);
+    return this.literals.getOrInsertComputed(entry, () => literal(entry.node));
   }
 }

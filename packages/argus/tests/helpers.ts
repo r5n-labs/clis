@@ -5,6 +5,8 @@ import { dirname, join, resolve } from "node:path";
 import { isolatedGitEnv, runProcess, runProcessSync } from "@r5n/cli-core/testing";
 import { createAnalysis } from "../src/composition/analysis";
 import type { LoadedConfig } from "../src/config/types";
+import { parseQuestion } from "../src/config/validation";
+import type { ContextMode } from "../src/domain/question";
 import type { ApiPayload, ReviewPlan } from "../src/domain/review-plan";
 import { defaultConfig } from "../src/presets";
 import type { ApiResponse } from "../src/providers/systemone/schemas";
@@ -78,6 +80,16 @@ export function fixture(preset: "naming" | "all" = "naming") {
       return evaluated;
     },
   };
+}
+
+export function choiceQuestion(
+  id: string,
+  context: ContextMode,
+  instructions: string,
+  criteria: Record<string, string> = { yes: "Yes", no: "No" },
+  extra: Record<string, unknown> = {},
+) {
+  return parseQuestion({ id, type: "choice", context, instructions, criteria, ...extra });
 }
 
 export function response(payload: ApiPayload, selected?: string): ApiResponse {

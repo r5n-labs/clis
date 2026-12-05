@@ -58,10 +58,8 @@ export function referenceIndex(
       if (!target) continue;
       const entry = { file, symbols, target, methods: targets.methods.get(symbols.owner) ?? new Map() };
       index.classes.push(entry);
-      if (symbols.globalName)
-        index.globals.set(symbols.globalName, [...(index.globals.get(symbols.globalName) ?? []), entry]);
-      const key = ownerKey(file.path, symbols.owner);
-      index.owners.set(key, [...(index.owners.get(key) ?? []), entry]);
+      if (symbols.globalName) index.globals.getOrInsertComputed(symbols.globalName, () => []).push(entry);
+      index.owners.getOrInsertComputed(ownerKey(file.path, symbols.owner), () => []).push(entry);
       if (!index.scripts.has(file.path)) index.scripts.set(file.path, entry);
       index.members.set(entry, { bindings: firstByName(symbols.bindings), methods: firstByName(symbols.methods) });
     }
@@ -78,11 +76,7 @@ export function scriptClass(index: ReferenceIndex, path: string | undefined): In
 }
 
 export function classSource(index: ReferenceIndex, owner: IndexedClass): ClassSource {
-  const known = index.sources.get(owner);
-  if (known) return known;
-  const source = new ClassSource(owner);
-  index.sources.set(owner, source);
-  return source;
+  return index.sources.getOrInsertComputed(owner, () => new ClassSource(owner));
 }
 
 export function ownMember(index: ReferenceIndex, owner: IndexedClass, name: string): Member | undefined {
@@ -99,9 +93,10 @@ function fileTargets(file: SourceFile): FileTargets {
   for (const target of file.targets) {
     if (target.group === "classes" && !classes.has(target.owner)) classes.set(target.owner, target);
     if (target.group !== "methods") continue;
-    const owned = methods.get(target.owner) ?? new Map<string, SourceTarget[]>();
-    owned.set(target.name, [...(owned.get(target.name) ?? []), target]);
-    methods.set(target.owner, owned);
+    methods
+      .getOrInsertComputed(target.owner, () => new Map())
+      .getOrInsertComputed(target.name, () => [])
+      .push(target);
   }
   return { classes, methods };
 }

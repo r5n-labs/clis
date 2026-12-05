@@ -15,11 +15,9 @@ export function autoloads(source: string): Record<string, string> {
 }
 
 export function attachedScript(project: Project, path: string, nodePath = ROOT_NODE): string | undefined {
-  const known = attachments.get(project) ?? new Map<string, string | undefined>();
-  attachments.set(project, known);
-  const key = `${path}:${nodePath}`;
-  if (!known.has(key)) known.set(key, findAttachedScript(project, path, nodePath, new Set()));
-  return known.get(key);
+  return attachments
+    .getOrInsertComputed(project, () => new Map())
+    .getOrInsertComputed(`${path}:${nodePath}`, () => findAttachedScript(project, path, nodePath, new Set()));
 }
 
 function readAutoloads(source: string): Record<string, string> {

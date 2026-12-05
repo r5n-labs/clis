@@ -16,6 +16,17 @@ const context = (source: string, related: ReviewContext["related"] = []): Review
   related,
 });
 
+const RESEARCH_CONTEXT = context(
+  'func test_research_spends_science():\n    var research = Research.new()\n    research.buy()\n    assert(research.unlocked)\n    assert(research.panel == "done")\n',
+  [
+    {
+      path: "research.gd",
+      source:
+        'class_name Research\nvar science = 100\nvar unlocked = false\nvar panel = "buy"\nfunc buy():\n    science -= 20\n    unlocked = true\n    panel = "done"\n',
+    },
+  ],
+);
+
 export const CASES: BenchmarkCase[] = [
   {
     id: "base-hook",
@@ -70,16 +81,7 @@ export const CASES: BenchmarkCase[] = [
     candidate: true,
     rationale:
       "The test promises science spending but never observes the balance; removing the deduction would still pass.",
-    context: context(
-      'func test_research_spends_science():\n    var research = Research.new()\n    research.buy()\n    assert(research.unlocked)\n    assert(research.panel == "done")\n',
-      [
-        {
-          path: "research.gd",
-          source:
-            'class_name Research\nvar science = 100\nvar unlocked = false\nvar panel = "buy"\nfunc buy():\n    science -= 20\n    unlocked = true\n    panel = "done"\n',
-        },
-      ],
-    ),
+    context: RESEARCH_CONTEXT,
   },
   {
     id: "research-meaningful",
@@ -88,16 +90,7 @@ export const CASES: BenchmarkCase[] = [
     candidate: false,
     rationale:
       "The same test still verifies unlock and panel behaviour; the missing spending assertion belongs to the independent promises check.",
-    context: context(
-      'func test_research_spends_science():\n    var research = Research.new()\n    research.buy()\n    assert(research.unlocked)\n    assert(research.panel == "done")\n',
-      [
-        {
-          path: "research.gd",
-          source:
-            'class_name Research\nvar science = 100\nvar unlocked = false\nvar panel = "buy"\nfunc buy():\n    science -= 20\n    unlocked = true\n    panel = "done"\n',
-        },
-      ],
-    ),
+    context: RESEARCH_CONTEXT,
   },
   {
     id: "arbitrary-bound",

@@ -1,13 +1,12 @@
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseQuestion } from "../../src/config/validation";
 import type { Evaluation } from "../../src/domain/evaluation";
 import type { ApiPayload } from "../../src/domain/review-plan";
 import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewRunner } from "../../src/services/ReviewRunner";
 import { EvaluationStore } from "../../src/storage/EvaluationStore";
-import { fixture, response } from "../helpers";
+import { choiceQuestion, fixture, response } from "../helpers";
 
 const SOURCE =
   "class_name Example\nextends Node\nvar count: int = 0\n\nfunc increment() -> void:\n    count += 1\n\nfunc get_count() -> int:\n    return count\n";
@@ -27,12 +26,9 @@ test("only new or edited questions run; relocation, question order and report th
   await runner.run(first, batcher.batches(first, f.loaded.config));
   expect(sent).toEqual([1, 1]);
   expect(batcher.batches(await f.plan(), f.loaded.config)).toHaveLength(0);
-  const extra = parseQuestion({
-    id: "side-effects",
-    type: "choice",
-    context: "class",
-    instructions: "Is there mutation?",
-    criteria: { yes: "Mutates state", no: "No mutation" },
+  const extra = choiceQuestion("side-effects", "class", "Is there mutation?", {
+    yes: "Mutates state",
+    no: "No mutation",
   });
   f.loaded.config.questions.methods.push(extra);
   const added = await f.plan();
@@ -56,13 +52,7 @@ test("only new or edited questions run; relocation, question order and report th
 test("changing one method invalidates only its questions; declarations and called helpers are dependencies", async () => {
   const f = fixture();
   f.write("example.gd", `${SOURCE}\nfunc twice() -> void:\n    increment()\n    increment()\n`);
-  const first = await f.plan();
-  const runner = new ReviewRunner(f.store, {
-    async evaluate(payload) {
-      return response(payload);
-    },
-  });
-  await runner.run(first, new RequestBatcher().batches(first, f.loaded.config));
+  await f.evaluate();
   f.write(
     "example.gd",
     `${SOURCE.replace("count += 1", "count += 2")}\nfunc twice() -> void:\n    increment()\n    increment()\n`,
@@ -175,11 +165,7 @@ test("model changes invalidate answers and source symlinks are not followed", as
   symlinkSync(join(f.loaded.root, "example.gd"), join(f.loaded.root, "alias.gd"));
   const first = await f.plan();
   expect(first.targets).toBe(2);
-  await new ReviewRunner(f.store, {
-    async evaluate(payload) {
-      return response(payload);
-    },
-  }).run(first, new RequestBatcher().batches(first, f.loaded.config));
+  await f.evaluate(first);
   f.loaded.config.model = "another-model";
   expect((await f.plan()).items.every((item) => !item.evaluation)).toBe(true);
 });
@@ -195,11 +181,7 @@ test("automatic references add implementation context and invalidate tests when 
   const plan = await f.plan();
   const item = plan.items.find((item) => item.target.group === "tests");
   expect(item?.context.related.map((entry) => entry.path)).toContain("counter.gd");
-  await new ReviewRunner(f.store, {
-    async evaluate(payload) {
-      return response(payload);
-    },
-  }).run(plan, new RequestBatcher().batches(plan, f.loaded.config));
+  await f.evaluate(plan);
   f.write("counter.gd", "class_name Counter\nfunc value():\n    return 2\n");
   expect((await f.plan()).items.find((item) => item.target.group === "tests")?.evaluation).toBeUndefined();
 });
@@ -213,11 +195,7 @@ test("translation keys are paired automatically and source-language changes inva
   const polish = plan.items.find((item) => item.target.path === "pl.po");
   expect(polish?.context.related[0]?.source).toContain("Start game");
   expect(polish?.context.source).toContain("Language: pl");
-  await new ReviewRunner(f.store, {
-    async evaluate(payload) {
-      return response(payload);
-    },
-  }).run(plan, new RequestBatcher().batches(plan, f.loaded.config));
+  await f.evaluate(plan);
   f.write("en.po", 'msgid ""\nmsgstr "Language: en\\n"\n\nmsgid "ui.start"\nmsgstr "Start battle"\n');
   expect((await f.plan()).items.find((item) => item.target.path === "pl.po")?.evaluation).toBeUndefined();
 });
@@ -273,12 +251,7 @@ test.each(["missing-fields", "constructor", "__proto__", "invented"])(
   async (choice) => {
     const f = fixture();
     f.write("value.gd", "func value():\n    return 1\n");
-    const plan = await f.plan();
-    await new ReviewRunner(f.store, {
-      async evaluate(payload) {
-        return response(payload);
-      },
-    }).run(plan, new RequestBatcher().batches(plan, f.loaded.config));
+    const plan = await f.evaluate();
     const evaluation = plan.items[0]?.evaluation;
     if (!evaluation) throw new Error("Missing saved evaluation");
     const journal = join(f.store.directory, "pending", "damaged.json");

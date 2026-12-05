@@ -78,27 +78,18 @@ export class AnalysisRegistry implements AnalysisServices {
     if (!id) return {};
     const adapter = [...this.adapters, this.fallback].find((entry) => entry.id === id);
     if (!adapter) throw new Exit(`No source adapter registered for ${id}`);
-    let contexts = this.contexts.get(project);
-    if (!contexts) {
-      contexts = new Map();
-      this.contexts.set(project, contexts);
-    }
-    const cached = contexts.get(id);
-    if (cached) return cached;
-    const context = adapter.createContext(project);
-    contexts.set(id, context);
-    return context;
+    return this.contexts
+      .getOrInsertComputed(project, () => new Map())
+      .getOrInsertComputed(id, () => adapter.createContext(project));
   }
 
   literalUsages(project: Project, literal: string): readonly LiteralUsage[] {
     const lookup = this.literalLookup(project);
-    const cached = lookup.results.get(literal);
-    if (cached) return cached;
-    const usages = lookup.sources
-      .flatMap((source) => source(literal))
-      .sort((a, b) => (lookup.positions.get(a.target.id) ?? 0) - (lookup.positions.get(b.target.id) ?? 0));
-    lookup.results.set(literal, usages);
-    return usages;
+    return lookup.results.getOrInsertComputed(literal, () =>
+      lookup.sources
+        .flatMap((source) => source(literal))
+        .sort((a, b) => (lookup.positions.get(a.target.id) ?? 0) - (lookup.positions.get(b.target.id) ?? 0)),
+    );
   }
 
   private literalLookup(project: Project): LiteralLookup {

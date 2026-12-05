@@ -11,12 +11,11 @@ import {
   realpathSync,
 } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import { Exit, errorCode } from "@r5n/cli-core";
+import { Exit, errorCode, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import type { FileMode } from "../domain/source-target";
 
 const OWNER_EXECUTABLE = 0o100;
 const PERMISSION_ERRORS = new Set(["EACCES", "EPERM"]);
-const FAILURE_EXIT_CODE = 1;
 const KIBIBYTE = 1024;
 const BINARY_SNIFF_BYTES = 8 * KIBIBYTE;
 const HASH_CHUNK_BYTES = 1024 * KIBIBYTE;
@@ -47,9 +46,7 @@ function readDirectory(root: string, directory: string) {
 }
 
 function glob(pattern: string): Bun.Glob {
-  const known = globs.get(pattern) ?? new Bun.Glob(pattern);
-  globs.set(pattern, known);
-  return known;
+  return globs.getOrInsertComputed(pattern, () => new Bun.Glob(pattern));
 }
 
 export function matches(path: string, patterns: readonly string[]): boolean {
@@ -57,13 +54,14 @@ export function matches(path: string, patterns: readonly string[]): boolean {
 }
 
 export function isExcluded(path: string, patterns: readonly string[]): boolean {
-  const known = exclusions.get(patterns) ?? new Map<string, boolean>();
-  exclusions.set(patterns, known);
+  const known = exclusions.getOrInsertComputed(patterns, () => new Map());
   let ancestor = "";
   for (const part of path.replace(/\/$/, "").split("/")) {
     ancestor = ancestor ? `${ancestor}/${part}` : part;
-    const excluded = known.get(ancestor) ?? (matches(ancestor, patterns) || matches(`${ancestor}/`, patterns));
-    known.set(ancestor, excluded);
+    const excluded = known.getOrInsertComputed(
+      ancestor,
+      () => matches(ancestor, patterns) || matches(`${ancestor}/`, patterns),
+    );
     if (excluded) return true;
   }
   return false;
@@ -124,9 +122,7 @@ function withProjectFile<T>(root: string, path: string, read: (descriptor: numbe
 }
 
 function realRoot(root: string): string {
-  const known = realRoots.get(root) ?? realpathSync(root);
-  realRoots.set(root, known);
-  return known;
+  return realRoots.getOrInsertComputed(root, () => realpathSync(root));
 }
 
 function readContents<T>(root: string, path: string, read: (descriptor: number) => T): T {

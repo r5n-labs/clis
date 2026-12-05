@@ -35,9 +35,8 @@ export class GDScriptReferences implements ReferenceProvider {
           if (!caller) continue;
           const selection = new ReferenceSelection(this.index, owner, caller, {});
           for (const key of selection.directCalls(method)) {
-            const callers = this.callers.get(key) ?? [];
+            const callers = this.callers.getOrInsertComputed(key, () => []);
             if (!callers.includes(caller)) callers.push(caller);
-            this.callers.set(key, callers);
           }
         }
       }

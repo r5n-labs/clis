@@ -1,3 +1,4 @@
+import { jsonBytes } from "../../analysis/json-bytes";
 import type { SourceFile, SourceTarget } from "../../domain/source-target";
 import { checksum } from "../../storage/fingerprints";
 
@@ -11,8 +12,7 @@ export function architectureTarget(
   requestBytes: number,
 ): SourceTarget {
   const allowance = Math.min(SOURCE_ALLOWANCE, Math.floor(requestBytes * OVERVIEW_SHARE));
-  if (target.group !== "classes" || Buffer.byteLength(JSON.stringify(target.source)) <= allowance || !file)
-    return target;
+  if (target.group !== "classes" || jsonBytes(target.source) <= allowance || !file) return target;
   const methods = file.targets.filter(
     (entry) => entry.group === "methods" && entry.line >= target.line && entry.endLine <= target.endLine,
   );
@@ -21,9 +21,9 @@ export function architectureTarget(
     `Class: ${target.owner}.${target.name}; lines ${target.line}–${target.endLine}; complete-source SHA-256: ${checksum(target.source)}`,
     "Judge ownership only where declarations, dependency inventory and included bodies provide evidence. Omitted bodies are unknown, not evidence of good or bad ownership. Use insufficient_context if they are necessary.",
   ];
-  let bytes = Buffer.byteLength(JSON.stringify(parts));
+  let bytes = jsonBytes(parts);
   const append = (text: string, limit = allowance) => {
-    const size = Buffer.byteLength(JSON.stringify(text));
+    const size = jsonBytes(text);
     if (bytes + size > limit) return false;
     parts.push(text);
     bytes += size;

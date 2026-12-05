@@ -8,21 +8,14 @@ const POSITION_STRIDE = 2 ** 21;
 const NOTHING_COVERED = -1;
 
 export function renderOrder(selected: readonly UnitRecord[]): readonly (readonly UnitRecord[])[] {
-  const groups = new Map<number, UnitRecord[]>();
-  for (const record of selected) {
-    const key = record.depth * DEPTH_STRIDE + record.module.rank;
-    const group = groups.get(key);
-    if (group) group.push(record);
-    else groups.set(key, [record]);
-  }
+  const groups = Map.groupBy(selected, (record) => record.depth * DEPTH_STRIDE + record.module.rank);
   return [...groups].sort(([a], [b]) => a - b).map(([, group]) => byStart(group));
 }
 
 export function renderedCoverage(): (path: string) => Coverage {
   const paths = new Map<string, Range[]>();
   return (path) => {
-    const ranges = paths.get(path) ?? [];
-    paths.set(path, ranges);
+    const ranges = paths.getOrInsertComputed(path, () => []);
     const earlier = [...ranges].sort((a, b) => a.start - b.start);
     let next = 0;
     let end = NOTHING_COVERED;

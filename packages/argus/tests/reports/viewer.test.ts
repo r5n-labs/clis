@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
-import { parseQuestion } from "../../src/config/validation";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { htmlReport } from "../../src/reports/html";
 import { reportData } from "../../src/reports/report-data";
+import { ResultsTable } from "../../src/reports/ui/ResultsTable";
 import type { Result } from "../../src/reports/ui/select-results";
-import { DEFAULT_FILTERS, DEFAULT_SORT, resultKey, selectResults } from "../../src/reports/ui/select-results";
-import { fixture } from "../helpers";
+import { DEFAULT_FILTERS, DEFAULT_SORT, selectResults } from "../../src/reports/ui/select-results";
+import { choiceQuestion, fixture } from "../helpers";
 
 function result(options: {
   path: string;
@@ -146,19 +148,14 @@ test("standalone HTML embeds the viewer and safely round-trips hostile report st
 
 test("distinct gettext entries with the same display name retain independent viewer rows", async () => {
   const f = fixture();
-  f.loaded.config.questions.translations = [
-    parseQuestion({
-      id: "check",
-      type: "choice",
-      context: "target",
-      instructions: "Check",
-      criteria: { yes: "Yes", no: "No" },
-    }),
-  ];
+  f.loaded.config.questions.translations = [choiceQuestion("check", "target", "Check")];
   f.write("en.po", 'msgctxt "a"\nmsgid "b:c"\nmsgstr "One"\n\nmsgctxt "a:b"\nmsgid "c"\nmsgstr "Two"\n');
   const report = reportData(await f.plan(), 0);
   expect(report.results).toHaveLength(2);
   expect(new Set(report.results.map((item) => item.target)).size).toBe(1);
   expect(new Set(report.results.map((item) => item.reviewId)).size).toBe(2);
-  expect(new Set(report.results.map(resultKey)).size).toBe(2);
+  const table = { results: report.results, sort: DEFAULT_SORT, onSort: () => {} };
+  const markup = renderToStaticMarkup(createElement(ResultsTable, table));
+  const rowKeys = [...markup.matchAll(/class="expand-button" type="button" value="([^"]*)"/g)].map((match) => match[1]);
+  expect(new Set(rowKeys).size).toBe(2);
 });
