@@ -20,7 +20,6 @@ import type {
   ReleaseLedgerRemoteDestination,
   ReleaseLedgerStoneInput,
   ReleaseOperationState,
-  ReleasePhase,
 } from "./types";
 import {
   expectNonEmptyString,
@@ -460,7 +459,6 @@ export function transitionOperation(
   state: ReleaseOperationState,
   timestamp: string,
 ): ReleaseLedgerOperation {
-  if (!isOperationState(state)) throw new ReleaseLedgerError(`Unknown release operation state ${String(state)}`);
   if (operation.state === state) return operation;
   if (operation.state === "pending" && state === "started") return { startedAt: timestamp, state };
   if (operation.state === "started" && state === "completed") {
@@ -560,14 +558,6 @@ function parseExactRef(value: unknown, path: string): string {
 function parseEnum<T extends string>(value: unknown, values: readonly T[], path: string, label: string): T {
   if (typeof value !== "string" || !values.includes(value as T)) invalid(path, `unknown ${label} ${String(value)}`);
   return value as T;
-}
-
-export function isReleasePhase(value: string): value is ReleasePhase {
-  return RELEASE_PHASES.includes(value as ReleasePhase);
-}
-
-function isOperationState(value: string): value is ReleaseOperationState {
-  return OPERATION_STATES.includes(value as ReleaseOperationState);
 }
 
 function expectObject(value: unknown, path: string): JsonObject {

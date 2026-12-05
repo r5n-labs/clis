@@ -47,7 +47,6 @@ import {
   createStringRecord,
   expectGitOid,
   hasExternalProgress,
-  isReleasePhase,
   nextTimestamp,
   normalizeRegistryUrl,
   parseLedgerData,
@@ -225,8 +224,6 @@ export class ReleaseLedger {
     if (phase === "completed") {
       throw new ReleaseLedgerError("Cannot set release phase to completed: use complete() instead");
     }
-    if (!isReleasePhase(phase))
-      throw new ReleaseLedgerError(`Cannot set release phase: unknown phase ${String(phase)}`);
     if (phase === this.value.phase) return;
 
     const currentIndex = RELEASE_PHASES.indexOf(this.value.phase);
