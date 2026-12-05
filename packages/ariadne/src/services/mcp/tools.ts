@@ -15,20 +15,18 @@ import {
   checkDocument,
   contextDocument,
   doneDocument,
-  knowledgeSearchDocument,
   listDocument,
   newTaskDocument,
-  nextDocument,
   noteDocument,
   type Reported,
   readyDocument,
-  showDocument,
-  snapshotDocument,
-  snapshotListDocument,
-  snapshotShowDocument,
   startDocument,
   TASK_STATUSES,
 } from "../documents";
+import { searchKnowledge } from "../knowledge";
+import { listSnapshots, showSnapshot } from "../snapshots/query";
+import { saveSnapshot } from "../snapshots/save";
+import { next, showTask } from "../workflow";
 
 export type JsonSchema = Record<string, unknown>;
 export type ToolAnnotations = { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean };
@@ -118,7 +116,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
     annotations: READ_ONLY,
     call: async (root, args) => {
       input(args, noArguments);
-      return reported(await nextDocument(root));
+      return reported(await next(root));
     },
     description:
       "Start here: the one next action for this repository's Ariadne tasks. Loop: ari_next, change only files in the task's scope, ari_check, then ari_done until it passes.",
@@ -142,7 +140,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   }),
   tool({
     annotations: READ_ONLY,
-    call: async (root, args) => reported(await showDocument(root, text(input(args, idArgument).id, "id"))),
+    call: async (root, args) => reported(await showTask(root, text(input(args, idArgument).id, "id"))),
     description: "Show a task's contract, record, current stage and stage instruction.",
     name: "ari_show",
     properties: idArgument,
@@ -254,7 +252,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
     call: async (root, args) => {
       const raw = input(args, searchArguments);
       const all = readOptional(raw.all, false, (value) => readBoolean(value, `${ARGUMENTS}.all`));
-      return reported(knowledgeSearchDocument(root, text(raw.query, "query"), all));
+      return reported(searchKnowledge(root, text(raw.query, "query"), { all }));
     },
     description: "Search the project's knowledge entries, ranked with BM25.",
     name: "ari_knowledge_search",
@@ -268,7 +266,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
       const raw = input(args, snapshotArguments);
       const task = raw.task === undefined ? undefined : text(raw.task, "task");
       const reason = raw.reason === undefined ? undefined : text(raw.reason, "reason");
-      return reported(await snapshotDocument(root, { reason, task }));
+      return reported(await saveSnapshot(root, { reason, task }));
     },
     description:
       "Save the plan (contract, stage, design files, notes) and the context pack of a task before a risky change or when a design is ready. Writes nothing when nothing changed since the last snapshot. Restoring one is for humans only.",
@@ -281,7 +279,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
     call: async (root, args) => {
       const raw = input(args, snapshotListArguments);
       const task = raw.task === undefined ? undefined : text(raw.task, "task");
-      return reported(await snapshotListDocument(root, task));
+      return reported(await listSnapshots(root, { task }));
     },
     description: "List the saved snapshots and restores, oldest first, optionally of one task.",
     name: "ari_snapshot_list",
@@ -290,8 +288,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   }),
   tool({
     annotations: READ_ONLY,
-    call: async (root, args) =>
-      reported(await snapshotShowDocument(root, text(input(args, snapshotShowArguments).id, "id"))),
+    call: async (root, args) => reported(await showSnapshot(root, text(input(args, snapshotShowArguments).id, "id"))),
     description:
       "Show a snapshot: its plan summary, design files and the context pack it saved. Use it after a reset or compaction to get back what you knew.",
     name: "ari_snapshot_show",

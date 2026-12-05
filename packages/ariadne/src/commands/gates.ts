@@ -1,9 +1,10 @@
 import { args, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import type { NextAction } from "../domain/types";
-import { checkDocument, type DoneDocument, doneDocument, nextDocument } from "../services/documents";
+import { checkDocument, type DoneDocument, doneDocument } from "../services/documents";
 import { plural } from "../services/evidence";
 import { checkScope, type ScopeReport } from "../services/hooks/scope";
+import { next as nextAction } from "../services/workflow";
 import { projectRoot, renderGates } from "./shared";
 
 export const next = defineCommand({
@@ -12,7 +13,7 @@ export const next = defineCommand({
   json: true,
   name: "next",
   run: async (ctx) => {
-    ctx.output.result(await nextDocument(await projectRoot()), renderNext);
+    ctx.output.result(await nextAction(await projectRoot()), renderNext);
   },
 });
 

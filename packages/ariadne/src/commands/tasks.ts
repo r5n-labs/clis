@@ -1,15 +1,8 @@
 import { args, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import type { ScaffoldedDesign } from "../services/design-scaffold";
-import {
-  listDocument,
-  newTaskDocument,
-  parseStatuses,
-  showDocument,
-  TASK_STATUSES,
-  type TaskList,
-} from "../services/documents";
-import type { TaskView } from "../services/workflow";
+import { listDocument, newTaskDocument, parseStatuses, TASK_STATUSES, type TaskList } from "../services/documents";
+import { showTask, type TaskView } from "../services/workflow";
 import { commaList, projectRoot } from "./shared";
 
 export const newTask = defineCommand({
@@ -59,7 +52,7 @@ export const show = defineCommand({
   name: "show",
   positionals: positionals({ id: { description: "Task id", required: true } }),
   run: async (ctx) => {
-    ctx.output.result(await showDocument(await projectRoot(), ctx.positionals.id), renderShow);
+    ctx.output.result(await showTask(await projectRoot(), ctx.positionals.id), renderShow);
   },
 });
 

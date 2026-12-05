@@ -1,13 +1,13 @@
 import { args, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
 import type { KnowledgeEntry } from "../../domain/types";
-import { knowledgeSearchDocument } from "../../services/documents";
 import {
   archiveKnowledge,
   type KnowledgeListing,
   type KnowledgeSearch,
   type KnowledgeView,
   listEntries,
+  searchKnowledge,
   showKnowledge,
 } from "../../services/knowledge";
 import { restoreKnowledge } from "../../services/sleep-undo";
@@ -37,7 +37,7 @@ const knowledgeSearch = defineCommand({
   examples: ["ari knowledge search profile resolution"],
   run: async (ctx) => {
     const query = ctx.positionals.query.join(WORD_SEPARATOR);
-    const search = knowledgeSearchDocument(await projectRoot(), query, ctx.args.all);
+    const search = searchKnowledge(await projectRoot(), query, { all: ctx.args.all });
     ctx.output.result(search, renderSearch);
   },
 });
