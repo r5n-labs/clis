@@ -120,6 +120,7 @@ throw new UsageError("--from and --to conflict", "Pass one of them");           
 - `bun run test` is sequential; many tests call `process.chdir` and mutate `process.env`, so never use `--concurrent`. Pass `--timeout 30000` to any multi-file `bun test`: Bun applies `test-setup.ts`'s timeout to the first file only and ignores the TOML `test.timeout`.
 - Build fixtures with `mkdtempSync(join(tmpdir(), "<prefix>-"))` and remove them in `afterEach`. `git` and `npm` (11 or 12) must be on PATH.
 - Pass command shims through a subprocess `env`, never by changing `process.env.PATH` in the test process. Isolate global Git config (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`) whenever a test uses a real host URL. Tests never contact real GitHub or GitLab services.
+- The preload lets git use local paths only, so a git command that escapes its fixture cannot reach a network remote. A fixture with a stand-in `ssh` opts in with `git config protocol.ssh.allow always` in its own repository. A subprocess given its own `env` must keep the `GIT_CONFIG_*` variables. Run mutation checks of git or release code only in a throwaway clone without a remote.
 
 ## Git Hooks
 

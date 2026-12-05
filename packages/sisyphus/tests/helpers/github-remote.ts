@@ -80,6 +80,7 @@ export async function routeGitHubRemote(root: string, remote: string): Promise<G
 
   await Bun.$`git remote set-url origin ${`${GITHUB_HOST}:${GITHUB_OWNER}/${GITHUB_REPO}.git`}`.cwd(root).quiet();
   await Bun.$`git config core.sshCommand ${sshPath}`.cwd(root).quiet();
+  await Bun.$`git config protocol.ssh.allow always`.cwd(root).quiet();
   await Bun.$`git config ssh.variant simple`.cwd(root).quiet();
 
   return {
