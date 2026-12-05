@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-12-05 - @r5n/sisyphus@0.15.5
+
+**Packages**
+- 🐛 `@r5n/sisyphus` 0.15.4 → 0.15.5
+
+### 🪨 Bug fixes
+**Packages:** `@r5n/sisyphus`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`528485c`](https://github.com/r5n-labs/clis/commit/528485c) fix(sisyphus): finish dry runs with uninitialised submodules and report stone deletion errors (#147)
+  <details>
+  <summary>Details</summary>
+
+  * fix(sisyphus): finish the npm dry run when a submodule is not initialised
+  
+  Git run in a directory at a gitlink path that holds no repository of its
+  own climbs to the enclosing one and lists that gitlink as "./". The
+  walkers that descend into every gitlink resolved the entry to the
+  directory they were already in and recursed for ever, so
+  `sis roll --dry-run --npm` never returned after `git submodule deinit`,
+  in a plain clone or in a new worktree.
+  
+  The walkers now skip that self entry, and the dry run reports the refusal
+  the real roll already gives.
+  
+  * fix(sisyphus): report why a stone file could not be deleted
+  
+  On Bun, `rm` with `force` describes a failed removal in terms of its own:
+  EFAULT when a parent of the stone is a file, ERR_FS_EISDIR when the path
+  is a directory. Neither says what the file system refused.
+  
+  Deleting a stone unlinks the file again, ignores only a missing one and
+  passes every other error through unchanged.
+  </details>
+
+</details>
+
 ## 2026-12-05 - @r5n/argus@0.6.4, @r5n/ariadne@0.6.2, @r5n/atlas@0.7.5, @r5n/cli-core@0.7.5, @r5n/hydra@1.1.5, @r5n/sisyphus@0.15.4, @r5n/tools@0.5.4
 
 **Packages**
