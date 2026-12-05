@@ -12,7 +12,10 @@ import {
   type ImageBuildError,
   promotedGolden,
   promoteGolden,
+  provisionScript,
   readGoldens,
+  tartGuestFiles,
+  tartGuestLayout,
 } from "../src/images";
 import { failureOf } from "./helpers/failure";
 import { fakeTartTool } from "./helpers/fake-tart";
@@ -62,6 +65,15 @@ test("a golden build clones the pinned base, provisions it over stdin and record
   expect(provision?.stdin).toContain("networksetup -setv6off");
   expect(provision?.stdin).toContain("/Library/LaunchDaemons/org.r5nlabs.hydra.ramdisks.plist");
   expect(tool.read().vms[record.name]?.running).toBe(false);
+});
+
+test("the provisioning script refuses a value that could leave its shell quoting", () => {
+  expect(() => provisionScript({ dns: ["1.1.1.1;reboot"], guestOs: "macos", secretBearing: false })).toThrow(
+    'Refused guest value for dns: "1.1.1.1;reboot"',
+  );
+  expect(() => tartGuestFiles({ ...tartGuestLayout("linux", false), runDir: "/run'; reboot; '" })).toThrow(
+    "Refused guest value for HYDRA_RUN_DIR",
+  );
 });
 
 test("a golden build refuses an unpinned base and deletes a candidate newer than the host", async () => {
