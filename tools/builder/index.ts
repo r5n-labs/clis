@@ -5,7 +5,7 @@ const STARTUP_ROUNDS = 5;
 const STARTUP_ROUND_PAUSE_MS = 1000;
 const STARTUP_PRECISION = 1;
 export const MINIMUM_BUN_VERSION = "1.4.5";
-export const CLI_SHEBANG = "#!/usr/bin/env -S bun --no-env-file --config=/dev/null";
+export const CLI_SHEBANG = "#!/usr/bin/env -S bun --env-file=/dev/null --no-env-file --config=/dev/null";
 
 interface BuilderOptions {
   entrypoints: string[];

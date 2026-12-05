@@ -26,4 +26,4 @@ bun --filter @r5n/atlas build
 bun packages/atlas/dist/cli.js --help
 ```
 
-The tests spawn the CLI with `--no-env-file` and never rely on `.env` files. The build bundles runtime dependencies into `dist/cli.js`, whose first line runs Bun with `--no-env-file`. The executable requires Bun.
+The tests spawn the CLI with `--no-env-file` and never rely on `.env` files. The build bundles runtime dependencies into `dist/cli.js`, whose first line runs Bun with `--env-file=/dev/null --no-env-file`. The executable requires Bun.

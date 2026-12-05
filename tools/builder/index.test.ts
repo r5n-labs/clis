@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bunPackageBuilder, CLI_SHEBANG } from "./index";
+import { bunPackageBuilder } from "./index";
 
 const CLI_MAIN = "dist/cli.js";
 const CLI_ENTRYPOINT = "./cli.js";
@@ -78,7 +78,7 @@ describe("bunPackageBuilder", () => {
     await bunPackageBuilder({ banner: "#!/usr/bin/env bun", entrypoints: [CLI_ENTRYPOINT], type: "cli" });
 
     const output = await Bun.file(join(fixture, CLI_MAIN)).text();
-    expect(output.split("\n")[0]).toBe(CLI_SHEBANG);
+    expect(output.split("\n")[0]).toBe("#!/usr/bin/env -S bun --env-file=/dev/null --no-env-file --config=/dev/null");
     expect(await runDirectly(join(fixture, CLI_MAIN), caller)).toEqual({ exitCode: 0, stdout: "unset\n" });
   });
 
