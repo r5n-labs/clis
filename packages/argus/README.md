@@ -10,7 +10,7 @@ Argus extracts source code, gathers related evidence and asks configurable revie
 
 Supports **GDScript, TypeScript/TSX, Godot resources and gettext catalogues**, with **Jev, Cloudflare Clef and Clef Flash** as evaluation models. Argus never executes or edits the reviewed source.
 
-Requires [Bun](https://bun.sh); change reviews also require Git.
+Requires [Bun](https://bun.sh) 1.2.20 or newer; change reviews also require Git.
 
 ## Quick start
 
