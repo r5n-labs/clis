@@ -5,9 +5,8 @@ import { DEFAULT_BUILD_COMMAND } from "../../constants";
 import type { ReleaseBuildConfig } from "../../types";
 import { isEscapingPath } from "../ReleaseSource";
 import { type BuildOutputMatcher, createBuildOutputMatcher, EMPTY_BUILD_OUTPUT_MATCHER } from "./build-output-matcher";
-import { collectTrackedPaths, listIgnoredInputs, parseIndexRecords } from "./npm-pack";
+import { collectTrackedPaths, listIgnoredInputs, parseNestedGitlinkPaths } from "./npm-pack";
 
-const SUBMODULE_MODE = "160000";
 const RELATIVE_PREFIX = "./";
 const BUILD_OUTPUT_TAIL_LINES = 50;
 
@@ -84,8 +83,7 @@ export async function cleanBuildOutputs(root: string, prefix: string, matcher: B
   }
 
   const index = await Bun.$`git ls-files --stage -z --cached`.cwd(root).quiet();
-  for (const { mode, path } of parseIndexRecords(index.stdout.toString())) {
-    if (mode !== SUBMODULE_MODE) continue;
+  for (const path of parseNestedGitlinkPaths(index.stdout.toString())) {
     removed += await cleanBuildOutputs(resolve(root, path), `${prefix}${path}/`, matcher);
   }
 

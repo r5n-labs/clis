@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { git } from "@r5n/cli-core/testing";
+import { git, initRepository, isolatedGitEnv, tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { ReleaseBuildConfig } from "../../src/types";
+import { runSis } from "../helpers/cli";
 import {
   CHANGELOG_FILE,
   commitPaths,
@@ -28,6 +29,8 @@ const TRACKED_OUTPUT_MESSAGE = `Declared build output ${TRACKED_OUTPUT} is track
 const ACTIVE_LEDGER = ".git/sisyphus/release/active.json";
 const COMMIT_MARKER = ".git/release-commit-attempted";
 const EXECUTABLE_MODE = 0o755;
+const GITLINK_PATH = "vendor/dependency";
+const DRY_RUN_TIMEOUT_MS = 20_000;
 
 function recordCommitAttempts(root: string): void {
   const hooks = join(root, ".git/no-hooks");
@@ -50,12 +53,20 @@ type Snapshot = { files: Record<string, string>; head: string; status: string; t
 
 describe("roll runs every read-only check before changing anything", () => {
   const setupFixture = releaseFixtureFactory();
+  const createDependency = tempDirectoryFactory("sisyphus-dependency-");
   let fixture: Fixture;
 
   beforeEach(async () => {
     fixture = await setupFixture(true);
     recordCommitAttempts(fixture.root);
   });
+
+  async function addSubmodule(): Promise<void> {
+    const dependency = createDependency();
+    initRepository(dependency, { commit: "chore: initial" });
+    await git(fixture.root, "-c", "protocol.file.allow=always", "submodule", "add", "-q", dependency, GITLINK_PATH);
+    await commitPaths(fixture.root, "add a dependency", "-A");
+  }
 
   async function snapshot(): Promise<Snapshot> {
     const files = Object.fromEntries(
@@ -195,6 +206,43 @@ describe("roll runs every read-only check before changing anything", () => {
       { hint: expect.any(String), message: "release.build.outputs is declared but no build command runs" },
     ]);
   });
+
+  const uninitialisedGitlinks = [
+    {
+      name: "a deinitialised submodule",
+      outputs: [],
+      uninitialise: async () => void (await git(fixture.root, "submodule", "deinit", "-q", "-f", GITLINK_PATH)),
+    },
+    {
+      name: "an empty .git directory at a gitlink and declared build outputs",
+      outputs: ["packages/*/dist/**"],
+      uninitialise: async () => {
+        rmSync(join(fixture.root, GITLINK_PATH, ".git"));
+        mkdirSync(join(fixture.root, GITLINK_PATH, ".git"));
+      },
+    },
+  ];
+
+  test.each(uninitialisedGitlinks)(
+    "a dry run of an npm release with $name terminates with the real roll's refusal",
+    async ({ outputs, uninitialise }) => {
+      await makePackagePublic(fixture.root, { outputs });
+      await addSubmodule();
+      await uninitialise();
+
+      const { exitCode, stdout } = await runSis(["roll", "--dry-run", "--npm", "--json"], {
+        cwd: fixture.root,
+        env: isolatedGitEnv(),
+        timeoutMs: DRY_RUN_TIMEOUT_MS,
+      });
+
+      expect(exitCode).toBe(1);
+      expect(JSON.parse(stdout)).toMatchObject({
+        blockers: [{ message: `Release source gitlink is not initialized: ${GITLINK_PATH}` }],
+        status: "blocked",
+      });
+    },
+  );
 
   test("a dry run whose checks pass is planned and exits 0", async () => {
     const before = await snapshot();

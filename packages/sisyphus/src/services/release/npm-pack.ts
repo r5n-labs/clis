@@ -10,6 +10,8 @@ import { type BuildOutputMatcher, EMPTY_BUILD_OUTPUT_MATCHER } from "./build-out
 export { packNpmArtifact, readPackedManifest, sameJsonDocument } from "@r5n/tools/scripts/npm-pack-artifact";
 
 const MAX_REPORTED_IGNORED_INPUTS = 20;
+const GITLINK_MODE = "160000";
+const SELF_ENTRY_PATH = "./";
 
 async function listPackFilePaths(pkg: Package, packageDirectory: string): Promise<string[]> {
   const result = await Bun.$`npm pack --dry-run --ignore-scripts --json`.cwd(packageDirectory).quiet();
@@ -111,12 +113,18 @@ export async function validateRepositoryIgnoredInputs(
     );
   }
 
-  for (const { mode, path } of parseIndexRecords(indexResult.stdout.toString())) {
-    if (mode === "160000") await validateRepositoryIgnoredInputs(resolve(root, path), `${prefix}${path}/`, matcher);
+  for (const path of parseNestedGitlinkPaths(indexResult.stdout.toString())) {
+    await validateRepositoryIgnoredInputs(resolve(root, path), `${prefix}${path}/`, matcher);
   }
 }
 
-export function parseIndexRecords(stdout: string): Array<{ mode: string; stage: string; path: string }> {
+export function parseNestedGitlinkPaths(stdout: string): string[] {
+  return parseIndexRecords(stdout)
+    .filter(({ mode, path }) => mode === GITLINK_MODE && path !== SELF_ENTRY_PATH)
+    .map(({ path }) => path);
+}
+
+function parseIndexRecords(stdout: string): Array<{ mode: string; stage: string; path: string }> {
   return stdout
     .split("\0")
     .filter(Boolean)
@@ -138,9 +146,10 @@ export async function collectTrackedPaths(repositoryRoot: string, prefix = ""): 
 
   for (const { mode, stage, path } of parseIndexRecords(result.stdout.toString())) {
     if (stage !== "0") throw new Exit(`Repository has an unresolved index entry: ${path}`);
+    if (path === SELF_ENTRY_PATH) continue;
     const prefixedPath = `${prefix}${path}`;
     paths.add(prefixedPath);
-    if (mode !== "160000") continue;
+    if (mode !== GITLINK_MODE) continue;
     const nestedPaths = await collectTrackedPaths(resolve(repositoryRoot, path), `${prefixedPath}/`);
     for (const nestedPath of nestedPaths) paths.add(nestedPath);
   }
