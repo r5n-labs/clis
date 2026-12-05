@@ -92,6 +92,41 @@ jobs:
       - name: Run tests
         run: bun test --pass-with-no-tests --timeout 30000
 
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+
+      - name: Checkout submodules
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
+          GIT_CONFIG_VALUE_0: "git@github.com:"
+        run: git submodule update --init --recursive
+
+      - name: Setup workspace
+        uses: ./tools/github/setup
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install npm 11
+        env:
+          NPM_VERSION: "11.21.3"
+        run: |
+          NPM_DIR="$RUNNER_TEMP/npm11"
+          npm install --prefix "$NPM_DIR" --no-fund --no-audit "npm@$NPM_VERSION" >/dev/null
+          echo "$NPM_DIR/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Run tests
+        run: bun test --pass-with-no-tests --timeout 30000
+
   build:
     name: Build
     runs-on: macos-latest
