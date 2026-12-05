@@ -1,6 +1,6 @@
 import { Exit } from "@r5n/cli-core";
+import { type Clock, systemClock } from "../clock";
 import { readActive, readConfig, stateDirectory } from "../store";
-import type { Clock } from "../workflow";
 import { capturePlan, planKey } from "./capture";
 import { readSnapshots, removeSnapshots, withSnapshotLock, writeSnapshotEntry } from "./store";
 import type { AutomaticTrigger, SaveEntry, SnapshotEntry, SnapshotPlan, SnapshotTrigger } from "./types";
@@ -20,7 +20,6 @@ export type SaveResult = {
 };
 export type AutomaticSnapshot = { id: string | null; warning: string | null };
 
-const systemClock: Clock = () => new Date().toISOString();
 const NOTHING: AutomaticSnapshot = { id: null, warning: null };
 
 export async function saveSnapshot(root: string, options: SaveOptions = {}): Promise<SaveResult> {

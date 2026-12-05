@@ -35,14 +35,16 @@ import type {
   TaskRecord,
   TaskStatus,
 } from "../domain/types";
+import { type Clock, systemClock } from "./clock";
 import { type ScaffoldedDesign, scaffoldDesigns } from "./design-scaffold";
 import { currentStage, evaluateStage, reviewedState, scopedTestHashes } from "./gates";
 import { journalBatches } from "./journal";
+import { createEntry, dateOf } from "./knowledge";
 import { changedFilesSince, fileHashes, headCommit, hiddenFiles, mergeBase, resolveCommit, treeHash } from "./repo";
 import {
   appendJournal,
-  CONTEXT_IDS_KEY,
   clearActive,
+  contextIds,
   contractFile,
   createTaskFiles,
   knowledgeIds,
@@ -61,11 +63,9 @@ import {
   taskIds,
   updateRecord,
   writeActive,
-  writeKnowledgeEntry,
 } from "./store";
 import { claimsElsewhere } from "./worktrees";
 
-export type Clock = () => string;
 export type WorkflowOptions = { clock?: Clock };
 export type CreateOptions = WorkflowOptions & { pack?: string; scope?: readonly string[] };
 export type AmendOptions = WorkflowOptions & { onto?: string };
@@ -100,17 +100,12 @@ type Workspace = { root: string; config: AriConfig; packs: Pack[]; projectPacks:
 type OccupyingStatus = Extract<TaskStatus, "active" | "blocked">;
 
 const TASK_ID_WORDS = 8;
-const KNOWLEDGE_ID_WORDS = 6;
-const ISO_DATE_LENGTH = 10;
 const TEMPLATE_SCOPE_LINE = "\nscope: []\n";
-const DECISION_FALLBACK_ID = "decision";
 const DIRTY_PATHS_SHOWN = 10;
 const OCCUPYING_HINTS: Record<OccupyingStatus, (id: string) => string> = {
   active: (id) => `Finish it with 'ari done', or block it with 'ari block ${id} --reason <text>'`,
   blocked: (id) => `A human answers it with 'ari resolve ${id} --answer <text>'`,
 };
-
-const systemClock: Clock = () => new Date().toISOString();
 
 export async function createTask(root: string, title: string, options: CreateOptions = {}): Promise<CreatedTask> {
   const workspace = await openWorkspace(root);
@@ -311,19 +306,12 @@ export async function resolveTask(
       "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json",
     );
   }
-  const slug = slugify(text, KNOWLEDGE_ID_WORDS);
-  const knowledgeId = uniqueId(slug.length > 0 ? slug : DECISION_FALLBACK_ID, knowledgeIds(root));
-  writeKnowledgeEntry(root, {
-    created: at.slice(0, ISO_DATE_LENGTH),
-    id: knowledgeId,
-    kind: "decision",
-    scope: [...task.contract.scope],
-    sources: [id],
-    status: "active",
-    supersededBy: null,
-    supersedes: [],
-    text,
-  });
+  const { id: knowledgeId } = createEntry(
+    root,
+    { kind: "decision", scope: task.contract.scope, text },
+    { created: dateOf(at), sources: [id], supersedes: [] },
+    new Set(knowledgeIds(root)),
+  );
   const record = updateRecord(root, workspace.state, id, (fresh) => resolve(fresh, answer, at));
   return { knowledgeId, task: { contract: task.contract, record } };
 }
@@ -594,11 +582,7 @@ function gateInputs(record: TaskRecord): Partial<TaskRecord> & { stages: number 
 }
 
 function usedKnowledge(existing: readonly string[], journal: readonly JournalEvent[]): string[] {
-  const used = journal.flatMap((event) => {
-    const ids = event.detail[CONTEXT_IDS_KEY];
-    return event.type === "context" && Array.isArray(ids) ? ids : [];
-  });
-  return [...new Set([...existing, ...used])].sort(compareStrings);
+  return [...new Set([...existing, ...contextIds(journal)])].sort(compareStrings);
 }
 
 function gateEvent(

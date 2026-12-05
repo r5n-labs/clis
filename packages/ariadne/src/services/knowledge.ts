@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { rankBm25 } from "../domain/bm25";
 import { matchesAny } from "../domain/glob";
@@ -8,10 +7,11 @@ import { KNOWLEDGE_KINDS, parseEntry, serialiseEntry } from "../domain/knowledge
 import { utf8ByteLength } from "../domain/tokens";
 import type { KnowledgeEntry, KnowledgeKind, Task } from "../domain/types";
 import { readEnum, readGlobList, readNonEmptyString, ValidationError, withValidation } from "../domain/validate";
+import { type Clock, systemClock } from "./clock";
 import { runGit } from "./repo";
 import {
-  ARI_DIRECTORY,
   knowledgeIds,
+  knowledgePath,
   listKnowledge,
   outsideAri,
   readActive,
@@ -21,7 +21,6 @@ import {
   writeAtomically,
   writeKnowledgeEntry,
 } from "./store";
-import type { Clock } from "./workflow";
 
 export type EntryDraft = { kind: KnowledgeKind; scope: string[]; text: string };
 export type EntryOrigin = { id: string; sources: string[]; supersedes: string[]; created: string };
@@ -34,18 +33,14 @@ export type ArchiveOptions = { force?: boolean };
 export type AddOptions = { clock?: Clock; sources?: readonly string[] };
 
 const PROTECTED_KINDS: readonly KnowledgeKind[] = ["constraint", "decision"];
-export const KNOWLEDGE_ID_WORDS = 6;
-export const ISO_DATE_LENGTH = 10;
+const KNOWLEDGE_ID_WORDS = 6;
+const ISO_DATE_LENGTH = 10;
 
-const KNOWLEDGE_DIRECTORY = "knowledge";
-const KNOWLEDGE_EXTENSION = ".md";
 const SCORE_DECIMALS = 4;
 const NUL = "\0";
 const LIST_SEPARATOR = ",";
 const OPENERS: Readonly<Record<string, string>> = { "[": "]", "{": "}" };
 const ESCAPE = "\\";
-
-const systemClock: Clock = () => new Date().toISOString();
 
 export function readDraft(
   value: { kind: unknown; scope: unknown; text: unknown },
@@ -119,7 +114,7 @@ export function dateOf(at: string): string {
 }
 
 export function rewriteEntry(root: string, entry: KnowledgeEntry): void {
-  writeAtomically(entryPath(root, entry.id), serialiseEntry(entry));
+  writeAtomically(knowledgePath(root, entry.id), serialiseEntry(entry));
 }
 
 function usageCounts(tasks: readonly Task[]): Map<string, number> {
@@ -230,12 +225,8 @@ export function archiveKnowledge(root: string, id: string, options: ArchiveOptio
 
 export function requireEntry(root: string, id: string): KnowledgeEntry {
   readConfig(root);
-  if (knowledgeIds(root).includes(id)) return parseEntry(id, readFileSync(entryPath(root, id), "utf8"));
+  if (knowledgeIds(root).includes(id)) return parseEntry(id, readFileSync(knowledgePath(root, id), "utf8"));
   throw new Exit(`Knowledge entry "${id}" does not exist`, "Run 'ari knowledge list --all' to see every entry");
-}
-
-export function entryPath(root: string, id: string): string {
-  return join(root, ARI_DIRECTORY, KNOWLEDGE_DIRECTORY, `${id}${KNOWLEDGE_EXTENSION}`);
 }
 
 function roundScore(score: number): number {

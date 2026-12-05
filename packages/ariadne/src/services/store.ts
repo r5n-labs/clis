@@ -261,7 +261,14 @@ function lockPath(state: string, id: string): string {
   return join(state, LOCK_DIRECTORY, `${requireTaskId(id)}${LOCK_EXTENSION}`);
 }
 
-function knowledgePath(root: string, id: string): string {
+export function contextIds(journal: readonly JournalEvent[]) {
+  return journal.flatMap((event) => {
+    const ids = event.detail[CONTEXT_IDS_KEY];
+    return event.type === "context" && Array.isArray(ids) ? ids : [];
+  });
+}
+
+export function knowledgePath(root: string, id: string): string {
   return join(root, ARI_DIRECTORY, KNOWLEDGE_DIRECTORY, `${id}${KNOWLEDGE_EXTENSION}`);
 }
 

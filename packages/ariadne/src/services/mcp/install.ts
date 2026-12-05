@@ -71,17 +71,13 @@ export function mcpTarget(name: string): McpTarget {
   return requireTarget(MCP_TARGETS, name, "MCP");
 }
 
-export function mcpManagedFile(target: McpTarget, scope: ScopeBase): ManagedFile {
-  return managedFile(target, scope);
-}
-
 export function installMcp(target: McpTarget, scope: ScopeBase): McpChange {
-  const managed = managedFile(target, scope);
+  const managed = mcpManagedFile(target, scope);
   return { ...describe(target, scope, managed.file), action: installManagedFile(managed) };
 }
 
 export function uninstallMcp(target: McpTarget, scope: ScopeBase): McpChange {
-  const managed = managedFile(target, scope);
+  const managed = mcpManagedFile(target, scope);
   return { ...describe(target, scope, managed.file), action: uninstallManagedFile(managed) };
 }
 
@@ -91,7 +87,7 @@ export function mcpSummaries(project: ScopeBase, user: ScopeBase): McpAgentSumma
     files: [project, user].flatMap((scope) => {
       const file = target[scope.scope];
       if (file === null) return [];
-      const installed = managedState(managedFile(target, scope));
+      const installed = managedState(mcpManagedFile(target, scope));
       return [{ file: displayPath(scope.scope, file), installed, scope: scope.scope }];
     }),
     label: target.label,
@@ -102,7 +98,7 @@ function describe(target: McpTarget, scope: ScopeBase, file: string): Omit<McpCh
   return { agent: target.agent, file: displayPath(scope.scope, file), scope: scope.scope, server: SERVER_NAME };
 }
 
-function managedFile(target: McpTarget, scope: ScopeBase): ManagedFile {
+export function mcpManagedFile(target: McpTarget, scope: ScopeBase): ManagedFile {
   const file = target[scope.scope];
   if (file === null) {
     throw new Exit(

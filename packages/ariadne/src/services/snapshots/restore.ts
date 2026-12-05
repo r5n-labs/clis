@@ -3,10 +3,10 @@ import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { hashContract } from "../../domain/contract";
 import { resolvePack } from "../../domain/packs";
+import { type Clock, systemClock } from "../clock";
 import { entryAt, throughLink } from "../paths";
 import { snapshotBytes, snapshotOf } from "../sleep-ledger";
 import { listProjectPacks, readConfig, readTask, stateDirectory, writeAtomically } from "../store";
-import type { Clock } from "../workflow";
 import { artifactPaths, isRestorablePath } from "./artifacts";
 import { integrityProblems } from "./integrity";
 import { isSave } from "./save";
@@ -29,7 +29,6 @@ export type RestoreReport = {
 
 type Plan = { write: { artifact: SnapshotArtifact; before: RestoredFile["before"] }[]; unchanged: string[] };
 
-const systemClock: Clock = () => new Date().toISOString();
 const NOTHING_CHANGED = "Nothing was changed.";
 const OUTSIDE_DESIGNS = "it lies outside .ari/designs/, and a restore writes only designs";
 

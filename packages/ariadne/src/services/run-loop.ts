@@ -1,20 +1,13 @@
 import { Exit } from "@r5n/cli-core";
 import type { AgentRef, AriConfig, GateKind, GateResult, HistoryType, TaskStatus } from "../domain/types";
 import { type AgentInvocation, agentEnvironment, runAgentProcess, selectAgent } from "./agent-process";
+import type { Clock } from "./clock";
 import { buildContext } from "./context";
 import { type SleepReport, sleep } from "./sleep";
 import { snapshotAutomatically } from "./snapshots/save";
 import { readConfig } from "./store";
 import { requireTrustedConfig } from "./trust/guard";
-import {
-  type Clock,
-  type CompletionOutcome,
-  completeStage,
-  next,
-  type StageCompletion,
-  showTask,
-  startTask,
-} from "./workflow";
+import { type CompletionOutcome, completeStage, next, type StageCompletion, showTask, startTask } from "./workflow";
 
 export type AgentOutput = "inherit" | "stderr";
 export type RunOptions = { agent?: string; model?: string; task?: string; output?: AgentOutput; clock?: Clock };
