@@ -37,6 +37,7 @@ import type {
 } from "../domain/types";
 import { type ScaffoldedDesign, scaffoldDesigns } from "./design-scaffold";
 import { currentStage, evaluateStage, reviewedState, scopedTestHashes } from "./gates";
+import { journalBatches } from "./journal";
 import { changedFilesSince, fileHashes, headCommit, hiddenFiles, mergeBase, resolveCommit, treeHash } from "./repo";
 import {
   appendJournal,
@@ -50,7 +51,6 @@ import {
   RECORD_GLOB,
   readActive,
   readConfig,
-  readJournal,
   readTask,
   removeJournal,
   type StoredTask,
@@ -208,7 +208,7 @@ export async function completeStage(root: string, options: WorkflowOptions = {})
   appendJournal(workspace.state, gateEvent("done", task, stage, gates, at));
   const budget = contract.budget.attempts;
   const summary = { budget, gates, stage: stage.name };
-  const journal = readJournal(workspace.state, contract.id);
+  const journal = [...journalBatches(workspace.state, contract.id)].flat();
   const settle = (change: (record: TaskRecord) => TaskRecord): TaskRecord =>
     updateRecord(root, workspace.state, contract.id, (fresh) => {
       requireUnchangedGateInputs(task.record, fresh);

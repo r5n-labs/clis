@@ -21,9 +21,9 @@ import type { InvalidTask } from "../domain/next";
 import { parsePack } from "../domain/packs";
 import { isUntouched } from "../domain/record";
 import type { ActivePointer, AriConfig, JournalEvent, KnowledgeEntry, Pack, Task, TaskRecord } from "../domain/types";
-import { readObject, readString, ValidationError, withValidation } from "../domain/validate";
+import { readObject, readString, withValidation } from "../domain/validate";
 import { withRecordLock } from "./record-lock";
-import { parseJournalEvent, parseRecord } from "./record-schema";
+import { parseRecord } from "./record-schema";
 import { gitPath } from "./repo";
 
 export type StoredTask = { task: Task; contractText: string };
@@ -229,27 +229,6 @@ export function appendJournal(state: string, event: JournalEvent): void {
 
 export function removeJournal(state: string, id: string): void {
   rmSync(journalPath(state, id), { force: true });
-}
-
-export function readJournal(state: string, id: string): JournalEvent[] {
-  const path = journalPath(state, id);
-  if (!existsSync(path)) return [];
-  return readFileSync(path, "utf8")
-    .split(LINE_BREAK)
-    .flatMap((line) => {
-      if (line.trim().length === 0) return [];
-      const event = journalLine(line);
-      return event === null || event.task !== id ? [] : [event];
-    });
-}
-
-function journalLine(line: string): JournalEvent | null {
-  try {
-    return parseJournalEvent(JSON.parse(line));
-  } catch (error) {
-    if (error instanceof SyntaxError || error instanceof ValidationError) return null;
-    throw error;
-  }
 }
 
 function journalPath(state: string, id: string): string {
