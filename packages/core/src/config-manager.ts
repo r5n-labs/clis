@@ -7,10 +7,11 @@ import { stderrOutput } from "./runtime";
 import { deepMerge } from "./util";
 import { writeFileAtomically } from "./util/atomic-write";
 import { color } from "./util/color";
-import { errorMessage, hasErrorCode } from "./util/errors";
+import { errorMessage } from "./util/errors";
 import { withFileLock } from "./util/file-lock";
 import { followLinks } from "./util/follow-links";
 import { updateJson } from "./util/json-format";
+import { readTextIfPresentSync } from "./util/read-text";
 
 const JSON_INDENT = 2;
 const CONFIG_ERROR_TAG = "ConfigError";
@@ -100,8 +101,8 @@ export class ConfigManager<T extends object> {
 
   private readStored(): T {
     try {
-      const fileContent = this.readConfigFile();
-      if (fileContent === undefined) return structuredClone(this.defaultConfig);
+      const fileContent = readTextIfPresentSync(this.configPath);
+      if (fileContent === null) return structuredClone(this.defaultConfig);
       return deepMerge<T>(structuredClone(this.defaultConfig), parseObject(fileContent));
     } catch (error) {
       throw this.unreadable(error);
@@ -139,8 +140,8 @@ export class ConfigManager<T extends object> {
   private load(): LoadedConfig<T> {
     const { parse, strict } = this.options;
     try {
-      const fileContent = this.readConfigFile();
-      if (fileContent === undefined) return { config: structuredClone(this.defaultConfig) };
+      const fileContent = readTextIfPresentSync(this.configPath);
+      if (fileContent === null) return { config: structuredClone(this.defaultConfig) };
       const merged = deepMerge<T>(structuredClone(this.defaultConfig), parseObject(fileContent));
 
       return { config: parse ? parse(merged) : merged };
@@ -155,15 +156,6 @@ export class ConfigManager<T extends object> {
 
   private loadFailure(cause: unknown): Exit {
     return configError(`Cannot read config at ${this.configPath}: ${errorMessage(cause)}`, REPAIR_HINT, cause);
-  }
-
-  private readConfigFile(): string | undefined {
-    try {
-      return fs.readFileSync(this.configPath, "utf-8");
-    } catch (error) {
-      if (hasErrorCode(error, "ENOENT")) return undefined;
-      throw error;
-    }
   }
 }
 

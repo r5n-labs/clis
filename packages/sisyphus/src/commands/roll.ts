@@ -1,6 +1,5 @@
-import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { canPrompt, color, confirm, Exit, hasErrorCode } from "@r5n/cli-core";
+import { canPrompt, color, confirm, Exit, readTextIfPresent } from "@r5n/cli-core";
 import { CLI_BIN, DEFAULT_NPM_TAG } from "../constants";
 import { defineCommand } from "../define-command";
 import { Package, Stone } from "../domain";
@@ -192,21 +191,12 @@ async function describePreview(
 ): Promise<{ changelogs: ReleaseReportChangelog[]; kept: boolean }> {
   const changelogs: ReleaseReportChangelog[] = [];
   for (const file of files) {
-    const content = await readChangelog(file);
+    const content = await readTextIfPresent(file);
     if (content !== null) changelogs.push({ content, file });
   }
   reporter.info(`\nPreview files written:\n${files.map((file) => color.dim(`  ${file}`)).join("\n")}`);
   reporter.info("");
   return { changelogs, kept: await shouldKeepPreview(ctx) };
-}
-
-async function readChangelog(file: string): Promise<string | null> {
-  try {
-    return await readFile(file, "utf-8");
-  } catch (error) {
-    if (hasErrorCode(error, "ENOENT")) return null;
-    throw error;
-  }
 }
 
 async function shouldKeepPreview(ctx: RollContext): Promise<boolean> {
