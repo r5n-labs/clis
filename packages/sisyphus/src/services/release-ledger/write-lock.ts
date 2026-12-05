@@ -3,7 +3,7 @@ import { constants as FS_CONSTANTS, readFileSync } from "node:fs";
 import { link, lstat, open, readFile, rename, rm, unlink } from "node:fs/promises";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
-import { errorMessage, hasErrorCode } from "@r5n/cli-core";
+import { attempt, attemptAsync, errorMessage, hasErrorCode } from "@r5n/cli-core";
 import type { LedgerWriteLock, StaleWriteLock, WriteLockMetadata } from "./types";
 import {
   isCanonicalTimestamp,
@@ -103,12 +103,7 @@ async function inspectStaleWriteLock(lockPath: string): Promise<StaleWriteLock |
     throw new ReleaseLedgerError(`Release ledger is locked by another process at ${lockPath}: lock owner is unknown`);
   }
 
-  let metadata: WriteLockMetadata | null = null;
-  try {
-    metadata = parseWriteLockMetadata(JSON.parse(lockContent));
-  } catch {
-    metadata = null;
-  }
+  const metadata = attempt(() => parseWriteLockMetadata(JSON.parse(lockContent)));
   if (!metadata) return await failLocked(lockPath, lockStat, "lock metadata is malformed");
   const ownerPath = getWriteLockSidecarPath(dirname(lockPath), metadata.ownerId, "owner");
   const claimPath = getWriteLockSidecarPath(dirname(lockPath), metadata.ownerId, "claim");
@@ -136,12 +131,9 @@ async function inspectStaleWriteLock(lockPath: string): Promise<StaleWriteLock |
     return await failLocked(lockPath, lockStat, "stale lock ownership is invalid");
   }
 
-  let ownerMetadata: WriteLockMetadata | null = null;
-  try {
-    ownerMetadata = parseWriteLockMetadata(JSON.parse(await readFile(ownerPath, "utf-8")));
-  } catch {
-    ownerMetadata = null;
-  }
+  const ownerMetadata = await attemptAsync(async () =>
+    parseWriteLockMetadata(JSON.parse(await readFile(ownerPath, "utf-8"))),
+  );
   if (!ownerMetadata || !sameWriteLockMetadata(metadata, ownerMetadata)) {
     return await failLocked(lockPath, lockStat, "stale lock ownership is invalid");
   }
@@ -225,12 +217,9 @@ export async function releaseLedgerWriteLock(lock: LedgerWriteLock): Promise<voi
     throw new ReleaseLedgerError("Failed to release ledger write lock: ownership changed");
   }
 
-  let currentMetadata: WriteLockMetadata | null = null;
-  try {
-    currentMetadata = parseWriteLockMetadata(JSON.parse(await readFile(lock.lockPath, "utf-8")));
-  } catch {
-    currentMetadata = null;
-  }
+  const currentMetadata = await attemptAsync(async () =>
+    parseWriteLockMetadata(JSON.parse(await readFile(lock.lockPath, "utf-8"))),
+  );
   if (currentMetadata?.ownerId !== lock.metadata.ownerId) {
     throw new ReleaseLedgerError("Failed to release ledger write lock: owner identity changed");
   }
@@ -385,14 +374,7 @@ async function failLocked(
 }
 
 function sameWriteLockMetadata(first: WriteLockMetadata, second: WriteLockMetadata): boolean {
-  return (
-    first.schemaVersion === second.schemaVersion &&
-    first.ownerId === second.ownerId &&
-    first.hostname === second.hostname &&
-    first.pid === second.pid &&
-    first.processStartedAt === second.processStartedAt &&
-    first.acquiredAt === second.acquiredAt
-  );
+  return (Object.keys(first) as (keyof WriteLockMetadata)[]).every((key) => first[key] === second[key]);
 }
 
 export async function syncPath(path: string): Promise<void> {
