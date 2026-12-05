@@ -1,5 +1,16 @@
 # @r5n/tools
 
+## 🐛 0.5.5 (2026-12-05)
+
+### 🪨 Build
+
+- [`a531269`](https://github.com/r5n-labs/clis/commit/a531269) build(tools): update the launcher line of every CLI (#150)
+  <details>
+  <summary>Details</summary>
+
+  Every published CLI starts through the same launcher line. It already names the Bun config file; name the environment file the same way, check the built launchers on Linux and state the oldest Bun release argus runs on.
+  </details>
+
 ## 🐛 0.5.4 (2026-12-05)
 
 ### 🪨 Refactoring

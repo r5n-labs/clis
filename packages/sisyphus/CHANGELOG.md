@@ -1,5 +1,15 @@
 # @r5n/sisyphus
 
+## 🐛 0.15.6 (2026-12-05)
+
+### 🪨 Update the launcher line that starts the CLI
+
+
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.5 → 0.7.6
+- `@r5n/tools` 0.5.4 → 0.5.5
+
 ## 🐛 0.15.5 (2026-12-05)
 
 ### 🪨 Bug fixes
