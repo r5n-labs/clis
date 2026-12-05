@@ -11,14 +11,10 @@ Run these from the repository root:
 | Type-check tools and their tests | `bun check -p tools` |
 | Test the builder and scripts | `bun test tools --timeout 30000` |
 | Check formatting without writing | `bun biome check tools` |
-| Initialise a monorepo | `bun --filter @r5n/tools setup-monorepo` |
-
-The setup command writes missing configuration files, extends workspace membership and installs dependencies. Existing scripts and workspace catalogues are preserved. Run it only when setting up a repository.
 
 ## Structure
 
 - `builder/index.ts`: shared Bun builder, type-check gate, CLI shebang without `.env` autoloading, and bundle size and startup budgets. CLI packages import `@r5n/tools/builder` and bundle their runtime dependencies.
-- `scripts/setup-monorepo.ts`: monorepo scaffolding and setup commands. Installation failures must fail the setup; retries must preserve the lockfile.
 - `scripts/publish-manifest.ts`: the shared publish-manifest implementation used by `prepare-publish.ts` and the Sisyphus release. `renderPublishManifest` resolves workspace and catalogue dependencies, drops `devDependencies` and keeps the original indentation; expected failures throw `PublishManifestError` with a `hint`. It must not import `@r5n/cli-core`, which depends on this workspace.
 - `scripts/publish-package.ts` and `package-artifact.ts`: verify committed source, prepare an immutable tarball, restore the manifest and publish that artifact. Use the package's `package:dryRun` or `package:publish` script.
 - `github/setup/action.yml`: composite action for Bun setup and frozen dependency installation.
