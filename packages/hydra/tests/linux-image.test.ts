@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join, resolve } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { renderContainerfile } from "../src/images/containerfile";
-import { runTool } from "../src/images/linux-oci";
+import { IMAGE_BUILDERS, runTool } from "../src/images/linux-oci";
 import { IMAGE_ARCHES } from "../src/images/pins";
 import { EXECUTABLE_MODE, FAILURE, hydraEnv, PRIVATE_FILE, runHydra, SUCCESS } from "./helpers/cli";
 
@@ -14,6 +14,7 @@ const GUEST_EXECUTABLE = 0o555;
 const DIGEST = `sha256:${"ab12".repeat(16)}`;
 const SHORT_TIMEOUT_MS = 200;
 const HELD_PIPE_LIMIT_MS = 8000;
+const HOST_BUILDER = process.platform === "linux" ? "podman" : "container";
 
 const tempRoot = tempDirectoryFactory("hydra-image-test-");
 
@@ -46,7 +47,7 @@ function fixture(tools: Partial<Record<"container" | "podman", Tool>>) {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
-  return runHydra(argv, { cwd: f.root, env: hydraEnv(f.root, { PATH: `${f.bin}:/usr/bin:/bin` }) });
+  return runHydra(argv, { cwd: f.root, env: hydraEnv(f.root, { PATH: f.bin }) });
 }
 
 function toolCalls(f: ReturnType<typeof fixture>): string[] {
@@ -63,7 +64,7 @@ const CONTAINER_INSPECT = `echo '[{"id":"x","configuration":{"name":"n","descrip
 test("image build linux builds with Apple container from a context of the Containerfile and guest files", async () => {
   const f = fixture({ container: { inspect: CONTAINER_INSPECT } });
 
-  const { exitCode, output } = await hydra(f, ["image", "build", "linux", "--arch", "arm64"]);
+  const { exitCode, output } = await hydra(f, ["image", "build", "linux", "--arch", "arm64", "--builder", "container"]);
 
   expect(exitCode).toBe(SUCCESS);
   expect(output).toContain(`localhost/hydra/runner-linux@${DIGEST}`);
@@ -138,7 +139,7 @@ test.each([
 ])("image build linux records nothing when %s", async (_case, tool, reason) => {
   const f = fixture({ container: tool });
 
-  const { exitCode, output } = await hydra(f, ["image", "build", "linux", "--arch", "arm64"]);
+  const { exitCode, output } = await hydra(f, ["image", "build", "linux", "--arch", "arm64", "--builder", "container"]);
 
   expect(exitCode).toBe(FAILURE);
   expect(output).toContain(reason);
@@ -152,7 +153,7 @@ test("a failed build of a Linux image or a Tart golden says to fix the error and
   writeFileSync(join(f.bin, "tart"), "#!/bin/sh\necho 'tart refuses' >&2\nexit 1\n", { mode: EXECUTABLE_MODE });
   const pinned = `ghcr.io/acme/macos-base:26@sha256:${"ab".repeat(32)}`;
 
-  const linux = await hydra(f, ["image", "build", "linux", "--arch", "arm64"]);
+  const linux = await hydra(f, ["image", "build", "linux", "--arch", "arm64", "--builder", "container"]);
   const golden = await hydra(f, ["image", "build", "macos", "--base", pinned]);
 
   expect(linux.exitCode).toBe(FAILURE);
@@ -162,14 +163,34 @@ test("a failed build of a Linux image or a Tart golden says to fix the error and
   for (const result of [linux, golden]) expect(result.output).toContain("Fix the build error above and run it again");
 });
 
-test("image build linux --dry-run prints the Containerfile and runs no tool", async () => {
-  const f = fixture({ container: { inspect: CONTAINER_INSPECT } });
+test("image build linux without --builder builds and records with this host's tool", async () => {
+  const f = fixture({ container: { inspect: CONTAINER_INSPECT }, podman: { inspect: `echo ${DIGEST}` } });
+
+  const { exitCode } = await hydra(f, ["image", "build", "linux", "--arch", "arm64"]);
+
+  expect(exitCode).toBe(SUCCESS);
+  const recordPath = join(f.home, "images", `${DIGEST.replace(":", "-")}.json`);
+  expect(JSON.parse(readFileSync(recordPath, "utf8"))).toMatchObject({ builder: HOST_BUILDER });
+});
+
+test.each(IMAGE_BUILDERS)("image build linux fails and records nothing when %s is not installed", async (builder) => {
+  const f = fixture({});
+
+  const { exitCode, output } = await hydra(f, ["image", "build", "linux", "--arch", "arm64", "--builder", builder]);
+
+  expect(exitCode).toBe(FAILURE);
+  expect(output).toContain(`${builder} could not start`);
+  expect(records(f)).toEqual([]);
+});
+
+test("image build linux --dry-run prints the Containerfile and this host's build command, and runs no tool", async () => {
+  const f = fixture({ container: { inspect: CONTAINER_INSPECT }, podman: { inspect: `echo ${DIGEST}` } });
 
   const { exitCode, output } = await hydra(f, ["image", "build", "linux", "--arch", "arm64", "--dry-run"]);
 
   expect(exitCode).toBe(SUCCESS);
   expect(output).toStartWith("FROM docker.io/library/ubuntu:24.04@sha256:");
-  expect(output).toContain("container build --platform linux/arm64 --file <context>/Containerfile");
+  expect(output).toContain(`${HOST_BUILDER} build --platform linux/arm64 --file <context>/Containerfile`);
   expect(toolCalls(f)).toEqual([]);
   expect(existsSync(f.home)).toBe(false);
 });
