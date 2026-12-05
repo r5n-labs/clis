@@ -1,5 +1,26 @@
 # @r5n/ariadne
 
+## 🐛 0.6.4 (2026-12-05)
+
+### 🪨 Bug fixes
+
+- [`ebc03e1`](https://github.com/r5n-labs/clis/commit/ebc03e1) fix: repair what the first Linux test run found (#149)
+  <details>
+  <summary>Details</summary>
+
+  Run the test suite on Linux in CI and fix what it found.
+  
+  - core: finish an interactive menu cleanly when its terminal goes away.
+  - ariadne: allow a hooked command to write to its own output streams.
+  - hydra: report toolchain findings in the same order on every file system.
+  
+  The other failures were test assumptions. The launcher check gains one more Bun release and a behavioural test.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.6 → 0.7.7
+- `@r5n/tools` 0.5.5 → 0.5.6
+
 ## 🐛 0.6.3 (2026-12-05)
 
 ### 🪨 Update the launcher line that starts the CLI
