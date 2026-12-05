@@ -1,5 +1,958 @@
 # Changelog
 
+## 2026-12-05 - @r5n/argus@0.6.4, @r5n/ariadne@0.6.2, @r5n/atlas@0.7.5, @r5n/cli-core@0.7.5, @r5n/hydra@1.1.5, @r5n/sisyphus@0.15.4, @r5n/tools@0.5.4
+
+**Packages**
+- 🐛 `@r5n/argus` 0.6.3 → 0.6.4
+- 🐛 `@r5n/ariadne` 0.6.1 → 0.6.2
+- 🐛 `@r5n/atlas` 0.7.4 → 0.7.5
+- 🐛 `@r5n/cli-core` 0.7.4 → 0.7.5
+- 🐛 `@r5n/hydra` 1.1.4 → 1.1.5
+- 🐛 `@r5n/sisyphus` 0.15.3 → 0.15.4
+- 🐛 `@r5n/tools` 0.5.3 → 0.5.4
+
+### 🪨 Refactoring
+**Packages:** `@r5n/cli-core` · `@r5n/hydra` · `@r5n/sisyphus` · `@r5n/ariadne` · `@r5n/argus` · `@r5n/atlas` · `@r5n/tools`
+
+<details>
+<summary>Commits (6)</summary>
+
+- [`ef7bb9c`](https://github.com/r5n-labs/clis/commit/ef7bb9c) refactor(core): share the optional text read and lock metadata parsing (#145)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(sisyphus): parse write lock metadata through core's attempt helpers
+  
+  Three blocks assigned null on a parse or read failure. attempt and
+  attemptAsync give the same absent value to the same checks, and the two
+  metadata records are compared field by field from their own keys.
+  
+  * refactor(core): read optional text files through one helper
+  
+  Six places read a file and treated only "no such file" as absent, each
+  with its own try block. readTextIfPresent and readTextIfPresentSync in
+  cli-core do it once; every other failure is still thrown unchanged.
+  </details>
+- [`4204d43`](https://github.com/r5n-labs/clis/commit/4204d43) refactor(ariadne): share install, store and config helpers (#142)
+  <details>
+  <summary>Details</summary>
+
+  * test(ariadne): register the per-test repository through one helper
+  
+  Forty-six test files carried the same nine lines: a module-level `let repo`,
+  a `beforeEach` that assigns it and an `afterEach` that disposes it. The new
+  `perTestRepo` helper registers both hooks and returns a getter-backed view of
+  the current repository, so each file declares its fixture in one line and
+  keeps using `repo.root`, `repo.write` and the rest unchanged.
+  
+  The helper is not called `useRepo` because Biome's React hook rules flag any
+  `use*` call outside a component. Files whose `afterEach` does more than
+  dispose the repository, or that restore environment variables around it, keep
+  their own hooks so that the disposal order does not change.
+  
+  * test(ariadne): build the expected run turns with one helper
+  
+  Six expectations in run.test.ts spelled out the same nine-line turn object and
+  differed by at most three fields. The `turn` helper holds the defaults, so
+  each expectation names only what the scenario changes. The assertions still
+  compare the whole `turns` array, so the JSON contract is pinned as before.
+  
+  * refactor(ariadne): derive the status and event unions from their value lists
+  
+  TaskStatus, HistoryType and JournalEventType were each written twice: as a
+  type union in domain/types.ts and as a value array in the record schema, and
+  the task statuses a third time in documents.ts. The types now derive from the
+  arrays, which live next to them, so a new status or event type is added in one
+  place. Element order is unchanged, so the "must be one of" messages are
+  byte-identical.
+  
+  The gate kinds stay as they are: the record schema lists them in storage
+  order while domain/packs.ts derives its list from the reader table, and
+  sharing one list would reorder the corrupt-record message.
+  
+  * test(ariadne): start the bugfix-pack scenarios through one helper
+  
+  All seven bugfix-pack tests built the same regression-probe contract and then
+  started the task. The `startBugfix` helper takes the title and the probe
+  command, with overrides for the scope and invariants that two scenarios need,
+  so the tests show only what differs between them. Each test still asserts the
+  same gate details, worktree cleanup and symlink handling.
+  
+  * refactor(ariadne): take the failure exit code from cli-core in services
+  
+  Eight service modules declared their own constant with the same value.
+  
+  * refactor(ariadne): build the hooks installer on ManagedFile
+  
+  The hooks installer carried its own copy of the algorithm that
+  integrations/managed-file.ts already runs for MCP servers and skills:
+  keep the original text in a receipt, restore it byte for byte when the
+  file is unchanged, and strip only ari's entries otherwise. Describe the
+  settings file as a ManagedFile instead and let installManagedFile,
+  removeManagedFile and uninstallManagedFile do the work.
+  
+  The doctor receipt check and the uninstall preview now reach hooks the
+  same way as the other two kinds, which removes the hooks special case
+  and the second disk read from the receipt check. The receipt store name
+  is passed explicitly everywhere, so its hidden default goes away. The
+  installed bytes, receipts and every report are unchanged.
+  
+  * refactor(ariadne): inline the MCP command factory
+  
+  integrationCommands was a generic factory with one caller, so the
+  Integration interface, its two helper types and the generic parameters
+  only described a single command. Write the three MCP subcommands
+  directly in mcp.ts, shaped like skills.ts, with the descriptions and
+  examples moved verbatim so the help JSON is unchanged.
+  
+  * refactor(ariadne): use core's failure exit code
+  
+  Thirteen command and service files each declared their own
+  FAILURE_EXIT_CODE = 1, a copy of the constant that cli-core already
+  defines and now exports. Import it instead so the exit code has one
+  definition.
+  
+  * refactor(ariadne): reuse InstallFlags and flagAnswers in the install command
+  
+  RerunFlags repeated the twelve optional fields of InstallFlags, and
+  noChoices wrote out the all-undefined FlagAnswers that flagAnswers({})
+  already returns. Use the existing type and call the existing function.
+  
+  * refactor(ariadne): share agent and kind flag parsing between install and uninstall
+  
+  ari uninstall re-implemented the --agent list parsing of ari install
+  and built the same set from --hooks, --mcp, --skills and --git-hooks.
+  Export parseAgents and kindFlags from the install answers and name the
+  command in the error message, which keeps the text of both messages
+  byte for byte.
+  
+  * refactor(ariadne): preview installs through the shared overlay view
+  
+  install/apply.ts kept its own FileView and a fileView(mode) factory
+  whose write was a no-op in apply mode, which never touches the view at
+  all: every apply branch writes through the installers directly. The
+  overlayView that uninstall already uses gives the same preview
+  behaviour, so drop the local type and factory.
+  
+  * refactor(ariadne): remove single-use forwarders and an unused option bag
+  
+  checkMcpServer only forwarded to handshake, and both of its callers
+  passed the same five-second timeout that self-check already declares, so
+  the function now is the handshake and takes no timeout. selfCheck lost
+  the options parameter that no caller passes, scopeOf and receiptScopes
+  were one-line wrappers with a single use, revokeTrust only called
+  removeTrustRecord, and resume carried a synchronous and an asynchronous
+  copy of the same quiet-on-Exit guard; one guard that accepts both is
+  enough.
+  
+  * refactor(ariadne): keep one pad and one set of column widths for the renderers
+  
+  doctor-render and install-render each defined the same pad function, and
+  install-render and uninstall-render each declared ACTION_WIDTH and
+  FILE_WIDTH. The table columns of the two commands must line up, so
+  export a single copy of each and import it where it is used.
+  
+  * refactor(ariadne): declare the install action sets once
+  
+  The created/updated/unchanged and created/updated action sets were
+  spelled out in five places across the install planner, applier,
+  self-check and the command renderers. Declare both next to the planner
+  that owns the target actions and import them.
+  
+  * refactor(ariadne): import the block marker and config path instead of copying them
+  
+  install/state.ts and install/self-check.ts each repeated the AGENTS.md
+  block marker that agents-md.ts defines, and self-check repeated the
+  config path that store.ts exports. Export the marker and import both.
+  The block text is untouched.
+  
+  * refactor(ariadne): share the failed-row hint between install and uninstall
+  
+  install/apply.ts and uninstall/execute.ts each had a hintOf that
+  returned an Exit's own hint or a retry hint, differing only in the retry
+  text. Export one that takes the retry text. The two required() helpers
+  stay apart because their messages differ and can reach a failed row.
+  
+  * refactor(ariadne): format caught errors with core's errorMessage
+  
+  Seven sites in the hooks, install and doctor modules spelled out
+  error instanceof Error ? error.message : String(error), which is
+  errorMessage in cli-core. Use it so there is one rule for the text of a
+  caught error.
+  
+  * refactor(ariadne): share the git exit codes between the hooks and repo modules
+  
+  hooks/git.ts, hooks/write-policy.ts and hooks/projects.ts each declared
+  the SUCCESS, FATAL and CONFIG_UNSET exit codes that services/repo.ts
+  already defines for the same git commands. Export them from repo.ts and
+  import them. NOT_IGNORED stays local because only the hooks use it.
+  
+  * refactor(ariadne): drop the one-line forwarders from the document layer
+  
+  Six functions in documents.ts only returned another service call with the
+  same type. Commands and MCP tools now call that service, and documents.ts
+  keeps the documents it actually shapes.
+  
+  * refactor(ariadne): read the journal through one reader
+  
+  Finishing a stage parsed the journal with its own copy of the line filter.
+  It now flattens journalBatches, which skips the same blank, corrupt,
+  invalid and foreign-task lines.
+  
+  * refactor(ariadne): derive config field paths from the field names
+  
+  Each optional field repeated its own name in a default lookup and in the
+  path of its error message. One reader per section builds both, so the
+  messages stay the same and the names appear once.
+  
+  * test(ariadne): pin the entry id fallback for words without a slug
+  
+  Resolving a task now allocates its decision through the same helper as notes, so the fallback to the entry kind needs a test of its own.
+  
+  * refactor(ariadne): share the clock, entry paths and entry creation
+  
+  Eight modules declared the same system clock, two built the same knowledge
+  entry path, two extracted context ids from a journal and two installers
+  wrapped their own builder only to export it. Resolving a task now creates
+  its decision through createEntry, which also retries an id that another
+  process takes first instead of failing.
+  
+  * test(ariadne): pin the type error of review.command
+  
+  The field's path is now built from the section and key names, and no test
+  noticed a wrong review section in this message.
+  </details>
+- [`5f82b0b`](https://github.com/r5n-labs/clis/commit/5f82b0b) refactor(hydra): share driver, command and schema helpers (#141)
+  <details>
+  <summary>Details</summary>
+
+  * test(hydra): pin tool timeout counting and output redaction for both slot drivers
+  
+  The tart driver had no hung-call test, and nothing pinned that a secret is
+  redacted from the tool's stdout, or that a failure keeps only the last ten
+  stderr lines. The container and tart tools carry the same logic twice, so
+  pin it for both before the two copies are merged.
+  
+  * refactor(hydra): run both slot driver tools through one tool runner
+  
+  The container and tart tools carried the same call body twice: argv guard,
+  stdin secret zero-fill, spawn failure as a typed missing error, the count of
+  timeouts in a row, output redaction and the stderr tail of a failure. Move it
+  into createToolRunner, which takes the driver's own error class, and keep each
+  tool to its types, limits and (for tart) the detached launch.
+  
+  The three-timeouts threshold becomes one constant instead of two, and the
+  tart-only TartCall, TartOutput and unused failure exports go with the copy.
+  Redaction, error text and counting are unchanged and pinned by the tool and
+  hung-call tests.
+  
+  * refactor(hydra): drop the field-by-field copies after scale set schema parsing
+  
+  banditypes' object() already builds a new object from the schema keys only,
+  and the count, text and label parsers never yield undefined, so mapping the
+  statistics, job base and label results into identical literals copied
+  objects that were already fresh. A 60000-case comparison of the old and new
+  schemas (extra keys, nulls, wrong types, key order) found no difference.
+  Pin that job messages carry no unknown wire fields such as messageType.
+  
+  * refactor(hydra): share the slot drivers' polling, host figures and control stripping
+  
+  The container and tart drivers each declared the same not-ready polling
+  loop, the same unresponsive host finding, the same MiB/GiB figures for host
+  capacity and the same control-character regex (a fourth copy sat in the
+  slot log writer). Keep one of each in drivers/shared.ts and tool-runner.ts;
+  the drivers pass their own error class, so error text is unchanged.
+  
+  * refactor(hydra): keep one runner release table and one no-content parser
+  
+  The poll demand source and the REST registrations each declared the same
+  map from a runner deletion to a release, and the runner and runner group
+  modules each declared the same no-content schema. Export one of each next
+  to the type or schema it belongs with.
+  
+  * refactor(hydra): read golden and image records through one trusted reader
+  
+  The golden and image record modules each held the same ownership and mode
+  check and the same loop that lists the .json files of a trusted directory,
+  skips untrusted files and drops records that fail to parse or validate.
+  Keep the check and the loop in images/trusted.ts and let each module pass
+  only its own schema and validity rules. A probe over trusted, writable,
+  symlinked, malformed and unpinned records returned the same results from
+  the old and new readers.
+  
+  * test(hydra): pin that the demand clock's sleep wakes on abort
+  
+  Nothing failed when the sleep ignored its signal, so a loop could outlive
+  its supervisor by a whole interval. Pin the contract before the sleep moves
+  onto the platform timer.
+  
+  * refactor(hydra): sleep on the platform timer in the demand clock
+  
+  abortableSleep hand-rolled a promise with a timer and an abort listener.
+  timers/promises does the same, clears its timer on abort and rejects with
+  AbortError, which is swallowed so the sleep still resolves on abort and
+  never rejects. Probed under Bun for a pre-aborted signal, an abort mid-sleep,
+  a full sleep, listener cleanup and out-of-range delays.
+  
+  * refactor(hydra): use core's attempt helpers where a catch only returns a fallback
+  
+  Twelve try/catch blocks in the drivers, images, providers and ledger schema
+  existed only to turn a throw into undefined, null, false or a default, and
+  the container inventory carried its own copy of attempt under the name
+  safely. Run them through attempt and attemptAsync from @r5n/cli-core; every
+  guarded expression is the one the old try block held, so what is caught is
+  unchanged.
+  
+  * refactor(hydra): read error codes and messages through core's helpers
+  
+  Twenty NodeJS.ErrnoException casts, four (error as Error).message casts and
+  ten copies of the instanceof-Error message ternary sat in the drivers, host,
+  github, images, providers and supervisor modules, while some files already
+  used core's errorMessage. Use hasErrorCode, errorCode and errorMessage
+  everywhere in those directories (the scale set transport stays as ported).
+  For every thrown Error the results are the same; a non-object throw now
+  reads as no code instead of raising a TypeError from the cast. The local
+  response reader in the GitHub client is renamed responseMessage to free the
+  name.
+  
+  * test(hydra): share one failure helper across the six test files that wrote their own
+  
+  Six files each declared an async failure function that awaits a promise and
+  returns its rejection; three narrowed with instanceof and three cast. Add
+  failureOf(kind) in tests/helpers and build each file's failure from it, so
+  the cast copies now check the error class as well. A promise that resolves
+  or rejects with another class fails with a message naming the class.
+  
+  * test(hydra): keep the fake tools' call log, state update and shim in fake-state
+  
+  The container, tart and pfctl fakes each wrote the same call-log reader, the
+  same exec shim for the bun script, and (container and tart) the same locked
+  read-change-write update, and pfctl had its own load and save beside the
+  shared ones. Grow fake-state with readCalls, writeShim and an update from
+  stateFiles, give stateFiles a file name so pfctl can use it, and keep the
+  pfctl update unlocked as before.
+  
+  * test(hydra): build the cleanup options once for the eight performCleanup calls
+  
+  Each call spelled out the same seven option lines; only entries, targets and
+  the dry-run flag differed in most. A local clean helper holds the defaults
+  and each test passes what it changes. Names and assertions are unchanged.
+  
+  * test(hydra): table the tailLines and formatFileSize cases
+  
+  Five tailLines tests and three formatFileSize tests each held one or two
+  assertions. Move the same inputs and expected values into two test.each
+  tables; every case keeps its name.
+  
+  * test(hydra): build the repeated pool plan and runner archive fixtures once
+  
+  poll-priority built the same tart pool plan in two tests, and
+  runner-lifecycle packed the fake runner download into an archive with the
+  same six lines in two tests. Name each as a local helper.
+  
+  * refactor(hydra): use core attempt helpers for the swallow-and-return-undefined wrappers
+  
+  Thirteen functions repeated the same try, return, catch, return undefined
+  shape. They now call attempt or attemptAsync from the framework, which
+  catches everything exactly as before. Three single-use wrappers are inlined
+  and the two registration key parsers share urlScopeKey.
+  
+  * test(hydra): build the CLI test environment in one helper
+  
+  Ten command tests rebuilt the same HOME, HYDRA_HOME and NO_COLOR environment
+  around runHydra. hydraEnv now builds it, with overrides for the few variables
+  a suite needs.
+  
+  * test(hydra): pin the hints that command failures print
+  
+  Fifteen command sites turn a typed failure into an Exit with a hint, and
+  nine of those hints had no test: a damaged guard record or ledger, too many
+  scale-set pools for the host daemon, a failed image build, a refused scale
+  set lookup or deletion, unusable Discord settings, promote refusals, pool
+  setting help and install script errors. Pinning them first lets the sites
+  move to one helper without changing what the operator reads.
+  
+  * refactor(hydra): convert typed failures to exits through one helper
+  
+  Sixteen command sites caught one error type and rethrew it as an Exit with a
+  hint, each in its own try and catch. exitOn and exitOnAsync take the error
+  type, the hint (or a function of the error) and the work, and pass every
+  other error through untouched. The sites that caught any error now name
+  Error, which removes their casts, and the ledger repair hint is shared.
+  
+  * test(hydra): share the prune image and slot log fixtures
+  
+  prune.test.ts and prune-command.test.ts wrote the same image record and slot
+  log builders, differing only in the clock they aged files against. One
+  helper takes that clock, and the tempHome wrapper that only returned
+  tempRoot goes.
+  
+  * test(hydra): pin the refusal and hint of profile remove and cleanup --work
+  
+  Both texts were written by their own confirmation blocks and no test read
+  them, so folding the blocks into the shared consent helper could have
+  changed what an operator sees off a terminal.
+  
+  * refactor(hydra): let consented take the hint and test the terminal through core
+  
+  Three commands kept their own copy of the not-on-a-terminal check, the usage
+  error and the confirm prompt. consented now takes the refusal and the hint,
+  asks core's canPrompt whether a terminal is available and covers them, so the
+  duplicate hasTerminal goes. The texts are unchanged.
+  
+  * test(hydra): pin the dry-run summaries of drain, deregister and wipe
+  
+  Only the reconcile summary was read by a test, so four near-identical
+  blocks could not be merged without risking the other three texts.
+  
+  * refactor(hydra): share the empty, dry-run and consent steps of the fleet commands
+  
+  Deregister, wipe, drain and reconcile each repeated the same three steps: say
+  there is nothing to do, preview under --dry-run, then ask for consent, with
+  the result document written on each early exit. proceedWith takes the count
+  and the command's own texts, so every message stays as it was.
+  
+  * test(hydra): pin the unreachable daemon hint of net verify
+  
+  host status was the only command whose failure to reach the daemon was read
+  by a test, though net verify prints the same hint through its own copy.
+  
+  * refactor(hydra): ask the host daemon through one function
+  
+  host status and net verify each connected, queried, closed the client and
+  turned a client failure into the same hint. askHost does it for both, the
+  socket flag is declared once, and the budget flag now lives beside the
+  budget reader that host serve, host-budget and net print already share.
+  
+  * refactor(hydra): keep one stop signal promise for serve and host serve
+  
+  Both commands carried the same signal list and the same promise that resolves
+  on the first SIGINT or SIGTERM and unregisters both handlers.
+  
+  * test(hydra): declare the exit code and file mode constants once
+  
+  Eighteen command tests redefined SUCCESS, FAILURE, USAGE, EXECUTABLE_MODE or
+  PRIVATE_FILE with the same values. They now come from the CLI test helper
+  that most of them already import. Tests of the supervisor, drivers, GitHub,
+  providers, host and images keep their own copies.
+  
+  * test(hydra): drop the refusal unit test that prune --yes already covers
+  
+  The image remover refusal text is asserted at the CLI boundary, in the text
+  and in the JSON failure detail. The unit test restated the same string, and
+  the remover shim no longer needs an exit code parameter.
+  
+  * refactor(hydra): read error codes and messages through core instead of casting
+  
+  Twenty places cast a caught value to Error or ErrnoException to read its
+  message or code. They now use errorMessage, errorCode and hasErrorCode, which
+  accept any thrown value. The Discord timeout code is left alone: it reads a
+  numeric DOMException code that errorCode would turn into a name.
+  
+  * test(hydra): pin the no-profile refusal of reconcile, cleanup and remove
+  
+  Only status and profile list had their refusal read by a test, so the five
+  copies of it could not be merged without risking the other commands.
+  
+  * refactor(hydra): name the no-profile refusal once and drop the connectFleet forwarder
+  
+  Five commands wrote the same no-profiles exit, and connectFleet only called
+  githubConnection. requireProfiles holds the refusal and its callers use
+  githubConnection directly. The helpers left alone are the two ownProfile
+  copies, whose shared import would cost more lines than it saves.
+  
+  * refactor(hydra): validate whole numbers through one schema module
+  
+  The safe positive integer check was written out in a dozen files and the
+  bounded form twice. One definition keeps the rule in one place.
+  
+  * test(hydra): pin the refusal of unsafe tart provisioning values
+  
+  The provisioning script quotes DNS servers and layout values into a root
+  shell script. Nothing failed if that check disappeared, so pin it before
+  the two guest renderers share it.
+  
+  * test(hydra): take the driver suites' temporary roots from cli-core
+  
+  Five suites and two fake tools each made their own temporary directories
+  and removed them by hand. The fake tools now receive their root, so one
+  factory owns creation and removal. No driver canonicalises paths, so the
+  factory's real paths do not change what these suites exercise; job-hooks,
+  legacy-fleet and the runner fleet fixture keep their own directories for
+  that reason.
+  
+  * test(hydra): keep the error type pinned for an image tool that refuses
+  
+  The dropped refusal unit test was the only one that checked this path
+  rejects with PruneError. It is a second row of the cannot-start test.
+  </details>
+- [`66a057c`](https://github.com/r5n-labs/clis/commit/66a057c) refactor(argus): memoise lookups with the built-in map upsert (#140)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(argus): import the failure exit code from cli-core
+  
+  Five modules redeclared the same literal 1 that cli-core now exports as
+  FAILURE_EXIT_CODE, so a change to the framework value would have left them
+  behind. Importing it removes the copies and keeps the exit codes identical.
+  
+  * refactor(argus): memoise GDScript lookups with getOrInsertComputed
+  
+  The adapter wrote the same get, build, set, return sequence and the same
+  group-into-arrays loop in a dozen places. Map.prototype.getOrInsertComputed
+  and Map.groupBy, both available in the Bun 1.4.5 floor, express each in one
+  expression, and the index builders stop copying an array on every insert.
+  Creation order, stored values and every performance counter stay the same.
+  
+  * refactor(argus): memoise TypeScript lookups with getOrInsertComputed
+  
+  The TypeScript adapter repeated the get, build, set, return sequence and the
+  group-into-arrays loop across the extractor, source facts, module index,
+  reference graph and render order. Map.prototype.getOrInsertComputed,
+  getOrInsert and Map.groupBy replace each with one expression, and the local
+  interned helper goes with them.
+  
+  ExpressionReader.read keeps its explicit lookup: it recurses through
+  interpret, and routing it through the built-in adds native frames that cut
+  the member-chain depth the extractor survives from about 12,500 to about
+  4,700. Every other converted site is a leaf, so no recursion limit moves.
+  
+  * refactor(argus): memoise evidence, payload and project lookups with getOrInsertComputed
+  
+  The context builder, analysis registry, project file helpers, payload sizing,
+  context fingerprints, Godot attachment lookup and translation index all
+  hand-wrote the same cached-lookup and group-into-arrays sequence. Each now
+  uses Map.prototype.getOrInsertComputed; the translation index drops its
+  private append helper.
+  
+  Only sites that never store undefined behind a truthiness test were
+  converted, and the viewer-reachable report modules are left alone. Cache
+  keys, stored values and prompt bytes are unchanged.
+  
+  * test(argus): run stock answers through the fixture evaluate helper
+  
+  Ten tests hand-built a ReviewRunner and RequestBatcher to answer every
+  question with the stock response, which tests/helpers.ts already does in
+  fixture().evaluate. The tests keep asserting on the same plan object, so
+  they still fail when a run saves no answers; the unused imports go too.
+  
+  * test(argus): count calls in performance tests with spyOn
+  
+  The performance tests patched prototypes and JSON.stringify by hand, saving
+  the original, counting and restoring in each installer. spyOn gives the same
+  counts through mock.calls, so the four installers in gdscript-scaling, the
+  resolver patch in typescript-scaling and the parser patch in parse-reuse
+  become one counting helper and spy calls. spyOn cannot wrap the web-tree-sitter
+  navigation accessors, so that wrapper moves once into tests/navigation-reads.ts
+  and is shared by the GDScript and TypeScript comment-run tests.
+  
+  Every counter and threshold is unchanged: printing the counts before and
+  after the conversion gives identical values for all eleven readings.
+  
+  * test(argus): build choice question fixtures with one helper
+  
+  Eighteen call sites wrote the same parseQuestion object literal, with type
+  fixed to choice and the question text, criteria and optional settings
+  varying. A choiceQuestion helper in tests/helpers.ts takes those strings
+  unchanged, so context fingerprints, cached answers and snapshot texts do not
+  move, and the local sharedQuestion helper in context-sharing delegates to it.
+  Tests that assert the defaults or the validation errors keep their raw
+  literals.
+  
+  * test(argus): share the unresolved-expression assertion in the reference tests
+  
+  Seven assertions spelled the same flatMap, some and includes chain over
+  three to five formatted lines. A local mentions helper keeps the substring
+  match and the true expectation, so each test still fails when its
+  unresolved note is not recorded.
+  
+  * test(argus): run the two cache-invalidation regressions from one table
+  
+  The callback shadowing test and the parameter-default test wrote the same
+  helper, evaluated, rewrote the helper and asserted invalidation, differing
+  only in the entry source and the title. A test.each table keeps both entry
+  sources and both titles, and each row still fails when the changed helper
+  evidence is missing from the context.
+  
+  * refactor(argus): share the research context between the two benchmark cases
+  
+  research-spending and research-meaningful carried the same fifteen-line test
+  and related-file literal. One constant now feeds both, and the serialised
+  case list hashes identically before and after, so benchmark requests and
+  their cached response names do not change.
+  
+  * refactor(argus): replace the stateless standalone runtime class with a constant
+  
+  StandaloneRuntime had three methods that return undefined and one
+  construction site. A single frozen-shape object satisfies ScriptRuntime and
+  is shared by every standalone adapter, since it holds no state.
+  
+  * refactor(argus): read the review identifier directly in the results table
+  
+  resultKey only returned item.reviewId. The viewer test line that mapped it
+  repeated the reviewId uniqueness assertion directly above it, and that
+  assertion still fails when two results share a review identifier.
+  
+  * refactor(argus): measure serialised JSON with one shared helper
+  
+  GDScript class sources, Godot resource contexts and the TypeScript reference
+  graph each declared the same Buffer.byteLength(JSON.stringify(...)) wrapper,
+  and the context builder, payload sizing and architecture overview spelled it
+  inline. A jsonBytes helper in src/analysis, a layer every adapter may import,
+  replaces them. It still calls JSON.stringify once per measurement, so the
+  performance counters do not move.
+  
+  * test(argus): pin that same-named results keep separate table rows
+  
+  Inlining the result key removed the only check that two entries with one
+  display name get different row keys; keying rows by target passed every
+  test.
+  </details>
+- [`a1c5747`](https://github.com/r5n-labs/clis/commit/a1c5747) refactor(sisyphus): drop dead release surface and share test fixtures (#139)
+  <details>
+  <summary>Details</summary>
+
+  * test(sisyphus): change into the fixture root inside the release fixture factory
+  
+  Every test that used the factory called process.chdir on the root straight
+  after setting the fixture up, and the factory already restores the original
+  working directory after each test. Owning both halves in the factory removes
+  sixty-eight copies of the line.
+  
+  * test(sisyphus): add a commitPaths helper for the release fixtures
+  
+  The fifty-odd git add and git commit pairs that put fixture packages and
+  config edits under version control differ only in the paths and the message.
+  One helper stages the paths and commits with hooks skipped, as the fixture
+  already disables hooks.
+  
+  * test(sisyphus): use the shared temp directory and repository helpers in the ledger tests
+  
+  Four ledger test files each copied a mkdtemp and rm roots array, and two
+  copied the git init, config, add and commit sequence that initRepository
+  already provides. The factory also resolves real paths, so the path
+  comparisons in the tests get stricter rather than looser.
+  
+  * test(sisyphus): add a makeRelease helper for the orchestrator, package and stone
+  
+  Twenty-two orchestrator tests started with the same three lines building an
+  orchestrator, the fixture package and the pending stone, which
+  commitPlannedRelease then consumes. One helper returns the triple.
+  
+  * test(sisyphus): add a patchJson helper for manifest and config edits
+  
+  Fourteen release tests read a JSON file, spread it into a new object with one
+  or two changed keys and wrote it back. patchJson does that in one call. The
+  four compact writes now use the pretty layout, which no test asserts on, and
+  the one site that needs the current scripts keeps its explicit read.
+  
+  * test(sisyphus): table the preflight refusal and repository restore checks
+  
+  The invalid build output refusal joins the preflight table, which also
+  checks the ledger, tags and commit marker. Two dist-tag tests with one
+  input become one, and the repeated restore assertions move into a helper.
+  
+  * test(sisyphus): pin the unsupported Bitbucket provider outcome
+  
+  createGitProvider is the public boundary that reports a Bitbucket remote
+  as unsupported, but nothing asserted its message, hint or exit code. Pin
+  them so the stub class behind it can be replaced safely.
+  
+  * refactor(sisyphus): drop the Bitbucket provider stub and the unused deleteRelease
+  
+  Every BitbucketProvider method threw the same Exit, and createGitProvider
+  called ensureAvailable straight after construction, so only that one
+  error was ever observable. Throw it from createProvider instead; message,
+  hint and exit code are unchanged and now pinned by a test.
+  
+  deleteRelease had no caller, and its two swallowing catch blocks went
+  with it.
+  
+  * refactor(sisyphus): compare release versions with Bun.semver.order
+  
+  The hand-written SemVer precedence comparator was used once, to refuse a
+  bump that does not move the version forward. Bun.semver.order implements
+  the same precedence, so delete the comparator and its test, which only
+  restated the SemVer rules. The bump regression tests still pin the
+  refused backwards prerelease tag.
+  
+  Checked against the old comparator on 350,000 random version pairs and
+  on 200,000 random bump, tag and graduation calls through the whole of
+  VersionCalculator.bump: no difference in result, message or hint.
+  
+  * refactor(sisyphus): replace the CI generator classes with one function
+  
+  An abstract class, two subclasses and a factory served two providers and
+  one caller. generateWorkflows now reads the templates and returns the
+  files to write, and the files it returns already say which of them exist,
+  so the separate existing-file lookup goes. The next steps become a table
+  keyed by provider.
+  
+  An unsupported provider still fails with the same plain error before
+  anything is logged. Checked against the old CLI on 27 runs across GitHub,
+  GitLab and Bitbucket remotes: identical stdout, stderr, exit codes and
+  written files.
+  
+  * refactor(sisyphus): remove unused StoneManager surface
+  
+  listReleasedTimestamps had no caller. deleteMany had one, and its count
+  and delete's boolean result were never read, so delete now removes the
+  file if it exists and returns nothing, and stone merge loops over delete
+  the way roll already does.
+  
+  * refactor(sisyphus): derive bump precedence from BUMP_ORDER
+  
+  BUMP_PRIORITY restated the order BUMP_ORDER already carries, so higherBump
+  now compares positions in BUMP_ORDER and ties still keep the first bump.
+  The BUMP_ORDER test only copied the constant back to itself; the
+  higherBump table now pins the order through behaviour.
+  
+  * refactor(sisyphus): use the provider pull request type in the analyser
+  
+  PullRequestInfo copied PullRequest and renamed headBranch to branch, so
+  every fetch mapped the provider result into a near-identical object. Pass
+  the provider result through and read headBranch directly.
+  
+  * test(sisyphus): restore the working directory once in the test preload
+  
+  Twenty-odd tests each saved the starting directory and chdir'd back in
+  their own afterEach, and a new test that forgot would leave every later
+  file in a deleted directory. The root preload now restores it after every
+  test, so the copies in the six files outside the release tests go.
+  
+  The roll, release and ledger test files keep their own copies for now;
+  they are owned by the release-path work and the preload makes them
+  redundant rather than wrong.
+  
+  * test(sisyphus): use tempDirectoryFactory for per-file fixture roots
+  
+  Six service tests kept their own roots array, mkdtempSync calls and a
+  cleanup afterEach. The shared factory from @r5n/cli-core/testing does the
+  same, already serves hydra and atlas, and returns the resolved path.
+  Fixtures built by createWorkspaceFixture and the release and ledger tests
+  are left alone.
+  
+  * test(sisyphus): table the two optional-description tests of version
+  
+  The trimming test and the whitespace-only test differed only in the
+  description and message positionals and in the expected description. Both
+  cases and their names are kept as rows; dropping the trim or the empty
+  check still fails the matching row. The three CommitAnalyzer release-commit
+  tests were not tabled: the table came out two lines longer.
+  
+  * refactor(sisyphus): drop local copies of core error helpers and dead fallbacks
+  
+  Several modules re-implemented errorMessage and hasErrorCode with casts
+  to NodeJS.ErrnoException and a private isFileSystemError; they now use
+  the helpers from @r5n/cli-core.
+  
+  ConfigManager merges the defaults and the strict schema rejects a config
+  missing ignore, commit, release, changelog or dependents, so the
+  nullish fallbacks on those keys could never run. Stone show now walks
+  BUMP_ORDER instead of repeating the five bumps, and actions init builds
+  the list of all workflows once.
+  
+  * refactor(sisyphus): share the abort and resume flag conflict list
+  
+  validateModeFlags spelled the same eleven flags out twice, with
+  --resume as the only extra entry for --abort. One list now serves both
+  modes, keeping --resume between --push and --tags so the error message
+  reads as before.
+  
+  Checked against the old function over every combination of the roll
+  flags (186,624 argument sets): identical errors, hints and exit codes.
+  
+  * test(sisyphus): move the roll option error test into the CLI contract suite
+  
+  The file held one test and a hand-rolled temp directory fixture. The
+  contract suite already spawns the CLI in a fixture and asserts the JSON
+  error shape, so the test lives there unchanged in what it asserts: a
+  misspelled option is a JSON usage error with exit code 2 and creates
+  nothing. Making roll non-strict still fails it.
+  
+  * refactor(sisyphus): replace the commit type to bump table with the rule it encodes
+  
+  Every entry of COMMIT_TYPE_TO_BUMP was patch except feat, and the lookup
+  fell back to patch, so the table was the rule 'feat is minor, anything
+  else is patch' that PullRequestAnalyzer already wrote as an expression.
+  FEATURE_COMMIT_TYPE now lives in constants and both analysers use it.
+  
+  Checked against the old CLI by analysing commits of 23 subjects, including
+  breaking, unknown and prototype-named types: identical stones and output.
+  
+  * refactor(sisyphus): key migrated stones straight from the Stone
+  
+  stoneKey already accepts anything with a message, a description and the
+  three bump lists, which is exactly what a Stone exposes, so
+  isAlreadyMigrated no longer rebuilds an object field by field.
+  
+  * refactor(sisyphus): drop runtime re-checks of typed ledger transitions
+  
+  setPhase and transitionOperation re-validated arguments whose types
+  already forbid anything else, and every caller passes a literal. An
+  unknown value still fails closed in the ordering and transition checks
+  that follow.
+  
+  * refactor(sisyphus): remove the unreachable workspace mode of toStoneData
+  
+  migrate is the only production caller and passes no context, so the
+  unknown-package refusal and the dependent collection ran only in the two
+  tests written for them.
+  </details>
+- [`ff78dbc`](https://github.com/r5n-labs/clis/commit/ff78dbc) refactor(core): shrink core, atlas and tools (#138)
+  <details>
+  <summary>Details</summary>
+
+  * test(core): pin the basic colour fallback on a terminal Bun cannot colour
+  
+  Bun.color returns an empty string for the ansi format when TERM is unset or
+  dumb and FORCE_COLOR is absent, and core then uses its own sixteen-colour
+  table. Nothing exercised that path, so shrinking the colour module could have
+  changed the codes unnoticed. Run the help in a pseudo terminal with TERM=dumb
+  and assert the basic codes.
+  
+  * refactor(core): shrink the colour module to the keys the CLIs use
+  
+  The module generated bright and background variants for nine colours through
+  three reduce builders, a bright-colour map and a validity check on Bun's own
+  named-colour output. The repository only uses eight foregrounds, five
+  decorations and bgCyan, and type checking shows no other key is read. Keep
+  Bun.color first so truecolour terminals still get their own codes, with one
+  sixteen-colour table for terminals Bun cannot colour; the output of every
+  remaining key is unchanged in every environment checked.
+  
+  * refactor(atlas): decode dotenv escapes with replace calls
+  
+  Two character loops and a one-case lookup function decoded double-quoted
+  escapes and the escaped dollar. A single replace with one escape table does
+  the same: a backslash pair is consumed left to right, an unknown escape and a
+  trailing backslash stay literal. Parsing 3.3 million generated values through
+  parseDotenv gave identical results before and after.
+  
+  * refactor(tools): prepare one package per prepare-publish run
+  
+  Every package script passes a single '.', yet the script looped over any
+  number of packages with a memoised catalogue read, an error accumulator and a
+  combined report. Prepare the one package directly and print the same lines
+  for the supported case. A second package argument is now rejected, so nothing
+  that used to be prepared can silently be skipped.
+  
+  * refactor(tools): share one path containment predicate
+  
+  Five checks in the package and npm pack scripts each spelled the same
+  three-way test for a path that leaves its base directory over three to six
+  lines, and sisyphus kept a sixth copy as an export. Move the predicate to
+  tools/scripts/path-escape.ts, use it at every site and re-export it from
+  ReleaseSource so the sisyphus importers do not change. A table test pins the
+  parent, parent-prefixed, absolute and look-alike cases.
+  
+  * refactor(core): build config errors in one helper
+  
+  The unreadable, save and load failures each constructed an Exit with the same
+  tag, default exit code and cause option. One helper takes the message, hint
+  and cause; messages, hints, tags and causes are unchanged. The two reads that
+  merge the file over the defaults stay separate: load applies parse to a file
+  it found but not to the defaults of a missing file, so sharing them would
+  change what a strict config reports.
+  
+  * test(tools): pin that the builder bundles installed dependencies
+  
+  CLIs must ship as one file with no runtime dependencies, which the builder
+  only guarantees when it is told to bundle packages. Build a fixture that
+  imports an installed package and assert its code is in the output, so moving
+  that choice into the builder's defaults cannot silently drop it.
+  
+  * refactor(tools): bundle packages by default and take numeric size budgets
+  
+  Every CLI build script passed packages: "bundle", so the builder defaults to
+  it and the five scripts drop the line; the pinned fixture build keeps the
+  default honest. The named size presets were used once, by atlas, which now
+  declares its 100 KB limit as a constant like the other four. Remove the
+  never-passed name option and the explanatory comment. The non-CLI build mode
+  stays: the builder tests and other monorepos build without a banner.
+  
+  * test(tools): share the submodule and paused-preparation setups
+  
+  Two gitlink tests each built a dependency repository and added it as a
+  submodule, and two interruption tests each created a marker directory, spawned
+  the same preparation script and polled for the marker. Extract addSubmodule,
+  preparationScript and startPausedPreparation; assertions and test names are
+  unchanged, and breaking the interrupt restore or the gitlink check still fails
+  the same tests.
+  
+  * test(atlas): build the unused CLI state config inside testContext
+  
+  No atlas command reads ctx.config, and ConfigManager does no I/O until first
+  use, so each test passed a config that nothing touched. Let testContext supply
+  an inert one and drop the stateConfig helper with its five call sites.
+  
+  * refactor(core): open the state config of a CLI that declares none
+  
+  Atlas, ariadne and argus each built a ConfigManager for a cli-state.json that
+  no command reads or writes, and argus exposed its path as a test seam. Make
+  config optional in defineCli when the configuration type is empty and open
+  ~/.<bin>/cli-state.json lazily, as those three did; a configuration type with
+  required keys still demands one at compile time. Delete the three
+  constructions, the CLI_STATE_FILE constant and the argus statePath parameter.
+  
+  * refactor(core): share the command field list between the command types
+  
+  CommandShape and Command repeated nine identical readonly fields. Declare them
+  once and add only what differs: the recursive subcommands element type and the
+  run signature. The types are structural, so nothing changes for callers; the
+  whole repository still type checks.
+  
+  * refactor(tools): remove the unused monorepo scaffolder
+  
+  Nothing in this repository calls setup-monorepo; only its own test ran
+  it. Dropping the script, its package entry and its documentation removes
+  about 380 lines that had to be kept in step with the tooling it copied.
+  
+  * fix(core): reject malformed colour codes from older Bun again
+  
+  Bun 1.3 writes the colour index of its sixteen-colour codes as a raw
+  byte, which can be a tab or a line feed. The check that fell back to the
+  basic code was dropped as dead because Bun 1.4.5 writes digits, but no
+  published CLI declares a Bun floor, so older runtimes still run this.
+  </details>
+
+</details>
+
+### 🪨 Documentation
+**Packages:** `@r5n/cli-core` · `@r5n/sisyphus`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`43ee4bb`](https://github.com/r5n-labs/clis/commit/43ee4bb) docs: remove stray release entries from the changelogs (#143)
+  <details>
+  <summary>Details</summary>
+
+  The squash body of #135 carried eleven empty "release" commit subjects that
+  a test run had created by accident, and the 2026-12-03 release copied them
+  into the root, core and sisyphus changelogs.
+  </details>
+
+</details>
+
+### 🪨 Tests
+**Packages:** `@r5n/sisyphus` · `@r5n/tools`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`0db36c6`](https://github.com/r5n-labs/clis/commit/0db36c6) test(tools): stop tests from reaching network git remotes (#137)
+  <details>
+  <summary>Details</summary>
+
+  A release test that loses its working directory runs git, including a
+  push, in the real repository. The preload now lets git use local paths
+  only, and the two fixtures with a stand-in ssh open that transport in
+  their own repository.
+  </details>
+
+</details>
+
 ## 2026-12-03 - @r5n/argus@0.6.3, @r5n/ariadne@0.6.1, @r5n/atlas@0.7.4, @r5n/cli-core@0.7.4, @r5n/hydra@1.1.4, @r5n/sisyphus@0.15.3, @r5n/tools@0.5.3
 
 **Packages**

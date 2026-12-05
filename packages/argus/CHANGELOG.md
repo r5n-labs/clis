@@ -1,5 +1,252 @@
 # @r5n/argus
 
+## 🐛 0.6.4 (2026-12-05)
+
+### 🪨 Refactoring
+
+- [`66a057c`](https://github.com/r5n-labs/clis/commit/66a057c) refactor(argus): memoise lookups with the built-in map upsert (#140)
+  <details>
+  <summary>Details</summary>
+
+  * refactor(argus): import the failure exit code from cli-core
+  
+  Five modules redeclared the same literal 1 that cli-core now exports as
+  FAILURE_EXIT_CODE, so a change to the framework value would have left them
+  behind. Importing it removes the copies and keeps the exit codes identical.
+  
+  * refactor(argus): memoise GDScript lookups with getOrInsertComputed
+  
+  The adapter wrote the same get, build, set, return sequence and the same
+  group-into-arrays loop in a dozen places. Map.prototype.getOrInsertComputed
+  and Map.groupBy, both available in the Bun 1.4.5 floor, express each in one
+  expression, and the index builders stop copying an array on every insert.
+  Creation order, stored values and every performance counter stay the same.
+  
+  * refactor(argus): memoise TypeScript lookups with getOrInsertComputed
+  
+  The TypeScript adapter repeated the get, build, set, return sequence and the
+  group-into-arrays loop across the extractor, source facts, module index,
+  reference graph and render order. Map.prototype.getOrInsertComputed,
+  getOrInsert and Map.groupBy replace each with one expression, and the local
+  interned helper goes with them.
+  
+  ExpressionReader.read keeps its explicit lookup: it recurses through
+  interpret, and routing it through the built-in adds native frames that cut
+  the member-chain depth the extractor survives from about 12,500 to about
+  4,700. Every other converted site is a leaf, so no recursion limit moves.
+  
+  * refactor(argus): memoise evidence, payload and project lookups with getOrInsertComputed
+  
+  The context builder, analysis registry, project file helpers, payload sizing,
+  context fingerprints, Godot attachment lookup and translation index all
+  hand-wrote the same cached-lookup and group-into-arrays sequence. Each now
+  uses Map.prototype.getOrInsertComputed; the translation index drops its
+  private append helper.
+  
+  Only sites that never store undefined behind a truthiness test were
+  converted, and the viewer-reachable report modules are left alone. Cache
+  keys, stored values and prompt bytes are unchanged.
+  
+  * test(argus): run stock answers through the fixture evaluate helper
+  
+  Ten tests hand-built a ReviewRunner and RequestBatcher to answer every
+  question with the stock response, which tests/helpers.ts already does in
+  fixture().evaluate. The tests keep asserting on the same plan object, so
+  they still fail when a run saves no answers; the unused imports go too.
+  
+  * test(argus): count calls in performance tests with spyOn
+  
+  The performance tests patched prototypes and JSON.stringify by hand, saving
+  the original, counting and restoring in each installer. spyOn gives the same
+  counts through mock.calls, so the four installers in gdscript-scaling, the
+  resolver patch in typescript-scaling and the parser patch in parse-reuse
+  become one counting helper and spy calls. spyOn cannot wrap the web-tree-sitter
+  navigation accessors, so that wrapper moves once into tests/navigation-reads.ts
+  and is shared by the GDScript and TypeScript comment-run tests.
+  
+  Every counter and threshold is unchanged: printing the counts before and
+  after the conversion gives identical values for all eleven readings.
+  
+  * test(argus): build choice question fixtures with one helper
+  
+  Eighteen call sites wrote the same parseQuestion object literal, with type
+  fixed to choice and the question text, criteria and optional settings
+  varying. A choiceQuestion helper in tests/helpers.ts takes those strings
+  unchanged, so context fingerprints, cached answers and snapshot texts do not
+  move, and the local sharedQuestion helper in context-sharing delegates to it.
+  Tests that assert the defaults or the validation errors keep their raw
+  literals.
+  
+  * test(argus): share the unresolved-expression assertion in the reference tests
+  
+  Seven assertions spelled the same flatMap, some and includes chain over
+  three to five formatted lines. A local mentions helper keeps the substring
+  match and the true expectation, so each test still fails when its
+  unresolved note is not recorded.
+  
+  * test(argus): run the two cache-invalidation regressions from one table
+  
+  The callback shadowing test and the parameter-default test wrote the same
+  helper, evaluated, rewrote the helper and asserted invalidation, differing
+  only in the entry source and the title. A test.each table keeps both entry
+  sources and both titles, and each row still fails when the changed helper
+  evidence is missing from the context.
+  
+  * refactor(argus): share the research context between the two benchmark cases
+  
+  research-spending and research-meaningful carried the same fifteen-line test
+  and related-file literal. One constant now feeds both, and the serialised
+  case list hashes identically before and after, so benchmark requests and
+  their cached response names do not change.
+  
+  * refactor(argus): replace the stateless standalone runtime class with a constant
+  
+  StandaloneRuntime had three methods that return undefined and one
+  construction site. A single frozen-shape object satisfies ScriptRuntime and
+  is shared by every standalone adapter, since it holds no state.
+  
+  * refactor(argus): read the review identifier directly in the results table
+  
+  resultKey only returned item.reviewId. The viewer test line that mapped it
+  repeated the reviewId uniqueness assertion directly above it, and that
+  assertion still fails when two results share a review identifier.
+  
+  * refactor(argus): measure serialised JSON with one shared helper
+  
+  GDScript class sources, Godot resource contexts and the TypeScript reference
+  graph each declared the same Buffer.byteLength(JSON.stringify(...)) wrapper,
+  and the context builder, payload sizing and architecture overview spelled it
+  inline. A jsonBytes helper in src/analysis, a layer every adapter may import,
+  replaces them. It still calls JSON.stringify once per measurement, so the
+  performance counters do not move.
+  
+  * test(argus): pin that same-named results keep separate table rows
+  
+  Inlining the result key removed the only check that two entries with one
+  display name get different row keys; keying rows by target passed every
+  test.
+  </details>
+- [`ff78dbc`](https://github.com/r5n-labs/clis/commit/ff78dbc) refactor(core): shrink core, atlas and tools (#138)
+  <details>
+  <summary>Details</summary>
+
+  * test(core): pin the basic colour fallback on a terminal Bun cannot colour
+  
+  Bun.color returns an empty string for the ansi format when TERM is unset or
+  dumb and FORCE_COLOR is absent, and core then uses its own sixteen-colour
+  table. Nothing exercised that path, so shrinking the colour module could have
+  changed the codes unnoticed. Run the help in a pseudo terminal with TERM=dumb
+  and assert the basic codes.
+  
+  * refactor(core): shrink the colour module to the keys the CLIs use
+  
+  The module generated bright and background variants for nine colours through
+  three reduce builders, a bright-colour map and a validity check on Bun's own
+  named-colour output. The repository only uses eight foregrounds, five
+  decorations and bgCyan, and type checking shows no other key is read. Keep
+  Bun.color first so truecolour terminals still get their own codes, with one
+  sixteen-colour table for terminals Bun cannot colour; the output of every
+  remaining key is unchanged in every environment checked.
+  
+  * refactor(atlas): decode dotenv escapes with replace calls
+  
+  Two character loops and a one-case lookup function decoded double-quoted
+  escapes and the escaped dollar. A single replace with one escape table does
+  the same: a backslash pair is consumed left to right, an unknown escape and a
+  trailing backslash stay literal. Parsing 3.3 million generated values through
+  parseDotenv gave identical results before and after.
+  
+  * refactor(tools): prepare one package per prepare-publish run
+  
+  Every package script passes a single '.', yet the script looped over any
+  number of packages with a memoised catalogue read, an error accumulator and a
+  combined report. Prepare the one package directly and print the same lines
+  for the supported case. A second package argument is now rejected, so nothing
+  that used to be prepared can silently be skipped.
+  
+  * refactor(tools): share one path containment predicate
+  
+  Five checks in the package and npm pack scripts each spelled the same
+  three-way test for a path that leaves its base directory over three to six
+  lines, and sisyphus kept a sixth copy as an export. Move the predicate to
+  tools/scripts/path-escape.ts, use it at every site and re-export it from
+  ReleaseSource so the sisyphus importers do not change. A table test pins the
+  parent, parent-prefixed, absolute and look-alike cases.
+  
+  * refactor(core): build config errors in one helper
+  
+  The unreadable, save and load failures each constructed an Exit with the same
+  tag, default exit code and cause option. One helper takes the message, hint
+  and cause; messages, hints, tags and causes are unchanged. The two reads that
+  merge the file over the defaults stay separate: load applies parse to a file
+  it found but not to the defaults of a missing file, so sharing them would
+  change what a strict config reports.
+  
+  * test(tools): pin that the builder bundles installed dependencies
+  
+  CLIs must ship as one file with no runtime dependencies, which the builder
+  only guarantees when it is told to bundle packages. Build a fixture that
+  imports an installed package and assert its code is in the output, so moving
+  that choice into the builder's defaults cannot silently drop it.
+  
+  * refactor(tools): bundle packages by default and take numeric size budgets
+  
+  Every CLI build script passed packages: "bundle", so the builder defaults to
+  it and the five scripts drop the line; the pinned fixture build keeps the
+  default honest. The named size presets were used once, by atlas, which now
+  declares its 100 KB limit as a constant like the other four. Remove the
+  never-passed name option and the explanatory comment. The non-CLI build mode
+  stays: the builder tests and other monorepos build without a banner.
+  
+  * test(tools): share the submodule and paused-preparation setups
+  
+  Two gitlink tests each built a dependency repository and added it as a
+  submodule, and two interruption tests each created a marker directory, spawned
+  the same preparation script and polled for the marker. Extract addSubmodule,
+  preparationScript and startPausedPreparation; assertions and test names are
+  unchanged, and breaking the interrupt restore or the gitlink check still fails
+  the same tests.
+  
+  * test(atlas): build the unused CLI state config inside testContext
+  
+  No atlas command reads ctx.config, and ConfigManager does no I/O until first
+  use, so each test passed a config that nothing touched. Let testContext supply
+  an inert one and drop the stateConfig helper with its five call sites.
+  
+  * refactor(core): open the state config of a CLI that declares none
+  
+  Atlas, ariadne and argus each built a ConfigManager for a cli-state.json that
+  no command reads or writes, and argus exposed its path as a test seam. Make
+  config optional in defineCli when the configuration type is empty and open
+  ~/.<bin>/cli-state.json lazily, as those three did; a configuration type with
+  required keys still demands one at compile time. Delete the three
+  constructions, the CLI_STATE_FILE constant and the argus statePath parameter.
+  
+  * refactor(core): share the command field list between the command types
+  
+  CommandShape and Command repeated nine identical readonly fields. Declare them
+  once and add only what differs: the recursive subcommands element type and the
+  run signature. The types are structural, so nothing changes for callers; the
+  whole repository still type checks.
+  
+  * refactor(tools): remove the unused monorepo scaffolder
+  
+  Nothing in this repository calls setup-monorepo; only its own test ran
+  it. Dropping the script, its package entry and its documentation removes
+  about 380 lines that had to be kept in step with the tooling it copied.
+  
+  * fix(core): reject malformed colour codes from older Bun again
+  
+  Bun 1.3 writes the colour index of its sixteen-colour codes as a raw
+  byte, which can be a tab or a line feed. The check that fell back to the
+  basic code was dropped as dead because Bun 1.4.5 writes digits, but no
+  published CLI declares a Bun floor, so older runtimes still run this.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.7.4 → 0.7.5
+- `@r5n/tools` 0.5.3 → 0.5.4
+
 ## 🐛 0.6.3 (2026-12-03)
 
 ### 🪨 Refactoring

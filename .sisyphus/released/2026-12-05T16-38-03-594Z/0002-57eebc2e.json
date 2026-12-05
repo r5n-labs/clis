@@ -1,0 +1,27 @@
+{
+  "commits": [
+    {
+      "body": "The squash body of #135 carried eleven empty \"release\" commit subjects that\na test run had created by accident, and the 2026-12-03 release copied them\ninto the root, core and sisyphus changelogs.",
+      "hash": "43ee4bb",
+      "message": "remove stray release entries from the changelogs (#143)",
+      "packages": [
+        "@r5n/cli-core",
+        "@r5n/sisyphus"
+      ],
+      "subject": "docs: remove stray release entries from the changelogs (#143)",
+      "type": "docs"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/atlas",
+    "@r5n/hydra"
+  ],
+  "id": "0002-57eebc2e",
+  "message": "Documentation",
+  "patch": [
+    "@r5n/cli-core",
+    "@r5n/sisyphus"
+  ]
+}
