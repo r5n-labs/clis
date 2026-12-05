@@ -56,6 +56,11 @@ describe("ari note", () => {
     ]);
   });
 
+  test("names an entry after its kind when its words give no slug", () => {
+    expect(ari(repo, "note", "--global", "--kind", "decision", "???").exitCode).toBe(0);
+    expect(listKnowledge(repo.root).map((entry) => entry.id)).toEqual(["decision"]);
+  });
+
   test("keeps every entry that concurrent writers add under one slug", async () => {
     const writers = Array.from({ length: CONCURRENT_WRITERS }, () =>
       spawnAri(repo, ["note", "--global", "Same words"]),
