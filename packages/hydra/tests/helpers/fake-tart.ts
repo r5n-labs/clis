@@ -1,17 +1,6 @@
-import {
-  appendFileSync,
-  chmodSync,
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { appendFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { locked, STATE_FILE, stateFiles } from "./fake-state";
+import { locked, readCalls, STATE_FILE, stateFiles, writeShim } from "./fake-state";
 
 export type FakeVm = {
   accepted?: string;
@@ -26,6 +15,7 @@ export type FakeTartState = {
   cloneOs: "darwin" | "linux";
   fail: Record<string, string>;
   guestVersion: string;
+  hang: string[];
   logs: string;
   processesAfterAccept: string[];
   provisioned?: string;
@@ -47,14 +37,13 @@ export type FakeTartTool = {
   vm(name: string, os: "darwin" | "linux", running?: boolean): void;
 };
 
-const EXECUTABLE = 0o755;
 const CALLS_FILE = "calls.log";
 const FAILURE = 1;
+const HANG_MS = 120_000;
 const RUN_POLL_MS = 50;
-const { load, save } = stateFiles<FakeTartState>();
+const { load, save, update: updateState } = stateFiles<FakeTartState>();
 
-export function fakeTartTool(initial: Partial<FakeTartState> = {}): FakeTartTool {
-  const root = mkdtempSync(join(tmpdir(), "hydra-tart-"));
+export function fakeTartTool(root: string, initial: Partial<FakeTartState> = {}): FakeTartTool {
   const binary = join(root, "tart");
   const store = join(root, "store");
   mkdirSync(join(store, "vms"), { mode: 0o700, recursive: true });
@@ -62,6 +51,7 @@ export function fakeTartTool(initial: Partial<FakeTartState> = {}): FakeTartTool
     cloneOs: "darwin",
     fail: {},
     guestVersion: "26.4",
+    hang: [],
     logs: "",
     processesAfterAccept: ["launchd", "Runner.Listener"],
     readyAfterBoot: true,
@@ -69,24 +59,11 @@ export function fakeTartTool(initial: Partial<FakeTartState> = {}): FakeTartTool
     vms: {},
     ...initial,
   });
-  writeFileSync(binary, `#!/bin/sh\nexec '${process.execPath}' '${import.meta.path}' '${root}' "$@"\n`);
-  chmodSync(binary, EXECUTABLE);
-  const update = (change: (state: FakeTartState) => void) =>
-    locked(root, () => {
-      const current = load(root);
-      change(current);
-      save(root, current);
-    });
+  writeShim(binary, import.meta.path, root);
+  const update = (change: (state: FakeTartState) => void) => updateState(root, change);
   return {
     binary,
-    calls: () => {
-      const path = join(root, CALLS_FILE);
-      if (!existsSync(path)) return [];
-      return readFileSync(path, "utf8")
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line) as FakeTartCall);
-    },
+    calls: () => readCalls<FakeTartCall>(join(root, CALLS_FILE)),
     read: () => load(root),
     root,
     store,
@@ -112,6 +89,7 @@ async function main(root: string, args: string[]): Promise<number> {
   const stdin = interactive ? await Bun.stdin.text() : "";
   appendFileSync(join(root, CALLS_FILE), `${JSON.stringify({ args, stdin })}\n`);
   const verb = args[0] ?? "";
+  if (load(root).hang.includes(verb)) await Bun.sleep(HANG_MS);
   if (verb === "run") return run(root, args);
   return locked(root, () => respond(root, args, verb, stdin));
 }

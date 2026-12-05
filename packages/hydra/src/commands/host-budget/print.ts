@@ -1,10 +1,5 @@
-import { args } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
-import { budgetPath, readBudgetOrExit } from "../host/budget-file";
-
-export const budgetArgs = args({
-  budget: { description: "Read the host budget from this file", displayDefault: budgetPath(undefined), type: "string" },
-});
+import { budgetArgs, budgetPath, readBudgetOrExit } from "../host/budget-file";
 
 const JSON_INDENT = 2;
 

@@ -1,5 +1,6 @@
 import { existsSync, lstatSync, statSync } from "node:fs";
 import { delimiter, join } from "node:path";
+import { errorMessage } from "@r5n/cli-core";
 import type { HostFinding } from "../types";
 import { versionArgs } from "./commands";
 import { TartError, type TartTool } from "./tool";
@@ -31,7 +32,7 @@ export async function tartVersionFindings(tool: TartTool): Promise<{ answered: b
       ],
     };
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = errorMessage(error);
     const reason = error instanceof TartError ? error.reason : "failed";
     const fix =
       reason === "missing"

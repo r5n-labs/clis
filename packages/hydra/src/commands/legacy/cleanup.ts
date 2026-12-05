@@ -1,5 +1,5 @@
-import { args, type ConfigManager, color, confirm, Exit, log, UsageError } from "@r5n/cli-core";
-import { hasTerminal } from "../../consent";
+import { args, type ConfigManager, color, Exit, errorMessage, log } from "@r5n/cli-core";
+import { consented } from "../../consent";
 import { DEFAULT_CLEANUP_OLDER_THAN_DAYS } from "../../constants";
 import { defineCommand } from "../../define-command";
 import { homeOf, statePaths } from "../../home";
@@ -13,6 +13,7 @@ import {
   totalFreedBytes,
 } from "../../providers";
 import type { CleanupTarget, HydraConfig } from "../../types";
+import { requireProfiles } from "../../utils";
 
 const DAYS_UNSET = 0;
 
@@ -49,23 +50,21 @@ export const legacyCleanup = defineCommand({
   examples: ["hydra legacy cleanup --dry-run", "hydra legacy cleanup --work --yes", "hydra legacy cleanup --json"],
   run: async (ctx) => {
     warnProfilesDeprecated();
-    const profiles = ctx.config.get("profiles");
-    if (Object.keys(profiles).length === 0) {
-      throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
-    }
+    requireProfiles(ctx.config);
 
     const resolved = resolveCleanupConfig(ctx.config.get("cleanup"));
     const explicit = (["logs", "work", "shared"] as const).filter((target) => ctx.args[target]);
     const requested = explicit.length > 0 ? [...explicit] : resolved.targets;
     const olderThanDays = ctx.args.days > DAYS_UNSET ? ctx.args.days : resolved.olderThanDays;
-    const clearWork = requested.includes("work") && !ctx.args.dryRun && !ctx.args.yes;
-    if (clearWork && (ctx.json || !hasTerminal())) {
-      throw new UsageError(
+    const keepWork =
+      requested.includes("work") &&
+      !ctx.args.dryRun &&
+      !(await consented(
+        ctx,
+        WORK_QUESTION,
         "Clearing workspaces requires confirmation",
         "Pass --yes to clear them, or --dry-run to preview what would be removed",
-      );
-    }
-    const keepWork = clearWork && !(await confirm({ initialValue: false, message: WORK_QUESTION }));
+      ));
     const targets = keepWork ? requested.filter((target) => target !== "work") : requested;
 
     const report = await runCleanup(ctx.config, targets, olderThanDays, ctx.args.dryRun);
@@ -104,8 +103,7 @@ export async function maybeAutoCleanup(config: ConfigManager<HydraConfig>): Prom
     if (freed > 0) log.info(color.dim(`Auto cleanup freed ${formatFileSize(freed)}`));
     if (report.shared?.error) log.warn(color.yellow(`Auto cleanup kept every runner version: ${report.shared.error}`));
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    log.warn(color.yellow(`Auto cleanup failed: ${message}`));
+    log.warn(color.yellow(`Auto cleanup failed: ${errorMessage(error)}`));
   }
 }
 

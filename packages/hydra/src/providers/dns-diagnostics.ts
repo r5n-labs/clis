@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { hasErrorCode } from "@r5n/cli-core";
 
 export type HostLookup = { addresses: string[]; durationMs: number; host: string; timedOut: boolean };
 
@@ -45,7 +46,7 @@ async function readResolvConf(): Promise<string> {
   try {
     return await readFile(RESOLV_CONF, "utf-8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
+    if (hasErrorCode(error, "ENOENT")) return "";
     throw error;
   }
 }

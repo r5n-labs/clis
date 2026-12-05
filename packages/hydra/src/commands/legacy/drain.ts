@@ -1,5 +1,5 @@
 import { args, color, log } from "@r5n/cli-core";
-import { checkConsentArgs, consentArgs, consented } from "../../consent";
+import { checkConsentArgs, consentArgs, proceedWith } from "../../consent";
 import { defineCommand } from "../../define-command";
 import { moveRunnerToGroup } from "../../github";
 import { groupArg } from "../../legacy/consent";
@@ -61,19 +61,12 @@ export const legacyDrain = defineCommand({
       moved: [] as string[],
       planned: [...moves.values()].flatMap((list) => list.map(({ runner }) => runner.name)),
     };
-    if (total === 0) {
-      log.info(color.dim("Nothing to drain."));
-      ctx.output.result(result);
-      return;
-    }
-    if (dryRun) {
-      log.info(
-        `Would move ${total} runner(s) into ${groupName}. Run ${color.green("hydra legacy drain --yes")} to move them.`,
-      );
-      ctx.output.result(result);
-      return;
-    }
-    if (!(await consented(ctx, `Move ${total} runner(s) into ${groupName}?`))) return;
+    const proceed = await proceedWith(ctx, result, total, {
+      dry: `Would move ${total} runner(s) into ${groupName}. Run ${color.green("hydra legacy drain --yes")} to move them.`,
+      empty: "Nothing to drain.",
+      question: `Move ${total} runner(s) into ${groupName}?`,
+    });
+    if (!proceed) return;
 
     for (const [scope, list] of moves) {
       const target = orgTarget(scope.target);

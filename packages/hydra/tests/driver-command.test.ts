@@ -1,28 +1,20 @@
-import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { DriverCheck } from "../src/commands/driver/check";
 import type { DriverListing } from "../src/commands/driver/list";
-import { runHydra } from "./helpers/cli";
+import { EXECUTABLE_MODE, FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 import { fakeContainerTool } from "./helpers/fake-container";
 
-const EXECUTABLE_MODE = 0o755;
-const SUCCESS = 0;
-const FAILURE = 1;
-const roots: string[] = [];
-
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const tempRoot = tempDirectoryFactory("hydra-driver-");
 
 type Host = { arch: string; kernel: string; version: string };
 
 const MAC: Host = { arch: "arm64", kernel: "Darwin", version: "27.2.1" };
 
 function fixture(host: Host) {
-  const root = mkdtempSync(join(tmpdir(), "hydra-driver-"));
-  roots.push(root);
+  const root = tempRoot();
   const bin = join(root, "bin");
   const home = join(root, "home");
   mkdirSync(bin);
@@ -39,16 +31,7 @@ function fixture(host: Host) {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[], extraPath = "") {
-  return runHydra(argv, {
-    cwd: f.root,
-    env: {
-      ...process.env,
-      HOME: join(f.root, "user"),
-      HYDRA_HOME: f.home,
-      NO_COLOR: "1",
-      PATH: `${extraPath}${f.bin}:/usr/bin:/bin`,
-    },
-  });
+  return runHydra(argv, { cwd: f.root, env: hydraEnv(f.root, { PATH: `${extraPath}${f.bin}:/usr/bin:/bin` }) });
 }
 
 test("driver list shows what each driver guarantees, whether this host fits it and what auto picks, also as JSON", async () => {
@@ -161,9 +144,8 @@ test("driver check names a driver's host OS, an unknown driver and a host withou
 
 test("driver check apple-container passes with the pinned tool and names a wrong or missing one", async () => {
   const f = fixture(MAC);
-  const pinned = fakeContainerTool();
-  const old = fakeContainerTool({ version: "1.6.1" });
-  roots.push(pinned.root, old.root);
+  const pinned = fakeContainerTool(tempRoot());
+  const old = fakeContainerTool(tempRoot(), { version: "1.6.1" });
 
   const passing = await hydra(f, ["driver", "check", "apple-container"], `${pinned.root}:`);
   const passingJson = await hydra(f, ["driver", "check", "apple-container", "--json"], `${pinned.root}:`);

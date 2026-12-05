@@ -5,16 +5,12 @@ import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { renderContainerfile } from "../src/images/containerfile";
 import { runTool } from "../src/images/linux-oci";
 import { IMAGE_ARCHES } from "../src/images/pins";
-import { runHydra } from "./helpers/cli";
+import { EXECUTABLE_MODE, FAILURE, hydraEnv, PRIVATE_FILE, runHydra, SUCCESS } from "./helpers/cli";
 
 const ASSETS = resolve(import.meta.dir, "../assets/guest");
-const EXECUTABLE_MODE = 0o755;
 const PERMISSION_BITS = 0o777;
-const PRIVATE_FILE = 0o600;
 const READABLE_FILE = 0o644;
 const GUEST_EXECUTABLE = 0o555;
-const SUCCESS = 0;
-const FAILURE = 1;
 const DIGEST = `sha256:${"ab12".repeat(16)}`;
 const SHORT_TIMEOUT_MS = 200;
 const HELD_PIPE_LIMIT_MS = 8000;
@@ -50,16 +46,7 @@ function fixture(tools: Partial<Record<"container" | "podman", Tool>>) {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
-  return runHydra(argv, {
-    cwd: f.root,
-    env: {
-      ...process.env,
-      HOME: join(f.root, "user"),
-      HYDRA_HOME: f.home,
-      NO_COLOR: "1",
-      PATH: `${f.bin}:/usr/bin:/bin`,
-    },
-  });
+  return runHydra(argv, { cwd: f.root, env: hydraEnv(f.root, { PATH: `${f.bin}:/usr/bin:/bin` }) });
 }
 
 function toolCalls(f: ReturnType<typeof fixture>): string[] {
@@ -158,6 +145,21 @@ test.each([
   expect(records(f)).toEqual([]);
   const context = toolCalls(f)[0]?.split(" ").at(-1) ?? "";
   expect(existsSync(context)).toBe(false);
+});
+
+test("a failed build of a Linux image or a Tart golden says to fix the error and run it again", async () => {
+  const f = fixture({ container: { build: "echo 'no space left' >&2; exit 3", inspect: CONTAINER_INSPECT } });
+  writeFileSync(join(f.bin, "tart"), "#!/bin/sh\necho 'tart refuses' >&2\nexit 1\n", { mode: EXECUTABLE_MODE });
+  const pinned = `ghcr.io/acme/macos-base:26@sha256:${"ab".repeat(32)}`;
+
+  const linux = await hydra(f, ["image", "build", "linux", "--arch", "arm64"]);
+  const golden = await hydra(f, ["image", "build", "macos", "--base", pinned]);
+
+  expect(linux.exitCode).toBe(FAILURE);
+  expect(linux.output).toContain("no space left");
+  expect(golden.exitCode).toBe(FAILURE);
+  expect(golden.output).toContain("tart refuses");
+  for (const result of [linux, golden]) expect(result.output).toContain("Fix the build error above and run it again");
 });
 
 test("image build linux --dry-run prints the Containerfile and runs no tool", async () => {

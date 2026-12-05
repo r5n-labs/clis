@@ -5,14 +5,11 @@ import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { API_URL_ENV } from "../src/github";
 import { resolveJobHooks, writeJobHooks } from "../src/providers/job-hooks";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
-import { runHydra } from "./helpers/cli";
+import { EXECUTABLE_MODE, FAILURE, runHydra, SUCCESS } from "./helpers/cli";
 import { UNREACHABLE_API_URL } from "./helpers/fake-github";
 
-const EXECUTABLE_MODE = 0o755;
 const OPEN_KEY_MODE = 0o644;
 const SEQUENTIAL_LOOKUPS_MS = 4_500;
-const SUCCESS = 0;
-const FAILURE = 1;
 
 const tempRoot = tempDirectoryFactory("hydra-doctor-");
 

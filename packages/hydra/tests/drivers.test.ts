@@ -1,9 +1,14 @@
 import { describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import {
   type ArgvRefusalReason,
   ArgvRefusedError,
   AUTO_DRIVER,
   checkDriver,
+  containerTool,
+  DEFAULT_LIMITS,
   type DestroyRefusalReason,
   DestroyRefusedError,
   DRIVER_IDS,
@@ -19,6 +24,7 @@ import {
   type SlotHandle,
   stdinSecret,
 } from "../src/drivers";
+import { DEFAULT_TART_LIMITS, tartTool } from "../src/drivers/tart";
 import { fakeDriver } from "./helpers/fake-driver";
 
 const MAC: HostFacts = {
@@ -423,4 +429,33 @@ describe("stdinSecret", () => {
   test.each(["", `${JIT_VALUE}\n`, `${JIT_VALUE}\rinjected`])("refuses a value that is not one line: %p", (value) => {
     expect(() => stdinSecret(value)).toThrow("A stdin secret must be one non-empty line");
   });
+});
+
+describe("driver tools", () => {
+  const EXECUTABLE = 0o755;
+  const tempRoot = tempDirectoryFactory("hydra-tool-");
+  const TOOLS = [
+    ["container", (binary: string) => containerTool(binary, DEFAULT_LIMITS)],
+    ["tart", (binary: string) => tartTool(binary, DEFAULT_TART_LIMITS, {})],
+  ] as const;
+  const ECHO_TOOL =
+    '#!/bin/sh\nvalue=$(cat)\necho "out $value"\nfor i in $(seq 1 12); do echo "err $i$value" >&2; done\nexit 3\n';
+  const STDERR_TAIL = Array.from({ length: 10 }, (_, index) => `err ${index + 3}`).join("\n");
+
+  test.each(TOOLS)(
+    "the %s tool redacts a secret from both streams and keeps the last stderr lines",
+    async (_, open) => {
+      const root = tempRoot();
+      const binary = join(root, "tool");
+      writeFileSync(binary, ECHO_TOOL, { mode: EXECUTABLE });
+      const tool = open(binary);
+
+      const output = await tool.run("probe", "guest", [], { check: false, stdin: stdinSecret(JIT_VALUE) });
+
+      expect(output).toEqual({ exitCode: 3, stderr: "[redacted]", stdout: "[redacted]" });
+      await expect(tool.run("probe", "guest", [])).rejects.toThrow(
+        `Could not probe guest: ${binary} exited with code 3\n${STDERR_TAIL}`,
+      );
+    },
+  );
 });

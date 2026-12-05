@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { writeFileAtomically } from "@r5n/cli-core";
+import { attempt, hasErrorCode, writeFileAtomically } from "@r5n/cli-core";
 import { boolean, enums, number, object, optional, string } from "banditypes";
 import { runProcess } from "../process";
 import type { GuestOs } from "../types";
@@ -63,11 +63,7 @@ export function slotFiles(dir: string): SlotFiles {
     read: (name) => {
       const file = path(name, ".json");
       if (!existsSync(file) || !lstatSync(file).isFile()) return undefined;
-      try {
-        return metaSchema(JSON.parse(readFileSync(file, "utf8"))) as SlotMeta;
-      } catch {
-        return undefined;
-      }
+      return attempt(() => metaSchema(JSON.parse(readFileSync(file, "utf8"))) as SlotMeta);
     },
     remove: (name) => {
       rmSync(path(name, ".json"), { force: true });
@@ -101,7 +97,7 @@ export async function endVm(pid: number | undefined, name: string, graceMs: numb
   try {
     process.kill(pid, "SIGKILL");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+    if (!hasErrorCode(error, "ESRCH")) throw error;
   }
   return vmExited(pid, name, KILL_WAIT_MS);
 }
@@ -111,15 +107,13 @@ function alive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
+    return hasErrorCode(error, "EPERM");
   }
 }
 
 function guestOsOf(path: string): GuestOs | undefined {
-  try {
+  return attempt(() => {
     const { os } = configSchema(JSON.parse(readFileSync(path, "utf8")));
     return Object.hasOwn(TART_OS, os) ? TART_OS[os] : undefined;
-  } catch {
-    return undefined;
-  }
+  });
 }

@@ -1,3 +1,4 @@
+import { errorMessage } from "@r5n/cli-core";
 import type { Alert } from "../alerts/types";
 import type { PoolConfig } from "../config/pools";
 import { GitHubApiError } from "../github/client";
@@ -70,7 +71,7 @@ export function createGuardWatch(options: GuardWatchOptions): GuardWatch {
 
   const failed = (error: unknown): void => {
     failures++;
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = errorMessage(error);
     options.log(`the guard could not read the runner groups and policies (${failures} in a row): ${detail}`);
     if (failures !== GUARD_FAILURES_BEFORE_ALERT) return;
     options.alert({
@@ -80,7 +81,7 @@ export function createGuardWatch(options: GuardWatchOptions): GuardWatch {
   };
 
   const unreadable = (error: unknown): void => {
-    const detail = `the guard record cannot be read: ${error instanceof Error ? error.message : String(error)}`;
+    const detail = `the guard record cannot be read: ${errorMessage(error)}`;
     for (const pool of pools) hold(pool, [{ detail, kind: "unrecorded" }]);
   };
 

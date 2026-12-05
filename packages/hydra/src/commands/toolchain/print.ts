@@ -1,5 +1,6 @@
 import { args, Exit } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
+import { exitOn } from "../../exit-on";
 import {
   artefactLines,
   HYDRA_PACKAGE,
@@ -63,10 +64,5 @@ function pinsOrExit(integrity: string | undefined): ToolchainPins {
 }
 
 function scriptOrExit(pins: ToolchainPins, stage: string, group: string): string {
-  try {
-    return renderInstallScript({ group, pins, stage });
-  } catch (error) {
-    if (error instanceof InstallScriptError) throw new Exit(error.message);
-    throw error;
-  }
+  return exitOn(InstallScriptError, undefined, () => renderInstallScript({ group, pins, stage }));
 }

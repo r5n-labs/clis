@@ -1,5 +1,6 @@
-import { boolean, fail, number, object, string } from "banditypes";
+import { boolean, object, string } from "banditypes";
 import { describeGitHubTarget, type GitHubTarget } from "../providers/github-url";
+import { positiveInteger } from "../schema";
 import { GitHubApiError, type GitHubClient } from "./client";
 import type { CredentialsKind } from "./credentials";
 
@@ -11,9 +12,8 @@ const HTTP_NOT_FOUND = 404;
 const HTTP_UNPROCESSABLE = 422;
 const OFFLINE = "offline";
 
-const runnerIdSchema = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
-export const githubRunnerSchema = object({ busy: boolean(), id: runnerIdSchema, name: string(), status: string() });
-const noContent = (): undefined => undefined;
+export const githubRunnerSchema = object({ busy: boolean(), id: positiveInteger, name: string(), status: string() });
+export const noContent = (): undefined => undefined;
 
 export function runnersPath(target: GitHubTarget): string {
   const scope =

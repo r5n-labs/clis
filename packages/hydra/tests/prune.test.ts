@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
-import type { ImageRecord } from "../src/images/linux-oci";
 import { imageRecordPath } from "../src/images/linux-oci";
 import {
   applyPrune,
@@ -17,53 +16,20 @@ import {
   stopServing,
   writeServingImages,
 } from "../src/prune";
+import { PRIVATE_FILE } from "./helpers/cli";
+import { DAY_MS, pruneFixtures } from "./helpers/prune-fixtures";
 
 const NOW = Date.parse("2026-03-01T12:00:00.000Z");
-const DAY_MS = 24 * 60 * 60 * 1000;
-const PRIVATE_FILE = 0o600;
 const OPEN_FILE = 0o666;
 const EXECUTABLE = 0o755;
 
 const tempRoot = tempDirectoryFactory("hydra-prune-");
 
-function tempHome(): string {
-  const root = tempRoot();
-  return root;
-}
-
-function image(home: string, hex: string, daysAgo: number, overrides: Partial<ImageRecord> = {}): ImageRecord {
-  const digest = `sha256:${hex.repeat(64)}`;
-  const docker = overrides.variant === "docker" ? "-docker" : "";
-  const record: ImageRecord = {
-    arch: "arm64",
-    builder: "container",
-    builtAt: new Date(NOW - daysAgo * DAY_MS).toISOString(),
-    digest,
-    kind: "linux",
-    reference: `localhost/hydra/runner-linux${docker}@${digest}`,
-    runner: "2.338.2",
-    tag: `localhost/hydra/runner-linux${docker}:2.338.2-arm64`,
-    variant: "plain",
-    ...overrides,
-  };
-  mkdirSync(join(home, "images"), { recursive: true });
-  writeFileSync(imageRecordPath(home, record.digest), JSON.stringify(record), { mode: PRIVATE_FILE });
-  return record;
-}
-
-function slotLog(home: string, name: string, daysAgo: number, content = "runner log\n"): string {
-  const directory = join(home, SLOT_LOGS_DIR);
-  mkdirSync(directory, { mode: 0o700, recursive: true });
-  const path = join(directory, name);
-  writeFileSync(path, content, { mode: PRIVATE_FILE });
-  const at = new Date(NOW - daysAgo * DAY_MS);
-  utimesSync(path, at, at);
-  return path;
-}
+const { image, slotLog } = pruneFixtures(() => NOW);
 
 describe("planPrune", () => {
   test("keeps the two newest images of each builder, architecture and variant and lists the rest", () => {
-    const home = tempHome();
+    const home = tempRoot();
     const oldest = image(home, "1", 30);
     const previous = image(home, "2", 20);
     const current = image(home, "3", 10);
@@ -83,7 +49,7 @@ describe("planPrune", () => {
   });
 
   test("keeps an older image that hydra serve starts guests from", () => {
-    const home = tempHome();
+    const home = tempRoot();
     const serving = image(home, "1", 30);
     const other = image(home, "6", 25);
     image(home, "2", 20);
@@ -96,7 +62,7 @@ describe("planPrune", () => {
   });
 
   test("keeps every image when the images hydra serve uses cannot be read", () => {
-    const home = tempHome();
+    const home = tempRoot();
     const oldest = image(home, "1", 30);
     image(home, "2", 20);
     image(home, "3", 10);
@@ -109,7 +75,7 @@ describe("planPrune", () => {
   });
 
   test("never lists an image Hydra did not build or a record it cannot trust", () => {
-    const home = tempHome();
+    const home = tempRoot();
     const digest = `sha256:${"7".repeat(64)}`;
     image(home, "7", 90, { reference: `docker.io/library/ubuntu@${digest}`, tag: "docker.io/library/ubuntu:24.04" });
     const open = image(home, "8", 80);
@@ -125,7 +91,7 @@ describe("planPrune", () => {
   });
 
   test("lists this fleet's slot logs older than 14 days and nothing else in the directory", () => {
-    const home = tempHome();
+    const home = tempRoot();
     const old = slotLog(home, "hydra-acme-linux-a1b2c3.log", 15, "x".repeat(2048));
     slotLog(home, "hydra-acme-linux-d4e5f6.log", 13);
     slotLog(home, "hydra-zeta-linux-a1b2c3.log", 30);
@@ -143,7 +109,7 @@ describe("planPrune", () => {
   });
 
   test("prunes no slot log without a fleet or from a directory others can write", () => {
-    const home = tempHome();
+    const home = tempRoot();
     slotLog(home, "hydra-acme-linux-a1b2c3.log", 30);
 
     expect(planPrune({ fleet: undefined, home, now: NOW, serving: [] }).logs).toEqual([]);
@@ -157,7 +123,7 @@ describe("planPrune", () => {
 
 describe("applyPrune", () => {
   test("removes an image's record only after its image is deleted, and every listed slot log", async () => {
-    const home = tempHome();
+    const home = tempRoot();
     const gone = image(home, "1", 40);
     const stuck = image(home, "6", 30);
     image(home, "2", 20);
@@ -183,7 +149,7 @@ describe("applyPrune", () => {
   });
 
   test("stops between items once its signal aborts, keeping the records of images it did not reach", async () => {
-    const home = tempHome();
+    const home = tempRoot();
     const older = image(home, "1", 40);
     const newer = image(home, "6", 30);
     image(home, "2", 20);
@@ -209,21 +175,17 @@ describe("applyPrune", () => {
 });
 
 describe("imageRemover", () => {
-  function shim(root: string, name: string, exitCode: number): { binary: string; calls: string } {
+  function shim(root: string, name: string): { binary: string; calls: string } {
     const binary = join(root, name);
     const calls = join(root, `${name}.calls`);
-    writeFileSync(
-      binary,
-      `#!/bin/sh\nprintf '%s\\n' "$*" >> '${calls}'\n[ ${exitCode} -eq 0 ] || echo "Error: image is in use" >&2\nexit ${exitCode}\n`,
-      { mode: EXECUTABLE },
-    );
+    writeFileSync(binary, `#!/bin/sh\nprintf '%s\\n' "$*" >> '${calls}'\n`, { mode: EXECUTABLE });
     return { binary, calls };
   }
 
   test("deletes by the digest-pinned reference with the tool that built the image", async () => {
-    const home = tempHome();
-    const container = shim(home, "container", 0);
-    const podman = shim(home, "podman", 0);
+    const home = tempRoot();
+    const container = shim(home, "container");
+    const podman = shim(home, "podman");
     const remove = imageRemover({ binaries: { container: container.binary, podman: podman.binary } });
     const built = image(home, "1", 1);
     const pulled = image(home, "2", 1, { builder: "podman" });
@@ -235,21 +197,8 @@ describe("imageRemover", () => {
     expect(readFileSync(podman.calls, "utf8")).toBe(`image rm ${pulled.reference}\n`);
   });
 
-  test("reports the tool's exit code and error when it refuses", async () => {
-    const home = tempHome();
-    const container = shim(home, "container", 1);
-    const record = image(home, "1", 1);
-
-    const failure = imageRemover({ binaries: { container: container.binary } })(record);
-
-    await expect(failure).rejects.toBeInstanceOf(PruneError);
-    await expect(failure).rejects.toThrow(
-      `Could not delete the image ${record.reference}: container exited with code 1: Error: image is in use`,
-    );
-  });
-
   test("stops a tool that does not finish within its timeout", async () => {
-    const home = tempHome();
+    const home = tempRoot();
     const binary = join(home, "container");
     writeFileSync(binary, "#!/bin/sh\nexec sleep 30\n", { mode: EXECUTABLE });
     const record = image(home, "1", 1);
@@ -261,20 +210,22 @@ describe("imageRemover", () => {
     );
   });
 
-  test("reports a tool that cannot start", async () => {
-    const home = tempHome();
-    const record = image(home, "1", 1);
+  test.each([
+    ["cannot start", "/nonexistent/container", "could not start"],
+    ["refuses", "/usr/bin/false", "exited with code 1"],
+  ])("reports a tool that %s", async (_case, binary, detail) => {
+    const record = image(tempRoot(), "1", 1);
 
-    const failure = imageRemover({ binaries: { container: join(home, "missing") } })(record);
+    const failure = imageRemover({ binaries: { container: binary } })(record);
 
     await expect(failure).rejects.toBeInstanceOf(PruneError);
-    await expect(failure).rejects.toThrow(`Could not delete the image ${record.reference}: container could not start`);
+    await expect(failure).rejects.toThrow(`Could not delete the image ${record.reference}: container ${detail}`);
   });
 });
 
 describe("serving images", () => {
   test("records the images hydra serve uses and reads them back until cleared", () => {
-    const home = tempHome();
+    const home = tempRoot();
     expect(readServingImages(home)).toEqual([]);
 
     writeServingImages(home, ["b", "a", "b"], new Date(NOW));
@@ -289,7 +240,7 @@ describe("serving images", () => {
   });
 
   test("carries the images of an earlier serve over while its guests still run, and keeps the file for them", () => {
-    const home = tempHome();
+    const home = tempRoot();
     writeServingImages(home, ["old"]);
 
     expect(startServing(home, ["new"], true, new Date(NOW))).toEqual(["new", "old"]);
@@ -304,7 +255,7 @@ describe("serving images", () => {
   });
 
   test("keeps every image when the images of an earlier serve with running guests cannot be read", () => {
-    const home = tempHome();
+    const home = tempRoot();
     writeFileSync(servingPath(home), "not json", { mode: PRIVATE_FILE });
 
     const serving = startServing(home, ["new"], true);
@@ -318,7 +269,7 @@ describe("serving images", () => {
   });
 
   test("reads nothing it cannot trust", () => {
-    const home = tempHome();
+    const home = tempRoot();
     writeFileSync(servingPath(home), "not json", { mode: PRIVATE_FILE });
     expect(readServingImages(home)).toBeUndefined();
 

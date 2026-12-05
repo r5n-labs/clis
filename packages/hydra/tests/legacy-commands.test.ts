@@ -3,14 +3,10 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { MIGRATING_URL } from "../src/legacy/deprecation";
-import { runHydra } from "./helpers/cli";
+import { FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 
-const SUCCESS = 0;
-const FAILURE = 1;
 const DEPRECATION = "Profiles are deprecated: pools run each job in a fresh guest that Hydra destroys afterwards";
 const DAMAGED_CONFIG = "{broken";
-
-const { HYDRA_HOME: _inheritedHome, ...baseEnv } = process.env;
 
 const tempRoot = tempDirectoryFactory("hydra-legacy-commands-");
 
@@ -23,7 +19,7 @@ function fixture(config?: string) {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
-  return runHydra(argv, { cwd: f.root, env: { ...baseEnv, HOME: f.root, HYDRA_HOME: f.home, NO_COLOR: "1" } });
+  return runHydra(argv, { cwd: f.root, env: hydraEnv(f.root, { HOME: f.root }) });
 }
 
 describe("0.x commands under hydra legacy", () => {
@@ -59,12 +55,16 @@ describe("0.x commands under hydra legacy", () => {
 
     const status = await hydra(f, ["legacy", "status"]);
     const profiles = await hydra(f, ["legacy", "profile", "list"]);
+    const reconcile = await hydra(f, ["legacy", "reconcile"]);
+    const cleanup = await hydra(f, ["legacy", "cleanup"]);
+    const remove = await hydra(f, ["legacy", "remove"]);
     const inventory = await hydra(f, ["legacy", "inventory"]);
 
-    for (const result of [status, profiles]) {
+    for (const result of [status, profiles, reconcile, cleanup, remove]) {
       expect(result.exitCode).toBe(FAILURE);
       expect(result.output).toContain(DEPRECATION);
       expect(result.output).toContain(`Move this fleet to pools: ${MIGRATING_URL}`);
+      expect(result.output).toContain("No profiles configured");
       expect(result.output).toContain("Run hydra legacy init to set up a profile");
     }
     expect(inventory.exitCode).toBe(FAILURE);

@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { attemptAsync, Exit, errorMessage } from "@r5n/cli-core";
 import { number, object, optional, string } from "banditypes";
 import { type DiscordSinkConfig, isWebhook } from "../config/alerts";
 import { fileStamp, readSecretFile } from "./secret-file";
@@ -129,7 +129,7 @@ export function discordSink(config: DiscordSinkConfig, options: DiscordSinkOptio
       try {
         target = await readDiscordTarget(config);
       } catch (error) {
-        return { detail: (error as Error).message, outcome: "failed" };
+        return { detail: errorMessage(error), outcome: "failed" };
       }
 
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -179,18 +179,10 @@ function headerSeconds(response: Response, name: string): number | undefined {
   return value === null || value.trim() === "" ? undefined : Number(value);
 }
 
-async function messageId(response: Response): Promise<string | undefined> {
-  try {
-    return messageSchema(await response.json()).id;
-  } catch {
-    return undefined;
-  }
+function messageId(response: Response): Promise<string | undefined> {
+  return attemptAsync(async () => messageSchema(await response.json()).id);
 }
 
-async function retryAfter(response: Response): Promise<number | undefined> {
-  try {
-    return rateLimitSchema(await response.json()).retry_after;
-  } catch {
-    return undefined;
-  }
+function retryAfter(response: Response): Promise<number | undefined> {
+  return attemptAsync(async () => rateLimitSchema(await response.json()).retry_after);
 }

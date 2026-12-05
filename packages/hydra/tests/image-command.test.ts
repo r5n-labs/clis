@@ -3,10 +3,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { type GoldenRecord, writeGolden } from "../src/images";
-import { runHydra } from "./helpers/cli";
+import { FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 
 const PRIVATE_DIR = 0o700;
-const SUCCESS = 0;
 
 const PROMOTED: GoldenRecord = {
   base: `ghcr.io/cirruslabs/macos-tahoe-xcode@sha256:${"a".repeat(64)}`,
@@ -41,10 +40,7 @@ function fixture() {
 }
 
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
-  return runHydra(argv, {
-    cwd: f.root,
-    env: { ...process.env, HOME: join(f.root, "user"), HYDRA_HOME: f.home, NO_COLOR: "1" },
-  });
+  return runHydra(argv, { cwd: f.root, env: hydraEnv(f.root) });
 }
 
 test("image list prints each recorded golden, newest first, and --json writes them as one document", async () => {
@@ -65,4 +61,19 @@ test("image list prints each recorded golden, newest first, and --json writes th
   expect(text.output.indexOf(CANDIDATE.name)).toBeLessThan(text.output.indexOf(PROMOTED.name));
   expect(json.exitCode).toBe(SUCCESS);
   expect(JSON.parse(json.stdout)).toEqual({ goldens: [CANDIDATE, PROMOTED] });
+});
+
+test("image promote says how to continue when the golden is unknown or needs the owner's approval", async () => {
+  const f = fixture();
+  writeGolden(f.home, CANDIDATE);
+
+  const unknown = await hydra(f, ["image", "promote", "golden-macos-general-000000000000"]);
+  const unapproved = await hydra(f, ["image", "promote", CANDIDATE.name]);
+
+  expect(unknown.exitCode).toBe(FAILURE);
+  expect(unknown.output).toContain("hydra image list shows the recorded goldens");
+  expect(unapproved.exitCode).toBe(FAILURE);
+  expect(unapproved.output).toContain(
+    "Review the candidate, then pass --approve with the disk SHA-256 that hydra image list shows",
+  );
 });

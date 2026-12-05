@@ -1,13 +1,12 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { type ConfigManager, Exit } from "@r5n/cli-core";
+import { attempt, type ConfigManager, Exit, errorMessage } from "@r5n/cli-core";
 import {
   deleteRunner,
   GitHubApiError,
   type GitHubConnection,
   type GitHubRunner,
   getRunner,
-  githubConnection,
   isOffline,
   listRunners,
   type RunnerDeletion,
@@ -40,10 +39,6 @@ type HomeScopes = { homeNames: ReadonlySet<string>; scopes: LocalScope[] };
 const PERMISSION_STATUSES: ReadonlySet<number> = new Set([401, 403, 404]);
 const LIST_HINT = "Nothing was changed; retry once GitHub answers";
 const DELETE_HINT = "Registrations reported as deleted stay deleted; run hydra legacy reconcile again to finish";
-
-export function connectFleet(config: ConfigManager<HydraConfig>): GitHubConnection {
-  return githubConnection(config);
-}
 
 export async function compareFleet(
   config: ConfigManager<HydraConfig>,
@@ -136,12 +131,7 @@ async function localScopes(config: ConfigManager<HydraConfig>): Promise<HomeScop
 
 async function registrationKey(directory: string): Promise<string | undefined> {
   const { gitHubUrl } = await readRunnerRegistration(directory);
-  if (!gitHubUrl) return undefined;
-  try {
-    return scopeKey(parseGitHubUrl(gitHubUrl));
-  } catch {
-    return undefined;
-  }
+  return gitHubUrl ? urlScopeKey(gitHubUrl) : undefined;
 }
 
 function localRunner(
@@ -186,7 +176,7 @@ export function profileTarget(profileName: string, url: string): GitHubTarget {
     return parseGitHubUrl(url);
   } catch (error) {
     throw new Exit(
-      `profiles.${profileName}.url: ${(error as Error).message}`,
+      `profiles.${profileName}.url: ${errorMessage(error)}`,
       "Use a github.com repository or organisation URL",
     );
   }
@@ -194,6 +184,10 @@ export function profileTarget(profileName: string, url: string): GitHubTarget {
 
 export function scopeKey(target: GitHubTarget): string {
   return (target.kind === "repo" ? `repo:${target.owner}/${target.repo}` : `org:${target.org}`).toLowerCase();
+}
+
+export function urlScopeKey(url: string): string | undefined {
+  return attempt(() => scopeKey(parseGitHubUrl(url)));
 }
 
 export async function guarded<T>(

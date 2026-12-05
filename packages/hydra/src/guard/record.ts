@@ -1,8 +1,9 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { writeFileAtomically } from "@r5n/cli-core";
-import { array, boolean, enums, fail, number, object, optional, record, string } from "banditypes";
+import { array, boolean, enums, object, optional, record, string } from "banditypes";
 import { APPROVAL_POLICIES } from "../github/policy";
+import { positiveInteger } from "../schema";
 import { LEDGER_SUBDIR } from "../supervisor/ledger";
 import { isMinted, type MintedRunners } from "./compare";
 import type { GuardRunner, OrganisationScope, PoolSnapshot, RepositoryScope } from "./snapshot";
@@ -18,8 +19,7 @@ const PRIVATE_DIR = 0o700;
 const PRIVATE_FILE = 0o600;
 const WRITABLE_BY_OTHERS = 0o022;
 
-const idSchema = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
-const refSchema = object({ id: idSchema, name: string() });
+const refSchema = object({ id: positiveInteger, name: string() });
 const privateForkSchema = object({
   requireApproval: boolean(),
   runWorkflows: boolean(),
@@ -33,7 +33,7 @@ const forkSchema = object({
 const groupSchema = object({
   allowsPublicRepositories: boolean(),
   default: boolean(),
-  id: idSchema,
+  id: positiveInteger,
   name: string(),
   repositories: array(refSchema).or(optional()),
   restrictedToWorkflows: boolean(),

@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { describe, expect, test } from "bun:test";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import {
-  type AppleContainerError,
+  AppleContainerError,
   type AppleContainerFailure,
   type AppleContainerLimits,
   appleContainerDriver,
@@ -9,6 +9,7 @@ import {
   type SlotSpec,
   stdinSecret,
 } from "../src/drivers";
+import { failureOf } from "./helpers/failure";
 import { type FakeContainerState, fakeContainerTool } from "./helpers/fake-container";
 
 const FLEET = "acme";
@@ -32,15 +33,10 @@ const SPEC: SlotSpec = {
   secretBearing: false,
 };
 const SHARE_FLAGS = ["-v", "--volume", "--mount", "--ssh", "-p", "--publish", "--publish-socket", "--virtualization"];
-const roots: string[] = [];
-
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
+const tempRoot = tempDirectoryFactory("hydra-container-");
 
 function setup(state: Partial<FakeContainerState> = {}, limits = FAST) {
-  const tool = fakeContainerTool(state);
-  roots.push(tool.root);
+  const tool = fakeContainerTool(tempRoot(), state);
   const driver = appleContainerDriver({ binary: tool.binary, fleet: { id: FLEET, networks: RANGE }, limits });
   return { driver, tool };
 }
@@ -51,14 +47,7 @@ async function prepared(state: Partial<FakeContainerState> = {}, limits = FAST) 
   return context;
 }
 
-async function failure(promise: Promise<unknown>): Promise<AppleContainerError> {
-  try {
-    await promise;
-  } catch (error) {
-    return error as AppleContainerError;
-  }
-  throw new Error("expected a failure");
-}
+const failure = failureOf(AppleContainerError);
 
 function stranger(id: string, network: string) {
   return {

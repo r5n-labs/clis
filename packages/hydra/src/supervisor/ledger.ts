@@ -13,6 +13,7 @@ import {
   writeSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { hasErrorCode } from "@r5n/cli-core";
 import type { SlotHandle } from "../drivers/types";
 import {
   type EntryProblem,
@@ -258,7 +259,7 @@ function openFile(path: string, flags: number): number {
   try {
     return openSync(path, flags, PRIVATE_FILE);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === SYMLINK_ERROR) {
+    if (hasErrorCode(error, SYMLINK_ERROR)) {
       throw new LedgerFileError(path, "unsafe", "is a symbolic link");
     }
     throw new Error(`Could not open the slot ledger ${path}`, { cause: error });

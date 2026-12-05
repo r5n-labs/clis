@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Subprocess } from "bun";
 import type { HydraConfig, Profile, RunnerEntry } from "../src/types";
-import { runHydra } from "./helpers/cli";
+import { EXECUTABLE_MODE, runHydra, SUCCESS } from "./helpers/cli";
 import { type FakeGitHub, fakeGitHub } from "./helpers/fake-github";
 
 type FakeGroup = { allows_public_repositories?: boolean; default?: boolean; visibility?: string };
@@ -33,14 +33,12 @@ type FakeOptions = {
 type Fixture = ReturnType<typeof fixture>;
 
 const GH_TOKEN = "gh-login-token";
-const EXECUTABLE_MODE = 0o755;
 const READ_ONLY_MODE = 0o500;
 const ROOT_UID = 0;
 const IDLE_SECONDS = "300";
 const NO_CONTENT = 204;
 const CREATED = 201;
 const NOT_FOUND = 404;
-const SUCCESS = 0;
 const DRAIN_GROUP_ID = 7;
 const DEFAULT_GROUP_ID = 1;
 const START_TIMEOUT_MS = 10_000;
@@ -359,6 +357,9 @@ describe("hydra legacy", () => {
     expect(preview.output).toContain("  would move runner-1 · id 11 · idle\n");
     expect(preview.output).toContain("  would create hydra-drain\n");
     expect(preview.output).toContain("  leave runner-3 · it is registered as runner-30, not as runner-3\n");
+    expect(preview.output).toContain(
+      "Would move 3 runner(s) into hydra-drain. Run hydra legacy drain --yes to move them.",
+    );
     expect(calls(f.api, "POST", "PUT", "DELETE")).toEqual([]);
 
     const result = await run(f, ["legacy", "drain", "--yes"]);
@@ -469,6 +470,7 @@ describe("hydra legacy", () => {
     const preview = await run(f, ["legacy", "deregister", "--dry-run"]);
     expect(preview.exitCode).toBe(SUCCESS);
     expect(preview.output).toContain("  would deregister runner-2 · id 12 · offline\n");
+    expect(preview.output).toContain("Would deregister 2 runner(s). Run hydra legacy deregister --yes to do it.");
     expect(calls(f.api, "DELETE")).toEqual([]);
 
     const result = await run(f, ["legacy", "deregister", "--yes"]);
@@ -497,6 +499,10 @@ describe("hydra legacy", () => {
     expect(existsSync(join(wiped, ".runner"))).toBe(true);
 
     rmSync(join(wiped, "notes.txt"));
+    const preview = await run(f, ["legacy", "wipe", "--dry-run"]);
+    expect(preview.exitCode).toBe(SUCCESS);
+    expect(preview.output).toContain("Would wipe 2 runner(s). Run hydra legacy wipe --yes to do it.");
+    expect(existsSync(wiped)).toBe(true);
     const result = await run(f, ["legacy", "wipe", "--yes"]);
 
     expect(result.exitCode).toBe(SUCCESS);

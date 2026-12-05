@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { type ConfigManager, color, Exit } from "@r5n/cli-core";
 import { safeDetail } from "../../alerts/text";
 import type { PoolConfig } from "../../config/pools";
+import { exitOn, exitOnAsync } from "../../exit-on";
 import { GitHubApiError, githubConnection } from "../../github";
 import type { ForkPolicy } from "../../github/policy";
 import {
@@ -24,6 +25,8 @@ import type { HydraConfig } from "../../types";
 export const GUARD_HINT =
   "Check the GitHub credentials: the guard reads runner groups, their repositories and runners, and the fork pull request policy, which needs gh with the admin:org scope (admin access for a repository pool), or a GitHub App that may read the organisation's self-hosted runners and Actions settings";
 
+export const LEDGER_HINT = "Repair the ledger, or restore it from a backup";
+
 export function guardedPools(config: ConfigManager<HydraConfig>): Record<string, PoolConfig> {
   const pools = config.get("pools") ?? {};
   if (Object.keys(pools).length === 0) throw new Exit("This home has no pools to guard", "Add one with hydra pool add");
@@ -34,34 +37,19 @@ export async function readSnapshots(
   config: ConfigManager<HydraConfig>,
   pools: Readonly<Record<string, PoolConfig>>,
 ): Promise<Record<string, PoolSnapshot>> {
-  try {
-    return await createGuardReader(githubConnection(config).client).snapshots(pools);
-  } catch (error) {
-    if (error instanceof GitHubApiError) throw new Exit(error.message, GUARD_HINT);
-    throw error;
-  }
+  return exitOnAsync(GitHubApiError, GUARD_HINT, () =>
+    createGuardReader(githubConnection(config).client).snapshots(pools),
+  );
 }
 
 export function readRecordOrExit(home: string): GuardRecord | undefined {
-  try {
-    return readGuardRecord(home);
-  } catch (error) {
-    if (error instanceof GuardRecordError)
-      throw new Exit(error.message, "Repair or remove it, then run hydra guard record");
-    throw error;
-  }
+  return exitOn(GuardRecordError, "Repair or remove it, then run hydra guard record", () => readGuardRecord(home));
 }
 
 export function ledgerRunners(config: ConfigManager<HydraConfig>): MintedRunners {
   const home = homeOf(config);
   if (!existsSync(ledgerPath(home))) return mintedRunners([]);
-  try {
-    return mintedRunners(readLedgerSlots(home));
-  } catch (error) {
-    if (error instanceof LedgerFileError)
-      throw new Exit(error.message, "Repair the ledger, or restore it from a backup");
-    throw error;
-  }
+  return exitOn(LedgerFileError, LEDGER_HINT, () => mintedRunners(readLedgerSlots(home)));
 }
 
 export function snapshotLines(snapshot: Omit<PoolSnapshot, "runners">): string[] {

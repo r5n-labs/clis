@@ -1,8 +1,8 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { Exit, writeFileAtomically } from "@r5n/cli-core";
+import { Exit, hasErrorCode, writeFileAtomically } from "@r5n/cli-core";
 import type { Cast } from "banditypes";
-import { array, boolean, fail, number, string } from "banditypes";
+import { array, boolean, fail, string } from "banditypes";
 import {
   DEFAULT_DNS_HOOK_ENABLED,
   DEFAULT_DNS_HOOK_HOSTS,
@@ -11,6 +11,7 @@ import {
   DEFAULT_WORKSPACE_CLEANUP_KEEP_TOOL_CACHE,
   NEW_PROFILE_WORKSPACE_CLEANUP_ENABLED,
 } from "../constants";
+import { positiveInteger } from "../schema";
 import type { JobHooksConfig } from "../types";
 import { renderCleanupHook, renderDisabledHook, renderDnsHook } from "./job-hook-scripts";
 
@@ -46,7 +47,6 @@ const hostnameSchema = string().map((host) =>
   host.length <= MAX_HOSTNAME_LENGTH && HOSTNAME_PATTERN.test(host) ? host : fail(),
 );
 const hostsSchema = array(hostnameSchema).map((hosts) => (hosts.length > 0 ? hosts : fail()));
-const positiveIntegerSchema = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
 
 function defaultJobHooks(): JobHooksConfig {
   return {
@@ -78,7 +78,7 @@ export function resolveJobHooks(settings: unknown): JobHooksConfig {
       enabled: field(boolean(), dns.enabled, defaults.dns.enabled, "jobHooks.dns.enabled", "a boolean"),
       hosts: field(hostsSchema, dns.hosts, defaults.dns.hosts, "jobHooks.dns.hosts", "a non-empty list of hostnames"),
       timeoutSeconds: field(
-        positiveIntegerSchema,
+        positiveInteger,
         dns.timeoutSeconds,
         defaults.dns.timeoutSeconds,
         "jobHooks.dns.timeoutSeconds",
@@ -211,7 +211,7 @@ async function modifiedAt(path: string): Promise<Date | null> {
   try {
     return (await stat(path)).mtime;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    if (hasErrorCode(error, "ENOENT")) return null;
     throw error;
   }
 }
@@ -239,7 +239,7 @@ async function readOptional(path: string): Promise<string | null> {
   try {
     return await readFile(path, "utf-8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    if (hasErrorCode(error, "ENOENT")) return null;
     throw error;
   }
 }

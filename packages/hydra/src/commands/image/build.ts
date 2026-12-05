@@ -3,6 +3,7 @@ import { defineCommand, type HydraContext } from "../../define-command";
 import { DEFAULT_GUEST_DNS } from "../../drivers/apple-container/driver";
 import { probeHost } from "../../drivers/host";
 import { defaultTartStore } from "../../drivers/tart/driver";
+import { exitOnAsync } from "../../exit-on";
 import { homeOf } from "../../home";
 import {
   buildArgv,
@@ -51,6 +52,7 @@ const buildPositionals = positionals({ kind: { description: "Image to build: lin
 
 type BuildCtx = HydraContext<typeof buildArgs, typeof buildPositionals>;
 
+const BUILD_HINT = "Fix the build error above and run it again";
 const IMAGE_KINDS = ["linux", "macos", "tart-linux"];
 const HOST_ARCH: Partial<Record<NodeJS.Architecture, ImageArch>> = { arm64: "arm64", x64: "amd64" };
 
@@ -83,10 +85,9 @@ export const imageBuild = defineCommand({
     }
 
     log.info(`Building ${linuxImageTag(options)} with runner ${LINUX_IMAGE_PINS.runner.version}`);
-    const record = await buildLinuxImage({ ...options, builder, home: homeOf(ctx.config) }).catch((error: unknown) => {
-      if (error instanceof ImageBuildError) throw new Exit(error.message, "Fix the build error above and run it again");
-      throw error;
-    });
+    const record = await exitOnAsync(ImageBuildError, BUILD_HINT, () =>
+      buildLinuxImage({ ...options, builder, home: homeOf(ctx.config) }),
+    );
     log.success(
       [
         `${color.bold(record.reference)}`,
@@ -123,16 +124,9 @@ async function buildGolden(ctx: BuildCtx, guestOs: "linux" | "macos"): Promise<v
   const home = homeOf(ctx.config);
   const facts = await probeHost();
   log.info(`Building a ${ctx.args.secretBearing ? "secret-bearing " : ""}${guestOs} golden from ${base}`);
-  const record = await buildTartGolden({
-    ...plan,
-    base,
-    home,
-    hostVersion: facts.version,
-    store: defaultTartStore(),
-  }).catch((error: unknown) => {
-    if (error instanceof ImageBuildError) throw new Exit(error.message, "Fix the build error above and run it again");
-    throw error;
-  });
+  const record = await exitOnAsync(ImageBuildError, BUILD_HINT, () =>
+    buildTartGolden({ ...plan, base, home, hostVersion: facts.version, store: defaultTartStore() }),
+  );
   log.success(
     [
       `${color.bold(record.name)} is a candidate`,

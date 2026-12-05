@@ -8,6 +8,7 @@ import {
   GitHubApiError,
   resolveApiUrl,
 } from "../src/github";
+import { failureOf } from "./helpers/failure";
 import { droppingServer, type FakeGitHub, type FakeRoute, fakeGitHub } from "./helpers/fake-github";
 
 const TOKEN = "test-token-value";
@@ -29,14 +30,7 @@ function client(route: FakeRoute, base = "") {
   return { api: createGitHubClient({ apiUrl: `${fake.url}${base}`, auth: { token: async () => TOKEN } }), fake };
 }
 
-async function failure(promise: Promise<unknown>): Promise<GitHubApiError> {
-  const error = await promise.then(
-    () => undefined,
-    (cause: unknown) => cause,
-  );
-  if (!(error instanceof GitHubApiError)) throw new Error(`Expected a GitHubApiError, got ${String(error)}`);
-  return error;
-}
+const failure = failureOf(GitHubApiError);
 
 afterEach(async () => {
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));

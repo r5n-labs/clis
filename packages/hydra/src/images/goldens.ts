@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { writeFileAtomically } from "@r5n/cli-core";
+import { attemptAsync, writeFileAtomically } from "@r5n/cli-core";
 import { enums, fail, object, optional, string } from "banditypes";
 import { TartError } from "../drivers/tart/tool";
 import type { GuestOs } from "../drivers/types";
+import { RECORD_SUFFIX, readTrustedRecords } from "./trusted";
 
 export const GOLDEN_VARIANTS = ["general", "secret"] as const;
 
@@ -51,10 +52,8 @@ export const GOLDEN_CHECK_MS: Record<GoldenVariant, number> = { general: 24 * 60
 
 const NAME_PATTERN = /^golden-(macos|linux)-(general|secret)-[0-9a-f]{12}$/;
 const NAME_ID_BYTES = 6;
-const RECORD_SUFFIX = ".json";
 const PRIVATE_DIR = 0o700;
 const PRIVATE_FILE = 0o600;
-const WRITABLE_BY_OTHERS = 0o022;
 const SHA256 = /^[0-9a-f]{64}$/;
 const VMS_DIR = "vms";
 
@@ -85,12 +84,9 @@ export function variantFor(secretBearing: boolean): GoldenVariant {
 }
 
 export function readGoldens(home: string): GoldenRecord[] {
-  const directory = join(home, GOLDENS_DIR);
-  if (!existsSync(directory) || !trusted(directory, "directory")) return [];
-  return readdirSync(directory)
-    .filter((name) => name.endsWith(RECORD_SUFFIX))
-    .flatMap((name) => readRecord(join(directory, name), name.slice(0, -RECORD_SUFFIX.length)))
-    .sort((a, b) => Date.parse(b.builtAt) - Date.parse(a.builtAt));
+  return readTrustedRecords(join(home, GOLDENS_DIR), readRecord).sort(
+    (a, b) => Date.parse(b.builtAt) - Date.parse(a.builtAt),
+  );
 }
 
 export function promotedGolden(home: string, guestOs: GuestOs, variant: GoldenVariant): GoldenRecord | undefined {
@@ -117,12 +113,8 @@ export async function hashGolden(store: string, name: string): Promise<GoldenHas
 }
 
 export async function goldenIntact(store: string, record: GoldenRecord): Promise<boolean> {
-  try {
-    const hashes = await hashGolden(store, record.name);
-    return hashes.config === record.sha256.config && hashes.disk === record.sha256.disk;
-  } catch {
-    return false;
-  }
+  const hashes = await attemptAsync(() => hashGolden(store, record.name));
+  return hashes !== undefined && hashes.config === record.sha256.config && hashes.disk === record.sha256.disk;
 }
 
 export function goldenChecker(home: string, store: string, now: () => number = Date.now): GoldenCheck {
@@ -197,23 +189,12 @@ async function hashFile(path: string): Promise<string> {
   return hasher.digest("hex");
 }
 
-function readRecord(path: string, name: string): GoldenRecord[] {
-  if (!trusted(path, "file")) return [];
-  try {
-    const record = recordSchema(JSON.parse(readFileSync(path, "utf8"))) as GoldenRecord;
-    const valid =
-      record.name === name &&
-      parseGoldenName(name)?.guestOs === record.guestOs &&
-      parseGoldenName(name)?.variant === record.variant &&
-      !Number.isNaN(Date.parse(record.builtAt));
-    return valid ? [record] : [];
-  } catch {
-    return [];
-  }
-}
-
-function trusted(path: string, kind: "directory" | "file"): boolean {
-  const stats = lstatSync(path);
-  const isKind = kind === "directory" ? stats.isDirectory() : stats.isFile();
-  return isKind && stats.uid === process.getuid?.() && (stats.mode & WRITABLE_BY_OTHERS) === 0;
+function readRecord({ name, text }: { name: string; text: string }): GoldenRecord | undefined {
+  const record = recordSchema(JSON.parse(text)) as GoldenRecord;
+  const valid =
+    record.name === name &&
+    parseGoldenName(name)?.guestOs === record.guestOs &&
+    parseGoldenName(name)?.variant === record.variant &&
+    !Number.isNaN(Date.parse(record.builtAt));
+  return valid ? record : undefined;
 }

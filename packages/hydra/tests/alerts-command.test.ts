@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { DISCORD_API_URL_ENV } from "../src/alerts";
 import { loadConfig } from "../src/config/load";
-import { runHydra } from "./helpers/cli";
+import { EXECUTABLE_MODE, FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 import {
   BOT_TOKEN,
   CHANNEL_ID,
@@ -18,9 +18,6 @@ import {
 
 const SECRET_MODE = 0o600;
 const OPEN_MODE = 0o644;
-const EXECUTABLE_MODE = 0o755;
-const SUCCESS = 0;
-const FAILURE = 1;
 const servers: FakeDiscord[] = [];
 
 type Json = Record<string, unknown>;
@@ -62,13 +59,7 @@ function discord(reply?: DiscordReply): FakeDiscord {
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[], apiUrl?: string) {
   return runHydra(argv, {
     cwd: f.root,
-    env: {
-      ...process.env,
-      HOME: f.root,
-      HYDRA_HOME: f.home,
-      NO_COLOR: "1",
-      ...(apiUrl ? { [DISCORD_API_URL_ENV]: apiUrl } : {}),
-    },
+    env: hydraEnv(f.root, { HOME: f.root, ...(apiUrl ? { [DISCORD_API_URL_ENV]: apiUrl } : {}) }),
   });
 }
 
@@ -150,6 +141,20 @@ describe("hydra alerts set", () => {
     expect(output).toContain("with mode 0600");
     expect(f.config().alerts).toBeUndefined();
     expectNoSecret(output);
+  });
+
+  test("refuses a Discord setting that cannot be used and shows how to give it", async () => {
+    const f = fixture();
+    const notAWebhook = f.secret("other", "https://example.com/hook");
+
+    const relative = await hydra(f, ["alerts", "set", "discord", "--webhook-file", "webhook.txt"]);
+    const unusable = await hydra(f, ["alerts", "set", "discord", "--webhook-file", notAWebhook]);
+
+    for (const result of [relative, unusable]) {
+      expect(result.exitCode).toBe(FAILURE);
+      expect(result.output).toContain("Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>");
+    }
+    expect(f.config().alerts).toBeUndefined();
   });
 
   test("records a command given as a JSON argv and refuses one that is not an absolute executable", async () => {

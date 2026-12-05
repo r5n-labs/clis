@@ -14,7 +14,7 @@ import {
   unlink,
 } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { attemptAsync, Exit, hasErrorCode } from "@r5n/cli-core";
 import { object, string } from "banditypes";
 import {
   APP_CREDENTIALS_HINT,
@@ -316,7 +316,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
         index < HARDLINK_DIRS.length + SYMLINK_DIRS.length ? entry.isDirectory() : entry.isFile(),
       );
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+      if (hasErrorCode(error, "ENOENT")) return false;
       throw error;
     }
   }
@@ -329,7 +329,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
         await mkdir(lockPath);
         break;
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        if (!hasErrorCode(error, "EEXIST")) throw error;
         if (Date.now() >= deadline)
           throw new Exit(
             `Runner download is locked: ${lockPath}`,
@@ -444,11 +444,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
   }
 
   private async readStartTime(runnerDir: string): Promise<Date | undefined> {
-    try {
-      return (await stat(this.pidFilePath(runnerDir))).mtime;
-    } catch {
-      return undefined;
-    }
+    return attemptAsync(async () => (await stat(this.pidFilePath(runnerDir))).mtime);
   }
 
   private async hardLinkDir(source: string, dest: string) {
@@ -468,12 +464,9 @@ export class GitHubRunnerProvider implements RunnerProvider {
   }
 
   private async detectVersion(runnerDir: string): Promise<string | null> {
-    try {
-      const target = await readlink(join(runnerDir, "externals"));
-      return parseExternalsVersion(target);
-    } catch {
-      return null;
-    }
+    return (
+      (await attemptAsync(async () => parseExternalsVersion(await readlink(join(runnerDir, "externals"))))) ?? null
+    );
   }
 
   private async removeRunnerBinaries(runnerDir: string) {

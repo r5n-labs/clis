@@ -1,3 +1,4 @@
+import { errorMessage } from "@r5n/cli-core";
 import { stdinSecret } from "../drivers/secret";
 import { GitHubApiError, type GitHubClient } from "../github/client";
 import { DEFAULT_RUNNER_GROUP_ID, findLabelledRunner, generateRunnerJit, type RestJitRunner } from "../github/jit";
@@ -14,6 +15,7 @@ import {
   type DemandSource,
   type DemandState,
   type MintedRunner,
+  REST_RELEASES,
   type RunnerRelease,
   SYSTEM_DEMAND_CLOCK,
 } from "./demand";
@@ -35,7 +37,6 @@ export type PollDemandOptions = DemandHooks & {
 const POLL_INTERVAL_MS = 20_000;
 
 const HTTP_CONFLICT = 409;
-const RELEASES: Record<"busy" | "deleted" | "gone", RunnerRelease> = { busy: "busy", deleted: "removed", gone: "gone" };
 
 export function createPollDemand(options: PollDemandOptions): DemandSource {
   const { github, labels, pool, reader } = options;
@@ -77,7 +78,7 @@ export function createPollDemand(options: PollDemandOptions): DemandSource {
       } catch (error) {
         if (signal.aborted) return;
         queued = 0;
-        enter("retrying", error instanceof Error ? error.message : String(error));
+        enter("retrying", errorMessage(error));
       }
       await clock.sleep(intervalMs, signal);
     }
@@ -121,7 +122,7 @@ export function createPollDemand(options: PollDemandOptions): DemandSource {
     pool,
 
     async release(runner): Promise<RunnerRelease> {
-      return RELEASES[await deleteRunner(github, target, runner.id)];
+      return REST_RELEASES[await deleteRunner(github, target, runner.id)];
     },
 
     async start(): Promise<void> {

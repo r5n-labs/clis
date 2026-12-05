@@ -1,5 +1,6 @@
 import { chmodSync, chownSync, lstatSync, rmSync } from "node:fs";
 import { createConnection, createServer, type Socket } from "node:net";
+import { hasErrorCode } from "@r5n/cli-core";
 import { encodeLine, failed, MAX_LINE_BYTES } from "./protocol";
 
 export type LineConnection = { close(): void; readonly id: number; send(value: unknown): void };
@@ -92,7 +93,7 @@ async function removeStaleSocket(path: string): Promise<void> {
   try {
     if (!lstatSync(path).isSocket()) throw new Error(`${path} exists and is not a socket; move it aside`);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    if (hasErrorCode(error, "ENOENT")) return;
     throw error;
   }
   if (await answers(path)) throw new Error(`another host daemon answers on ${path}; stop it first`);

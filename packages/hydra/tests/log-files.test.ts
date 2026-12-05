@@ -46,40 +46,26 @@ describe("pickLogFile", () => {
 });
 
 describe("tailLines", () => {
-  test("returns the last N lines", () => {
-    expect(tailLines("a\nb\nc\nd\n", 2)).toBe("c\nd");
-  });
-
-  test("returns everything when N exceeds line count", () => {
-    expect(tailLines("a\nb\n", 10)).toBe("a\nb");
-  });
-
-  test("handles content without trailing newline", () => {
-    expect(tailLines("a\nb\nc", 2)).toBe("b\nc");
-  });
-
-  test("returns empty string for empty content", () => {
-    expect(tailLines("", 5)).toBe("");
-    expect(tailLines("\n", 5)).toBe("");
-  });
-
-  test("returns empty string for non-positive counts", () => {
-    expect(tailLines("a\nb", 0)).toBe("");
-    expect(tailLines("a\nb", -1)).toBe("");
+  test.each([
+    ["returns the last N lines", "a\nb\nc\nd\n", 2, "c\nd"],
+    ["returns everything when N exceeds line count", "a\nb\n", 10, "a\nb"],
+    ["handles content without trailing newline", "a\nb\nc", 2, "b\nc"],
+    ["returns empty string for empty content", "", 5, ""],
+    ["returns empty string for a lone newline", "\n", 5, ""],
+    ["returns empty string for a zero count", "a\nb", 0, ""],
+    ["returns empty string for a negative count", "a\nb", -1, ""],
+  ])("%s", (_case, content, count, expected) => {
+    expect(tailLines(content, count)).toBe(expected);
   });
 });
 
 describe("formatFileSize", () => {
-  test("formats bytes", () => {
-    expect(formatFileSize(512)).toBe("512 B");
-  });
-
-  test("formats kilobytes", () => {
-    expect(formatFileSize(2048)).toBe("2.0 KB");
-  });
-
-  test("formats megabytes", () => {
-    expect(formatFileSize(5 * 1024 * 1024)).toBe("5.0 MB");
+  test.each([
+    ["bytes", 512, "512 B"],
+    ["kilobytes", 2048, "2.0 KB"],
+    ["megabytes", 5 * 1024 * 1024, "5.0 MB"],
+  ])("formats %s", (_unit, size, expected) => {
+    expect(formatFileSize(size)).toBe(expected);
   });
 });
 

@@ -1,6 +1,8 @@
-import { boolean, fail, nullable, number, object, optional, string } from "banditypes";
+import { errorMessage } from "@r5n/cli-core";
+import { boolean, nullable, object, optional, string } from "banditypes";
 import { createGitHubClient, GitHubApiError, type GitHubClient, resolveApiUrl } from "../src/github/client";
 import { SCALESET_UPSTREAM } from "../src/github/scaleset/upstream";
+import { positiveInteger } from "../src/schema";
 
 type Upstream = { repository: string; tag: string };
 
@@ -31,10 +33,9 @@ const flag = boolean()
   .or(optional())
   .or(nullable())
   .map((value) => value ?? false);
-const issueNumber = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
 const releaseSchema = object({ draft: flag, prerelease: flag, tag_name: string() });
-const issueSchema = object({ number: issueNumber, title: string() });
-const createdIssueSchema = object({ html_url: string(), number: issueNumber });
+const issueSchema = object({ number: positiveInteger, title: string() });
+const createdIssueSchema = object({ html_url: string(), number: positiveInteger });
 const labelSchema = object({ name: string() });
 
 function parseVersion(tag: string): Version | undefined {
@@ -164,7 +165,7 @@ async function main(env: Record<string, string | undefined>): Promise<number> {
     console.log(describe(outcome, SCALESET_UPSTREAM));
     return EXIT_SUCCESS;
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(errorMessage(error));
     return EXIT_FAILURE;
   }
 }

@@ -117,6 +117,18 @@ describe("performCleanup", () => {
     return { dir, entry: makeEntry(id, dir) };
   };
 
+  const clean = (overrides: Partial<Parameters<typeof performCleanup>[0]>) =>
+    performCleanup({
+      dryRun: false,
+      entries: [],
+      now: NOW,
+      olderThanDays: RETENTION_DAYS,
+      profileDirectories: [],
+      sharedDir: join(root, "shared"),
+      targets: ["logs"],
+      ...overrides,
+    });
+
   test("logs: prunes old files but keeps the newest per type, handles empty and missing dirs", async () => {
     const { dir, entry } = await makeRunner("mac-1");
     const { entry: emptyEntry } = await makeRunner("mac-2");
@@ -128,15 +140,7 @@ describe("performCleanup", () => {
     await writeAged(join(dir, "_diag", "Runner_20260301-000000-utc.log"), 50 * DAY_MS, "old-runner");
     await writeAged(join(dir, "_diag", "Runner_20260401-000000-utc.log"), 40 * DAY_MS, "kept-runner");
 
-    const report = await performCleanup({
-      dryRun: false,
-      entries: [entry, emptyEntry, missingEntry],
-      now: NOW,
-      olderThanDays: 7,
-      profileDirectories: [],
-      sharedDir: join(root, "shared"),
-      targets: ["logs"],
-    });
+    const report = await clean({ entries: [entry, emptyEntry, missingEntry] });
 
     expect(report.logs?.removed).toBe(3);
     expect(report.logs?.freedBytes).toBe("oldest-worker".length + "old-worker".length + "old-runner".length);
@@ -150,15 +154,7 @@ describe("performCleanup", () => {
     await writeAged(join(dir, "_diag", "Worker_20260628-000000-utc.log"), RETAINED_LOG_AGE_DAYS * DAY_MS);
     await writeAged(join(dir, "_diag", "Worker_20260623-000000-utc.log"), EXPIRED_LOG_AGE_DAYS * DAY_MS);
 
-    const report = await performCleanup({
-      dryRun: false,
-      entries: [entry],
-      now: NOW,
-      olderThanDays: RETENTION_DAYS,
-      profileDirectories: [],
-      sharedDir: join(root, "shared"),
-      targets: ["logs"],
-    });
+    const report = await clean({ entries: [entry] });
 
     expect(report.logs?.removed).toBe(1);
     expect((await readdir(join(dir, "_diag"))).sort()).toEqual([
@@ -172,15 +168,7 @@ describe("performCleanup", () => {
     await writeAged(join(dir, "_diag", "Worker_20260501-000000-utc.log"), 30 * DAY_MS);
     await writeAged(join(dir, "_diag", "Worker_20260601-000000-utc.log"), 20 * DAY_MS);
 
-    const report = await performCleanup({
-      dryRun: true,
-      entries: [entry],
-      now: NOW,
-      olderThanDays: 7,
-      profileDirectories: [],
-      sharedDir: join(root, "shared"),
-      targets: ["logs"],
-    });
+    const report = await clean({ dryRun: true, entries: [entry] });
 
     expect(report.logs?.removed).toBe(1);
     expect((await readdir(join(dir, "_diag"))).length).toBe(2);
@@ -196,15 +184,7 @@ describe("performCleanup", () => {
     await writeFile(join(runningDir, "_work", "repo", "checkout.txt"), "12345");
     await writeFile(join(runningDir, ".pid"), String(process.pid));
 
-    const report = await performCleanup({
-      dryRun: false,
-      entries: [stoppedEntry, runningEntry],
-      now: NOW,
-      olderThanDays: 7,
-      profileDirectories: [],
-      sharedDir: join(root, "shared"),
-      targets: ["work"],
-    });
+    const report = await clean({ entries: [stoppedEntry, runningEntry], targets: ["work"] });
 
     expect(report.work?.removed).toBe(1);
     expect(report.work?.freedBytes).toBe(5);
@@ -228,15 +208,7 @@ describe("performCleanup", () => {
       };
 
       try {
-        const operation = performCleanup({
-          dryRun: false,
-          entries: [entry],
-          now: NOW,
-          olderThanDays: 7,
-          profileDirectories: [],
-          sharedDir: join(root, "shared"),
-          targets: ["work"],
-        });
+        const operation = clean({ entries: [entry], targets: ["work"] });
         if (code === "EIO") {
           await expect(operation).rejects.toThrow(code);
         } else {
@@ -264,15 +236,7 @@ describe("performCleanup", () => {
         return true;
       };
       try {
-        await performCleanup({
-          dryRun: true,
-          entries: [entry],
-          now: NOW,
-          olderThanDays: 7,
-          profileDirectories: [],
-          sharedDir: join(root, "shared"),
-          targets: ["work"],
-        });
+        await clean({ dryRun: true, entries: [entry], targets: ["work"] });
         expect(probes).toEqual([]);
       } finally {
         process.kill = originalKill;
@@ -303,15 +267,7 @@ describe("performCleanup", () => {
         entries.push(entry);
       }
 
-      const report = await performCleanup({
-        dryRun: false,
-        entries,
-        now: NOW,
-        olderThanDays: 7,
-        profileDirectories: [],
-        sharedDir,
-        targets: ["shared"],
-      });
+      const report = await clean({ entries, sharedDir, targets: ["shared"] });
 
       expect(report.shared).toEqual({ freedBytes: removed * "bin".length, removed, skipped: [] });
       expect((await readdir(versionsDir)).sort()).toEqual([...kept]);
@@ -322,15 +278,7 @@ describe("performCleanup", () => {
     const sharedDir = join(root, "shared");
     if (state === "empty") await mkdir(join(sharedDir, "github"), { recursive: true });
 
-    const report = await performCleanup({
-      dryRun: false,
-      entries: [],
-      now: NOW,
-      olderThanDays: 7,
-      profileDirectories: [],
-      sharedDir,
-      targets: ["shared"],
-    });
+    const report = await clean({ sharedDir, targets: ["shared"] });
 
     expect(report.shared).toEqual({ freedBytes: 0, removed: 0, skipped: [] });
   });

@@ -2,9 +2,10 @@ import { existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { writeFileAtomically } from "@r5n/cli-core";
-import { array, enums, fail, number, object, record, string } from "banditypes";
+import { array, enums, object, record, string } from "banditypes";
 import type { PoolConfig } from "../config/pools";
 import type { ScaleSetClient } from "../github/scaleset/client";
+import { positiveInteger } from "../schema";
 import { LEDGER_SUBDIR } from "../supervisor/ledger";
 
 export type ScaleSetRecord = { id: number; labels: string[]; name: string; runnerGroupId: number };
@@ -25,10 +26,10 @@ const HOST_ID_PATTERN = /^[a-z0-9]+$/;
 const NOT_HOST_ID = /[^a-z0-9]/g;
 
 const recordSchema = object({
-  id: number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail())),
+  id: positiveInteger,
   labels: array(string()),
   name: string(),
-  runnerGroupId: number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail())),
+  runnerGroupId: positiveInteger,
 });
 const fileSchema = object({ scaleSets: record(recordSchema), v: enums([RECORDS_VERSION] as const) });
 

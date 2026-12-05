@@ -4,18 +4,24 @@ import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { createGitHubClient } from "../src/github";
 import { createScaleSetClient } from "../src/github/scaleset";
+import { writeGuardRecord } from "../src/guard";
+import { MAX_OFFER_POOLS } from "../src/host/offers";
+import { imageRecordPath } from "../src/images";
 import { readScaleSetRecords, writeScaleSetRecords } from "../src/pools/scale-sets";
 import { openLedger } from "../src/supervisor";
-import { runHydra } from "./helpers/cli";
+import { EXECUTABLE_MODE, FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 import { UNREACHABLE_API_URL } from "./helpers/fake-github";
-import { type FakeScaleSetService, fakeScaleSetService, INSTALLATION_TOKEN } from "./helpers/fake-scaleset";
+import {
+  type FakeScaleSetOptions,
+  type FakeScaleSetService,
+  fakeScaleSetService,
+  INSTALLATION_TOKEN,
+} from "./helpers/fake-scaleset";
 
-const EXECUTABLE_MODE = 0o755;
 const PRIVATE_MODE = 0o600;
 const MODE_BITS = 0o777;
 const SHARED_DIR_MODE = 0o777;
-const SUCCESS = 0;
-const FAILURE = 1;
+const NAME_INDEX = 2;
 const LABELS = "self-hosted,Linux,ARM64,acme-linux";
 const ADD = [
   "pool",
@@ -54,14 +60,14 @@ afterEach(async () => {
 });
 const tempRoot = tempDirectoryFactory("hydra-pool-");
 
-function fixture() {
+function fixture(options: FakeScaleSetOptions = {}) {
   const root = tempRoot();
   const bin = join(root, "bin");
   const home = join(root, "home");
   mkdirSync(bin);
   mkdirSync(home);
   writeFileSync(join(bin, "gh"), `#!/bin/sh\necho ${INSTALLATION_TOKEN}\n`, { mode: EXECUTABLE_MODE });
-  const fake = fakeScaleSetService();
+  const fake = fakeScaleSetService(options);
   fakes.push(fake);
   return { bin, fake, home, root };
 }
@@ -69,14 +75,7 @@ function fixture() {
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[], apiUrl = f.fake.url) {
   return runHydra(argv, {
     cwd: f.root,
-    env: {
-      ...process.env,
-      HOME: join(f.root, "user"),
-      HYDRA_GITHUB_API_URL: apiUrl,
-      HYDRA_HOME: f.home,
-      NO_COLOR: "1",
-      PATH: `${f.bin}:/usr/bin:/bin`,
-    },
+    env: hydraEnv(f.root, { HYDRA_GITHUB_API_URL: apiUrl, PATH: `${f.bin}:/usr/bin:/bin` }),
   });
 }
 
@@ -143,6 +142,25 @@ test("pool add refuses a scale set of that name with other labels and records no
   expect(existsSync(join(f.home, "ledger/scalesets.json"))).toBe(false);
 });
 
+test("GitHub failures stop pool add and pool remove with the access scale sets need", async () => {
+  const refuseDeletes = (request: Request) =>
+    request.method === "DELETE" ? Response.json({ message: "forbidden" }, { status: 403 }) : undefined;
+  const f = fixture({ route: refuseDeletes });
+  const SCALE_SET_HINT = "scale sets need the Self-hosted runners organisation permission";
+
+  const add = await hydra(f, ADD, UNREACHABLE_API_URL);
+  expect((await hydra(f, ADD)).exitCode).toBe(SUCCESS);
+  const lookup = await hydra(f, ["pool", "remove", "linux"], UNREACHABLE_API_URL);
+  const deletion = await hydra(f, ["pool", "remove", "linux"]);
+
+  for (const result of [add, lookup, deletion]) {
+    expect(result.exitCode).toBe(FAILURE);
+    expect(result.output).toContain(SCALE_SET_HINT);
+  }
+  expect(f.fake.scaleSets.size).toBe(1);
+  expect(Object.keys(records(f))).toEqual(["linux"]);
+});
+
 test("a poll pool needs no scale set, and an invalid setting names the pool's setting", async () => {
   const f = fixture();
   const poll = ADD.map((value) => (value === "scaleset" ? "poll" : value));
@@ -154,6 +172,16 @@ test("a poll pool needs no scale set, and an invalid setting names the pool's se
   const invalid = await hydra(f, ["pool", "set", "linux", "--ceiling", "lots"]);
   expect(invalid.exitCode).toBe(FAILURE);
   expect(invalid.output).toContain("pools.linux.ceiling must be");
+  expect(invalid.output).toContain("Run 'hydra pool set --help' for the settings it changes");
+
+  const invalidAdd = await hydra(
+    f,
+    poll.map((value, index) => (index === NAME_INDEX ? "other" : value === "none" ? "lots" : value)),
+    UNREACHABLE_API_URL,
+  );
+  expect(invalidAdd.exitCode).toBe(FAILURE);
+  expect(invalidAdd.output).toContain("pools.other.ceiling must be");
+  expect(invalidAdd.output).toContain("Run 'hydra pool add --help' for the settings a pool takes");
 });
 
 test("pool remove refuses while a slot of the pool still has a guest to destroy", async () => {
@@ -220,4 +248,63 @@ test("serve refuses a home without pools", async () => {
 
   expect(result.exitCode).toBe(FAILURE);
   expect(result.output).toContain("This home has no pools to serve");
+});
+
+test("serve tells a fleet with more scale-set pools than the host daemon serves to split them", async () => {
+  const f = fixture();
+  const names = Array.from({ length: MAX_OFFER_POOLS + 1 }, (_, index) => `pool${index}`);
+  const pools = Object.fromEntries(
+    names.map((name) => [
+      name,
+      {
+        ceiling: "none",
+        demand: "scaleset",
+        driver: "apple-container",
+        guestOs: "linux",
+        labels: ["self-hosted", "Linux", "ARM64", name],
+        resources: { cpus: 1, diskGiB: 10, memoryMiB: 1024 },
+        runnerGroup: "default",
+        url: "https://github.com/acme",
+      },
+    ]),
+  );
+  const fleet = { id: "acme", networks: { range: "10.200.0.0/16", subnetPrefix: 24 } };
+  writeFileSync(
+    join(f.home, "config.json"),
+    JSON.stringify({ alerts: { command: { argv: ["/bin/echo"] } }, fleet, pools, profiles: {} }),
+  );
+  writeScaleSetRecords(
+    f.home,
+    Object.fromEntries(
+      names.map((name, index) => [name, { id: index + 1, labels: ["self-hosted"], name, runnerGroupId: 1 }]),
+    ),
+  );
+  writeGuardRecord(f.home, { pools: {}, recordedAt: new Date().toISOString() });
+  const digest = `sha256:${"a".repeat(64)}`;
+  mkdirSync(join(f.home, "images"));
+  writeFileSync(
+    imageRecordPath(f.home, digest),
+    JSON.stringify({
+      arch: "arm64",
+      builder: "container",
+      builtAt: new Date().toISOString(),
+      digest,
+      kind: "linux",
+      reference: `localhost/hydra/runner-linux@${digest}`,
+      runner: "2.338.2",
+      tag: "localhost/hydra/runner-linux:2.338.2-arm64",
+      variant: "plain",
+    }),
+    { mode: PRIVATE_MODE },
+  );
+  writeFileSync(join(f.bin, "uname"), '#!/bin/sh\ncase "$1" in -s) echo Darwin ;; -m) echo arm64 ;; esac\n', {
+    mode: EXECUTABLE_MODE,
+  });
+  writeFileSync(join(f.bin, "sw_vers"), "#!/bin/sh\necho 27.2.1\n", { mode: EXECUTABLE_MODE });
+
+  const result = await hydra(f, ["serve"]);
+
+  expect(result.exitCode).toBe(FAILURE);
+  expect(result.output).toContain(`at most ${MAX_OFFER_POOLS} pools of one fleet`);
+  expect(result.output).toContain("Split the pools between fleets");
 });

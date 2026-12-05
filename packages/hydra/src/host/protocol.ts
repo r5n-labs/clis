@@ -1,8 +1,10 @@
+import { errorMessage } from "@r5n/cli-core";
 import { array, enums, object } from "banditypes";
 import { asFields, onlyKeys } from "../config/fields";
 import type { NetStatus } from "../net/pf-firewall";
+import { wholeNumber } from "../schema";
 import type { Totals } from "./admission";
-import { type ClassCeiling, type HostClass, wholeNumber } from "./budget";
+import type { ClassCeiling, HostClass } from "./budget";
 import { LEASE_REQUEST_FIELDS, type Lease, type LeaseRequest } from "./leases";
 import type { DiskState, LiveReading } from "./live";
 import { MAX_OFFER_POOLS, OFFER_REQUEST_FIELDS, type OfferRequest, type PoolOffer } from "./offers";
@@ -164,6 +166,6 @@ function attempt<T>(run: () => T, id: number | null, message?: string): T {
   try {
     return run();
   } catch (error) {
-    throw new HostProtocolError(id, message ?? (error instanceof Error ? error.message : String(error)));
+    throw new HostProtocolError(id, message ?? errorMessage(error));
   }
 }

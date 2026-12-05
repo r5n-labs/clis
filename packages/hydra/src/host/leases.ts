@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { errorMessage, writeFileAtomically } from "@r5n/cli-core";
+import { errorMessage, hasErrorCode, writeFileAtomically } from "@r5n/cli-core";
 import { array, enums, fail, object, string } from "banditypes";
 import { isFleetId, isPoolName } from "../config/pool-schema";
-import { HOST_CLASSES, type HostClass, MAX_PRIORITY, wholeNumber } from "./budget";
+import { wholeNumber } from "../schema";
+import { HOST_CLASSES, type HostClass, MAX_PRIORITY } from "./budget";
 
 export type LeaseRequest = {
   class: HostClass;
@@ -70,7 +71,7 @@ export function loadLeases(path: string): Lease[] {
   try {
     text = readFileSync(path, "utf-8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    if (hasErrorCode(error, "ENOENT")) return [];
     throw new LeaseFileError(path, "read", errorMessage(error), { cause: error });
   }
   try {

@@ -3,11 +3,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { loadConfig } from "../src/config/load";
-import { runHydra } from "./helpers/cli";
+import { FAILURE, runHydra, SUCCESS } from "./helpers/cli";
 import { linuxPool } from "./helpers/pools";
 
-const SUCCESS = 0;
-const FAILURE = 1;
 const PRINTED_JSON = /^\{\n[\s\S]*?\n\}$/m;
 const ARCH_LABELS: Record<string, string> = { arm64: "ARM64", x64: "X64" };
 

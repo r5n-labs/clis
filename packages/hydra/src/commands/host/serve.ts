@@ -1,4 +1,4 @@
-import { args, Exit } from "@r5n/cli-core";
+import { Exit } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
 import {
   accountUid,
@@ -10,19 +10,14 @@ import {
   startHostDaemon,
 } from "../../host";
 import { guestRanges, pfctl, pfFirewall } from "../../net";
-import { budgetPath, readBudgetOrExit } from "./budget-file";
-
-const serveArgs = args({
-  budget: { description: "Read the host budget from this file", displayDefault: budgetPath(undefined), type: "string" },
-});
-
-const STOP_SIGNALS = ["SIGINT", "SIGTERM"] as const;
+import { stopSignal } from "../stop-signal";
+import { budgetArgs, budgetPath, readBudgetOrExit } from "./budget-file";
 
 export const hostServe = defineCommand({
   name: "serve",
   description:
     "Run the host daemon, which grants guest leases to fleets from the host budget and live state and keeps the pf anchor loaded",
-  args: serveArgs,
+  args: budgetArgs,
   run: async (ctx) => {
     if (process.platform !== "darwin") {
       throw new Exit("hydra host serve reads the host's live state on macOS only", "Run it on a macOS host");
@@ -58,14 +53,4 @@ function startFailure(error: unknown): unknown {
     );
   }
   return error;
-}
-
-function stopSignal(): Promise<void> {
-  return new Promise((resolve) => {
-    const stop = () => {
-      for (const signal of STOP_SIGNALS) process.off(signal, stop);
-      resolve();
-    };
-    for (const signal of STOP_SIGNALS) process.on(signal, stop);
-  });
 }

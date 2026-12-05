@@ -1,18 +1,17 @@
 import type { ConfigManager } from "@r5n/cli-core";
 import { Exit, UsageError } from "@r5n/cli-core";
-import { fail, number } from "banditypes";
 import { DEFAULT_PROFILE } from "./constants";
+import { positiveInteger } from "./schema";
 import type { HydraConfig, Profile } from "./types";
 
 const RUNNER_COUNT_ERROR = "Runner count must be a positive safe integer";
 const RUNNER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const RUNNER_NAME_ERROR =
   "Runner name prefix must start with a letter or digit and use only letters, digits, '.', '_' and '-'";
-export const runnerCountSchema = number().map((count) => (Number.isSafeInteger(count) && count > 0 ? count : fail()));
 
 export function parseRunnerCount(value: unknown): number {
   try {
-    return runnerCountSchema(typeof value === "string" ? Number(value) : value);
+    return positiveInteger(typeof value === "string" ? Number(value) : value);
   } catch {
     throw new UsageError(RUNNER_COUNT_ERROR);
   }
@@ -49,15 +48,19 @@ export function resolveRunnerIds(input: string[], available: string[]): string[]
   return input;
 }
 
+export function requireProfiles(config: ConfigManager<HydraConfig>): HydraConfig["profiles"] {
+  const profiles = config.get("profiles");
+  if (Object.keys(profiles).length === 0) {
+    throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
+  }
+  return profiles;
+}
+
 export function resolveProfile(
   config: ConfigManager<HydraConfig>,
   positionalProfile?: string,
 ): { name: string; profile: Profile } {
-  const profiles = config.get("profiles");
-
-  if (Object.keys(profiles).length === 0) {
-    throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
-  }
+  const profiles = requireProfiles(config);
 
   const name = positionalProfile ?? config.get("defaultProfile") ?? DEFAULT_PROFILE;
   const profile = Object.hasOwn(profiles, name) ? profiles[name] : undefined;

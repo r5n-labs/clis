@@ -5,7 +5,7 @@ import type { ScaleSetClient } from "../github/scaleset/client";
 import type { RunnerScaleSet } from "../github/scaleset/types";
 import type { ScaleSetRecord, ScaleSetRecords } from "../pools/scale-sets";
 import { type GitHubTarget, parseGitHubUrl } from "../providers/github-url";
-import type { RunnerRelease } from "./demand";
+import { REST_RELEASES, type RunnerRelease } from "./demand";
 import type { SlotRunner } from "./slot-machine";
 
 export type RunnerPlace = "elsewhere" | "gone" | "here";
@@ -19,12 +19,6 @@ export type PoolRegistrations = {
 };
 
 export type RegistrationWiring = { github: GitHubClient; scaleSetClient(url: string): ScaleSetClient };
-
-const REST_RELEASES: Record<"busy" | "deleted" | "gone", RunnerRelease> = {
-  busy: "busy",
-  deleted: "removed",
-  gone: "gone",
-};
 
 export function scaleSetRegistrations(
   client: Pick<ScaleSetClient, "getRunner" | "listScaleSets" | "removeRunner">,

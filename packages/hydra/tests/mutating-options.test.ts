@@ -62,6 +62,12 @@ describe("Hydra mutating command option validation", () => {
       output: "Clearing workspaces requires confirmation",
     },
     {
+      argv: ["legacy", "cleanup", "--work"],
+      exitCode: 2,
+      existingRunner: true,
+      output: "Pass --yes to clear them, or --dry-run to preview what would be removed",
+    },
+    {
       argv: ["legacy", "cleanup", "--work", "--json"],
       exitCode: 2,
       existingRunner: true,

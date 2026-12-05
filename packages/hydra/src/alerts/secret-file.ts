@@ -1,5 +1,6 @@
 import { constants, lstatSync, type Stats } from "node:fs";
 import { open } from "node:fs/promises";
+import { errorCode } from "@r5n/cli-core";
 
 const SECRET_MODE = 0o600;
 const MODE_BITS = 0o777;
@@ -25,7 +26,7 @@ export function secretFileProblem(path: string): string | undefined {
   try {
     return statsProblem(lstatSync(path));
   } catch (error) {
-    return `cannot be read (${(error as NodeJS.ErrnoException).code ?? "unknown error"})`;
+    return `cannot be read (${errorCode(error) ?? "unknown error"})`;
   }
 }
 
@@ -43,7 +44,7 @@ export async function readSecretFile(path: string, label: string): Promise<strin
   try {
     handle = await open(path, OPEN_FLAGS);
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
+    const code = errorCode(error);
     throw new SecretFileError(label, path, code === "ELOOP" ? "is a symbolic link" : `cannot be opened (${code})`);
   }
 

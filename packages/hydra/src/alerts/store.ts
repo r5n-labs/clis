@@ -1,8 +1,9 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { writeFileAtomically } from "@r5n/cli-core";
+import { hasErrorCode, writeFileAtomically } from "@r5n/cli-core";
 import { array, boolean, enums, fail, number, object, optional, record, string } from "banditypes";
 import { SINK_NAMES, type SinkName } from "../config/alerts";
+import { wholeNumber } from "../schema";
 import type { ReasonEntry, SinkWindow } from "./limiter";
 import type { DigestItem } from "./text";
 import { isAlertReason } from "./types";
@@ -40,10 +41,10 @@ const PRIVATE_DIR = 0o700;
 const PRIVATE_FILE = 0o600;
 
 const maybeString = () => string().or(optional());
-const count = () => number().map((value) => (Number.isSafeInteger(value) && value >= 0 ? value : fail()));
+const count = wholeNumber(0);
 const reason = string().map((value) => (isAlertReason(value) ? value : fail()));
 const sink = enums(SINK_NAMES);
-const itemSchema = object({ count: count(), pool: maybeString(), reason });
+const itemSchema = object({ count, pool: maybeString(), reason });
 const alertSchema = object({
   detail: maybeString(),
   pool: maybeString(),
@@ -52,7 +53,7 @@ const alertSchema = object({
   slot: maybeString(),
 });
 const messageSchema = object({
-  attempts: count(),
+  attempts: count,
   createdAt: number(),
   error: maybeString(),
   held: boolean().or(optional()),
@@ -66,11 +67,11 @@ const messageSchema = object({
 const reasonSchema = object({
   alert: alertSchema,
   firstRepeatAt: number().or(optional()),
-  repeats: count(),
+  repeats: count,
   sentAt: number(),
 });
 const stopSchema = object({ at: number(), detail: string(), signature: string(), status: number() });
-const windowSchema = object({ sent: count(), start: number() });
+const windowSchema = object({ sent: count, start: number() });
 const stateSchema = object({
   messages: array(messageSchema),
   reasons: record(reasonSchema),
@@ -105,7 +106,7 @@ export function fileAlertStore(home: string): AlertStore {
       try {
         content = readFileSync(path, "utf-8");
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyQueueState();
+        if (hasErrorCode(error, "ENOENT")) return emptyQueueState();
         throw new Error(`Cannot read the alert queue ${path}`, { cause: error });
       }
       try {

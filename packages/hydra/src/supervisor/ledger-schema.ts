@@ -1,6 +1,8 @@
+import { attempt } from "@r5n/cli-core";
 import { type Cast, enums, fail, number, string, unknown } from "banditypes";
 import { MAX_POOL_NAME_LENGTH } from "../config/pool-schema";
 import { DRIVER_IDS, type DriverId } from "../drivers/types";
+import { positiveInteger } from "../schema";
 import { fieldPath, looksLikeSecret, secretShapedPath } from "./secret-shape";
 import { SLOT_EVENT_KINDS, type SlotEvent } from "./slot-machine";
 
@@ -32,7 +34,6 @@ const name = (maximum: number) =>
   string().map((value) => (value.length <= maximum && NAME_PATTERN.test(value) ? value : fail()));
 const matching = (pattern: RegExp) => string().map((value) => (pattern.test(value) ? value : fail()));
 const isoTime = matching(ISO_TIME).map((value) => (Number.isNaN(Date.parse(value)) ? fail() : value));
-const runnerId = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
 const exitCode = number().map((value) => (Number.isSafeInteger(value) ? value : fail()));
 const detail = string().map((value) =>
   value.trim().length > 0 && value.length <= MAX_DETAIL_LENGTH && !CONTROL_CHARACTERS.test(value) ? value : fail(),
@@ -54,7 +55,7 @@ const EVENT_FIELDS: Record<LedgerEvent["kind"], Fields> = {
   "job-started": NO_FIELDS,
   "lease-granted": { lease: matching(LEASE_PATTERN) },
   "lease-refused": NO_FIELDS,
-  minted: { runnerId, runnerName: matching(RUNNER_NAME_PATTERN) },
+  minted: { runnerId: positiveInteger, runnerName: matching(RUNNER_NAME_PATTERN) },
   online: NO_FIELDS,
   prepare: NO_FIELDS,
   ready: NO_FIELDS,
@@ -78,12 +79,8 @@ export function entryProblem(value: unknown): EntryProblem | undefined {
 }
 
 export function nameableSlot(value: unknown): string | undefined {
-  try {
-    const slot = slotName(value);
-    return looksLikeSecret(slot) ? undefined : slot;
-  } catch {
-    return undefined;
-  }
+  const slot = attempt(() => slotName(value));
+  return slot === undefined || looksLikeSecret(slot) ? undefined : slot;
 }
 
 export function isLedgerEventKind(kind: unknown): kind is LedgerEvent["kind"] {

@@ -1,5 +1,6 @@
 import { constants, existsSync } from "node:fs";
 import { access } from "node:fs/promises";
+import { attemptAsync, hasErrorCode } from "@r5n/cli-core";
 import { HOST_OS_NAMES } from "./catalogue";
 import type { Arch, HostOs } from "./types";
 
@@ -52,17 +53,15 @@ async function kvmAccess(): Promise<KvmAccess> {
     await access(KVM_DEVICE, constants.R_OK | constants.W_OK);
     return "usable";
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "denied";
+    return hasErrorCode(error, "ENOENT") ? "missing" : "denied";
   }
 }
 
 async function capture(command: string[]): Promise<string | undefined> {
-  try {
+  return attemptAsync(async () => {
     const proc = Bun.spawn(command, { stderr: "ignore", stdin: "ignore", stdout: "pipe", timeout: PROBE_TIMEOUT_MS });
     const [output, exitCode] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
     const value = output.trim();
     return exitCode === 0 && value ? value : undefined;
-  } catch {
-    return undefined;
-  }
+  });
 }

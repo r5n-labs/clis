@@ -356,3 +356,15 @@ describe("serve slots", () => {
     expect(left).toEqual([`${POOL} ${name}`]);
   });
 });
+
+describe("abortableSleep", () => {
+  test("wakes when its signal aborts, before or during the sleep, and when the time is up", async () => {
+    const controller = new AbortController();
+    const sleeping = abortableSleep(MINUTE_MS, controller.signal);
+    controller.abort();
+
+    await expect(sleeping).resolves.toBeUndefined();
+    await expect(abortableSleep(MINUTE_MS, controller.signal)).resolves.toBeUndefined();
+    await expect(abortableSleep(1, new AbortController().signal)).resolves.toBeUndefined();
+  });
+});

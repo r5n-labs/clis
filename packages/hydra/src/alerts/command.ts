@@ -1,3 +1,4 @@
+import { errorCode } from "@r5n/cli-core";
 import type { CommandSinkConfig } from "../config/alerts";
 import type { AlertSink, Delivery } from "./types";
 
@@ -38,7 +39,7 @@ export function commandSink(config: CommandSinkConfig, options: CommandSinkOptio
           timeout: timeoutMs,
         });
       } catch (error) {
-        const code = (error as NodeJS.ErrnoException).code ?? "unknown error";
+        const code = errorCode(error) ?? "unknown error";
         return { detail: `Cannot start ${program} (${code})`, outcome: "failed" };
       }
 

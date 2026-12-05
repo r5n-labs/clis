@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { readFile, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { attempt, attemptAsync, Exit, hasErrorCode } from "@r5n/cli-core";
 
 export type HostProcess = { command: string; elapsedSeconds?: number; pgid: number; pid: number };
 
@@ -56,12 +56,8 @@ export async function processSnapshot(): Promise<HostProcess[]> {
 }
 
 export async function readPid(directory: string): Promise<number | undefined> {
-  try {
-    const pid = Number((await readFile(join(directory, PID_FILE), "utf-8")).trim());
-    return Number.isSafeInteger(pid) && pid > FIRST_PROCESS_ID ? pid : undefined;
-  } catch {
-    return undefined;
-  }
+  const pid = await attemptAsync(async () => Number((await readFile(join(directory, PID_FILE), "utf-8")).trim()));
+  return pid !== undefined && Number.isSafeInteger(pid) && pid > FIRST_PROCESS_ID ? pid : undefined;
 }
 
 export async function pidFileState(
@@ -111,7 +107,7 @@ export function signalGroup(pid: number): void {
   try {
     process.kill(-pid, "SIGTERM");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+    if (!hasErrorCode(error, "ESRCH")) throw error;
   }
 }
 
@@ -141,11 +137,7 @@ function ownedRunnerProcesses(directory: string, processes: readonly HostProcess
 }
 
 async function pidFileWrittenAt(directory: string): Promise<number | undefined> {
-  try {
-    return (await stat(join(directory, PID_FILE))).mtimeMs;
-  } catch {
-    return undefined;
-  }
+  return attemptAsync(async () => (await stat(join(directory, PID_FILE))).mtimeMs);
 }
 
 function elapsedSeconds(text: string): number | undefined {
@@ -165,9 +157,5 @@ function runnerBinaryPattern(directory: string): RegExp {
 }
 
 function physicalPath(directory: string): string {
-  try {
-    return realpathSync(directory);
-  } catch {
-    return directory;
-  }
+  return attempt(() => realpathSync(directory)) ?? directory;
 }

@@ -10,6 +10,7 @@ import {
   optional,
   string,
 } from "banditypes";
+import { positiveInteger } from "../../schema";
 import type {
   JitConfig,
   JobAvailable,
@@ -39,7 +40,6 @@ const count = number()
   .or(optional())
   .or(nullable())
   .map((value) => (value == null ? 0 : Number.isSafeInteger(value) && value >= 0 ? value : fail()));
-const positiveId = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
 const optionalId = count.map((value) => (value > 0 ? value : undefined));
 const required = string().map((value) => (value.trim() === "" ? fail() : value));
 const flag = boolean()
@@ -59,21 +59,13 @@ export const statisticsSchema: Banditype<ScaleSetStatistics> = object({
   totalIdleRunners: count,
   totalRegisteredRunners: count,
   totalRunningJobs: count,
-}).map((stats) => ({
-  totalAcquiredJobs: stats.totalAcquiredJobs,
-  totalAssignedJobs: stats.totalAssignedJobs,
-  totalAvailableJobs: stats.totalAvailableJobs,
-  totalBusyRunners: stats.totalBusyRunners,
-  totalIdleRunners: stats.totalIdleRunners,
-  totalRegisteredRunners: stats.totalRegisteredRunners,
-  totalRunningJobs: stats.totalRunningJobs,
-}));
+});
 
 const labelSchema = object({ name: required, type: text });
 
 export const scaleSetSchema: Cast<RunnerScaleSet> = object({
   createdOn: text,
-  id: positiveId,
+  id: positiveInteger,
   labels: array(labelSchema)
     .or(optional())
     .or(nullable())
@@ -91,7 +83,7 @@ export const scaleSetSchema: Cast<RunnerScaleSet> = object({
     createdOn: set.createdOn,
     disableUpdate: set.RunnerSetting.disableUpdate,
     id: set.id,
-    labels: set.labels.map((label) => ({ name: label.name, type: label.type })),
+    labels: set.labels,
     name: set.name,
     runnerGroupId: set.runnerGroupId,
     runnerGroupName: set.runnerGroupName,
@@ -100,14 +92,14 @@ export const scaleSetSchema: Cast<RunnerScaleSet> = object({
 );
 
 export const runnerGroupSchema: Cast<ScaleSetRunnerGroup> = object({
-  id: positiveId,
+  id: positiveInteger,
   isDefaultGroup: flag,
   name: required,
   size: count,
 }).map((group) => ({ id: group.id, isDefault: group.isDefaultGroup, name: group.name, size: group.size }));
 
 export const runnerSchema: Cast<ScaleSetRunner> = object({
-  id: positiveId,
+  id: positiveInteger,
   name: required,
   runnerScaleSetId: optionalId,
 }).map((runner) => ({
@@ -157,21 +149,7 @@ const baseSchema: Cast<JobMessageBase> = object({
   runnerRequestId: count,
   scaleSetAssignTime: text,
   workflowRunId: count,
-}).map((job) => ({
-  eventName: job.eventName,
-  finishTime: job.finishTime,
-  jobDisplayName: job.jobDisplayName,
-  jobId: job.jobId,
-  jobWorkflowRef: job.jobWorkflowRef,
-  ownerName: job.ownerName,
-  queueTime: job.queueTime,
-  repositoryName: job.repositoryName,
-  requestLabels: job.requestLabels,
-  runnerAssignTime: job.runnerAssignTime,
-  runnerRequestId: job.runnerRequestId,
-  scaleSetAssignTime: job.scaleSetAssignTime,
-  workflowRunId: job.workflowRunId,
-}));
+});
 
 const availableExtra = object({ acquireJobUrl: text });
 const runnerExtra = object({ runnerId: count, runnerName: text });

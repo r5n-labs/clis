@@ -4,14 +4,11 @@ import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { GuardCheck } from "../src/commands/guard/check";
 import { openLedger } from "../src/supervisor";
-import { runHydra } from "./helpers/cli";
+import { EXECUTABLE_MODE, FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 import { closedForks, type FakePolicyGitHub, fakeGroup, fakePolicyGitHub } from "./helpers/fake-policy";
 
-const EXECUTABLE_MODE = 0o755;
 const PRIVATE_DIR_MODE = 0o700;
 const TOKEN = `ghs_${"c".repeat(36)}`;
-const SUCCESS = 0;
-const FAILURE = 1;
 const MINTED = "hydra-acme-linux-0aaaaa";
 const RESOURCES = { cpus: 2, diskGiB: 30, memoryMiB: 4096 };
 const LINUX = {
@@ -78,14 +75,7 @@ function fixture(pools: Record<string, unknown> = { linux: LINUX, release: RELEA
 async function hydra(f: ReturnType<typeof fixture>, argv: readonly string[]) {
   return runHydra(argv, {
     cwd: f.root,
-    env: {
-      ...process.env,
-      HOME: join(f.root, "user"),
-      HYDRA_GITHUB_API_URL: f.fake.url,
-      HYDRA_HOME: f.home,
-      NO_COLOR: "1",
-      PATH: `${f.bin}:/usr/bin:/bin`,
-    },
+    env: hydraEnv(f.root, { HYDRA_GITHUB_API_URL: f.fake.url, PATH: `${f.bin}:/usr/bin:/bin` }),
   });
 }
 
@@ -215,6 +205,30 @@ test("guard check and serve refuse a home without a guard record", async () => {
   expect(serve.exitCode).toBe(FAILURE);
   expect(serve.output).toContain("Pools need a guard record");
   expect(f.fake.requests).toEqual([]);
+});
+
+test("a damaged guard record or slot ledger stops guard check and serve with how to repair it", async () => {
+  const f = fixture();
+  expect((await hydra(f, ["guard", "record"])).exitCode).toBe(SUCCESS);
+  const recordFile = join(f.home, "ledger/guard.json");
+  const ledgerFile = join(f.home, "ledger/slots.jsonl");
+  const valid = readFileSync(recordFile, "utf8");
+
+  writeFileSync(recordFile, "{ damaged");
+  const record = await hydra(f, ["guard", "check"]);
+  expect(record.exitCode).toBe(FAILURE);
+  expect(record.output).toContain("is not a valid guard record");
+  expect(record.output).toContain("Repair or remove it, then run hydra guard record");
+
+  writeFileSync(recordFile, valid);
+  appendFileSync(ledgerFile, "{ damaged\n");
+  const check = await hydra(f, ["guard", "check"]);
+  const serve = await hydra(f, ["serve"]);
+  expect(check.exitCode).toBe(FAILURE);
+  expect(check.output).toContain("Repair the ledger, or restore it from a backup");
+  expect(serve.exitCode).toBe(FAILURE);
+  expect(serve.output).toContain("Slot ledger");
+  expect(serve.output).toContain("Repair the ledger, or restore it from a backup");
 });
 
 test("a GitHub refusal stops guard record with the access it needs", async () => {

@@ -4,6 +4,7 @@ import { describeCommand, describeDiscord, readDiscordTarget, SECRET_FILE_HINT, 
 import { ARGV_EXPECTED, parseCommandSink, parseDiscordSink } from "../../config/alert-schema";
 import { type CommandSinkConfig, type DiscordSinkConfig, isSinkName, SINK_NAMES } from "../../config/alerts";
 import { defineCommand, type HydraContext } from "../../define-command";
+import { exitOn, exitOnAsync } from "../../exit-on";
 
 const setArgs = args({
   argv: { description: "The command sink's program and arguments, as a JSON array", type: "string" },
@@ -51,17 +52,14 @@ async function discordSettings(options: SetCtx["args"]): Promise<DiscordSinkConf
   }
   if (webhookFile === undefined && botTokenFile === undefined) throw new Exit("Name a webhook or a bot", DISCORD_USAGE);
 
-  let discord: DiscordSinkConfig;
-  try {
-    discord = parseDiscordSink(webhookFile !== undefined ? { webhookFile } : { botTokenFile, channelId });
-  } catch (error) {
-    throw new Exit((error as Error).message, DISCORD_USAGE);
-  }
-  try {
-    await readDiscordTarget(discord);
-  } catch (error) {
-    throw new Exit((error as Error).message, error instanceof SecretFileError ? SECRET_FILE_HINT : DISCORD_USAGE);
-  }
+  const discord = exitOn(Error, DISCORD_USAGE, () =>
+    parseDiscordSink(webhookFile !== undefined ? { webhookFile } : { botTokenFile, channelId }),
+  );
+  await exitOnAsync(
+    Error,
+    (error) => (error instanceof SecretFileError ? SECRET_FILE_HINT : DISCORD_USAGE),
+    () => readDiscordTarget(discord),
+  );
   return discord;
 }
 

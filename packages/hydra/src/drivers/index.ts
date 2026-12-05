@@ -6,4 +6,5 @@ export * from "./catalogue";
 export * from "./host";
 export * from "./secret";
 export * from "./select";
+export * from "./tool-runner";
 export * from "./types";

@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { attempt, errorMessage } from "@r5n/cli-core";
 import { majorVersion } from "../drivers/host";
 import { cloneArgs, deleteArgs, runArgs, stopArgs } from "../drivers/tart/commands";
 import { softnetBlockList } from "../drivers/tart/softnet";
@@ -101,7 +102,7 @@ export async function buildTartGolden(build: GoldenBuild): Promise<GoldenRecord>
     }
     await tool.run("delete", name, deleteArgs(name), { check: false }).catch(() => undefined);
     if (error instanceof ImageBuildError) throw error;
-    throw fail("build", error instanceof Error ? error.message : String(error));
+    throw fail("build", errorMessage(error));
   } finally {
     rmSync(scratch, { force: true, recursive: true });
   }
@@ -140,10 +141,6 @@ async function checkGuestVersion(tool: ReturnType<typeof tartTool>, name: string
 }
 
 function tail(path: string): string {
-  try {
-    const text = readFileSync(path, "utf8").trim();
-    return text.slice(Math.max(0, text.length - LOG_TAIL_CHARS));
-  } catch {
-    return "";
-  }
+  const text = attempt(() => readFileSync(path, "utf8").trim()) ?? "";
+  return text.slice(Math.max(0, text.length - LOG_TAIL_CHARS));
 }

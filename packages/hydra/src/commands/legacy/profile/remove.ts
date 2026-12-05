@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
-import { args, color, confirm, log, positionals, spinner, UsageError } from "@r5n/cli-core";
-import { hasTerminal } from "../../../consent";
+import { args, color, log, positionals, spinner } from "@r5n/cli-core";
+import { consented } from "../../../consent";
 import { defineCommand } from "../../../define-command";
 import { warnProfilesDeprecated } from "../../../legacy/deprecation";
 import { createProvider } from "../../../providers";
@@ -28,21 +28,17 @@ export const profileRemove = defineCommand({
     const profileRunners = (ctx.config.get("runners") ?? []).filter((entry) => entry.profile === profileName);
     for (const entry of profileRunners) assertRecordedDirectory(profile, entry);
 
-    if (profileRunners.length > 0 && !ctx.args.yes) {
-      if (ctx.json || !hasTerminal()) {
-        throw new UsageError(
-          "Runner removal requires confirmation",
-          "Pass --yes to remove the profile and its runners without a prompt",
-        );
-      }
-      const proceed = await confirm({
-        initialValue: false,
-        message: `This will stop and remove ${profileRunners.length} runner(s). Continue?`,
-      });
-      if (!proceed) {
-        ctx.output.result({ profile: profileName, removed: false, runners: [] });
-        return;
-      }
+    const declined =
+      profileRunners.length > 0 &&
+      !(await consented(
+        ctx,
+        `This will stop and remove ${profileRunners.length} runner(s). Continue?`,
+        "Runner removal requires confirmation",
+        "Pass --yes to remove the profile and its runners without a prompt",
+      ));
+    if (declined) {
+      ctx.output.result({ profile: profileName, removed: false, runners: [] });
+      return;
     }
 
     const provider = createProvider(profile, ctx.config);

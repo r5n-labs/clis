@@ -1,5 +1,6 @@
-import { array, boolean, fail, number, object, string } from "banditypes";
+import { array, boolean, fail, object, string } from "banditypes";
 import { describeGitHubTarget, type GitHubTarget } from "../providers/github-url";
+import { positiveInteger } from "../schema";
 import type { GitHubClient } from "./client";
 import { runnersPath } from "./runners";
 
@@ -13,10 +14,9 @@ export const DEFAULT_RUNNER_GROUP_ID = 1;
 
 const DEFAULT_WORK_FOLDER = "_work";
 
-const idSchema = number().map((value) => (Number.isSafeInteger(value) && value > 0 ? value : fail()));
 const labelledRunnerSchema = object({
   busy: boolean(),
-  id: idSchema,
+  id: positiveInteger,
   labels: array(object({ name: string() })),
   name: string(),
   status: string(),

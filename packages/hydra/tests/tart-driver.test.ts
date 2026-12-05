@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { BudgetUnavailableError } from "../src/drivers/budget";
 import { stdinSecret } from "../src/drivers/secret";
 import { softnetBlockList, type TartError, type TartLimits, tartDriver } from "../src/drivers/tart";
 import type { SlotHandle, SlotSpec } from "../src/drivers/types";
 import { NON_ROUTABLE_BLOCKS } from "../src/net";
+import { failureOf } from "./helpers/failure";
 import { type FakeTartState, fakeTartTool } from "./helpers/fake-tart";
 
 const FLEET = "acme";
@@ -13,12 +15,12 @@ const GENERAL = "golden-macos-general-0a1b2c3d4e5f";
 const SECRET = "golden-macos-secret-0a1b2c3d4e5f";
 const JIT_VALUE = "eyJydW5uZXIiOiJtYWNvcy0xYTJiM2MiLCJ3b3JrIjoiX3dvcmsifQ==";
 const FAST: Partial<TartLimits> = { exitMs: 300, pollMs: 20, readyMs: 3000, runnerMs: 3000, stopMs: 3000 };
+const HANG_LIMITS: Partial<TartLimits> = { ...FAST, callMs: 600 };
 const BLOCKS = ["10.0.0.0/8", "192.168.0.0/16"];
-const roots: string[] = [];
+const tempRoot = tempDirectoryFactory("hydra-tart-");
 const handles: SlotHandle[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
   handles.splice(0);
 });
 
@@ -38,9 +40,8 @@ function spec(name: string, overrides: Partial<SlotSpec> = {}): SlotSpec {
   };
 }
 
-function setup(state: Partial<FakeTartState> = {}) {
-  const tool = fakeTartTool(state);
-  roots.push(tool.root);
+function setup(state: Partial<FakeTartState> = {}, limits = FAST) {
+  const tool = fakeTartTool(tempRoot(), state);
   tool.vm(GENERAL, "darwin");
   tool.vm(SECRET, "darwin");
   const open = () =>
@@ -48,20 +49,13 @@ function setup(state: Partial<FakeTartState> = {}) {
       binary: tool.binary,
       blocks: BLOCKS,
       fleet: { id: FLEET, stateDir: join(tool.root, "state") },
-      limits: FAST,
+      limits,
       store: tool.store,
     });
   return { driver: open(), open, tool };
 }
 
-async function failure(promise: Promise<unknown>): Promise<Error> {
-  try {
-    await promise;
-  } catch (error) {
-    return error as Error;
-  }
-  throw new Error("expected a failure");
-}
+const failure = failureOf(Error);
 
 describe("tart driver", () => {
   test("runs one job in a clone of the golden behind softnet and leaves nothing behind", async () => {
@@ -199,6 +193,34 @@ describe("tart driver", () => {
     expect((refused as TartError).reason).toBe("failed");
     expect(existsSync(join(tool.store, "vms", "hydra-acme-macos-1a2b3c"))).toBe(false);
     expect(existsSync(join(tool.root, "state", "hydra-acme-macos-1a2b3c.json"))).toBe(false);
+  });
+
+  test("a hung call is stopped at its limit, and three in a row stop new guests until a host check passes", async () => {
+    const { driver, tool } = setup({}, HANG_LIMITS);
+    const slot = await driver.create(spec("hydra-acme-macos-000001"));
+    tool.update((state) => {
+      state.hang = ["exec"];
+    });
+    const hung = async () => (await failure(driver.runJit(slot, stdinSecret(JIT_VALUE)))) as TartError;
+
+    expect((await hung()).reason).toBe("timeout");
+    expect((await hung()).reason).toBe("timeout");
+    await driver.create(spec("hydra-acme-macos-000002"));
+    expect((await hung()).reason).toBe("timeout");
+    expect((await hung()).reason).toBe("timeout");
+    await driver.create(spec("hydra-acme-macos-000003"));
+    for (let attempt = 0; attempt < 3; attempt += 1) expect((await hung()).reason).toBe("timeout");
+    const refused = (await failure(driver.create(spec("hydra-acme-macos-000004")))) as TartError;
+    tool.update((state) => {
+      state.hang = [];
+    });
+    const stillRefused = (await failure(driver.create(spec("hydra-acme-macos-000004")))) as TartError;
+    expect((await driver.checkHost()).findings.map((finding) => finding.code)).not.toContain("tool-failed");
+    const recovered = await driver.create(spec("hydra-acme-macos-000004"));
+
+    expect(refused.reason).toBe("unavailable");
+    expect(stillRefused.reason).toBe("unavailable");
+    expect(recovered.name).toBe("hydra-acme-macos-000004");
   });
 
   test("copies the runner log only from guests without secrets", async () => {

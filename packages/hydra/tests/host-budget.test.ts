@@ -5,12 +5,9 @@ import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { BudgetCheck } from "../src/commands/host-budget/check";
 import { HostBudgetError, parseHostBudget, readHostBudget } from "../src/host/budget";
 import { poolClass } from "../src/host/fit";
-import { runHydra } from "./helpers/cli";
+import { FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 import { budgetJson, type Json } from "./helpers/host";
 import { linuxPool } from "./helpers/pools";
-
-const SUCCESS = 0;
-const FAILURE = 1;
 
 const tempRoot = tempDirectoryFactory("hydra-host-");
 
@@ -21,10 +18,7 @@ function writeJson(path: string, value: unknown, mode = 0o644): string {
 }
 
 async function hydra(root: string, argv: readonly string[]) {
-  return runHydra(argv, {
-    cwd: root,
-    env: { ...process.env, HOME: join(root, "user"), HYDRA_HOME: join(root, "home"), NO_COLOR: "1" },
-  });
+  return runHydra(argv, { cwd: root, env: hydraEnv(root) });
 }
 
 function home(root: string, config: Json): void {

@@ -34,6 +34,15 @@ const STORED_COUNT_ERROR = "profiles.default.numberOfMachines must be a positive
 
 afterEach(cleanupFleets);
 
+async function packRunnerArchive(root: string): Promise<string> {
+  const shared = addDownload(root);
+  const packed = Bun.spawn(["tar", "czf", join(root, "runner.tar.gz"), "-C", shared, "."]);
+  expect(await packed.exited).toBe(SUCCESS);
+  rmSync(shared, { recursive: true });
+  mkdirSync(shared);
+  return shared;
+}
+
 describe("runner lifecycle", () => {
   test.each(["github/fleet", "notgithub/fleet"])(
     "reads the terminal version beneath %s even for a dangling link",
@@ -415,7 +424,8 @@ describe("runner lifecycle", () => {
 
     const unconfirmed = await run(f, ["legacy", "profile", "remove", "default"]);
     expect(unconfirmed.exitCode).not.toBe(SUCCESS);
-    expect(unconfirmed.output).toContain("Pass --yes");
+    expect(unconfirmed.output).toContain("Runner removal requires confirmation");
+    expect(unconfirmed.output).toContain("Pass --yes to remove the profile and its runners without a prompt");
     const failed = await run(f, ["legacy", "profile", "remove", "default", "--yes"], { HYDRA_FAIL_ID: "runner-2" });
     expect(failed.exitCode).not.toBe(SUCCESS);
     const remaining = JSON.parse(readFileSync(f.configPath, "utf8")) as HydraConfig;
@@ -429,12 +439,7 @@ describe("runner lifecycle", () => {
 
   test("failed downloads leave no reusable cache and a later attempt recovers", async () => {
     const f = fixture();
-    const shared = addDownload(f.root);
-    const archive = join(f.root, "runner.tar.gz");
-    const packed = Bun.spawn(["tar", "czf", archive, "-C", shared, "."]);
-    expect(await packed.exited).toBe(SUCCESS);
-    rmSync(shared, { recursive: true });
-    mkdirSync(shared);
+    await packRunnerArchive(f.root);
     script(join(f.bin, "curl"), "#!/bin/sh\necho 'curl: (22) The requested URL returned error: 404' >&2\nexit 22\n");
 
     const failed = await run(f, ["legacy", "create", "default", "1"]);
@@ -485,12 +490,7 @@ describe("runner lifecycle", () => {
 
   test("concurrent downloads publish one complete version and discard their staging directories", async () => {
     const f = fixture();
-    const shared = addDownload(f.root);
-    const archive = join(f.root, "runner.tar.gz");
-    const packed = Bun.spawn(["tar", "czf", archive, "-C", shared, "."]);
-    expect(await packed.exited).toBe(SUCCESS);
-    rmSync(shared, { recursive: true });
-    mkdirSync(shared);
+    const shared = await packRunnerArchive(f.root);
     script(
       join(f.bin, "curl"),
       `#!/bin/sh

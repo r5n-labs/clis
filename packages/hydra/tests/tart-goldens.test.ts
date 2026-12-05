@@ -1,7 +1,7 @@
-import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { expect, test } from "bun:test";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import type { TartError } from "../src/drivers/tart";
 import {
   buildTartGolden,
@@ -12,22 +12,21 @@ import {
   type ImageBuildError,
   promotedGolden,
   promoteGolden,
+  provisionScript,
   readGoldens,
+  tartGuestFiles,
+  tartGuestLayout,
 } from "../src/images";
+import { failureOf } from "./helpers/failure";
 import { fakeTartTool } from "./helpers/fake-tart";
 
 const BASE = `ghcr.io/acme/macos-base:26@sha256:${"ab".repeat(32)}`;
 const FAST: Partial<GoldenLimits> = { bootMs: 3000, pollMs: 20, stopMs: 3000 };
-const roots: string[] = [];
+const tempRoot = tempDirectoryFactory("hydra-golden-");
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
-});
-
-function setup(state: Parameters<typeof fakeTartTool>[0] = {}) {
-  const tool = fakeTartTool(state);
-  const home = mkdtempSync(join(tmpdir(), "hydra-golden-home-"));
-  roots.push(tool.root, home);
+function setup(state: Parameters<typeof fakeTartTool>[1] = {}) {
+  const tool = fakeTartTool(tempRoot(), state);
+  const home = tempRoot();
   const build = (secretBearing: boolean, overrides: Partial<Parameters<typeof buildTartGolden>[0]> = {}) =>
     buildTartGolden({
       base: BASE,
@@ -45,14 +44,7 @@ function setup(state: Parameters<typeof fakeTartTool>[0] = {}) {
   return { build, home, tool };
 }
 
-async function failure(promise: Promise<unknown>): Promise<Error> {
-  try {
-    await promise;
-  } catch (error) {
-    return error as Error;
-  }
-  throw new Error("expected a failure");
-}
+const failure = failureOf(Error);
 
 test("a golden build clones the pinned base, provisions it over stdin and records a candidate with hashes", async () => {
   const { build, home, tool } = setup();
@@ -68,6 +60,15 @@ test("a golden build clones the pinned base, provisions it over stdin and record
   expect(provision?.stdin).toContain("networksetup -setv6off");
   expect(provision?.stdin).toContain("/Library/LaunchDaemons/org.r5nlabs.hydra.ramdisks.plist");
   expect(tool.read().vms[record.name]?.running).toBe(false);
+});
+
+test("the provisioning script refuses a value that could leave its shell quoting", () => {
+  expect(() => provisionScript({ dns: ["1.1.1.1;reboot"], guestOs: "macos", secretBearing: false })).toThrow(
+    'Refused guest value for dns: "1.1.1.1;reboot"',
+  );
+  expect(() => tartGuestFiles({ ...tartGuestLayout("linux", false), runDir: "/run'; reboot; '" })).toThrow(
+    "Refused guest value for HYDRA_RUN_DIR",
+  );
 });
 
 test("a golden build refuses an unpinned base and deletes a candidate newer than the host", async () => {
@@ -143,8 +144,7 @@ test("serve re-checks a golden before cloning it, hourly when secret-bearing and
 });
 
 test("golden records another user could write are ignored", () => {
-  const home = mkdtempSync(join(tmpdir(), "hydra-golden-home-"));
-  roots.push(home);
+  const home = tempRoot();
   mkdirSync(join(home, "goldens"), { mode: 0o777 });
   writeFileSync(join(home, "goldens", "golden-macos-general-0a1b2c3d4e5f.json"), "{}");
   expect(readGoldens(home)).toEqual([]);

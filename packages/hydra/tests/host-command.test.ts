@@ -6,13 +6,10 @@ import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { connectHost } from "../src/host/client";
 import { LiveReadingError, macosLiveSource } from "../src/host/live";
 import type { NetStatus } from "../src/net";
-import { CLI_PATH, runHydra } from "./helpers/cli";
+import { CLI_PATH, EXECUTABLE_MODE, FAILURE, type HydraEnv, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
 import { fakePfctl } from "./helpers/fake-pfctl";
 import { budgetJson, linuxRequest } from "./helpers/host";
 
-const EXECUTABLE_MODE = 0o755;
-const SUCCESS = 0;
-const FAILURE = 1;
 const SOCKET_WAIT_MS = 10_000;
 const POLL_MS = 50;
 const PAGE_SIZE = 16_384;
@@ -43,14 +40,8 @@ function shims(root: string, options: Shims = {}): string {
   return bin;
 }
 
-function env(root: string, bin: string): Record<string, string | undefined> {
-  return {
-    ...process.env,
-    HOME: join(root, "user"),
-    HYDRA_HOME: join(root, "home"),
-    NO_COLOR: "1",
-    PATH: `${bin}:/usr/bin:/bin`,
-  };
+function env(root: string, bin: string): HydraEnv {
+  return hydraEnv(root, { PATH: `${bin}:/usr/bin:/bin` });
 }
 
 async function run(root: string, bin: string, argv: readonly string[]) {
@@ -176,17 +167,22 @@ describe.skipIf(process.platform !== "darwin")("host commands", () => {
     expect(existsSync(socket)).toBe(false);
   });
 
-  test("host status says how to reach a daemon that does not answer", async () => {
+  test("host status and net verify say how to reach a daemon that does not answer", async () => {
     const root = tempRoot();
     const bin = shims(root);
     mkdirSync(join(root, "home"), { recursive: true });
     writeFileSync(join(root, "home", "config.json"), JSON.stringify({ fleet: { id: "acme" }, profiles: {} }));
 
-    const { exitCode, output } = await run(root, bin, ["host", "status"]);
+    for (const command of [
+      ["host", "status"],
+      ["net", "verify"],
+    ]) {
+      const { exitCode, output } = await run(root, bin, command);
 
-    expect(exitCode).toBe(FAILURE);
-    expect(output).toContain("Cannot reach the host daemon on /var/run/hydra/acme.sock");
-    expect(output).toContain("Start the host daemon with hydra host serve, or pass --socket");
+      expect(exitCode).toBe(FAILURE);
+      expect(output).toContain("Cannot reach the host daemon on /var/run/hydra/acme.sock");
+      expect(output).toContain("Start the host daemon with hydra host serve, or pass --socket");
+    }
   });
 
   test("host serve refuses fleet accounts that share a user id, and an account id prints no user id for", async () => {

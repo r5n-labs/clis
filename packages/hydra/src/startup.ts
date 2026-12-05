@@ -1,4 +1,4 @@
-import { Exit, GLOBAL_ARGS, parseGlobalArgs } from "@r5n/cli-core";
+import { attempt, Exit, GLOBAL_ARGS, parseGlobalArgs } from "@r5n/cli-core";
 import { HOME_ARG, HOME_ENV, HOME_FLAG, type HomeResolution, workingDirectoryHome } from "./home";
 
 export type RequestKind = "diagnose" | "help" | "read" | "write";
@@ -70,11 +70,7 @@ export function requestsJson(argv: readonly string[]): boolean {
 }
 
 function parseRequest(argv: readonly string[]): Request | undefined {
-  try {
-    return parseGlobalArgs([...argv], CLI_ARGS, COMMAND_ARGS);
-  } catch {
-    return undefined;
-  }
+  return attempt(() => parseGlobalArgs([...argv], CLI_ARGS, COMMAND_ARGS));
 }
 
 function commandPaths(command: string, rest: readonly string[]): string[] {

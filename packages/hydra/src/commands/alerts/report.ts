@@ -1,4 +1,4 @@
-import { color, Exit } from "@r5n/cli-core";
+import { color, Exit, errorMessage } from "@r5n/cli-core";
 import {
   DISCORD_API_URL_ENV,
   describeCommand,
@@ -47,7 +47,7 @@ function queueLines(home: string, now: number, sinks: readonly SinkName[]): stri
   try {
     state = fileAlertStore(home).load();
   } catch (error) {
-    return [color.yellow(`  ${(error as Error).message}`)];
+    return [color.yellow(`  ${errorMessage(error)}`)];
   }
   const stopped = sinks.flatMap((sink) => {
     const stop = state.stopped[sink];
