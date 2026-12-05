@@ -92,8 +92,8 @@ jobs:
       - name: Run tests
         run: bun test --pass-with-no-tests --timeout 30000
 
-  linux:
-    name: Linux
+  linux-test:
+    name: Linux Tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -236,8 +236,8 @@ jobs:
             "./packages/$cli/dist/cli.js" --help --json | jq -e .commands > /dev/null
           done
 
-  linux:
-    name: Linux
+  linux-launchers:
+    name: Linux Launchers
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15

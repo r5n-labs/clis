@@ -15,7 +15,7 @@ The guarantee has limits:
 
 - It holds only when the file is executed directly (an installed bin, or `./dist/cli.js`). `bun dist/cli.js`, `bun --bun src/cli.ts` and the root `bun sis`-style shortcuts ignore the first line and read the local `bunfig.toml` and `.env` files.
 - It covers Bun's start-up only. Commands that deliberately run repository code, such as `sis roll` running the declared release build or `atlas run` starting a child process, still execute that code with the caller's privileges.
-- `env -S` is not part of POSIX: the shebang targets macOS and Linux with GNU coreutils 8.30 or newer. The cwd `bunfig.toml` test in `builder/index.test.ts` runs on macOS in CI, and the CI `Linux` job checks the built launcher lines in Docker.
+- `env -S` is not part of POSIX: the shebang targets macOS and Linux with GNU coreutils 8.30 or newer. The cwd `bunfig.toml` test in `builder/index.test.ts` runs on macOS and Linux in CI, and the CI `Linux Launchers` job checks the built launcher lines in Docker.
 
 Run `bun test tools --timeout 30000` and `bun check -p tools` from the repository root to validate the utilities.
 
