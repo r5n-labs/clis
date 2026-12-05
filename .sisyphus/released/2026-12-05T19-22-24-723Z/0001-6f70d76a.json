@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "* fix(sisyphus): finish the npm dry run when a submodule is not initialised\n\nGit run in a directory at a gitlink path that holds no repository of its\nown climbs to the enclosing one and lists that gitlink as \"./\". The\nwalkers that descend into every gitlink resolved the entry to the\ndirectory they were already in and recursed for ever, so\n`sis roll --dry-run --npm` never returned after `git submodule deinit`,\nin a plain clone or in a new worktree.\n\nThe walkers now skip that self entry, and the dry run reports the refusal\nthe real roll already gives.\n\n* fix(sisyphus): report why a stone file could not be deleted\n\nOn Bun, `rm` with `force` describes a failed removal in terms of its own:\nEFAULT when a parent of the stone is a file, ERR_FS_EISDIR when the path\nis a directory. Neither says what the file system refused.\n\nDeleting a stone unlinks the file again, ignores only a missing one and\npasses every other error through unchanged.",
+      "hash": "528485c",
+      "message": "finish dry runs with uninitialised submodules and report stone deletion errors (#147)",
+      "packages": [
+        "@r5n/sisyphus"
+      ],
+      "scope": "sisyphus",
+      "subject": "fix(sisyphus): finish dry runs with uninitialised submodules and report stone deletion errors (#147)",
+      "type": "fix"
+    }
+  ],
+  "id": "0001-6f70d76a",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/sisyphus"
+  ]
+}
