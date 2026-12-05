@@ -15,8 +15,7 @@ import {
   string,
   unknown,
 } from "banditypes";
-import { BumpType, nonEmpty, type Package, type StoneData } from "../domain";
-import { collectDependents, type DependentsOptions } from "./dependency-graph";
+import { nonEmpty, type StoneData } from "../domain";
 
 const CHANGESET_DIR = ".changeset";
 const CONFIG_FILE = "config.json";
@@ -56,8 +55,6 @@ const changesetConfigSchema = objectLoose<ChangesetConfig>({
   linked: field("linked", packageGroups),
   updateInternalDependencies: field("updateInternalDependencies", enums(["patch", "minor"] as const)),
 });
-
-export type StoneDataContext = { packages: ReadonlyMap<string, Package>; dependents: DependentsOptions };
 
 export type ChangesetContent = { packages: Record<string, string>; summary: string; filename: string };
 
@@ -228,7 +225,7 @@ export class ChangesetParser {
     }
   }
 
-  toStoneData(changeset: ChangesetContent, context?: StoneDataContext): StoneData {
+  toStoneData(changeset: ChangesetContent): StoneData {
     const major: string[] = [];
     const minor: string[] = [];
     const patch: string[] = [];
@@ -257,28 +254,11 @@ export class ChangesetParser {
       );
     }
 
-    const unknownPackages = context
-      ? Object.keys(changeset.packages).filter((name) => !context.packages.has(name))
-      : [];
-    if (unknownPackages.length > 0) {
-      throw new Exit(
-        `Changeset ${changeset.filename}: ${unknownPackages.join(", ")} ${unknownPackages.length === 1 ? "is" : "are"} not a workspace package`,
-        "Fix the package names in the changeset before migrating",
-      );
-    }
-    const seeds = [
-      ...major.map((name) => ({ bump: BumpType.Major, name })),
-      ...minor.map((name) => ({ bump: BumpType.Minor, name })),
-      ...patch.map((name) => ({ bump: BumpType.Patch, name })),
-    ];
-    const dependency = context ? nonEmpty(collectDependents(seeds, context.packages, context.dependents)) : undefined;
-
     const lines = changeset.summary.split("\n");
     const firstLine = lines[0]?.trim() || "Migrated from changeset";
     const restOfSummary = lines.slice(1).join("\n").trim();
 
     return {
-      dependency,
       description: restOfSummary || undefined,
       major: nonEmpty(major),
       message: firstLine,
