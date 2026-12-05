@@ -37,6 +37,7 @@ export async function routeThroughRecordingSsh(root: string, remote: string): Pr
   );
   await Bun.$`git remote set-url origin ${`${SSH_HOST}:${REPOSITORY}`}`.cwd(root).quiet();
   await Bun.$`git config core.sshCommand ${script}`.cwd(root).quiet();
+  await Bun.$`git config protocol.ssh.allow always`.cwd(root).quiet();
   await Bun.$`git config ssh.variant ssh`.cwd(root).quiet();
   return {
     calls: () => readFileSync(log, "utf-8").split("\n").filter(Boolean),
