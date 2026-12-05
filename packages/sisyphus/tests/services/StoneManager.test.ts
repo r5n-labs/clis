@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { ConfigManager, Exit } from "@r5n/cli-core";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
@@ -191,6 +192,26 @@ describe("StoneManager storage", () => {
     await manager.delete(first.id);
     await manager.archive([second]);
     expect(readFileSync(configPath).equals(before)).toBe(true);
+  });
+
+  test("deleting a stone that is already gone is not an error", async () => {
+    await expect(manager.delete("0001-gone")).resolves.toBeUndefined();
+  });
+
+  test.each([
+    {
+      name: "a directory sits where the stone file should be",
+      obstruct: () => mkdirSync(join(root, ".sisyphus/stones/0001-safe.json"), { recursive: true }),
+    },
+    {
+      name: "a file sits where the stones directory should be",
+      obstruct: () => writeFileSync(join(root, ".sisyphus/stones"), ""),
+    },
+  ])("delete passes the unlink error through when $name", async ({ obstruct }) => {
+    obstruct();
+    const { code } = await unlink(join(root, ".sisyphus/stones/0001-safe.json")).catch((error) => error);
+
+    await expect(manager.delete("0001-safe")).rejects.toMatchObject({ code, syscall: "unlink" });
   });
 });
 
