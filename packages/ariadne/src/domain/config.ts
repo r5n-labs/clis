@@ -3,6 +3,7 @@ import { deepFreeze } from "./freeze";
 import { readReviewArgus } from "./review-argus";
 import type { AriConfig } from "./types";
 import {
+  childPath,
   readBoolean,
   readFileGlobList,
   readList,
@@ -75,8 +76,6 @@ const KNOWLEDGE_KEYS = [
   "sleepOnStop",
 ];
 
-type NumericKnowledgeKey = Exclude<keyof AriConfig["knowledge"], "sleepOnStop">;
-
 export const DEFAULT_CONFIG: AriConfig = deepFreeze({
   agents: {},
   checkTimeoutSeconds: DEFAULT_CHECK_TIMEOUT_SECONDS,
@@ -121,59 +120,56 @@ export function configProblem(value: unknown): string | null {
 function readConfig(value: unknown): AriConfig {
   const raw = readObject(value, "config", ROOT_KEYS);
   if (raw.$schema !== undefined) readString(raw.$schema, "$schema");
+  const field = fieldsOf(raw, "", DEFAULT_CONFIG);
   const config: AriConfig = {
-    agents: readOptional(raw.agents, DEFAULT_CONFIG.agents, readAgents),
-    checkTimeoutSeconds: readOptional(raw.checkTimeoutSeconds, DEFAULT_CONFIG.checkTimeoutSeconds, (field) =>
-      readPositiveNumber(field, "checkTimeoutSeconds"),
-    ),
-    context: readOptional(raw.context, DEFAULT_CONFIG.context, readContext),
-    hooks: readOptional(raw.hooks, DEFAULT_CONFIG.hooks, readHooks),
-    knowledge: readOptional(raw.knowledge, DEFAULT_CONFIG.knowledge, readKnowledge),
-    pack: readOptional(raw.pack, DEFAULT_CONFIG.pack, (field) => readName(field, "pack")),
-    regression: readOptional(raw.regression, DEFAULT_CONFIG.regression, readRegression),
-    requireTask: readOptional(raw.requireTask, DEFAULT_CONFIG.requireTask, (field) =>
-      readBoolean(field, "requireTask"),
-    ),
-    review: readOptional(raw.review, DEFAULT_CONFIG.review, readReview),
-    routing: readOptional(raw.routing, DEFAULT_CONFIG.routing, readRouting),
-    snapshots: readOptional(raw.snapshots, DEFAULT_CONFIG.snapshots, readSnapshotSettings),
-    testGlobs: readOptional(raw.testGlobs, DEFAULT_CONFIG.testGlobs, (field) => readFileGlobList(field, "testGlobs")),
+    agents: field("agents", readAgents),
+    checkTimeoutSeconds: field("checkTimeoutSeconds", readPositiveNumber),
+    context: field("context", readContext),
+    hooks: field("hooks", readHooks),
+    knowledge: field("knowledge", readKnowledge),
+    pack: field("pack", readName),
+    regression: field("regression", readRegression),
+    requireTask: field("requireTask", readBoolean),
+    review: field("review", readReview),
+    routing: field("routing", readRouting),
+    snapshots: field("snapshots", readSnapshotSettings),
+    testGlobs: field("testGlobs", readFileGlobList),
   };
   checkAgentReferences(config);
   return config;
 }
 
+function fieldsOf<S extends object>(raw: UnknownRecord, section: string, defaults: S) {
+  return <K extends keyof S & string>(key: K, read: (value: unknown, path: string) => S[K]): S[K] =>
+    readOptional(raw[key], defaults[key], (value) => read(value, childPath(section, key)));
+}
+
 function readContext(value: unknown): AriConfig["context"] {
   const raw = readObject(value, "context", ["budget", "journalTail", "briefBytes"]);
-  const defaults = DEFAULT_CONFIG.context;
+  const field = fieldsOf(raw, "context", DEFAULT_CONFIG.context);
   return {
-    briefBytes: readOptional(raw.briefBytes, defaults.briefBytes, (field) =>
-      readPositiveInteger(field, "context.briefBytes"),
-    ),
-    budget: readOptional(raw.budget, defaults.budget, (field) => readPositiveInteger(field, "context.budget")),
-    journalTail: readOptional(raw.journalTail, defaults.journalTail, (field) =>
-      readNonNegativeInteger(field, "context.journalTail"),
-    ),
+    briefBytes: field("briefBytes", readPositiveInteger),
+    budget: field("budget", readPositiveInteger),
+    journalTail: field("journalTail", readNonNegativeInteger),
   };
 }
 
 function readHooks(value: unknown): AriConfig["hooks"] {
   const raw = readObject(value, "hooks", ["brief"]);
-  return { brief: readOptional(raw.brief, DEFAULT_CONFIG.hooks.brief, (field) => readBoolean(field, "hooks.brief")) };
+  return { brief: fieldsOf(raw, "hooks", DEFAULT_CONFIG.hooks)("brief", readBoolean) };
 }
 
 function readKnowledge(value: unknown): AriConfig["knowledge"] {
   const raw = readObject(value, "knowledge", KNOWLEDGE_KEYS);
+  const field = fieldsOf(raw, "knowledge", DEFAULT_CONFIG.knowledge);
   const knowledge = {
-    decayAfterTasks: readKnowledgeField(raw, "decayAfterTasks", readPositiveInteger),
-    duplicateSimilarity: readKnowledgeField(raw, "duplicateSimilarity", readRatio),
-    maxBytes: readKnowledgeField(raw, "maxBytes", readPositiveInteger),
-    maxEntryBytes: readKnowledgeField(raw, "maxEntryBytes", readPositiveInteger),
-    mergeSimilarity: readKnowledgeField(raw, "mergeSimilarity", readRatio),
-    rehearsalTasks: readKnowledgeField(raw, "rehearsalTasks", readNonNegativeInteger),
-    sleepOnStop: readOptional(raw.sleepOnStop, DEFAULT_CONFIG.knowledge.sleepOnStop, (field) =>
-      readBoolean(field, "knowledge.sleepOnStop"),
-    ),
+    decayAfterTasks: field("decayAfterTasks", readPositiveInteger),
+    duplicateSimilarity: field("duplicateSimilarity", readRatio),
+    maxBytes: field("maxBytes", readPositiveInteger),
+    maxEntryBytes: field("maxEntryBytes", readPositiveInteger),
+    mergeSimilarity: field("mergeSimilarity", readRatio),
+    rehearsalTasks: field("rehearsalTasks", readNonNegativeInteger),
+    sleepOnStop: field("sleepOnStop", readBoolean),
   };
   if (knowledge.mergeSimilarity > knowledge.duplicateSimilarity) {
     throw new ValidationError("knowledge.mergeSimilarity must not exceed knowledge.duplicateSimilarity");
@@ -186,35 +182,24 @@ function readKnowledge(value: unknown): AriConfig["knowledge"] {
 
 function readSnapshotSettings(value: unknown): AriConfig["snapshots"] {
   const raw = readObject(value, "snapshots", ["auto", "keep"]);
-  const defaults = DEFAULT_CONFIG.snapshots;
-  return {
-    auto: readOptional(raw.auto, defaults.auto, (field) => readBoolean(field, "snapshots.auto")),
-    keep: readOptional(raw.keep, defaults.keep, (field) => readPositiveInteger(field, "snapshots.keep")),
-  };
-}
-
-function readKnowledgeField(
-  raw: UnknownRecord,
-  key: NumericKnowledgeKey,
-  read: (value: unknown, path: string) => number,
-): number {
-  return readOptional(raw[key], DEFAULT_CONFIG.knowledge[key], (field) => read(field, `knowledge.${key}`));
+  const field = fieldsOf(raw, "snapshots", DEFAULT_CONFIG.snapshots);
+  return { auto: field("auto", readBoolean), keep: field("keep", readPositiveInteger) };
 }
 
 function readRegression(value: unknown): AriConfig["regression"] {
   const raw = readObject(value, "regression", ["setup"]);
   return {
-    setup: readOptional(raw.setup, DEFAULT_CONFIG.regression.setup, (field) =>
-      readList(field, "regression.setup", readNonEmptyString),
-    ),
+    setup: fieldsOf(
+      raw,
+      "regression",
+      DEFAULT_CONFIG.regression,
+    )("setup", (value, path) => readList(value, path, readNonEmptyString)),
   };
 }
 
 function readReview(value: unknown): AriConfig["review"] {
   const raw = readObject(value, "review", ["command", "agent", "model", "argus"]);
-  const command = readOptional(raw.command, DEFAULT_CONFIG.review.command, (field) =>
-    readNullableString(field, "review.command"),
-  );
+  const command = fieldsOf(raw, "review", DEFAULT_CONFIG.review)("command", readNullableString);
   if (command !== null && command.trim().length === 0) {
     throw new ValidationError("review.command must be a command or null");
   }

@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { withBaseWorktree } from "../../src/services/base-worktree";
 import { changedFilesBetween, changedFilesSince, fileHashes, repositoryRoot, treeHash } from "../../src/services/repo";
 import { RECORD_GLOB } from "../../src/services/store";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 
 const TREE_HASH = /^[0-9a-f]{40}$/;
 const SECOND_MS = 1000;
@@ -17,15 +17,7 @@ function nextSecond(): Promise<void> {
   return Bun.sleep(SECOND_MS - (Date.now() % SECOND_MS) + CLOCK_MARGIN_MS);
 }
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => createRepo({ initialise: false }));
 
 describe("changedFilesSince", () => {
   test("lists staged, unstaged, deleted and untracked files, but not ignored ones", async () => {

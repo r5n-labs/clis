@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { gitPath, runGit } from "../repo";
+import { CONFIG_UNSET, gitPath, runGit, SUCCESS } from "../repo";
 import type { InstallAction } from "./settings-file";
 import { writeAtomically } from "./settings-file";
 
@@ -16,8 +16,6 @@ type GitHook = { name: string; command: string };
 const MANAGED_MARKER = "# ari:managed";
 const EXECUTABLE_MODE = 0o755;
 const OWNER_EXECUTE = 0o100;
-const CONFIG_UNSET = 1;
-const SUCCESS = 0;
 const GIT_HOOKS: readonly GitHook[] = [
   { command: "ari scope --staged", name: "pre-commit" },
   { command: "ari verify", name: "pre-push" },

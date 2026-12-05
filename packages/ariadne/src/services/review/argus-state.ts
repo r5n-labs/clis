@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { runGit, treeHash } from "../repo";
 
 export type ArgusLocation = { configPath: string; stateDirectory: string };
@@ -8,7 +8,6 @@ export type LocatedArgus = { location: ArgusLocation; problem: null } | { locati
 
 const STATE_DIRECTORIES = ["cache", "reports", "reviews", "verifications"];
 const PROBE_NAME = "ari-probe";
-const FAILURE_EXIT_CODE = 1;
 const IGNORED = 0;
 const NOT_IGNORED = 1;
 

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { agentRoles } from "../../domain/agents-config";
 import { configProblem } from "../../domain/config";
 import type { AgentRef, AgentRole, AriConfig } from "../../domain/types";
@@ -29,7 +29,6 @@ export type AgentSummary = {
 export type AgentListing = { agents: AgentSummary[]; routing: AriConfig["routing"] };
 
 const AGENTS_KEY = "agents";
-const FAILURE_EXIT_CODE = 1;
 
 export function addAgent(root: string, options: AddAgentOptions): AgentChange {
   const preset = requirePreset(options.preset);

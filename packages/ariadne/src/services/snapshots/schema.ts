@@ -1,3 +1,4 @@
+import { TASK_STATUSES } from "../../domain/types";
 import {
   childPath,
   readEnum,
@@ -11,7 +12,7 @@ import {
   ValidationError,
   withValidation,
 } from "../../domain/validate";
-import { readNote, TASK_STATUSES } from "../record-schema";
+import { readNote } from "../record-schema";
 import { readFileSnapshot, readSha256 } from "../sleep-ledger-schema";
 import {
   type RestoredFile,

@@ -1,4 +1,4 @@
-import { args } from "@r5n/cli-core";
+import { args, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import { INSTALL_SCOPES, requireScope, scopeBase } from "../services/integrations/scope";
 import {
@@ -15,7 +15,6 @@ import { commaList, requireText } from "./shared";
 
 type Verb = "install" | "uninstall";
 
-const FAILURE_EXIT_CODE = 1;
 const SKILL_NAMES = SKILLS.map((skill) => skill.name);
 const AGENT_NAMES = SKILL_TARGETS.map((target) => target.agent);
 

@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { ariJson, expectOk } from "../helpers/cli";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { contractText } from "../helpers/tasks";
 import { byId, callTool, MODERN, MODERN_META, mcpSession, modernCall, PINNED_TOOLS } from "./helpers";
 
@@ -16,15 +16,10 @@ const LEGACY_INIT = (id: number, protocolVersion: string): object => ({
 });
 const INITIALIZED = { jsonrpc: "2.0", method: "notifications/initialized" };
 
-let repo: TestRepo;
+const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }, { initialise: false }));
 
 beforeEach(async () => {
-  repo = await seededRepo({ "README.md": "# fixture\n" }, { initialise: false });
   await expectOk(repo, ["init"]);
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 describe("legacy clients (initialize handshake)", () => {

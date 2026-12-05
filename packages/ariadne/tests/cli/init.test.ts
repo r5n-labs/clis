@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, lstatSync, statSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { PREVIOUS_AGENTS_BLOCK } from "../helpers/agents-block";
 import { ari, ariJson, expectOk } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 
 type InitResult = {
   config: string;
@@ -17,15 +17,7 @@ const PERMISSION_BITS = 0o777;
 const GROUP_WRITABLE = 0o664;
 const END = "<!-- ari:end -->";
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => createRepo({ initialise: false }));
 
 describe("ari init", () => {
   test("creates the config and an agent-neutral AGENTS.md block that describes the loop", async () => {

@@ -5,6 +5,7 @@ import {
   cancel,
   color,
   confirm,
+  FAILURE_EXIT_CODE,
   intro,
   log,
   note,
@@ -12,15 +13,15 @@ import {
   spinner,
 } from "@r5n/cli-core";
 import { type AriadneState, defineCommand } from "../define-command";
-import { type FlagAnswers, flagAnswers, hasChoices, unattendedAnswers } from "../services/install/answers";
+import { flagAnswers, hasChoices, type InstallFlags, unattendedAnswers } from "../services/install/answers";
 import { type ExecutionEvents, executePlan } from "../services/install/apply";
-import { INSTALL_AGENT_NAMES, planInstall } from "../services/install/planner";
+import { CHANGED_ACTIONS, INSTALL_AGENT_NAMES, planInstall } from "../services/install/planner";
 import { resumeCommands } from "../services/install/resume";
 import { selfCheck } from "../services/install/self-check";
 import { detectInstallState } from "../services/install/state";
 import type { InstallAnswers, InstallCheck, InstallPlan, InstallState, TargetReport } from "../services/install/types";
 import { carryTrust } from "../services/trust/carry";
-import { planDrift, type RerunFlags } from "./install-check";
+import { planDrift } from "./install-check";
 import { promptAnswers } from "./install-prompts";
 import {
   checksText,
@@ -38,8 +39,6 @@ import {
 } from "./install-render";
 import { projectRoot } from "./shared";
 
-const FAILURE_EXIT_CODE = 1;
-const CHANGED: ReadonlySet<string> = new Set(["created", "updated"]);
 const NOTE_FORMAT = { format: (line: string) => line };
 
 const installArgs = args({
@@ -110,7 +109,7 @@ async function runInstall(ctx: InstallContext): Promise<number> {
   const plan = planInstall(state, answers);
   const preview = await executePlan(root, plan, "preview");
   if (visual) showPlan(state, plan, preview.rows, !asking);
-  const changes = preview.rows.some((row) => CHANGED.has(row.action));
+  const changes = preview.rows.some((row) => CHANGED_ACTIONS.has(row.action));
   if (preview.failed || dryRun) {
     const rows = preview.rows.map(dryRun ? planned : notWritten);
     const checks = check && !preview.failed ? await previewChecks(visual, state, preview.rows, ctx.args) : [];
@@ -131,7 +130,7 @@ async function previewChecks(
   visual: boolean,
   state: InstallState,
   rows: readonly TargetReport[],
-  flags: RerunFlags,
+  flags: InstallFlags,
 ): Promise<InstallCheck[]> {
   const checks = await checked(
     visual,
@@ -145,11 +144,11 @@ async function previewChecks(
 }
 
 function planned(row: TargetReport): TargetReport {
-  return CHANGED.has(row.action) ? { ...row, undo: null } : row;
+  return CHANGED_ACTIONS.has(row.action) ? { ...row, undo: null } : row;
 }
 
 function notWritten(row: TargetReport): TargetReport {
-  return CHANGED.has(row.action) ? { ...row, action: "pending", undo: null } : row;
+  return CHANGED_ACTIONS.has(row.action) ? { ...row, action: "pending", undo: null } : row;
 }
 
 type Outcome = { plan: InstallPlan; rows: TargetReport[]; checks: InstallCheck[] };
@@ -161,27 +160,16 @@ async function upToDate(state: InstallState, root: string): Promise<Outcome | nu
   if (defaults === null || defaults.agents.length === 0) return null;
   const plan = planInstall(state, defaults);
   const preview = await executePlan(root, plan, "preview");
-  if (preview.failed || preview.rows.some((row) => CHANGED.has(row.action))) return null;
+  if (preview.failed || preview.rows.some((row) => CHANGED_ACTIONS.has(row.action))) return null;
   return { checks: await checked(true, root, preview.rows), plan, rows: preview.rows };
 }
 
 function safeDefaults(state: InstallState): InstallAnswers | null {
   try {
-    return unattendedAnswers(state, noChoices(), true);
+    return unattendedAnswers(state, flagAnswers({}), true);
   } catch {
     return null;
   }
-}
-
-function noChoices(): FlagAnswers {
-  return {
-    agents: undefined,
-    init: undefined,
-    kinds: undefined,
-    pack: undefined,
-    routing: undefined,
-    scope: undefined,
-  };
 }
 
 async function finish(
@@ -217,7 +205,7 @@ function closing(state: InstallState, report: InstallReport): void {
   if (failure !== undefined) {
     log.error(warningText(`${targetName(state, failure)}: ${failure.reason ?? ""}`, failure.hint ?? ""));
     outro(
-      report.targets.some((row) => CHANGED.has(row.action)) && !report.dryRun
+      report.targets.some((row) => CHANGED_ACTIONS.has(row.action)) && !report.dryRun
         ? "Stopped; run 'ari install' again to finish"
         : "Nothing was written",
     );

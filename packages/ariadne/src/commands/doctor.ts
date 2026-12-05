@@ -1,8 +1,7 @@
+import { FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import { runDoctor } from "../services/doctor/run";
 import { renderDoctor } from "./doctor-render";
-
-const FAILURE_EXIT_CODE = 1;
 
 export const doctor = defineCommand({
   description: "Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory",

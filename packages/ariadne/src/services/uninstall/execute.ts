@@ -1,7 +1,8 @@
-import { Exit, errorMessage } from "@r5n/cli-core";
+import { errorMessage } from "@r5n/cli-core";
 import { planGitHookRemoval, uninstallGitHooks } from "../hooks/git";
-import { removeAgentHooks, uninstallAgentHooks } from "../hooks/install";
+import { agentHooksFile, uninstallAgentHooks } from "../hooks/install";
 import { hookAdapter } from "../hooks/registry";
+import { hintOf } from "../install/apply";
 import type { InstallAgent } from "../install/types";
 import { type FileView, overlayView } from "../integrations/file-view";
 import { removeManagedFile } from "../integrations/managed-file";
@@ -38,7 +39,7 @@ export async function executeUninstall(
     try {
       rows.push(...(await removeTarget(context, target)));
     } catch (error) {
-      const failed = row(target, "failed", { hint: hintOf(error), reason: errorMessage(error) });
+      const failed = row(target, "failed", { hint: hintOf(error, RETRY_HINT), reason: errorMessage(error) });
       rows.push({ ...failed, file: fileOf(target) });
     }
   }
@@ -64,7 +65,7 @@ async function describe(
 ): Promise<Removed> {
   if (target.kind === "hooks") {
     const root = requiredRoot(context);
-    return removeAgentHooks(root, hookAdapter(agent), { forget: false, state: await stateDirectory(root), view });
+    return removeManagedFile(agentHooksFile(root, hookAdapter(agent), await stateDirectory(root)), view, false);
   }
   if (target.kind === "mcp") return removeManagedFile(mcpManagedFile(mcpTarget(agent), base), view, false);
   const skills = skillTarget(agent);
@@ -142,8 +143,4 @@ function requiredRoot({ root }: Context): string {
 function required(agent: InstallAgent | null): InstallAgent {
   if (agent !== null) return agent;
   throw new Error("This uninstall target needs an agent");
-}
-
-function hintOf(error: unknown): string {
-  return error instanceof Exit && error.hint !== undefined && error.hint.length > 0 ? error.hint : RETRY_HINT;
 }

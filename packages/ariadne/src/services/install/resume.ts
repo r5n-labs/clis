@@ -11,12 +11,12 @@ const MAX_ADOPTED = 3;
 const OCCUPYING = new Set(["active", "blocked"]);
 
 export async function resumeCommands(root: string): Promise<string[]> {
-  const config = quietly(() => readConfig(root));
+  const config = await quietly(() => readConfig(root));
   if (config === null) return [];
   const state = await stateDirectory(root);
-  const listing = quietly(() => listTasks(root, config));
+  const listing = await quietly(() => listTasks(root, config));
   const tasks = listing?.tasks ?? [];
-  const pointed = quietly(() => readActive(state))?.task ?? null;
+  const pointed = (await quietly(() => readActive(state)))?.task ?? null;
   const orphans = await unclaimed(root, tasks, pointed);
   const holdsHere = tasks.some((task) => task.contract.id === pointed && OCCUPYING.has(task.record.status));
   const known = tasks.length + (listing?.invalid.length ?? 0) > 0;
@@ -45,8 +45,8 @@ async function claimsOrNone(root: string): Promise<Map<string, string>> {
 }
 
 async function memoryCommands(root: string, state: string): Promise<string[]> {
-  const due = await quietlyAsync(() => sleepDueNow(root));
-  const undoable = quietly(() => hasUndoableSleep(state));
+  const due = await quietly(() => sleepDueNow(root));
+  const undoable = await quietly(() => hasUndoableSleep(state));
   return [...(due === true ? ["ari sleep"] : []), ...(undoable === true ? ["ari sleep --undo"] : [])];
 }
 
@@ -60,18 +60,9 @@ function hasUndoableSleep(state: string): boolean {
   return entries.some((entry) => isWorkEntry(entry) && !undone.has(entry.id) && changesKnowledge(entry));
 }
 
-async function quietlyAsync<T>(read: () => Promise<T>): Promise<T | null> {
+async function quietly<T>(read: () => T | Promise<T>): Promise<T | null> {
   try {
     return await read();
-  } catch (error) {
-    if (error instanceof Exit) return null;
-    throw error;
-  }
-}
-
-function quietly<T>(read: () => T): T | null {
-  try {
-    return read();
   } catch (error) {
     if (error instanceof Exit) return null;
     throw error;

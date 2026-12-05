@@ -9,11 +9,10 @@ export type ReceiptStore =
   | { state: "unreadable"; path: string }
   | { state: "readable"; path: string; receipts: Record<string, InstallReceipt> };
 
-const RECEIPTS_FILE = "hooks.json";
 const PRIVATE_MODE = 0o600;
 const receiptsSchema = record(object({ installed: string(), original: string().or(nullable()) }));
 
-export function inspectReceipts(state: string, store = RECEIPTS_FILE): ReceiptStore {
+export function inspectReceipts(state: string, store: string): ReceiptStore {
   const path = join(state, store);
   if (!existsSync(path)) return { state: "absent" };
   try {
@@ -23,11 +22,11 @@ export function inspectReceipts(state: string, store = RECEIPTS_FILE): ReceiptSt
   }
 }
 
-export function readReceipt(state: string, file: string, store = RECEIPTS_FILE): InstallReceipt | null {
+export function readReceipt(state: string, file: string, store: string): InstallReceipt | null {
   return readReceipts(state, store)[file] ?? null;
 }
 
-export function writeReceipt(state: string, file: string, receipt: InstallReceipt | null, store = RECEIPTS_FILE): void {
+export function writeReceipt(state: string, file: string, receipt: InstallReceipt | null, store: string): void {
   const { [file]: previous, ...others } = readReceipts(state, store);
   if (receipt === null && previous === undefined) return;
   const receipts = receipt === null ? others : { ...others, [file]: receipt };

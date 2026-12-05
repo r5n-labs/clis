@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { ariJson } from "../helpers/cli";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { DESIGN, designText, type Restored, type Saved, snapshotIds, startSdlc, tree } from "../snapshots/helpers";
 import { callTool } from "./helpers";
 
@@ -8,15 +8,7 @@ type Listing = { entries: { id: string; task: string; reason: string | null }[];
 type View = { entry: { id: string; task: string; reason: string | null }; integrity: { ok: boolean } };
 type Failure = { error: { _tag: string; message: string; hint?: string } };
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
 describe("ari_snapshot", () => {
   test("saves the active task, says so when nothing changed, and keeps the CLI's documents", async () => {

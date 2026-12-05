@@ -1,7 +1,7 @@
 import { existsSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { runGit } from "../repo";
+import { FATAL, runGit, SUCCESS } from "../repo";
 import { ARI_DIRECTORY } from "../store";
 import { type ActiveWorkspace, openActiveWorkspace } from "./active";
 
@@ -21,9 +21,7 @@ type Repository = { root: string; gitDirectories: string[]; fault: string | null
 
 const GIT_DIRECTORY = ".git";
 const PARENT = "..";
-const SUCCESS = 0;
 const NOT_IGNORED = 1;
-const FATAL = 128;
 const LINK_LIMIT = 40;
 const DESCRIBE = ["rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir"];
 

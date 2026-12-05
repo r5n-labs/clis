@@ -2,7 +2,8 @@ import { color } from "@r5n/cli-core";
 import { KIND_LABELS } from "../services/install/planner";
 import type { InstallScope } from "../services/integrations/scope";
 import type { Kept, UninstallAction, UninstallRow } from "../services/uninstall/types";
-import { fitLine, pad, wrap } from "./install-render";
+import { pad } from "./doctor-render";
+import { ACTION_WIDTH, FILE_WIDTH, fitLine, wrap } from "./install-render";
 
 export type UninstallReport = {
   root: string | null;
@@ -14,8 +15,6 @@ export type UninstallReport = {
 };
 
 const INDENT = "  ";
-const ACTION_WIDTH = 11;
-const FILE_WIDTH = 34;
 const DETAIL_WIDTH = 66;
 const MAX_TEXT_WIDTH = 72;
 const ACTION_ORDER: readonly UninstallAction[] = ["removed", "restored", "unchanged", "skipped", "failed"];

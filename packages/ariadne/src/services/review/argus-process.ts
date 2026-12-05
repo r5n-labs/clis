@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { type ArgusStep, argusStepVariables, type ReviewArgus } from "../../domain/review-argus";
 import type { AriConfig } from "../../domain/types";
 import { type AgentProcessResult, minimalEnvironment, runTrustedProcess } from "../agent-process";
@@ -7,8 +7,6 @@ export type ArgusContext = { root: string; config: AriConfig; argus: ReviewArgus
 
 const ARGUS_START_FAILED = "ArgusStartFailed";
 export const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
-
-const FAILURE_EXIT_CODE = 1;
 
 export async function startArgus(
   context: ArgusContext,

@@ -1,4 +1,4 @@
-import { Exit, UsageError } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
 import type { AgentRef, AriConfig } from "../../domain/types";
 import { selectAgent } from "../agent-process";
 import { readActive, readConfig, readTask, stateDirectory } from "../store";
@@ -14,8 +14,6 @@ export type ReviewOptions = {
   notify?: (message: string) => void;
 };
 export type ReviewReport = Omit<ReviewOutcome, "evidence"> & { task: string; stage: string };
-
-const FAILURE_EXIT_CODE = 1;
 
 export async function reviewTask(root: string, options: ReviewOptions): Promise<ReviewReport> {
   const config = readConfig(root);

@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ari, ariJson, expectOk, startedTask } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { type ContractFields, contractText } from "../helpers/tasks";
 import { inTerminal } from "../helpers/terminal";
 import { callTool } from "../mcp/helpers";
@@ -44,20 +44,15 @@ const SIMPLE: ContractFields = {
 };
 const PROMPT = (root: string): string => `Trust these commands in ${root}?`;
 
-let repo: TestRepo;
+const repo = perTestRepo(() => createRepo({ initialise: false }));
 let marker: string;
 
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
   marker = join(repo.parent, "ran");
   repo.write("README.md", "# fixture\n");
   repo.write("src/app.txt", "v1\n");
   await repo.commitAll("base");
   await expectOk(repo, ["init"]);
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 function builder(): Record<string, unknown> {

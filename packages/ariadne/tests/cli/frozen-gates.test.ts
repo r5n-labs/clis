@@ -1,23 +1,18 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { beforeEach, expect, test } from "bun:test";
 import type { TaskRecord } from "../../src/domain/types";
 import { ari, ariJson, expectOk } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { contractText } from "../helpers/tasks";
 
 const PACK = ".ari/packs/strict.yaml";
 const CONFIG = ".ari/config.json";
 
-let repo: TestRepo;
+const repo = perTestRepo(() => createRepo());
 
 beforeEach(async () => {
-  repo = await createRepo();
   repo.write("src/app.txt", "v1\n");
   writePack(["{ kind: checks, select: all, expect: pass }", "{ kind: review }", "{ kind: scope }"]);
   await repo.commitAll("base");
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 function writePack(gates: string[]): void {

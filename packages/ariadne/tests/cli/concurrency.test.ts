@@ -1,20 +1,12 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { until } from "@r5n/cli-core/testing";
 import type { TaskRecord } from "../../src/domain/types";
 import { ari, spawnAri, startedTask } from "../helpers/cli";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
 test.each<[string, (id: string) => string[], number, (record: TaskRecord) => unknown, unknown]>([
   [

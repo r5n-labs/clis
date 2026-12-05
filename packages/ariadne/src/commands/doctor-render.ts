@@ -33,7 +33,7 @@ function paint(status: DoctorStatus, text: string): string {
   }
 }
 
-function pad(text: string, width: number): string {
+export function pad(text: string, width: number): string {
   const visible = Bun.stringWidth(text);
   return visible >= width ? `${text} ` : `${text}${" ".repeat(width - visible)}`;
 }

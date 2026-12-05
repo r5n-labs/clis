@@ -1,6 +1,6 @@
 import { basename, dirname, join } from "node:path";
 import { matchesAny } from "../../domain/glob";
-import { runGit, splitNul } from "../repo";
+import { FATAL, runGit, SUCCESS, splitNul } from "../repo";
 import { ARI_DIRECTORY, isAriPath } from "../store";
 import { canonicalPath, inside, linkAt, type Project, type ProjectFinder } from "./projects";
 
@@ -19,9 +19,7 @@ const PROTECTED_GIT = [
 ];
 const WITHIN = "; pass the paths to change instead of their directory";
 const NUL = "\0";
-const SUCCESS = 0;
 const NOT_IGNORED = 1;
-const FATAL = 128;
 
 export async function editProblem(projects: ProjectFinder, path: string): Promise<string | null> {
   const target = canonicalPath(path);

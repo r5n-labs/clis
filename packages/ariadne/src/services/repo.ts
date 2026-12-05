@@ -15,11 +15,11 @@ export type GitOutput = { exitCode: number; stdout: string; stderr: string };
 type GitOptions = { env?: GitEnvironment; allowedExitCodes?: readonly number[]; stdin?: string };
 
 const NUL = "\0";
-const SUCCESS = 0;
+export const SUCCESS = 0;
 const NOT_A_REPOSITORY = 128;
-const FATAL = 128;
+export const FATAL = 128;
 const VERIFY_MISSING = 1;
-const CONFIG_UNSET = 1;
+export const CONFIG_UNSET = 1;
 const NO_MERGE_BASE = 1;
 const DIFF_NAMES = ["diff", "--name-only", "--no-renames", "--ignore-submodules=untracked", "-z"];
 const GIT = [

@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { ariJson } from "../helpers/cli";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { byId, MODERN_META, mcpSession, modernCall, PINNED_TOOLS, type RpcMessage } from "./helpers";
 
 type ListedTool = {
@@ -26,15 +26,7 @@ const HUMAN_ONLY_OPERATIONS: readonly HumanOnlyOperation[] = [
 const READ_ONLY_SNAPSHOT_TOOLS = ["ari_snapshot_list", "ari_snapshot_show"];
 const NAME_SEPARATOR = "_";
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "README.md": "# fixture\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }));
 
 async function listedTools(): Promise<ListedTool[]> {
   const session = await mcpSession(repo, [

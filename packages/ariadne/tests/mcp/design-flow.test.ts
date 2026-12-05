@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { cpSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ari, expectOk } from "../helpers/cli";
 import { designText, FEATURE_CRITERIA, SECTION_NAMES } from "../helpers/design";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { contractText } from "../helpers/tasks";
 import { callTool } from "./helpers";
 
@@ -30,16 +30,8 @@ const TIMESTAMP_ID = /^\d{8}T\d{9}Z(?:-\d+)?$/;
 const VOLATILE_KEYS = new Set(["at", "created", "durationMs"]);
 const FLOW_TIMEOUT_MILLISECONDS = 180_000;
 
-let repo: TestRepo;
+const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }));
 let twins = 0;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "README.md": "# fixture\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
 
 function normalised(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(normalised);

@@ -1,9 +1,7 @@
-import { args } from "@r5n/cli-core";
+import { args, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
 import { DEFAULT_REPLAY_SINCE, type ReplayReport, replay as replayTasks } from "../../services/replay";
 import { projectRoot } from "../shared";
-
-const FAILURE_EXIT_CODE = 1;
 
 export const replay = defineCommand({
   name: "replay",

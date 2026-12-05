@@ -7,6 +7,7 @@ import { stableStringify } from "../domain/json";
 import { resolvePack, stageInstruction } from "../domain/packs";
 import { estimateTokens, utf8ByteLength } from "../domain/tokens";
 import type { FailedAttempt, JournalEvent, KnowledgeEntry, Note, Task } from "../domain/types";
+import { type Clock, systemClock } from "./clock";
 import { currentStage } from "./gates";
 import { journalTail } from "./journal";
 import { isProtected, repositoryFiles, scopesOverlap } from "./knowledge";
@@ -21,7 +22,6 @@ import {
   readTask,
   stateDirectory,
 } from "./store";
-import type { Clock } from "./workflow";
 
 export type ContextSectionName = "task" | "contract" | "failure" | "rules" | "notes" | "knowledge" | "journal";
 export type ContextSection = {
@@ -76,8 +76,6 @@ const SECTIONS: Readonly<Record<ContextSectionName, { title: string; unit: strin
 };
 const OMISSIBLE: readonly ContextSectionName[] = ["failure", "rules", "notes", "knowledge", "journal"];
 const FINAL_Y = /y$/;
-
-const systemClock: Clock = () => new Date().toISOString();
 
 export async function buildContext(root: string, options: ContextOptions = {}): Promise<ContextPack> {
   const config = readConfig(root);

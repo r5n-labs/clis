@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import {
   type ArgusInvocation,
   type ArgusMode,
@@ -55,7 +55,6 @@ export type ArgusVerdictSummary = {
 };
 type Report = Extract<ArgusReading, { kind: "report" }>;
 
-const FAILURE_EXIT_CODE = 1;
 const MAX_ONLY_FILES = 500;
 const NO_COUNTS: ArgusCounts = { blocked: 0, checked: 0, pending: 0 };
 const GLOB_CHARACTERS = /[\\*?[\]{}()!@+,#]/g;

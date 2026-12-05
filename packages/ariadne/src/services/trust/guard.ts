@@ -1,11 +1,10 @@
-import { Cancel, canPrompt, confirm, Exit, note } from "@r5n/cli-core";
+import { Cancel, canPrompt, confirm, Exit, FAILURE_EXIT_CODE, note } from "@r5n/cli-core";
 import type { AriConfig } from "../../domain/types";
 import { grantTrust, needsTrust, TRUST_ENVIRONMENT_VARIABLE, trustedByEnvironment, trustStatus } from "./status";
 import type { TrustedCommand } from "./subject";
 
 export type TrustContext = { root: string; config: AriConfig };
 
-const FAILURE_EXIT_CODE = 1;
 const PROMPT_TITLE = "Commands that ari would run for this repository";
 
 export async function requireTrustedConfig({ config, root }: TrustContext, action: string): Promise<void> {

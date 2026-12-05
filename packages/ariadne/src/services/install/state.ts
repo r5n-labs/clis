@@ -6,7 +6,7 @@ import { availablePacks } from "../../domain/packs";
 import type { AriConfig } from "../../domain/types";
 import { detectBinary } from "../agents/detect";
 import { AGENT_PRESETS } from "../agents/presets";
-import { AGENTS_FILE, agentsBlockText } from "../agents-md";
+import { AGENTS_FILE, agentsBlockText, BLOCK_BEGIN } from "../agents-md";
 import { HOOK_ADAPTERS } from "../hooks/adapters";
 import { gitHookManager, gitHooksDirectory, gitHooksInstalled, planGitHooks } from "../hooks/git";
 import { agentHooksInstalled, agentHooksText } from "../hooks/install";
@@ -37,7 +37,6 @@ const AGENT_BINARIES: Readonly<Record<InstallAgent, readonly string[]>> = {
   cursor: ["cursor-agent", "cursor"],
   gemini: ["gemini"],
 };
-const BLOCK_BEGIN = "<!-- ari:begin -->";
 const FILE_ERRORS: ReadonlySet<string> = new Set(["EACCES", "EISDIR", "ELOOP", "ENOTDIR", "EPERM"]);
 
 type Scopes = Partial<Record<InstallScope, ScopeBase>>;

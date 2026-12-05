@@ -38,7 +38,7 @@ export type InitResult = {
 type BlockMarker = { marker: string; start: number };
 
 export const AGENTS_FILE = "AGENTS.md";
-const BLOCK_BEGIN = "<!-- ari:begin -->";
+export const BLOCK_BEGIN = "<!-- ari:begin -->";
 const BLOCK_END = "<!-- ari:end -->";
 const MARKER_LINE = /^ {0,3}(<!-- ari:(?:begin|end) -->)\s*$/;
 const FENCE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;

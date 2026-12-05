@@ -1,7 +1,8 @@
 import { args, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
-import { snapshotDocument, snapshotListDocument, snapshotShowDocument } from "../services/documents";
+import { listSnapshots, showSnapshot } from "../services/snapshots/query";
 import { restoreSnapshot } from "../services/snapshots/restore";
+import { saveSnapshot } from "../services/snapshots/save";
 import { optionalText, projectRoot } from "./shared";
 import { renderListing, renderRestore, renderSave, renderView } from "./snapshot-render";
 
@@ -14,7 +15,7 @@ const snapshotList = defineCommand({
   json: true,
   name: "list",
   run: async (ctx) => {
-    ctx.output.result(await snapshotListDocument(await projectRoot(), ctx.args.task), renderListing);
+    ctx.output.result(await listSnapshots(await projectRoot(), { task: ctx.args.task }), renderListing);
   },
 });
 
@@ -25,7 +26,7 @@ const snapshotShow = defineCommand({
   name: "show",
   positionals: positionals({ id: { description: "Snapshot id, as 'ari snapshot list' prints it", required: true } }),
   run: async (ctx) => {
-    ctx.output.result(await snapshotShowDocument(await projectRoot(), ctx.positionals.id), renderView);
+    ctx.output.result(await showSnapshot(await projectRoot(), ctx.positionals.id), renderView);
   },
 });
 
@@ -51,7 +52,7 @@ export const snapshot = defineCommand({
   json: true,
   name: "snapshot",
   run: async (ctx) => {
-    const saved = await snapshotDocument(await projectRoot(), {
+    const saved = await saveSnapshot(await projectRoot(), {
       reason: optionalText(ctx.args.reason, "--reason"),
       task: ctx.args.task,
     });

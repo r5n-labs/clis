@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Exit } from "@r5n/cli-core";
@@ -8,7 +8,7 @@ import { applyProposal } from "../../src/services/sleep-apply";
 import { undoSleep } from "../../src/services/sleep-undo";
 import { appendJournal, readConfig, readTask, stateDirectory } from "../../src/services/store";
 import { exitFrom } from "../helpers/errors";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { AT, clock } from "../helpers/tasks";
 import {
   addEntries,
@@ -26,15 +26,7 @@ import {
 
 const MERGED = "bun-installs-are-fast-and-quick";
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
 function knowledgeTree(): Record<string, string> {
   return snapshotTree(join(repo.root, ".ari", "knowledge"));

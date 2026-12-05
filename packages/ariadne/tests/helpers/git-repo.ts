@@ -1,3 +1,4 @@
+import { afterEach, beforeEach } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -79,6 +80,37 @@ export async function seededRepo(
   for (const [path, text] of Object.entries(files)) repo.write(path, text);
   await repo.commitAll("base");
   return repo;
+}
+
+export function perTestRepo(create: () => Promise<TestRepo>): TestRepo {
+  let current: TestRepo | undefined;
+  const live = (): TestRepo => {
+    if (current === undefined) throw new Error("perTestRepo: the repository exists only while a test runs");
+    return current;
+  };
+  beforeEach(async () => {
+    current = await create();
+  });
+  afterEach(() => {
+    current?.dispose();
+  });
+  return {
+    commitAll: (message) => live().commitAll(message),
+    dispose: () => live().dispose(),
+    get env() {
+      return live().env;
+    },
+    git: (...args) => live().git(...args),
+    gitIn: (cwd, ...args) => live().gitIn(cwd, ...args),
+    get parent() {
+      return live().parent;
+    },
+    read: (path) => live().read(path),
+    get root() {
+      return live().root;
+    },
+    write: (path, text) => live().write(path, text),
+  };
 }
 
 async function runGit(cwd: string, env: Record<string, string>, args: readonly string[]): Promise<string> {

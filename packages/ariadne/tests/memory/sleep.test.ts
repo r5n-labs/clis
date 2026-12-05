@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { KnowledgeEntry } from "../../src/domain/types";
@@ -6,7 +6,7 @@ import { type SleepReport, sleep } from "../../src/services/sleep";
 import { applyProposal } from "../../src/services/sleep-apply";
 import { appendJournal, listKnowledge, readConfig, readTask, stateDirectory } from "../../src/services/store";
 import { addNote } from "../../src/services/workflow";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { AT, clock } from "../helpers/tasks";
 import {
   activeTask,
@@ -27,15 +27,7 @@ import {
 
 const LEDGER_ID = /^\d{8}T\d{9}Z$/;
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
 describe("sleep: deterministic pass", () => {
   test("prunes a done task's journal into its record without losing earlier counts", async () => {

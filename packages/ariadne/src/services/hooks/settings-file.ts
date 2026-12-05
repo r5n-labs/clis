@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { Exit, writeFileAtomically } from "@r5n/cli-core";
+import { Exit, errorMessage, writeFileAtomically } from "@r5n/cli-core";
 import { editJson, withoutComments } from "./json-edit";
 import { canonicalPath } from "./projects";
 
@@ -25,8 +25,7 @@ export function parseJsonObject(file: string, text: string): JsonObject {
   try {
     value = JSON.parse(withoutComments(text));
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Exit(`${file} is not valid JSON (${reason})`, `Fix ${file}, then run the command again`);
+    throw new Exit(`${file} is not valid JSON (${errorMessage(error)})`, `Fix ${file}, then run the command again`);
   }
   if (isJsonObject(value)) return value;
   throw new Exit(`${file} does not hold a JSON object`, `Fix ${file}, then run the command again`);

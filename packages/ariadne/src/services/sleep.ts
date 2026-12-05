@@ -2,6 +2,7 @@ import { compareStrings } from "../domain/compare";
 import { withJournalStats, withKnowledgeUsed } from "../domain/record";
 import { utf8ByteLength } from "../domain/tokens";
 import type { AriConfig, JournalEvent, KnowledgeEntry, KnowledgeKind, Task, TaskRecord } from "../domain/types";
+import { type Clock, systemClock } from "./clock";
 import { journalBatches, journalTail } from "./journal";
 import { archived, dateOf, isProtected, repositoryFiles } from "./knowledge";
 import { candidatesOf, type SleepCandidates, textSimilarity } from "./sleep-candidates";
@@ -11,7 +12,7 @@ import { withSleepLock, writeLedger } from "./sleep-ledger";
 import type { ArchiveReason, PrunedJournal } from "./sleep-ledger-types";
 import { creditedUses, doneTasks } from "./sleep-usage";
 import {
-  CONTEXT_IDS_KEY,
+  contextIds,
   listKnowledge,
   readConfig,
   removeJournal,
@@ -19,7 +20,6 @@ import {
   listTasks as storedTasks,
   updateRecord,
 } from "./store";
-import type { Clock } from "./workflow";
 
 export type ArchivedEntry = { id: string; reason: ArchiveReason; supersededBy: string | null };
 export type SleepOptions = { clock?: Clock };
@@ -37,8 +37,6 @@ export type FactsOptions = { candidates?: boolean };
 type Pass = Omit<SleepReport, "ledger"> & { retirements: Retirement[] };
 
 const DECAYING_KINDS: readonly KnowledgeKind[] = ["fact", "pattern", "gotcha"];
-
-const systemClock: Clock = () => new Date().toISOString();
 
 export async function sleep(root: string, options: SleepOptions = {}): Promise<SleepReport> {
   const config = readConfig(root);
@@ -159,11 +157,7 @@ function foldJournal(record: TaskRecord, state: string, id: string): { record: T
 }
 
 function consolidated(record: TaskRecord, journal: readonly JournalEvent[]): TaskRecord {
-  const used = journal.flatMap((event) => {
-    const ids = event.detail[CONTEXT_IDS_KEY];
-    return event.type === "context" && Array.isArray(ids) ? ids : [];
-  });
-  return withJournalStats(withKnowledgeUsed(record, used), journal);
+  return withJournalStats(withKnowledgeUsed(record, contextIds(journal)), journal);
 }
 
 function activeEntries(entries: ReadonlyMap<string, KnowledgeEntry>): KnowledgeEntry[] {

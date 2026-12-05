@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hashContract } from "../../src/domain/contract";
 import { sha256Hex } from "../../src/domain/hash";
 import { saveSnapshot } from "../../src/services/snapshots/save";
 import { ari, ariJson, expectOk } from "../helpers/cli";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { clock } from "../helpers/tasks";
 import { addEntries, entry } from "../memory/helpers";
 import {
@@ -31,15 +31,7 @@ type Row = {
 type Listing = { entries: Row[]; unreadable: { id: string; problem: string }[] };
 type View = { entry: Entry; integrity: { ok: boolean; problems: string[] } };
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
 describe("ari snapshot", () => {
   test("saves the contract, stage, design, notes and context pack of the active task, and nothing else", async () => {

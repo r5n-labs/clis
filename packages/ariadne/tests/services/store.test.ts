@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { newRecord } from "../../src/domain/record";
 import { contractFile, listProjectPacks, recordFile, stateDirectory, writeRecord } from "../../src/services/store";
 import { createTask, listTasks, next } from "../../src/services/workflow";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { clock } from "../helpers/tasks";
 
 const HOTFIX_PACK = [
@@ -22,15 +22,7 @@ const MAX_FILE_NAME_BYTES = 255;
 const WRITERS = 4;
 const ROUNDS = 20;
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await createRepo();
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => createRepo());
 
 describe("store", () => {
   test("refuses every command before ari init", async () => {

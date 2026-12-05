@@ -43,10 +43,6 @@ export function skillFile(target: SkillTarget, scope: InstallScope, skill: strin
   return join(target[scope], skill, SKILL_FILE);
 }
 
-export function skillManagedFile(target: SkillTarget, scope: ScopeBase, skill: Skill): ManagedFile {
-  return managedFile(target, scope, skill);
-}
-
 export function skillOfFile(scope: ScopeBase, file: string): { target: SkillTarget; skill: Skill } | null {
   for (const target of SKILL_TARGETS) {
     const skill = SKILLS.find((candidate) => skillFile(target, scope.scope, candidate.name) === file);
@@ -57,7 +53,7 @@ export function skillOfFile(scope: ScopeBase, file: string): { target: SkillTarg
 
 export function installSkills(target: SkillTarget, scope: ScopeBase, skills: readonly Skill[] = SKILLS): SkillChange[] {
   return skills.map((skill) => {
-    const managed = managedFile(target, scope, skill);
+    const managed = skillManagedFile(target, scope, skill);
     const before = settingsText(managed.base, managed.file);
     if (before !== null && !managed.managed(before)) {
       return { ...describe(target, scope, skill), action: "refused", reason: refusal(scope, managed.file) };
@@ -72,7 +68,7 @@ export function uninstallSkills(
   skills: readonly Skill[] = SKILLS,
 ): SkillChange[] {
   return skills.map((skill) => {
-    const managed = managedFile(target, scope, skill);
+    const managed = skillManagedFile(target, scope, skill);
     const action = uninstallManagedFile(managed);
     if (action === "removed") removeEmptyDirectories(scope.base, dirname(managed.file));
     return { ...describe(target, scope, skill), action };
@@ -125,7 +121,7 @@ function refusal(scope: ScopeBase, file: string): string {
   return `${displayPath(scope.scope, file)} exists and ari did not write it`;
 }
 
-function managedFile(target: SkillTarget, scope: ScopeBase, skill: Skill): ManagedFile {
+export function skillManagedFile(target: SkillTarget, scope: ScopeBase, skill: Skill): ManagedFile {
   const file = skillFile(target, scope.scope, skill.name);
   const managed = (text: string | null): boolean => (text ?? "").includes(SKILL_MARKER);
   return {

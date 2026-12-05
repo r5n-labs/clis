@@ -1,24 +1,16 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import type { GateKind, StageEvidence, TaskRecord } from "../../src/domain/types";
 import type { VerifyReport } from "../../src/services/verify";
 import { ari, CLI_ENTRY, cliEnv, expectOk, startedTask } from "../helpers/cli";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { type ContractFields, contractText } from "../helpers/tasks";
 
 const CHECK = "test -f src/done.txt";
 const UNKNOWN_HASH = "0".repeat(64);
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n", "docs/readme.md": "# Docs\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n", "docs/readme.md": "# Docs\n" }));
 
 function fields(pack: string): ContractFields {
   return {

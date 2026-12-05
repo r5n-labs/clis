@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 
 export type TomlBlock = { file: string; table: readonly string[]; lines: readonly string[]; value: unknown };
 
@@ -7,7 +7,6 @@ const BEGIN = "# ari:begin";
 const END = "# ari:end";
 const CRLF = "\r\n";
 const LF = "\n";
-const FAILURE_EXIT_CODE = 1;
 const LEADING_LINE_BREAK = /^\r?\n/;
 const TRAILING_CARRIAGE_RETURN = /\r$/;
 

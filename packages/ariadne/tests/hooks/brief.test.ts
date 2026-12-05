@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTask } from "../../src/services/workflow";
 import { ari, ariJson } from "../helpers/cli";
-import { createRepo, seededRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo, seededRepo } from "../helpers/git-repo";
 import { clock, readyContract } from "../helpers/tasks";
 import { activeTask, addEntries, basicTask, doneTask, entry } from "../memory/helpers";
 
@@ -12,15 +12,7 @@ type Snapshot = { id: string };
 const NO_TASKS_LINE = "No Ariadne tasks yet. Create one with 'ari new \"<title>\"'.";
 const BYTE_LIMIT = 700;
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
 async function sessionStart(): Promise<{ exitCode: number; stdout: string; stderr: string }> {
   const result = await ari(repo, ["hook", "claude", "session-start"], {

@@ -1,12 +1,11 @@
 import { stripVTControlCharacters } from "node:util";
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { ValidationError } from "../../domain/validate";
 
 export type ErrorDocument = {
   error: { _tag: string; message: string; hint?: string; exitCode: number; causes: string[] };
 };
 
-const FAILURE_EXIT_CODE = 1;
 const USAGE_EXIT_CODE = 2;
 const MAX_CAUSES = 4;
 const ERROR_TAG = "Error";

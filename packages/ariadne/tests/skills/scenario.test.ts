@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { GateResult } from "../../src/domain/types";
 import { SKILLS } from "../../src/services/skills/registry";
 import { ari, ariJson, expectOk } from "../helpers/cli";
 import { designText, SECTION_NAMES } from "../helpers/design";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { type ContractFields, contractText } from "../helpers/tasks";
 
 type NewResult = { id: string; contractPath: string; designs: { path: string; created: boolean }[] };
@@ -26,16 +26,8 @@ const DECISION = "Profiles inherit by merging the parent environment before the 
 const REVIEW_PASS =
   '{"verdict":"pass","findings":[{"severity":"info","file":null,"line":null,"summary":"Reads well"}]}';
 
-let repo: TestRepo;
+const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }, { initialise: false }));
 let knowledgeId = "none";
-
-beforeEach(async () => {
-  repo = await seededRepo({ "README.md": "# fixture\n" }, { initialise: false });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
 
 function prescribes(skill: string, mention: string): void {
   const found = SKILLS.find((candidate) => candidate.name === skill);

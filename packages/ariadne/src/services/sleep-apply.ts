@@ -2,6 +2,7 @@ import { Exit } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
 import { markNotesPromoted } from "../domain/record";
 import type { AriConfig, KnowledgeEntry, KnowledgeKind } from "../domain/types";
+import { type Clock, systemClock } from "./clock";
 import { allocateId, archived, createEntry, dateOf, type EntryDraft, type EntryOrigin, entryFrom } from "./knowledge";
 import {
   type Creation,
@@ -24,7 +25,6 @@ import {
   listTasks as storedTasks,
   updateRecord,
 } from "./store";
-import type { Clock } from "./workflow";
 
 export type CreatedEntry = { id: string; kind: KnowledgeKind; origin: "merge" | "promotion" };
 export type AppliedProposal = {
@@ -39,8 +39,6 @@ export type ApplyOptions = { force?: boolean; clock?: Clock };
 type Checked = { proposal: Proposal; sha256: string; entries: Map<string, KnowledgeEntry> };
 type Plan = { creations: Creation[]; retirements: Retirement[] };
 type Create = (draft: EntryDraft, origin: Omit<EntryOrigin, "id">) => KnowledgeEntry;
-
-const systemClock: Clock = () => new Date().toISOString();
 
 export async function applyProposal(root: string, file: string, options: ApplyOptions = {}): Promise<AppliedProposal> {
   const config = readConfig(root);

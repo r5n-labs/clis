@@ -1,18 +1,17 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyProposal } from "../../src/services/sleep-apply";
 import { readConfig, readTask, writeRecord } from "../../src/services/store";
 import type { VerifyReport } from "../../src/services/verify";
 import { addNote } from "../../src/services/workflow";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { activeTask, ari, ariJson, basicTask, finishActive } from "./helpers";
 
-let repo: TestRepo;
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n", "docs/readme.md": "# Docs\n" }));
 let first: string;
 
 beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n", "docs/readme.md": "# Docs\n" });
   first = await activeTask(
     repo,
     basicTask("Add the source", { invariants: ["test -f src/app.txt"], lock: ["src/app.txt"] }),
@@ -20,10 +19,6 @@ beforeEach(async () => {
   repo.write("src/done.txt", "done\n");
   await finishActive(repo);
   await repo.commitAll("finish the source task");
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 function verdicts(report: VerifyReport): [string, boolean][] {

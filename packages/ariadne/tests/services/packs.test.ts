@@ -1,31 +1,35 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import type { GateKind, GateResult } from "../../src/domain/types";
 import { contractFile, listKnowledge } from "../../src/services/store";
-import { amendTask, completeStage, startTask } from "../../src/services/workflow";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { amendTask, completeStage, type StartedTask, startTask } from "../../src/services/workflow";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { type CheckFields, type ContractFields, clock, contractText, readyContract } from "../helpers/tasks";
 
 const GREETING_TEST = "grep -q hello src/greeting.txt\n";
 const CRITERIA = [{ checks: ["probe"], id: "AC-1", text: "The behaviour is proven by its check" }];
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await createRepo();
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => createRepo());
 
 function gate(gates: readonly GateResult[], kind: GateKind): GateResult {
   const found = gates.find((candidate) => candidate.gate === kind);
   if (!found) throw new Error(`No ${kind} gate in ${gates.map((candidate) => candidate.gate).join(", ")}`);
   return found;
+}
+
+async function startBugfix(title: string, run: string, extra: Partial<ContractFields> = {}): Promise<StartedTask> {
+  const id = await readyContract(repo, {
+    checks: { probe: { expect: "regression", run } },
+    criteria: CRITERIA,
+    pack: "bugfix",
+    scope: ["src/**", "tests/**"],
+    title,
+    ...extra,
+  });
+  return startTask(repo.root, id, { clock });
 }
 
 function sha256(text: string): string {
@@ -187,14 +191,7 @@ describe("bugfix pack", () => {
     repo.write(".ari/config.json", JSON.stringify({ regression: { setup: [`pwd >> ${setupLog}`] } }));
     repo.write("src/app.txt", "broken\n");
     await repo.commitAll("base");
-    const id = await readyContract(repo, {
-      checks: { probe: { expect: "regression", run: "sh tests/app.sh" } },
-      criteria: CRITERIA,
-      pack: "bugfix",
-      scope: ["src/**", "tests/**"],
-      title: "Fix the app",
-    });
-    expect((await startTask(repo.root, id, { clock })).stage).toBe("reproduce");
+    expect((await startBugfix("Fix the app", "sh tests/app.sh")).stage).toBe("reproduce");
 
     repo.write("tests/app.sh", "grep -q fixed src/app.txt\n");
     expect(await completeStage(repo.root, { clock })).toMatchObject({ next: { stage: "fix" }, outcome: "advanced" });
@@ -223,14 +220,7 @@ describe("bugfix pack", () => {
     await repo.commitAll("base");
     mkdirSync(join(repo.root, "node_modules"));
     symlinkSync("../lib", join(repo.root, "node_modules", "mylib"));
-    const id = await readyContract(repo, {
-      checks: { probe: { expect: "regression", run: `${bun} tests/app.test.js` } },
-      criteria: CRITERIA,
-      pack: "bugfix",
-      scope: ["lib/**", "tests/**"],
-      title: "Fix the library",
-    });
-    await startTask(repo.root, id, { clock });
+    await startBugfix("Fix the library", `${bun} tests/app.test.js`, { scope: ["lib/**", "tests/**"] });
     repo.write(
       "tests/app.test.js",
       'console.log(require.resolve("mylib"));\nprocess.exit(require("mylib").fixed ? 0 : 1);\n',
@@ -249,14 +239,7 @@ describe("bugfix pack", () => {
     repo.write("src/app.txt", "broken\n");
     repo.write("tests/app.skip", "skipped until the bug is fixed\n");
     await repo.commitAll("base");
-    const id = await readyContract(repo, {
-      checks: { probe: { expect: "regression", run: "test -f tests/app.skip || grep -q fixed src/app.txt" } },
-      criteria: CRITERIA,
-      pack: "bugfix",
-      scope: ["src/**", "tests/**"],
-      title: "Unskip the app test",
-    });
-    await startTask(repo.root, id, { clock });
+    await startBugfix("Unskip the app test", "test -f tests/app.skip || grep -q fixed src/app.txt");
     rmSync(join(repo.root, "tests/app.skip"));
     expect((await completeStage(repo.root, { clock })).outcome).toBe("advanced");
 
@@ -270,14 +253,7 @@ describe("bugfix pack", () => {
   test("an untracked nested repository or directory link among the test files does not break the regression gate", async () => {
     repo.write("src/app.txt", "broken\n");
     await repo.commitAll("base");
-    const id = await readyContract(repo, {
-      checks: { probe: { expect: "regression", run: "sh tests/app.sh" } },
-      criteria: CRITERIA,
-      pack: "bugfix",
-      scope: ["src/**", "tests/**"],
-      title: "Fix the app with a fixture repository",
-    });
-    await startTask(repo.root, id, { clock });
+    await startBugfix("Fix the app with a fixture repository", "sh tests/app.sh");
     const nested = join(repo.root, "tests/fixtures/repo");
     repo.write("tests/fixtures/repo/file.txt", "fixture\n");
     await repo.gitIn(nested, "init", "--quiet");
@@ -304,14 +280,7 @@ describe("bugfix pack", () => {
     for (const path of ["copied.sh", "deleted.sh", "directory"])
       symlinkSync(join(outside, path), join(repo.root, "tests", path));
     await repo.commitAll("base");
-    const id = await readyContract(repo, {
-      checks: { probe: { expect: "regression", run: "sh tests/parser/app.sh" } },
-      criteria: CRITERIA,
-      pack: "bugfix",
-      scope: ["src/**", "tests/**"],
-      title: "Replace the linked tests",
-    });
-    await startTask(repo.root, id, { clock });
+    await startBugfix("Replace the linked tests", "sh tests/parser/app.sh");
     for (const path of ["copied.sh", "deleted.sh", "directory", "parser", "reader"]) {
       rmSync(join(repo.root, "tests", path), { recursive: true });
     }
@@ -335,15 +304,9 @@ describe("bugfix pack", () => {
   test("the scope gate sees files that invariants write after the regression gate ran", async () => {
     repo.write("src/app.txt", "broken\n");
     await repo.commitAll("base");
-    const id = await readyContract(repo, {
-      checks: { probe: { expect: "regression", run: "sh tests/app.sh" } },
-      criteria: CRITERIA,
+    await startBugfix("Fix the app while an invariant writes", "sh tests/app.sh", {
       invariants: ["mkdir -p docs && echo reformatted > docs/formatted-by-invariant.md"],
-      pack: "bugfix",
-      scope: ["src/**", "tests/**"],
-      title: "Fix the app while an invariant writes",
     });
-    await startTask(repo.root, id, { clock });
     repo.write("tests/app.sh", "grep -q fixed src/app.txt\n");
     expect((await completeStage(repo.root, { clock })).outcome).toBe("advanced");
 
@@ -357,14 +320,7 @@ describe("bugfix pack", () => {
   test("the regression gate fails when the new test also passes on the base commit", async () => {
     repo.write("src/app.txt", "v1\n");
     await repo.commitAll("base");
-    const id = await readyContract(repo, {
-      checks: { probe: { expect: "regression", run: "sh tests/app.sh" } },
-      criteria: CRITERIA,
-      pack: "bugfix",
-      scope: ["src/**", "tests/**"],
-      title: "Fix a bug that is not there",
-    });
-    await startTask(repo.root, id, { clock });
+    await startBugfix("Fix a bug that is not there", "sh tests/app.sh");
     repo.write("tests/app.sh", "grep -q v1 src/app.txt\n");
     repo.write("src/app.txt", "v2\n");
     expect((await completeStage(repo.root, { clock })).outcome).toBe("advanced");

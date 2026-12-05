@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { version } from "../../package.json";
 import { ari } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 
 type Description = {
   name: string;
@@ -39,15 +39,7 @@ const COMMANDS = [
 ];
 const GROUPS = ["hooks", "mcp", "skills", "agents"];
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => createRepo({ initialise: false }));
 
 test("--help --json describes every workflow and integration command for agents", async () => {
   const result = await ari(repo, ["--help", "--json"]);

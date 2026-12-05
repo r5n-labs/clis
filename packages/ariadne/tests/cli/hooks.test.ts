@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { ari, ariJson, expectOk, startedTask } from "../helpers/cli";
-import { createRepo, seededRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo, seededRepo } from "../helpers/git-repo";
 
 type Expectation = { stdout: string } | { json: Record<string, unknown> } | { contains: string };
 type HookCase = { name: string; agent: string; event: string; payload: (root: string) => object; expect: Expectation };
@@ -36,15 +36,12 @@ const PATCH_INDENTED =
   "*** Begin Patch\n*** Update File: src/app.ts\n@@\n-a\n+b\n  *** Add File: docs/notes.md\n+hi\n*** End Patch\n";
 const PATCH_INSIDE = "*** Begin Patch\n*** Update File: src/app.ts\n@@\n-a\n+b\n*** End Patch\n";
 
-let repo: TestRepo;
+const repo = perTestRepo(() =>
+  seededRepo({ "src/app.ts": "a\n", "src/locked.txt": "frozen\n" }, { initialise: false }),
+);
 
 beforeEach(async () => {
-  repo = await seededRepo({ "src/app.ts": "a\n", "src/locked.txt": "frozen\n" }, { initialise: false });
   await expectOk(repo, ["init"]);
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 async function startTask(pack?: string): Promise<void> {

@@ -1,22 +1,14 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { readSleepFacts } from "../../src/services/sleep";
 import { type SleepFacts, sleepDue } from "../../src/services/sleep-due";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { addEntries, ari, ariJson, configure, doneTask, entry, ledgerIds, recordContextIds } from "./helpers";
 
 type DueDocument = { due: { due: boolean; reasons: string[] }; sleep: { pruned: unknown[] } | null };
 
 const QUIET: SleepFacts = { activeBytes: 100, clusters: 0, decisions: 0, journaled: [], maxBytes: 100, notes: 0 };
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
 describe("sleepDue", () => {
   test("is not due while nothing is pending and the knowledge fits its budget exactly", () => {

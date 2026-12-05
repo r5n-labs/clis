@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { installationPath, prepareInstallation } from "../helpers/installation";
 import { type Answer, CANCEL, INITIAL, inTerminal, type Shown, type TerminalSession } from "../helpers/terminal";
 
@@ -19,15 +19,10 @@ const FULL_SETUP: Record<string, Answer> = {
   "Write these changes?": true,
 };
 
-let repo: TestRepo;
+const repo = perTestRepo(() => createRepo({ initialise: false }));
 
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
   await prepareInstallation(repo);
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 function session(script: Record<string, Answer>, flags: readonly string[] = []): Promise<TerminalSession> {

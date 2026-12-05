@@ -40,17 +40,23 @@ export type FlagAnswers = {
 
 const KIND_FLAGS = "--hooks, --mcp, --skills or --git-hooks";
 
-export function flagAnswers(flags: InstallFlags): FlagAnswers {
+export function kindFlags(
+  flags: Pick<InstallFlags, "hooks" | "mcp" | "skills" | "gitHooks">,
+): Set<TargetKindFlag> | undefined {
   const kinds = new Set<TargetKindFlag>([
     ...(flags.hooks === true ? (["hooks"] as const) : []),
     ...(flags.mcp === true ? (["mcp"] as const) : []),
     ...(flags.skills === true ? (["skill"] as const) : []),
     ...(flags.gitHooks === true ? (["git"] as const) : []),
   ]);
+  return kinds.size === 0 ? undefined : kinds;
+}
+
+export function flagAnswers(flags: InstallFlags): FlagAnswers {
   return {
-    agents: flags.agent === undefined ? undefined : parseAgents(flags.agent),
+    agents: flags.agent === undefined ? undefined : parseAgents(flags.agent, "install"),
     init: flags.init,
-    kinds: kinds.size === 0 ? undefined : kinds,
+    kinds: kindFlags(flags),
     pack: text(flags.pack, "--pack"),
     routing: routingFlags(flags),
     scope: flags.scope === undefined ? undefined : requireScope(flags.scope),
@@ -102,7 +108,7 @@ function missingFlags(missing: readonly string[], noneFound: boolean): UsageErro
   );
 }
 
-function parseAgents(value: string): InstallAgent[] {
+export function parseAgents(value: string, command: "install" | "uninstall"): InstallAgent[] {
   const names = [
     ...new Set(
       value
@@ -116,7 +122,7 @@ function parseAgents(value: string): InstallAgent[] {
   }
   return names.map((name) => {
     if (isInstallAgent(name)) return name;
-    throw new UsageError(`ari install has no agent "${name}"`, `Choose from: ${INSTALL_AGENT_NAMES.join(", ")}`);
+    throw new UsageError(`ari ${command} has no agent "${name}"`, `Choose from: ${INSTALL_AGENT_NAMES.join(", ")}`);
   });
 }
 

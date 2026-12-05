@@ -5,23 +5,23 @@ import {
   cancel,
   color,
   confirm,
+  FAILURE_EXIT_CODE,
   intro,
   note,
   outro,
   UsageError,
 } from "@r5n/cli-core";
 import { type AriadneState, defineCommand } from "../define-command";
-import { INSTALL_AGENT_NAMES, isInstallAgent } from "../services/install/planner";
-import type { InstallAgent } from "../services/install/types";
+import { kindFlags, parseAgents } from "../services/install/answers";
+import { INSTALL_AGENT_NAMES } from "../services/install/planner";
 import { requireScope } from "../services/integrations/scope";
 import { executeUninstall } from "../services/uninstall/execute";
 import { keptByUninstall } from "../services/uninstall/kept";
 import { planUninstall, requireScopeFits, uninstallBases } from "../services/uninstall/plan";
-import type { UninstallKind, UninstallRow, UninstallSelection } from "../services/uninstall/types";
-import { commaList, projectRoot } from "./shared";
+import type { UninstallRow, UninstallSelection } from "../services/uninstall/types";
+import { projectRoot } from "./shared";
 import { countsText, keptText, planText, renderUninstall, type UninstallReport } from "./uninstall-render";
 
-const FAILURE_EXIT_CODE = 1;
 const NOTE_FORMAT = { format: (line: string) => line };
 
 const uninstallArgs = args({
@@ -125,30 +125,13 @@ async function withCancel(run: () => Promise<void>): Promise<void> {
 }
 
 function selectionOf(flags: UninstallContext["args"]): UninstallSelection {
-  const kinds = new Set<UninstallKind>([
-    ...(flags.hooks === true ? (["hooks"] as const) : []),
-    ...(flags.mcp === true ? (["mcp"] as const) : []),
-    ...(flags.skills === true ? (["skill"] as const) : []),
-    ...(flags.gitHooks === true ? (["git"] as const) : []),
-  ]);
   const selection: UninstallSelection = {
-    agents: flags.agent === undefined ? undefined : agentsOf(flags.agent),
-    kinds: kinds.size === 0 ? undefined : kinds,
+    agents: flags.agent === undefined ? undefined : parseAgents(flags.agent, "uninstall"),
+    kinds: kindFlags(flags),
     scope: requireScope(flags.scope),
   };
   requireScopeFits(selection);
   return selection;
-}
-
-function agentsOf(value: string): InstallAgent[] {
-  const names = [...new Set(commaList(value))];
-  if (names.length === 0) {
-    throw new UsageError("--agent needs at least one agent", `Choose from: ${INSTALL_AGENT_NAMES.join(", ")}`);
-  }
-  return names.map((name) => {
-    if (isInstallAgent(name)) return name;
-    throw new UsageError(`ari uninstall has no agent "${name}"`, `Choose from: ${INSTALL_AGENT_NAMES.join(", ")}`);
-  });
 }
 
 function cannotAsk(): UsageError {

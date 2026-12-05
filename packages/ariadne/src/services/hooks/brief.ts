@@ -1,3 +1,4 @@
+import { errorMessage } from "@r5n/cli-core";
 import { compareStrings } from "../../domain/compare";
 import { utf8ByteLength } from "../../domain/tokens";
 import type { KnowledgeEntry, Task } from "../../domain/types";
@@ -60,8 +61,7 @@ function attempt<T>(warnings: string[], what: string, read: () => T, fallback: T
   try {
     return read();
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    warnings.push(`ari left the ${what} out of the session brief (${reason})`);
+    warnings.push(`ari left the ${what} out of the session brief (${errorMessage(error)})`);
     return fallback;
   }
 }

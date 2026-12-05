@@ -1,9 +1,7 @@
-import { args, UsageError } from "@r5n/cli-core";
+import { args, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
 import { type VerifyMode, type VerifyReport, verify as verifyTasks } from "../../services/verify";
 import { projectRoot } from "../shared";
-
-const FAILURE_EXIT_CODE = 1;
 
 export const verify = defineCommand({
   name: "verify",

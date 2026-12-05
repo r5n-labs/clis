@@ -1,20 +1,12 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { listKnowledge, readConfig, readTask } from "../../src/services/store";
 import { ari as spawnAri } from "../helpers/cli";
-import { seededRepo, type TestRepo } from "../helpers/git-repo";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { activeTask, ari, ariJson, basicTask } from "./helpers";
 
 const CONCURRENT_WRITERS = 8;
 
-let repo: TestRepo;
-
-beforeEach(async () => {
-  repo = await seededRepo({ "src/app.txt": "v1\n" });
-});
-
-afterEach(() => {
-  repo.dispose();
-});
+const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
 describe("ari note", () => {
   test("adds the words as one note to the active task", async () => {
@@ -62,6 +54,11 @@ describe("ari note", () => {
         text: "Profile resolution stays synchronous",
       },
     ]);
+  });
+
+  test("names an entry after its kind when its words give no slug", () => {
+    expect(ari(repo, "note", "--global", "--kind", "decision", "???").exitCode).toBe(0);
+    expect(listKnowledge(repo.root).map((entry) => entry.id)).toEqual(["decision"]);
   });
 
   test("keeps every entry that concurrent writers add under one slug", async () => {

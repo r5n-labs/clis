@@ -2,7 +2,8 @@ import { rmSync } from "node:fs";
 import { Exit } from "@r5n/cli-core";
 import { unmarkNotesPromoted } from "../domain/record";
 import type { KnowledgeEntry } from "../domain/types";
-import { entryPath, requireEntry, rewriteEntry } from "./knowledge";
+import { type Clock, systemClock } from "./clock";
+import { requireEntry, rewriteEntry } from "./knowledge";
 import { isTimestampId } from "./ledger-files";
 import {
   digestOf,
@@ -22,8 +23,15 @@ import type {
   LedgerWorkEntry,
   PromotedNotes,
 } from "./sleep-ledger-types";
-import { ARI_DIRECTORY, readRecord, recordIds, stateDirectory, updateRecord, writeAtomically } from "./store";
-import type { Clock } from "./workflow";
+import {
+  ARI_DIRECTORY,
+  knowledgePath,
+  readRecord,
+  recordIds,
+  stateDirectory,
+  updateRecord,
+  writeAtomically,
+} from "./store";
 
 export type UndoReport = {
   undoes: string;
@@ -46,15 +54,13 @@ type UndoPlan = {
 const KNOWLEDGE_DIRECTORY = "knowledge";
 const HISTORY_HINT = "Every 'ari sleep' pass and '--apply' writes an entry under <git-path>/ari/sleep/";
 
-const systemClock: Clock = () => new Date().toISOString();
-
 export async function undoSleep(root: string, id: string | undefined, options: UndoOptions = {}): Promise<UndoReport> {
   const state = await stateDirectory(root);
   const at = (options.clock ?? systemClock)();
   return withSleepLock(state, () => {
     const plan = planUndo(root, state, id);
-    for (const item of plan.restore) writeAtomically(entryPath(root, item.id), snapshotBytes(item.original));
-    for (const item of plan.remove) rmSync(entryPath(root, item.id), { force: true });
+    for (const item of plan.restore) writeAtomically(knowledgePath(root, item.id), snapshotBytes(item.original));
+    for (const item of plan.remove) rmSync(knowledgePath(root, item.id), { force: true });
     for (const { notes, task } of plan.unpromote) {
       updateRecord(root, state, task, (fresh) => unmarkNotesPromoted(fresh, notes));
     }
@@ -85,7 +91,7 @@ export async function restoreKnowledge(root: string, id: string): Promise<Knowle
   }
   const state = await stateDirectory(root);
   return withSleepLock(state, () => {
-    const path = entryPath(root, id);
+    const path = knowledgePath(root, id);
     const current = digestOf(path);
     const ledger = readLedger(state);
     const undone = undoneBy(ledger);
@@ -105,7 +111,7 @@ function planUndo(root: string, state: string, id: string | undefined): UndoPlan
   const target = chooseTarget(readLedger(state), id);
   const problems: string[] = [];
   const restore = target.archived.filter((item) => {
-    const current = hashOfFile(entryPath(root, item.id));
+    const current = hashOfFile(knowledgePath(root, item.id));
     if (current === item.sha256) return true;
     if (current !== item.original.sha256) {
       problems.push(`${knowledgeFile(item.id)} ${current === null ? "is missing" : "changed after sleep archived it"}`);
@@ -113,7 +119,7 @@ function planUndo(root: string, state: string, id: string | undefined): UndoPlan
     return false;
   });
   const remove = target.created.filter((item) => {
-    const current = hashOfFile(entryPath(root, item.id));
+    const current = hashOfFile(knowledgePath(root, item.id));
     if (current === null) return false;
     if (current === item.sha256) return true;
     problems.push(`${knowledgeFile(item.id)} changed after sleep created it`);

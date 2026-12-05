@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ari, expectOk } from "../helpers/cli";
-import { createRepo, type TestRepo } from "../helpers/git-repo";
+import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { contractText } from "../helpers/tasks";
 
 type RunReport = {
@@ -22,19 +22,14 @@ type RunReport = {
 
 const PROMPT_SEPARATOR = "\n=== turn ===\n";
 
-let repo: TestRepo;
+const repo = perTestRepo(() => createRepo({ initialise: false }));
 let promptLog: string;
 
 beforeEach(async () => {
-  repo = await createRepo({ initialise: false });
   promptLog = join(repo.parent, "prompts.log");
   repo.write("README.md", "# fixture\n");
   await repo.commitAll("base");
   await expectOk(repo, ["init"]);
-});
-
-afterEach(() => {
-  repo.dispose();
 });
 
 function configureAgent(script: string): void {
@@ -62,6 +57,19 @@ async function readyTask(attempts = 3, run = "ls src/feature.txt"): Promise<stri
   return id;
 }
 
+function turn(fields: Partial<RunReport["turns"][number]> = {}): RunReport["turns"][number] {
+  return {
+    agent: "fake",
+    agentExitCode: 0,
+    failing: [],
+    model: null,
+    outcome: "done",
+    stage: "implement",
+    timedOut: false,
+    ...fields,
+  };
+}
+
 function prompts(): string[] {
   return readFileSync(promptLog, "utf8").split(PROMPT_SEPARATOR).slice(0, -1);
 }
@@ -78,17 +86,7 @@ describe("ari run", () => {
       agent: "fake",
       outcome: "done",
       task: id,
-      turns: [
-        {
-          agent: "fake",
-          agentExitCode: 0,
-          failing: [],
-          model: null,
-          outcome: "done",
-          stage: "implement",
-          timedOut: false,
-        },
-      ],
+      turns: [turn()],
     });
     expect(result.stderr).toContain("agent-noise");
     const [prompt] = prompts();
@@ -106,24 +104,8 @@ describe("ari run", () => {
     const report = JSON.parse(result.stdout) as RunReport;
     expect(report.outcome).toBe("blocked");
     expect(report.turns).toEqual([
-      {
-        agent: "fake",
-        agentExitCode: 3,
-        failing: ["checks"],
-        model: null,
-        outcome: "failed",
-        stage: "implement",
-        timedOut: false,
-      },
-      {
-        agent: "fake",
-        agentExitCode: 3,
-        failing: ["checks"],
-        model: null,
-        outcome: "blocked",
-        stage: "implement",
-        timedOut: false,
-      },
+      turn({ agentExitCode: 3, failing: ["checks"], outcome: "failed" }),
+      turn({ agentExitCode: 3, failing: ["checks"], outcome: "blocked" }),
     ]);
     const [first, second] = prompts();
     expect(first).not.toContain("'ari done' failed");
@@ -144,26 +126,7 @@ describe("ari run", () => {
     const report = JSON.parse(result.stdout) as RunReport;
     expect([report.outcome, report.turns]).toEqual([
       "done",
-      [
-        {
-          agent: "fake",
-          agentExitCode: 1,
-          failing: ["checks"],
-          model: null,
-          outcome: "failed",
-          stage: "implement",
-          timedOut: false,
-        },
-        {
-          agent: "fake",
-          agentExitCode: 0,
-          failing: [],
-          model: null,
-          outcome: "done",
-          stage: "implement",
-          timedOut: false,
-        },
-      ],
+      [turn({ agentExitCode: 1, failing: ["checks"], outcome: "failed" }), turn()],
     ]);
     const record = JSON.parse(repo.read(`.ari/tasks/${id}.json`)) as { attempts: number; evidence: unknown[] };
     expect([record.attempts, record.evidence.length]).toEqual([1, 1]);
@@ -180,17 +143,7 @@ describe("ari run", () => {
       agent: "fake",
       outcome: "blocked",
       task: id,
-      turns: [
-        {
-          agent: "fake",
-          agentExitCode: 0,
-          failing: [],
-          model: null,
-          outcome: "blocked",
-          stage: "implement",
-          timedOut: false,
-        },
-      ],
+      turns: [turn({ outcome: "blocked" })],
     });
     expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ attempts: 0, question: "Which API?" });
   });
