@@ -687,7 +687,7 @@ Shows the commands that ari would run for this repository and whether you trust 
   "trustedSha256": null,
   "trustedAt": null,
   "commands": [
-    { "source": "agents.claude.command", "command": "claude -p {prompt} --permission-mode acceptEdits", "environment": "the base set of variables only" },
+    { "source": "agents.claude.command", "command": "claude -p {prompt} --permission-mode acceptEdits", "model": "appends --model {model} when a model is named", "environment": "the base set of variables only" },
     { "source": "regression.setup[0]", "command": "bun install", "environment": null }
   ],
   "action": "none",
@@ -699,7 +699,7 @@ Shows the commands that ari would run for this repository and whether you trust 
 - `action` is `trusted` when this run recorded trust, `revoked` when it removed the record, and `none` otherwise. `environment` is true when `ARI_TRUST_CONFIG=1` is set.
 - Exits 0 when the state is `trusted` or `not-required`, after a grant or a revoke, and when `ARI_TRUST_CONFIG=1` is set. Exits 1 while the commands are untrusted, so a script can ask `ari trust --json` whether to go on.
 
-**What the record pins.** The SHA-256 of the canonicalised executable part of the configuration: every entry of `agents` with all its keys (`command`, `reviewCommand`, `model`, `modelFlag`, `env`, `inheritEnv`, `timeoutSeconds`, `roles`), `review.command`, `review.argus` (every key), `regression.setup` and the `command` gates of the project packs. Changing any of them makes the state `changed`. The routing, the default pack, `testGlobs`, the timeouts and the other settings are outside it, because they only choose among commands that the record already pins. A record belongs to the real path of the repository's root, so each git worktree is trusted on its own, and a symbolic link to a trusted repository counts as that repository.
+**What the record pins.** The SHA-256 of the canonicalised executable part of the configuration: every entry of `agents` with all its keys (`command`, `reviewCommand`, `model`, `modelFlag`, `env`, `inheritEnv`, `timeoutSeconds`, `roles`), `review.command`, `review.argus` (every key), `regression.setup` and the `command` gates of the project packs. Changing any of them makes the state `changed`. The routing, the default pack, `testGlobs`, the timeouts and the other settings are outside it, because they only choose among commands that the record already pins. A model that `routing`, `review.model` or `--model` names replaces `agents.<name>.model` in `{model}` or after `modelFlag` without changing the record; check that the command and `modelFlag` that you trust are safe with any model name. A record belongs to the real path of the repository's root, so each git worktree is trusted on its own, and a symbolic link to a trusted repository counts as that repository.
 
 **Where it lives.** `~/.ari/trust/<sha256 of the real path>.json` holds the path, the SHA-256 and the time (mode 0600); `HOME` moves the directory. A record that cannot be read, or names another path, counts as no trust.
 
@@ -716,6 +716,8 @@ Shows the commands that ari would run for this repository and whether you trust 
 That reaches `ari check`, `ari done` and the MCP tools `ari_check` and `ari_done` when the stage has such a gate. A refusal happens before the command starts and records nothing: no failed attempt, no journal entry, no started task.
 
 **What it never blocks.** Everything else works in an untrusted repository: `ari next`, `list`, `show`, `context`, the memory commands, `ari scope`, `ari verify`, `ari replay`, `ari agents list`, the git hooks (`ari scope --staged` and `ari verify`), the agent hooks, the MCP read tools, and `ari check` and `ari done` for stages whose gates only run the contract's checks and invariants.
+- `model` is present on an agent command that a model name reaches, and says how: through `{model}` in the command, or appended after `modelFlag`, with `agents.<name>.model` as the default. The text output and the prompt show it under the command.
+- In the text output and in the prompt, control, format (bidirectional formatting included) and line or paragraph separator characters in a command appear as `\uXXXX` escapes; newlines and tabs stay as they are, and the further lines of a multi-line command are indented by four spaces under their entry. `--json` carries the strings unchanged.
 
 **What it does not cover.** The `checks` and `invariants` of a task contract (`.ari/tasks/*.md`) are shell commands that ari runs in `ari check`, `ari done`, `ari verify` and `ari replay`, as `npm test` runs a package script: with the trust you already give the repository's code. A hostile contract is a hostile package script. Read a contract before you start its task, and review `.ari/` of a repository you do not know, as `ari trust` shows only the configuration's commands. The record does not stop an agent that you started from changing the repository; it makes ari refuse to run the commands of a configuration that changed.
 

@@ -45,7 +45,7 @@ Otherwise Ariadne refuses with exit code 1 and a hint that names `ari trust`. `a
 The record does not cover:
 
 - the `checks` and `invariants` of task contracts, which keep repository trust like package scripts, and anything those scripts run;
-- a repository that you trusted and that then changed in a way that the record does not pin, such as its routing, its tests or its source;
+- a repository that you trusted and that then changed in a way that the record does not pin, such as its routing (including the model names that it passes to `modelFlag` or `{model}`), its tests or its source;
 - what an agent that you started does, once it runs. Agents get a minimal environment by default, so a token in your shell reaches one only when its `env` names it or `inheritEnv` is `true`, but an agent runs with your user's rights and can edit the repository. Ariadne never adds permission-bypass flags, and a review agent runs in a temporary copy whose verdict counts only when neither the copy nor the working tree changed.
 
 Agent hooks and the shell hook are early feedback, not a security boundary; `ari done`, `ari verify`, the git hooks and CI decide. [The design notes](packages/ariadne/docs/design.md#security) list what the shell hook does not analyse.

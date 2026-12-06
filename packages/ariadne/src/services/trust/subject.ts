@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { MODEL_PLACEHOLDER } from "../../domain/agents-config";
 import { compareStrings } from "../../domain/compare";
 import { sha256Hex } from "../../domain/hash";
 import { stableStringify } from "../../domain/json";
@@ -7,7 +8,7 @@ import { argusArgv, argusSteps, argusStepVariables, type ReviewArgus } from "../
 import type { AgentConfig, AriConfig } from "../../domain/types";
 import { ARI_DIRECTORY, listProjectPacks } from "../store";
 
-export type TrustedCommand = { source: string; command: string; environment: string | null };
+export type TrustedCommand = { source: string; command: string; model?: string; environment: string | null };
 export type TrustSubject = { sha256: string; commands: TrustedCommand[] };
 
 type PackCommand = { pack: string; stage: string; run: string };
@@ -60,11 +61,27 @@ function describeCommands(config: AriConfig, packCommands: readonly PackCommand[
 
 function describeAgent(name: string, agent: AgentConfig): TrustedCommand[] {
   const environment = environmentOf(agent);
-  const review =
-    agent.reviewCommand === undefined
-      ? []
-      : [line(`agents.${name}.reviewCommand`, shellLine(agent.reviewCommand), environment)];
-  return [line(`agents.${name}.command`, shellLine(agent.command), environment), ...review];
+  const described = (key: "command" | "reviewCommand", argv: readonly string[]): TrustedCommand => {
+    const model = modelOf(agent, argv);
+    const entry = line(`agents.${name}.${key}`, shellLine(argv), environment);
+    return model === undefined ? entry : { ...entry, model };
+  };
+  const review = agent.reviewCommand === undefined ? [] : [described("reviewCommand", agent.reviewCommand)];
+  return [described("command", agent.command), ...review];
+}
+
+function modelOf(agent: AgentConfig, argv: readonly string[]): string | undefined {
+  const model = agent.model === undefined ? undefined : shellLine([agent.model]);
+  if (argv.some((part) => part.includes(MODEL_PLACEHOLDER))) {
+    return model === undefined
+      ? `fills ${MODEL_PLACEHOLDER} when a model is named`
+      : `fills ${MODEL_PLACEHOLDER} with ${model} by default`;
+  }
+  if (agent.modelFlag === undefined) return undefined;
+  const flag = shellLine([agent.modelFlag]);
+  return model === undefined
+    ? `appends ${flag} ${MODEL_PLACEHOLDER} when a model is named`
+    : `appends ${flag} ${model} by default`;
 }
 
 function describeArgus(argus: ReviewArgus | undefined): TrustedCommand[] {
