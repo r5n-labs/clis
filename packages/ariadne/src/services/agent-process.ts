@@ -29,6 +29,8 @@ const AGENT_GRACE_MS = 5000;
 const MS_PER_SECOND = 1000;
 const MAX_TIMER_MS = 2_147_483_647;
 const MAX_CAPTURE_BYTES = 1_048_576;
+const ABSOLUTE_PATH_HINT =
+  ", and keep the directory of its program in an absolute entry of PATH (a review agent ignores the others)";
 const BASE_ENVIRONMENT = [
   "HOME",
   "PATH",
@@ -147,7 +149,7 @@ export async function runAgentProcess(
     startFailure: (program, cause) =>
       new Exit(
         `Agent "${name}" could not start: ${program}`,
-        `Fix agents.${name}.command in .ari/config.json`,
+        `Fix agents.${name}.command in .ari/config.json${invocation.role === "review" ? ABSOLUTE_PATH_HINT : ""}`,
         FAILURE_EXIT_CODE,
         { cause, tag: "AgentStartFailed" },
       ),

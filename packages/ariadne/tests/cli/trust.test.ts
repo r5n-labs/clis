@@ -43,6 +43,9 @@ const SIMPLE: ContractFields = {
   title: "Add the feature",
 };
 const PROMPT = (root: string): string => `Trust these commands in ${root}?`;
+const HIDDEN_CHARACTER = /(?![\t\n])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+const HIDING = "echo a\r\u001b[2K\u202eb";
+const HIDING_SHOWN = "echo a\\u000d\\u001b[2K\\u202eb";
 
 const repo = perTestRepo(() => createRepo({ initialise: false }));
 let marker: string;
@@ -366,5 +369,93 @@ describe("in a terminal", () => {
     expect(session.exitCode).toBe(1);
     expect(session.shown).toEqual([]);
     expect(existsSync(marker)).toBe(false);
+  });
+});
+
+describe("the characters of the commands that a person reads", () => {
+  const SCRIPT = "set -e\nif true; then\n\techo ok\nfi";
+  const OTHERS = "x\u007f\u009b\u2066\u200b\u2028\u{e0041}y";
+  const OTHERS_SHOWN = "x\\u007f\\u009b\\u2066\\u200b\\u2028\\udb40\\udc41y";
+  const PACK = [
+    "name: gated",
+    "description: Command gates",
+    "stages:",
+    "  - name: implement",
+    "    instruction: Implement it.",
+    "    gates:",
+    "      - kind: command",
+    "        run: |",
+    "          bun run lint",
+    "          bun run test",
+    '      - { kind: command, run: "echo \\u001b[8m\\u202e" }',
+    "",
+  ].join("\n");
+
+  test("ari trust escapes them, indents the further lines of a command and leaves --json as it is", async () => {
+    repo.write(".ari/packs/gated.yaml", PACK);
+    configure({
+      agents: { builder: { command: ["builder", OTHERS, "{prompt}"] } },
+      regression: { setup: [SCRIPT, OTHERS] },
+      review: { argus: { config: "../\u202ereviews.json" }, command: HIDING },
+    });
+
+    const text = await ari(repo, ["trust"], UNTRUSTED);
+    const report = await ariJson<Report>(repo, ["trust"], UNTRUSTED);
+
+    expect(text.stdout).not.toMatch(HIDDEN_CHARACTER);
+    expect(text.stdout).toContain(`agents.builder.command: builder "${OTHERS_SHOWN}" {prompt}\n`);
+    expect(text.stdout).toContain(`review.command: ${HIDING_SHOWN}\n`);
+    expect(text.stdout).toContain('--config "../\\u202ereviews.json"');
+    expect(text.stdout).toContain("regression.setup[0]: set -e\n    if true; then\n    \techo ok\n    fi\n");
+    expect(text.stdout).toContain(`regression.setup[1]: ${OTHERS_SHOWN}\n`);
+    expect(text.stdout).toContain("command gate: bun run lint\n    bun run test\n");
+    expect(text.stdout).toContain("command gate: echo \\u001b[8m\\u202e\n");
+    expect(report.commands.map((entry) => entry.command)).toEqual(
+      expect.arrayContaining([HIDING, SCRIPT, OTHERS, "echo \u001b[8m\u202e"]),
+    );
+  });
+
+  test("ari trust shows the model that reaches each agent command", async () => {
+    configure({
+      agents: {
+        appended: { command: ["tool", "{prompt}"], model: "a\u202eb", modelFlag: "--settings" },
+        optional: { command: ["tool", "{prompt}"], modelFlag: "--model" },
+        placed: { command: ["tool", "--m={model}", "{prompt}"], model: "large", modelFlag: "--unused" },
+        plain: { command: ["tool", "{prompt}"] },
+        routed: { command: ["tool", "{model}", "{prompt}"] },
+      },
+    });
+
+    const { stdout } = await ari(repo, ["trust"], UNTRUSTED);
+
+    const shown = (name: string, command: string, model: string[]): string =>
+      [`agents.${name}.command: ${command}`, ...model, "  environment:"].join("\n");
+    expect(stdout).toContain(
+      shown("appended", "tool {prompt}", ['  model: appends --settings "a\\u202eb" by default']),
+    );
+    expect(stdout).toContain(
+      shown("optional", "tool {prompt}", ["  model: appends --model {model} when a model is named"]),
+    );
+    expect(stdout).toContain(
+      shown("placed", "tool --m={model} {prompt}", ["  model: fills {model} with large by default"]),
+    );
+    expect(stdout).toContain(shown("plain", "tool {prompt}", []));
+    expect(stdout).toContain(
+      shown("routed", "tool {model} {prompt}", ["  model: fills {model} when a model is named"]),
+    );
+    expect(stdout).not.toMatch(HIDDEN_CHARACTER);
+  });
+
+  test.each(["trust", "run"])("the prompt of ari %s escapes them too", async (command) => {
+    configure({ agents: { builder: builder() }, review: { command: HIDING }, routing: { default: "builder" } });
+    await commit("config");
+    await readiedTask();
+
+    const session = await inTerminal(repo, [command], { [PROMPT(repo.root)]: false }, UNTRUSTED.env);
+
+    expect(session.shown).toHaveLength(1);
+    expect(session.stdout).toContain(`review.command: ${HIDING_SHOWN}`);
+    for (const raw of ["\r", "\u001b[2K", "\u202e"]) expect(session.stdout).not.toContain(raw);
+    expect(records()).toEqual([]);
   });
 });

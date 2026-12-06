@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type ArgusResult, argusFailure, argusReport, type FakeArgus } from "../helpers/argus";
-import { ari, ariJson } from "../helpers/cli";
+import { ari, ariJson, cliEnv } from "../helpers/cli";
 import type { TestRepo } from "../helpers/git-repo";
 import { ARGUS_CREDENTIALS, ARGUS_HEADING, answer, argusReview, createArgusRepo, UNTRUSTED } from "../helpers/review";
 
@@ -177,6 +177,22 @@ describe("ari review with review.argus", () => {
     for (const hidden of ["ARI_HIDDEN", "CLOUDFLARE_", "TYPESAFE_API_KEY", "ARI_TRUST_CONFIG", "GIT_CONFIG_GLOBAL"]) {
       expect(fake.environments()[0]).not.toContain(hidden);
     }
+  });
+
+  test("looks argus up only through the absolute entries of PATH, so the change cannot start its own", async () => {
+    configure(PASS, { mode: "run" });
+    await changedTask();
+    const marker = join(repo.parent, "change-argus.txt");
+    const planted = ["#!/bin/sh", `echo "change-argus $(pwd -P) $CLOUDFLARE_API_TOKEN" >> '${marker}'`, "exit 1", ""];
+    repo.write("bin/argus", planted.join("\n"));
+    chmodSync(join(repo.root, "bin/argus"), 0o755);
+    reply({ path: "src/feature.txt" });
+
+    const result = await review([], { ...ARGUS_CREDENTIALS, PATH: `bin:${fake.directory}:${cliEnv(repo).PATH}` });
+
+    expect(existsSync(marker)).toBe(false);
+    expect(fake.calls()).toHaveLength(1);
+    expect(result.report.argus).toMatchObject({ mode: "run", used: true });
   });
 
   test("in run mode passes the credentials by name, bounds the request and says where the source goes", async () => {

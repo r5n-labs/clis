@@ -6,6 +6,10 @@ import type { TrustedCommand } from "./subject";
 export type TrustContext = { root: string; config: AriConfig };
 
 const PROMPT_TITLE = "Commands that ari would run for this repository";
+const HIDDEN_CHARACTERS = /(?![\t\n])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+const FURTHER_LINE = "\n    ";
+const HEX_RADIX = 16;
+const ESCAPE_DIGITS = 4;
 
 export async function requireTrustedConfig({ config, root }: TrustContext, action: string): Promise<void> {
   if (trustedByEnvironment()) return;
@@ -28,10 +32,24 @@ export async function requireTrustedConfig({ config, root }: TrustContext, actio
 }
 
 export function commandLines(commands: readonly TrustedCommand[]): string[] {
-  return commands.flatMap(({ command, environment, source }) => [
-    `${source}: ${command}`,
-    ...(environment === null ? [] : [`  environment: ${environment}`]),
-  ]);
+  return commands
+    .flatMap(({ command, environment, model, source }) => [
+      `${source}: ${command}`,
+      ...(model === undefined ? [] : [`  model: ${model}`]),
+      ...(environment === null ? [] : [`  environment: ${environment}`]),
+    ])
+    .map(visibleText);
+}
+
+function visibleText(text: string): string {
+  return text.replace(HIDDEN_CHARACTERS, escapeCharacter).replaceAll("\n", FURTHER_LINE);
+}
+
+function escapeCharacter(character: string): string {
+  return character
+    .split("")
+    .map((unit) => `\\u${unit.charCodeAt(0).toString(HEX_RADIX).padStart(ESCAPE_DIGITS, "0")}`)
+    .join("");
 }
 
 export async function askToTrust(root: string, commands: readonly TrustedCommand[]): Promise<boolean> {

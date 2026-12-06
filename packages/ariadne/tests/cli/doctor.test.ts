@@ -576,6 +576,45 @@ describe("ari doctor and the files an interrupted run leaves behind", () => {
     expect(existsSync(directory)).toBe(true);
   });
 
+  test.each([
+    ["absolute", "false"],
+    ["relative", "true"],
+  ])("reports the copy of a killed review with %s worktree links, and its hint removes it", async (_, relative) => {
+    const started = join(repo.parent, "started");
+    const reviewer = `echo "$$ $PWD" > '${started}'; sleep 60`;
+    repo.write("src/app.txt", "v1\n");
+    await expectOk(repo, ["init"]);
+    const config = JSON.parse(repo.read(".ari/config.json"));
+    const judge = { command: ["sh", "-c", reviewer, "{prompt}"], roles: ["review"] };
+    repo.write(".ari/config.json", JSON.stringify({ ...config, agents: { judge } }));
+    await repo.commitAll("base");
+    await repo.git("config", "worktree.useRelativePaths", relative);
+    await startedTask(repo, {
+      checks: { works: { run: "true" } },
+      criteria: [{ checks: ["works"], id: "AC-1", text: "The change works" }],
+      scope: ["src/**"],
+      title: "Leave a review copy behind",
+    });
+    const review = spawnAri(repo, ["review", "--agent", "judge"], { detached: true, env: environment() });
+    await until(() => hasLine(started), "the started line");
+    const [pid = "", directory = ""] = readFileSync(started, "utf8").trim().split(" ");
+    review.kill("SIGKILL");
+    await review.exited;
+    killed(started);
+    await until(() => !alive(Number(pid)), "the reviewer to exit");
+
+    age(directory);
+    const leftovers = found((await doctor()).report, "temporary files");
+
+    expect(leftovers.status).toBe("warn");
+    expect(leftovers.detail).toContain(`${directory} (base worktree`);
+    expect(leftovers.hint).toBe(`rm -r '${directory}' && git worktree prune`);
+    const cleaned = Bun.spawnSync(["sh", "-c", leftovers.hint ?? ""], { cwd: repo.root, env: repo.env });
+    expect(cleaned.exitCode).toBe(0);
+    expect(existsSync(directory)).toBe(false);
+    expect(await repo.git("worktree", "list", "--porcelain")).not.toContain("ari-base-");
+  });
+
   test("reports an old temporary index of this repository, and ignores another repository's", async () => {
     repo.write("src/app.txt", "v1\n");
     await expectOk(repo, ["init"]);
