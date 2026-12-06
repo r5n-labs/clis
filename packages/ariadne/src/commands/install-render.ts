@@ -13,7 +13,7 @@ import type {
   TargetReport,
   TargetState,
 } from "../services/install/types";
-import { SKILLS } from "../services/skills/registry";
+import { skillsFor } from "../services/skills/registry";
 import { pad, renderChecks } from "./doctor-render";
 
 export type InstallReport = {
@@ -282,18 +282,22 @@ export function versionOf(info: AgentInfo): string {
 }
 
 function planLine(target: TargetReport): string {
-  const what = target.kind === "config" && target.file === "AGENTS.md" ? "ari block" : KIND_DETAILS[target.kind];
+  const what = detailOf(target);
   const reason = target.action === "failed" ? color.red(target.reason ?? "") : color.dim(what);
   return `${INDENT}${actionWord(target.action, true)}${pad(target.file ?? "", FILE_WIDTH)} ${reason}`;
 }
 
-const KIND_DETAILS: Readonly<Record<TargetReport["kind"], string>> = {
+function detailOf(target: TargetReport): string {
+  if (target.kind === "skill") return `${skillsFor(target.agent ?? "").length} skills`;
+  return target.kind === "config" && target.file === "AGENTS.md" ? "ari block" : KIND_DETAILS[target.kind];
+}
+
+const KIND_DETAILS: Readonly<Record<Exclude<TargetReport["kind"], "skill">, string>> = {
   config: "configuration",
   git: "git hook",
   hooks: "hooks",
   mcp: "MCP server",
   routing: "routing",
-  skill: `${SKILLS.length} skills`,
 };
 
 function routingLines(rows: readonly TargetReport[], routing: RoutingChoice): string[] {

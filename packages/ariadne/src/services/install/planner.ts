@@ -1,6 +1,7 @@
 import { Exit, UsageError } from "@r5n/cli-core";
 import type { RoutingChoice } from "../agents/routing-setup";
 import type { InstallScope } from "../integrations/scope";
+import { SKILLS, skillsFor } from "../skills/registry";
 import type {
   AgentInfo,
   AgentKind,
@@ -252,15 +253,27 @@ function skillsTwice({ answers, effective, installed, requested, state }: Warnin
     const drop = requested.has(own) && !installed.has(own) && sources.includes(reader) ? [own] : [];
     const directories = sources.map((agent) => skillDirectory(state, agent));
     const copies = sources.filter((agent) => agent !== reader).map((agent) => skillDirectory(state, agent));
+    const gap = skillGap(state, sources);
+    const needed = sources.map((agent) => agentInfo(state, agent).label).join(" and ");
     const fix =
       drop.length > 0
         ? `Leave out ${label}'s own skill; it reads the copy in ${copies.join(" and ")}`
         : sources.includes(reader)
           ? `Run 'ari skills uninstall --agent ${reader}'; ${label} reads the copy in ${copies.join(" and ")}`
-          : `The copies are identical; keep both while ${sources.map((agent) => agentInfo(state, agent).label).join(" and ")} need them`;
-    const message = `${label} reads ${directories.join(" and ")}, so it would load the ariadne skills ${times(sources.length)}`;
+          : `The copies ${gap === null ? "are identical" : `match ${gap}`}; keep both while ${needed} need them`;
+    const message = `${label} reads ${directories.join(" and ")}, so it would load the ariadne skills ${times(sources.length)}${gap === null ? "" : `, ${gap}`}`;
     return [warning("skill-twice", message, fix, drop)];
   });
+}
+
+function skillGap(state: InstallState, sources: readonly InstallAgent[]): string | null {
+  const gaps = SKILLS.flatMap((skill) => {
+    const holders = sources.filter((agent) => skillsFor(agent).includes(skill));
+    if (holders.length === 0 || holders.length === sources.length) return [];
+    const where = holders.map((agent) => skillDirectory(state, agent)).join(" and ");
+    return [`${skill.name}, which only ${where} ${holders.length === 1 ? "holds" : "hold"}`];
+  });
+  return gaps.length === 0 ? null : `apart from ${gaps.join(" and ")}`;
 }
 
 function blockedTargets({ requested }: WarningContext, options: readonly TargetOption[]): InstallWarning[] {

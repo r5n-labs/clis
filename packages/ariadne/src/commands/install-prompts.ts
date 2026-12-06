@@ -21,7 +21,7 @@ import {
 } from "../services/install/planner";
 import type { InstallAgent, InstallAnswers, InstallState } from "../services/install/types";
 import type { InstallScope } from "../services/integrations/scope";
-import { SKILLS } from "../services/skills/registry";
+import { skillsFor } from "../services/skills/registry";
 import { fitLine, versionOf, warningText } from "./install-render";
 
 const DEFAULT_PACK = "basic";
@@ -220,7 +220,7 @@ function candidateLine(state: InstallState, candidate: RoutingCandidate): string
 
 function optionHint(option: TargetOption): string | undefined {
   if (option.file === null) return undefined;
-  return option.kind === "skill" ? `${option.file} · ${SKILLS.length} skills` : option.file;
+  return option.kind === "skill" ? `${option.file} · ${skillsFor(option.agent ?? "").length} skills` : option.file;
 }
 
 function optionLabel(state: InstallState, option: TargetOption): string {

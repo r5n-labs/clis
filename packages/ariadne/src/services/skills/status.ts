@@ -2,7 +2,7 @@ import { settingsText } from "../hooks/settings-file";
 import { managedState } from "../integrations/managed-file";
 import { displayPath, type InstallScope, type ScopeBase } from "../integrations/scope";
 import { SKILL_TARGETS, type SkillTarget, skillFile, skillManagedFile } from "./install";
-import { SKILLS } from "./registry";
+import { skillsFor } from "./registry";
 import type { Skill } from "./template";
 
 export type SkillFileState = { scope: InstallScope; skill: string; file: string; installed: boolean; current: boolean };
@@ -11,7 +11,7 @@ export type SkillAgentSummary = { agent: string; label: string; files: SkillFile
 export function skillStates(
   target: SkillTarget,
   scope: ScopeBase,
-  skills: readonly Skill[] = SKILLS,
+  skills: readonly Skill[] = skillsFor(target.agent),
 ): SkillFileState[] {
   return skills.map((skill) => {
     const managed = skillManagedFile(target, scope, skill);

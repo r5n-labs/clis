@@ -3,7 +3,7 @@ import { KNOWLEDGE_KINDS } from "../../src/domain/knowledge";
 import { BUILTIN_PACKS, GATE_KINDS } from "../../src/domain/packs";
 import { agentsBlockText } from "../../src/services/agents-md";
 import { MCP_TOOLS } from "../../src/services/mcp/tools";
-import { SKILLS } from "../../src/services/skills/registry";
+import { SKILLS, skillsFor } from "../../src/services/skills/registry";
 import { SKILL_MARKER } from "../../src/services/skills/template";
 import { ari } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
@@ -14,6 +14,7 @@ const MAX_SKILL_BYTES = 2560;
 const FRONT_MATTER = /^---\n([\s\S]*?)\n---\n/;
 const WHEN_TO_LOAD = /\bUse (?:it )?when(?:ever)?\b/;
 const HUMAN_ONLY_HEADING = "## What only people do";
+const LOAD_TIME_COMMAND = /!`|```!/;
 const HUMAN_ONLY_COMMANDS = ["ari approve", "ari amend", "ari resolve", "ari trust", "ari snapshot restore"];
 
 let repo: TestRepo;
@@ -110,7 +111,7 @@ describe("the skills", () => {
     expect(SKILLS[0]?.description).toContain(".ari/");
   });
 
-  test("are the six that the design names, each under its own name", () => {
+  test("are the seven that the design names, each under its own name, with the setup skill last", () => {
     expect(SKILLS.map((skill) => skill.name)).toEqual([
       "ariadne",
       "ariadne-design",
@@ -118,7 +119,25 @@ describe("the skills", () => {
       "ariadne-implement",
       "ariadne-review",
       "ariadne-memory",
+      "ariadne-setup",
     ]);
+  });
+
+  test("exactly one skill is for people only, it is ariadne-setup, and Claude Code alone gets it", () => {
+    expect(SKILLS.filter((skill) => skill.personOnly).map((skill) => skill.name)).toEqual(["ariadne-setup"]);
+    expect(SKILLS.filter((skill) => skill.agents !== null).map((skill) => [skill.name, skill.agents])).toEqual([
+      ["ariadne-setup", ["claude"]],
+    ]);
+    expect(skillsFor("claude").map((skill) => skill.name)).toEqual(SKILLS.map((skill) => skill.name));
+    for (const agent of ["codex", "gemini", "cursor"]) {
+      expect(skillsFor(agent).map((skill) => skill.name)).toEqual(
+        SKILLS.filter((skill) => !skill.personOnly).map((skill) => skill.name),
+      );
+    }
+  });
+
+  test("no skill names ari setup or ari probe, so none can send an agent to start the launcher", () => {
+    for (const skill of SKILLS) expect(skill.text).not.toMatch(/\bari (?:setup|probe)\b/);
   });
 
   describe.each(SKILLS.map((skill) => [skill.name, skill] as const))("%s", (_name, skill) => {
@@ -126,20 +145,31 @@ describe("the skills", () => {
       expect(findDrift(skill.text, vocabulary)).toEqual([]);
     });
 
-    test("has front matter that every agent accepts, under the name of its directory", () => {
+    test("has front matter under the name of its directory, and the person-only key only when it is for people", () => {
       const yaml = FRONT_MATTER.exec(skill.text)?.[1];
       expect(yaml).toBeDefined();
-      const front = Bun.YAML.parse(yaml ?? "") as { name: string; description: string };
-      expect(Object.keys(front).sort()).toEqual(["description", "name"]);
-      expect(front).toEqual({ description: skill.description, name: skill.name });
+      const front = Bun.YAML.parse(yaml ?? "") as Record<string, unknown>;
+      expect(Object.keys(front).sort()).toEqual(
+        skill.personOnly ? ["description", "disable-model-invocation", "name"] : ["description", "name"],
+      );
+      expect(front).toEqual({
+        description: skill.description,
+        ...(skill.personOnly ? { "disable-model-invocation": true } : {}),
+        name: skill.name,
+      });
       expect(front.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
       expect(skill.text).toContain(SKILL_MARKER);
+      expect(skill.text.startsWith(`---\nname: ${skill.name}\ndescription: ${skill.description}\n`)).toBe(true);
     });
 
     test("says when to load it, in at most 300 characters, and stays small", () => {
       expect(skill.description).toMatch(WHEN_TO_LOAD);
       expect(skill.description.length).toBeLessThanOrEqual(MAX_DESCRIPTION_LENGTH);
       expect(Buffer.byteLength(skill.text)).toBeLessThanOrEqual(MAX_SKILL_BYTES);
+    });
+
+    test("holds no marker that makes Claude Code run a command when the skill loads", () => {
+      expect(skill.text).not.toMatch(LOAD_TIME_COMMAND);
     });
 
     test("ends with what only people do and never tells the agent to run those commands", () => {

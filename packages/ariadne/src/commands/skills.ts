@@ -21,7 +21,10 @@ const AGENT_NAMES = SKILL_TARGETS.map((target) => target.agent);
 const skillArgs = args({
   agent: { description: `Agent: ${AGENT_NAMES.join(", ")}`, type: "string" },
   scope: { description: `Where to write: ${INSTALL_SCOPES.join(" or ")} (default: project)`, type: "string" },
-  skill: { description: `Skills, comma-separated (default: all): ${SKILL_NAMES.join(", ")}`, type: "string" },
+  skill: {
+    description: `Skills, comma-separated (default: all that the agent gets): ${SKILL_NAMES.join(", ")}`,
+    type: "string",
+  },
 });
 
 const DESCRIPTIONS: Readonly<Record<Verb, string>> = {
@@ -44,7 +47,7 @@ function change(verb: Verb) {
     run: async (ctx) => {
       const target = skillTarget(requireText(ctx.args.agent, "--agent", `${usage} <name>`));
       const scope = await scopeBase(requireScope(ctx.args.scope), process.cwd());
-      const chosen = requireSkills(commaList(ctx.args.skill));
+      const chosen = requireSkills(commaList(ctx.args.skill), target.agent);
       const changes =
         verb === "install" ? installSkills(target, scope, chosen) : uninstallSkills(target, scope, chosen);
       ctx.output.result(changes, (done) => renderChanges(done, target.agent));
@@ -61,7 +64,11 @@ const list = defineCommand({
   run: async (ctx) => {
     const cwd = process.cwd();
     const agents = skillSummaries(await scopeBase("project", cwd), await scopeBase("user", cwd));
-    const skills = SKILLS.map(({ description, name }) => ({ description, name }));
+    const skills = SKILLS.map((skill) => ({
+      agents: skill.agents ?? AGENT_NAMES,
+      description: skill.description,
+      name: skill.name,
+    }));
     ctx.output.result({ skills, agents }, (listing) => renderListing(listing.skills, listing.agents));
   },
 });

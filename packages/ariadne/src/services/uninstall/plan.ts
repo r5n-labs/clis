@@ -8,7 +8,7 @@ import { managedState } from "../integrations/managed-file";
 import { type InstallScope, type ScopeBase, scopeBase } from "../integrations/scope";
 import { MCP_TARGETS, mcpManagedFile, mcpTarget } from "../mcp/install";
 import { SKILL_TARGETS, skillManagedFile, skillTarget } from "../skills/install";
-import { SKILLS } from "../skills/registry";
+import { skillsFor } from "../skills/registry";
 import { stateDirectory } from "../store";
 import type { UninstallKind, UninstallPlan, UninstallSelection, UninstallTarget } from "./types";
 
@@ -99,7 +99,7 @@ function installed(kind: AgentKind, agent: InstallAgent, root: string | null, ba
   if (kind === "mcp") return managedState(mcpManagedFile(mcpTarget(agent), base));
   if (kind === "skill") {
     const target = skillTarget(agent);
-    return SKILLS.some((skill) => managedState(skillManagedFile(target, base, skill)));
+    return skillsFor(agent).some((skill) => managedState(skillManagedFile(target, base, skill)));
   }
   const adapter = HOOK_ADAPTERS.find((candidate) => candidate.name === agent);
   return root !== null && adapter !== undefined && agentHooksInstalled(root, adapter);

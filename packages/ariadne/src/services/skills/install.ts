@@ -11,7 +11,7 @@ import {
   requireTarget,
   type ScopeBase,
 } from "../integrations/scope";
-import { SKILLS } from "./registry";
+import { skillsFor } from "./registry";
 import { SKILL_FILE, SKILL_MARKER, type Skill } from "./template";
 
 export type SkillAction = InstallAction | "refused";
@@ -45,13 +45,17 @@ export function skillFile(target: SkillTarget, scope: InstallScope, skill: strin
 
 export function skillOfFile(scope: ScopeBase, file: string): { target: SkillTarget; skill: Skill } | null {
   for (const target of SKILL_TARGETS) {
-    const skill = SKILLS.find((candidate) => skillFile(target, scope.scope, candidate.name) === file);
+    const skill = skillsFor(target.agent).find((candidate) => skillFile(target, scope.scope, candidate.name) === file);
     if (skill !== undefined) return { skill, target };
   }
   return null;
 }
 
-export function installSkills(target: SkillTarget, scope: ScopeBase, skills: readonly Skill[] = SKILLS): SkillChange[] {
+export function installSkills(
+  target: SkillTarget,
+  scope: ScopeBase,
+  skills: readonly Skill[] = skillsFor(target.agent),
+): SkillChange[] {
   return skills.map((skill) => {
     const managed = skillManagedFile(target, scope, skill);
     const before = settingsText(managed.base, managed.file);
@@ -65,7 +69,7 @@ export function installSkills(target: SkillTarget, scope: ScopeBase, skills: rea
 export function uninstallSkills(
   target: SkillTarget,
   scope: ScopeBase,
-  skills: readonly Skill[] = SKILLS,
+  skills: readonly Skill[] = skillsFor(target.agent),
 ): SkillChange[] {
   return skills.map((skill) => {
     const managed = skillManagedFile(target, scope, skill);

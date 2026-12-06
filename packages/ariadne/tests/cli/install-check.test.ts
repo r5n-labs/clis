@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { PREVIOUS_AGENTS_BLOCK } from "../helpers/agents-block";
+import { ari } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 import { installer, prepareInstallation, SETUP } from "../helpers/installation";
 
@@ -100,6 +101,26 @@ describe("ari install --check", () => {
     expect(report.upToDate).toBe(false);
     expect(report.checks.find((check) => check.name === "install plan")?.detail).toContain("git hooks");
     expect(existsSync(join(repo.root, ".git/hooks/pre-push"))).toBe(false);
+  });
+
+  test("an installation from before ariadne-setup is out of date for Claude Code only, until ari skills install runs", async () => {
+    expect((await install(SETUP)).exitCode).toBe(0);
+    rmSync(join(repo.root, ".claude/skills/ariadne-setup"), { recursive: true });
+
+    const stale = await installJson([...SETUP, "--check"]);
+
+    expect(stale.result.exitCode).toBe(1);
+    expect(stale.report.upToDate).toBe(false);
+    expect(
+      stale.report.targets.filter((row) => row.action !== "unchanged").map((row) => [row.kind, row.file, row.action]),
+    ).toEqual([["skill", ".claude/skills", "updated"]]);
+    expect(existsSync(join(repo.root, ".claude/skills/ariadne-setup"))).toBe(false);
+
+    expect((await ari(repo, ["skills", "install", "--agent", "claude"])).exitCode).toBe(0);
+    const current = await installJson([...SETUP, "--check"]);
+
+    expect(current.result.exitCode).toBe(0);
+    expect(current.report.upToDate).toBe(true);
   });
 
   test("fails on a check that does not pass even when nothing would change", async () => {

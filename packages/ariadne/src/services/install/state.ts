@@ -15,7 +15,7 @@ import { type ManagedFile, managedState } from "../integrations/managed-file";
 import { displayPath, INSTALL_SCOPES, type InstallScope, type ScopeBase, scopeBase } from "../integrations/scope";
 import { MCP_TARGETS, mcpManagedFile } from "../mcp/install";
 import { SKILL_TARGETS, skillManagedFile, skillTarget } from "../skills/install";
-import { SKILLS } from "../skills/registry";
+import { skillsFor } from "../skills/registry";
 import { skillStates } from "../skills/status";
 import { ARI_DIRECTORY, CONFIG_PATH, listProjectPacks, readConfig, stateDirectory } from "../store";
 import { AGENTS_MD_TARGET, GIT_TARGET, INSTALL_AGENT_NAMES, targetId } from "./planner";
@@ -144,7 +144,7 @@ function mcpState(agent: InstallAgent, scope: InstallScope, base: ScopeBase): Ta
 
 function skillsState(agent: InstallAgent, scope: InstallScope, base: ScopeBase): TargetState {
   const target = skillTarget(agent);
-  const files: ManagedFile[] = SKILLS.map((skill) => skillManagedFile(target, base, skill));
+  const files: ManagedFile[] = skillsFor(agent).map((skill) => skillManagedFile(target, base, skill));
   const installed = () => files.some((managed) => managedState(managed));
   const current = () =>
     files

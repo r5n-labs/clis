@@ -28,6 +28,7 @@ type Report = {
   next: string[];
 };
 
+const SETUP_SKILL_NAME = "ariadne-setup";
 const EXECUTABLE_MODE = 0o755;
 const READ_ONLY = 0o555;
 const PROJECT_FILES = [
@@ -38,7 +39,7 @@ const PROJECT_FILES = [
   ".mcp.json",
   ".codex/config.toml",
   ...SKILLS.map((skill) => `.claude/skills/${skill.name}/SKILL.md`),
-  ...SKILLS.map((skill) => `.agents/skills/${skill.name}/SKILL.md`),
+  ...SKILLS.filter((skill) => skill.name !== SETUP_SKILL_NAME).map((skill) => `.agents/skills/${skill.name}/SKILL.md`),
   ".git/hooks/pre-commit",
   ".git/hooks/pre-push",
 ];
@@ -98,6 +99,21 @@ describe("ari install without a terminal", () => {
     expect(again.report.upToDate).toBe(true);
     expect(new Set(again.report.targets.map((row) => row.action))).toEqual(new Set(["unchanged"]));
     expect(snapshot(PROJECT_FILES)).toEqual(before);
+  });
+
+  test("installs the person-only skill for Claude Code and no other agent, and counts the skills of each", async () => {
+    const { report, result } = await installJson(["--init", "--agent", "claude,codex", "--yes"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(existsSync(join(repo.root, `.claude/skills/${SETUP_SKILL_NAME}/SKILL.md`))).toBe(true);
+    expect(existsSync(join(repo.root, `.agents/skills/${SETUP_SKILL_NAME}`))).toBe(false);
+    const details = Object.fromEntries(
+      report.checks.filter((check) => check.name.endsWith(" skill")).map((check) => [check.name, check.detail]),
+    );
+    expect(details).toEqual({
+      "claude skill": ".claude/skills (7 skills)",
+      "codex skill": ".agents/skills (6 skills)",
+    });
   });
 
   test("--dry-run reports the same plan and writes nothing", async () => {

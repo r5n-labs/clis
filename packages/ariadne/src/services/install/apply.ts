@@ -9,7 +9,7 @@ import { type FileView, overlayView } from "../integrations/file-view";
 import { displayPath, type InstallScope, type ScopeBase, scopeBase } from "../integrations/scope";
 import { installMcp, mcpManagedFile, mcpTarget } from "../mcp/install";
 import { combineActions, installSkills, requireWritten, skillManagedFile, skillTarget } from "../skills/install";
-import { SKILLS } from "../skills/registry";
+import { skillsFor } from "../skills/registry";
 import { CONFIG_PATH, stateDirectory } from "../store";
 import { undoCommand } from "./commands";
 import { AGENTS_MD_TARGET, CONFIG_TARGET, INSTALLED_ACTIONS } from "./planner";
@@ -109,7 +109,7 @@ function skills({ mode, scopes, view }: Context, agent: InstallAgent, scope: Ins
     requireWritten(changes, agent);
     return combineActions(changes.flatMap((change) => (change.action === "refused" ? [] : [change.action])));
   }
-  const planned = SKILLS.map((skill) => {
+  const planned = skillsFor(agent).map((skill) => {
     const file = skillManagedFile(target, base, skill);
     return previewWrite(view, file.base, file.file, (before) => file.install(before));
   });

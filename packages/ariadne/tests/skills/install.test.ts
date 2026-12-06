@@ -9,17 +9,28 @@ import { perTestRepo, seededRepo } from "../helpers/git-repo";
 type Change = { agent: string; scope: string; file: string; action: string; skill: string; reason?: string };
 type FileState = { scope: string; skill: string; file: string; installed: boolean; current: boolean };
 type Listing = {
-  skills: { name: string; description: string }[];
+  skills: { name: string; description: string; agents: string[] }[];
   agents: { agent: string; label: string; files: FileState[] }[];
 };
 
-const NAMES = SKILLS.map((skill) => skill.name);
+const SETUP_SKILL_NAME = "ariadne-setup";
+const GENERAL_NAMES = [
+  "ariadne",
+  "ariadne-design",
+  "ariadne-contract",
+  "ariadne-implement",
+  "ariadne-review",
+  "ariadne-memory",
+];
+const NAMES = [...GENERAL_NAMES, SETUP_SKILL_NAME];
+const NAMES_FOR = { claude: NAMES, codex: GENERAL_NAMES, cursor: GENERAL_NAMES, gemini: GENERAL_NAMES };
 const DIRECTORIES = {
   claude: ".claude/skills",
   codex: ".agents/skills",
   cursor: ".cursor/skills",
   gemini: ".gemini/skills",
 };
+const FRONT_MATTER = /^---\n([\s\S]*?)\n---\n/;
 const LEGACY_TEXT = `---\nname: ariadne\ndescription: The single skill of an older ari.\n---\n${SKILL_MARKER}\n\n# Ariadne\n\nThe old text.\n`;
 
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }, { initialise: false }));
@@ -36,6 +47,10 @@ function actions(changes: readonly Change[]): Record<string, string> {
   return Object.fromEntries(changes.map((change) => [change.skill, change.action]));
 }
 
+function frontMatter(text: string): Record<string, unknown> {
+  return Bun.YAML.parse(FRONT_MATTER.exec(text)?.[1] ?? "") as Record<string, unknown>;
+}
+
 function textOf(name: string): string {
   const found = SKILLS.find((skill) => skill.name === name);
   if (found === undefined) throw new Error(`no skill ${name}`);
@@ -46,19 +61,22 @@ describe("ari skills install and uninstall", () => {
   test.each(Object.keys(DIRECTORIES) as (keyof typeof DIRECTORIES)[])(
     "%s: writes one directory for each skill once, and removes them with the directories it made",
     async (agent) => {
+      const names = NAMES_FOR[agent];
       repo.write(".claude/skills/other/SKILL.md", "---\nname: other\ndescription: Someone else's\n---\n");
 
       const first = await skills("install", agent);
 
-      expect(first.map((change) => change.skill)).toEqual(NAMES);
-      expect(first.map((change) => change.file)).toEqual(NAMES.map((name) => file(agent, name)));
+      expect(first.map((change) => change.skill)).toEqual(names);
+      expect(first.map((change) => change.file)).toEqual(names.map((name) => file(agent, name)));
       expect(new Set(first.map((change) => change.action))).toEqual(new Set(["created"]));
-      for (const name of NAMES) expect(repo.read(file(agent, name))).toBe(textOf(name));
+      for (const name of names) expect(repo.read(file(agent, name))).toBe(textOf(name));
+      expect(existsSync(join(repo.root, file(agent, SETUP_SKILL_NAME)))).toBe(agent === "claude");
       const second = await skills("install", agent);
       expect(new Set(second.map((change) => change.action))).toEqual(new Set(["unchanged"]));
-      for (const name of NAMES) expect(repo.read(file(agent, name))).toBe(textOf(name));
+      for (const name of names) expect(repo.read(file(agent, name))).toBe(textOf(name));
 
       const removed = await skills("uninstall", agent);
+      expect(removed.map((change) => change.skill)).toEqual(names);
       expect(new Set(removed.map((change) => change.action))).toEqual(new Set(["removed"]));
       for (const name of NAMES) expect(existsSync(join(repo.root, file(agent, name)))).toBe(false);
       expect(existsSync(join(repo.root, DIRECTORIES[agent]))).toBe(agent === "claude");
@@ -86,7 +104,7 @@ describe("ari skills install and uninstall", () => {
     const receipts = join(repo.root, ".git/ari/skills.json");
 
     expect(Object.keys(JSON.parse(readFileSync(receipts, "utf8"))).sort()).toEqual(
-      NAMES.map((name) => file("claude", name)).sort(),
+      NAMES_FOR.claude.map((name) => file("claude", name)).sort(),
     );
     await skills("uninstall", "claude");
 
@@ -107,10 +125,67 @@ describe("ari skills install and uninstall", () => {
       "ariadne-implement": "created",
       "ariadne-memory": "unchanged",
       "ariadne-review": "created",
+      "ariadne-setup": "created",
     });
     const some = await skills("uninstall", "claude", "--skill", "ariadne-review");
     expect(some.map((change) => change.skill)).toEqual(["ariadne-review"]);
     expect(existsSync(join(repo.root, file("claude", "ariadne-design")))).toBe(true);
+  });
+
+  test("--skill ariadne-setup writes only that skill, with the key that keeps a model from starting it", async () => {
+    const chosen = await skills("install", "claude", "--skill", SETUP_SKILL_NAME);
+
+    expect(chosen.map((change) => [change.skill, change.action])).toEqual([[SETUP_SKILL_NAME, "created"]]);
+    expect(readdirSync(join(repo.root, ".claude/skills"))).toEqual([SETUP_SKILL_NAME]);
+    const written = repo.read(file("claude", SETUP_SKILL_NAME));
+    expect(written).toBe(textOf(SETUP_SKILL_NAME));
+    expect(frontMatter(written)["disable-model-invocation"]).toBe(true);
+
+    await skills("install", "claude", "--skill", "ariadne");
+    expect(Object.keys(frontMatter(repo.read(file("claude", "ariadne")))).sort()).toEqual(["description", "name"]);
+  });
+
+  test("an ariadne-setup that ari did not write is refused for that skill only", async () => {
+    const own = "---\nname: ariadne-setup\ndescription: The team's own setup notes\n---\nKeep this.\n";
+    repo.write(file("claude", SETUP_SKILL_NAME), own);
+
+    const result = await ari(repo, ["skills", "install", "--agent", "claude", "--json"]);
+
+    expect(result.exitCode).toBe(1);
+    const changes = JSON.parse(result.stdout) as Change[];
+    expect(actions(changes)).toEqual({
+      ariadne: "created",
+      "ariadne-contract": "created",
+      "ariadne-design": "created",
+      "ariadne-implement": "created",
+      "ariadne-memory": "created",
+      "ariadne-review": "created",
+      "ariadne-setup": "refused",
+    });
+    expect(changes.find((change) => change.action === "refused")?.reason).toBe(
+      `${file("claude", SETUP_SKILL_NAME)} exists and ari did not write it`,
+    );
+    expect(repo.read(file("claude", SETUP_SKILL_NAME))).toBe(own);
+  });
+
+  test.each(["install", "uninstall"])(
+    "%s --agent codex --skill ariadne-setup is a usage error that names the agent that gets it",
+    async (action) => {
+      const result = await ari(repo, ["skills", action, "--agent", "codex", "--skill", `ariadne,${SETUP_SKILL_NAME}`]);
+
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain('ari does not install the skill "ariadne-setup" for codex');
+      expect(result.stderr).toContain("It is for claude only");
+      expect(existsSync(join(repo.root, ".agents"))).toBe(false);
+    },
+  );
+
+  test("a skill that no agent gets lists only the skills of the agent that was asked for", async () => {
+    const result = await ari(repo, ["skills", "install", "--agent", "codex", "--skill", "ariadne-nonsense"]);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain(`Choose one of: ${GENERAL_NAMES.join(", ")}`);
+    expect(result.stderr).not.toContain(SETUP_SKILL_NAME);
   });
 
   test("a skill that ari did not write is refused for that skill only, and the others are written", async () => {
@@ -128,6 +203,7 @@ describe("ari skills install and uninstall", () => {
       "ariadne-implement": "created",
       "ariadne-memory": "created",
       "ariadne-review": "refused",
+      "ariadne-setup": "created",
     });
     expect(changes.find((change) => change.action === "refused")?.reason).toBe(
       `${file("claude", "ariadne-review")} exists and ari did not write it`,
@@ -181,6 +257,7 @@ describe("ari skills install and uninstall", () => {
       "ariadne-implement": "created",
       "ariadne-memory": "created",
       "ariadne-review": "created",
+      "ariadne-setup": "created",
     });
     expect(repo.read(file("claude", "ariadne"))).toBe(textOf("ariadne"));
   });
@@ -188,10 +265,10 @@ describe("ari skills install and uninstall", () => {
   test("user scope writes under the home directory and does not touch the repository", async () => {
     const installed = await skills("install", "codex", "--scope", "user");
 
-    expect(installed.map((change) => change.file)).toEqual(NAMES.map((name) => `~/${file("codex", name)}`));
+    expect(installed.map((change) => change.file)).toEqual(GENERAL_NAMES.map((name) => `~/${file("codex", name)}`));
     expect(new Set(installed.map((change) => change.scope))).toEqual(new Set(["user"]));
     const home = join(repo.parent, "home", DIRECTORIES.codex);
-    expect(readdirSync(home).sort()).toEqual([...NAMES].sort());
+    expect(readdirSync(home).sort()).toEqual([...GENERAL_NAMES].sort());
     expect(readFileSync(join(home, "ariadne-design", "SKILL.md"), "utf8")).toBe(textOf("ariadne-design"));
     expect(existsSync(join(repo.root, ".agents"))).toBe(false);
 
@@ -232,7 +309,12 @@ describe("ari skills list", () => {
 
     const listing = await ariJson<Listing>(repo, ["skills", "list"]);
 
-    expect(listing.skills).toEqual(SKILLS.map(({ description, name }) => ({ description, name })));
+    expect(listing.skills.map((skill) => skill.name)).toEqual(NAMES);
+    expect(listing.skills.map((skill) => skill.description)).toEqual(SKILLS.map((skill) => skill.description));
+    expect(Object.fromEntries(listing.skills.map((skill) => [skill.name, skill.agents]))).toEqual({
+      ...Object.fromEntries(GENERAL_NAMES.map((name) => [name, ["claude", "codex", "gemini", "cursor"]])),
+      [SETUP_SKILL_NAME]: ["claude"],
+    });
     expect(listing.agents.map((agent) => agent.agent)).toEqual(["claude", "codex", "gemini", "cursor"]);
     const claude = listing.agents[0]?.files.filter((state) => state.scope === "project") ?? [];
     expect(claude.map((state) => [state.skill, state.installed, state.current])).toEqual(
@@ -246,6 +328,7 @@ describe("ari skills list", () => {
       skill: "ariadne",
     });
     const codex = listing.agents[1]?.files.filter((state) => state.scope === "project") ?? [];
+    expect(codex.map((state) => state.skill)).toEqual(GENERAL_NAMES);
     expect(codex.filter((state) => state.installed).map((state) => state.skill)).toEqual(["ariadne"]);
     const user = listing.agents[0]?.files.filter((state) => state.scope === "user") ?? [];
     expect(user.map((state) => state.file)).toEqual(NAMES.map((name) => `~/${file("claude", name)}`));
@@ -260,9 +343,19 @@ describe("ari skills list", () => {
     const text = (await ari(repo, ["skills", "list"])).stdout;
 
     for (const skill of SKILLS) expect(text).toContain(`${skill.name}  ${skill.description}`);
-    expect(text).toContain("claude  project 4 of 6 current; missing ariadne-review; outdated ariadne-memory");
+    expect(text).toContain("claude  project 5 of 7 current; missing ariadne-review; outdated ariadne-memory");
     expect(text).toContain("claude  user not installed");
     expect(text).toContain("codex  project not installed");
+  });
+
+  test("counts the skills that each agent gets: seven for claude and six for the others", async () => {
+    await skills("install", "claude");
+    await skills("install", "codex");
+
+    const text = (await ari(repo, ["skills", "list"])).stdout;
+
+    expect(text).toContain("claude  project 7 of 7 current");
+    expect(text).toContain("codex  project 6 of 6 current");
   });
 });
 
@@ -275,7 +368,7 @@ describe("ari init --skills", () => {
     const result = await ariJson<{ skills: Change[] }>(repo, ["init", "--skills", "claude,cursor"]);
     expect(result.skills.map(({ action, file: path }) => ({ action, file: path }))).toEqual([
       ...NAMES.map((name) => ({ action: "created", file: file("claude", name) })),
-      ...NAMES.map((name) => ({ action: "created", file: file("cursor", name) })),
+      ...GENERAL_NAMES.map((name) => ({ action: "created", file: file("cursor", name) })),
     ]);
     const again = await ariJson<{ skills: Change[] }>(repo, ["init", "--skills", "claude"]);
     expect(new Set(again.skills.map((change) => change.action))).toEqual(new Set(["unchanged"]));
