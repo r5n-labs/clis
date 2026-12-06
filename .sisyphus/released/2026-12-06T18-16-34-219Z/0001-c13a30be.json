@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "* fix(ariadne): show what a person approves exactly as it runs\n\nWrite control, format and line or paragraph separator characters in the commands that `ari trust` and its prompt list as `\\uXXXX` escapes, indent the further lines of a multi-line command under its entry, and say under each agent command how a model name reaches it.\n\nThe listing is what a person reads before approving, so it should show all of what runs. `--json` and the digest keep the strings as the configuration holds them.\n\n* fix(ariadne): keep the configuration of a reviewed change away from its reviewer\n\nPrepare the temporary copy that a review agent works in so that the change under review does not configure the reviewer:\n\n- give agent settings, hooks, MCP servers and skills a `.ari-withheld` suffix, leave `.env` and `.env.*` files out, and keep the base version of touched instruction files, the files that they import with `@` and package manager or runtime settings files such as `.npmrc` and `bunfig.toml`;\n- run the reviewer in a git repository of its own that reads the objects of yours, so that it does not reach back into the checkout;\n- run the git commands of ari in the copy without hooks and filters, and look programs up through absolute `PATH` entries only;\n- add `--strict-mcp-config` to the Claude Code review preset and refuse a temporary directory inside the repository;\n- hash the copy and your working tree without hooks and without inherited git location variables, so that the check that the reviewer changed nothing describes the copy.\n\n`SECURITY.md` and the reference say what the copy holds and what stays with the user's own settings.",
+      "hash": "542118e",
+      "message": "harden the trust listing and the review copy (#153)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): harden the trust listing and the review copy (#153)",
+      "type": "fix"
+    }
+  ],
+  "id": "0001-c13a30be",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}

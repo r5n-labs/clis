@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-12-06 - @r5n/ariadne@0.6.5
+
+**Packages**
+- 🐛 `@r5n/ariadne` 0.6.4 → 0.6.5
+
+### 🪨 Bug fixes
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`542118e`](https://github.com/r5n-labs/clis/commit/542118e) fix(ariadne): harden the trust listing and the review copy (#153)
+  <details>
+  <summary>Details</summary>
+
+  * fix(ariadne): show what a person approves exactly as it runs
+  
+  Write control, format and line or paragraph separator characters in the commands that `ari trust` and its prompt list as `\uXXXX` escapes, indent the further lines of a multi-line command under its entry, and say under each agent command how a model name reaches it.
+  
+  The listing is what a person reads before approving, so it should show all of what runs. `--json` and the digest keep the strings as the configuration holds them.
+  
+  * fix(ariadne): keep the configuration of a reviewed change away from its reviewer
+  
+  Prepare the temporary copy that a review agent works in so that the change under review does not configure the reviewer:
+  
+  - give agent settings, hooks, MCP servers and skills a `.ari-withheld` suffix, leave `.env` and `.env.*` files out, and keep the base version of touched instruction files, the files that they import with `@` and package manager or runtime settings files such as `.npmrc` and `bunfig.toml`;
+  - run the reviewer in a git repository of its own that reads the objects of yours, so that it does not reach back into the checkout;
+  - run the git commands of ari in the copy without hooks and filters, and look programs up through absolute `PATH` entries only;
+  - add `--strict-mcp-config` to the Claude Code review preset and refuse a temporary directory inside the repository;
+  - hash the copy and your working tree without hooks and without inherited git location variables, so that the check that the reviewer changed nothing describes the copy.
+  
+  `SECURITY.md` and the reference say what the copy holds and what stays with the user's own settings.
+  </details>
+
+</details>
+
 ## 2026-12-05 - @r5n/argus@0.6.6, @r5n/ariadne@0.6.4, @r5n/atlas@0.7.7, @r5n/cli-core@0.7.7, @r5n/hydra@1.1.7, @r5n/sisyphus@0.15.7, @r5n/tools@0.5.6
 
 **Packages**
