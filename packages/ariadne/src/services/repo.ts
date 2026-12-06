@@ -5,6 +5,7 @@ import { Exit } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
 import { matchesAny } from "../domain/glob";
 import { sha256Hex } from "../domain/hash";
+import { absolutePathEnvironment } from "./absolute-path";
 import type { GitEnvironment } from "./git-environment";
 import { onInterrupt } from "./interrupts";
 import { entryAt, throughLink } from "./paths";
@@ -12,7 +13,8 @@ import { indexDirectoryPrefix } from "./temporary";
 
 export type GitOutput = { exitCode: number; stdout: string; stderr: string };
 
-type GitOptions = { env?: GitEnvironment; allowedExitCodes?: readonly number[]; stdin?: string };
+export type GitOptions = { env?: GitEnvironment; allowedExitCodes?: readonly number[]; stdin?: string };
+export type GitRunner = (cwd: string, args: readonly string[], options?: GitOptions) => Promise<GitOutput>;
 
 const NUL = "\0";
 export const SUCCESS = 0;
@@ -30,6 +32,7 @@ const GIT = [
     (setting) => ["-c", setting],
   ),
 ];
+const WITHOUT_HOOKS = ["-c", "core.hooksPath=/dev/null"];
 const OLDEST_INDEX_SECONDS = 1;
 const HIDDEN_TAG = /^(?:[a-z]|S) /;
 const SKIPPED_TAG = /^s/i;
@@ -55,6 +58,10 @@ export async function runGit(cwd: string, args: readonly string[], options: GitO
   throw new Error(`git ${args.join(" ")} failed in ${cwd} with exit code ${exitCode}: ${reason}`);
 }
 
+export function runGitWithoutHooks(cwd: string, args: readonly string[], options?: GitOptions): Promise<GitOutput> {
+  return runGit(cwd, [...WITHOUT_HOOKS, ...args], options);
+}
+
 export async function repositoryRoot(cwd: string): Promise<string> {
   const result = await runGit(cwd, ["rev-parse", "--show-toplevel"], { allowedExitCodes: [SUCCESS, NOT_A_REPOSITORY] });
   if (result.exitCode !== SUCCESS) {
@@ -63,8 +70,8 @@ export async function repositoryRoot(cwd: string): Promise<string> {
   return result.stdout.trim();
 }
 
-export async function gitPath(root: string, relative: string): Promise<string> {
-  const result = await runGit(root, ["rev-parse", "--git-path", relative]);
+export async function gitPath(root: string, relative: string, run: GitRunner = runGit): Promise<string> {
+  const result = await run(root, ["rev-parse", "--git-path", relative]);
   return resolve(root, result.stdout.trim());
 }
 
@@ -85,8 +92,8 @@ export async function gitUserName(root: string): Promise<string | null> {
 }
 
 export async function changedFilesSince(root: string, base: string): Promise<string[]> {
-  const unstaged = await withTemporaryIndex(root, async (env) => {
-    await revealPaths(root, await hiddenFiles(root), env);
+  const unstaged = await withTemporaryIndex(root, runGitWithoutHooks, async (env) => {
+    await revealPaths(root, await hiddenFiles(root), env, runGitWithoutHooks);
     return runGit(root, [...DIFF_NAMES, base, "--"], { env });
   });
   const staged = await runGit(root, [...DIFF_NAMES, "--cached", base, "--"]);
@@ -132,13 +139,14 @@ export async function worktreeRoots(root: string): Promise<string[]> {
   return roots;
 }
 
-export async function treeHash(root: string, excludes: readonly string[]): Promise<string> {
-  return withTemporaryIndex(root, async (env) => {
-    await revealPaths(root, await hiddenFiles(root), env);
-    const added = await runGit(root, ["add", "--all", "--sparse", "--", "."], {
-      allowedExitCodes: [SUCCESS, FATAL],
-      env,
-    });
+export async function treeHash(
+  root: string,
+  excludes: readonly string[],
+  run: GitRunner = runGitWithoutHooks,
+): Promise<string> {
+  return withTemporaryIndex(root, run, async (env) => {
+    await revealPaths(root, await hiddenFiles(root, run), env, run);
+    const added = await run(root, ["add", "--all", "--sparse", "--", "."], { allowedExitCodes: [SUCCESS, FATAL], env });
     if (added.exitCode !== SUCCESS) {
       throw new Exit(
         `git cannot hash the working tree: ${gitErrors(added.stderr)}`,
@@ -147,9 +155,9 @@ export async function treeHash(root: string, excludes: readonly string[]): Promi
     }
     if (excludes.length > 0) {
       const pathspecs = excludes.map((glob) => `:(glob)${glob}`);
-      await runGit(root, ["rm", "--cached", "-r", "-q", "--sparse", "--ignore-unmatch", "--", ...pathspecs], { env });
+      await run(root, ["rm", "--cached", "-r", "-q", "--sparse", "--ignore-unmatch", "--", ...pathspecs], { env });
     }
-    const written = await runGit(root, ["write-tree"], { env });
+    const written = await run(root, ["write-tree"], { env });
     return written.stdout.trim();
   });
 }
@@ -178,17 +186,17 @@ export function gitErrors(stderr: string): string {
   return (errors.length > 0 ? errors : lines).join("; ") || "no output";
 }
 
-export async function hiddenFiles(root: string): Promise<string[]> {
-  const listed = await runGit(root, ["ls-files", "-v", "-z"]);
+export async function hiddenFiles(root: string, run: GitRunner = runGit): Promise<string[]> {
+  const listed = await run(root, ["ls-files", "-v", "-z"]);
   const hidden = splitNul(listed.stdout).filter((line) => HIDDEN_TAG.test(line));
-  const sparse = hidden.some((line) => SKIPPED_TAG.test(line)) && (await sparseCheckout(root));
+  const sparse = hidden.some((line) => SKIPPED_TAG.test(line)) && (await sparseCheckout(root, run));
   return hidden
     .filter((line) => !(sparse && SKIPPED_TAG.test(line)) || entryAt(join(root, pathOf(line))) !== null)
     .map(pathOf);
 }
 
-async function sparseCheckout(root: string): Promise<boolean> {
-  const result = await runGit(root, ["config", "--type=bool", "core.sparseCheckout"], {
+async function sparseCheckout(root: string, run: GitRunner): Promise<boolean> {
+  const result = await run(root, ["config", "--type=bool", "core.sparseCheckout"], {
     allowedExitCodes: [SUCCESS, CONFIG_UNSET],
   });
   return result.stdout.trim() === "true";
@@ -198,19 +206,23 @@ function pathOf(line: string): string {
   return line.slice(TAG_LENGTH);
 }
 
-async function revealPaths(root: string, paths: readonly string[], env: GitEnvironment): Promise<void> {
+async function revealPaths(root: string, paths: readonly string[], env: GitEnvironment, run: GitRunner): Promise<void> {
   if (paths.length === 0) return;
   const stdin = `${paths.join(NUL)}${NUL}`;
-  for (const flag of REVEAL_FLAGS) await runGit(root, ["update-index", flag, "-z", "--stdin"], { env, stdin });
+  for (const flag of REVEAL_FLAGS) await run(root, ["update-index", flag, "-z", "--stdin"], { env, stdin });
 }
 
-async function withTemporaryIndex<T>(root: string, use: (env: GitEnvironment) => Promise<T>): Promise<T> {
+async function withTemporaryIndex<T>(
+  root: string,
+  run: GitRunner,
+  use: (env: GitEnvironment) => Promise<T>,
+): Promise<T> {
   const directory = mkdtempSync(join(tmpdir(), indexDirectoryPrefix(root)));
   const index = join(directory, "index");
   const remove = (): void => rmSync(directory, { force: true, recursive: true });
   const release = onInterrupt(remove);
   try {
-    const realIndex = await gitPath(root, "index");
+    const realIndex = await gitPath(root, "index", run);
     if (existsSync(realIndex)) {
       copyFileSync(realIndex, index);
       utimesSync(index, OLDEST_INDEX_SECONDS, OLDEST_INDEX_SECONDS);
@@ -232,7 +244,7 @@ function spawnGit(argv: string[], cwd: string, options: GitOptions) {
   try {
     return Bun.spawn(argv, {
       cwd,
-      env: options.env ? { ...process.env, ...options.env } : process.env,
+      env: { ...process.env, ...absolutePathEnvironment(), ...options.env },
       stderr: "pipe",
       stdin: options.stdin === undefined ? "ignore" : new TextEncoder().encode(options.stdin),
       stdout: "pipe",

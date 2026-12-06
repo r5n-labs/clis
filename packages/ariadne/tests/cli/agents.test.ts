@@ -35,7 +35,16 @@ const BYPASS_FLAGS = [
 const PRESETS = {
   claude: {
     command: ["claude", "-p", "{prompt}", "--permission-mode", "acceptEdits"],
-    review: ["claude", "-p", "{prompt}", "--tools", "Read,Grep,Glob", "--permission-mode", "dontAsk"],
+    review: [
+      "claude",
+      "-p",
+      "{prompt}",
+      "--tools",
+      "Read,Grep,Glob",
+      "--permission-mode",
+      "dontAsk",
+      "--strict-mcp-config",
+    ],
   },
   codex: {
     command: ["codex", "exec", "--sandbox", "workspace-write", "{prompt}"],

@@ -55,12 +55,16 @@ test("SIGTERM during 'ari run' stops the agent with its processes and records no
   expect(repo.read(`.ari/tasks/${id}.json`)).toBe(record);
 });
 
-test("SIGINT during 'ari review' stops the reviewer and removes its copy of the repository", async () => {
+test.each([
+  ["absolute", "false"],
+  ["relative", "true"],
+])("SIGINT during 'ari review' with %s worktree links stops the reviewer and removes its copy", async (_, relative) => {
   const started = join(repo.parent, "started");
   const reviewer = `sleep 60 & echo "$$ $! $PWD" > '${started}'; wait`;
   const config = { agents: { judge: { command: ["sh", "-c", reviewer, "{prompt}"], roles: ["review"] } } };
   repo.write(".ari/config.json", JSON.stringify(config));
   await repo.commitAll("reviewer");
+  await repo.git("config", "worktree.useRelativePaths", relative);
   await startedTask(repo, {
     checks: { works: { run: "true" } },
     criteria: [{ checks: ["works"], id: "AC-1", text: "The change works" }],

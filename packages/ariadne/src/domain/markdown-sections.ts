@@ -4,7 +4,7 @@ export type MarkdownSection = { heading: string; key: string; line: number; body
 
 export type MarkdownSections = { sections: MarkdownSection[]; unclosedComment: number | null };
 
-type Fence = { marker: string; length: number };
+export type Fence = { marker: string; length: number };
 type Visible = { line: number; text: string; fenced: boolean };
 type Stripped = { text: string; inside: boolean; fresh: boolean };
 type Opened = { section: MarkdownSection; lines: Visible[] };
@@ -81,7 +81,7 @@ function scan(lines: readonly string[]): { visible: Visible[]; unclosedComment: 
   return { unclosedComment: comment, visible };
 }
 
-function openingFence(line: string): Fence | null {
+export function openingFence(line: string): Fence | null {
   const match = FENCE_OPENING.exec(line);
   const run = match?.[1];
   if (run === undefined) return null;
@@ -90,7 +90,7 @@ function openingFence(line: string): Fence | null {
   return { length: run.length, marker };
 }
 
-function closesFence(line: string, fence: Fence): boolean {
+export function closesFence(line: string, fence: Fence): boolean {
   const run = FENCE_CLOSING.exec(line)?.[1];
   return run?.startsWith(fence.marker) === true && run.length >= fence.length;
 }

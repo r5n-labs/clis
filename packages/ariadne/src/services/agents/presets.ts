@@ -23,7 +23,16 @@ export const AGENT_PRESETS: readonly AgentPreset[] = [
     label: "Claude Code",
     modelFlag: MODEL_FLAG,
     name: "claude",
-    reviewCommand: ["claude", "-p", PROMPT_PLACEHOLDER, "--tools", "Read,Grep,Glob", "--permission-mode", "dontAsk"],
+    reviewCommand: [
+      "claude",
+      "-p",
+      PROMPT_PLACEHOLDER,
+      "--tools",
+      "Read,Grep,Glob",
+      "--permission-mode",
+      "dontAsk",
+      "--strict-mcp-config",
+    ],
   },
   {
     binary: "codex",

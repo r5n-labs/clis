@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { absolutePathEnvironment } from "./absolute-path";
 import { DETACHED_GIT_ENVIRONMENT } from "./git-environment";
 import { onInterrupt } from "./interrupts";
 import { gitErrors, runGit } from "./repo";
@@ -17,12 +18,13 @@ export async function withBaseWorktree<T>(
   root: string,
   base: string,
   use: (directory: string) => Promise<T>,
+  settings: readonly string[] = [],
 ): Promise<T> {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), BASE_WORKTREE_PREFIX)));
   const worktree: BaseWorktree = { admin: null, directory };
   const release = onInterrupt(() => removeBaseWorktree(root, worktree));
   try {
-    await addBaseWorktree(root, base, worktree);
+    await addBaseWorktree(root, base, worktree, settings);
     return await use(directory);
   } finally {
     removeBaseWorktree(root, worktree);
@@ -30,9 +32,14 @@ export async function withBaseWorktree<T>(
   }
 }
 
-async function addBaseWorktree(root: string, base: string, worktree: BaseWorktree): Promise<void> {
+async function addBaseWorktree(
+  root: string,
+  base: string,
+  worktree: BaseWorktree,
+  settings: readonly string[],
+): Promise<void> {
   const { directory } = worktree;
-  const added = await runGit(root, [...WITHOUT_HOOKS, "worktree", "add", "--detach", directory, base], {
+  const added = await runGit(root, [...WITHOUT_HOOKS, ...settings, "worktree", "add", "--detach", directory, base], {
     allowedExitCodes: [SUCCESS, FATAL],
     env: { GIT_INDEX_FILE: undefined },
   });
@@ -51,7 +58,7 @@ function removeBaseWorktree(root: string, worktree: BaseWorktree): void {
   const { admin, directory } = worktree;
   const removed = Bun.spawnSync(["git", "worktree", "remove", "--force", directory], {
     cwd: root,
-    env: { ...process.env, GIT_INDEX_FILE: undefined },
+    env: { ...process.env, ...absolutePathEnvironment(), GIT_INDEX_FILE: undefined },
     stderr: "ignore",
     stdin: "ignore",
     stdout: "ignore",
@@ -63,5 +70,5 @@ function removeBaseWorktree(root: string, worktree: BaseWorktree): void {
 
 function administers(admin: string, directory: string): boolean {
   const link = join(admin, ADMIN_LINK);
-  return existsSync(link) && readFileSync(link, "utf8").trim() === join(directory, WORKTREE_LINK);
+  return existsSync(link) && resolve(admin, readFileSync(link, "utf8").trim()) === join(directory, WORKTREE_LINK);
 }

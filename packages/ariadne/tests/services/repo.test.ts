@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { withBaseWorktree } from "../../src/services/base-worktree";
@@ -225,6 +234,25 @@ describe("treeHash", () => {
     expect(await repo.git("status", "--porcelain", "--untracked-files=all")).toBe(
       "?? .ari/tasks/task.json\n?? .ari/tasks/task.md\n?? src/untracked.txt",
     );
+  });
+});
+
+describe("git hooks", () => {
+  test("neither the tree hash nor the change listing runs one, whatever core.hooksPath names", async () => {
+    const marker = join(repo.parent, "hooks.txt");
+    repo.write("docs/plan.md", "plan\n");
+    repo.write(".githooks/post-index-change", `#!/bin/sh\necho hook >> '${marker}'\n`);
+    chmodSync(join(repo.root, ".githooks/post-index-change"), EXECUTABLE_MODE);
+    const base = await repo.commitAll("base");
+    await repo.git("config", "core.hooksPath", ".githooks");
+    await repo.git("update-index", "--skip-worktree", "docs/plan.md");
+    repo.write("untracked.txt", "new\n");
+    rmSync(marker, { force: true });
+
+    await treeHash(repo.root, []);
+    await changedFilesSince(repo.root, base);
+
+    expect(existsSync(marker)).toBe(false);
   });
 });
 

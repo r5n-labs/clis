@@ -1,6 +1,7 @@
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { type ArgusStep, argusStepVariables, type ReviewArgus } from "../../domain/review-argus";
 import type { AriConfig } from "../../domain/types";
+import { withAbsolutePath } from "../absolute-path";
 import { type AgentProcessResult, minimalEnvironment, runTrustedProcess } from "../agent-process";
 
 export type ArgusContext = { root: string; config: AriConfig; argus: ReviewArgus };
@@ -18,7 +19,7 @@ export async function startArgus(
     return await runTrustedProcess(argv, {
       action: step === "import" ? "start argus to import review verdicts" : "start argus to collect review evidence",
       cwd: context.root,
-      environment: minimalEnvironment(argusStepVariables(step)),
+      environment: withAbsolutePath(minimalEnvironment(argusStepVariables(step))),
       maxCaptureBytes: MAX_OUTPUT_BYTES,
       reapGroup: true,
       startFailure: (program, cause) =>

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { entryAt } from "../paths";
 import { gitPath } from "../repo";
 import { BASE_WORKTREE_PREFIX, INDEX_DIRECTORY_PREFIX, indexDirectoryPrefix } from "../temporary";
 import { type DoctorCheck, pass, quote, warn } from "./result";
@@ -14,18 +15,14 @@ const LEFTOVER_AGE_MS = SECONDS_PER_HOUR * MILLISECONDS_PER_SECOND;
 
 const NAME = "temporary files";
 const WORKTREE_LINK = ".git";
-const LINK_PREFIX = "gitdir:";
+const ADMIN_LINK = "gitdir";
 const PRUNE_COMMAND = "git worktree prune";
 
 export async function checkLeftovers(root: string, now: number = Date.now()): Promise<DoctorCheck> {
   const found = await findLeftovers(root, now);
   if (found.length === 0) return pass(NAME, "no leftover ari-base-* or ari-index-* directory older than one hour");
   const names = found.map((leftover) => `${leftover.path} (${leftover.kind}, ${hours(leftover.ageMs)} old)`);
-  const commands = found.map((leftover) =>
-    leftover.kind === "base worktree"
-      ? `git worktree remove --force ${quote(leftover.path)}`
-      : `rm -r ${quote(leftover.path)}`,
-  );
+  const commands = found.map(removalCommand);
   const prune = found.some((leftover) => leftover.kind === "base worktree") ? [PRUNE_COMMAND] : [];
   return warn(
     NAME,
@@ -34,36 +31,40 @@ export async function checkLeftovers(root: string, now: number = Date.now()): Pr
   );
 }
 
+function removalCommand({ kind, path }: Leftover): string {
+  const linked = kind === "base worktree" && entryAt(join(path, WORKTREE_LINK))?.isFile() === true;
+  return linked ? `git worktree remove --force ${quote(path)}` : `rm -r ${quote(path)}`;
+}
+
 async function findLeftovers(root: string, now: number): Promise<Leftover[]> {
   const directory = tmpdir();
   const indexPrefix = indexDirectoryPrefix(root);
-  const registered = await worktreeAdminDirectory(root);
+  const registered = await registeredWorktrees(root);
   return listNames(directory).flatMap((name): Leftover[] => {
     const path = join(directory, name);
     const age = ageOf(path, now);
     if (age === null || age < LEFTOVER_AGE_MS) return [];
     if (name.startsWith(indexPrefix)) return [{ ageMs: age, kind: "temporary index", path }];
-    const base = name.startsWith(BASE_WORKTREE_PREFIX) && belongsHere(path, registered);
+    const base = name.startsWith(BASE_WORKTREE_PREFIX) && registered.has(canonical(path));
     return base ? [{ ageMs: age, kind: "base worktree", path }] : [];
   });
 }
 
-async function worktreeAdminDirectory(root: string): Promise<string | null> {
+async function registeredWorktrees(root: string): Promise<ReadonlySet<string>> {
   try {
-    return canonical(await gitPath(root, "worktrees"));
+    const admin = canonical(await gitPath(root, "worktrees"));
+    return new Set(readdirSync(admin).flatMap((name) => linkedDirectory(join(admin, name))));
   } catch {
-    return null;
+    return new Set();
   }
 }
 
-function belongsHere(directory: string, admin: string | null): boolean {
-  if (admin === null) return false;
+function linkedDirectory(admin: string): string[] {
   try {
-    const link = readFileSync(join(directory, WORKTREE_LINK), "utf8").trim();
-    if (!link.startsWith(LINK_PREFIX)) return false;
-    return canonical(resolve(link.slice(LINK_PREFIX.length).trim())).startsWith(`${admin}${sep}`);
+    const link = readFileSync(join(admin, ADMIN_LINK), "utf8").trim();
+    return [canonical(dirname(resolve(admin, link)))];
   } catch {
-    return false;
+    return [];
   }
 }
 

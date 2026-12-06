@@ -4,6 +4,7 @@ import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { PROMPT_PLACEHOLDER } from "../../domain/agents-config";
 import { sha256Hex } from "../../domain/hash";
 import type { AriConfig, CheckEvidence, GateResult, Task } from "../../domain/types";
+import { type PathEnvironment, withAbsolutePath } from "../absolute-path";
 import { type AgentInvocation, agentArgv, agentEnvironment, runAgentProcess, selectAgent } from "../agent-process";
 import { withBaseWorktree } from "../base-worktree";
 import { gateResult } from "../evidence";
@@ -22,6 +23,9 @@ import {
 import { offeredIds } from "./argus-offer";
 import { requireUnchangedTree } from "./argus-state";
 import { sendVerdicts } from "./argus-verdicts";
+import { requireCopyOutside, withholdAgentConfig } from "./copy";
+import { copyGit, copySettings, settingArguments } from "./copy-git";
+import { withIsolatedRepository } from "./isolated-repository";
 import { reviewPrompt } from "./prompt";
 import { blockingFindings, describeFinding, parseVerdict, type ReviewFinding } from "./verdict";
 
@@ -84,6 +88,7 @@ export async function runReview(target: ReviewTarget, agent: AgentInvocation): P
   const { config, root, task } = target;
   const base = requireBase(task);
   await requireTrustedConfig({ config, root }, `start the agent "${agent.name}"`);
+  requireCopyOutside(root);
   const before = await treeHash(root, []);
   const snapshot = await snapshotCommit(root, before, base, task.contract.id);
   const changedFiles = splitNul(
@@ -109,17 +114,28 @@ export async function runReview(target: ReviewTarget, agent: AgentInvocation): P
     stage: target.stage,
   });
   const timeoutSeconds = agent.config.timeoutSeconds ?? config.checkTimeoutSeconds;
+  const settings = await copySettings(root);
+  const git = copyGit(settings);
   const started = performance.now();
-  const reviewed = await withBaseWorktree(root, snapshot, async (directory) => {
-    const ran = await runAgentProcess(agent, prompt, {
-      cwd: directory,
-      environment: agentEnvironment(agent.config),
-      stdout: "capture",
-      timeoutSeconds,
-      trust: { config, root },
-    });
-    return { copyChanged: (await treeHash(directory, [])) !== before, ran };
-  });
+  const reviewed = await withBaseWorktree(
+    root,
+    snapshot,
+    async (directory) => {
+      await withholdAgentConfig(git, directory, base, snapshot);
+      const prepared = await treeHash(directory, [], git);
+      const ran = await withIsolatedRepository(git, settings, directory, snapshot, () =>
+        runAgentProcess(agent, prompt, {
+          cwd: directory,
+          environment: reviewEnvironment(agent),
+          stdout: "capture",
+          timeoutSeconds,
+          trust: { config, root },
+        }),
+      );
+      return { copyChanged: (await treeHash(directory, [], git)) !== prepared, ran };
+    },
+    settingArguments(settings),
+  );
   const durationMs = Math.round(performance.now() - started);
   const treeChanged = (await treeHash(root, [])) !== before;
   const { ran } = reviewed;
@@ -186,6 +202,10 @@ async function snapshotCommit(root: string, tree: string, base: string, id: stri
     env: SNAPSHOT_IDENTITY,
   });
   return created.stdout.trim();
+}
+
+function reviewEnvironment(agent: AgentInvocation): PathEnvironment {
+  return withAbsolutePath(agentEnvironment(agent.config));
 }
 
 function requireBase(task: Task): string {
