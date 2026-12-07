@@ -8,6 +8,7 @@ export * from "./lifecycle";
 export * from "./mcp";
 export * from "./review";
 export * from "./run";
+export * from "./setup";
 export * from "./skills";
 export * from "./snapshot";
 export * from "./tasks";

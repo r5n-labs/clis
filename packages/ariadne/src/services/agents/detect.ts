@@ -1,3 +1,4 @@
+import { absolutePathEnvironment, type PathEnvironment, whichAbsolute } from "../absolute-path";
 import { minimalEnvironment } from "../agent-process";
 import { DETACHED_GIT_ENVIRONMENT } from "../git-environment";
 import { onInterrupt } from "../interrupts";
@@ -26,20 +27,27 @@ async function detectAgent(preset: AgentPreset): Promise<DetectedAgent> {
   return { ...found, label: preset.label, preset: preset.name };
 }
 
-export async function detectBinary(binaries: readonly string[]): Promise<DetectedBinary> {
+export async function detectBinary(
+  binaries: readonly string[],
+  environment?: PathEnvironment,
+): Promise<DetectedBinary> {
   for (const binary of binaries) {
-    const path = Bun.which(binary);
-    if (path !== null) return { binary, path, version: await versionOf(path) };
+    const path = environment === undefined ? Bun.which(binary) : whichAbsolute(binary, environment);
+    if (path !== null) return { binary, path, version: await versionOf(path, environment) };
   }
   return { binary: binaries[0] ?? "", path: null, version: null };
 }
 
-async function versionOf(path: string): Promise<string | null> {
+async function versionOf(path: string, environment?: PathEnvironment): Promise<string | null> {
   let child: Bun.Subprocess<"ignore", "pipe", "ignore">;
   try {
     child = Bun.spawn([path, VERSION_FLAG], {
       detached: true,
-      env: { ...minimalEnvironment([]), ...DETACHED_GIT_ENVIRONMENT },
+      env: {
+        ...minimalEnvironment([]),
+        ...(environment === undefined ? {} : absolutePathEnvironment(environment)),
+        ...DETACHED_GIT_ENVIRONMENT,
+      },
       stderr: "ignore",
       stdin: "ignore",
       stdout: "pipe",

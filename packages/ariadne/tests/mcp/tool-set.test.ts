@@ -19,6 +19,7 @@ const HUMAN_ONLY_OPERATIONS: readonly HumanOnlyOperation[] = [
   { command: "ari trust", operation: "trust", verb: "trust" },
   { command: "ari install", operation: "install", verb: "install" },
   { command: "ari uninstall", operation: "uninstall", verb: "uninstall" },
+  { command: "ari setup", operation: "setup", verb: "setup" },
   { command: "ari snapshot restore", operation: "snapshot restore", verb: "restore" },
   { command: "ari sleep", operation: "sleep apply", verb: "apply" },
   { command: "ari knowledge restore", operation: "knowledge restore", verb: "restore" },

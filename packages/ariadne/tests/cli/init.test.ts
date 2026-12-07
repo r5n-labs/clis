@@ -37,6 +37,22 @@ describe("ari init", () => {
     }
   });
 
+  test("names ari setup as the next step only when it wrote a skill for Claude Code", async () => {
+    const bare = await ari(repo, ["init"]);
+    expect(bare.stdout).toContain('Next: ari new "<title>"');
+    expect(bare.stdout).not.toContain("ari setup");
+
+    const codex = await ari(repo, ["init", "--skills", "codex"]);
+    expect(codex.stdout).toContain('Next: ari new "<title>"');
+    expect(codex.stdout).not.toContain("ari setup");
+
+    const claude = await ari(repo, ["init", "--skills", "claude"]);
+    expect(claude.stdout).toContain('Next: ari setup, then ari new "<title>"');
+
+    const again = await ari(repo, ["init", "--skills", "claude"]);
+    expect(again.stdout).toContain('Next: ari setup, then ari new "<title>"');
+  });
+
   test("is idempotent: a second run changes no byte", async () => {
     await expectOk(repo, ["init", "--agents", "claude"]);
     const agents = repo.read("AGENTS.md");

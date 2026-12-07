@@ -51,6 +51,24 @@ const RULES: Rule[] = [
   },
   {
     allow: [
+      "ari setup-me",
+      "echo setup",
+      "git log --grep setup",
+      "ari skills install --agent claude --skill ariadne-setup",
+    ],
+    deny: [
+      "ari setup",
+      "ari --json setup",
+      "bunx @r5n/ariadne setup",
+      "FOO=1 /usr/local/bin/ari setup",
+      'bash -lc "cd src && ari setup"',
+      "x=$(ari setup)",
+      'echo "ari setup"',
+    ],
+    rule: "ari setup",
+  },
+  {
+    allow: [
       "ari uninstall-me",
       "ari hooks list",
       "ari hooks install --agent claude",
@@ -338,6 +356,14 @@ describe("before-shell with an active task", () => {
   test.if(IGNORES_CASE)("a removal finds the file whatever the case of its name", async () => {
     expect(await shell("rm src/LOCKED.ts", repo.root)).toBe("deny");
     expect(await shell("rm -rf .ARI", repo.root)).toBe("deny");
+  });
+
+  test("a denied setup says that a person starts it", async () => {
+    const input = { command: "ari setup", cwd: repo.root, event: "before-shell" as const, paths: [], tool: null };
+    expect((await evaluateHook(input)).decision).toMatchObject({
+      kind: "deny",
+      reason: expect.stringContaining("only a person starts"),
+    });
   });
 
   test("a denied uninstall says that a person has to run it", async () => {

@@ -21,6 +21,7 @@ import {
   review,
   run,
   scope,
+  setup,
   show,
   skills,
   snapshot,
@@ -35,6 +36,7 @@ const cli = defineCli({
   commands: [
     init,
     install,
+    setup,
     uninstall,
     doctor,
     newTask,

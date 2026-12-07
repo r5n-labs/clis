@@ -10,6 +10,8 @@ const APPROVE_REASON =
   "'ari approve' records a human approval; ask a person to run it, and pass text that contains these words in a file, as in 'git commit -F <file>'";
 const TRUST_REASON =
   "'ari trust' records that a person has read the commands in .ari/config.json; ask a person to run it, and to run 'ari trust' without --yes to read them first";
+const SETUP_REASON =
+  "'ari setup' starts an interactive Claude Code session on a skill that only a person starts, with settings that ari passes; ask a person to run it";
 const UNINSTALL_REASON =
   "'ari uninstall' and 'ari hooks uninstall' remove the hooks that guard this repository; ask a person to run them";
 const COMMIT_REASON =
@@ -18,6 +20,7 @@ const ADVICE = "run it as a plain command with literal paths, or ask a person to
 const ARI_WORD = /(?:^|\/)(?:ari|ariadne)(?:@[^/]*)?$/;
 const APPROVE = "approve";
 const TRUST = "trust";
+const SETUP = "setup";
 const UNINSTALL = "uninstall";
 const HOOKS = "hooks";
 const GIT = "git";
@@ -65,6 +68,7 @@ export async function shellDecision(projects: ProjectFinder, command: string, cw
 function forbiddenReason(commands: readonly ShellCommand[]): string | null {
   if (commands.some((command) => runsAri(command, APPROVE))) return APPROVE_REASON;
   if (commands.some((command) => runsAri(command, TRUST))) return TRUST_REASON;
+  if (commands.some((command) => runsAri(command, SETUP))) return SETUP_REASON;
   if (commands.some((command) => runsAri(command, UNINSTALL) || runsAri(command, HOOKS, UNINSTALL))) {
     return UNINSTALL_REASON;
   }

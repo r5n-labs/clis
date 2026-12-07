@@ -46,6 +46,15 @@ const RESUME_NOTES: readonly (readonly [string, string])[] = [
   ["ari sleep", "consolidate memory, which is due"],
 ];
 export const NEXT_COMMANDS = ['ari new "Describe the first task"', "ari next"];
+const SETUP_COMMAND = "ari setup";
+const SKILL_WRITTEN = new Set<TargetAction>(["created", "updated", "unchanged"]);
+
+export function nextCommands(rows: readonly TargetReport[]): string[] {
+  const claudeSkills = rows.some(
+    (row) => row.kind === "skill" && row.agent === "claude" && SKILL_WRITTEN.has(row.action),
+  );
+  return claudeSkills ? [SETUP_COMMAND, ...NEXT_COMMANDS] : NEXT_COMMANDS;
+}
 
 const NAME_WIDTH = 20;
 const RESULT_WIDTH = 26;

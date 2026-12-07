@@ -89,7 +89,7 @@ describe("ari install without a terminal", () => {
     ]);
     expect(report.checks.every((check) => check.ok)).toBe(true);
     expect(report.checks.map((check) => check.name)).toContain("ari mcp serve");
-    expect(report.next).toEqual(['ari new "Describe the first task"', "ari next"]);
+    expect(report.next).toEqual(["ari setup", 'ari new "Describe the first task"', "ari next"]);
     const before = snapshot(PROJECT_FILES);
     expect(Object.values(before).every((text) => text !== null)).toBe(true);
 
@@ -114,6 +114,17 @@ describe("ari install without a terminal", () => {
       "claude skill": ".claude/skills (7 skills)",
       "codex skill": ".agents/skills (6 skills)",
     });
+  });
+
+  test("names ari setup as the first next step only when a skill for Claude Code is there", async () => {
+    const codex = await installJson(["--init", "--agent", "codex", "--yes"]);
+    expect(codex.report.next).toEqual(['ari new "Describe the first task"', "ari next"]);
+
+    const claude = await installJson(["--agent", "claude", "--yes"]);
+    expect(claude.report.next).toEqual(["ari setup", 'ari new "Describe the first task"', "ari next"]);
+
+    const planned = await installJson(["--agent", "claude", "--yes", "--dry-run"]);
+    expect(planned.report.next).toEqual(['ari new "Describe the first task"', "ari next"]);
   });
 
   test("--dry-run reports the same plan and writes nothing", async () => {

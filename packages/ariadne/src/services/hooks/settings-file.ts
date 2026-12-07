@@ -17,7 +17,11 @@ export function readJsonObject(root: string, file: string): JsonObject | null {
 
 export function settingsText(root: string, file: string): string | null {
   const path = join(root, file);
-  return existsSync(path) ? readFileSync(path, "utf8") : null;
+  if (!existsSync(path)) return null;
+  if (!statSync(path).isFile()) {
+    throw new Exit(`${file} is not a regular file`, `Replace ${file} with a regular file, then run the command again`);
+  }
+  return readFileSync(path, "utf8");
 }
 
 export function parseJsonObject(file: string, text: string): JsonObject {
