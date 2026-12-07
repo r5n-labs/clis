@@ -24,12 +24,14 @@ Every command except `alerts` takes the global `--json` and then writes one JSON
 | --- | --- |
 | Configure a repository or organisation | `hydra init [url]` |
 | Create runners up to the target count | `hydra create [profile] [count]` |
-| Start or stop runners | `hydra start [profile] [ids...]` / `hydra stop [profile] [ids...]` |
+| Start or stop runners, in parallel, waiting until GitHub shows them online | `hydra start [profile] [ids...] [--wait]` / `hydra stop [profile] [ids...]` |
+| Keep runners alive, restart fallen ones, clean up stale registrations | `hydra supervise` |
+| Start the supervisor at login or boot | `hydra service install` / `hydra service status` |
 | Inspect runner state, here and on GitHub | `hydra status [--github]` |
 | Delete stale GitHub registrations of removed runners | `hydra reconcile --dry-run` / `hydra reconcile --yes` |
 | Tail the latest job log | `hydra logs [id]` |
 | Preview disk cleanup | `hydra cleanup --dry-run` |
-| Update runner binaries and job hooks | `hydra update` |
+| Update runner binaries and job hooks, a batch at a time | `hydra update [--batch <n>] [--wait]` |
 | Deregister and remove runners (all of a profile needs `--yes`) | `hydra remove [profile] [ids...]` / `hydra remove --dry-run` |
 | Manage profiles | `hydra profile list \| default \| remove` |
 | Send alerts to Discord or a fixed command, and test them | `hydra alerts set discord \| command` / `hydra alerts test [--burst <n>]` |

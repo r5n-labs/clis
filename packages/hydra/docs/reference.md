@@ -7,7 +7,7 @@
 
 ### Output, exit codes and scripting
 
-Every command except `alerts` accepts the global `-j, --json`, before or after the command name: `init`, `create`, `start`, `stop`, `status`, `logs`, `update`, `reconcile`, `cleanup`, `remove`, `profile list`, `profile default`, `profile remove` and `doctor`. With it, stdout carries exactly one JSON document, the command's result or, on failure, `{"error": {"_tag", "message", "hint", "exitCode", "causes"}}`; progress, warnings and summaries go to stderr. A check that finds a problem still writes its result and then exits with code 1, as it does without `--json`. `--json` on `alerts` is a usage error. `hydra --help --json` describes every command, `hydra <command> --help --json` one command, and `hydra --version --json` prints the version.
+Every command except `alerts` and `supervise` accepts the global `-j, --json`, before or after the command name: `init`, `create`, `start`, `stop`, `status`, `logs`, `update`, `reconcile`, `cleanup`, `remove`, `profile list`, `profile default`, `profile remove`, `service print`, `service install`, `service uninstall`, `service status` and `doctor`. With it, stdout carries exactly one JSON document, the command's result or, on failure, `{"error": {"_tag", "message", "hint", "exitCode", "causes"}}`; progress, warnings and summaries go to stderr. A check that finds a problem still writes its result and then exits with code 1, as it does without `--json`. `--json` on `alerts` or `supervise` is a usage error. `hydra --help --json` describes every command, `hydra <command> --help --json` one command, and `hydra --version --json` prints the version.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -53,11 +53,15 @@ When `config.json` names [alert sinks](#alert-sinks), `doctor` lists them after 
 
 ### create
 
-`hydra create [profile] [count]` downloads the latest `actions/runner` release (once per version, shared across runners), then registers runners named `<name>-1`, `<name>-2`, … and installs their [job hooks](#job-hooks). It tops up to the target count: if the profile already has enough runners recorded, it does nothing. `count` overrides the profile's `numberOfMachines`.
+`hydra create [profile] [count]` downloads the latest `actions/runner` release (once per version, shared across runners), then registers runners named `<name>-1`, `<name>-2`, … and installs their [job hooks](#job-hooks). It tops up to the target count: if the profile already has enough runners recorded, it does nothing. `count` overrides the profile's `numberOfMachines`. Runners register in parallel, `--concurrency <n>` at a time (default 8). After the first failure `create` starts no more registrations, lets those in flight finish, keeps every runner that registered and exits 1 with the failures in the JSON `failed` list.
 
 ### start / stop
 
-`hydra start [profile] [ids...]` launches each runner's `run.sh` as a detached background process and records its pid. A runner whose directory is missing, holds no `.runner` file or has no `run.sh` is reported and skipped; the others still start and the command exits 1. `hydra stop [profile] [ids...]` stops them at once, even a runner in the middle of a job: it sends `SIGTERM` to each runner's process group and waits, up to 30 seconds per runner, until `run.sh` and every `Runner.Listener` and `Runner.Worker` running from its directory have exited; only then does it delete the `.pid` file. A runner that is still exiting after that is reported and the command exits 1. Omit the ids to target every runner in the profile; omit the profile to use the default. Runners do not survive a reboot — run `hydra start` again.
+`hydra start [profile] [ids...]` launches each runner's `run.sh` as a detached background process and records its pid. A runner whose directory is missing, holds no `.runner` file or has no `run.sh` is reported and skipped; the others still start and the command exits 1. `hydra stop [profile] [ids...]` stops them at once, even a runner in the middle of a job: it sends `SIGTERM` to each runner's process group and waits, up to 30 seconds per runner, until `run.sh` and every `Runner.Listener` and `Runner.Worker` running from its directory have exited; only then does it delete the `.pid` file. A runner that is still exiting after that is reported and the command exits 1. Omit the ids to target every runner in the profile; omit the profile to use the default.
+
+Both commands work on `--concurrency <n>` runners at a time (default 8), so a fleet of 32 does not start one by one. `start --wait` then polls GitHub until every runner it started shows `online`, for up to `--timeout <seconds>` (default 120), and exits 1 with the runners still missing in the `RunnersNotOnline` failure when the time runs out.
+
+`start` records in `config.json` that a runner should be running (`desired: "running"`) and `stop` that it should be stopped (`desired: "stopped"`). The [supervisor](#supervise) acts on that record: it starts a runner that should be running and is not, and leaves a stopped one alone, so a `hydra stop` is never undone. A runner Hydra never started has no record and is left alone.
 
 Hydra trusts a `.pid` file only when the process it names started when the file was written. A `.pid` naming a process that has exited, or a process that started later, as after a reboot that reused the pid, is stale: `status` does not report the runner as running, `stop` deletes the file without signalling anything, and `start` replaces it and launches the runner.
 
@@ -118,6 +122,30 @@ A shared version counts as in use when the `externals` link of any directory und
 
 `hydra update` checks the latest `actions/runner` release and swaps the binaries of every runner on an older version; idle runners that were running are stopped, updated and restarted. A running runner that is running a job (a `Runner.Worker` runs from its directory) is left on its version, so its job is not cancelled; run `hydra update` again once it is idle. A record whose directory is missing or holds no `.runner` file is skipped and never recreated; drop it with `hydra remove`. `update` carries on with the other runners and exits 1 when it skipped or failed any. It also rewrites every runner's [job hooks](#job-hooks) from its profile, including runners already on the latest version. The runner reads `.env` only when it starts, so when a running runner's hook settings change, `update` prints the `hydra stop` and `hydra start` commands that restart it instead of interrupting its job.
 
+By default `update` works through the runners one at a time. `--batch <n>` restarts up to n idle runners at once and leaves the rest taking jobs. With `--wait`, it checks GitHub after each batch and goes on only when every runner it restarted shows `online`, for up to `--timeout <seconds>` (default 120). A batch that does not come back stops the rollout: the remaining runners keep their current version and appear in the JSON `skipped` list with the reason `rollout-halted`, `halted` names the runners that did not return, and `update` exits 1 with the `RolloutHalted` failure. Fix the runners, then run `hydra update` again; it carries on with the ones still on an older version. Runners that were stopped are updated without a restart, so `--wait` does not wait for them.
+
+### supervise
+
+`hydra supervise` keeps the runners that should be running alive until it receives `SIGTERM` or `SIGINT`. One supervisor looks after every profile of a [home](#hydra-home); a second one for the same home refuses to start. Runners are separate processes, so stopping the supervisor leaves them running.
+
+- every `--interval <seconds>` (default 15) it starts each runner recorded as `desired: "running"` whose process is gone. After a restart it waits 5 seconds before it tries that runner again, then 15 seconds, one minute and five minutes, and forgets the failures once the runner has stayed up for ten minutes. A runner that needs five restarts within 20 minutes is left alone for 30 minutes, and the supervisor raises a `runner-crash-loop` [alert](#alert-sinks) once
+- every `--check-interval <minutes>` (default 5; 0 turns it off) it compares each running runner with what GitHub shows. A runner whose process runs but that GitHub has shown offline, or not listed, for `--offline-after <minutes>` (default 10) raises `runner-offline` and is restarted unless it is running a job
+- every `--reconcile-interval <minutes>` (default 60; 0 turns it off) it deletes the stale registrations that [`hydra reconcile`](#reconcile) would delete, with the same safeguards, and does nothing while another home may record the runners
+- a restart raises `runner-down`, and a runner it cannot start raises it with the reason; the [rate limits](#rate-limits) keep a bad night to a few messages
+
+`--once` looks once, acts and exits, for a cron job or a test. Output is one timestamped line per action on stdout. The supervisor reads `config.json` on every pass, so `hydra start`, `hydra stop`, `hydra create` and `hydra remove` take effect without restarting it. Its pid file is `supervisor/.pid` in the home.
+
+### service
+
+`hydra service` runs the supervisor for you, so the fleet comes back after a reboot and after a crash.
+
+- `hydra service print` shows the definition that would be installed and writes nothing. `--daemon` prints a macOS LaunchDaemon that starts at boot, for you to review and install as root
+- `hydra service install` writes the definition, adopts the runners that are running but have no recorded state (they become `desired: "running"`) and loads the service; `--dry-run` shows what it would do, and without a terminal it needs `--yes`
+- `hydra service uninstall` unloads and removes it; runners that are running keep running
+- `hydra service status` shows whether the service is installed and loaded, whether the supervisor runs, and which runners that should be running are not
+
+On macOS the service is a LaunchAgent in `~/Library/LaunchAgents` with `RunAtLoad`, `KeepAlive` and `AbandonProcessGroup`, so it starts when you log in. On Linux it is a systemd user unit in `~/.config/systemd/user` with `Restart=always` and `KillMode=process`; run `loginctl enable-linger <user>` once as root to start it at boot without a login. The service runs `hydra supervise --home <home>` with the `PATH` of the shell that installed it, and logs to `supervisor/supervisor.log` in the home. The default home uses the label `org.r5nlabs.hydra`; any other home adds a short hash of its path, so two homes install two services.
+
 ### remove
 
 `hydra remove [profile] [ids...]` stops the runners, deregisters them from GitHub, and deletes their directories. It first prints what it will do to each runner. For each registered runner it mints the removal token before it stops the runner, so a credentials or permission problem leaves the runner and its job running. Naming the ids removes just those runners. Removing every runner of a profile, by naming none, asks for confirmation on a terminal (the default answer is no); without a terminal, or with `--json`, it needs `--yes` and exits 2 otherwise.
@@ -143,6 +171,7 @@ Hydra keeps everything in one directory, the home, whichever directory it runs f
 | `config.json` | profiles, Hydra's record of its runners, the cleanup settings and the alert sinks |
 | `shared/github/<version>/` | one extracted runner release, shared by the runners |
 | `runners/<id>/` | one directory per runner, where `hydra init` points new profiles |
+| `supervisor/` | the supervisor's pid file and `supervisor.log` |
 | `alerts/` | `queue.json`, the alerts waiting for a sink and the state of the rate limits (directory `0700`, file `0600`) |
 
 The home is the first of:

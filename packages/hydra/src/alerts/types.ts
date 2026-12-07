@@ -3,7 +3,7 @@ import type { SinkName } from "../config/alerts";
 export const ALERT_REASONS = {
   "alert-undelivered": "an alert waited over an hour for a sink",
   "runner-crash-loop": "a runner kept exiting and Hydra stopped restarting it",
-  "runner-down": "a runner exited and Hydra restarted it",
+  "runner-down": "a runner that should be running was not, and Hydra tried to start it again",
   "runner-offline": "a runner process is running but GitHub shows it offline",
   "sink-stopped": "an alert sink stopped after a refusal",
   test: "a test alert",

@@ -80,7 +80,9 @@ describe("the alert queue", () => {
     await queue.deliver();
 
     expect(discord.texts).toHaveLength(2);
-    expect(discord.texts[0]).toContain("runner-down: a runner exited and Hydra restarted it");
+    expect(discord.texts[0]).toContain(
+      "runner-down: a runner that should be running was not, and Hydra tried to start it again",
+    );
     expect(discord.texts[0]).toContain("host acme · profile linux · runner linux-1");
     expect(discord.texts[0]).not.toContain("count");
 

@@ -10,9 +10,11 @@ import {
   profile,
   reconcile,
   remove,
+  service,
   start,
   status,
   stop,
+  supervise,
   update,
 } from "./commands";
 import { CLI_BIN } from "./constants";
@@ -28,7 +30,23 @@ export function createHydraCli(config: ConfigManager<HydraConfig>, clearOnStart:
     version,
     description: DESCRIPTION,
     config,
-    commands: [init, create, start, stop, status, logs, update, reconcile, cleanup, remove, profile, alerts, doctor],
+    commands: [
+      init,
+      create,
+      start,
+      stop,
+      status,
+      logs,
+      update,
+      reconcile,
+      cleanup,
+      remove,
+      profile,
+      supervise,
+      service,
+      alerts,
+      doctor,
+    ],
     interactive: { clearOnStart, exitLabel: "Exit", goodbyeMessage: "Heads down.", promptMessage: "What do you need?" },
   });
 }
