@@ -35,7 +35,8 @@ export type QueueState = {
 
 export type AlertStore = { load(): QueueState; save(state: QueueState): void };
 
-const QUEUE_VERSION = 1;
+const QUEUE_VERSION = 2;
+const POOL_ERA_QUEUE_VERSION = 1;
 const QUEUE_FILE = "queue.json";
 const PRIVATE_DIR = 0o700;
 const PRIVATE_FILE = 0o600;
@@ -44,14 +45,8 @@ const maybeString = () => string().or(optional());
 const count = wholeNumber(0);
 const reason = string().map((value) => (isAlertReason(value) ? value : fail()));
 const sink = enums(SINK_NAMES);
-const itemSchema = object({ count, pool: maybeString(), reason });
-const alertSchema = object({
-  detail: maybeString(),
-  pool: maybeString(),
-  reason,
-  repository: maybeString(),
-  slot: maybeString(),
-});
+const itemSchema = object({ count, profile: maybeString(), reason });
+const alertSchema = object({ detail: maybeString(), profile: maybeString(), reason, runner: maybeString() });
 const messageSchema = object({
   attempts: count,
   createdAt: number(),
@@ -79,6 +74,10 @@ const stateSchema = object({
   version: enums([QUEUE_VERSION] as const),
   windows: object({ command: windowSchema.or(optional()), discord: windowSchema.or(optional()) }),
 });
+
+function isPoolEraQueue(value: unknown): boolean {
+  return typeof value === "object" && value !== null && "version" in value && value.version === POOL_ERA_QUEUE_VERSION;
+}
 
 export function emptyQueueState(): QueueState {
   return { messages: [], reasons: {}, stopped: {}, version: QUEUE_VERSION, windows: {} };
@@ -110,7 +109,9 @@ export function fileAlertStore(home: string): AlertStore {
         throw new Error(`Cannot read the alert queue ${path}`, { cause: error });
       }
       try {
-        return stateSchema(JSON.parse(content)) as QueueState;
+        const parsed: unknown = JSON.parse(content);
+        if (isPoolEraQueue(parsed)) return emptyQueueState();
+        return stateSchema(parsed) as QueueState;
       } catch (error) {
         throw new Error(`The alert queue ${path} is damaged; move it aside to start an empty queue`, { cause: error });
       }

@@ -49,7 +49,7 @@ describe("runner safety", () => {
     rmSync(join(unregistered, ".runner"));
     const before = readdirSync(unregistered).sort();
 
-    const result = await run(f, ["legacy", "update", "--json"]);
+    const result = await run(f, ["update", "--json"]);
 
     expect(result.exitCode).toBe(FAILURE);
     expect(JSON.parse(result.stdout).skipped).toEqual([
@@ -69,12 +69,12 @@ describe("runner safety", () => {
     addRunner(f, "runner-2");
     const original = readFileSync(f.configPath, "utf8");
 
-    const refused = await run(f, ["legacy", "remove", "default"]);
+    const refused = await run(f, ["remove", "default"]);
     expect(refused.exitCode).toBe(USAGE);
     expect(refused.output).toContain('Removing every runner of profile "default" requires confirmation');
     expect(refused.output).toContain("Pass --yes to remove all 2");
 
-    const preview = await run(f, ["legacy", "remove", "default", "--dry-run", "--json"]);
+    const preview = await run(f, ["remove", "default", "--dry-run", "--json"]);
     expect(preview.exitCode).toBe(SUCCESS);
     expect(JSON.parse(preview.stdout)).toEqual({
       dryRun: true,
@@ -87,12 +87,12 @@ describe("runner safety", () => {
     });
     expect(preview.stderr).toContain("would remove runner-1 · stop, deregister from GitHub and delete");
 
-    expect((await run(f, ["legacy", "remove", "default", "--dry-run", "--yes"])).exitCode).toBe(USAGE);
+    expect((await run(f, ["remove", "default", "--dry-run", "--yes"])).exitCode).toBe(USAGE);
     expect(readFileSync(f.configPath, "utf8")).toBe(original);
     expect(existsSync(join(first, ".runner"))).toBe(true);
     expect(existsSync(join(f.root, "config-args"))).toBe(false);
 
-    const named = await run(f, ["legacy", "remove", "default", "runner-1"]);
+    const named = await run(f, ["remove", "default", "runner-1"]);
     expect(named.exitCode).toBe(SUCCESS);
     expect(records(f)).toEqual(["runner-2"]);
   });
@@ -109,17 +109,17 @@ describe("runner safety", () => {
     setRecord(f, "runner-1", { agentId: AGENT_ID });
     rmSync(directory, { recursive: true });
 
-    const refused = await run(f, ["legacy", "remove", "default", "runner-1"]);
+    const refused = await run(f, ["remove", "default", "runner-1"]);
 
     expect(refused.exitCode).toBe(FAILURE);
     expect(refused.output).toContain(
       `Runner runner-1 has no .runner file here, but GitHub still lists it as id ${AGENT_ID}`,
     );
-    expect(refused.output).toContain("run hydra legacy reconcile");
+    expect(refused.output).toContain("run hydra reconcile");
     expect(records(f)).toEqual(["runner-1"]);
 
     listed = false;
-    const dropped = await run(f, ["legacy", "remove", "default", "runner-1"]);
+    const dropped = await run(f, ["remove", "default", "runner-1"]);
     expect(dropped.exitCode).toBe(SUCCESS);
     expect(records(f)).toEqual([]);
   });
@@ -132,8 +132,8 @@ describe("runner safety", () => {
     writeFileSync(f.configPath, JSON.stringify(f.config));
     const original = readFileSync(f.configPath, "utf8");
 
-    const stopped = await run(f, ["legacy", "halt", "default"]);
-    const removed = await run(f, ["legacy", "remove", "default", "runner-1"]);
+    const stopped = await run(f, ["stop", "default"]);
+    const removed = await run(f, ["remove", "default", "runner-1"]);
 
     for (const result of [stopped, removed]) {
       expect(result.exitCode).toBe(FAILURE);
@@ -150,8 +150,8 @@ describe("runner safety", () => {
     writeFileSync(f.configPath, JSON.stringify(f.config));
     addRunner(f, "runner-1");
 
-    const result = await run(f, ["legacy", "init", "https://github.com/example/repo", "--force", "--runners", "3"]);
-    const stopped = await run(f, ["legacy", "halt", "default"]);
+    const result = await run(f, ["init", "https://github.com/example/repo", "--force", "--runners", "3"]);
+    const stopped = await run(f, ["stop", "default"]);
 
     expect(result.exitCode).toBe(SUCCESS);
     const saved = JSON.parse(readFileSync(f.configPath, "utf8")) as HydraConfig;
@@ -167,15 +167,7 @@ describe("runner safety", () => {
       const f = fixture();
       const original = readFileSync(f.configPath, "utf8");
 
-      const result = await run(f, [
-        "legacy",
-        "init",
-        "https://github.com/owner/repo",
-        "--profile",
-        "new",
-        "--name",
-        name,
-      ]);
+      const result = await run(f, ["init", "https://github.com/owner/repo", "--profile", "new", "--name", name]);
 
       expect(result.exitCode).toBe(USAGE);
       expect(result.output).toContain("Runner name prefix must start with a letter or digit");
@@ -189,7 +181,7 @@ describe("runner safety", () => {
     addRunner(f, "runner-1");
     setRecord(f, "runner-1", { id: "../runner-1" });
 
-    const result = await run(f, ["legacy", "status"]);
+    const result = await run(f, ["status"]);
 
     expect(result.exitCode).toBe(FAILURE);
     expect(result.output).toContain("runners[0].id must be a runner id without path separators");
@@ -206,7 +198,7 @@ describe("runner safety", () => {
       source.replace("#!/bin/sh\n", '#!/bin/sh\nwhile [ ! -f "$HYDRA_TEST_ROOT/release" ]; do sleep 0.05; done\n'),
       { mode: 0o755 },
     );
-    const create = Bun.spawn([process.execPath, CLI_PATH, "legacy", "create", "default", "1"], {
+    const create = Bun.spawn([process.execPath, CLI_PATH, "create", "default", "1"], {
       cwd: f.root,
       env: {
         ...process.env,
@@ -248,7 +240,7 @@ describe("shared version cleanup", () => {
     f.config.runners = [];
     writeFileSync(f.configPath, JSON.stringify(f.config));
 
-    const result = await run(f, ["legacy", "cleanup", "--shared", "--json"]);
+    const result = await run(f, ["cleanup", "--shared", "--json"]);
 
     expect(result.exitCode).toBe(SUCCESS);
     expect(JSON.parse(result.stdout).report.shared).toEqual({
@@ -266,7 +258,7 @@ describe("shared version cleanup", () => {
     chmodSync(f.profile.directory, LOCKED_MODE);
 
     try {
-      const result = await run(f, ["legacy", "cleanup", "--shared", "--json"]);
+      const result = await run(f, ["cleanup", "--shared", "--json"]);
 
       expect(result.exitCode).toBe(FAILURE);
       expect(JSON.parse(result.stdout).report.shared.error).toContain(`cannot read ${f.profile.directory}: EACCES`);
@@ -287,14 +279,21 @@ describe("runner subprocess failures", () => {
       '#!/bin/sh\necho "token $ACTIONS_RUNNER_INPUT_TOKEN was refused" >&2\necho "Http response code: Forbidden" >&2\nexit 1\n',
     );
 
-    const result = await run(f, ["legacy", "create", "default", "1", "--json"]);
+    const result = await run(f, ["create", "default", "1", "--json"]);
 
     expect(result.exitCode).toBe(FAILURE);
-    const { error } = JSON.parse(result.stdout) as { error: { _tag: string; hint: string; message: string } };
-    expect(error._tag).toBe("RunnerRegistrationFailed");
-    expect(error.message).toBe("Failed to register runner runner-1 with https://github.com/example/repo");
-    expect(error.hint).toContain("token [redacted] was refused\nHttp response code: Forbidden");
-    expect(error.hint).toContain("The partial runner directory was removed");
+    const { created, failed } = JSON.parse(result.stdout) as {
+      created: string[];
+      failed: { _tag: string; hint: string; id: string; message: string }[];
+    };
+    const [error] = failed;
+    expect(created).toEqual([]);
+    expect(failed).toHaveLength(1);
+    expect(error?._tag).toBe("RunnerRegistrationFailed");
+    expect(error?.id).toBe("runner-1");
+    expect(error?.message).toBe("Failed to register runner runner-1 with https://github.com/example/repo");
+    expect(error?.hint).toContain("token [redacted] was refused\nHttp response code: Forbidden");
+    expect(error?.hint).toContain("The partial runner directory was removed");
     expect(result.output).not.toContain(REGISTRATION_TOKEN);
     expect(existsSync(join(f.profile.directory, "runner-1"))).toBe(false);
     expect(records(f)).toEqual([]);

@@ -13,7 +13,7 @@ export type Admitted = { alert: Alert; count: number; since?: number };
 const KEY_SEPARATOR = "/";
 
 export function reasonKey(alert: Alert): string {
-  return [alert.pool ?? "", alert.reason].join(KEY_SEPARATOR);
+  return [alert.profile ?? "", alert.reason].join(KEY_SEPARATOR);
 }
 
 export function admit(entries: Record<string, ReasonEntry>, alert: Alert, now: number): Admitted | undefined {

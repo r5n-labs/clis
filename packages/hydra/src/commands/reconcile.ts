@@ -1,0 +1,121 @@
+import { color, Exit, log } from "@r5n/cli-core";
+import { checkConsentArgs, consentArgs, proceedWith } from "../consent";
+import { defineCommand } from "../define-command";
+import { type GitHubConnection, githubConnection } from "../github";
+import {
+  anyBlocked,
+  compareFleet,
+  deleteStaleRegistration,
+  githubState,
+  isStale,
+  keepText,
+  type ReconcileOutcome,
+  type ScopeComparison,
+  type ScopeDocument,
+  type StaleRegistration,
+  scopeDocument,
+  scopeHeading,
+  staleRegistrations,
+} from "../reconcile";
+import { requireProfiles } from "../utils";
+
+const OUTCOME_TEXT: Record<ReconcileOutcome, string> = {
+  busy: "kept: GitHub reports it busy",
+  changed: "kept: it is no longer offline and idle",
+  deleted: "deleted",
+  gone: "already gone",
+  renamed: "kept: GitHub lists it under another name now",
+  returned: "kept: its directory in this home holds a runner again",
+};
+
+export type ReconcileResult = {
+  deleted: { id: number; name: string; outcome: ReconcileOutcome }[];
+  dryRun: boolean;
+  scopes: ScopeDocument[];
+  stale: number;
+};
+
+export const reconcile = defineCommand({
+  name: "reconcile",
+  description: "Delete stale GitHub registrations of this home's runners",
+  args: consentArgs,
+  json: true,
+  examples: ["hydra reconcile --dry-run", "hydra reconcile --yes --json"],
+  run: async (ctx) => {
+    checkConsentArgs(ctx.args);
+    requireProfiles(ctx.config);
+
+    const github = githubConnection(ctx.config);
+    const { scopes, unreadableHomes } = await compareFleet(ctx.config, github);
+    const result: ReconcileResult = {
+      deleted: [],
+      dryRun: ctx.args.dryRun,
+      scopes: scopes.map(scopeDocument),
+      stale: 0,
+    };
+    if (scopes.length === 0) {
+      log.info(color.dim("No GitHub profiles to reconcile."));
+      ctx.output.result(result);
+      return;
+    }
+    const stale = staleRegistrations(scopes);
+    result.stale = stale.length;
+    log.info(planLines(scopes, ctx.args.dryRun).join("\n"));
+    for (const path of unreadableHomes) log.warn(color.yellow(`Cannot read the runner records of ${path}`));
+
+    if (anyBlocked(scopes)) {
+      throw new Exit(
+        "Not deleting: another Hydra home may record these runners",
+        "Repair or move the home named above, then run hydra reconcile again",
+      );
+    }
+    const proceed = await proceedWith(ctx, result, stale.length, {
+      dry: `Would delete ${stale.length} registration(s). Run ${color.green("hydra reconcile --yes")} to delete them.`,
+      empty: "Nothing to delete.",
+      question: `Delete ${stale.length} registration(s) from GitHub?`,
+      refusal: "Deleting registrations requires confirmation",
+    });
+    if (!proceed) return;
+
+    result.deleted = await deleteStale(github, stale);
+    ctx.output.result(result);
+  },
+});
+
+function planLines(scopes: ScopeComparison[], dryRun: boolean): string[] {
+  const lines: string[] = [];
+  for (const scope of scopes) {
+    if (lines.length > 0) lines.push("");
+    lines.push(scopeHeading(scope));
+    const differing = scope.rows.filter((row) => row.placement !== "both");
+    if (differing.length === 0) lines.push(color.dim("  Every runner here matches a registration on GitHub."));
+
+    for (const row of differing) {
+      if (row.placement === "local") {
+        lines.push(`  ${row.local.name} ${color.dim("is in this home but not registered on GitHub")}`);
+        continue;
+      }
+      const runner = `${row.github.name} · id ${row.github.id}`;
+      lines.push(
+        isStale(row)
+          ? `  ${color.red(dryRun ? "would delete" : "delete")} ${runner} · ${githubState(row.github)}`
+          : `  ${color.dim("keep")} ${runner} · ${keepText(row)}`,
+      );
+    }
+  }
+  return lines;
+}
+
+async function deleteStale(github: GitHubConnection, stale: StaleRegistration[]): Promise<ReconcileResult["deleted"]> {
+  const outcomes: ReconcileResult["deleted"] = [];
+  for (const registration of stale) {
+    const { row } = registration;
+    const outcome = await deleteStaleRegistration(github, registration);
+    outcomes.push({ id: row.github.id, name: row.github.name, outcome });
+    const text = OUTCOME_TEXT[outcome];
+    log.info(`${row.github.name} · id ${row.github.id} · ${outcome === "deleted" ? color.green(text) : text}`);
+  }
+  const deleted = outcomes.filter(({ outcome }) => outcome === "deleted").length;
+  log.info(`${color.green("Deleted")} ${deleted} of ${stale.length} registration(s).`);
+  return outcomes;
+}

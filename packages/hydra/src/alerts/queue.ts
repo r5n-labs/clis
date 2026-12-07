@@ -12,7 +12,7 @@ export type DeliveryEvent = { delivery: Delivery; kind: QueuedMessage["kind"]; s
 
 export type AlertQueueOptions = {
   clock?: Clock;
-  fleet?: string;
+  host?: string;
   onDelivery?(event: DeliveryEvent): void;
   sinks: readonly AlertSink[];
   store: AlertStore;
@@ -73,7 +73,7 @@ export function createAlertQueue(options: AlertQueueOptions): AlertQueue {
       kind: "digest",
       nextAttemptAt: Math.max(now, ...folded.map((message) => message.nextAttemptAt)),
       sink,
-      text: renderDigest(items, { at: now, fleet: options.fleet, from }),
+      text: renderDigest(items, { at: now, host: options.host, from }),
     };
     const first = state.messages.indexOf(folded[0] as QueuedMessage);
     const rest = state.messages.filter((message) => !folded.includes(message));
@@ -84,9 +84,9 @@ export function createAlertQueue(options: AlertQueueOptions): AlertQueue {
 
   function enqueue({ alert, count, since }: Admitted, exclude?: SinkName): void {
     const now = clock.now();
-    const text = renderAlert(alert, { at: now, count, fleet: options.fleet, since });
-    const item: DigestItem = alert.pool
-      ? { count, pool: alert.pool, reason: alert.reason }
+    const text = renderAlert(alert, { at: now, count, host: options.host, since });
+    const item: DigestItem = alert.profile
+      ? { count, profile: alert.profile, reason: alert.reason }
       : { count, reason: alert.reason };
     for (const sink of options.sinks) {
       if (sink.name === exclude) continue;

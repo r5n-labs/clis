@@ -162,7 +162,7 @@ function addSharedProfile(f: ReturnType<typeof fixture>, url: string) {
 }
 
 async function localIdsByScope(f: ReturnType<typeof fixture>): Promise<Record<string, string[]>> {
-  const result = await run(f, ["legacy", "status", "--github", "--json"]);
+  const result = await run(f, ["status", "--github", "--json"]);
   expect(result.exitCode).toBe(SUCCESS);
   const report = JSON.parse(result.stdout) as {
     github: { scopes: { rows: { local?: { id: string } }[]; scope: string }[] };
@@ -225,7 +225,7 @@ describe("runners compared with GitHub", () => {
   test("status --github places every runner here, on GitHub or in both, across pages", async () => {
     const f = fixture();
 
-    const result = await run(f, ["legacy", "status", "--github"]);
+    const result = await run(f, ["status", "--github"]);
 
     expect(result.exitCode).toBe(SUCCESS);
     for (const line of [
@@ -241,7 +241,7 @@ describe("runners compared with GitHub", () => {
       "  runner-7  unknown · offline, idle · id 17\n",
       "  runner-8  registered · offline, idle · id 18\n",
       "  9 on GitHub, 5 in this home: 3 in both, 1 recorded without a runner, 1 only here, 5 only on GitHub, 1 stale\n",
-      "Run hydra legacy reconcile --dry-run to review 1 stale registration(s).",
+      "Run hydra reconcile --dry-run to review 1 stale registration(s).",
     ]) {
       expect(result.output).toContain(line);
     }
@@ -273,7 +273,7 @@ describe("runners compared with GitHub", () => {
   test("lists a repository's runners from the repository endpoint", async () => {
     const f = fixture({ url: "https://github.com/example/repo" });
 
-    const result = await run(f, ["legacy", "status", "--github"]);
+    const result = await run(f, ["status", "--github"]);
 
     expect(result.exitCode).toBe(SUCCESS);
     expect(result.output).toContain("example/repo on GitHub\n");
@@ -283,7 +283,7 @@ describe("runners compared with GitHub", () => {
   test("reconcile --dry-run prints what it would delete and deletes nothing", async () => {
     const f = fixture();
 
-    const result = await run(f, ["legacy", "reconcile", "--dry-run"]);
+    const result = await run(f, ["reconcile", "--dry-run"]);
 
     expect(result.exitCode).toBe(SUCCESS);
     expect(result.output).toContain("  would delete runner-3 · id 13 · offline, idle\n");
@@ -291,14 +291,14 @@ describe("runners compared with GitHub", () => {
     expect(result.output).toContain(`  keep runner-6 · id 16 · ${UNRECORDED}, recorded in another Hydra home\n`);
     expect(result.output).toContain(`  keep runner-2 · id 19 · ${UNRECORDED}, name used by a runner in this home\n`);
     expect(result.output).toContain("  runner-2 is in this home but not registered on GitHub\n");
-    expect(result.output).toContain("Would delete 1 registration(s). Run hydra legacy reconcile --yes to delete them.");
+    expect(result.output).toContain("Would delete 1 registration(s). Run hydra reconcile --yes to delete them.");
     expect(f.api.requests.every((request) => request.method === "GET" && request.path.includes("per_page"))).toBe(true);
   });
 
   test("reconcile --json on a terminal refuses without prompting and names --yes", async () => {
     const f = fixture();
 
-    const result = await runOnTerminal(f, ["legacy", "reconcile", "--json"]);
+    const result = await runOnTerminal(f, ["reconcile", "--json"]);
 
     expect(result.exitCode).toBe(USAGE);
     expect(result.output).toContain("Deleting registrations requires confirmation");
@@ -309,7 +309,7 @@ describe("runners compared with GitHub", () => {
   test("reconcile --yes deletes only a recorded registration without a runner, after reading it again", async () => {
     const f = fixture();
 
-    const result = await run(f, ["legacy", "reconcile", "--yes"]);
+    const result = await run(f, ["reconcile", "--yes"]);
 
     expect(result.exitCode).toBe(SUCCESS);
     expect(result.output).toContain("runner-3 · id 13 · deleted\n");
@@ -319,7 +319,7 @@ describe("runners compared with GitHub", () => {
       `DELETE ${ORG_RUNNERS}/13`,
     ]);
 
-    const again = await run(f, ["legacy", "reconcile", "--yes"]);
+    const again = await run(f, ["reconcile", "--yes"]);
     expect(again.exitCode).toBe(SUCCESS);
     expect(again.output).toContain("Nothing to delete.");
     expect(deletions(f.api)).toEqual([`${ORG_RUNNERS}/13`]);
@@ -360,7 +360,7 @@ describe("runners compared with GitHub", () => {
   ])("keeps a registration that changed before the delete: $change", async (options) => {
     const f = fixture(options);
 
-    const result = await run(f, ["legacy", "reconcile", "--yes"]);
+    const result = await run(f, ["reconcile", "--yes"]);
 
     expect(result.exitCode).toBe(SUCCESS);
     expect(result.output).toContain(options.expected);
@@ -369,16 +369,16 @@ describe("runners compared with GitHub", () => {
   });
 
   test.each([
-    { args: ["legacy", "reconcile"], expected: ["Deleting registrations requires confirmation", "Pass --yes"] },
-    { args: ["legacy", "reconcile", "--dry-run", "--yes"], expected: ["Pass either --dry-run or --yes, not both"] },
+    { args: ["reconcile"], expected: ["Deleting registrations requires confirmation", "Pass --yes"] },
+    { args: ["reconcile", "--dry-run", "--yes"], expected: ["Pass either --dry-run or --yes, not both"] },
     {
-      args: ["legacy", "reconcile", "--yes"],
+      args: ["reconcile", "--yes"],
       expected: [`List the runners of acme failed: GET ${ORG_RUNNERS}?per_page=100 returned 403`, "admin:org"],
       listStatus: FORBIDDEN,
     },
     ...[
-      ["legacy", "reconcile", "--yes"],
-      ["legacy", "reconcile", "--dry-run"],
+      ["reconcile", "--yes"],
+      ["reconcile", "--dry-run"],
     ].map((args) => ({
       args,
       expected: ["Cannot read the runner records of", "Not deleting: another Hydra home may record these runners"],
@@ -400,8 +400,8 @@ describe("runners compared with GitHub", () => {
   ])("leaves alone an offline registration that only matches by name: $case", async ({ local, staleRecord }) => {
     const f = fixture({ staleRecord });
 
-    const status = await run(f, ["legacy", "status", "--github"]);
-    const result = await run(f, ["legacy", "reconcile", "--yes"]);
+    const status = await run(f, ["status", "--github"]);
+    const result = await run(f, ["reconcile", "--yes"]);
 
     expect(status.output).toContain(
       `  runner-3  not in this home · offline, idle · id 13 · left alone: ${UNRECORDED}${local}\n`,
@@ -414,7 +414,7 @@ describe("runners compared with GitHub", () => {
   test("deletes by name a recorded registration when the record holds no id", async () => {
     const f = fixture({ staleRecord: {} });
 
-    const result = await run(f, ["legacy", "reconcile", "--yes"]);
+    const result = await run(f, ["reconcile", "--yes"]);
 
     expect(result.exitCode).toBe(SUCCESS);
     expect(result.output).toContain("runner-3 · id 13 · deleted\n");
@@ -424,13 +424,13 @@ describe("runners compared with GitHub", () => {
   test("status --github marks nothing stale while another home cannot be read", async () => {
     const f = fixture({ otherHome: UNREADABLE_HOME });
 
-    const result = await run(f, ["legacy", "status", "--github"]);
+    const result = await run(f, ["status", "--github"]);
 
     expect(result.exitCode).toBe(SUCCESS);
     expect(result.output).toContain(
       "  runner-3  recorded, no runner here · offline, idle · id 13 · left alone: another Hydra home cannot be read\n",
     );
     expect(result.output).toContain("Cannot read the runner records of");
-    expect(result.output).not.toContain("hydra legacy reconcile --dry-run");
+    expect(result.output).not.toContain("hydra reconcile --dry-run");
   });
 });

@@ -51,7 +51,7 @@ export function resolveRunnerIds(input: string[], available: string[]): string[]
 export function requireProfiles(config: ConfigManager<HydraConfig>): HydraConfig["profiles"] {
   const profiles = config.get("profiles");
   if (Object.keys(profiles).length === 0) {
-    throw new Exit("No profiles configured", "Run hydra legacy init to set up a profile");
+    throw new Exit("No profiles configured", "Run hydra init to set up a profile");
   }
   return profiles;
 }

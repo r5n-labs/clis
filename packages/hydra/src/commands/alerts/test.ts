@@ -1,3 +1,4 @@
+import { hostname } from "node:os";
 import { args, color, Exit, log } from "@r5n/cli-core";
 import { version } from "../../../package.json";
 import {
@@ -34,9 +35,9 @@ export const alertsTest = defineCommand({
     const only = selectedSink(ctx.args.sink, configured);
     const burst = burstSize(ctx.args.burst);
     const sinks = createSinks(alerts, { env: process.env, only, version });
-    const fleet = ctx.config.get("fleet")?.id;
+    const host = hostname();
 
-    const failures = burst === undefined ? await sendOnce(sinks, fleet) : await sendBurst(sinks, fleet, burst);
+    const failures = burst === undefined ? await sendOnce(sinks, host) : await sendBurst(sinks, host, burst);
     if (failures === 0) return;
     throw new Exit(
       `${failures} test ${failures === 1 ? "delivery" : "deliveries"} failed`,
@@ -58,8 +59,8 @@ function burstSize(value: number | undefined): number | undefined {
   throw new Exit(`--burst must be a whole number from 1 to ${MAX_BURST}`);
 }
 
-async function sendOnce(sinks: readonly AlertSink[], fleet: string | undefined): Promise<number> {
-  const text = renderAlert({ detail: "hydra alerts test", reason: "test" }, { at: Date.now(), count: 1, fleet });
+async function sendOnce(sinks: readonly AlertSink[], host: string | undefined): Promise<number> {
+  const text = renderAlert({ detail: "hydra alerts test", reason: "test" }, { at: Date.now(), count: 1, host });
   let failures = 0;
   for (const sink of sinks) {
     const delivery = await sink.send(text);
@@ -69,10 +70,10 @@ async function sendOnce(sinks: readonly AlertSink[], fleet: string | undefined):
   return failures;
 }
 
-async function sendBurst(sinks: readonly AlertSink[], fleet: string | undefined, burst: number): Promise<number> {
+async function sendBurst(sinks: readonly AlertSink[], host: string | undefined, burst: number): Promise<number> {
   const events: DeliveryEvent[] = [];
   const queue = createAlertQueue({
-    fleet,
+    host,
     onDelivery(event) {
       events.push(event);
       log.info(deliveryLine(event.sink, event.kind, event.delivery));
@@ -81,7 +82,7 @@ async function sendBurst(sinks: readonly AlertSink[], fleet: string | undefined,
     store: memoryAlertStore(),
   });
   for (let index = 1; index <= burst; index++) {
-    queue.raise({ detail: `test alert ${index} of ${burst}`, pool: `burst-${index}`, reason: "test" });
+    queue.raise({ detail: `test alert ${index} of ${burst}`, profile: `burst-${index}`, reason: "test" });
   }
   await queue.deliver({ flush: true });
 

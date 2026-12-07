@@ -1,81 +1,41 @@
-import { args, type ConfigManager, Exit } from "@r5n/cli-core";
+import { args, Exit } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
-import { homeOf } from "../../home";
-import {
-  AccountLookupError,
-  currentAccount,
-  fleetService,
-  hostService,
-  PlistValueError,
-  renderServiceScript,
-  type Service,
-  ServiceOptionError,
-} from "../../service";
-import type { HydraConfig } from "../../types";
+import { daemonPath, render } from "../../service/definition";
+import { requireProfiles } from "../../utils";
+import { planService } from "./plan";
 
-const printArgs = args({
-  budget: { description: "With --host: the host budget file the daemon reads", type: "string" },
-  host: {
-    default: false,
-    description: "Print the root host daemon's LaunchDaemon instead of this fleet's",
-    type: "boolean",
-  },
-  script: {
-    default: false,
-    description: "Print the root script that installs the staged property list and loads it",
-    type: "boolean",
-  },
-  socket: { description: "For a fleet: the host daemon socket hydra serve asks for leases", type: "string" },
-  stage: { description: "With --script: the directory holding the reviewed property list", type: "string" },
-});
-
-const ROOT_UID = 0;
+export type ServicePrintResult = { content: string; kind: string; label: string; path: string };
 
 export const servicePrint = defineCommand({
   name: "print",
-  description: "Print this fleet's LaunchDaemon, or with --host the host daemon's, with an explicit environment",
-  args: printArgs,
+  description: "Print the service definition that keeps the supervisor running, without installing it",
+  args: args({
+    daemon: {
+      default: false,
+      description: "Print a LaunchDaemon that starts at boot, for you to review and install as root (macOS)",
+      type: "boolean",
+    },
+  }),
+  json: true,
+  examples: ["hydra service print", "hydra service print --daemon > org.r5nlabs.hydra.plist"],
   run: async (ctx) => {
-    if (ctx.args.host && ctx.args.socket !== undefined) throw new Exit("--socket is for a fleet's service, not --host");
-    if (!ctx.args.host && ctx.args.budget !== undefined) throw new Exit("--budget goes with --host");
-    if (ctx.args.script !== (ctx.args.stage !== undefined)) {
-      throw new Exit("--script and --stage go together", "Pass the directory the reviewed property list is staged in");
-    }
-    try {
-      const service = ctx.args.host ? hostService({ budget: ctx.args.budget }) : thisFleet(ctx.config, ctx.args.socket);
-      process.stdout.write(
-        ctx.args.stage === undefined ? service.plist : renderServiceScript({ service, stage: ctx.args.stage }),
+    requireProfiles(ctx.config);
+    const plan = planService(ctx.config);
+    if (ctx.args.daemon && plan.kind !== "launchd") {
+      throw new Exit(
+        "--daemon prints a macOS LaunchDaemon",
+        "On Linux, hydra service install writes a systemd user unit",
       );
-    } catch (error) {
-      if (
-        error instanceof ServiceOptionError ||
-        error instanceof PlistValueError ||
-        error instanceof AccountLookupError
-      ) {
-        throw new Exit(error.message);
-      }
-      throw error;
     }
+    const content = render(plan.kind, plan.definition, { daemon: ctx.args.daemon });
+    ctx.output.result<ServicePrintResult>(
+      {
+        content,
+        kind: plan.kind,
+        label: plan.definition.label,
+        path: ctx.args.daemon ? daemonPath(plan.definition.label) : plan.placement.path,
+      },
+      (result) => result.content.trimEnd(),
+    );
   },
 });
-
-function thisFleet(config: ConfigManager<HydraConfig>, socket: string | undefined): Service {
-  const fleet = config.get("fleet");
-  if (!fleet) {
-    throw new Exit("config.json names no fleet", "Run hydra service print as the fleet's account, with its home");
-  }
-  if (process.getuid?.() === ROOT_UID) {
-    throw new Exit(
-      "A fleet's service never runs as root",
-      "Run hydra service print as the fleet's account, or pass --host",
-    );
-  }
-  const account = currentAccount();
-  return fleetService({
-    account: account.name,
-    accountHome: account.home,
-    fleet: fleet.id,
-    home: homeOf(config),
-    socket,
-  });
-}

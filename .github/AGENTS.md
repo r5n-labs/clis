@@ -6,8 +6,6 @@ The root [`AGENTS.md`](../AGENTS.md) applies here. Run `actionlint` after changi
 
 `workflows/ci.yml` runs lint, type check (`bun check`), test, build, integration (built CLI smoke) and a release check on GitHub-hosted `macos-latest` runners; the release workflow runs there too. The `Linux Tests` job runs the test suite on `ubuntu-latest`. The `Linux Launchers` job runs there with the packages that the `Build` job uploads; it does not build them, because the builder's memory budget counts the build process on Linux. Inside the digest-pinned `oven/bun` images listed in `BUN_IMAGES` it runs each built launcher line from a directory that holds its own `.env` and `bunfig.toml`, and each built CLI with `--version`. This repository is public, so it stays off the organisation's self-hosted fleet, which serves private repositories only. `tools/github/setup` installs Bun beneath each job's `runner.temp`. CI runs on pushes to `main` and `develop` and on every pull request, including one stacked on another feature branch. Pull requests check out the head commit from the pull request's own repository, so fork pull requests test their code, and superseded pull request runs are cancelled.
 
-`workflows/scaleset-watch.yml` runs every Monday and on demand. It opens one issue labelled `upstream` for the newest `actions/scaleset` release unless an open or closed issue already tracks it; see [`packages/hydra/AGENTS.md`](../packages/hydra/AGENTS.md).
-
 ## Releases
 
 Sisyphus releases this repository through a pull request:

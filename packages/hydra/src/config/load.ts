@@ -7,7 +7,6 @@ import { positiveInteger } from "../schema";
 import type { HydraConfig, Profile, RunnerEntry } from "../types";
 import { parseAlerts } from "./alert-schema";
 import { asFields, onlyKeys, optional, required } from "./fields";
-import { parseFleet, parsePools } from "./pool-schema";
 
 const nonEmptyString = string().map((value) => (value.trim().length > 0 ? value : fail()));
 const UNSAFE_SEGMENT = /[/\\\0]/;
@@ -17,6 +16,7 @@ const pathSegment = nonEmptyString.map((value) =>
 );
 const osSchema = enums(["osx", "linux", "windows"] as const);
 const providerSchema = enums(["github", "gitlab"] as const);
+const desiredSchema = enums(["running", "stopped"] as const);
 const targetsSchema = array(enums(["logs", "work", "shared"] as const));
 const credentialsModeSchema = enums(["app", "gh"] as const);
 const absolutePathSchema = string().map((value) => (isAbsolute(value) ? value : fail()));
@@ -46,8 +46,6 @@ function parseConfig(config: HydraConfig, home: string): HydraConfig {
   parseCleanup(fields.cleanup);
   parseCredentials(fields.credentials);
   parseAlerts(fields.alerts);
-  const fleet = parseFleet(fields.fleet);
-  parsePools(fields.pools, fleet);
 
   const profiles = Object.fromEntries(
     Object.entries(asFields(fields.profiles, "profiles")).map(([name, profile]) => [
@@ -92,6 +90,7 @@ function parseRunners(value: unknown, home: string): RunnerEntry[] {
     }
     optional(entry.provider, providerSchema, `${label}.provider`, "github or gitlab");
     optional(entry.agentId, positiveInteger, `${label}.agentId`, "a positive GitHub runner id");
+    optional(entry.desired, desiredSchema, `${label}.desired`, "running or stopped");
 
     const typed = item as RunnerEntry;
     return { ...typed, directory: resolveStatePath(home, typed.directory) };

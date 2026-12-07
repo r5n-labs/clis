@@ -1,14 +1,14 @@
 {
   "author": "@ice-chillios",
   "bin": { "hydra": "dist/cli.js" },
-  "description": "Self-hosted GitHub Actions runners that run each job in a fresh guest",
+  "description": "Self-hosted GitHub Actions runners managed as one fleet on your own machine",
   "devDependencies": {
     "@clack/prompts": "catalog:",
     "@r5n/cli-core": "workspace:*",
     "@r5n/tools": "workspace:*",
     "banditypes": "catalog:"
   },
-  "files": ["dist", "schema.json", "LICENSE", "THIRD_PARTY_NOTICES.md"],
+  "files": ["dist", "schema.json", "LICENSE"],
   "keywords": ["github", "runner", "self-hosted", "ci", "cd", "automation"],
   "license": "Apache-2.0",
   "main": "dist/cli.js",
@@ -16,7 +16,6 @@
   "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
   "repository": { "type": "git", "url": "git+https://github.com/r5n-labs/clis.git" },
   "scripts": {
-    "benchmark": "bun src/scripts/benchmark.ts",
     "build": "rm -rf dist && bun build.ts",
     "clean": "rm -rf dist node_modules",
     "dev": "bun --bun src/cli.ts",
