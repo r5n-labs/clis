@@ -1,5 +1,16 @@
 # @r5n/hydra
 
+## 🐛 2.0.1 (2026-12-07)
+
+### 🪨 Documentation
+
+- [`53c9d23`](https://github.com/r5n-labs/clis/commit/53c9d23) docs(hydra): drop the removed legacy namespace from the schema descriptions (#163)
+  <details>
+  <summary>Details</summary>
+
+  schema.json ships in the package and editors show its descriptions, but eight of them still named hydra legacy commands. Only descriptions change; no key or type does.
+  </details>
+
 ## 🚨 2.0.0 (2026-12-07)
 
 ### 🪨 Breaking changes
