@@ -7,7 +7,6 @@ import { positiveInteger } from "../schema";
 import type { HydraConfig, Profile, RunnerEntry } from "../types";
 import { parseAlerts } from "./alert-schema";
 import { asFields, onlyKeys, optional, required } from "./fields";
-import { parseFleet, parsePools } from "./pool-schema";
 
 const nonEmptyString = string().map((value) => (value.trim().length > 0 ? value : fail()));
 const UNSAFE_SEGMENT = /[/\\\0]/;
@@ -46,8 +45,6 @@ function parseConfig(config: HydraConfig, home: string): HydraConfig {
   parseCleanup(fields.cleanup);
   parseCredentials(fields.credentials);
   parseAlerts(fields.alerts);
-  const fleet = parseFleet(fields.fleet);
-  parsePools(fields.pools, fleet);
 
   const profiles = Object.fromEntries(
     Object.entries(asFields(fields.profiles, "profiles")).map(([name, profile]) => [

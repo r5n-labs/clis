@@ -180,7 +180,7 @@ describe("hydra alerts test", () => {
   test("prints only the HTTP status and Discord's message id", async () => {
     const server = discord();
     const f = fixture();
-    f.write({ alerts: { discord: { webhookFile: f.secret("webhook", WEBHOOK_URL) } }, fleet: { id: "acme" } });
+    f.write({ alerts: { discord: { webhookFile: f.secret("webhook", WEBHOOK_URL) } } });
 
     const { exitCode, output } = await hydra(f, ["alerts", "test"], server.url);
 
@@ -234,64 +234,27 @@ describe("hydra alerts test", () => {
 });
 
 describe("hydra doctor", () => {
-  const pool = {
-    ceiling: "none",
-    demand: "scaleset",
-    driver: "apple-container",
-    guestOs: "linux",
-    labels: ["self-hosted", "Linux", "ARM64"],
-    resources: { cpus: 2, diskGiB: 30, memoryMiB: 3072 },
-    runnerGroup: "ci",
-    url: "https://github.com/acme",
-  };
-
-  test("fails for pools without an alert sink", async () => {
-    const f = fixture({ fleet: { id: "acme" }, pools: { linux: pool } });
-
-    const { exitCode, output } = await hydra(f, ["doctor"]);
-
-    expect(exitCode).toBe(FAILURE);
-    expect(output).toContain("Alerts no sink");
-    expect(output).toContain("Pools need an alert sink");
-  });
-
   test("lists the sinks and flags a secret file with the wrong mode", async () => {
     const f = fixture();
     const webhookFile = f.secret("webhook", WEBHOOK_URL, OPEN_MODE);
-    f.write({
-      alerts: { command: { argv: ["/bin/cat"] }, discord: { webhookFile } },
-      fleet: { id: "acme" },
-      pools: { linux: pool },
-    });
+    f.write({ alerts: { command: { argv: ["/bin/cat"] }, discord: { webhookFile } } });
 
     const { output } = await hydra(f, ["doctor"]);
 
     expect(output).toContain(`discord: Discord webhook from ${webhookFile}`);
     expect(output).toContain("The file has mode 0644, not 0600");
     expect(output).toContain("command: command /bin/cat");
-    expect(output).not.toContain("Pools need an alert sink");
     expectNoSecret(output);
   });
 
-  test("passes a home with pools and a sink but no profiles", async () => {
-    const f = fixture({ alerts: { command: { argv: ["/bin/cat"] } }, fleet: { id: "acme" }, pools: { linux: pool } });
-
-    const { exitCode, output } = await hydra(f, ["doctor"]);
-
-    expect(output).toContain("command: command /bin/cat");
-    expect(output).not.toContain("No profiles configured");
-    expect(output).not.toContain("No pools configured");
-    expect(exitCode).toBe(SUCCESS);
-  });
-
-  test("points a home with neither pools nor profiles at hydra pool add", async () => {
+  test("points a home without profiles at hydra init", async () => {
     const f = fixture();
 
     const { exitCode, output } = await hydra(f, ["doctor"]);
 
     expect(exitCode).toBe(FAILURE);
-    expect(output).toContain("No pools configured");
-    expect(output).toContain("Run hydra pool add to add a pool");
+    expect(output).toContain("No profiles configured");
+    expect(output).toContain("Run hydra init to set up a profile");
   });
 
   test("names the Discord API root that replaces Discord's, or why it refuses it", async () => {

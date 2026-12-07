@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { type ConfigManager, color, Exit, log } from "@r5n/cli-core";
-import { configuredSinks } from "../config/alerts";
 import { configFailure } from "../config/load";
 import { defineCommand } from "../define-command";
 import { API_URL_ENV, describeCredentials, privateKeyProblem, resolveApiUrl } from "../github";
@@ -17,7 +16,7 @@ import {
   resolveJobHooks,
 } from "../providers";
 import type { CredentialsConfig, HydraConfig, JobHooksConfig, Profile, RunnerEntry } from "../types";
-import { alertLines, NO_SINK_HINT } from "./alerts/report";
+import { alertLines } from "./alerts/report";
 import {
   type DoctorCheck,
   type DoctorProfile,
@@ -27,7 +26,6 @@ import {
   profileChecks,
   renderProfiles,
 } from "./doctor-report";
-import { checkToolchain, toolchainFailure } from "./toolchain/format";
 
 const PROBLEMS_EXIT_CODE = 1;
 const SUCCESS_EXIT_CODE = 0;
@@ -35,7 +33,7 @@ const SUCCESS_EXIT_CODE = 0;
 export const doctor = defineCommand({
   name: "doctor",
   description:
-    "Check the home, credentials, alert sinks and host toolchain, and each 0.x runner's DNS and job hooks; exits 1 when a check fails",
+    "Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails",
   json: true,
   examples: ["hydra doctor", "hydra doctor --json"],
   run: async (ctx) => {
@@ -48,33 +46,18 @@ export const doctor = defineCommand({
       status: "warn",
     }));
     const credentials = failure ? [] : await credentialLines(ctx.config.get("credentials"), checks);
-    const pools = failure ? false : Object.keys(ctx.config.get("pools") ?? {}).length > 0;
-    const alerts = failure
-      ? []
-      : alertLines(ctx.config.get("alerts"), { env: process.env, home, now: Date.now(), pools });
-    const toolchain = await checkToolchain();
-    log.info([...homeLines(home, otherHomes), ...credentials, ...alerts, ...toolchain.lines].join("\n"));
+    const alerts = failure ? [] : alertLines(ctx.config.get("alerts"), { env: process.env, home, now: Date.now() });
+    log.info([...homeLines(home, otherHomes), ...credentials, ...alerts].join("\n"));
     if (failure) throw failure;
-    if (pools && configuredSinks(ctx.config.get("alerts")).length === 0) {
-      throw new Exit("Pools need an alert sink", NO_SINK_HINT);
-    }
-    if (toolchain.findings.length > 0) {
-      throw new Exit(toolchainFailure(toolchain.findings), "Fix each path above, then run hydra toolchain verify");
-    }
 
     const profiles = Object.entries(ctx.config.get("profiles"));
     if (profiles.length === 0) {
-      if (!pools) {
-        throw new Exit(
-          "No pools configured",
-          otherHomes.length > 0
-            ? `Run hydra pool add, or pass ${HOME_FLAG} with one of the homes above`
-            : "Run hydra pool add to add a pool",
-        );
-      }
-      const report: DoctorReport = { checks, home, ok: passed(checks), profiles: [] };
-      ctx.output.result(report);
-      return finish(checks);
+      throw new Exit(
+        "No profiles configured",
+        otherHomes.length > 0
+          ? `Run hydra init, or pass ${HOME_FLAG} with one of the homes above`
+          : "Run hydra init to set up a profile",
+      );
     }
 
     const hooks = new Map(profiles.map(([name, profile]) => [name, resolveJobHooks(profile.jobHooks)]));

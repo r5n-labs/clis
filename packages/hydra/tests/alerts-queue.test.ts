@@ -60,35 +60,35 @@ function clock(): Clock & { advance(ms: number): void } {
 }
 
 function queueOf(sinks: AlertSink[], time = clock(), store: AlertStore = memoryAlertStore()) {
-  return { queue: createAlertQueue({ clock: time, fleet: "acme", sinks, store }), time };
+  return { queue: createAlertQueue({ clock: time, host: "acme", sinks, store }), time };
 }
 
-const quarantine = (pool = "linux"): Alert => ({ pool, reason: "slot-quarantined", slot: `acme-${pool}-0001` });
+const runnerDown = (profile = "linux"): Alert => ({ profile, reason: "runner-down", runner: `${profile}-1` });
 
 describe("the alert queue", () => {
-  test("sends one message per pool and reason in 15 minutes and counts the repeats into the next", async () => {
+  test("sends one message per profile and reason in 15 minutes and counts the repeats into the next", async () => {
     const discord = fakeSink("discord");
     const { queue, time } = queueOf([discord]);
 
-    queue.raise(quarantine());
+    queue.raise(runnerDown());
     time.advance(MINUTE);
-    queue.raise(quarantine());
-    queue.raise(quarantine());
-    queue.raise(quarantine("macos"));
+    queue.raise(runnerDown());
+    queue.raise(runnerDown());
+    queue.raise(runnerDown("macos"));
     await queue.deliver();
     time.advance(13 * MINUTE);
     await queue.deliver();
 
     expect(discord.texts).toHaveLength(2);
-    expect(discord.texts[0]).toContain("slot-quarantined: a slot was quarantined");
-    expect(discord.texts[0]).toContain("fleet acme · pool linux · slot acme-linux-0001");
+    expect(discord.texts[0]).toContain("runner-down: a runner exited and Hydra restarted it");
+    expect(discord.texts[0]).toContain("host acme · profile linux · runner linux-1");
     expect(discord.texts[0]).not.toContain("count");
 
     time.advance(MINUTE);
     await queue.deliver();
 
     expect(discord.texts).toHaveLength(3);
-    expect(discord.texts[2]).toContain("pool linux");
+    expect(discord.texts[2]).toContain("profile linux");
     expect(discord.texts[2]).toContain("count 2 since 2026-01-01T12:01:00Z");
   });
 
@@ -96,7 +96,7 @@ describe("the alert queue", () => {
     const discord = fakeSink("discord");
     const { queue, time } = queueOf([discord]);
 
-    for (let index = 1; index <= 14; index++) queue.raise(quarantine(`pool-${index}`));
+    for (let index = 1; index <= 14; index++) queue.raise(runnerDown(`profile-${index}`));
     await queue.deliver();
     time.advance(9 * MINUTE);
     await queue.deliver();
@@ -109,8 +109,8 @@ describe("the alert queue", () => {
     expect(discord.texts).toHaveLength(11);
     const digest = discord.texts[10] as string;
     expect(digest).toContain("[hydra] digest: 4 alerts held back from 2026-01-01T12:00:00Z to 2026-01-01T12:10:00Z");
-    for (const pool of ["pool-11", "pool-12", "pool-13", "pool-14"]) {
-      expect(digest).toContain(`1 × slot-quarantined · pool ${pool}`);
+    for (const profile of ["profile-11", "profile-12", "profile-13", "profile-14"]) {
+      expect(digest).toContain(`1 × runner-down · profile ${profile}`);
     }
     expect(queue.snapshot().messages).toEqual([]);
   });
@@ -123,9 +123,9 @@ describe("the alert queue", () => {
     const command = fakeSink("command");
     const { queue, time } = queueOf([discord, command]);
 
-    queue.raise(quarantine());
+    queue.raise(runnerDown());
     await queue.deliver();
-    queue.raise({ pool: "linux", reason: "pool-degraded" });
+    queue.raise({ profile: "linux", reason: "runner-offline" });
     time.advance(MINUTE);
     await queue.deliver();
 
@@ -149,7 +149,7 @@ describe("the alert queue", () => {
     const discord = fakeSink("discord");
     const { queue, time } = queueOf([command, discord]);
 
-    queue.raise(quarantine());
+    queue.raise(runnerDown());
     await queue.deliver();
     time.advance(20_000);
     await queue.deliver();
@@ -178,7 +178,7 @@ describe("the alert queue", () => {
     const command = fakeSink("command", () => (down ? { detail: "down", outcome: "failed" } : DELIVERED));
     const { queue, time } = queueOf([command]);
 
-    for (const pool of ["a", "b", "c"]) queue.raise(quarantine(pool));
+    for (const profile of ["a", "b", "c"]) queue.raise(runnerDown(profile));
     for (let round = 0; round < 5; round++) {
       await queue.deliver();
       time.advance(5_000);
@@ -205,7 +205,7 @@ describe("the alert queue", () => {
     };
     const { queue } = queueOf([slow]);
 
-    queue.raise(quarantine());
+    queue.raise(runnerDown());
     await Promise.all([queue.deliver(), queue.deliver()]);
 
     expect(discord.texts).toHaveLength(1);
@@ -216,7 +216,7 @@ describe("the alert queue", () => {
     const time = clock();
     const failing = fakeSink("command", () => ({ detail: "down", outcome: "failed" }));
     const first = queueOf([failing, fakeSink("discord")], time, store);
-    first.queue.raise(quarantine());
+    first.queue.raise(runnerDown());
     await first.queue.deliver();
 
     const discord = fakeSink("discord");
@@ -233,7 +233,7 @@ describe("the alert queue", () => {
     const command = fakeSink("command", () => ({ detail: "down", outcome: "failed" }));
     const { queue } = queueOf([command]);
 
-    for (let index = 0; index <= MAX_QUEUED_PER_SINK; index++) queue.raise(quarantine(`pool-${index}`));
+    for (let index = 0; index <= MAX_QUEUED_PER_SINK; index++) queue.raise(runnerDown(`profile-${index}`));
 
     const messages = queue.snapshot().messages;
     expect(messages.map((message) => message.kind)).toEqual(["digest", "alert"]);
@@ -244,7 +244,7 @@ describe("the alert queue", () => {
     const home = tempRoot();
     const failing = fakeSink("discord", () => ({ detail: "Discord returned 502", outcome: "failed", status: 502 }));
     const first = queueOf([failing], clock(), fileAlertStore(home));
-    first.queue.raise(quarantine());
+    first.queue.raise(runnerDown());
     await first.queue.deliver();
 
     const discord = fakeSink("discord");
@@ -254,30 +254,28 @@ describe("the alert queue", () => {
     await second.queue.deliver();
 
     expect(discord.texts).toHaveLength(1);
-    expect(discord.texts[0]).toContain("slot-quarantined");
+    expect(discord.texts[0]).toContain("runner-down");
     expect(statSync(join(home, "alerts")).mode & MODE_BITS).toBe(PRIVATE_DIR);
     expect(statSync(alertQueuePath(home)).mode & MODE_BITS).toBe(PRIVATE_FILE);
   });
 });
 
 describe("alert text", () => {
-  test("is a fixed format that keeps names, repositories and details to safe characters and 1500 characters", () => {
+  test("is a fixed format that keeps names and details to safe characters and 1500 characters", () => {
     const text = renderAlert(
       {
         detail: `\`\`\`\n@everyone ${"x".repeat(2000)}`,
-        pool: "linux\n@here",
-        reason: "foreign-runner",
-        repository: "acme/widgets](https://example.com)",
-        slot: "acme-linux-0001",
+        profile: "linux\n@here",
+        reason: "runner-crash-loop",
+        runner: "mac-1",
       },
-      { at: START, count: 1, fleet: "acme" },
+      { at: START, count: 1, host: "acme" },
     );
 
     expect(text.length).toBeLessThanOrEqual(MAX_TEXT_LENGTH);
     expect(text).not.toContain("`");
-    expect(text).toContain("pool linux__here");
-    expect(text).toContain("repository (not a repository name)");
-    expect(text.split("\n")).toHaveLength(5);
+    expect(text).toContain("profile linux__here");
+    expect(text.split("\n")).toHaveLength(4);
     expect(text.endsWith("time 2026-01-01T12:00:00Z")).toBe(true);
   });
 });

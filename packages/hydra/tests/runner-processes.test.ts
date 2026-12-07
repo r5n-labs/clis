@@ -94,7 +94,7 @@ describe("runner processes", () => {
       "#!/bin/sh\nenv > env.tmp && mv env.tmp runner-env\nwhile true; do sleep 1; done\n",
     );
 
-    const result = await run(f, ["legacy", "start"], { HYDRA_SECRET_PROBE: SECRET, LANG: "C.UTF-8" });
+    const result = await run(f, ["start"], { HYDRA_SECRET_PROBE: SECRET, LANG: "C.UTF-8" });
 
     expect(result.exitCode).toBe(SUCCESS);
     await waitFor(join(directory, "runner-env"));
@@ -113,7 +113,7 @@ describe("runner processes", () => {
     const missing = addRunner(f, "runner-3", "default", VERSION);
     rmSync(missing, { recursive: true });
 
-    const result = await run(f, ["legacy", "start", "--json"]);
+    const result = await run(f, ["start", "--json"]);
 
     expect(result.exitCode).toBe(FAILURE);
     const report = JSON.parse(result.stdout) as { failed: { _tag: string; id: string }[]; started: string[] };
@@ -136,13 +136,13 @@ describe("runner processes", () => {
     const pid = other.pid as number;
     stalePidFile(directory, pid);
 
-    const status = await run(f, ["legacy", "status", "--json"]);
+    const status = await run(f, ["status", "--json"]);
     expect(status.exitCode).toBe(SUCCESS);
     expect(JSON.parse(status.stdout).profiles[0].runners).toEqual([
       { id: "runner-1", name: "runner-1", status: "registered" },
     ]);
 
-    const stopped = await run(f, ["legacy", "halt", "--json"]);
+    const stopped = await run(f, ["stop", "--json"]);
     await Bun.sleep(SETTLE_MS);
     expect(stopped.exitCode).toBe(SUCCESS);
     expect(JSON.parse(stopped.stdout).stalePidFiles).toEqual(["runner-1"]);
@@ -151,7 +151,7 @@ describe("runner processes", () => {
     expect(existsSync(join(directory, ".pid"))).toBe(false);
 
     stalePidFile(directory, pid);
-    const restarted = await run(f, ["legacy", "start", "--json"]);
+    const restarted = await run(f, ["start", "--json"]);
     expect(restarted.exitCode).toBe(SUCCESS);
     expect(JSON.parse(restarted.stdout).started).toEqual(["runner-1"]);
     await waitFor(join(directory, "started"));
@@ -165,10 +165,10 @@ describe("runner processes", () => {
     const directory = runner(f, "runner-1", LISTENER_RUN);
     rmSync(join(directory, "bin/Runner.Listener"));
     script(join(directory, "bin/Runner.Listener"), SLOW_LISTENER);
-    expect((await run(f, ["legacy", "start"])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["start"])).exitCode).toBe(SUCCESS);
     await waitFor(join(directory, "listening"));
 
-    const stopped = await run(f, ["legacy", "halt"]);
+    const stopped = await run(f, ["stop"]);
 
     expect(stopped.exitCode).toBe(SUCCESS);
     expect(existsSync(join(directory, "listener-exited"))).toBe(true);
@@ -180,11 +180,11 @@ describe("runner processes", () => {
     addDownload(f.root);
     const directory = runner(f, "runner-1", WORKER_RUN, OLD_VERSION);
     script(join(directory, "bin/Runner.Worker"), WORKER);
-    expect((await run(f, ["legacy", "start"])).exitCode).toBe(SUCCESS);
+    expect((await run(f, ["start"])).exitCode).toBe(SUCCESS);
     await waitFor(join(directory, "worker-pid"));
     const worker = Number(readFileSync(join(directory, "worker-pid"), "utf8"));
 
-    const result = await run(f, ["legacy", "update", "--json"]);
+    const result = await run(f, ["update", "--json"]);
 
     expect(result.exitCode).toBe(FAILURE);
     expect(JSON.parse(result.stdout).skipped).toEqual([{ id: "runner-1", profile: "default", reason: "busy" }]);

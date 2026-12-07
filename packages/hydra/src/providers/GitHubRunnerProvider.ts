@@ -287,7 +287,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
     if (!listed) return;
     throw new Exit(
       `Runner ${entry.id} has no .runner file here, but GitHub still lists it as id ${listed.id}`,
-      "Its record is kept; run hydra legacy reconcile to delete the registration once it is offline, then run hydra legacy remove again",
+      "Its record is kept; run hydra reconcile to delete the registration once it is offline, then run hydra remove again",
       undefined,
       { tag: "RunnerStillRegistered" },
     );

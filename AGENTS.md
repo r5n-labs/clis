@@ -7,7 +7,7 @@ This file holds what every change needs. **Before changing a directory listed he
 | Directory | Guide covers |
 |-----------|--------------|
 | [`packages/sisyphus`](packages/sisyphus/AGENTS.md) | release path, ledger, providers, release tests |
-| [`packages/hydra`](packages/hydra/AGENTS.md) | scale set port and its upstream pin |
+| [`packages/hydra`](packages/hydra/AGENTS.md) | runner lifecycle, supervisor and release tests |
 | [`packages/argus`](packages/argus/AGENTS.md) | review state, performance tests, grammars |
 | [`packages/ariadne`](packages/ariadne/AGENTS.md) | contracts, gates, memory |
 | [`packages/core`](packages/core/README.md) | the cli-core v1 contract |

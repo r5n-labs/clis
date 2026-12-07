@@ -15,10 +15,10 @@ import { type AlertsConfig, configuredSinks, isWebhook, type SinkName } from "..
 export const NO_SINK_HINT =
   "Run hydra alerts set discord --webhook-file <path>, or hydra alerts set command --argv <json>";
 
-export type AlertReportContext = { env: Record<string, string | undefined>; home: string; now: number; pools: boolean };
+export type AlertReportContext = { env: Record<string, string | undefined>; home: string; now: number };
 
-export function alertLines(alerts: AlertsConfig | undefined, { env, home, now, pools }: AlertReportContext): string[] {
-  if (configuredSinks(alerts).length === 0) return pools ? [`${color.bold("Alerts")} ${color.yellow("no sink")}`] : [];
+export function alertLines(alerts: AlertsConfig | undefined, { env, home, now }: AlertReportContext): string[] {
+  if (configuredSinks(alerts).length === 0) return [];
   const lines = [color.bold("Alerts")];
   if (alerts?.discord) {
     const file = isWebhook(alerts.discord) ? alerts.discord.webhookFile : alerts.discord.botTokenFile;

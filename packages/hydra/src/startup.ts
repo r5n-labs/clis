@@ -7,34 +7,12 @@ type Request = ReturnType<typeof parseGlobalArgs>;
 
 const END_OF_OPTIONS = "--";
 const HELP_COMMAND = "help";
-const DIAGNOSE_COMMANDS: ReadonlySet<string> = new Set([
-  "doctor",
-  "driver",
-  "host serve",
-  "host-budget print",
-  "toolchain",
-]);
-const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set([
-  "alerts test",
-  "guard check",
-  "host status",
-  "host-budget check",
-  "image list",
-  "legacy logs",
-  "legacy profile list",
-  "legacy status",
-  "migrate",
-  "service print",
-]);
+const DIAGNOSE_COMMANDS: ReadonlySet<string> = new Set(["doctor"]);
+const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set(["alerts test", "logs", "profile list", "status"]);
 const COMMAND_DEPTH = 3;
 const CLI_ARGS = { ...GLOBAL_ARGS, home: HOME_ARG };
 const COMMAND_ARGS = { help: GLOBAL_ARGS.help, home: HOME_ARG, json: GLOBAL_ARGS.json };
 const JSON_FLAG = /^(?:--json(?:=true)?|-[^-=]*j[^-=]*(?:=true)?)$/;
-
-export function requestedCommand(argv: readonly string[]): string | undefined {
-  const request = parseRequest(argv);
-  return request?.command === HELP_COMMAND ? request.restArgs[0] : request?.command;
-}
 
 export function requestKind(argv: readonly string[]): RequestKind {
   const request = parseRequest(argv);

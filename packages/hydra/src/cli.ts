@@ -2,8 +2,7 @@ import { color, log, renderFailure } from "@r5n/cli-core";
 import { configFailure, loadConfig } from "./config/load";
 import { HOME_ENV, HOME_FLAG, resolveHome } from "./home";
 import { createHydraCli } from "./hydra-cli";
-import { movedCommandFailure } from "./legacy/deprecation";
-import { ignoredWorkingDirectoryHome, requestedCommand, requestKind, requestsJson } from "./startup";
+import { ignoredWorkingDirectoryHome, requestKind, requestsJson } from "./startup";
 
 function warnAboutIgnoredHome(home: string, other: string): void {
   log.warn(color.yellow(`Ignoring ${other}: Hydra keeps its state in ${home}`), { output: process.stderr });
@@ -14,8 +13,6 @@ function warnAboutIgnoredHome(home: string, other: string): void {
 
 async function main(argv: string[]): Promise<void> {
   const resolution = resolveHome(argv, process.env);
-  const moved = movedCommandFailure(requestedCommand(resolution.argv));
-  if (moved) throw moved;
   const kind = requestKind(resolution.argv);
   const ignored = ignoredWorkingDirectoryHome(resolution, kind, process.cwd());
   const config = loadConfig(resolution.home);

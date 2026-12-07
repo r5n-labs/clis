@@ -2,26 +2,24 @@ import { type Cli, type ConfigManager, defineCli } from "@r5n/cli-core";
 import { version } from "../package.json";
 import {
   alerts,
+  cleanup,
+  create,
   doctor,
-  driver,
-  guard,
-  host,
-  hostBudget,
-  image,
-  legacy,
-  migrate,
-  net,
-  pool,
-  prune,
-  serve,
-  service,
-  toolchain,
+  init,
+  logs,
+  profile,
+  reconcile,
+  remove,
+  start,
+  status,
+  stop,
+  update,
 } from "./commands";
 import { CLI_BIN } from "./constants";
 import { HOME_ENV, HOME_FLAG } from "./home";
 import type { HydraConfig } from "./types";
 
-const DESCRIPTION = `Run each GitHub Actions job in a fresh guest on this machine. ${HOME_FLAG} <absolute path> (or ${HOME_ENV}) selects the state directory, ~/.hydra by default.`;
+const DESCRIPTION = `Run a fleet of self-hosted CI runners on this machine. ${HOME_FLAG} <absolute path> (or ${HOME_ENV}) selects the state directory, ~/.hydra by default.`;
 
 export function createHydraCli(config: ConfigManager<HydraConfig>, clearOnStart: boolean): Cli {
   return defineCli({
@@ -30,23 +28,7 @@ export function createHydraCli(config: ConfigManager<HydraConfig>, clearOnStart:
     version,
     description: DESCRIPTION,
     config,
-    commands: [
-      pool,
-      serve,
-      driver,
-      image,
-      guard,
-      alerts,
-      host,
-      hostBudget,
-      net,
-      toolchain,
-      service,
-      prune,
-      doctor,
-      migrate,
-      legacy,
-    ],
+    commands: [init, create, start, stop, status, logs, update, reconcile, cleanup, remove, profile, alerts, doctor],
     interactive: { clearOnStart, exitLabel: "Exit", goodbyeMessage: "Heads down.", promptMessage: "What do you need?" },
   });
 }

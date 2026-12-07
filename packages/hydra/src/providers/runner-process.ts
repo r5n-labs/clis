@@ -59,8 +59,8 @@ export function provisioningProblem(directory: string): ProvisioningProblem | un
 export function notProvisioned(id: string, directory: string, problem: ProvisioningProblem, operation: string): Exit {
   const hint =
     problem === "incomplete"
-      ? "Run hydra legacy update to restore its runner files"
-      : `Drop its record with hydra legacy remove <profile> ${id}, then run hydra legacy create; hydra legacy reconcile deletes a leftover GitHub registration`;
+      ? "Run hydra update to restore its runner files"
+      : `Drop its record with hydra remove <profile> ${id}, then run hydra create; hydra reconcile deletes a leftover GitHub registration`;
   return new Exit(`Cannot ${operation} runner ${id}: ${PROBLEM_TEXT[problem]} (${directory})`, hint, undefined, {
     tag: "RunnerNotProvisioned",
   });
@@ -91,7 +91,7 @@ export async function stopRunnerProcess(id: string, directory: string): Promise<
   if ((await awaitRunnerExit(directory, state.pid)) === "stopped") return "stopped";
   throw new Exit(
     `Runner ${id} is still shutting down`,
-    `Hydra sent SIGTERM to pid ${state.pid} and its process group, which cancels a running job; check it with hydra legacy status and retry`,
+    `Hydra sent SIGTERM to pid ${state.pid} and its process group, which cancels a running job; check it with hydra status and retry`,
     undefined,
     { tag: "RunnerStillStopping" },
   );

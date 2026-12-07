@@ -80,7 +80,7 @@ test("doctor reports DNS servers, timed lookups and each runner's job hooks", as
   expect(output).toContain("runner-1  registered  DNS wait configured  cleanup configured\n");
   expect(output).toContain("runner-2  registered  DNS wait missing  cleanup missing\n");
   expect(output).toContain("runner-3  registered  DNS wait configured  cleanup outdated\n");
-  expect(output).toContain("Run hydra legacy update to write the missing hooks.");
+  expect(output).toContain("Run hydra update to write the missing hooks.");
   expect(output).toContain("Doctor found 3 problem(s): api.github.com did not resolve");
 });
 
@@ -140,7 +140,7 @@ test("an API root Hydra refuses fails no local command and doctor reports it", a
   const config: HydraConfig = { defaultProfile: "default", profiles: { default: profile }, runners };
   writeFileSync(join(root, ".hydra/config.json"), JSON.stringify(config));
 
-  const status = await hydra(root, ["legacy", "status"], "http://localhost:8080");
+  const status = await hydra(root, ["status"], "http://localhost:8080");
   const report = await hydra(root, ["doctor"], "http://localhost:8080");
 
   expect(status.exitCode).toBe(SUCCESS);

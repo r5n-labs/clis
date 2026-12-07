@@ -97,19 +97,19 @@ export function renderProfiles(report: DoctorReport): string {
   const runners = report.profiles.flatMap((profile) => profile.runners);
   const hooks = runners.flatMap((runner) => (runner.hooks ? [runner.hooks.started, runner.hooks.completed] : []));
   if (hooks.some((state) => NEEDS_UPDATE.has(state))) {
-    lines.push("", color.yellow(`Run ${color.green("hydra legacy update")} to write the missing hooks.`));
+    lines.push("", color.yellow(`Run ${color.green("hydra update")} to write the missing hooks.`));
   }
   if (runners.some((runner) => !runner.hooks)) {
     lines.push(
       "",
-      color.yellow(`Drop records marked "no runner here" with ${color.green("hydra legacy remove <profile> <id>")}.`),
+      color.yellow(`Drop records marked "no runner here" with ${color.green("hydra remove <profile> <id>")}.`),
     );
   }
   if (runners.some((runner) => runner.restart)) {
     lines.push(
       "",
       color.yellow(
-        `Restart runners marked "restart" once they are idle: hydra legacy halt <profile> && hydra legacy start <profile>`,
+        `Restart runners marked "restart" once they are idle: hydra stop <profile> && hydra start <profile>`,
       ),
     );
   }
