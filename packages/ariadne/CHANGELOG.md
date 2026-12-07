@@ -1,5 +1,75 @@
 # @r5n/ariadne
 
+## ✨ 0.7.0 (2026-12-07)
+
+### 🪨 Features
+
+- [`4f35d26`](https://github.com/r5n-labs/clis/commit/4f35d26) feat(ariadne): add ari setup (#155)
+  <details>
+  <summary>Details</summary>
+
+  * feat(ariadne): add the person-only ariadne-setup skill
+  
+  A person who types /ariadne-setup in Claude Code gets a guided session that
+  reads the project, asks what the tests and checks are, and proposes
+  .ari/config.json edits and at most two project skills. The skill is text. It
+  writes nothing itself, and its steps keep the person in charge: they edit the
+  trusted keys, run 'ari trust' and approve every project skill before it is
+  written.
+  
+  The skill carries disable-model-invocation: true, so Claude Code starts it only
+  when a person types it. ari installs it for Claude Code alone: Gemini CLI has
+  no such mode, and Codex CLI and Cursor were not checked, so a "person only"
+  skill there would be a false label. SkillDefinition gains optional personOnly
+  and agents, and skillsFor(agent) replaces SKILLS in every install, status,
+  uninstall, self-check and planning path, so the skill counts are seven for
+  Claude Code and six for the other agents. 'ari skills install --agent codex
+  --skill ariadne-setup' is a usage error that names the agents that get it.
+  'ari skills list --json' gains an agents field on each skill.
+  
+  The skill-twice warning now names the skill that one copy holds and the other
+  does not, because the Claude copy and the Codex copy are no longer identical.
+  
+  Existing Claude Code installs report ariadne-setup as missing until
+  'ari skills install' is run again: 'ari doctor' warns with exit 0 and
+  'ari install --check' exits 1.
+  
+  * feat(ariadne): add ari setup
+  
+  'ari setup' starts Claude Code on /ariadne-setup, the person-only skill, so
+  that a person can tune ari to a repository's tests and checks with the model
+  proposing and the person deciding. 'ari init' and 'ari install' name it as the
+  next step when they wrote the skill for Claude Code.
+  
+  The launcher treats the repository as untrusted until the person trusts the
+  folder. It refuses without a terminal, without .ari/config.json, when Claude
+  Code would hide skills (CLAUDE_CODE_SIMPLE, CLAUDE_CODE_SAFE_MODE or
+  CLAUDE_CODE_RESTRICTED), when ari or claude is missing from the absolute
+  entries of PATH, when claude resolves to a path inside the repository, and when
+  the skill that Claude Code would load is not byte for byte the one that ari
+  installs. It starts claude with a fixed argv that never comes from
+  configuration: manual permission mode, --strict-mcp-config, and a --settings
+  JSON that blanks ARI_TRUST_CONFIG (a project's own settings could otherwise
+  set it), denies reading env and key files and editing .ari/ and the settings
+  files, and denies the commands that only a person runs. The session gets
+  the caller's environment minus ARI_TRUST_CONFIG and a PATH of absolute entries
+  only. ari ignores SIGINT while the session runs, forwards SIGTERM and SIGHUP,
+  and exits with claude's code, or 128 plus the signal number.
+  
+  The deny rules are best effort, because Claude Code matches the command text
+  as written. The report that ari prints when the session ends is the check that
+  does not depend on them: it compares the git hooks and config, the settings,
+  the skills, commands and agents, the instruction files, .mcp.json and .ari/
+  before and after, flags front matter keys that act without asking, shows
+  paths with every control character escaped, and says how much it could not
+  compare instead of reporting no change.
+  
+  A rule for 'ari setup' joins the shell hook, which protects repositories that
+  have the hooks installed. settingsText now refuses a settings file that is not
+  a regular file, which also stops 'ari doctor' and 'ari install' from hanging on
+  a settings file that points at a pipe.
+  </details>
+
 ## 🐛 0.6.5 (2026-12-06)
 
 ### 🪨 Bug fixes
