@@ -1,6 +1,7 @@
 import { args } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import { type InitResult, initialiseProject } from "../services/agents-md";
+import { SETUP_SKILL } from "../services/skills/registry";
 import { carryTrust } from "../services/trust/carry";
 import { commaList, projectRoot } from "./shared";
 
@@ -39,6 +40,7 @@ export const init = defineCommand({
 });
 
 function renderInit(result: InitResult): string {
+  const setupFirst = result.skills.some((skill) => skill.agent === "claude" && skill.skill === SETUP_SKILL.name);
   const hooks = result.hooks.flatMap((installed) =>
     "files" in installed
       ? installed.files.map((file) => `git ${file.hook}: ${file.action} (${file.path})`)
@@ -50,6 +52,6 @@ function renderInit(result: InitResult): string {
     ...hooks,
     ...result.mcp.map((server) => `${server.agent} MCP server: ${server.action} (${server.file})`),
     ...result.skills.map((skill) => `${skill.agent} skill ${skill.skill}: ${skill.action} (${skill.file})`),
-    'Next: ari new "<title>"',
+    `Next: ${setupFirst ? "ari setup, then " : ""}ari new "<title>"`,
   ].join("\n");
 }

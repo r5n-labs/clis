@@ -28,6 +28,7 @@ type Report = {
   next: string[];
 };
 
+const SETUP_SKILL_NAME = "ariadne-setup";
 const EXECUTABLE_MODE = 0o755;
 const READ_ONLY = 0o555;
 const PROJECT_FILES = [
@@ -38,7 +39,7 @@ const PROJECT_FILES = [
   ".mcp.json",
   ".codex/config.toml",
   ...SKILLS.map((skill) => `.claude/skills/${skill.name}/SKILL.md`),
-  ...SKILLS.map((skill) => `.agents/skills/${skill.name}/SKILL.md`),
+  ...SKILLS.filter((skill) => skill.name !== SETUP_SKILL_NAME).map((skill) => `.agents/skills/${skill.name}/SKILL.md`),
   ".git/hooks/pre-commit",
   ".git/hooks/pre-push",
 ];
@@ -88,7 +89,7 @@ describe("ari install without a terminal", () => {
     ]);
     expect(report.checks.every((check) => check.ok)).toBe(true);
     expect(report.checks.map((check) => check.name)).toContain("ari mcp serve");
-    expect(report.next).toEqual(['ari new "Describe the first task"', "ari next"]);
+    expect(report.next).toEqual(["ari setup", 'ari new "Describe the first task"', "ari next"]);
     const before = snapshot(PROJECT_FILES);
     expect(Object.values(before).every((text) => text !== null)).toBe(true);
 
@@ -98,6 +99,32 @@ describe("ari install without a terminal", () => {
     expect(again.report.upToDate).toBe(true);
     expect(new Set(again.report.targets.map((row) => row.action))).toEqual(new Set(["unchanged"]));
     expect(snapshot(PROJECT_FILES)).toEqual(before);
+  });
+
+  test("installs the person-only skill for Claude Code and no other agent, and counts the skills of each", async () => {
+    const { report, result } = await installJson(["--init", "--agent", "claude,codex", "--yes"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(existsSync(join(repo.root, `.claude/skills/${SETUP_SKILL_NAME}/SKILL.md`))).toBe(true);
+    expect(existsSync(join(repo.root, `.agents/skills/${SETUP_SKILL_NAME}`))).toBe(false);
+    const details = Object.fromEntries(
+      report.checks.filter((check) => check.name.endsWith(" skill")).map((check) => [check.name, check.detail]),
+    );
+    expect(details).toEqual({
+      "claude skill": ".claude/skills (7 skills)",
+      "codex skill": ".agents/skills (6 skills)",
+    });
+  });
+
+  test("names ari setup as the first next step only when a skill for Claude Code is there", async () => {
+    const codex = await installJson(["--init", "--agent", "codex", "--yes"]);
+    expect(codex.report.next).toEqual(['ari new "Describe the first task"', "ari next"]);
+
+    const claude = await installJson(["--agent", "claude", "--yes"]);
+    expect(claude.report.next).toEqual(["ari setup", 'ari new "Describe the first task"', "ari next"]);
+
+    const planned = await installJson(["--agent", "claude", "--yes", "--dry-run"]);
+    expect(planned.report.next).toEqual(['ari new "Describe the first task"', "ari next"]);
   });
 
   test("--dry-run reports the same plan and writes nothing", async () => {

@@ -286,6 +286,25 @@ describe("ari uninstall selections", () => {
     expect(existsSync(join(repo.root, ".agents/skills/ariadne-design/SKILL.md"))).toBe(true);
   });
 
+  test("removes the person-only skill with the others, edited or not, and leaves the other agent's skills alone", async () => {
+    await install(SETUP);
+    const setup = ".claude/skills/ariadne-setup/SKILL.md";
+    expect(existsSync(join(repo.root, setup))).toBe(true);
+    repo.write(setup, `${repo.read(setup)}\nedited\n`);
+
+    const codex = await uninstallJson(["--agent", "codex", "--skills", "--yes"]);
+
+    expect(summary(codex.report.targets)).toEqual(["skill:codex .agents/skills removed"]);
+    expect(existsSync(join(repo.root, ".agents"))).toBe(false);
+    expect(existsSync(join(repo.root, setup))).toBe(true);
+    expect(readdirSync(join(repo.root, ".claude/skills"))).toHaveLength(7);
+
+    const claude = await uninstallJson(["--agent", "claude", "--skills", "--yes"]);
+
+    expect(summary(claude.report.targets)).toEqual(["skill:claude .claude/skills removed"]);
+    expect(existsSync(join(repo.root, ".claude/skills"))).toBe(false);
+  });
+
   test("drops the receipt of a file that is already gone, so it cannot misdirect a later restore", async () => {
     await install(SETUP);
     const store = join(repo.root, ".git/ari/mcp.json");

@@ -358,11 +358,44 @@ describe("ari doctor reports", () => {
 
     expect(found(report, "claude skill")).toMatchObject({
       detail:
-        ".claude/skills: ariadne-design, ariadne-contract, ariadne-implement, ariadne-review, ariadne-memory are missing; ariadne is outdated",
+        ".claude/skills: ariadne-design, ariadne-contract, ariadne-implement, ariadne-review, ariadne-memory, ariadne-setup are missing; ariadne is outdated",
       status: "warn",
     });
+    expect(found(report, "codex skill")).toMatchObject({ detail: ".agents/skills: 6 skills", status: "ok" });
     expect((await run(["install", "--agent", "claude", "--skills", "--yes"])).exitCode).toBe(0);
+    expect(found((await doctor()).report, "claude skill")).toMatchObject({
+      detail: ".claude/skills: 7 skills",
+      status: "ok",
+    });
+  });
+
+  test("an installation from before ariadne-setup warns for Claude Code only, until ari skills install runs again", async () => {
+    await setUp();
+    rmSync(join(repo.root, ".claude/skills/ariadne-setup"), { recursive: true });
+
+    const { report, result } = await doctor();
+
+    expect(found(report, "claude skill")).toMatchObject({
+      detail: ".claude/skills: ariadne-setup is missing",
+      hint: "ari skills install --agent claude",
+      status: "warn",
+    });
+    expect(found(report, "codex skill")).toMatchObject({ detail: ".agents/skills: 6 skills", status: "ok" });
+    expect(result.exitCode).toBe(0);
+    expect((await run(["skills", "install", "--agent", "claude"])).exitCode).toBe(0);
     expect(found((await doctor()).report, "claude skill").status).toBe("ok");
+  });
+
+  test("a codex-only installation never reports ariadne-setup, which only Claude Code gets", async () => {
+    expect((await run(["install", "--init", "--agent", "codex", "--yes"])).exitCode).toBe(0);
+
+    const { report, result } = await doctor();
+
+    expect(found(report, "codex skill")).toMatchObject({ detail: ".agents/skills: 6 skills", status: "ok" });
+    expect(JSON.stringify(report)).not.toContain("ariadne-setup");
+    expect(existsSync(join(repo.root, ".agents/skills/ariadne-setup"))).toBe(false);
+    expect(existsSync(join(repo.root, ".claude/skills"))).toBe(false);
+    expect(result.exitCode).toBe(0);
   });
 
   test("a repository with a configuration but no integration, and says to run ari install", async () => {

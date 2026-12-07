@@ -165,8 +165,14 @@ describe("install planner: recommended targets", () => {
     expect(plan["skill:cursor"]).toBe("Cursor also reads .claude/skills, where Claude Code's copy is");
     const warnings = planInstall(state, given).warnings;
     expect(warnings.filter((warning) => warning.code === "hooks-twice")).toEqual([]);
-    expect(warnings.filter((warning) => warning.code === "skill-twice").map((warning) => warning.fix)).toEqual([
-      "The copies are identical; keep both while Claude Code and Codex CLI need them",
+    expect(warnings.filter((warning) => warning.code === "skill-twice")).toEqual([
+      {
+        code: "skill-twice",
+        drop: [],
+        fix: "The copies match apart from ariadne-setup, which only .claude/skills holds; keep both while Claude Code and Codex CLI need them",
+        message:
+          "Cursor reads .claude/skills and .agents/skills, so it would load the ariadne skills twice, apart from ariadne-setup, which only .claude/skills holds",
+      },
     ]);
   });
 
@@ -283,6 +289,26 @@ describe("install planner: warnings", () => {
         drop: ["skill:gemini"],
         fix: "Leave out Gemini CLI's own skill; it reads the copy in .agents/skills",
         message: "Gemini CLI reads .gemini/skills and .agents/skills, so it would load the ariadne skills twice",
+      },
+    ]);
+  });
+
+  test("a Cursor skill beside Claude's is loaded twice, except the setup skill that only Claude's copy holds", () => {
+    const state = makeState({ onPath: ["claude", "cursor"] });
+    const given = answers(state, {
+      agents: ["claude", "cursor"],
+      recommended: false,
+      targets: ["skill:claude", "skill:cursor"],
+    });
+    const twice = installWarnings(state, given).filter((item) => item.code === "skill-twice");
+
+    expect(twice).toEqual([
+      {
+        code: "skill-twice",
+        drop: ["skill:cursor"],
+        fix: "Leave out Cursor's own skill; it reads the copy in .claude/skills",
+        message:
+          "Cursor reads .cursor/skills and .claude/skills, so it would load the ariadne skills twice, apart from ariadne-setup, which only .claude/skills holds",
       },
     ]);
   });

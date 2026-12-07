@@ -12,6 +12,7 @@ type Description = {
 const COMMANDS = [
   "init",
   "install",
+  "setup",
   "uninstall",
   "doctor",
   "new",
@@ -51,7 +52,7 @@ test("--help --json describes every workflow and integration command for agents"
   const reporting = description.commands.filter(
     (command) => COMMANDS.includes(command.name) && !GROUPS.includes(command.name),
   );
-  expect(reporting.filter((command) => !command.json).map((command) => command.name)).toEqual(["hook"]);
+  expect(reporting.filter((command) => !command.json).map((command) => command.name)).toEqual(["setup", "hook"]);
   expect(description.commands.find((command) => command.name === "hooks")?.commands.map((child) => child.name)).toEqual(
     ["install", "uninstall", "list"],
   );

@@ -10,7 +10,7 @@ import { onInterrupt } from "../interrupts";
 import { mcpManagedFile, mcpTarget } from "../mcp/install";
 import { signalGroup } from "../process-group";
 import { skillManagedFile, skillTarget } from "../skills/install";
-import { SKILLS } from "../skills/registry";
+import { skillsFor } from "../skills/registry";
 import { SKILL_MARKER } from "../skills/template";
 import { CONFIG_PATH, readConfig } from "../store";
 import { installCommand } from "./commands";
@@ -97,11 +97,13 @@ async function contains(root: string, row: TargetReport): Promise<string | null>
     }
     case "skill": {
       const [target, base] = [skillTarget(agent), await scopeBase(row.scope, root)];
-      const wrong = SKILLS.filter((skill) => {
-        const managed = skillManagedFile(target, base, skill);
-        const text = settingsText(managed.base, managed.file) ?? "";
-        return !(text.startsWith(`---\nname: ${skill.name}\n`) && text.includes(SKILL_MARKER));
-      }).map((skill) => skill.name);
+      const wrong = skillsFor(agent)
+        .filter((skill) => {
+          const managed = skillManagedFile(target, base, skill);
+          const text = settingsText(managed.base, managed.file) ?? "";
+          return !(text.startsWith(`---\nname: ${skill.name}\n`) && text.includes(SKILL_MARKER));
+        })
+        .map((skill) => skill.name);
       if (wrong.length === 0) return null;
       return wrong.length === 1 ? `${wrong.join("")} is not ari's skill` : `${wrong.join(", ")} are not ari's skills`;
     }
@@ -124,7 +126,7 @@ function describe(row: TargetReport, file: string): string {
     case "mcp":
       return file;
     case "skill":
-      return `${file} (${SKILLS.length} skills)`;
+      return `${file} (${skillsFor(row.agent ?? "").length} skills)`;
     case "git":
       return "pre-commit and pre-push run ari";
     case "config":

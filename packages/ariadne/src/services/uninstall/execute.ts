@@ -10,7 +10,7 @@ import type { Removed } from "../integrations/removal";
 import { displayPath, type InstallScope, type ScopeBase } from "../integrations/scope";
 import { mcpManagedFile, mcpTarget, uninstallMcp } from "../mcp/install";
 import { combineRemoved, skillManagedFile, skillTarget, uninstallSkills } from "../skills/install";
-import { SKILLS } from "../skills/registry";
+import { skillsFor } from "../skills/registry";
 import { stateDirectory } from "../store";
 import type { UninstallBases } from "./plan";
 import type { UninstallAction, UninstallPlan, UninstallRow, UninstallTarget } from "./types";
@@ -69,7 +69,9 @@ async function describe(
   }
   if (target.kind === "mcp") return removeManagedFile(mcpManagedFile(mcpTarget(agent), base), view, false);
   const skills = skillTarget(agent);
-  return combineRemoved(SKILLS.map((skill) => removeManagedFile(skillManagedFile(skills, base, skill), view, false)));
+  return combineRemoved(
+    skillsFor(agent).map((skill) => removeManagedFile(skillManagedFile(skills, base, skill), view, false)),
+  );
 }
 
 async function perform(context: Context, target: UninstallTarget, agent: InstallAgent, base: ScopeBase): Promise<void> {

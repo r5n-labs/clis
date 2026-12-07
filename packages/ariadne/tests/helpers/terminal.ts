@@ -6,12 +6,53 @@ import type { TestRepo } from "./git-repo";
 export type Shown = { kind: string; message: string; initial: unknown };
 export type TerminalSession = { exitCode: number; stdout: string; stderr: string; shown: Shown[] };
 export type Answer = string | boolean | readonly string[];
+export type TerminalResult = { exitCode: number; stdout: string; stderr: string };
+export type TerminalProcess = { child: Bun.Subprocess<"pipe", "pipe", "pipe">; finished: Promise<TerminalResult> };
 
 export const CANCEL = "<cancel>";
 export const INITIAL = "<initial>";
 
 const PACKAGE_ROOT = resolve(import.meta.dir, "../..");
 const PROMPTS_PATH = Bun.resolveSync("@clack/prompts", PACKAGE_ROOT);
+const FAKE_TERMINAL = `
+  Object.defineProperty(process.stdin, "isTTY", { value: true });
+  Object.defineProperty(process.stdout, "isTTY", { value: true });
+`;
+
+export function spawnInTerminal(
+  repo: TestRepo,
+  argv: readonly string[],
+  env: Record<string, string> = {},
+  cwd: string = repo.root,
+): TerminalProcess {
+  const source = `
+    ${FAKE_TERMINAL}
+    process.argv = [process.execPath, "ari", ...${JSON.stringify(argv)}];
+    await import(${JSON.stringify(CLI_ENTRY)});
+  `;
+  const child = Bun.spawn([process.execPath, "--eval", source], {
+    cwd,
+    env: { ...cliEnv(repo), ...env },
+    stderr: "pipe",
+    stdin: "pipe",
+    stdout: "pipe",
+  });
+  const finished = Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]).then(([stdout, stderr, exitCode]) => ({ exitCode, stderr, stdout }));
+  return { child, finished };
+}
+
+export function runInTerminal(
+  repo: TestRepo,
+  argv: readonly string[],
+  env: Record<string, string> = {},
+  cwd: string = repo.root,
+): Promise<TerminalResult> {
+  return spawnInTerminal(repo, argv, env, cwd).finished;
+}
 
 export async function inTerminal(
   repo: TestRepo,
@@ -41,8 +82,7 @@ export async function inTerminal(
       select: answer("select"),
       text: answer("text"),
     }));
-    Object.defineProperty(process.stdin, "isTTY", { value: true });
-    Object.defineProperty(process.stdout, "isTTY", { value: true });
+    ${FAKE_TERMINAL}
     process.on("exit", () => writeFileSync(${JSON.stringify(shownFile)}, JSON.stringify(shown)));
     process.argv = [process.execPath, "ari", ...${JSON.stringify(argv)}];
     await import(${JSON.stringify(CLI_ENTRY)});

@@ -95,7 +95,7 @@ In a terminal it is guided. It first shows the repository, the ari version, whet
 1. Set up `.ari/config.json` and the `AGENTS.md` block, and the default pack, when the configuration is missing (`--init`, `--pack`).
 2. The agents, with those found on `PATH` or already set up pre-selected (`--agent`).
 3. The scope, only when a chosen agent supports the user scope (`--scope`).
-4. What to install. Missing and outdated targets are pre-selected; a target the agent does not support is not offered, and the plan lists it as skipped with the reason (`--hooks`, `--mcp`, `--skills`, `--git-hooks`). A skills target is one row for each agent that covers all six skills, and its hint says how many; it is outdated until every skill is current, so an installation that has only `ariadne` is offered the others.
+4. What to install. Missing and outdated targets are pre-selected; a target the agent does not support is not offered, and the plan lists it as skipped with the reason (`--hooks`, `--mcp`, `--skills`, `--git-hooks`). A skills target is one row for each agent that covers every skill the agent gets (seven for Claude Code, six for the others), and its hint says how many; it is outdated until every skill is current, so an installation that has only `ariadne` is offered the others.
 5. Routing, only when at least two agents are configured or chosen and a configuration exists: whether tasks and reviews run on different agents or models, then the task agent, the review agent and an optional model for each (empty means the agent CLI's default) (`--task-agent`, `--review-agent`, `--task-model`, `--review-model`).
 
 It then shows the plan (every file with `create`, `update` or `unchanged`, and the routing), asks once, writes with a result line per target, runs the self-check and prints the next commands, then what it changed with the command that undoes each part ("To undo") and the commands that lead back to your tasks ("To get back to your tasks"). Escape or Ctrl-C at any question prints `Cancelled, nothing changed` and exits 0 without writing.
@@ -156,7 +156,7 @@ After writing, and when nothing needed writing, it checks the result: `ari` must
     { "name": "ari mcp serve", "ok": true, "detail": "answers, with 15 tools", "hint": null },
     { "name": "claude hooks", "ok": true, "detail": ".claude/settings.json", "hint": null }
   ],
-  "next": ["ari new \"Describe the first task\"", "ari next"],
+  "next": ["ari setup", "ari new \"Describe the first task\"", "ari next"],
   "resume": ["ari next", "ari list", "ari context"]
 }
 ```
@@ -166,6 +166,7 @@ After writing, and when nothing needed writing, it checks the result: `ari` must
 - `warnings[].code` is `agent-not-found`, `git-hooks-managed`, `hooks-twice`, `skill-twice`, `claude-user-mcp` or `target-blocked`.
 - `upToDate` is true when nothing needed writing; `ok` is false when a target failed or a check did not pass. `check` is true under `--check`, which sets `dryRun` as well.
 - `undo` is the command that reverses that row, and `null` for the configuration, the `AGENTS.md` block and routing rows, and for a row that is not installed: `skipped`, `failed` and `pending` rows, and with `--dry-run` or `--check` a row that would be created or updated. A user-scope row ends in `--scope user`. `ari uninstall` reverses all of them at once.
+- `next` starts with `ari setup` when the run wrote the Claude Code skills or found them current (not with `--dry-run`, and not for agents other than Claude Code), then `ari new "Describe the first task"` and `ari next`.
 - `resume` lists the commands that lead back to work, from what is there, and is empty with `--dry-run`, `--check` and after a failure: `ari next`; `ari list` once the repository has a task; `ari context` while a task is active in this worktree; `ari start <id>` for each of at most three tasks that are active or blocked but that no worktree holds (the pointer was lost or the worktree was removed); `ari sleep` when [sleep is due](#sleep), and `ari sleep --undo` when a consolidation can still be undone.
 
 ### `ari uninstall [--agent <list>] [--hooks] [--mcp] [--skills] [--git-hooks] [--scope project|user] [--dry-run] [--yes]` (JSON)
@@ -212,7 +213,7 @@ Reads the setup and writes nothing, not even the receipts or the temporary files
 | `configuration` | `.ari/config.json` exists and is valid |
 | `trust` | The [trust](#trust) state of the configuration; untrusted or changed warns with `ari trust` |
 | `AGENTS.md block` | The managed block is there |
-| `<agent> hooks`, `<agent> MCP server`, `<agent> skill`, `git hooks` | Each installed file against what this ari would write now; an outdated one warns with its install command, a file that is not valid JSON or cannot be read fails; an agent with nothing installed warns with `ari install`. The `<agent> skill` row covers all six skills: it names each one that is missing or outdated, and an installation that has only `ariadne` warns with `ari skills install --agent <agent>`. A skill file that ari did not write fails the row, with the advice to move it |
+| `<agent> hooks`, `<agent> MCP server`, `<agent> skill`, `git hooks` | Each installed file against what this ari would write now; an outdated one warns with its install command, a file that is not valid JSON or cannot be read fails; an agent with nothing installed warns with `ari install`. The `<agent> skill` row covers every skill the agent gets (seven for Claude Code, six for the others): it names each one that is missing or outdated, and an installation that has only `ariadne`, or a Claude Code installation from before `ariadne-setup`, warns with `ari skills install --agent <agent>`. A skill file that ari did not write fails the row, with the advice to move it |
 | `ari mcp serve` | The server answers `initialize` and `tools/list` |
 | `receipts` | Each receipt against its file: a receipt for entries that are gone, or a store that cannot be read, warns; a file edited since the install is fine, as uninstall keeps the edit |
 | `agent binaries` | The binary of every configured agent: missing warns, and fails when the routing or `review.agent` uses it |
@@ -248,7 +249,7 @@ Creates `.ari/config.json` with the default configuration, then creates or updat
 - `--agents` installs agent hooks, as `ari hooks install` would; `git` is accepted too. An unknown agent is a usage error and nothing is written.
 - `--git-hooks` installs the git hooks.
 - `--mcp` registers ari's MCP server with each agent in the project scope, as `ari mcp install` would.
-- `--skills` installs the six ariadne skills for each agent in the project scope, as `ari skills install` would. A `SKILL.md` that ari did not write stops it after the others are written.
+- `--skills` installs the ariadne skills for each agent in the project scope (six, and a seventh for Claude Code), as `ari skills install` would. A `SKILL.md` that ari did not write stops it after the others are written.
 
 Every agent name is checked before anything is written. The default configuration starts no command, so it needs no [trust](#trust); an existing configuration keeps the trust it had. Text outside the block is kept, line endings follow the file, and a second run changes no byte. A file with a lone or reversed marker fails with exit 1.
 
@@ -267,7 +268,67 @@ Every agent name is checked before anything is written. The default configuratio
 }
 ```
 
-`skills` has one entry for each agent and skill (six entries for each agent; the example shows two). `action` is always `created`, `updated` or `unchanged`.
+`skills` has one entry for each agent and skill (seven entries for `claude`, six for each other agent; the example shows two). `action` is always `created`, `updated` or `unchanged`. In text mode the closing `Next:` line names `ari setup` first when a skill for Claude Code was written or was already current.
+
+### `ari setup`
+
+Starts Claude Code on `/ariadne-setup`, the [person-only skill](#ari-skills-install---agent-name---skill-list---scope-projectuser-json) that interviews you about the repository and proposes the keys that ari cannot derive: `testGlobs`, `regression.setup` and `checkTimeoutSeconds`, a default pack, notes, and at most two project skills. You edit `.ari/config.json` and run `ari trust` yourself. `ari install` writes the files; `ari setup` is the conversation that follows it, and it needs the Claude Code skill that `ari install` or `ari skills install` wrote. A person starts it: the command needs a terminal on stdin and stdout, takes no arguments, has no `--json`, and no MCP tool starts it (a test pins that). The `before-shell` hook denies `ari setup` to an agent in a repository that has the hooks. It is for repositories that you already trust.
+
+It refuses, in this order, before it starts anything:
+
+| Order | Refusal | Exit |
+| --- | --- | --- |
+| 1 | stdin or stdout is not a terminal (a pipe, `< /dev/null`, a script) | 2 |
+| 2 | Not in a git working tree; `.ari/config.json` is missing, or is not valid | 1 |
+| 3 | `CLAUDE_CODE_SIMPLE`, `CLAUDE_CODE_SAFE_MODE` or `CLAUDE_CODE_RESTRICTED` reads as on (`1`, `true`, `yes` or `on`, in any case, surrounding spaces ignored): Claude Code then hides every skill | 1 |
+| 4 | `ari` is in no absolute entry of `PATH`. An `ari` of another version only warns | 1 |
+| 5 | `claude` is in no absolute entry of `PATH`, or its real path is inside the repository | 1 |
+| 6 | The `ariadne-setup` skill that Claude Code would run is not byte for byte the one that this ari installs: Claude Code reads `$CLAUDE_CONFIG_DIR/skills` (`~/.claude/skills` when the variable is unset or empty) before `<repository>/.claude/skills`, and the first copy decides. The message names the file, and the hint depends on it: `ari skills install --agent claude --skill ariadne-setup` for the project copy, the same with `--scope user` for `~/.claude/skills`, and "move or remove it" for a copy under `CLAUDE_CONFIG_DIR`, where no ari command writes. A linked worktree without its own `.claude/skills` is refused too, because Claude Code may then load the main checkout's copy, which ari cannot check | 1 |
+
+ari looks `ari` and `claude` up only through the absolute entries of `PATH`, and runs `ari --version` the same way, because a relative entry (or an empty one) is a directory that the repository can fill. The session gets the environment of the command minus `ARI_TRUST_CONFIG`, and a `PATH` of the absolute entries only; the stderr notice says how many entries it dropped.
+
+The argv is fixed in `src/services/setup/settings.ts` (`setupArgv`) and never comes from `.ari/config.json`:
+
+```
+claude --permission-mode default --strict-mcp-config --settings <JSON> -- /ariadne-setup
+```
+
+`--permission-mode default` pins manual mode, because Claude Code starts in auto mode otherwise. `--strict-mcp-config` keeps the repository's `.mcp.json` servers out. The settings JSON, which sits before `--` so that it cannot swallow the prompt, has these keys and nothing else:
+
+| Key | Value | Why |
+| --- | --- | --- |
+| `env.ARI_TRUST_CONFIG` | `""` | A project's `.claude/settings.json` can set `env`; the empty value overrides it, and only exactly `1` trusts |
+| `permissions.deny` | `Read(**/.env)`, `Read(**/.env.*)`, `Read(**/*.pem)`, `Read(**/*.key)` | Keeps env and key files out of the model's context, also through `cat` |
+| | `Edit(.ari/**)`, `Edit(.claude/settings.json)`, `Edit(.claude/settings.local.json)`, `Edit(.mcp.json)` | Only you edit `.ari/`; a session approval of `.claude/` edits does not reach the settings |
+| | `Bash(<program> <command>:*)` for each of `ari`, `ari --json`, `ari -j`, `ariadne`, `ariadne --json` and `ariadne -j`, and each `<command>` of `approve`, `amend`, `resolve`, `trust` and `snapshot restore` (30 rules, built from one constant in `settings.ts`) | The people-only commands, also under the second bin name and with a global option before the command name |
+| `permissions.ask` | `Edit(.agents/skills/**)` | An allow rule of yours does not skip the prompt for a project skill; Claude Code applies an `Edit` rule to every tool that edits files, and warns about a `Write` rule with a path |
+
+The rules are best effort. A deny rule outranks an allow rule for a command that it matches, but Claude Code matches the command text as written, so a spelling that the 30 rules do not name (an absolute path to the program, `bunx @r5n/ariadne`, `sh -c "ari trust"`) is not denied by them; a repository that has ari's hooks also has the `before-shell` hook, which looks for those words anywhere in the command, and Claude Code still prompts for a Bash command that no allow rule of yours covers. The launcher cannot stop what Claude Code itself runs once you trust the folder (the project's hooks, `env` in its settings and `apiKeyHelper`).
+
+Before the session it writes a notice of six lines to stderr: manual permission mode; use only for a repository that you already trust; the folder trust dialog defaults to `No, exit`; the session runs the repository's install and test code with your environment and sends repository text and command output to the model provider; run `ari doctor` if `/ariadne-setup` is reported unknown; ari lists what changed on exit. Warnings come first, each on a `warning:` line: ari's Claude Code hooks are not installed (or `.claude/settings.json` cannot be read), a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` that does not import `AGENTS.md` (Claude Code then skips `AGENTS.md` and ari's block, which a link to it or an `@AGENTS.md` line, also through further imports, avoids), another `ari` version, and the dropped `PATH` entries.
+
+The session inherits stdin, stdout and stderr and is not detached. Until Claude Code starts, a Ctrl-C ends ari at once with exit 130 and no report, because nothing has run in the repository yet. From then on ari ignores SIGINT while it waits (Claude Code handles its own), forwards SIGTERM and SIGHUP to it, and exits with its code: `128` plus the signal number when a signal ended it. Nothing is locked or timed, and ari never calls `process.exit` itself.
+
+When the session ends it prints a report to stdout (plain text only), comparing the files that it hashed before and after, with no model involved:
+
+```
+Claude Code exited with code 0
+changed .ari/config.json
+added .claude/skills/project-verify/SKILL.md (git-ignored)
+note: .claude/skills/project-verify/SKILL.md has front matter keys beyond name and description: allowed-tools; Claude Code may act on them without asking
+warning: The commands in .ari/ are not trusted yet: run 'ari trust' to read them and decide
+Review what changed and commit it: 'ari start' refuses a dirty working tree
+```
+
+- It compares these places, which is also the order of the rows and of the limits below: `hooks`, `config` and `info` of the common git directory (shown as `.git/hooks`, `.git/config` and `.git/info`; when `core.hooksPath` names another directory, that one too, under its own name), `.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`, `.claude/skills`, `.agents/skills`, `.claude/commands`, `.claude/agents`, `.claude/rules`, `.claude/CLAUDE.md`, `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md` and `.ari/`, as `added`, `changed` or `removed`. A file counts as changed when its content or its mode changes, so a hook that becomes executable is listed.
+- A symbolic link whose target is inside the repository (the working tree and the common git directory) is followed to a depth of five, and what lies behind it is listed under the link's own name; this includes a `.claude` or `.agents` that is a link, whose retargeting is a row of its own. A link whose target leaves the repository, or leads back to itself, is not followed: it gets a `note:` and a place in the `not compared` lines, so the report cannot say that nothing changed. Nothing is read through a link outside the repository, and neither are the settings files and `CLAUDE.md` imports that `ari setup` reads itself (regular files of at most 4 MiB inside the repository only).
+- Each watched place has its own budget of 2000 paths and 32 MiB, and a directory that is over budget counts as one path. When a budget runs out, or a path could not be read before and after the session, or a git question failed, the report says `N paths were not compared` and `not compared in: <place> (<count>)` for the places, and never that nothing changed. It lists at most 50 rows for each watched place and ends the rest in `and N more changes under <place>`; the order above puts the git directory and the settings first, so a flood under `.ari/` cannot push a hook out of the list.
+- If git cannot be asked after the session (the session left `.git/config` unparsable, for example), the report still lists the rows that it has, adds a `warning: ari could not …` line and does not print `No change`. A session that moved `core.hooksPath` gets `note: git now runs its hooks from <path>, which ari did not compare`.
+- `(git-ignored)` marks a file that git ignores (`git check-ignore --no-index`), which `git status` will not show.
+- `note:` lines flag a new or changed skill, command (`.claude/commands/**/*.md`) or agent (`.claude/agents/*.md`) whose front matter has a key beyond `name` and `description` (commands also `argument-hint`; agents also `tools`, `model` and `color`; such as `allowed-tools`, which runs tools without asking), whose front matter does not parse, or, for skills and commands, that runs a command as it loads (a `` !`command` `` or a fenced `!` block, wherever on its line the fence starts); a bundled skill that no longer equals what ari installs; and every permission rule that the session added to `.claude/settings.json` or `.claude/settings.local.json`, which outlives the session.
+- `warning:` lines say that `.ari/config.json` is not usable, that the commands in `.ari/` are not trusted yet, or that a question to git failed.
+- The closing line appears only when something changed; otherwise the report says `No change in …` and names what it compared.
+- Every path, key and rule is written with control, format and separator characters as `\uXXXX` escapes, tab and newline included, so a file name cannot fake a row.
 
 ## Tasks
 
@@ -761,7 +822,7 @@ It supports protocol `2026-07-28`, where every request carries its version and c
 | `ari_block` | `ari block <id> --reason <question>` |
 | `ari_snapshot`, `ari_snapshot_list`, `ari_snapshot_show` | `ari snapshot [--task <id>] [--reason <text>]`, `ari snapshot list [--task <id>]`, `ari snapshot show <id>` |
 
-Each tool returns the JSON document of the matching `--json` command, as `structuredContent` (from protocol `2025-06-18`) and as text, with `isError` set where the command would exit non-zero, such as a failing gate. Invalid arguments and other failures return the error document. `ari approve`, `ari amend`, `ari resolve`, `ari trust`, `ari install`, `ari uninstall`, `ari snapshot restore`, `ari sleep --apply`, `ari knowledge restore` and `ari doctor` are for people and have no tool: no tool name or argument names them, and a test pins the tool set and that list. Tool calls run one at a time.
+Each tool returns the JSON document of the matching `--json` command, as `structuredContent` (from protocol `2025-06-18`) and as text, with `isError` set where the command would exit non-zero, such as a failing gate. Invalid arguments and other failures return the error document. `ari approve`, `ari amend`, `ari resolve`, `ari trust`, `ari install`, `ari uninstall`, `ari setup`, `ari snapshot restore`, `ari sleep --apply`, `ari knowledge restore` and `ari doctor` are for people and have no tool: no tool name or argument names them, and a test pins the tool set and that list. Tool calls run one at a time.
 
 Every tool carries `readOnlyHint` (and `destructiveHint` where it applies) in its `tools/list` entry. `ari_next`, `ari_list`, `ari_show`, `ari_context`, `ari_knowledge_search`, `ari_snapshot_list` and `ari_snapshot_show` are marked read-only; `ari_snapshot` is marked additive and idempotent, because it writes nothing when the plan is unchanged since the latest snapshot. The `ari_snapshot_*` documents are those of the [`ari snapshot`](#snapshots) commands, and `ari_new`, `ari_ready`, `ari_start`, `ari_check`, `ari_note`, `ari_context` and `ari_done` give the same documents as their commands at every step of a design flow, which a test runs through the stdio server.
 
@@ -794,7 +855,7 @@ Removes ari's server and nothing else. When nothing has changed the file since i
 
 ### `ari skills install --agent <name> [--skill <list>] [--scope project|user]` (JSON)
 
-Writes ariadne's skills: six `SKILL.md` files for the agent, each in its own directory, each loaded on demand by its description. `--skill` names some of them, comma-separated; the default is all six. The scope defaults to `project`.
+Writes ariadne's skills: six `SKILL.md` files for the agent and, for `claude` only, a seventh, each in its own directory, each loaded on demand by its description. `--skill` names some of them, comma-separated; the default is all that the agent gets (seven for `claude`, six for the others). Naming a skill that the agent does not get, such as `ariadne-setup` for `codex`, is a usage error (exit 2) that names the agents that get it. The scope defaults to `project`.
 
 | Skill | Load it when |
 | --- | --- |
@@ -804,6 +865,7 @@ Writes ariadne's skills: six `SKILL.md` files for the agent, each in its own dir
 | `ariadne-implement` | a task is in an implement stage, by pack: `basic`, `tdd`, `bugfix`, `refactor` and `feature` or `sdlc` |
 | `ariadne-review` | a task is in review: `ari review`, the severities, the review gate, Argus candidates and the answers about them |
 | `ariadne-memory` | something is worth keeping, or the context was reset: `ari note` and its kinds, `ari knowledge search`, `ari context`, `ari snapshot show`, `ari sleep` |
+| `ariadne-setup` | a person types `/ariadne-setup` in Claude Code: it is written with `disable-model-invocation: true`, so a model never starts it, and only for `claude` |
 
 | Agent | Project scope | User scope |
 | --- | --- | --- |
@@ -812,7 +874,7 @@ Writes ariadne's skills: six `SKILL.md` files for the agent, each in its own dir
 | `gemini` (Gemini CLI) | `.gemini/skills/<skill>/SKILL.md` | `~/.gemini/skills/<skill>/SKILL.md` |
 | `cursor` (Cursor) | `.cursor/skills/<skill>/SKILL.md` | `~/.cursor/skills/<skill>/SKILL.md` |
 
-Every file keeps its own receipt. A second run changes no byte, and a copy that someone edited is brought back to the current text. A `SKILL.md` at one of those paths that ari did not write is refused for that skill only: the other skills are written, the entry says `refused`, and the command exits 1. An installation that has only `ariadne`, from before there were six, gets the others and a refreshed `ariadne` on the next run. Some agents read more than their own directory: Gemini CLI also reads `.agents/skills`, and Cursor also reads `.claude/skills` and `.agents/skills`, so one install can serve several agents, and two installs that one agent reads give it every skill twice.
+Every file keeps its own receipt. A second run changes no byte, and a copy that someone edited is brought back to the current text. A `SKILL.md` at one of those paths that ari did not write is refused for that skill only: the other skills are written, the entry says `refused`, and the command exits 1. An installation that has only `ariadne`, from before there were six, gets the others and a refreshed `ariadne` on the next run, and a Claude Code installation from before `ariadne-setup` gets that skill. Some agents read more than their own directory: Gemini CLI also reads `.agents/skills`, and Cursor also reads `.claude/skills` and `.agents/skills`, so one install can serve several agents, and two installs that one agent reads give it every skill twice, except `ariadne-setup`, which only the copy for Claude Code holds (`ari install` names it when it warns).
 
 The result is a list with one entry for each skill, in the order of the table above:
 
@@ -833,7 +895,7 @@ Uninstall removes the skills that ari wrote, and the directories that this leave
 
 ```json
 {
-  "skills": [{ "name": "ariadne", "description": "Work through this repository's Ariadne (ari) tasks, …" }],
+  "skills": [{ "name": "ariadne", "description": "Work through this repository's Ariadne (ari) tasks, …", "agents": ["claude", "codex", "gemini", "cursor"] }],
   "agents": [{
     "agent": "claude",
     "label": "Claude Code",
@@ -845,7 +907,7 @@ Uninstall removes the skills that ari wrote, and the directories that this leave
 }
 ```
 
-`installed` means that the file carries ari's mark, and `current` that it is byte for byte what this ari writes. The text output prints each skill with its description, then one line for each agent and scope: `6 of 6 current`, `not installed`, or the skills that are missing or outdated.
+`installed` means that the file carries ari's mark, and `current` that it is byte for byte what this ari writes. The text output prints each skill with its description, then one line for each agent and scope: `7 of 7 current` for `claude` (`6 of 6` for the other agents), `not installed`, or the skills that are missing or outdated. Each skill lists the `agents` that get it.
 
 ### `ari hooks install --agent <name>` (JSON)
 
@@ -902,13 +964,13 @@ Called by an agent: reads the agent's JSON payload on stdin, normalises it into 
 | Event | Decision |
 | --- | --- |
 | `before-edit` | Deny a path outside the active task's scope, inside its `lock`, under `.ari/` other than task contracts (`.ari/tasks/*.md`) and designs (`.ari/designs/**`), or in the parts of `.git` that hold hooks, configuration, refs and ari's state. Paths resolve against the payload's `cwd` and through links; the project that holds the path decides, and a path outside every ari project is allowed |
-| `before-shell` | Deny a command that runs in an ari project, or names a path in one, and in which `ari approve`, `ari trust`, `ari uninstall`, `ari hooks uninstall`, `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words; deny a plain write that `before-edit` would deny; ask when a command mentions `.ari` or a locked file and can write in a way that ari does not resolve; otherwise allow. It is early feedback for common mistakes and does not resolve shell code, so an agent can get past it: `ari done`, `ari verify`, the git hooks and CI decide. [The design](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#what-the-shell-hook-is-for) lists the rules and what they do not analyse |
+| `before-shell` | Deny a command that runs in an ari project, or names a path in one, and in which `ari approve`, `ari trust`, `ari setup`, `ari uninstall`, `ari hooks uninstall`, `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words; deny a plain write that `before-edit` would deny; ask when a command mentions `.ari` or a locked file and can write in a way that ari does not resolve; otherwise allow. It is early feedback for common mistakes and does not resolve shell code, so an agent can get past it: `ari done`, `ari verify`, the git hooks and CI decide. [The design](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#what-the-shell-hook-is-for) lists the rules and what they do not analyse |
 | `after-tool` | Append an `edit`, `shell` or `tool` event to the task's journal; never blocks |
 | `stop` | Block while the current tree differs from the tree of the task's last passing evidence, telling the agent to run `ari check` and `ari done`; never block twice in a row for the same tree. With `knowledge.sleepOnStop`, run the sleep pass once the stop is allowed and a journal or the budget needs it; a failure only warns |
 | `pre-compact` | Save a [snapshot](#snapshots) of the task this worktree holds (a failure only warns), then run the sleep pass |
 | `session-start` | Give the agent the task's context pack; with no active task, a bounded [brief](#the-session-brief) |
 
-Without an active task, `before-edit` and `before-shell` only protect ari's records and state and refuse `ari approve`, `ari trust`, `ari uninstall`, `ari hooks uninstall` and commits that skip git hooks; the other events allow, and `session-start` prints the [brief](#the-session-brief). A contract that changed after its approval, or a project that ari cannot read, denies edits and plain writes until it is amended or repaired. `before-edit` and `before-shell` deny when ari itself fails, and ask when ari has no answer after 20 seconds. The other events allow then, and write a warning to stderr.
+Without an active task, `before-edit` and `before-shell` only protect ari's records and state and refuse `ari approve`, `ari trust`, `ari setup`, `ari uninstall`, `ari hooks uninstall` and commits that skip git hooks; the other events allow, and `session-start` prints the [brief](#the-session-brief). A contract that changed after its approval, or a project that ari cannot read, denies edits and plain writes until it is amended or repaired. `before-edit` and `before-shell` deny when ari itself fails, and ask when ari has no answer after 20 seconds. The other events allow then, and write a warning to stderr.
 
 | Agent | Deny | Block at stop | Context |
 | --- | --- | --- | --- |
