@@ -1,0 +1,37 @@
+name: Scale set client watch
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: scaleset-watch
+  cancel-in-progress: false
+
+env:
+  BUN_VERSION: "1.4.5"
+
+jobs:
+  watch:
+    name: Compare the pinned tag with upstream releases
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup workspace
+        uses: ./tools/github/setup
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Open an issue for a newer upstream release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun packages/hydra/scripts/scaleset-watch.ts
