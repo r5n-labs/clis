@@ -1,7 +1,8 @@
-import { color, Exit, log, positionals, spinner } from "@r5n/cli-core";
+import { args, color, Exit, log, positionals } from "@r5n/cli-core";
+import { concurrencyArgs, mapLimit, parseConcurrency } from "../concurrency";
 import { defineCommand } from "../define-command";
 import { createProvider, type StopResult } from "../providers";
-import { assertRecordedDirectory } from "../runner-records";
+import { assertRecordedDirectory, setDesiredState } from "../runner-records";
 import type { RunnerEntry } from "../types";
 import { resolveProfile, resolveRunnerIds } from "../utils";
 import { batchFailure, failureLine, type RunnerFailure, runnerFailure } from "./runner-failures";
@@ -21,9 +22,12 @@ const OUTCOME_LINES: Record<StopResult, (id: string) => string> = {
   stopped: (id) => `${color.red("■")} ${id}`,
 };
 
+type StopOutcome = { failure: RunnerFailure } | { id: string; outcome: StopResult };
+
 export const stop = defineCommand({
   name: "stop",
   description: "Stop runners at once, without waiting for a running job, and wait for their processes to exit",
+  args: args({ ...concurrencyArgs }),
   positionals: positionals({
     profile: { description: "Profile to use" },
     ids: { description: "Runner IDs (all by default)", variadic: true },
@@ -49,23 +53,35 @@ export const stop = defineCommand({
       stalePidFiles: [],
       stopped: [],
     };
-    const s = spinner();
-
-    for (const id of ids) {
-      s.start(`Stopping ${id}...`);
+    const concurrency = parseConcurrency(ctx.args.concurrency);
+    const outcomes = await mapLimit(ids, concurrency, async (id): Promise<StopOutcome> => {
       try {
         assertRecordedDirectory(profile, profileEntries.find((entry) => entry.id === id) as RunnerEntry);
         const [outcome = "not-running"] = await provider.stop([id]);
-        const bucket =
-          outcome === "stopped" ? result.stopped : outcome === "stale-pid" ? result.stalePidFiles : result.notRunning;
-        bucket.push(id);
-        s.stop(OUTCOME_LINES[outcome](id));
+        log.info(OUTCOME_LINES[outcome](id));
+        return { id, outcome };
       } catch (error) {
         const failure = runnerFailure(id, error);
-        result.failed.push(failure);
-        s.stop(failureLine(failure));
+        log.info(failureLine(failure));
+        return { failure };
       }
+    });
+
+    for (const outcome of outcomes) {
+      if ("failure" in outcome) {
+        result.failed.push(outcome.failure);
+        continue;
+      }
+      const bucket =
+        outcome.outcome === "stopped"
+          ? result.stopped
+          : outcome.outcome === "stale-pid"
+            ? result.stalePidFiles
+            : result.notRunning;
+      bucket.push(outcome.id);
     }
+    const settled = [...result.stopped, ...result.stalePidFiles, ...result.notRunning];
+    await setDesiredState(ctx.config, profileName, settled, "stopped");
 
     log.info(`${color.green("Stopped")} ${result.stopped.length} runner(s).`);
     ctx.output.result(result);

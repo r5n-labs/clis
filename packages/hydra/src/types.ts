@@ -28,8 +28,11 @@ export type Profile = {
   url: string;
 };
 
+export type DesiredState = "running" | "stopped";
+
 export type RunnerEntry = {
   agentId?: number;
+  desired?: DesiredState;
   id: string;
   name: string;
   profile: string;

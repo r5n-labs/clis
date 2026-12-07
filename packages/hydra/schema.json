@@ -234,7 +234,13 @@
     "runnerEntry": {
       "additionalProperties": false,
       "properties": {
+        "agentId": { "description": "GitHub's id of the registered runner", "minimum": 1, "type": "integer" },
         "createdAt": { "description": "ISO timestamp of when the runner was created", "type": "string" },
+        "desired": {
+          "description": "Whether the runner should be running; hydra start and hydra stop set it and hydra supervise acts on it",
+          "enum": ["running", "stopped"],
+          "type": "string"
+        },
         "directory": { "description": "Directory of the runner installation", "type": "string" },
         "id": { "description": "Runner identifier", "type": "string" },
         "name": { "description": "Runner name as registered with the provider", "type": "string" },

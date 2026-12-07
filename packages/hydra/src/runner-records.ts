@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { type ConfigManager, Exit, hasErrorCode } from "@r5n/cli-core";
 import { loadConfig } from "./config/load";
 import { homeOf } from "./home";
-import type { HydraConfig, Profile, RunnerEntry } from "./types";
+import type { DesiredState, HydraConfig, Profile, RunnerEntry } from "./types";
 
 const LOCK_DIR = ".config.lock";
 const LOCK_TIMEOUT_MS = 10_000;
@@ -29,6 +29,18 @@ export async function updateRunnerRecords(
 
 export async function recordRunner(config: ConfigManager<HydraConfig>, entry: RunnerEntry): Promise<void> {
   await updateRunnerRecords(config, (current) => [...current.filter((other) => !sameRecord(other, entry)), entry]);
+}
+
+export async function setDesiredState(
+  config: ConfigManager<HydraConfig>,
+  profile: string,
+  ids: readonly string[],
+  desired: DesiredState,
+): Promise<void> {
+  if (ids.length === 0) return;
+  await updateRunnerRecords(config, (current) =>
+    current.map((entry) => (entry.profile === profile && ids.includes(entry.id) ? { ...entry, desired } : entry)),
+  );
 }
 
 export async function dropRunnerRecords(

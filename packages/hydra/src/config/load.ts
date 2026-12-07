@@ -16,6 +16,7 @@ const pathSegment = nonEmptyString.map((value) =>
 );
 const osSchema = enums(["osx", "linux", "windows"] as const);
 const providerSchema = enums(["github", "gitlab"] as const);
+const desiredSchema = enums(["running", "stopped"] as const);
 const targetsSchema = array(enums(["logs", "work", "shared"] as const));
 const credentialsModeSchema = enums(["app", "gh"] as const);
 const absolutePathSchema = string().map((value) => (isAbsolute(value) ? value : fail()));
@@ -89,6 +90,7 @@ function parseRunners(value: unknown, home: string): RunnerEntry[] {
     }
     optional(entry.provider, providerSchema, `${label}.provider`, "github or gitlab");
     optional(entry.agentId, positiveInteger, `${label}.agentId`, "a positive GitHub runner id");
+    optional(entry.desired, desiredSchema, `${label}.desired`, "running or stopped");
 
     const typed = item as RunnerEntry;
     return { ...typed, directory: resolveStatePath(home, typed.directory) };

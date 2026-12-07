@@ -282,11 +282,18 @@ describe("runner subprocess failures", () => {
     const result = await run(f, ["create", "default", "1", "--json"]);
 
     expect(result.exitCode).toBe(FAILURE);
-    const { error } = JSON.parse(result.stdout) as { error: { _tag: string; hint: string; message: string } };
-    expect(error._tag).toBe("RunnerRegistrationFailed");
-    expect(error.message).toBe("Failed to register runner runner-1 with https://github.com/example/repo");
-    expect(error.hint).toContain("token [redacted] was refused\nHttp response code: Forbidden");
-    expect(error.hint).toContain("The partial runner directory was removed");
+    const { created, failed } = JSON.parse(result.stdout) as {
+      created: string[];
+      failed: { _tag: string; hint: string; id: string; message: string }[];
+    };
+    const [error] = failed;
+    expect(created).toEqual([]);
+    expect(failed).toHaveLength(1);
+    expect(error?._tag).toBe("RunnerRegistrationFailed");
+    expect(error?.id).toBe("runner-1");
+    expect(error?.message).toBe("Failed to register runner runner-1 with https://github.com/example/repo");
+    expect(error?.hint).toContain("token [redacted] was refused\nHttp response code: Forbidden");
+    expect(error?.hint).toContain("The partial runner directory was removed");
     expect(result.output).not.toContain(REGISTRATION_TOKEN);
     expect(existsSync(join(f.profile.directory, "runner-1"))).toBe(false);
     expect(records(f)).toEqual([]);

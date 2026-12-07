@@ -3,25 +3,21 @@ import { checkConsentArgs, consentArgs, proceedWith } from "../consent";
 import { defineCommand } from "../define-command";
 import { type GitHubConnection, githubConnection } from "../github";
 import {
+  anyBlocked,
   compareFleet,
-  deleteStaleRunner,
+  deleteStaleRegistration,
   githubState,
-  hasRunnerFile,
-  isBlocked,
   isStale,
   keepText,
-  type RecordedRow,
+  type ReconcileOutcome,
   type ScopeComparison,
   type ScopeDocument,
-  type StaleOutcome,
+  type StaleRegistration,
   scopeDocument,
   scopeHeading,
+  staleRegistrations,
 } from "../reconcile";
 import { requireProfiles } from "../utils";
-
-type StaleRegistration = { row: RecordedRow; scope: ScopeComparison };
-
-type ReconcileOutcome = StaleOutcome | "returned";
 
 const OUTCOME_TEXT: Record<ReconcileOutcome, string> = {
   busy: "kept: GitHub reports it busy",
@@ -62,12 +58,12 @@ export const reconcile = defineCommand({
       ctx.output.result(result);
       return;
     }
-    const stale = scopes.flatMap((scope) => scope.rows.filter(isStale).map((row) => ({ row, scope })));
+    const stale = staleRegistrations(scopes);
     result.stale = stale.length;
     log.info(planLines(scopes, ctx.args.dryRun).join("\n"));
     for (const path of unreadableHomes) log.warn(color.yellow(`Cannot read the runner records of ${path}`));
 
-    if (scopes.some((scope) => scope.rows.some(isBlocked))) {
+    if (anyBlocked(scopes)) {
       throw new Exit(
         "Not deleting: another Hydra home may record these runners",
         "Repair or move the home named above, then run hydra reconcile again",
@@ -112,10 +108,9 @@ function planLines(scopes: ScopeComparison[], dryRun: boolean): string[] {
 
 async function deleteStale(github: GitHubConnection, stale: StaleRegistration[]): Promise<ReconcileResult["deleted"]> {
   const outcomes: ReconcileResult["deleted"] = [];
-  for (const { row, scope } of stale) {
-    const outcome: ReconcileOutcome = hasRunnerFile(row.local)
-      ? "returned"
-      : await deleteStaleRunner(github, scope.target, row.github);
+  for (const registration of stale) {
+    const { row } = registration;
+    const outcome = await deleteStaleRegistration(github, registration);
     outcomes.push({ id: row.github.id, name: row.github.name, outcome });
     const text = OUTCOME_TEXT[outcome];
     log.info(`${row.github.name} · id ${row.github.id} · ${outcome === "deleted" ? color.green(text) : text}`);
