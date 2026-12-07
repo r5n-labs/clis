@@ -1,5 +1,40 @@
 # Changelog
 
+## 2026-12-07 - @r5n/hydra@2.0.0
+
+**Packages**
+- 🚨 `@r5n/hydra` 1.1.7 → 2.0.0
+
+### 🪨 Breaking changes
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`9cb44ae`](https://github.com/r5n-labs/clis/commit/9cb44ae) feat(hydra)!: make profiles the only model and add a supervisor (#158)
+  <details>
+  <summary>Details</summary>
+
+  Pools never replaced a fleet of persistent macOS runners, so the pool
+  model is removed and profiles are the only model. Profiles gain parallel
+  create, start and stop with a wait for GitHub to show the runners online,
+  a supervisor that restarts fallen runners and deletes stale registrations,
+  a launchd or systemd service for it, and a rolling update in batches.
+  
+  Hydra keeps the config format of 0.13: only `alerts` and `desired` were
+  added, so a 0.x fleet needs no migration beyond selecting its home.
+  
+  BREAKING CHANGE: every pool command and the pools and fleet sections of
+  config.json are gone, and `hydra legacy <command>` is now `hydra
+  <command>`, with `hydra legacy halt` as `hydra stop`. `hydra create`
+  reports registration failures in the result document (`failed[]`) instead
+  of an error document. The alert queue moves to version 2 and the alert
+  reasons are alert-undelivered, runner-crash-loop, runner-down,
+  runner-offline, sink-stopped and test.
+  </details>
+
+</details>
+
 ## 2026-12-07 - @r5n/ariadne@0.7.0
 
 **Packages**
