@@ -44,7 +44,7 @@ export async function openMenu<TConfig extends object>(cli: CliRuntime<TConfig>,
     );
   }
 
-  const { suggestions } = await collectSuggestions(cli);
+  const suggestions = await collectSuggestions(cli);
   releaseStdout();
   if (cli.interactive.clearOnStart) console.clear();
   const version = cli.info.version ? ` v${cli.info.version}` : "";

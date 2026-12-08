@@ -37,6 +37,9 @@ const ROUTED: Case[] = [
   request(["help", "stone", "merge"], "help", ["stone", "merge"]),
   request(["help", "start", "a", "b"], "help", ["start"]),
   request(["help", "stone", "0001", "--json"], "help", ["stone"], true),
+  request(["help", "stone", "--", "merge"], "help", ["stone"]),
+  request(["help", "stone", "--", "list"], "help", ["stone"]),
+  request(["-h", "stone", "--", "list"], "help", ["stone"]),
   request(["stone", "--help"], "help", ["stone"]),
   request(["-h", "stone", "merge"], "help", ["stone", "merge"]),
   request(["stone", "-h", "merge"], "help", ["stone", "merge"]),
@@ -55,6 +58,7 @@ const RETIRED: Case[] = [
   request(["service", "print", "x"], "command", ["service", "print"]),
   request(["service", "status"], "command", ["service"]),
   request(["help", "service"], "help", ["service"]),
+  request(["help", "stone", "--all", "list"], "help", ["stone", "list"]),
   request(["migrate", "--help"], "help", ["migrate"]),
 ];
 

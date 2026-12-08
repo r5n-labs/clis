@@ -32,7 +32,8 @@ const cli = defineCli({
   description: "A demo CLI",
   config: new ConfigManager<Config>(".demo.json", { greeting: "Hello" }),
   commands: [greet],
-  suggest: ({ config }) => (config.exists() ? [] : [{ command: "demo init", reason: "No configuration here yet" }]),
+  suggest: ({ config }) =>
+    config.exists() ? [] : [{ command: "demo greet Ada", reason: "No configuration here yet" }],
   retired: [{ path: "hello", replacement: "demo greet" }],
 });
 
@@ -162,7 +163,7 @@ Commands never call `process.exit` or set `process.exitCode`; they return a code
   "bin": "demo",
   "version": "1.0.0",
   "description": "A demo CLI",
-  "suggestions": [{ "command": "demo init", "reason": "No configuration here yet" }],
+  "suggestions": [{ "command": "demo greet Ada", "reason": "No configuration here yet" }],
   "exitCodes": { "0": "success", "1": "failure", "2": "usage error" },
   "options": [{ "name": "json", "flag": "--json", "alias": "-j", "type": "boolean", "description": "..." }],
   "commands": [
@@ -192,7 +193,7 @@ An option whose definition has `displayDefault`, the help text for a default com
 
 - Only the first three entries are kept. A value that is not an array of `{ command: non-empty string, reason: string }` means no suggestions; extra keys are dropped.
 - Each `command` and `reason` is reduced to one line, in text and JSON alike: colour sequences are removed and every other control character, tab, line feed and carriage return included, is escaped as `\uXXXX`. Text taken from the repository, such as a task title, cannot add lines to the help or move the cursor.
-- The hook has 150 ms. A hook that throws, rejects, returns a malformed value or is still running after the budget gives no suggestions, and the help is otherwise unchanged with exit code 0. Under `cli.main` the process then exits once the help is written, so a hook that never settles cannot keep it alive.
+- The hook has 150 ms. A hook that throws, rejects, returns a malformed value or is still running after the budget gives no suggestions, and the help is otherwise unchanged with exit code 0. Under `cli.main` the process exits once the help is written whenever a hook ran, so a hook that never settles, or that returns but leaves a timer, watcher or socket open, cannot keep it alive.
 - The budget cannot interrupt synchronous work: a hook that spawns a process synchronously, reads a large file or calls `process.exit` blocks the help. Keep hooks to cheap reads of local files, with no network, subprocess or prompt. A synchronous hook always settles within the budget, so its help is deterministic for the same state.
 - An exception the hook leaves floating, such as an unhandled rejection of a promise it did not return, still ends the CLI as described under [Errors and exit codes](#errors-and-exit-codes).
 - Under `cli.main` the redirect of stdout and `console` stays in place, so output a late hook writes still reaches stderr. Under `cli.run` the redirect is lifted when the hook's run ends, so a hook abandoned at the budget can still write to the host's stdout.
@@ -201,7 +202,7 @@ An option whose definition has `displayDefault`, the help text for a default com
 
 `defineCli({ retired })` takes `{ path, replacement, hint? }` entries for command paths that were removed or merged, with `path` written without the bin (`"stone list"`) and `replacement` as a full command line (`"demo stone"`). When the leading command words of argv match a retired path, also through `help <path>`, `<path> --help` and `-h <path>`, the CLI fails with exit code 2, the message `"demo stone list" was removed`, the hint `Run "demo stone" instead.` and `_tag` `RetiredCommand`. A `hint` replaces that hint verbatim, for commands without a successor; `replacement` still names the closest live command. There are no aliases and no forwarding.
 
-- The leading words are the command name and the words after it, skipping the help and JSON flags and stopping at any other option or at `--`. The longest matching path wins.
+- The leading words are the command name and the words after it, skipping the help and JSON flags (and `--all` after `help`) and stopping at any other option or at `--`. The longest matching path wins.
 - A retired path wins over a leaf's positional: after retiring `stone list`, `demo stone list` fails even when `stone` takes an `id`, so an id named `list` can no longer be passed.
 - Retired paths never appear in help, in the menu or among did-you-mean candidates.
 - `defineCli` throws a plain `Error` for a path with a word that is not a command name, a path that starts with `help`, equals a live command path or extends a passthrough command, an empty `replacement`, an empty `hint` or a duplicate path.

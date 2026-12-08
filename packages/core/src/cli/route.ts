@@ -12,10 +12,10 @@ import {
   validateKnownArgs,
   validatePositionals,
 } from "../util/mri-utils";
-import { leadingWords, locate, type Target, walkCommands } from "./command-path";
+import { helpRequest, leadingWords, locate, type Target, walkCommands } from "./command-path";
 import { describeCli, describeCommand } from "./describe";
 import { renderFailure } from "./failure";
-import { COMMAND_GLOBAL_ARGS, GLOBAL_ARGS, HELP_ARGS, HELP_COMMAND } from "./global-args";
+import { COMMAND_GLOBAL_ARGS, GLOBAL_ARGS, HELP_COMMAND } from "./global-args";
 import { formatCommandHelp, formatGlobalHelp, formatVersion } from "./help";
 import { buildContext, createOutput, invoke } from "./invoke";
 import { openMenu } from "./menu";
@@ -98,13 +98,13 @@ async function globalHelp<TConfig extends object>(
   json: boolean,
   all: boolean,
 ): Promise<Outcome> {
-  const { abandoned, suggestions } = await collectSuggestions(cli);
+  const suggestions = await collectSuggestions(cli);
   writeStdout(
     json
       ? formatJson(describeCli(cli.info, cli.commands, suggestions, cli.retired))
       : `${formatGlobalHelp(cli.info, cli.commands, suggestions, all)}\n`,
   );
-  return { code: SUCCESS_EXIT_CODE, exitNow: abandoned };
+  return { code: SUCCESS_EXIT_CODE, exitNow: cli.suggest !== undefined };
 }
 
 function commandHelp<TConfig extends object>(
@@ -122,13 +122,11 @@ async function helpFor<TConfig extends object>(
   tokens: string[],
   json: boolean,
 ): Promise<Outcome> {
-  const { args, rawPositionals } = parseCommandArgs(tokens, HELP_ARGS);
-  validateKnownArgs(args, HELP_ARGS, `Run "${cli.info.bin} ${HELP_COMMAND} [command]" for usage.`, tokens);
-  const all = args.all === true;
-  const [name, ...rest] = rawPositionals;
+  const { all, words } = helpRequest(tokens, `Run "${cli.info.bin} ${HELP_COMMAND} [command]" for usage.`);
+  const [name, ...rest] = words;
   if (name === undefined) return globalHelp(cli, json, all);
 
-  rejectRetired(cli.info.bin, cli.retired, rawPositionals);
+  rejectRetired(cli.info.bin, cli.retired, words);
   return written(commandHelp(cli, resolve(cli, name, rest), json, all));
 }
 
@@ -150,10 +148,11 @@ async function runCommand<TConfig extends object>(
 ): Promise<number> {
   const hint = `Run "${path} --help" for usage.`;
   const definitions = { ...command.args, ...COMMAND_GLOBAL_ARGS };
+  const offered = command.json ? definitions : { ...command.args, help: COMMAND_GLOBAL_ARGS.help };
   const parsed = parseCommandArgs(tokens, definitions);
   const { args } = parsed;
   const rawPositionals = [...parsed.rawPositionals, ...operands];
-  if (command.strict) validateKnownArgs(args, definitions, hint, tokens);
+  if (command.strict) validateKnownArgs(args, definitions, hint, tokens, offered);
   if (json && !command.json) throw new UsageError(`${path} does not support --json`, hint);
   const surplus = command.strict ? surplusPositional(rawPositionals, command.positionals) : undefined;
   if (surplus !== undefined) throw new UsageError(`Unexpected argument: ${surplus}`, hint);

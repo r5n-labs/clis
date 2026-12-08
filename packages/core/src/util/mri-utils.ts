@@ -105,6 +105,7 @@ export function validateKnownArgs(
   argDefs: Record<string, ArgDefinition>,
   hint: string,
   argv: readonly string[],
+  offered: Record<string, ArgDefinition> = argDefs,
 ): void {
   const { alias } = buildParserOptions(argDefs);
   const unknown = Object.keys(args).find((key) => !Object.hasOwn(argDefs, key) && !Object.hasOwn(alias, key));
@@ -112,7 +113,7 @@ export function validateKnownArgs(
 
   const flag = typedFlag(unknown, argv);
   const name = LONG_OPTION_NAME.exec(flag)?.[1];
-  const flags = Object.keys(argDefs).map(toKebabCase);
+  const flags = Object.keys(offered).map(toKebabCase);
   const matches = name === undefined ? [] : closeMatches(name, flags).map((match) => `--${match}`);
   throw new UsageError(`Unknown option: ${flag}`, `${didYouMean(matches)}${hint}`);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { type CommandTier, createCommandFactory } from "../index";
-import { demo, guided } from "./helpers/demo";
+import { demo, guided, tiers } from "./helpers/demo";
 
 const USAGE_EXIT_CODE = 2;
 const SUGGEST_OK = { GUIDED_SUGGEST: "ok" };
@@ -160,6 +160,14 @@ describe("tiered global help", () => {
     expect(stdout).toStartWith("Guided v2.0.0\nA guided demo CLI\n\nUsage:\n");
   });
 
+  test("counts several hidden internal commands in the plural", () => {
+    const { exitCode, stdout } = tiers([]);
+
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("Commands:\n  pull  Pull changes\n\nOptions:");
+    expect(stdout).toEndWith("Run tiers help --all to also list 2 internal commands.\n");
+  });
+
   test("prints the help of a CLI without tiers or a hook exactly as before", () => {
     expect(demo([])).toMatchObject({ exitCode: 0, stdout: DEMO_HELP });
   });
@@ -222,6 +230,7 @@ describe("help forms agree", () => {
     { help: ["help", "greet", "Ada"], other: ["-h", "greet", "Ada"] },
     { help: ["help", "stone", "delete", "abc"], other: ["stone", "delete", "--help"] },
     { help: ["help", "stone", "delete", "abc", "def"], other: ["stone", "delete", "abc", "--help"] },
+    { help: ["help", "stone", "--", "delete"], other: ["-h", "stone", "--", "delete"] },
   ])("prints the same help for $help as for $other", ({ help, other }) => {
     const expected = demo(other);
 

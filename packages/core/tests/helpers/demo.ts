@@ -6,6 +6,7 @@ import { stripVTControlCharacters } from "node:util";
 export const DEMO_CLI = `${import.meta.dir}/../fixtures/demo-cli.ts`;
 export const GUIDED_CLI = `${import.meta.dir}/../fixtures/guided-cli.ts`;
 export const STARTUP_FAILURE = `${import.meta.dir}/../fixtures/startup-failure.ts`;
+export const TIERS_CLI = `${import.meta.dir}/../fixtures/tiers-cli.ts`;
 export const UNFINISHED = `${import.meta.dir}/../fixtures/unfinished.ts`;
 
 const CLI_TIMEOUT_MS = 10_000;
@@ -14,6 +15,7 @@ const POLL_INTERVAL_MS = 20;
 const SHELL = "/bin/sh";
 const STDIN_FROM_NULL_SCRIPT = 'exec "$@" < /dev/null';
 const IGNORE_HANG_UP_SCRIPT = `trap "" HUP; exec "$@"`;
+const STDERR_TO_NULL_SCRIPT = 'exec "$@" 2> /dev/null';
 const READER_SCRIPTS = {
   stderr:
     'status="$1"; reader="$2"; shift 2; { { "$@"; echo "$?" > "$status"; } 2>&1 >&3 | sh -c "$reader" >&2; } 3>&1',
@@ -80,6 +82,10 @@ export function guided(argv: readonly string[], env: Record<string, string> = {}
   return runScript(GUIDED_CLI, argv, env, cwd);
 }
 
+export function tiers(argv: readonly string[]): DemoResult {
+  return runScript(TIERS_CLI, argv);
+}
+
 function spawnScript<Out extends "pipe" | Bun.BunFile>(
   script: string,
   argv: readonly string[],
@@ -117,13 +123,21 @@ export type TerminalOptions = {
   env?: Record<string, string>;
   ignoreHangUp?: boolean;
   script?: string;
+  stderrToNull?: boolean;
   stdinFromNull?: boolean;
   term?: string;
 };
 
 export function demoInTerminal(
   argv: readonly string[],
-  { env: extra = {}, ignoreHangUp = false, script: cli = DEMO_CLI, stdinFromNull = false, term }: TerminalOptions = {},
+  {
+    env: extra = {},
+    ignoreHangUp = false,
+    script: cli = DEMO_CLI,
+    stderrToNull = false,
+    stdinFromNull = false,
+    term,
+  }: TerminalOptions = {},
 ): DemoTerminal {
   const decoder = new TextDecoder();
   let raw = "";
@@ -136,7 +150,12 @@ export function demoInTerminal(
   });
   const { FORCE_COLOR: _force, NO_COLOR: _noColor, ...inherited } = process.env;
   const command = [process.execPath, cli, ...argv];
-  const script = stdinFromNull ? STDIN_FROM_NULL_SCRIPT : ignoreHangUp ? IGNORE_HANG_UP_SCRIPT : undefined;
+  const scripts = [
+    [stdinFromNull, STDIN_FROM_NULL_SCRIPT],
+    [ignoreHangUp, IGNORE_HANG_UP_SCRIPT],
+    [stderrToNull, STDERR_TO_NULL_SCRIPT],
+  ] as const;
+  const script = scripts.find(([enabled]) => enabled)?.[1];
   const cmd = script === undefined ? command : [SHELL, "-c", script, SHELL, ...command];
   const env = { ...inherited, ...(term === undefined ? { NO_COLOR: "1" } : { TERM: term }), ...extra };
   const child = Bun.spawn(cmd, { env, terminal });

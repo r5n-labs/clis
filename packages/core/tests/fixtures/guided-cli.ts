@@ -34,6 +34,10 @@ const modes: Record<string, Mode> = {
     new Promise(() => {
       setInterval(() => {}, HANG_TICK_MS);
     }),
+  leak: () => {
+    setInterval(() => {}, HANG_TICK_MS);
+    return SUGGESTIONS;
+  },
   malformed: () => MALFORMED,
   many: () =>
     Array.from({ length: MANY }, (_, index) => ({ command: `guided start ${index}`, reason: `entry ${index}` })),

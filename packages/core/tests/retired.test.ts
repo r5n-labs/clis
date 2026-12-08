@@ -65,6 +65,13 @@ describe("a retired command", () => {
     },
   );
 
+  test.each([[["help", "stone", "--", "list"]], [["-h", "stone", "--", "list"]]])(
+    "is not matched by words after --: %j",
+    (argv) => {
+      expect(guided(argv)).toMatchObject({ exitCode: 0, stdout: guided(["stone", "--help"]).stdout });
+    },
+  );
+
   test("is never listed in help", () => {
     const { stdout } = guided(["help", "--all"]);
 

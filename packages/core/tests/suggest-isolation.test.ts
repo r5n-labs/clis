@@ -29,6 +29,16 @@ describe("a hook that fails", () => {
   );
 });
 
+describe("a hook that settles but leaves a timer running", () => {
+  test.each([[["--help"]], [["--help", "--json"]], [[]]])("still lets %j exit once the help is written", (argv) => {
+    const result = guided(argv, { GUIDED_SUGGEST: "leak" });
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe(guided(argv, { GUIDED_SUGGEST: "ok" }).stdout);
+    expect(result.stdout).toContain("guided start --create");
+  });
+});
+
 describe("output a hook writes", () => {
   test.each([[["--help"]], [["--help", "--json"]]])("goes to stderr and never to stdout: %j", (argv) => {
     const result = guided(argv, { GUIDED_SUGGEST: "chatter" });

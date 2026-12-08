@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type DemoResult, demo, guided } from "./helpers/demo";
+import { type DemoResult, demo, guided, tiers } from "./helpers/demo";
 
 const USAGE_EXIT_CODE = 2;
 
@@ -17,6 +17,7 @@ describe("did you mean", () => {
     { argv: ["stone", "bogus"], usage: 'Run "demo stone --help" for usage.' },
     { argv: ["help", "stone", "bogus"], usage: 'Run "demo stone --help" for usage.' },
     { argv: ["greet", "Ada", "--bogus"], usage: 'Run "demo greet --help" for usage.' },
+    { argv: ["plain", "--jsn"], usage: 'Run "demo plain --help" for usage.' },
   ])("suggests nothing for a word far from every candidate: $argv", ({ argv, usage }) => {
     const text = demo(argv);
 
@@ -32,6 +33,7 @@ describe("did you mean", () => {
     { argv: ["greet", "Ada", "--salut"], hint: 'Did you mean "--salutation"? Run "demo greet --help" for usage.' },
     { argv: ["st"], hint: 'Did you mean "start", "stone" or "status"? Run "guided --help" for usage.', cli: guided },
     { argv: ["supervize"], hint: 'Did you mean "supervise"? Run "guided --help" for usage.', cli: guided },
+    { argv: ["pu"], hint: 'Did you mean "pull" or "push"? Run "tiers --help" for usage.', cli: tiers },
   ])("suggests close or prefixed candidates and keeps the usage line: $argv", ({ argv, hint, cli = demo }) => {
     expect(jsonHint(cli, argv)).toBe(hint);
     expect(cli(argv).stderr).toContain(hint);

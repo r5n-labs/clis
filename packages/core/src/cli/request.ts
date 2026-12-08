@@ -1,8 +1,8 @@
 import type { CommandShape } from "../command";
 import { attempt } from "../util/errors";
-import { parseCommandArgs, parseGlobalArgs, validateKnownArgs } from "../util/mri-utils";
-import { leadingWords, walkCommands } from "./command-path";
-import { COMMAND_GLOBAL_ARGS, GLOBAL_ARGS, HELP_ARGS, HELP_COMMAND } from "./global-args";
+import { parseGlobalArgs } from "../util/mri-utils";
+import { helpRequest, leadingWords, walkCommands } from "./command-path";
+import { COMMAND_GLOBAL_ARGS, GLOBAL_ARGS, HELP_COMMAND } from "./global-args";
 import { matchRetired, retiredWords } from "./retired";
 import { optionScope, requestsJson } from "./route";
 import type { RetiredCommand } from "./types";
@@ -29,7 +29,7 @@ export function resolveRequest(
   }
 
   const help = name === HELP_COMMAND;
-  const words = help ? helpWords(restArgs) : [name, ...leadingWords(restArgs)];
+  const words = help ? attempt(() => helpRequest(restArgs, "").words) : [name, ...leadingWords(restArgs)];
   if (!words) return request("command");
 
   const misplaced = flags.interactive === true || flags.version === true;
@@ -41,12 +41,4 @@ export function resolveRequest(
   if (first === undefined) return request(kind);
   const walk = walkCommands(commands, first, help ? rest : restArgs);
   return request(walk.unknown === undefined ? kind : "command", walk.names);
-}
-
-function helpWords(tokens: string[]): string[] | undefined {
-  return attempt(() => {
-    const { args, rawPositionals } = parseCommandArgs(tokens, HELP_ARGS);
-    validateKnownArgs(args, HELP_ARGS, "", tokens);
-    return rawPositionals;
-  });
 }

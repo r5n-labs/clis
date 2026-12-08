@@ -11,11 +11,9 @@ const EXPIRED = Symbol("expired");
 const line = () => string().map(sanitiseLine);
 const suggestionList = array(object({ command: line().map((text) => (text === "" ? fail() : text)), reason: line() }));
 
-export type Suggestions = { suggestions: Suggestion[]; abandoned: boolean };
-
-export async function collectSuggestions<TConfig extends object>(cli: CliRuntime<TConfig>): Promise<Suggestions> {
+export async function collectSuggestions<TConfig extends object>(cli: CliRuntime<TConfig>): Promise<Suggestion[]> {
   const { suggest } = cli;
-  if (!suggest) return { abandoned: false, suggestions: [] };
+  if (!suggest) return [];
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<typeof EXPIRED>((resolve) => {
@@ -24,6 +22,6 @@ export async function collectSuggestions<TConfig extends object>(cli: CliRuntime
   const run = async () => suggest({ cli: cli.info, config: cli.config, cwd: process.cwd() });
   const value = await withJsonMode(true, () => Promise.race([attemptAsync(run), expired]));
   clearTimeout(timer);
-  if (value === EXPIRED) return { abandoned: true, suggestions: [] };
-  return { abandoned: false, suggestions: (attempt(() => suggestionList(value)) ?? []).slice(0, MAX_SUGGESTIONS) };
+  if (value === EXPIRED) return [];
+  return (attempt(() => suggestionList(value)) ?? []).slice(0, MAX_SUGGESTIONS);
 }

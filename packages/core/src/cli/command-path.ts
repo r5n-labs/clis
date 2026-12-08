@@ -1,9 +1,11 @@
 import type { CommandShape } from "../command";
 import type { UsageError } from "../exit";
 import { unknownCommand } from "../util/misc";
-import { HELP_COMMAND } from "./global-args";
+import { locateCommand, parseCommandArgs, validateKnownArgs } from "../util/mri-utils";
+import { HELP_ARGS, HELP_COMMAND } from "./global-args";
 
 const GROUP_LEVEL_FLAG = /^(?:--no-(?:help|json)|(?:--(?:help|json)|-[hj]+)(?:=(?:true|false))?)$/;
+const HELP_ALL_FLAG = /^(?:--no-all|--all(?:=(?:true|false))?)$/;
 const OPTION_PREFIX = "-";
 
 export type CommandTree<T> = CommandShape & { readonly subcommands: readonly T[] };
@@ -17,6 +19,8 @@ export type CommandWalk<T> = {
 };
 
 export type Target<T> = { command: T; path: string; tokens: string[] };
+
+export type HelpRequest = { all: boolean; words: string[] };
 
 export function findCommand<T extends CommandShape>(commands: readonly T[], name: string): T | undefined {
   return commands.find((command) => command.name === name);
@@ -68,6 +72,14 @@ export function leadingWords(tokens: readonly string[]): string[] {
     words.push(token);
   }
   return words;
+}
+
+export function helpRequest(tokens: string[], hint: string): HelpRequest {
+  const { args } = parseCommandArgs(tokens, HELP_ARGS);
+  validateKnownArgs(args, HELP_ARGS, hint, tokens);
+  const { command, restArgs } = locateCommand(tokens, HELP_ARGS);
+  const rest = restArgs.filter((token) => !HELP_ALL_FLAG.test(token));
+  return { all: args.all === true, words: command === undefined ? [] : [command, ...leadingWords(rest)] };
 }
 
 function candidateNames(commands: readonly CommandShape[]): string[] {

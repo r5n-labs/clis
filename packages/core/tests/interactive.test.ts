@@ -225,6 +225,23 @@ describe("the guided menu", () => {
     expect(cli.output()).not.toContain("supervise");
   });
 
+  test("keeps the menu and the chosen command on stdout after the hook ran", async () => {
+    const cli = demoInTerminal(["--interactive"], {
+      env: { GUIDED_SUGGEST: "ok" },
+      script: GUIDED_CLI,
+      stderrToNull: true,
+    });
+
+    await cli.waitFor(MENU_PROMPT);
+    expect(cli.output()).toContain("No runner is configured here");
+    cli.press(ENTER);
+    await waitAfter(cli, "ran guided start", MENU_PROMPT);
+    cli.press(ESCAPE);
+
+    expect(await cli.exited()).toBe(0);
+    expect(cli.output()).toContain("Bye from guided");
+  });
+
   test("opens without the note when the hook fails", async () => {
     const cli = guidedMenu("throw");
 
