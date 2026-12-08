@@ -7,8 +7,8 @@ const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const MAX_GUIDE_LINES = 150;
 const FILE_SIZE_CELL = "`bun run lint:size`";
 const ARI_BLOCK_START = "<!-- ari:begin -->";
-const CHECK_PLAN = { command: "bun argus check --base <rev>", marker: "argus check" };
-const DRY_RUN_PLAN = { command: "bun argus run --dry-run --base <rev>", marker: "argus run --dry-run" };
+const CHECK_PLAN = { command: "bun argus check --base <rev>", marker: /\bargus check\b/ };
+const DRY_RUN_PLAN = { command: "bun argus run --dry-run --base <rev>", marker: /\bargus run --dry-run\b/ };
 
 const read = (path: string) => readFileSync(join(REPOSITORY_ROOT, path), "utf8");
 const rootGuide = read("AGENTS.md");
@@ -67,7 +67,14 @@ describe("the argus plan command in the guides", () => {
     ["AGENTS.md", rootGuide],
     ["tools/AGENTS.md", toolsGuide],
   ])("%s names only the plan command that argus offers", (_path, guide) => {
-    expect(guide).not.toContain(retiredPlan.marker);
+    expect(guide).not.toMatch(retiredPlan.marker);
+  });
+
+  test.each([
+    ["AGENTS.md", rootGuide],
+    ["tools/AGENTS.md", toolsGuide],
+  ])("%s passes once only its plan command is swapped for the other form", (_path, guide) => {
+    expect(guide.replaceAll(livePlan.command, retiredPlan.command)).not.toMatch(livePlan.marker);
   });
 });
 

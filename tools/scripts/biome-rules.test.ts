@@ -60,10 +60,10 @@ function statement(form: Form, specifier: string): string {
 }
 
 function probe(location: Location, form: Form, specifier: string, message: string | null): Probe {
-  const path = location.file(`${form}-${specifier.replaceAll(/[@/]/g, "-")}`);
+  const path = location.file(`${form}-${encodeURIComponent(specifier)}`);
   const absolute = join(fixture, path);
   mkdirSync(dirname(absolute), { recursive: true });
-  writeFileSync(absolute, statement(form, specifier));
+  writeFileSync(absolute, statement(form, specifier), { flag: "wx" });
   return { location, message, path };
 }
 
