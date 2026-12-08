@@ -1,25 +1,24 @@
-import { Exit } from "@r5n/cli-core";
-import { API_ENDPOINT } from "../../constants";
-
-const API_URL_VARIABLE = "TYPESAFE_API_URL";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 
 const INVALID_URL_TAG = "InvalidApiUrl";
-const EXAMPLE_HINT = `Set ${API_URL_VARIABLE} to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint`;
 const LOOPBACK_IPV4 = /^127(?:\.\d{1,3}){3}$/;
 const LOOPBACK_HOSTS = new Set(["localhost", "[::1]"]);
 const UNSAFE_CHARACTERS = /[\s\p{Cc}]/u;
 const AUTHORITY = /^[^:/?#]+:\/\/([^/?#]*)/;
-const DEFAULT_HREF = new URL(API_ENDPOINT).href;
+const DEFAULT_ENDPOINT_EXAMPLE = "https://typesafe.example/v1/systemone";
+const SELF_HOSTED_EXAMPLE = "https://clef.example/v1/systemone";
 
-function invalid(reason: string): Exit {
-  return new Exit(`${API_URL_VARIABLE} ${reason}`, EXAMPLE_HINT, 1, { tag: INVALID_URL_TAG });
+function exampleHint(variable: string, defaultUrl?: string): string {
+  return defaultUrl === undefined
+    ? `Set ${variable} to an https URL such as ${SELF_HOSTED_EXAMPLE}, or unset it to send the model to Cloudflare Workers AI`
+    : `Set ${variable} to an https URL such as ${DEFAULT_ENDPOINT_EXAMPLE}, or unset it to use the default endpoint`;
 }
 
 function isLoopback(hostname: string): boolean {
   return LOOPBACK_HOSTS.has(hostname) || LOOPBACK_IPV4.test(hostname);
 }
 
-function parse(text: string): URL {
+function parse(text: string, invalid: (reason: string) => Exit): URL {
   try {
     return new URL(text);
   } catch {
@@ -27,11 +26,13 @@ function parse(text: string): URL {
   }
 }
 
-export function resolveEndpoint(value: string | undefined): string | undefined {
+export function resolveEndpoint(variable: string, value: string | undefined, defaultUrl?: string): string | undefined {
   const text = value?.trim();
   if (!text) return undefined;
+  const invalid = (reason: string): Exit =>
+    new Exit(`${variable} ${reason}`, exampleHint(variable, defaultUrl), FAILURE_EXIT_CODE, { tag: INVALID_URL_TAG });
   if (UNSAFE_CHARACTERS.test(text)) throw invalid("must not contain whitespace or control characters");
-  const url = parse(text);
+  const url = parse(text, invalid);
   if (url.username || url.password || AUTHORITY.exec(text)?.[1]?.includes("@"))
     throw invalid("must not contain a username or password");
   if (text.includes("#")) throw invalid("must not contain a fragment");
@@ -39,5 +40,5 @@ export function resolveEndpoint(value: string | undefined): string | undefined {
   if (url.protocol !== "https:" && url.protocol !== "http:") throw invalid("must use https");
   if (url.protocol === "http:" && !isLoopback(url.hostname))
     throw invalid("must use https unless it targets localhost, 127.0.0.0/8 or ::1");
-  return url.href === DEFAULT_HREF ? undefined : url.href;
+  return defaultUrl !== undefined && url.href === new URL(defaultUrl).href ? undefined : url.href;
 }

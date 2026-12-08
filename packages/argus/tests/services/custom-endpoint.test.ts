@@ -21,6 +21,9 @@ const KEY = "fixture-key";
 const SECRET = "hunter2";
 const MODEL = "jev-1.13.0";
 const DEFAULT_ENDPOINT = "https://api.typesafe.ai/v1/systemone";
+const ACCOUNT = "0123456789abcdef0123456789abcdef";
+const TYPESAFE_HINT =
+  "Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint";
 const BENCHMARK = resolve(import.meta.dir, "../../benchmarks/run.ts");
 const LEGACY_QUESTION_FINGERPRINT = "646906322e8e5d9cd2e2c2add283dde4c7749b4c264a2648be3dec93a209f7a0";
 const LEGACY_QUESTION: Question = {
@@ -35,6 +38,19 @@ const LEGACY_QUESTION: Question = {
   flag: ["misleading"],
   minConfidence: 0.5,
 };
+const CLEF_QUESTION_FINGERPRINTS: [string, string][] = [
+  ["clef", "fe25cb008c4f8c2cc3668f0aaee4a80a4fc9c270360f392a9e9fb63684772a78"],
+  ["@cf/cloudflare/clef", "fe25cb008c4f8c2cc3668f0aaee4a80a4fc9c270360f392a9e9fb63684772a78"],
+  ["clef-flash", "6aafe6a0ef7fac14f89f067dcac4bb751912dcb99038621082bfe76008c6cdfb"],
+];
+
+type UrlVariable = { name: string; key: string; model: string };
+
+const TYPESAFE: UrlVariable = { name: "TYPESAFE_API_URL", key: "TYPESAFE_API_KEY", model: MODEL };
+const CLEF: UrlVariable = { name: "CLEF_API_URL", key: "CLEF_API_KEY", model: "clef" };
+const CLEF_FLASH: UrlVariable = { name: "CLEF_FLASH_API_URL", key: "CLEF_FLASH_API_KEY", model: "clef-flash" };
+const URL_VARIABLES = [TYPESAFE, CLEF, CLEF_FLASH];
+const CLEF_VARIABLES = [CLEF, CLEF_FLASH];
 
 const INVALID_URLS: [string, string][] = [
   ["llm.example.com/v1", "must be an absolute URL"],
@@ -67,6 +83,13 @@ const VALID_URLS: [string, string][] = [
   ["http://[::1]:8080/v1", "http://[::1]:8080/v1"],
 ];
 
+const INVALID_CASES = URL_VARIABLES.flatMap((variable) =>
+  INVALID_URLS.map(([url, reason]) => [variable.name, url, reason, variable] as const),
+);
+const VALID_CASES = URL_VARIABLES.flatMap((variable) =>
+  VALID_URLS.map(([url, normalised]) => [variable.name, url, normalised, variable] as const),
+);
+
 const servers: ReturnType<typeof Bun.serve>[] = [];
 
 afterEach(async () => {
@@ -96,8 +119,9 @@ function endpointFixture(answer: (payload: ApiPayload) => Response = (payload) =
   return { url: `http://127.0.0.1:${server.port}/custom/systemone`, received, elsewhere };
 }
 
-function reviewFixture() {
+function reviewFixture(model = MODEL) {
   const f = fixture();
+  f.loaded.config.model = model;
   f.write("example.ts", "export function value() { return 1; }");
   writeJson(f.loaded.path, f.loaded.config);
   return f;
@@ -123,18 +147,50 @@ function run(f: ReturnType<typeof fixture>, env: Record<string, string>) {
   return cli(f.directory, ["run", "--config", f.loaded.path, "--retries", "0", "--json"], env);
 }
 
-test.each(INVALID_URLS)("an unsafe TYPESAFE_API_URL is rejected without echoing it: %j", (url, reason) => {
-  const error = failure(() => createEvaluator(MODEL, {}, { TYPESAFE_API_KEY: KEY, TYPESAFE_API_URL: url }));
-  expect(error.message).toBe(`TYPESAFE_API_URL ${reason}`);
+function expectHint(variable: string, hint: string | undefined): void {
+  if (variable === TYPESAFE.name) {
+    expect(hint).toBe(TYPESAFE_HINT);
+    return;
+  }
+  expect(hint).toContain(variable);
+  expect(hint).toContain("unset");
+  expect(hint).toContain("Cloudflare Workers AI");
+  expect(hint).not.toContain("TYPESAFE_API_URL");
+  expect(hint).not.toContain("typesafe.example");
+}
+
+test.each(INVALID_CASES)("an unsafe %s is rejected without echoing it: %j", (name, url, reason, variable) => {
+  const error = failure(() => createEvaluator(variable.model, {}, { [variable.key]: KEY, [name]: url }));
+  expect(error.message).toBe(`${name} ${reason}`);
   expect(error._tag).toBe("InvalidApiUrl");
+  expectHint(name, error.hint);
   expect(`${error.message} ${error.hint}`).not.toContain(SECRET);
   expect(`${error.message} ${error.hint}`).not.toContain(url.trim());
-  expect(() => endpointIdentity(MODEL, { TYPESAFE_API_URL: url })).toThrow(error.message);
+  expect(() => endpointIdentity(variable.model, { [name]: url })).toThrow(error.message);
 });
 
-test.each(VALID_URLS)("TYPESAFE_API_URL %j is accepted and normalised", (url, normalised) => {
-  expect(endpointIdentity(MODEL, { TYPESAFE_API_URL: url })).toBe(normalised);
-  expect(() => createEvaluator(MODEL, {}, { TYPESAFE_API_KEY: KEY, TYPESAFE_API_URL: url })).not.toThrow();
+test.each(INVALID_CASES)("check and run refuse an unsafe %s: %j", async (name, url, reason, variable) => {
+  const f = reviewFixture(variable.model);
+  for (const command of ["check", "run"]) {
+    const result = await cli(f.directory, [command, "--config", f.loaded.path, "--json"], {
+      [variable.key]: KEY,
+      [name]: url,
+    });
+    expect(result.code).toBe(1);
+    const { error } = JSON.parse(result.stdout);
+    expect(error).toMatchObject({ _tag: "InvalidApiUrl", message: `${name} ${reason}`, exitCode: 1 });
+    expectHint(name, error.hint);
+    const output = result.stdout + result.stderr;
+    expect(output).not.toContain(SECRET);
+    expect(output).not.toContain(url.trim());
+    expect(output).not.toContain(KEY);
+  }
+  expect(existsSync(join(f.store.directory, "run.lock"))).toBe(false);
+});
+
+test.each(VALID_CASES)("%s %j is accepted and normalised", (name, url, normalised, variable) => {
+  expect(endpointIdentity(variable.model, { [name]: url })).toBe(normalised);
+  expect(() => createEvaluator(variable.model, {}, { [variable.key]: KEY, [name]: url })).not.toThrow();
 });
 
 test.each([undefined, "", "   ", DEFAULT_ENDPOINT])("%j leaves the default endpoint and its identity alone", (url) => {
@@ -142,13 +198,72 @@ test.each([undefined, "", "   ", DEFAULT_ENDPOINT])("%j leaves the default endpo
   expect(() => createEvaluator(MODEL, {}, { TYPESAFE_API_KEY: KEY, TYPESAFE_API_URL: url })).not.toThrow();
 });
 
+test.each(
+  CLEF_VARIABLES.flatMap((variable) => [undefined, "", "   "].map((url) => [variable.name, url, variable] as const)),
+)("an unset %s (%j) leaves the model on Cloudflare Workers AI", (name, url, variable) => {
+  expect(endpointIdentity(variable.model, { [name]: url })).toBeUndefined();
+  expect(() => createEvaluator(variable.model, {}, { [variable.key]: KEY, [name]: url })).toThrow(
+    "Set CLOUDFLARE_ACCOUNT_ID",
+  );
+});
+
+test.each(CLEF_VARIABLES)("only TYPESAFE_API_URL treats its default endpoint as unset, not $name", (variable) => {
+  expect(endpointIdentity(variable.model, { [variable.name]: DEFAULT_ENDPOINT })).toBe(DEFAULT_ENDPOINT);
+});
+
+test("Clef URLs never apply to TypeSafe models or to the other Clef model", () => {
+  const env = { CLEF_API_URL: "http://127.0.0.1:8080/clef", CLEF_FLASH_API_URL: "http://127.0.0.1:8081/flash" };
+  const keys = { CLEF_API_KEY: KEY, CLEF_FLASH_API_KEY: KEY };
+  expect(endpointIdentity(MODEL, env)).toBeUndefined();
+  expect(() => createEvaluator(MODEL, {}, { ...env, ...keys })).toThrow("Set TYPESAFE_API_KEY");
+  expect(endpointIdentity("clef", env)).toBe("http://127.0.0.1:8080/clef");
+  expect(endpointIdentity("clef-flash", env)).toBe("http://127.0.0.1:8081/flash");
+  expect(endpointIdentity("clef-flash", { CLEF_API_URL: env.CLEF_API_URL })).toBeUndefined();
+  expect(endpointIdentity("clef", { CLEF_FLASH_API_URL: env.CLEF_FLASH_API_URL })).toBeUndefined();
+  expect(() =>
+    createEvaluator(
+      "clef-flash",
+      {},
+      { CLEF_API_URL: env.CLEF_API_URL, CLEF_API_KEY: KEY, CLOUDFLARE_ACCOUNT_ID: ACCOUNT },
+    ),
+  ).toThrow("Set CLOUDFLARE_API_TOKEN");
+});
+
 test("a TypeSafe URL never applies to Cloudflare models", () => {
   const env = { TYPESAFE_API_URL: "http://typesafe.example/v1" };
   expect(endpointIdentity("clef", env)).toBeUndefined();
-  expect(() =>
-    createEvaluator("clef", {}, { ...env, CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef" }),
-  ).toThrow("Set CLOUDFLARE_API_TOKEN");
+  expect(() => createEvaluator("clef", {}, { ...env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT })).toThrow(
+    "Set CLOUDFLARE_API_TOKEN",
+  );
 });
+
+test.each(CLEF_QUESTION_FINGERPRINTS)(
+  "without a Clef URL the %s question fingerprint keeps its original bytes",
+  (model, expected) => {
+    const variable = model === "clef-flash" ? CLEF_FLASH : CLEF;
+    expect(questionFingerprint(LEGACY_QUESTION, model)).toBe(expected);
+    expect(questionFingerprint(LEGACY_QUESTION, model, endpointIdentity(model, {}))).toBe(expected);
+    const custom = endpointIdentity(model, { [variable.name]: "http://127.0.0.1:8080/v1" });
+    expect(custom).toBe("http://127.0.0.1:8080/v1");
+    expect(questionFingerprint(LEGACY_QUESTION, model, custom)).not.toBe(expected);
+  },
+);
+
+test.each(["clef", "clef-flash"])(
+  "without a Clef URL the %s request identity keeps its original bytes",
+  async (model) => {
+    const f = reviewFixture(model);
+    const plan = await f.plan(endpointIdentity(model, {}));
+    const batch = new RequestBatcher().batches(plan, f.loaded.config)[0];
+    const item = batch?.items[0];
+    if (!batch || !item) throw new Error("Missing request");
+    const id = `@cf/cloudflare/${model}`;
+    expect(item.questionHash).toBe(questionFingerprint(item.question, model));
+    expect(batch.id).toBe(
+      fingerprint({ model: id, questions: batch.payload.questions, state: contextFingerprint(item.context) }),
+    );
+  },
+);
 
 test("without a custom endpoint the question and request identities keep their original bytes", async () => {
   expect(questionFingerprint(LEGACY_QUESTION, MODEL)).toBe(LEGACY_QUESTION_FINGERPRINT);
@@ -232,24 +347,25 @@ test.each([
   expect(await pending(f, { TYPESAFE_API_URL: server.url })).toBe(1);
 });
 
-test("an unsafe TYPESAFE_API_URL stops run and check before any request leaves", async () => {
-  const f = reviewFixture();
+test.each(URL_VARIABLES)("an unsafe $name stops run and check before any request leaves", async (variable) => {
+  const f = reviewFixture(variable.model);
   const server = endpointFixture();
   const url = server.url.replace("http://", `http://user:${SECRET}@`);
-  const result = await run(f, { TYPESAFE_API_KEY: KEY, TYPESAFE_API_URL: url });
+  const result = await run(f, { [variable.key]: KEY, [variable.name]: url });
   expect(result.code).toBe(1);
   const output = result.stdout + result.stderr;
   expect(JSON.parse(result.stdout).error).toMatchObject({
     _tag: "InvalidApiUrl",
-    message: "TYPESAFE_API_URL must not contain a username or password",
+    message: `${variable.name} must not contain a username or password`,
   });
   expect(output).not.toContain(SECRET);
   expect(output).not.toContain(KEY);
   expect(server.received).toHaveLength(0);
   expect(existsSync(join(f.store.directory, "run.lock"))).toBe(false);
-  const check = await cli(f.directory, ["check", "--config", f.loaded.path], { TYPESAFE_API_URL: url });
+  const check = await cli(f.directory, ["check", "--config", f.loaded.path], { [variable.name]: url });
   expect(check.code).toBe(1);
-  expect(check.stdout + check.stderr).toContain("TYPESAFE_API_URL must not contain a username or password");
+  expect(check.stdout + check.stderr).toContain(`${variable.name} must not contain a username or password`);
+  expect(server.received).toHaveLength(0);
 });
 
 test("the benchmark keeps responses from a custom endpoint apart from the default endpoint", async () => {

@@ -26,7 +26,17 @@ export async function interactive(cwd: string, args: string[], steps: Step[]): P
   });
   const child = Bun.spawn(["bun", CLI, ...args], {
     cwd,
-    env: { ...Bun.env, TERM: "xterm-256color", NO_COLOR: undefined, FORCE_COLOR: "1", TYPESAFE_API_KEY: "" },
+    env: {
+      ...Bun.env,
+      TERM: "xterm-256color",
+      NO_COLOR: undefined,
+      FORCE_COLOR: "1",
+      TYPESAFE_API_KEY: "",
+      CLEF_API_URL: "",
+      CLEF_API_KEY: "",
+      CLEF_FLASH_API_URL: "",
+      CLEF_FLASH_API_KEY: "",
+    },
     terminal,
   });
   try {

@@ -161,7 +161,7 @@ describe("ari review with review.argus", () => {
     expect(prompt().match(/^## Diff$/gm)).toHaveLength(1);
   });
 
-  test("passes argus the base set of variables and the endpoint URL, but no credential, in cached mode", async () => {
+  test("passes argus the base set of variables and the endpoint URLs, but no credential, in cached mode", async () => {
     configure(PASS);
     await changedTask();
     reply({ path: "src/feature.txt" });
@@ -173,8 +173,23 @@ describe("ari review with review.argus", () => {
     expect(result.exitCode).toBe(0);
     expect(names).toContain("PATH");
     expect(names).toContain("HOME");
-    expect(fake.environments()[0]).toContain("TYPESAFE_API_URL=http://127.0.0.1:9/v1/systemone");
-    for (const hidden of ["ARI_HIDDEN", "CLOUDFLARE_", "TYPESAFE_API_KEY", "ARI_TRUST_CONFIG", "GIT_CONFIG_GLOBAL"]) {
+    for (const url of [
+      "TYPESAFE_API_URL=http://127.0.0.1:9/v1/systemone",
+      "CLEF_API_URL=http://127.0.0.1:9/v1/clef",
+      "CLEF_FLASH_API_URL=http://127.0.0.1:9/v1/clef-flash",
+    ]) {
+      expect(fake.environments()[0]).toContain(url);
+    }
+    for (const hidden of [
+      "ARI_HIDDEN",
+      "CLOUDFLARE_",
+      "TYPESAFE_API_KEY",
+      "CLEF_API_KEY",
+      "CLEF_FLASH_API_KEY",
+      "marker",
+      "ARI_TRUST_CONFIG",
+      "GIT_CONFIG_GLOBAL",
+    ]) {
       expect(fake.environments()[0]).not.toContain(hidden);
     }
   });
@@ -217,6 +232,10 @@ describe("ari review with review.argus", () => {
     for (const kept of [
       "TYPESAFE_API_KEY=typesafe-marker",
       "TYPESAFE_API_URL=http://127.0.0.1:9/v1/systemone",
+      "CLEF_API_KEY=clef-marker",
+      "CLEF_API_URL=http://127.0.0.1:9/v1/clef",
+      "CLEF_FLASH_API_KEY=flash-marker",
+      "CLEF_FLASH_API_URL=http://127.0.0.1:9/v1/clef-flash",
       "CLOUDFLARE_ACCOUNT_ID=account-marker",
       "CLOUDFLARE_API_TOKEN=cloudflare-marker",
       "CLOUDFLARE_AUTH_TOKEN=auth-marker",
@@ -228,7 +247,14 @@ describe("ari review with review.argus", () => {
     expect(result.stderr).toContain(
       "may send the source of the changed files to its model endpoint, in at most 7 requests",
     );
-    for (const marker of ["typesafe-marker", "cloudflare-marker", "auth-marker", "account-marker"]) {
+    for (const marker of [
+      "typesafe-marker",
+      "clef-marker",
+      "flash-marker",
+      "cloudflare-marker",
+      "auth-marker",
+      "account-marker",
+    ]) {
       expect(result.stdout + result.stderr).not.toContain(marker);
     }
   });

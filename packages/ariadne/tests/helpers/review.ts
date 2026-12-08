@@ -23,6 +23,10 @@ export const ARGUS_CREDENTIALS = {
   CLOUDFLARE_AUTH_TOKEN: "auth-marker",
   TYPESAFE_API_KEY: "typesafe-marker",
   TYPESAFE_API_URL: "http://127.0.0.1:9/v1/systemone",
+  CLEF_API_KEY: "clef-marker",
+  CLEF_API_URL: "http://127.0.0.1:9/v1/clef",
+  CLEF_FLASH_API_KEY: "flash-marker",
+  CLEF_FLASH_API_URL: "http://127.0.0.1:9/v1/clef-flash",
 };
 
 const REVIEW_PACK = [

@@ -31,6 +31,19 @@ const FEATURE = "src/feature.txt";
 const SNAPSHOT = sha256Hex("snapshot");
 const PROMPT_VERSION = "review-protocol-test";
 const IMPORT_START_MS = 20_000;
+const URL_LINES = [
+  "TYPESAFE_API_URL=http://127.0.0.1:9/v1/systemone",
+  "CLEF_API_URL=http://127.0.0.1:9/v1/clef",
+  "CLEF_FLASH_API_URL=http://127.0.0.1:9/v1/clef-flash",
+];
+const HIDDEN_FROM_CACHED = [
+  "marker",
+  "CLOUDFLARE_",
+  "TYPESAFE_API_KEY",
+  "CLEF_API_KEY",
+  "CLEF_FLASH_API_KEY",
+  "ARI_TRUST_CONFIG",
+];
 
 let repo: TestRepo;
 let fake: FakeArgus;
@@ -686,10 +699,8 @@ describe("the safety of starting argus for verdicts", () => {
     const cached = fake.environments();
     expect(cached).toHaveLength(2);
     for (const received of cached) {
-      expect(received).toContain("TYPESAFE_API_URL=http://127.0.0.1:9/v1/systemone");
-      for (const secret of ["marker", "CLOUDFLARE_", "TYPESAFE_API_KEY", "ARI_TRUST_CONFIG"]) {
-        expect(received).not.toContain(secret);
-      }
+      for (const url of URL_LINES) expect(received).toContain(url);
+      for (const secret of HIDDEN_FROM_CACHED) expect(received).not.toContain(secret);
     }
 
     configure(answers(answer(0, "confirmed", "Real.")), { argus: { mode: "run" } });
@@ -703,14 +714,22 @@ describe("the safety of starting argus for verdicts", () => {
         .slice(2)
         .map((call) => call[0]),
     ).toEqual(["run", "report", "verify"]);
-    expect(run).toContain("TYPESAFE_API_KEY=typesafe-marker");
-    expect(run).toContain("CLOUDFLARE_API_TOKEN=cloudflare-marker");
-    for (const received of [snapshotStep, verify]) {
-      expect(received).toContain("TYPESAFE_API_URL=");
-      expect(received).not.toContain("marker");
-      expect(received).not.toContain("TYPESAFE_API_KEY");
+    for (const kept of [
+      ...URL_LINES,
+      "TYPESAFE_API_KEY=typesafe-marker",
+      "CLEF_API_KEY=clef-marker",
+      "CLEF_FLASH_API_KEY=flash-marker",
+      "CLOUDFLARE_API_TOKEN=cloudflare-marker",
+    ]) {
+      expect(run).toContain(kept);
     }
-    expect(ran.stdout + ran.stderr).not.toContain("typesafe-marker");
+    for (const received of [snapshotStep, verify]) {
+      for (const url of URL_LINES) expect(received).toContain(url);
+      for (const secret of HIDDEN_FROM_CACHED) expect(received).not.toContain(secret);
+    }
+    for (const marker of ["typesafe-marker", "clef-marker", "flash-marker"]) {
+      expect(ran.stdout + ran.stderr).not.toContain(marker);
+    }
     expect(ran.report.argus).toMatchObject({ modelRequestsAllowed: true });
   });
 

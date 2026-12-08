@@ -35,7 +35,7 @@ argus --help
 ari --help
 ```
 
-Each tool's README has its own quick start and reference guides. Argus supports [Jev and Cloudflare Clef models](packages/argus/docs/models.md); planning and report inspection work without API calls.
+Each tool's README has its own quick start and reference guides. Argus supports [Jev and Cloudflare Clef models](packages/argus/docs/models.md), and Clef can also run on a self-hosted endpoint; planning and report inspection work without API calls.
 
 ## Development
 

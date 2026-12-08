@@ -12,6 +12,8 @@ const BUILDER = { command: ["builder", "{prompt}"], roles: ["task", "review"] };
 const BASE: ConfigInput = { agents: { builder: BUILDER } };
 const PACK_FILE = ".ari/packs/extra.yaml";
 const ARGUS = { config: "../reviews/config.json" };
+const RUN_ENVIRONMENT =
+  "the base set of variables only and TYPESAFE_API_URL, CLEF_API_URL, CLEF_FLASH_API_URL, TYPESAFE_API_KEY, CLEF_API_KEY, CLEF_FLASH_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, CLOUDFLARE_AUTH_TOKEN, when set; argus sends the source of the changed files to the model endpoint";
 
 let repo: TestRepo;
 let savedHome: string | undefined;
@@ -179,22 +181,21 @@ describe("what the trust prompt shows for review.argus", () => {
     expect(listed({ config: "../reviews/config.json" })).toEqual([
       {
         command: "argus check --config ../reviews/config.json --base {base} --json",
-        environment: "the base set of variables only and TYPESAFE_API_URL, when set",
+        environment: "the base set of variables only and TYPESAFE_API_URL, CLEF_API_URL, CLEF_FLASH_API_URL, when set",
         source: "review.argus.command",
       },
     ]);
     expect(listed({ command: ["bun", "argus.js"], config: "c.json", limit: 5, mode: "run" })).toEqual([
       {
         command: "bun argus.js run --config c.json --base {base} --limit 5 --only {changed-files} --json",
-        environment:
-          "the base set of variables only and TYPESAFE_API_URL, TYPESAFE_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, CLOUDFLARE_AUTH_TOKEN, when set; argus sends the source of the changed files to the model endpoint",
+        environment: RUN_ENVIRONMENT,
         source: "review.argus.command",
       },
     ]);
   });
 
   test("lists the snapshot and the import that verdicts add, each with the variables that it gets", () => {
-    const base = "the base set of variables only and TYPESAFE_API_URL, when set";
+    const base = "the base set of variables only and TYPESAFE_API_URL, CLEF_API_URL, CLEF_FLASH_API_URL, when set";
 
     expect(listed({ config: "c.json", verdicts: true })).toEqual([
       {
@@ -214,7 +215,7 @@ describe("what the trust prompt shows for review.argus", () => {
       "argus verify --import {verdicts-file} --config c.json --base {base} --json",
     ]);
     expect(listed({ config: "c.json", mode: "run", verdicts: true }).map((entry) => entry.environment)).toEqual([
-      expect.stringContaining("TYPESAFE_API_KEY"),
+      RUN_ENVIRONMENT,
       base,
       base,
     ]);

@@ -29,10 +29,10 @@ Then name that config in `.ari/config.json`, and trust the configuration with `a
 
 | Mode | Command that Ariadne starts | Model requests | Environment that Argus gets |
 | --- | --- | --- | --- |
-| `cached` (default) | `argus check --config <config> --base <base> --json` | None | The base set (`PATH`, `HOME`, locale, terminal and `XDG_*` variables) and `TYPESAFE_API_URL` |
-| `run` | `argus run --config <config> --base <base> --limit <limit> --only <changed files> --json` | Up to `limit`, for the changed files that have no answer yet | The same, plus `TYPESAFE_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AUTH_TOKEN` when set |
+| `cached` (default) | `argus check --config <config> --base <base> --json` | None | The base set (`PATH`, `HOME`, locale, terminal and `XDG_*` variables) and the URL variables `TYPESAFE_API_URL`, `CLEF_API_URL` and `CLEF_FLASH_API_URL` |
+| `run` | `argus run --config <config> --base <base> --limit <limit> --only <changed files> --json` | Up to `limit`, for the changed files that have no answer yet | The same, plus `TYPESAFE_API_KEY`, `CLEF_API_KEY`, `CLEF_FLASH_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AUTH_TOKEN` when set |
 
-`cached` mode only reads answers that you have already saved with `argus run`, so a file that has no answer counts as pending and gives no lead. Argus's cache identity includes the [custom TypeSafe URL](models.md#custom-typesafe-endpoint), which is why `cached` mode passes `TYPESAFE_API_URL` on: without it, answers that came from a custom endpoint would look stale. `run` mode sends the source and context of the changed files to the model endpoint, and `ari review` says so before it starts.
+`cached` mode only reads answers that you have already saved with `argus run`, so a file that has no answer counts as pending and gives no lead. Argus's cache identity includes the [custom TypeSafe URL](models.md#custom-typesafe-endpoint) and the [self-hosted Clef URL](models.md#self-hosted-clef-endpoint), which is why every step passes the URL variables on: without them, answers that came from a custom endpoint would look stale. The keys (`TYPESAFE_API_KEY`, `CLEF_API_KEY`, `CLEF_FLASH_API_KEY`) and the Cloudflare credentials reach only `argus run`. `run` mode sends the source and context of the changed files to the model endpoint, and `ari review` says so before it starts.
 
 `--only` is the reason `run` mode stays cheap: without it, `--limit` is spent in plan order on files that the change never touched. It filters after Argus has computed the identities, so answers saved this way serve a later full `argus run` unchanged (see [Running and caching](execution.md)).
 
@@ -52,7 +52,7 @@ The array cannot change the review: the verdict, the findings and the exit statu
 
 | Step | Command | Model requests | Environment that Argus gets |
 | --- | --- | --- | --- |
-| Snapshot | `argus report create --config <config> --base <base> --only <changed files> --json` | None | The base set and `TYPESAFE_API_URL` |
+| Snapshot | `argus report create --config <config> --base <base> --only <changed files> --json` | None | The base set and `TYPESAFE_API_URL`, `CLEF_API_URL` and `CLEF_FLASH_API_URL` |
 | Import | `argus verify --import <file> --config <config> --base <base> --json` | None | The same |
 
 Nothing new leaves the machine: neither command makes a model request, and neither gets a credential, even in `run` mode (only `argus run` does). Creating a snapshot hashes the project's text files, so it takes longer than `argus check`, and a snapshot of the changed files only becomes the latest one beside that config: pass `--snapshot <id>` to the report commands, or use a separate config for reviews that Ariadne runs. The trust record pins both commands, and an untrusted configuration starts neither. [The Ariadne reference](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#answers-about-candidates) has the output and the failure cases.

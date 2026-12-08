@@ -12,7 +12,7 @@
       "type": "string",
       "minLength": 1,
       "default": "jev-1.13.0",
-      "description": "TypeSafe model ID, or clef / clef-flash on Cloudflare Workers AI. Cloudflare's canonical @cf/cloudflare/... IDs are also accepted."
+      "description": "TypeSafe model ID, or clef / clef-flash on Cloudflare Workers AI (or on a self-hosted endpoint set through CLEF_API_URL / CLEF_FLASH_API_URL in the environment). Cloudflare's canonical @cf/cloudflare/... IDs are also accepted."
     },
     "include": { "$ref": "#/$defs/strings" },
     "exclude": { "$ref": "#/$defs/strings" },
