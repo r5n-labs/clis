@@ -74,7 +74,7 @@ The service receives a JSON `POST` with `Authorization: Bearer <key>`, the reque
 
 Each model reads only its own pair, so one host never receives the other host's key. With only `CLEF_API_URL` set, `clef-flash` still goes to Cloudflare Workers AI. TypeSafe models ignore the Clef variables, and Clef models ignore `TYPESAFE_API_URL`.
 
-When a URL variable is set, its key variable is required: `run` stops with exit code 1 before any request when the key is unset, empty or contains whitespace, and the message names the key variable. `check` plans offline and needs no key. An HTTP 401 or 403 from the endpoint fails with a hint to check the key variable. Unset the URL variable to send the model back to Cloudflare Workers AI.
+When a URL variable is set, its key variable is required: `run` trims surrounding whitespace from the key, as it does for the other providers, and stops with exit code 1 before any request when the trimmed key is empty or still has whitespace inside it; the message names the key variable. `check` plans offline and needs no key. An HTTP 401 or 403 from the endpoint fails with a hint to check the key variable. Unset the URL variable to send the model back to Cloudflare Workers AI.
 
 Selected source code is sent to that URL in the request body, and the key goes with it. Point the URL variables only at services you trust with both.
 

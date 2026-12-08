@@ -43,6 +43,11 @@ const CLEF_QUESTION_FINGERPRINTS: [string, string][] = [
   ["@cf/cloudflare/clef", "fe25cb008c4f8c2cc3668f0aaee4a80a4fc9c270360f392a9e9fb63684772a78"],
   ["clef-flash", "6aafe6a0ef7fac14f89f067dcac4bb751912dcb99038621082bfe76008c6cdfb"],
 ];
+const CLEF_REQUEST_IDENTITIES: [string, string][] = [
+  ["clef", "9464f65c871c39d8b51a74c600077649388f6e8da53438ff849ef351aaaae465"],
+  ["@cf/cloudflare/clef", "9464f65c871c39d8b51a74c600077649388f6e8da53438ff849ef351aaaae465"],
+  ["clef-flash", "0ed5b4b36dad83b47fe69d57b45c9768f053de6fb0b0ad4f52353f27f8645927"],
+];
 
 type UrlVariable = { name: string; key: string; model: string };
 
@@ -249,19 +254,24 @@ test.each(CLEF_QUESTION_FINGERPRINTS)(
   },
 );
 
-test.each(["clef", "clef-flash"])(
+test.each(CLEF_REQUEST_IDENTITIES)(
   "without a Clef URL the %s request identity keeps its original bytes",
-  async (model) => {
+  async (model, expected) => {
+    const variable = model === "clef-flash" ? CLEF_FLASH : CLEF;
     const f = reviewFixture(model);
-    const plan = await f.plan(endpointIdentity(model, {}));
-    const batch = new RequestBatcher().batches(plan, f.loaded.config)[0];
-    const item = batch?.items[0];
-    if (!batch || !item) throw new Error("Missing request");
-    const id = `@cf/cloudflare/${model}`;
-    expect(item.questionHash).toBe(questionFingerprint(item.question, model));
-    expect(batch.id).toBe(
-      fingerprint({ model: id, questions: batch.payload.questions, state: contextFingerprint(item.context) }),
-    );
+    const request = async (endpoint?: string) => {
+      const plan = await f.plan(endpoint);
+      const batch = new RequestBatcher().batches(plan, f.loaded.config)[0];
+      const item = batch?.items[0];
+      if (!batch || !item) throw new Error("Missing request");
+      return { id: batch.id, item };
+    };
+    const standard = await request(endpointIdentity(model, {}));
+    expect(standard.item.questionHash).toBe(questionFingerprint(standard.item.question, model));
+    expect(standard.id).toBe(expected);
+    expect((await request()).id).toBe(expected);
+    const custom = await request(endpointIdentity(model, { [variable.name]: "http://127.0.0.1:8080/v1" }));
+    expect(custom.id).not.toBe(expected);
   },
 );
 

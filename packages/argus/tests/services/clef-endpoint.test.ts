@@ -206,7 +206,9 @@ test("TYPESAFE_API_URL never routes a Clef model and the Clef variables never ro
 });
 
 test.each(
-  PAIRS.flatMap(([model, pair]) => [undefined, "", "   ", "clef key"].map((key) => [model, key, pair] as const)),
+  PAIRS.flatMap(([model, pair]) =>
+    [undefined, "", "   ", "clef key", "clef\tkey"].map((key) => [model, key, pair] as const),
+  ),
 )("%s refuses a missing or malformed key (%j) before any request leaves", async (model, key, pair) => {
   const f = reviewFixture(model);
   const server = endpoint();
@@ -218,6 +220,19 @@ test.each(
   expect(server.received).toEqual([]);
   expect(existsSync(join(f.store.directory, "run.lock"))).toBe(false);
   expect(await pending(f, keyedEnv(pair, server.url, key))).toBe(1);
+});
+
+test.each(
+  PAIRS.flatMap(([model, pair]) =>
+    [` ${pair.secret} `, `\t${pair.secret}\n`].map((key) => [model, key, pair] as const),
+  ),
+)("%s trims the whitespace around its key (%j) and sends the trimmed bearer token", async (model, key, pair) => {
+  const f = reviewFixture(model);
+  const server = endpoint();
+  const result = await run(f, keyedEnv(pair, server.url, key));
+  expect(result.code).toBe(0);
+  expect(server.received.map((request) => request.authorization)).toEqual([`Bearer ${pair.secret}`]);
+  expect(result.stdout + result.stderr).not.toContain(pair.secret);
 });
 
 test.each(PAIRS.flatMap(([model, pair]) => [401, 403].map((status) => [model, status, pair] as const)))(
