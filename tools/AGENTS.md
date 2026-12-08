@@ -11,14 +11,27 @@ Run these from the repository root:
 | Type-check tools and their tests | `bun check -p tools` |
 | Test the builder and scripts | `bun test tools --timeout 30000` |
 | Check formatting without writing | `bun biome check tools` |
+| Check tracked TypeScript file sizes | `bun run lint:size` |
 
 ## Structure
 
 - `builder/index.ts`: shared Bun builder, type-check gate, CLI shebang without `.env` autoloading, and bundle size and startup budgets. CLI packages import `@r5n/tools/builder` and bundle their runtime dependencies.
 - `scripts/publish-manifest.ts`: the shared publish-manifest implementation used by `prepare-publish.ts` and the Sisyphus release. `renderPublishManifest` resolves workspace and catalogue dependencies, drops `devDependencies` and keeps the original indentation; expected failures throw `PublishManifestError` with a `hint`. It must not import `@r5n/cli-core`, which depends on this workspace.
 - `scripts/publish-package.ts` and `package-artifact.ts`: verify committed source, prepare an immutable tarball, restore the manifest and publish that artifact. Use the package's `package:dryRun` or `package:publish` script.
+- `scripts/check-file-size.ts`: run from the repository root, it lists tracked files with `git ls-files` and fails on any `.ts` or `.tsx` file over 1000 lines, naming each one with its line count. The root `lint:size` script and the CI lint job run it. Like `publish-manifest.ts`, it must not import `@r5n/cli-core`.
 - `github/setup/action.yml`: composite action for Bun setup and frozen dependency installation.
 - `biome.json` and `typescript/base.json`: shared formatting, lint and strict TypeScript configuration.
+
+## Custom Checks
+
+The root `.argus/config.json` holds the repository's argus review questions. They encode the root `AGENTS.md` rules that a model can judge: error context, magic literals, early returns, naming, ownership, JSON stdout discipline, prompt guards, command help, runtime validation, exit ownership, subprocess results, no comments, file size, test isolation and cleanup, public-boundary and meaningful tests, and regression tests for fixes and changes. Their answers are review leads, not verified defects; Biome and `bun run lint:size` own the rules that a program can decide.
+
+- `bun argus check --base <rev>` previews a diff's checks and request count without a model call or credentials. `bun argus run --base <rev> --only <globs>` asks the model and needs credentials. A first full run is about 11,000 requests, so scope runs with `--only` and rely on the cache.
+- Keep one context mode per group: `class` for methods, `target` for files and `references` for classes, tests and changes. A question with another mode or its own `contextFiles` leaves its group's batch and adds paid requests.
+- Never run `argus config preset add all` or `argus config preset upgrade`: they bring back the comment presets, which contradict the no-comments rule. Argus writes its config without Biome's formatting, so run `bun lint` after any `argus config` edit.
+- Argus keeps its state (`cache`, `reports`, `reviews`, `verifications`) beside the config. `.gitignore` ignores it, as Ariadne's argus-backed review requires, and keeps `config.json` tracked. Like any ignored file, the state blocks `package:dryRun` and `roll --npm`.
+- One file that the TypeScript grammar rejects fails the whole plan, so the config excludes `packages/ariadne/src/services/sleep-rehearsal.ts`. Exclude any other such file until argus parses it.
+- `tools/biome.json` rejects `zod` and every `zod/...` subpath through `noRestrictedImports`, in source and test files alike. Biome's `patterns` never match a `require(...)` call, so only the listed entry points (`zod`, `zod/mini`, `zod/v3`, `zod/v4`, `zod/v4-mini`, `zod/v4/mini` and `zod/v4/core`) also fail as a `require`. `scripts/biome-rules.test.ts` pins both restrictions.
 
 ## Conventions
 

@@ -56,6 +56,7 @@ bun ari --help
 | Run tests | `bun run test` |
 | Check formatting | `bun biome check` |
 | Apply formatting | `bun lint` |
+| Check file sizes | `bun run lint:size` |
 | Check types | `bun check` |
 | Build all CLIs | `bun run build` |
 

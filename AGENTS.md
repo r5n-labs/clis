@@ -24,6 +24,8 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 | Build one package | `bun --filter @r5n/sisyphus build` |
 | Lint and format (writes) | `bun lint` |
 | Lint read-only | `bun biome check` |
+| Check file sizes | `bun run lint:size` |
+| Preview a diff's argus checks (no model call) | `bun argus check --base <rev>` |
 | Type check every workspace | `bun check` |
 | Run all tests (sequential) | `bun run test` |
 | Run some tests | `bun test packages/sisyphus/tests --timeout 30000` |
@@ -124,6 +126,8 @@ throw new UsageError("--from and --to conflict", "Pass one of them");           
 - Pass command shims through a subprocess `env`, never by changing `process.env.PATH` in the test process. Isolate global Git config (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`) whenever a test uses a real host URL. Tests never contact real GitHub or GitLab services.
 - The preload lets git use local paths only, so a git command that escapes its fixture cannot reach a network remote. A fixture with a stand-in `ssh` opts in with `git config protocol.ssh.allow always` in its own repository. A subprocess given its own `env` must keep the `GIT_CONFIG_*` variables. Run mutation checks of git or release code only in a throwaway clone without a remote.
 
-## Git Hooks
+## Git Hooks and Custom Checks
 
 `lefthook.yml` runs Biome in write mode on staged `*.{jsx,tsx,ts,js,json}` files before every commit and re-stages what it fixes. Hooks are installed by lefthook's postinstall.
+
+`.argus/config.json` holds the repository's argus review questions, Biome rejects any `zod` import, and `bun run lint:size`, which CI runs after Biome, fails on any tracked `.ts` or `.tsx` file over 1000 lines; `tools/AGENTS.md` covers the details.

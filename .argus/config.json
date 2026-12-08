@@ -1,0 +1,510 @@
+{
+  "version": 1,
+  "root": "..",
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": [
+    "**/.git/**",
+    "**/.argus/**",
+    "**/.ari/**",
+    "**/.claude/**",
+    "**/.sisyphus/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/fixtures/**",
+    "**/*.d.ts",
+    "packages/argus/benchmarks/**",
+    "packages/ariadne/src/services/sleep-rehearsal.ts"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 200000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "exit-error-context",
+        "type": "choice",
+        "context": "class",
+        "include": [
+          "packages/*/src/**/!(*.test).ts",
+          "packages/*/src/**/!(*.test).tsx",
+          "tools/builder/**/!(*.test).ts",
+          "tools/scripts/**/!(*.test).ts"
+        ],
+        "instructions": "Repository rule: an expected failure is thrown as Exit (exit 1) or UsageError (exit 2) from @r5n/cli-core, and its message must let a user act without a debugger. Judge every Exit, UsageError and Error this function constructs, wraps or rethrows. The message (or message plus hint) must name the operation that failed and the concrete input involved (path, package, revision, command, flag or value). When it replaces a caught error or reports a failed subprocess, it must pass that error as options.cause, or keep the subprocess stderr, for example through runInContext. Generic messages such as \"Failed\", \"Invalid config\" or \"Something went wrong\" fail the rule, and so does a catch block that throws a new error without the original. A message built by a visible helper that adds the context counts. Functions that throw nothing are not applicable.",
+        "criteria": {
+          "not_applicable": "The function constructs, wraps and rethrows no error.",
+          "contextual": "Every thrown error names the operation and the concrete input, and every wrapped failure keeps its cause or stderr.",
+          "missing_context": "A thrown error omits the failed operation or the concrete input it concerns.",
+          "cause_dropped": "A caught error or failed subprocess is replaced by a new error without passing it as cause or including its stderr.",
+          "insufficient_context": "The message or the wrapping comes from an unseen helper, so its context cannot be judged."
+        },
+        "flag": ["missing_context", "cause_dropped"],
+        "minConfidence": 0.55,
+        "reviewQueues": { "insufficient_context": "context" }
+      },
+      {
+        "id": "magic-literals",
+        "type": "choice",
+        "context": "class",
+        "include": [
+          "packages/*/src/**/!(*.test).ts",
+          "packages/*/src/**/!(*.test).tsx",
+          "tools/builder/**/!(*.test).ts",
+          "tools/scripts/**/!(*.test).ts"
+        ],
+        "instructions": "Repository rule: extract every meaningful literal into a named SCREAMING_SNAKE_CASE constant, for example const DECIMAL_RADIX = 10. Judge the numbers and protocol strings in this function. Report literals that Biome's noMagicNumbers ignores as well: timeouts, durations, sizes, byte limits, retry counts, exit codes, ports, radixes, indent widths, slice lengths and thresholds written as object property values, default parameter values, call arguments or comparison operands, and a string that encodes a protocol value (error tag, file or directory name, environment variable, command flag) repeated in more than one place. Allowed inline: 0, 1 and -1 in counting, indexing, emptiness and length arithmetic; empty strings and arrays; literals that initialise a named constant or enum member; message text.",
+        "criteria": {
+          "named": "Every meaningful number and repeated protocol string is a named constant, or only allowed literals appear.",
+          "magic_literal": "A number or repeated protocol string with domain meaning is written inline instead of as a named constant."
+        },
+        "flag": ["magic_literal"],
+        "minConfidence": 0.6
+      },
+      {
+        "id": "early-return",
+        "type": "choice",
+        "context": "class",
+        "include": [
+          "packages/*/src/**/!(*.test).ts",
+          "packages/*/src/**/!(*.test).tsx",
+          "tools/builder/**/!(*.test).ts",
+          "tools/scripts/**/!(*.test).ts"
+        ],
+        "instructions": "Repository rule: return early and keep the main path unindented, use a ternary for a value instead of if/else assignment, and use an exhaustive switch or a Record map instead of a chain of comparisons. Judge this function's control flow. Report the main logic sitting inside if blocks two or more levels deep where guard clauses (return, throw, continue) would flatten it; a variable declared with let and assigned in both branches of an if/else where a ternary or a small helper would produce the value; and three or more if/else-if branches comparing one discriminant. Biome already rejects an else after a return, so do not report that alone. Nesting that loops, try/catch or callbacks require is acceptable when a guard would not remove it.",
+        "criteria": {
+          "flat": "Guards come first, the main path is unindented, and values come from expressions or helpers.",
+          "nested_main_path": "The main path is nested inside conditions that guard clauses would remove.",
+          "branch_assignment": "A value is assigned through if/else branches, or one discriminant is compared in a long if/else-if chain, where a ternary, switch or map would be clearer."
+        },
+        "flag": ["nested_main_path", "branch_assignment"],
+        "minConfidence": 0.6
+      },
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": ["**"],
+        "hasComments": false,
+        "flag": ["misleading", "too_vague"],
+        "minConfidence": 0,
+        "reviewQueues": { "insufficient_context": "context", "needs_explanation": "documentation" }
+      }
+    ],
+    "classes": [
+      {
+        "id": "architecture-ownership",
+        "type": "choice",
+        "instructions": "Does this class place behaviour with the component responsible for it? Infer ownership from the supplied contracts, collaborators and project rules. Coordinating collaborators and delegating implementation can be legitimate responsibilities. Prefer cohesive responsibilities, composition and explicit contracts; identify concrete misplaced behaviour rather than imposing a particular framework or application architecture. Treat omitted implementations as missing evidence, not as ownership violations.",
+        "criteria": {
+          "cohesive": "Responsibilities belong to this class or it coordinates its collaborators.",
+          "misplaced_behaviour": "Concrete domain behaviour is implemented by a coordinator or unrelated owner.",
+          "insufficient_context": "The ownership contract or collaborating components are missing."
+        },
+        "context": "references",
+        "contextFiles": [],
+        "include": ["**"],
+        "hasComments": false,
+        "flag": ["misplaced_behaviour"],
+        "minConfidence": 0,
+        "reviewQueues": { "insufficient_context": "context" }
+      }
+    ],
+    "files": [
+      {
+        "id": "json-stdout-discipline",
+        "type": "choice",
+        "context": "target",
+        "include": ["packages/*/src/commands/**"],
+        "instructions": "Repository contract (cli-core v1): a command with json: true emits exactly one ctx.output.result(data, render?) on every successful path, and in JSON mode stdout carries only that document; logs, prompts and subprocess output go to stderr. The framework already redirects console and process.stdout.write to stderr in JSON mode, so judge what it cannot repair. Report a successful path that returns without calling ctx.output.result or can call it twice; a subprocess that inherits stdout (stdout or stdio set to inherit, or a Bun shell command whose output is neither captured nor quieted) while JSON mode can be on; and information a script needs that is only printed through log, note, intro or console and is missing from the result. A file without json: true commands is compliant when it never claims JSON output.",
+        "criteria": {
+          "compliant": "Every json: true command emits exactly one result per successful path and nothing else can reach stdout in JSON mode.",
+          "missing_or_double_result": "A successful path emits no ctx.output.result, or can emit it more than once.",
+          "stdout_leak": "A subprocess or direct write can reach stdout in JSON mode.",
+          "data_outside_result": "Information a script needs is printed to the terminal but missing from the JSON result.",
+          "not_a_command": "The file defines no command.",
+          "insufficient_context": "The result or the output path runs through an unseen helper."
+        },
+        "flag": ["missing_or_double_result", "stdout_leak", "data_outside_result"],
+        "minConfidence": 0.55,
+        "minConcernProbability": 0.4,
+        "reviewQueues": { "insufficient_context": "context" }
+      },
+      {
+        "id": "prompt-guard",
+        "type": "choice",
+        "context": "target",
+        "include": ["packages/*/src/**/!(*.test).ts", "packages/*/src/**/!(*.test).tsx"],
+        "instructions": "Repository rule: a prompt needs a terminal, and scripts, CI and agents must never need one. Judge every call in this file to confirm, text, select, multiselect or another interactive prompt. Each must run only behind a guard: ctx.interactive in a command that declares prompts: true, or canPrompt(ctx) or canPrompt(). Each prompted decision or value must also be suppliable by a flag, option or positional (for example --yes for a confirmation), and when prompting is impossible the code must fail with an Exit or UsageError whose message or hint names that flag. Relying on the prompt's own non-terminal error does not satisfy the rule.",
+        "criteria": {
+          "no_prompts": "The file never prompts.",
+          "guarded_with_flag": "Every prompt is guarded, its answer can be given by a named flag, and the non-interactive failure names that flag.",
+          "unguarded_prompt": "A prompt can run without a canPrompt or ctx.interactive guard.",
+          "no_flag_alternative": "A prompted decision or value cannot be supplied by a flag, option or positional, or the non-interactive failure does not name it.",
+          "insufficient_context": "The guard or the flag lives in an unseen file."
+        },
+        "flag": ["unguarded_prompt", "no_flag_alternative"],
+        "minConfidence": 0.55,
+        "reviewQueues": { "insufficient_context": "context" }
+      },
+      {
+        "id": "command-help",
+        "type": "choice",
+        "context": "target",
+        "include": ["packages/*/src/commands/**"],
+        "instructions": "Repository rule: text help, the interactive menu and the --help --json self-description all derive from each defineCommand definition, and people and agents choose commands from them. Judge every command defined in this file against its run function. The description must be one specific line that says what the command does and states any material effect: writing or deleting files, contacting a network service, publishing, starting processes, or requiring a flag such as --yes. Every option and positional needs a description of its effect and, where it is not obvious, its format, unit or default. A command with options or positionals needs examples, and every example must use only commands, options and aliases that exist. A command that ends by reporting data a script could consume (a list, status, plan or result) should declare json: true; long-running, passthrough and person-only commands are exempt.",
+        "criteria": {
+          "clear": "Descriptions match the behaviour, every option and positional is described, and the examples are valid.",
+          "inaccurate_description": "A command or option description contradicts or omits a material effect of its run function.",
+          "incomplete_help": "An option or positional lacks a useful description, a command with options has no example, an example uses an option that does not exist, or a command that reports data lacks json: true.",
+          "not_a_command": "The file defines no command."
+        },
+        "flag": ["inaccurate_description", "incomplete_help"],
+        "minConfidence": 0.55
+      },
+      {
+        "id": "runtime-validation",
+        "type": "choice",
+        "context": "target",
+        "include": [
+          "packages/*/src/**/!(*.test).ts",
+          "packages/*/src/**/!(*.test).tsx",
+          "tools/builder/**/!(*.test).ts",
+          "tools/scripts/**/!(*.test).ts"
+        ],
+        "instructions": "Repository rule: runtime validation uses banditypes, imported from \"banditypes\", never Zod or another schema library, and new validation must use it too. Judge whether this file reads data from outside the process (JSON or YAML files, configuration, stdin, environment variables, HTTP responses, or the JSON output of git, npm, gh, glab or another CLI) and then trusts it through a type assertion (as T, as unknown as T, a non-null assertion) or unchecked property access, or validates a multi-field structure with hand-written typeof chains where a banditypes schema, or an existing validator built on banditypes, should establish the type. A narrow check of one scalar value, such as Number.isSafeInteger on a parsed number, is acceptable. Data the same process produced is out of scope.",
+        "criteria": {
+          "not_applicable": "The file reads no external data.",
+          "validated": "External data passes through banditypes, or a validator built on it, before use.",
+          "unchecked_cast": "External data is used through a type assertion or unchecked property access.",
+          "hand_rolled": "A multi-field structure from outside is validated by hand-written checks instead of banditypes.",
+          "other_library": "Zod or another validation library is used."
+        },
+        "flag": ["unchecked_cast", "hand_rolled", "other_library"],
+        "minConfidence": 0.6
+      },
+      {
+        "id": "exit-ownership",
+        "type": "choice",
+        "context": "target",
+        "include": [
+          "packages/*/src/**/!(*.test).ts",
+          "packages/*/src/**/!(*.test).tsx",
+          "tools/builder/**/!(*.test).ts",
+          "tools/scripts/**/!(*.test).ts"
+        ],
+        "instructions": "Repository rule: cli.main() is the only exit point of a CLI. Commands and the services and helpers they call return a number or throw Exit (1), UsageError (2) or Cancel (0); they never call process.exit, set process.exitCode or signal their own process. The entry module calls void cli.main() and never awaits it at the top level. Allowed exceptions: the process lifecycle inside packages/core; an entry module that calls process.exit(renderFailure(error, ...)) for a failure before the CLI starts; a SIGINT or SIGTERM handler that exits with the signal exit code after running its cleanups; and the import.meta.main entry block of a standalone tool script under tools/scripts. Judge every process.exit call, process.exitCode assignment, process.kill(process.pid) and cli.main() call in this file.",
+        "criteria": {
+          "compliant": "The file neither exits the process nor sets the exit code outside an allowed exception, and cli.main() is not awaited at the top level.",
+          "forbidden_exit": "A command, service or helper calls process.exit, sets process.exitCode or signals its own process.",
+          "awaited_main": "An entry module awaits cli.main() at the top level."
+        },
+        "flag": ["forbidden_exit", "awaited_main"],
+        "minConfidence": 0.55
+      },
+      {
+        "id": "subprocess-result",
+        "type": "choice",
+        "context": "target",
+        "include": [
+          "packages/*/src/**/!(*.test).ts",
+          "packages/*/src/**/!(*.test).tsx",
+          "tools/builder/**/!(*.test).ts",
+          "tools/scripts/**/!(*.test).ts"
+        ],
+        "instructions": "Repository rule: never swallow a subprocess result. Judge every process this file starts through the Bun shell ($ or Bun.$), Bun.spawn, Bun.spawnSync or node:child_process. A call with .nothrow(), or a spawned process, must have its exitCode inspected before any code relies on the command having succeeded, and a failure must surface the command's stderr together with the command and its arguments, either in an Exit or through a wrapper such as runInContext. A probe whose exit code is the intended answer (git rev-parse --verify, git check-ignore, git cat-file -e) is handled when the code branches on that exit code. A best-effort cleanup may ignore its result only when its name or structure makes that intent evident. Files that start no process are not applicable.",
+        "criteria": {
+          "not_applicable": "The file starts no subprocess.",
+          "handled": "Every result is checked or deliberately used as the answer, and failures surface stderr with the command.",
+          "ignored_result": "A .nothrow() or spawned result is used, or execution continues, without checking its exit code.",
+          "stderr_lost": "A failure is detected but reported without the command's stderr or without naming the command.",
+          "insufficient_context": "The process is started by an unseen helper whose error handling cannot be judged."
+        },
+        "flag": ["ignored_result", "stderr_lost"],
+        "minConfidence": 0.55,
+        "reviewQueues": { "insufficient_context": "context" }
+      },
+      {
+        "id": "no-comments",
+        "type": "choice",
+        "context": "target",
+        "instructions": "Repository rule: code, tests included, carries no comments unless a person explicitly asked for them; names and structure must explain the code. Judge every comment in this file: module-level, JSDoc, leading, trailing, block and line comments, including those inside lifecycle hooks and catch blocks. Tool directives are not prose and are allowed: biome-ignore with its reason, @ts-expect-error with its reason, and a shebang. Text inside a string or template literal (generated shell scripts, source fixtures) is data, not a comment. Everything else breaks the rule: explanations, TODO and FIXME notes, section banners, JSDoc that restates a signature, and commented-out code.",
+        "criteria": {
+          "directives_only": "The file has no comments, or only tool directives and comment-like text inside string data.",
+          "prose_comment": "An explanatory, TODO, banner or JSDoc comment is present where names or structure should carry the meaning.",
+          "commented_out_code": "Commented-out code is present."
+        },
+        "flag": ["prose_comment", "commented_out_code"],
+        "minConfidence": 0.5
+      },
+      {
+        "id": "file-size",
+        "type": "choice",
+        "context": "target",
+        "instructions": "Repository rule: files over about 1000 lines are unacceptable and must be split along module seams. Judge this whole file; exact line counts are not supplied, so estimate from the source. A file that is clearly over 1000 lines must be split. A file approaching the limit (roughly 700 lines or 28 KB and more) that holds two or more separable responsibilities, such as several command handlers, a parser together with its renderer, unrelated helper families, or test suites for different units, should be split now along those seams. A long file with one cohesive responsibility below the limit is acceptable.",
+        "criteria": {
+          "within_limit": "The file is well below the limit, or long but cohesive and below it.",
+          "split_now": "The file approaches the limit and has visible seams along which it should be split.",
+          "over_limit": "The file is clearly longer than 1000 lines."
+        },
+        "flag": ["split_now", "over_limit"],
+        "minConfidence": 0.6
+      },
+      {
+        "id": "test-fixture-cleanup",
+        "type": "choice",
+        "context": "target",
+        "include": [
+          "packages/*/tests/**",
+          "packages/*/testing/**",
+          "packages/atlas/src/testing/**",
+          "**/*.test.ts",
+          "**/*.test.tsx",
+          "tools/scripts/test-support.ts"
+        ],
+        "instructions": "Repository rule: tests build fixtures with mkdtempSync(join(tmpdir(), \"<prefix>-\")), or with tempDirectoryFactory from @r5n/cli-core/testing, and remove them in afterEach or a finally block. Servers from Bun.serve, spawned processes, watchers, timers and git worktrees that a test starts are stopped or removed the same way. Judge this file and its lifecycle hooks. Report a temporary directory, worktree or file created without removal; a fixture created inside the repository or the current directory instead of under tmpdir(); and a server, process, watcher or timer that can outlive its test. The test preload already restores process.cwd() after each test. A helper whose name and use promise managed cleanup counts; when cleanup depends entirely on an unseen helper, choose insufficient_context.",
+        "criteria": {
+          "clean": "Every fixture, server and process the file starts is removed or stopped.",
+          "no_fixtures": "The file creates no fixtures and starts no servers or processes.",
+          "leaked_fixture": "A temporary directory, worktree or file is created without removal in afterEach or finally.",
+          "in_repo_fixture": "A fixture is created inside the repository or the current directory instead of under tmpdir().",
+          "leaked_process": "A server, subprocess, watcher or timer can outlive its test.",
+          "insufficient_context": "Creation or cleanup happens in an unseen helper."
+        },
+        "flag": ["leaked_fixture", "in_repo_fixture", "leaked_process"],
+        "minConfidence": 0.55,
+        "reviewQueues": { "insufficient_context": "context" }
+      },
+      {
+        "id": "test-env-isolation",
+        "type": "choice",
+        "context": "target",
+        "include": [
+          "packages/*/tests/**",
+          "packages/*/testing/**",
+          "packages/atlas/src/testing/**",
+          "**/*.test.ts",
+          "**/*.test.tsx",
+          "tools/scripts/test-support.ts"
+        ],
+        "instructions": "Repository rules: tests run sequentially and may change process.env or call process.chdir, but every change must be restored in afterEach or finally. Command shims reach a subprocess through its env option, never by changing process.env.PATH or Bun.env.PATH in the test process. A subprocess given its own env must keep the GIT_CONFIG_* variables that the preload sets, for example by spreading process.env, and a test that uses a real host URL isolates global git configuration with GIT_CONFIG_GLOBAL and GIT_CONFIG_NOSYSTEM. Tests never run concurrently (test.concurrent, describe.concurrent). Judge this file.",
+        "criteria": {
+          "isolated": "Environment changes are restored, shims travel in subprocess env, and custom subprocess environments keep the GIT_CONFIG_* variables.",
+          "no_env_changes": "The file changes no environment and passes no custom subprocess env.",
+          "path_mutation": "The test process changes PATH to inject shims.",
+          "unrestored_env": "process.env or another process-wide setting is changed without being restored.",
+          "git_guard_dropped": "A subprocess env is built without the GIT_CONFIG_* variables, or a real host URL is used without isolated global git configuration.",
+          "concurrent": "Tests in the file run concurrently."
+        },
+        "flag": ["path_mutation", "unrestored_env", "git_guard_dropped", "concurrent"],
+        "minConfidence": 0.5,
+        "minConcernProbability": 0.4
+      },
+      {
+        "id": "test-network-isolation",
+        "type": "choice",
+        "context": "target",
+        "include": [
+          "packages/*/tests/**",
+          "packages/*/testing/**",
+          "packages/atlas/src/testing/**",
+          "**/*.test.ts",
+          "**/*.test.tsx",
+          "tools/scripts/test-support.ts"
+        ],
+        "instructions": "Repository rule: tests never contact real GitHub, GitLab, npm or any other network service. Release tests use a fake registry from Bun.serve({ port: 0 }), local bare repositories, a recording SSH shim and gh or glab shims passed through subprocess env; the preload lets git use local paths only, and a fixture with a stand-in ssh opts in with git config protocol.ssh.allow always inside its own repository. Judge whether anything in this file can reach the network: fetch or another HTTP client aimed at a non-loopback host; git push, fetch, clone or ls-remote against a real host; npm publish, view or install against the public registry; gh or glab without a shim; or a credential read for a real service. Real host URLs used only as strings for parsing or rendering are fine.",
+        "criteria": {
+          "hermetic": "Every remote, registry and HTTP endpoint is local or a shim, or the file has none.",
+          "network_access": "The file can contact a real network service.",
+          "unguarded_remote": "A real host is configured where only a shim or the preload guard stops a network call.",
+          "insufficient_context": "Whether a remote or endpoint is local depends on an unseen helper."
+        },
+        "flag": ["network_access", "unguarded_remote"],
+        "minConfidence": 0.5,
+        "minConcernProbability": 0.35,
+        "reviewQueues": { "insufficient_context": "context" }
+      }
+    ],
+    "tests": [
+      {
+        "id": "public-boundary",
+        "type": "choice",
+        "context": "references",
+        "instructions": "Repository rule: test at the public boundary. Spawn the CLI or call cli.run(argv) or the package's create*Cli factory; call command.run(ctx) or an internal function directly only for focused logic that is hard to reach through the CLI. Prefer integration tests over broad mocking. Judge this test. Report assertions on private implementation details that a behaviour-preserving refactor would break (call counts or order of internal functions, spies on module internals, the exact shape of an internal object), and a test that mocks the unit under test or so many collaborators that the production path never runs. Doubles for genuinely external effects are acceptable: a fake npm registry, PATH shims for git, gh, glab, launchctl or systemctl, a fake provider or clock. Performance tests that pin structural counters are allowed.",
+        "criteria": {
+          "public_boundary": "The test drives the CLI or a public API and asserts observable output, exit codes, files or JSON.",
+          "focused_logic": "The test calls an internal function directly for focused logic and asserts its observable result.",
+          "implementation_coupled": "The test asserts internal calls, step order or private structure that a behaviour-preserving refactor would break.",
+          "over_mocked": "The unit or its collaborators are mocked so heavily that the production path does not run.",
+          "insufficient_context": "Missing helpers or fixtures prevent judging what the test exercises."
+        },
+        "flag": ["implementation_coupled", "over_mocked"],
+        "minConfidence": 0.55,
+        "reviewQueues": { "insufficient_context": "context" }
+      },
+      {
+        "id": "timing-dependence",
+        "type": "choice",
+        "context": "references",
+        "instructions": "Repository rule: performance tests pin structural counters, never wall-clock budgets, and tests wait for conditions instead of sleeping. Judge this test. Report an assertion on elapsed time (Date.now or performance.now differences compared with a budget, toBeLessThan on milliseconds); a fixed sleep or setTimeout used to wait for a subprocess, file or server instead of polling a condition (for example with until from @r5n/cli-core/testing) or awaiting the event; and a test whose outcome depends on scheduling or the machine's speed. Fake clocks passed as arguments, and timeouts that only bound a wait, are fine.",
+        "criteria": {
+          "deterministic": "The outcome does not depend on wall-clock time or scheduling.",
+          "wall_clock_budget": "The test asserts an elapsed-time budget.",
+          "sleep_synchronisation": "The test sleeps for a fixed time to wait for something instead of polling or awaiting it.",
+          "insufficient_context": "Waiting happens in an unseen helper."
+        },
+        "flag": ["wall_clock_budget", "sleep_synchronisation"],
+        "minConfidence": 0.55,
+        "reviewQueues": { "insufficient_context": "context" }
+      },
+      {
+        "id": "test-meaningfulness",
+        "type": "choice",
+        "instructions": "Does this test assert observable production behaviour so that a plausible regression would fail it? Judge the assertions and implementation provided, independently of whether the test name promises additional behaviour. Focused smoke tests can be meaningful. Do not penalise missing unrelated cases. Use insufficient_context if relevant implementation or fixtures are unavailable.",
+        "criteria": {
+          "meaningful": "At least one meaningful production behaviour is verified by assertions sensitive to a plausible regression.",
+          "weak": "Assertions are tautological, only check incidental structure, or would pass if the intended production behaviour were broken.",
+          "insufficient_context": "Missing implementation or fixtures prevent judging the assertions."
+        },
+        "context": "references",
+        "contextFiles": [],
+        "include": ["**"],
+        "hasComments": false,
+        "flag": ["weak"],
+        "minConfidence": 0,
+        "reviewQueues": { "insufficient_context": "context" }
+      },
+      {
+        "id": "test-promises",
+        "type": "choice",
+        "instructions": "Does this test actually verify each concrete behaviour promised by its name and documentation? A test can meaningfully exercise a UI yet fail to verify a promised resource deduction, cancellation, cache reuse or timing condition. Compare the claims to executed actions and assertions. Do not invent promises or require unrelated cases. Delegated assertions and fixtures count when supplied.",
+        "criteria": {
+          "verified": "The actions and assertions establish the concrete claims in the test name and documentation.",
+          "unverified_promise": "A specific promised behaviour is not exercised or would not cause an assertion to fail if broken.",
+          "insufficient_context": "Missing helpers, implementation or fixture behaviour prevent deciding whether the promise is verified."
+        },
+        "context": "references",
+        "contextFiles": [],
+        "include": ["**"],
+        "hasComments": false,
+        "flag": ["unverified_promise"],
+        "minConfidence": 0,
+        "reviewQueues": { "insufficient_context": "context" }
+      }
+    ],
+    "resources": [],
+    "translations": [],
+    "changes": [
+      {
+        "id": "fix-needs-regression-test",
+        "type": "choice",
+        "context": "references",
+        "include": [
+          "packages/*/src/**/!(*.test).ts",
+          "packages/*/src/**/!(*.test).tsx",
+          "tools/builder/**/!(*.test).ts",
+          "tools/scripts/**/!(*.test).ts"
+        ],
+        "instructions": "Repository rule: every bug fix is pinned by a regression test that fails on the previous behaviour. This target is the diff of one source file; the test files of the same change are separate targets and are not shown, so classify the change itself. Does the diff fix a defect or alter observable behaviour (a corrected condition, a new guard, a changed error, message, output, JSON field, exit code, file format or default), so that a regression test failing on the before version must accompany it? Or is it a pure refactor, rename, type-only, formatting or dead-code change with no observable effect? Judge from the before and after source, not from naming.",
+        "criteria": {
+          "no_behaviour_change": "Refactor, rename, type-only, formatting or dead-code removal with no observable effect.",
+          "behaviour_fix": "The diff fixes a defect or an edge case, so a regression test that fails on the before version is required.",
+          "behaviour_change": "The diff deliberately changes observable behaviour, so tests and documentation must change with it.",
+          "insufficient_context": "The callers or contracts needed to tell a fix from a refactor are missing."
+        },
+        "flag": ["behaviour_fix", "behaviour_change"],
+        "minConfidence": 0.55,
+        "reviewQueues": { "insufficient_context": "context" }
+      },
+      {
+        "id": "test-weakening",
+        "type": "choice",
+        "context": "references",
+        "include": [
+          "packages/*/tests/**",
+          "packages/*/testing/**",
+          "packages/atlas/src/testing/**",
+          "**/*.test.ts",
+          "**/*.test.tsx",
+          "tools/scripts/test-support.ts"
+        ],
+        "instructions": "Repository rules: never weaken tests or production checks to make tests pass, pin every fix with a regression test, and test at the public boundary. This target is the diff of one test file or test helper. Judge whether the change weakens what the tests prove: assertions deleted or loosened (an exact value replaced by toBeDefined, toBeTruthy or toContain, an exit-code or stderr check removed), tests deleted, expected values rewritten to match new output, timeouts raised, assertions wrapped in try/catch, a public-boundary test replaced by a mock-based one, fixture cleanup or the git and network guards removed. Biome already reports .only and .skip. Adding tests, tightening assertions and restructuring without loss are fine.",
+        "criteria": {
+          "neutral_or_stronger": "Coverage, assertion strength and isolation are kept or improved.",
+          "weakened": "Assertions, tests, isolation or guards are removed or loosened.",
+          "rebaselined": "Expected values were rewritten to match new output; acceptable only with an intentional behaviour change elsewhere in the change.",
+          "insufficient_context": "The helpers or fixtures needed to judge the change are missing."
+        },
+        "flag": ["weakened", "rebaselined"],
+        "minConfidence": 0.5,
+        "minConcernProbability": 0.4,
+        "reviewQueues": { "insufficient_context": "context" }
+      },
+      {
+        "id": "public-surface-change",
+        "type": "choice",
+        "context": "references",
+        "include": ["packages/*/src/**/!(*.test).ts", "packages/*/src/**/!(*.test).tsx"],
+        "instructions": "Agents, scripts and CI call these CLIs: --help --json self-descriptions, JSON results and error documents, the workflows in .github/, the sisyphus GitHub and GitLab action templates, hydra's supervisor service units, and ari's agent and git hooks (ari hook, ari scope, ari verify). Judge whether this diff changes that public surface: a command or subcommand name, an option, alias or positional, a default, a JSON result field, an error _tag, an exit code, the format of a stored file (.sisyphus, .ari, .argus, hydra's home), or an environment variable the CLI reads. Additions that leave existing names and meanings intact are additive.",
+        "criteria": {
+          "internal_only": "Nothing visible to callers changes.",
+          "additive_surface": "The diff only adds a command, option or JSON field and leaves existing ones unchanged.",
+          "breaking_surface": "An existing command, option, alias, default, JSON field, error tag, exit code, stored format or environment variable is renamed, removed or changes meaning.",
+          "insufficient_context": "Whether the changed code is reachable from the public surface cannot be judged."
+        },
+        "flag": ["breaking_surface"],
+        "minConfidence": 0.5,
+        "reviewQueues": { "insufficient_context": "context" }
+      },
+      {
+        "id": "fail-open-regression",
+        "type": "choice",
+        "context": "references",
+        "include": [
+          "packages/*/src/**/!(*.test).ts",
+          "packages/*/src/**/!(*.test).tsx",
+          "tools/builder/**/!(*.test).ts",
+          "tools/scripts/**/!(*.test).ts"
+        ],
+        "instructions": "Repository rules: never weaken validation, error handling or a safety guard; release, trust, hook and review checks fail closed; subprocess failures are surfaced, never swallowed. Judge whether this diff makes the code fail open compared with the before version: a validation, preflight, trust or scope check removed or bypassed; a catch block broadened or emptied; an error turned into a warning, a default value or a silent return; a .nothrow() added without checking the exit code; a strict parse loosened; a timeout, size or retry limit raised without a stated need; or a check that previously stopped an irreversible step (push, publish, delete, worktree removal) now skipped on some path.",
+        "criteria": {
+          "no_weakening": "Every check, error and guard is at least as strict as before.",
+          "guard_weakened": "A validation, preflight, trust, scope or safety check is removed, bypassed or loosened.",
+          "error_swallowed": "A failure that used to stop the operation now becomes a warning, a default or a silent continuation.",
+          "insufficient_context": "The callers or contracts needed to judge the strictness are missing."
+        },
+        "flag": ["guard_weakened", "error_swallowed"],
+        "minConfidence": 0.5,
+        "minConcernProbability": 0.4,
+        "reviewQueues": { "insufficient_context": "context" }
+      },
+      {
+        "id": "change-regression",
+        "type": "choice",
+        "instructions": "Does this diff introduce a concrete behavioural regression relative to the before version? Use the before/after source and supplied context. Distinguish intentional behaviour changes from contradictions or broken contracts. Do not report speculative problems without supporting code.",
+        "criteria": {
+          "no_evidence": "No concrete regression is established by this context.",
+          "likely_regression": "The change visibly breaks a contract or previously working behaviour.",
+          "insufficient_context": "Required callers, contracts or implementation details are missing."
+        },
+        "context": "references",
+        "contextFiles": [],
+        "include": ["**"],
+        "hasComments": false,
+        "flag": ["likely_regression"],
+        "minConfidence": 0,
+        "reviewQueues": { "insufficient_context": "context" }
+      }
+    ]
+  }
+}
