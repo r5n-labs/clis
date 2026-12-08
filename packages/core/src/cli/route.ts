@@ -1,7 +1,6 @@
 import type { Command, CommandShape } from "../command";
 import { SUCCESS_EXIT_CODE, UsageError } from "../exit";
 import { formatJson, hasTerminal, writeStdout } from "../runtime";
-import { unknownCommand } from "../util/misc";
 import {
   declaredArgs,
   locateCommand,
@@ -13,52 +12,53 @@ import {
   validateKnownArgs,
   validatePositionals,
 } from "../util/mri-utils";
+import { leadingWords, locate, type Target, walkCommands } from "./command-path";
 import { describeCli, describeCommand } from "./describe";
 import { renderFailure } from "./failure";
-import { COMMAND_GLOBAL_ARGS, GLOBAL_ARGS, HELP_COMMAND } from "./global-args";
+import { COMMAND_GLOBAL_ARGS, GLOBAL_ARGS, HELP_ARGS, HELP_COMMAND } from "./global-args";
 import { formatCommandHelp, formatGlobalHelp, formatVersion } from "./help";
 import { buildContext, createOutput, invoke } from "./invoke";
 import { openMenu } from "./menu";
+import { rejectRetired } from "./retired";
+import { collectSuggestions } from "./suggest";
 import type { CliRuntime } from "./types";
 
 const END_OF_OPTIONS = "--";
 const JSON_FLAG = /^(?:--json(?:=true)?|-[^-=]*j[^-=]*(?:=true)?)$/;
-const GROUP_LEVEL_FLAG = /^(?:--no-(?:help|json)|(?:--(?:help|json)|-[hj]+)(?:=(?:true|false))?)$/;
 
-export type Outcome = { code: number; menu: boolean };
-
-type Target<TConfig extends object> = { command: Command<TConfig>; path: string; tokens: string[] };
+export type Outcome = { code: number; exitNow: boolean };
 
 export type Scope = { options: string[]; operands: string[] };
+
+const DONE: Outcome = { code: SUCCESS_EXIT_CODE, exitNow: false };
 
 export async function execute<TConfig extends object>(cli: CliRuntime<TConfig>, scope: Scope): Promise<Outcome> {
   try {
     return await route(cli, scope);
   } catch (error) {
-    return { code: renderFailure(error, { json: requestsJson(scope) }), menu: false };
+    return { code: renderFailure(error, { json: requestsJson(scope) }), exitNow: false };
   }
 }
 
-export function optionScope<TConfig extends object>(cli: CliRuntime<TConfig>, argv: readonly string[]): Scope {
+export function optionScope(commands: readonly CommandShape[], argv: readonly string[]): Scope {
   const { command: name, restArgs } = locateCommand(argv, GLOBAL_ARGS);
-  const target = name === undefined || name === HELP_COMMAND ? undefined : find(cli, name, restArgs);
-  if (!target || target instanceof UsageError || !target.command.passthrough)
-    return { operands: [], options: [...argv] };
+  const walk = name === undefined || name === HELP_COMMAND ? undefined : walkCommands(commands, name, restArgs);
+  const command = walk?.unknown === undefined ? walk?.command : undefined;
+  if (!walk || !command?.passthrough) return { operands: [], options: [...argv] };
 
-  const start = operandIndex(target.tokens, { ...target.command.args, ...COMMAND_GLOBAL_ARGS });
-  const operands = start < 0 ? [] : target.tokens.slice(start);
+  const start = operandIndex(walk.tokens, { ...command.args, ...COMMAND_GLOBAL_ARGS });
+  const operands = start < 0 ? [] : walk.tokens.slice(start);
   return { operands, options: argv.slice(0, argv.length - operands.length) };
 }
 
 async function route<TConfig extends object>(cli: CliRuntime<TConfig>, { options, operands }: Scope): Promise<Outcome> {
   const { command: name, flags, restArgs } = parseGlobalArgs(options, GLOBAL_ARGS, COMMAND_GLOBAL_ARGS);
   const json = flags.json === true;
-  const done = { code: SUCCESS_EXIT_CODE, menu: false };
 
   if (name === undefined) {
-    if (flags.interactive && !flags.help && !flags.version) return { code: await openMenu(cli, json), menu: true };
-    writeStdout(flags.version && !flags.help ? versionDocument(cli, json) : globalHelp(cli, json));
-    return done;
+    if (flags.interactive && !flags.help && !flags.version) return { code: await openMenu(cli, json), exitNow: true };
+    if (flags.version && !flags.help) return written(versionDocument(cli, json));
+    return globalHelp(cli, json, false);
   }
   const misplaced = flags.interactive ? "--interactive" : flags.version ? "--version" : undefined;
   if (misplaced)
@@ -66,17 +66,12 @@ async function route<TConfig extends object>(cli: CliRuntime<TConfig>, { options
       `${misplaced} cannot be combined with a command`,
       `Run "${cli.info.bin} ${misplaced}" on its own.`,
     );
-  if (name === HELP_COMMAND) {
-    writeStdout(helpFor(cli, restArgs, json));
-    return done;
-  }
+  if (name === HELP_COMMAND) return helpFor(cli, restArgs, json);
 
+  rejectRetired(cli.info.bin, cli.retired, [name, ...leadingWords(restArgs)]);
   const target = resolve(cli, name, restArgs);
-  if (flags.help) {
-    writeStdout(commandHelp(target.command, target.path, json));
-    return done;
-  }
-  return { code: await runCommand(cli, target, operands, json), menu: false };
+  if (flags.help) return written(commandHelp(cli, target, json, false));
+  return { code: await runCommand(cli, target, operands, json), exitNow: false };
 }
 
 export function requestsJson({ options }: Scope): boolean {
@@ -89,77 +84,67 @@ function optionTokens(tokens: readonly string[]): readonly string[] {
   return end < 0 ? tokens : tokens.slice(0, end);
 }
 
+function written(text: string): Outcome {
+  writeStdout(text);
+  return DONE;
+}
+
 function versionDocument<TConfig extends object>({ info }: CliRuntime<TConfig>, json: boolean): string {
   return json ? formatJson({ name: info.name, bin: info.bin, version: info.version }) : `${formatVersion(info)}\n`;
 }
 
-function globalHelp<TConfig extends object>(cli: CliRuntime<TConfig>, json: boolean): string {
-  return json ? formatJson(describeCli(cli.info, cli.commands)) : `${formatGlobalHelp(cli.info, cli.commands)}\n`;
+async function globalHelp<TConfig extends object>(
+  cli: CliRuntime<TConfig>,
+  json: boolean,
+  all: boolean,
+): Promise<Outcome> {
+  const { abandoned, suggestions } = await collectSuggestions(cli);
+  writeStdout(
+    json
+      ? formatJson(describeCli(cli.info, cli.commands, suggestions, cli.retired))
+      : `${formatGlobalHelp(cli.info, cli.commands, suggestions, all)}\n`,
+  );
+  return { code: SUCCESS_EXIT_CODE, exitNow: abandoned };
 }
 
-function commandHelp(command: CommandShape, path: string, json: boolean): string {
-  return json ? formatJson(describeCommand(command, path)) : `${formatCommandHelp(command, path)}\n`;
+function commandHelp<TConfig extends object>(
+  cli: CliRuntime<TConfig>,
+  { command, path }: Target<CommandShape>,
+  json: boolean,
+  all: boolean,
+): string {
+  if (json) return formatJson(describeCommand(command, path));
+  return `${formatCommandHelp(command, path, { all, bin: cli.info.bin })}\n`;
 }
 
-function helpFor<TConfig extends object>(cli: CliRuntime<TConfig>, tokens: string[], json: boolean): string {
-  const { args, rawPositionals } = parseCommandArgs(tokens, COMMAND_GLOBAL_ARGS);
-  validateKnownArgs(args, COMMAND_GLOBAL_ARGS, `Run "${cli.info.bin} ${HELP_COMMAND} [command]" for usage.`, tokens);
-  if (rawPositionals.length === 0) return globalHelp(cli, json);
+async function helpFor<TConfig extends object>(
+  cli: CliRuntime<TConfig>,
+  tokens: string[],
+  json: boolean,
+): Promise<Outcome> {
+  const { args, rawPositionals } = parseCommandArgs(tokens, HELP_ARGS);
+  validateKnownArgs(args, HELP_ARGS, `Run "${cli.info.bin} ${HELP_COMMAND} [command]" for usage.`, tokens);
+  const all = args.all === true;
+  const [name, ...rest] = rawPositionals;
+  if (name === undefined) return globalHelp(cli, json, all);
 
-  const { command, path } = lookup(cli.commands, rawPositionals, cli.info.bin);
-  return commandHelp(command, path, json);
+  rejectRetired(cli.info.bin, cli.retired, rawPositionals);
+  return written(commandHelp(cli, resolve(cli, name, rest), json, all));
 }
 
-function lookup(
-  commands: readonly CommandShape[],
-  names: readonly string[],
-  parentPath: string,
-): { command: CommandShape; path: string } {
-  const [name = "", ...rest] = names;
-  const command = commands.find((candidate) => candidate.name === name);
-  if (!command) throw unknownCommand(name, commandNames(commands), parentPath);
-
-  const path = `${parentPath} ${name}`;
-  return rest.length === 0 ? { command, path } : lookup(command.subcommands, rest, path);
-}
-
-function commandNames(commands: readonly CommandShape[]): string[] {
-  return commands.map((command) => command.name);
-}
-
-function resolve<TConfig extends object>(cli: CliRuntime<TConfig>, name: string, tokens: string[]): Target<TConfig> {
-  const target = find(cli, name, tokens);
+function resolve<TConfig extends object>(
+  cli: CliRuntime<TConfig>,
+  name: string,
+  tokens: string[],
+): Target<Command<TConfig>> {
+  const target = locate(cli.commands, cli.info.bin, name, tokens);
   if (target instanceof UsageError) throw target;
   return target;
 }
 
-function find<TConfig extends object>(
-  cli: CliRuntime<TConfig>,
-  name: string,
-  tokens: string[],
-): Target<TConfig> | UsageError {
-  const command = cli.commands.find((candidate) => candidate.name === name);
-  if (!command) return unknownCommand(name, commandNames(cli.commands), cli.info.bin);
-  return descend({ command, path: `${cli.info.bin} ${name}`, tokens });
-}
-
-function descend<TConfig extends object>(target: Target<TConfig>): Target<TConfig> | UsageError {
-  const { command, path, tokens } = target;
-  if (command.subcommands.length === 0) return target;
-
-  const index = tokens.findIndex((token) => !GROUP_LEVEL_FLAG.test(token));
-  const next = tokens[index];
-  if (next === undefined || next.startsWith("-")) return target;
-
-  const subcommand = command.subcommands.find((candidate) => candidate.name === next);
-  if (subcommand) return descend({ command: subcommand, path: `${path} ${next}`, tokens: tokens.toSpliced(index, 1) });
-  if (command.run && Object.keys(command.positionals).length > 0) return target;
-  return unknownCommand(next, commandNames(command.subcommands), path);
-}
-
 async function runCommand<TConfig extends object>(
   cli: CliRuntime<TConfig>,
-  { command, path, tokens }: Target<TConfig>,
+  { command, path, tokens }: Target<Command<TConfig>>,
   operands: readonly string[],
   json: boolean,
 ): Promise<number> {
@@ -173,7 +158,7 @@ async function runCommand<TConfig extends object>(
   const surplus = command.strict ? surplusPositional(rawPositionals, command.positionals) : undefined;
   if (surplus !== undefined) throw new UsageError(`Unexpected argument: ${surplus}`, hint);
   if (!command.run) {
-    writeStdout(commandHelp(command, path, json));
+    writeStdout(commandHelp(cli, { command, path, tokens }, json, false));
     return SUCCESS_EXIT_CODE;
   }
 

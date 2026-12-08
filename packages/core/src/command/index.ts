@@ -1,5 +1,5 @@
 export { type ArgDefinition, type ArgType, type ArgValue, args, type InferArgs } from "./args";
-export { type CommandFactory, createCommandFactory, validateSiblings } from "./define";
+export { type CommandFactory, createCommandFactory, isCommandName, validateSiblings } from "./define";
 export { type InferPositionals, type PositionalDefinition, positionals } from "./positionals";
 export type {
   ArgDefinitions,
@@ -12,3 +12,4 @@ export type {
   PositionalDefinitions,
   RunResult,
 } from "./types";
+export { COMMAND_TIERS, type CommandTier, isCommandTier } from "./types";

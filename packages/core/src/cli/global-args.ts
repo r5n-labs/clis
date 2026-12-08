@@ -10,6 +10,11 @@ export const GLOBAL_ARGS = {
 
 export const COMMAND_GLOBAL_ARGS = { help: GLOBAL_ARGS.help, json: GLOBAL_ARGS.json } as const;
 
+export const HELP_ARGS = {
+  ...COMMAND_GLOBAL_ARGS,
+  all: { description: "Include internal commands", type: "boolean" },
+} as const satisfies Record<string, ArgDefinition>;
+
 export const HELP_COMMAND = "help";
 
 export const EXIT_CODE_DESCRIPTIONS: Readonly<Record<number, string>> = {

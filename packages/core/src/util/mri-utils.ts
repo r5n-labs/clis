@@ -2,6 +2,7 @@ import mri from "mri";
 import type { ArgDefinition, ArgValue } from "../command/args";
 import type { PositionalDefinition } from "../command/positionals";
 import { UsageError } from "../exit";
+import { closeMatches, didYouMean } from "./did-you-mean";
 
 type ParserOptions = {
   alias: Record<string, string>;
@@ -25,6 +26,7 @@ const STDIN_OPERAND = "-";
 const NEGATION_PREFIX = "no-";
 const BOOLEAN_VALUES: ReadonlySet<string> = new Set(["false", "true"]);
 const LONG_FLAG = /^--([^=]+)(?:=(.*))?$/s;
+const LONG_OPTION_NAME = /^--([^-].*)$/s;
 const SHORT_FLAGS = /^-([^-=][^=]*)(?:=(.*))?$/s;
 const MALFORMED_FLAG = /^(?:---|-no-|-_|-[^-=][^=]*_)/;
 const POSITIONALS_KEY = "_";
@@ -106,7 +108,13 @@ export function validateKnownArgs(
 ): void {
   const { alias } = buildParserOptions(argDefs);
   const unknown = Object.keys(args).find((key) => !Object.hasOwn(argDefs, key) && !Object.hasOwn(alias, key));
-  if (unknown !== undefined) throw new UsageError(`Unknown option: ${typedFlag(unknown, argv)}`, hint);
+  if (unknown === undefined) return;
+
+  const flag = typedFlag(unknown, argv);
+  const name = LONG_OPTION_NAME.exec(flag)?.[1];
+  const flags = Object.keys(argDefs).map(toKebabCase);
+  const matches = name === undefined ? [] : closeMatches(name, flags).map((match) => `--${match}`);
+  throw new UsageError(`Unknown option: ${flag}`, `${didYouMean(matches)}${hint}`);
 }
 
 function typedFlag(key: string, argv: readonly string[]): string {

@@ -32,12 +32,16 @@ const cli = defineCli({
   description: "A demo CLI",
   config: new ConfigManager<Config>(".demo.json", { greeting: "Hello" }),
   commands: [greet],
+  suggest: ({ config }) => (config.exists() ? [] : [{ command: "demo init", reason: "No configuration here yet" }]),
+  retired: [{ path: "hello", replacement: "demo greet" }],
 });
 
 void cli.main();
 ```
 
 `createCommandFactory<TConfig>()` returns `defineCommand` bound to the CLI's configuration type, so `ctx.config`, `ctx.args` and `ctx.positionals` are fully inferred. Each CLI exports its factory from one module.
+
+`suggest` and `retired` are optional; see [Help and self-description](#help-and-self-description) and [Retired commands](#retired-commands).
 
 `config` is required when the configuration type has required keys. A CLI whose configuration type is empty (`object` or `Record<string, never>`) may omit it and gets a `ConfigManager` for `~/.<bin>/cli-state.json`, which is read only if a command uses `ctx.config`.
 
@@ -47,6 +51,7 @@ void cli.main();
 |---|---|---|
 | `name` | required | Lower-case word, unique among its siblings |
 | `description` | required | One line for help and menus |
+| `tier` | `"primary"` | `"primary"`, `"advanced"` or `"internal"`: where help and the menu show the command (`COMMAND_TIERS`, `isCommandTier`) |
 | `args` | `{}` | Options built with `args()`; keys are camelCase and accepted as `--kebab-case` |
 | `positionals` | `{}` | Built with `positionals()`; only the last may be `variadic` |
 | `subcommands` | `[]` | Child commands; a command with subcommands and no `run` is a group |
@@ -57,7 +62,7 @@ void cli.main();
 | `strict` | `true` | Unknown options and surplus positionals are usage errors; `false` tolerates them |
 | `examples` | `[]` | Shown in help and in the self-description |
 
-Definitions are validated when they are created. A duplicate sibling name, two options with one name, an option named `help` or `json`, an option alias of `h` or `j`, an alias that is not one letter or digit or that is also an option's name, a variadic positional that is not last, or `passthrough` without `run` and a variadic last positional throws a plain `Error`: these are programmer errors.
+Definitions are validated when they are created. A duplicate sibling name, two options with one name, an option named `help` or `json`, an option alias of `h` or `j`, an alias that is not one letter or digit or that is also an option's name, a variadic positional that is not last, `passthrough` without `run` and a variadic last positional, or a `tier` other than the three tiers throws a plain `Error`: these are programmer errors.
 
 A `passthrough` command suits wrappers that run another program, such as `atlas run -p dev bun test --watch`: options before the first positional are the command's own, and everything from it on belongs to the child. A leading `--` still ends the command's options. Its help shows the usage as `<path> [options] [--] <positionals>`, and its self-description has `"passthrough": true`.
 
@@ -93,6 +98,8 @@ type CommandContext = {
 
 `ctx.output.json` mirrors `ctx.json`.
 
+A `suggest` hook runs under the same rules as a command in JSON mode, whatever the mode of the help it serves: its `console` and `process.stdout.write` output goes to stderr and its prompts throw.
+
 When the reader of stdout goes away early, as in `demo --help --json | head -c 10`, the framework treats the broken pipe (`EPIPE`) as the end of output: later stdout writes are dropped, nothing is printed about it and the CLI exits with the command's code, which is 0 when the command succeeded. `cli.main` covers every stdout write, including `console` and `process.stdout.write`; `cli.run` covers the framework's own writes. Under `cli.main` a broken pipe on stderr is ignored, so a command keeps its exit code when nobody reads its progress. A terminal that goes away while the command ignores the hang-up signal (`EIO` on stdout or stderr) is treated the same way: the command finishes its work and keeps its exit code.
 
 `spinner()` animates one line when its output is a terminal and `CI` is not `true`, and otherwise writes one plain line for each message and for the outcome, without control codes. It never reads stdin and installs no signal handlers, so Ctrl-C or a termination signal ends the command as usual. A spinner that is still running when a command fails is marked as failed before the error is rendered.
@@ -103,7 +110,7 @@ When the reader of stdout goes away early, as in `demo --help --json | head -c 1
 |---|---|
 | 0 | Success, or a prompt dismissed by the user (`Cancel`) |
 | 1 | `Exit` without an explicit code or with one outside 0-255, an unexpected `Error`, or a `run` that returns a number that is not an integer from 0 to 255 |
-| 2 | `UsageError`: unknown command or option (named as it was typed), repeated option, invalid number, missing or surplus positional (including operands of a group), misplaced option, unsupported `--json`, interactive mode without a terminal |
+| 2 | `UsageError`: unknown command or option (named as it was typed), repeated option, invalid number, missing or surplus positional (including operands of a group), misplaced option, unsupported `--json`, interactive mode without a terminal; a retired command (`_tag` `RetiredCommand`) |
 | other | The code from 0 to 255 passed to `Exit` or returned by `run` |
 
 ```typescript
@@ -116,6 +123,8 @@ class UsageError extends Exit {                // _tag "UsageError" unless optio
 }
 class Cancel extends Error {}                  // _tag "Cancel", exit code 0
 ```
+
+The hint of an unknown command or long option ends with `Run "<path> --help" for usage.` and starts with `Did you mean "a", "b" or "c"?` only for live sibling names (or declared flags) that start with the typed word or lie within `max(2, floor(length / 3))` edits: prefix matches first, then by distance, internal commands last, at most three. Retired names are never suggested, `help` typed at a group level points at the group's `--help`, and a short option such as `-x` gets no suggestion.
 
 `Exit` renders as a warning with a dimmed hint. An unexpected `Error` renders in red. Colour codes in messages, hints and causes are removed, other control characters are escaped, and the JSON error document carries no terminal control sequences. An error without a message is named instead, and a message or hint that is not a string is rendered as `util.inspect` shows it. Both render their cause chain: every `cause` and `AggregateError` member appears as a dimmed `caused by:` line, nested up to four levels and never repeating an error that is already in its own chain, with each nested `Exit`'s hint. In JSON mode the failure is also written to stdout as:
 
@@ -134,7 +143,7 @@ Under `cli.main` an error thrown outside the command's own promise (an uncaught 
 `cli.main(argv = process.argv.slice(2))` calls `run` and then:
 
 - on success leaves the process to end naturally with exit code 0;
-- on failure of the command, or after the interactive menu closes, waits until the readers of stdout and stderr have taken all output or gone away, however long that takes, and calls `process.exit(code)` so that leftover timers cannot keep it alive.
+- on failure of the command, after the interactive menu closes, or after help whose `suggest` hook was still running when its budget ran out, waits until the readers of stdout and stderr have taken all output or gone away, however long that takes, and calls `process.exit(code)` so that leftover timers cannot keep it alive.
 
 Call `main` without awaiting it (`void cli.main();`). Bun treats an entry module that awaits it as unfinished, so a command whose promise can never settle would keep the process alive instead of failing with exit code 1.
 
@@ -142,8 +151,9 @@ Commands never call `process.exit` or set `process.exitCode`; they return a code
 
 ## Help and self-description
 
-- A bare `demo` prints global help. `demo --help`, `demo help [command]` and `demo <command...> --help` print text help, including examples, `--json` support and the exit-code table.
-- `demo --help --json` prints the whole CLI as JSON, and `demo <command...> --help --json` prints one command. Agents and generators read this instead of parsing text.
+- A bare `demo`, `demo --help` and `demo help` print the same global help, in this order: the title and description, `Suggested:` (when the hook returns entries), `Usage:`, `Commands:` (primary), `More commands:` (advanced), `Options:`, `Exit codes:` and a footer. Internal commands are left out and the footer says how many, as in `Run demo help --all to also list 2 internal commands.`; `demo help --all` adds an `Internal commands:` section instead. The command sections share one column width. A CLI that sets no tiers and no hook prints the same help as before tiers existed.
+- `demo help [--all] [command...]` and `demo <command...> --help` print text help for a command, including examples, `--json` support and the exit-code table; a group lists its subcommands by tier with the same rules and footer (`demo help --all <group>`). Words after a leaf command are ignored, so `demo help greet Ada` prints the same help as `demo -h greet Ada`. Only `--all`, `--help` and `--json` are accepted after `help`.
+- `demo --help --json` (also `demo help --json`) prints the whole CLI as JSON, and `demo <command...> --help --json` prints one command. Agents and generators read this instead of parsing text. Every command, internal ones included, carries its `tier`. The CLI document always carries `suggestions` and `retired`, empty when there are none; a command document carries neither.
 - `demo --version --json` prints `{ "name": "Demo", "bin": "demo", "version": "1.0.0" }`.
 
 ```json
@@ -152,6 +162,7 @@ Commands never call `process.exit` or set `process.exitCode`; they return a code
   "bin": "demo",
   "version": "1.0.0",
   "description": "A demo CLI",
+  "suggestions": [{ "command": "demo init", "reason": "No configuration here yet" }],
   "exitCodes": { "0": "success", "1": "failure", "2": "usage error" },
   "options": [{ "name": "json", "flag": "--json", "alias": "-j", "type": "boolean", "description": "..." }],
   "commands": [
@@ -159,6 +170,7 @@ Commands never call `process.exit` or set `process.exitCode`; they return a code
       "name": "greet",
       "path": "demo greet",
       "description": "Greet someone",
+      "tier": "primary",
       "json": true,
       "prompts": false,
       "passthrough": false,
@@ -167,11 +179,36 @@ Commands never call `process.exit` or set `process.exitCode`; they return a code
       "examples": ["demo greet Ada"],
       "commands": []
     }
-  ]
+  ],
+  "retired": [{ "path": "demo hello", "replacement": "demo greet" }]
 }
 ```
 
 An option whose definition has `displayDefault`, the help text for a default computed at run time, carries it as `displayDefault` beside or instead of `default`.
+
+### Suggestions
+
+`defineCli({ suggest })` takes a hook `(ctx: SuggestContext<TConfig>) => readonly Suggestion[] | Promise<readonly Suggestion[]>`, where `SuggestContext` is `{ cli, config, cwd }` and `Suggestion` is `{ command: string; reason: string }`. It reads the current state, such as whether a configuration file exists, and returns the commands the user probably wants, most likely first. The framework runs it for a bare call, `--help`, `help`, `help --all`, `--help --json`, `help --json` and before the interactive menu, never for command help, `--version` or a command run.
+
+- Only the first three entries are kept. A value that is not an array of `{ command: non-empty string, reason: string }` means no suggestions; extra keys are dropped.
+- Each `command` and `reason` is reduced to one line, in text and JSON alike: colour sequences are removed and every other control character, tab, line feed and carriage return included, is escaped as `\uXXXX`. Text taken from the repository, such as a task title, cannot add lines to the help or move the cursor.
+- The hook has 150 ms. A hook that throws, rejects, returns a malformed value or is still running after the budget gives no suggestions, and the help is otherwise unchanged with exit code 0. Under `cli.main` the process then exits once the help is written, so a hook that never settles cannot keep it alive.
+- The budget cannot interrupt synchronous work: a hook that spawns a process synchronously, reads a large file or calls `process.exit` blocks the help. Keep hooks to cheap reads of local files, with no network, subprocess or prompt. A synchronous hook always settles within the budget, so its help is deterministic for the same state.
+- An exception the hook leaves floating, such as an unhandled rejection of a promise it did not return, still ends the CLI as described under [Errors and exit codes](#errors-and-exit-codes).
+- Under `cli.main` the redirect of stdout and `console` stays in place, so output a late hook writes still reaches stderr. Under `cli.run` the redirect is lifted when the hook's run ends, so a hook abandoned at the budget can still write to the host's stdout.
+
+### Retired commands
+
+`defineCli({ retired })` takes `{ path, replacement, hint? }` entries for command paths that were removed or merged, with `path` written without the bin (`"stone list"`) and `replacement` as a full command line (`"demo stone"`). When the leading command words of argv match a retired path, also through `help <path>`, `<path> --help` and `-h <path>`, the CLI fails with exit code 2, the message `"demo stone list" was removed`, the hint `Run "demo stone" instead.` and `_tag` `RetiredCommand`. A `hint` replaces that hint verbatim, for commands without a successor; `replacement` still names the closest live command. There are no aliases and no forwarding.
+
+- The leading words are the command name and the words after it, skipping the help and JSON flags and stopping at any other option or at `--`. The longest matching path wins.
+- A retired path wins over a leaf's positional: after retiring `stone list`, `demo stone list` fails even when `stone` takes an `id`, so an id named `list` can no longer be passed.
+- Retired paths never appear in help, in the menu or among did-you-mean candidates.
+- `defineCli` throws a plain `Error` for a path with a word that is not a command name, a path that starts with `help`, equals a live command path or extends a passthrough command, an empty `replacement`, an empty `hint` or a duplicate path.
+
+### Request resolution
+
+`resolveRequest(commands, argv, retired?)` returns `{ kind, path, json }` for startup code that must decide before the CLI routes, for example whether to load its configuration. `kind` is `"menu"`, `"version"` or `"help"` for the bare forms, `"help"` with the target path for `help <path>`, `<path> --help` and `-h <path>`, and `"command"` with the canonical command path otherwise; a matching retired path is returned as the path. `json` is true only for a `--json` outside the operands of a passthrough command. It never throws: argv that routing rejects gives `"command"` with the longest live path it matched, empty for an unknown first word or unparseable global options, and routing reports the error.
 
 ## Prompts
 
@@ -179,7 +216,7 @@ An option whose definition has `displayDefault`, the help text for a default com
 
 ## Interactive mode
 
-`demo --interactive` opens a menu of commands when stdin and stdout are terminals. A command with subcommands opens a submenu; when it also has its own `run`, that run is the submenu's first entry. Menus, prompts and the goodbye message come from the `interactive` options of `defineCli` (`promptMessage`, `exitLabel`, `exitHint`, `goodbyeMessage`, `clearOnStart`). An `Exit` inside a menu shows its warning and returns to the menu, and a dismissed prompt (`Cancel`) returns to the previous menu or, at the root, closes the CLI with code 0.
+`demo --interactive` opens a menu of commands when stdin and stdout are terminals. It shows the `suggest` hook's entries in a note before the first menu and preselects nothing. Each menu lists the primary commands, then a `More commands` entry that opens the advanced ones; internal commands are never listed. A command with subcommands opens a submenu built the same way; when it also has its own `run`, that run is the submenu's first entry. Menus, prompts and the goodbye message come from the `interactive` options of `defineCli` (`promptMessage`, `exitLabel`, `exitHint`, `goodbyeMessage`, `clearOnStart`). An `Exit` inside a menu shows its warning and returns to the menu, and a dismissed prompt (`Cancel`) returns to the previous menu or, at the root, closes the CLI with code 0.
 
 ## Configuration
 

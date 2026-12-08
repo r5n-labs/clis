@@ -159,6 +159,12 @@ export async function withJsonMode<T>(json: boolean, run: () => Promise<T>): Pro
   }
 }
 
+export function releaseStdout(): void {
+  if (state.jsonRuns > 0) return;
+  state.restoreStdout?.();
+  state.restoreStdout = undefined;
+}
+
 export async function finishOutput(limitMs?: number): Promise<void> {
   const finished = Promise.all([state.stdoutClosed ? undefined : finish(process.stdout), finish(process.stderr)]);
   await (limitMs === undefined ? finished : Promise.race([finished, Bun.sleep(limitMs)]));

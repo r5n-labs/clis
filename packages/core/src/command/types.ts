@@ -2,6 +2,14 @@ import type { ConfigManager } from "../config-manager";
 import type { ArgDefinition, InferArgs } from "./args";
 import type { InferPositionals, PositionalDefinition } from "./positionals";
 
+export const COMMAND_TIERS = ["primary", "advanced", "internal"] as const;
+
+export type CommandTier = (typeof COMMAND_TIERS)[number];
+
+export function isCommandTier(value: string): value is CommandTier {
+  return COMMAND_TIERS.some((tier) => tier === value);
+}
+
 export type ArgDefinitions = Record<string, ArgDefinition>;
 export type PositionalDefinitions = Record<string, PositionalDefinition>;
 
@@ -32,6 +40,7 @@ export type CommandDefinition<
 > = {
   name: string;
   description: string;
+  tier?: CommandTier;
   args?: TArgs;
   positionals?: TPositionals;
   subcommands?: readonly Command<TConfig>[];
@@ -46,6 +55,7 @@ export type CommandDefinition<
 type CommandFields = {
   readonly name: string;
   readonly description: string;
+  readonly tier: CommandTier;
   readonly args: ArgDefinitions;
   readonly positionals: PositionalDefinitions;
   readonly json: boolean;

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { demo, demoInTerminal, demoIntoReader, demoWithStdoutFile, jsonDocument } from "./helpers/demo";
+import { GUIDED_TIERS, MIGRATE_HINT } from "./fixtures/guided-commands";
+import { demo, demoInTerminal, demoIntoReader, demoWithStdoutFile, guided, jsonDocument } from "./helpers/demo";
 
 const BIG_RESULT_ITEMS = 50_000;
 const RETURNED_EXIT_CODE = 3;
@@ -18,10 +19,29 @@ const STRAY_OUTPUT = [
   "stray write",
 ];
 
+const CLI_DOCUMENT_KEYS = [
+  "name",
+  "bin",
+  "version",
+  "description",
+  "suggestions",
+  "exitCodes",
+  "options",
+  "commands",
+  "retired",
+];
+
+type DescribedCommand = { path: string; tier: string; commands: DescribedCommand[] };
+
+function flatten(commands: readonly DescribedCommand[]): DescribedCommand[] {
+  return commands.flatMap((command) => [command, ...flatten(command.commands)]);
+}
+
 const GREET_DESCRIPTION = {
   name: "greet",
   path: "demo greet",
   description: "Greet someone",
+  tier: "primary",
   json: true,
   prompts: false,
   passthrough: false,
@@ -439,12 +459,15 @@ Exit codes:
     const description = JSON.parse(result.stdout);
 
     expect(result.exitCode).toBe(0);
+    expect(Object.keys(description)).toEqual(CLI_DOCUMENT_KEYS);
     expect(description).toMatchObject({
       name: "Demo",
       bin: "demo",
       version: "1.0.0",
       description: "A demo CLI",
+      suggestions: [],
       exitCodes: { "0": "success", "1": "failure", "2": "usage error" },
+      retired: [],
     });
     expect(description.options).toContainEqual({
       name: "json",
@@ -464,6 +487,45 @@ Exit codes:
     "describes one command as JSON: %j",
     (argv) => {
       expect(demo(argv).stdout).toBe(jsonDocument(GREET_DESCRIPTION));
+    },
+  );
+
+  test("describes every command at every depth with its tier, internal ones included", () => {
+    const description = JSON.parse(guided(["--help", "--json"]).stdout);
+    const tiers = Object.fromEntries(flatten(description.commands).map((command) => [command.path, command.tier]));
+
+    expect(tiers).toEqual(GUIDED_TIERS);
+  });
+
+  test("lists the retired commands with the bin in their path and their own hint when they set one", () => {
+    const description = JSON.parse(guided(["--help", "--json"]).stdout);
+
+    expect(description.retired).toEqual([
+      { path: "guided create", replacement: "guided start --create" },
+      { path: "guided stone list", replacement: "guided stone" },
+      { path: "guided service", replacement: "guided status" },
+      { path: "guided service print", replacement: "guided config" },
+      { path: "guided migrate", replacement: "guided start", hint: MIGRATE_HINT },
+    ]);
+  });
+
+  test.each([[["help", "--json"]], [["help", "--all", "--json"]], [["--json"]]])(
+    "writes the same CLI document for %j as for --help --json",
+    (argv) => {
+      const env = { GUIDED_SUGGEST: "ok" };
+
+      expect(guided(argv, env).stdout).toBe(guided(["--help", "--json"], env).stdout);
+    },
+  );
+
+  test.each([[["stone", "--help", "--json"]], [["help", "stone", "merge", "--json"]]])(
+    "gives a command document its tier but neither suggestions nor retired commands: %j",
+    (argv) => {
+      const description = JSON.parse(guided(argv, { GUIDED_SUGGEST: "ok" }).stdout);
+
+      expect(description.tier).toBe("primary");
+      expect(description).not.toHaveProperty("suggestions");
+      expect(description).not.toHaveProperty("retired");
     },
   );
 

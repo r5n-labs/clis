@@ -1,11 +1,26 @@
 import { stripVTControlCharacters } from "node:util";
-import type { ArgDefinition, CliInfo, CommandShape, PositionalDefinition } from "../command";
+import {
+  type ArgDefinition,
+  type CliInfo,
+  COMMAND_TIERS,
+  type CommandShape,
+  type CommandTier,
+  type PositionalDefinition,
+} from "../command";
 import { color } from "../util/color";
 import { toKebabCase } from "../util/mri-utils";
-import { EXIT_CODE_DESCRIPTIONS, GLOBAL_ARGS } from "./global-args";
+import { EXIT_CODE_DESCRIPTIONS, GLOBAL_ARGS, HELP_COMMAND } from "./global-args";
+import type { Suggestion } from "./types";
 
 const COLUMN_GAP = 2;
 const DEFAULT_VERSION = "0.0.0";
+const ALIAS_COLUMN = " ".repeat("-x, ".length);
+const HELP_ALL = `${HELP_COMMAND} --all`;
+const TIER_HEADERS: Record<CommandTier, string> = {
+  primary: "Commands:",
+  advanced: "More commands:",
+  internal: "Internal commands:",
+};
 
 const plain = (text: string) => text;
 
@@ -23,24 +38,39 @@ const c = {
 
 type Row = [string, string];
 
+export type HelpOptions = { all: boolean; bin: string };
+
 export function formatVersion(cli: CliInfo): string {
   return `${c.name(cli.name)} ${c.hint(cli.version ?? DEFAULT_VERSION)}`;
 }
 
-export function formatGlobalHelp(cli: CliInfo, commands: readonly CommandShape[]): string {
+export function formatGlobalHelp(
+  cli: CliInfo,
+  commands: readonly CommandShape[],
+  suggestions: readonly Suggestion[],
+  all: boolean,
+): string {
   const title = `${c.name(cli.name)}${cli.version ? ` ${c.hint(`v${cli.version}`)}` : ""}`;
 
   return joinSections([
     [title, ...(cli.description ? [c.desc(cli.description)] : [])],
+    section("Suggested:", suggestionLines(suggestions)),
     section("Usage:", [`  ${c.cmd(cli.bin)} ${c.placeholder("[command]")} ${c.placeholder("[options]")}`]),
-    section("Commands:", commandRows(commands)),
+    ...commandSections(commands, all),
     section("Options:", formatArgDefs(GLOBAL_ARGS)),
     section("Exit codes:", exitCodeRows()),
-    [`${c.hint("Run")} ${c.cmd(`${cli.bin} <command> --help`)} ${c.hint("for command details.")}`],
+    [
+      `${c.hint("Run")} ${c.cmd(`${cli.bin} <command> --help`)} ${c.hint("for command details.")}`,
+      ...hiddenFooter(commands, all, `${cli.bin} ${HELP_ALL}`),
+    ],
   ]);
 }
 
-export function formatCommandHelp(command: CommandShape, path: string): string {
+export function suggestionLines(suggestions: readonly Suggestion[]): string[] {
+  return formatColumns(suggestions.map(({ command, reason }) => [`  ${c.cmd(command)}`, c.desc(reason)]));
+}
+
+export function formatCommandHelp(command: CommandShape, path: string, { all, bin }: HelpOptions): string {
   const options = command.json ? { ...command.args, json: GLOBAL_ARGS.json } : command.args;
   const usage = [
     ...(command.subcommands.length > 0
@@ -58,7 +88,7 @@ export function formatCommandHelp(command: CommandShape, path: string): string {
   return joinSections([
     [c.name(path), c.desc(command.description)],
     section("Usage:", usage),
-    section("Commands:", commandRows(command.subcommands)),
+    ...commandSections(command.subcommands, all),
     section("Arguments:", formatPositionalDefs(command.positionals)),
     section("Options:", formatArgDefs(options)),
     section(
@@ -66,6 +96,7 @@ export function formatCommandHelp(command: CommandShape, path: string): string {
       command.examples.map((example) => `  ${c.cmd(example)}`),
     ),
     section("Exit codes:", exitCodeRows()),
+    hiddenFooter(command.subcommands, all, `${bin} ${HELP_ALL}${path.slice(bin.length)}`),
   ]);
 }
 
@@ -87,8 +118,22 @@ function joinSections(sections: readonly string[][]): string {
     .join("\n\n");
 }
 
-function commandRows(commands: readonly CommandShape[]): string[] {
-  return formatColumns(commands.map((command) => [`  ${c.cmd(command.name)}`, c.desc(command.description)]));
+function commandSections(commands: readonly CommandShape[], all: boolean): string[][] {
+  const shown = commands.filter((command) => all || command.tier !== "internal");
+  const rows = formatColumns(shown.map((command) => [`  ${c.cmd(command.name)}`, c.desc(command.description)]));
+  return COMMAND_TIERS.map((tier) =>
+    section(
+      TIER_HEADERS[tier],
+      rows.filter((_, index) => shown[index]?.tier === tier),
+    ),
+  );
+}
+
+function hiddenFooter(commands: readonly CommandShape[], all: boolean, helpAll: string): string[] {
+  const hidden = all ? 0 : commands.filter((command) => command.tier === "internal").length;
+  if (hidden === 0) return [];
+  const noun = hidden === 1 ? "command" : "commands";
+  return [`${c.hint("Run")} ${c.cmd(helpAll)} ${c.hint(`to also list ${hidden} internal ${noun}.`)}`];
 }
 
 function exitCodeRows(): string[] {
@@ -117,7 +162,7 @@ function formatPositionalDefs(positionals: Record<string, PositionalDefinition>)
 function formatArgDefs(argDefs: Record<string, ArgDefinition>): string[] {
   return formatColumns(
     Object.entries(argDefs).map(([key, def]) => {
-      const alias = def.alias ? `${c.flag(`-${def.alias}`)}, ` : "    ";
+      const alias = def.alias ? `${c.flag(`-${def.alias}`)}, ` : ALIAS_COLUMN;
       const value =
         def.type === "boolean" ? "" : ` ${c.placeholder(`<${def.type === "number" ? "number" : "value"}>`)}`;
       const formattedDefault = formatDefault(def);

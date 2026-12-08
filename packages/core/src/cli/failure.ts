@@ -6,17 +6,9 @@ import { formatJson, stderrOutput, writeStdout } from "../runtime";
 import { failRunningSpinners } from "../spinner";
 import { color } from "../util/color";
 import { collectCauses, failureHint, failureMessage, textOf } from "../util/error-causes";
+import { sanitise } from "../util/sanitise";
 
 const ERROR_TAG = "Error";
-const ESCAPE = 0x1b;
-const SGR_SEQUENCE = new RegExp(`${String.fromCharCode(ESCAPE)}\\[[\\d;]*m`, "g");
-const TAB = 0x09;
-const LINE_FEED = 0x0a;
-const LAST_C0_CONTROL = 0x1f;
-const FIRST_DELETE_OR_C1_CONTROL = 0x7f;
-const LAST_C1_CONTROL = 0x9f;
-const HEX_RADIX = 16;
-const ESCAPE_DIGITS = 4;
 
 export type ErrorDocument = { _tag: string; message: string; hint?: string; exitCode: number; causes: string[] };
 
@@ -73,14 +65,4 @@ function renderText(error: unknown): void {
     log.info(color.dim(`caused by: ${sanitise(cause.message)}`), { output });
     if (cause.hint) log.info(color.dim(`  ${sanitise(cause.hint)}`), { output });
   }
-}
-
-function sanitise(text: string): string {
-  return Array.from(text.replace(SGR_SEQUENCE, ""), (character) => {
-    const code = character.charCodeAt(0);
-    const control =
-      (code <= LAST_C0_CONTROL && code !== TAB && code !== LINE_FEED) ||
-      (code >= FIRST_DELETE_OR_C1_CONTROL && code <= LAST_C1_CONTROL);
-    return control ? `\\u${code.toString(HEX_RADIX).padStart(ESCAPE_DIGITS, "0")}` : character;
-  }).join("");
 }
