@@ -21,7 +21,7 @@ Ariadne (`ari`) gives coding agents a thread through a task: a contract that say
 | `.ari/packs/<name>.yaml` | yes | people | Custom methodology packs |
 | `<git-path>/ari/active.json` | no | `ari` | Active task of this worktree |
 | `<git-path>/ari/journal/<id>.jsonl` | no | `ari` | Scratch journal (L0) of this worktree |
-| `<git-path>/ari/locks/<id>.lock` | no | `ari` | Held while one `ari` process updates the record; a lock whose process is gone is broken. `sleep.ledger.lock` makes sleep passes, applies and undos of this worktree take turns, and `snapshots.lock` does the same for snapshots |
+| `<git-path>/ari/locks/<id>.lock` | no | `ari` | Held while one `ari` process updates the record; a lock whose process is gone is broken. `sleep.ledger.lock` makes sleep passes, applies and undos of this worktree take turns, and `snapshots.lock` does the same for snapshots. `tasks.claim.lock` lives in the common git directory's `ari/locks/` and makes task starts of every worktree take turns |
 | `<git-path>/ari/sleep/<timestamp>.json` | no | `ari` | Sleep ledger: one entry for every sleep pass, `--apply` and undo ([Sleep](#sleep)) |
 | `<git-path>/ari/snapshots/<timestamp>.json` | no | `ari` | Snapshots of a task's plan and context, and the log of each restore ([Snapshots](#snapshots)) |
 | `<git-path>/ari/hooks.json` | no | `ari` | Receipts of the files that `ari install` wrote hooks into, so uninstall can give back the original bytes |
