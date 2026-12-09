@@ -186,6 +186,7 @@ function committedProblems(
 }
 
 export async function proposalPathProblem(root: string, file: string): Promise<string | null> {
+  if (!existsSync(file)) return null;
   const real = realpathSync(file);
   for (const worktree of await worktreeRoots(root)) {
     const base = existsSync(worktree) ? realpathSync(worktree) : worktree;

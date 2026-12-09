@@ -306,6 +306,20 @@ describe("ari memory --import --apply", () => {
     expect(ignored.exitCode, ignored.stderr).toBe(0);
   });
 
+  test("a proposal file that does not exist exits 1 with the proposal hint, with and without --dry-run", async () => {
+    memoryFiles();
+    const missing = join(repo.parent, "proposals", "missing.json");
+    const before = await world();
+    for (const extra of [[], ["--dry-run"]]) {
+      const result = await ari(repo, ["memory", "--import", "--apply", missing, ...extra, "--json"]);
+      expect(result.exitCode, result.stderr).toBe(1);
+      const { error } = JSON.parse(result.stdout) as Failure;
+      expect(error.message).toBe(`The proposal file ${missing} does not exist`);
+      expect(error.hint).toBe(HINT);
+    }
+    expect(await world()).toBe(before);
+  });
+
   test("lists every problem of a proposal in one message: two schema problems and a privacy one", async () => {
     const shas = memoryFiles();
     const message = await refused({
