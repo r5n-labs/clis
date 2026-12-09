@@ -166,7 +166,7 @@ export function parseConfig(value: unknown): ArgusConfig {
     exclude: (v) => setting("exclude", () => strings(v ?? DEFAULT_EXCLUDE)),
     maxQuestions: (v) => setting("maxQuestions", () => positiveInteger(v ?? MAX_QUESTIONS)),
     maxRequestBytes: (v) => setting("maxRequestBytes", () => positiveInteger(v ?? MAX_REQUEST_BYTES)),
-    keepRunReports: (v) => setting("keepRunReports", () => runReportLimit(v ?? DEFAULT_KEEP_RUN_REPORTS)),
+    keepRunReports: (v) => runReportLimit(v ?? DEFAULT_KEEP_RUN_REPORTS),
     keepRequestPayloads: (v) => setting("keepRequestPayloads", () => flag(v ?? false)),
     questions: () =>
       Object.fromEntries(

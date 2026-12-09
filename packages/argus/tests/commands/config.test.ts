@@ -301,7 +301,7 @@ test("run report retention and request payload retention are validated with safe
   expect(parseConfig({ ...older, keepRunReports: 1 })).toMatchObject({ keepRunReports: 1 });
   for (const keepRunReports of [0, -1, 1001, 2.5, "5", true, Number.NaN, Number.POSITIVE_INFINITY])
     expect(() => parseConfig({ ...older, keepRunReports })).toThrow(
-      "keepRunReports must be an integer between 1 and 1000",
+      /^keepRunReports must be an integer between 1 and 1000$/,
     );
   expect(() => parseConfig({ ...older, keepRequestPayloads: "true" })).toThrow();
 });
