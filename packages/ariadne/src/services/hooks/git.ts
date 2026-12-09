@@ -26,8 +26,6 @@ const LEFTHOOK_FILES = ["", "."].flatMap((prefix) =>
 const HUSKY_DIRECTORY = ".husky";
 const YAML_FILE = /\.ya?ml$/;
 
-export const GIT_HOOK_NAMES: readonly string[] = GIT_HOOKS.map((hook) => hook.name);
-
 export async function gitHooksInstalled(root: string): Promise<boolean> {
   const directory = await gitPath(root, "hooks");
   return GIT_HOOKS.every(({ name }) => {

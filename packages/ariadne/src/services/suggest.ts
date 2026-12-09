@@ -31,16 +31,20 @@ import {
   ACTIVE_FILE,
   ARI_DIRECTORY,
   CONFIG_PATH,
+  CONTRACT_EXTENSION,
   contractFile,
   isTaskId,
   listTasks,
   packFile,
   projectPackNames,
+  RECORD_EXTENSION,
   readActive,
   readConfig,
   readProjectPack,
   readTask,
   recordFile,
+  STATE_DIRECTORY,
+  TASKS_DIRECTORY,
 } from "./store";
 import { needsTrust, trustedByEnvironment, trustStatus } from "./trust/status";
 
@@ -59,12 +63,8 @@ const MAX_SUGGESTIONS = 3;
 const GIT_ENTRY = ".git";
 const GIT_FILE_PREFIX = "gitdir:";
 const COMMON_DIRECTORY_FILE = "commondir";
-const STATE_DIRECTORY = "ari";
 const LOCATION_VARIABLES = ["GIT_DIR", "GIT_WORK_TREE"] as const;
 const COMMON_VARIABLE = "GIT_COMMON_DIR";
-const TASKS_DIRECTORY = join(ARI_DIRECTORY, "tasks");
-const CONTRACT_EXTENSION = ".md";
-const RECORD_EXTENSION = ".json";
 const ELLIPSIS = "…";
 const OCCUPYING: ReadonlySet<string> = new Set(["active", "blocked"]);
 const CLAUDE = "claude";
@@ -300,7 +300,7 @@ function broken<T>(file: string, read: () => T): T {
 }
 
 function taskFilesWithin(root: string, packBytes: number): string[] | null {
-  const directory = join(root, TASKS_DIRECTORY);
+  const directory = join(root, ARI_DIRECTORY, TASKS_DIRECTORY);
   const names = existsSync(directory) ? readdirSync(directory) : [];
   const contracts = names.filter((name) => name.endsWith(CONTRACT_EXTENSION));
   if (contracts.length > SUGGEST_MAX_TASKS) return null;
