@@ -399,16 +399,18 @@ Checks that changed files lie inside the active task's scope; it is the `pre-com
 
 | Command | Result |
 | --- | --- |
-| `ari context [id] [--budget <tokens>]` | The context pack: `{ task, budget, estimatedTokens, sha256, knowledge, sections, omitted, text }`; text mode prints `text` |
+| `ari context [id] [--budget <tokens>]` | The context pack: `{ task, budget, estimatedTokens, sha256, knowledge, sections, omitted, text }`; text mode prints `text` with control and format characters escaped |
 | `ari note <text...> [--global] [--kind <kind>] [--scope <globs>]` | A task note, or with `--global` a knowledge entry of kind `fact` (default), `decision`, `constraint`, `pattern` or `gotcha` |
 | `ari note --local <text...> [--kind <kind>] [--scope <globs>]` | A [local knowledge](#local-knowledge) entry that is never committed: `{ target: "local", entry }` |
-| `ari memory [--all]` | Active knowledge entries: `{ entries }`; `--all` adds archived ones |
+| `ari memory [--all] [--kind <kinds>] [--task <id>] [--path <globs>] [--tier <tier>]` | Active knowledge entries: `{ entries }`; `--all` adds archived ones, and the [filters](#filters) keep only some |
 | `ari memory <id>` | One entry and how many done tasks used it: `{ entry, uses }` |
-| `ari memory --search <words...> [--all]` | Entries ranked with BM25: `{ query, matches }` |
+| `ari memory --search <words...> [--all] [--kind <kinds>] [--task <id>] [--path <globs>] [--tier <tier>]` | Entries ranked with BM25: `{ query, matches }`; the [filters](#filters) choose the entries it ranks |
+| `ari memory --notes [<task>]` | Every task with counts of its notes, answers and entries, or everything ari keeps about one task; see [Task notes](#task-notes) |
+| `ari memory --browse` | The interactive memory browser; needs a terminal; see [Browsing memory](#browsing-memory) |
 | `ari memory <id> --archive [--force]` | Archives an entry; `constraint` and `decision` entries need `--force` |
 | `ari memory <id> --unarchive` | Gives back an archived entry, byte for byte when the sleep ledger holds its original; refuses an active or unknown entry |
 | `ari memory --snapshot [--reason <text>] [--task <id>]` | Saves the contract, stage, design files, notes and context pack of the task (default: the active one) to `<git-path>/ari/snapshots/`; writes nothing and says so when the latest snapshot of the task is the same; see [Snapshots](#snapshots) |
-| `ari memory --snapshots [--task <id>]` | The snapshot entries oldest first, and the entries that cannot be read |
+| `ari memory --snapshots [--task <id>]` | The snapshot entries oldest first, and the entries that cannot be read; the text escapes control and format characters |
 | `ari memory --snapshots <id>` | The plan summary and the saved context pack of an entry; `--json` has the whole entry and whether it is intact |
 | `ari memory --restore <id> [--dry-run]` | Writes the design files of a snapshot back byte for byte and prints its saved context pack; people only; see [Snapshots](#snapshots) |
 | `ari memory --sleep [--dry-run] [--if-due \| --apply <file> [--force] \| --undo [<ledger-id>]]` | Runs the deterministic consolidation pass and logs it in the sleep ledger: `{ pruned, archived, activeBytes, maxBytes, candidates, ledger }`; `--apply` applies an agent's validated proposal after a rehearsal; see [Sleep](#sleep) |
@@ -418,7 +420,51 @@ Checks that changed files lie inside the active task's scope; it is the `pre-com
 | `ari verify [--base <ref>] [--all]` | Re-evaluates the reproducible gates of done tasks against their evidence, and checks the record against its pack and contract (`problems`); exits 1 when a task fails. It re-runs the command that the contract declares for each recorded check or invariant, never one that only the record names, so a record that names another command is a problem and that command does not run. `--base` is the CI mode: it covers tasks whose record changed and done tasks whose contract did. It needs the history back to each task's base, so check out the full history in CI |
 | `ari verify --replay [--since <ref>]` | Re-runs the checks of done tasks whose scope changed since `<ref>` (default `HEAD~1`), with the expectations of their final evidence, and names the knowledge entries that cite a regressed task: `{ since, commit, changed, tasks, regressed }`; exits 1 when a task regressed. It excludes `--all` and `--base`, and `--since` needs it |
 
-`ari memory` takes at most one mode flag: `--search`, `--archive`, `--unarchive`, `--snapshot`, `--snapshots`, `--restore`, `--sleep` or `--import`, all of them plain flags, so an entry id such as `search` is still shown by `ari memory search`. Without a mode it lists entries, or shows the one entry it is given; two words without a mode are a usage error that names `--search`. `--all` goes with the list and `--search`; `--force` with `--archive` or `--sleep --apply`; `--reason` with `--snapshot`; `--task` with `--snapshot` or a bare `--snapshots`; `--dry-run` with `--restore`, `--sleep`, `--import --apply` or `--import --undo`; `--if-due` with `--sleep`; `--apply` and `--undo` with `--sleep` or `--import`, never together; and `--from` with `--import`, alone or with `--apply`. `--import` takes no operand except one import ledger id with `--undo`, and never goes with `--force`, `--all` or `--if-due`. Every other combination exits 2 with a hint that shows the right form, and `--snapshot <id>` names `ari memory --snapshots <id>`.
+`ari memory` takes at most one mode flag: `--search`, `--archive`, `--unarchive`, `--snapshot`, `--snapshots`, `--restore`, `--sleep`, `--import`, `--notes` or `--browse`, all of them plain flags, so an entry id such as `search` is still shown by `ari memory search`. Without a mode it lists entries, or shows the one entry it is given; two words without a mode are a usage error that names `--search`. `--all` goes with the list and `--search`; `--kind`, `--path` and `--tier` with the list and `--search`; `--task` with the list, `--search`, `--snapshot` or a bare `--snapshots`; `--notes` takes at most one task id and no option but `--json`; `--browse` takes no operand and no option, `--json` included; `--force` with `--archive` or `--sleep --apply`; `--reason` with `--snapshot`; `--dry-run` with `--restore`, `--sleep`, `--import --apply` or `--import --undo`; `--if-due` with `--sleep`; `--apply` and `--undo` with `--sleep` or `--import`, never together; and `--from` with `--import`, alone or with `--apply`. `--import` takes no operand except one import ledger id with `--undo`, and never goes with `--force`, `--all` or `--if-due`. Every other combination exits 2 with a hint that shows the right form, and `--snapshot <id>` names `ari memory --snapshots <id>`.
+
+### Filters
+
+`--kind`, `--task`, `--path` and `--tier` narrow `ari memory` and `ari memory --search`; they combine with each other and with `--all`, and the documents keep their shape. Without them both forms behave as before.
+
+| Option | Keeps an entry when |
+| --- | --- |
+| `--kind <kinds>` | its kind is one of the comma-separated `fact`, `decision`, `constraint`, `pattern` and `gotcha` |
+| `--task <id>` | its `sources` name the task, the relation `ari verify --replay` uses; a task that no longer exists is allowed, because entries outlive it |
+| `--path <globs>` | its scope is empty or overlaps the comma-separated paths or globs, through the files git lists, as the context pack decides relevance; commas inside braces stay in one glob, so `src/{a,b}/**` is one |
+| `--tier <tier>` | it is `committed` (in `.ari/knowledge/`) or `local` (in [local knowledge](#local-knowledge)) |
+
+`ari memory --kind constraint --path src/app.ts` lists the rules that apply to one file. An unknown kind or tier, a malformed task id and an invalid glob exit 2, and so does any of `--kind`, `--path` and `--tier` with another mode. `--task` keeps its meaning with `--snapshot` and `--snapshots`: the task to snapshot, or whose snapshots to list. `--from <dir>` belongs to `--import`.
+
+The text output of the list, `--search`, `ari memory <id>`, `--snapshots`, `--snapshots <id>`, `--notes` and `ari context` writes control and format characters (Unicode `Cc`, `Cf`, `Zl` and `Zp`, apart from tab and line feed) as `\uXXXX`, because anyone who can push writes knowledge and notes. JSON keeps the text as it is. An entry whose `sources` hold an import source (`claude-memory:<sha256>`) prints ` (imported)` after its kind and status in the list and `--search` lines and in the `--notes` entry lines, always before the local marker: `<id> (<kind>)[ [<status>]] (imported)[ (local: never copy into a committed file)]: <first line>`.
+
+### Task notes
+
+`ari memory --notes` lists every task, done ones included, newest activity first (the latest `at` among its history and notes), then by id:
+
+```json
+{ "tasks": [{ "id": "add-profile-inheritance", "title": "…", "status": "done", "pack": "feature", "latest": "2026-12-09T10:15:30.123Z", "notes": 3, "unpromoted": 1, "answers": 1, "entries": 2, "used": 4 }], "invalid": [{ "id": "…", "problem": "…", "hint": "…" }] }
+```
+
+`ari memory --notes <task>` shows everything ari keeps about one task, uncut, unlike the token-budgeted `ari context <id>`:
+
+```text
+{
+  "task": { "id": "add-profile-inheritance", "title": "…", "status": "done", "pack": "feature", "scope": ["src/**"] },
+  "notes": [{ "index": 0, "at": "…", "text": "…", "promoted": false }],
+  "answers": [{ "question": "…", "askedAt": "…", "answer": "…", "answeredAt": "…" }],
+  "entries": [<knowledge entries of both tiers, archived ones included, whose sources name the task>],
+  "used": ["<ids of the entries its context packs gave it>"],
+  "snapshots": [<this worktree's snapshot rows of the task>]
+}
+```
+
+`index` is the note's position in the record, the number a sleep proposal's `promotions[].notes` names. `answers` pairs each question asked with `ari task <id> --block` with the answer given with `ari approve <id> --answer`; a pair still waiting has `null` in `answer` and `answeredAt`, and an answer without a recorded question has `null` in `question` and `askedAt`. An answer also appears as a promoted note and as a decision entry, as it is stored. An unknown task exits 1; two task ids exit 2.
+
+### Browsing memory
+
+`ari memory --browse` opens a loop of prompts in a terminal: `Memory` leads to the knowledge entries (with filters for kinds, status, tier, task and paths), a search, the tasks and this worktree's snapshots. Every list is read again when it is shown, so changes made meanwhile appear. Escape returns one level up and ends the browser at `Memory` with exit 0. An entry, a task and a snapshot are shown as the text of `ari memory <id>`, `ari memory --notes <task>` and `ari memory --snapshots <id>`; labels, hints and messages are escaped like that text and cut to the terminal's width. A list that cannot be read shows as a disabled option with an `unreadable:` hint.
+
+The browser writes only through archive and unarchive, the same functions as `ari memory <id> --archive` and `--unarchive`; a constraint or decision is archived only after a confirm, its form of `--force`. It never restores a snapshot, runs the sleep pass, saves a snapshot or writes a note. It needs stdin and stdout on a terminal and exits 2 before any prompt without one, with `--json`, with an operand or with any other option. When it ends, it prints nothing more. On a terminal, bare `ari memory` writes `Browse interactively with 'ari memory --browse'.` to stderr after the list; piped and JSON runs do not.
 
 ### Sleep
 

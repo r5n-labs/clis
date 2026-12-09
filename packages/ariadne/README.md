@@ -117,6 +117,9 @@ Memory is tiered by how often it changes:
 | --- | --- |
 | `ari memory [--all]` | Lists the knowledge entries; `ari memory <id>` shows one |
 | `ari memory --search <words...>` | Ranks the entries against the words |
+| `ari memory --kind constraint --path src/app.ts` | Narrows the list or `--search` by `--kind`, `--task`, `--path` and `--tier` |
+| `ari memory --notes [<task>]` | Lists every task with counts of its notes, or shows one task's notes, answers and entries |
+| `ari memory --browse` | Opens the memory browser in a terminal |
 | `ari memory <id> --archive` | Archives an entry, and `--unarchive` gives it back |
 | `ari memory --snapshot [--reason <text>]` | Saves the active task's plan and context pack |
 | `ari memory --snapshots [<id>]` | Lists the snapshots, or shows one |
@@ -128,6 +131,19 @@ The sleep pass consolidates memory: it runs after every finished task and before
 A snapshot holds a task's plan (contract, stage, design files, notes) and its context pack in the worktree's git directory, so an agent whose context was reset or compacted can read back what it knew. `ari memory --restore <id>` writes the design files back byte for byte and refuses when the contract changed or the task is done; it is a person's decision, because it writes over designs that a person may have approved, so agents' hooks refuse it. `ari verify --replay` re-runs the checks of done tasks whose scope changed since a reference and names the knowledge entries that cite a regressed task.
 
 Never put tokens or credentials into a note. Task notes and the answers given with `ari approve <id> --answer` live in `.ari/tasks/`, knowledge lives in `.ari/knowledge/`, and both are committed with the repository. A sleep proposal that an agent applies can promote the notes of done tasks into knowledge without a person reviewing them, so a private fact in any note can end up in committed knowledge. Put private host names and personal data only into local knowledge with `ari note --local "<text>"`, which stays in this clone. The session-start hook and the `AGENTS.md` block tell agents the same.
+
+### Browsing memory
+
+`ari memory --browse` opens an interactive browser of everything ari remembers, for a person who finishes a task or a project, starts the next one or opens a new session:
+
+- **Knowledge**: the committed and local entries, rules first (constraints, decisions, gotchas, then patterns and facts), each with its kind, status, tier, scope and the tasks it came from. Filter them by kind, status, tier, task and paths, open one, archive it or give it back. Constraints and decisions are archived only after a confirm.
+- **Search knowledge**: ranks the entries as `ari memory --search` does, under the same filters.
+- **Tasks**: every task, done ones included, newest activity first, with its notes, the questions it asked and the answers it got, the entries it produced and the entries it used.
+- **Snapshots**: the snapshots saved in this worktree. They live in the worktree's git directory, so another worktree shows its own, and removing a worktree removes them.
+
+It needs a terminal on stdin and stdout, refuses `--json`, and takes no other option: filter inside it. On a terminal, bare `ari memory` (also from the `ari -i` menu) ends its list with a line on stderr that points to it. Every view has a form without prompts, which is also what the browser shows: `ari memory <id>`, `ari memory --notes <task>` and `ari memory --snapshots <id>`. The browser never restores a snapshot, runs the sleep pass or writes a note.
+
+Knowledge and notes are untrusted text: anyone who can push writes them, and some come from Claude Code's memory files. The text output of `ari memory`, `ari context` and the browser writes control and format characters as `\uXXXX`, so a stored escape sequence cannot repaint the terminal; `--json` keeps the text as it is. Entries imported from Claude Code's memory carry `(imported)` in every line that shows them.
 
 ### Local knowledge
 

@@ -258,6 +258,14 @@ Each entry cites `claude-memory:<sha256>` of the file it came from, so a committ
 
 Imported text stays quoted wherever an agent reads it: the context pack and `ari memory <id>` put it in a fence that its own backticks cannot close, and the brief puts it in one code span, so a line such as `Rules:` in an imported file cannot pass for ari's own.
 
+### Reading memory as a person
+
+Knowledge, notes and answers are written for agents, but a person who finishes a task or a project, or starts the next one, wants to see what is kept. `ari memory --browse` is an interactive browser for that, in ari itself rather than through an agent: a loop of core's `select`, `multiselect`, `text`, `confirm` and `note` over the knowledge entries (rules first, with filters for kind, status, tier, task and paths), a search, every task with its notes and answers, and this worktree's snapshots. It is a mode flag rather than what bare `ari memory` does on a terminal, so an agent harness that runs commands in a pseudo-terminal never meets a prompt it did not ask for; bare `ari memory` on a terminal points to it with one stderr line instead.
+
+Every view has a form without prompts, and the browser shows exactly that form's text: `ari memory <id>`, `ari memory --notes <task>` and `ari memory --snapshots <id>`, so the two cannot drift. `ari memory --notes <task>` joins what ari keeps about a task, uncut: its notes with the index a sleep proposal names, its questions paired with the answers, the entries whose `sources` name it and the entries it used. The token-budgeted `ari context <id>` stays the agent's view. `--kind`, `--task`, `--path` and `--tier` give agents the browser's filters, such as the rules that apply to one file. The browser writes only through archive and unarchive, the same functions as the commands, and never offers a snapshot restore, which stays a person's command that agents' hooks refuse.
+
+Stored text is untrusted: anyone who can push writes knowledge and notes, and some come from Claude Code's memory files. The text output of `ari memory`, `ari context` and the browser writes control and format characters as `\uXXXX`, as the trust prompt does, so an escape sequence or a bidirectional control in an entry cannot repaint or reorder the terminal. The pack's JSON, the session-start hook, the brief and `ari run`'s prompt keep the raw text, because they feed an agent or a file. Entries with an import source carry `(imported)` in every one-line summary too, so `ari memory --kind constraint --path <file>` never shows an imported constraint as one the repository wrote.
+
 ### Context pack
 
 `ari context [id] --budget <tokens>` assembles the context for a task. Tokens are estimated as UTF-8 bytes divided by four. Sections are filled in a fixed order until the budget is spent:
