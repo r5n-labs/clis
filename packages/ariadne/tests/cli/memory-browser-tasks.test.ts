@@ -123,6 +123,19 @@ describe("the task and snapshot views of ari memory --browse", () => {
     expect(shown?.text).toBe(await stdoutOf(repo, ["memory", "--snapshots", tasks.snapshots[1] ?? ""]));
   });
 
+  test("the snapshot list and a snapshot's view escape a stored reason", async () => {
+    const tasks = await seeded();
+
+    for (const args of [
+      ["memory", "--snapshots"],
+      ["memory", "--snapshots", tasks.snapshots[1] ?? ""],
+    ]) {
+      const text = await stdoutOf(repo, args);
+      expect(text, args.join(" ")).toContain(`Why ${ESCAPES.esc}[2Kwiped ${ESCAPES.cr}over ${ESCAPES.rlo}reversed`);
+      expect(withoutRaw(text, HIDDEN), text).toBe(true);
+    }
+  });
+
   test("titles and reasons reach labels and hints only escaped", async () => {
     const tasks = await seeded();
 

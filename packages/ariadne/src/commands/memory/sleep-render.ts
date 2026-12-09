@@ -1,3 +1,4 @@
+import { escapeHidden } from "../../domain/visible-text";
 import type { SleepPreview, SleepReport } from "../../services/sleep";
 import type { AppliedProposal, ProposalPreview } from "../../services/sleep-apply";
 import type { EntryChange } from "../../services/sleep-changes";
@@ -10,6 +11,10 @@ const NONE = "none";
 const DRY_RUN_NOTICE = "Dry run: nothing was written";
 
 export function renderReport(report: SleepReport | SleepPreview): string {
+  return escapeHidden(reportText(report));
+}
+
+function reportText(report: SleepReport | SleepPreview): string {
   const archived = report.archived.map(
     (entry) => `  ${entry.id} (${entry.reason}${entry.supersededBy === null ? "" : ` of ${entry.supersededBy}`})`,
   );
@@ -30,6 +35,10 @@ export function renderReport(report: SleepReport | SleepPreview): string {
 }
 
 export function renderApplied(applied: AppliedProposal | ProposalPreview): string {
+  return escapeHidden(appliedText(applied));
+}
+
+function appliedText(applied: AppliedProposal | ProposalPreview): string {
   return [
     ...("dryRun" in applied ? [DRY_RUN_NOTICE] : []),
     `Created: ${applied.created.length === 0 ? NONE : applied.created.map((entry) => entry.id).join(", ")}`,
@@ -41,6 +50,10 @@ export function renderApplied(applied: AppliedProposal | ProposalPreview): strin
 }
 
 export function renderUndone(undone: UndoReport | UndoPreview): string {
+  return escapeHidden(undoneText(undone));
+}
+
+function undoneText(undone: UndoReport | UndoPreview): string {
   const ids = (files: readonly { id: string }[]): string =>
     files.length === 0 ? NONE : files.map((file) => file.id).join(", ");
   const notes = undone.unpromoted.map((item) => `${item.task} ${item.notes.join(", ")}`).join("; ");

@@ -287,6 +287,17 @@ describe("the candidates document", () => {
     expect(text.trimEnd().endsWith(NEXT)).toBe(true);
   });
 
+  test("the text output escapes the control characters of a body, and JSON keeps them", async () => {
+    const body = "Paint \u001b[2Kover and ‮reverse with `code`";
+    writeMemory(projectMemory(repo), { "hidden.md": body });
+
+    const text = (await expectOk(repo, ["memory", "--import"])).stdout;
+    expect(text).toContain("\n```\nPaint \\u001b[2Kover and \\u202ereverse with `code`\n```\n");
+    expect(text).not.toContain("\u001b");
+    expect(text).not.toContain("‮");
+    expect(fileNamed(await candidates(), "hidden.md").body).toBe(body);
+  });
+
   test("no import command changes a file in the memory directory", async () => {
     turnAutoMemoryOff(repo);
     await repo.commitAll("settings");

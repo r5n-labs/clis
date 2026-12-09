@@ -1,5 +1,6 @@
 import { describeFlag } from "../../domain/privacy";
 import { fenced } from "../../domain/quote";
+import { escapeHidden } from "../../domain/visible-text";
 import type { ImportApplied, ImportPreview } from "../../services/memory-import/apply";
 import type { CandidateFile, ImportCandidates } from "../../services/memory-import/candidates";
 import type { ImportUndone, ImportUndoPreview } from "../../services/memory-import/undo";
@@ -8,6 +9,10 @@ const SHORT_HASH = 12;
 const BLOCK_SEPARATOR = "\n\n";
 
 export function renderCandidates(candidates: ImportCandidates): string {
+  return escapeHidden(candidatesText(candidates));
+}
+
+function candidatesText(candidates: ImportCandidates): string {
   const { directory } = candidates;
   const notes = candidates.notes.map((note) => `note: ${note}`);
   if (directory === null) {

@@ -205,6 +205,18 @@ describe("the knowledge views of ari memory --browse", () => {
     expect(json.entry).toMatchObject({ sources: [`task${CR}injected`], text: HIDDEN_TEXT });
   });
 
+  test("the entry list and the search lines escape stored control characters", async () => {
+    await seeded();
+    writeEntry(repo, { id: "hidden-entry", kind: "constraint", text: HIDDEN_TEXT });
+
+    for (const args of [["memory"], ["memory", "--all"], ["memory", "--search", "reversed"]]) {
+      const text = await stdoutOf(repo, args);
+      expect(text, args.join(" ")).toContain("hidden-entry");
+      expect(withoutRaw(text, [ESC, BEL, RLO]), text).toBe(true);
+      for (const escaped of [ESCAPES.esc, ESCAPES.bel, ESCAPES.rlo]) expect(text, args.join(" ")).toContain(escaped);
+    }
+  });
+
   test("an unreadable knowledge file disables the knowledge option with an escaped unreadable: hint", async () => {
     writeEntry(repo, { created: `2026-01-01${ESC}[31m`, id: "broken-entry", text: "A broken entry." });
     const listing = await ariJson<Listed | { error: unknown }>(repo, ["memory"]);

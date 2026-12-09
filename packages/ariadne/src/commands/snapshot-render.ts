@@ -7,6 +7,10 @@ import type { SnapshotEntry } from "../services/snapshots/types";
 const NONE = "none";
 
 export function renderSave(result: SaveResult): string {
+  return escapeHidden(saveText(result));
+}
+
+function saveText(result: SaveResult): string {
   const warnings = result.warnings.map((warning) => `warning: ${warning}`);
   if (!result.saved) {
     return [
