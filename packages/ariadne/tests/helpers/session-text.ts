@@ -11,7 +11,7 @@ export const SESSION_MEMORY = [
   "- Before you design or decide, run 'ari memory --search <words>'.",
   `- Record what you learn with 'ari note "<text>"'; add '--global --kind <fact|decision|constraint|pattern|gotcha>' for what outlives the task.`,
   `- Run 'ari memory --snapshot --reason "<why>"' before a risky change and before you ask a person to approve a design; after a reset, 'ari memory --snapshots' and 'ari memory --snapshots <id>' print the saved plan.`,
-  "- Never put tokens, credentials, private host names or personal data into a note: .ari/tasks/ and .ari/knowledge/ are committed, and the sleep pass can promote notes into knowledge.",
+  "- Never put tokens or credentials into a note, and put private host names and personal data only into 'ari note --local \"<text>\"', which stays in this clone: .ari/tasks/ and .ari/knowledge/ are committed, and the sleep pass can promote notes into knowledge.",
 ];
 
 export const AGENTS_BLOCK = [
@@ -25,7 +25,7 @@ export const AGENTS_BLOCK = [
   "3. Run `ari check` to evaluate the current stage's gates.",
   "4. Run `ari done`; it records evidence and advances. Fix what it reports and run it again.",
   "",
-  "ari is this project's memory: record what you learn with `ari note \"<text>\"` (`--global` for the whole project) and reload a task's context with `ari context`. Never record tokens, private host names or personal data: `.ari/tasks/` and `.ari/knowledge/` are committed.",
+  "ari is this project's memory: record what you learn with `ari note \"<text>\"` (`--global` for the whole project) and reload a task's context with `ari context`. Never record tokens or credentials, and record private host names and personal data only with `ari note --local`, which stays in this clone: `.ari/tasks/` and `.ari/knowledge/` are committed.",
   "Before you ask a person to approve a design, run `ari memory --snapshot`.",
   'If you are stuck, ask a person with `ari task <id> --block "<question>"` and stop. Only people run `ari approve` and `ari memory --restore`.',
   "Under `.ari/`, edit only the active task's design (`.ari/designs/<id>.md`), and its contract (`.ari/tasks/<id>.md`) only when the stage asks for it. `ari --help --json` describes every command.",

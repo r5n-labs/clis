@@ -50,7 +50,7 @@ describe("designTemplate", () => {
   });
 
   test("tells the agent to list the knowledge entries it consulted by id", () => {
-    expect(designTemplate("T")).toContain("List the knowledge entries you consulted by id");
+    expect(designTemplate("T")).toContain("List the committed knowledge entries you consulted by id");
   });
 
   test("appends the sections that a pack requires beyond its own", () => {

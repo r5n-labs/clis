@@ -31,7 +31,7 @@ const BLOCK_LINES = [
   "3. Run `ari check` to evaluate the current stage's gates.",
   "4. Run `ari done`; it records evidence and advances. Fix what it reports and run it again.",
   "",
-  "ari is this project's memory: record what you learn with `ari note \"<text>\"` (`--global` for the whole project) and reload a task's context with `ari context`. Never record tokens, private host names or personal data: `.ari/tasks/` and `.ari/knowledge/` are committed.",
+  "ari is this project's memory: record what you learn with `ari note \"<text>\"` (`--global` for the whole project) and reload a task's context with `ari context`. Never record tokens or credentials, and record private host names and personal data only with `ari note --local`, which stays in this clone: `.ari/tasks/` and `.ari/knowledge/` are committed.",
   "Before you ask a person to approve a design, run `ari memory --snapshot`.",
   'If you are stuck, ask a person with `ari task <id> --block "<question>"` and stop. Only people run `ari approve` and `ari memory --restore`.',
   "Under `.ari/`, edit only the active task's design (`.ari/designs/<id>.md`), and its contract (`.ari/tasks/<id>.md`) only when the stage asks for it. `ari --help --json` describes every command.",

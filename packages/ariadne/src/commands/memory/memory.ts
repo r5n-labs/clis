@@ -2,6 +2,10 @@ import { resolve } from "node:path";
 import { args, type Output, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
 import { archiveKnowledge, listEntries, searchKnowledge, showKnowledge } from "../../services/knowledge";
+import { localDirectory } from "../../services/local-knowledge";
+import { applyImport, previewImport } from "../../services/memory-import/apply";
+import { importCandidates, importContext } from "../../services/memory-import/candidates";
+import { previewImportUndo, undoImport } from "../../services/memory-import/undo";
 import { previewSleep, readSleepFacts, sleep as sleepPass } from "../../services/sleep";
 import { applyProposal, previewProposal } from "../../services/sleep-apply";
 import { sleepDue } from "../../services/sleep-due";
@@ -12,7 +16,14 @@ import { saveSnapshot } from "../../services/snapshots/save";
 import { listTasks } from "../../services/workflow";
 import { projectRoot, requireOutsideRun } from "../shared";
 import { renderListing, renderRestore, renderSave, renderView } from "../snapshot-render";
-import { type MemoryFlags, type MemoryRequest, memoryRequest, type SleepRequest } from "./memory-modes";
+import { renderCandidates, renderImportApplied, renderImportUndone } from "./import-render";
+import {
+  type ImportRequest,
+  type MemoryFlags,
+  type MemoryRequest,
+  memoryRequest,
+  type SleepRequest,
+} from "./memory-modes";
 import { renderEntries, renderEntry, renderSearch } from "./memory-render";
 import { type DueResult, renderApplied, renderDue, renderReport, renderUndone } from "./sleep-render";
 
@@ -20,13 +31,15 @@ export const memory = defineCommand({
   args: args({
     all: { default: false, description: "With the list or --search: include archived entries", type: "boolean" },
     apply: {
-      description: "With --sleep: apply a validated JSON proposal of merges, promotions and archives",
+      description:
+        "With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal",
       type: "string",
     },
     archive: { default: false, description: "Archive the knowledge entry <id>", type: "boolean" },
     dryRun: {
       default: false,
-      description: "With --restore or --sleep: show what would change and write nothing",
+      description:
+        "With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing",
       type: "boolean",
     },
     force: {
@@ -34,9 +47,18 @@ export const memory = defineCommand({
       description: "With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them",
       type: "boolean",
     },
+    from: {
+      description: "With --import: read Claude Code's auto memory from this directory instead of looking it up",
+      type: "string",
+    },
     ifDue: {
       default: false,
       description: "With --sleep: run the pass only when sleep is due, otherwise say that nothing is due",
+      type: "boolean",
+    },
+    import: {
+      default: false,
+      description: "Read Claude Code's auto memory for this repository and print the files to judge; writes nothing",
       type: "boolean",
     },
     reason: { description: "With --snapshot: why the snapshot is taken", type: "string" },
@@ -65,11 +87,13 @@ export const memory = defineCommand({
     },
     undo: {
       default: false,
-      description: "With --sleep: undo a sleep ledger entry (default: the latest that changed knowledge)",
+      description:
+        "With --sleep: undo a sleep ledger entry (default: the latest that changed knowledge); with --import: undo an import",
       type: "boolean",
     },
   }),
-  description: "Search, show and archive knowledge, save and browse snapshots, and run the sleep pass",
+  description:
+    "Search, show and archive knowledge, save and browse snapshots, run the sleep pass and import Claude Code's auto memory",
   examples: [
     "ari memory",
     "ari memory --search profile resolution",
@@ -79,6 +103,8 @@ export const memory = defineCommand({
     "ari memory --snapshots 20261202T101530123Z --json",
     "ari memory --sleep --dry-run",
     "ari memory --sleep --undo",
+    "ari memory --import",
+    "ari memory --import --apply /tmp/import-proposal.json",
   ],
   json: true,
   name: "memory",
@@ -97,24 +123,33 @@ export const memory = defineCommand({
 async function runRequest(output: Output, root: string, request: MemoryRequest): Promise<void> {
   switch (request.kind) {
     case "list":
-      output.result(listEntries(root, { all: request.all }), renderEntries);
+      output.result(listEntries(root, await localDirectory(root), { all: request.all }), renderEntries);
       return;
     case "show": {
       const { tasks } = await listTasks(root);
-      output.result(showKnowledge(root, request.id, tasks), renderEntry);
+      output.result(showKnowledge(root, await localDirectory(root), request.id, tasks), renderEntry);
       return;
     }
     case "search":
-      output.result(searchKnowledge(root, request.query, { all: request.all }), renderSearch);
+      output.result(
+        searchKnowledge(root, await localDirectory(root), request.query, { all: request.all }),
+        renderSearch,
+      );
       return;
     case "archive":
       output.result(
-        archiveKnowledge(root, request.id, { force: request.force }),
+        archiveKnowledge(root, await localDirectory(root), request.id, { force: request.force }),
         (entry) => `Archived ${entry.kind} ${entry.id}`,
       );
       return;
     case "unarchive":
-      output.result(await restoreKnowledge(root, request.id), (entry) => `Restored ${entry.kind} ${entry.id}`);
+      output.result(
+        await restoreKnowledge(root, await localDirectory(root), request.id),
+        (entry) => `Restored ${entry.kind} ${entry.id}`,
+      );
+      return;
+    case "import":
+      await runImport(output, root, request.request);
       return;
     case "snapshot":
       output.result(await saveSnapshot(root, { reason: request.reason, task: request.task }), renderSave);
@@ -143,7 +178,7 @@ async function runSleep(output: Output, root: string, options: SleepRequest, led
   if (apply !== undefined) {
     const file = resolve(process.cwd(), apply);
     output.result(
-      dryRun ? previewProposal(root, file, { force }) : await applyProposal(root, file, { force }),
+      dryRun ? await previewProposal(root, file, { force }) : await applyProposal(root, file, { force }),
       renderApplied,
     );
     return;
@@ -155,6 +190,30 @@ async function runSleep(output: Output, root: string, options: SleepRequest, led
     return;
   }
   output.result(await consolidate(root, dryRun), renderReport);
+}
+
+async function runImport(output: Output, root: string, request: ImportRequest): Promise<void> {
+  const context = await importContext(root);
+  switch (request.action) {
+    case "candidates":
+      output.result(importCandidates(context, request.from), renderCandidates);
+      return;
+    case "apply": {
+      const file = resolve(process.cwd(), request.file);
+      const options = { from: request.from };
+      output.result(
+        request.dryRun ? await previewImport(context, file, options) : await applyImport(context, file, options),
+        renderImportApplied,
+      );
+      return;
+    }
+    case "undo":
+      output.result(
+        request.dryRun ? previewImportUndo(context, request.ledger) : await undoImport(context, request.ledger),
+        renderImportUndone,
+      );
+      return;
+  }
 }
 
 function consolidate(root: string, dryRun: boolean): ReturnType<typeof previewSleep> | ReturnType<typeof sleepPass> {

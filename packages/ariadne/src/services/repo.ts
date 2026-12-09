@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, readlinkSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
 import { matchesAny } from "../domain/glob";
@@ -23,6 +23,9 @@ export const FATAL = 128;
 const VERIFY_MISSING = 1;
 export const CONFIG_UNSET = 1;
 const NO_MERGE_BASE = 1;
+const NOT_IGNORED = 1;
+const CURRENT_DIRECTORY = ".";
+const GIT_DIRECTORY_NAME = ".git";
 const DIFF_NAMES = ["diff", "--name-only", "--no-renames", "--ignore-submodules=untracked", "-z"];
 const GIT = [
   "git",
@@ -87,6 +90,21 @@ export async function gitPath(root: string, relative: string, run: GitRunner = r
 export async function commonGitPath(root: string, relative: string): Promise<string> {
   const result = await runGit(root, ["rev-parse", "--git-common-dir"]);
   return resolve(root, result.stdout.trim(), relative);
+}
+
+export async function commonDirectory(root: string): Promise<string> {
+  return commonGitPath(root, CURRENT_DIRECTORY);
+}
+
+export function mainCheckoutOf(common: string, root: string): string {
+  return basename(common) === GIT_DIRECTORY_NAME ? dirname(common) : root;
+}
+
+export async function isIgnored(worktree: string, path: string): Promise<boolean> {
+  const result = await runGit(worktree, ["check-ignore", "--quiet", "--", path], {
+    allowedExitCodes: [SUCCESS, NOT_IGNORED],
+  });
+  return result.exitCode === SUCCESS;
 }
 
 export async function headCommit(root: string): Promise<string> {

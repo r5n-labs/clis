@@ -6,6 +6,7 @@ import { criteriaProblems, selectChecks } from "../domain/contract";
 import { designReport } from "../domain/design";
 import { matchesAny } from "../domain/glob";
 import { sha256Hex } from "../domain/hash";
+import { normaliseText } from "../domain/knowledge";
 import type {
   Approval,
   AriConfig,
@@ -13,6 +14,7 @@ import type {
   Contract,
   Gate,
   GateResult,
+  KnowledgeEntry,
   Pack,
   ReviewedState,
   Stage,
@@ -27,6 +29,7 @@ import {
   runSpecs,
   type StageExpectation,
 } from "./evidence";
+import { listLocalKnowledge, localDirectory } from "./local-knowledge";
 import { targetAt } from "./paths";
 import { evaluateRegression } from "./regression";
 import { changedFilesSince, fileHashes, treeHash } from "./repo";
@@ -43,6 +46,8 @@ type Recheck = { index: number; result: () => Promise<GateResult> };
 
 const TASK_ID_PLACEHOLDER = "{id}";
 const OUTSIDE_APPROVAL = [".ari/tasks/**", ".ari/knowledge/**"];
+export const LOCAL_ECHO_MIN_CHARS = 24;
+const REGEXP_SPECIALS = /[.*+?^${}()|[\]\\]/g;
 
 export async function evaluateStage(input: StageInput): Promise<GateResult[]> {
   const stage = currentStage(input.task, input.pack);
@@ -124,7 +129,7 @@ async function evaluateGate(gate: Gate, context: GateContext): Promise<GateResul
         root: context.root,
       });
     case "artifact":
-      return artifactGate(gate, context);
+      return artifactGate(gate, context, gate.sections === undefined ? [] : await localEntriesOf(context.root));
     case "approval":
       return approvalGate("approval", context);
     case "review":
@@ -197,7 +202,29 @@ async function testsUnchangedGate(context: GateContext): Promise<GateResult> {
   return gateResult("tests-unchanged", differences.length === 0, summary, differences);
 }
 
-function artifactGate(gate: ArtifactGate, context: GateContext): GateResult {
+async function localEntriesOf(root: string): Promise<KnowledgeEntry[]> {
+  return listLocalKnowledge(await localDirectory(root));
+}
+
+function localProblems(path: string, text: string, local: readonly KnowledgeEntry[]): string[] {
+  const normalised = normaliseText(text);
+  return local.flatMap((entry) => {
+    const cited = new RegExp(`${escapeRegExp(entry.id)}(?![0-9a-f]|-\\d)`).test(text);
+    if (cited)
+      return [
+        `${path} cites the local entry ${entry.id}; local entries stay in this clone, so cite committed entries only`,
+      ];
+    const echo = normaliseText(entry.text);
+    const repeats = entry.status === "active" && echo.length >= LOCAL_ECHO_MIN_CHARS && normalised.includes(echo);
+    return repeats ? [`${path} repeats the text of the local entry ${entry.id}; local entries stay in this clone`] : [];
+  });
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(REGEXP_SPECIALS, "\\$&");
+}
+
+function artifactGate(gate: ArtifactGate, context: GateContext, local: readonly KnowledgeEntry[]): GateResult {
   const { contract } = context.task;
   const relative = artifactFile(gate.path, contract.id);
   const file = join(context.root, relative);
@@ -211,14 +238,16 @@ function artifactGate(gate: ArtifactGate, context: GateContext): GateResult {
   const size = `${relative} has ${stats.size} bytes`;
   const short = stats.size < gate.minBytes ? `${size}; it needs at least ${gate.minBytes}` : null;
   if (!structured) return gateResult("artifact", short === null, short ?? size);
+  const text = readFileSync(file, "utf8");
   const report = designReport({
     contractPath: contractFile(contract.id),
     criteria: contract.criteria.map((criterion) => criterion.id),
     path: relative,
     requirements: { sections: gate.sections ?? [], traceable: gate.traceable === true },
-    text: readFileSync(file, "utf8"),
+    text,
   });
-  const problems = short === null ? report.problems : [short, ...report.problems];
+  const found = [...report.problems, ...localProblems(relative, text, local)];
+  const problems = short === null ? found : [short, ...found];
   if (problems.length > 0) {
     return gateResult(
       "artifact",

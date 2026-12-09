@@ -2,6 +2,8 @@ import { Exit } from "@r5n/cli-core";
 import { acceptCommand } from "../../domain/commands";
 import { hashContract } from "../../domain/contract";
 import type { AriConfig, Task, TaskRecord } from "../../domain/types";
+import { localDirectoryIn } from "../local-knowledge";
+import { commonDirectory, mainCheckoutOf } from "../repo";
 import {
   contractFile,
   readActive,
@@ -17,14 +19,17 @@ export type ActiveWorkspace = {
   root: string;
   config: AriConfig;
   state: string;
+  local: string;
+  mainCheckout: string;
   task: Task | null;
   drift: string | null;
 };
 
 export async function openActiveWorkspace(root: string): Promise<ActiveWorkspace> {
   const config = readConfig(root);
-  const state = await stateDirectory(root);
-  const idle = { config, drift: null, root, state, task: null };
+  const [state, common] = await Promise.all([stateDirectory(root), commonDirectory(root)]);
+  const local = localDirectoryIn(common);
+  const idle = { config, drift: null, local, mainCheckout: mainCheckoutOf(common, root), root, state, task: null };
   const id = readActive(state)?.task ?? null;
   if (id === null) return idle;
   if (!taskIds(root).includes(id)) {

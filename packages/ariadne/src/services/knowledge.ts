@@ -4,10 +4,22 @@ import { rankBm25 } from "../domain/bm25";
 import { matchesAny } from "../domain/glob";
 import { slugify, uniqueId } from "../domain/ids";
 import { KNOWLEDGE_KINDS, parseEntry, serialiseEntry } from "../domain/knowledge";
+import { isLocalId } from "../domain/quote";
 import { utf8ByteLength } from "../domain/tokens";
 import type { KnowledgeEntry, KnowledgeKind, Task } from "../domain/types";
 import { readEnum, readGlobList, readNonEmptyString, ValidationError, withValidation } from "../domain/validate";
 import { type Clock, systemClock } from "./clock";
+import {
+  listLocalKnowledge,
+  localDirectory,
+  localIdFor,
+  readLocalEntry,
+  requireLocalBudget,
+  requireNoLocalTwin,
+  rewriteLocalEntry,
+  withLocalLock,
+  writeLocalEntry,
+} from "./local-knowledge";
 import { runGit } from "./repo";
 import {
   knowledgeIds,
@@ -183,19 +195,49 @@ export async function addGlobalNote(
 ): Promise<KnowledgeEntry> {
   readConfig(root);
   const state = await stateDirectory(root);
-  const active = readActive(state)?.task;
-  const sources = active !== undefined && taskIds(root).includes(active) ? [active] : [];
-  return addKnowledge(root, state, input, { ...options, sources });
+  requireNoLocalTwin(await localDirectory(root), input.text, "The entry");
+  return addKnowledge(root, state, input, { ...options, sources: activeSources(root, state) });
 }
 
-export function listEntries(root: string, options: ListOptions = {}): KnowledgeListing {
+export async function addLocalNote(root: string, input: EntryDraft, options: AddOptions = {}): Promise<KnowledgeEntry> {
+  const config = readConfig(root);
+  const state = await stateDirectory(root);
+  const local = await localDirectory(root);
+  const draft = withValidation("note", "Shorten the text or fix the --kind and --scope values", () =>
+    readDraft(input, "note", config.knowledge.maxEntryBytes),
+  );
+  const created = dateOf((options.clock ?? systemClock)());
+  const sources = activeSources(root, state);
+  return withLocalLock(local, () => {
+    const entries = listLocalKnowledge(local);
+    requireLocalBudget(entries, [draft.text], config.knowledge.maxBytes);
+    const id = localIdFor(draft.text, new Set(entries.map((entry) => entry.id)));
+    const entry = entryFrom(draft, { created, id, sources, supersedes: [] });
+    writeLocalEntry(local, entry);
+    return entry;
+  });
+}
+
+function activeSources(root: string, state: string): string[] {
+  const active = readActive(state)?.task;
+  return active !== undefined && taskIds(root).includes(active) ? [active] : [];
+}
+
+export function listEntries(root: string, local: string, options: ListOptions = {}): KnowledgeListing {
   readConfig(root);
-  const entries = listKnowledge(root).filter((entry) => options.all === true || entry.status === "active");
+  const entries = [...listKnowledge(root), ...listLocalKnowledge(local)].filter(
+    (entry) => options.all === true || entry.status === "active",
+  );
   return { entries };
 }
 
-export function searchKnowledge(root: string, query: string, options: ListOptions = {}): KnowledgeSearch {
-  const { entries } = listEntries(root, options);
+export function searchKnowledge(
+  root: string,
+  local: string,
+  query: string,
+  options: ListOptions = {},
+): KnowledgeSearch {
+  const { entries } = listEntries(root, local, options);
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const ranked = rankBm25(
     query,
@@ -208,12 +250,17 @@ export function searchKnowledge(root: string, query: string, options: ListOption
   return { matches, query };
 }
 
-export function showKnowledge(root: string, id: string, tasks: readonly Task[]): KnowledgeView {
-  return { entry: requireEntry(root, id), uses: usageCounts(tasks).get(id) ?? 0 };
+export function showKnowledge(root: string, local: string, id: string, tasks: readonly Task[]): KnowledgeView {
+  return { entry: requireAnyEntry(root, local, id), uses: usageCounts(tasks).get(id) ?? 0 };
 }
 
-export function archiveKnowledge(root: string, id: string, options: ArchiveOptions = {}): KnowledgeEntry {
-  const entry = requireEntry(root, id);
+export function archiveKnowledge(
+  root: string,
+  local: string,
+  id: string,
+  options: ArchiveOptions = {},
+): KnowledgeEntry {
+  const entry = requireAnyEntry(root, local, id);
   if (entry.status === "archived") {
     throw new Exit(`Knowledge entry "${id}" is already archived`, "Run 'ari memory' to see the active entries");
   }
@@ -224,8 +271,17 @@ export function archiveKnowledge(root: string, id: string, options: ArchiveOptio
     );
   }
   const result = archived(entry, null);
-  rewriteEntry(root, result);
+  if (isLocalId(id)) rewriteLocalEntry(local, result);
+  else rewriteEntry(root, result);
   return result;
+}
+
+export function requireAnyEntry(root: string, local: string, id: string): KnowledgeEntry {
+  if (!isLocalId(id)) return requireEntry(root, id);
+  readConfig(root);
+  const entry = readLocalEntry(local, id);
+  if (entry !== null) return entry;
+  throw new Exit(`Knowledge entry "${id}" does not exist`, "Run 'ari memory --all' to see every entry");
 }
 
 export function requireEntry(root: string, id: string): KnowledgeEntry {

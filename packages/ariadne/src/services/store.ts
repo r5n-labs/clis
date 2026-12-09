@@ -59,6 +59,8 @@ const LOCK_EXTENSION = ".lock";
 const CLAIM_LOCK_FILE = "tasks.claim.lock";
 const KNOWLEDGE_IDS_LOCK_FILE = "knowledge.ids.lock";
 const KNOWLEDGE_IDS_SUBJECT = "the knowledge entry ids";
+export const PRIVATE_DIRECTORY_MODE = 0o700;
+export const PRIVATE_FILE_MODE = 0o600;
 
 export function isAriPath(path: string): boolean {
   return path === ARI_DIRECTORY || path.startsWith(ARI_PREFIX);
@@ -321,10 +323,10 @@ export function writeAtomically(path: string, text: string | Uint8Array): void {
   writeFileAtomically(path, text);
 }
 
-export function writeExclusively(path: string, text: string | Uint8Array, exists: () => Error): void {
-  const temporary = temporaryFile(path);
+export function writeExclusively(path: string, text: string | Uint8Array, exists: () => Error, mode?: number): void {
+  const temporary = temporaryFile(path, mode);
   try {
-    writeFileSync(temporary, text);
+    writeFileSync(temporary, text, { mode });
     publishExclusively(temporary, path);
   } catch (error) {
     if (errorCode(error) === ALREADY_EXISTS) throw exists();
@@ -344,8 +346,8 @@ function publishExclusively(temporary: string, path: string): void {
   }
 }
 
-function temporaryFile(path: string): string {
+function temporaryFile(path: string, mode?: number): string {
   const directory = dirname(path);
-  mkdirSync(directory, { recursive: true });
+  mkdirSync(directory, { mode: mode === undefined ? undefined : PRIVATE_DIRECTORY_MODE, recursive: true });
   return join(directory, `${TEMPORARY_PREFIX}${randomUUID()}${TEMPORARY_EXTENSION}`);
 }

@@ -1,9 +1,11 @@
 import { errorMessage } from "@r5n/cli-core";
 import { compareStrings } from "../../domain/compare";
+import { code, entryMarks, isImported } from "../../domain/quote";
 import { utf8ByteLength } from "../../domain/tokens";
 import type { KnowledgeEntry, Task } from "../../domain/types";
 import { isProtected } from "../knowledge";
 import { compareTimestampIds, ENTRY_EXTENSION, timestampedFiles } from "../ledger-files";
+import { listLocalKnowledge } from "../local-knowledge";
 import { readSnapshot, snapshotDirectory } from "../snapshots/store";
 import { listKnowledge, listTasks } from "../store";
 import type { ActiveWorkspace } from "./active";
@@ -36,7 +38,12 @@ export function sessionBrief(workspace: ActiveWorkspace): Brief {
   const warnings: string[] = [];
   const { root, state } = workspace;
   const listing = attempt(warnings, "tasks", () => listTasks(root, workspace.config), null);
-  const entries = attempt(warnings, "knowledge", () => listKnowledge(root), []);
+  const entries = attempt(
+    warnings,
+    "knowledge",
+    () => [...listKnowledge(root), ...listLocalKnowledge(workspace.local)],
+    [],
+  );
   const all = listing?.tasks ?? [];
   const active = all.filter((task) => task.record.status === "active");
   const tasks = startable(all, active).map(taskLine);
@@ -91,7 +98,8 @@ function byId(left: KnowledgeEntry, right: KnowledgeEntry): number {
 }
 
 function ruleLine(entry: KnowledgeEntry): string {
-  return `- ${entry.kind} \`${entry.id}\`: ${oneLine(entry.text)}`;
+  const text = oneLine(entry.text);
+  return `- ${entry.kind} \`${entry.id}\`${entryMarks(entry)}: ${isImported(entry) ? code(text) : text}`;
 }
 
 function latestSnapshotLine(state: string, active: readonly Task[]): string | null {

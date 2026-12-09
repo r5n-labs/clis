@@ -6,7 +6,9 @@ export type MemoryFlags = {
   archive: boolean;
   dryRun: boolean;
   force: boolean;
+  from?: string;
   ifDue: boolean;
+  import: boolean;
   reason?: string;
   restore: boolean;
   search: boolean;
@@ -19,6 +21,10 @@ export type MemoryFlags = {
 };
 
 export type SleepRequest = { apply?: string; dryRun: boolean; force: boolean; ifDue: boolean; undo: boolean };
+export type ImportRequest =
+  | { action: "candidates"; from?: string }
+  | { action: "apply"; file: string; from?: string; dryRun: boolean }
+  | { action: "undo"; ledger?: string; dryRun: boolean };
 
 export type MemoryRequest =
   | { kind: "list"; all: boolean }
@@ -30,14 +36,26 @@ export type MemoryRequest =
   | { kind: "snapshots"; task?: string }
   | { kind: "snapshot-view"; id: string }
   | { kind: "restore"; id: string; dryRun: boolean }
-  | { kind: "sleep"; options: SleepRequest; ledger?: string };
+  | { kind: "sleep"; options: SleepRequest; ledger?: string }
+  | { kind: "import"; request: ImportRequest };
 
-type Mode = "search" | "archive" | "unarchive" | "snapshot" | "snapshots" | "restore" | "sleep";
+type Mode = "search" | "archive" | "unarchive" | "snapshot" | "snapshots" | "restore" | "sleep" | "import";
 
-const MODES: readonly Mode[] = ["search", "archive", "unarchive", "snapshot", "snapshots", "restore", "sleep"];
+const MODES: readonly Mode[] = [
+  "search",
+  "archive",
+  "unarchive",
+  "snapshot",
+  "snapshots",
+  "restore",
+  "sleep",
+  "import",
+];
 const WORD_SEPARATOR = " ";
 const FORMS: Readonly<Record<Mode | "list" | "show", string>> = {
   archive: "ari memory <id> --archive [--force]",
+  import:
+    "ari memory --import [--from <dir>], ari memory --import --apply <file> [--from <dir>] [--dry-run] or ari memory --import --undo [<ledger-id>] [--dry-run]",
   list: "ari memory [--all]",
   restore: "ari memory --restore <snapshot-id> [--dry-run]",
   search: "ari memory --search <words...> [--all]",
@@ -50,6 +68,10 @@ const FORMS: Readonly<Record<Mode | "list" | "show", string>> = {
 
 export function memoryRequest(flags: MemoryFlags, operands: readonly string[]): MemoryRequest {
   const mode = singleMode(flags);
+  if (flags.from !== undefined && mode !== "import") {
+    throw new UsageError("--from applies only with --import", "Run 'ari memory --import --from <dir>'");
+  }
+  if (mode === "import") return importRequest(flags, operands);
   requireDependentOptions(flags, mode, operands);
   switch (mode) {
     case null:
@@ -170,6 +192,66 @@ function sleepRequest(flags: MemoryFlags, operands: readonly string[]): MemoryRe
   }
   if (apply !== undefined && apply.trim().length === 0) throw usage("--apply needs a proposal file", "sleep");
   return { kind: "sleep", ledger, options: { apply, dryRun, force, ifDue, undo } };
+}
+
+function importRequest(flags: MemoryFlags, operands: readonly string[]): MemoryRequest {
+  requireCommonOptions(flags);
+  const { apply, dryRun, from, undo } = flags;
+  const clashing = [flags.force ? "--force" : "", flags.all ? "--all" : "", flags.ifDue ? "--if-due" : ""].filter(
+    (flag) => flag.length > 0,
+  );
+  if (clashing.length > 0) {
+    throw new UsageError(`${clashing.join(" and ")} never apply with --import`, `Run '${FORMS.import}'`);
+  }
+  if (apply !== undefined && undo) {
+    throw new UsageError(
+      "--apply and --undo exclude each other",
+      "Run 'ari memory --import --apply <file>' or 'ari memory --import --undo [<ledger-id>]'",
+    );
+  }
+  const [ledger, second] = operands;
+  if (undo) {
+    if (from !== undefined) {
+      throw new UsageError(
+        "--from names where Claude Code's memory is; an undo reads only ari's ledger",
+        "Run 'ari memory --import --undo [<ledger-id>]'",
+      );
+    }
+    if (second !== undefined) {
+      throw new UsageError(
+        "--import --undo takes at most one ledger id",
+        "Run 'ari memory --import --undo [<ledger-id>]'",
+      );
+    }
+    return { kind: "import", request: { action: "undo", dryRun, ledger } };
+  }
+  if (ledger !== undefined) {
+    throw new UsageError(
+      "--import takes a ledger id only with --undo",
+      `Run 'ari memory --import --undo ${ledger}', or 'ari memory --import' without operands`,
+    );
+  }
+  if (apply !== undefined) {
+    if (apply.trim().length === 0) throw usage("--apply needs a proposal file", "import");
+    return { kind: "import", request: { action: "apply", dryRun, file: apply, from } };
+  }
+  if (dryRun) {
+    throw new UsageError(
+      "--dry-run applies to --import only with --apply or --undo; a bare --import writes nothing",
+      "Run 'ari memory --import --apply <file> --dry-run' or 'ari memory --import --undo --dry-run'",
+    );
+  }
+  return { kind: "import", request: { action: "candidates", from } };
+}
+
+function requireCommonOptions(flags: MemoryFlags): void {
+  if (flags.reason !== undefined) throw usage("--reason applies only with --snapshot", "snapshot");
+  if (flags.task !== undefined) {
+    throw new UsageError(
+      "--task applies only with --snapshot or a bare --snapshots",
+      `Run '${FORMS.snapshot}' or 'ari memory --snapshots --task <id>'`,
+    );
+  }
 }
 
 function oneOperand(operands: readonly string[], mode: Mode, what: string): string {

@@ -20,10 +20,12 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const WHITE_SPACE = /\s+/g;
 const ENTRY_KEYS = ["kind", "scope", "sources", "status", "supersedes", "supersededBy", "created"];
 
-export function parseEntry(id: string, text: string): KnowledgeEntry {
-  return withValidation(`knowledge entry "${id}"`, `Restore .ari/knowledge/${id}.md from git`, () =>
-    readEntry(id, text),
-  );
+export function parseEntry(
+  id: string,
+  text: string,
+  hint = `Restore .ari/knowledge/${id}.md from git`,
+): KnowledgeEntry {
+  return withValidation(`knowledge entry "${id}"`, hint, () => readEntry(id, text));
 }
 
 export function serialiseEntry(entry: KnowledgeEntry): string {

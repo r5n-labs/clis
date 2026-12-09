@@ -27,6 +27,9 @@ import { AUTO_MEMORY_KEY } from "./hooks/settings-keys";
 import type { HookAdapter } from "./hooks/types";
 import { HOOK_READERS } from "./install/planner";
 import { detectLegacy, type LegacyFindings, legacyReason, legacyUninstallCommand } from "./legacy/detect";
+import { localDirectoryIn } from "./local-knowledge";
+import { importHint } from "./memory-import/status";
+import { SUGGEST_MAX_BYTES, SUGGEST_MAX_FILE_BYTES, SUGGEST_MAX_REASON, SUGGEST_MAX_TASKS } from "./read-caps";
 import { REPORT_DIRECTORY, RUN_DIRECTORY } from "./run-queue/paths";
 import { newestReportFile, parseReportText, tasksWaitingForPeople } from "./run-queue/report";
 import {
@@ -49,11 +52,6 @@ import {
   TASKS_DIRECTORY,
 } from "./store";
 import { needsTrust, trustedByEnvironment, trustStatus } from "./trust/status";
-
-export const SUGGEST_MAX_TASKS = 100;
-export const SUGGEST_MAX_BYTES = 2 * 1024 * 1024;
-export const SUGGEST_MAX_FILE_BYTES = 256 * 1024;
-export const SUGGEST_MAX_REASON = 120;
 
 type Row = Suggestion | null;
 type Locations = { state: string; mainCheckout: string; common: string };
@@ -114,7 +112,24 @@ function projectRows(root: string, environment: NodeJS.ProcessEnv): Row[] {
     attempt(() => hooksRow(root)),
     packs.kind === "ok" ? attempt(() => trustRow(root, config.value, environment)) : null,
     locations === null ? null : attempt(() => autoMemoryRow(root, locations.mainCheckout, environment)),
+    locations === null ? null : attempt(() => importRow(root, locations, environment)),
   ];
+}
+
+function importRow(root: string, locations: Locations, environment: NodeJS.ProcessEnv): Row {
+  const input = {
+    capped: true,
+    environment,
+    local: localDirectoryIn(locations.common),
+    mainCheckout: locations.mainCheckout,
+    root,
+  };
+  const pending = importHint(input, () => autoMemoryDecision(root, locations.mainCheckout, environment).off);
+  if (pending === null) return null;
+  return suggestion(
+    "ari memory --import",
+    `Claude Code's auto memory holds ${pending} file(s) that ari has not imported`,
+  );
 }
 
 function stateRow(root: string, state: string, config: AriConfig, projectPacks: ProjectPacks): Row {
@@ -258,8 +273,18 @@ function trustRow(root: string, config: AriConfig, environment: NodeJS.ProcessEn
 
 function autoMemoryRow(root: string, mainCheckout: string, environment: NodeJS.ProcessEnv): Row {
   const claude = adapterNamed(CLAUDE);
+  if (!hooksInText(claude, textWithin(join(root, claude.file)))) return null;
+  const decision = autoMemoryDecision(root, mainCheckout, environment);
+  if (decision.off) return null;
+  if (installDecides(decision)) {
+    return suggestion(AUTO_MEMORY_INSTALL_COMMAND, "Claude Code's auto memory is on beside ari's memory");
+  }
+  return suggestion("ari doctor", `Claude Code's auto memory is on: ${turnsOn(decision)}`);
+}
+
+function autoMemoryDecision(root: string, mainCheckout: string, environment: NodeJS.ProcessEnv): AutoMemoryDecision {
+  const claude = adapterNamed(CLAUDE);
   const project = textWithin(join(root, claude.file));
-  if (!hooksInText(claude, project)) return null;
   const user = userSettings(environment);
   const settings: AutoMemorySettings[] = [
     { label: LOCAL_SETTINGS, scope: "local", settings: jsonWithin(mainCheckout, LOCAL_SETTINGS) },
@@ -270,12 +295,7 @@ function autoMemoryRow(root: string, mainCheckout: string, environment: NodeJS.P
     },
     { label: user.label, scope: "user", settings: jsonWithin(user.base, user.file) },
   ];
-  const decision = decideAutoMemory(environment[AUTO_MEMORY_VARIABLE], settings);
-  if (decision.off) return null;
-  if (installDecides(decision)) {
-    return suggestion(AUTO_MEMORY_INSTALL_COMMAND, "Claude Code's auto memory is on beside ari's memory");
-  }
-  return suggestion("ari doctor", `Claude Code's auto memory is on: ${turnsOn(decision)}`);
+  return decideAutoMemory(environment[AUTO_MEMORY_VARIABLE], settings);
 }
 
 function turnsOn(decision: AutoMemoryDecision): string {

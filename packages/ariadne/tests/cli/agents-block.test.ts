@@ -73,7 +73,9 @@ describe("the managed AGENTS.md block", () => {
     expect(text.toLowerCase()).not.toContain("skill");
     expect(text).not.toContain("MCP");
     for (const removed of ["ari mcp", "ari skills", "ari setup"]) expect(text).not.toContain(removed);
-    expect(text).toContain("Never record tokens, private host names or personal data");
+    expect(text).toContain(
+      "Never record tokens or credentials, and record private host names and personal data only with `ari note --local`, which stays in this clone",
+    );
     expect(text).toContain("`.ari/tasks/` and `.ari/knowledge/` are committed");
     expect(text).toContain("Before you ask a person to approve a design, run `ari memory --snapshot`.");
     expect(text).toContain("Only people run `ari approve` and `ari memory --restore`.");

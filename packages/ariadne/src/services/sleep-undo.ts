@@ -1,10 +1,12 @@
 import { rmSync } from "node:fs";
 import { Exit } from "@r5n/cli-core";
+import { isLocalId } from "../domain/quote";
 import { unmarkNotesPromoted } from "../domain/record";
 import type { KnowledgeEntry } from "../domain/types";
 import { type Clock, systemClock } from "./clock";
-import { requireEntry, rewriteEntry } from "./knowledge";
+import { requireAnyEntry, requireEntry, rewriteEntry } from "./knowledge";
 import { isTimestampId } from "./ledger-files";
+import { rewriteLocalEntry } from "./local-knowledge";
 import {
   changesKnowledge,
   digestOf,
@@ -82,10 +84,15 @@ export async function previewUndo(root: string, id: string | undefined): Promise
   return { ...viewOf(planUndo(root, state, id)), dryRun: true };
 }
 
-export async function restoreKnowledge(root: string, id: string): Promise<KnowledgeEntry> {
-  const entry = requireEntry(root, id);
+export async function restoreKnowledge(root: string, local: string, id: string): Promise<KnowledgeEntry> {
+  const entry = requireAnyEntry(root, local, id);
   if (entry.status === "active") {
     throw new Exit(`Knowledge entry "${id}" is already active`, "Run 'ari memory --all' to see archived entries");
+  }
+  if (isLocalId(id)) {
+    const restored: KnowledgeEntry = { ...entry, status: "active", supersededBy: null };
+    rewriteLocalEntry(local, restored);
+    return restored;
   }
   const state = await stateDirectory(root);
   return withSleepLock(state, () => {

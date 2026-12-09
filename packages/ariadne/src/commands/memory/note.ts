@@ -10,12 +10,21 @@ const WORD_SEPARATOR = " ";
 export const note = defineCommand({
   name: "note",
   tier: "advanced",
-  description: "Add a note to the active task, or a project knowledge entry with --global",
+  description:
+    "Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local",
   args: args({
     global: { default: false, description: "Write a project knowledge entry instead of a task note", type: "boolean" },
-    kind: { description: `Entry kind with --global: ${KNOWLEDGE_KINDS.join(", ")} (default: fact)`, type: "string" },
+    kind: {
+      description: `Entry kind with --global or --local: ${KNOWLEDGE_KINDS.join(", ")} (default: fact)`,
+      type: "string",
+    },
+    local: {
+      default: false,
+      description: "Write a local knowledge entry that stays in this clone and is never committed",
+      type: "boolean",
+    },
     scope: {
-      description: "Comma-separated globs the entry applies to, with --global (default: everywhere)",
+      description: "Comma-separated globs the entry applies to, with --global or --local (default: everywhere)",
       type: "string",
     },
   }),
@@ -24,12 +33,14 @@ export const note = defineCommand({
   examples: [
     'ari note "The fixture needs a real git repository"',
     'ari note --global --kind constraint --scope "packages/atlas/src/**" "Profile resolution stays synchronous"',
+    'ari note --local "The staging database answers on a private host"',
   ],
   run: async (ctx) => {
-    const { global, kind, scope } = ctx.args;
+    const { global, kind, local, scope } = ctx.args;
     const input = {
       global,
       kind,
+      local,
       scope: scope === undefined ? undefined : splitGlobList(scope),
       text: ctx.positionals.text.join(WORD_SEPARATOR),
     };
@@ -38,7 +49,12 @@ export const note = defineCommand({
 });
 
 function renderNote(result: NoteDocument): string {
-  return result.target === "task"
-    ? `Added note ${result.index} to ${result.task}`
-    : `Added ${result.entry.kind} ${result.entry.id} to .ari/knowledge`;
+  switch (result.target) {
+    case "task":
+      return `Added note ${result.index} to ${result.task}`;
+    case "knowledge":
+      return `Added ${result.entry.kind} ${result.entry.id} to .ari/knowledge`;
+    case "local":
+      return `Added ${result.entry.kind} ${result.entry.id} to local knowledge (this clone only, never committed)`;
+  }
 }
