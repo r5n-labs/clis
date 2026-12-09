@@ -388,6 +388,7 @@ const MEMORY_VARIABLE = "CLAUDE_CODE_DISABLE_AUTO_MEMORY";
 const TURNED_OFF = ["1", "TRUE", "yes", "On"];
 const TURNED_ON = ["0", "False", "no", "OFF"];
 const ADD_IMPORT = "Add the line";
+const UNSEEN = "managed settings and --settings are not checked";
 
 function memorySetting(file: string, value: boolean, base = repo.root): void {
   mkdirSync(join(base, file, ".."), { recursive: true });
@@ -440,7 +441,7 @@ describe("ari doctor and Claude Code's auto memory", () => {
     const home = join(repo.parent, "home");
 
     expect(found((await doctor({ [MEMORY_VARIABLE]: "" })).report, AUTO_MEMORY)).toMatchObject({
-      detail: ".claude/settings.json sets autoMemoryEnabled to false",
+      detail: `.claude/settings.json sets autoMemoryEnabled to false (${UNSEEN})`,
       status: "ok",
     });
 
@@ -453,7 +454,7 @@ describe("ari doctor and Claude Code's auto memory", () => {
     unsetProjectSetting();
     memorySetting(".claude/settings.json", false, home);
     expect(found((await doctor()).report, AUTO_MEMORY)).toMatchObject({
-      detail: "~/.claude/settings.json sets autoMemoryEnabled to false",
+      detail: `~/.claude/settings.json sets autoMemoryEnabled to false (${UNSEEN})`,
       status: "ok",
     });
 
@@ -534,6 +535,35 @@ describe("ari doctor and Claude Code's instruction files", () => {
 
     expect(report.checks.map((check) => check.name)).not.toContain(INSTRUCTIONS);
     expect((await warningsOfInstall()).map((warning) => warning.code)).not.toContain("agents-md-skipped");
+  });
+
+  test("says nothing without ari's Claude Code hooks, as install for the other agents does not", async () => {
+    const result = await run(["install", "--init", "--agent", "codex", "--hooks", "--yes"]);
+    expect(result.exitCode).toBe(0);
+    repo.write("CLAUDE.md", "# Team notes\n");
+
+    const { report } = await doctor();
+
+    expect(report.checks.map((check) => check.name)).not.toContain(INSTRUCTIONS);
+    const install = await run(["install", "--agent", "codex", "--hooks", "--dry-run", "--json"]);
+    const warnings = (JSON.parse(install.stdout) as { warnings: InstallWarning[] }).warnings;
+    expect(warnings.map((warning) => warning.code)).not.toContain("agents-md-skipped");
+  });
+
+  test("install --init warns in its first run, when the AGENTS.md it writes does not exist yet", async () => {
+    repo.write("CLAUDE.md", "# Project rules\n");
+
+    const result = await run(["install", "--init", "--agent", "claude", "--hooks", "--yes", "--json"]);
+
+    expect(result.exitCode).toBe(0);
+    const warnings = (JSON.parse(result.stdout) as { warnings: InstallWarning[] }).warnings;
+    const check = found((await doctor()).report, INSTRUCTIONS);
+    expect(check.hint).toBe(`${ADD_IMPORT} @AGENTS.md to CLAUDE.md`);
+    expect(
+      warnings
+        .filter((warning) => warning.code === "agents-md-skipped")
+        .map((warning) => [warning.message, warning.fix]),
+    ).toEqual([[check.detail, check.hint ?? ""]]);
   });
 
   test("says nothing about the user's own .claude/CLAUDE.md in a home directory that holds the repository", async () => {

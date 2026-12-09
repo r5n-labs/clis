@@ -35,7 +35,9 @@ export async function checkAutoMemory(root: string, environment: NodeJS.ProcessE
     const found = readJsonObject(settings.base, settings.file);
     if (found === null || !Object.hasOwn(found, AUTO_MEMORY_KEY)) continue;
     const set = JSON.stringify(found[AUTO_MEMORY_KEY]);
-    if (found[AUTO_MEMORY_KEY] === false) return pass(NAME, `${settings.label} sets ${AUTO_MEMORY_KEY} to false`);
+    if (found[AUTO_MEMORY_KEY] === false) {
+      return pass(NAME, `${settings.label} sets ${AUTO_MEMORY_KEY} to false (${UNSEEN})`);
+    }
     return warn(
       NAME,
       `${settings.label} sets ${AUTO_MEMORY_KEY} to ${set}, which turns it on (${UNSEEN})`,

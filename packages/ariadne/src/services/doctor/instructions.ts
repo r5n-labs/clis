@@ -3,11 +3,10 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { errorCode } from "@r5n/cli-core";
 import { importedPaths } from "../../domain/instruction-imports";
+import { AGENTS_FILE } from "../agents-md";
 import type { HiddenInstructions } from "../install/types";
 
 type Reading = { state: "absent" } | { state: "unsafe" } | { state: "text"; text: string };
-
-export const AGENTS_FILE = "AGENTS.md";
 
 const INSTRUCTION_FILES = ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"];
 const USER_INSTRUCTIONS = "CLAUDE.md";
@@ -25,7 +24,6 @@ const IMPORT_PREFIX = "@";
 
 export function hiddenInstructions(root: string, environment: NodeJS.ProcessEnv = process.env): HiddenInstructions[] {
   const agents = join(root, AGENTS_FILE);
-  if (!existsSync(agents)) return [];
   const own = new Set(userInstructionFiles(environment).map(realPath));
   const inRoot = INSTRUCTION_FILES.map((file) => ({ container: root, path: join(root, file) }));
   const above = ancestors(dirname(root)).flatMap((directory) =>
@@ -73,7 +71,7 @@ function reaches(container: string, file: string, target: string, seen: Set<stri
   if (reading.state !== "text") return false;
   return importedPaths(reading.text).some((imported) => {
     const path = resolve(dirname(file), imported);
-    return existsSync(path) && reaches(container, path, target, seen, depth - 1);
+    return (path === target || existsSync(path)) && reaches(container, path, target, seen, depth - 1);
   });
 }
 

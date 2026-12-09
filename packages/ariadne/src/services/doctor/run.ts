@@ -1,5 +1,6 @@
 import { Exit, errorMessage } from "@r5n/cli-core";
 import type { AriConfig } from "../../domain/types";
+import { AGENTS_MD_TARGET } from "../install/planner";
 import { detectInstallState, detectLegacyState } from "../install/state";
 import type { InstallState } from "../install/types";
 import { scopeBase } from "../integrations/scope";
@@ -111,15 +112,17 @@ async function configured(root: string, config: AriConfig): Promise<{ first: Doc
 }
 
 async function autoMemoryChecks(state: InstallState, environment: NodeJS.ProcessEnv): Promise<DoctorCheck[]> {
-  const hooks = state.targets.find((target) => target.id === CLAUDE_HOOKS);
-  if (hooks === undefined || hooks.status === "missing") return [];
+  if (!installed(state, CLAUDE_HOOKS)) return [];
   return [await checkAutoMemory(state.root, environment)];
 }
 
 function instructionChecks(state: InstallState): DoctorCheck[] {
-  const block = state.targets.some((target) => target.id === "agents-md" && target.status !== "missing");
-  if (!block) return [];
+  if (!installed(state, CLAUDE_HOOKS) || !installed(state, AGENTS_MD_TARGET)) return [];
   return state.instructions.map((hidden) => warn(INSTRUCTIONS, hiddenText(hidden), hiddenFix(hidden)));
+}
+
+function installed(state: InstallState, id: string): boolean {
+  return state.targets.some((target) => target.id === id && target.status !== "missing");
 }
 
 async function attempt(name: string, run: () => DoctorCheck[] | Promise<DoctorCheck[]>): Promise<DoctorCheck[]> {
