@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { DISCORD_API_URL_ENV } from "../src/alerts";
 import { loadConfig } from "../src/config/load";
-import { EXECUTABLE_MODE, FAILURE, hydraEnv, runHydra, SUCCESS } from "./helpers/cli";
+import { EXECUTABLE_MODE, FAILURE, hydraEnv, runHydra, SUCCESS, USAGE } from "./helpers/cli";
 import {
   BOT_TOKEN,
   CHANNEL_ID,
@@ -17,6 +17,7 @@ import {
 } from "./helpers/fake-discord";
 
 const SECRET_MODE = 0o600;
+const STOPPED_AT = Date.parse("2026-01-01T00:00:00Z");
 const OPEN_MODE = 0o644;
 const servers: FakeDiscord[] = [];
 
@@ -48,6 +49,27 @@ function fixture(config: Json = {}) {
     secret,
     write,
   };
+}
+
+function queued(id: string, sink: string): Json {
+  return {
+    attempts: 1,
+    createdAt: STOPPED_AT,
+    id,
+    items: [],
+    kind: "alert",
+    nextAttemptAt: STOPPED_AT,
+    sink,
+    text: id,
+  };
+}
+
+function queue(f: ReturnType<typeof fixture>, state: Json): void {
+  mkdirSync(join(f.home, "alerts"), { recursive: true });
+  writeFileSync(
+    join(f.home, "alerts/queue.json"),
+    JSON.stringify({ messages: [], reasons: {}, stopped: {}, version: 2, windows: {}, ...state }),
+  );
 }
 
 function discord(reply?: DiscordReply): FakeDiscord {
@@ -99,12 +121,12 @@ describe("alerts in config.json", () => {
   });
 });
 
-describe("hydra alerts set", () => {
+describe("hydra alerts <sink>", () => {
   test("records a Discord webhook file without printing what it holds", async () => {
     const f = fixture({ alerts: { command: { argv: ["/bin/echo"] } } });
     const webhookFile = f.secret("webhook", WEBHOOK_URL);
 
-    const { exitCode, output } = await hydra(f, ["alerts", "set", "discord", "--webhook-file", webhookFile]);
+    const { exitCode, output } = await hydra(f, ["alerts", "discord", "--webhook-file", webhookFile]);
 
     expect(exitCode).toBe(SUCCESS);
     expect(output).toContain(`Alerts go to the Discord webhook from ${webhookFile}`);
@@ -118,7 +140,6 @@ describe("hydra alerts set", () => {
 
     const { exitCode } = await hydra(f, [
       "alerts",
-      "set",
       "discord",
       "--bot-token-file",
       botTokenFile,
@@ -134,7 +155,7 @@ describe("hydra alerts set", () => {
     const f = fixture();
     const webhookFile = f.secret("webhook", WEBHOOK_URL, OPEN_MODE);
 
-    const { exitCode, output } = await hydra(f, ["alerts", "set", "discord", "--webhook-file", webhookFile]);
+    const { exitCode, output } = await hydra(f, ["alerts", "discord", "--webhook-file", webhookFile]);
 
     expect(exitCode).toBe(FAILURE);
     expect(output).toContain(`The Discord webhook file ${webhookFile} has mode 0644, not 0600`);
@@ -147,8 +168,8 @@ describe("hydra alerts set", () => {
     const f = fixture();
     const notAWebhook = f.secret("other", "https://example.com/hook");
 
-    const relative = await hydra(f, ["alerts", "set", "discord", "--webhook-file", "webhook.txt"]);
-    const unusable = await hydra(f, ["alerts", "set", "discord", "--webhook-file", notAWebhook]);
+    const relative = await hydra(f, ["alerts", "discord", "--webhook-file", "webhook.txt"]);
+    const unusable = await hydra(f, ["alerts", "discord", "--webhook-file", notAWebhook]);
 
     for (const result of [relative, unusable]) {
       expect(result.exitCode).toBe(FAILURE);
@@ -162,9 +183,9 @@ describe("hydra alerts set", () => {
     const program = join(f.root, "notify");
     writeFileSync(program, "#!/bin/sh\ncat >/dev/null\n", { mode: EXECUTABLE_MODE });
 
-    const set = await hydra(f, ["alerts", "set", "command", "--argv", JSON.stringify([program, "--from", "hydra"])]);
-    const relative = await hydra(f, ["alerts", "set", "command", "--argv", '["notify"]']);
-    const missing = await hydra(f, ["alerts", "set", "command", "--argv", '["/nonexistent/notify"]']);
+    const set = await hydra(f, ["alerts", "command", "--argv", JSON.stringify([program, "--from", "hydra"])]);
+    const relative = await hydra(f, ["alerts", "command", "--argv", '["notify"]']);
+    const missing = await hydra(f, ["alerts", "command", "--argv", '["/nonexistent/notify"]']);
 
     expect(set.exitCode).toBe(SUCCESS);
     expect(set.output).toContain(`Alerts go to the command ${program} with 2 arguments`);
@@ -176,13 +197,13 @@ describe("hydra alerts set", () => {
   });
 });
 
-describe("hydra alerts test", () => {
+describe("hydra alerts --test", () => {
   test("prints only the HTTP status and Discord's message id", async () => {
     const server = discord();
     const f = fixture();
     f.write({ alerts: { discord: { webhookFile: f.secret("webhook", WEBHOOK_URL) } } });
 
-    const { exitCode, output } = await hydra(f, ["alerts", "test"], server.url);
+    const { exitCode, output } = await hydra(f, ["alerts", "--test"], server.url);
 
     expect(exitCode).toBe(SUCCESS);
     expect(output).toContain("discord  test alert  HTTP 200 · message 1300000000000000001");
@@ -192,36 +213,42 @@ describe("hydra alerts test", () => {
     expectNoSecret(output);
   });
 
-  test("fails when Discord refuses the webhook", async () => {
-    const server = discord(() => Response.json({ message: "Unknown Webhook" }, { status: 404 }));
-    const f = fixture();
-    f.write({ alerts: { discord: { webhookFile: f.secret("webhook", WEBHOOK_URL) } } });
-
-    const { exitCode, output } = await hydra(f, ["alerts", "test", "--sink", "discord"], server.url);
-
-    expect(exitCode).toBe(FAILURE);
-    expect(output).toContain("discord  test alert  HTTP 404 · stopped: Discord refused the webhook");
-    expectNoSecret(output);
-  });
-
-  test("--burst 20 reaches Discord as 10 alerts and one digest", async () => {
+  test("writes the deliveries as JSON", async () => {
     const server = discord();
     const f = fixture();
     f.write({ alerts: { discord: { webhookFile: f.secret("webhook", WEBHOOK_URL) } } });
 
-    const { exitCode, output } = await hydra(f, ["alerts", "test", "--burst", "20"], server.url);
+    const { exitCode, stdout } = await hydra(f, ["alerts", "--test", "--json"], server.url);
 
     expect(exitCode).toBe(SUCCESS);
-    expect(server.posts).toHaveLength(11);
-    expect(server.posts[10]?.body.content).toContain("[hydra] digest: 10 alerts held back");
-    expect(output).toContain("discord took 10 of 20 test alerts and 1 digest");
+    expect(JSON.parse(stdout)).toEqual({
+      deliveries: [{ messageId: "1300000000000000001", outcome: "delivered", sink: "discord", status: 200 }],
+    });
+  });
+
+  test("writes the failed delivery and exits 1 when Discord refuses the webhook", async () => {
+    const server = discord(() => Response.json({ message: "Unknown Webhook" }, { status: 404 }));
+    const f = fixture();
+    f.write({ alerts: { discord: { webhookFile: f.secret("webhook", WEBHOOK_URL) } } });
+
+    const text = await hydra(f, ["alerts", "--test", "--sink", "discord"], server.url);
+    const json = await hydra(f, ["alerts", "--test", "--sink", "discord", "--json"], server.url);
+
+    expect(text.exitCode).toBe(FAILURE);
+    expect(text.output).toContain("discord  test alert  HTTP 404 · stopped: Discord refused the webhook");
+    expect(json.exitCode).toBe(FAILURE);
+    expect(JSON.parse(json.stdout)).toEqual({
+      deliveries: [{ detail: "Discord refused the webhook", outcome: "stopped", sink: "discord", status: 404 }],
+    });
+    expect(json.stderr).toContain("1 test delivery failed");
+    expectNoSecret(text.output + json.output);
   });
 
   test("names the missing sink", async () => {
-    const none = await hydra(fixture(), ["alerts", "test"]);
+    const none = await hydra(fixture(), ["alerts", "--test"]);
     const other = await hydra(fixture({ alerts: { command: { argv: ["/bin/cat"] } } }), [
       "alerts",
-      "test",
+      "--test",
       "--sink",
       "discord",
     ]);
@@ -230,6 +257,100 @@ describe("hydra alerts test", () => {
     expect(none.output).toContain("No alert sink is configured");
     expect(other.exitCode).toBe(FAILURE);
     expect(other.output).toContain("The discord sink is not configured");
+  });
+});
+
+describe("bare hydra alerts", () => {
+  test("shows each sink, the stopped sinks and the queued alerts, the same way every time", async () => {
+    const f = fixture();
+    const webhookFile = f.secret("webhook", WEBHOOK_URL, OPEN_MODE);
+    f.write({ alerts: { command: { argv: ["/bin/cat"] }, discord: { webhookFile } } });
+    queue(f, {
+      messages: [queued("a", "discord"), queued("b", "discord"), queued("c", "command")],
+      stopped: {
+        discord: { at: STOPPED_AT, detail: "Discord refused the webhook (404)", signature: "x", status: 404 },
+      },
+    });
+
+    const first = await hydra(f, ["alerts", "--json"]);
+    const second = await hydra(f, ["alerts", "--json"]);
+    const text = await hydra(f, ["alerts"]);
+
+    expect(first.exitCode).toBe(SUCCESS);
+    expect(first.stdout).toBe(second.stdout);
+    expect(JSON.parse(first.stdout)).toEqual({
+      queued: [
+        { count: 2, sink: "discord" },
+        { count: 1, sink: "command" },
+      ],
+      sinks: [
+        {
+          description: `Discord webhook from ${webhookFile}`,
+          name: "discord",
+          problem: "The file has mode 0644, not 0600",
+        },
+        { description: "command /bin/cat", name: "command" },
+      ],
+      stopped: [{ at: STOPPED_AT, detail: "Discord refused the webhook (404)", sink: "discord", status: 404 }],
+    });
+    expect(first.stderr).not.toContain("webhook");
+    expect(text.output).toContain(`discord: Discord webhook from ${webhookFile}`);
+    expect(text.output).toContain("discord stopped at 2026-01-01T00:00:00Z after HTTP 404");
+    expect(text.output).toContain("2 alerts queued for discord");
+    expectNoSecret(first.output + text.output);
+  });
+
+  test("says when no sink is configured", async () => {
+    const f = fixture();
+
+    const json = await hydra(f, ["alerts", "--json"]);
+    const text = await hydra(f, ["alerts"]);
+
+    expect(json.exitCode).toBe(SUCCESS);
+    expect(JSON.parse(json.stdout)).toEqual({ queued: [], sinks: [], stopped: [] });
+    expect(text.output).toContain("No alert sink is configured");
+    expect(text.output).toContain("hydra alerts discord --webhook-file <path>");
+  });
+
+  test("sets a sink with --json", async () => {
+    const f = fixture();
+    const webhookFile = f.secret("webhook", WEBHOOK_URL);
+
+    const { exitCode, stdout } = await hydra(f, ["alerts", "discord", "--webhook-file", webhookFile, "--json"]);
+
+    expect(exitCode).toBe(SUCCESS);
+    expect(JSON.parse(stdout)).toEqual({ description: `Discord webhook from ${webhookFile}`, sink: "discord" });
+    expect(f.config().alerts).toEqual({ discord: { webhookFile } });
+  });
+
+  test.each([
+    { argv: ["alerts", "slack"], message: 'Unknown alert sink "slack"' },
+    { argv: ["alerts", "discord", "--test"], message: "--test sends to the sinks already set" },
+    { argv: ["alerts", "--sink", "discord"], message: "--sink needs --test" },
+    { argv: ["alerts", "--test", "--sink", "slack"], message: 'Unknown alert sink "slack"' },
+    { argv: ["alerts", "--webhook-file", "/w"], message: "--webhook-file needs a sink" },
+    { argv: ["alerts", "--argv", '["/bin/cat"]'], message: "--argv needs a sink" },
+    { argv: ["alerts", "discord"], message: "Name a webhook or a bot" },
+    { argv: ["alerts", "discord", "--argv", '["/bin/cat"]'], message: "--argv applies to the command sink" },
+    {
+      argv: ["alerts", "discord", "--webhook-file", "/w", "--bot-token-file", "/b"],
+      message: "Choose a webhook or a bot, not both",
+    },
+    { argv: ["alerts", "command"], message: "Name the command with --argv" },
+    { argv: ["alerts", "command", "--webhook-file", "/w"], message: "apply to the discord sink" },
+    { argv: ["alerts", "--test", "--burst", "20"], message: "Unknown option: --burst" },
+  ])("$argv exits 2 and leaves config.json alone", async ({ argv, message }) => {
+    const f = fixture({ alerts: { command: { argv: ["/bin/cat"] } } });
+    const original = JSON.stringify(f.config());
+
+    const json = await hydra(f, [...argv, "--json"]);
+    const text = await hydra(f, argv);
+
+    expect(text.exitCode).toBe(USAGE);
+    expect(text.output).toContain(message);
+    expect(json.exitCode).toBe(USAGE);
+    expect(JSON.parse(json.stdout).error._tag).toBe("UsageError");
+    expect(JSON.stringify(f.config())).toBe(original);
   });
 });
 

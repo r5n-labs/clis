@@ -1,37 +1,52 @@
-import { attempt, Exit, GLOBAL_ARGS, parseGlobalArgs } from "@r5n/cli-core";
-import { HOME_ARG, HOME_ENV, HOME_FLAG, type HomeResolution, workingDirectoryHome } from "./home";
+import {
+  type ArgDefinition,
+  attempt,
+  type CommandShape,
+  Exit,
+  GLOBAL_ARGS,
+  parseGlobalArgs,
+  resolveRequest,
+} from "@r5n/cli-core";
+import { HOME_ENV, HOME_FLAG, type HomeResolution, workingDirectoryHome } from "./home";
+import { HYDRA_COMMANDS, RETIRED_COMMANDS } from "./hydra-cli";
 
 export type RequestKind = "diagnose" | "help" | "read" | "write";
 
-type Request = ReturnType<typeof parseGlobalArgs>;
+type CommandRequest = ReturnType<typeof parseGlobalArgs>;
+
+type ReadMode = (request: CommandRequest) => boolean;
 
 const END_OF_OPTIONS = "--";
-const HELP_COMMAND = "help";
-const DIAGNOSE_COMMANDS: ReadonlySet<string> = new Set(["doctor"]);
-const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set([
-  "alerts test",
-  "logs",
-  "profile list",
-  "service print",
-  "service status",
-  "status",
-]);
-const COMMAND_DEPTH = 3;
-const CLI_ARGS = { ...GLOBAL_ARGS, home: HOME_ARG };
-const COMMAND_ARGS = { help: GLOBAL_ARGS.help, home: HOME_ARG, json: GLOBAL_ARGS.json };
+const PATH_SEPARATOR = " ";
+const DIAGNOSE_COMMAND = "doctor";
+const COMMAND_FLAGS = { help: GLOBAL_ARGS.help, json: GLOBAL_ARGS.json };
+const RETIRED_PATHS: ReadonlySet<string> = new Set(RETIRED_COMMANDS.map((entry) => entry.path));
+const SINK_FLAGS = ["argv", "botTokenFile", "channelId", "webhookFile"] as const;
 const JSON_FLAG = /^(?:--json(?:=true)?|-[^-=]*j[^-=]*(?:=true)?)$/;
 
-export function requestKind(argv: readonly string[]): RequestKind {
-  const request = parseRequest(argv);
-  if (!request) return "write";
+const READ_MODES: Readonly<Record<string, ReadMode>> = {
+  alerts: ({ command, flags }) => command === undefined && SINK_FLAGS.every((flag) => flags[flag] === undefined),
+  logs: () => true,
+  profile: ({ flags }) => flags.default !== true && flags.remove !== true,
+  service: () => true,
+  "service install": ({ flags }) => flags.dryRun === true,
+  status: () => true,
+};
 
-  const { command, flags, restArgs } = request;
-  if (!command) return flags.version || !flags.interactive ? "help" : "write";
-  if (command === HELP_COMMAND) return "help";
-  const paths = commandPaths(command, restArgs);
-  if (paths.some((path) => DIAGNOSE_COMMANDS.has(path))) return "diagnose";
-  if (flags.help) return "help";
-  return paths.some((path) => READ_ONLY_COMMANDS.has(path)) ? "read" : "write";
+export function requestKind(argv: readonly string[]): RequestKind {
+  const { kind, path } = resolveRequest(HYDRA_COMMANDS, argv, RETIRED_COMMANDS);
+  if (kind === "help" || kind === "version") return "help";
+  if (kind === "menu") return "write";
+
+  const key = path.join(PATH_SEPARATOR);
+  const command = commandAt(path);
+  if (!command || RETIRED_PATHS.has(key)) return "help";
+  if (key === DIAGNOSE_COMMAND) return "diagnose";
+
+  const request = commandRequest(argv, path, command);
+  if (!request) return "write";
+  if (unknownSubcommand(command, request)) return "help";
+  return READ_MODES[key]?.(request) ? "read" : "write";
 }
 
 export function ignoredWorkingDirectoryHome(
@@ -54,11 +69,37 @@ export function requestsJson(argv: readonly string[]): boolean {
   return (end < 0 ? argv : argv.slice(0, end)).some((token) => JSON_FLAG.test(token));
 }
 
-function parseRequest(argv: readonly string[]): Request | undefined {
-  return attempt(() => parseGlobalArgs([...argv], CLI_ARGS, COMMAND_ARGS));
+function commandAt(path: readonly string[]): CommandShape | undefined {
+  let level: readonly CommandShape[] = HYDRA_COMMANDS;
+  let command: CommandShape | undefined;
+  for (const word of path) {
+    command = level.find((candidate) => candidate.name === word);
+    if (!command) return undefined;
+    level = command.subcommands;
+  }
+  return command;
 }
 
-function commandPaths(command: string, rest: readonly string[]): string[] {
-  const tokens = [command, ...rest.slice(0, COMMAND_DEPTH - 1)];
-  return tokens.map((_, index) => tokens.slice(0, index + 1).join(" "));
+function commandRequest(
+  argv: readonly string[],
+  path: readonly string[],
+  command: CommandShape,
+): CommandRequest | undefined {
+  const top = attempt(() => parseGlobalArgs([...argv], GLOBAL_ARGS, COMMAND_FLAGS));
+  if (!top) return undefined;
+  const tokens = path.slice(1).reduce((rest, word) => rest.toSpliced(rest.indexOf(word), 1), top.restArgs);
+  const definitions = withoutDefaults({ ...command.args, ...COMMAND_FLAGS });
+  return attempt(() => parseGlobalArgs(tokens, definitions, definitions));
+}
+
+function withoutDefaults(definitions: Record<string, ArgDefinition>): Record<string, ArgDefinition> {
+  return Object.fromEntries(
+    Object.entries(definitions).map(([name, { default: _, ...definition }]) => [name, definition]),
+  );
+}
+
+function unknownSubcommand(command: CommandShape, request: CommandRequest): boolean {
+  return (
+    command.subcommands.length > 0 && request.command !== undefined && Object.keys(command.positionals).length === 0
+  );
 }

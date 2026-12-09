@@ -1,11 +1,9 @@
 export { alerts } from "./alerts";
 export { cleanup } from "./cleanup";
-export { create } from "./create";
 export { doctor } from "./doctor";
 export { init } from "./init";
 export { logs } from "./logs";
 export { profile } from "./profile";
-export { reconcile } from "./reconcile";
 export { remove } from "./remove";
 export { service } from "./service";
 export { start } from "./start";

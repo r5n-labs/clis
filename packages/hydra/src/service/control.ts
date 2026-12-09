@@ -36,25 +36,26 @@ export async function isLoaded(target: ServiceTarget, run: RunCommand = runComma
 export async function loadService(target: ServiceTarget, run: RunCommand = runCommand): Promise<void> {
   if (target.kind === "launchd") {
     await run(["launchctl", "bootout", domainTarget(target)]);
-    await must(run, ["launchctl", "bootstrap", `gui/${target.uid}`, target.path], "load the service");
-    await must(run, ["launchctl", "enable", domainTarget(target)], "enable the service");
+    await must(run, ["launchctl", "bootstrap", `gui/${target.uid}`, target.path], "Cannot load the service");
+    await must(run, ["launchctl", "enable", domainTarget(target)], "Cannot enable the service");
     return;
   }
-  await must(run, ["systemctl", "--user", "daemon-reload"], "reload systemd");
-  await must(run, ["systemctl", "--user", "enable", "--now", unitName(target)], "enable the service");
+  await must(run, ["systemctl", "--user", "daemon-reload"], "Cannot reload systemd");
+  await must(run, ["systemctl", "--user", "enable", "--now", unitName(target)], "Cannot enable the service");
 }
 
 export async function unloadService(target: ServiceTarget, run: RunCommand = runCommand): Promise<void> {
   if (target.kind === "launchd") {
     if (await isLoaded(target, run))
-      await must(run, ["launchctl", "bootout", domainTarget(target)], "unload the service");
+      await must(run, ["launchctl", "bootout", domainTarget(target)], "Cannot unload the service");
     return;
   }
-  await run(["systemctl", "--user", "disable", "--now", unitName(target)]);
+  await must(run, ["systemctl", "--user", "disable", "--now", unitName(target)], "Cannot disable the service");
 }
 
 export async function reloadAfterRemoval(target: ServiceTarget, run: RunCommand = runCommand): Promise<void> {
-  if (target.kind === "systemd") await run(["systemctl", "--user", "daemon-reload"]);
+  if (target.kind !== "systemd") return;
+  await must(run, ["systemctl", "--user", "daemon-reload"], `Removed ${target.path}, but cannot reload systemd`);
 }
 
 function domainTarget(target: ServiceTarget): string {
@@ -65,11 +66,11 @@ function unitName(target: ServiceTarget): string {
   return `${target.label}.service`;
 }
 
-async function must(run: RunCommand, command: readonly string[], what: string): Promise<void> {
+async function must(run: RunCommand, command: readonly string[], failure: string): Promise<void> {
   const result = await run(command);
   if (result.exitCode === 0) return;
   throw new Exit(
-    `Cannot ${what}: ${command.join(" ")} exited ${result.exitCode}`,
+    `${failure}: ${command.join(" ")} exited ${result.exitCode}`,
     result.stderr.trim() || "No output",
     undefined,
     { tag: "ServiceCommandFailed" },

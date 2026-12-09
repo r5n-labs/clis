@@ -34,6 +34,7 @@ export const doctor = defineCommand({
   name: "doctor",
   description:
     "Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails",
+  tier: "advanced",
   json: true,
   examples: ["hydra doctor", "hydra doctor --json"],
   run: async (ctx) => {

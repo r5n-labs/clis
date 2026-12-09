@@ -4,6 +4,12 @@ export const CLI_BIN = "hydra";
 
 export const DEFAULT_PROFILE = "default";
 
+export const INIT_PROFILE = "main";
+
+export const NO_RUNNERS_HINT = "Run hydra start --create to provision runners";
+
+export const RESERVED_PROFILE_NAMES: readonly string[] = ["list", "remove", "default"];
+
 export const DEFAULT_CONFIG: HydraConfig = { profiles: {} };
 
 export const DEFAULT_CLEANUP_AUTO = false;

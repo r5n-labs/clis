@@ -1,8 +1,7 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile, readlink, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { attempt, errorCode, errorMessage, hasErrorCode } from "@r5n/cli-core";
-import { fail, number } from "banditypes";
+import { errorCode, errorMessage, hasErrorCode } from "@r5n/cli-core";
 import {
   DEFAULT_CLEANUP_AUTO,
   DEFAULT_CLEANUP_INTERVAL_HOURS,
@@ -11,20 +10,18 @@ import {
 } from "../constants";
 import type { CleanupConfig, CleanupTarget, RunnerEntry } from "../types";
 import { DIAG_DIR, discoverLogFiles, sortLogFilesNewestFirst } from "./log-files";
+import { PID_FILE, pidAnswers, validPid } from "./processes";
 import { parseExternalsVersion } from "./runner-version";
 import type { LogFileType, RunnerLogFile } from "./types";
 
 const WORK_DIR = "_work";
 
 const EXTERNALS_LINK = "externals";
-const PID_FILE = ".pid";
 const SHARED_GITHUB_SUBDIR = "github";
 const LOG_FILE_TYPES: LogFileType[] = ["runner", "worker"];
 const HOURS_PER_DAY = 24;
 const MS_PER_HOUR = 3_600_000;
 const DECIMAL_RADIX = 10;
-const FIRST_PROCESS_ID = 1;
-const runnerPidSchema = number().map((pid) => (Number.isSafeInteger(pid) && pid > FIRST_PROCESS_ID ? pid : fail()));
 
 export type CleanupOutcome = { error?: string; freedBytes: number; removed: number; skipped: string[] };
 
@@ -95,17 +92,8 @@ async function isRunnerActive(runnerDir: string): Promise<boolean> {
     if (hasErrorCode(error, "ENOENT")) return false;
     throw error;
   }
-  const pid = attempt(() => runnerPidSchema(Number(content.trim())));
-  if (pid === undefined) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    const code = errorCode(error);
-    if (code === "EPERM") return true;
-    if (code === "ESRCH") return false;
-    throw error;
-  }
+  const pid = validPid(Number(content.trim()));
+  return pid !== undefined && pidAnswers(pid);
 }
 
 async function dirSize(path: string): Promise<number> {

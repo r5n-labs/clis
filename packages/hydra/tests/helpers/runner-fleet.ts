@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { attempt } from "@r5n/cli-core";
 import { API_URL_ENV, connectGitHub } from "../../src/github";
 import { GitHubRunnerProvider } from "../../src/providers/GitHubRunnerProvider";
 import type { HydraConfig, Profile, RunnerEntry } from "../../src/types";
@@ -71,9 +72,7 @@ export function fixture(extraRoute?: FakeRoute) {
     name: "runner",
     numberOfMachines: 1,
     os: "osx",
-    overwrite: false,
     provider: "github",
-    run: false,
     url: "https://github.com/example/repo",
   };
   const configPath = join(root, ".hydra/config.json");
@@ -161,7 +160,23 @@ export function provider(f: ReturnType<typeof fixture>) {
   return new GitHubRunnerProvider(f.profile, join(f.root, ".hydra/shared"), github);
 }
 
+const PID_FILE = /(?:^|\/)\.pid$/;
+const SUPERVISOR_DIR = "/supervisor/";
+const FIRST_PROCESS_ID = 1;
+
+export function killStartedRunners(root: string): void {
+  const files = readdirSync(root, { recursive: true }).map(String);
+  for (const file of files.filter((name) => PID_FILE.test(name) && !`/${name}`.includes(SUPERVISOR_DIR))) {
+    const pid = Number(readFileSync(join(root, file), "utf8"));
+    if (!Number.isSafeInteger(pid) || pid <= FIRST_PROCESS_ID || pid === process.pid) continue;
+    attempt(() => process.kill(-pid, "SIGKILL"));
+  }
+}
+
 export async function cleanupFleets(): Promise<void> {
   await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
+  for (const root of roots.splice(0)) {
+    killStartedRunners(root);
+    rmSync(root, { force: true, recursive: true });
+  }
 }

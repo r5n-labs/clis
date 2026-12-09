@@ -1,7 +1,7 @@
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { readFile, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { attempt, attemptAsync, Exit, hasErrorCode } from "@r5n/cli-core";
+import { attempt, attemptAsync, Exit, errorCode, hasErrorCode } from "@r5n/cli-core";
 
 export type HostProcess = { command: string; elapsedSeconds?: number; pgid: number; pid: number };
 
@@ -56,8 +56,27 @@ export async function processSnapshot(): Promise<HostProcess[]> {
 }
 
 export async function readPid(directory: string): Promise<number | undefined> {
-  const pid = await attemptAsync(async () => Number((await readFile(join(directory, PID_FILE), "utf-8")).trim()));
+  return validPid(await attemptAsync(async () => Number((await readFile(join(directory, PID_FILE), "utf-8")).trim())));
+}
+
+export function readPidSync(directory: string): number | undefined {
+  return validPid(attempt(() => Number(readFileSync(join(directory, PID_FILE), "utf-8").trim())));
+}
+
+export function validPid(pid: number | undefined): number | undefined {
   return pid !== undefined && Number.isSafeInteger(pid) && pid > FIRST_PROCESS_ID ? pid : undefined;
+}
+
+export function pidAnswers(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    const code = errorCode(error);
+    if (code === "EPERM") return true;
+    if (code === "ESRCH") return false;
+    throw error;
+  }
 }
 
 export async function pidFileState(

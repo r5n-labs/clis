@@ -14,8 +14,11 @@ const DOT_SEGMENTS: ReadonlySet<string> = new Set([".", ".."]);
 const pathSegment = nonEmptyString.map((value) =>
   UNSAFE_SEGMENT.test(value) || DOT_SEGMENTS.has(value) ? fail() : value,
 );
-const osSchema = enums(["osx", "linux", "windows"] as const);
-const providerSchema = enums(["github", "gitlab"] as const);
+const osSchema = enums(["osx", "linux"] as const);
+const providerSchema = enums(["github"] as const);
+const SUPPORTED = "Hydra supports only github on osx and linux";
+const OS_EXPECTED = `osx or linux; ${SUPPORTED}`;
+const PROVIDER_EXPECTED = `github; ${SUPPORTED}`;
 const desiredSchema = enums(["running", "stopped"] as const);
 const targetsSchema = array(enums(["logs", "work", "shared"] as const));
 const credentialsModeSchema = enums(["app", "gh"] as const);
@@ -63,8 +66,8 @@ function parseProfile(value: unknown, label: string, home: string): Profile {
   required(profile.url, nonEmptyString, `${label}.url`, "a URL");
   required(profile.name, pathSegment, `${label}.name`, "a runner name prefix without path separators");
   required(profile.directory, nonEmptyString, `${label}.directory`, "a directory");
-  required(profile.os, osSchema, `${label}.os`, "osx, linux or windows");
-  required(profile.provider, providerSchema, `${label}.provider`, "github or gitlab");
+  required(profile.os, osSchema, `${label}.os`, OS_EXPECTED);
+  required(profile.provider, providerSchema, `${label}.provider`, PROVIDER_EXPECTED);
   optional(profile.labels, string(), `${label}.labels`, "a comma-separated string");
   optional(profile.runnerGroup, string(), `${label}.runnerGroup`, "a string");
   optional(profile.numberOfMachines, positiveInteger, `${label}.numberOfMachines`, "a positive safe integer");
@@ -88,7 +91,7 @@ function parseRunners(value: unknown, home: string): RunnerEntry[] {
     for (const key of ["name", "url", "createdAt"] as const) {
       optional(entry[key], string(), `${label}.${key}`, "a string");
     }
-    optional(entry.provider, providerSchema, `${label}.provider`, "github or gitlab");
+    optional(entry.provider, providerSchema, `${label}.provider`, PROVIDER_EXPECTED);
     optional(entry.agentId, positiveInteger, `${label}.agentId`, "a positive GitHub runner id");
     optional(entry.desired, desiredSchema, `${label}.desired`, "running or stopped");
 

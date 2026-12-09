@@ -36,16 +36,12 @@ export function validateRunnerCount(value: string | undefined): string | undefin
   }
 }
 
-export function resolveRunnerIds(input: string[], available: string[]): string[] {
-  if (input.length === 0) return available;
+export function resolveRunnerIds(input: readonly string[], available: readonly string[]): string[] {
+  if (input.length === 0) return [...available];
 
-  for (const id of input) {
-    if (!available.includes(id)) {
-      throw new Exit(`Runner "${id}" not found`);
-    }
-  }
-
-  return input;
+  const unknown = input.find((id) => !available.includes(id));
+  if (unknown !== undefined) throw new Exit(`Runner "${unknown}" not found`, `Known runners: ${available.join(", ")}`);
+  return [...new Set(input)];
 }
 
 export function requireProfiles(config: ConfigManager<HydraConfig>): HydraConfig["profiles"] {
@@ -65,9 +61,7 @@ export function resolveProfile(
   const name = positionalProfile ?? config.get("defaultProfile") ?? DEFAULT_PROFILE;
   const profile = Object.hasOwn(profiles, name) ? profiles[name] : undefined;
 
-  if (!profile) {
-    throw new Exit(`Profile "${name}" not found`);
-  }
+  if (!profile) throw new Exit(`Profile "${name}" not found`, `Known profiles: ${Object.keys(profiles).join(", ")}`);
 
   return { name, profile };
 }

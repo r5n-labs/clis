@@ -1,8 +1,8 @@
 import type { AlertsConfig } from "./config/alerts";
 
-export type Provider = "github" | "gitlab";
+export type Provider = "github";
 
-export type Os = "osx" | "linux" | "windows";
+export type Os = "osx" | "linux";
 
 export type DnsHookConfig = { enabled: boolean; hosts: string[]; timeoutSeconds: number };
 
@@ -21,9 +21,7 @@ export type Profile = {
   name: string;
   numberOfMachines: number;
   os: Os;
-  overwrite: boolean;
   provider: Provider;
-  run: boolean;
   runnerGroup?: string;
   url: string;
 };

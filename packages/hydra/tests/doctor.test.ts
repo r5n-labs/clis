@@ -34,9 +34,7 @@ test("doctor reports DNS servers, timed lookups and each runner's job hooks", as
     name: "runner",
     numberOfMachines: 3,
     os: "osx",
-    overwrite: false,
     provider: "github",
-    run: false,
     url: "https://github.com/example/repo",
   };
   const runners: RunnerEntry[] = ["runner-1", "runner-2", "runner-3"].map((id) => {
@@ -119,9 +117,7 @@ test("an API root Hydra refuses fails no local command and doctor reports it", a
     name: "runner",
     numberOfMachines: 1,
     os: "osx",
-    overwrite: false,
     provider: "github",
-    run: false,
     url: "https://github.com/example/repo",
   };
   mkdirSync(join(directory, "runner-1"), { recursive: true });
@@ -175,9 +171,7 @@ function lookupFixture(profiles: Record<string, string[]>) {
           name,
           numberOfMachines: 1,
           os: "osx",
-          overwrite: false,
           provider: "github",
-          run: false,
           url: `https://github.com/example/${name}`,
         } satisfies Profile,
       ]),
