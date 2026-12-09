@@ -9,7 +9,11 @@ import {
   featureDesign,
   featureTask,
   featureWriter,
+  NO_RETRIES,
+  PASS_VERDICT,
   record,
+  reviewedTask,
+  reviewerBehaviour,
   runTask,
   setRun,
   stageScript,
@@ -69,6 +73,31 @@ function section(text: string[], heading: string): string[] {
   return text.slice(start, end === -1 ? undefined : end);
 }
 
+function peopleOnly(id: string, snapshot: string): string[][] {
+  return [
+    ["approve", id],
+    ["approve", id, "--answer", "x"],
+    ["approve", id, "--contract", "--reason", "x"],
+    ["approve", "--config", "--yes"],
+    ["approve", "--config", "--revoke"],
+    ["memory", "--restore", snapshot],
+    ["run"],
+    ["uninstall", "--yes"],
+  ];
+}
+
+async function guardedTask(): Promise<{ id: string; snapshot: string }> {
+  standInAgent(repo, "true");
+  setRun(repo, NO_RETRIES);
+  await repo.commitAll("agent");
+  const id = await featureTask(repo, featureContract(), { start: true });
+  repo.write(`.ari/designs/${id}.md`, featureDesign());
+  const saved = await ariJson<{ id: string }>(repo, ["memory", "--snapshot", "--reason", "kept", "--task", id]);
+  const granted = await ari(repo, ["approve", "--config", "--yes", "--json"], { env: { ARI_TRUST_CONFIG: "0" } });
+  expect(granted.exitCode).toBe(0);
+  return { id, snapshot: saved.id };
+}
+
 function lines(path: string): string[] {
   return readFileSync(path, "utf8").trim().split("\n");
 }
@@ -120,15 +149,30 @@ describe("session start inside an unattended run", () => {
   });
 });
 
+describe("the stop hook inside an unattended run", () => {
+  test("lets the agent stop with ungated changes and leaves 'ari done' to the run", async () => {
+    await featureTask(repo, featureContract({ pack: "basic" }), { start: true });
+    repo.write("src/feature.txt", "done\n");
+    const stop = (env: Record<string, string>) =>
+      ari(repo, ["hook", "claude", "stop"], {
+        env,
+        stdin: JSON.stringify({ cwd: repo.root, stop_hook_active: false }),
+      });
+
+    const inside = await stop({ ARI_RUN: RUN_ID });
+    const outside = await stop({ ARI_RUN: "" });
+
+    expect({ exitCode: inside.exitCode, stdout: inside.stdout }).toEqual({ exitCode: 0, stdout: "" });
+    expect(JSON.parse(outside.stdout)).toMatchObject({
+      decision: "block",
+      reason: expect.stringContaining("ari done"),
+    });
+  });
+});
+
 describe("people-only commands inside an unattended run", () => {
   test("refuse with InsideRun and change no file, state or trust record", async () => {
-    standInAgent(repo, "true");
-    await repo.commitAll("agent");
-    const id = await featureTask(repo, featureContract(), { start: true });
-    repo.write(`.ari/designs/${id}.md`, featureDesign());
-    const saved = await ariJson<{ id: string }>(repo, ["memory", "--snapshot", "--reason", "kept", "--task", id]);
-    const granted = await ari(repo, ["approve", "--config", "--yes", "--json"], { env: { ARI_TRUST_CONFIG: "0" } });
-    expect(granted.exitCode).toBe(0);
+    const { id, snapshot } = await guardedTask();
     const state = join(repo.root, ".git", "ari");
     const trust = join(repo.parent, "home", ".ari", "trust");
     const status = await repo.git("status", "--porcelain");
@@ -136,16 +180,7 @@ describe("people-only commands inside an unattended run", () => {
     const trustBefore = treeDigest(trust);
     expect(Object.keys(trustBefore).length).toBeGreaterThan(0);
 
-    for (const args of [
-      ["approve", id],
-      ["approve", id, "--answer", "x"],
-      ["approve", id, "--contract", "--reason", "x"],
-      ["approve", "--config", "--yes"],
-      ["approve", "--config", "--revoke"],
-      ["memory", "--restore", saved.id],
-      ["uninstall", "--yes"],
-      ["run"],
-    ]) {
+    for (const args of peopleOnly(id, snapshot)) {
       const refused = await ari(repo, [...args, "--json"], { env: { ARI_RUN: RUN_ID } });
       expect({ args, exitCode: refused.exitCode }).toEqual({ args, exitCode: 1 });
       expect(JSON.parse(refused.stdout).error._tag).toBe("InsideRun");
@@ -157,12 +192,19 @@ describe("people-only commands inside an unattended run", () => {
   });
 
   test("behave as without ARI_RUN when it is empty", async () => {
-    const id = await featureTask(repo, featureContract(), { start: true });
+    const { id, snapshot } = await guardedTask();
 
-    const approved = await ari(repo, ["approve", id, "--json"], { env: { ARI_RUN: "" } });
-
-    expect(approved.exitCode).toBe(0);
-    expect(record(repo, id).approvals).toEqual([expect.objectContaining({ stage: "design" })]);
+    for (const args of peopleOnly(id, snapshot)) {
+      const ran = await ari(repo, [...args, "--json"], { env: { ARI_RUN: "" } });
+      expect({ args, insideRun: `${ran.stdout}${ran.stderr}`.includes('"InsideRun"') }).toEqual({
+        args,
+        insideRun: false,
+      });
+      if (args.length === 2 && args[0] === "approve" && args[1] === id) {
+        expect(ran.exitCode).toBe(0);
+        expect(record(repo, id).approvals).toEqual([expect.objectContaining({ stage: "design" })]);
+      }
+    }
   });
 
   test("refuse an agent that tries to approve its own stage, and the run ends waiting", async () => {
@@ -179,5 +221,31 @@ describe("people-only commands inside an unattended run", () => {
     expect(report).toMatchObject({ outcome: "waiting", waitsFor: "approval" });
     expect(lines(code)).toEqual(["1"]);
     expect(record(repo, id).approvals).toEqual([]);
+  });
+});
+
+describe("a reviewer started inside an unattended run", () => {
+  test.each<[string, Record<string, unknown>]>([
+    ["the default environment", {}],
+    ["env naming ARI_RUN", { env: ["ARI_RUN"] }],
+    ["inheritEnv", { inheritEnv: true }],
+  ])("never sees ARI_RUN with %s, even from the agent's own ari done", async (_name, reviewer) => {
+    const seen = join(repo.parent, "reviewer-run");
+    const agentSeen = join(repo.parent, "agent-run");
+    standInAgent(repo, `echo "$ARI_RUN" >> '${agentSeen}'; ${featureWriter()}; ari done > /dev/null 2>&1`, {
+      extra: { env: ["ARI_TRUST_CONFIG"] },
+    });
+    setRun(repo, NO_RETRIES);
+    const { id } = await reviewedTask(repo, { reviewer });
+    reviewerBehaviour(repo, `echo "[\${ARI_RUN-unset}]" >> '${seen}'; echo '${PASS_VERDICT}'`);
+
+    const { exitCode, report } = await runTask(repo, ["--task", id]);
+
+    expect(exitCode).toBe(0);
+    expect(report.outcome).toBe("done");
+    expect(lines(agentSeen)).toEqual([expect.stringMatching(TIMESTAMP_ID)]);
+    const reviewers = lines(seen);
+    expect(reviewers.length).toBeGreaterThan(0);
+    for (const line of reviewers) expect(line).toBe("[unset]");
   });
 });

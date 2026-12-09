@@ -52,6 +52,10 @@ describe("an agent that gives no result", () => {
 
     expect(exitCode).toBe(1);
     expect(prompts()).toHaveLength(2);
+    expect(prompts()[0]).not.toContain("The previous turn ended without a result");
+    expect(prompts()[1]).toContain(
+      "The previous turn ended without a result: the agent fake did not finish within 1 seconds. Nothing was recorded.",
+    );
     expect(report.outcome).toBe("unavailable");
     expect(report.reason).toContain("did not finish within 1 seconds");
     expect(report.turns).toHaveLength(2);
@@ -70,6 +74,9 @@ describe("an agent that gives no result", () => {
 
     expect(exitCode).toBe(1);
     expect(prompts()).toHaveLength(2);
+    expect(prompts()[1]).toContain(
+      "The previous turn ended without a result: the agent fake exited with 2 and changed nothing. Nothing was recorded.",
+    );
     expect(report.outcome).toBe("unavailable");
     expect(report.reason).toContain("exited with 2 and changed nothing");
     expect(report.turns).toEqual([
