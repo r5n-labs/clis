@@ -104,7 +104,7 @@ test.each([false, true])(
       "--json",
     ]);
     expect(json.code).toBe(0);
-    expect(JSON.parse(json.stdout)).toEqual({ path: join(reports, "agent.html") });
+    expect(JSON.parse(json.stdout)).toEqual({ path: join(reports, "agent.html"), verdictFile: expect.any(String) });
   },
 );
 

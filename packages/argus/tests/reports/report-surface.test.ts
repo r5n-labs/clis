@@ -100,7 +100,11 @@ test("report export --html writes the viewer to a path or into the reports direc
   const path = join(f.directory, "viewer.html");
   const named = await f.command("report", "export", "--html", path, "--json");
   expect(named.code).toBe(0);
-  expect(JSON.parse(named.stdout)).toEqual({ path });
+  const { verdictFile } = JSON.parse(named.stdout);
+  expect(JSON.parse(named.stdout)).toEqual({ path, verdictFile });
+  expect(verdictFile).toEndWith(".report-verdicts.json");
+  expect(parseSubmission(JSON.parse(readFileSync(verdictFile, "utf8"))).verdicts).toHaveLength(f.report.results.length);
+  expect(named.stderr).not.toContain("Verdict template");
   expect(readFileSync(path, "utf8")).toContain("argus-report-data");
   const defaulted = await f.command("report", "export", "--html", "--json");
   expect(defaulted.code).toBe(0);

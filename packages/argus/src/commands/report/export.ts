@@ -40,9 +40,10 @@ async function exportViewer(ctx: ExportContext): Promise<void> {
       "Filter checks inside the viewer instead",
     );
   const { loaded, report, snapshots } = openSnapshot(ctx.args, "all-checks");
-  console.error(`Verdict template: ${snapshots.saveTemplate(report, "all-checks")}`);
+  const verdictFile = snapshots.saveTemplate(report, "all-checks");
+  if (!ctx.json) console.error(`Verdict template: ${verdictFile}`);
   const path = await writeHtml(report, loaded.stateDir, ctx.positionals.target);
-  ctx.output.result({ path }, () => `Report: ${path}`);
+  ctx.output.result({ path, verdictFile }, () => `Report: ${path}`);
 }
 
 export const reportExport = defineCommand({
