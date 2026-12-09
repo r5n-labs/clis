@@ -1,9 +1,10 @@
 import { intro, outro, select } from "@r5n/cli-core";
+import { count } from "../../domain/plural";
 import { isLocalId } from "../../domain/quote";
 import { listEntries } from "../../services/knowledge";
 import { listSnapshots } from "../../services/snapshots/query";
 import { taskNotesListing } from "../../services/task-notes";
-import { count, type Option, option, unreadable } from "./browse-format";
+import { type Option, option, unreadable } from "./browse-format";
 import { entryList, searchView } from "./browse-knowledge";
 import { ask, type BrowseResult, openSession, type Session } from "./browse-session";
 import { snapshotList, taskList, taskView } from "./browse-tasks";

@@ -64,12 +64,12 @@ export async function taskNotes(root: string, id: string): Promise<TaskNotes> {
   };
 }
 
-export function latestActivity(record: TaskRecord): string {
+function latestActivity(record: TaskRecord): string {
   const times = [...record.history.map((event) => event.at), ...record.notes.map((note) => note.at)];
   return times.reduce((latest, at) => (at > latest ? at : latest), "");
 }
 
-export function answersOf(record: TaskRecord): TaskAnswer[] {
+function answersOf(record: TaskRecord): TaskAnswer[] {
   const pairs: TaskAnswer[] = [];
   for (const event of record.history) {
     if (event.type === "blocked") {

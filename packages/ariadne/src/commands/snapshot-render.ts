@@ -1,3 +1,4 @@
+import { count } from "../domain/plural";
 import { escapeHidden } from "../domain/visible-text";
 import type { SnapshotListing, SnapshotRow, SnapshotView } from "../services/snapshots/query";
 import type { RestoreReport } from "../services/snapshots/restore";
@@ -104,8 +105,4 @@ function restoreLines(entry: Extract<SnapshotEntry, { kind: "restore" }>): strin
     ...rows,
     ...(entry.pruned.length === 0 ? [] : [`Pruned: ${entry.pruned.join(", ")}`]),
   ];
-}
-
-function count(amount: number, noun: string): string {
-  return `${amount} ${amount === 1 ? noun : `${noun}s`}`;
 }

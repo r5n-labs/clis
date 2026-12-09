@@ -2,7 +2,7 @@ import { matchesAny } from "./glob";
 import { isLocalId } from "./quote";
 import type { KnowledgeEntry, KnowledgeKind } from "./types";
 
-export const TIERS = ["committed", "local"] as const;
+const TIERS = ["committed", "local"] as const;
 export type Tier = (typeof TIERS)[number];
 
 export type EntryFilter = {
@@ -20,10 +20,6 @@ export function isTier(value: string): value is Tier {
 
 export function tierOf(entry: Pick<KnowledgeEntry, "id">): Tier {
   return isLocalId(entry.id) ? "local" : "committed";
-}
-
-export function isFiltered(filter: EntryFilter): boolean {
-  return filter.kinds.length > 0 || filter.task !== null || filter.paths.length > 0 || filter.tier !== null;
 }
 
 export function needsFiles(filter: EntryFilter): boolean {

@@ -9,7 +9,7 @@ import { firstLine } from "./memory-render";
 
 export type Option<T extends string = string> = { value: T; label: string; hint?: string; disabled?: boolean };
 
-export const LABEL_MARGIN = 6;
+const LABEL_MARGIN = 6;
 const DEFAULT_COLUMNS = 80;
 const ELLIPSIS = "…";
 const LINE_BREAKS = /[\t\n]+/g;
@@ -91,10 +91,6 @@ export function filterSummary(filter: EntryFilter, all: boolean): string {
     ...(filter.paths.length === 0 ? [] : [`paths ${filter.paths.join(", ")}`]),
   ];
   return parts.length === 0 ? NONE : parts.join("; ");
-}
-
-export function count(amount: number, noun: string, plural = `${noun}s`): string {
-  return `${amount} ${amount === 1 ? noun : plural}`;
 }
 
 function statusRank(entry: KnowledgeEntry): number {

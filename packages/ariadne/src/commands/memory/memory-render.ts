@@ -1,4 +1,5 @@
 import { NEW_TASK_COMMAND } from "../../domain/commands";
+import { count } from "../../domain/plural";
 import { entryMarks, fenced, indent, isImported } from "../../domain/quote";
 import type { KnowledgeEntry } from "../../domain/types";
 import { escapeHidden } from "../../domain/visible-text";
@@ -70,7 +71,7 @@ export function renderTaskNotes(notes: TaskNotes): string {
   );
 }
 
-export function entrySummary(entry: KnowledgeEntry): string {
+function entrySummary(entry: KnowledgeEntry): string {
   const status = entry.status === "active" ? "" : ` [${entry.status}]`;
   return `${entry.id} (${entry.kind})${status}${entryMarks(entry)}: ${firstLine(entry.text)}`;
 }
@@ -114,8 +115,4 @@ function section(title: string, items: readonly string[][]): string[] {
 
 function list(values: readonly string[]): string {
   return values.length === 0 ? NONE : values.join(", ");
-}
-
-function count(amount: number, noun: string, plural = `${noun}s`): string {
-  return `${amount} ${amount === 1 ? noun : plural}`;
 }
