@@ -185,6 +185,23 @@ describe("ari review", () => {
     expect(writer.report.problems).toContain("the working tree changed while the review ran");
   });
 
+  test("does not wait for a process that left the reviewer's group but holds its output", async () => {
+    const pidFile = join(repo.parent, "detached.pid");
+    const detach = `perl -MPOSIX -e 'exit 0 if fork; POSIX::setsid(); open(my $f, ">", $ARGV[0]); print $f $$; close $f; sleep 60' '${pidFile}' 2>/dev/null`;
+    configure({ judge: reviewer(`${detach}; ${answer(PASS)}`, { timeoutSeconds: 3 }) });
+    await changedTask(repo);
+
+    try {
+      const { exitCode, report } = await review("--agent", "judge");
+
+      expect(exitCode).toBe(0);
+      expect(report).toMatchObject({ ok: true, timedOut: false, verdict: "pass" });
+    } finally {
+      await until(() => existsSync(pidFile) && readFileSync(pidFile, "utf8").length > 0, "the detached process");
+      process.kill(Number(readFileSync(pidFile, "utf8")), "SIGKILL");
+    }
+  });
+
   test("chooses --agent, then routing.review, then review.agent, and passes the model", async () => {
     configure(
       {

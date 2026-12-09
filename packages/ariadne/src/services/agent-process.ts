@@ -4,6 +4,7 @@ import type { AgentConfig, AgentRef, AgentRole, AriConfig } from "../domain/type
 import { DETACHED_GIT_ENVIRONMENT } from "./git-environment";
 import { isInterrupted, onInterrupt } from "./interrupts";
 import { signalGroup } from "./process-group";
+import { OUTPUT_GRACE_MS, settlesWithin } from "./runner";
 import { requireTrustedConfig, type TrustContext } from "./trust/guard";
 
 export type AgentInvocation = { name: string; config: AgentConfig; model: string | null; role: AgentRole };
@@ -24,11 +25,15 @@ export type TrustedProcessOptions = AgentProcessOptions & {
 };
 export type AgentProcessResult = { exitCode: number; timedOut: boolean; stdout: string; overflowed: boolean };
 
+type CapturedOutput = { text: string; overflowed: boolean };
+type Capture = { reader: ReadableStreamDefaultReader<Uint8Array>; done: Promise<CapturedOutput> };
+
 const STDERR_DESCRIPTOR = 2;
 const AGENT_GRACE_MS = 5000;
 const MS_PER_SECOND = 1000;
 const MAX_TIMER_MS = 2_147_483_647;
 const MAX_CAPTURE_BYTES = 1_048_576;
+const NOTHING_CAPTURED: CapturedOutput = { overflowed: false, text: "" };
 const PLACEHOLDERS = new RegExp(`${escaped(PROMPT_PLACEHOLDER)}|${escaped(MODEL_PLACEHOLDER)}`, "g");
 const ABSOLUTE_PATH_HINT =
   ", and keep the directory of its program in an absolute entry of PATH (a review agent ignores the others)";
@@ -178,16 +183,13 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
           },
           Math.min(seconds * MS_PER_SECOND, MAX_TIMER_MS),
         );
-  const capture =
-    options.stdout === "capture"
-      ? captureStdout(child, options.maxCaptureBytes)
-      : Promise.resolve({ overflowed: false, text: "" });
+  const capture = options.stdout === "capture" ? startCapture(child, options.maxCaptureBytes) : null;
   const exitCode = await child.exited;
   clearTimeout(timer);
   if (isInterrupted()) await new Promise<never>(() => undefined);
   if (options.reapGroup) signalGroup(child.pid, "SIGKILL");
   release();
-  const { overflowed, text } = await capture;
+  const { overflowed, text } = capture === null ? NOTHING_CAPTURED : await finishedCapture(capture);
   return { exitCode, overflowed, stdout: text, timedOut: deadline.timedOut };
 }
 
@@ -207,22 +209,40 @@ function spawnProcess(argv: string[], options: TrustedProcessOptions): Bun.Subpr
   }
 }
 
-async function captureStdout(child: Bun.Subprocess, maxBytes: number): Promise<{ text: string; overflowed: boolean }> {
+function startCapture(child: Bun.Subprocess, maxBytes: number): Capture | null {
   const stream = child.stdout;
-  if (!(stream instanceof ReadableStream)) return { overflowed: false, text: "" };
+  if (!(stream instanceof ReadableStream)) return null;
+  const reader = stream.getReader();
+  return { done: readCapture(reader, child.pid, maxBytes), reader };
+}
+
+async function readCapture(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  pid: number,
+  maxBytes: number,
+): Promise<CapturedOutput> {
   const chunks: Uint8Array[] = [];
   let size = 0;
-  let overflowed = false;
-  for await (const chunk of stream) {
-    if (size + chunk.length > maxBytes) {
-      overflowed = true;
-      signalGroup(child.pid, "SIGKILL");
-      break;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return { overflowed: false, text: decoded(chunks) };
+    if (size + value.length > maxBytes) {
+      signalGroup(pid, "SIGKILL");
+      await reader.cancel();
+      return { overflowed: true, text: decoded(chunks) };
     }
-    chunks.push(chunk);
-    size += chunk.length;
+    chunks.push(value);
+    size += value.length;
   }
-  return { overflowed, text: new TextDecoder().decode(Buffer.concat(chunks)) };
+}
+
+async function finishedCapture(capture: Capture): Promise<CapturedOutput> {
+  if (!(await settlesWithin(capture.done, OUTPUT_GRACE_MS))) await capture.reader.cancel();
+  return capture.done;
+}
+
+function decoded(chunks: readonly Uint8Array[]): string {
+  return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
 async function stopAgent(child: Bun.Subprocess): Promise<void> {

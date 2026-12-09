@@ -512,7 +512,7 @@ To see which agent binaries are on `PATH`, with their versions, run `ari install
 | `modelFlag` | The option that ari appends, followed by the model, when the command has no `{model}`, for example `--model` |
 | `env` | Names of environment variables to pass, such as the API key an agent reads. The agent gets only these and a base set: `HOME`, `PATH`, `USER`, `LOGNAME`, `SHELL`, `TERM`, `TMPDIR`, `TZ`, `LANG`, `LC_ALL`, `LC_CTYPE` and the `XDG_*_HOME` directories. Without `env` it gets the base set alone. Git's location variables are never passed |
 | `inheritEnv` | `true` passes ari's whole environment, except git's location variables, which is what every agent without `env` used to get. It is an explicit choice, covered by the gates hash of the review agent, and cannot be combined with `env`. Prefer `env`: an agent that inherits everything sees every token in your shell |
-| `timeoutSeconds` | Stops the agent and every process of its group after this many seconds. A review defaults to `checkTimeoutSeconds` |
+| `timeoutSeconds` | Stops the agent and every process of its group after this many seconds. A review defaults to `checkTimeoutSeconds`. Once a reviewer or argus has exited, ari reads what is left of its output for one more second at most, so a process that left the group and still holds the output cannot keep the review waiting |
 | `roles` | `task`, `review` or both; defaults to `["task"]`. `ari run` needs `task`, `ari review` and the review gate need `review` |
 
 The model comes from `--model`, else from the routing entry that chose the agent, else from `model`. A model with no `{model}` in the command and no `modelFlag`, and a `{model}` without a model, are errors.

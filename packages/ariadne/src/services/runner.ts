@@ -10,7 +10,7 @@ const MAX_TIMER_MS = 2_147_483_647;
 const TAIL_LINES = 60;
 const TAIL_MAX_BYTES = 8192;
 const TAIL_WINDOW_BYTES = TAIL_MAX_BYTES * 2;
-const OUTPUT_GRACE_MS = 1000;
+export const OUTPUT_GRACE_MS = 1000;
 const MERGE_STDERR_INTO_STDOUT = "exec 2>&1\n";
 const UTF8_CONTINUATION_MASK = 0xc0;
 const UTF8_CONTINUATION_BYTE = 0x80;
@@ -100,7 +100,7 @@ async function drain(reader: ReadableStreamDefaultReader<Uint8Array>, capture: C
   }
 }
 
-async function settlesWithin(work: Promise<unknown>, milliseconds: number): Promise<boolean> {
+export async function settlesWithin(work: Promise<unknown>, milliseconds: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<boolean>((resolve) => {
     timer = setTimeout(() => resolve(false), milliseconds);
