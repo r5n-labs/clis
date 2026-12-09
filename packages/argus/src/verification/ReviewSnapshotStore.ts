@@ -56,7 +56,7 @@ export function indexFile(directory: string, snapshotId: string): string {
   return join(directory, `${hashValue(snapshotId)}.index.json`);
 }
 
-export function templateProgress(path: string): VerdictTemplateSummary["progress"] {
+function templateProgress(path: string): VerdictTemplateSummary["progress"] {
   try {
     const { verdicts } = parseSubmission(readJson(path));
     return { completed: verdicts.filter((item) => item.verdict !== "").length, total: verdicts.length };

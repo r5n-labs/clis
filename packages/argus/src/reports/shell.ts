@@ -1,6 +1,6 @@
 const SAFE_ARGUMENT = /^[\w./:=-]+$/;
 
-export function shellArgument(value: string): string {
+function shellArgument(value: string): string {
   return SAFE_ARGUMENT.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
 }
 
