@@ -77,10 +77,10 @@ The example above runs on `push`, so its cache is writable. The pull request flo
 
 On self-hosted runners, set `NPM_CONFIG_PROVENANCE: "false"` on the roll step; provenance generation only works on GitHub-hosted runners. ## Pull request flow
 
-Run `sisyphus actions init` and commit the generated workflows to review every release before it ships: a stone per merged PR, one rolling release PR and a publish job that runs when that PR merges.
+Run `sisyphus init --ci all` and commit the generated workflows to review every release before it ships: a stone per merged PR, one rolling release PR and a publish job that runs when that PR merges.
 
 The release PR is the review step. It already holds every version bump (each `package.json`, the changelogs and the archived stones), so its diff and its release plan table show exactly what will be published. Nothing is bumped at merge time: `sis roll --publish-only` publishes the `currentRelease` that the PR recorded, and refuses to run when the checkout, a package version or the archived stones differ from it. The merge adds no commit to the base branch; it only creates tags and publishes.
 
-A repository that generates stones from conventional commits can skip the per-PR stone job: run `sis actions release-pr --json` on every push to the base branch and keep the publish workflow from `actions init --release`. This repository does that in [`release-pr.yml`](../../../.github/workflows/release-pr.yml) and [`release.yml`](../../../.github/workflows/release.yml).
+A repository that generates stones from conventional commits can skip the per-PR stone job: run `sis roll --pr --json` on every push to the base branch and keep the publish workflow from `init --ci release`. This repository does that in [`release-pr.yml`](../../../.github/workflows/release-pr.yml) and [`release.yml`](../../../.github/workflows/release.yml).
 
 The bump of a package follows its commits, so a `!` commit raises it to a major. The release branch is rebuilt and force-pushed on every run, so edit the commits or stones that feed it rather than the branch.
