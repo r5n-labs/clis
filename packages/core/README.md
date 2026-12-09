@@ -196,7 +196,7 @@ An option whose definition has `displayDefault`, the help text for a default com
 - The hook has 150 ms. A hook that throws, rejects, returns a malformed value or is still running after the budget gives no suggestions, and the help is otherwise unchanged with exit code 0. Under `cli.main` the process exits once the help is written whenever a hook ran, so a hook that never settles, or that returns but leaves a timer, watcher or socket open, cannot keep it alive.
 - The budget cannot interrupt synchronous work: a hook that spawns a process synchronously, reads a large file or calls `process.exit` blocks the help. Keep hooks to cheap reads of local files, with no network, subprocess or prompt. A synchronous hook always settles within the budget, so its help is deterministic for the same state.
 - An exception the hook leaves floating, such as an unhandled rejection of a promise it did not return, still ends the CLI as described under [Errors and exit codes](#errors-and-exit-codes).
-- Under `cli.main` the redirect of stdout and `console` stays in place, so output a late hook writes still reaches stderr. Under `cli.run` the redirect is lifted when the hook's run ends, so a hook abandoned at the budget can still write to the host's stdout.
+- Under `cli.main` the redirect of stdout and `console` stays in place after help, so output a late hook writes still reaches stderr. The interactive menu lifts the redirect before it opens, so a hook still running after the budget writes to the menu's terminal until the menu closes and the process exits. Under `cli.run` the redirect is lifted when the hook's run ends, so a hook abandoned at the budget can still write to the host's stdout.
 
 ### Retired commands
 
