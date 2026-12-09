@@ -1,10 +1,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { record } from "../config/validation";
+import { CACHE_DIRECTORY, REPORTS_DIRECTORY } from "../constants";
 import { isSettled } from "../reports/candidates";
-import { isStaleLock } from "../storage/EvaluationStore";
+import { EVALUATIONS_DIRECTORY, isStaleLock, LOCK_FILE, PENDING_DIRECTORY } from "../storage/EvaluationStore";
 import { RUN_REPORT_NAME } from "../storage/RunReports";
-import { indexFile, reviewsDirectory, templateFile } from "../verification/ReviewSnapshotStore";
+import { indexFile, LATEST_SNAPSHOT_FILE, reviewsDirectory, templateFile } from "../verification/ReviewSnapshotStore";
 import { hashValue } from "../verification/schema";
 import { parseSnapshotIndex } from "../verification/snapshot-index";
 import { parseSubmission } from "../verification/submission";
@@ -42,7 +43,7 @@ function names(directory: string): string[] {
 }
 
 function lockState(cache: string): LockState {
-  const path = join(cache, "run.lock");
+  const path = join(cache, LOCK_FILE);
   if (!existsSync(path)) return "none";
   return isStaleLock(path) ? "stale" : "live";
 }
@@ -67,7 +68,7 @@ function lastRun(reports: string): RunCounts | undefined {
 
 function latestSnapshotId(reviews: string): string | undefined {
   try {
-    return hashValue(record(readSmallJson(join(reviews, "latest.json")), "latest snapshot").snapshotId);
+    return hashValue(record(readSmallJson(join(reviews, LATEST_SNAPSHOT_FILE)), "latest snapshot").snapshotId);
   } catch {
     return undefined;
   }
@@ -93,15 +94,15 @@ function openCandidates(reviews: string, snapshotId: string): boolean {
 }
 
 export function readReviewState(stateDir: string): ReviewState {
-  const cache = join(stateDir, "cache");
+  const cache = join(stateDir, CACHE_DIRECTORY);
   const reviews = reviewsDirectory(stateDir);
-  const snapshot = existsSync(join(reviews, "latest.json"));
+  const snapshot = existsSync(join(reviews, LATEST_SNAPSHOT_FILE));
   const snapshotId = snapshot ? latestSnapshotId(reviews) : undefined;
   return {
     lock: lockState(cache),
-    journals: names(join(cache, "pending")).some((name) => name.endsWith(".json")),
-    evaluations: existsSync(join(cache, "evaluations")),
-    lastRun: lastRun(join(stateDir, "reports")),
+    journals: names(join(cache, PENDING_DIRECTORY)).some((name) => name.endsWith(".json")),
+    evaluations: existsSync(join(cache, EVALUATIONS_DIRECTORY)),
+    lastRun: lastRun(join(stateDir, REPORTS_DIRECTORY)),
     snapshot,
     completedTemplate: snapshotId === undefined ? undefined : completedTemplate(reviews, snapshotId),
     openCandidates: snapshotId !== undefined && openCandidates(reviews, snapshotId),

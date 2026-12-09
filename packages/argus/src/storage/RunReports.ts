@@ -1,5 +1,6 @@
 import { readdirSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { REPORTS_DIRECTORY } from "../constants";
 import { writeJson } from "./EvaluationStore";
 
 export const RUN_REPORT_NAME = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z\.json$/;
@@ -7,7 +8,7 @@ export const RUN_REPORT_NAME = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z\.js
 type SavedRunReport = { path: string; pruned: string[]; failures: string[] };
 
 export function runReportPath(stateDir: string, now = new Date()): string {
-  return join(stateDir, "reports", `${now.toISOString().replaceAll(":", "-")}.json`);
+  return join(stateDir, REPORTS_DIRECTORY, `${now.toISOString().replaceAll(":", "-")}.json`);
 }
 
 export function saveRunReport(path: string, report: unknown, keep: number): SavedRunReport {

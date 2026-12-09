@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { args, type CommandContext, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import type { LoadedConfig } from "../config/types";
+import { VERIFICATIONS_DIRECTORY } from "../constants";
 import { type CliState, defineCommand } from "../define-command";
 import type { RequestBatch, ReviewPlan } from "../domain/review-plan";
 import { createEvaluator } from "../providers/create-evaluator";
@@ -121,7 +122,7 @@ export const run = defineCommand({
       const pending = new RequestBatcher().batches(plan, loaded.config);
       const remaining = await evaluatePending(plan, pending, { loaded, store, ...settings });
       const report = reportData(plan, remaining.length);
-      new VerificationStore(loaded.root, join(loaded.stateDir, "verifications")).apply(report);
+      new VerificationStore(loaded.root, join(loaded.stateDir, VERIFICATIONS_DIRECTORY)).apply(report);
       const document = reportIndex(report);
       const keep = loaded.config.keepRunReports;
       const saved = saveRunReport(runReportPath(loaded.stateDir), document, keep);

@@ -4,7 +4,7 @@ import { args, Exit, FAILURE_EXIT_CODE, positionals } from "@r5n/cli-core";
 import { loadConfig } from "../../config/loader";
 import type { LoadedConfig } from "../../config/types";
 import { parseReviewQueue } from "../../config/validation";
-import { JSON_INDENT } from "../../constants";
+import { JSON_INDENT, REPORTS_DIRECTORY } from "../../constants";
 import type { ReviewQueue } from "../../domain/review-queue";
 import { htmlReport } from "../../reports/html";
 import { ReviewCatalogue } from "../../reports/ReviewCatalogue";
@@ -63,7 +63,7 @@ export function formatJson(value: unknown): string {
 export async function writeHtml(report: Report, stateDir: string, destination?: string): Promise<string> {
   const path = destination
     ? resolve(destination)
-    : join(stateDir, "reports", `${new Date().toISOString().replaceAll(":", "-")}.html`);
+    : join(stateDir, REPORTS_DIRECTORY, `${new Date().toISOString().replaceAll(":", "-")}.html`);
   const html = await htmlReport(report);
   try {
     mkdirSync(dirname(path), { recursive: true, mode: PRIVATE_DIRECTORY_MODE });

@@ -11,6 +11,10 @@ import type { ReviewItem } from "../domain/review-plan";
 import { parseAnswer } from "../providers/systemone/schemas";
 import { writeCompactJson } from "./compact-json";
 
+export const LOCK_FILE = "run.lock";
+export const PENDING_DIRECTORY = "pending";
+export const EVALUATIONS_DIRECTORY = "evaluations";
+
 const HASH_PATTERN = /^[a-f0-9]{64}$/;
 const PRIVATE_MODE = 0o600;
 const DIRECTORY_MODE = 0o700;
@@ -117,7 +121,7 @@ export class EvaluationStore {
 
   saveBatch(evaluations: Evaluation[]): void {
     if (!evaluations.length) return;
-    const path = join(this.directory, "pending", `${crypto.randomUUID()}.json`);
+    const path = join(this.directory, PENDING_DIRECTORY, `${crypto.randomUUID()}.json`);
     writeJson(path, evaluations);
     for (const evaluation of evaluations) this.save(evaluation);
     unlinkSync(path);
@@ -132,7 +136,7 @@ export class EvaluationStore {
   }
 
   private *journals(): Generator<{ path: string; evaluations: Evaluation[] }> {
-    const directory = join(this.directory, "pending");
+    const directory = join(this.directory, PENDING_DIRECTORY);
     if (!existsSync(directory)) return;
     for (const name of readdirSync(directory)
       .filter((name) => name.endsWith(".json"))
@@ -170,7 +174,7 @@ export class EvaluationStore {
 
   lock(): () => void {
     mkdirSync(this.directory, { recursive: true, mode: DIRECTORY_MODE });
-    const path = join(this.directory, "run.lock");
+    const path = join(this.directory, LOCK_FILE);
     const owner = JSON.stringify({
       pid: process.pid,
       host: hostname(),
@@ -199,7 +203,7 @@ export class EvaluationStore {
 
   private path(input: string, question: string): string {
     if (!HASH_PATTERN.test(input) || !HASH_PATTERN.test(question)) throw new Exit("Invalid cache fingerprint");
-    return join(this.directory, "evaluations", input, `${question}.json`);
+    return join(this.directory, EVALUATIONS_DIRECTORY, input, `${question}.json`);
   }
 }
 

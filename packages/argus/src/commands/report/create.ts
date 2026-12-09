@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { args } from "@r5n/cli-core";
+import { VERIFICATIONS_DIRECTORY } from "../../constants";
 import { defineCommand } from "../../define-command";
 import { reportData } from "../../reports/report-data";
 import { reportIndex } from "../../reports/report-index";
@@ -33,7 +34,7 @@ export const reportCreate = defineCommand({
     const files = snapshots.captureFiles();
     const plan = await prepareReview(loaded, store, base, only);
     const report = reportData(plan, new RequestBatcher().batches(plan, loaded.config).length);
-    new VerificationStore(loaded.root, join(loaded.stateDir, "verifications")).apply(report);
+    new VerificationStore(loaded.root, join(loaded.stateDir, VERIFICATIONS_DIRECTORY)).apply(report);
     snapshots.save(report, files);
     const template = snapshots.saveTemplate(report, ctx.args.includeVerified ? "all-candidates" : "candidates");
     console.error(`Verdict template: ${template}`);

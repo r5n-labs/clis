@@ -5,7 +5,13 @@ import { object } from "banditypes";
 import { readJson } from "../config/loader";
 import type { LoadedConfig } from "../config/types";
 import { closed, record, strings, textValue } from "../config/validation";
-import { JSON_INDENT } from "../constants";
+import {
+  CACHE_DIRECTORY,
+  JSON_INDENT,
+  REPORTS_DIRECTORY,
+  REVIEWS_DIRECTORY,
+  VERIFICATIONS_DIRECTORY,
+} from "../constants";
 import { reviewCandidates } from "../reports/llm";
 import type { Report } from "../reports/report-data";
 import { REVIEW_PROTOCOL } from "../reports/review-protocol";
@@ -36,6 +42,7 @@ type SnapshotIdentity = {
 const INDEX_HINT =
   "Run 'argus report create' and list the snapshot it saves; argus report show and argus report export still read this one without its index";
 const TEMPLATE_FILE_MODE = 0o600;
+export const LATEST_SNAPSHOT_FILE = "latest.json";
 const TEMPLATE_SUFFIXES = {
   candidates: "verdicts",
   "all-candidates": "all-verdicts",
@@ -45,7 +52,7 @@ export type TemplateSelection = keyof typeof TEMPLATE_SUFFIXES;
 type VerdictTemplateSummary = { path: string; modified: number; progress: { completed: number; total: number } | null };
 
 export function reviewsDirectory(stateDir: string): string {
-  return join(stateDir, "reviews");
+  return join(stateDir, REVIEWS_DIRECTORY);
 }
 
 export function templateFile(directory: string, snapshotId: string, selection: TemplateSelection): string {
@@ -75,7 +82,9 @@ export class ReviewSnapshotStore {
   captureFiles(): Record<string, string> {
     const { root, stateDir, config } = this.loaded;
     const state = relative(root, stateDir);
-    const statePaths = state ? [state] : ["cache", "reports", "reviews", "verifications"];
+    const statePaths = state
+      ? [state]
+      : [CACHE_DIRECTORY, REPORTS_DIRECTORY, REVIEWS_DIRECTORY, VERIFICATIONS_DIRECTORY];
     const exclude = [...config.exclude, ".git", ...statePaths];
     const files = new Map<string, string>();
     for (const path of projectPaths(root, exclude)) {
@@ -107,7 +116,7 @@ export class ReviewSnapshotStore {
     }
     writeJson(this.indexPath(id), snapshotIndex(id, report), "compact");
     report.snapshotId = id;
-    writeJson(join(this.directory, "latest.json"), { snapshotId: id });
+    writeJson(join(this.directory, LATEST_SNAPSHOT_FILE), { snapshotId: id });
   }
 
   resolve(value: unknown): VerificationImport {
@@ -191,7 +200,7 @@ export class ReviewSnapshotStore {
 
   private resolveId(id?: string): string {
     if (id !== undefined) return id;
-    const latest = join(this.directory, "latest.json");
+    const latest = join(this.directory, LATEST_SNAPSHOT_FILE);
     if (!existsSync(latest)) throw new Exit("No review snapshot found", "Run 'argus report create' first");
     return hashValue(record(readJson(latest), "latest snapshot").snapshotId);
   }

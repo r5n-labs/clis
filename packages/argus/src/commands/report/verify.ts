@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { canPrompt, positionals, UsageError } from "@r5n/cli-core";
 import { readJson } from "../../config/loader";
+import { VERIFICATIONS_DIRECTORY } from "../../constants";
 import { defineCommand } from "../../define-command";
 import { reviewCandidates } from "../../reports/llm";
 import { reportData } from "../../reports/report-data";
@@ -34,7 +35,7 @@ export const reportVerify = defineCommand({
     const release = store.lock();
     try {
       const plan = await prepareReview(loaded, store, base);
-      const verifications = new VerificationStore(loaded.root, join(loaded.stateDir, "verifications"));
+      const verifications = new VerificationStore(loaded.root, join(loaded.stateDir, VERIFICATIONS_DIRECTORY));
       const report = reportData(plan, 0);
       const imported = verifications.import(snapshots.resolve(value), report);
       verifications.apply(report);
