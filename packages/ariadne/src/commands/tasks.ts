@@ -2,6 +2,7 @@ import { args, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import type { ScaffoldedDesign } from "../services/design-scaffold";
 import { listDocument, newTaskDocument, parseStatuses, TASK_STATUSES, type TaskList } from "../services/documents";
+import { splitGlobList } from "../services/knowledge";
 import { showTask, type TaskView } from "../services/workflow";
 import { commaList, projectRoot } from "./shared";
 
@@ -18,7 +19,7 @@ export const newTask = defineCommand({
   run: async (ctx) => {
     const result = await newTaskDocument(await projectRoot(), {
       pack: ctx.args.pack,
-      scope: commaList(ctx.args.scope),
+      scope: ctx.args.scope === undefined ? [] : splitGlobList(ctx.args.scope),
       title: ctx.positionals.title,
     });
     ctx.output.result(result, ({ contractPath, designs, id }) =>
