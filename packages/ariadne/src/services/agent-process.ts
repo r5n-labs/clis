@@ -34,6 +34,7 @@ const MS_PER_SECOND = 1000;
 const MAX_TIMER_MS = 2_147_483_647;
 const MAX_CAPTURE_BYTES = 1_048_576;
 const NOTHING_CAPTURED: CapturedOutput = { overflowed: false, text: "" };
+const ARGUMENTS_TOO_LONG = "E2BIG";
 const PLACEHOLDERS = new RegExp(`${escaped(PROMPT_PLACEHOLDER)}|${escaped(MODEL_PLACEHOLDER)}`, "g");
 const ABSOLUTE_PATH_HINT =
   ", and keep the directory of its program in an absolute entry of PATH (a review agent ignores the others)";
@@ -156,15 +157,26 @@ export async function runAgentProcess(
     action: `start the agent "${name}"`,
     maxCaptureBytes: MAX_CAPTURE_BYTES,
     reapGroup: invocation.role === "review",
-    startFailure: (program, cause) =>
-      new Exit(
-        `Agent "${name}" could not start: ${program}`,
-        `Fix agents.${name}.command in .ari/config.json${invocation.role === "review" ? ABSOLUTE_PATH_HINT : ""}`,
-        FAILURE_EXIT_CODE,
-        { cause, tag: "AgentStartFailed" },
-      ),
+    startFailure: (program, cause) => agentStartFailure(invocation, program, cause),
     timeoutSeconds: options.timeoutSeconds ?? invocation.config.timeoutSeconds,
   });
+}
+
+function agentStartFailure({ name, role }: AgentInvocation, program: string, cause: unknown): Exit {
+  if ((cause as NodeJS.ErrnoException | null)?.code === ARGUMENTS_TOO_LONG) {
+    return new Exit(
+      `The prompt for agent "${name}" is too large to pass as an argument`,
+      "Shorten the contract or the context pack, or lower knowledge.maxBytes in .ari/config.json",
+      FAILURE_EXIT_CODE,
+      { cause, tag: "PromptTooLarge" },
+    );
+  }
+  return new Exit(
+    `Agent "${name}" could not start: ${program}`,
+    `Fix agents.${name}.command in .ari/config.json${role === "review" ? ABSOLUTE_PATH_HINT : ""}`,
+    FAILURE_EXIT_CODE,
+    { cause, tag: "AgentStartFailed" },
+  );
 }
 
 export async function runTrustedProcess(argv: string[], options: TrustedProcessOptions): Promise<AgentProcessResult> {
