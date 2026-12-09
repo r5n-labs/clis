@@ -2,17 +2,16 @@ import { join, resolve } from "node:path";
 import { Exit, errorMessage } from "@r5n/cli-core";
 import { object, string } from "banditypes";
 import type { JournalEvent } from "../../domain/types";
-import { buildContext } from "../context";
 import { treeHash } from "../repo";
 import { sleep, sleepWhenPending } from "../sleep";
 import { snapshotAutomatically } from "../snapshots/save";
 import { appendJournal, RECORD_GLOB } from "../store";
 import type { ActiveWorkspace } from "./active";
-import { sessionBrief } from "./brief";
 import { canonicalPath, faultOf, inside, type ProjectFinder, projectFinder } from "./projects";
+import { faultText, hooksWithoutState, missingStateText, sessionStartText } from "./session-start";
 import { readState, writeAtomically } from "./settings-file";
 import { shellDecision } from "./shell-policy";
-import { type HookDecision, type HookInput, type HookOutcome, PERMISSION_EVENTS } from "./types";
+import { type HookAdapter, type HookDecision, type HookInput, type HookOutcome, PERMISSION_EVENTS } from "./types";
 import { editProblem } from "./write-policy";
 
 type StopMarker = { task: string; tree: string };
@@ -21,6 +20,7 @@ const STOP_MARKER_FILE = "stop.json";
 const JOURNAL_COMMAND_LIMIT = 500;
 const DECISION_LIMIT_MILLISECONDS = 20_000;
 const ALLOW: HookDecision = { kind: "allow" };
+const SESSION_PARTS_LEFT_OUT = "ari left the context and the next action out of the session start";
 const UNDECIDED: HookOutcome = {
   decision: {
     kind: "ask",
@@ -31,9 +31,10 @@ const UNDECIDED: HookOutcome = {
 };
 const stopMarkerSchema = object({ task: string(), tree: string() });
 
-export async function evaluateHook(input: HookInput): Promise<HookOutcome> {
+export async function evaluateHook(input: HookInput, adapter: HookAdapter): Promise<HookOutcome> {
   const projects = projectFinder();
   if (PERMISSION_EVENTS.has(input.event)) return inTime(permissionDecision(projects, input));
+  if (input.event === "session-start") return sessionStart(projects, input, adapter);
   const project = await projects.at(input.cwd);
   if (project === null) return decided(ALLOW);
   if (project.workspace === null) return skipped(input, project.fault ?? "");
@@ -49,6 +50,24 @@ export async function evaluateHook(input: HookInput): Promise<HookOutcome> {
 
 function skipped({ event }: HookInput, fault: string): HookOutcome {
   return { ...decided(ALLOW), warning: `ari hook skipped ${event}: ${fault}` };
+}
+
+async function sessionStart(projects: ProjectFinder, input: HookInput, adapter: HookAdapter): Promise<HookOutcome> {
+  const project = await projects.at(input.cwd);
+  if (project === null) {
+    return decided(hooksWithoutState(input.cwd, adapter) ? context(missingStateText()) : ALLOW);
+  }
+  if (project.workspace === null) {
+    const fault = project.fault ?? "";
+    return { ...decided(context(faultText(fault))), warning: `${SESSION_PARTS_LEFT_OUT} (${fault})` };
+  }
+  const warnings: string[] = [];
+  const text = await sessionStartText(project.workspace, warnings);
+  return { ...decided(context(text)), warning: warnings.length === 0 ? null : warnings.join("; ") };
+}
+
+function context(text: string): HookDecision {
+  return { kind: "context", text };
 }
 
 async function inTime(decision: Promise<HookDecision>): Promise<HookOutcome> {
@@ -100,11 +119,11 @@ async function decide(input: HookInput, workspace: ActiveWorkspace, warnings: st
       const snapshot = await snapshotBeforeCompaction(workspace);
       if (snapshot !== null) warnings.push(snapshot);
       journal(workspace, { detail: {}, type: "compact" });
-      await sleep(workspace.root);
+      await sleepBeforeCompaction(workspace.root);
       return ALLOW;
     }
     case "session-start":
-      return sessionDecision(workspace, warnings);
+      return ALLOW;
   }
 }
 
@@ -152,23 +171,15 @@ async function sleepAtStop(root: string): Promise<void> {
   }
 }
 
-function briefDecision(workspace: ActiveWorkspace, warnings: string[]): HookDecision {
-  if (!workspace.config.hooks.brief) return ALLOW;
+async function sleepBeforeCompaction(root: string): Promise<void> {
   try {
-    const brief = sessionBrief(workspace);
-    warnings.push(...brief.warnings);
-    return { kind: "context", text: brief.text };
+    await sleep(root);
   } catch (error) {
-    warnings.push(`ari could not build the session brief (${errorMessage(error)})`);
-    return ALLOW;
+    throw new Exit(
+      `the sleep pass before compaction failed (${errorMessage(error)})`,
+      "Run 'ari sleep' to see the failure",
+    );
   }
-}
-
-async function sessionDecision(workspace: ActiveWorkspace, warnings: string[]): Promise<HookDecision> {
-  if (workspace.task === null) return briefDecision(workspace, warnings);
-  journal(workspace, { detail: {}, type: "session" });
-  const { text } = await buildContext(workspace.root, { id: workspace.task.contract.id });
-  return text.trim().length === 0 ? ALLOW : { kind: "context", text };
 }
 
 function journal(workspace: ActiveWorkspace, event: Omit<JournalEvent, "at" | "task">): void {

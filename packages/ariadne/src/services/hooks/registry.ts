@@ -99,7 +99,10 @@ export async function respondToHook(agent: string, event: string, stdin: string,
   const adapter = hookAdapter(agent);
   const hookEvent = requireEvent(adapter, event);
   try {
-    const { decision, expired, warning } = await evaluateHook(adapter.parse(hookEvent, parsePayload(stdin), cwd));
+    const { decision, expired, warning } = await evaluateHook(
+      adapter.parse(hookEvent, parsePayload(stdin), cwd),
+      adapter,
+    );
     return { expired, stdout: renderDecision(adapter, hookEvent, decision), warning };
   } catch (error) {
     if (!PERMISSION_EVENTS.has(hookEvent)) throw error;

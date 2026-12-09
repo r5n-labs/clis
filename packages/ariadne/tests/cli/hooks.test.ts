@@ -387,7 +387,22 @@ describe("other events", () => {
     expect((await hook("claude", "before-edit", edit("docs/anything.md"))).stdout).toBe("");
     expect((await hook("claude", "stop", { cwd: repo.root })).stdout).toBe("");
     expect((await hook("claude", "session-start", { cwd: repo.root })).stdout).toBe(
-      "No Ariadne tasks yet. Create one with 'ari new \"<title>\"'.",
+      [
+        "No Ariadne tasks yet. Create one with 'ari new \"<title>\"'.",
+        "",
+        "Next: Create a task and write its contract: scope, criteria and checks.",
+        'Run: ari new "<title>"',
+        "Rules:",
+        "- Change only files inside the active task's scope.",
+        "- Run 'ari check' before 'ari done', and fix what it reports.",
+        "- Never run 'ari approve', 'ari amend', 'ari resolve' or 'ari trust': people run them.",
+        `- When you are stuck, run 'ari block <id> --reason "<question>"' and stop.`,
+        "Memory:",
+        "- Before you design or decide, run 'ari knowledge search <query>'.",
+        `- Record what you learn with 'ari note "<text>"'; add '--global --kind <fact|decision|constraint|pattern|gotcha>' for what outlives the task.`,
+        `- Run 'ari snapshot --reason "<why>"' before a risky change and before you ask a person to approve a design; after a reset, 'ari snapshot list' and 'ari snapshot show <id>' print the saved plan.`,
+        "- Never put tokens, credentials, private host names or personal data into a note: .ari/tasks/ and .ari/knowledge/ are committed, and the sleep pass can promote notes into knowledge.",
+      ].join("\n"),
     );
     expect((await hook("claude", "before-edit", edit(".ari/config.json"))).stdout).toContain("written only by ari");
   });

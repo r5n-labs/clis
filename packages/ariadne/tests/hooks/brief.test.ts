@@ -11,14 +11,23 @@ type Snapshot = { id: string };
 
 const NO_TASKS_LINE = "No Ariadne tasks yet. Create one with 'ari new \"<title>\"'.";
 const BYTE_LIMIT = 700;
+const FIXED_PART = "Next: ";
+const PART_BREAK = `\n\n${FIXED_PART}`;
 
 const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
-async function sessionStart(): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+async function sessionStart(): Promise<{ exitCode: number; stdout: string; stderr: string; fixed: string }> {
   const result = await ari(repo, ["hook", "claude", "session-start"], {
     stdin: JSON.stringify({ cwd: repo.root, source: "startup" }),
   });
-  return { exitCode: result.exitCode, stderr: result.stderr, stdout: result.stdout.trimEnd() };
+  const [brief, fixed] = parts(result.stdout.trimEnd());
+  return { exitCode: result.exitCode, fixed, stderr: result.stderr, stdout: brief };
+}
+
+function parts(text: string): [string, string] {
+  if (text.startsWith(FIXED_PART)) return ["", text];
+  const end = text.indexOf(PART_BREAK);
+  return end === -1 ? [text, ""] : [text.slice(0, end), text.slice(end + 2)];
 }
 
 function configure(settings: Record<string, unknown>): void {
@@ -54,7 +63,8 @@ describe("session-start without an active task", () => {
   test("says in one line that a repository has no tasks", async () => {
     const result = await sessionStart();
 
-    expect(result).toEqual({ exitCode: 0, stderr: "", stdout: NO_TASKS_LINE });
+    expect(result).toMatchObject({ exitCode: 0, stderr: "", stdout: NO_TASKS_LINE });
+    expect(result.fixed).toStartWith(FIXED_PART);
   });
 
   test("reaches every agent in its own format", async () => {
@@ -65,8 +75,10 @@ describe("session-start without an active task", () => {
       stdin: JSON.stringify({ cwd: repo.root }),
     });
 
-    expect(JSON.parse(asGemini.stdout)).toEqual({ hookSpecificOutput: { additionalContext: NO_TASKS_LINE } });
-    expect(JSON.parse(asCursor.stdout)).toEqual({ additional_context: NO_TASKS_LINE });
+    const gemini = JSON.parse(asGemini.stdout).hookSpecificOutput.additionalContext as string;
+    const cursor = JSON.parse(asCursor.stdout).additional_context as string;
+    expect(parts(gemini)[0]).toBe(NO_TASKS_LINE);
+    expect(parts(cursor)[0]).toBe(NO_TASKS_LINE);
   });
 
   test("prints nothing outside an initialised repository", async () => {
@@ -143,7 +155,7 @@ describe("session-start without an active task", () => {
     expect(lines[0]).toStartWith("No task is active");
   });
 
-  test.each([1, 40, 120])("never prints more than %i bytes", async (limit) => {
+  test.each([1, 40, 120])("never prints a brief of more than %i bytes", async (limit) => {
     await readyContract(repo, basicTask("Alpha work"));
     configure({ context: { briefBytes: limit } });
 
@@ -153,11 +165,16 @@ describe("session-start without an active task", () => {
     expect(bytes(stdout)).toBeLessThanOrEqual(limit);
   });
 
-  test("prints nothing when hooks.brief is false", async () => {
+  test("prints only the fixed parts, with an empty stderr, when hooks.brief is false", async () => {
     await populate();
     configure({ hooks: { brief: false } });
 
-    expect(await sessionStart()).toEqual({ exitCode: 0, stderr: "", stdout: "" });
+    const result = await sessionStart();
+
+    expect(result).toMatchObject({ exitCode: 0, stderr: "", stdout: "" });
+    expect(result.fixed).toStartWith(FIXED_PART);
+    expect(result.fixed).toContain("\nRules:\n");
+    expect(result.fixed).toContain("\nMemory:\n");
   });
 
   test("leaves out what it cannot read, warns on stderr and still prints the rest", async () => {

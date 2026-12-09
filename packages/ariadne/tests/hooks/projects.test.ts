@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, jest, test } from "bun:test";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { evaluateHook } from "../../src/services/hooks/policy";
+import { hookAdapter } from "../../src/services/hooks/registry";
 import { ari, expectOk, startedTask } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
+
+const CLAUDE = hookAdapter("claude");
 
 const TASK = "add-the-feature";
 const CONTRACT = `.ari/tasks/${TASK}.md`;
@@ -26,12 +29,12 @@ beforeEach(async () => {
 
 async function edit(path: string, cwd = repo.root): Promise<string> {
   const input = { command: null, cwd, event: "before-edit" as const, paths: [path], tool: null };
-  return (await evaluateHook(input)).decision.kind;
+  return (await evaluateHook(input, CLAUDE)).decision.kind;
 }
 
 async function shell(command: string): Promise<string> {
   const input = { command, cwd: repo.root, event: "before-shell" as const, paths: [], tool: null };
-  return (await evaluateHook(input)).decision.kind;
+  return (await evaluateHook(input, CLAUDE)).decision.kind;
 }
 
 describe("a nested .git directory", () => {
@@ -47,7 +50,7 @@ describe("a nested .git directory", () => {
     expect(await shell("rm src/locked.txt")).toBe("deny");
     expect(await edit("src/app.ts")).toBe("allow");
     const stop = { command: null, cwd: join(repo.root, "src"), event: "stop" as const, paths: [], tool: null };
-    expect((await evaluateHook(stop)).decision.kind).toBe("block");
+    expect((await evaluateHook(stop, CLAUDE)).decision.kind).toBe("block");
   });
 });
 
@@ -139,7 +142,7 @@ describe("a decision that takes too long", () => {
     const input = { command: "rm src/app.ts", cwd: repo.root, event: "before-shell" as const, paths: [], tool: null };
     jest.useFakeTimers();
     try {
-      const outcome = evaluateHook(input);
+      const outcome = evaluateHook(input, CLAUDE);
       jest.advanceTimersByTime(AGENT_HOOK_TIMEOUT_MILLISECONDS - 1);
       expect(await outcome).toMatchObject({ decision: { kind: "ask" }, expired: true });
     } finally {
