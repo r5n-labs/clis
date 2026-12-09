@@ -106,15 +106,15 @@ describe("a stop that fails another way", () => {
     runner(f, "runner-1");
     const [entry] = f.config.runners ?? [];
     if (!entry) throw new Error("Missing test runner");
-    entry.directory = join(f.root, "elsewhere", entry.id);
     entry.desired = "running";
     writeFileSync(f.configPath, JSON.stringify(f.config));
+    script(join(f.bin, "ps"), "#!/bin/sh\necho 'ps is unavailable' >&2\nexit 1\n");
 
     const result = await run(f, ["stop", "default", "runner-1", "--json"]);
 
     expect(result.exitCode).toBe(FAILURE);
     expect(JSON.parse(result.stdout).failed).toEqual([
-      expect.objectContaining({ _tag: "RunnerDirectoryMoved", id: "runner-1" }),
+      expect.objectContaining({ id: "runner-1", message: "Cannot list the host's processes with ps" }),
     ]);
     expect(desired(f, "runner-1")).toBe("stopped");
   });

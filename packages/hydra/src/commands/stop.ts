@@ -3,7 +3,7 @@ import { concurrencyArgs, mapLimit, parseConcurrency } from "../concurrency";
 import { NO_RUNNERS_HINT } from "../constants";
 import { defineCommand } from "../define-command";
 import { createProvider, type StopResult } from "../providers";
-import { assertRecordedDirectory, setDesiredState } from "../runner-records";
+import { assertRecordedDirectory, DIRECTORY_MOVED, setDesiredState } from "../runner-records";
 import type { RunnerEntry } from "../types";
 import { resolveProfile, resolveRunnerIds } from "../utils";
 import { batchFailure, failureLine, type RunnerFailure, runnerFailure } from "./runner-failures";
@@ -78,7 +78,9 @@ export const stop = defineCommand({
       if ("failure" in outcome) result.failed.push(outcome.failure);
       else result[OUTCOME_BUCKETS[outcome.outcome]].push(outcome.id);
     }
-    await setDesiredState(ctx.config, profileName, ids, "stopped");
+    const refused = new Set(result.failed.filter((failure) => failure._tag === DIRECTORY_MOVED).map(({ id }) => id));
+    const intended = ids.filter((id) => !refused.has(id));
+    await setDesiredState(ctx.config, profileName, intended, "stopped");
 
     log.info(`${color.green("Stopped")} ${result.stopped.length} runner(s).`);
     ctx.output.result(result);

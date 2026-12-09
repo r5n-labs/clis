@@ -10,6 +10,8 @@ const LOCK_TIMEOUT_MS = 10_000;
 const LOCK_POLL_MS = 50;
 const STALE_LOCK_MS = 60_000;
 
+export const DIRECTORY_MOVED = "RunnerDirectoryMoved";
+
 export async function updateRunnerRecords(
   config: ConfigManager<HydraConfig>,
   change: (current: RunnerEntry[]) => RunnerEntry[],
@@ -60,7 +62,7 @@ export function assertRecordedDirectory(profile: Profile, entry: RunnerEntry): v
     `Runner ${entry.id} is recorded in ${entry.directory}, but profile "${entry.profile}" keeps its runners in ${profile.directory}`,
     `Restore the profile's directory in config.json, or move the runner directory to ${expected}`,
     undefined,
-    { tag: "RunnerDirectoryMoved" },
+    { tag: DIRECTORY_MOVED },
   );
 }
 
