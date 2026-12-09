@@ -30,6 +30,7 @@ export function trustSubject(root: string, config: AriConfig): TrustSubject {
     regressionSetup: config.regression.setup,
     reviewCommand: config.review.command,
     ...(config.review.argus === undefined ? {} : { reviewArgus: config.review.argus }),
+    ...(config.run.setup.length === 0 ? {} : { runSetup: config.run.setup }),
     version: FORMAT_VERSION,
   };
   return { commands: describeCommands(config, packCommands), sha256: sha256Hex(stableStringify(document)) };
@@ -53,10 +54,11 @@ function describeCommands(config: AriConfig, packCommands: readonly PackCommand[
   const review = config.review.command === null ? [] : [line("review.command", config.review.command)];
   const argus = describeArgus(config.review.argus);
   const setup = config.regression.setup.map((command, index) => line(`regression.setup[${index}]`, command));
+  const runSetup = config.run.setup.map((argv, index) => line(`run.setup[${index}]`, shellLine(argv)));
   const gates = packCommands.map(({ pack, run, stage }) =>
     line(`.ari/packs/${pack}: stage ${stage}, command gate`, run),
   );
-  return [...agents, ...review, ...argus, ...setup, ...gates];
+  return [...agents, ...review, ...argus, ...setup, ...runSetup, ...gates];
 }
 
 function describeAgent(name: string, agent: AgentConfig): TrustedCommand[] {

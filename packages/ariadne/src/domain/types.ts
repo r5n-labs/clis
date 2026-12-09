@@ -153,7 +153,15 @@ export type AgentConfig = {
   roles?: AgentRole[];
 };
 
-export type RunSettings = { turnTimeoutSeconds: number; retries: number; retryDelaySeconds: number };
+export type RunSettings = {
+  turnTimeoutSeconds: number;
+  retries: number;
+  retryDelaySeconds: number;
+  branch: string;
+  worktrees: string;
+  copy: string[];
+  setup: string[][];
+};
 
 export type AriConfig = {
   pack: string;
