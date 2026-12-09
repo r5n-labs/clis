@@ -1,0 +1,8 @@
+{
+  "description": "Sisyphus now has five top-level commands: check, version, stone and roll, with init as an advanced command. sis stone takes stone ids with --merge, --delete, --message and --verbose and opens a picker in a terminal; version --from-pr --url replaces sis pr; roll --pr replaces sis actions release-pr; init --ci all|create-stone|release replaces sis actions init. Bare sis and sis --help suggest up to three next commands read from local files only, and roll --dry-run reports the changelog entry each file would receive.\n\nBehaviour change: the old paths (stone list, show, edit, merge and delete, pr, actions, actions init, actions release-pr and migrate) are retired and exit 2 with a hint naming the replacement; roll --preview, --keep and --no-commit, check --config and the stone -v alias are removed; the roll report drops the preview mode, the previewed status and the preview field; flag conflicts and invalid values of version, stone, roll and init exit 2 instead of 1. Regenerate CI workflows with sis init --ci all --yes.",
+  "id": "0002-ccbc5922",
+  "message": "feat(sisyphus): fold the command surface into five commands with guided help",
+  "minor": [
+    "@r5n/sisyphus"
+  ]
+}
