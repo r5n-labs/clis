@@ -8,7 +8,7 @@ Ariadne (`ari`) gives coding agents a thread through a task: a contract that say
 2. **Authority lives in git and CI, not in the agent harness.** Agent hooks give early feedback. Git hooks and `ari verify` in CI enforce the same rules for every agent and every person.
 3. **Methodologies are data.** SDLC, TDD, bugfix, spec-driven, refactor, spike and feature are packs of stages built from a small set of gates. A project can add its own packs.
 4. **Memory is tiered by how often it changes,** after the sleep framework (Behrouz et al., "Language Models Need Sleep", arXiv 2606.03979): a fast scratch journal, task notes, and slow project knowledge. Consolidation runs before the fast tier is discarded, prunes what was consolidated, and keeps only what earns its place.
-5. **Small and fast.** No daemon, no long-running server, no database. Every command is one short process that reads plain files, and agents reach ari through the same commands and its hooks. Output is deterministic: the same state produces the same bytes.
+5. **Small and fast.** No daemon, no server, no database. Every command is a foreground process that reads plain files. `ari run` can run for hours and starts agent processes; after a crash, the next `ari run` finds what the dead run left and stops only what it can prove it started. Output is deterministic: the same state produces the same bytes.
 
 ## Files
 
@@ -24,6 +24,11 @@ Ariadne (`ari`) gives coding agents a thread through a task: a contract that say
 | `<git-path>/ari/locks/<id>.lock` | no | `ari` | Held while one `ari` process updates the record; a lock whose process is gone is broken. `sleep.ledger.lock` makes sleep passes, applies and undos of this worktree take turns, and `snapshots.lock` does the same for snapshots. `knowledge.ids.lock` is held while a note, an answer or a sleep apply chooses a new knowledge entry's id and writes the file, so an apply never records an id that a note took after it planned. `tasks.claim.lock` lives in the common git directory's `ari/locks/` and makes task starts of every worktree take turns |
 | `<git-path>/ari/sleep/<timestamp>.json` | no | `ari` | Sleep ledger: one entry for every sleep pass, `--apply` and undo ([Sleep](#sleep)) |
 | `<git-path>/ari/snapshots/<timestamp>.json` | no | `ari` | Snapshots of a task's plan and context, and the log of each restore ([Snapshots](#snapshots)) |
+| `<git-common-dir>/ari/run/lock.json` | no | `ari` | The lock of the `ari run --all` that runs tasks from this clone: run id, pid, host, start token, root, branch and start time; removed when the run ends and taken over when its process is gone ([Unattended runs](#unattended-runs)) |
+| `<git-common-dir>/ari/run/branch.json` | no | `ari` | Where ari last left the integration branch (`tip`) and where it is moving it (`next`), so a move outside ari stops the next run |
+| `<git-common-dir>/ari/run/tasks/<id>.json` | no | `ari` | The lease of a task that a run took: its worktree, branch, fork, state, the process that drives it and its agent's process group |
+| `<git-common-dir>/ari/run/reports/<run>.json`, `run/logs/<run>/` | no | `ari` | The newest 20 run reports and the agent output of each task of those runs |
+| `<main checkout>/.ari-worktrees/<id>` | no | `ari` | The worktree of a task that a run drives, on the branch `ari/task/<id>`; removed without `--force` after the task is integrated |
 | `<git-path>/ari/hooks.json` | no | `ari` | Receipts of the files that `ari install` wrote hooks into, so uninstall can give back the original bytes |
 | `<git-path>/ari/settings-keys.json` | no | `ari` | The settings keys that an adapter added beside its hooks (Claude Code's `autoMemoryEnabled`), so uninstall removes only those, and only while they still hold ari's value (mode 0600) |
 | `<git-path>/ari/mcp.json`, `skills.json`; `~/.ari/receipts/` | no | ari 0.7 | Receipts of the MCP server entries and skills that ari 0.7 installed; ari reads them only to give those files back with `ari uninstall --mcp --skills` |
@@ -390,6 +395,14 @@ A restore that wrote files is itself an entry (`kind: "restore"`), with the id o
 ### Replay
 
 `ari verify --replay [--since <ref>]` re-runs the checks of every `done` task whose scope matches a file changed since the reference (default `HEAD~1`). Each check must do what the task's final evidence expected of it; a check that the final gates did not run must meet its declared expectation, and a regression check must pass. It reports each task that no longer passes, with the knowledge entries that cite it as a source, and exits 1 when any task regressed.
+
+## Unattended runs
+
+`ari run --all` is a queue over `ari run`'s loop. It reads the tasks, packs and configuration committed at the tip of the integration branch (`run.branch`, default `ari/integration`), never the launch checkout's working tree, and gives every ready task its own worktree under `run.worktrees` on the branch `ari/task/<id>`. A finished task is committed with the user's hooks, rebased onto the branch, verified again on the combined tree when anything changed, and the branch moves forward only by a compare-and-swap that `run/branch.json` records, so ari notices any move it did not make. Only people merge the branch; ari never pushes, fetches or touches the launch checkout's branch, index or files.
+
+State that must outlive a crash is a file with a pid and a start token, never a held lock: `run/lock.json` for the run, and a lease per task in `run/tasks/`. A process group is signalled only while its leader still has the recorded start token, so after a crash the next run stops what it can prove it started and leaves everything else alone, listing it under `kept` or `leftover`. A task's record lock is always taken before a run lock file, and no lock is held across an `await`. Task worktrees are removed without `--force`, so uncommitted work is never thrown away.
+
+A cause that belongs to one task (a turn that timed out or crashed) leaves that task `unavailable` and the queue goes on; two runs in a row block the task for a person. A cause that is not task-specific (the agent cannot start, or two tasks fail in one run) stops the queue. Runs skip the automatic sleep pass: consolidation is a person's or CI's step after integrating, because the worktrees that the queue removes would otherwise each consolidate alone. The full rules are in [the command reference](reference.md#unattended-runs).
 
 ## Verification
 

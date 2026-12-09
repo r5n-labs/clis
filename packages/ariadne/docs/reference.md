@@ -544,7 +544,7 @@ The model comes from `--model`, else from the routing entry that chose the agent
 
 An entry is an agent name, `"<agent>:<model>"` (split at the first colon) or `{ "agent", "model" }`. `stages` maps a stage name to an entry and falls back to `default`; `review` is the agent for `ari review`. An entry that names an agent the configuration does not define, or one without the needed role, is a validation error that names its path, such as `routing.stages.red`.
 
-### `ari run [--agent <name>] [--model <model>] [--task <id>]` (JSON)
+### `ari run [--agent <name>] [--model <model>] [--task <id>] | --all | --report` (JSON)
 
 Drives a task headlessly until it ends `done`, `blocked`, `waiting` or `unavailable`. It starts the task when needed (the given ready task, else the active one, else the next startable one; a blocked task, also one that no worktree holds, is refused before any agent starts), and then, before every turn, looks at the task's state in this order:
 
@@ -601,6 +601,124 @@ The optional `run` object in `.ari/config.json` tunes `ari run`. `ari install` d
 | `run.retryDelaySeconds` | 60 | The wait before a retry; a non-negative integer |
 
 A long task needs a higher `run.turnTimeoutSeconds`. Set `agents.<name>.timeoutSeconds` only on an agent that `review.agent` does not name: on the reviewer's entry it changes the frozen gates of every started task, the trust digest and the review timeout. An older ari rejects a configuration that holds `run`, so upgrade every copy of ari that reads the repository before you add it. A note that an agent writes during a run records `"by": "run"` in `.ari/tasks/<id>.json`, and an older ari (a pinned `ari verify` in CI, for example) rejects that record, so upgrade every copy before the first `ari run`.
+
+### Unattended runs
+
+`ari run --all [--agent <name>] [--model <model>]` (JSON) runs every ready task in its own worktree and branch and integrates it on `run.branch`. `ari run --report` (JSON) prints the newest report of this clone, from any of its worktrees, live while a run is going. `--all`, `--report` and `--task` are modes and at most one is given; `--report` takes no other option. A misuse exits 2 with the right form as its hint: `--all --task x` gives `--all runs every ready task and --task runs one` (`Run 'ari run --all' or 'ari run --task <id>'`), and `--report` with any other option gives `--report only reads the last run's report` (`Run 'ari run --report'`).
+
+`ari run --all` exits 0 when every task of its report is `integrated` (or there is none) and `waitingOn` is empty, 1 otherwise or when an error ended the run, and 130, 143 or 129 on SIGINT, SIGTERM or SIGHUP. `ari run --report` exits 1 with `No run report exists in this clone` and the hint `Run 'ari run --all' first` when there is no report. Before it changes anything, `ari run --all` refuses with exit 1, in this order:
+
+| Tag | When |
+| --- | --- |
+| `InsideRun` | `ARI_RUN` is set |
+| `RunInTaskWorktree` | the current checkout lies under the worktree location; the hint names the main checkout |
+| (the config error) | the configuration, an agent the run may use or a `run` key is invalid |
+| `RunConfigUncommitted` | `.ari/config.json` or `.ari/packs/` has uncommitted changes, because task worktrees use the configuration committed on the branch |
+| `RunWorktreesLocation` | `run.worktrees` breaks a location rule (below) |
+| `RunBranchUnusable` | `run.branch` is checked out in a worktree, is the launch checkout's branch, is not a valid branch name, or points at neither the `tip` nor the `next` of `branch.json` (something other than ari moved it) |
+| `ConfigNotTrusted` | the configuration's commands are not trusted on this machine (action `run tasks`) |
+| `RunInProgress` | a live run holds `lock.json`; for a lock of another host the hint names the host and the file to delete |
+
+A person's `ari run` in a task worktree takes that task's lease, so a run started meanwhile leaves the task alone and lists it under `kept`; it refuses with `RunInProgress` while the lease's run or its agent's process group is alive.
+
+#### The queue
+
+1. Take `lock.json`, add `/.ari-worktrees/` to `<git-common-dir>/info/exclude` for the default location when git does not ignore it yet, and write the report with `state` `running`.
+2. Recover the leases that an earlier run left (below).
+3. Apply the start rule to `run.branch`:
+
+| The branch | What ari does | `diverged` |
+| --- | --- | --- |
+| missing | creates it at the launch `HEAD` | false |
+| equal to `HEAD` or ahead of it | uses it as it is | false |
+| an ancestor of `HEAD` | fast-forwards it to `HEAD` | false |
+| diverged, and every task done at its tip is done at `HEAD` (a squash merge) | keeps the old tip as `refs/ari/backup/<run>` and moves it to `HEAD` | false |
+| diverged otherwise | uses it as it is | true |
+
+4. Read the contracts, records, packs and configuration at the branch's tip from git objects; the launch checkout's records never decide what runs. Then pick, in this order: leases that recovery marked, waiting or blocked leases that a person's action lets go on, leases in `integration`, ready tasks whose dependencies are done at the tip (by dependency depth, then id; a task with contract problems is `skipped`), and last the `unavailable` leases.
+5. A new task gets its lease, `git worktree add -b ari/task/<id> <location>/<id> <tip>`, the carried files, trust carried from the launch checkout when it trusted exactly those commands, `run.setup`, and `ari task <id> --start` there. Its agent runs with `ARI_RUN=<run>` and writes its output to `<git-common-dir>/ari/run/logs/<run>/<id>.log`.
+6. After `done`, ari checks that the worktree is still on `ari/task/<id>`, runs `git add --all` and `git commit` with your hooks (never `--no-verify`), subject the contract's title and body `Ariadne task <id> (<pack>), run <run>.`, rebases the task's own commits with `git rebase --onto <tip> <fork>`, re-runs `ari verify --base <tip>` in the worktree when it rebased or the committed tree differs from the checked one outside `.ari/`, and moves the branch with a compare-and-swap. Then `git worktree remove` (never `--force`), the task branch, its trust record and its lease go.
+7. Repeat until nothing can be picked, write the final report and remove `lock.json`.
+
+A task whose turn timed out or crashed is `unavailable` and the queue goes on with the others. After two runs in a row in which the same task ends `unavailable` (a counter in its lease), ari blocks it with a question that names the cause and the log. The queue stops for every task only when the agent cannot start, or when two tasks end `unavailable` in one run. ari skips the automatic sleep pass of the tasks that an unattended run finishes, also an agent's own `ari done` while `ARI_RUN` is set: a person or CI runs `ari memory --sleep` after integrating.
+
+#### Worktrees, carried files and setup
+
+`run.worktrees` (default `.ari-worktrees`, resolved against the main checkout; absolute and `~/` paths are allowed) must not lie inside the git directory, inside a worktree's `.ari/`, inside a linked worktree, or under the system temporary directory outside the main checkout; inside the main checkout it must hold no tracked file and be ignored by git, except that the default only needs the `info/exclude` line that ari adds. A directory under it that no lease names is listed under `kept` and never touched.
+
+ari copies into each new worktree, byte for byte with its mode, every ignored file of the launch checkout that a `run.copy` glob matches (at most 1000 files and 64 MiB; `.env` and `.env.*` only through an entry without wildcards that names them) and the agent settings files that hold ari's hooks, never a tracked file. A carried file that the branch's `.gitignore` does not ignore skips the task. `run.setup` argv arrays run in the worktree in order with `checkTimeoutSeconds` as their limit; a failure skips that task, with the command and the last 20 lines of its output, as does a setup that leaves files git does not ignore.
+
+#### Run configuration of the queue
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `run.branch` | `ari/integration` | The integration branch; a valid branch name, neither `ari/task` nor under `ari/task/` |
+| `run.worktrees` | `.ari-worktrees` | Where task worktrees live |
+| `run.copy` | `[]` | Globs of ignored files to copy into each new worktree |
+| `run.setup` | `[]` | Commands (argv arrays) to run in each new worktree before its first turn; part of the trust subject as `run.setup[<i>]` when non-empty |
+
+#### Run state
+
+Everything lives in `<git-common-dir>/ari/run/` and is written atomically:
+
+| File | Content |
+| --- | --- |
+| `lock.json` | `version`, `run`, `pid`, `host`, `start`, `root`, `branch`, `startedAt` of the run that holds the queue; taken over when its process is gone on this host |
+| `branch.json` | `version`, `branch`, `tip`, `next`: where ari last left the integration branch, so a move outside ari is noticed |
+| `tasks/<id>.json` | the lease of a task: its worktree, branch, fork, state (`creating`, `running`, `waiting`, `blocked`, `unavailable`, `integration`, `leftover`, `skipped`), reason, action, owner process, agent process group, commit, integration step and its count of runs in a row that ended `unavailable` |
+| `reports/<run>.json` | the reports; the newest 20 are kept |
+| `logs/<run>/<id>.log` | the output of each task's agent turns |
+| `locks/` | lock files held while one process writes the files above |
+
+A file that fails to parse is named with the hint `Delete <path> if no ari run is running; the next run rebuilds what it can from the worktrees and branches`.
+
+#### The report
+
+```json
+{
+  "version": 1,
+  "run": "20261209T120000000Z",
+  "state": "finished",
+  "root": "/work/project",
+  "branch": "ari/integration",
+  "tip": "…",
+  "diverged": false,
+  "startedAt": "…",
+  "endedAt": "…",
+  "reason": null,
+  "warnings": [],
+  "tasks": [
+    { "id": "add-login", "outcome": "waiting", "stage": "design", "reason": "…", "worktree": "/work/project/.ari-worktrees/add-login", "branch": "ari/task/add-login", "commit": null, "changed": false, "design": ".ari/designs/add-login.md", "action": { "cwd": "/work/project/.ari-worktrees/add-login", "command": "ari approve add-login" }, "log": "…" }
+  ],
+  "waitingOn": [{ "id": "add-logout", "dependsOn": ["add-login"] }],
+  "drafts": [{ "id": "idea", "worktree": null }],
+  "notOnBranch": ["late-task"],
+  "recovered": [{ "id": "add-login", "kind": "agent-stopped", "detail": "…" }],
+  "kept": [{ "worktree": "…", "reason": "…" }]
+}
+```
+
+`state` is `running`, `finished`, `interrupted` or `failed`; `reason` holds the error's message and hint for a `failed` run and the cause when the queue stopped for unavailable tasks. `warnings` holds lines that do not stop the run, such as an empty `run.setup` beside an ignored `node_modules/`. A task's `outcome` is `integrated`, `waiting`, `blocked`, `unavailable`, `integration`, `leftover`, `skipped` or `running`; `action` is `{ cwd, command }` with one of `ari approve <id>`, `ari approve <id> --answer "<answer>"`, `ari approve <id> --contract --reason "<text>"` and `ari approve --config`, and `log` is the agent's log of this run or `null`. `recovered` kinds are `lock`, `creating-removed`, `agent-stopped`, `pid-reused`, `agent-gone`, `turn-settled`, `committed`, `rebase-aborted` and `cleaned-up`.
+
+The text report leads with `<n> task(s) wait for a person: cd into each task's worktree, then run the command shown.` and prints each action as `In <worktree>: <command>`. A `notOnBranch` line says to commit the task's `.ari/tasks/<id>.md` and `.ari/tasks/<id>.json` so that they reach the integration branch, and while the branch is ahead of your `HEAD` the report ends with `git merge <branch>`.
+
+#### What a person does
+
+Beyond the four people-only `ari approve` modes, run in the task's worktree:
+
+| State | Cause | Command |
+| --- | --- | --- |
+| `integration` | the rebase onto the branch conflicts | in the worktree, `git rebase --onto <branch> <fork>`, resolve, `git rebase --continue`, then `ari run --all` |
+| `integration` | the re-verification failed | `ari verify --base <tip>` in the worktree shows the check; fix it on `ari/task/<id>` |
+| `integration` | the commit was refused or the worktree left its branch | `git commit` or `git switch ari/task/<id>` in the worktree, as `reason` says |
+| `RunBranchUnusable` | the integration branch moved outside ari | `git update-ref refs/heads/<branch> <tip>` moves it back; deleting `branch.json` keeps the commits |
+| `leftover` | processes of the agent's group outlived the run | `pgrep -l -g <pgid>` lists them; stop them and run again |
+| `kept` | a rebase in progress, a directory no lease names, or a worktree git would not remove | `git rebase --continue`, or remove it yourself |
+| merging | the integration branch holds finished work | `git merge <branch>` in your checkout; ari never pushes |
+
+#### Guards outside the run
+
+A lease counts as a claim: `ari next` elsewhere does not offer its task, and `ari task <id> --start` there refuses with `TaskHeldElsewhere`, naming the worktree. `ari approve <id>`, `--answer` and `--contract` outside the worktree that holds the task refuse with `TaskHeldElsewhere` and the hint `Run the same 'ari approve' command in <worktree>`. While the integration branch holds a done task that this checkout does not, `ari next` hides it and `ari task <id> --start` refuses with `TaskDoneOnBranch` until you merge the branch. `ari scope --staged` accepts ari's own commit of a done task: one staged record that turns `done`, with every other staged file outside `.ari/` in that task's scope. Bare `ari` suggests `ari run --report` while the newest report holds a task that waits for a person.
 
 ### `ari review [--agent <name>] [--model <model>] [--task <id>] [--argus | --no-argus] [--argus-verdicts | --no-argus-verdicts]` (JSON)
 

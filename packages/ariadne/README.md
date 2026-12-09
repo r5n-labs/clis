@@ -208,6 +208,49 @@ A long task needs a higher `run.turnTimeoutSeconds`. Do not raise `agents.<name>
 
 Every task agent of a run sees `ARI_RUN`, set to the run's id. While it is set, `ari approve`, `ari memory --restore`, `ari uninstall` and `ari run` refuse with `InsideRun`, so an agent without ari's hooks still cannot approve its own stage, a note that the agent writes never re-opens a stage that waits for a person, and the session-start hook prints the unattended rules.
 
+## Unattended runs
+
+`ari run --all` works through every ready task without you. It takes the tasks committed on the integration branch, `ari/integration` by default, gives each its own worktree under `<main checkout>/.ari-worktrees/<id>` on its own branch `ari/task/<id>`, drives it with `ari run`'s loop, commits it, rebases it onto the integration branch, runs its checks again on the combined tree and only then moves the integration branch forward. Your checkout's branch, index and working tree never change, and ari never pushes, fetches, merges into your branch or opens a pull request: you merge `ari/integration` yourself when you want its work (`git merge ari/integration`), and CI's `ari verify --base <ref>` checks it as usual.
+
+```sh
+ari run --all --agent claude   # take every ready task through its worktree
+ari run --report               # what the last run did and what waits for you, live while a run is going
+```
+
+Set `run.setup` first, so each worktree installs its own packages (here `bun install --frozen-lockfile`) instead of resolving them from the main checkout's `node_modules/` (the report warns while it is empty):
+
+```json
+{ "run": { "setup": [["bun", "install", "--frozen-lockfile"]], "copy": [".env.local"] } }
+```
+
+`run.setup` commands run in every new worktree before its first turn and must leave only ignored files; a failing command skips only that task. They join the trust subject, so `ari approve --config` shows them. `run.copy` lists ignored files to copy into each new worktree (a `.env` file only when an entry names it without a wildcard); ari also copies the agent settings that hold its hooks. `run.branch` names another integration branch and `run.worktrees` another location. The default location is added to `.git/info/exclude`; a location inside the checkout must be ignored by git, and `.claude/worktrees` is a poor choice because Claude Code treats it as its own.
+
+Tasks run in dependency order. Only tasks committed on the integration branch run: commit a new task's `.ari/tasks/<id>.md` and `.ari/tasks/<id>.json` on your branch after `ari task <id> --ready` (merge `ari/integration` into it first when it holds work you have not merged), and the next run fast-forwards the integration branch to it. The report lists ready tasks that the integration branch lacks under `notOnBranch` and never runs a draft.
+
+**When a task waits for you, cd into the task worktree, then approve.** The record a person approves lives where the task runs, so `ari approve` elsewhere refuses with `TaskHeldElsewhere`. The report prints each action as `In <worktree>: <command>`:
+
+```sh
+cd .ari-worktrees/add-login && ari approve add-login                     # a stage that waits for approval
+cd .ari-worktrees/add-login && ari approve add-login --answer "Use v2"   # a blocked task
+cd .ari-worktrees/add-login && ari approve --config --yes                # commands that differ on the branch
+ari run --all                                                             # then go on
+```
+
+Other states that need a person, each with the command that the report prints where one exists:
+
+| Report says | What to do |
+| --- | --- |
+| `integration`: the rebase onto the branch conflicts | in the worktree, `git rebase --onto ari/integration <fork>`, resolve, `git rebase --continue`, then `ari run --all` |
+| `integration`: a check failed on the combined tree | fix it in the worktree and commit on `ari/task/<id>`, or check the branch's other work; `ari verify --base <tip>` there reproduces it |
+| `integration`: the commit was refused | read the hook's output in `reason`, fix the cause (a stale `index.lock`, a hook rule) and run `ari run --all` again |
+| `RunBranchUnusable`: the branch moved outside ari | check the commits after the tip that ari names; `git update-ref refs/heads/ari/integration <tip>` moves it back, deleting `.git/ari/run/branch.json` keeps them |
+| `leftover`: agent processes outlived the run | `pgrep -l -g <pgid>` lists them; stop them, and the next run goes on |
+| `kept`: a worktree ari leaves alone | finish a rebase in progress with `git rebase --continue`, or remove a directory that no lease names yourself |
+
+A task whose agent cannot be reached (a timeout, a crash) is `unavailable` and the queue goes on with the others; after two runs in a row it blocks the task with a question that names the cause and its log under `.git/ari/run/logs/`. The queue stops for every task only when the agent cannot start or two tasks are unavailable in one run. A run killed half way is picked up by the next one, which stops only the agent processes it can prove it started. A run skips the automatic sleep pass of the tasks it finishes: run `ari memory --sleep` after you merge the integration branch, by hand or in CI.
+
+A headless agent needs its own allow rules for the commands it runs, and some agents need their own trust for every new worktree path, which ari never grants: for Gemini CLI set `GEMINI_CLI_TRUST_WORKSPACE=true` where `ari run --all` starts and list it in `agents.<name>.env`; for Codex, trust the worktree location in its project trust. See [the command reference](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#unattended-runs).
+
 ## Trust
 
 `.ari/config.json` and the project packs in `.ari/packs/` can start processes: agent commands, `review.command`, `review.argus`, `regression.setup` and `command` gates. Like direnv with an `.envrc`, ari starts them only after you trust them on this machine: `ari approve --config` shows the exact commands, `--yes` trusts them and `--revoke` forgets the record and records the SHA-256 of that configuration in `~/.ari/trust/`, and any change to those commands asks again. In CI, set `ARI_TRUST_CONFIG=1` for a repository that you control. Reading commands, `ari verify`, the git and agent hooks and gates that only run a contract's checks never need it. `ari install` and `ari agents add` keep trust for the configuration that they write themselves. See [the command reference](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#trust) and the [security policy](https://github.com/r5n-labs/clis/blob/develop/SECURITY.md).
