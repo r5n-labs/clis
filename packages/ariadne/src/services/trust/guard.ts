@@ -1,15 +1,13 @@
 import { Cancel, canPrompt, confirm, Exit, FAILURE_EXIT_CODE, note } from "@r5n/cli-core";
 import type { AriConfig } from "../../domain/types";
+import { escapeHidden } from "../../domain/visible-text";
 import { grantTrust, needsTrust, TRUST_ENVIRONMENT_VARIABLE, trustedByEnvironment, trustStatus } from "./status";
 import type { TrustedCommand } from "./subject";
 
 export type TrustContext = { root: string; config: AriConfig };
 
 const PROMPT_TITLE = "Commands that ari would run for this repository";
-const HIDDEN_CHARACTERS = /(?![\t\n])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 const FURTHER_LINE = "\n    ";
-const HEX_RADIX = 16;
-const ESCAPE_DIGITS = 4;
 
 export async function requireTrustedConfig({ config, root }: TrustContext, action: string): Promise<void> {
   if (trustedByEnvironment()) return;
@@ -42,14 +40,7 @@ export function commandLines(commands: readonly TrustedCommand[]): string[] {
 }
 
 function visibleText(text: string): string {
-  return text.replace(HIDDEN_CHARACTERS, escapeCharacter).replaceAll("\n", FURTHER_LINE);
-}
-
-function escapeCharacter(character: string): string {
-  return character
-    .split("")
-    .map((unit) => `\\u${unit.charCodeAt(0).toString(HEX_RADIX).padStart(ESCAPE_DIGITS, "0")}`)
-    .join("");
+  return escapeHidden(text).replaceAll("\n", FURTHER_LINE);
 }
 
 export async function askToTrust(root: string, commands: readonly TrustedCommand[]): Promise<boolean> {
