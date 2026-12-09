@@ -41,7 +41,7 @@ export function hiddenInstructions(root: string, environment: NodeJS.ProcessEnv 
 }
 
 export function hiddenText(hidden: HiddenInstructions): string {
-  return `${hidden.file} does not import ${AGENTS_FILE}, so Claude Code skips ${AGENTS_FILE} and ari's block in it`;
+  return `${hidden.file} does not import ${AGENTS_FILE}, so Claude Code skips ${AGENTS_FILE} and the AGENTS.md block in it`;
 }
 
 export function hiddenFix(hidden: HiddenInstructions): string {

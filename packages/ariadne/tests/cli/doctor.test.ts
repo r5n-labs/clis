@@ -510,6 +510,7 @@ describe("ari doctor and Claude Code's instruction files", () => {
 
     expect(check.status).toBe("warn");
     expect(check.detail).toContain(file);
+    expect(check.detail).toEndWith("so Claude Code skips AGENTS.md and the AGENTS.md block in it");
     expect(check.hint).toBe(`${ADD_IMPORT} ${line} to ${file}`);
     expect(warnings.map((warning) => [warning.message, warning.fix])).toEqual([[check.detail, check.hint ?? ""]]);
   });
