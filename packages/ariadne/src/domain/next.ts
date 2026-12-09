@@ -27,9 +27,14 @@ const OCCUPYING_STATUSES: readonly TaskStatus[] = ["active", "blocked"];
 export function nextAction(input: NextInput): NextAction {
   const tasks = [...input.tasks].sort((left, right) => compareStrings(left.contract.id, right.contract.id));
   const pointed = input.active ? tasks.find((task) => task.contract.id === input.active?.task) : undefined;
+  const held = pointed !== undefined && OCCUPYING_STATUSES.includes(pointed.record.status) ? pointed : undefined;
+  const heldProblem = held === undefined ? null : stageProblem(held, input.packs);
 
-  if (pointed?.record.status === "active") return continueAction(pointed, input.packs);
-  if (pointed?.record.status === "blocked") return resolveAction(pointed, input.packs);
+  if (held !== undefined && heldProblem !== null) {
+    return fixAction({ id: held.contract.id, instruction: `${heldProblem.message}. ${heldProblem.hint}` });
+  }
+  if (held?.record.status === "active") return continueAction(held, input.packs);
+  if (held?.record.status === "blocked") return resolveAction(held, input.packs);
 
   const free = tasks.filter((task) => !input.claimed.has(task.contract.id));
   const orphans = free.filter((task) => OCCUPYING_STATUSES.includes(task.record.status));

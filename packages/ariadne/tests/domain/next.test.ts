@@ -3,7 +3,6 @@ import { type InvalidTask, type NextInput, nextAction } from "../../src/domain/n
 import { availablePacks } from "../../src/domain/packs";
 import { newRecord } from "../../src/domain/record";
 import type { Contract, Task, TaskRecord, TaskStatus } from "../../src/domain/types";
-import { exitFrom } from "../helpers/errors";
 
 const AT = "2026-11-29T10:00:00.000Z";
 const PACKS = availablePacks([]);
@@ -225,9 +224,13 @@ describe("nextAction", () => {
     expect(nextAction(input(tasks)).task).toBe("b");
   });
 
-  test("reports an active task whose pack is unknown", () => {
-    const error = exitFrom(() => nextAction(input([task("login", "active", { pack: "gone" })], "login")));
-
-    expect(error.message).toBe('Unknown pack "gone" in task "login"');
+  test("names a fix for the held task when its pack is unknown", () => {
+    expect(nextAction(input([task("login", "active", { pack: "gone" })], "login"))).toEqual({
+      action: "fix",
+      commands: ["ari next"],
+      instruction: `Unknown pack "gone" in task "login". Fix the contract's pack`,
+      stage: null,
+      task: "login",
+    });
   });
 });

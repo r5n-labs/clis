@@ -16,6 +16,9 @@ type DoneResult = {
 type ScopeResult = { ok: boolean; task: string | null; outside: string[] };
 
 const FEATURE_CHECK = "ls src/feature.txt";
+const MINI_PACK = "name: mini\ndescription: A short pack\nstages:\n";
+const MINI_STAGE = (name: string): string =>
+  `  - name: ${name}\n    instruction: Do the ${name} part.\n    gates: [{ kind: checks, select: all, expect: pass }]\n`;
 
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }, { initialise: false }));
 
@@ -126,6 +129,34 @@ describe("tdd pack", () => {
       outcome: "advanced",
     });
     expect(await ariJson<DoneResult>(repo, ["done"])).toMatchObject({ outcome: "done", stage: "refactor", task: id });
+  });
+});
+
+describe("ari next for the task that this worktree holds", () => {
+  test("names a fix when its stage left its pack or its contract cannot be read", async () => {
+    await expectOk(repo, ["install"]);
+    repo.write(".ari/packs/mini.yaml", `${MINI_PACK}${MINI_STAGE("first")}${MINI_STAGE("second")}`);
+    const id = await startedTask(repo, featureContract({ pack: "mini" }));
+    repo.write("src/feature.txt", "ready\n");
+    await expectOk(repo, ["done"]);
+    repo.write(".ari/packs/mini.yaml", `${MINI_PACK}${MINI_STAGE("first")}`);
+
+    const cut = await ari(repo, ["next", "--json"]);
+
+    expect(cut.exitCode).toBe(0);
+    expect(JSON.parse(cut.stdout)).toEqual({
+      action: "fix",
+      commands: ["ari next"],
+      instruction: `Task "${id}" is at stage 1, but pack "mini" has 1. Restore the stages of pack "mini" in .ari/packs/mini.yaml`,
+      stage: null,
+      task: id,
+    });
+
+    repo.write(`.ari/tasks/${id}.md`, "no front matter\n");
+    const broken = await ari(repo, ["next", "--json"]);
+
+    expect(broken.exitCode).toBe(0);
+    expect(JSON.parse(broken.stdout)).toMatchObject({ action: "fix", commands: ["ari next"], task: id });
   });
 });
 

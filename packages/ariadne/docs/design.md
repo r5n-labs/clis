@@ -106,6 +106,7 @@ draft ──ready──▶ ready ──start──▶ active ──done (last st
 
 `ari next` prints exactly one next action, computed only from the records, contracts, packs and the active pointers of every worktree:
 
+0. The task that this worktree holds, when its contract or record cannot be read or its pack no longer has its stage: a `fix` action for it, before anything else.
 1. An active task in this worktree: its current stage instruction and the commands to run (`ari check`, `ari done`).
 2. A blocked task in this worktree: show its question and `ari approve <id> --answer "<answer>"` for a person.
 3. Otherwise the first active or blocked task that no worktree holds and whose pack still has its stage: `ari task <id> --start` to adopt it.

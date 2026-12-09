@@ -8,7 +8,7 @@ import { yamlList } from "../domain/front-matter";
 import { fileGlobProblem, matchesAny } from "../domain/glob";
 import { slugify, uniqueId } from "../domain/ids";
 import { stableStringify } from "../domain/json";
-import { nextAction } from "../domain/next";
+import { type InvalidTask, nextAction } from "../domain/next";
 import { availablePacks, gatesHash, resolvePack, stageInstruction } from "../domain/packs";
 import {
   amend,
@@ -363,10 +363,14 @@ export async function next(root: string): Promise<NextAction> {
   const workspace = await openWorkspace(root);
   const active = readActive(workspace.state);
   const own = active === null ? null : pointedTask(workspace, active.task);
-  if (own !== null && isOccupying(own.record.status)) {
-    const alone = { claimed: new Set<string>(), invalid: [], uncoveredLocks: new Map<string, string>() };
-    return nextAction({ ...alone, active, packs: workspace.packs, tasks: [own] });
-  }
+  const alone = {
+    active,
+    claimed: new Set<string>(),
+    packs: workspace.packs,
+    uncoveredLocks: new Map<string, string>(),
+  };
+  if (own !== null && "problem" in own) return nextAction({ ...alone, invalid: [own], tasks: [] });
+  if (own !== null && isOccupying(own.record.status)) return nextAction({ ...alone, invalid: [], tasks: [own] });
   const { invalid, tasks } = storedTasks(root, workspace.config);
   const claimed = new Set((await claimsElsewhere(root)).keys());
   const uncoveredLocks = await uncoveredLockGlobs(root, tasks);
@@ -430,8 +434,14 @@ function isOccupying(status: TaskStatus): status is OccupyingStatus {
   return status === "active" || status === "blocked";
 }
 
-function pointedTask(workspace: Workspace, id: string): Task | null {
-  return taskIds(workspace.root).includes(id) ? readTask(workspace.root, id, workspace.config).task : null;
+function pointedTask(workspace: Workspace, id: string): Task | InvalidTask | null {
+  if (!taskIds(workspace.root).includes(id)) return null;
+  try {
+    return readTask(workspace.root, id, workspace.config).task;
+  } catch (error) {
+    if (!(error instanceof Exit)) throw error;
+    return { hint: error.hint ?? "", id, problem: error.message };
+  }
 }
 
 function adoptTask(workspace: Workspace, task: Task, at: string): StartedTask {

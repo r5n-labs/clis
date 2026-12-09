@@ -164,14 +164,8 @@ describe("session-start when a part cannot be built", () => {
   });
 
   test("a next action that cannot be computed is left out and stderr names it", async () => {
-    repo.write(
-      ".ari/packs/two.yaml",
-      "name: two\ndescription: Two stages\nstages:\n  - name: one\n    instruction: First.\n    gates:\n      - { kind: scope }\n  - name: two\n    instruction: Second.\n    gates:\n      - { kind: scope }\n",
-    );
-    await repo.commitAll("pack");
-    const id = await startedTask(repo, { ...TASK, pack: "two" });
-    const record = JSON.parse(repo.read(`.ari/tasks/${id}.json`));
-    repo.write(`.ari/tasks/${id}.json`, JSON.stringify({ ...record, stage: 7 }));
+    await startedTask(repo, TASK);
+    repo.write(".ari/packs/broken.yaml", "name: [unclosed\n");
 
     const { stderr, text } = await contextOf("claude");
 
