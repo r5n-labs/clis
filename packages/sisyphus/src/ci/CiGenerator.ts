@@ -10,21 +10,11 @@ export type CiProvider = Extract<Provider, "github" | "gitlab">;
 
 export type WorkflowFile = { path: string; content: string };
 
-export type WorkflowConfig = { name: string; description: string };
-
-export const WORKFLOW_CONFIGS: Record<WorkflowType, WorkflowConfig> = {
-  "create-stone": {
-    description: "When a PR is merged, create stone and update release PR",
-    name: "Handle PR merge (stone + release PR)",
-  },
-  release: { description: "When the release PR is merged, publish packages", name: "Publish release" },
-};
-
-export const WORKFLOW_TYPES = Object.keys(WORKFLOW_CONFIGS) as WorkflowType[];
+export const WORKFLOW_TYPES: readonly WorkflowType[] = ["create-stone", "release"];
 
 const TEMPLATES_DIR = join(dirname(fileURLToPath(import.meta.url)), "templates");
 
-export const VERSION_PLACEHOLDER = "__SISYPHUS_VERSION__";
+const VERSION_PLACEHOLDER = "__SISYPHUS_VERSION__";
 
 const TEMPLATE_FILENAMES: Record<WorkflowType, string> = {
   "create-stone": "sis-create-stone.yml",
@@ -36,7 +26,7 @@ export const GITLAB_SISYPHUS_FILE = ".gitlab-ci-sisyphus.yml";
 export const GITLAB_STAGE = "sisyphus";
 export const GITLAB_INCLUDE_INSTRUCTION = `stages:\n  - build\n  - test\n  - deploy\n  - ${GITLAB_STAGE}\n\ninclude:\n  - local: '${GITLAB_SISYPHUS_FILE}'`;
 
-export const GITLAB_JOB_KEYS: Record<WorkflowType, string> = { "create-stone": "handle-merge", release: "release" };
+const GITLAB_JOB_KEYS: Record<WorkflowType, string> = { "create-stone": "handle-merge", release: "release" };
 
 export const GITHUB_WORKFLOW_PATHS: Record<WorkflowType, string> = {
   "create-stone": join(GITHUB_WORKFLOWS_DIR, TEMPLATE_FILENAMES["create-stone"]),
@@ -55,7 +45,7 @@ const OUTPUT_PATHS: Record<CiProvider, (type: WorkflowType) => string> = {
 };
 
 export function isWorkflowType(value: string): value is WorkflowType {
-  return value in WORKFLOW_CONFIGS;
+  return (WORKFLOW_TYPES as readonly string[]).includes(value);
 }
 
 export function hasGitLabJob(content: string, type: WorkflowType): boolean {
