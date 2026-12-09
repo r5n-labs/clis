@@ -16,7 +16,7 @@ import {
   readRequired,
   ValidationError,
 } from "../../domain/validate";
-import type { ScannedFile } from "../claude-memory/scan";
+import { isPersonalType, type ScannedFile } from "../claude-memory/scan";
 import { type EntryDraft, readDraft } from "../knowledge";
 import { activeTextBytes } from "../local-knowledge";
 import { isIgnored, worktreeRoots } from "../repo";
@@ -179,7 +179,7 @@ function committedProblems(
     problems.push(`${where} would be committed, but its text holds ${found}; set "local": true or rewrite it`);
   }
   const files = entry.from.map((sha256) => current.get(sha256));
-  if (files.length > 0 && files.every((file) => file?.frontMatter?.type === "user")) {
+  if (files.length > 0 && files.every((file) => file !== undefined && isPersonalType(file))) {
     problems.push(`${where} would commit a fact from a personal memory file; set "local": true`);
   }
   return problems;

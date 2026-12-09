@@ -14,6 +14,7 @@ import type {
   TargetReport,
   TargetState,
 } from "../services/install/types";
+import { IMPORT_COMMAND } from "../services/memory-import/status";
 import { pad, renderChecks } from "./doctor-render";
 
 export type InstallReport = {
@@ -49,7 +50,6 @@ const RESUME_NOTES: readonly (readonly [RegExp, string])[] = [
 ];
 const AGENTS_BLOCK = "AGENTS.md block";
 export const NEXT_COMMANDS = ['ari task --new "Describe the first task"', "ari next"];
-export const IMPORT_COMMAND = "ari memory --import";
 
 export function nextCommands(importPending: boolean): string[] {
   return importPending ? [IMPORT_COMMAND, ...NEXT_COMMANDS] : [...NEXT_COMMANDS];

@@ -20,7 +20,12 @@ const IMPORT_LOCK = "import.lock";
 const ENTRY_EXTENSION = ".md";
 const ID_HEX_LENGTH = 12;
 const FILE_PATTERN = /^[0-9a-f]{12}(?:-\d+)?\.md$/;
-const BUDGET_HINT = "Archive local entries with 'ari memory <id> --archive'";
+
+export const LOCAL_BUDGET_HINT = "Archive local entries with 'ari memory <id> --archive'";
+
+export function localFixHint(path: string): string {
+  return `Fix or delete ${path}; local entries are not in git`;
+}
 
 export async function localDirectory(root: string): Promise<string> {
   return localDirectoryIn(await commonDirectory(root));
@@ -61,7 +66,7 @@ export function readLocalEntry(local: string, id: string): KnowledgeEntry | null
 
 function readLocalFile(local: string, id: string): KnowledgeEntry {
   const path = localPath(local, id);
-  return parseEntry(id, readFileSync(path, "utf8"), `Fix or delete ${path}; local entries are not in git`);
+  return parseEntry(id, readFileSync(path, "utf8"), localFixHint(path));
 }
 
 export function localIdFor(text: string, taken: Set<string>): string {
@@ -119,7 +124,7 @@ export function requireLocalBudget(
   if (after <= maxBytes) return;
   throw new Exit(
     `The local knowledge would hold ${after} bytes of active text, over knowledge.maxBytes (${maxBytes})`,
-    BUDGET_HINT,
+    LOCAL_BUDGET_HINT,
   );
 }
 

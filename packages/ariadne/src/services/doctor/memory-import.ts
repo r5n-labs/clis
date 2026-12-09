@@ -3,16 +3,22 @@ import { Exit } from "@r5n/cli-core";
 import type { KnowledgeEntry } from "../../domain/types";
 import { locateClaudeMemory } from "../claude-memory/locate";
 import { memoryFileNames } from "../claude-memory/scan";
-import { activeTextBytes, localIds, localKnowledgeDirectory, localPath, readLocalEntry } from "../local-knowledge";
+import {
+  activeTextBytes,
+  LOCAL_BUDGET_HINT,
+  localFixHint,
+  localIds,
+  localKnowledgeDirectory,
+  localPath,
+  readLocalEntry,
+} from "../local-knowledge";
 import { importContext } from "../memory-import/candidates";
-import { readImportState } from "../memory-import/status";
+import { IMPORT_COMMAND, readImportState } from "../memory-import/status";
 import { autoMemoryDecisionAt } from "./auto-memory";
 import { type DoctorCheck, fail, pass, warn } from "./result";
 
 const IMPORT = "Claude Code memory import";
 const LOCAL = "local knowledge";
-const IMPORT_COMMAND = "ari memory --import";
-const ARCHIVE_HINT = "Archive local entries with 'ari memory <id> --archive'";
 
 export async function checkMemoryImport(root: string, environment: NodeJS.ProcessEnv): Promise<DoctorCheck[]> {
   const context = await importContext(root, environment);
@@ -57,13 +63,11 @@ export function checkLocalKnowledge(local: string, maxBytes: number): DoctorChec
     } catch (error) {
       if (!(error instanceof Exit)) throw error;
       const path = localPath(local, id);
-      return [
-        fail(LOCAL, `${path} cannot be read: ${error.message}`, `Fix or delete ${path}; local entries are not in git`),
-      ];
+      return [fail(LOCAL, `${path} cannot be read: ${error.message}`, localFixHint(path))];
     }
   }
   const count = entries.length;
   const bytes = activeTextBytes(entries);
   const used = `${count} local ${count === 1 ? "entry" : "entries"}, ${bytes} of ${maxBytes} bytes of active local knowledge`;
-  return [bytes <= maxBytes ? pass(LOCAL, used) : warn(LOCAL, `${used}: over the budget`, ARCHIVE_HINT)];
+  return [bytes <= maxBytes ? pass(LOCAL, used) : warn(LOCAL, `${used}: over the budget`, LOCAL_BUDGET_HINT)];
 }

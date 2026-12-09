@@ -28,7 +28,7 @@ import type { HookAdapter } from "./hooks/types";
 import { HOOK_READERS } from "./install/planner";
 import { detectLegacy, type LegacyFindings, legacyReason, legacyUninstallCommand } from "./legacy/detect";
 import { localDirectoryIn } from "./local-knowledge";
-import { importHint } from "./memory-import/status";
+import { IMPORT_COMMAND, importHint } from "./memory-import/status";
 import { SUGGEST_MAX_BYTES, SUGGEST_MAX_FILE_BYTES, SUGGEST_MAX_REASON, SUGGEST_MAX_TASKS } from "./read-caps";
 import { REPORT_DIRECTORY, RUN_DIRECTORY } from "./run-queue/paths";
 import { newestReportFile, parseReportText, tasksWaitingForPeople } from "./run-queue/report";
@@ -126,10 +126,7 @@ function importRow(root: string, locations: Locations, environment: NodeJS.Proce
   };
   const pending = importHint(input, () => autoMemoryDecision(root, locations.mainCheckout, environment).off);
   if (pending === null) return null;
-  return suggestion(
-    "ari memory --import",
-    `Claude Code's auto memory holds ${pending} file(s) that ari has not imported`,
-  );
+  return suggestion(IMPORT_COMMAND, `Claude Code's auto memory holds ${pending} file(s) that ari has not imported`);
 }
 
 function stateRow(root: string, state: string, config: AriConfig, projectPacks: ProjectPacks): Row {

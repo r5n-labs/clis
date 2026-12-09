@@ -45,7 +45,7 @@ export function undoneImports(entries: readonly ImportLedgerEntry[]): Map<string
   return undone;
 }
 
-export function nextImportId(local: string, at: string): string {
+function nextImportId(local: string, at: string): string {
   return nextTimestampId(at, (candidate) => existsSync(ledgerPath(local, candidate)));
 }
 

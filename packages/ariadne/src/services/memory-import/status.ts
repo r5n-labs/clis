@@ -20,6 +20,7 @@ export type ImportState = {
 };
 export type StateInput = LocateInput & { local: string; capped?: boolean };
 
+export const IMPORT_COMMAND = "ari memory --import";
 export const CLAUDE_SOURCE_PREFIX = "claude-memory:";
 export const IMPORT_LEDGER_MAX_ENTRIES = 100;
 export const IMPORT_SUGGEST_MAX_ENTRIES = 1000;
