@@ -1,0 +1,8 @@
+{
+  "description": "ari memory --import lists the files of Claude Code's auto memory for this repository as candidates, with hashes, statuses, suggested kinds and tiers and privacy flags; ari memory --import --apply <file> checks a proposal whole and writes its entries, citing claude-memory:<sha256>, and ari memory --import --undo removes what one import created. ari note --local writes local knowledge under the git common directory, which every worktree of the clone shares and git never tracks; ari memory lists, searches, shows, archives and unarchives it with a marker, and ari doctor checks it. While Claude Code's auto memory is off and its project directory holds pending files, the session start adds an Import: part, bare ari suggests ari memory --import, ari install names it first under next and ari doctor warns. Imported text is fenced in the context pack and ari memory <id> and quoted in a code span in the brief. Behaviour change: ari note, ari note --global and sleep proposals refuse a text that repeats an active local entry. Behaviour change: the design gate fails a design that cites a local entry or repeats its text, and the design template's Context instruction asks for committed entries only. Behaviour change: the fourth session-start memory line and the AGENTS.md block's privacy sentence now send private host names and personal data to ari note --local, so bare ari suggests ari install until an older block is refreshed.",
+  "id": "0009-21cc2747",
+  "message": "feat(ariadne): import Claude Code auto memory with memory --import and keep private facts in local knowledge",
+  "minor": [
+    "@r5n/ariadne"
+  ]
+}
