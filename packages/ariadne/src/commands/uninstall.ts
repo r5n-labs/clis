@@ -53,6 +53,7 @@ export const uninstall = defineCommand({
   ],
   json: true,
   name: "uninstall",
+  tier: "advanced",
   prompts: true,
   run: async (ctx) => runUninstall(ctx),
 });

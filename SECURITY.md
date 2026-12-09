@@ -40,7 +40,7 @@ A repository can carry an `.ari/config.json` that starts processes: agent comman
 2. A record in `~/.ari/trust/` pins the repository's real path and the SHA-256 of the canonicalised executable part of its configuration (every agent entry, `review.command`, `review.argus`, `regression.setup` and the project packs' command gates). Change any of them and the record no longer matches.
 3. You answer yes at the prompt of a terminal, whose default is no.
 
-Otherwise Ariadne refuses with exit code 1 and a hint that names `ari trust`. `ari trust` shows the exact commands and records or revokes the trust. Reading commands, `ari verify`, the git and agent hooks and gates that only run a contract's checks work without it. [The command reference](packages/ariadne/docs/reference.md#trust) lists what the record gates and what it never blocks.
+Otherwise Ariadne refuses with exit code 1 and a hint that names `ari approve --config`. `ari approve --config` shows the exact commands, and with `--yes` or `--revoke` records or revokes the trust; agents' hooks refuse it, because the decision is a person's. Reading commands, `ari verify`, the git and agent hooks and gates that only run a contract's checks work without it. [The command reference](packages/ariadne/docs/reference.md#trust) lists what the record gates and what it never blocks.
 
 The record does not cover:
 
@@ -64,7 +64,7 @@ Ariadne opens no network connection of its own. The agent CLIs that it starts do
 
 ## Hardening
 
-- Read `.ari/` and any `.atlas/config.json` of a repository that you do not know before you run its commands, and run `ari trust` rather than `ari trust --yes` the first time, so that you see the commands.
+- Read `.ari/` and any `.atlas/config.json` of a repository that you do not know before you run its commands, and run `ari approve --config` rather than `ari approve --config --yes` the first time, so that you see the commands.
 - Set `ARI_TRUST_CONFIG=1` only in environments where the checked-out configuration is yours, never in a shell profile.
 - Give an agent the variables it needs through `env`, and keep `inheritEnv` off.
 - Provide model and registry credentials through the environment, never through a configuration file that you commit.

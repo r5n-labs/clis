@@ -1,4 +1,6 @@
-import { Exit } from "@r5n/cli-core";
+import { rmSync } from "node:fs";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
+import { acceptCommand, answerCommand, blockCommand, startCommand } from "../domain/commands";
 import { compareStrings } from "../domain/compare";
 import { contractProblems, contractTemplate, hashContract, parseContract } from "../domain/contract";
 import { cycleProblem, cycleThrough } from "../domain/dependencies";
@@ -6,7 +8,7 @@ import { yamlList } from "../domain/front-matter";
 import { fileGlobProblem, matchesAny } from "../domain/glob";
 import { slugify, uniqueId } from "../domain/ids";
 import { stableStringify } from "../domain/json";
-import { nextAction } from "../domain/next";
+import { type InvalidTask, nextAction } from "../domain/next";
 import { availablePacks, gatesHash, resolvePack, stageInstruction } from "../domain/packs";
 import {
   amend,
@@ -40,14 +42,16 @@ import { type ScaffoldedDesign, scaffoldDesigns } from "./design-scaffold";
 import { currentStage, evaluateStage, reviewedState, scopedTestHashes } from "./gates";
 import { journalBatches } from "./journal";
 import { createEntry, dateOf } from "./knowledge";
+import { withLockWhile } from "./record-lock";
 import { changedFilesSince, fileHashes, headCommit, hiddenFiles, mergeBase, resolveCommit, treeHash } from "./repo";
 import {
   appendJournal,
+  claimLockPath,
   clearActive,
   contextIds,
   contractFile,
   createTaskFiles,
-  knowledgeIds,
+  knowledgePath,
   listProjectPacks,
   outsideAri,
   RECORD_GLOB,
@@ -67,6 +71,7 @@ import {
 import { claimsElsewhere } from "./worktrees";
 
 export type WorkflowOptions = { clock?: Clock };
+export type CompletionOptions = WorkflowOptions & { task?: string };
 export type CreateOptions = WorkflowOptions & { pack?: string; scope?: readonly string[] };
 export type AmendOptions = WorkflowOptions & { onto?: string };
 export type NoteOptions = WorkflowOptions & { task?: string };
@@ -99,12 +104,14 @@ export type TaskView = { task: Task; stage: string | null; instruction: string |
 type Workspace = { root: string; config: AriConfig; packs: Pack[]; projectPacks: Pack[]; state: string };
 type OccupyingStatus = Extract<TaskStatus, "active" | "blocked">;
 
+export const FROZEN_GATES_CHANGED = "FrozenGatesChanged";
+
 const TASK_ID_WORDS = 8;
 const TEMPLATE_SCOPE_LINE = "\nscope: []\n";
 const DIRTY_PATHS_SHOWN = 10;
 const OCCUPYING_HINTS: Record<OccupyingStatus, (id: string) => string> = {
-  active: (id) => `Finish it with 'ari done', or block it with 'ari block ${id} --reason <text>'`,
-  blocked: (id) => `A human answers it with 'ari resolve ${id} --answer <text>'`,
+  active: (id) => `Finish it with 'ari done', or block it with '${blockCommand(id)}'`,
+  blocked: (id) => `A person answers it with '${answerCommand(id)}'`,
 };
 
 export async function createTask(root: string, title: string, options: CreateOptions = {}): Promise<CreatedTask> {
@@ -112,7 +119,10 @@ export async function createTask(root: string, title: string, options: CreateOpt
   const name = title.trim();
   const slug = slugify(name, TASK_ID_WORDS);
   if (slug.length === 0) {
-    throw new Exit(`The title "${title}" has no letters or digits to build a task id from`, 'Run ari new "<title>"');
+    throw new Exit(
+      `The title "${title}" has no letters or digits to build a task id from`,
+      'Run ari task --new "<title>"',
+    );
   }
   const pack = resolvePack(options.pack ?? workspace.config.pack, workspace.projectPacks);
   const scope = [...(options.scope ?? [])];
@@ -142,7 +152,7 @@ export async function readyTask(root: string, id: string, options: WorkflowOptio
     ...unknownDependencies(task.contract, root),
     ...cycleProblems(workspace, task.contract),
   ];
-  requireNoProblems(id, problems, `Fix ${contractFile(id)}, then run 'ari ready ${id}'`);
+  requireNoProblems(id, problems, `Fix ${contractFile(id)}, then run 'ari task ${id} --ready'`);
   const record = updateRecord(root, workspace.state, id, (fresh) => markReady(fresh, at));
   return { contract: task.contract, record };
 }
@@ -152,9 +162,8 @@ export async function startTask(root: string, id: string, options: WorkflowOptio
   const { contractText, task } = readTask(root, id, workspace.config);
   const { contract } = task;
   const at = clockOf(options)();
-  requireFreeWorktree(workspace, id);
-  await requireUnclaimed(workspace, id);
-  if (isOccupying(task.record.status)) return adoptTask(workspace, task, at);
+  await requireClaimable(workspace, id);
+  if (isOccupying(task.record.status)) return claimed(workspace, id, () => adoptTask(workspace, task, at));
   const base = await headCommit(root);
   const lockHashes = await fileHashes(root, contract.lock);
   const testHashes = await scopedTestHashes(root, workspace.config, contract);
@@ -170,10 +179,12 @@ export async function startTask(root: string, id: string, options: WorkflowOptio
   requireDependenciesDone(workspace, contract);
   await requireCleanTree(root, id);
   requireLockCoverage(contract, lockHashes);
-  const record = updateRecord(root, workspace.state, id, begin);
-  writeActive(workspace.state, { since: at, task: id });
-  const started = { contract, record };
-  return { ...instructionFor(started, packOf(workspace, contract)), task: started };
+  return claimed(workspace, id, () => {
+    const record = updateRecord(root, workspace.state, id, begin);
+    writeActive(workspace.state, { since: at, task: id });
+    const started = { contract, record };
+    return { ...instructionFor(started, packOf(workspace, contract)), task: started };
+  });
 }
 
 export async function checkActive(root: string, options: WorkflowOptions = {}): Promise<StageCheck> {
@@ -189,9 +200,9 @@ export async function checkActive(root: string, options: WorkflowOptions = {}): 
   return { contractChanged, gates, gatesChanged, ok, stage: stage.name, task };
 }
 
-export async function completeStage(root: string, options: WorkflowOptions = {}): Promise<StageCompletion> {
+export async function completeStage(root: string, options: CompletionOptions = {}): Promise<StageCompletion> {
   const workspace = await openWorkspace(root);
-  const stored = requireActiveTask(workspace);
+  const stored = requireActiveTask(workspace, options.task);
   const { task } = stored;
   const { contract } = task;
   requireFrozenGates(workspace, stored);
@@ -243,14 +254,14 @@ export async function amendTask(root: string, id: string, reason: string, option
   if (options.onto !== undefined && !started) {
     throw new Exit(
       `Task "${id}" is ${record.status}; only an active or blocked task has a base to move`,
-      `Run 'ari amend ${id} --reason <text>' without --onto`,
+      `Run '${acceptCommand(id)}' without --onto`,
     );
   }
   const lockHashes = await fileHashes(root, contract.lock);
   const reviewed = record.status !== "draft" && record.status !== "done";
   if (reviewed) {
     const problems = [...contractProblems(contract, workspace.packs), ...cycleProblems(workspace, contract)];
-    requireNoProblems(id, problems, `Fix ${contractFile(id)}, then run 'ari amend ${id}' again`);
+    requireNoProblems(id, problems, `Fix ${contractFile(id)}, then run '${acceptCommand(id)}' again`);
   }
   if (started) requireStageContinuity(task, packOf(workspace, contract));
   const stage = reviewed ? currentStage(task, packOf(workspace, contract)).name : null;
@@ -306,14 +317,20 @@ export async function resolveTask(
       "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json",
     );
   }
-  const { id: knowledgeId } = createEntry(
-    root,
-    { kind: "decision", scope: task.contract.scope, text },
-    { created: dateOf(at), sources: [id], supersedes: [] },
-    new Set(knowledgeIds(root)),
-  );
-  const record = updateRecord(root, workspace.state, id, (fresh) => resolve(fresh, answer, at));
-  return { knowledgeId, task: { contract: task.contract, record } };
+  const draft = { kind: "decision" as const, scope: task.contract.scope, text };
+  const origin = { created: dateOf(at), sources: [id], supersedes: [] };
+  const created: { id: string | null } = { id: null };
+  try {
+    const record = updateRecord(root, workspace.state, id, (fresh) => {
+      const resolved = resolve(fresh, answer, at);
+      created.id = createEntry(root, workspace.state, draft, origin).id;
+      return resolved;
+    });
+    return { knowledgeId: created.id ?? "", task: { contract: task.contract, record } };
+  } catch (error) {
+    if (created.id !== null) rmSync(knowledgePath(root, created.id), { force: true });
+    throw error;
+  }
 }
 
 export async function approveStage(root: string, id: string, by: string, options: WorkflowOptions = {}): Promise<Task> {
@@ -345,10 +362,14 @@ export async function next(root: string): Promise<NextAction> {
   const workspace = await openWorkspace(root);
   const active = readActive(workspace.state);
   const own = active === null ? null : pointedTask(workspace, active.task);
-  if (own !== null && isOccupying(own.record.status)) {
-    const alone = { claimed: new Set<string>(), invalid: [], uncoveredLocks: new Map<string, string>() };
-    return nextAction({ ...alone, active, packs: workspace.packs, tasks: [own] });
-  }
+  const alone = {
+    active,
+    claimed: new Set<string>(),
+    packs: workspace.packs,
+    uncoveredLocks: new Map<string, string>(),
+  };
+  if (own !== null && "problem" in own) return nextAction({ ...alone, invalid: [own], tasks: [] });
+  if (own !== null && isOccupying(own.record.status)) return nextAction({ ...alone, invalid: [], tasks: [own] });
   const { invalid, tasks } = storedTasks(root, workspace.config);
   const claimed = new Set((await claimsElsewhere(root)).keys());
   const uncoveredLocks = await uncoveredLockGlobs(root, tasks);
@@ -412,14 +433,32 @@ function isOccupying(status: TaskStatus): status is OccupyingStatus {
   return status === "active" || status === "blocked";
 }
 
-function pointedTask(workspace: Workspace, id: string): Task | null {
-  return taskIds(workspace.root).includes(id) ? readTask(workspace.root, id, workspace.config).task : null;
+function pointedTask(workspace: Workspace, id: string): Task | InvalidTask | null {
+  if (!taskIds(workspace.root).includes(id)) return null;
+  try {
+    return readTask(workspace.root, id, workspace.config).task;
+  } catch (error) {
+    if (!(error instanceof Exit)) throw error;
+    return { hint: error.hint ?? "", id, problem: error.message };
+  }
 }
 
 function adoptTask(workspace: Workspace, task: Task, at: string): StartedTask {
   const id = task.contract.id;
   if (readActive(workspace.state)?.task !== id) writeActive(workspace.state, { since: at, task: id });
   return { ...instructionFor(task, packOf(workspace, task.contract)), task };
+}
+
+async function claimed(workspace: Workspace, id: string, claim: () => StartedTask): Promise<StartedTask> {
+  return withLockWhile(await claimLockPath(workspace.root), "the tasks that worktrees hold", async () => {
+    await requireClaimable(workspace, id);
+    return claim();
+  });
+}
+
+async function requireClaimable(workspace: Workspace, id: string): Promise<void> {
+  requireFreeWorktree(workspace, id);
+  await requireUnclaimed(workspace, id);
 }
 
 async function requireUnclaimed(workspace: Workspace, id: string): Promise<void> {
@@ -443,7 +482,7 @@ async function requireCleanTree(root: string, id: string): Promise<void> {
       : `; git hides ${hidden.slice(0, DIRTY_PATHS_SHOWN).join(", ")} until you run 'git update-index --no-skip-worktree <path>' or 'git update-index --no-assume-unchanged <path>', so keep local settings in an ignored file instead`;
   throw new Exit(
     `Task "${id}" cannot start with uncommitted changes outside .ari: ${dirty.slice(0, DIRTY_PATHS_SHOWN).join(", ")}${more}`,
-    `Commit, stash or ignore them, then run 'ari start ${id}'; the scope gate counts every change since the start commit${reveal}`,
+    `Commit, stash or ignore them, then run '${startCommand(id)}'; the scope gate counts every change since the start commit${reveal}`,
   );
 }
 
@@ -454,7 +493,7 @@ function requireStageContinuity(task: Task, pack: Pack): void {
   if (passed === undefined) return;
   throw new Exit(
     `Task "${id}" passed stage "${passed.stage}", which pack "${pack.name}" does not have as stage ${index + 1}`,
-    `Keep the pack that the passed stages belong to, or create a follow-up with 'ari new'`,
+    `Keep the pack that the passed stages belong to, or create a follow-up with 'ari task --new <title>'`,
   );
 }
 
@@ -532,8 +571,14 @@ function requireActivePointer(workspace: Workspace): string {
   throw new Exit("No task is active in this worktree", "Run 'ari next' to see what to do");
 }
 
-function requireActiveTask(workspace: Workspace): StoredTask {
+function requireActiveTask(workspace: Workspace, expected?: string): StoredTask {
   const id = requireActivePointer(workspace);
+  if (expected !== undefined && id !== expected) {
+    throw new Exit(
+      `This worktree holds task "${id}", not "${expected}", so ari does not finish the stage of either`,
+      "Run one 'ari run' per worktree, and leave .git/ari/active.json to ari",
+    );
+  }
   const stored = readTask(workspace.root, id, workspace.config);
   const { question, status } = stored.task.record;
   if (status === "active") return stored;
@@ -545,16 +590,17 @@ function requireActiveTask(workspace: Workspace): StoredTask {
 
 function requireFrozenGates(workspace: Workspace, { contractText, task }: StoredTask): void {
   const { contract } = task;
+  const hint = `Ask a person to accept the change ('${acceptCommand(contract.id)}')`;
+  const tagged = { tag: FROZEN_GATES_CHANGED };
   if (hashContract(contractText) !== task.record.contractHash) {
-    throw new Exit(
-      `The contract of "${contract.id}" changed after it was frozen`,
-      `Run 'ari amend ${contract.id} --reason <text>' to accept the change`,
-    );
+    throw new Exit(`The contract of "${contract.id}" changed after it was frozen`, hint, FAILURE_EXIT_CODE, tagged);
   }
   if (currentGatesHash(workspace, contract) !== task.record.gatesHash) {
     throw new Exit(
       `The gates of "${contract.id}" changed after they were frozen: its pack, or the test globs, regression setup or review command of .ari/config.json`,
-      `Run 'ari amend ${contract.id} --reason <text>' to accept the change`,
+      hint,
+      FAILURE_EXIT_CODE,
+      tagged,
     );
   }
 }

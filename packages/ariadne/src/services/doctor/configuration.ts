@@ -10,7 +10,7 @@ export type ConfigurationResult = { check: DoctorCheck; config: AriConfig | null
 
 const NAME = "configuration";
 const TRUST = "trust";
-const INIT_COMMAND = "ari init";
+const INIT_COMMAND = "ari install";
 const DOCTOR_COMMAND = "ari doctor";
 const DIGEST_CHARACTERS = 12;
 
@@ -65,7 +65,7 @@ export function checkTrust(root: string, config: AriConfig): DoctorCheck {
       return warn(
         TRUST,
         `${status.commands.length} configured command(s) are not trusted: ${why}, so ari run, ari review and command gates refuse to start them`,
-        "ari trust",
+        "ari approve --config",
       );
     }
   }

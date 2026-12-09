@@ -1,11 +1,5 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { parseConfig } from "../domain/config";
-import { resolvePack } from "../domain/packs";
-import type { InstalledGitHooks } from "./hooks/git";
-import type { InstalledHooks } from "./hooks/install";
-import { installHooks, requireHookAgent } from "./hooks/registry";
 import {
   type InstallAction,
   jsonObjectText,
@@ -13,16 +7,7 @@ import {
   settingsText,
   writeSettings,
 } from "./hooks/settings-file";
-import { ARI_DIRECTORY, defaultConfigText, listProjectPacks, readConfig } from "./store";
-
-export type InitOptions = { pack?: string; agents?: readonly string[]; gitHooks?: boolean };
-export type InitResult = {
-  root: string;
-  config: InstallAction;
-  pack: string;
-  agentsMd: { path: string; action: InstallAction };
-  hooks: (InstalledHooks | InstalledGitHooks)[];
-};
+import { ARI_DIRECTORY, defaultConfigText } from "./store";
 
 type BlockMarker = { marker: string; start: number };
 
@@ -33,7 +18,6 @@ const MARKER_LINE = /^ {0,3}(<!-- ari:(?:begin|end) -->)\s*$/;
 const FENCE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
 const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/;
 const CONFIG_FILE = `${ARI_DIRECTORY}/config.json`;
-const GIT_AGENT = "git";
 const CRLF = "\r\n";
 const LF = "\n";
 const BLOCK_LINES = [
@@ -48,9 +32,9 @@ const BLOCK_LINES = [
   "4. Run `ari done`; it records evidence and advances. Fix what it reports and run it again.",
   "",
   "ari is this project's memory: record what you learn with `ari note \"<text>\"` (`--global` for the whole project) and reload a task's context with `ari context`. Never record tokens, private host names or personal data: `.ari/tasks/` and `.ari/knowledge/` are committed.",
-  "Before you ask a person to approve a design, run `ari snapshot`.",
-  'If you are stuck, ask a person with `ari block <id> --reason "<question>"` and stop. Only people run `ari approve`, `ari amend`, `ari resolve` and `ari trust`.',
-  "Edit task contracts (`.ari/tasks/*.md`) and designs (`.ari/designs/*.md`), never other files under `.ari/`. `ari --help --json` describes every command.",
+  "Before you ask a person to approve a design, run `ari memory --snapshot`.",
+  'If you are stuck, ask a person with `ari task <id> --block "<question>"` and stop. Only people run `ari approve` and `ari memory --restore`.',
+  "Under `.ari/`, edit only the active task's design (`.ari/designs/<id>.md`), and its contract (`.ari/tasks/<id>.md`) only when the stage asks for it. `ari --help --json` describes every command.",
   BLOCK_END,
 ];
 
@@ -65,23 +49,9 @@ export function initialiseConfig(root: string, pack: string | null): InstallActi
 
 export function configText(text: string | null, pack: string | null): string {
   const base = text ?? defaultConfigText();
-  if (pack === null) return base;
   const settings = parseJsonObject(CONFIG_FILE, base);
-  if (parseConfig(settings).pack === pack) return base;
-  return jsonObjectText(base, { ...settings, pack });
-}
-
-export async function initialiseProject(root: string, options: InitOptions = {}): Promise<InitResult> {
-  const requested = [...(options.agents ?? []), ...(options.gitHooks === true ? [GIT_AGENT] : [])];
-  const agents = [...new Set(requested)];
-  for (const agent of agents) requireHookAgent(agent);
-  const projectPacks = existsSync(join(root, ARI_DIRECTORY)) ? listProjectPacks(root) : [];
-  const pack = options.pack === undefined ? null : resolvePack(options.pack, projectPacks).name;
-  const configAction = initialiseConfig(root, pack);
-  const agentsMd = upsertAgentsBlock(root);
-  const hooks: (InstalledHooks | InstalledGitHooks)[] = [];
-  for (const agent of agents) hooks.push(await installHooks(root, agent));
-  return { agentsMd, config: configAction, hooks, pack: readConfig(root).pack, root };
+  const current = parseConfig(settings).pack;
+  return pack === null || current === pack ? base : jsonObjectText(base, { ...settings, pack });
 }
 
 export function agentsBlockText(existing: string | null): string {
@@ -96,8 +66,8 @@ export function agentsBlockText(existing: string | null): string {
   }
   if (markers.length !== 2 || begin.marker !== BLOCK_BEGIN || end?.marker !== BLOCK_END) {
     throw new Exit(
-      `${AGENTS_FILE} has a damaged ari block: expect one ${BLOCK_BEGIN} followed by one ${BLOCK_END}`,
-      `Remove the ari markers and the lines between them from ${AGENTS_FILE}, then run 'ari init' again`,
+      `The AGENTS.md block in ${AGENTS_FILE} is damaged: expect one ${BLOCK_BEGIN} followed by one ${BLOCK_END}`,
+      `Remove the ari markers and the lines between them from ${AGENTS_FILE}, then run 'ari install' again`,
     );
   }
   return `${text.slice(0, begin.start)}${block}${text.slice(end.start + BLOCK_END.length)}`;

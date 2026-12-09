@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseConfig } from "../../src/domain/config";
 import { collectArgusEvidence } from "../../src/services/review/argus-evidence";
-import { grantTrust } from "../../src/services/trust/status";
+import { grantTrust, trustStatus } from "../../src/services/trust/status";
 import { argusReport, type FakeArgus, fakeArgus } from "../helpers/argus";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 
@@ -56,7 +56,7 @@ describe("collectArgusEvidence", () => {
   });
 
   test("starts argus once the configuration is trusted", async () => {
-    grantTrust(repo.root, config());
+    grantTrust(repo.root, config(), trustStatus(repo.root, config()));
 
     const found = await collect(false);
 

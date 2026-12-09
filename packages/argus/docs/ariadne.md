@@ -12,7 +12,7 @@ Keep the Argus state outside the repository, or git-ignored, because a review co
 argus init --root . --config ../review-argus/config.json
 ```
 
-Then name that config in `.ari/config.json`, and trust the configuration with `ari trust` (`review.argus` is part of what the record pins):
+Then name that config in `.ari/config.json`, and trust the configuration with `ari approve --config` (`review.argus` is part of what the record pins):
 
 ```json
 {

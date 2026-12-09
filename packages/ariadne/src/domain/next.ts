@@ -1,4 +1,5 @@
 import { Exit } from "@r5n/cli-core";
+import { answerCommand, NEW_TASK_COMMAND, startCommand } from "./commands";
 import { compareStrings } from "./compare";
 import { contractProblems } from "./contract";
 import { cycleProblem, cycleThrough } from "./dependencies";
@@ -21,15 +22,19 @@ type StageProblem = { message: string; hint: string };
 
 const CONTINUE_COMMANDS = ["ari check", "ari done"];
 const FIX_COMMANDS = ["ari next"];
-const NEW_TASK_COMMAND = 'ari new "<title>"';
 const OCCUPYING_STATUSES: readonly TaskStatus[] = ["active", "blocked"];
 
 export function nextAction(input: NextInput): NextAction {
   const tasks = [...input.tasks].sort((left, right) => compareStrings(left.contract.id, right.contract.id));
   const pointed = input.active ? tasks.find((task) => task.contract.id === input.active?.task) : undefined;
+  const held = pointed !== undefined && OCCUPYING_STATUSES.includes(pointed.record.status) ? pointed : undefined;
+  const heldProblem = held === undefined ? null : stageProblem(held, input.packs);
 
-  if (pointed?.record.status === "active") return continueAction(pointed, input.packs);
-  if (pointed?.record.status === "blocked") return resolveAction(pointed, input.packs);
+  if (held !== undefined && heldProblem !== null) {
+    return fixAction({ id: held.contract.id, instruction: `${heldProblem.message}. ${heldProblem.hint}` });
+  }
+  if (held?.record.status === "active") return continueAction(held, input.packs);
+  if (held?.record.status === "blocked") return resolveAction(held, input.packs);
 
   const free = tasks.filter((task) => !input.claimed.has(task.contract.id));
   const orphans = free.filter((task) => OCCUPYING_STATUSES.includes(task.record.status));
@@ -73,8 +78,8 @@ function resolveAction(task: Task, packs: readonly Pack[]): NextAction {
   const question = task.record.question ?? "the task was blocked without a recorded question";
   return {
     action: "resolve",
-    commands: [`ari resolve ${task.contract.id} --answer "<answer>"`],
-    instruction: `A human must answer: ${question}`,
+    commands: [answerCommand(task.contract.id, '"<answer>"')],
+    instruction: `A person must answer: ${question}`,
     stage: currentStage(task, packs).name,
     task: task.contract.id,
   };
@@ -83,7 +88,7 @@ function resolveAction(task: Task, packs: readonly Pack[]): NextAction {
 function adoptAction(task: Task, packs: readonly Pack[]): NextAction {
   return {
     action: "start",
-    commands: [`ari start ${task.contract.id}`],
+    commands: [startCommand(task.contract.id)],
     instruction: `Task "${task.contract.title}" is ${task.record.status}, but no worktree holds it; adopt it here.`,
     stage: currentStage(task, packs).name,
     task: task.contract.id,
@@ -104,7 +109,7 @@ function startAction(task: Task, packs: readonly Pack[]): NextAction {
   const firstStage = packs.find((pack) => pack.name === task.contract.pack)?.stages[0];
   return {
     action: "start",
-    commands: [`ari start ${task.contract.id}`],
+    commands: [startCommand(task.contract.id)],
     instruction: `Start "${task.contract.title}".`,
     stage: firstStage?.name ?? null,
     task: task.contract.id,
@@ -114,8 +119,8 @@ function startAction(task: Task, packs: readonly Pack[]): NextAction {
 function readyAction(task: Task): NextAction {
   return {
     action: "ready",
-    commands: [`ari ready ${task.contract.id}`],
-    instruction: `Complete the contract of "${task.contract.title}", then mark it ready.`,
+    commands: [startCommand(task.contract.id)],
+    instruction: `Complete the contract of "${task.contract.title}", then start it; starting marks it ready first.`,
     stage: null,
     task: task.contract.id,
   };

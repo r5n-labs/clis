@@ -6,9 +6,15 @@ import { type Clock, systemClock } from "./clock";
 import { journalBatches, journalTail } from "./journal";
 import { archived, dateOf, isProtected, repositoryFiles } from "./knowledge";
 import { candidatesOf, type SleepCandidates, textSimilarity } from "./sleep-candidates";
-import { commitRetirements, type EntryChange, entryChanges, type Retirement } from "./sleep-changes";
+import {
+  commitRetirements,
+  type EntryChange,
+  entryChanges,
+  plannedRetirements,
+  type Retirement,
+} from "./sleep-changes";
 import { type SleepFacts, sleepDue } from "./sleep-due";
-import { withSleepLock, writeLedger } from "./sleep-ledger";
+import { carryOutLogged, withSleepLock, writeLedger } from "./sleep-ledger";
 import type { ArchiveReason, PrunedJournal } from "./sleep-ledger-types";
 import { creditedUses, doneTasks } from "./sleep-usage";
 import {
@@ -44,9 +50,9 @@ export async function sleep(root: string, options: SleepOptions = {}): Promise<S
   const files = await repositoryFiles(root);
   const at = (options.clock ?? systemClock)();
   return withSleepLock(state, () => {
-    const { retirements, ...report } = runPass(root, state, config, files, true);
+    const { retirements, ...report } = runPass(root, state, config, files);
     const entry = writeLedger(state, at, {
-      archived: commitRetirements(root, retirements),
+      archived: plannedRetirements(root, retirements),
       created: [],
       forced: false,
       kind: "pass",
@@ -54,6 +60,10 @@ export async function sleep(root: string, options: SleepOptions = {}): Promise<S
       proposal: null,
       pruned: report.pruned,
       reason: null,
+    });
+    carryOutLogged(entry, () => {
+      for (const { task } of report.pruned) pruneJournal(root, state, task);
+      commitRetirements(root, retirements);
     });
     return { ...report, ledger: entry.id };
   });
@@ -63,7 +73,7 @@ export async function previewSleep(root: string): Promise<SleepPreview> {
   const config = readConfig(root);
   const state = await stateDirectory(root);
   const files = await repositoryFiles(root);
-  const { retirements, ...report } = runPass(root, state, config, files, false);
+  const { retirements, ...report } = runPass(root, state, config, files);
   return { ...report, changes: entryChanges(root, retirements, []), dryRun: true };
 }
 
@@ -94,9 +104,9 @@ export async function sleepWhenPending(root: string): Promise<SleepReport | null
   return due.due ? sleep(root) : null;
 }
 
-function runPass(root: string, state: string, config: AriConfig, files: readonly string[], write: boolean): Pass {
+function runPass(root: string, state: string, config: AriConfig, files: readonly string[]): Pass {
   const { tasks: listed } = storedTasks(root, config);
-  const { pruned, tasks } = consolidateJournals(root, state, listed, write);
+  const { pruned, tasks } = consolidateJournals(state, listed);
   const entries = new Map(listKnowledge(root).map((entry) => [entry.id, entry]));
   const archivedEntries = [
     ...deduplicate(entries, config),
@@ -118,28 +128,21 @@ function runPass(root: string, state: string, config: AriConfig, files: readonly
   };
 }
 
-function consolidateJournals(
-  root: string,
-  state: string,
-  listed: readonly Task[],
-  write: boolean,
-): { tasks: Task[]; pruned: PrunedJournal[] } {
+function consolidateJournals(state: string, listed: readonly Task[]): { tasks: Task[]; pruned: PrunedJournal[] } {
   const pruned: PrunedJournal[] = [];
   const tasks = listed.map((task) => {
     const { id } = task.contract;
     if (!hasJournal(state, task)) return task;
-    let events = 0;
-    const consolidate = (record: TaskRecord): TaskRecord => {
-      const folded = foldJournal(record, state, id);
-      events = folded.events;
-      return folded.record;
-    };
-    const record = write ? updateRecord(root, state, id, consolidate) : consolidate(task.record);
-    if (write) removeJournal(state, id);
-    pruned.push({ events, task: id });
-    return { contract: task.contract, record };
+    const folded = foldJournal(task.record, state, id);
+    pruned.push({ events: folded.events, task: id });
+    return { contract: task.contract, record: folded.record };
   });
   return { pruned, tasks };
+}
+
+function pruneJournal(root: string, state: string, id: string): void {
+  updateRecord(root, state, id, (record) => foldJournal(record, state, id).record);
+  removeJournal(state, id);
 }
 
 function hasJournal(state: string, task: Task): boolean {
@@ -147,13 +150,8 @@ function hasJournal(state: string, task: Task): boolean {
 }
 
 function foldJournal(record: TaskRecord, state: string, id: string): { record: TaskRecord; events: number } {
-  let folded = record;
-  let events = 0;
-  for (const batch of journalBatches(state, id)) {
-    folded = consolidated(folded, batch);
-    events += batch.length;
-  }
-  return { events, record: folded };
+  const journal = [...journalBatches(state, id)].flat();
+  return { events: journal.length, record: consolidated(record, journal) };
 }
 
 function consolidated(record: TaskRecord, journal: readonly JournalEvent[]): TaskRecord {

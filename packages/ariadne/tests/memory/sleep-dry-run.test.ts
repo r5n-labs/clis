@@ -23,7 +23,7 @@ const MERGED = "bun-installs-are-fast-and-quick";
 
 const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
-describe("ari sleep --dry-run", () => {
+describe("ari memory --sleep --dry-run", () => {
   test("shows the archived entries with a diff, writes nothing, and matches what the real pass then does", async () => {
     configure(repo, { decayAfterTasks: 1 });
     addEntries(
@@ -36,7 +36,7 @@ describe("ari sleep --dry-run", () => {
     await recordContextIds(repo, task, ["old-fact"]);
     const before = memoryTree(repo);
 
-    const preview = ariJson<Preview>(repo, "sleep", "--dry-run");
+    const preview = ariJson<Preview>(repo, "memory", "--sleep", "--dry-run");
 
     expect(preview.exitCode).toBe(0);
     expect(memoryTree(repo)).toEqual(before);
@@ -52,7 +52,7 @@ describe("ari sleep --dry-run", () => {
       },
     ]);
 
-    const real = ariJson<Omit<Preview, "dryRun" | "changes"> & { ledger: string }>(repo, "sleep");
+    const real = ariJson<Omit<Preview, "dryRun" | "changes"> & { ledger: string }>(repo, "memory", "--sleep");
 
     expect(real.data.archived).toEqual(preview.data.archived);
     expect(real.data.pruned).toEqual(preview.data.pruned);
@@ -66,7 +66,7 @@ describe("ari sleep --dry-run", () => {
       entry({ created: "2026-02-01", id: "build-b", text: "the  build uses bun 1.4." }),
     );
 
-    const run = ari(repo, "sleep", "--dry-run");
+    const run = ari(repo, "memory", "--sleep", "--dry-run");
 
     expect(run.stdout).toContain("Dry run: nothing was written");
     expect(run.stdout).toContain("archived build-b (duplicate by build-a)");
@@ -75,7 +75,7 @@ describe("ari sleep --dry-run", () => {
   });
 });
 
-describe("ari sleep --apply --dry-run", () => {
+describe("ari memory --sleep --apply --dry-run", () => {
   let task: string;
   let file: string;
 
@@ -91,7 +91,7 @@ describe("ari sleep --apply --dry-run", () => {
   test("lists created, replaced and archived entries with their diffs, writes nothing, and predicts the real ids", () => {
     const before = memoryTree(repo);
 
-    const preview = ariJson<Preview>(repo, "sleep", "--apply", file, "--dry-run");
+    const preview = ariJson<Preview>(repo, "memory", "--sleep", "--apply", file, "--dry-run");
 
     expect(preview.exitCode).toBe(0);
     expect(memoryTree(repo)).toEqual(before);
@@ -121,7 +121,8 @@ describe("ari sleep --apply --dry-run", () => {
 
     const real = ariJson<{ created: unknown[]; archived: unknown[]; promoted: unknown[] }>(
       repo,
-      "sleep",
+      "memory",
+      "--sleep",
       "--apply",
       file,
     );
@@ -136,7 +137,8 @@ describe("ari sleep --apply --dry-run", () => {
 
     const invalid = ari(
       repo,
-      "sleep",
+      "memory",
+      "--sleep",
       "--apply",
       writeProposal(repo, { archive: ["missing"] }, "bad.json"),
       "--dry-run",
@@ -144,7 +146,7 @@ describe("ari sleep --apply --dry-run", () => {
     expect(invalid.exitCode).toBe(1);
     expect(invalid.stderr).toContain('archive[0] names the unknown entry "missing"');
 
-    const unsafe = ari(repo, "sleep", "--apply", file, "--dry-run");
+    const unsafe = ari(repo, "memory", "--sleep", "--apply", file, "--dry-run");
     expect(unsafe.exitCode).toBe(1);
     expect(unsafe.stderr).toContain('"fact-c" would no longer be active');
     expect(memoryTree(repo)).toEqual(before);

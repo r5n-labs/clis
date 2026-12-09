@@ -7,7 +7,7 @@ import { type DoctorCheck, fail, pass, warn } from "./result";
 const DOCTOR_COMMAND = "ari doctor";
 const GIT_HOOKS = "git hooks";
 const AGENTS = "agents";
-const GIT_INSTALL_COMMAND = "ari hooks install --agent git";
+const GIT_INSTALL_COMMAND = "ari install --git-hooks";
 const FALLBACK_COMMAND = "ari install";
 
 export function targetChecks(targets: readonly TargetState[]): DoctorCheck[] {
@@ -60,7 +60,7 @@ function gitCoverage(state: InstallState): DoctorCheck[] {
 
 function currentDetail(target: TargetState): string {
   if (target.kind === "git") return "pre-commit and pre-push run ari";
-  return target.kind === "config" ? `${target.file} has the ari block` : target.file;
+  return target.kind === "config" ? "the AGENTS.md block is in place" : target.file;
 }
 
 function problemCheck(name: string, target: TargetState): DoctorCheck {
@@ -69,7 +69,7 @@ function problemCheck(name: string, target: TargetState): DoctorCheck {
 }
 
 function missingBlock(name: string, target: TargetState): DoctorCheck {
-  return warn(name, `${target.file} has no ari block, so agents are not told the loop`, fixOf(target));
+  return warn(name, `${target.file} has no AGENTS.md block, so agents are not told the loop`, fixOf(target));
 }
 
 function fixOf(target: TargetState): string {

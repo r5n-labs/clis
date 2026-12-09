@@ -56,7 +56,11 @@ describe("adoption", () => {
     const started = await startTask(repo.root, "alpha", { clock });
     rmSync(join(await stateDirectory(repo.root), "active.json"));
 
-    expect(await next(repo.root)).toMatchObject({ action: "start", commands: ["ari start alpha"], task: "alpha" });
+    expect(await next(repo.root)).toMatchObject({
+      action: "start",
+      commands: ["ari task alpha --start"],
+      task: "alpha",
+    });
     const adopted = await startTask(repo.root, "alpha", { clock });
 
     expect(adopted.task.record).toEqual(started.task.record);

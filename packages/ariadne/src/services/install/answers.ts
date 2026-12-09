@@ -2,6 +2,7 @@ import { UsageError } from "@r5n/cli-core";
 import type { RoutingChoice } from "../agents/routing-setup";
 import {
   AGENT_KINDS,
+  AGENTS_MD_TARGET,
   candidateTargets,
   GIT_TARGET,
   INSTALL_AGENT_NAMES,
@@ -15,7 +16,6 @@ export type InstallFlags = {
   agent?: string;
   hooks?: boolean;
   gitHooks?: boolean;
-  init?: boolean;
   pack?: string;
   taskAgent?: string;
   reviewAgent?: string;
@@ -26,7 +26,6 @@ export type InstallFlags = {
 export type TargetKindFlag = AgentKind | "git";
 
 export type FlagAnswers = {
-  init: boolean | undefined;
   pack: string | undefined;
   agents: InstallAgent[] | undefined;
   kinds: ReadonlySet<TargetKindFlag> | undefined;
@@ -46,7 +45,6 @@ export function kindFlags(flags: Pick<InstallFlags, "hooks" | "gitHooks">): Set<
 export function flagAnswers(flags: InstallFlags): FlagAnswers {
   return {
     agents: flags.agent === undefined ? undefined : parseAgents(flags.agent, "install"),
-    init: flags.init,
     kinds: kindFlags(flags),
     pack: text(flags.pack, "--pack"),
     routing: routingFlags(flags),
@@ -64,10 +62,18 @@ export function explicitTargets(agents: readonly InstallAgent[], kinds: Readonly
   return [...perAgent, ...(kinds.has("git") ? [GIT_TARGET] : [])];
 }
 
+export function needsSetup(state: InstallState, fixed: Pick<FlagAnswers, "pack">): boolean {
+  const block = state.targets.some((target) => target.id === AGENTS_MD_TARGET && target.status !== "missing");
+  return !state.initialised || !block || fixed.pack !== undefined;
+}
+
 export function unattendedAnswers(state: InstallState, fixed: FlagAnswers, yes: boolean): InstallAnswers {
+  const layers = fixed.agents !== undefined || fixed.kinds !== undefined || fixed.routing !== undefined;
+  if (!layers && !yes) {
+    return { agents: [], init: true, pack: fixed.pack ?? null, recommended: false, routing: null, targets: [] };
+  }
   const missing: string[] = [];
-  const init = fixed.init === true || fixed.pack !== undefined;
-  if (!state.initialised && !init) missing.push("--init");
+  const init = needsSetup(state, fixed);
   const onlyGit = fixed.kinds !== undefined && [...fixed.kinds].every((kind) => kind === "git");
   const chosen = fixed.agents ?? (onlyGit || !yes ? [] : relevantAgents(state));
   const noneFound = yes && fixed.agents === undefined && !onlyGit && chosen.length === 0;
@@ -90,7 +96,7 @@ function missingFlags(missing: readonly string[], noneFound: boolean): UsageErro
   const found = noneFound ? "; no agent was found on PATH" : "";
   return new UsageError(
     `ari install needs ${names} when it cannot ask${found}`,
-    `For example: ari install ${missing.includes("--init") ? "--init " : ""}--agent claude,codex --yes. --yes installs every supported target; see 'ari install --help'`,
+    "For example: ari install --agent claude,codex --hooks, or --yes for every supported target; a bare 'ari install' writes only .ari/config.json and the AGENTS.md block",
   );
 }
 

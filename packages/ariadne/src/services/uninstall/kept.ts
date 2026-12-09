@@ -6,12 +6,15 @@ const PROJECT_KEPT: readonly Kept[] = [
     how: "Delete the directory yourself: rm -r .ari",
     what: ".ari/: tasks, knowledge, configuration and routing, packs",
   },
-  { how: "Delete the lines from <!-- ari:begin --> to <!-- ari:end --> by hand", what: "The ari block in AGENTS.md" },
+  { how: "Delete the lines from <!-- ari:begin --> to <!-- ari:end --> by hand", what: "The AGENTS.md block" },
   {
     how: 'Delete the directory yourself: rm -r "$(git rev-parse --git-path ari)"',
     what: "Journals, the active-task pointer and the sleep ledger under the git directory",
   },
-  { how: "Run 'ari trust --revoke' in this repository", what: "The trust record for this repository on this machine" },
+  {
+    how: "Run 'ari approve --config --revoke' in this repository",
+    what: "The trust record for this repository on this machine",
+  },
 ];
 
 const USER_KEPT: readonly Kept[] = [

@@ -23,6 +23,7 @@ const PERMISSION_BITS = 0o777;
 const USER_SETTINGS =
   '{\n  // team settings\n  "permissions": { "allow": ["Bash(make test)"] },\n  "model": "opus"\n}\n';
 const OTHER_AGENTS = ["codex", "gemini", "cursor", "copilot"];
+const RUNTIME_CACHE = /^(?:Library\/Caches|\.cache)\//;
 
 const repo = perTestRepo(() => createRepo({ initialise: false }));
 const { install, installJson } = installer<Report>(() => repo);
@@ -47,7 +48,8 @@ function memoryRow(report: Report): Row | undefined {
 function filesHolding(directory: string, text: string): string[] {
   return readdirSync(directory, { recursive: true })
     .map(String)
-    .filter((file) => !file.startsWith(".git/objects") && statSync(join(directory, file)).isFile())
+    .filter((file) => !RUNTIME_CACHE.test(file) && !file.startsWith(".git/objects"))
+    .filter((file) => statSync(join(directory, file)).isFile())
     .filter((file) => readFileSync(join(directory, file), "utf8").includes(text))
     .map((file) => relative(directory, join(directory, file)));
 }
@@ -59,7 +61,7 @@ function expectRecorded(): void {
 
 describe("Claude Code's auto memory setting", () => {
   test("ari install writes the key into a new settings file, records it and reports a memory target", async () => {
-    const { report, result } = await installJson(["--init", "--agent", "claude", "--yes"]);
+    const { report, result } = await installJson(["--agent", "claude", "--yes"]);
 
     expect(result.exitCode).toBe(0);
     expect(memoryRow(report)).toMatchObject({
@@ -75,26 +77,29 @@ describe("Claude Code's auto memory setting", () => {
   });
 
   test.each([
-    ["ari install", ["install", "--init", "--agent", "claude", "--hooks"]],
-    ["ari init", ["init", "--agents", "claude"]],
-    ["ari hooks install", ["hooks", "install", "--agent", "claude"]],
-  ])("%s adds the key beside the hooks and keeps every other byte of the user's settings", async (_name, args) => {
-    if (args[0] === "hooks") expect((await ari(repo, ["init"])).exitCode).toBe(0);
-    repo.write(SETTINGS, USER_SETTINGS);
+    ["a fresh repository", false],
+    ["a repository that ari already set up", true],
+  ])(
+    "in %s, ari install --agent claude --hooks adds the key beside the hooks and keeps every other byte of the user's settings",
+    async (_name, setUp) => {
+      if (setUp) expect((await ari(repo, ["install"])).exitCode).toBe(0);
+      repo.write(SETTINGS, USER_SETTINGS);
+      const args = ["install", "--agent", "claude", "--hooks"];
 
-    const result = await ari(repo, args);
+      const result = await ari(repo, args);
 
-    expect(result.exitCode).toBe(0);
-    const text = repo.read(SETTINGS);
-    expect(
-      text.startsWith('{\n  // team settings\n  "permissions": { "allow": ["Bash(make test)"] },\n  "model": "opus"'),
-    ).toBe(true);
-    expect(settings()).toMatchObject({ [KEY]: false, model: "opus", permissions: { allow: ["Bash(make test)"] } });
-    expectRecorded();
-  });
+      expect(result.exitCode).toBe(0);
+      const text = repo.read(SETTINGS);
+      expect(
+        text.startsWith('{\n  // team settings\n  "permissions": { "allow": ["Bash(make test)"] },\n  "model": "opus"'),
+      ).toBe(true);
+      expect(settings()).toMatchObject({ [KEY]: false, model: "opus", permissions: { allow: ["Bash(make test)"] } });
+      expectRecorded();
+    },
+  );
 
   test("a second run changes no byte, --dry-run writes nothing and --check fails while the key is missing", async () => {
-    expect((await installJson(["--init", "--agent", "claude", "--yes"])).result.exitCode).toBe(0);
+    expect((await installJson(["--agent", "claude", "--yes"])).result.exitCode).toBe(0);
     const before = repo.read(SETTINGS);
 
     const again = await installJson(["--agent", "claude", "--yes"]);
@@ -121,7 +126,7 @@ describe("Claude Code's auto memory setting", () => {
   ])("a value the user set (%p) stays as it is and is not recorded", async (value, action) => {
     repo.write(SETTINGS, `{\n  "${KEY}": ${value}\n}\n`);
 
-    const { report, result } = await installJson(["--init", "--agent", "claude", "--yes"]);
+    const { report, result } = await installJson(["--agent", "claude", "--yes"]);
 
     expect(result.exitCode).toBe(0);
     const row = memoryRow(report);
@@ -136,10 +141,10 @@ describe("Claude Code's auto memory setting", () => {
 
   test.each([
     ["ari uninstall --yes", ["uninstall", "--yes"]],
-    ["ari hooks uninstall", ["hooks", "uninstall", "--agent", "claude"]],
+    ["ari uninstall --agent claude --hooks --yes", ["uninstall", "--agent", "claude", "--hooks", "--yes"]],
   ])("%s restores an unedited file byte for byte and clears the receipt", async (_name, args) => {
     repo.write(SETTINGS, USER_SETTINGS);
-    expect((await installJson(["--init", "--agent", "claude", "--yes"])).result.exitCode).toBe(0);
+    expect((await installJson(["--agent", "claude", "--yes"])).result.exitCode).toBe(0);
 
     expect((await ari(repo, args)).exitCode).toBe(0);
 
@@ -149,9 +154,9 @@ describe("Claude Code's auto memory setting", () => {
 
   test.each([
     ["ari uninstall --yes", ["uninstall", "--yes"]],
-    ["ari hooks uninstall", ["hooks", "uninstall", "--agent", "claude"]],
+    ["ari uninstall --agent claude --hooks --yes", ["uninstall", "--agent", "claude", "--hooks", "--yes"]],
   ])("%s after an edit removes the hooks, and the key only while it is still false", async (_name, args) => {
-    expect((await installJson(["--init", "--agent", "claude", "--yes"])).result.exitCode).toBe(0);
+    expect((await installJson(["--agent", "claude", "--yes"])).result.exitCode).toBe(0);
     repo.write(SETTINGS, `${JSON.stringify({ ...settings(), theme: "dark" }, null, 2)}\n`);
 
     expect((await ari(repo, args)).exitCode).toBe(0);
@@ -168,10 +173,10 @@ describe("Claude Code's auto memory setting", () => {
 
   test.each([
     ["ari uninstall --yes", ["uninstall", "--yes"]],
-    ["ari hooks uninstall", ["hooks", "uninstall", "--agent", "claude"]],
+    ["ari uninstall --agent claude --hooks --yes", ["uninstall", "--agent", "claude", "--hooks", "--yes"]],
   ])("%s removes the key it wrote after the hook entries went by hand", async (_name, args) => {
     repo.write(SETTINGS, '{"theme":"dark"}\n');
-    expect((await installJson(["--init", "--agent", "claude", "--yes"])).result.exitCode).toBe(0);
+    expect((await installJson(["--agent", "claude", "--yes"])).result.exitCode).toBe(0);
     const withoutHooks = settings();
     delete withoutHooks.hooks;
     repo.write(SETTINGS, `${JSON.stringify(withoutHooks, null, 2)}\n`);
@@ -188,7 +193,7 @@ describe("Claude Code's auto memory setting", () => {
   });
 
   test("installing for the other agents writes the key nowhere", async () => {
-    const { result } = await installJson(["--init", "--agent", OTHER_AGENTS.join(","), "--yes"]);
+    const { result } = await installJson(["--agent", OTHER_AGENTS.join(","), "--yes"]);
 
     expect(result.exitCode).toBe(0);
     expect(filesHolding(repo.root, KEY)).toEqual([]);

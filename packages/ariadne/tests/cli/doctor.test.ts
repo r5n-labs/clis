@@ -36,7 +36,7 @@ const READABLE = 0o644;
 const READ_ONLY_DIRECTORY = 0o555;
 const WRITABLE_DIRECTORY = 0o755;
 const TWO_HOURS_SECONDS = 2 * 60 * 60;
-const SETUP = ["install", "--init", "--agent", "claude,codex", "--yes"];
+const SETUP = ["install", "--agent", "claude,codex", "--yes"];
 
 let repo: TestRepo;
 let temporary: string;
@@ -139,7 +139,7 @@ describe("ari doctor in a healthy repository", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("ok    claude hooks");
     expect(result.stdout).toMatch(/warn {2}git hooks +/);
-    expect(result.stdout).toContain("      fix: ari hooks install --agent git");
+    expect(result.stdout).toContain("      fix: ari install --git-hooks");
     expect(result.stdout).toContain("0 failure(s)");
   });
 
@@ -186,11 +186,11 @@ describe("ari doctor outside a repository", () => {
 });
 
 describe("ari doctor reports", () => {
-  test("a repository that ari is not set up in, exits 1 and names ari init", async () => {
+  test("a repository that ari is not set up in, exits 1 and names ari install", async () => {
     const { report, result } = await doctor();
 
     expect(result.exitCode).toBe(1);
-    expect(found(report, "configuration")).toMatchObject({ hint: "ari init", status: "fail" });
+    expect(found(report, "configuration")).toMatchObject({ hint: "ari install", status: "fail" });
     expect(report.skipped.map((skip) => skip.name)).toEqual([
       "trust",
       "agent binaries",
@@ -213,7 +213,7 @@ describe("ari doctor reports", () => {
     expect(report.skipped.every((skip) => skip.reason === "the configuration is not valid")).toBe(true);
   });
 
-  test("a trust record that is missing as a warning with 'ari trust', cleared by trusting, and not by the environment alone", async () => {
+  test("a trust record that is missing as a warning with 'ari approve --config', cleared by trusting, and not by the environment alone", async () => {
     await setUp();
     const command = (value: string): void =>
       repo.write(".ari/config.json", JSON.stringify({ agents: { fake: { command: [value, "{prompt}"] } } }));
@@ -222,14 +222,14 @@ describe("ari doctor reports", () => {
 
     const before = await doctor(untrusted);
     expect(before.result.exitCode).toBe(0);
-    expect(found(before.report, "trust")).toMatchObject({ hint: "ari trust", status: "warn" });
+    expect(found(before.report, "trust")).toMatchObject({ hint: "ari approve --config", status: "warn" });
 
-    expect((await run(["trust", "--yes"], untrusted)).exitCode).toBe(0);
+    expect((await run(["approve", "--config", "--yes"], untrusted)).exitCode).toBe(0);
     expect(found((await doctor(untrusted)).report, "trust").status).toBe("ok");
 
     command("false");
     const changed = found((await doctor(untrusted)).report, "trust");
-    expect(changed).toMatchObject({ hint: "ari trust", status: "warn" });
+    expect(changed).toMatchObject({ hint: "ari approve --config", status: "warn" });
     expect(changed.detail).toContain("changed since");
     expect(found((await doctor({ ARI_TRUST_CONFIG: "1" })).report, "trust").status).toBe("ok");
   });
@@ -244,7 +244,7 @@ describe("ari doctor reports", () => {
       },
       "claude hooks",
       "warn",
-      "ari hooks install --agent claude",
+      "ari install --agent claude --hooks",
     ],
     [
       "a hooks file that is not valid JSON",
@@ -265,14 +265,14 @@ describe("ari doctor reports", () => {
       () => rmSync(join(repo.root, ".git/hooks/pre-push")),
       "git hooks",
       "warn",
-      "ari hooks install --agent git",
+      "ari install --git-hooks",
     ],
     [
       "an AGENTS.md without the block",
       () => repo.write("AGENTS.md", "# mine\n"),
       "AGENTS.md block",
       "warn",
-      "ari init",
+      "ari install",
     ],
   ])("%s", async (_name, damage, check, status, hint) => {
     await setUp();
@@ -285,7 +285,7 @@ describe("ari doctor reports", () => {
   });
 
   test("a repository with a configuration but no integration, and says to run ari install", async () => {
-    const init = await run(["init"]);
+    const init = await run(["install"]);
     expect(init.exitCode).toBe(0);
     const { report } = await doctor();
 
@@ -303,7 +303,7 @@ describe("ari doctor reports", () => {
     const gone = found((await doctor()).report, "receipts");
     expect(gone).toMatchObject({ status: "warn" });
     expect(gone.detail).toContain("names ari entries that are no longer there");
-    expect(gone.hint).toBe("ari hooks install --agent codex");
+    expect(gone.hint).toBe("ari uninstall --agent codex --hooks --yes");
 
     writeFileSync(join(repo.root, ".git/ari/hooks.json"), "{");
     const damaged = found((await doctor()).report, "receipts");
@@ -322,7 +322,7 @@ describe("ari doctor reports", () => {
     const unused = await doctor();
     expect(unused.result.exitCode).toBe(0);
     expect(found(unused.report, "agent ghost")).toMatchObject({ status: "warn" });
-    expect(found(unused.report, "agent ghost").hint).toContain("ari agents detect");
+    expect(found(unused.report, "agent ghost").hint).toContain("ari install --dry-run");
 
     agents({ routing: { default: "ghost" } });
     const routed = await doctor();
@@ -340,7 +340,7 @@ describe("ari doctor reports", () => {
     [
       "a pointer to a task that is only a draft",
       async () => {
-        const created = JSON.parse((await expectOk(repo, ["new", "Draft it", "--json"])).stdout);
+        const created = JSON.parse((await expectOk(repo, ["task", "--new", "Draft it", "--json"])).stdout);
         repo.write(".git/ari/active.json", `{"since":"2026-11-29T10:00:00.000Z","task":"${created.id}"}`);
       },
       "active task",
@@ -350,7 +350,7 @@ describe("ari doctor reports", () => {
     [
       "a contract that cannot be read",
       async () => {
-        const created = JSON.parse((await expectOk(repo, ["new", "Break it", "--json"])).stdout);
+        const created = JSON.parse((await expectOk(repo, ["task", "--new", "Break it", "--json"])).stdout);
         repo.write(created.contractPath, "no front matter at all\n");
       },
       "task break-it",
@@ -366,7 +366,7 @@ describe("ari doctor reports", () => {
     expect(result.exitCode).toBe(status === "fail" ? 1 : 0);
   });
 
-  test("an over-budget memory and a pending sleep, both with 'ari sleep'", async () => {
+  test("an over-budget memory and a pending sleep, both with 'ari memory --sleep'", async () => {
     await setUp();
     configure(repo, { maxBytes: 30, maxEntryBytes: 30 });
     addEntries(
@@ -377,8 +377,8 @@ describe("ari doctor reports", () => {
     const { report, result } = await doctor();
 
     expect(result.exitCode).toBe(0);
-    expect(found(report, "knowledge size")).toMatchObject({ hint: "ari sleep", status: "warn" });
-    expect(found(report, "sleep")).toMatchObject({ hint: "ari sleep", status: "warn" });
+    expect(found(report, "knowledge size")).toMatchObject({ hint: "ari memory --sleep", status: "warn" });
+    expect(found(report, "sleep")).toMatchObject({ hint: "ari memory --sleep", status: "warn" });
   });
 });
 
@@ -466,7 +466,7 @@ describe("ari doctor and Claude Code's auto memory", () => {
 
     rmSync(join(home, ".claude/settings.json"));
     expect(found((await doctor()).report, AUTO_MEMORY)).toMatchObject({
-      hint: "ari install --agent claude",
+      hint: "ari install --agent claude --hooks",
       status: "warn",
     });
     expect(found((await doctor()).report, AUTO_MEMORY).detail).toContain("nothing turns it off");
@@ -487,7 +487,7 @@ describe("ari doctor and Claude Code's auto memory", () => {
   });
 
   test("is absent without ari's Claude Code hooks", async () => {
-    const result = await run(["install", "--init", "--agent", "codex", "--yes"]);
+    const result = await run(["install", "--agent", "codex", "--yes"]);
     expect(result.exitCode).toBe(0);
 
     const { report } = await doctor();
@@ -510,6 +510,7 @@ describe("ari doctor and Claude Code's instruction files", () => {
 
     expect(check.status).toBe("warn");
     expect(check.detail).toContain(file);
+    expect(check.detail).toEndWith("so Claude Code skips AGENTS.md and the AGENTS.md block in it");
     expect(check.hint).toBe(`${ADD_IMPORT} ${line} to ${file}`);
     expect(warnings.map((warning) => [warning.message, warning.fix])).toEqual([[check.detail, check.hint ?? ""]]);
   });
@@ -538,7 +539,7 @@ describe("ari doctor and Claude Code's instruction files", () => {
   });
 
   test("says nothing without ari's Claude Code hooks, as install for the other agents does not", async () => {
-    const result = await run(["install", "--init", "--agent", "codex", "--hooks", "--yes"]);
+    const result = await run(["install", "--agent", "codex", "--hooks", "--yes"]);
     expect(result.exitCode).toBe(0);
     repo.write("CLAUDE.md", "# Team notes\n");
 
@@ -553,7 +554,7 @@ describe("ari doctor and Claude Code's instruction files", () => {
   test("install --init warns in its first run, when the AGENTS.md it writes does not exist yet", async () => {
     repo.write("CLAUDE.md", "# Project rules\n");
 
-    const result = await run(["install", "--init", "--agent", "claude", "--hooks", "--yes", "--json"]);
+    const result = await run(["install", "--agent", "claude", "--hooks", "--yes", "--json"]);
 
     expect(result.exitCode).toBe(0);
     const warnings = (JSON.parse(result.stdout) as { warnings: InstallWarning[] }).warnings;
@@ -589,7 +590,7 @@ describe("ari doctor and the snapshots", () => {
   }
 
   async function savedSnapshot(): Promise<string> {
-    await expectOk(repo, ["init"]);
+    await expectOk(repo, ["install"]);
     const id = await startedTask(repo, {
       checks: { works: { run: "true" } },
       criteria: [{ checks: ["works"], id: "AC-1", text: "Works" }],
@@ -598,7 +599,7 @@ describe("ari doctor and the snapshots", () => {
       title: "Design it",
     });
     repo.write(`.ari/designs/${id}.md`, "# Design\n");
-    const saved = JSON.parse((await run(["snapshot", "--json"])).stdout) as { id: string };
+    const saved = JSON.parse((await run(["memory", "--snapshot", "--json"])).stdout) as { id: string };
     return saved.id;
   }
 
@@ -666,7 +667,7 @@ describe("ari doctor and the files an interrupted run leaves behind", () => {
 
   test("reports an old temporary base worktree of this repository, and deletes nothing", async () => {
     repo.write("src/app.txt", "v1\n");
-    await expectOk(repo, ["init"]);
+    await expectOk(repo, ["install"]);
     await repo.commitAll("base");
     const started = join(repo.parent, "started");
     const probe = `case "$PWD" in *ari-base-*) echo "$$ $PWD" > '${started}'; sleep 60;; esac; exit 1`;
@@ -700,7 +701,7 @@ describe("ari doctor and the files an interrupted run leaves behind", () => {
     const started = join(repo.parent, "started");
     const reviewer = `echo "$$ $PWD" > '${started}'; sleep 60`;
     repo.write("src/app.txt", "v1\n");
-    await expectOk(repo, ["init"]);
+    await expectOk(repo, ["install"]);
     const config = JSON.parse(repo.read(".ari/config.json"));
     const judge = { command: ["sh", "-c", reviewer, "{prompt}"], roles: ["review"] };
     repo.write(".ari/config.json", JSON.stringify({ ...config, agents: { judge } }));
@@ -734,7 +735,7 @@ describe("ari doctor and the files an interrupted run leaves behind", () => {
 
   test("reports an old temporary index of this repository, and ignores another repository's", async () => {
     repo.write("src/app.txt", "v1\n");
-    await expectOk(repo, ["init"]);
+    await expectOk(repo, ["install"]);
     await repo.commitAll("base");
     const started = join(repo.parent, "started");
     await startedTask(repo, {

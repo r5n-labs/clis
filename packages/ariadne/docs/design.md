@@ -21,21 +21,21 @@ Ariadne (`ari`) gives coding agents a thread through a task: a contract that say
 | `.ari/packs/<name>.yaml` | yes | people | Custom methodology packs |
 | `<git-path>/ari/active.json` | no | `ari` | Active task of this worktree |
 | `<git-path>/ari/journal/<id>.jsonl` | no | `ari` | Scratch journal (L0) of this worktree |
-| `<git-path>/ari/locks/<id>.lock` | no | `ari` | Held while one `ari` process updates the record; a lock whose process is gone is broken. `sleep.ledger.lock` makes sleep passes, applies and undos of this worktree take turns, and `snapshots.lock` does the same for snapshots |
+| `<git-path>/ari/locks/<id>.lock` | no | `ari` | Held while one `ari` process updates the record; a lock whose process is gone is broken. `sleep.ledger.lock` makes sleep passes, applies and undos of this worktree take turns, and `snapshots.lock` does the same for snapshots. `knowledge.ids.lock` is held while a note, an answer or a sleep apply chooses a new knowledge entry's id and writes the file, so an apply never records an id that a note took after it planned. `tasks.claim.lock` lives in the common git directory's `ari/locks/` and makes task starts of every worktree take turns |
 | `<git-path>/ari/sleep/<timestamp>.json` | no | `ari` | Sleep ledger: one entry for every sleep pass, `--apply` and undo ([Sleep](#sleep)) |
 | `<git-path>/ari/snapshots/<timestamp>.json` | no | `ari` | Snapshots of a task's plan and context, and the log of each restore ([Snapshots](#snapshots)) |
-| `<git-path>/ari/hooks.json` | no | `ari` | Receipts of the files that `ari hooks` installed into, so uninstall can give back the original bytes |
+| `<git-path>/ari/hooks.json` | no | `ari` | Receipts of the files that `ari install` wrote hooks into, so uninstall can give back the original bytes |
 | `<git-path>/ari/settings-keys.json` | no | `ari` | The settings keys that an adapter added beside its hooks (Claude Code's `autoMemoryEnabled`), so uninstall removes only those, and only while they still hold ari's value (mode 0600) |
 | `<git-path>/ari/mcp.json`, `skills.json`; `~/.ari/receipts/` | no | ari 0.7 | Receipts of the MCP server entries and skills that ari 0.7 installed; ari reads them only to give those files back with `ari uninstall --mcp --skills` |
 | `<tmpdir>/ari-base-*`, `<tmpdir>/ari-index-<tag>-*` | no | `ari` | Temporary base worktrees for regression gates and temporary indexes, outside the repository; removed on success, failure and SIGINT, SIGTERM or SIGHUP. `<tag>` is the first 12 hex digits of the SHA-256 of the repository's real path, so that `ari doctor` can tell whose directory a killed run left behind (a base worktree says so through its `.git` link); doctor reports leftovers older than an hour and never deletes them |
 
-`<git-path>` is `git rev-parse --git-path .`, so per-worktree state never collides between parallel agents. Records are written atomically (temporary file and rename) with sorted keys and two-space indentation. Every change to an existing record re-reads it under its lock, so a note written while `ari done` runs its gates is kept; when another command changed the status, stage, approvals, contract or frozen hashes meanwhile, `ari done` refuses to record the now outdated result. New contracts and knowledge entries are written to a temporary file and linked into place, so they appear complete or not at all and never replace an existing file. `ari new` writes the record before the contract, so an interrupted create leaves at most an untouched draft record without a contract, which the next create reuses. A record that went any further, or that cannot be read, keeps its id even when its contract is missing: `ari new` then takes the next free id and never replaces it.
+`<git-path>` is `git rev-parse --git-path .`, so per-worktree state never collides between parallel agents. Records are written atomically (temporary file and rename) with sorted keys and two-space indentation. Every change to an existing record re-reads it under its lock, so a note written while `ari done` runs its gates is kept; when another command changed the status, stage, approvals, contract or frozen hashes meanwhile, `ari done` refuses to record the now outdated result. New contracts and knowledge entries are written to a temporary file and linked into place, so they appear complete or not at all and never replace an existing file. `ari task --new` writes the record before the contract, so an interrupted create leaves at most an untouched draft record without a contract, which the next create reuses. A record that went any further, or that cannot be read, keeps its id even when its contract is missing: `ari task --new` then takes the next free id and never replaces it.
 
 Agents must not edit `.ari/tasks/*.json`, `.ari/config.json` or `.ari/knowledge/**` directly; hook adapters block those edits.
 
 ## Task contract
 
-`ari new "<title>"` creates `.ari/tasks/<id>.md` with a template. The id is a slug of the title's first eight words, cut at a word boundary to at most 64 characters, with `-2`, `-3` and so on appended on collision.
+`ari task --new "<title>"` creates `.ari/tasks/<id>.md` with a template. The id is a slug of the title's first eight words, cut at a word boundary to at most 64 characters, with `-2`, `-3` and so on appended on collision.
 
 ```markdown
 ---
@@ -91,30 +91,31 @@ draft ──ready──▶ ready ──start──▶ active ──done (last st
 
 | Command | From | To | Effect |
 |---|---|---|---|
-| `ari ready <id>` | draft | ready | Validates the contract and pack, and that `depends` names existing tasks without forming a cycle |
-| `ari start <id>` | ready | active | Requires dependencies done and free of cycles, no active task in this worktree, the task not held by another worktree, no uncommitted changes outside `.ari/` (tracked changes, staged or not, also when skip-worktree or assume-unchanged hides them from git, and untracked files not ignored), and every `lock` glob matching a file. Records the base commit, the contract hash, the gates hash, the hashes of locked files and stage 0. Sets the worktree's active task |
-| `ari start <id>` | active or blocked | unchanged | Adopts a task that no worktree holds (a fresh clone, a removed worktree, a deleted pointer): sets this worktree's active task and changes nothing in the record |
+| `ari task <id> --ready` | draft | ready | Validates the contract and pack, and that `depends` names existing tasks without forming a cycle |
+| `ari task <id> --start` | ready (a draft is made ready first) | active | Requires dependencies done and free of cycles, no active task in this worktree, the task not held by another worktree, no uncommitted changes outside `.ari/` (tracked changes, staged or not, also when skip-worktree or assume-unchanged hides them from git, and untracked files not ignored), and every `lock` glob matching a file. Records the base commit, the contract hash, the gates hash, the hashes of locked files and stage 0. Sets the worktree's active task under a lock in the common git directory (`<git-common-dir>/ari/locks/tasks.claim.lock`), checking both worktree conditions again under it, so two starts at the same time never hold one task twice or two tasks in one worktree |
+| `ari task <id> --start` | active or blocked | unchanged | Adopts a task that no worktree holds (a fresh clone, a removed worktree, a deleted pointer): sets this worktree's active task and changes nothing in the record |
 | `ari done` | active | active (next stage) or done | Evaluates the current stage's gates (below) |
-| `ari amend <id> --reason <text> [--onto <ref>]` | any but done | unchanged | Re-freezes the contract hash, the gates hash, the lock hashes and, for an active or blocked task, the current stage's test hashes; withdraws the current stage's approvals. Once stages have passed, the contract may only move to a pack that starts with the same stages. `--onto` (active or blocked only) moves the base to the merge base of `HEAD` and `<ref>`, after a rebase onto or a merge of upstream work. Records the reason, the hashes and any base move in history |
-| `ari block <id> --reason <text>` | active | blocked | Records the question for a human |
-| `ari resolve <id> --answer <text>` | blocked | active | Records the answer as a task note and as a `decision` knowledge entry, and resets attempts |
-| `ari approve <id>` | active | unchanged | Records a human approval for the current stage, the working tree it was given for (without `.ari/tasks/**` and `.ari/knowledge/**`) and the hashes of the stage's artifacts, which git may ignore; refuses a contract or gates that differ from the frozen ones; hook adapters refuse this command from agents |
+| `ari approve <id> --contract --reason <text> [--onto <ref>]` | any but done | unchanged | Re-freezes the contract hash, the gates hash, the lock hashes and, for an active or blocked task, the current stage's test hashes; withdraws the current stage's approvals. Once stages have passed, the contract may only move to a pack that starts with the same stages. `--onto` (active or blocked only) moves the base to the merge base of `HEAD` and `<ref>`, after a rebase onto or a merge of upstream work. Records the reason, the hashes and any base move in history |
+| `ari task <id> --block <question>` | active | blocked | Records the question for a person |
+| `ari approve <id> --answer <text>` | blocked | active | Records the answer as a task note, already promoted, and as a `decision` knowledge entry, and resets attempts. The entry is written under the record's lock once the task is known to be blocked, and removed again if the record cannot be written, so a failed answer leaves no decision behind |
+| `ari approve <id>` | active | unchanged | Records a person's approval for the current stage, the working tree it was given for (without `.ari/tasks/**` and `.ari/knowledge/**`) and the hashes of the stage's artifacts, which git may ignore; refuses a contract or gates that differ from the frozen ones; hook adapters refuse this command from agents |
 
-`ari done` first checks that the contract hash and the gates hash still match the frozen ones; a change needs `ari amend`. The gates hash covers the stages and gates of the pack and the configuration that decides them: `testGlobs`, `regression` and `review` (with `review.argus`), and the configuration of the agent that `review.agent` names. A configuration without a review agent hashes as it did before review agents existed. A record from before this hash existed needs one `ari amend`, and verification fails a done task without it. The contract hash is the SHA-256 of the text with any byte order mark removed and line endings normalised to LF, as the parser reads it. On success it stores the stage evidence and advances; after the last stage the task is `done`, the active pointer is cleared and the task's journal is consolidated: its statistics (events by type, and `failedAttempts`, the failed attempts in the record's history) go into `journalStats` and the journal is deleted. On failure it stores the failed attempt, increments `attempts`, prints every failing gate with the tail of its output and exits 1; when `attempts` reaches the budget the task becomes `blocked` with the reason "attempt budget exhausted".
+`ari done` first checks that the contract hash and the gates hash still match the frozen ones; a change needs a person to accept it with `ari approve <id> --contract --reason <text>`, which is the only mode of `ari approve` that changes a contract's frozen state. The gates hash covers the stages and gates of the pack and the configuration that decides them: `testGlobs`, `regression` and `review` (with `review.argus`), and the configuration of the agent that `review.agent` names. A configuration without a review agent hashes as it did before review agents existed. A record from before this hash existed needs one accepted change, and verification fails a done task without it. The contract hash is the SHA-256 of the text with any byte order mark removed and line endings normalised to LF, as the parser reads it. On success it stores the stage evidence and advances; after the last stage the task is `done`, the active pointer is cleared and the task's journal is consolidated: its statistics (events by type, and `failedAttempts`, the failed attempts in the record's history) go into `journalStats` and the journal is deleted. `journalStats.foldedDigest` holds the first 48 bits of the SHA-256 of the journal's events as they were folded, so a fold of a journal that outlived it (a process that stopped between writing the record and deleting the journal) skips the events it already counted. On failure it stores the failed attempt, increments `attempts`, prints every failing gate with the tail of its output and exits 1; when `attempts` reaches the budget the task becomes `blocked` with the reason "attempt budget exhausted".
 
 `ari check` evaluates the same gates without recording an attempt or advancing, and says when the contract or the gates differ from the frozen ones.
 
 `ari next` prints exactly one next action, computed only from the records, contracts, packs and the active pointers of every worktree:
 
+0. The task that this worktree holds, when its contract or record cannot be read or its pack no longer has its stage: a `fix` action for it, before anything else.
 1. An active task in this worktree: its current stage instruction and the commands to run (`ari check`, `ari done`).
-2. A blocked task in this worktree: show its question and `ari resolve`.
-3. Otherwise the first active or blocked task that no worktree holds and whose pack still has its stage: `ari start <id>` to adopt it.
-4. Otherwise the first `ready` task whose contract can start, whose dependencies are done and that no other worktree holds, ordered by dependency depth then id: `ari start <id>`.
+2. A blocked task in this worktree: show its question and `ari approve <id> --answer "<answer>"` for a person.
+3. Otherwise the first active or blocked task that no worktree holds and whose pack still has its stage: `ari task <id> --start` to adopt it.
+4. Otherwise the first `ready` task whose contract can start, whose dependencies are done and that no other worktree holds, ordered by dependency depth then id: `ari task <id> --start`.
 5. Otherwise the first problem by task id, as a `fix` action: a contract or record that cannot be read; an active or blocked task that no worktree holds and whose pack no longer has its stage; or a `ready` task whose dependencies form a cycle or name an unknown task, or whose contract can no longer start, for example because a `lock` glob matches no file any more.
-6. Otherwise the first `draft` task: `ari ready <id>` after completing its contract.
-7. Otherwise: `ari new "<title>"`.
+6. Otherwise the first `draft` task: `ari task <id> --start` after completing its contract; starting marks it ready first.
+7. Otherwise: `ari task --new "<title>"`.
 
-Steps 1 and 2 read only this worktree's task, so a broken contract elsewhere never hides them, and `ari list` reports unreadable tasks beside the valid ones instead of failing.
+Steps 1 and 2 read only this worktree's task, so a broken contract elsewhere never hides them, and `ari task` reports unreadable tasks beside the valid ones instead of failing.
 
 ## Gates
 
@@ -157,7 +158,7 @@ The stage decides what a check must do, not the contract: a check declared with 
 
 In `tests-unchanged`, "since the stage started" means since the previous stage's evidence, or since `start` for the first stage.
 
-Spike findings live with the designs because every Markdown file in `.ari/knowledge/` must be a knowledge entry; `ari sleep --apply` can promote them.
+Spike findings live with the designs because every Markdown file in `.ari/knowledge/` must be a knowledge entry; `ari memory --sleep --apply` can promote them.
 
 Project packs live in `.ari/packs/<name>.yaml` and use the same shape (a stage with `tests-unchanged` must also have `scope`):
 
@@ -190,11 +191,11 @@ A design is a Markdown file that a pack's `artifact` gate reads. `sdlc` and `spi
 
 `traceable: true` compares the ids under the section named `Acceptance criteria` with the contract. Its top-level bullets of the form `- AC-1: text` (outside code fences and comments) name the ids, and the set must be exactly the ids of the contract's criteria: every id missing from the design, every id the contract lacks and every id listed twice is reported. A pack that sets `traceable` must list `Acceptance criteria` in `sections`.
 
-`ari new` writes `.ari/designs/<id>.md` from the design template when the chosen pack has an `artifact` gate with `sections`: the seven standard sections, each with a comment that says what belongs in it and the placeholder as its body (Context also tells the agent to list the knowledge entries it consulted by id), and any further section that the pack requires. It never overwrites a file that exists, and the JSON result and the text output name the file.
+`ari task --new` writes `.ari/designs/<id>.md` from the design template when the chosen pack has an `artifact` gate with `sections`: the seven standard sections, each with a comment that says what belongs in it and the placeholder as its body (Context also tells the agent to list the knowledge entries it consulted by id), and any further section that the pack requires. It never overwrites a file that exists, and the JSON result and the text output name the file.
 
 The design is checked while its stage runs. Once the stage has passed, `ari verify` does not read it again, so the design stage's evidence says that the design had the right shape and the right ids when it passed, not that it still does.
 
-Approval binds the design as it does every artifact: `ari approve` records the hash of the design file, so any later edit of it, or of any file outside `.ari/tasks/` and `.ari/knowledge/`, withdraws the approval and the gate asks for a new one. The contract is frozen at `ari start`; changing it afterwards, also after the design stage passed, makes `ari done` and `ari approve` refuse until `ari amend`, which withdraws the current stage's approvals.
+Approval binds the design as it does every artifact: `ari approve` records the hash of the design file, so any later edit of it, or of any file outside `.ari/tasks/` and `.ari/knowledge/`, withdraws the approval and the gate asks for a new one. The contract is frozen at `ari task <id> --start`; changing it afterwards, also after the design stage passed, makes `ari done` and `ari approve` refuse until a person accepts the change with `ari approve <id> --contract --reason <text>`, which withdraws the current stage's approvals.
 
 What the check cannot prove: it reads structure, not meaning. A section with one sentence of nonsense passes, the text of a criterion in the design is not compared with the contract's (only the ids are), the knowledge entries that Context names are not looked up, and nothing says that the design is true of the code or that the code follows it. It makes the empty or forgotten design impossible and gives the approving person a document in a fixed shape, with the same criteria as the checks that will judge the implementation; the judgement stays with that person.
 
@@ -204,7 +205,7 @@ What the check cannot prove: it reads structure, not meaning. A section with one
 |---|---|---|---|---|
 | L0 journal | `<git-path>/ari/journal/<id>.jsonl` | hook adapters and `ari` itself | until the task is consolidated | last `config.context.journalTail` events |
 | L1 task notes | `notes` in the task record | `ari note` | with the task | all notes of the task, newest first |
-| L2 knowledge | `.ari/knowledge/<kid>.md` | `ari note --global`, `ari resolve`, `ari sleep --apply` | until archived | ranked, within budget |
+| L2 knowledge | `.ari/knowledge/<kid>.md` | `ari note --global`, `ari approve <id> --answer`, `ari memory --sleep --apply` | until archived | ranked, within budget |
 
 A knowledge entry:
 
@@ -238,18 +239,18 @@ When anything is left out, the pack ends with a line that counts what was omitte
 
 ### Sleep
 
-`ari sleep` consolidates memory. It runs automatically when a task reaches `done` and from the pre-compaction hook, on demand, and, when `config.knowledge.sleepOnStop` is set, when an agent stops. Every pass is logged in a ledger and can be undone.
+`ari memory --sleep` consolidates memory. It runs automatically when a task reaches `done` and from the pre-compaction hook, on demand, and, when `config.knowledge.sleepOnStop` is set, when an agent stops. Every pass is logged in a ledger and can be undone.
 
 The deterministic pass always runs:
 
-1. **Prune.** For each `done` task with a journal, store journal statistics in its record (events by type, and `failedAttempts`) and delete the journal. `ari done` already does this for the task it finishes.
+1. **Prune.** For each `done` task with a journal, store journal statistics in its record (events by type, and `failedAttempts`) and delete the journal. `ari done` already does this for the task it finishes, and then runs the whole pass; that pass only warns when it fails, because the task is already done.
 2. **Deduplicate.** Active entries of the same kind whose normalised texts (lower case, collapsed white space) have a normalised Levenshtein similarity of at least `config.knowledge.duplicateSimilarity` (0.95) are duplicates: the newer one is archived with `supersededBy` pointing at the older.
 3. **Decay.** A `fact`, `pattern` or `gotcha` entry that was not used by any of the last `config.knowledge.decayAfterTasks` (25) done tasks, and is older than those tasks, is archived. `constraint` and `decision` entries are never archived automatically.
 4. **Budget.** While the active entries exceed `config.knowledge.maxBytes`, archive the eligible entry with the lowest utility (uses in done tasks, then age, then id).
 
 It then reports candidates that need judgement: clusters with similarity between `config.knowledge.mergeSimilarity` (0.75) and the duplicate threshold, notes of done tasks not yet promoted, and pairs of active `decision` entries with overlapping scope.
 
-`ari sleep --apply <file>` applies an agent's proposal after validating it:
+`ari memory --sleep --apply <file>` applies an agent's proposal after validating it:
 
 ```json
 {
@@ -270,7 +271,7 @@ It is the deterministic counterpart of keeping a consolidated entry only when it
 
 #### Dry run
 
-`ari sleep --dry-run`, `ari sleep --apply <file> --dry-run` and `ari sleep --undo [<id>] --dry-run` run every check, including the validation and the rehearsal, and print what would change: the entries created (with the ids they would get), replaced by a merge or archived, each with a diff of its file, the journals that would be pruned and the notes that would be promoted. They write nothing: no knowledge file, record, journal or ledger entry. The preview of a pass folds the journals into the records in memory first, so it archives exactly what the real pass would.
+`ari memory --sleep --dry-run`, `ari memory --sleep --apply <file> --dry-run` and `ari memory --sleep --undo [<id>] --dry-run` run every check, including the validation and the rehearsal, and print what would change: the entries created (with the ids they would get), replaced by a merge or archived, each with a diff of its file, the journals that would be pruned and the notes that would be promoted. They write nothing: no knowledge file, record, journal or ledger entry. The preview of a pass folds the journals into the records in memory first, so it archives exactly what the real pass would.
 
 #### Ledger
 
@@ -281,17 +282,17 @@ Every deterministic pass, every `--apply` and every undo writes one JSON entry t
 - what was created: the origin (a `merge` of which entries, or a `promotion` of which notes of which task) and the SHA-256 of its file;
 - the notes promoted, the SHA-256 of the proposal file, the proposal's `reason` and whether `--force` was used.
 
-Entries are never rewritten; an undo is an entry of its own. A pass that changed nothing is recorded too. The ledger lives in the worktree's git directory and is not tracked, like the journal.
+Entries are never rewritten; an undo is an entry of its own. A pass that changed nothing is recorded too. A pass and an `--apply` write their entry before they change any file, with the hashes that the files will have. When one stops half way, for example because a task record stays locked, the command fails with `SleepInterrupted` and names the entry, and `ari memory --sleep --undo <id>` reverses what it did change: a file it had not reached yet still has its old hash and is left alone. A pass that archived nothing has nothing to undo, so its hint is to run the command again; the journals it pruned stay pruned. The ledger lives in the worktree's git directory and is not tracked, like the journal.
 
 #### Undo
 
-`ari sleep --undo [<id>]` undoes one ledger entry: the given one, or the latest that changed knowledge and was not undone yet. It writes the archived files back byte for byte from the ledger, deletes the files the entry created and marks the notes it promoted as unpromoted again. It does so only for files still as the entry left them (same SHA-256). If any file was edited, deleted or archived again since, nothing at all is changed, and the error names the file with a hint; this is the same promise as `ari mcp uninstall`. A file that was already given back by hand counts as done. `ari knowledge restore <id>` gives back a single archived entry in the same way, from the ledger when it still holds the entry's original bytes, and otherwise by marking the entry active; it also works for entries archived with `ari knowledge archive`.
+`ari memory --sleep --undo [<id>]` undoes one ledger entry: the given one, or the latest that changed knowledge and was not undone yet. It writes the archived files back byte for byte from the ledger, deletes the files the entry created and marks the notes it promoted as unpromoted again. It does so only for files still as the entry left them (same SHA-256). If any file was edited, deleted or archived again since, nothing at all is changed, and the error names the file with a hint; this is the same promise as `ari uninstall`. A file that was already given back by hand counts as done. `ari memory <id> --unarchive` gives back a single archived entry in the same way, from the ledger when it still holds the entry's original bytes, and otherwise by marking the entry active; it also works for entries archived with `ari memory <id> --archive`.
 
 Journals that a pass deleted cannot come back: undoing a pass lists them and leaves them deleted, and pruning stays out of undo.
 
 #### Due
 
-`sleepDue` (`services/sleep-due.ts`) is a pure function from facts to an answer. Sleep is due when a done task still has a journal, the active knowledge exceeds `config.knowledge.maxBytes`, or there is a candidate backlog (merge clusters, unpromoted notes of done tasks, overlapping decisions). `ari sleep --if-due` runs the pass only then, and otherwise says that nothing is due and exits 0.
+`sleepDue` (`services/sleep-due.ts`) is a pure function from facts to an answer. Sleep is due when a done task still has a journal, the active knowledge exceeds `config.knowledge.maxBytes`, or there is a candidate backlog (merge clusters, unpromoted notes of done tasks, overlapping decisions). `ari memory --sleep --if-due` runs the pass only then, and otherwise says that nothing is due and exits 0.
 
 #### At the end of a turn
 
@@ -301,12 +302,12 @@ Journals that a pass deleted cannot come back: undoing a pass lists them and lea
 
 | Idea | Here |
 |---|---|
-| Consolidation after an awake phase (the sleep framework) | The journal is written while tasks run; `ari sleep` folds it into the records (`journalStats`, `knowledgeUsed`) and then merges and archives knowledge |
+| Consolidation after an awake phase (the sleep framework) | The journal is written while tasks run; `ari memory --sleep` folds it into the records (`journalStats`, `knowledgeUsed`) and then merges and archives knowledge |
 | Pruning after consolidation (the sleep framework) | A journal is deleted only after it has been folded into its record; entries are archived, never deleted |
 | Rehearsal before trusting a consolidated entry | The rehearsal replays the usage records of recent done tasks against the proposal and refuses a change that loses an entry they used |
 | Small, localised edits that name the failure behind them (weight-space programming) | Each edit touches one entry file and carries its reason: a duplicate of an older entry, unused by the last N tasks, over budget, or the proposal's `reason` |
 | A change is kept only if it does not make things worse | The rehearsal, with `--force` as the deliberate override |
-| Everything is logged and can be reverted | The ledger, `ari sleep --undo` and `ari knowledge restore` |
+| Everything is logged and can be reverted | The ledger, `ari memory --sleep --undo` and `ari memory <id> --unarchive` |
 
 What is not borrowed: weight updates (nothing is trained, since memory is plain files that are read into a context), and synthetic dreaming (the rehearsal replays what real tasks used and generates nothing).
 
@@ -314,7 +315,7 @@ Sources: [The SLEEP framework](https://research.google/blog/the-sleep-framework-
 
 ### Snapshots
 
-`ari snapshot` saves the plan and the context pack of a task, so that an agent whose context was reset or compacted can read back what it knew, and a person can see how the plan evolved. It keeps the discipline of the sleep ledger: entries under the git path, written atomically under a lock, never rewritten, validated when read, restored byte for byte, `--dry-run` for the restore, and everything that changes files is logged. The id, the file name and the rule for two entries in the same millisecond (`-2`) are the sleep ledger's, from the same code.
+`ari memory --snapshot` saves the plan and the context pack of a task, so that an agent whose context was reset or compacted can read back what it knew, and a person can see how the plan evolved. It keeps the discipline of the sleep ledger: entries under the git path, written atomically under a lock, never rewritten, validated when read, restored byte for byte, `--dry-run` for the restore, and everything that changes files is logged. The id, the file name and the rule for two entries in the same millisecond (`-2`) are the sleep ledger's, from the same code.
 
 #### What is captured
 
@@ -332,7 +333,7 @@ When the latest `save` entry of the task has the same contract hash, stage, stat
 
 #### When it is taken
 
-By hand, `ari snapshot [--task <id>] [--reason <text>]` (the active task by default). Automatically, when `config.snapshots.auto` is on (the default):
+By hand, `ari memory --snapshot [--task <id>] [--reason <text>]` (the active task by default). Automatically, when `config.snapshots.auto` is on (the default):
 
 | Trigger | When |
 |---|---|
@@ -340,25 +341,25 @@ By hand, `ari snapshot [--task <id>] [--reason <text>]` (the active task by defa
 | `approve` | After `ari approve` recorded an approval, so the design is kept as it was approved |
 | `stage` | When `ari done` advances to the next stage, not when it finishes the task: a done task's plan is final, and a restore refuses it |
 
-An automatic snapshot is best effort and never decides anything. When it fails (the directory cannot be written, an entry or the pack cannot be read), the hook writes a warning to stderr and allows, like the other events that do not decide permissions, and `ari approve` and `ari done` write the warning to stderr and finish as they would have: the exit code and the result are unchanged. A snapshot that was written adds an optional `snapshot` field with its id to the result of `ari approve` and `ari done` (and a line to their text); without one, those results are as they were. `ari snapshot` itself fails like any command.
+An automatic snapshot is best effort and never decides anything. When it fails (the directory cannot be written, an entry or the pack cannot be read), the hook writes a warning to stderr and allows, like the other events that do not decide permissions, and `ari approve` and `ari done` write the warning to stderr and finish as they would have: the exit code and the result are unchanged. A snapshot that was written adds an optional `snapshot` field with its id to the result of `ari approve` and `ari done` (and a line to their text); without one, those results are as they were. `ari memory --snapshot` itself fails like any command.
 
 `config.snapshots.keep` (default 25) bounds the entries per task, counting saves and restores. After a write, the oldest entries beyond the limit are deleted, and the ids of the deleted entries are recorded in the `pruned` list of the entry that caused it. An entry that a restore just used is never the one it prunes. Neither setting is part of the gates hash.
 
 #### Restore
 
-`ari snapshot restore <id> [--dry-run]` writes the design files of a `save` entry back, byte for byte, and prints the context pack that the entry saved. Only a file whose current bytes differ is written, a missing one is created, and no file is deleted. It refuses, changing nothing, when:
+`ari memory --restore <id> [--dry-run]` writes the design files of a `save` entry back, byte for byte, and prints the context pack that the entry saved. Only a file whose current bytes differ is written, a missing one is created, and no file is deleted. It refuses, changing nothing, when:
 
 - the entry's text does not match a stated SHA-256 (a hand-edited entry);
 - the task is `done`;
-- the contract's hash is not the entry's (the message says `ari amend`: restoring a design over a contract it was not written for would leave them out of step);
+- the contract's hash is not the entry's (the message asks a person to accept the change with `ari approve <id> --contract --reason <text>`: restoring a design over a contract it was not written for would leave them out of step);
 - the entry names a file that is not exactly an artifact path of the task's pack. An entry whose path would leave the repository, or is absolute, cannot even be read: it is reported as unreadable;
 - a file to write, or a directory above it, is a symbolic link, or the file is not a regular file.
 
 Restore writes only under `.ari/designs/`. A pack may name an artifact elsewhere; the snapshot holds it, and the restore lists it as not restored and leaves it alone. It never touches a task record, a contract, knowledge, the journal or the rest of the working tree; the only bytes it can replace are those of the design files, and it keeps them (see below). An approval covers the exact bytes it was given for, so restoring different bytes makes an approval of the stage invalid: the command says so, and a human runs `ari approve` again after reviewing the restored file.
 
-A restore that wrote files is itself an entry (`kind: "restore"`), with the id of the snapshot it restored and, for each file, the bytes it replaced (`null` for a file that did not exist) and the hash it wrote. That is how an overwritten design can be found again, with `ari snapshot show <id> --json`. There is no command that undoes a restore; the log is there to be read.
+A restore that wrote files is itself an entry (`kind: "restore"`), with the id of the snapshot it restored and, for each file, the bytes it replaced (`null` for a file that did not exist) and the hash it wrote. That is how an overwritten design can be found again, with `ari memory --snapshots <id> --json`. There is no command that undoes a restore; the log is there to be read.
 
-`ari snapshot list [--task <id>]` prints the entries oldest first and the entries it cannot read, and `ari snapshot show <id>` prints the plan summary and the saved context pack, with the integrity problems of an entry whose text does not match its hashes. `--json` gives everything. Every entry is validated with the same strictness as the sleep ledger, and `ari doctor` warns about an entry that cannot be read or is not intact, and about a directory that cannot be written.
+`ari memory --snapshots [--task <id>]` prints the entries oldest first and the entries it cannot read, and `ari memory --snapshots <id>` prints the plan summary and the saved context pack, with the integrity problems of an entry whose text does not match its hashes. `--json` gives everything. Every entry is validated with the same strictness as the sleep ledger, and `ari doctor` warns about an entry that cannot be read or is not intact, and about a directory that cannot be written.
 
 #### How it differs from sleep
 
@@ -367,14 +368,14 @@ A restore that wrote files is itself an entry (`kind: "restore"`), with the id o
 | Subject | Project knowledge, and journals | One task's plan and context pack |
 | Written | By a pass, an `--apply` or an undo | By hand, before a compaction, after an approval and at a stage change |
 | What it changes | Knowledge files, records (notes, journal statistics) and journals | Nothing, apart from design files when a person restores one |
-| Undo | `ari sleep --undo`, for files still as the entry left them | None; a restore keeps the bytes it replaced |
+| Undo | `ari memory --sleep --undo`, for files still as the entry left them | None; a restore keeps the bytes it replaced |
 | Scope | Shared by every worktree through tracked files | The worktree's git directory, untracked |
 
-`ari uninstall` leaves the snapshots alone, with the rest of the state under the git directory, and so does `ari sleep`.
+`ari uninstall` leaves the snapshots alone, with the rest of the state under the git directory, and so does `ari memory --sleep`.
 
 ### Replay
 
-`ari replay [--since <ref>]` re-runs the checks of every `done` task whose scope matches a file changed since the reference (default `HEAD~1`). Each check must do what the task's final evidence expected of it; a check that the final gates did not run must meet its declared expectation, and a regression check must pass. It reports each task that no longer passes, with the knowledge entries that cite it as a source, and exits 1 when any task regressed.
+`ari verify --replay [--since <ref>]` re-runs the checks of every `done` task whose scope matches a file changed since the reference (default `HEAD~1`). Each check must do what the task's final evidence expected of it; a check that the final gates did not run must meet its declared expectation, and a regression check must pass. It reports each task that no longer passes, with the knowledge entries that cite it as a source, and exits 1 when any task regressed.
 
 ## Verification
 
@@ -408,11 +409,11 @@ After a run, `ari install` prints, and puts in `--json`, how to undo each row (`
 
 | Layer | Works with | Provided by |
 |---|---|---|
-| Instructions | every agent that reads `AGENTS.md` | `ari init` writes a managed block between `<!-- ari:begin -->` and `<!-- ari:end -->` |
+| Instructions | every agent that reads `AGENTS.md` | `ari install` writes a managed block between `<!-- ari:begin -->` and `<!-- ari:end -->` |
 | Self-description | every agent with a shell | `ari --help --json` |
-| Git hooks | every agent and person | `ari hooks install --agent git`: `pre-commit` runs `ari scope --staged`, `pre-push` runs `ari verify` |
+| Git hooks | every agent and person | `ari install --git-hooks`: `pre-commit` runs `ari scope --staged`, `pre-push` runs `ari verify` |
 | CI | everything merged | `ari verify --base <ref>` as a required check |
-| Agent hooks | agents with lifecycle hooks | `ari hooks install --agent <name>`; the agent calls `ari hook <name> <event>` |
+| Agent hooks | agents with lifecycle hooks | `ari install --agent <name> --hooks`; the agent calls `ari hook <name> <event>` |
 | Headless runs | agents with a non-interactive mode | `ari agents add <preset>`, then `ari run`, with `routing` choosing the agent per stage |
 | Review agents | agents with a read-only mode | `ari review`, and `review.agent` for the `review` gate |
 
@@ -421,7 +422,7 @@ Hook adapters translate each agent's payload into six normalised events and tran
 | Event | Decision |
 |---|---|
 | `before-edit` | Deny a path outside the active task's scope, inside `lock`, under `.ari/` (except contracts and designs, which include spike findings), or in the parts of `.git` that hold hooks, configuration, refs and ari's state |
-| `before-shell` | Deny `ari approve`, `ari trust`, `ari uninstall`, `ari hooks uninstall` and a commit that skips git hooks; deny a plain write that `before-edit` would deny; ask when a command that ari does not resolve mentions `.ari/` or a locked file; allow everything else ([Security](#security)) |
+| `before-shell` | Deny `ari approve` (every mode), `ari memory --restore`, `ari uninstall`, the older people-only `ari trust`, `ari amend`, `ari resolve`, `ari hooks uninstall` and `ari snapshot restore`, and a commit that skips git hooks; deny a plain write that `before-edit` would deny; ask when a command that ari does not resolve mentions `.ari/` or a locked file; allow everything else ([Security](#security)) |
 | `after-tool` | Append a journal event; never blocks |
 | `stop` | Block while the active task's current stage has no passing evidence for the current tree, telling the agent to run `ari done`; never block twice in a row for the same tree. With `config.knowledge.sleepOnStop`, run the sleep pass when the stop is allowed and the pass has work ([Sleep](#sleep)) |
 | `pre-compact` | Save a snapshot of the active task ([Snapshots](#snapshots)), then run the deterministic sleep pass; a failure of either only warns |
@@ -429,25 +430,25 @@ Hook adapters translate each agent's payload into six normalised events and tran
 
 Without an active task, `before-edit` and `before-shell` only protect ari's own state, and the other events allow; `session-start` then prints the brief with the fixed parts. When ari cannot decide (an unreadable project or payload, an error, or 20 seconds without an answer), `before-edit` and `before-shell` fail closed: they deny or ask. The other events allow and write a warning to stderr.
 
-`ari hooks uninstall` restores the settings file that `ari hooks install` found, when nothing has changed it since. Otherwise it removes only ari's handlers, and a settings key that ari added only while the receipt lists it and it still holds ari's value. `ari uninstall --mcp --skills` keeps the same promise for the server entries and skills that ari 0.7 wrote, and no installer replaces an entry or a file that ari did not write. An agent cannot take its own guardrails away: the shell hook denies `ari uninstall` and `ari hooks uninstall`, and no agent hook path calls an installer.
+`ari uninstall --agent <name> --hooks` restores the settings file that `ari install` found, when nothing has changed it since. Otherwise it removes only ari's handlers, and a settings key that ari added only while the receipt lists it and it still holds ari's value. `ari uninstall --mcp --skills` keeps the same promise for the server entries and skills that ari 0.7 wrote, and no installer replaces an entry or a file that ari did not write. An agent cannot take its own guardrails away: the shell hook denies `ari uninstall`, and no agent hook path calls an installer.
 
 For Claude Code the hooks come with `"autoMemoryEnabled": false` in `.claude/settings.json`. ari is meant to be the agent's one memory where it is installed; Claude Code's own memory (`MEMORY.md` per project) would keep a second, unreviewed copy of what the agent learns, outside the gates and the privacy rule. ari adds the key only when it is absent and records it, so a person's own value always wins and uninstall takes out only what ari put there. `ari doctor` reports what it can see of the result (the environment variable and the three settings files), and the README says that a committed setting reaches every person who opens the repository in Claude Code.
 
-ari 0.7 also reached agents through an MCP server and seven skills. Every tool called the function that the matching command calls, and what the skills taught is in the `AGENTS.md` block and the session start, so both channels went in 0.8: one channel, the hooks with the CLI, is one thing to keep correct. `ari mcp`, `ari skills` and `ari setup` are retired commands that exit 2 with the way forward, and a small `legacy` module reads and removes, but never writes, what 0.7 installed. It reads Claude Code's state file (`~/.claude.json`) to name a server that a person added there, and never edits it.
+ari 0.7 also reached agents through an MCP server and seven skills. Every tool called the function that the matching command calls, and what the skills taught is in the `AGENTS.md` block and the session start, so both channels went in 0.8: one channel, the hooks with the CLI, is one thing to keep correct. The `mcp`, `skills` and `setup` commands are retired: they exit 2 with the way forward, and a small `legacy` module reads and removes, but never writes, what 0.7 installed. It reads Claude Code's state file (`~/.claude.json`) to name a server that a person added there, and never edits it.
 
 Adapters only exist for agents whose hook protocol is documented; others use the instruction, git and CI layers.
 
-`ari run [--agent <name>] [--model <model>] [--task <id>]` drives a task headlessly: it starts the task when needed, sends the agent the context pack and the current instruction, waits for it to exit, runs `ari done` (unless the agent ran it during the turn, whose result then counts), and repeats with the failure report until the task is done, blocked or out of attempts. Without `--agent`, `config.routing` chooses the agent and model for each stage, so one agent can write the failing tests of a `tdd` task and another make them pass; ari checks every agent the run may use before it starts the task. The agent runs in its own process group without a terminal; an interrupted `ari run` sends that group SIGTERM, then SIGKILL after five seconds, and records nothing, and `timeoutSeconds` ends a turn the same way. The agent command comes from `config.agents.<name>.command`, an argument array in which `{prompt}` and `{model}` are replaced; `modelFlag` passes a model to a command without `{model}`, and the agent's environment is a small base set plus the variables that `env` names (`inheritEnv: true` passes everything). Ariadne never adds permission-bypass flags, and `ari agents add` writes each preset's least-privilege, non-interactive flags.
+`ari run [--agent <name>] [--model <model>] [--task <id>]` drives a task headlessly: it starts the task when needed, sends the agent the context pack and the current instruction, waits for it to exit, runs `ari done` (unless the agent ran it during the turn, whose result then counts), and repeats with the failure report until the task is done, blocked or out of attempts, or waits for a person: when every failing gate is one that only a person passes (an approval, or the review fallback to one), or the contract or gates changed after they were frozen, it stops without another turn and reports `waiting`. Without `--agent`, `config.routing` chooses the agent and model for each stage, so one agent can write the failing tests of a `tdd` task and another make them pass; ari checks every agent the run may use before it starts the task. The agent runs in its own process group without a terminal; an interrupted `ari run` sends that group SIGTERM, then SIGKILL after five seconds, and records nothing, and `timeoutSeconds` ends a turn the same way. The agent command comes from `config.agents.<name>.command`, an argument array in which `{prompt}` and `{model}` are replaced in one pass, so a `{model}` or `{prompt}` that the prompt itself holds stays as it is; `modelFlag` passes a model to a command without `{model}`, and the agent's environment is a small base set plus the variables that `env` names (`inheritEnv: true` passes everything). Ariadne never adds permission-bypass flags, and `ari agents add` writes each preset's least-privilege, non-interactive flags.
 
 ### The session start
 
-`session-start` is the one channel that reaches every agent at every start, and Claude Code skips `AGENTS.md` whenever a `CLAUDE.md` hides it, so the hook carries what an agent must know: the context pack or the brief, the next action of `ari next` with its commands, four fixed rules (scope, `ari check` before `ari done`, the commands that only people run, `ari block` when stuck) and four fixed lines on memory (search knowledge before deciding, `ari note` and its kinds, snapshots before a risky change and a design approval and after a reset, and no private fact in a note because `.ari/tasks/` and `.ari/knowledge/` are committed). The parts are built independently, and an error in the first two leaves only that part out, with a stderr line; the fixed parts are constants, so the answer is never empty where ari is installed. A blocked task gets a `Wait:` line that names the person's command instead of `Run:`, and no `Run:` line names a people-only command. `docs/reference.md` gives the exact text.
+`session-start` is the one channel that reaches every agent at every start, and Claude Code skips `AGENTS.md` whenever a `CLAUDE.md` hides it, so the hook carries what an agent must know: the context pack or the brief, the next action of `ari next` with its commands, four fixed rules (scope, `ari check` before `ari done`, the commands that only people run, which are `ari approve` and `ari memory --restore`, and `ari task <id> --block` when stuck) and four fixed lines on memory (search knowledge before deciding, `ari note` and its kinds, snapshots before a risky change and a design approval and after a reset, and no private fact in a note because `.ari/tasks/` and `.ari/knowledge/` are committed). The parts are built independently, and an error in the first two leaves only that part out, with a stderr line; the fixed parts are constants, so the answer is never empty where ari is installed. A blocked task gets a `Wait:` line that names the person's command instead of `Run:`, and no `Run:` line names a people-only command. `docs/reference.md` gives the exact text.
 
 ### The session brief
 
 A session often starts where no task is active: a fresh clone, a finished task, a new worktree. Printing nothing there leaves the agent to guess which work exists and which rules hold, so `session-start` prints a short brief: the tasks that can be worked on, the latest snapshot of an active task and the project's `constraint` and `decision` entries that have no scope (the ones that bind every task). Everything is read from the task records, the knowledge store and the snapshot ledger; nothing is generated, so the brief is the same for the same files.
 
-It is bounded on purpose. `context.briefBytes` (default 2000) caps it, whole lines are kept in a fixed priority (tasks, then the snapshot line, then the rules by id) and what does not fit is counted in a closing line instead of being cut in the middle. The brief is advice for the first minute: `ari next`, `ari context` and `ari snapshot show` give the detail, and the gates decide as always. It does a bounded amount of work, too: it reads the task records and knowledge entries once and at most the newest 40 snapshot entries, so it ends far inside the 20 seconds that a hook has. It adds no way to write anything, and it fails open like the other events that do not decide: an unreadable part is left out with a warning on stderr. `hooks.brief` turns it off, and the session start then holds only the fixed parts.
+It is bounded on purpose. `context.briefBytes` (default 2000) caps it, whole lines are kept in a fixed priority (tasks, then the snapshot line, then the rules by id) and what does not fit is counted in a closing line instead of being cut in the middle. The brief is advice for the first minute: `ari next`, `ari context` and `ari memory --snapshots <id>` give the detail, and the gates decide as always. It does a bounded amount of work, too: it reads the task records and knowledge entries once and at most the newest 40 snapshot entries, so it ends far inside the 20 seconds that a hook has. It adds no way to write anything, and it fails open like the other events that do not decide: an unreadable part is left out with a warning on stderr. `hooks.brief` turns it off, and the session start then holds only the fixed parts.
 
 ### Review agents
 
@@ -505,7 +506,7 @@ The `knowledge` section only tunes memory. It is not part of the gates hash, so 
 
 The `checks` and `invariants` of a task contract are shell commands from the repository, with the same trust as package scripts. Ariadne runs them with the repository root as the working directory and the caller's environment without git's location variables, captures their output, and never prints environment values. The commands that `.ari/config.json` and the project packs define (`agents`, `review.command`, `review.argus`, `regression.setup` and `command` gates) need more: a [trust record](#trust-in-the-commands-of-ari) on this machine. The [security policy](https://github.com/r5n-labs/clis/blob/develop/SECURITY.md) lists what each package runs and sends, and how to report a vulnerability.
 
-Agent commands in `config.agents` are configuration commands too. Ariadne never adds permission-bypass flags to them. An agent gets only a small base set of variables (`HOME`, `PATH` and the locale, terminal and `XDG_*` ones) plus the variables its `env` names, so a token in your shell reaches an agent only when you name it; `inheritEnv: true` is the explicit choice to pass everything, and the gates hash of the review agent covers it. `ari agents list` shows the names alone. A review agent runs in a temporary copy, and its verdict counts only when neither the copy nor the working tree changed. The MCP server exposes no tool for `ari approve`, `ari amend`, `ari resolve`, `ari trust`, `ari install`, `ari uninstall`, `ari setup`, `ari snapshot restore`, `ari sleep --apply`, `ari knowledge restore` or `ari doctor`; the list of tool names and the list of these operations live in one module, and a test fails when a tool is added that names one of them.
+Agent commands in `config.agents` are configuration commands too. Ariadne never adds permission-bypass flags to them. An agent gets only a small base set of variables (`HOME`, `PATH` and the locale, terminal and `XDG_*` ones) plus the variables its `env` names, so a token in your shell reaches an agent only when you name it; `inheritEnv: true` is the explicit choice to pass everything, and the gates hash of the review agent covers it. `ari agents list` shows the names alone. A review agent runs in a temporary copy, and its verdict counts only when neither the copy nor the working tree changed. The decisions that only a person makes are `ari approve` in its four modes (a stage approval, `--answer`, `--contract` and `--config`) and `ari memory --restore`, which writes designs back over what a person may have approved. The session-start rules and the `AGENTS.md` block name them as commands that people run, the texts that agents read ask a person to accept a changed contract instead of telling the agent to, and the shell hook denies them ([below](#what-the-shell-hook-is-for)).
 
 ### Trust in the commands of .ari
 
@@ -513,12 +514,12 @@ A repository that you only cloned decides what `.ari/config.json` and `.ari/pack
 
 - **What is pinned.** The SHA-256 of the canonicalised executable part of the configuration: every `agents` entry with all its keys, `review.command`, `review.argus`, `regression.setup` and the `command` gates of the project packs, with the real path of the repository's root as the key. Routing, the default pack, `testGlobs`, timeouts and the remaining settings only choose among pinned commands, so they stay outside it; a model name that routing, `review.model` or `--model` supplies fills the pinned `{model}` or follows the pinned `modelFlag`. The record is the file `~/.ari/trust/<sha256 of the path>.json` (mode 0600; `HOME` moves it), and a record that cannot be read or names another path counts as no trust.
 - **Where it is enforced.** At the points where a configuration command starts: `runAgentProcess` for agents (`ari run`, `ari review` and the review gate with `review.agent`), `runTrustedProcess`, which they share and through which argus starts, and the one function through which `regression.setup`, `review.command` and the command gates of project packs run. Both call the same guard. `ari run` and `ari review` also ask before they start a task or make a snapshot, so a refusal changes nothing.
-- **The decision.** `ARI_TRUST_CONFIG=1` (exactly `1`) in the environment; else a record that matches; else the prompt of a terminal, whose default is no and which lists every command first; else `Exit` with the tag `ConfigNotTrusted` and a hint that names `ari trust` and the variable. A refusal comes before the process starts, so it records no attempt and no journal entry.
-- **What a person reads.** The prompt and the text of `ari trust` list the commands through one function, which says under each agent command how a model name is added to it, and writes control, format and line or paragraph separator characters as `\uXXXX` escapes, keeps newlines and tabs, and indents the further lines of a command under its entry. `--json` and the digest use the strings as the configuration holds them.
-- **What it leaves alone.** Everything that starts no configuration command: reading commands, `ari verify` and `ari replay` (which only re-run contract checks), the git hooks, the agent hooks, and `ari check` and `ari done` for stages whose gates only run checks and invariants. A configuration that starts no command (`not-required`) never needs a record.
-- **Carried through ari's own edits.** `ari init`, `ari install`, `ari agents add` and `ari agents remove` write the configuration themselves. When it was trusted, or started no command, before the edit, they record the result; when it brought commands that nobody trusted, they record nothing, so an edit of ari's cannot launder a hostile configuration.
+- **The decision.** `ARI_TRUST_CONFIG=1` (exactly `1`) in the environment; else a record that matches; else the prompt of a terminal, whose default is no and which lists every command first; else `Exit` with the tag `ConfigNotTrusted` and a hint that names `ari approve --config` and the variable. A refusal comes before the process starts, so it records no attempt and no journal entry.
+- **What a person reads.** The prompt and the text of `ari approve --config` list the commands through one function, which says under each agent command how a model name is added to it, and writes control, format and line or paragraph separator characters as `\uXXXX` escapes, keeps newlines and tabs, and indents the further lines of a command under its entry. `--json` and the digest use the strings as the configuration holds them.
+- **What it leaves alone.** Everything that starts no configuration command: reading commands, `ari verify` and `ari verify --replay` (which only re-run contract checks), the git hooks, the agent hooks, and `ari check` and `ari done` for stages whose gates only run checks and invariants. A configuration that starts no command (`not-required`) never needs a record.
+- **Carried through ari's own edits.** `ari install`, `ari agents add` and `ari agents remove` write the configuration themselves. When it was trusted, or started no command, before the edit, they record the result; when it brought commands that nobody trusted, they record nothing, so an edit of ari's cannot launder a hostile configuration.
 
-Limits. Contract `checks` and `invariants` run with package-script trust and are not part of the record: a task contract is code that the repository ships, like a `package.json` script. The record does not stop an agent that you started from editing files; it makes ari refuse to run configuration commands that changed afterwards. `ARI_TRUST_CONFIG` is not passed to an agent with a minimal environment, so an `ari` that such an agent starts needs the record. The shell hook denies `ari trust` to agents, but it is early feedback and does not resolve shell code, so the record is the check that decides, not the hook.
+Limits. Contract `checks` and `invariants` run with package-script trust and are not part of the record: a task contract is code that the repository ships, like a `package.json` script. The record does not stop an agent that you started from editing files; it makes ari refuse to run configuration commands that changed afterwards. `ARI_TRUST_CONFIG` is not passed to an agent with a minimal environment, so an `ari` that such an agent starts needs the record. The shell hook denies `ari approve --config` to agents, but it is early feedback and does not resolve shell code, so the record is the check that decides, not the hook.
 
 ### What the shell hook is for
 
@@ -526,16 +527,16 @@ The `before-shell` hook is early feedback for common mistakes. It reads a comman
 
 The hook applies these rules in order:
 
-1. Deny a command in which `ari approve`, `ari trust`, `ari uninstall`, `ari hooks uninstall`, `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words, also inside quoted strings, substitutions and here-documents, when the command runs in an ari project or a word of it is a path in one.
+1. Deny a command in which `ari approve` (every mode), `ari memory` with `--restore` or `--restore=<id>`, `ari uninstall`, the people-only commands of older ari versions (`ari trust`, `ari amend`, `ari resolve`, `ari hooks uninstall`, `ari snapshot restore`, which an older binary reached through a package runner still accepts), `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words, also inside quoted strings, substitutions and here-documents, when the command runs in an ari project or a word of it is a path in one.
 2. Deny a plain write to ari's state, a locked file or a file outside the scope, with the reason that `before-edit` gives. A plain write is a simple command made of literal words: a redirection, `rm`, `rmdir`, `mv`, `cp`, `ln`, `touch`, `tee`, `truncate`, `mkdir`, `dd of=`, `sed -i`, `perl -pi`, `git checkout -- <path>`, `git restore`, `git rm` or `git mv`. Paths resolve against the working directory, or against the directory after a leading `cd <dir> &&` chain. `/dev/stdout`, `/dev/stderr` and descriptors 1 and 2 are the command's own streams and are not checked. A file that git ignores may be written outside the scope, and `mkdir` may make any directory in which the scope can hold a file. Removing or restoring a directory that holds a protected file is denied, whether or not that file would change: name the paths instead.
-3. Ask when the command mentions `.ari` or the path of a locked file, and also holds a word that can write and that rule 2 did not resolve: a command of the list above, `sh -c`, `python -c`, `node -e`, `perl -e`, `eval`, `xargs`, or `find` with `-exec` or `-delete`. The literal arguments of a command that reads, commits or sends text, such as `cat`, `grep`, `git commit` or `gh`, do not count, and neither does a message that it gets as `"$(cat <<'EOF' …)"`. Agents without an ask decision deny instead.
+3. Ask when the command mentions `.ari` or the path of a locked file, and also holds a write that rule 2 did not resolve: a redirection whose file rule 2 could not locate, such as a relative one after `pushd`, `cd -`, `cd "$X"` or inside a subshell `( … )`, or a word that can write: a command of the list above, `sh -c`, `python -c`, `node -e`, `perl -e`, `eval`, `xargs`, or `find` with `-exec` or `-delete`. The literal arguments of a command that reads, commits or sends text, such as `cat`, `grep`, `git commit` or `gh`, do not count, and neither does a message that it gets as `"$(cat <<'EOF' …)"`. Agents without an ask decision deny instead.
 4. Allow everything else.
 
 Outside these rules, the hook does not analyse:
 
 - variables, globs, braces, `~`, arithmetic and the results of substitutions;
 - code in strings and here-documents for a shell or an interpreter (apart from rule 1), scripts, functions, aliases, and what a package script or `make` runs;
-- a relative path after any other change of directory, `cp -t`, and paths that a command reads from a file or from stdin;
+- a relative path after any other change of directory (rule 3 asks when such a command mentions `.ari` or a locked file), `cp -t`, and paths that a command reads from a file or from stdin;
 - the file behind a descriptor path: a write to `/dev/stdin` or `/dev/fd/<n>` other than 1 and 2 is left to rule 3, and nothing checks a file that the command line redirected into descriptor 1 or 2;
 - every program that rule 2 does not name, such as `patch`, `rsync`, `install`, `tar`, `curl -o`, `awk`, formatters and code generators;
 - every other git command, such as `git apply`, `git stash`, `git reset`, `git clean` or `git checkout <branch>`;

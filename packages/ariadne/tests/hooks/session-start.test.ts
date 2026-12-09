@@ -5,27 +5,17 @@ import { join } from "node:path";
 import { HOOK_FILES } from "../fixtures/ari-0.7/hooks";
 import { type AriResult, ari, ariJson, expectOk, startedTask } from "../helpers/cli";
 import { createRepo, perTestRepo, seededRepo, type TestRepo } from "../helpers/git-repo";
+import { SESSION_MEMORY, SESSION_RULES } from "../helpers/session-text";
 import type { ContractFields } from "../helpers/tasks";
 
 type Next = { action: string; instruction: string; commands: string[] };
 
-const RULES = [
-  "Rules:",
-  "- Change only files inside the active task's scope.",
-  "- Run 'ari check' before 'ari done', and fix what it reports.",
-  "- Never run 'ari approve', 'ari amend', 'ari resolve' or 'ari trust': people run them.",
-  `- When you are stuck, run 'ari block <id> --reason "<question>"' and stop.`,
-].join("\n");
-const MEMORY = [
-  "Memory:",
-  "- Before you design or decide, run 'ari knowledge search <query>'.",
-  `- Record what you learn with 'ari note "<text>"'; add '--global --kind <fact|decision|constraint|pattern|gotcha>' for what outlives the task.`,
-  `- Run 'ari snapshot --reason "<why>"' before a risky change and before you ask a person to approve a design; after a reset, 'ari snapshot list' and 'ari snapshot show <id>' print the saved plan.`,
-  "- Never put tokens, credentials, private host names or personal data into a note: .ari/tasks/ and .ari/knowledge/ are committed, and the sleep pass can promote notes into knowledge.",
-].join("\n");
+const RULES = SESSION_RULES.join("\n");
+const MEMORY = SESSION_MEMORY.join("\n");
 const FIXED = `${RULES}\n${MEMORY}`;
-const NO_TASKS_BRIEF = "No Ariadne tasks yet. Create one with 'ari new \"<title>\"'.";
-const PEOPLE_ONLY = ["ari approve", "ari amend", "ari resolve", "ari trust"];
+const NO_TASKS_BRIEF = "No Ariadne tasks yet. Create one with 'ari task --new \"<title>\"'.";
+const PEOPLE_ONLY = ["ari approve", "ari memory --restore", "ari amend", "ari resolve", "ari trust"];
+const RETIRED_MEMORY = ["ari knowledge", "ari snapshot", "ari sleep"];
 const ASK_A_PERSON = "ask a person to run";
 const MISSING_STATE = "ari's hooks are installed here but .ari/ is missing; run 'ari doctor'.";
 const SOURCES = ["startup", "resume", "clear", "compact", "fork"];
@@ -93,6 +83,7 @@ describe("session-start in an initialised repository", () => {
 
       expect(text).toBe(`${NO_TASKS_BRIEF}\n\n${actionLines(next)}\n${FIXED}`);
       expect(stderr).toBe("");
+      for (const retired of RETIRED_MEMORY) expect(text).not.toContain(retired);
     },
   );
 
@@ -125,17 +116,22 @@ describe("session-start in an initialised repository", () => {
 
     expect(linesStarting(text, "Run:")).toHaveLength(1);
     expectNoPeopleOnlyCommand(text);
+    if (pack === "spec-driven") {
+      expect(text).toContain(
+        "Next: Specify the criteria and their checks in the contract, then ask a person to run ari approve add-the-feature --contract and to approve it.",
+      );
+    }
   });
 
   test("a blocked task gets the wait line, which names the person's command, instead of a run line", async () => {
     const id = await startedTask(repo, TASK);
-    await expectOk(repo, ["block", id, "--reason", "Which format?"]);
+    await expectOk(repo, ["task", id, "--block", "Which format?"]);
 
     const { text } = await contextOf("claude");
 
     expect(linesStarting(text, "Run:")).toEqual([]);
     expect(linesStarting(text, "Wait:")).toEqual([
-      `Wait: a person answers with 'ari resolve ${id} --answer "<answer>"'.`,
+      `Wait: a person answers with 'ari approve ${id} --answer "<answer>"'.`,
     ]);
     expect(text).toEndWith(FIXED);
     expectNoPeopleOnlyCommand(text);
@@ -168,14 +164,8 @@ describe("session-start when a part cannot be built", () => {
   });
 
   test("a next action that cannot be computed is left out and stderr names it", async () => {
-    repo.write(
-      ".ari/packs/two.yaml",
-      "name: two\ndescription: Two stages\nstages:\n  - name: one\n    instruction: First.\n    gates:\n      - { kind: scope }\n  - name: two\n    instruction: Second.\n    gates:\n      - { kind: scope }\n",
-    );
-    await repo.commitAll("pack");
-    const id = await startedTask(repo, { ...TASK, pack: "two" });
-    const record = JSON.parse(repo.read(`.ari/tasks/${id}.json`));
-    repo.write(`.ari/tasks/${id}.json`, JSON.stringify({ ...record, stage: 7 }));
+    await startedTask(repo, TASK);
+    repo.write(".ari/packs/broken.yaml", "name: [unclosed\n");
 
     const { stderr, text } = await contextOf("claude");
 

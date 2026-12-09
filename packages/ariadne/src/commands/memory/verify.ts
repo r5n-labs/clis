@@ -1,22 +1,49 @@
 import { args, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
+import { DEFAULT_REPLAY_SINCE, type ReplayReport, replay } from "../../services/replay";
 import { type VerifyMode, type VerifyReport, verify as verifyTasks } from "../../services/verify";
 import { projectRoot } from "../shared";
 
+const REPLAY_FORM = "ari verify --replay [--since <ref>]";
+
 export const verify = defineCommand({
   name: "verify",
-  description: "Re-evaluate the reproducible gates of done tasks against their evidence",
+  tier: "advanced",
+  description: "Re-evaluate the reproducible gates of done tasks, or replay their checks with --replay",
   args: args({
     all: { default: false, description: "Verify every done task", type: "boolean" },
     base: {
       description: "Verify tasks whose record changed between this reference and HEAD (CI mode)",
       type: "string",
     },
+    replay: {
+      default: false,
+      description: "Re-run the checks of done tasks whose scope changed since --since",
+      type: "boolean",
+    },
+    since: {
+      description: `With --replay: the reference to compare with (default: ${DEFAULT_REPLAY_SINCE})`,
+      type: "string",
+    },
   }),
   json: true,
-  examples: ["ari verify", "ari verify --base origin/develop", "ari verify --all --json"],
+  examples: [
+    "ari verify",
+    "ari verify --base origin/develop",
+    "ari verify --all --json",
+    "ari verify --replay --since origin/develop --json",
+  ],
   run: async (ctx) => {
-    const { all, base } = ctx.args;
+    const { all, base, replay: replaying, since } = ctx.args;
+    if (replaying) {
+      if (all || base !== undefined) {
+        throw new UsageError(`--replay cannot be combined with ${all ? "--all" : "--base"}`, `Run '${REPLAY_FORM}'`);
+      }
+      const report = await replay(await projectRoot(), { since: since ?? DEFAULT_REPLAY_SINCE });
+      ctx.output.result(report, renderReplay);
+      return report.regressed.length === 0 ? undefined : FAILURE_EXIT_CODE;
+    }
+    if (since !== undefined) throw new UsageError("--since applies only with --replay", `Run '${REPLAY_FORM}'`);
     if (all && base !== undefined) throw new UsageError("--all and --base exclude each other", "Pass one of them");
     const mode: VerifyMode =
       base !== undefined ? { kind: "base", ref: base } : all ? { kind: "all" } : { kind: "local" };
@@ -41,6 +68,32 @@ function renderVerify(report: VerifyReport): string {
       const empty = task.ok && task.gates.length === 0 ? " (no evidence to reproduce yet)" : "";
       return [`${task.ok ? "ok" : "FAILED"} ${task.task}${stage}${empty}`, ...problems, ...mismatches];
     })
+    .join("\n");
+}
+
+function renderReplay(report: ReplayReport): string {
+  const header = `Replayed ${report.tasks.length} done tasks against ${report.since} (${report.changed} changed files)`;
+  const lines = report.tasks.flatMap((task) => {
+    if (task.ok) return [`ok ${task.task}`];
+    const failing = task.checks.filter((check) => !check.ok);
+    const cited = task.knowledge.length === 0 ? [] : [`  cited by: ${task.knowledge.join(", ")}`];
+    return [
+      `REGRESSED ${task.task}`,
+      ...failing.flatMap((check) => [
+        `  ${check.name} should ${check.expect}: ${check.command}`,
+        indent(check.outputTail),
+      ]),
+      ...cited,
+    ];
+  });
+  return [header, ...lines].join("\n");
+}
+
+function indent(text: string): string {
+  return text
+    .trimEnd()
+    .split("\n")
+    .map((line) => `    ${line}`)
     .join("\n");
 }
 

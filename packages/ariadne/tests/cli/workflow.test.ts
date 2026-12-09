@@ -16,6 +16,9 @@ type DoneResult = {
 type ScopeResult = { ok: boolean; task: string | null; outside: string[] };
 
 const FEATURE_CHECK = "ls src/feature.txt";
+const MINI_PACK = "name: mini\ndescription: A short pack\nstages:\n";
+const MINI_STAGE = (name: string): string =>
+  `  - name: ${name}\n    instruction: Do the ${name} part.\n    gates: [{ kind: checks, select: all, expect: pass }]\n`;
 
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }, { initialise: false }));
 
@@ -50,7 +53,7 @@ function failing(gates: readonly GateResult[]): GateKind[] {
 
 describe("basic pack", () => {
   test("a task goes from new to done only once its checks pass", async () => {
-    await expectOk(repo, ["init"]);
+    await expectOk(repo, ["install"]);
     const id = await startedTask(repo, featureContract());
 
     const refused = await ari(repo, ["done", "--json"]);
@@ -69,14 +72,14 @@ describe("basic pack", () => {
     const finished = await ari(repo, ["done", "--json"]);
     expect(finished.exitCode).toBe(0);
     expect(JSON.parse(finished.stdout)).toMatchObject({ outcome: "done", task: id });
-    expect((await ariJson<{ tasks: object[] }>(repo, ["list"])).tasks).toEqual([
+    expect((await ariJson<{ tasks: object[] }>(repo, ["task"])).tasks).toEqual([
       { id, pack: "basic", status: "done", title: "Add the feature" },
     ]);
     expect((await ariJson<NextAction>(repo, ["next"])).action).toBe("new");
   });
 
   test("a change outside the scope fails 'ari scope' and the scope gate", async () => {
-    await expectOk(repo, ["init"]);
+    await expectOk(repo, ["install"]);
     const id = await startedTask(repo, featureContract());
     repo.write("src/feature.txt", "ready\n");
     repo.write("docs/notes.md", "outside\n");
@@ -91,7 +94,7 @@ describe("basic pack", () => {
   });
 
   test("finishing a task runs the sleep pass, which archives a duplicate knowledge entry", async () => {
-    await expectOk(repo, ["init"]);
+    await expectOk(repo, ["install"]);
     writeEntry("fixture-needs-git", "2026-11-01", "The fixture needs a real git repository.");
     writeEntry("fixture-needs-git-2", "2026-11-02", "the fixture needs a real  git repository.");
     await startedTask(repo, featureContract());
@@ -110,7 +113,7 @@ describe("basic pack", () => {
 
 describe("tdd pack", () => {
   test("red needs a failing check, then green and refactor need it to pass", async () => {
-    await expectOk(repo, ["init", "--pack", "tdd"]);
+    await expectOk(repo, ["install", "--pack", "tdd"]);
     const id = await startedTask(repo, featureContract());
 
     const red = await ariJson<DoneResult>(repo, ["done"]);
@@ -129,20 +132,48 @@ describe("tdd pack", () => {
   });
 });
 
+describe("ari next for the task that this worktree holds", () => {
+  test("names a fix when its stage left its pack or its contract cannot be read", async () => {
+    await expectOk(repo, ["install"]);
+    repo.write(".ari/packs/mini.yaml", `${MINI_PACK}${MINI_STAGE("first")}${MINI_STAGE("second")}`);
+    const id = await startedTask(repo, featureContract({ pack: "mini" }));
+    repo.write("src/feature.txt", "ready\n");
+    await expectOk(repo, ["done"]);
+    repo.write(".ari/packs/mini.yaml", `${MINI_PACK}${MINI_STAGE("first")}`);
+
+    const cut = await ari(repo, ["next", "--json"]);
+
+    expect(cut.exitCode).toBe(0);
+    expect(JSON.parse(cut.stdout)).toEqual({
+      action: "fix",
+      commands: ["ari next"],
+      instruction: `Task "${id}" is at stage 1, but pack "mini" has 1. Restore the stages of pack "mini" in .ari/packs/mini.yaml`,
+      stage: null,
+      task: id,
+    });
+
+    repo.write(`.ari/tasks/${id}.md`, "no front matter\n");
+    const broken = await ari(repo, ["next", "--json"]);
+
+    expect(broken.exitCode).toBe(0);
+    expect(JSON.parse(broken.stdout)).toMatchObject({ action: "fix", commands: ["ari next"], task: id });
+  });
+});
+
 describe("usage errors", () => {
   test("a required option that is missing exits 2", async () => {
-    await expectOk(repo, ["init"]);
-    const result = await ari(repo, ["amend", "some-task"]);
+    await expectOk(repo, ["install"]);
+    const result = await ari(repo, ["approve", "some-task", "--contract"]);
     expect(result.exitCode).toBe(2);
-    expect(result.stderr).toContain("--reason is required");
+    expect(result.stderr).toContain("--contract needs --reason with a non-empty text");
   });
 });
 
 describe("git pre-commit hook", () => {
   test("refuses a commit that stages a file outside the active task's scope", async () => {
-    await expectOk(repo, ["init"]);
+    await expectOk(repo, ["install"]);
     await startedTask(repo, featureContract());
-    await expectOk(repo, ["hooks", "install", "--agent", "git"]);
+    await expectOk(repo, ["install", "--git-hooks"]);
     repo.write("docs/notes.md", "outside\n");
     await repo.git("add", "docs/notes.md");
 
@@ -154,5 +185,27 @@ describe("git pre-commit hook", () => {
     expect(commit.exitCode).not.toBe(0);
     expect(commit.stderr.toString()).toContain("docs/notes.md");
     expect(await repo.git("log", "--format=%s", "-1")).not.toBe("outside");
+  });
+
+  test("lets commits and pushes through on a branch that predates .ari", async () => {
+    await repo.git("branch", "before-ari");
+    await expectOk(repo, ["install"]);
+    await repo.commitAll("set up ari");
+    await expectOk(repo, ["install", "--git-hooks"]);
+    await repo.git("checkout", "--quiet", "before-ari");
+    repo.write("notes.md", "written on an old branch\n");
+    await repo.git("add", "notes.md");
+
+    const commit = Bun.spawnSync(["git", "commit", "--quiet", "--message", "old branch"], {
+      cwd: repo.root,
+      env: cliEnv(repo),
+      stdin: "ignore",
+    });
+    const verified = await ari(repo, ["verify", "--json"]);
+
+    expect(commit.exitCode, commit.stderr.toString()).toBe(0);
+    expect(await repo.git("log", "--format=%s", "-1")).toBe("old branch");
+    expect(verified.exitCode).toBe(0);
+    expect(JSON.parse(verified.stdout)).toMatchObject({ failed: [], tasks: [] });
   });
 });

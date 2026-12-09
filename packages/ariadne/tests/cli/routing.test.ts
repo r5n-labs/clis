@@ -18,7 +18,7 @@ beforeEach(async () => {
   log = join(repo.parent, "agents.log");
   repo.write("README.md", "# fixture\n");
   await repo.commitAll("base");
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
 });
 
 function agent(name: string, script: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -31,7 +31,7 @@ function configure(agents: Record<string, unknown>, routing: Record<string, unkn
 }
 
 async function readyTask(pack = "basic", attempts = 3): Promise<string> {
-  const created = await ariJson<{ id: string; contractPath: string }>(repo, ["new", "Add the feature"]);
+  const created = await ariJson<{ id: string; contractPath: string }>(repo, ["task", "--new", "Add the feature"]);
   repo.write(
     created.contractPath,
     contractText({
@@ -44,7 +44,7 @@ async function readyTask(pack = "basic", attempts = 3): Promise<string> {
     }),
   );
   await repo.commitAll("contract");
-  await expectOk(repo, ["ready", created.id]);
+  await expectOk(repo, ["task", created.id, "--ready"]);
   return created.id;
 }
 
@@ -155,6 +155,17 @@ describe("ari run without --agent", () => {
     expect(JSON.parse(result.stdout).error.message).toContain(message);
     expect(await status(id)).toBe("ready");
   });
+
+  test("refuses a stage of the task's pack that no route covers before it starts the task", async () => {
+    configure({ tester: agent("tester", "true") }, { default: null, stages: { green: "tester" } });
+    const id = await readyTask("tdd");
+
+    const result = await ari(repo, ["run", "--json"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout).error).toMatchObject({ _tag: "NoAgentChosen" });
+    expect(await status(id)).toBe("ready");
+  });
 });
 
 describe("agent limits", () => {
@@ -234,7 +245,7 @@ function environmentNames(file: string): string[] {
 }
 
 async function readyTaskAgain(): Promise<void> {
-  const created = await ariJson<{ id: string; contractPath: string }>(repo, ["new", "Another feature"]);
+  const created = await ariJson<{ id: string; contractPath: string }>(repo, ["task", "--new", "Another feature"]);
   repo.write(
     created.contractPath,
     contractText({
@@ -245,5 +256,5 @@ async function readyTaskAgain(): Promise<void> {
     }),
   );
   await repo.commitAll("another contract");
-  await expectOk(repo, ["ready", created.id]);
+  await expectOk(repo, ["task", created.id, "--ready"]);
 }

@@ -9,7 +9,7 @@ import { activeTask, addEntries, basicTask, doneTask, entry } from "../memory/he
 
 type Snapshot = { id: string };
 
-const NO_TASKS_LINE = "No Ariadne tasks yet. Create one with 'ari new \"<title>\"'.";
+const NO_TASKS_LINE = "No Ariadne tasks yet. Create one with 'ari task --new \"<title>\"'.";
 const BYTE_LIMIT = 700;
 const FIXED_PART = "Next: ";
 const PART_BREAK = `\n\n${FIXED_PART}`;
@@ -41,8 +41,8 @@ function bytes(text: string): number {
 async function populate(): Promise<{ active: string; ready: string; snapshot: string }> {
   const finished = await doneTask(repo, "Delta finished", "src/delta.txt");
   const active = await activeTask(repo, basicTask("Epsilon task"));
-  const snapshot = await ariJson<Snapshot>(repo, ["snapshot", "--task", active, "--reason", "mid-way"]);
-  await ariJson<Snapshot>(repo, ["snapshot", "--task", finished, "--reason", "newest of all"]);
+  const snapshot = await ariJson<Snapshot>(repo, ["memory", "--snapshot", "--task", active, "--reason", "mid-way"]);
+  await ariJson<Snapshot>(repo, ["memory", "--snapshot", "--task", finished, "--reason", "newest of all"]);
   rmSync(join(repo.root, ".git/ari/active.json"));
   const ready = await readyContract(repo, basicTask("Alpha work"));
   await readyContract(repo, basicTask("Gamma waits", { depends: [ready] }));
@@ -109,7 +109,7 @@ describe("session-start without an active task", () => {
         `- ${active}: Epsilon task (basic, active)`,
         `- ${ready}: Alpha work (basic, ready)`,
         "",
-        `Latest snapshot of an active task: ${snapshot} of "${active}" (mid-way); 'ari snapshot show ${snapshot}' prints what it saved.`,
+        `Latest snapshot of an active task: ${snapshot} of "${active}" (mid-way); 'ari memory --snapshots ${snapshot}' prints what it saved.`,
         "",
         "Constraints and decisions:",
         "- decision `ship-small`: Ship small changes with a clear reason",
@@ -120,7 +120,7 @@ describe("session-start without an active task", () => {
 
   test("says that nothing can start when every task is waiting or finished, and names no snapshot", async () => {
     await doneTask(repo, "Delta finished", "src/delta.txt");
-    await ariJson<Snapshot>(repo, ["snapshot", "--task", "delta-finished"]);
+    await ariJson<Snapshot>(repo, ["memory", "--snapshot", "--task", "delta-finished"]);
     await createTask(repo.root, "Beta draft", { clock });
 
     const result = await sessionStart();
@@ -150,7 +150,7 @@ describe("session-start without an active task", () => {
       ids.slice(0, kept.length),
     );
     expect(lines.at(-1)).toBe(
-      `Left out to fit context.briefBytes: ${ids.length - kept.length} items. 'ari list' and 'ari knowledge list' show everything.`,
+      `Left out to fit context.briefBytes: ${ids.length - kept.length} items. 'ari task' and 'ari memory' show everything.`,
     );
     expect(lines[0]).toStartWith("No task is active");
   });

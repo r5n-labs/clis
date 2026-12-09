@@ -1,6 +1,4 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { ari, ariJson, expectOk } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 
@@ -19,9 +17,7 @@ type Listing = {
   }[];
   routing: { default: unknown; stages: Record<string, unknown>; review: unknown };
 };
-type Detected = { preset: string; binary: string; path: string | null; version: string | null };
 
-const EXECUTABLE_MODE = 0o755;
 const BYPASS_FLAGS = [
   "--dangerously-skip-permissions",
   "bypassPermissions",
@@ -59,7 +55,7 @@ const PRESETS = {
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }, { initialise: false }));
 
 beforeEach(async () => {
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
 });
 
 function config(): Record<string, unknown> & { agents: Record<string, Record<string, unknown>> } {
@@ -214,61 +210,5 @@ describe("ari agents remove and list", () => {
 
     expect(listing.agents.map((agent) => agent.inheritEnv)).toEqual([true]);
     expect(text.stdout).toContain("inherits the whole environment");
-  });
-});
-
-describe("ari agents detect", () => {
-  test("reports binaries on PATH with their versions and runs nothing but --version", async () => {
-    const bin = join(repo.parent, "agent-bin");
-    const log = join(repo.parent, "detect.log");
-    mkdirSync(bin);
-    const shim = (name: string, body: string): void => {
-      writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $*" >> '${log}'\n${body}\n`);
-      chmodSync(join(bin, name), EXECUTABLE_MODE);
-    };
-    shim("claude", "echo '2.1.400 (Claude Code)'");
-    shim("codex", "echo 'not a version' >&2; exit 2");
-
-    const result = await ariJson<{ agents: Detected[] }>(repo, ["agents", "detect"], {
-      env: { PATH: `${bin}:/usr/bin:/bin` },
-    });
-
-    expect(result.agents).toEqual([
-      expect.objectContaining({
-        binary: "claude",
-        path: join(bin, "claude"),
-        preset: "claude",
-        version: "2.1.400 (Claude Code)",
-      }),
-      expect.objectContaining({ binary: "codex", path: join(bin, "codex"), preset: "codex", version: null }),
-      expect.objectContaining({ binary: "gemini", path: null, preset: "gemini", version: null }),
-    ]);
-    expect(readFileSync(log, "utf8").trim().split("\n").sort()).toEqual(["claude --version", "codex --version"]);
-  });
-
-  test("starts a binary with the base set of variables, never the whole environment", async () => {
-    const bin = join(repo.parent, "agent-bin");
-    const seen = join(repo.parent, "detect.env");
-    mkdirSync(bin);
-    writeFileSync(join(bin, "claude"), `#!/bin/sh\nenv | sort > '${seen}'\necho 1.0.0\n`);
-    chmodSync(join(bin, "claude"), EXECUTABLE_MODE);
-
-    const result = await ariJson<{ agents: Detected[] }>(repo, ["agents", "detect"], {
-      env: {
-        ANTHROPIC_API_KEY: "anthropic-marker",
-        ARI_HIDDEN: "hidden-marker",
-        GIT_DIR: join(repo.parent, "elsewhere"),
-        PATH: `${bin}:/usr/bin:/bin`,
-      },
-    });
-
-    expect(result.agents[0]).toMatchObject({ binary: "claude", version: "1.0.0" });
-    const names = readFileSync(seen, "utf8")
-      .split("\n")
-      .map((line) => line.split("=")[0]);
-    expect(names).toContain("PATH");
-    expect(names).toContain("HOME");
-    for (const hidden of ["ANTHROPIC_API_KEY", "ARI_HIDDEN", "GIT_DIR", "NO_COLOR"])
-      expect(names).not.toContain(hidden);
   });
 });

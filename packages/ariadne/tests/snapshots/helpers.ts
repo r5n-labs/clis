@@ -71,7 +71,7 @@ export async function startSdlc(repo: TestRepo, overrides: Partial<ContractField
 }
 
 export async function save(repo: TestRepo, args: readonly string[] = []): Promise<Saved> {
-  return ariJson<Saved>(repo, ["snapshot", ...args]);
+  return ariJson<Saved>(repo, ["memory", "--snapshot", ...args]);
 }
 
 export async function expectFailure(repo: TestRepo, args: readonly string[]): Promise<string> {

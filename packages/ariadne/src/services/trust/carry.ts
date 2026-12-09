@@ -24,7 +24,8 @@ function hadStanding(root: string): boolean {
 function recordAfterEdit(root: string): void {
   try {
     const config = readConfig(root);
-    if (needsTrust(trustStatus(root, config))) grantTrust(root, config);
+    const status = trustStatus(root, config);
+    if (needsTrust(status)) grantTrust(root, config, status);
   } catch (error) {
     if (!(error instanceof Exit)) throw error;
   }

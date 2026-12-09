@@ -9,16 +9,21 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { ari, ariJson, expectOk, startedTask } from "../helpers/cli";
 import { createRepo, perTestRepo, seededRepo } from "../helpers/git-repo";
+import { SESSION_MEMORY, SESSION_RULES } from "../helpers/session-text";
 
 type Expectation = { stdout: string } | { json: Record<string, unknown> } | { contains: string };
+type Row = { agent: string | null; kind: string; file: string | null; action: string };
+type Report = { targets: Row[]; gitHooks: { installed: boolean } };
 type HookCase = { name: string; agent: string; event: string; payload: (root: string) => object; expect: Expectation };
 
 const TASK = "add-the-feature";
 const MANY_FILES = 60;
 const GIT_CALL_LIMIT = 20;
+const READ_ONLY_FILE = 0o444;
+const WRITABLE_FILE = 0o644;
 const PATCH_OUTSIDE = "*** Begin Patch\n*** Add File: docs/notes.md\n+hi\n*** End Patch\n";
 const TWO_STAGE_PACK = [
   "name: twice",
@@ -41,7 +46,7 @@ const repo = perTestRepo(() =>
 );
 
 beforeEach(async () => {
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
 });
 
 async function startTask(pack?: string): Promise<void> {
@@ -53,6 +58,18 @@ async function startTask(pack?: string): Promise<void> {
     scope: ["src/**"],
     title: "Add the feature",
   });
+}
+
+async function hooksAction(verb: "install" | "uninstall", agent: string): Promise<string | undefined> {
+  const flags = verb === "install" ? ["--agent", agent, "--hooks"] : ["--agent", agent, "--hooks", "--yes"];
+  const report = await ariJson<Report>(repo, [verb, ...flags]);
+  return report.targets.find((row) => row.kind === "hooks")?.action;
+}
+
+async function gitActions(verb: "install" | "uninstall"): Promise<string[][]> {
+  const flags = verb === "install" ? ["--git-hooks"] : ["--git-hooks", "--yes"];
+  const report = await ariJson<Report>(repo, [verb, ...flags]);
+  return report.targets.filter((row) => row.kind === "git").map((row) => [basename(row.file ?? ""), row.action]);
 }
 
 async function hook(agent: string, event: string, payload: object): Promise<{ exitCode: number; stdout: string }> {
@@ -80,7 +97,7 @@ const DECISIONS: HookCase[] = [
         hookSpecificOutput: {
           hookEventName: "PreToolUse",
           permissionDecision: "deny",
-          permissionDecisionReason: `docs/notes.md is outside the scope of task "${TASK}" (src/**); change the scope with a contract edit and 'ari amend ${TASK} --reason <text>', or ask a human`,
+          permissionDecisionReason: `docs/notes.md is outside the scope of task "${TASK}" (src/**); ask a person to change the scope and accept the change ('ari approve ${TASK} --contract --reason <text>')`,
         },
       },
     },
@@ -119,7 +136,7 @@ const DECISIONS: HookCase[] = [
   {
     agent: "claude",
     event: "before-shell",
-    expect: denial("'ari approve' records a human approval"),
+    expect: denial("'ari approve' records a person's decision"),
     name: "Claude Code may not approve its own stage",
     payload: (root) => ({ cwd: root, tool_input: { command: `cd src && ari approve ${TASK}` }, tool_name: "Bash" }),
   },
@@ -331,6 +348,31 @@ describe("stop", () => {
     expect(JSON.parse((await hook("claude", "stop", payload)).stdout)).toMatchObject({ decision: "block" });
   });
 
+  test("blocks once even when the journal cannot be written, and the other events then only warn", async () => {
+    await startTask();
+    const journal = join(repo.root, ".git/ari/journal", `${TASK}.jsonl`);
+    mkdirSync(dirname(journal), { recursive: true });
+    writeFileSync(journal, "", { flag: "a" });
+    chmodSync(journal, READ_ONLY_FILE);
+    const run = (event: string, payload: object) =>
+      ari(repo, ["hook", "claude", event], { stdin: JSON.stringify(payload) });
+    try {
+      const first = await run("stop", { cwd: repo.root, stop_hook_active: false });
+      const second = await run("stop", { cwd: repo.root, stop_hook_active: false });
+      const tool = await run("after-tool", { cwd: repo.root, tool_input: { command: "ls" }, tool_name: "Bash" });
+
+      expect(first.exitCode).toBe(0);
+      expect(JSON.parse(first.stdout)).toMatchObject({ decision: "block" });
+      expect(first.stderr).toContain("ari hook stop could not append to the journal");
+      expect([second.exitCode, second.stdout.trim()]).toEqual([0, ""]);
+      expect(tool.exitCode).toBe(0);
+      expect(tool.stdout.trim()).toBe("");
+      expect(tool.stderr).toContain("ari hook after-tool could not finish, so it allows");
+    } finally {
+      chmodSync(journal, WRITABLE_FILE);
+    }
+  });
+
   test.each([
     ["codex", { decision: "block" }, {}],
     ["gemini", { decision: "deny" }, null],
@@ -388,20 +430,12 @@ describe("other events", () => {
     expect((await hook("claude", "stop", { cwd: repo.root })).stdout).toBe("");
     expect((await hook("claude", "session-start", { cwd: repo.root })).stdout).toBe(
       [
-        "No Ariadne tasks yet. Create one with 'ari new \"<title>\"'.",
+        "No Ariadne tasks yet. Create one with 'ari task --new \"<title>\"'.",
         "",
         "Next: Create a task and write its contract: scope, criteria and checks.",
-        'Run: ari new "<title>"',
-        "Rules:",
-        "- Change only files inside the active task's scope.",
-        "- Run 'ari check' before 'ari done', and fix what it reports.",
-        "- Never run 'ari approve', 'ari amend', 'ari resolve' or 'ari trust': people run them.",
-        `- When you are stuck, run 'ari block <id> --reason "<question>"' and stop.`,
-        "Memory:",
-        "- Before you design or decide, run 'ari knowledge search <query>'.",
-        `- Record what you learn with 'ari note "<text>"'; add '--global --kind <fact|decision|constraint|pattern|gotcha>' for what outlives the task.`,
-        `- Run 'ari snapshot --reason "<why>"' before a risky change and before you ask a person to approve a design; after a reset, 'ari snapshot list' and 'ari snapshot show <id>' print the saved plan.`,
-        "- Never put tokens, credentials, private host names or personal data into a note: .ari/tasks/ and .ari/knowledge/ are committed, and the sleep pass can promote notes into knowledge.",
+        'Run: ari task --new "<title>"',
+        ...SESSION_RULES,
+        ...SESSION_MEMORY,
       ].join("\n"),
     );
     expect((await hook("claude", "before-edit", edit(".ari/config.json"))).stdout).toContain("written only by ari");
@@ -430,7 +464,7 @@ describe("other events", () => {
   });
 });
 
-describe("ari hooks install", () => {
+describe("ari install --agent <name> --hooks", () => {
   test("merges into existing Claude Code settings without clobbering them, idempotently", async () => {
     const userHook = { hooks: [{ command: "./guard.sh", type: "command" }], matcher: "Bash" };
     const staleAri = { hooks: [{ command: "ari hook claude before-edit", type: "command" }], matcher: "Edit" };
@@ -439,8 +473,7 @@ describe("ari hooks install", () => {
       `${JSON.stringify({ hooks: { PreToolUse: [userHook, staleAri] }, model: "opus" }, null, 2)}\n`,
     );
 
-    const installed = await ariJson<{ action: string }>(repo, ["hooks", "install", "--agent", "claude"]);
-    expect(installed.action).toBe("updated");
+    expect(await hooksAction("install", "claude")).toBe("updated");
     const settings = JSON.parse(repo.read(".claude/settings.json"));
     expect(settings.model).toBe("opus");
     expect(settings.hooks.PreToolUse).toEqual([
@@ -462,9 +495,7 @@ describe("ari hooks install", () => {
     ]);
 
     const bytes = repo.read(".claude/settings.json");
-    expect((await ariJson<{ action: string }>(repo, ["hooks", "install", "--agent", "claude"])).action).toBe(
-      "unchanged",
-    );
+    expect(await hooksAction("install", "claude")).toBe("unchanged");
     expect(repo.read(".claude/settings.json")).toBe(bytes);
   });
 
@@ -475,7 +506,7 @@ describe("ari hooks install", () => {
     mkdirSync(join(repo.root, ".claude"));
     symlinkSync(shared, join(repo.root, ".claude/settings.json"));
 
-    await expectOk(repo, ["hooks", "install", "--agent", "claude"]);
+    await expectOk(repo, ["install", "--agent", "claude", "--hooks"]);
 
     expect(lstatSync(join(repo.root, ".claude/settings.json")).isSymbolicLink()).toBe(true);
     const settings = JSON.parse(readFileSync(shared, "utf8"));
@@ -486,16 +517,14 @@ describe("ari hooks install", () => {
   });
 
   test("keeps ari entries where they are when a user hook follows them", async () => {
-    await expectOk(repo, ["hooks", "install", "--agent", "claude"]);
+    await expectOk(repo, ["install", "--agent", "claude", "--hooks"]);
     const settings = JSON.parse(repo.read(".claude/settings.json"));
     const userStop = { hooks: [{ command: "user-stop", type: "command" }] };
     settings.hooks.Stop.push(userStop);
     repo.write(".claude/settings.json", `${JSON.stringify(settings, null, 2)}\n`);
     const bytes = repo.read(".claude/settings.json");
 
-    const again = await ariJson<{ action: string }>(repo, ["hooks", "install", "--agent", "claude"]);
-
-    expect(again.action).toBe("unchanged");
+    expect(await hooksAction("install", "claude")).toBe("unchanged");
     expect(repo.read(".claude/settings.json")).toBe(bytes);
   });
 
@@ -508,7 +537,7 @@ describe("ari hooks install", () => {
       ["AfterAgent", "*", "stop"],
     ],
   ] as const)("writes %s hooks into %s", async (agent, file, edit, stop) => {
-    await expectOk(repo, ["hooks", "install", "--agent", agent]);
+    await expectOk(repo, ["install", "--agent", agent, "--hooks"]);
     const { hooks } = JSON.parse(repo.read(file));
     for (const [event, matcher, normalised] of [edit, stop]) {
       expect(hooks[event]).toContainEqual(
@@ -524,7 +553,7 @@ describe("ari hooks install", () => {
     ["cursor", ".cursor/hooks.json", "beforeShellExecution", "command", { failClosed: true }],
     ["copilot", ".github/hooks/ari.json", "preToolUse", "bash", {}],
   ] as const)("writes the flat version 1 format for %s", async (agent, file, event, key, failure) => {
-    await expectOk(repo, ["hooks", "install", "--agent", agent]);
+    await expectOk(repo, ["install", "--agent", agent, "--hooks"]);
     const settings = JSON.parse(repo.read(file));
     expect(settings.version).toBe(1);
     expect(settings.hooks[event]).toEqual([
@@ -562,35 +591,29 @@ describe("ari hooks install", () => {
     ["gemini", ".gemini/settings.json", COMMENTED],
   ])("%s: uninstall gives the settings back byte for byte", async (agent, file, original) => {
     repo.write(file, original);
-    await expectOk(repo, ["hooks", "install", "--agent", agent]);
+    await expectOk(repo, ["install", "--agent", agent, "--hooks"]);
     const installed = repo.read(file);
     for (const line of original.split("\n").filter((text) => text.includes("//") || text.includes("/*"))) {
       expect(installed).toContain(line.slice(line.search(/\/[/*]/)));
     }
-    expect(await ariJson<object>(repo, ["hooks", "install", "--agent", agent])).toMatchObject({ action: "unchanged" });
+    expect(await hooksAction("install", agent)).toBe("unchanged");
 
-    expect(await ariJson<object>(repo, ["hooks", "uninstall", "--agent", agent])).toEqual({
-      action: "updated",
-      agent,
-      file,
-    });
+    expect(await hooksAction("uninstall", agent)).toBe("restored");
 
     expect(repo.read(file)).toBe(original);
-    expect(await ariJson<object>(repo, ["hooks", "uninstall", "--agent", agent])).toMatchObject({
-      action: "unchanged",
-    });
+    expect(await hooksAction("uninstall", agent)).toBe("unchanged");
   });
 
   test("uninstall keeps what changed after install, and the comments", async () => {
     const file = ".gemini/settings.json";
     const own = '{ "hooks": [{ "type": "command", "command": "./mine.sh" }] } // mine';
     repo.write(file, COMMENTED);
-    await expectOk(repo, ["hooks", "install", "--agent", "gemini"]);
+    await expectOk(repo, ["install", "--agent", "gemini", "--hooks"]);
     const changed = repo.read(file).replace('"GitHub", // dark', '"Ayu", // light');
     repo.write(file, changed.replace(/(?<="AfterAgent": \[.*?\n {6}\})(?=\n)/s, `,\n      ${own}`));
-    await expectOk(repo, ["hooks", "install", "--agent", "gemini"]);
+    await expectOk(repo, ["install", "--agent", "gemini", "--hooks"]);
 
-    await expectOk(repo, ["hooks", "uninstall", "--agent", "gemini"]);
+    await expectOk(repo, ["uninstall", "--agent", "gemini", "--hooks", "--yes"]);
 
     const kept = COMMENTED.replace('"GitHub", // dark', '"Ayu", // light');
     const event = `"AfterAgent": [\n      ${own}\n    ]`;
@@ -600,17 +623,15 @@ describe("ari hooks install", () => {
   });
 
   test("uninstall removes a settings file that holds nothing but ari's hooks", async () => {
-    await expectOk(repo, ["hooks", "install", "--agent", "copilot"]);
-    expect(await ariJson<object>(repo, ["hooks", "uninstall", "--agent", "copilot"])).toMatchObject({
-      action: "removed",
-    });
+    await expectOk(repo, ["install", "--agent", "copilot", "--hooks"]);
+    expect(await hooksAction("uninstall", "copilot")).toBe("removed");
     expect(existsSync(join(repo.root, ".github/hooks/ari.json"))).toBe(false);
   });
 
-  test("refuses agents whose hooks are in-process plugins", async () => {
-    const result = await ari(repo, ["hooks", "install", "--agent", "opencode"]);
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("in-process plugins");
+  test("refuses agents that it has no hooks for", async () => {
+    const result = await ari(repo, ["install", "--agent", "opencode", "--hooks"]);
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain('ari install has no agent "opencode"');
   });
 });
 
@@ -618,46 +639,36 @@ describe("git hooks", () => {
   const preCommit = (): string => join(repo.root, ".git/hooks/pre-commit");
 
   test("installs pre-commit and pre-push, and a second install changes nothing", async () => {
-    const first = await ariJson<{ files: { hook: string; action: string }[] }>(repo, [
-      "hooks",
-      "install",
-      "--agent",
-      "git",
-    ]);
-    expect(first.files.map(({ action, hook: name }) => [name, action])).toEqual([
+    expect(await gitActions("install")).toEqual([
       ["pre-commit", "created"],
       ["pre-push", "created"],
     ]);
     expect(readFileSync(preCommit(), "utf8")).toContain("exec ari scope --staged");
     expect(readFileSync(join(repo.root, ".git/hooks/pre-push"), "utf8")).toContain("exec ari verify");
-    const second = await ariJson<{ files: { action: string }[] }>(repo, ["hooks", "install", "--agent", "git"]);
-    expect(second.files.map(({ action }) => action)).toEqual(["unchanged", "unchanged"]);
+    expect(await gitActions("install")).toEqual([
+      ["pre-commit", "unchanged"],
+      ["pre-push", "unchanged"],
+    ]);
   });
 
   test("a managed hook that lost its executable bit is not installed, and install repairs it", async () => {
-    await expectOk(repo, ["hooks", "install", "--agent", "git"]);
+    await expectOk(repo, ["install", "--git-hooks"]);
     chmodSync(preCommit(), 0o644);
-    const { agents } = await ariJson<{ agents: { agent: string; installed: boolean }[] }>(repo, ["hooks", "list"]);
-    expect(agents.find((agent) => agent.agent === "git")?.installed).toBe(false);
+    const { gitHooks } = await ariJson<Report>(repo, ["install", "--dry-run"]);
+    expect(gitHooks.installed).toBe(false);
 
-    const again = await ariJson<{ files: { action: string }[] }>(repo, ["hooks", "install", "--agent", "git"]);
-
-    expect(again.files.map(({ action }) => action)).toEqual(["updated", "unchanged"]);
+    expect(await gitActions("install")).toEqual([
+      ["pre-commit", "updated"],
+      ["pre-push", "unchanged"],
+    ]);
     expect(statSync(preCommit()).mode & 0o111).toBe(0o111);
   });
 
   test("uninstall removes ari's own hooks and no others", async () => {
-    await expectOk(repo, ["hooks", "install", "--agent", "git"]);
+    await expectOk(repo, ["install", "--git-hooks"]);
     repo.write(".git/hooks/pre-commit", "#!/bin/sh\nmake lint\n");
 
-    const result = await ariJson<{ files: { hook: string; action: string }[] }>(repo, [
-      "hooks",
-      "uninstall",
-      "--agent",
-      "git",
-    ]);
-
-    expect(result.files.map(({ action, hook: name }) => [name, action])).toEqual([
+    expect(await gitActions("uninstall")).toEqual([
       ["pre-commit", "unchanged"],
       ["pre-push", "removed"],
     ]);
@@ -665,28 +676,29 @@ describe("git hooks", () => {
     expect(existsSync(join(repo.root, ".git/hooks/pre-push"))).toBe(false);
   });
 
-  test("refuses beside lefthook and shows the lines to add", async () => {
+  test("leaves git hooks to lefthook and shows the lines to add", async () => {
     repo.write("lefthook.yml", "pre-commit:\n  commands: {}\n");
-    const result = await ari(repo, ["hooks", "install", "--agent", "git"]);
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("lefthook");
-    expect(result.stderr).toContain("run: ari scope --staged");
-    expect(result.stderr).toContain("run: ari verify");
+    const result = await ari(repo, ["install", "--git-hooks"]);
+    expect(result.stdout).toContain("lefthook");
+    expect(result.stdout).toContain("run: ari scope --staged");
+    expect(result.stdout).toContain("run: ari verify");
     expect(existsSync(preCommit())).toBe(false);
   });
 
-  test("refuses when core.hooksPath points elsewhere", async () => {
+  test("leaves git hooks alone when core.hooksPath points elsewhere, and shows the lines to add", async () => {
     await repo.git("config", "core.hooksPath", ".githooks");
-    const result = await ari(repo, ["hooks", "install", "--agent", "git"]);
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("core.hooksPath");
+    const result = await ari(repo, ["install", "--git-hooks"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("core.hooksPath (.githooks) manages this repository's git hooks");
+    expect(result.stdout).toContain(".githooks/pre-commit: ari scope --staged");
+    expect(existsSync(preCommit())).toBe(false);
   });
 
   test("never overwrites an unmanaged hook", async () => {
     repo.write(".git/hooks/pre-commit", "#!/bin/sh\nmake lint\n");
-    const result = await ari(repo, ["hooks", "install", "--agent", "git"]);
+    const result = await ari(repo, ["install", "--git-hooks"]);
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("Unmanaged git hooks already exist: pre-commit");
+    expect(result.stdout).toContain("Unmanaged git hooks already exist: pre-commit");
     expect(readFileSync(preCommit(), "utf8")).toBe("#!/bin/sh\nmake lint\n");
     expect(existsSync(join(repo.root, ".git/hooks/pre-push"))).toBe(false);
   });

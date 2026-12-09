@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ari, ariJson, expectOk, startedTask } from "../helpers/cli";
+import { until } from "@r5n/cli-core/testing";
+import { ari, ariJson, expectOk, spawnAri, startedTask } from "../helpers/cli";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { answer, changedTask } from "../helpers/review";
 
@@ -45,7 +46,7 @@ beforeEach(async () => {
   repo.write("README.md", "# fixture\n");
   repo.write(".ari/packs/reviewed.yaml", REVIEW_PACK);
   await repo.commitAll("base");
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
   await repo.commitAll("init");
 });
 
@@ -184,6 +185,23 @@ describe("ari review", () => {
     expect(writer.report.problems).toContain("the working tree changed while the review ran");
   });
 
+  test("does not wait for a process that left the reviewer's group but holds its output", async () => {
+    const pidFile = join(repo.parent, "detached.pid");
+    const detach = `perl -MPOSIX -e 'exit 0 if fork; POSIX::setsid(); open(my $f, ">", $ARGV[0]); print $f $$; close $f; sleep 60' '${pidFile}' 2>/dev/null`;
+    configure({ judge: reviewer(`${detach}; ${answer(PASS)}`, { timeoutSeconds: 3 }) });
+    await changedTask(repo);
+
+    try {
+      const { exitCode, report } = await review("--agent", "judge");
+
+      expect(exitCode).toBe(0);
+      expect(report).toMatchObject({ ok: true, timedOut: false, verdict: "pass" });
+    } finally {
+      await until(() => existsSync(pidFile) && readFileSync(pidFile, "utf8").length > 0, "the detached process");
+      process.kill(Number(readFileSync(pidFile, "utf8")), "SIGKILL");
+    }
+  });
+
   test("chooses --agent, then routing.review, then review.agent, and passes the model", async () => {
     configure(
       {
@@ -213,7 +231,7 @@ describe("ari review", () => {
     const refused = await ari(repo, ["review", "--agent", "worker", "--json"]);
     expect(JSON.parse(refused.stdout).error).toMatchObject({ _tag: "AgentRoleMismatch" });
 
-    const created = await ariJson<{ id: string }>(repo, ["new", "Later"]);
+    const created = await ariJson<{ id: string }>(repo, ["task", "--new", "Later"]);
     const draft = await ari(repo, ["review", "--agent", "judge", "--task", created.id, "--json"]);
     expect(JSON.parse(draft.stdout).error).toMatchObject({ _tag: "TaskNotStarted" });
   });
@@ -237,6 +255,24 @@ describe("the review gate with review.agent", () => {
     const record = JSON.parse(repo.read(`.ari/tasks/${id}.json`));
     expect(record.evidence[0].gates[0].details).toEqual(["minor src/feature.txt:1: Terse"]);
     await expectOk(repo, ["verify"]);
+  });
+
+  test("keeps a passing review when ari writes a note or a knowledge entry while the reviewer runs", async () => {
+    const started = join(repo.parent, "review-started");
+    const release = join(repo.parent, "review-release");
+    const wait = `touch '${started}'; while [ ! -f '${release}' ]; do sleep 0.02; done`;
+    configure({ judge: reviewer(`${wait}; ${answer(PASS)}`) }, { review: { agent: "judge", command: null } });
+    await changedTask(repo, "reviewed");
+
+    const done = spawnAri(repo, ["done", "--json"]);
+    await until(() => existsSync(started), "the reviewer to start");
+    await expectOk(repo, ["note", "Progress while the review runs"]);
+    await expectOk(repo, ["note", "--global", "Reviews keep the notes written meanwhile"]);
+    writeFileSync(release, "");
+    const [exitCode, stdout] = await Promise.all([done.exited, new Response(done.stdout).text()]);
+
+    expect(exitCode).toBe(0);
+    expect(JSON.parse(stdout)).toMatchObject({ attempts: 0, outcome: "done" });
   });
 
   test("fails ari done on a fail or a malformed answer, and on a tree that a later gate changes", async () => {

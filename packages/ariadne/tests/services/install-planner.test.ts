@@ -68,6 +68,7 @@ function makeState(options: StateOptions = {}): InstallState {
     agents: ALL_AGENTS.map((agent) => ({
       agent,
       binaries: [agent],
+      binary: onPath.includes(agent) ? agent : null,
       kinds: ["hooks"],
       label: LABELS[agent],
       path: onPath.includes(agent) ? `/usr/local/bin/${agent}` : null,
@@ -75,6 +76,7 @@ function makeState(options: StateOptions = {}): InstallState {
       support: agent === "copilot" ? "partial" : "verified",
       version: onPath.includes(agent) ? "1.0.0" : null,
     })),
+    configInvalid: false,
     configured: options.configured ?? [],
     gitHooksDirectory: ".git/hooks",
     hookManager:
@@ -262,7 +264,7 @@ describe("install planner: warnings", () => {
 
     expect(twice).toHaveLength(1);
     expect(twice[0]?.drop).toEqual([]);
-    expect(twice[0]?.fix).toBe("Run 'ari hooks uninstall --agent cursor', or leave out Claude Code's hooks");
+    expect(twice[0]?.fix).toBe("Run 'ari uninstall --agent cursor --hooks', or leave out Claude Code's hooks");
   });
 
   test("a target whose file ari cannot edit is warned about, and skipped when recommended", () => {
@@ -326,12 +328,26 @@ describe("install flags", () => {
     return unattendedAnswers(state, flagAnswers(flags), yes);
   }
 
-  test("without a terminal, names every missing flag in one usage error", () => {
-    const error = exitFrom(() => unattended(makeState({ initialised: false }), {}, false));
+  test("without a terminal and with no layer flag, plans only the configuration and the AGENTS.md block", () => {
+    expect(unattended(makeState({ initialised: false }), {}, false)).toEqual({
+      agents: [],
+      init: true,
+      pack: null,
+      recommended: false,
+      routing: null,
+      targets: [],
+    });
+    expect(unattended(makeState(), { pack: "tdd" }, false)).toMatchObject({ init: true, pack: "tdd", targets: [] });
+  });
+
+  test("without a terminal, a partial layer names every missing flag in one usage error", () => {
+    const error = exitFrom(() =>
+      unattended(makeState({ initialised: false }), { taskAgent: "claude", reviewAgent: "codex" }, false),
+    );
 
     expect(error).toBeInstanceOf(UsageError);
-    expect(error.message).toBe("ari install needs --init and --agent and --hooks or --git-hooks when it cannot ask");
-    expect(error.hint).toContain("ari install --init --agent claude,codex --yes");
+    expect(error.message).toBe("ari install needs --agent and --hooks or --git-hooks when it cannot ask");
+    expect(error.hint).toContain("ari install --agent claude,codex --hooks");
   });
 
   test("--yes chooses the agents found on PATH or already set up, and every supported target", () => {
@@ -359,7 +375,7 @@ describe("install flags", () => {
     expect(unattended(state, { gitHooks: true }, false)).toMatchObject({ agents: [], targets: ["git"] });
   });
 
-  test("--pack implies --init", () => {
+  test("a missing configuration or --pack makes install write the configuration and the block", () => {
     expect(
       unattended(makeState({ initialised: false }), { agent: "claude", hooks: true, pack: "tdd" }, false),
     ).toMatchObject({ init: true, pack: "tdd" });

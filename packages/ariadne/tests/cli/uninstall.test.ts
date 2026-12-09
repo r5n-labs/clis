@@ -27,6 +27,8 @@ type Report = {
   kept: { what: string; how: string }[];
 };
 
+type Doctor = { checks: { name: string; status: string; hint: string | null }[] };
+
 const CONFIRM = "Remove these?";
 const TEAM_SETTINGS = '{\n  // team settings\n  "permissions": { "allow": ["Bash(make test)"] }\n}\n';
 const TEAM_GEMINI = '{\n  "theme": "dark"\n}\n';
@@ -133,7 +135,7 @@ describe("ari uninstall", () => {
     expect(repo.read("AGENTS.md")).toContain("<!-- ari:begin -->");
     expect(report.kept.map((item) => item.what)).toEqual([
       ".ari/: tasks, knowledge, configuration and routing, packs",
-      "The ari block in AGENTS.md",
+      "The AGENTS.md block",
       "Journals, the active-task pointer and the sleep ledger under the git directory",
       "The trust record for this repository on this machine",
     ]);
@@ -160,7 +162,7 @@ describe("ari uninstall", () => {
   test("--dry-run reports what the real run does and writes nothing, even where two layers share a file", async () => {
     repo.write(".gemini/settings.json", TEAM_GEMINI);
     await repo.commitAll("gemini settings");
-    await install(["--init", "--agent", "gemini", "--hooks", "--yes"]);
+    await install(["--agent", "gemini", "--hooks", "--yes"]);
     const hooked = repo.read(".gemini/settings.json");
     writeLegacy(repo, "project", { skills: false });
     repo.write(
@@ -182,7 +184,10 @@ describe("ari uninstall", () => {
     const real = await uninstallJson(["--yes"]);
 
     expect(summary(real.report.targets)).toEqual([
+      "mcp:cursor .cursor/mcp.json unchanged",
       "mcp:gemini .gemini/settings.json restored",
+      "mcp:codex .codex/config.toml unchanged",
+      "mcp:claude .mcp.json unchanged",
       "hooks:gemini .gemini/settings.json restored",
     ]);
     expect(summary(preview.report.targets)).toEqual(summary(real.report.targets));
@@ -200,7 +205,7 @@ describe("ari uninstall", () => {
     expect(result.stdout).toContain("remove     .codex/hooks.json");
     expect(result.stdout).toContain("Dry run: nothing was written");
     expect(result.stdout).toContain("Kept");
-    expect(result.stdout).toContain("Run 'ari trust --revoke' in this repository");
+    expect(result.stdout).toContain("Run 'ari approve --config --revoke' in this repository");
     expect(existsSync(join(repo.root, ".mcp.json"))).toBe(true);
   });
 });
@@ -231,7 +236,7 @@ describe("ari uninstall without a terminal", () => {
   });
 
   test("says that there is nothing to remove, in a repository where ari installed nothing", async () => {
-    expect((await ari(repo, ["init"])).exitCode).toBe(0);
+    expect((await ari(repo, ["install"])).exitCode).toBe(0);
 
     const { report, result } = await uninstallJson(["--yes"]);
     const text = await ari(repo, ["uninstall", "--yes"]);
@@ -337,6 +342,27 @@ describe("ari uninstall selections", () => {
 
     expect(summary(report.targets)).toEqual(["mcp:claude .mcp.json unchanged"]);
     expect(Object.keys(JSON.parse(readFileSync(store, "utf8")))).not.toContain(".mcp.json");
+  });
+});
+
+describe("ari uninstall and receipts of files that lost ari's entries", () => {
+  test("a bare uninstall drops the hook receipt of a settings file that is gone, and doctor stops warning", async () => {
+    await install(["--agent", "claude", "--hooks"]);
+    const store = join(repo.root, ".git/ari/hooks.json");
+    expect(Object.keys(JSON.parse(readFileSync(store, "utf8")))).toContain(".claude/settings.json");
+    rmFile(".claude/settings.json");
+    const before = JSON.parse((await ari(repo, ["doctor", "--json"])).stdout) as Doctor;
+    expect(before.checks.find((check) => check.name === "receipts")).toMatchObject({
+      hint: "ari uninstall --agent claude --hooks --yes",
+      status: "warn",
+    });
+
+    const { report } = await uninstallJson(["--yes"]);
+
+    expect(summary(report.targets)).toContain("hooks:claude .claude/settings.json unchanged");
+    expect(Object.keys(JSON.parse(readFileSync(store, "utf8")))).not.toContain(".claude/settings.json");
+    const after = JSON.parse((await ari(repo, ["doctor", "--json"])).stdout) as Doctor;
+    expect(after.checks.find((check) => check.name === "receipts")).toMatchObject({ status: "ok" });
   });
 });
 

@@ -121,7 +121,7 @@ function contractHashProblems(root: string, task: Task): string[] {
   if (frozen === null) return ["the record has no frozen contract hash"];
   const text = readFileSync(join(root, contractFile(task.contract.id)), "utf8");
   if (hashContract(text) === frozen) return [];
-  return ["the contract changed after 'ari start' or the last 'ari amend' froze it; a done contract must not change"];
+  return ["the contract changed after the start or the last accepted change froze it; a done contract must not change"];
 }
 
 function finalCommandProblems(task: Task, pack: Pack): string[] {

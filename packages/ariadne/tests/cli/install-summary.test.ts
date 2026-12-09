@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 async function startTask(title: string): Promise<string> {
-  expect((await ari(repo, ["init"])).exitCode).toBe(0);
+  expect((await ari(repo, ["install"])).exitCode).toBe(0);
   return startedTask(repo, {
     checks: { works: { run: "true" } },
     criteria: [{ checks: ["works"], id: "AC-1", text: "The change works" }],
@@ -46,11 +46,11 @@ describe("the ari install summary", () => {
     expect(report.targets.map((row) => [row.kind, row.agent, row.undo])).toEqual([
       ["config", null, null],
       ["config", null, null],
-      ["hooks", "claude", "ari hooks uninstall --agent claude"],
+      ["hooks", "claude", "ari uninstall --agent claude --hooks"],
       ["memory", "claude", null],
-      ["hooks", "codex", "ari hooks uninstall --agent codex"],
-      ["git", null, "ari hooks uninstall --agent git"],
-      ["git", null, "ari hooks uninstall --agent git"],
+      ["hooks", "codex", "ari uninstall --agent codex --hooks"],
+      ["git", null, "ari uninstall --git-hooks"],
+      ["git", null, "ari uninstall --git-hooks"],
     ]);
   });
 
@@ -70,8 +70,8 @@ describe("the ari install summary", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("\nTo undo\n");
     expect(result.stdout).toContain("  ari uninstall                               everything ari installed");
-    expect(result.stdout).toContain("  ari hooks uninstall --agent claude          claude hooks");
-    expect(result.stdout).toContain("  ari hooks uninstall --agent git             git hooks");
+    expect(result.stdout).toContain("  ari uninstall --agent claude --hooks        claude hooks");
+    expect(result.stdout).toContain("  ari uninstall --git-hooks                   git hooks");
     expect(result.stdout).toContain("Kept: .ari/ data, the AGENTS.md block, routing and trust");
     expect(result.stdout).toContain("\nTo get back to your tasks\n");
     expect(result.stdout).toContain("  ari next");
@@ -84,25 +84,25 @@ describe("the ari install summary", () => {
     expect(report.resume).toEqual(["ari next"]);
   });
 
-  test("offers ari list and ari context while a task is active here", async () => {
+  test("offers ari task and ari context while a task is active here", async () => {
     await startTask("First task");
 
     const { report } = await installJson(["--agent", "claude,codex", "--yes"]);
 
-    expect(report.resume).toEqual(["ari next", "ari list", "ari context"]);
+    expect(report.resume).toEqual(["ari next", "ari task", "ari context"]);
   });
 
-  test("offers ari start for a task that is active but that no worktree holds", async () => {
+  test("offers ari task <id> --start for a task that is active but that no worktree holds", async () => {
     const id = await startTask("Orphaned task");
     rmSync(join(repo.root, ".git/ari/active.json"));
 
     const { report } = await installJson(["--agent", "claude,codex", "--yes"]);
 
-    expect(report.resume).toEqual(["ari next", "ari list", `ari start ${id}`]);
+    expect(report.resume).toEqual(["ari next", "ari task", `ari task ${id} --start`]);
   });
 
-  test("offers ari sleep once the memory is over its budget, and ari sleep --undo once a pass can be undone", async () => {
-    expect((await ari(repo, ["init"])).exitCode).toBe(0);
+  test("offers ari memory --sleep once the memory is over its budget, and --undo once a pass can be undone", async () => {
+    expect((await ari(repo, ["install"])).exitCode).toBe(0);
     configure(repo, { maxBytes: 30, maxEntryBytes: 30 });
     addEntries(
       repo,
@@ -111,12 +111,12 @@ describe("the ari install summary", () => {
     );
 
     const { report: due } = await installJson(["--agent", "claude,codex", "--yes"]);
-    expect(due.resume).toEqual(["ari next", "ari sleep"]);
+    expect(due.resume).toEqual(["ari next", "ari memory --sleep"]);
 
     const proposal = writeProposal(repo, { archive: ["fact-b"] });
-    expect((await ari(repo, ["sleep", "--apply", proposal])).exitCode).toBe(0);
+    expect((await ari(repo, ["memory", "--sleep", "--apply", proposal])).exitCode).toBe(0);
     const { report: undoable } = await installJson(["--agent", "claude,codex", "--yes"]);
 
-    expect(undoable.resume).toEqual(["ari next", "ari sleep --undo"]);
+    expect(undoable.resume).toEqual(["ari next", "ari memory --sleep --undo"]);
   });
 });

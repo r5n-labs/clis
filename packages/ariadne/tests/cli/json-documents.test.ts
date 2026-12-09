@@ -72,11 +72,11 @@ function writeContract(id: string, title: string, pack: string): void {
   );
 }
 
-describe("the CLI covers every tool of ari 0.7's MCP server", () => {
+describe("every command prints its JSON document", () => {
   test(
-    "the design flow passes through the CLI alone, and each document keeps its keys",
+    "the design flow passes through the CLI, and each document keeps its keys",
     async () => {
-      const created = await document("new", ["new", TITLE, "--pack", "feature", "--scope", "src/**"]);
+      const created = await document("new", ["task", "--new", TITLE, "--pack", "feature", "--scope", "src/**"]);
       expect(created).toEqual({
         contractPath: `.ari/tasks/${ID}.md`,
         designs: [{ created: true, path: DESIGN }],
@@ -88,8 +88,8 @@ describe("the CLI covers every tool of ari 0.7's MCP server", () => {
       writeContract(ID, TITLE, "feature");
       await repo.commitAll("contract");
 
-      await document("ready", ["ready", ID]);
-      await document("start", ["start", ID]);
+      await document("ready", ["task", ID, "--ready"]);
+      await document("start", ["task", ID, "--start"]);
 
       const template = await document("check", ["check"], 1);
       expect(gateOf(template, "artifact").details.length).toBeGreaterThan(SECTION_NAMES.length);
@@ -99,19 +99,19 @@ describe("the CLI covers every tool of ari 0.7's MCP server", () => {
       expect(gateOf(filled, "artifact")).toMatchObject({ details: [], ok: true });
       expect(gateOf(filled, "approval").ok).toBe(false);
 
-      const saved = await document("snapshot", ["snapshot", "--reason", "design ready"]);
+      const saved = await document("snapshot", ["memory", "--snapshot", "--reason", "design ready"]);
       expect(saved).toMatchObject({ artifacts: [DESIGN], saved: true });
-      const unchanged = await document("snapshot", ["snapshot", "--reason", "design ready"]);
+      const unchanged = await document("snapshot", ["memory", "--snapshot", "--reason", "design ready"]);
       expect(unchanged).toMatchObject({ id: saved.id, saved: false });
-      const listed = await document("snapshotList", ["snapshot", "list"]);
+      const listed = await document("snapshotList", ["memory", "--snapshots"]);
       expect(listed.entries).toHaveLength(1);
-      await document("snapshotShow", ["snapshot", "show", String(saved.id)]);
+      await document("snapshotShow", ["memory", "--snapshots", String(saved.id)]);
 
       await expectOk(repo, ["approve", ID]);
 
       const decision = await document("note", ["note", "--global", "--kind", "decision", DECISION]);
       expect(decision).toMatchObject({ entry: { kind: "decision" }, target: "knowledge" });
-      const search = await document("search", ["knowledge", "search", "features"]);
+      const search = await document("search", ["memory", "--search", "features"]);
       expect(search.matches).toHaveLength(1);
       await document("taskNote", ["note", "The loader is the risk"]);
       const context = await document("context", ["context"]);
@@ -135,26 +135,34 @@ describe("the CLI covers every tool of ari 0.7's MCP server", () => {
       const finished = await document("done", ["done"]);
       expect(finished).toMatchObject({ outcome: "done", stage: "review" });
 
-      await document("list", ["list"]);
-      await document("show", ["show", ID]);
+      await document("list", ["task"]);
+      await document("show", ["task", ID]);
       await document("next", ["next"]);
     },
     FLOW_TIMEOUT_MILLISECONDS,
   );
 
-  test("each command accepts every input the tool took", async () => {
-    const plain = await document("newPlain", ["new", "Two globs", "--pack", "basic", "--scope", BRACE_GLOBS.join(",")]);
+  test("each command accepts every option it documents", async () => {
+    const plain = await document("newPlain", [
+      "task",
+      "--new",
+      "Two globs",
+      "--pack",
+      "basic",
+      "--scope",
+      BRACE_GLOBS.join(","),
+    ]);
     const id = String(plain.id);
     expect(Bun.YAML.parse(repo.read(`.ari/tasks/${id}.md`).split("---")[1] ?? "")).toMatchObject({
       scope: BRACE_GLOBS,
     });
     writeContract(id, "Two globs", "basic");
     await repo.commitAll("contract");
-    await document("ready", ["ready", id]);
+    await document("ready", ["task", id, "--ready"]);
 
-    const ready = await document("list", ["list", "--status", "ready,active"]);
+    const ready = await document("list", ["task", "--status", "ready,active"]);
     expect((ready.tasks as { id: string }[]).map((task) => task.id)).toEqual([id]);
-    await document("start", ["start", id]);
+    await document("start", ["task", id, "--start"]);
 
     const fact = await document("note", [
       "note",
@@ -166,19 +174,26 @@ describe("the CLI covers every tool of ari 0.7's MCP server", () => {
       "Globs stay whole",
     ]);
     expect(fact).toMatchObject({ entry: { kind: "fact", scope: ["src/{a,b}/**"] }, target: "knowledge" });
-    const searched = await document("search", ["knowledge", "search", "globs", "--all"]);
+    const searched = await document("search", ["memory", "--search", "globs", "--all"]);
     expect(searched.matches).toHaveLength(1);
 
     const context = await document("context", ["context", id, "--budget", "500"]);
     expect(context.task).toBe(id);
 
-    const saved = await document("snapshot", ["snapshot", "--reason", "before the risky part", "--task", id]);
+    const saved = await document("snapshot", [
+      "memory",
+      "--snapshot",
+      "--reason",
+      "before the risky part",
+      "--task",
+      id,
+    ]);
     expect(saved).toMatchObject({ saved: true, task: id });
-    const listed = await document("snapshotList", ["snapshot", "list", "--task", id]);
+    const listed = await document("snapshotList", ["memory", "--snapshots", "--task", id]);
     expect(listed.entries).toHaveLength(1);
-    await document("snapshotShow", ["snapshot", "show", String(saved.id)]);
+    await document("snapshotShow", ["memory", "--snapshots", String(saved.id)]);
 
-    const blocked = await document("block", ["block", id, "--reason", "Which format?"]);
+    const blocked = await document("block", ["task", id, "--block", "Which format?"]);
     expect(blocked).toMatchObject({ id, question: "Which format?", status: "blocked" });
   });
 });

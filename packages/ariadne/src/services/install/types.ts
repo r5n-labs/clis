@@ -16,6 +16,7 @@ export type AgentInfo = {
   label: string;
   support: "verified" | "partial";
   binaries: readonly string[];
+  binary: string | null;
   path: string | null;
   version: string | null;
   kinds: readonly AgentKind[];
@@ -40,6 +41,7 @@ export type InstallState = {
   legacy: LegacyState;
   instructions: readonly HiddenInstructions[];
   initialised: boolean;
+  configInvalid: boolean;
   pack: string | null;
   packs: readonly { name: string; description: string }[];
   agents: readonly AgentInfo[];

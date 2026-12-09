@@ -33,7 +33,7 @@ type View = { entry: Entry; integrity: { ok: boolean; problems: string[] } };
 
 const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
-describe("ari snapshot", () => {
+describe("ari memory --snapshot", () => {
   test("saves the contract, stage, design, notes and context pack of the active task, and nothing else", async () => {
     addEntries(repo, entry({ id: "design-rule", kind: "constraint", text: "Designs name the options they weighed." }));
     await startSdlc(repo);
@@ -117,7 +117,9 @@ describe("ari snapshot", () => {
     const text = JSON.stringify(storedEntry(repo, saved.id));
     expect(text).not.toContain("OUTPUT-MARKER-7731");
     expect(storedEntry(repo, saved.id).context.text).toContain("Last failed attempt");
-    const secret = await ari(repo, ["snapshot", "--reason", "again"], { env: { ARI_SNAPSHOT_SECRET: "hunter2-9981" } });
+    const secret = await ari(repo, ["memory", "--snapshot", "--reason", "again"], {
+      env: { ARI_SNAPSHOT_SECRET: "hunter2-9981" },
+    });
     expect(secret.exitCode).toBe(0);
     for (const id of snapshotIds(repo)) expect(JSON.stringify(storedEntry(repo, id))).not.toContain("hunter2-9981");
   });
@@ -127,7 +129,7 @@ describe("ari snapshot", () => {
     repo.write(DESIGN, designText("v1"));
     const first = await save(repo);
 
-    const again = await ari(repo, ["snapshot"]);
+    const again = await ari(repo, ["memory", "--snapshot"]);
     const second = await save(repo);
 
     expect(again.stdout).toBe(
@@ -208,9 +210,9 @@ describe("ari snapshot", () => {
     const second = await save(repo);
     repo.write(join(".git", "ari", "snapshots", "20200101T000000000Z.json"), "{ not json");
 
-    const listing = await ariJson<Listing>(repo, ["snapshot", "list"]);
-    const other = await ariJson<Listing>(repo, ["snapshot", "list", "--task", "elsewhere"]);
-    const text = await ari(repo, ["snapshot", "list"]);
+    const listing = await ariJson<Listing>(repo, ["memory", "--snapshots"]);
+    const other = await ariJson<Listing>(repo, ["memory", "--snapshots", "--task", "elsewhere"]);
+    const text = await ari(repo, ["memory", "--snapshots"]);
 
     expect(listing.entries.map((row) => row.id)).toEqual([first.id, second.id]);
     expect(listing.entries[0]).toMatchObject({ artifacts: [DESIGN], kind: "save", reason: "one", trigger: "manual" });
@@ -224,9 +226,9 @@ describe("ari snapshot", () => {
   test("says that there are no snapshots yet", async () => {
     await startSdlc(repo);
 
-    const text = await ari(repo, ["snapshot", "list"]);
+    const text = await ari(repo, ["memory", "--snapshots"]);
 
-    expect(text).toMatchObject({ exitCode: 0, stdout: "No snapshots yet. Run 'ari snapshot' to save one\n" });
+    expect(text).toMatchObject({ exitCode: 0, stdout: "No snapshots yet. Run 'ari memory --snapshot' to save one\n" });
   });
 
   test("shows the plan summary and the saved context pack, and everything in JSON", async () => {
@@ -234,8 +236,8 @@ describe("ari snapshot", () => {
     repo.write(DESIGN, designText("v1"));
     const saved = await save(repo, ["--reason", "Before the review"]);
 
-    const text = await ari(repo, ["snapshot", "show", saved.id]);
-    const json = await ariJson<View>(repo, ["snapshot", "show", saved.id]);
+    const text = await ari(repo, ["memory", "--snapshots", saved.id]);
+    const json = await ariJson<View>(repo, ["memory", "--snapshots", saved.id]);
 
     expect(text.stdout).toContain(`Snapshot ${saved.id} (save, manual) of task "${TASK}"`);
     expect(text.stdout).toContain("Reason: Before the review");
@@ -252,15 +254,15 @@ describe("ari snapshot", () => {
     const path = join(repo.root, ".git", "ari", "snapshots", `${saved.id}.json`);
     writeFileSync(path, repo.read(`.git/ari/snapshots/${saved.id}.json`).replace("v1", "v9"));
 
-    const json = await ariJson<View>(repo, ["snapshot", "show", saved.id]);
+    const json = await ariJson<View>(repo, ["memory", "--snapshots", saved.id]);
 
     expect(json.integrity).toEqual({ ok: false, problems: [`${DESIGN} does not match its SHA-256`] });
   });
 
   test.each([
-    [["snapshot"], "No task is active in this worktree"],
-    [["snapshot", "--task", "ghost"], 'Task "ghost" does not exist'],
-    [["snapshot", "show", "20200101T000000000Z"], 'The snapshot history has no entry "20200101T000000000Z"'],
+    [["memory", "--snapshot"], "No task is active in this worktree"],
+    [["memory", "--snapshot", "--task", "ghost"], 'Task "ghost" does not exist'],
+    [["memory", "--snapshots", "20200101T000000000Z"], 'The snapshot history has no entry "20200101T000000000Z"'],
   ])("%j fails with a hint and writes nothing", async (args, message) => {
     const output = await expectFailure(repo, args);
 
@@ -271,7 +273,7 @@ describe("ari snapshot", () => {
   test("refuses a blank reason as a usage error", async () => {
     await startSdlc(repo);
 
-    const result = await ari(repo, ["snapshot", "--reason", "  "]);
+    const result = await ari(repo, ["memory", "--snapshot", "--reason", "  "]);
 
     expect(result.exitCode).toBe(2);
     expect(snapshotIds(repo)).toEqual([]);
@@ -279,7 +281,7 @@ describe("ari snapshot", () => {
 
   test("saves a task that is not the active one when --task names it", async () => {
     const id = await startSdlc(repo);
-    await expectOk(repo, ["block", id, "--reason", "Which option?"]);
+    await expectOk(repo, ["task", id, "--block", "Which option?"]);
 
     const saved = await save(repo, ["--task", id]);
 

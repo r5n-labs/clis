@@ -25,7 +25,7 @@ export type ProposedMerge = { replace: string[]; entry: EntryDraft };
 export type ProposedPromotion = { task: string; notes: number[]; entry: EntryDraft };
 export type ReadProposal = { proposal: Proposal; sha256: string };
 
-export const PROPOSAL_HINT = "Fix the proposal file, then run 'ari sleep --apply <file>' again";
+export const PROPOSAL_HINT = "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again";
 
 const PROPOSAL_KEYS = ["merges", "promotions", "archive", "reason"];
 const MERGE_KEYS = ["replace", "entry"];

@@ -81,7 +81,7 @@ async function contains(root: string, row: TargetReport): Promise<string | null>
       return (await gitHooksInstalled(root)) ? null : "pre-commit and pre-push do not both run ari";
     case "config":
       if (row.file === AGENTS_FILE)
-        return (settingsText(root, AGENTS_FILE) ?? "").includes(BLOCK_BEGIN) ? null : "has no ari block";
+        return (settingsText(root, AGENTS_FILE) ?? "").includes(BLOCK_BEGIN) ? null : "has no AGENTS.md block";
       readConfig(root);
       return null;
     case "routing":
@@ -99,7 +99,7 @@ function describe(row: TargetReport, file: string): string {
       return "pre-commit and pre-push run ari";
     case "config":
     case "routing":
-      return row.file === AGENTS_FILE ? "AGENTS.md has the ari block" : `${CONFIG_PATH} is valid`;
+      return row.file === AGENTS_FILE ? "the AGENTS.md block is in place" : `${CONFIG_PATH} is valid`;
   }
 }
 

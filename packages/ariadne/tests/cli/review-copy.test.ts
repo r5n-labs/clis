@@ -40,7 +40,7 @@ beforeEach(async () => {
   repo.write("README.md", "# fixture\n");
   repo.write(".ari/packs/reviewed.yaml", REVIEW_PACK);
   await repo.commitAll("base");
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
   await repo.commitAll("init");
 });
 

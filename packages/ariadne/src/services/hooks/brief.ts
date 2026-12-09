@@ -27,7 +27,7 @@ const HEADINGS: Readonly<Record<Part, string | null>> = {
   tasks: "Tasks:",
 };
 const STATUS_ORDER: Readonly<Record<string, number>> = { active: 0, ready: 1 };
-const NO_TASKS = "No Ariadne tasks yet. Create one with 'ari new \"<title>\"'.";
+const NO_TASKS = "No Ariadne tasks yet. Create one with 'ari task --new \"<title>\"'.";
 const UNREADABLE = "Ariadne could not list the tasks of this repository. Run 'ari next' to see why.";
 const NONE_LISTED = "No task is active in this worktree and none is ready to start. Run 'ari next'.";
 const SOME_LISTED = "No task is active in this worktree. Run 'ari next' for the next action.";
@@ -104,7 +104,7 @@ function latestSnapshotLine(state: string, active: readonly Task[]): string | nu
     if (entry === null || entry.kind !== "save" || !ids.has(entry.task)) continue;
     const why = oneLine(entry.reason ?? entry.trigger);
     const reason = why.length > REASON_LIMIT ? `${why.slice(0, REASON_LIMIT - ELLIPSIS.length)}${ELLIPSIS}` : why;
-    return `Latest snapshot of an active task: ${id} of "${entry.task}" (${reason}); 'ari snapshot show ${id}' prints what it saved.`;
+    return `Latest snapshot of an active task: ${id} of "${entry.task}" (${reason}); 'ari memory --snapshots ${id}' prints what it saved.`;
   }
   return null;
 }
@@ -148,7 +148,7 @@ function render(status: string, kept: Kept, note: string | null): string {
 
 function omission(count: number): string {
   const items = count === 1 ? "item" : "items";
-  return `Left out to fit context.briefBytes: ${count} ${items}. 'ari list' and 'ari knowledge list' show everything.`;
+  return `Left out to fit context.briefBytes: ${count} ${items}. 'ari task' and 'ari memory' show everything.`;
 }
 
 function oneLine(text: string): string {

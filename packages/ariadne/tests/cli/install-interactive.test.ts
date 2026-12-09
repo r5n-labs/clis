@@ -10,7 +10,6 @@ const FULL_SETUP: Record<string, Answer> = {
   "Model for claude on tasks": "",
   "Model for codex on reviews": "gpt-5.5",
   "Run tasks and reviews on different agents or models?": true,
-  "Set up ari in this repository?": true,
   "What should ari install?": INITIAL,
   "Which agent implements tasks?": "claude",
   "Which agent reviews changes?": "codex",
@@ -38,7 +37,6 @@ describe("ari install in a terminal", () => {
 
     expect(result.exitCode).toBe(0);
     expect(messages(result.shown)).toEqual([
-      "Set up ari in this repository?",
       "Default methodology pack for new tasks",
       "Which agents do you use in this repository?",
       "What should ari install?",
@@ -49,7 +47,7 @@ describe("ari install in a terminal", () => {
       "Model for codex on reviews",
       "Write these changes?",
     ]);
-    const [, , agents, targets] = result.shown;
+    const [, agents, targets] = result.shown;
     expect(agents?.initial).toEqual(["claude", "codex"]);
     expect(targets?.initial).toEqual(["hooks:claude", "hooks:codex", "git"]);
     const config = JSON.parse(repo.read(".ari/config.json"));

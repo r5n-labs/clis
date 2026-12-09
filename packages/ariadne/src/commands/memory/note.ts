@@ -9,6 +9,7 @@ const WORD_SEPARATOR = " ";
 
 export const note = defineCommand({
   name: "note",
+  tier: "advanced",
   description: "Add a note to the active task, or a project knowledge entry with --global",
   args: args({
     global: { default: false, description: "Write a project knowledge entry instead of a task note", type: "boolean" },

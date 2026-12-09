@@ -2,9 +2,12 @@ import { existsSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { runGit, treeHash } from "../repo";
+import { RECORD_GLOB } from "../store";
 
 export type ArgusLocation = { configPath: string; stateDirectory: string };
 export type LocatedArgus = { location: ArgusLocation; problem: null } | { location: null; problem: string };
+
+export const ARI_WRITES: readonly string[] = [RECORD_GLOB, ".ari/knowledge/**"];
 
 const STATE_DIRECTORIES = ["cache", "reports", "reviews", "verifications"];
 const PROBE_NAME = "ari-probe";
@@ -37,8 +40,12 @@ export async function requireQuietState(root: string, location: ArgusLocation): 
   }
 }
 
+export function watchedTree(root: string): Promise<string> {
+  return treeHash(root, ARI_WRITES);
+}
+
 export async function requireUnchangedTree(root: string, before: string, doing = "collected evidence"): Promise<void> {
-  if ((await treeHash(root, [])) === before) return;
+  if ((await watchedTree(root)) === before) return;
   throw new Exit(
     `The working tree changed while argus ${doing}, so the review stops`,
     "Keep the state of the argus config outside the repository or ignored by git, make sure that the argus command only reads the project, and leave the files alone while the review runs",
