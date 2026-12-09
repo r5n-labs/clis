@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { serialiseEntry } from "../../src/domain/knowledge";
 import { fixtureHome, projectMemory, writeMemory, writeProposal } from "../helpers/claude-memory";
 import { type AriOptions, type AriResult, ari, ariJson, expectOk } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
@@ -20,9 +21,12 @@ const REASON = `Claude Code's auto memory holds ${PENDING} file(s) that ari has 
 const EXECUTABLE_MODE = 0o755;
 const SEALED = 0o000;
 const OPEN = 0o755;
-const LEDGER_FILES = 101;
-const BIG_FILES = 9;
-const BIG_FILE_BYTES = 250_000;
+const LEDGER_CAP = 100;
+const BYTES_CAP = 2 * 1024 * 1024;
+const FILE_CAP = 256 * 1024;
+const SMALL_ENTRY_BYTES = 200;
+const ID_DIGITS = 12;
+const TIMESTAMP_DIGITS = 5;
 
 const repo = perTestRepo(async () => {
   const created = await seededRepo({ "README.md": "# fixture\n" });
@@ -56,6 +60,54 @@ async function suggested(options: AriOptions = {}): Promise<Suggestion[]> {
   const result = await ari(repo, ["--help", "--json"], options);
   expect(result.exitCode).toBe(0);
   return (JSON.parse(result.stdout) as { suggestions: Suggestion[] }).suggestions;
+}
+
+async function suggestedCommands(options: AriOptions = {}): Promise<string[]> {
+  return (await suggested(options)).map((row) => row.command);
+}
+
+function localPath(name: string): string {
+  return join(repo.root, ".git", "ari", "local", name);
+}
+
+function writeUndoEntry(directory: string, index: number): void {
+  const id = `20260101T0000${String(index).padStart(TIMESTAMP_DIGITS, "0")}Z`;
+  const entry = {
+    at: "2026-01-01T00:00:00.000Z",
+    id,
+    kind: "undo",
+    removed: [],
+    reopened: [],
+    undoes: "x",
+    version: 1,
+  };
+  writeFileSync(join(directory, `${id}.json`), `${JSON.stringify(entry)}\n`);
+}
+
+function writeLocalEntry(directory: string, index: number, bytes: number): void {
+  const id = String(index).padStart(ID_DIGITS, "0");
+  const entry = (text: string): string =>
+    serialiseEntry({
+      created: "2026-01-01",
+      id: `local:${id}`,
+      kind: "fact",
+      scope: [],
+      sources: [],
+      status: "active",
+      supersededBy: null,
+      supersedes: [],
+      text,
+    });
+  const label = `Fact ${index}:`;
+  const padding = bytes - Buffer.byteLength(entry(label));
+  writeFileSync(join(directory, `${id}.md`), entry(`${label}${"x".repeat(padding)}`));
+}
+
+function bytesIn(directories: readonly string[]): number {
+  return directories
+    .filter((directory) => existsSync(directory))
+    .flatMap((directory) => readdirSync(directory).map((name) => statSync(join(directory, name)).size))
+    .reduce((sum, size) => sum + size, 0);
 }
 
 async function importCheck(options: AriOptions = {}): Promise<Check | undefined> {
@@ -110,29 +162,42 @@ describe("the import hint where it applies", () => {
     expect((JSON.parse(dryRun.stdout) as { next: string[] }).next).not.toContain(IMPORT);
   });
 
-  test("no suggestion with GIT_COMMON_DIR set, past 100 ledger files or past 2 MiB of ledger and knowledge", async () => {
+  test("no suggestion with GIT_COMMON_DIR set", async () => {
     memoryFiles();
     await installHooks();
-    expect((await suggested()).map((row) => row.command)).toContain(IMPORT);
+    expect(await suggestedCommands()).toContain(IMPORT);
+    expect(await suggestedCommands({ env: { GIT_COMMON_DIR: join(repo.root, ".git") } })).not.toContain(IMPORT);
+  });
 
-    expect(
-      (await suggested({ env: { GIT_COMMON_DIR: join(repo.root, ".git") } })).map((row) => row.command),
-    ).not.toContain(IMPORT);
-
-    const big = join(repo.root, ".git", "ari", "local", "knowledge");
-    mkdirSync(big, { recursive: true });
-    for (let index = 0; index < BIG_FILES; index += 1) {
-      writeFileSync(join(big, `${String(index).padStart(12, "0")}.md`), "x".repeat(BIG_FILE_BYTES));
-    }
-    expect((await suggested()).map((row) => row.command)).not.toContain(IMPORT);
-    rmSync(big, { force: true, recursive: true });
-
-    const imports = join(repo.root, ".git", "ari", "local", "imports");
+  test("a suggestion with 100 well-formed ledger files and none with 101", async () => {
+    memoryFiles();
+    await installHooks();
+    const imports = localPath("imports");
     mkdirSync(imports, { recursive: true });
-    for (let index = 0; index < LEDGER_FILES; index += 1) {
-      writeFileSync(join(imports, `20260101T0000${String(index).padStart(5, "0")}Z.json`), "{}\n");
+    for (let index = 0; index < LEDGER_CAP; index += 1) writeUndoEntry(imports, index);
+    expect(await suggestedCommands()).toContain(IMPORT);
+
+    writeUndoEntry(imports, LEDGER_CAP);
+    expect(await suggestedCommands()).not.toContain(IMPORT);
+  });
+
+  test("a suggestion with exactly 2 MiB of ledger and knowledge files and none just past it", async () => {
+    memoryFiles();
+    await installHooks();
+    const knowledge = localPath("knowledge");
+    mkdirSync(knowledge, { recursive: true });
+    const written = BYTES_CAP - bytesIn([join(repo.root, ".ari", "knowledge"), knowledge, localPath("imports")]);
+    let left = written;
+    for (let index = 0; left > 0; index += 1) {
+      const size = Math.min(left, FILE_CAP);
+      writeLocalEntry(knowledge, index, size);
+      left -= size;
     }
-    expect((await suggested()).map((row) => row.command)).not.toContain(IMPORT);
+    expect(bytesIn([knowledge])).toBe(written);
+    expect(await suggestedCommands()).toContain(IMPORT);
+
+    writeLocalEntry(knowledge, BYTES_CAP, SMALL_ENTRY_BYTES);
+    expect(await suggestedCommands()).not.toContain(IMPORT);
   });
 });
 
