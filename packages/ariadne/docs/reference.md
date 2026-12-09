@@ -322,11 +322,13 @@ When the chosen pack has an `artifact` gate with `sections` (the `feature` pack,
 
 ### `ari next` (JSON)
 
-Prints the one next action. `action` is `continue`, `resolve`, `start`, `fix`, `ready` or `new`, and `commands` names what to run: `ari check` and `ari done` to continue, `ari approve <id> --answer "<answer>"` for a person to resolve, `ari task <id> --start` to start or adopt a task and to start a draft (which marks it ready first), `ari next` to fix, and `ari task --new "<title>"` for a new task. It never offers to start a task that cannot start: a contract that cannot, or a held stage that its pack no longer has, is a `fix`.
+Prints the one next action. `action` is `continue`, `wait`, `resolve`, `start`, `fix`, `ready` or `new`, and `commands` names what to run: `ari check` and `ari done` to continue, nothing to wait, `ari approve <id> --answer "<answer>"` for a person to resolve, `ari task <id> --start` to start or adopt a task and to start a draft (which marks it ready first), `ari next` to fix, and `ari task --new "<title>"` for a new task. It never offers to start a task that cannot start: a contract that cannot, or a held stage that its pack no longer has, is a `fix`.
 
 ```json
 { "action": "continue", "task": "…", "stage": "implement", "instruction": "…", "commands": ["ari check", "ari done"] }
 ```
+
+`wait` means that the active task's stage waits for a person: the last `ari done` of the stage was `waiting` and since then no approval of the stage and no note written outside an unattended run has been added. Its instruction is "Stage <stage> of <id> waits for a person: ask a person to run 'ari approve <id>'.", and `commands` is empty. ari reads it from the record and the pack alone, without the configuration. After `ari approve <id>`, or a note such as `ari note "<text>"` from a person or an interactive session, the action is `continue` again; a note written while `ARI_RUN` is set records `"by": "run"` and leaves the stage waiting.
 
 ### `ari check` (JSON)
 
@@ -338,7 +340,7 @@ Evaluates the active task's current stage without recording an attempt. Exits 1 
 
 ### `ari done` (JSON)
 
-Evaluates the current stage, records the evidence and advances. When the last stage passes the task is done and the sleep pass runs. On failure it prints every failing gate with the tail of its output and exits 1; when the attempt budget is spent the task becomes blocked, also with exit 1.
+Evaluates the current stage, records the evidence and advances. When the last stage passes the task is done and the sleep pass runs. On failure it prints every failing gate with the tail of its output and exits 1; when the attempt budget is spent the task becomes blocked, also with exit 1. Waiting for a person and a missing verdict spend no attempt.
 
 ```json
 {
@@ -353,7 +355,18 @@ Evaluates the current stage, records the evidence and advances. When the last st
 }
 ```
 
-`outcome` is `advanced`, `done`, `failed` or `blocked`. `sleep` holds the sleep report (see [Sleep](#sleep)) when the outcome is `done`, and is `null` when that pass failed: the task is done all the same, and the failure is a warning on stderr that names `ari memory --sleep`. When the outcome is `advanced` and `snapshots.auto` is on, ari saves a [snapshot](#snapshots) of the plan at the new stage and adds `"snapshot": "<id>"` to the result; in every other case the field is absent. A snapshot that cannot be written only prints a warning to stderr.
+`outcome` is `advanced`, `done`, `failed`, `blocked`, `waiting` or `unavailable`, and ari sorts the failing gates to choose it:
+
+| Outcome | When | What is recorded |
+| --- | --- | --- |
+| `failed` | a gate failed on the work: a check, the scope, an artifact, or a reviewer's `fail` verdict | an attempt and a `failed` history event; a spent budget blocks the task |
+| `waiting` | every failing gate is one that only a person passes, an `approval` (missing, or stale after the tree changed) or a `review` with neither `review.agent` nor `review.command`, or such a gate beside one that gave no verdict | the result in `lastFailure`, without an attempt or a history event |
+| `unavailable` | the review agent gave no verdict (it timed out, exited non-zero, printed no valid answer or more than 1 MiB, changed its copy, or the tree changed while it ran) and nothing else failed | nothing: the record stays byte for byte as it was |
+| `blocked` | the reviewer answered `escalate` with a question, and no other gate failed on the work | the task is blocked with the question `The reviewer asks: <question>`, by `review:<agent>`, without an attempt |
+
+A `waiting` or `unavailable` result has the same keys as a `failed` one and exits 1. The text output of `waiting` ends with "Stage <stage> of <id> waits for a person: ask a person to run 'ari approve <id>' in <root>. No attempt was spent; stop here.", and that of `unavailable` with "No agent gave a verdict: <problems>. Nothing was recorded and no attempt was spent. Run 'ari done' again later.". A `blocked` result names the question and `ari approve <id> --answer <text>`. A waiting result's time is read before the gates run, so a note that a check writes meanwhile still counts as newer. Every `done` event in the journal carries the `outcome` and the `tree` it was judged on.
+
+`sleep` holds the sleep report (see [Sleep](#sleep)) when the outcome is `done`, and is `null` when that pass failed: the task is done all the same, and the failure is a warning on stderr that names `ari memory --sleep`. When the outcome is `advanced` and `snapshots.auto` is on, ari saves a [snapshot](#snapshots) of the plan at the new stage and adds `"snapshot": "<id>"` to the result; in every other case the field is absent. A snapshot that cannot be written only prints a warning to stderr.
 
 ### `ari approve [<id>] [--answer <text> | --contract --reason <text> [--onto <ref>] | --config [--yes | --revoke]]` (JSON)
 
@@ -533,7 +546,16 @@ An entry is an agent name, `"<agent>:<model>"` (split at the first colon) or `{ 
 
 ### `ari run [--agent <name>] [--model <model>] [--task <id>]` (JSON)
 
-Drives a task headlessly. It starts the task when needed (the given ready task, else the active one, else the next startable one; a blocked task, also one that no worktree holds, is refused before any agent starts), runs the agent with the context pack, the current instruction and, after a failure, the failing gates, waits for it to exit, runs `ari done`, and repeats until the task is done, blocked or waiting for a person. When the agent ran `ari done` itself, that result counts and no second attempt is made; when it blocked the task, the run ends as `blocked`. The attempt budget bounds the failures. The run ends `waiting`, without another turn, when only a person can pass the stage: every failing gate is an `approval`, or a `review` with neither `review.agent` nor `review.command` (`waitsFor` is `approval`, and that turn's failed attempt counts), or the contract or the gates changed after they were frozen, as when an agent edits a contract that its stage does not ask it to change (`waitsFor` is `contract`, and nothing is recorded). `reason` is `null` when the task is done, the task's question when it is blocked, and what a person has to do when it waits. The prompt ends with two rules: work only inside the scope, and under `.ari/` edit only the task's design, and its contract only when the stage asks for it; and stop when the stage's work is complete. Warnings of the stages it finishes, such as a snapshot or a sleep pass that failed, go to stderr, as with `ari done`. It finishes only the stage of the task it runs: when the worktree's pointer names another task after a turn, it stops with an error and records nothing for either. The agent runs in its own process group, without a terminal, and stops with ari when ari is interrupted or its `timeoutSeconds` pass. The prompt is one argument, so a prompt larger than the operating system accepts (on Linux, 128 KiB for one argument) fails with `PromptTooLarge` instead of `AgentStartFailed`. Exits 1 unless the task is done. In JSON mode the agent's stdout goes to stderr.
+Drives a task headlessly until it ends `done`, `blocked`, `waiting` or `unavailable`. It starts the task when needed (the given ready task, else the active one, else the next startable one; a blocked task, also one that no worktree holds, is refused before any agent starts), and then, before every turn, looks at the task's state in this order:
+
+1. A task that is done or blocked ends the run.
+2. A contract or gates that changed after they were frozen, as when an agent edits a contract that its stage does not ask it to change, end the run `waiting` with `waitsFor` `contract`, before any turn and with nothing recorded.
+3. A stage that a person approved after it waited, or a gates run that is due again after a missing verdict, is settled with `ari done` without a turn; each such run is a `settles` entry.
+4. A stage that waits for a person ends the run `waiting` with `waitsFor` `approval`, without a turn and without spending an attempt.
+5. Notes that a person added since the stage waited give it one more turn, with the notes in the prompt under "## Notes since the stage waited".
+6. Otherwise the agent gets a turn with the context pack, the current instruction and, after a failure, the failing gates, and ari settles it with `ari done`.
+
+When the agent ran `ari done` itself, that result counts and no second attempt is made; when it blocked the task, the run ends as `blocked`, as it does when a reviewer escalates. The attempt budget bounds the failures. `reason` is `null` when the task is done, the task's question when it is blocked, what a person has to do when it waits, and the cause when it is unavailable. Warnings of the stages it finishes, such as a snapshot or a sleep pass that failed, go to stderr, as with `ari done`. It finishes only the stage of the task it runs: when the worktree's pointer names another task after a turn, it stops with an error and records nothing for either. The agent runs in its own process group, without a terminal, and stops with ari when ari is interrupted. Every turn is bounded by the agent's `timeoutSeconds`, else `run.turnTimeoutSeconds`. After every turn ari stops what is left of the group gently: SIGTERM, up to 10 seconds for the group to empty, then SIGKILL, so that an `ari done` that the agent started can stop its reviewer and remove its copy. A turn that timed out is settled in a success-only mode, which records only results that spend no attempt (passed, waiting, escalated); anything else makes the turn `silent`, as does an agent that exits non-zero without changing a file. A silent turn and an `unavailable` settle are faults: ari waits `run.retryDelaySeconds` and tries again, up to `run.retries` times in a row, and then ends the run `unavailable`. The prompt is one argument, so a prompt larger than the operating system accepts (on Linux, 128 KiB for one argument) fails with `PromptTooLarge` instead of `AgentStartFailed`. Exits 1 unless the task is done. In JSON mode the agent's stdout goes to stderr.
 
 Without `--agent`, each turn takes the agent that `routing` gives the current stage. Every agent that the run may use is checked before a task starts: the default and every stage route, and the route of each stage of the task's pack that is still ahead, so a stage that falls back to an empty `routing.default` fails with `NoAgentChosen` while the task is still ready. `agent` is the `--agent` value, or `null` when the routing chose; each turn names its own.
 
@@ -544,12 +566,41 @@ Without `--agent`, each turn takes the agent that `routing` gives the current st
   "outcome": "done",
   "reason": null,
   "waitsFor": null,
+  "settles": [],
   "turns": [
-    { "stage": "red", "agent": "codex", "model": "gpt-5.5", "agentExitCode": 0, "timedOut": false, "outcome": "advanced", "failing": [] },
-    { "stage": "green", "agent": "claude", "model": null, "agentExitCode": 0, "timedOut": false, "outcome": "done", "failing": [] }
+    { "stage": "red", "agent": "codex", "model": "gpt-5.5", "agentExitCode": 0, "timedOut": false, "startedAt": "…", "durationMs": 61234, "ended": "finished", "settled": true, "outcome": "advanced", "failing": [] },
+    { "stage": "green", "agent": "claude", "model": null, "agentExitCode": 0, "timedOut": false, "startedAt": "…", "durationMs": 90120, "ended": "finished", "settled": true, "outcome": "done", "failing": [] }
   ]
 }
 ```
+
+`waitsFor` is `approval` or `contract` when the run ends `waiting`, else `null`. A turn's `ended` is `finished`, `timed-out` or `exited` (a non-zero exit), `settled` says whether its gates ran to a recorded result, and `outcome` is a `done` outcome or `silent`. A `settles` entry has `stage`, `startedAt`, `durationMs`, `outcome` and `failing`.
+
+Every prompt ends with this block, with the task id in place of `<id>`:
+
+```text
+This run is unattended: no person reads this session or answers questions in it.
+- Work only inside the scope of task "<id>". Under .ari/, edit only the task's design, and its contract only when the stage asks for it.
+- If you need a decision, or a contract change that the stage does not ask for, run 'ari task <id> --block "<question>"' and stop.
+- When the stage needs a person's approval, finish its work and stop; ari tells the person.
+- Never run 'ari approve', 'ari memory --restore' or 'ari uninstall'; they refuse during this run.
+- Do not push, merge, rebase or switch branches; ari handles the task's branch.
+- When the stage's work is complete, stop. Ariadne then runs 'ari done' and sends you any failures.
+```
+
+A run takes an id from the time it starts and sets `ARI_RUN=<id>` in every task agent's environment, whichever way `env` or `inheritEnv` built it; review agents never get it. While `ARI_RUN` is non-empty, `ari approve` in every mode, `ari memory --restore`, `ari uninstall` and `ari run` refuse with exit 1 and the tag `InsideRun` before they read or change anything, a note records `"by": "run"`, and session start prints the unattended rules.
+
+#### Run configuration
+
+The optional `run` object in `.ari/config.json` tunes `ari run`. `ari install` does not write it, and it sits outside the trust subject and the frozen gates, so adding it to a repository with started tasks changes neither.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `run.turnTimeoutSeconds` | 3600 | The limit of a turn for an agent without its own `timeoutSeconds`; a positive integer |
+| `run.retries` | 2 | How many faults in a row ari retries before the run ends `unavailable`; an integer from 0 to 10 |
+| `run.retryDelaySeconds` | 60 | The wait before a retry; a non-negative integer |
+
+A long task needs a higher `run.turnTimeoutSeconds`. Set `agents.<name>.timeoutSeconds` only on an agent that `review.agent` does not name: on the reviewer's entry it changes the frozen gates of every started task, the trust digest and the review timeout. An older ari rejects a configuration that holds `run`, so upgrade every copy of ari that reads the repository before you add it.
 
 ### `ari review [--agent <name>] [--model <model>] [--task <id>] [--argus | --no-argus] [--argus-verdicts | --no-argus-verdicts]` (JSON)
 
@@ -561,10 +612,14 @@ Ariadne commits a snapshot of the working tree (an unreferenced commit, which gi
 { "verdict": "fail", "findings": [{ "severity": "major", "file": "src/profiles/merge.ts", "line": 42, "summary": "The child's null values erase the parent's" }] }
 ```
 
-`severity` is `critical`, `major`, `minor` or `info`; `file` and `line` may be `null`, and every key is required. The review fails closed: it fails when the agent exits non-zero, times out, prints more than 1 MiB, prints anything else, answers `pass` with a critical or major finding, changes a file in its copy, or when the working tree changes while it runs. Exits 1 unless the review passed.
+`verdict` is `pass`, `fail` or `escalate`. `escalate` asks a person to decide, when the change depends on a decision that the contract and the people's earlier answers leave open; it needs a non-empty `question`, and `question` is allowed with no other verdict. `severity` is `critical`, `major`, `minor` or `info`; `file` and `line` may be `null`, and every key apart from `question` is required. The review fails closed: it fails when the agent exits non-zero, times out, prints more than 1 MiB, prints anything else, answers `pass` with a critical or major finding, changes a file in its copy, or when the working tree changes while it runs. Exits 1 unless the review passed.
+
+In the `review` gate a `fail` verdict, or a `pass` with a critical or major finding, fails the change (`the review agent <name> failed the change`), and `ari done` spends an attempt. Every other fail-closed reason means that the agent gave no verdict (`the review agent <name> gave no verdict`), and `ari done` reports `unavailable` and records nothing. An `escalate` verdict blocks the task with `The reviewer asks: <question>`. The prompt holds a section "## People's answers" with the ten newest questions that blocked the task and the answers that people gave, oldest first, each cut to 1000 bytes and the section to 20000 bytes, oldest pairs dropped first.
+
+An unchanged tree keeps its verdict: after the review gate failed on a reviewer's `fail` verdict, `ari done` and `ari check` reuse that result, with the added detail "the tree has not changed since the review at <at>; that verdict stands", while the tree (apart from the task records), the reviewer's command and the task's history are as they were. A change in the scope, a changed review command, or a later history event such as an answered block, an accepted contract or an approval starts the reviewer again. A result without a verdict is never reused, and `ari review` starts the reviewer every time.
 
 ```json
-{ "task": "…", "stage": "implement", "agent": "codex", "model": "gpt-5.5", "ok": false, "verdict": "fail", "findings": [{ "…": "…" }], "problems": [], "exitCode": 0, "timedOut": false, "durationMs": 48211 }
+{ "task": "…", "stage": "implement", "agent": "codex", "model": "gpt-5.5", "ok": false, "verdict": "fail", "question": null, "findings": [{ "…": "…" }], "problems": [], "exitCode": 0, "timedOut": false, "durationMs": 48211 }
 ```
 
 `problems` lists every fail-closed reason. A working tree that changed while the reviewer ran is one of them; the comparison leaves out the task records (`.ari/tasks/*.json`) and `.ari/knowledge/`, which ari itself writes for `ari note` and the like, as the diff in the prompt does, so a note written meanwhile keeps the verdict. An interrupt stops the agent with its process group and removes the temporary worktree.
@@ -801,7 +856,7 @@ Called by an agent: reads the agent's JSON payload on stdin, normalises it into 
 | `before-edit` | Deny a path outside the active task's scope, inside its `lock`, under `.ari/` other than task contracts (`.ari/tasks/*.md`) and designs (`.ari/designs/**`), or in the parts of `.git` that hold hooks, configuration, refs and ari's state. Paths resolve against the payload's `cwd` and through links; the project that holds the path decides, and a path outside every ari project is allowed |
 | `before-shell` | Deny a command that runs in an ari project, or names a path in one, and in which `ari approve` (every mode), `ari memory` with `--restore` or `--restore=<id>` among its words, `ari uninstall`, the people-only commands of older ari versions (`ari trust`, `ari amend`, `ari resolve`, `ari hooks uninstall`, `ari snapshot restore`), `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words, also under the `ariadne` name and after a global option; deny a plain write that `before-edit` would deny; ask when a command mentions `.ari` or a locked file and can write in a way that ari does not resolve; otherwise allow. It is early feedback for common mistakes and does not resolve shell code, so an agent can get past it: `ari done`, `ari verify`, the git hooks and CI decide. [The design](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/design.md#what-the-shell-hook-is-for) lists the rules and what they do not analyse |
 | `after-tool` | Append an `edit`, `shell` or `tool` event to the task's journal; never blocks |
-| `stop` | Block while the current tree differs from the tree of the task's last passing evidence, telling the agent to run `ari check` and `ari done`; never block twice in a row for the same tree. A journal that cannot be written only adds a warning to the block. With `knowledge.sleepOnStop`, run the sleep pass once the stop is allowed and a journal or the budget needs it; a failure only warns |
+| `stop` | Block while the current tree differs from the tree of the task's last passing evidence, telling the agent to run `ari check` and `ari done`; never block twice in a row for the same tree. A stage that waits for a person on the current tree allows at once. A journal that cannot be written only adds a warning to the block. With `knowledge.sleepOnStop`, run the sleep pass once the stop is allowed and a journal or the budget needs it; a failure only warns |
 | `pre-compact` | Save a [snapshot](#snapshots) of the task this worktree holds, then run the sleep pass; a failure of either only warns, on a stderr line that names it (`Run 'ari memory --sleep' to see the failure` for the pass) |
 | `session-start` | Give the agent the [session start](#the-session-start): the task's context pack or, with no active task, a bounded [brief](#the-session-brief), then the next action, the rules and the memory lines |
 
@@ -842,7 +897,8 @@ Memory:
 The parts are built independently, and the answer is never empty where ari is installed:
 
 - The first part is the context pack (within `context.budget`) or the brief (within `context.briefBytes`); the fixed parts come on top. With `hooks.brief` false and no active task it is left out silently. When it cannot be built, it is left out and a stderr line says why ("ari left the session brief out of the session start (…)").
-- For a blocked task `Run:` becomes `Wait: a person answers with 'ari approve <id> --answer "<answer>"'.`. No `Run:` line names a command that only people run, and a stage instruction names one only after `ask a person to run` (the `spec-driven` pack's specify stage: "then ask a person to run ari approve <id> --contract and to approve it"). When the next action cannot be computed, the part is left out and stderr says why.
+- For a blocked task `Run:` becomes `Wait: a person answers with 'ari approve <id> --answer "<answer>"'.`, and for a stage that waits for a person `Wait: ask a person to run 'ari approve <id>' for stage <stage>.`.
+- Inside an unattended run (`ARI_RUN` set) the `Rules:` lines say that nobody reads the session, that the agent works only on the active task inside its scope and edits its contract only when the stage asks for it, that ari runs `ari done` itself once the stage's work is complete, that a person is asked with `ari task <id> --block "<question>"`, and that `ari approve`, `ari memory --restore` and `ari uninstall` refuse; the `Run:` line then leaves `ari done` out. No `Run:` line names a command that only people run, and a stage instruction names one only after `ask a person to run` (the `spec-driven` pack's specify stage: "then ask a person to run ari approve <id> --contract and to approve it"). When the next action cannot be computed, the part is left out and stderr says why.
 - When `.ari/` cannot be read (a configuration that cannot be opened or parsed, a missing active contract), the first two parts become "ari cannot read this repository's Ariadne state: <fault>. Run 'ari doctor'.". In a repository whose agent hook file registers ari but that has no `.ari/`, they become `ari's hooks are installed here but .ari/ is missing; run 'ari doctor'.`.
 - Outside a git repository, and in a repository without `.ari/` whose hook file does not register ari, the hook allows: nothing, or `{}` for Cursor.
 
