@@ -7,7 +7,7 @@ import type { Question, TargetGroup } from "../domain/question";
 import { presetQuestions } from "../presets";
 import { loadConfigDocument } from "./loader";
 import type { ArgusConfig } from "./types";
-import { parseConfig, parseQuestion, record, type Setting } from "./validation";
+import { labelled, parseConfig, parseQuestion, record, type Setting } from "./validation";
 
 const CHANGE_HINT = "Check the field types named below";
 const ROOT_HINT = "Use a root relative to the configuration file";
@@ -52,8 +52,8 @@ export class ConfigEditor {
     return changed;
   }
 
-  addQuestion(group: TargetGroup, value: unknown): void {
-    const question = parseQuestion(value);
+  addQuestion(group: TargetGroup, value: unknown, source?: string): void {
+    const question = fromSource(source, () => parseQuestion(value));
     const questions = this.config.questions;
     if (questions[group].some((entry) => entry.id === question.id))
       throw new Exit(
@@ -64,16 +64,16 @@ export class ConfigEditor {
     this.save({ ...this.document, questions });
   }
 
-  editQuestion(group: TargetGroup, id: string, value: unknown): void {
-    const patch = record(value, "question");
+  editQuestion(group: TargetGroup, id: string, value: unknown, source?: string): void {
+    const patch = fromSource(source, () => record(value, "question"));
     const merged = { ...this.question(group, id), ...patch };
     if (patch.minConcernProbability === null) delete merged.minConcernProbability;
-    this.replaceQuestion(group, id, merged);
+    this.replaceQuestion(group, id, merged, source);
   }
 
-  replaceQuestion(group: TargetGroup, id: string, value: unknown): void {
+  replaceQuestion(group: TargetGroup, id: string, value: unknown, source?: string): void {
     this.question(group, id);
-    const question = parseQuestion(value);
+    const question = fromSource(source, () => parseQuestion(value));
     const questions = this.config.questions;
     questions[group] = questions[group].map((entry) => (entry.id === id ? question : entry));
     this.save({ ...this.document, questions });
@@ -126,4 +126,8 @@ export class ConfigEditor {
     this.document = document;
     this.source = source;
   }
+}
+
+function fromSource<T>(source: string | undefined, parse: () => T): T {
+  return source === undefined ? parse() : labelled(source, parse);
 }

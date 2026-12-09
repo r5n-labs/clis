@@ -60,14 +60,18 @@ function flag(value: unknown): boolean {
   return value;
 }
 
-export function setting<T>(name: Setting, parse: () => T): T {
+export function labelled<T>(label: string, parse: () => T): T {
   try {
     return parse();
   } catch (error) {
     if (!(error instanceof Exit))
-      throw new Exit(`${name}: Invalid value`, undefined, FAILURE_EXIT_CODE, { cause: error });
-    throw new Exit(`${name}: ${error.message}`, error.hint, FAILURE_EXIT_CODE, { tag: error._tag });
+      throw new Exit(`${label}: Invalid value`, undefined, FAILURE_EXIT_CODE, { cause: error });
+    throw new Exit(`${label}: ${error.message}`, error.hint, FAILURE_EXIT_CODE, { tag: error._tag });
   }
+}
+
+export function setting<T>(name: Setting, parse: () => T): T {
+  return labelled(name, parse);
 }
 
 const runReportLimitSchema = number().map((value) =>
@@ -104,32 +108,38 @@ export function parseQuestion(value: unknown): Question {
     "reviewQueues",
   ]);
   const question = object<Question>({
-    id: textValue,
+    id: (v) => labelled("id", () => textValue(v)),
     type: (v) => {
       if (v !== "choice") throw new Exit("Question type must be choice");
       return v;
     },
-    instructions: textValue,
+    instructions: (v) => labelled("instructions", () => textValue(v)),
     criteria: (v) =>
-      Object.fromEntries(
-        Object.entries(record(v, "criteria")).map(([key, description]) => [textValue(key), textValue(description)]),
+      labelled("criteria", () =>
+        Object.fromEntries(
+          Object.entries(record(v, "criteria")).map(([key, description]) => [textValue(key), textValue(description)]),
+        ),
       ),
-    context: (v) => {
-      const mode = v ?? "class";
-      if (!CONTEXT_MODES.some((item) => item === mode)) throw new Exit(`Unknown context mode: ${String(mode)}`);
-      return mode as ContextMode;
-    },
-    contextFiles: (v) => strings(v ?? []),
-    include: (v) => strings(v ?? ["**"]),
-    hasComments: (v) => flag(v ?? false),
-    flag: (v) => strings(v ?? []),
-    minConfidence: (v) => probability(v ?? 0),
-    minConcernProbability: (v) => (v === undefined ? undefined : probability(v)),
+    context: (v) =>
+      labelled("context", () => {
+        const mode = v ?? "class";
+        if (!CONTEXT_MODES.some((item) => item === mode)) throw new Exit(`Unknown context mode: ${String(mode)}`);
+        return mode as ContextMode;
+      }),
+    contextFiles: (v) => labelled("contextFiles", () => strings(v ?? [])),
+    include: (v) => labelled("include", () => strings(v ?? ["**"])),
+    hasComments: (v) => labelled("hasComments", () => flag(v ?? false)),
+    flag: (v) => labelled("flag", () => strings(v ?? [])),
+    minConfidence: (v) => labelled("minConfidence", () => probability(v ?? 0)),
+    minConcernProbability: (v) =>
+      v === undefined ? undefined : labelled("minConcernProbability", () => probability(v)),
     reviewQueues: (v) =>
       v === undefined
         ? undefined
-        : Object.fromEntries(
-            Object.entries(record(v, "review queues")).map(([choice, queue]) => [choice, parseReviewQueue(queue)]),
+        : labelled("reviewQueues", () =>
+            Object.fromEntries(
+              Object.entries(record(v, "review queues")).map(([choice, queue]) => [choice, parseReviewQueue(queue)]),
+            ),
           ),
   })(raw);
   if (question.minConcernProbability === undefined) delete question.minConcernProbability;
@@ -173,7 +183,10 @@ export function parseConfig(value: unknown): ArgusConfig {
         GROUPS.map((group) => {
           const entries = questions[group] ?? [];
           if (!Array.isArray(entries)) throw new Exit(`questions.${group} must be an array`);
-          const parsed = entries.map(parseQuestion).map(upgradeBundledQuestion).map(withReviewQueues);
+          const parsed = entries
+            .map((entry, index) => labelled(`questions.${group}[${index}]`, () => parseQuestion(entry)))
+            .map(upgradeBundledQuestion)
+            .map(withReviewQueues);
           if (new Set(parsed.map((q) => q.id)).size !== parsed.length)
             throw new Exit(`Duplicate question ID in ${group}`);
           return [group, parsed];

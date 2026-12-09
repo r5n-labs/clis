@@ -36,7 +36,7 @@ export class ConfigActions {
   async addQuestion(groupName?: string, file?: string): Promise<void> {
     const group = await this.resolveGroup(groupName);
     if (file) {
-      this.editor.addQuestion(group, readJson(file));
+      this.editor.addQuestion(group, readJson(file), file);
       return this.saved();
     }
     requirePrompt(this.interactive, QUESTION_FILE_HINT);
@@ -48,7 +48,7 @@ export class ConfigActions {
     const group = await this.resolveGroup(groupName);
     const questionId = await this.resolveQuestion(group, id);
     if (file) {
-      this.editor.editQuestion(group, questionId, readJson(file));
+      this.editor.editQuestion(group, questionId, readJson(file), file);
       return this.saved();
     }
     const existing = this.editor.question(group, questionId);

@@ -60,6 +60,41 @@ test("a config with a non-string include entry names the config path and the fie
   expect(error.causes.join("\n")).toContain("include");
 });
 
+test("an invalid question field in the config names the question and the field", async () => {
+  const f = project();
+  const [question, ...rest] = f.loaded.config.questions.methods;
+  const questions = { ...f.loaded.config.questions, methods: [{ ...question, minConfidence: 2 }, ...rest] };
+  writeJson(f.loaded.path, { ...f.loaded.config, questions });
+  const result = await cli(f.directory, ["run", "--dry-run", "--config", f.loaded.path, "--json"]);
+  expect(result.code).toBe(1);
+  const causes = failure(result.stdout).causes.join("\n");
+  expect(causes).toContain("questions.methods[0]: minConfidence: Expected a probability between 0 and 1");
+});
+
+test("config question --file names the file and the field it rejects", async () => {
+  const f = project();
+  const [question] = f.loaded.config.questions.methods;
+  const added = join(f.directory, "added.json");
+  writeJson(added, { ...question, id: "added", hasComments: "yes" });
+  const add = await cli(f.loaded.root, ["config", "question", "methods", "--file", added, "--config", f.loaded.path]);
+  expect(add.code).toBe(1);
+  expect(add.stderr).toContain(`${added}: hasComments: Expected true or false`);
+  const patch = join(f.directory, "patch.json");
+  writeJson(patch, { include: [1] });
+  const edit = await cli(f.loaded.root, [
+    "config",
+    "question",
+    "methods",
+    String(question?.id),
+    "--file",
+    patch,
+    "--config",
+    f.loaded.path,
+  ]);
+  expect(edit.code).toBe(1);
+  expect(edit.stderr).toContain(`${patch}: include: Expected a non-empty string`);
+});
+
 test("init below a regular file reports the path and its cause without claiming the file exists", async () => {
   const f = fixture();
   const file = join(f.directory, "plain-file");
