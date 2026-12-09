@@ -28,7 +28,7 @@ Each tool runs commands on your machine, so it matters whose commands they are. 
 
 - **Ariadne** runs, with repository trust, the `checks` and `invariants` of a task contract (`.ari/tasks/*.md`). It runs the commands that `.ari/config.json` and the project packs in `.ari/packs/` define (the `agents` entries, `review.command`, `review.argus`, `regression.setup` and `command` gates) only once you have trusted them on this machine, as described below.
 - **Atlas** applies the nearest project `.atlas/config.json` automatically and can read secret files outside the project. It refuses a project config that another user owns or that everyone can write, and `ATLAS_TRUSTED_DIRS` trusts a project root explicitly; see its [trust model](packages/atlas/docs/reference.md#trust-model).
-- **Hydra** registers self-hosted runners that execute the jobs of the repositories they serve. Register runners only for repositories that you trust; see [its README](packages/hydra/README.md) for the isolation each driver gives.
+- **Hydra** registers self-hosted runners that execute the jobs of the repositories they serve. Register runners only for repositories that you trust; see [its README](packages/hydra/README.md).
 - **Sisyphus** runs `git`, and `npm`, `gh` or `glab` when you enable tags, pushes, publication or provider releases. By default `roll` only updates local files and makes the commit.
 - **Argus** reads the source files that you configure and sends selected context to a model endpoint, as described under [what leaves the machine](#what-leaves-the-machine).
 

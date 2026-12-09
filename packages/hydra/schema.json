@@ -137,7 +137,7 @@
         },
         "jobHooks": {
           "additionalProperties": false,
-          "description": "Scripts Hydra installs as each runner's job hooks; hydra create and hydra update write them",
+          "description": "Scripts Hydra installs as each runner's job hooks; hydra start --create and hydra update write them",
           "properties": {
             "dns": {
               "additionalProperties": false,
@@ -197,26 +197,22 @@
         },
         "numberOfMachines": {
           "default": 1,
-          "description": "Number of runner machines to create",
+          "description": "Number of runners hydra start --create registers",
           "minimum": 1,
           "type": "integer"
         },
         "os": {
           "description": "Operating system for the runners; hydra init detects it from the host",
-          "enum": ["osx", "linux", "windows"],
+          "enum": ["osx", "linux"],
           "type": "string"
         },
-        "overwrite": { "default": false, "description": "Whether to overwrite existing runners", "type": "boolean" },
+        "overwrite": { "description": "Ignored; Hydra 2.0 and earlier wrote it", "type": "boolean" },
         "provider": {
           "description": "Runner provider backing this profile; hydra init writes github",
-          "enum": ["github", "gitlab"],
+          "enum": ["github"],
           "type": "string"
         },
-        "run": {
-          "default": false,
-          "description": "Whether to start runners immediately after creation",
-          "type": "boolean"
-        },
+        "run": { "description": "Ignored; Hydra 2.0 and earlier wrote it", "type": "boolean" },
         "runnerGroup": {
           "description": "Runner group to assign runners to (applies to organization runners)",
           "type": "string"
@@ -245,11 +241,7 @@
         "id": { "description": "Runner identifier", "type": "string" },
         "name": { "description": "Runner name as registered with the provider", "type": "string" },
         "profile": { "description": "Profile the runner belongs to", "type": "string" },
-        "provider": {
-          "description": "Provider the runner is registered with",
-          "enum": ["github", "gitlab"],
-          "type": "string"
-        },
+        "provider": { "description": "Provider the runner is registered with", "enum": ["github"], "type": "string" },
         "url": { "description": "Repository or organization URL the runner is registered against", "type": "string" }
       },
       "required": ["id", "name", "profile", "provider", "url", "directory", "createdAt"],
