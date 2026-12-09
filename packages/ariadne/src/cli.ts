@@ -17,7 +17,7 @@ import {
 } from "./commands";
 import { memoryCommands } from "./commands/memory";
 import { RETIRED_COMMANDS } from "./retired";
-import { legacySuggestions } from "./services/suggest";
+import { suggestions } from "./services/suggest";
 
 const { context, memory, note, verify } = memoryCommands;
 
@@ -45,7 +45,7 @@ const cli = defineCli({
   description: "Task contracts, CLI-evaluated gates and tiered memory for coding agents",
   name: "Ariadne",
   retired: RETIRED_COMMANDS,
-  suggest: ({ cwd }) => legacySuggestions(cwd),
+  suggest: ({ cwd }) => suggestions(cwd),
   version,
 });
 
