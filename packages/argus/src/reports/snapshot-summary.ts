@@ -40,7 +40,7 @@ export function snapshotSummary(report: Report, options: SummaryOptions): string
     "",
     `argus report list ${flags}`,
     `argus report list --queue context ${flags}`,
-    `argus report show <review-id or evidence-id> ${flags}`,
+    `argus report show <review-id or evidence-id> ${shellCommand(snapshot)}`,
     ...(batches
       ? [`argus report export 1 ${flags}`, `Part numbers: 1–${batches}. Each part holds complete checks.`]
       : []),

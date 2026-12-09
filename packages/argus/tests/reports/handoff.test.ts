@@ -202,6 +202,11 @@ test("CLI handoff and verdict import work offline and reject conflicting viewer 
   expect(included.code).toBe(0);
   expect(included.stdout).toContain("1 candidates · 1 batches");
   expect(included.stdout).toMatch(/^argus report export 1 --config \S+ --snapshot [a-f0-9]{64} --include-verified$/m);
+  const showLine = included.stdout.split("\n").find((line) => line.startsWith("argus report show "));
+  const show = showLine?.replace("<review-id or evidence-id>", f.item.reviewId).split(" ").slice(1) ?? [];
+  const shown = await cli(f.loaded.root, show);
+  expect(shown.code).toBe(0);
+  expect(shown.stdout).toContain(f.item.reviewId);
   const fullPath = templatePath(included.stderr);
   const emptyPath = templatePath(next.stderr);
   expect(fullPath).not.toBe(emptyPath);
