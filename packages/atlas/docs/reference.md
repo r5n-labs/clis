@@ -136,6 +136,8 @@ These expected failures carry their own `_tag` for scripts to match, a hint, and
 | `AtlasOutputNotFile` | 1 | The output path exists and is not a regular file |
 | `AtlasOutputExists` | 1 | `export` without `--force` found its output file, or `init` found a config |
 | `AtlasWriteFailed` | 1 | Writing the named file failed; the filesystem error is the cause |
+| `AtlasNulValue` | 1 | A resolved value contains a NUL byte |
+| `AtlasInvalidEncoding` | 1 | An env or secret file is not valid UTF-8 |
 | `DotenvUnrepresentableValue` | 1 | A value cannot round-trip through a dotenv file |
 | `RetiredCommand` | 2 | `atlas profiles list` or `atlas profiles show` |
 
