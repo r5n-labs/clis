@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { Exit } from "@r5n/cli-core";
 import { isWaiting } from "../../domain/outcomes";
 import type { Clock } from "../clock";
 import { groupState, ownerAlive, type ProcessIdentity, stopProvenGroup } from "../process-identity";
@@ -6,7 +7,7 @@ import { gitPath } from "../repo";
 import { statusAt } from "../task-history";
 import { showTask } from "../workflow";
 import { branchRef } from "./branch";
-import { ancestor, git, revision } from "./git";
+import { ancestor, reasonOf, revision, taskGit } from "./git";
 import { removeLease, updateLease } from "./lease";
 import type { Lease, LeaseState, PersonAction } from "./lease-schema";
 import type { RunPaths } from "./paths";
@@ -45,12 +46,25 @@ export async function recoverLease(context: RecoveryContext, lease: Lease): Prom
     return { kind: "stop" };
   }
   if (lease.state === "creating") return removeCreating(context, lease);
+  try {
+    return await recoverWorktree(context, lease);
+  } catch (error) {
+    if (!(error instanceof Exit)) throw error;
+    const reason = reasonOf(error);
+    write(context, lease, { action: null, agent: null, reason, state: "skipped" });
+    keep(context, lease.worktree, reason);
+    return { kind: "stop" };
+  }
+}
+
+async function recoverWorktree(context: RecoveryContext, lease: Lease): Promise<Recovery> {
+  const id = lease.task;
   if (await rebaseInProgress(lease.worktree)) {
     if (lease.step !== "rebase") {
       keep(context, lease.worktree, "a rebase is in progress; finish it with 'git rebase --continue'");
       return { kind: "stop" };
     }
-    await git(lease.worktree, ["rebase", "--abort"]);
+    await taskGit(lease.worktree, ["rebase", "--abort"]);
     write(context, lease, { step: null });
     context.recovered.push({ detail: `aborted ari's own rebase in ${lease.worktree}`, id, kind: "rebase-aborted" });
   }

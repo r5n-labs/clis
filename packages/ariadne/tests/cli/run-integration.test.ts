@@ -83,7 +83,28 @@ describe("integrating a task onto a branch that moved", () => {
     const task = taskOf(result.report, "d");
     expect(task.outcome).toBe("integration");
     expect(task.reason).toContain("feature");
+    expect(task.reason).toContain(`ari verify --base ${tip}`);
+    expect(task.action).toBeNull();
     expect(await branchHead(repo)).toBe(tip);
+  });
+
+  test("integrates a task whose combined-tree check failed once the branch brings the fix, without a new task commit", async () => {
+    await waitingDesign("test ! -e blocker.txt && ls d/file.txt");
+    await launchCommit("blocker.txt", "blocks d\n");
+    const failed = await runAll(repo);
+    expect(taskOf(failed.report, "d").outcome).toBe("integration");
+    const head = await repo.git("rev-parse", "ari/task/d");
+
+    await repo.git("merge", "--quiet", "--ff-only", "ari/integration");
+    await repo.git("rm", "--quiet", "blocker.txt");
+    const fix = await repo.commitAll("remove the blocker");
+    const integrated = await runAll(repo);
+
+    expect(integrated.exitCode).toBe(0);
+    expect(taskOf(integrated.report, "d").outcome).toBe("integrated");
+    expect(await repo.git("rev-list", "--count", `${fix}..ari/integration`)).toBe("1");
+    expect(await repo.git("show", "ari/integration:blocker.txt").catch(() => "missing")).toBe("missing");
+    expect(await repo.git("log", "-1", "--format=%s", `${head}^`)).toBe("launch change to blocker.txt");
   });
 
   test("ends the run when the branch moves under a swap, refuses until branch.json goes, then verifies the rebased task", async () => {

@@ -2,9 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
+import { startToken } from "../../src/services/process-identity";
 import { INTERRUPTED_LINE } from "../../src/services/run-prompt";
 import { ari, CLI_ENTRY, cliEnv, spawnAri } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
+import { editConfig, NO_RETRIES } from "../helpers/run";
 import {
   basicContract,
   type ErrorDocument,
@@ -153,6 +155,58 @@ describe("a run that another run holds", () => {
     expect(person.exitCode).toBe(0);
     const after = await runAll(repo);
     expect(taskOf(after.report, "a").outcome).toBe("integrated");
+  });
+
+  test("skips only the task whose worktree record cannot be read and runs the others", async () => {
+    queueAgent(repo, `case "$id" in w) exit 3 ;; esac; ${WRITE_OWN_FILE}`);
+    editConfig(repo, (config) => {
+      config.run = NO_RETRIES;
+    });
+    await repo.commitAll("agent");
+    await readyTasks(repo, [basicContract("w")]);
+    expect(taskOf((await runAll(repo)).report, "w").outcome).toBe("unavailable");
+    await repo.git("merge", "--quiet", "--ff-only", "ari/integration");
+    await readyTasks(repo, [basicContract("b")]);
+    writeFileSync(join(worktreeOf(repo, "w"), ".ari", "tasks", "w.json"), "{ not json");
+
+    const result = await runAll(repo);
+
+    expect(result.report.state).toBe("finished");
+    expect(taskOf(result.report, "b").outcome).toBe("integrated");
+    expect(taskOf(result.report, "w").outcome).toBe("skipped");
+    expect(result.report.kept.map((entry) => entry.worktree)).toContain(worktreeOf(repo, "w"));
+  });
+
+  test("never takes back a task that a person's ari run took while the queue was busy with another", async () => {
+    const agent = queueAgent(
+      repo,
+      `case "$id" in w) exit 3 ;; b) : > "${marker("b.started")}"; until [ -e '${marker("release")}' ]; do sleep 0.1; done ;; esac; ${WRITE_OWN_FILE}`,
+    );
+    editConfig(repo, (config) => {
+      config.run = NO_RETRIES;
+    });
+    await repo.commitAll("agent");
+    await readyTasks(repo, [basicContract("w")]);
+    expect(taskOf((await runAll(repo)).report, "w").outcome).toBe("unavailable");
+    await repo.git("merge", "--quiet", "--ff-only", "ari/integration");
+    await readyTasks(repo, [basicContract("b")]);
+    const turnsInW = agent.turns().filter((turn) => turn.cwd === worktreeOf(repo, "w")).length;
+    const person = Bun.spawn(["sleep", String(LONG_SLEEP_SECONDS)], { stdin: "ignore" });
+    try {
+      const child = await startedRun("b");
+      writeLeaseFile(repo, "w", { ...readLeaseFile(repo, "w"), pid: person.pid, start: startToken(person.pid) });
+      writeFileSync(marker("release"), "");
+      await child.exited;
+      const report = JSON.parse(await new Response(child.stdout).text()) as QueueReport;
+
+      expect(taskOf(report, "b").outcome).toBe("integrated");
+      expect(report.kept.map((entry) => entry.worktree)).toContain(worktreeOf(repo, "w"));
+      expect(readLeaseFile(repo, "w").pid).toBe(person.pid);
+      expect(agent.turns().filter((turn) => turn.cwd === worktreeOf(repo, "w"))).toHaveLength(turnsInW);
+    } finally {
+      person.kill(SIGKILL);
+      await person.exited;
+    }
   });
 
   test("commits a task that its agent finished after the run died, without a new turn", async () => {

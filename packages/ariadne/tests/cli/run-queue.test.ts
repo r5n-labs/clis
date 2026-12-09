@@ -128,6 +128,26 @@ describe("tasks whose agent gives no result", () => {
     expect(result.report.reason).toContain("Two tasks ended unavailable");
   });
 
+  test("stops at the second unavailable task of a run instead of blocking every task an outage hit twice", async () => {
+    queueAgent(repo, failingFor("a|b"));
+    noRetries();
+    await repo.commitAll("agent");
+    await readyTasks(repo, [basicContract("a"), basicContract("b")]);
+    const first = await runAll(repo);
+    expect(first.report.tasks.map((task) => task.outcome)).toEqual(["unavailable", "unavailable"]);
+
+    const second = await runAll(repo);
+
+    expect(second.exitCode).toBe(1);
+    expect(second.report.state).toBe("finished");
+    expect(second.report.tasks.map((task) => [task.id, task.outcome])).toEqual([
+      ["a", "blocked"],
+      ["b", "unavailable"],
+    ]);
+    expect(second.report.reason).toContain("Two tasks ended unavailable");
+    expect(readLeaseFile(repo, "b").unavailableRuns).toBe(2);
+  });
+
   test("stops the queue when the agent cannot start, without counting it against the task", async () => {
     editConfig(repo, (config) => {
       config.agents = { missing: { command: ["ari-test-missing-agent", "{prompt}"] } };

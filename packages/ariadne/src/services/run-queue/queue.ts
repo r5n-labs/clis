@@ -22,14 +22,14 @@ import {
   entryOf,
   type Queue,
   type QueueOptions,
-  reasonOf,
   record,
   saveReport,
   stageOf,
   startNew,
   trustReady,
 } from "./drive";
-import { git, revision } from "./git";
+import { git, reasonOf, revision } from "./git";
+import { drivenElsewhere } from "./hooks";
 import { listLeases, readLease, updateLease } from "./lease";
 import type { Lease } from "./lease-schema";
 import { ensureExcluded, insideLocation, requireUsableLocation, resolveLocation } from "./location";
@@ -46,6 +46,7 @@ type Pick = () => Promise<void>;
 
 export const RUN_IN_TASK_WORKTREE = "RunInTaskWorktree";
 export const RUN_CONFIG_UNCOMMITTED = "RunConfigUncommitted";
+export const RUN_FAILED = "RunFailed";
 
 const CONFIG_FILES = [".ari/config.json", ".ari/packs"];
 const NODE_MODULES = "node_modules";
@@ -104,18 +105,32 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
     pruneReports(paths, run);
     await work(queue, head);
   } catch (error) {
-    if (!(error instanceof Exit)) throw error;
-    queue.ended = error;
+    const ended = asExit(error);
+    queue.ended = ended;
     const current = queue.current;
     if (current !== null) {
-      updateLease(paths, current, (lease) => ({ ...lease, reason: reasonOf(error), state: "unavailable" }));
+      updateLease(paths, current, (lease) => ({ ...lease, reason: reasonOf(ended), state: "unavailable" }));
     }
   } finally {
     release();
   }
-  await finish(queue);
-  releaseRunLock(paths, run);
+  try {
+    await finish(queue);
+  } finally {
+    releaseRunLock(paths, run);
+  }
   return queue.report;
+}
+
+function asExit(error: unknown): Exit {
+  if (error instanceof Exit) return error;
+  const message = error instanceof Error ? error.message : String(error);
+  return new Exit(
+    `ari run --all stopped: ${message}`,
+    "Run 'ari run --report' to see what it reached, then 'ari run --all' again",
+    FAILURE_EXIT_CODE,
+    { cause: error, tag: RUN_FAILED },
+  );
 }
 
 async function refusals(root: string, paths: RunPaths, options: QueueOptions): Promise<AriConfig> {
@@ -226,6 +241,10 @@ async function recoverOne(queue: Queue, lease: Lease): Promise<void> {
 }
 
 async function pick(queue: Queue, tip: TipState): Promise<Pick | null> {
+  for (const lease of listLeases(queue.paths)) {
+    if (drivenElsewhere(lease, queue.me))
+      keep(queue.report, lease.worktree, `task "${lease.task}" is driven by pid ${lease.pid}`);
+  }
   const leases = listLeases(queue.paths).filter((lease) => !keptWorktree(queue, lease));
   for (const [id, mark] of queue.marks) {
     queue.marks.delete(id);
@@ -236,9 +255,10 @@ async function pick(queue: Queue, tip: TipState): Promise<Pick | null> {
     if (await goesOn(lease)) return () => driveLease(queue, lease, null);
   }
   for (const lease of leases.filter((candidate) => candidate.state === "integration")) {
-    if (!queue.picked.has(lease.task) && (await integrationDue(lease))) return () => driveLease(queue, lease, null);
+    if (!queue.picked.has(lease.task) && (await integrationDue(queue, lease)))
+      return () => driveLease(queue, lease, null);
   }
-  const fresh = await freshTasks(queue, tip, leases);
+  const fresh = await freshTasks(queue, tip);
   if (fresh !== undefined) return () => startNew(queue, fresh);
   const retry = leases.find((lease) => lease.state === "unavailable" && !queue.picked.has(lease.task));
   return retry === undefined ? null : () => driveLease(queue, retry, null);
@@ -260,22 +280,21 @@ async function goesOn(lease: Lease): Promise<boolean> {
   }
 }
 
-async function integrationDue(lease: Lease): Promise<boolean> {
+async function integrationDue(queue: Queue, lease: Lease): Promise<boolean> {
   if (lease.step !== "verify") return true;
-  const tip = await revision(lease.worktree, "HEAD");
-  return tip !== lease.commit || (await revision(lease.worktree, `refs/heads/${lease.branch}`)) !== lease.commit;
+  const tip = await revision(queue.root, branchRef(queue.branch));
+  const head = await revision(lease.worktree, `refs/heads/${lease.branch}`);
+  return tip !== lease.tip || head !== lease.commit;
 }
 
-async function freshTasks(queue: Queue, tip: TipState, leases: readonly Lease[]): Promise<Task | undefined> {
-  const leased = new Set(leases.map((lease) => lease.task));
-  const all = listLeases(queue.paths).map((lease) => lease.task);
+async function freshTasks(queue: Queue, tip: TipState): Promise<Task | undefined> {
+  const leased = new Set(listLeases(queue.paths).map((lease) => lease.task));
   const pointed = await pointedTasks(queue.root);
   const packs = availablePacks(tip.projectPacks);
   const candidates = tip.tasks.filter(
     (task) =>
       task.record.status === READY &&
       !leased.has(task.contract.id) &&
-      !all.includes(task.contract.id) &&
       !pointed.has(task.contract.id) &&
       !queue.picked.has(task.contract.id),
   );
@@ -318,8 +337,7 @@ async function finish(queue: Queue): Promise<void> {
   try {
     await listings(queue);
   } catch (error) {
-    if (!(error instanceof Exit)) throw error;
-    queue.ended ??= error;
+    queue.ended ??= asExit(error);
   }
   report.state = queue.ended === null ? "finished" : "failed";
   if (queue.ended !== null) report.reason = reasonOf(queue.ended);

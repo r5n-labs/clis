@@ -9,8 +9,8 @@ import { type AgentOutput, type RunReport, type RunResume, runAgent } from "../r
 import { readConfig } from "../store";
 import { needsTrust, trustedByEnvironment, trustStatus } from "../trust/status";
 import { blockTask, FROZEN_GATES_CHANGED, frozenInputsChanged, showTask, startTask } from "../workflow";
-import { deleteRef, revision } from "./git";
-import { leaseHooks } from "./hooks";
+import { deleteRef, RUN_GIT_FAILED, reasonOf, revision } from "./git";
+import { claimLease, leaseHooks } from "./hooks";
 import { cleanUp, commitTask, type Integration, integrateTask, type StepFailure } from "./integrate";
 import { readLease, removeLease, updateLease, writeLease } from "./lease";
 import { LEASE_VERSION, type Lease, type LeaseState, type PersonAction } from "./lease-schema";
@@ -53,6 +53,7 @@ export type Queue = {
 };
 
 export const UNAVAILABLE_RUNS_BEFORE_BLOCK = 2;
+export const UNAVAILABLE_TASKS_BEFORE_STOP = 2;
 
 const CONFIG_NOT_TRUSTED = "ConfigNotTrusted";
 const AGENT_START_FAILED = "AgentStartFailed";
@@ -76,7 +77,7 @@ export function integration(queue: Queue): Integration {
   return {
     ...worktreeContext(queue),
     known: queue.known,
-    mark: (id, step) => patch(queue, id, { step }),
+    mark: (id, fields) => patch(queue, id, fields),
     paths: queue.paths,
     run: queue.run,
   };
@@ -117,15 +118,20 @@ export async function startNew(queue: Queue, task: Task): Promise<void> {
     removeLease(queue.paths, id);
     return skip(reasonOf(error));
   }
-  const carried = await carryFiles(context, worktree);
-  if (carried !== null) return discard(queue, lease, carried);
-  if (carryTrust(context, worktree) === "waiting") return waitForTrust(queue, lease);
+  const carried = await carryInto(context, worktree);
+  if (carried.problem !== null) return discard(queue, lease, carried.problem);
+  if (carried.trust === "waiting") return waitForTrust(queue, lease);
   await prepareAndRun(queue, lease);
 }
 
 export async function driveLease(queue: Queue, lease: Lease, mark: Mark | null): Promise<void> {
   queue.picked.add(lease.task);
-  const claimed = patch(queue, lease.task, { pid: queue.me.pid, run: queue.run, start: queue.me.start });
+  const claimed = claimLease(queue.paths, lease.task, queue.me, queue.run, queue.options.clock);
+  if (claimed === null) {
+    const current = readLease(queue.paths, lease.task);
+    if (current !== null) keep(queue.report, current.worktree, `task "${lease.task}" is driven by pid ${current.pid}`);
+    return saveReport(queue);
+  }
   if (mark === "commit" || lease.state === "integration") return integrateLease(queue, claimed);
   if (mark !== null) return runLoop(queue, claimed, mark === "settle" ? "settle" : mark);
   const { record } = (await showTask(lease.worktree, lease.task)).task;
@@ -185,9 +191,9 @@ export function patch(queue: Queue, id: string, fields: Partial<Lease>): Lease {
 
 async function prepareAndRun(queue: Queue, lease: Lease): Promise<void> {
   const context = worktreeContext(queue);
-  const setup = await runSetup(context, lease.worktree);
-  if (setup !== null) return discard(queue, lease, setup);
   try {
+    const setup = await runSetup(context, lease.worktree);
+    if (setup !== null) return discard(queue, lease, setup);
     await startTask(lease.worktree, lease.task, { clock: queue.options.clock });
   } catch (error) {
     if (!(error instanceof Exit)) throw error;
@@ -257,7 +263,8 @@ async function unavailable(queue: Queue, id: string, cause: string): Promise<voi
   const lease = readLease(queue.paths, id) as Lease;
   const runs = lease.unavailableRuns + 1;
   queue.unavailable.set(id, cause);
-  if (runs >= UNAVAILABLE_RUNS_BEFORE_BLOCK) {
+  const widespread = queue.unavailable.size >= UNAVAILABLE_TASKS_BEFORE_STOP;
+  if (!widespread && runs >= UNAVAILABLE_RUNS_BEFORE_BLOCK) {
     const question = `Task "${id}" ended unavailable in ${runs} runs in a row (${cause}). Answer once the cause is fixed, and 'ari run --all' tries it again.`;
     await blockTask(lease.worktree, id, question, { clock: queue.options.clock });
     patch(queue, id, { unavailableRuns: 0 });
@@ -265,7 +272,7 @@ async function unavailable(queue: Queue, id: string, cause: string): Promise<voi
   }
   const updated = patch(queue, id, { action: null, reason: cause, state: "unavailable", unavailableRuns: runs });
   record(queue, { ...entryOf(queue, updated, null), stage: await stageOf(lease.worktree, id) });
-  if (queue.unavailable.size < UNAVAILABLE_RUNS_BEFORE_BLOCK) return;
+  if (!widespread) return;
   queue.stopped = true;
   queue.report.reason = `Two tasks ended unavailable in this run, so the cause is likely not task-specific: ${[...queue.unavailable].map(([task, reason]) => `${task}: ${reason}`).join("; ")}`;
 }
@@ -296,10 +303,10 @@ async function integrateLease(queue: Queue, lease: Lease): Promise<void> {
   const { contract } = (await showTask(lease.worktree, id)).task;
   const ref = { fork: lease.fork, id, pack: contract.pack, title: contract.title, worktree: lease.worktree };
   patch(queue, id, { action: null, reason: null, state: "integration", step: "commit" });
-  const committed = await commitTask(context, ref);
+  const committed = await gitFailureAsStep(queue, id, () => commitTask(context, ref));
   if (committed.failed) return integrationFailure(queue, id, committed);
   patch(queue, id, { commit: committed.commit, tip: queue.known.tip });
-  const integrated = await integrateTask(context, ref);
+  const integrated = await gitFailureAsStep(queue, id, () => integrateTask(context, ref));
   if (integrated.failed) return integrationFailure(queue, id, integrated);
   const done = patch(queue, id, { commit: integrated.commit, fork: integrated.fork, step: null, tip: integrated.tip });
   const cleaned = await cleanUp(context, id, lease.worktree);
@@ -327,10 +334,32 @@ export async function cleanUpIntegrated(queue: Queue, lease: Lease): Promise<voi
   removeLease(queue.paths, lease.task);
 }
 
+async function gitFailureAsStep<T>(queue: Queue, id: string, step: () => Promise<T | StepFailure>) {
+  try {
+    return await step();
+  } catch (error) {
+    if (!(error instanceof Exit) || error._tag !== RUN_GIT_FAILED) throw error;
+    const current = readLease(queue.paths, id)?.step ?? "commit";
+    const failure: StepFailure = { ends: null, failed: true, reason: reasonOf(error), step: current };
+    return failure;
+  }
+}
+
+async function carryInto(context: WorktreeContext, worktree: string) {
+  try {
+    const problem = await carryFiles(context, worktree);
+    if (problem !== null) return { problem, trust: null };
+    return { problem: null, trust: carryTrust(context, worktree) };
+  } catch (error) {
+    if (!(error instanceof Exit)) throw error;
+    return { problem: reasonOf(error), trust: null };
+  }
+}
+
 async function integrationFailure(queue: Queue, id: string, failure: StepFailure): Promise<void> {
   const head = await revision(readLease(queue.paths, id)?.worktree ?? queue.root, "HEAD");
   const updated = patch(queue, id, {
-    action: failure.action,
+    action: null,
     commit: head,
     reason: failure.reason,
     state: "integration",
@@ -401,8 +430,4 @@ function designOf(lease: Lease): string | null {
 
 function contractReason(id: string): string {
   return `The contract or gates of ${id} changed after they were frozen`;
-}
-
-export function reasonOf(error: Exit): string {
-  return error.hint === undefined || error.hint.length === 0 ? error.message : `${error.message}; ${error.hint}`;
 }

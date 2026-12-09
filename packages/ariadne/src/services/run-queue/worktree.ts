@@ -97,6 +97,7 @@ export async function runSetup(context: WorktreeContext, worktree: string): Prom
   for (const [index, argv] of context.config.run.setup.entries()) {
     const source = `run.setup[${index}] (${argv.join(" ")})`;
     const ran = await runLimited(worktree, argv, seconds);
+    if (!ran.started) return `${source} could not start: ${ran.tail}`;
     const tail = ran.tail.length === 0 ? "" : `: ${ran.tail}`;
     if (ran.timedOut) return `${source} did not finish within ${seconds} seconds${tail}`;
     if (ran.exitCode !== SUCCESS) return `${source} exited with ${ran.exitCode}${tail}`;
@@ -119,7 +120,7 @@ export async function changedPaths(worktree: string): Promise<string[]> {
 
 export async function removeWorktree(root: string, worktree: string): Promise<Removal> {
   if (!existsSync(worktree)) {
-    await git(root, ["worktree", "prune"]);
+    await taskGit(root, ["worktree", "prune"]);
     return { reason: null, removed: true };
   }
   const result = await git(root, ["worktree", "remove", worktree], [SUCCESS, NOT_IGNORED, FATAL]);

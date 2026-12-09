@@ -7,6 +7,7 @@ import { editConfig } from "../helpers/run";
 import {
   basicContract,
   gitShim,
+  leaseFiles,
   queueAgent,
   readyTasks,
   runAll,
@@ -194,6 +195,24 @@ describe("run.setup", () => {
     expect(taskOf(result.report, "c").outcome).toBe("skipped");
     expect(taskOf(result.report, "c").reason).toContain("stray.txt");
     expect(readFileSync(seen, "utf8").trim()).toBe("a");
+  });
+
+  test("skips every task whose setup program cannot start, finishes the report and leaves no lock", async () => {
+    queueAgent(repo, WRITE_OWN_FILE);
+    setRunKeys({ setup: [["ari-no-such-setup-program"]] });
+    await repo.commitAll("agent and setup");
+    await readyTasks(repo, [basicContract("a"), basicContract("b")]);
+
+    const result = await runAll(repo);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.report.state).toBe("finished");
+    for (const id of ["a", "b"]) {
+      expect(taskOf(result.report, id).outcome).toBe("skipped");
+      expect(taskOf(result.report, id).reason).toContain("run.setup[0] (ari-no-such-setup-program) could not start");
+    }
+    expect(existsSync(join(runDirectory(repo), "lock.json"))).toBe(false);
+    expect(leaseFiles(repo)).toEqual([]);
   });
 });
 

@@ -5,11 +5,12 @@ import { onInterrupt } from "../interrupts";
 import { signalGroup } from "../process-group";
 import { FATAL, type GitOutput, gitErrors, runGit, SUCCESS } from "../repo";
 
-export type LimitedOutput = { exitCode: number; timedOut: boolean; tail: string };
+export type LimitedOutput = { exitCode: number; started: boolean; timedOut: boolean; tail: string };
 
 export const RUN_GIT_FAILED = "RunGitFailed";
 
 const NO = 1;
+const NOT_STARTED = 127;
 const MS_PER_SECOND = 1000;
 const MAX_TIMER_MS = 2_147_483_647;
 const TAIL_LINES = 20;
@@ -63,14 +64,9 @@ export function shortError(stderr: string): string {
 }
 
 export async function runLimited(cwd: string, argv: readonly string[], seconds: number): Promise<LimitedOutput> {
-  const child = Bun.spawn([...argv], {
-    cwd,
-    detached: true,
-    env: { ...process.env, ...absolutePathEnvironment(), ...DETACHED_GIT_ENVIRONMENT },
-    stderr: "pipe",
-    stdin: "ignore",
-    stdout: "pipe",
-  });
+  const spawned = spawnLimited(cwd, argv);
+  if (typeof spawned === "string") return { exitCode: NOT_STARTED, started: false, tail: spawned, timedOut: false };
+  const child = spawned;
   const release = onInterrupt(() => signalGroup(child.pid, "SIGKILL"));
   const deadline = { timedOut: false };
   const timer = setTimeout(
@@ -88,7 +84,7 @@ export async function runLimited(cwd: string, argv: readonly string[], seconds: 
     ]);
     const output = `${stdout}${stderr}`;
     if (output.length > 0) process.stderr.write(output.endsWith(LINE_BREAK) ? output : `${output}${LINE_BREAK}`);
-    return { exitCode, tail: lastLines(output), timedOut: deadline.timedOut };
+    return { exitCode, started: true, tail: lastLines(output), timedOut: deadline.timedOut };
   } finally {
     clearTimeout(timer);
     signalGroup(child.pid, "SIGKILL");
@@ -99,4 +95,23 @@ export async function runLimited(cwd: string, argv: readonly string[], seconds: 
 export function lastLines(text: string, count = TAIL_LINES): string {
   const lines = text.split(LINE_BREAK).filter((line) => line.trim().length > 0);
   return lines.slice(-count).join(LINE_BREAK);
+}
+
+export function reasonOf(error: Exit): string {
+  return error.hint === undefined || error.hint.length === 0 ? error.message : `${error.message}; ${error.hint}`;
+}
+
+function spawnLimited(cwd: string, argv: readonly string[]) {
+  try {
+    return Bun.spawn([...argv], {
+      cwd,
+      detached: true,
+      env: { ...process.env, ...absolutePathEnvironment(), ...DETACHED_GIT_ENVIRONMENT },
+      stderr: "pipe",
+      stdin: "ignore",
+      stdout: "pipe",
+    });
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
 }
