@@ -1,15 +1,21 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { git } from "@r5n/cli-core/testing";
+import { join, resolve } from "node:path";
+import { git, runProcess } from "@r5n/cli-core/testing";
 import { runSis } from "../helpers/cli";
-import { createPrFixture, type PrFixture, runPr } from "../helpers/pull-request";
+import { createPrFixture, type PrFixture, readPrStones, runPr } from "../helpers/pull-request";
 
 const fixtures: PrFixture[] = [];
 const GITHUB_FILE_LIMIT = 3000;
 const FILES_OVER_ONE_PAGE = 31;
 const SHORT_HASH_LENGTH = 7;
 const USAGE_EXIT_CODE = 2;
+const PACKAGE_ROOT = resolve(import.meta.dir, "../..");
+const PROMPTS_PATH = Bun.resolveSync("@clack/prompts", PACKAGE_ROOT);
+const CLI_FACTORY_PATH = join(PACKAGE_ROOT, "src/commands/index.ts");
+const RESULT_MARKER = "PR_TTY_RESULT:";
+
+type TtyOutcome = { exitCode: number; output: string; prompts: { kind: string; message: string }[] };
 
 function providerCalls(f: PrFixture): string[] {
   return readFileSync(join(f.root, "provider-calls"), "utf8").split("\n").filter(Boolean);
@@ -27,6 +33,41 @@ afterEach(() => {
     rmSync(value.root, { force: true, recursive: true });
   }
 });
+
+async function runPrInTty(f: PrFixture, args: string[] = []): Promise<TtyOutcome> {
+  writeFileSync(join(f.root, "response.json"), JSON.stringify(f.response));
+  const argv = ["version", "--from-pr", "--url", f.response.pr.html_url, ...args];
+  const source = `
+    import { mock } from "bun:test";
+    const original = { ...await import(${JSON.stringify(PROMPTS_PATH)}) };
+    const prompts = [];
+    const record = (kind) => async ({ message, options }) => {
+      prompts.push({ kind, message });
+      if (kind === "confirm") return true;
+      if (kind === "text") return "";
+      return kind === "select" ? options[0]?.value : options.map((option) => option.value);
+    };
+    mock.module(${JSON.stringify(PROMPTS_PATH)}, () => ({
+      ...original,
+      confirm: record("confirm"),
+      multiselect: record("multiselect"),
+      select: record("select"),
+      text: record("text"),
+    }));
+    Object.defineProperty(process.stdin, "isTTY", { value: true });
+    Object.defineProperty(process.stdout, "isTTY", { value: true });
+    const { createSisyphusCli } = await import(${JSON.stringify(CLI_FACTORY_PATH)});
+    const exitCode = await createSisyphusCli().run(${JSON.stringify(argv)});
+    process.stdout.write(${JSON.stringify(RESULT_MARKER)} + JSON.stringify({ exitCode, prompts }) + "\\n");
+  `;
+  const { exitCode, stderr, stdout } = await runProcess([process.execPath, "--eval", source], {
+    cwd: f.root,
+    env: f.env,
+  });
+  const line = stdout.split("\n").find((candidate) => candidate.startsWith(RESULT_MARKER));
+  if (exitCode !== 0 || !line) throw new Error(`version --from-pr in a TTY failed (${exitCode}): ${stderr.trim()}`);
+  return { ...(JSON.parse(line.slice(RESULT_MARKER.length)) as Omit<TtyOutcome, "output">), output: stdout + stderr };
+}
 
 describe("PR stones from provider files", () => {
   test("includes a workspace first changed on a later GitHub files page", async () => {
@@ -190,6 +231,29 @@ describe("PR bump selection", () => {
     });
     expect(JSON.parse(result.stdout).error.hint).toContain("--bump");
     expect(result.stones).toEqual([]);
+  });
+
+  test("in a terminal an undetermined bump exits 1 without asking for a bump or packages", async () => {
+    const f = await fixture();
+    f.response.pr.title = "Update both packages";
+
+    const outcome = await runPrInTty(f);
+
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.output).toContain("Cannot determine the bump type of this pull request");
+    expect(outcome.output).toContain("--bump");
+    expect(outcome.prompts).toEqual([]);
+    expect(readPrStones(f)).toEqual([]);
+  });
+
+  test("in a terminal an explicit bump only asks to confirm the stone for every affected package", async () => {
+    const f = await fixture();
+
+    const outcome = await runPrInTty(f, ["--bump", "patch"]);
+
+    expect(outcome.exitCode).toBe(0);
+    expect(outcome.prompts).toEqual([{ kind: "confirm", message: "Create this stone?" }]);
+    expect(readPrStones(f).map((stone) => stone.patch)).toEqual([["@fixture/foo", "@fixture/bar"]]);
   });
 
   test("--dry-run previews the stone without writing it", async () => {
