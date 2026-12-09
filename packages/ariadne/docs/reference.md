@@ -700,7 +700,7 @@ A file that fails to parse is named with the hint `Delete <path> if no ari run i
 
 `state` is `running`, `finished`, `interrupted` or `failed`; `reason` holds the error's message and hint for a `failed` run and the cause when the queue stopped for unavailable tasks. `warnings` holds lines that do not stop the run, such as an empty `run.setup` beside an ignored `node_modules/`. A task's `outcome` is `integrated`, `waiting`, `blocked`, `unavailable`, `integration`, `leftover`, `skipped` or `running`; `action` is `{ cwd, command }` with one of `ari approve <id>`, `ari approve <id> --answer "<answer>"`, `ari approve <id> --contract --reason "<text>"` and `ari approve --config`, and `log` is the agent's log of this run or `null`. `recovered` kinds are `lock`, `creating-removed`, `agent-stopped`, `pid-reused`, `agent-gone`, `turn-settled`, `committed`, `rebase-aborted` and `cleaned-up`.
 
-The text report leads with `<n> task(s) wait for a person: cd into each task's worktree, then run the command shown.` and prints each action as `In <worktree>: <command>`. A `notOnBranch` line says to commit the task's `.ari/tasks/<id>.md` and `.ari/tasks/<id>.json` so that they reach the integration branch, and while the branch is ahead of your `HEAD` the report ends with `git merge <branch>`.
+The text report leads with `<n> task(s) wait for a person: cd into the task worktree, then approve with the command shown under each task.` and prints each action as `In <worktree>: <command>`. A `notOnBranch` line says to commit the task's `.ari/tasks/<id>.md` and `.ari/tasks/<id>.json` so that they reach the integration branch, and while the branch is ahead of your `HEAD` the report ends with `git merge <branch>`.
 
 #### What a person does
 

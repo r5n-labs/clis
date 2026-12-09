@@ -23,7 +23,9 @@ export function renderQueue(report: RunQueueReport, ahead: boolean): string {
   const lead =
     waiting.length === 0
       ? []
-      : [`${waiting.length} task(s) wait for a person: cd into each task's worktree, then run the command shown.`];
+      : [
+          `${waiting.length} task(s) wait for a person: cd into the task worktree, then approve with the command shown under each task.`,
+        ];
   const lines = [
     ...(report.reason === null ? [] : [report.reason]),
     ...report.warnings.map((warning) => `Warning: ${warning}`),

@@ -89,7 +89,9 @@ describe("ari run --all with tasks that wait for people", () => {
     const text = await ari(repo, ["run", "--report"]);
     expect(text.exitCode).toBe(0);
     expect(text.stdout).toContain(`In ${worktreeOf(repo, "d")}: ari approve d`);
-    expect(text.stdout).toContain("wait for a person: cd into each task's worktree, then run the command shown.");
+    expect(text.stdout).toContain(
+      "wait for a person: cd into the task worktree, then approve with the command shown under each task.",
+    );
 
     const before = { launch: digest(repo.root), worktree: digest(worktreeOf(repo, "d")) };
     const refused = await ari(repo, ["approve", "d", "--json"]);
