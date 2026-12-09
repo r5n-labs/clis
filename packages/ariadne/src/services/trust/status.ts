@@ -1,3 +1,4 @@
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import type { AriConfig } from "../../domain/types";
 import { readTrustRecord, trustKey, writeTrustRecord } from "./record";
 import { type TrustedCommand, trustSubject } from "./subject";
@@ -38,10 +39,18 @@ export function needsTrust(status: TrustStatus): boolean {
   return status.state === "untrusted" || status.state === "changed";
 }
 
-export function grantTrust(root: string, config: AriConfig): TrustStatus {
+export function grantTrust(root: string, config: AriConfig, shown: TrustStatus): TrustStatus {
   const status = trustStatus(root, config);
+  if (status.sha256 !== shown.sha256) {
+    throw new Exit(
+      "The commands that ari would run changed while they were shown, so ari trusts none of them",
+      "Review them again with 'ari approve --config'",
+      FAILURE_EXIT_CODE,
+      { tag: "TrustedCommandsChanged" },
+    );
+  }
   if (status.state === "not-required") return status;
-  const record = writeTrustRecord(root, status.sha256);
+  const record = writeTrustRecord(root, shown.sha256);
   return { ...status, state: "trusted", trustedAt: record.trustedAt, trustedSha256: record.sha256 };
 }
 

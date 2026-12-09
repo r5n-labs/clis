@@ -16,7 +16,7 @@ export async function requireTrustedConfig({ config, root }: TrustContext, actio
   const status = trustStatus(root, config);
   if (!needsTrust(status)) return;
   if (canPrompt() && (await askToTrust(status.root, status.commands))) {
-    grantTrust(root, config);
+    grantTrust(root, config, status);
     return;
   }
   const reason =

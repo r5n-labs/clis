@@ -28,7 +28,7 @@ export async function showOrGrantTrust(root: string, options: { json: boolean; y
   const environment = trustedByEnvironment();
   const before = trustStatus(root, config);
   const granted = needsTrust(before) && (options.yes || (await askInTerminal(options.json, before)));
-  const status = granted ? grantTrust(root, config) : before;
+  const status = granted ? grantTrust(root, config, before) : before;
   const report: TrustReport = { ...status, action: granted ? "trusted" : "none", environment };
   return { failed: needsTrust(status) && !environment, render: renderTrust, report };
 }

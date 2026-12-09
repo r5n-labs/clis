@@ -696,7 +696,7 @@ ari agents add gemini --role review
 
 ### `ari approve --config [--yes | --revoke]` (JSON)
 
-Shows the commands that ari would run for this repository and whether you trust them. In a terminal, an untrusted configuration is followed by the question "Trust these commands?", whose default is no. `--yes` trusts without asking, which is also how you trust from a script after reading the commands yourself. `--revoke` forgets the record of this repository before it reads anything from `.ari/`, so it works when `.ari/` is missing or its configuration cannot be read, and prints `{ "action": "revoked" | "none", "environment", "root" }`; it cannot be combined with `--yes`.
+Shows the commands that ari would run for this repository and whether you trust them. In a terminal, an untrusted configuration is followed by the question "Trust these commands?", whose default is no. `--yes` trusts without asking, which is also how you trust from a script after reading the commands yourself. The record pins exactly the commands that were shown: when a project pack changed between showing and the answer (a `git pull` in another terminal, say), nothing is trusted and the command fails with `TrustedCommandsChanged`, as the prompt before `ari run` or `ari done` does. `--revoke` forgets the record of this repository before it reads anything from `.ari/`, so it works when `.ari/` is missing or its configuration cannot be read, and prints `{ "action": "revoked" | "none", "environment", "root" }`; it cannot be combined with `--yes`.
 
 ```json
 {
