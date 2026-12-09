@@ -9,6 +9,8 @@ import { runPaths } from "./run-queue/paths";
 import { statusesAt } from "./run-queue/tip";
 import { readActive, stateDirectory } from "./store";
 
+export const TASK_HELD_ELSEWHERE = "TaskHeldElsewhere";
+
 const NOT_FOUND = "ENOENT";
 const DONE = "done";
 
@@ -60,6 +62,6 @@ export async function requireHeldHere(root: string, id: string): Promise<void> {
     `Task "${id}" runs in the worktree at ${holder}`,
     `Run the same 'ari approve' command in ${holder}`,
     FAILURE_EXIT_CODE,
-    { tag: "TaskHeldElsewhere" },
+    { tag: TASK_HELD_ELSEWHERE },
   );
 }

@@ -70,7 +70,7 @@ import {
   updateRecord,
   writeActive,
 } from "./store";
-import { claimsElsewhere, doneOnBranch } from "./worktrees";
+import { claimsElsewhere, doneOnBranch, TASK_HELD_ELSEWHERE } from "./worktrees";
 
 export type WorkflowOptions = { clock?: Clock };
 export type CompletionOptions = WorkflowOptions & { task?: string; successOnly?: boolean };
@@ -108,7 +108,6 @@ type Workspace = { root: string; config: AriConfig; packs: Pack[]; projectPacks:
 type OccupyingStatus = Extract<TaskStatus, "active" | "blocked">;
 
 export const FROZEN_GATES_CHANGED = "FrozenGatesChanged";
-export const TASK_HELD_ELSEWHERE = "TaskHeldElsewhere";
 export const TASK_DONE_ON_BRANCH = "TaskDoneOnBranch";
 
 const TASK_ID_WORDS = 8;
