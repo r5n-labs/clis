@@ -40,29 +40,31 @@ atlas run --profile env:dev -- bun --version
 atlas export --profile env:dev
 ```
 
-Put Atlas options before the command. Everything from the first word of the command on goes to the child unchanged, so the child's own flags never change Atlas options; `--` before the command is optional. The export uses `.env.generated` from the defaults; add `--out <path>` to choose another file.
+Put Atlas options before the command. Everything from the first word of the command on goes to the child unchanged, so the child's own flags never change Atlas options; `--` before the command is optional. The export uses `.env.generated` from the defaults; add `--out <path>` to choose another file, or `--out -` to print the body to stdout. An export with no profile to apply fails instead of writing an empty file.
+
+Run `atlas` or `atlas --help` at any point: help reads the configs it would use and suggests the likely next command, such as `atlas init` in a directory without a config or `atlas run <command>` once default profiles exist.
 
 ## Everyday commands
 
 | Task | Command |
 | --- | --- |
 | Initialise project or global config | `atlas init [--global]` |
-| List available profiles | `atlas profiles list` |
-| Inspect a profile | `atlas profiles show <profile>` |
+| List available profiles | `atlas profiles` |
+| Inspect a profile | `atlas profiles <profile>` |
 | Combine profiles for a process | `atlas run --profile app:web,env:dev <command...>` |
 | Export a dotenv file | `atlas export --profile app:web,env:dev --out <path>` |
-| Print dotenv to stdout | `atlas export --profile env:dev --stdout` |
+| Print dotenv to stdout | `atlas export --profile env:dev --out -` |
 | Describe every command as JSON | `atlas --help --json` |
 
 ## Scripts and agents
 
-`--json` (or `-j`) is a global flag: `init`, `export`, `profiles list` and `profiles show` then write exactly one JSON document to stdout, and every log line goes to stderr. A failure writes `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }` to stdout instead. `run` does not accept `--json`, because the child owns stdout.
+`--json` (or `-j`) is a global flag: `init`, `export` and `profiles` then write exactly one JSON document to stdout, and every log line goes to stderr. `atlas profiles` writes the list of profiles and `atlas profiles <profile>` one profile. A failure writes `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }` to stdout instead, with a specific `_tag` such as `AtlasUnknownProfile` or `AtlasNothingToExport`. `run` does not accept `--json`, because the child owns stdout. `atlas --help --json` describes every command and carries `suggestions`, the commands help suggests for the current directory, and `retired`, the removed `atlas profiles list` and `atlas profiles show` with their replacements.
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Success |
-| 1 | Failure, such as an unknown profile, a missing secret or an untrusted config |
-| 2 | Usage error: unknown or repeated option, blank value, missing `--cwd` directory |
+| 1 | Failure, such as an unknown profile, a missing secret, an untrusted config or nothing to export |
+| 2 | Usage error: unknown or repeated option, blank value, missing `--cwd` directory, removed command |
 | 126, 127 | `atlas run` could not execute the command, or did not find it |
 | other | `atlas run` returns the child's exit code, or 128 plus the signal number when a signal ended it |
 
