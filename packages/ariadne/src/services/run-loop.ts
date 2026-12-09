@@ -1,12 +1,13 @@
 import { Exit } from "@r5n/cli-core";
 import { answerCommand, startCommand } from "../domain/commands";
-import type { AgentRef, AriConfig, GateKind, GateResult, HistoryType, TaskStatus } from "../domain/types";
+import { resolvePack } from "../domain/packs";
+import type { AgentRef, AriConfig, GateKind, GateResult, HistoryType, TaskRecord, TaskStatus } from "../domain/types";
 import { type AgentInvocation, agentEnvironment, runAgentProcess, selectAgent } from "./agent-process";
 import type { Clock } from "./clock";
 import { buildContext } from "./context";
 import { type SleepReport, sleep } from "./sleep";
 import { snapshotAutomatically } from "./snapshots/save";
-import { readConfig } from "./store";
+import { listProjectPacks, readConfig } from "./store";
 import { requireTrustedConfig } from "./trust/guard";
 import {
   type CompletionOptions,
@@ -41,6 +42,7 @@ const SECTION_BREAK = "\n\n";
 const STAGE_RESULT_EVENTS: readonly HistoryType[] = ["advanced", "done", "failed"];
 
 type StageAttempt = Pick<StageCompletion, "attempts" | "budget" | "gates" | "outcome" | "stage">;
+type RunnableTask = { id: string; claim: boolean };
 
 export async function finishStage(root: string, options: CompletionOptions = {}): Promise<FinishedStage> {
   const completion = await completeStage(root, options);
@@ -59,8 +61,12 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
   for (const route of plannedRoutes(config, options)) {
     selectAgent(config, { agent: options.agent, model: options.model, role: "task", route });
   }
+  const runnable = await runnableTask(root, options);
+  for (const stage of await stagesLeft(root, runnable.id)) choose(stage);
   await requireTrustedConfig({ config, root }, "run an agent");
-  const id = await runnableTask(root, options);
+  const id = runnable.claim
+    ? (await startTask(root, runnable.id, { clock: options.clock })).task.contract.id
+    : runnable.id;
   const turns: AgentTurn[] = [];
   let failure: StageAttempt | null = null;
   for (;;) {
@@ -124,19 +130,24 @@ function settledOutcome(status: TaskStatus, event: HistoryType | undefined): Com
   return event === "advanced" ? "advanced" : null;
 }
 
-async function runnableTask(root: string, options: RunOptions): Promise<string> {
-  if (options.task === undefined) return nextRunnableTask(root, options.clock);
+async function stagesLeft(root: string, id: string): Promise<string[]> {
+  const { contract, record } = (await showTask(root, id)).task;
+  const { stages } = resolvePack(contract.pack, listProjectPacks(root));
+  return stages.slice(record.status === "ready" ? 0 : record.stage).map((stage) => stage.name);
+}
+
+async function runnableTask(root: string, options: RunOptions): Promise<RunnableTask> {
+  if (options.task === undefined) return nextRunnableTask(root);
   const view = await showTask(root, options.task);
-  const { question, status } = view.task.record;
+  const { status } = view.task.record;
   const id = view.task.contract.id;
   switch (status) {
     case "ready":
-      return (await startTask(root, id, { clock: options.clock })).task.contract.id;
+      return { claim: true, id };
     case "active":
-      if (!view.active) await startTask(root, id, { clock: options.clock });
-      return id;
+      return { claim: !view.active, id };
     case "blocked":
-      throw new Exit(`Task "${id}" is blocked: ${question ?? "no question was recorded"}`, blockedHint(id));
+      throw blockedTask(view.task.record);
     case "draft":
       throw new Exit(`Task "${id}" is a draft`, `Complete its contract, then run '${startCommand(id)}'`);
     case "done":
@@ -144,16 +155,22 @@ async function runnableTask(root: string, options: RunOptions): Promise<string> 
   }
 }
 
-async function nextRunnableTask(root: string, clock: Clock | undefined): Promise<string> {
+async function nextRunnableTask(root: string): Promise<RunnableTask> {
   const action = await next(root);
-  if (action.task !== null && action.action === "continue") return action.task;
+  if (action.task !== null && action.action === "continue") return { claim: false, id: action.task };
   if (action.task !== null && action.action === "start") {
-    return (await startTask(root, action.task, { clock })).task.contract.id;
+    const { record } = (await showTask(root, action.task)).task;
+    if (record.status === "blocked") throw blockedTask(record);
+    return { claim: true, id: action.task };
   }
   if (action.task !== null && action.action === "resolve") {
     throw new Exit(`Task "${action.task}" is blocked`, blockedHint(action.task));
   }
   throw new Exit(`No task can run: ${action.instruction}`, `Run ${action.commands.map((c) => `'${c}'`).join(", ")}`);
+}
+
+function blockedTask({ id, question }: TaskRecord): Exit {
+  return new Exit(`Task "${id}" is blocked: ${question ?? "no question was recorded"}`, blockedHint(id));
 }
 
 function blockedHint(id: string): string {

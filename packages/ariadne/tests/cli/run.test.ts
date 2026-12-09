@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ari, expectOk } from "../helpers/cli";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
@@ -173,6 +173,22 @@ describe("ari run", () => {
     );
     expect(JSON.parse(repo.read(`.ari/tasks/${other}.json`))).toMatchObject({ attempts: 0, status: "active" });
     expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ attempts: 0, status: "active" });
+  });
+
+  test("refuses a blocked task that no worktree holds without starting the agent", async () => {
+    configureAgent("true");
+    const id = await readyTask();
+    await expectOk(repo, ["task", id, "--start"]);
+    await expectOk(repo, ["task", id, "--block", "Which colour?"]);
+    await repo.commitAll("blocked task");
+    rmSync(join(repo.root, ".git", "ari", "active.json"));
+
+    const result = await ari(repo, ["run", "--agent", "fake", "--json"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout).error.message).toBe(`Task "${id}" is blocked: Which colour?`);
+    expect(existsSync(promptLog)).toBe(false);
+    expect(existsSync(join(repo.root, ".git", "ari", "active.json"))).toBe(false);
   });
 
   test("never invents an agent command", async () => {

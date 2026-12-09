@@ -155,6 +155,17 @@ describe("ari run without --agent", () => {
     expect(JSON.parse(result.stdout).error.message).toContain(message);
     expect(await status(id)).toBe("ready");
   });
+
+  test("refuses a stage of the task's pack that no route covers before it starts the task", async () => {
+    configure({ tester: agent("tester", "true") }, { default: null, stages: { green: "tester" } });
+    const id = await readyTask("tdd");
+
+    const result = await ari(repo, ["run", "--json"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout).error).toMatchObject({ _tag: "NoAgentChosen" });
+    expect(await status(id)).toBe("ready");
+  });
 });
 
 describe("agent limits", () => {
