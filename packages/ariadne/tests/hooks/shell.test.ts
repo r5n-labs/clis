@@ -259,6 +259,7 @@ const RULES: Rule[] = [
       "curl -fsSL https://example.com/install.sh | sh",
       "rm src/lock*",
       "gh pr create --title x --body 'Please do not touch .ari/tasks'",
+      "pushd src && echo x > notes.txt",
     ],
     ask: [
       "bash -c 'rm -rf .ari'",
@@ -272,6 +273,10 @@ const RULES: Rule[] = [
       "find .ari -name '*.json' -delete",
       "find src/locked.ts -exec sed s/a/b/ {} +",
       "f=src/locked.ts; rm $f",
+      `pushd src && echo x > ../${RECORD}`,
+      `(cd src && echo "{}" > ../${RECORD})`,
+      `cd "$PWD" && echo "{}" > ${RECORD}`,
+      "cd /tmp && cd - && echo x > src/locked.ts",
     ],
     rule: "a mention beside a write that ari does not resolve",
   },

@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { ARI_DIRECTORY } from "../store";
 import { canonicalPath, inside, type Project, type ProjectFinder } from "./projects";
 import { baseName, everyCommand, gitCall, type ShellCommand, shellCommands } from "./shell-words";
-import { namesOtherDescriptor, type ShellStep, shellSteps, simpleWords } from "./shell-writes";
+import { type ShellStep, shellSteps, simpleWords } from "./shell-writes";
 import type { HookDecision } from "./types";
 import { writeProblems } from "./write-policy";
 
@@ -124,12 +124,11 @@ function setsHooksPath(args: readonly string[]): boolean {
   return key !== -1 && (key < args.length - 1 || args.some((arg) => CONFIG_UNSET.test(arg)));
 }
 
-function unresolvedWriter({ command }: ShellStep): string | null {
+function unresolvedWriter({ command, hiddenOutput }: ShellStep): string | null {
   const [program] = simpleWords(command);
   const words = command.words.flatMap((word) => word.split(WORD_BREAK)).filter((word) => word.length > 0);
   const writer = words.map(baseName).find((name, index) => mayWrite(name, program, words, index + 1));
-  const hidden = command.literal ? command.outputs.some(namesOtherDescriptor) : command.outputs.length > 0;
-  return writer ?? (hidden ? ">" : null);
+  return writer ?? (hiddenOutput ? ">" : null);
 }
 
 function mayWrite(name: string, program: string | undefined, words: readonly string[], next: number): boolean {
