@@ -117,25 +117,30 @@ describe("tiers", () => {
     });
     const child = Bun.spawn([process.execPath, CLI_PATH, "--interactive"], { cwd: f.root, env: f.env, terminal });
     const output = () => stripVTControlCharacters(raw);
-    const waitFor = async (text: string): Promise<void> => {
+    const count = (text: string): number => output().split(text).length - 1;
+    const waitFor = async (text: string, atLeast = 1): Promise<void> => {
       const deadline = Date.now() + MENU_WAIT_MS;
-      while (!output().includes(text) && Date.now() < deadline) await Bun.sleep(POLL_MS);
-      expect(output()).toContain(text);
+      while (count(text) < atLeast && Date.now() < deadline) await Bun.sleep(POLL_MS);
+      expect(count(text)).toBeGreaterThanOrEqual(atLeast);
     };
 
-    await waitFor(MENU_PROMPT);
-    terminal.write(UP);
-    terminal.write(UP);
-    terminal.write(ENTER);
-    await waitFor(MORE_PROMPT);
-    await waitFor("doctor");
-    terminal.write(ESCAPE);
-    await Bun.sleep(POLL_MS * 5);
-    terminal.write(ESCAPE);
-    const exitCode = await child.exited;
-    terminal.close();
+    try {
+      await waitFor(MENU_PROMPT);
+      terminal.write(UP);
+      terminal.write(UP);
+      terminal.write(ENTER);
+      await waitFor(MORE_PROMPT);
+      await waitFor("doctor");
+      const rootPrompts = count(MENU_PROMPT);
+      terminal.write(ESCAPE);
+      await waitFor(MENU_PROMPT, rootPrompts + 1);
+      terminal.write(ESCAPE);
 
-    expect(exitCode).toBe(SUCCESS);
+      expect(await child.exited).toBe(SUCCESS);
+    } finally {
+      child.kill();
+      terminal.close();
+    }
     expect(output()).toContain("status");
     expect(output()).toContain("cleanup");
     expect(output()).not.toMatch(SUPERVISE);
