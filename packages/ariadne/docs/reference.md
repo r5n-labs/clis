@@ -555,7 +555,7 @@ Without `--agent`, each turn takes the agent that `routing` gives the current st
 
 Has a review agent judge the change of the active task (or `--task`, which must have started) and records nothing. The agent comes from `--agent`, else `routing.review`, else `review.agent`, and needs the `review` role.
 
-Ariadne commits a snapshot of the working tree (an unreferenced commit, which git's garbage collection removes later; no ref or index changes), checks it out in a temporary worktree outside the repository and runs the agent's review command there, with the contract, the files changed since the task's base and their diff (cut to fit about 120 KB) in the prompt. The agent must print exactly one JSON object, bare or as the only fenced block:
+Ariadne commits a snapshot of the working tree (an unreferenced commit, which git's garbage collection removes later; no ref or index changes), checks it out in a temporary worktree outside the repository and runs the agent's review command there, with the contract, the files changed since the task's base and their diff in the prompt. The prompt stays within about 120 KB, one argument for every operating system: a contract or a list of files so long that less than 20 KB would be left for the diff is cut first, with a line that says how many files the list leaves out, and then the diff is cut. The agent must print exactly one JSON object, bare or as the only fenced block:
 
 ```json
 { "verdict": "fail", "findings": [{ "severity": "major", "file": "src/profiles/merge.ts", "line": 42, "summary": "The child's null values erase the parent's" }] }
