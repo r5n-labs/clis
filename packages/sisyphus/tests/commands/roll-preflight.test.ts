@@ -291,10 +291,14 @@ describe("roll --dry-run changelogs", () => {
   });
 
   test("a blocked dry run still reports the changelog entries", async () => {
-    const { error, reports } = await runRollJson(makeConfig(fixture.root), { ...NPM_RELEASE_ARGS, dryRun: true });
+    await git(fixture.root, "tag", RELEASE_TAG);
+
+    const { error, exitCode, reports } = await runRollJson(makeConfig(fixture.root), { ...RELEASE_ARGS, dryRun: true });
 
     expect(error).toBeNull();
+    expect(exitCode).toBe(1);
     const report = reports[0] as { changelogs?: { file: string }[]; status: string };
+    expect(report.status).toBe("blocked");
     expect(report.changelogs?.map((changelog) => changelog.file)).toContain(CHANGELOG_FILE);
     expect(readFileSync(join(fixture.root, CHANGELOG_FILE), "utf-8")).toBe(ORIGINAL_CHANGELOG);
   });
