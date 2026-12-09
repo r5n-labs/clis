@@ -72,9 +72,3 @@ export function resolveModel(model: string): ReviewModel {
     defaultUrl: API_ENDPOINT,
   };
 }
-
-export function modelLabel(model: ReviewModel, endpoint?: string): string {
-  return model.provider === "cloudflare" && endpoint !== undefined
-    ? `${model.requestModel} (${model.urlVariable})`
-    : model.id;
-}

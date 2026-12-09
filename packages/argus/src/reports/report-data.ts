@@ -1,5 +1,5 @@
 import type { Question } from "../domain/question";
-import { planLabel, type ReviewContext, type ReviewPlan } from "../domain/review-plan";
+import type { ReviewContext, ReviewPlan } from "../domain/review-plan";
 import { contextFingerprint, fingerprint } from "../storage/fingerprints";
 import type { Verification } from "../verification/schema";
 import { REVIEW_PROTOCOL } from "./review-protocol";
@@ -70,7 +70,7 @@ export function reportData(plan: ReviewPlan, requests: number) {
     snapshotId: null as string | null,
     verificationSummary: verificationSummary([]),
     root: plan.root,
-    model: planLabel(plan),
+    model: plan.model,
     generatedAt: new Date().toISOString(),
     summary: {
       files: plan.files,

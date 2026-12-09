@@ -76,8 +76,6 @@ Each model reads only its own pair, so one host never receives the other host's 
 
 When a URL variable is set, its key variable is required: `run` trims surrounding whitespace from the key, as it does for the other providers, and stops with exit code 1 before any request when the trimmed key is empty or still has whitespace inside it; the message names the key variable. `run --dry-run` plans offline and needs no key. An HTTP 401 or 403 from the endpoint fails with a hint to check the key variable. Unset the URL variable to send the model back to Cloudflare Workers AI.
 
-While a URL variable is set, the progress line of `run` and the `model` of the report name the model and the variable instead of the Cloudflare model ID, for example `clef-flash (CLEF_FLASH_API_URL)`, so you can see where the requests go without the URL being printed. The cache identity is unchanged by that label.
-
 Selected source code is sent to that URL in the request body, and the key goes with it. Point the URL variables only at services you trust with both.
 
 ## Endpoint URLs

@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { args, type CommandContext, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import type { LoadedConfig } from "../config/types";
 import { type CliState, defineCommand } from "../define-command";
-import { planLabel, type RequestBatch, type ReviewPlan } from "../domain/review-plan";
+import type { RequestBatch, ReviewPlan } from "../domain/review-plan";
 import { createEvaluator } from "../providers/create-evaluator";
 import { DEFAULT_RETRIES, MAX_RETRIES } from "../providers/retries";
 import { ReviewProgress } from "../reports/ReviewProgress";
@@ -74,7 +74,7 @@ async function evaluatePending(
   });
   let remaining = pending;
   await progress.track({
-    model: planLabel(plan),
+    model: plan.model,
     total,
     run: async (update) => {
       remaining = await new ReviewSession(runner).run(plan, loaded.config, options, update, pending);

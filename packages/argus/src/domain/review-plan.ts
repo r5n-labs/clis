@@ -27,7 +27,6 @@ export type ReviewItem = {
 export type ReviewPlan = {
   root: string;
   model: string;
-  modelLabel?: string;
   endpoint?: string;
   skipped?: readonly SkippedFile[];
   items: ReviewItem[];
@@ -37,7 +36,3 @@ export type ReviewPlan = {
 };
 export type RequestBatch = { id: string; items: ReviewItem[]; payload: ApiPayload };
 export type ApiPayload = { model: string; state: ReviewContext; questions: Record<string, ApiQuestion> };
-
-export function planLabel(plan: Pick<ReviewPlan, "model" | "modelLabel">): string {
-  return plan.modelLabel ?? plan.model;
-}
