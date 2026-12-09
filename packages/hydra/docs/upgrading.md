@@ -22,6 +22,7 @@ Hydra 2.1 merges commands. `create` became `hydra start --create`, `reconcile` b
 
 ## Other changes
 
+- `hydra cleanup --registrations --dry-run --yes` runs as a dry run and deletes nothing, as `hydra cleanup` already did with both flags. `hydra reconcile --dry-run --yes` exited 2 with "Pass either --dry-run or --yes, not both", so a script that relied on that refusal now gets exit code 0.
 - `hydra init` without `--profile` names the new profile `main`, where 2.0 named it `default`. On a home that already has a `default` profile it adds `main`, and `hydra init <url> --force` writes or overwrites `main` and leaves `default` unchanged, still with exit code 0. A script that reconfigured its fleet that way must pass `--profile <name>`. A `defaultProfile` in `config.json` stays as it was; without one, that first `init` makes `main` the default.
 - `hydra init` refuses the profile names `list`, `remove` and `default`, because `hydra profile list`, `hydra profile remove` and `hydra profile default` are removed command forms. A profile with one of these names that `config.json` already holds keeps working with every command except `hydra profile <name>`. Put an option before the name to reach it: `hydra profile --default default` or `hydra profile --remove default --yes`. To reconfigure it, edit `config.json` or move its runners to a profile with an allowed name.
 - `hydra logs --open` is gone. Run `hydra logs <id> --list --json` and open the path it names. `--lines` takes a positive whole number.

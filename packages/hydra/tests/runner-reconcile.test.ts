@@ -314,6 +314,16 @@ describe("runners compared with GitHub", () => {
     expect(f.api.requests.every((request) => request.method === "GET" && request.path.includes("per_page"))).toBe(true);
   });
 
+  test("cleanup --registrations --dry-run --yes runs as a dry run and deletes nothing", async () => {
+    const f = fixture();
+
+    const result = await run(f, ["cleanup", "--registrations", "--dry-run", "--yes"]);
+
+    expect(result.exitCode).toBe(SUCCESS);
+    expect(result.output).toContain("  would delete runner-3 · id 13 · offline, idle\n");
+    expect(f.api.requests.some((request) => request.method !== "GET")).toBe(false);
+  });
+
   test("cleanup --registrations --json on a terminal refuses without prompting and names --yes", async () => {
     const f = fixture();
 
