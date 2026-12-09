@@ -70,6 +70,21 @@ test.each([
   expect(existsSync(join(f.loaded.root, ".argus"))).toBe(false);
 });
 
+test.each([[["report", "verify", ""]], [["report", "verify", "  "]]])(
+  "rejects a blank verdict file path: %j",
+  async (args) => {
+    const f = fixture();
+    const result = await cli(f.loaded.root, [...args, "--json"]);
+    expect(result.code).toBe(2);
+    expect(JSON.parse(result.stdout).error).toMatchObject({
+      _tag: "UsageError",
+      message: "The verdict file needs a path",
+      hint: "Use argus report verify <verdicts.json>",
+    });
+    expect(existsSync(join(f.loaded.root, ".argus"))).toBe(false);
+  },
+);
+
 test.each([
   [["run", "--dry-run", "--limti", "1"]],
   [["run", "--json-output"]],

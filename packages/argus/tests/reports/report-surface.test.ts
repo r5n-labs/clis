@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { ReviewSnapshotStore } from "../../src/verification/ReviewSnapshotStore";
 import { parseSubmission } from "../../src/verification/submission";
 import { choiceQuestion, cli, fixture } from "../helpers";
+import { ESCAPE, interactive } from "../terminal";
 
 const RETIRED_WORDS = [
   /\bargus check\b/,
@@ -143,6 +144,28 @@ test("report verify imports a file and needs one outside a terminal", async () =
   const missing = await f.command("report", "verify", "--json");
   expect(missing.code).toBe(2);
   expect(JSON.parse(missing.stdout).error.message).toContain("argus report verify <verdicts.json>");
+});
+
+test("report verify <file> asks for the Git base of change questions in a terminal", async () => {
+  const f = await reviewed();
+  const templatePath = f.snapshots.saveTemplate(f.report);
+  const [question] = f.loaded.config.questions.methods;
+  if (!question) throw new Error("Missing question");
+  writeFileSync(
+    f.loaded.path,
+    JSON.stringify({
+      ...f.loaded.config,
+      questions: { ...f.loaded.config.questions, changes: [{ ...question, id: "change-contract" }] },
+    }),
+  );
+  await interactive(
+    f.loaded.root,
+    ["report", "verify", templatePath, "--config", f.loaded.path],
+    [{ prompt: "Git base revision for change questions", keys: [ESCAPE] }],
+  );
+  const direct = await f.command("report", "verify", templatePath, "--json");
+  expect(direct.code).toBe(2);
+  expect(JSON.parse(direct.stdout).error.message).toContain("Change questions require --base");
 });
 
 test("report create --include-verified saves the all-candidates template without --llm", async () => {
