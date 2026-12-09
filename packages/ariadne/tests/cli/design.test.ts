@@ -108,7 +108,7 @@ describe("ari task --new for a pack whose artifact has sections", () => {
     expect(text).toStartWith("# Add the thing\n\n## Problem\n<!--\n");
     expect(headings(text)).toEqual(SECTION_NAMES.map((name) => `## ${name}`));
     expect(text.split(PLACEHOLDER)).toHaveLength(SECTION_NAMES.length + 1);
-    expect(text).toContain("List the knowledge entries you consulted by id");
+    expect(text).toContain("List the committed knowledge entries you consulted by id");
   });
 
   test("names the file in the text output", async () => {
