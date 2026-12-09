@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { GateKind, StageEvidence, TaskRecord } from "../../src/domain/types";
 import type { VerifyReport } from "../../src/services/verify";
@@ -136,6 +136,27 @@ describe("ari verify against a tampered done task", () => {
     expect(report.failed).toEqual([id]);
     expect(report.tasks[0]?.problems).toContain(problem);
   });
+});
+
+test("ari verify runs the contract's commands, never a command that only the record names", async () => {
+  const id = await startedTask(repo, fields("basic"));
+  repo.write("src/done.txt", "done\n");
+  await expectOk(repo, ["done"]);
+  await repo.commitAll("finish the task");
+  const marker = join(repo.parent, "ran-from-the-record");
+  rewriteRecord(id, (record) => {
+    for (const gate of finalEvidence(record).gates) {
+      for (const check of gate.checks) check.command = `touch '${marker}'; ${CHECK}`;
+    }
+  });
+  await repo.commitAll("tamper with the record");
+
+  for (const mode of [["--all"], ["--base", "main~1"]]) {
+    const { exitCode, report } = await verifyJson(...mode);
+    expect(exitCode, mode.join(" ")).toBe(1);
+    expect(report.tasks[0]?.problems.join("\n")).toContain("but the contract asks for works");
+  }
+  expect(existsSync(marker)).toBe(false);
 });
 
 const DAMAGES: Record<string, { apply: (id: string) => void; problem: string }> = {
