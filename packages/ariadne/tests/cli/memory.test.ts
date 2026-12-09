@@ -180,7 +180,7 @@ describe("the mode rules of ari memory and ari verify", () => {
       "--force applies only with --archive or --sleep --apply",
     ],
     ["--reason on an entry", ["memory", "a", "--reason", "x"], "--reason applies only with --snapshot"],
-    ["--task on the list", ["memory", "--task", "x"], "--task applies only with --snapshot or a bare --snapshots"],
+    ["--task on an entry", ["memory", "a", "--task", "x"], "--task applies only to the list, --search, --snapshot"],
     ["--task on one snapshot", ["memory", "--snapshots", "a", "--task", "x"], "--task applies only"],
     ["--dry-run on the list", ["memory", "--dry-run"], "--dry-run applies only with --restore or --sleep"],
     ["--if-due without --sleep", ["memory", "--if-due"], "--if-due applies only with --sleep"],

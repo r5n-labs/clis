@@ -1,6 +1,7 @@
 import { Exit } from "@r5n/cli-core";
 import { rankBm25 } from "../domain/bm25";
 import { compareStrings } from "../domain/compare";
+import { scopesOverlap } from "../domain/entry-filter";
 import { matchesAny } from "../domain/glob";
 import { sha256Hex } from "../domain/hash";
 import { stableStringify } from "../domain/json";
@@ -11,7 +12,7 @@ import type { FailedAttempt, JournalEvent, KnowledgeEntry, Note, Task } from "..
 import { type Clock, systemClock } from "./clock";
 import { currentStage } from "./gates";
 import { journalTail } from "./journal";
-import { isProtected, repositoryFiles, scopesOverlap } from "./knowledge";
+import { isProtected, repositoryFiles } from "./knowledge";
 import { listLocalKnowledge, localDirectory } from "./local-knowledge";
 import {
   appendJournal,

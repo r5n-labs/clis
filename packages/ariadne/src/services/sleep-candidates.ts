@@ -1,8 +1,8 @@
 import { compareStrings } from "../domain/compare";
+import { scopesOverlap } from "../domain/entry-filter";
 import { normaliseText } from "../domain/knowledge";
 import { similarity } from "../domain/similarity";
 import type { AriConfig, KnowledgeEntry, Task } from "../domain/types";
-import { scopesOverlap } from "./knowledge";
 
 export type MergeCluster = { ids: string[]; similarity: number };
 export type NoteCandidate = { task: string; note: number; at: string; text: string };

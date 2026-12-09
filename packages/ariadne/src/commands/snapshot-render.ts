@@ -1,3 +1,4 @@
+import { escapeHidden } from "../domain/visible-text";
 import type { SnapshotListing, SnapshotRow, SnapshotView } from "../services/snapshots/query";
 import type { RestoreReport } from "../services/snapshots/restore";
 import type { SaveResult } from "../services/snapshots/save";
@@ -26,10 +27,14 @@ export function renderListing(listing: SnapshotListing): string {
   const rows = listing.entries.map(renderRow);
   const broken = listing.unreadable.map(({ id, problem }) => `${id}  unreadable  ${problem}`);
   if (rows.length === 0 && broken.length === 0) return "No snapshots yet. Run 'ari memory --snapshot' to save one";
-  return [...rows, ...broken].join("\n");
+  return escapeHidden([...rows, ...broken].join("\n"));
 }
 
-export function renderView({ entry, integrity }: SnapshotView): string {
+export function renderView(view: SnapshotView): string {
+  return escapeHidden(viewText(view));
+}
+
+function viewText({ entry, integrity }: SnapshotView): string {
   const problems = integrity.ok ? [] : [`Integrity: ${integrity.problems.join("; ")}`];
   if (entry.kind === "restore") return [...heading(entry), ...restoreLines(entry), ...problems].join("\n");
   const { artifacts, context, contract, notes, record } = entry;
@@ -58,16 +63,18 @@ export function renderRestore(report: RestoreReport): string {
   const summary = report.dryRun
     ? `Dry run: restoring snapshot ${report.snapshot} would write ${count(report.written.length, "file")}`
     : `Restored snapshot ${report.snapshot} of task "${report.task}": ${count(report.written.length, "file")} written`;
-  return [
-    summary,
-    ...written,
-    ...unchanged,
-    ...skipped,
-    ...(report.notice === null ? [] : [report.notice]),
-    ...(report.ledger === null ? [] : [`Logged as ${report.ledger}`]),
-    "",
-    report.context.text,
-  ].join("\n");
+  return escapeHidden(
+    [
+      summary,
+      ...written,
+      ...unchanged,
+      ...skipped,
+      ...(report.notice === null ? [] : [report.notice]),
+      ...(report.ledger === null ? [] : [`Logged as ${report.ledger}`]),
+      "",
+      report.context.text,
+    ].join("\n"),
+  );
 }
 
 function renderRow(row: SnapshotRow): string {

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { Exit } from "@r5n/cli-core";
 import { rankBm25 } from "../domain/bm25";
-import { matchesAny } from "../domain/glob";
+import { type EntryFilter, filterEntries, NO_FILTER } from "../domain/entry-filter";
 import { slugify, uniqueId } from "../domain/ids";
 import { KNOWLEDGE_KINDS, parseEntry, serialiseEntry } from "../domain/knowledge";
 import { isLocalId } from "../domain/quote";
@@ -41,7 +41,7 @@ export type KnowledgeListing = { entries: KnowledgeEntry[] };
 export type KnowledgeMatch = { entry: KnowledgeEntry; score: number };
 export type KnowledgeSearch = { query: string; matches: KnowledgeMatch[] };
 export type KnowledgeView = { entry: KnowledgeEntry; uses: number };
-export type ListOptions = { all?: boolean };
+export type ListOptions = { all?: boolean; filter?: EntryFilter; files?: readonly string[] };
 export type ArchiveOptions = { force?: boolean };
 export type AddOptions = { clock?: Clock; sources?: readonly string[] };
 
@@ -147,12 +147,6 @@ export async function repositoryFiles(root: string): Promise<string[]> {
   return outsideAri([...new Set(listed.stdout.split(NUL).filter((path) => path.length > 0))]);
 }
 
-export function scopesOverlap(left: readonly string[], right: readonly string[], files: readonly string[]): boolean {
-  if (left.length === 0 || right.length === 0) return true;
-  const globsMeet = left.some((a) => right.some((b) => a === b || matchesAny(a, [b]) || matchesAny(b, [a])));
-  return globsMeet || files.some((path) => matchesAny(path, left) && matchesAny(path, right));
-}
-
 export function splitGlobList(value: string): string[] {
   const globs: string[] = [];
   const closers: string[] = [];
@@ -228,7 +222,7 @@ export function listEntries(root: string, local: string, options: ListOptions = 
   const entries = [...listKnowledge(root), ...listLocalKnowledge(local)].filter(
     (entry) => options.all === true || entry.status === "active",
   );
-  return { entries };
+  return { entries: filterEntries(entries, options.filter ?? NO_FILTER, options.files ?? []) };
 }
 
 export function searchKnowledge(
