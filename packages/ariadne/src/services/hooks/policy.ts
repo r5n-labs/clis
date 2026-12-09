@@ -6,6 +6,7 @@ import { isWaiting } from "../../domain/outcomes";
 import { resolvePack } from "../../domain/packs";
 import type { JournalEvent } from "../../domain/types";
 import { treeHash } from "../repo";
+import { insideRun } from "../run-marker";
 import { sleep, sleepWhenPending } from "../sleep";
 import { snapshotAutomatically } from "../snapshots/save";
 import { appendJournal, listProjectPacks, RECORD_GLOB } from "../store";
@@ -154,7 +155,7 @@ function toolEvent(input: HookInput, workspace: ActiveWorkspace): Omit<JournalEv
 
 async function stopDecision(workspace: ActiveWorkspace, warnings: string[]): Promise<HookDecision> {
   const { task } = workspace;
-  if (task === null || task.record.status !== "active") return ALLOW;
+  if (task === null || task.record.status !== "active" || insideRun()) return ALLOW;
   const id = task.contract.id;
   const tree = await treeHash(workspace.root, [RECORD_GLOB]);
   if (task.record.evidence.at(-1)?.treeHash === tree) return ALLOW;
