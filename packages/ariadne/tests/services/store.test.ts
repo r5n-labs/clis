@@ -25,7 +25,7 @@ const ROUNDS = 20;
 const repo = perTestRepo(() => createRepo());
 
 describe("store", () => {
-  test("refuses every command before ari init", async () => {
+  test("refuses every command before ari install", async () => {
     const bare = await createRepo({ initialise: false });
     try {
       const pending = next(bare.root);

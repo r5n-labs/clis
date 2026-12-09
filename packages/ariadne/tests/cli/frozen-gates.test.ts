@@ -60,7 +60,7 @@ test.each<[string, { check: string; review: string }, () => void]>([
     { check: "true", review: "true" },
     () => writeConfig({ testGlobs: ["none/**"] }),
   ],
-])("ari done refuses a task after %s until 'ari amend' records it", async (_name, { check, review }, weaken) => {
+])("ari done refuses a task after %s until a person accepts it", async (_name, { check, review }, weaken) => {
   const id = await startedTask(check, review);
   weaken();
 

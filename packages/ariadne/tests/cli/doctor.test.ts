@@ -366,7 +366,7 @@ describe("ari doctor reports", () => {
     expect(result.exitCode).toBe(status === "fail" ? 1 : 0);
   });
 
-  test("an over-budget memory and a pending sleep, both with 'ari sleep'", async () => {
+  test("an over-budget memory and a pending sleep, both with 'ari memory --sleep'", async () => {
     await setUp();
     configure(repo, { maxBytes: 30, maxEntryBytes: 30 });
     addEntries(
