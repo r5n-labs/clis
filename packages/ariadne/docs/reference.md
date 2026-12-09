@@ -567,7 +567,7 @@ Ariadne commits a snapshot of the working tree (an unreferenced commit, which gi
 { "task": "…", "stage": "implement", "agent": "codex", "model": "gpt-5.5", "ok": false, "verdict": "fail", "findings": [{ "…": "…" }], "problems": [], "exitCode": 0, "timedOut": false, "durationMs": 48211 }
 ```
 
-`problems` lists every fail-closed reason. An interrupt stops the agent with its process group and removes the temporary worktree.
+`problems` lists every fail-closed reason. A working tree that changed while the reviewer ran is one of them; the comparison leaves out the task records (`.ari/tasks/*.json`) and `.ari/knowledge/`, which ari itself writes for `ari note` and the like, as the diff in the prompt does, so a note written meanwhile keeps the verdict. An interrupt stops the agent with its process group and removes the temporary worktree.
 
 #### What the review copy holds
 

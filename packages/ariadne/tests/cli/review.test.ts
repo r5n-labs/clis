@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ari, ariJson, expectOk, startedTask } from "../helpers/cli";
+import { until } from "@r5n/cli-core/testing";
+import { ari, ariJson, expectOk, spawnAri, startedTask } from "../helpers/cli";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { answer, changedTask } from "../helpers/review";
 
@@ -237,6 +238,24 @@ describe("the review gate with review.agent", () => {
     const record = JSON.parse(repo.read(`.ari/tasks/${id}.json`));
     expect(record.evidence[0].gates[0].details).toEqual(["minor src/feature.txt:1: Terse"]);
     await expectOk(repo, ["verify"]);
+  });
+
+  test("keeps a passing review when ari writes a note or a knowledge entry while the reviewer runs", async () => {
+    const started = join(repo.parent, "review-started");
+    const release = join(repo.parent, "review-release");
+    const wait = `touch '${started}'; while [ ! -f '${release}' ]; do sleep 0.02; done`;
+    configure({ judge: reviewer(`${wait}; ${answer(PASS)}`) }, { review: { agent: "judge", command: null } });
+    await changedTask(repo, "reviewed");
+
+    const done = spawnAri(repo, ["done", "--json"]);
+    await until(() => existsSync(started), "the reviewer to start");
+    await expectOk(repo, ["note", "Progress while the review runs"]);
+    await expectOk(repo, ["note", "--global", "Reviews keep the notes written meanwhile"]);
+    writeFileSync(release, "");
+    const [exitCode, stdout] = await Promise.all([done.exited, new Response(done.stdout).text()]);
+
+    expect(exitCode).toBe(0);
+    expect(JSON.parse(stdout)).toMatchObject({ attempts: 0, outcome: "done" });
   });
 
   test("fails ari done on a fail or a malformed answer, and on a tree that a later gate changes", async () => {

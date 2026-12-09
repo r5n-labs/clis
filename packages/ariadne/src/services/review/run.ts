@@ -22,7 +22,7 @@ import {
   summarise,
 } from "./argus-evidence";
 import { offeredIds } from "./argus-offer";
-import { requireUnchangedTree } from "./argus-state";
+import { ARI_WRITES, requireUnchangedTree, watchedTree } from "./argus-state";
 import { sendVerdicts } from "./argus-verdicts";
 import { requireCopyOutside, withholdAgentConfig } from "./copy";
 import { copyGit, copySettings, settingArguments } from "./copy-git";
@@ -62,7 +62,7 @@ const SNAPSHOT_IDENTITY = {
   GIT_COMMITTER_NAME: "ari",
 };
 const DIFF_OPTIONS = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-renames"];
-const OUTSIDE_REVIEW = [":(glob,exclude).ari/tasks/*.json", ":(glob,exclude).ari/knowledge/**"];
+const OUTSIDE_REVIEW = ARI_WRITES.map((glob) => `:(glob,exclude)${glob}`);
 const REVIEW_CHECK_PREFIX = "review:";
 
 export async function agentReviewGate(target: Omit<ReviewTarget, "contractText">): Promise<GateResult> {
@@ -91,6 +91,7 @@ export async function runReview(target: ReviewTarget, agent: AgentInvocation): P
   await requireTrustedConfig({ config, root }, `start the agent "${agent.name}"`);
   requireCopyOutside(root);
   const before = await treeHash(root, []);
+  const watched = await watchedTree(root);
   const snapshot = await snapshotCommit(root, before, base, task.contract.id);
   const changedFiles = splitNul(
     (await runGit(root, ["diff", "--name-only", "-z", ...DIFF_OPTIONS, base, snapshot, "--", ".", ...OUTSIDE_REVIEW]))
@@ -100,7 +101,7 @@ export async function runReview(target: ReviewTarget, agent: AgentInvocation): P
     target.argus === undefined
       ? null
       : await collectArgusEvidence({ ...target.argus, base, changedFiles, config, root });
-  if (found !== null) await requireUnchangedTree(root, before);
+  if (found !== null) await requireUnchangedTree(root, watched);
   const diff = (await runGit(root, ["diff", ...DIFF_OPTIONS, base, snapshot, "--", ".", ...OUTSIDE_REVIEW])).stdout;
   const { argus: section, prompt } = reviewPrompt({
     ...(found === null || target.argus === undefined
@@ -138,7 +139,7 @@ export async function runReview(target: ReviewTarget, agent: AgentInvocation): P
     settingArguments(settings),
   );
   const durationMs = Math.round(performance.now() - started);
-  const treeChanged = (await treeHash(root, [])) !== before;
+  const treeChanged = (await watchedTree(root)) !== watched;
   const { ran } = reviewed;
   const offered =
     section === null || found === null ? new Map<string, string>() : offeredIds(found.candidates, section.included);
@@ -174,7 +175,7 @@ export async function runReview(target: ReviewTarget, agent: AgentInvocation): P
     found === null || target.argus === undefined
       ? null
       : await sendVerdicts({
-          before,
+          before: watched,
           clean: parsed.verdict !== null && runProblems.length === 0,
           found,
           input: { argus: target.argus.argus, base, config, root },
