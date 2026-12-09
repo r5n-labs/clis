@@ -1,15 +1,16 @@
-import { mkdir } from "node:fs/promises";
-import { dirname } from "node:path";
 import { args, color, Exit, log, UsageError } from "@r5n/cli-core";
+import { NOTHING_TO_EXPORT_TAG } from "../constants";
 import { defineCommand } from "../define-command";
 import { loadAtlasConfig, resolveAtlasEnv } from "../services/config";
 import { DotenvUnrepresentableValueError, serializeDotenv } from "../services/dotenv";
 import { writePrivateFile } from "../services/file-output";
+import type { LoadedAtlasConfig } from "../types";
 import { parseProfileOption, resolvePath, resolveWorkingDirectory, validatePathOption } from "../utils";
 
 const PROFILE_USAGE = "Usage: atlas export --profile <name,...>";
 const CWD_USAGE = "Usage: atlas export --cwd <dir>";
-const OUT_USAGE = "Usage: atlas export --out <path>";
+const OUT_USAGE = "Usage: atlas export --out <path|->";
+const STDOUT_TARGET = "-";
 
 type ExportReport = { path: string; profiles: string[]; keys: string[] };
 
@@ -17,29 +18,23 @@ export const exportEnv = defineCommand({
   args: args({
     cwd: { description: "Working directory override", type: "string" },
     force: { alias: "f", default: false, description: "Overwrite an existing file", type: "boolean" },
-    out: { alias: "o", description: "Output .env path", type: "string" },
+    out: { alias: "o", description: "Output .env path, or - to print the body to stdout", type: "string" },
     profile: { alias: "p", description: "Comma-separated profiles to apply", type: "string" },
-    stdout: { default: false, description: "Print to stdout instead of writing a file", type: "boolean" },
   }),
-  description: "Export resolved Atlas env to a dotenv file",
+  description: "Export resolved Atlas env to a dotenv file or stdout",
   examples: [
     "atlas export --profile app:web,env:dev --out .env.local",
-    "atlas export --profile env:dev --stdout",
+    "atlas export --profile env:dev --out -",
     "atlas export --profile env:dev --json",
   ],
   json: true,
   name: "export",
   run: async (ctx) => {
-    if (ctx.args.stdout && ctx.args.out !== undefined) {
+    const toStdout = ctx.args.out === STDOUT_TARGET;
+    if (toStdout && ctx.json) {
       throw new UsageError(
-        "--stdout cannot be combined with --out",
-        "Use --stdout to print, or --out <path> to write a file",
-      );
-    }
-    if (ctx.args.stdout && ctx.json) {
-      throw new UsageError(
-        "--stdout cannot be combined with --json",
-        "Use --stdout for the dotenv body, or --json for a summary of the written file",
+        "--out - cannot be combined with --json",
+        "Use --out - for the dotenv body, or --json for a summary of the written file",
       );
     }
 
@@ -48,19 +43,18 @@ export const exportEnv = defineCommand({
     const profiles = parseProfileOption(ctx.args.profile, PROFILE_USAGE);
     const loaded = loadAtlasConfig({ cwd });
     const resolved = resolveAtlasEnv(loaded, { profiles });
+    if (resolved.profiles.length === 0) throw nothingToExport(loaded);
     const body = serialiseForExport(resolved.env);
 
-    if (ctx.args.stdout) {
+    if (toStdout) {
       process.stdout.write(body);
       return;
     }
 
     const outputPath = ctx.args.out !== undefined ? resolvePath(ctx.args.out, loaded.cwd) : resolved.exportFile;
-    await mkdir(dirname(outputPath), { recursive: true });
-    await writePrivateFile(outputPath, body, ctx.args.force);
+    await writePrivateFile(outputPath, body, { existsHint: "Use --force to overwrite it", force: ctx.args.force });
 
-    const applied = resolved.profiles.length > 0 ? resolved.profiles.join(", ") : "no profiles";
-    log.success(`Wrote ${color.green(outputPath)} using ${applied}`);
+    log.success(`Wrote ${color.green(outputPath)} using ${resolved.profiles.join(", ")}`);
     ctx.output.result<ExportReport>({
       keys: Object.keys(resolved.env).sort(),
       path: outputPath,
@@ -68,6 +62,25 @@ export const exportEnv = defineCommand({
     });
   },
 });
+
+function nothingToExport(loaded: LoadedAtlasConfig): Exit {
+  const configPath = loaded.projectPath ?? loaded.globalPath;
+  const options = { tag: NOTHING_TO_EXPORT_TAG };
+  if (configPath === undefined) {
+    return new Exit(
+      "Nothing to export: no Atlas config found",
+      "Run 'atlas init' to create a config",
+      undefined,
+      options,
+    );
+  }
+  return new Exit(
+    "Nothing to export: no Atlas profile applies",
+    `Pass --profile <name>, or set defaults.profiles in ${configPath}`,
+    undefined,
+    options,
+  );
+}
 
 function serialiseForExport(env: Record<string, string>): string {
   try {

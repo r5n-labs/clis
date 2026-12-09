@@ -26,6 +26,10 @@ export function discoverAtlasConfig(options: DiscoveryOptions = {}): DiscoveredC
   return { cwd, globalPath, home, projectPath, projectRoot };
 }
 
+export function nearestProjectConfig(cwd: string, home: string): string | undefined {
+  return findProjectConfig(resolve(cwd), resolve(home), undefined);
+}
+
 function findProjectConfig(cwd: string, home: string, policy: TrustPolicy | undefined): string | undefined {
   const root = parse(cwd).root;
   let homeIdentity: string | undefined;
