@@ -186,6 +186,22 @@ describe("profile names and hydra init", () => {
     expect(saved(f).defaultProfile).toBe("other");
   });
 
+  test("the --remove consent hint names a form that reaches a profile named default", async () => {
+    const f = fixture();
+    addDownload(f.root);
+    withOther(f);
+    addRunner(f, "runner-1");
+
+    const refused = await run(f, ["profile", "--remove", "default"]);
+    const hinted = /hydra (profile [^\n]* --yes)/.exec(refused.output)?.[1]?.split(" ") ?? [];
+    const removed = await run(f, [...hinted, "--json"]);
+
+    expect(refused.exitCode).toBe(USAGE);
+    expect(hinted).toEqual(["profile", "--remove", "default", "--yes"]);
+    expect(removed.exitCode).toBe(SUCCESS);
+    expect(JSON.parse(removed.stdout)).toEqual({ profile: "default", removed: true, runners: ["runner-1"] });
+  });
+
   test("an unknown profile exits 1 and names the known ones", async () => {
     const f = fixture();
     withOther(f);

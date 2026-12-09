@@ -136,7 +136,7 @@ async function removeProfile(ctx: ProfileContext, profileName: string): Promise<
       ctx,
       `This will stop and remove ${own.length} runner(s). Continue?`,
       "Runner removal requires confirmation",
-      `Pass --yes to remove the profile and its runners without a prompt: hydra profile ${profileName} --remove --yes`,
+      `Pass --yes to remove the profile and its runners without a prompt: hydra profile --remove ${profileName} --yes`,
     ));
   if (declined) {
     ctx.output.result<ProfileRemoveResult>({ profile: profileName, removed: false, runners: [] });

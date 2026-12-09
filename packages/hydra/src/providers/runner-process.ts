@@ -60,7 +60,7 @@ export function notProvisioned(id: string, directory: string, problem: Provision
   const hint =
     problem === "incomplete"
       ? "Run hydra update to restore its runner files"
-      : `Drop its record with hydra remove <profile> ${id}, then run hydra start --create; hydra cleanup --registrations deletes a leftover GitHub registration`;
+      : `Drop its record with hydra remove <profile> ${id}, then run hydra start <profile> --create; hydra cleanup --registrations deletes a leftover GitHub registration`;
   return new Exit(`Cannot ${operation} runner ${id}: ${PROBLEM_TEXT[problem]} (${directory})`, hint, undefined, {
     tag: "RunnerNotProvisioned",
   });

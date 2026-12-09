@@ -46,7 +46,7 @@ export const logs = defineCommand({
     if (!existsSync(entry.directory)) {
       throw new Exit(
         `Runner directory not found: ${entry.directory}`,
-        `Drop its record with hydra remove ${entry.profile} ${entry.id}, then run hydra start --create`,
+        `Drop its record with hydra remove ${entry.profile} ${entry.id}, then run hydra start ${entry.profile} --create`,
       );
     }
 
