@@ -260,7 +260,20 @@ export function archiveKnowledge(
   id: string,
   options: ArchiveOptions = {},
 ): KnowledgeEntry {
-  const entry = requireAnyEntry(root, local, id);
+  if (!isLocalId(id)) {
+    const result = archivedEntry(requireEntry(root, id), options);
+    rewriteEntry(root, result);
+    return result;
+  }
+  return withLocalLock(local, () => {
+    const result = archivedEntry(requireAnyEntry(root, local, id), options);
+    rewriteLocalEntry(local, result);
+    return result;
+  });
+}
+
+function archivedEntry(entry: KnowledgeEntry, options: ArchiveOptions): KnowledgeEntry {
+  const { id } = entry;
   if (entry.status === "archived") {
     throw new Exit(`Knowledge entry "${id}" is already archived`, "Run 'ari memory' to see the active entries");
   }
@@ -270,10 +283,7 @@ export function archiveKnowledge(
       `Run 'ari memory ${id} --archive --force' if it no longer holds`,
     );
   }
-  const result = archived(entry, null);
-  if (isLocalId(id)) rewriteLocalEntry(local, result);
-  else rewriteEntry(root, result);
-  return result;
+  return archived(entry, null);
 }
 
 export function requireAnyEntry(root: string, local: string, id: string): KnowledgeEntry {

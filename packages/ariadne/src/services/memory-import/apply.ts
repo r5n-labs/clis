@@ -52,10 +52,10 @@ export async function applyImport(
   const pathProblem = await proposalPathProblem(root, file);
   const at = (options.clock ?? systemClock)();
   check(context, file, config.knowledge, pathProblem, options.from);
-  return withImportLock(local, () => {
-    const checked = check(context, file, config.knowledge, pathProblem, options.from);
-    return withKnowledgeIdsLock(state, () =>
+  return withImportLock(local, () =>
+    withKnowledgeIdsLock(state, () =>
       withLocalLock(local, () => {
+        const checked = check(context, file, config.knowledge, pathProblem, options.from);
         const planned = plan(context, checked.proposal, dateOf(at));
         const entry = writeImportEntry(local, at, {
           created: planned.map(createdRecord),
@@ -82,8 +82,8 @@ export async function applyImport(
         }
         return { ...viewOf(planned, checked.proposal), ledger: entry.id };
       }),
-    );
-  });
+    ),
+  );
 }
 
 export async function previewImport(

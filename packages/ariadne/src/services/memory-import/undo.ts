@@ -3,9 +3,9 @@ import { Exit } from "@r5n/cli-core";
 import { compareStrings } from "../../domain/compare";
 import { type Clock, systemClock } from "../clock";
 import { isTimestampId } from "../ledger-files";
-import { localPath, withImportLock } from "../local-knowledge";
-import { hashOfFile } from "../sleep-ledger";
-import { ARI_DIRECTORY, knowledgePath } from "../store";
+import { localPath, withImportLock, withLocalLock } from "../local-knowledge";
+import { hashOfFile, withSleepLock } from "../sleep-ledger";
+import { ARI_DIRECTORY, knowledgePath, stateDirectory, withKnowledgeIdsLock } from "../store";
 import type { ImportContext } from "./candidates";
 import { readImportLedger, undoneImports, writeImportEntry } from "./ledger";
 import type { ImportCreated, ImportEntry, ImportLedgerEntry, ImportRemoved } from "./ledger-schema";
@@ -19,6 +19,8 @@ type UndoPlan = { target: ImportEntry; remove: ImportCreated[] };
 const HISTORY_HINT = "Every 'ari memory --import --apply' writes an entry to the import ledger";
 const UNDO_HINT =
   "Nothing was changed. Undo the later sleep entry first with 'ari memory --sleep --undo', or restore the file from git";
+const LOCAL_UNDO_HINT =
+  "Nothing was changed. Run 'ari memory <id> --unarchive' on an archived local entry, or delete its file; for a committed entry undo the later sleep entry first with 'ari memory --sleep --undo', or restore the file from git";
 const KNOWLEDGE_DIRECTORY = "knowledge";
 
 export async function undoImport(
@@ -27,13 +29,20 @@ export async function undoImport(
   options: ImportUndoOptions = {},
 ): Promise<ImportUndone> {
   const at = (options.clock ?? systemClock)();
-  return withImportLock(context.local, () => {
-    const plan = planUndo(context, id);
-    for (const item of plan.remove) rmSync(pathOf(context, item), { force: true });
-    const view = viewOf(plan);
-    const entry = writeImportEntry(context.local, at, { ...view, kind: "undo" });
-    return { ...view, ledger: entry.id };
-  });
+  const state = await stateDirectory(context.root);
+  return withImportLock(context.local, () =>
+    withSleepLock(state, () =>
+      withKnowledgeIdsLock(state, () =>
+        withLocalLock(context.local, () => {
+          const plan = planUndo(context, id);
+          for (const item of plan.remove) rmSync(pathOf(context, item), { force: true });
+          const view = viewOf(plan);
+          const entry = writeImportEntry(context.local, at, { ...view, kind: "undo" });
+          return { ...view, ledger: entry.id };
+        }),
+      ),
+    ),
+  );
 }
 
 export function previewImportUndo(context: ImportContext, id: string | undefined): ImportUndoPreview {
@@ -43,6 +52,7 @@ export function previewImportUndo(context: ImportContext, id: string | undefined
 function planUndo(context: ImportContext, id: string | undefined): UndoPlan {
   const target = chooseTarget(readImportLedger(context.local), id);
   const problems: string[] = [];
+  let localChanged = false;
   const here = canonical(context.root);
   const elsewhere = canonical(target.worktree) !== here && existsSync(target.worktree);
   const remove = target.created.filter((item) => {
@@ -55,11 +65,13 @@ function planUndo(context: ImportContext, id: string | undefined): UndoPlan {
       return false;
     }
     problems.push(`${labelOf(context, item)} changed after the import created it`);
+    localChanged ||= item.tier === "local";
     return false;
   });
   if (problems.length > 0) {
     const list = problems.map((problem) => `  - ${problem}`).join("\n");
-    throw new Exit(`Cannot undo import ${target.id}; ${problems.length} problem(s):\n${list}`, UNDO_HINT);
+    const hint = localChanged ? LOCAL_UNDO_HINT : UNDO_HINT;
+    throw new Exit(`Cannot undo import ${target.id}; ${problems.length} problem(s):\n${list}`, hint);
   }
   return { remove, target };
 }
@@ -100,7 +112,9 @@ function pathOf(context: ImportContext, item: ImportCreated): string {
 }
 
 function labelOf(context: ImportContext, item: ImportCreated): string {
-  return item.tier === "local" ? pathOf(context, item) : `${ARI_DIRECTORY}/${KNOWLEDGE_DIRECTORY}/${item.id}.md`;
+  return item.tier === "local"
+    ? `${item.id} (${pathOf(context, item)})`
+    : `${ARI_DIRECTORY}/${KNOWLEDGE_DIRECTORY}/${item.id}.md`;
 }
 
 function canonical(path: string): string {

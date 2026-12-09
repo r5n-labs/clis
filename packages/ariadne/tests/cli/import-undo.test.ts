@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
 import { projectMemory, turnAutoMemoryOff, writeMemory, writeProposal } from "../helpers/claude-memory";
 import { ari, ariJson, expectOk } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
@@ -18,6 +27,9 @@ type Failure = { error: { message: string; hint: string } };
 
 const UNDO_HINT =
   "Nothing was changed. Undo the later sleep entry first with 'ari memory --sleep --undo', or restore the file from git";
+const LOCAL_UNDO_HINT =
+  "Nothing was changed. Run 'ari memory <id> --unarchive' on an archived local entry, or delete its file; for a committed entry undo the later sleep entry first with 'ari memory --sleep --undo', or restore the file from git";
+const LOCAL_LOCK = "Another ari process is still changing the local knowledge";
 
 const repo = perTestRepo(async () => {
   const created = await seededRepo({ "README.md": "# fixture\n" });
@@ -137,11 +149,53 @@ describe("ari memory --import --undo", () => {
     await expectOk(repo, ["memory", "--sleep", "--apply", sleepProposal]);
 
     const error = await refusedUndo([]);
-    expect(error.hint).toBe(UNDO_HINT);
+    expect(error.hint).toBe(LOCAL_UNDO_HINT);
     expect(error.message).toContain("3 problem(s)");
     expect(error.message).toContain(".ari/knowledge/builds-run-on-bun.md changed after the import created it");
     expect(error.message).toContain(".ari/knowledge/the-index-is-stale.md changed after the import created it");
-    expect(error.message).toContain(`${local?.id.slice("local:".length)}.md changed after the import created it`);
+    const path = join(
+      realpathSync(repo.root),
+      ".git",
+      "ari",
+      "local",
+      "knowledge",
+      `${local?.id.slice("local:".length)}.md`,
+    );
+    expect(error.message).toContain(`${local?.id} (${path}) changed after the import created it`);
+
+    await expectOk(repo, ["memory", local?.id ?? "", "--unarchive"]);
+    const committed = await refusedUndo([]);
+    expect(committed.hint).toBe(UNDO_HINT);
+    expect(committed.message).toContain("2 problem(s)");
+    expect(committed.message).not.toContain(local?.id ?? "");
+  });
+
+  test("the undo, --archive and --unarchive of a local entry wait for the lock that ari note --local holds", async () => {
+    const applied = await importAll(memoryFiles());
+    const imported = applied.created.find((item) => item.tier === "local")?.id ?? "";
+    await expectOk(repo, ["memory", imported, "--archive"]);
+    const noted = await ariJson<{ entry: { id: string } }>(repo, [
+      "note",
+      "--local",
+      "The deploy key lives in the vault.",
+    ]);
+    const before = tree();
+    const lock = join(repo.root, ".git", "ari", "local", "locks", "local.lock");
+    mkdirSync(dirname(lock), { recursive: true });
+    writeFileSync(lock, `${process.pid}`);
+
+    const waited = await Promise.all([
+      ari(repo, ["memory", "--import", "--undo"]),
+      ari(repo, ["memory", imported, "--unarchive"]),
+      ari(repo, ["memory", noted.entry.id, "--archive"]),
+    ]);
+    rmSync(lock);
+
+    for (const result of waited) {
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(LOCAL_LOCK);
+    }
+    expect(tree()).toBe(before);
   });
 
   test("a committed entry missing here while the worktree that applied the import exists names that worktree", async () => {

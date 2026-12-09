@@ -6,7 +6,7 @@ import type { KnowledgeEntry } from "../domain/types";
 import { type Clock, systemClock } from "./clock";
 import { requireAnyEntry, requireEntry, rewriteEntry } from "./knowledge";
 import { isTimestampId } from "./ledger-files";
-import { rewriteLocalEntry } from "./local-knowledge";
+import { rewriteLocalEntry, withLocalLock } from "./local-knowledge";
 import {
   changesKnowledge,
   digestOf,
@@ -85,15 +85,18 @@ export async function previewUndo(root: string, id: string | undefined): Promise
 }
 
 export async function restoreKnowledge(root: string, local: string, id: string): Promise<KnowledgeEntry> {
-  const entry = requireAnyEntry(root, local, id);
-  if (entry.status === "active") {
-    throw new Exit(`Knowledge entry "${id}" is already active`, "Run 'ari memory --all' to see archived entries");
-  }
   if (isLocalId(id)) {
-    const restored: KnowledgeEntry = { ...entry, status: "active", supersededBy: null };
-    rewriteLocalEntry(local, restored);
-    return restored;
+    return withLocalLock(local, () => {
+      const restored: KnowledgeEntry = {
+        ...requireArchived(requireAnyEntry(root, local, id)),
+        status: "active",
+        supersededBy: null,
+      };
+      rewriteLocalEntry(local, restored);
+      return restored;
+    });
   }
+  const entry = requireArchived(requireEntry(root, id));
   const state = await stateDirectory(root);
   return withSleepLock(state, () => {
     const path = knowledgePath(root, id);
@@ -110,6 +113,11 @@ export async function restoreKnowledge(root: string, local: string, id: string):
     else writeAtomically(path, snapshotBytes(original));
     return requireEntry(root, id);
   });
+}
+
+function requireArchived(entry: KnowledgeEntry): KnowledgeEntry {
+  if (entry.status !== "active") return entry;
+  throw new Exit(`Knowledge entry "${entry.id}" is already active`, "Run 'ari memory --all' to see archived entries");
 }
 
 function planUndo(root: string, state: string, id: string | undefined): UndoPlan {
