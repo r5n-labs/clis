@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { chmodSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { initRepository } from "@r5n/cli-core/testing";
 import { writeJson } from "../../src/storage/EvaluationStore";
 import { cli, fixture } from "../helpers";
@@ -64,15 +64,16 @@ test("init below a regular file reports the path and its cause without claiming 
   const f = fixture();
   const file = join(f.directory, "plain-file");
   writeFileSync(file, "not a directory");
-  const path = join(file, "state", "config.json");
-  const result = await cli(f.loaded.root, ["init", "--config", path, "--json"]);
-  expect(result.code).toBe(1);
-  const error = failure(result.stdout);
-  expect(error._tag).toBe("Exit");
-  expect(error.message).toContain(join(file, "state"));
-  expect(error.causes.length).toBeGreaterThan(0);
-  expect(`${error.message} ${error.hint}`).not.toContain("never overwritten");
-  expect(`${error.message} ${error.hint}`).not.toContain("already exists");
+  for (const path of [join(file, "config.json"), join(file, "state", "config.json")]) {
+    const result = await cli(f.loaded.root, ["init", "--config", path, "--json"]);
+    expect(result.code).toBe(1);
+    const error = failure(result.stdout);
+    expect(error._tag).toBe("Exit");
+    expect(error.message).toContain(dirname(path));
+    expect(error.causes.length).toBeGreaterThan(0);
+    expect(`${error.message} ${error.hint}`).not.toContain("never overwritten");
+    expect(`${error.message} ${error.hint}`).not.toContain("already exists");
+  }
   const existing = join(f.directory, "state", "config.json");
   expect((await cli(f.loaded.root, ["init", "--config", existing])).code).toBe(0);
   const again = await cli(f.loaded.root, ["init", "--config", existing, "--json"]);
