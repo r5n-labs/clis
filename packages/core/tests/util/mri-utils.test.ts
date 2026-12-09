@@ -175,6 +175,37 @@ describe("string options", () => {
     expect(parseCommandArgs([...argv], defs).args.tag).toBe(expected);
   });
 
+  test.each([[["--tag", "-"]], [["-t", "-"]], [["-yt", "-"]]])("take a lone dash as the next value: %j", (argv) => {
+    const result = parseCommandArgs([...argv], defs);
+
+    expect(result.args.tag).toBe("-");
+    expect(result.rawPositionals).toEqual([]);
+  });
+
+  test("leave a lone dash after the value as a positional", () => {
+    const result = parseCommandArgs(["--tag", "-", "-"], defs);
+
+    expect(result.args.tag).toBe("-");
+    expect(result.rawPositionals).toEqual(["-"]);
+  });
+
+  test.each([[["--tag", "-y"]], [["--tag", "--"]], [["-t", "-1"]], [["-t", "--yes"]]])(
+    "still require a value before any other token that starts with a dash: %j",
+    (argv) => {
+      expect(() => parseCommandArgs([...argv], defs)).toThrow("--tag needs a value");
+    },
+  );
+
+  test.each([[["--retention-days", "-"]], [["-d", "-"]]])(
+    "leave number options needing a value before a lone dash: %j",
+    (argv) => {
+      const numeric: Record<string, ArgDefinition> = { retentionDays: { alias: "d", type: "number" } };
+
+      expect(() => parseCommandArgs([...argv], numeric)).toThrow(UsageError);
+      expect(() => parseCommandArgs([...argv], numeric)).toThrow("--retention-days needs a value");
+    },
+  );
+
   test("keep values given through the alias of a camelCase option as strings", () => {
     const camel: Record<string, ArgDefinition> = { outputDir: { alias: "o", type: "string" } };
 

@@ -1,5 +1,5 @@
 import mri from "mri";
-import type { ArgDefinition, ArgValue } from "../command/args";
+import type { ArgDefinition, ArgType, ArgValue } from "../command/args";
 import type { PositionalDefinition } from "../command/positionals";
 import { UsageError } from "../exit";
 import { closeMatches, didYouMean } from "./did-you-mean";
@@ -303,7 +303,8 @@ function prepareFlagValues(
   definitions: Record<string, ArgDefinition>,
 ): string[] {
   const typeOf = (spelling: string) => definitions[canonicalName(spelling, options)]?.type;
-  const takesNext = (next: string | undefined) => next !== undefined && !next.startsWith("-");
+  const takesNext = (next: string | undefined, type: ArgType | undefined) =>
+    next !== undefined && (!next.startsWith("-") || (type === "string" && next === STDIN_OPERAND));
 
   const checked = mapOptionTokens(argv, (token, next) => {
     const long = LONG_FLAG.exec(token);
@@ -316,7 +317,7 @@ function prepareFlagValues(
       const type = typeOf(name);
       const last = index === names.length - 1;
       const flag = resolveFlagToken(canonicalName(name, options), definitions);
-      const absent = !last || (inline === undefined && !takesNext(next));
+      const absent = !last || (inline === undefined && !takesNext(next, type));
       if (type === "string" && (absent || inline === "")) throw missingValue(flag);
       if (type === "number" && absent) throw new UsageError(`${flag} needs a value`, `Use ${flag}=<number>`);
       if (type === "boolean" && last && inline !== undefined && !BOOLEAN_VALUES.has(inline)) {
