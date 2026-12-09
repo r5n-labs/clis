@@ -53,7 +53,6 @@ export function renderNotesListing(listing: TaskNotesListing): string {
 
 export function renderTaskNotes(notes: TaskNotes): string {
   const { task } = notes;
-  const snapshots = notes.snapshots.length;
   return escapeHidden(
     [
       `${task.id}: ${task.title}`,
@@ -66,9 +65,7 @@ export function renderTaskNotes(notes: TaskNotes): string {
         notes.entries.map((entry) => [entryLine(entry)]),
       ),
       `Entries it used: ${list(notes.used)}`,
-      snapshots === 0
-        ? "Snapshots in this worktree: 0"
-        : `Snapshots in this worktree: ${snapshots}; ari memory --snapshots --task ${task.id} lists them`,
+      `Snapshots in this worktree: ${notes.snapshots.length}; ari memory --snapshots --task ${task.id} lists them`,
     ].join("\n"),
   );
 }

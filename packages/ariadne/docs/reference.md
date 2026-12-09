@@ -447,7 +447,7 @@ The text output of every `ari memory` mode (the list, `--search`, `ari memory <i
 
 `ari memory --notes <task>` shows everything ari keeps about one task, uncut, unlike the token-budgeted `ari context <id>`:
 
-```text
+```json
 {
   "task": { "id": "add-profile-inheritance", "title": "…", "status": "done", "pack": "feature", "scope": ["src/**"] },
   "notes": [{ "index": 0, "at": "…", "text": "…", "promoted": false }],
@@ -459,6 +459,26 @@ The text output of every `ari memory` mode (the list, `--search`, `ari memory <i
 ```
 
 `index` is the note's position in the record, the number a sleep proposal's `promotions[].notes` names. `answers` pairs each question asked with `ari task <id> --block` with the answer given with `ari approve <id> --answer`; a pair still waiting has `null` in `answer` and `answeredAt`, and an answer without a recorded question has `null` in `question` and `askedAt`. An answer also appears as a promoted note and as a decision entry, as it is stored. An unknown task exits 1; two task ids exit 2.
+
+In text mode the listing prints one line per task, `<id>  <status>  <n> notes (<u> unpromoted), <a> answers, <e> entries  <title>`, with the singular noun for a count of one, then `<id>  unreadable  <problem>` for each task that cannot be read. One task prints:
+
+```text
+<id>: <title>
+Status: <status>  Pack: <pack>
+Scope: <globs, or none>
+Notes:
+  <index> <at> <first line>[ (promoted)]
+      <further lines>
+Answers:
+  <askedAt> asked: <question>
+  <answeredAt> answered: <answer>     (or: waiting for an answer)
+Entries from this task:
+  <kind> <id>[ (archived)][ (imported)][ (local: never copy into a committed file)]: <first line>
+Entries it used: <ids, or none>
+Snapshots in this worktree: <count>; ari memory --snapshots --task <id> lists them
+```
+
+An empty section prints `Notes: none`, `Answers: none` or `Entries from this task: none` on one line.
 
 ### Browsing memory
 

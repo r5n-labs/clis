@@ -160,7 +160,7 @@ describe("ari memory --notes", () => {
     expect(one).toContain("  0 ");
     expect(one).toContain(`First ${ESCAPES.esc}[2Kwiped ${ESCAPES.cr}over ${ESCAPES.rlo}reversed`);
     expect(one).toContain(`fact hidden-entry: ${ESCAPES.esc}[31mred${ESCAPES.bel} and ${ESCAPES.rlo}reversed`);
-    expect(one).toContain("Snapshots in this worktree: 0");
+    expect(one).toContain(`Snapshots in this worktree: 0; ari memory --snapshots --task ${tasks.done} lists them`);
     expect(blocked).toContain(`answered: Yes, ${ESCAPES.esc}[2Kwiped ${ESCAPES.cr}over`);
     expect(blocked).toContain("waiting for an answer");
 
