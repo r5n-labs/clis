@@ -619,7 +619,9 @@ A long task needs a higher `run.turnTimeoutSeconds`. Set `agents.<name>.timeoutS
 | `ConfigNotTrusted` | the configuration's commands are not trusted on this machine (action `run tasks`) |
 | `RunInProgress` | a live run holds `lock.json`; for a lock of another host the hint names the host and the file to delete |
 
-A person's `ari run` in a task worktree takes that task's lease, so a run started meanwhile leaves the task alone and lists it under `kept`; it refuses with `RunInProgress` while the lease's run or its agent's process group is alive.
+Past these refusals every run writes and prints its report, also when an error ends it: the report's `state` is then `failed`, and an error that is not one of ari's own (a git command or a file that fails unexpectedly) carries the tag `RunFailed`. A failing git command inside one task worktree (`RunGitFailed`) or a task record there that cannot be read stops only that task.
+
+A person's `ari run` in a task worktree takes that task's lease, so a run started meanwhile, or one already running that reaches the task later, leaves the task alone and lists it under `kept`; it refuses with `RunInProgress` while the lease's run or its agent's process group is alive.
 
 #### The queue
 
@@ -698,9 +700,9 @@ A file that fails to parse is named with the hint `Delete <path> if no ari run i
 }
 ```
 
-`state` is `running`, `finished`, `interrupted` or `failed`; `reason` holds the error's message and hint for a `failed` run and the cause when the queue stopped for unavailable tasks. `warnings` holds lines that do not stop the run, such as an empty `run.setup` beside an ignored `node_modules/`. A task's `outcome` is `integrated`, `waiting`, `blocked`, `unavailable`, `integration`, `leftover`, `skipped` or `running`; `action` is `{ cwd, command }` with one of `ari approve <id>`, `ari approve <id> --answer "<answer>"`, `ari approve <id> --contract --reason "<text>"` and `ari approve --config`, and `log` is the agent's log of this run or `null`. `recovered` kinds are `lock`, `creating-removed`, `agent-stopped`, `pid-reused`, `agent-gone`, `turn-settled`, `committed`, `rebase-aborted` and `cleaned-up`.
+`state` is `running`, `finished`, `interrupted` or `failed`; `reason` holds the error's message and hint for a `failed` run and the cause when the queue stopped for unavailable tasks. `warnings` holds lines that do not stop the run, such as an empty `run.setup` beside an ignored `node_modules/`. A task's `outcome` is `integrated`, `waiting`, `blocked`, `unavailable`, `integration`, `leftover`, `skipped` or `running`; `action` is `{ cwd, command }` with one of `ari approve <id>`, `ari approve <id> --answer "<answer>"`, `ari approve <id> --contract --reason "<text>"` and `ari approve --config`, or `null`: states that a person resolves with git (`integration`, `leftover`) have no `action` and say in `reason` what to run and where, and `log` is the agent's log of this run or `null`. `recovered` kinds are `lock`, `creating-removed`, `agent-stopped`, `pid-reused`, `agent-gone`, `turn-settled`, `committed`, `rebase-aborted` and `cleaned-up`.
 
-The text report leads with `<n> task(s) wait for a person: cd into the task worktree, then approve with the command shown under each task.` and prints each action as `In <worktree>: <command>`. A `notOnBranch` line says to commit the task's `.ari/tasks/<id>.md` and `.ari/tasks/<id>.json` so that they reach the integration branch, and while the branch is ahead of your `HEAD` the report ends with `git merge <branch>`.
+The text report leads with `<n> task(s) wait for a person: cd into the task worktree, then approve with the command shown under each task.` and prints each action as `In <worktree>: <command>`. A `notOnBranch` line says to commit the task's `.ari/tasks/<id>.md` and `.ari/tasks/<id>.json` so that they reach the integration branch, and while the branch is ahead of your `HEAD` the report ends with `Merge <branch> into your branch when you want its work; ari never pushes.`
 
 #### What a person does
 

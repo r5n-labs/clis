@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { ariJson } from "../helpers/cli";
+import { ari, ariJson } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { editConfig } from "../helpers/run";
 import {
@@ -186,12 +186,19 @@ describe("tasks that the run does not start", () => {
     await readyTasks(repo, [basicContract("late")]);
     const loose = await ariJson<{ id: string; contractPath: string }>(repo, ["task", "--new", "Loose"]);
     repo.write(loose.contractPath, contractText(basicContract(loose.id)));
-    await ariJson(repo, ["task", loose.id, "--ready"]);
+    const ready = await ari(repo, ["task", loose.id, "--ready"]);
+    expect(ready.stdout).toContain(
+      `'ari run --all' runs only committed tasks: commit .ari/tasks/${loose.id}.md and .ari/tasks/${loose.id}.json on this branch`,
+    );
 
     const result = await runAll(repo);
+    const text = await ari(repo, ["run", "--report"]);
 
     expect(result.report.diverged).toBe(true);
     expect([...result.report.notOnBranch].sort()).toEqual(["late", loose.id].sort());
+    expect(text.stdout.split("\n")).toContain(
+      "late is ready here but not on ari/integration: commit .ari/tasks/late.md and .ari/tasks/late.json, after merging ari/integration into your branch if it holds work you have not merged",
+    );
     expect(result.report.drafts).toContainEqual({ id: draft.id, worktree: null });
     expect(result.report.tasks.map((task) => task.id)).not.toContain("late");
     expect(existsSync(worktreeOf(repo, "late"))).toBe(false);

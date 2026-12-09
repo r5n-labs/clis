@@ -26,7 +26,9 @@ export function renderQueue(report: RunQueueReport, ahead: boolean): string {
       : [
           `${waiting.length} task(s) wait for a person: cd into the task worktree, then approve with the command shown under each task.`,
         ];
+  const tip = report.tip === null ? "" : ` at ${report.tip}`;
   const lines = [
+    `Run ${report.run} is ${report.state} on ${report.branch}${tip}`,
     ...(report.reason === null ? [] : [report.reason]),
     ...report.warnings.map((warning) => `Warning: ${warning}`),
     ...lead,
@@ -43,12 +45,7 @@ export function renderQueue(report: RunQueueReport, ahead: boolean): string {
     ),
     ...report.kept.map(({ reason, worktree }) => `Kept ${worktree}: ${reason}`),
     ...report.recovered.map(({ detail, id, kind }) => `Recovered ${kind}${id === null ? "" : ` (${id})`}: ${detail}`),
-    ...(ahead
-      ? [
-          `Merge ${report.branch} into your branch when you want its work: git merge ${report.branch}. ari never pushes.`,
-        ]
-      : []),
-    `Run ${report.run} is ${report.state} on ${report.branch}${report.tip === null ? "" : ` at ${report.tip}`}`,
+    ...(ahead ? [`Merge ${report.branch} into your branch when you want its work; ari never pushes.`] : []),
   ];
   return lines.join("\n");
 }

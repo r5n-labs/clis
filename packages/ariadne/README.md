@@ -236,12 +236,12 @@ cd .ari-worktrees/add-login && ari approve --config --yes                # comma
 ari run --all                                                             # then go on
 ```
 
-Other states that need a person, each with the command that the report prints where one exists:
+Other states that need a person carry no `In <worktree>:` line; the task's `reason` names the command and where to run it:
 
 | Report says | What to do |
 | --- | --- |
 | `integration`: the rebase onto the branch conflicts | in the worktree, `git rebase --onto ari/integration <fork>`, resolve, `git rebase --continue`, then `ari run --all` |
-| `integration`: a check failed on the combined tree | fix it in the worktree and commit on `ari/task/<id>`, or check the branch's other work; `ari verify --base <tip>` there reproduces it |
+| `integration`: a check failed on the combined tree | fix it in the worktree and commit on `ari/task/<id>`, or fix the branch's other work: the next run tries again once either moves; `ari verify --base <tip>` there reproduces it |
 | `integration`: the commit was refused | read the hook's output in `reason`, fix the cause (a stale `index.lock`, a hook rule) and run `ari run --all` again |
 | `RunBranchUnusable`: the branch moved outside ari | check the commits after the tip that ari names; `git update-ref refs/heads/ari/integration <tip>` moves it back, deleting `.git/ari/run/branch.json` keeps them |
 | `leftover`: agent processes outlived the run | `pgrep -l -g <pgid>` lists them; stop them, and the next run goes on |
