@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Exit } from "@r5n/cli-core";
 import { isJsonObject, type JsonObject, jsonObjectText, parseJsonObject } from "../hooks/settings-file";
 import type { RemovableFile } from "../integrations/managed-file";
-import type { InstallScope, ScopeBase } from "../integrations/scope";
+import type { ScopeBase } from "../integrations/scope";
 import { hasTomlBlock, withoutTomlBlock } from "./toml-block";
 
 export type LegacyMcpTarget = {
@@ -36,10 +36,6 @@ export const LEGACY_MCP_TARGETS: readonly LegacyMcpTarget[] = [
 
 export function legacyMcpTarget(agent: string): LegacyMcpTarget | undefined {
   return LEGACY_MCP_TARGETS.find((target) => target.agent === agent);
-}
-
-export function legacyMcpPath(target: LegacyMcpTarget, scope: InstallScope): string | null {
-  return target[scope];
 }
 
 export function legacyMcpFile(target: LegacyMcpTarget, scope: ScopeBase): RemovableFile | null {

@@ -6,8 +6,6 @@ import { stateDirectory } from "../store";
 
 export type InstallScope = "project" | "user";
 export type ScopeBase = { scope: InstallScope; base: string; receipts: string };
-export type IntegrationTarget = { agent: string; label: string; project: string | null; user: string | null };
-export type ScopedFile = { scope: InstallScope; file: string; installed: boolean };
 
 export const INSTALL_SCOPES: readonly InstallScope[] = ["project", "user"];
 
@@ -30,21 +28,4 @@ export async function scopeBase(scope: InstallScope, cwd: string): Promise<Scope
 
 export function displayPath(scope: InstallScope, file: string): string {
   return scope === "user" ? `${HOME_PREFIX}${file}` : file;
-}
-
-export function requireTarget<T extends IntegrationTarget>(targets: readonly T[], name: string, kind: string): T {
-  const target = targets.find((candidate) => candidate.agent === name);
-  if (target !== undefined) return target;
-  throw new UsageError(
-    `ari has no ${kind} integration for "${name}"`,
-    `Choose one of: ${targets.map((candidate) => candidate.agent).join(", ")}`,
-  );
-}
-
-export function requireTargets<T extends IntegrationTarget>(
-  targets: readonly T[],
-  names: readonly string[],
-  kind: string,
-): T[] {
-  return [...new Set(names)].map((name) => requireTarget(targets, name, kind));
 }
