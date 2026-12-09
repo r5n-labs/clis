@@ -48,10 +48,14 @@ export const hooks = defineCommand({
   description: "Install, uninstall and list agent and git hook integrations",
   name: "hooks",
   subcommands: [
-    hooksCommand("install", "Install ari hooks into an agent's project settings or into git", installHooks),
+    hooksCommand(
+      "install",
+      "Install ari hooks into an agent's project settings or into git; for Claude Code also switch auto memory off",
+      installHooks,
+    ),
     hooksCommand(
       "uninstall",
-      "Remove ari hooks from an agent's project settings or from git, and nothing else",
+      "Remove ari hooks from an agent's project settings or from git, and the auto memory setting ari added",
       uninstallHooks,
     ),
     hooksList,
@@ -85,7 +89,9 @@ function renderChange(result: HooksChange): string {
     return result.files.map((file) => `git ${file.hook}: ${file.action} (${file.path})`).join("\n");
   }
   const events = "events" in result ? `: ${result.events.join(", ")}` : "";
-  return `${result.agent} hooks ${result.action} in ${result.file}${events}`;
+  const settings =
+    "settings" in result ? result.settings.map((change) => `${result.agent} ${change.key}: ${change.action}`) : [];
+  return [`${result.agent} hooks ${result.action} in ${result.file}${events}`, ...settings].join("\n");
 }
 
 function renderAgent(agent: AgentSummary): string {

@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { fieldOf, hookInput, patchPaths, payloadCwd, stringField } from "./payload";
+import { AUTO_MEMORY_KEY } from "./settings-keys";
 import {
   type HookAdapter,
   type HookDecision,
@@ -105,6 +106,7 @@ function answerOf(answers: HookAdapter["answers"], event: HookEvent, decision: H
 
 const claudeAdapter: HookAdapter = {
   answers: { ask: preToolAnswer("ask"), block, context: (text) => text, deny: preToolAnswer("deny") },
+  defaults: { [AUTO_MEMORY_KEY]: false },
   file: ".claude/settings.json",
   handler: (command, { event, timeoutSeconds }) => ({
     command,

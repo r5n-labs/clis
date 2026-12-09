@@ -40,6 +40,7 @@ type HookAnswers = {
 
 export type HookAdapter = {
   answers: HookAnswers;
+  defaults?: Readonly<Record<string, unknown>>;
   name: string;
   label: string;
   support: AgentSupport;

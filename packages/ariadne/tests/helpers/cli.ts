@@ -42,7 +42,14 @@ export async function ariJson<T>(repo: TestRepo, args: readonly string[], option
 
 export function cliEnv(repo: TestRepo): Record<string, string> {
   const bin = shimDirectory(repo);
-  return { ...repo.env, HOME: join(repo.parent, "home"), NO_COLOR: "1", PATH: `${bin}:${repo.env.PATH ?? ""}` };
+  return {
+    ...repo.env,
+    CLAUDE_CODE_DISABLE_AUTO_MEMORY: "",
+    CLAUDE_CONFIG_DIR: "",
+    HOME: join(repo.parent, "home"),
+    NO_COLOR: "1",
+    PATH: `${bin}:${repo.env.PATH ?? ""}`,
+  };
 }
 
 export async function startedTask(repo: TestRepo, fields: ContractFields): Promise<string> {
