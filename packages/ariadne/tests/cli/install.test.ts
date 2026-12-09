@@ -255,6 +255,23 @@ describe("ari install without a terminal", () => {
     expect(repo.read(".claude/settings.json")).toBe("{");
   });
 
+  test("an invalid configuration fails only its own row and leaves the hooks to install", async () => {
+    expect((await install([])).exitCode).toBe(0);
+    repo.write(".ari/config.json", '{ "pack": 5 }\n');
+
+    const hooks = await installJson(["--agent", "claude", "--hooks"]);
+    const setup = await installJson([]);
+
+    expect(hooks.result.exitCode).toBe(0);
+    expect(summary(hooks.report.targets)).toEqual([
+      "hooks:claude .claude/settings.json created",
+      "memory:claude .claude/settings.json created",
+    ]);
+    expect(setup.result.exitCode).toBe(1);
+    expect(summary(setup.report.targets)).toEqual(["config:- .ari/config.json failed", "config:- AGENTS.md pending"]);
+    expect(setup.report.targets[0]?.reason).toContain("pack must be a string");
+  });
+
   test("the self-check fails, with a hint, when agents cannot start ari", async () => {
     const { report, result } = await installJson(["--agent", "claude", "--hooks"], { withAri: false });
 

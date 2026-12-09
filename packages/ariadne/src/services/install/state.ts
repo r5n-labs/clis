@@ -39,7 +39,7 @@ const FILE_ERRORS: ReadonlySet<string> = new Set(["EACCES", "EISDIR", "ELOOP", "
 
 export async function detectInstallState(root: string, known?: AriConfig | null): Promise<InstallState> {
   const initialised = existsSync(join(root, CONFIG_PATH));
-  const config = known !== undefined ? known : initialised ? readConfig(root) : null;
+  const config = known !== undefined ? known : initialised ? readableConfig(root) : null;
   const projectPacks = existsSync(join(root, ARI_DIRECTORY)) ? listProjectPacks(root) : [];
   const [agents, manager, hooksDirectory] = await Promise.all([
     Promise.all(INSTALL_AGENT_NAMES.map(detectAgentInfo)),
@@ -82,6 +82,15 @@ export async function detectInstallState(root: string, known?: AriConfig | null)
     },
     targets,
   };
+}
+
+function readableConfig(root: string): AriConfig | null {
+  try {
+    return readConfig(root);
+  } catch (error) {
+    if (error instanceof Exit) return null;
+    throw error;
+  }
 }
 
 export function detectLegacyState(root: string | null): LegacyState {

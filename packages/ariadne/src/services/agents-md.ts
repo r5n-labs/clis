@@ -49,10 +49,9 @@ export function initialiseConfig(root: string, pack: string | null): InstallActi
 
 export function configText(text: string | null, pack: string | null): string {
   const base = text ?? defaultConfigText();
-  if (pack === null) return base;
   const settings = parseJsonObject(CONFIG_FILE, base);
-  if (parseConfig(settings).pack === pack) return base;
-  return jsonObjectText(base, { ...settings, pack });
+  const current = parseConfig(settings).pack;
+  return pack === null || current === pack ? base : jsonObjectText(base, { ...settings, pack });
 }
 
 export function agentsBlockText(existing: string | null): string {
