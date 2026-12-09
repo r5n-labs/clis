@@ -65,6 +65,7 @@ export async function detectInstallState(root: string, known?: AriConfig | null)
   ];
   return {
     agents,
+    configInvalid: initialised && config === null,
     configured: configuredAgents(config),
     gitHooksDirectory: hooksDirectory,
     hookManager: manager,

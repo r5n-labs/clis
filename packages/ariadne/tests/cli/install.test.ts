@@ -272,6 +272,32 @@ describe("ari install without a terminal", () => {
     expect(setup.report.targets[0]?.reason).toContain("pack must be a string");
   });
 
+  test("an invalid configuration that defines the routed agent fails the routing row instead of the whole plan", async () => {
+    expect((await install([])).exitCode).toBe(0);
+    repo.write(
+      ".ari/config.json",
+      `${JSON.stringify({ agents: { mine: { command: ["mine", "{prompt}"], roles: ["task", "review"] } }, pack: 5 })}\n`,
+    );
+
+    const { report, result } = await installJson([
+      "--task-agent",
+      "mine",
+      "--review-agent",
+      "mine",
+      "--agent",
+      "claude",
+      "--hooks",
+    ]);
+
+    expect(result.exitCode).toBe(1);
+    expect(summary(report.targets)).toEqual([
+      "hooks:claude .claude/settings.json pending",
+      "memory:claude .claude/settings.json pending",
+      "routing:- .ari/config.json failed",
+    ]);
+    expect(report.targets.at(-1)?.reason).toContain("pack must be a string");
+  });
+
   test("the self-check fails, with a hint, when agents cannot start ari", async () => {
     const { report, result } = await installJson(["--agent", "claude", "--hooks"], { withAri: false });
 

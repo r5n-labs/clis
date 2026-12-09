@@ -268,6 +268,7 @@ function checkRouting(state: InstallState, choice: RoutingChoice, initialising: 
       "Run 'ari install' first; it creates .ari/config.json",
     );
   }
+  if (state.configInvalid) return;
   const known = new Set([...state.configured.map((agent) => agent.name), ...PRESET_NAMES]);
   for (const [flag, ref] of [
     ["--task-agent", choice.task],

@@ -41,6 +41,7 @@ export type InstallState = {
   legacy: LegacyState;
   instructions: readonly HiddenInstructions[];
   initialised: boolean;
+  configInvalid: boolean;
   pack: string | null;
   packs: readonly { name: string; description: string }[];
   agents: readonly AgentInfo[];

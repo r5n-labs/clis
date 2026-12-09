@@ -76,6 +76,7 @@ function makeState(options: StateOptions = {}): InstallState {
       support: agent === "copilot" ? "partial" : "verified",
       version: onPath.includes(agent) ? "1.0.0" : null,
     })),
+    configInvalid: false,
     configured: options.configured ?? [],
     gitHooksDirectory: ".git/hooks",
     hookManager:
