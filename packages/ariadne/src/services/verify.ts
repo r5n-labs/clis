@@ -11,6 +11,7 @@ import { currentGates, finishedGates } from "./finished-gates";
 import { hashDifferences } from "./gates";
 import { changedFilesSince, fileHashes, headCommit, resolveCommit, runGit } from "./repo";
 import {
+  ARI_DIRECTORY,
   CONTRACT_GLOB,
   isTaskId,
   listProjectPacks,
@@ -62,6 +63,8 @@ const INVALID_STATUS = "invalid";
 const INVARIANT_NAME = /^invariants\[(\d+)\]$/;
 
 export async function verify(root: string, mode: VerifyMode): Promise<VerifyReport> {
+  const ref = mode.kind === "base" ? mode.ref : null;
+  if (!existsSync(join(root, ARI_DIRECTORY))) return { failed: [], mode: mode.kind, ref, tasks: [] };
   const config = readConfig(root);
   await headCommit(root);
   const listing = storedTasks(root, config);
@@ -88,12 +91,7 @@ export async function verify(root: string, mode: VerifyMode): Promise<VerifyRepo
     if (problem === null) continue;
     tasks.push({ gates: [], ok: false, problems: [problem], stage: null, status: INVALID_STATUS, task: id });
   }
-  return {
-    failed: tasks.filter((task) => !task.ok).map((task) => task.task),
-    mode: mode.kind,
-    ref: mode.kind === "base" ? mode.ref : null,
-    tasks,
-  };
+  return { failed: tasks.filter((task) => !task.ok).map((task) => task.task), mode: mode.kind, ref, tasks };
 }
 
 async function selectedIds(

@@ -1,7 +1,9 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { matchesAny } from "../../domain/glob";
 import { plural } from "../evidence";
 import { changedFilesSince, runGit, splitNul } from "../repo";
-import { outsideAri } from "../store";
+import { ARI_DIRECTORY, outsideAri } from "../store";
 import { openActiveWorkspace } from "./active";
 
 export type ScopeOptions = { staged?: boolean };
@@ -16,6 +18,9 @@ export type ScopeReport = {
 
 export async function checkScope(root: string, options: ScopeOptions = {}): Promise<ScopeReport> {
   const staged = options.staged ?? false;
+  if (!existsSync(join(root, ARI_DIRECTORY))) {
+    return { checked: [], ok: true, outside: [], reason: null, staged, task: null };
+  }
   const { config, drift, task } = await openActiveWorkspace(root);
   if (task === null) {
     const reason = config.requireTask ? "config.requireTask is true, but no task is active in this worktree" : null;

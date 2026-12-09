@@ -186,4 +186,26 @@ describe("git pre-commit hook", () => {
     expect(commit.stderr.toString()).toContain("docs/notes.md");
     expect(await repo.git("log", "--format=%s", "-1")).not.toBe("outside");
   });
+
+  test("lets commits and pushes through on a branch that predates .ari", async () => {
+    await repo.git("branch", "before-ari");
+    await expectOk(repo, ["install"]);
+    await repo.commitAll("set up ari");
+    await expectOk(repo, ["install", "--git-hooks"]);
+    await repo.git("checkout", "--quiet", "before-ari");
+    repo.write("notes.md", "written on an old branch\n");
+    await repo.git("add", "notes.md");
+
+    const commit = Bun.spawnSync(["git", "commit", "--quiet", "--message", "old branch"], {
+      cwd: repo.root,
+      env: cliEnv(repo),
+      stdin: "ignore",
+    });
+    const verified = await ari(repo, ["verify", "--json"]);
+
+    expect(commit.exitCode, commit.stderr.toString()).toBe(0);
+    expect(await repo.git("log", "--format=%s", "-1")).toBe("old branch");
+    expect(verified.exitCode).toBe(0);
+    expect(JSON.parse(verified.stdout)).toMatchObject({ failed: [], tasks: [] });
+  });
 });

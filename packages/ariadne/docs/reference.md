@@ -373,7 +373,7 @@ The command for every decision that only a person makes. Agent hooks refuse it i
 
 ### `ari scope [--staged]` (JSON)
 
-Checks that changed files lie inside the active task's scope; it is the `pre-commit` hook. Without `--staged` it checks every change since the task's base commit; with it, only the staged files. Paths under `.ari/` are never checked. Without an active task it passes unless `requireTask` is true in the config. Exits 1 when it fails.
+Checks that changed files lie inside the active task's scope; it is the `pre-commit` hook. Without `--staged` it checks every change since the task's base commit; with it, only the staged files. Paths under `.ari/` are never checked. Without an active task it passes unless `requireTask` is true in the config. In a checkout without `.ari/`, such as a branch from before ari was set up or a bisect step, it passes, and `ari verify` passes with no task, because the git hooks live in the common git directory and run on every branch and worktree. Exits 1 when it fails.
 
 ```json
 { "ok": false, "task": "…", "staged": true, "checked": ["docs/notes.md"], "outside": ["docs/notes.md"], "reason": "1 changed file lies outside the scope of \"…\"" }
