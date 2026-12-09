@@ -1,4 +1,4 @@
-import type { Package, Stone } from "../../domain";
+import type { Package, Stone } from "../domain";
 import {
   buildReleaseDigest,
   buildReleasePrTitle as buildTitle,
@@ -7,8 +7,8 @@ import {
   type ReleaseChangeGroup,
   type ReleaseDigest,
   type ReleasePackage,
-} from "../../services";
-import type { ChangelogSections, ReleaseConfig } from "../../types";
+} from "../services";
+import type { ChangelogSections, ReleaseConfig } from "../types";
 
 export const RELEASE_BRANCH = "sisyphus/release";
 const RELEASE_PR_TITLE_PREFIX = "chore(release):";

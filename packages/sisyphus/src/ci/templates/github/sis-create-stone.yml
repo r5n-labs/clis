@@ -35,7 +35,7 @@ jobs:
       - name: Create stone from PR
         id: stone
         run: |
-          RESULT=$(sis pr --url "$PR_URL" --yes --json) || exit $?
+          RESULT=$(sis version --from-pr --url "$PR_URL" --yes --json) || exit $?
           STATUS=$(printf '%s' "$RESULT" | bun -e 'console.log(JSON.parse(await Bun.stdin.text()).status)')
           echo "Stone status: $STATUS"
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
@@ -90,7 +90,7 @@ jobs:
           git config user.email "r5n-bot[bot]@users.noreply.github.com"
 
       - name: Create or update release PR
-        run: sis actions release-pr
+        run: sis roll --pr
         env:
           GH_ENTERPRISE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -120,7 +120,7 @@ jobs:
           git config user.email "r5n-bot[bot]@users.noreply.github.com"
 
       - name: Update release PR
-        run: sis actions release-pr
+        run: sis roll --pr
         env:
           GH_ENTERPRISE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { git } from "@r5n/cli-core/testing";
-import { createReleasePrCommand } from "../../src/commands/actions/release-pr";
+import { type ConfigManager, UsageError } from "@r5n/cli-core";
+import { git, isolatedGitEnv } from "@r5n/cli-core/testing";
+import { createRollCommand } from "../../src/commands/roll";
+import type { ProviderLoader } from "../../src/commands/roll-pr";
 import type { GitProvider } from "../../src/providers";
 import { getReleaseMetadataPaths, hashReleaseSource } from "../../src/services/ReleaseSource";
 import { StoneManager } from "../../src/services/StoneManager";
+import type { SisyphusConfig } from "../../src/types";
+import { runSis } from "../helpers/cli";
 import { runCommand } from "../helpers/context";
 import { findPromptingCalls, routeThroughRecordingSsh } from "../helpers/recording-ssh";
 import {
@@ -17,8 +21,18 @@ import {
   releaseFixtureFactory,
   STONE_FILE,
 } from "../helpers/release-orchestrator";
+import { type RollArgs, runRollJson } from "../helpers/roll";
 
 const RELEASE_BRANCH = "sisyphus/release";
+const PR_ARGS: RollArgs = { abort: false, pr: true, publishOnly: false, resume: false, yes: false };
+
+function rollPr(
+  loader: ProviderLoader,
+  config: ConfigManager<SisyphusConfig>,
+  args: Partial<RollArgs> = {},
+): Promise<unknown[]> {
+  return runCommand(createRollCommand(loader), { args: { ...PR_ARGS, ...args }, config, positionals: {} });
+}
 
 describe("release PR checkout state", () => {
   const setupFixture = releaseFixtureFactory();
@@ -67,10 +81,7 @@ describe("release PR checkout state", () => {
   }
 
   async function releasePr(dryRun = true): Promise<unknown[]> {
-    return runCommand(
-      createReleasePrCommand(async () => fakeProvider()),
-      { args: { dryRun }, config: makeConfig(fixture.root), positionals: {} },
-    );
+    return rollPr(async () => fakeProvider(), makeConfig(fixture.root), { dryRun });
   }
 
   async function pushFixture() {
@@ -84,12 +95,13 @@ describe("release PR checkout state", () => {
     await pushFixture();
     const received: unknown[] = [];
 
-    await runCommand(
-      createReleasePrCommand(async (settings) => {
+    await rollPr(
+      async (settings) => {
         received.push(settings);
         return fakeProvider();
-      }),
-      { args: { dryRun: true }, config, positionals: {} },
+      },
+      config,
+      { dryRun: true },
     );
 
     expect(received).toEqual([{ host: "git.example.test", type: "gitlab" }]);
@@ -165,6 +177,42 @@ describe("release PR checkout state", () => {
     expect(providerCalls).toEqual(["find", "label", "create"]);
     expect(await git(fixture.root, "branch", "--show-current")).toBe("feature");
     expect(await git(fixture.root, "status", "--porcelain")).toBe("");
+  });
+
+  test("prints the release PR document, never the release report", async () => {
+    const [document] = await releasePr(false);
+
+    expect(document).toEqual({
+      packages: [{ name: PACKAGE_NAME, newVersion: "1.0.1", version: "1.0.0" }],
+      pr: { number: 42, url: "https://example.invalid/pull/42" },
+      status: "created",
+      stones: ["0001-testtest"],
+      title: `chore(release): ${PACKAGE_NAME}@1.0.1`,
+    });
+  });
+
+  test("records currentRelease with the 0.15 keys so publish-only plans the pushed release", async () => {
+    await releasePr(false);
+    await Bun.$`git checkout -q ${RELEASE_BRANCH}`.quiet();
+
+    const prepared = JSON.parse(readFileSync(join(fixture.root, ".sisyphus/config.json"), "utf8"));
+    expect(Object.keys(prepared.currentRelease).sort()).toEqual([
+      "packages",
+      "planHash",
+      "sourceHash",
+      "stoneIds",
+      "timestamp",
+    ]);
+
+    const { error, reports } = await runRollJson(makeConfig(fixture.root), {
+      dryRun: true,
+      npm: false,
+      publishOnly: true,
+      tags: true,
+    });
+
+    expect(error).toBeNull();
+    expect(reports[0]).toMatchObject({ mode: "publish-only", status: "planned" });
   });
 
   test("commits the release under the pull request title and describes the plan and changes in the body", async () => {
@@ -278,7 +326,7 @@ describe("release PR checkout state", () => {
   });
 
   test("the GitHub stone commit pushes only the new stone to the base branch from a detached checkout", async () => {
-    const templatePath = join(import.meta.dir, "../../src/commands/actions/templates/github/sis-create-stone.yml");
+    const templatePath = join(import.meta.dir, "../../src/ci/templates/github/sis-create-stone.yml");
     const workflow = Bun.YAML.parse(await Bun.file(templatePath).text()) as {
       jobs: { "handle-merge": { steps: { name?: string; run?: string }[] } };
     };
@@ -300,5 +348,59 @@ describe("release PR checkout state", () => {
     );
     expect(JSON.parse(await git(fixture.root, "show", `HEAD:.sisyphus/stones/${stone.id}.json`)).id).toBe(stone.id);
     expect(await git(fixture.root, "show", "HEAD:.sisyphus/config.json")).not.toContain(stone.id);
+  });
+});
+
+describe("roll --pr flags", () => {
+  const setupFixture = releaseFixtureFactory();
+  let fixture: Fixture;
+
+  beforeEach(async () => {
+    fixture = await setupFixture(false);
+  });
+
+  test.each<[Partial<RollArgs>, string]>([
+    [{ abort: true }, "--abort"],
+    [{ resume: true }, "--resume"],
+    [{ publishOnly: true }, "--publish-only"],
+    [{ changelog: false }, "--changelog"],
+    [{ createRelease: true }, "--create-release"],
+    [{ npm: true }, "--npm"],
+    [{ push: false }, "--push"],
+    [{ tags: true }, "--tags"],
+    [{ yes: true }, "--yes"],
+  ])("%j is a usage error before the provider or git runs", async (args, flag) => {
+    const head = await git(fixture.root, "rev-parse", "HEAD");
+    let loaded = false;
+    const loader: ProviderLoader = async () => {
+      loaded = true;
+      throw new Error("the provider must not load");
+    };
+
+    const error = await rollPr(loader, makeConfig(fixture.root), args).catch((failure: unknown) => failure);
+
+    expect(error).toBeInstanceOf(UsageError);
+    expect((error as UsageError).message).toBe(`--pr cannot be combined with ${flag}`);
+    expect(loaded).toBe(false);
+    expect(await git(fixture.root, "rev-parse", "HEAD")).toBe(head);
+    expect(await git(fixture.root, "status", "--porcelain")).toBe("");
+  });
+
+  test("CLI exits 2 for --pr with another roll option", async () => {
+    const result = await runSis(["roll", "--pr", "--push", "--json"], { cwd: fixture.root, env: isolatedGitEnv() });
+
+    expect(result.exitCode).toBe(2);
+    expect(JSON.parse(result.stdout).error).toMatchObject({ message: "--pr cannot be combined with --push" });
+  });
+
+  test("CLI failure prints the failure document, not a release report", async () => {
+    writeFileSync(join(fixture.root, "dirty.txt"), "uncommitted\n");
+
+    const result = await runSis(["roll", "--pr", "--json"], { cwd: fixture.root, env: isolatedGitEnv() });
+
+    expect(result.exitCode).toBe(1);
+    const document = JSON.parse(result.stdout);
+    expect(Object.keys(document)).toEqual(["error"]);
+    expect(document).not.toHaveProperty("status");
   });
 });

@@ -257,7 +257,7 @@ describe("roll runs every read-only check before changing anything", () => {
   });
 });
 
-describe("roll --preview", () => {
+describe("roll --dry-run changelogs", () => {
   const setupFixture = releaseFixtureFactory();
   let fixture: Fixture;
 
@@ -265,39 +265,55 @@ describe("roll --preview", () => {
     fixture = await setupFixture(true);
   });
 
-  test("reports the generated changelog text and that the files were reverted", async () => {
-    const { error, reports } = await runRollJson(makeConfig(fixture.root), { preview: true });
+  test("reports the changelog entry each file would receive without writing it", async () => {
+    const { error, reports } = await runRollJson(makeConfig(fixture.root), { ...RELEASE_ARGS, dryRun: true });
 
     expect(error).toBeNull();
-    const report = reports[0] as { preview: { changelogs: { content: string; file: string }[]; kept: boolean } };
-    expect(report).toMatchObject({ mode: "preview", status: "previewed" });
-    expect(report.preview.kept).toBe(false);
-    expect(report.preview.changelogs.map((changelog) => changelog.file)).toContain(CHANGELOG_FILE);
-    const generated = report.preview.changelogs.find((changelog) => changelog.file === CHANGELOG_FILE);
-    expect(generated?.content).toContain("1.0.1");
-    expect(generated?.content).not.toBe(ORIGINAL_CHANGELOG);
+    const report = reports[0] as Record<string, unknown> & { changelogs: { entry: string; file: string }[] };
+    expect(report).toMatchObject({ mode: "dry-run", status: "planned" });
+    expect(report).not.toHaveProperty("preview");
+    const generated = report.changelogs.find((changelog) => changelog.file === CHANGELOG_FILE);
+    expect(generated?.entry).toContain("1.0.1");
+    expect(generated?.entry).not.toContain("# Changelog");
     expect(readFileSync(join(fixture.root, CHANGELOG_FILE), "utf-8")).toBe(ORIGINAL_CHANGELOG);
-    expect(await git(fixture.root, "status", "--porcelain")).toBe("");
+    expect(await git(fixture.root, "status", "--porcelain", "--untracked-files=all")).toBe("");
   });
 
-  test("--keep leaves the reported changelogs on disk without prompting", async () => {
-    const { error, reports } = await runRollJson(makeConfig(fixture.root), { keep: true, preview: true, yes: false });
+  test("reports no changelogs when changelog generation is off", async () => {
+    const { error, reports } = await runRollJson(makeConfig(fixture.root), {
+      ...RELEASE_ARGS,
+      changelog: false,
+      dryRun: true,
+    });
 
     expect(error).toBeNull();
-    const report = reports[0] as { preview: { changelogs: { content: string; file: string }[]; kept: boolean } };
-    expect(report.preview.kept).toBe(true);
-    for (const changelog of report.preview.changelogs) {
-      expect(readFileSync(join(fixture.root, changelog.file), "utf-8")).toBe(changelog.content);
-    }
-    expect(readFileSync(join(fixture.root, CHANGELOG_FILE), "utf-8")).toContain("1.0.1");
-    expect(readFileSync(join(fixture.root, PACKAGE_FILE), "utf-8")).toContain('"version": "1.0.0"');
+    expect(reports[0]).toMatchObject({ changelogs: [], mode: "dry-run", status: "planned" });
   });
 
-  test("--keep without --preview is refused", async () => {
-    const { error } = await runRollJson(makeConfig(fixture.root), { keep: true });
+  test("a blocked dry run still reports the changelog entries", async () => {
+    const { error, reports } = await runRollJson(makeConfig(fixture.root), { ...NPM_RELEASE_ARGS, dryRun: true });
 
-    if (!(error instanceof Exit)) throw new Error(`Expected an Exit, got ${String(error)}`);
-    expect(error.message).toBe("--keep requires --preview");
+    expect(error).toBeNull();
+    const report = reports[0] as { changelogs?: { file: string }[]; status: string };
+    expect(report.changelogs?.map((changelog) => changelog.file)).toContain(CHANGELOG_FILE);
+    expect(readFileSync(join(fixture.root, CHANGELOG_FILE), "utf-8")).toBe(ORIGINAL_CHANGELOG);
+  });
+
+  test.each(["preview", "previewed"])("the release report has no %s value", async (value) => {
+    const { reports } = await runRollJson(makeConfig(fixture.root), { ...RELEASE_ARGS, dryRun: true });
+
+    expect(JSON.stringify(reports[0])).not.toContain(`"${value}"`);
+  });
+
+  test("CLI dry run prints only the release report with its changelogs", async () => {
+    const result = await runSis(["roll", "--dry-run", "--json", "--changelog", "--no-npm", "--no-create-release"], {
+      cwd: fixture.root,
+      env: isolatedGitEnv(),
+    });
+
+    const report = JSON.parse(result.stdout) as { changelogs: { entry: string; file: string }[]; mode: string };
+    expect(report.mode).toBe("dry-run");
+    expect(report.changelogs.map((changelog) => changelog.file)).toContain(CHANGELOG_FILE);
     expect(readFileSync(join(fixture.root, CHANGELOG_FILE), "utf-8")).toBe(ORIGINAL_CHANGELOG);
   });
 });

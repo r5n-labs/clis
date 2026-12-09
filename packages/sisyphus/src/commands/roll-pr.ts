@@ -1,9 +1,9 @@
 import { readdir, rm, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { args, type ConfigManager, color, Exit, log, spinner } from "@r5n/cli-core";
-import { defineCommand } from "../../define-command";
-import { Package, Stone } from "../../domain";
-import { createGitProvider, type GitProvider } from "../../providers";
+import { type ConfigManager, color, Exit, log, spinner, UsageError } from "@r5n/cli-core";
+import { CLI_BIN } from "../constants";
+import { Package, Stone } from "../domain";
+import { createGitProvider, type GitProvider } from "../providers";
 import {
   CommitAnalyzer,
   createChangelogGenerator,
@@ -17,25 +17,30 @@ import {
   StoneManager,
   stripIgnoredFromStones,
   WorkspaceScanner,
-} from "../../services";
-import { getChangelogFiles } from "../../services/release/commit-meta";
-import { canPromptForCredentials, runRemoteGit } from "../../services/release/remote-git";
-import { runInContext } from "../../services/release/run";
-import type { PackageRelease, ProviderConfig, SisyphusConfig } from "../../types";
-import { createSisyphusConfig } from "../config";
+} from "../services";
+import { getChangelogFiles } from "../services/release/commit-meta";
+import { canPromptForCredentials, runRemoteGit } from "../services/release/remote-git";
+import { runInContext } from "../services/release/run";
+import type { PackageRelease, ProviderConfig, SisyphusConfig } from "../types";
+import { createSisyphusConfig } from "./config";
+import type { RollContext } from "./roll-output";
 import {
   buildReleaseCommitMessage,
   buildReleasePrBody,
   buildReleasePrTitle,
   RELEASE_BRANCH,
   type ReleasePrContext,
-} from "./release-pr-body";
+} from "./roll-pr-body";
 
 const RELEASE_LABEL = "sisyphus-release";
 const RELEASE_LABEL_DESCRIPTION = "Sisyphus release PR";
 const RELEASE_LABEL_COLOR = "6f42c1";
 
-type ProviderLoader = (settings?: ProviderConfig) => Promise<GitProvider>;
+const STAGED_CHANGES_EXIT_CODE = 1;
+
+export type ProviderLoader = (settings?: ProviderConfig) => Promise<GitProvider>;
+
+export const loadGitProvider: ProviderLoader = (settings) => createGitProvider(undefined, settings);
 
 type ReleaseCheckout = {
   originalRef: string;
@@ -56,38 +61,52 @@ type ReleasePrResult = {
   pr?: { number: number; url: string };
 };
 
-export function createReleasePrCommand(
-  loadProvider: ProviderLoader = (settings) => createGitProvider(undefined, settings),
-) {
-  return defineCommand({
-    name: "release-pr",
-    description: "Create or update a release PR from pending stones",
-    args: args({
-      dryRun: { alias: "d", default: false, description: "Preview without making changes", type: "boolean" },
-    }),
-    json: true,
-    examples: ["sis actions release-pr --dry-run", "sis actions release-pr --json"],
-    run: async (ctx) => {
-      const provider = await loadProvider(ctx.config.get("provider"));
-      const dryRun = ctx.args.dryRun;
-      const checkout = await checkoutReleaseBranch(provider, dryRun, canPromptForCredentials(ctx, false));
+export async function runReleasePr(ctx: RollContext, loadProvider: ProviderLoader): Promise<void> {
+  rejectReleasePrFlags(ctx.args);
 
-      let result: ReleasePrResult;
-      try {
-        const config = createSisyphusConfig(ctx.config.path);
-        result = await prepareRelease(provider, config, checkout, dryRun);
-      } catch (error) {
-        await recoverFromFailure(checkout, dryRun, error);
-        throw error;
-      }
+  const provider = await loadProvider(ctx.config.get("provider"));
+  const dryRun = ctx.args.dryRun ?? false;
+  const checkout = await checkoutReleaseBranch(provider, dryRun, canPromptForCredentials(ctx, false));
 
-      await restoreBranch(checkout.originalRef);
-      ctx.output.result(result);
-    },
-  });
+  const result = await prepareFromBase(provider, ctx.config.path, checkout, dryRun);
+
+  await restoreBranch(checkout.originalRef);
+  ctx.output.result(result);
 }
 
-export const actionsReleasePr = createReleasePrCommand();
+async function prepareFromBase(
+  provider: GitProvider,
+  configPath: string,
+  checkout: ReleaseCheckout,
+  dryRun: boolean,
+): Promise<ReleasePrResult> {
+  try {
+    return await prepareRelease(provider, createSisyphusConfig(configPath), checkout, dryRun);
+  } catch (error) {
+    await recoverFromFailure(checkout, dryRun, error);
+    throw error;
+  }
+}
+
+function rejectReleasePrFlags(args: RollContext["args"]): void {
+  const conflicts = [
+    args.abort && "--abort",
+    args.resume && "--resume",
+    args.publishOnly && "--publish-only",
+    args.changelog !== undefined && "--changelog",
+    args.createRelease !== undefined && "--create-release",
+    args.npm !== undefined && "--npm",
+    args.push !== undefined && "--push",
+    args.tags !== undefined && "--tags",
+    args.yes && "--yes",
+  ].filter((flag): flag is string => flag !== false);
+  if (conflicts.length === 0) return;
+
+  throw new UsageError(
+    `--pr cannot be combined with ${conflicts.join(", ")}`,
+    "--pr takes only --dry-run; the release settings come from .sisyphus/config.json",
+  );
+}
 
 async function prepareRelease(
   provider: GitProvider,
@@ -134,16 +153,15 @@ async function checkoutReleaseBranch(
   dryRun: boolean,
   interactive: boolean,
 ): Promise<ReleaseCheckout> {
-  const status = await Bun.$`git status --porcelain=v1 --untracked-files=all`.quiet();
-  if (status.stdout.length > 0) {
+  const status = await readGit(["status", "--porcelain=v1", "--untracked-files=all"], "Failed to read the status");
+  if (status.length > 0) {
     throw new Exit(
       "Working tree must be clean before preparing a release PR",
-      "Commit or stash your changes before running sis actions release-pr",
+      `Commit or stash your changes before running ${CLI_BIN} roll --pr`,
     );
   }
-  const branch = await Bun.$`git branch --show-current`.quiet();
-  const originalRef =
-    branch.stdout.toString().trim() || (await Bun.$`git rev-parse HEAD`.quiet()).stdout.toString().trim();
+  const branch = await readGit(["branch", "--show-current"], "Failed to read the current branch");
+  const originalRef = branch || (await readGit(["rev-parse", "HEAD"], "Failed to read HEAD"));
   const baseBranch = await provider.getDefaultBranch();
   const base = `origin/${baseBranch}`;
 
@@ -157,10 +175,15 @@ async function checkoutReleaseBranch(
     );
   }
 
-  const cutCommit = (await Bun.$`git rev-parse HEAD`.quiet()).stdout.toString().trim();
-  const root = (await Bun.$`git rev-parse --show-toplevel`.quiet()).stdout.toString().trim();
+  const cutCommit = await readGit(["rev-parse", "HEAD"], `Failed to read the commit of ${base}`);
+  const root = await readGit(["rev-parse", "--show-toplevel"], "Failed to find the repository root");
   const untracked = new Set(await listUntrackedFiles(root));
   return { baseBranch, cutCommit, interactive, originalRef, root, untracked };
+}
+
+async function readGit(gitArgs: readonly string[], context: string): Promise<string> {
+  const result = await runInContext(() => Bun.$`git ${gitArgs}`.quiet(), context);
+  return result.stdout.toString().trim();
 }
 
 async function listUntrackedFiles(root: string): Promise<string[]> {
@@ -249,8 +272,7 @@ async function commitAndPushChanges(
     await recordCurrentRelease(config, stones, packages, timestamp, cutCommit);
     await stageFiles(getReleaseMetadataPaths(config));
 
-    const hasChanges = await Bun.$`git diff --cached --quiet`.quiet().nothrow();
-    if (hasChanges.exitCode !== 0) {
+    if (await hasStagedChanges()) {
       await runInContext(
         () => Bun.$`git commit -m ${commitMessage}`.quiet(),
         `Failed to commit the release changes on ${RELEASE_BRANCH}`,
@@ -267,6 +289,15 @@ async function commitAndPushChanges(
     s.error("Release preparation failed");
     throw error;
   }
+}
+
+async function hasStagedChanges(): Promise<boolean> {
+  const result = await Bun.$`git diff --cached --quiet`.quiet().nothrow();
+  if (result.exitCode === 0) return false;
+  if (result.exitCode === STAGED_CHANGES_EXIT_CODE) return true;
+
+  const detail = result.stderr.toString().trim() || `git exited with ${result.exitCode}`;
+  throw new Error(`Failed to check the staged release changes on ${RELEASE_BRANCH}: ${detail}`);
 }
 
 async function createOrUpdatePr(
@@ -367,7 +398,7 @@ async function recoverFromFailure(checkout: ReleaseCheckout, dryRun: boolean, er
 }
 
 async function discardReleaseBranchChanges(checkout: ReleaseCheckout): Promise<void> {
-  const branch = (await Bun.$`git branch --show-current`.quiet()).stdout.toString().trim();
+  const branch = await readGit(["branch", "--show-current"], "Failed to read the current branch");
   if (branch !== RELEASE_BRANCH) return;
 
   await runInContext(

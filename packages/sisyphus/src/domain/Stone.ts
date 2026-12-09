@@ -30,6 +30,10 @@ function validateStoneField<T>(id: string, field: string, expected: string, cast
   }
 }
 
+function validateMessage(id: string, message: unknown): string {
+  return validateStoneField(id, "message", "a non-empty string", messageSchema, message);
+}
+
 export type StoneData = {
   message: string;
   tag?: string;
@@ -118,7 +122,7 @@ export class Stone {
       commits: commits.length > 0 ? commits : undefined,
       description: descriptions || undefined,
       id,
-      message,
+      message: validateMessage(id, message),
       packages,
       tag,
     });
@@ -225,7 +229,7 @@ export class Stone {
       commits: validateStoneField(id, "commits", "commit records with a packages array", commitsSchema, data.commits),
       description: validateStoneField(id, "description", "a string", optionalTextSchema, data.description),
       id,
-      message: validateStoneField(id, "message", "a non-empty string", messageSchema, data.message),
+      message: validateMessage(id, data.message),
       packages,
       tag: data.tag,
     });
@@ -278,7 +282,7 @@ export class Stone {
   }
 
   withMessage(message: string): Stone {
-    return new Stone({ ...this.toOptions(), message });
+    return new Stone({ ...this.toOptions(), message: validateMessage(this.id, message) });
   }
 
   withPackages(bump: BumpType, packages: readonly string[]): Stone {

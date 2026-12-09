@@ -1,4 +1,4 @@
-import { args, color } from "@r5n/cli-core";
+import { color } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import type { Package, Stone } from "../domain";
 import { BUMP_COLORS, BUMP_EMOJI, Stone as StoneModel } from "../domain";
@@ -18,7 +18,6 @@ type CheckStone = { id: string; message: string; tag?: string; invalid?: string;
 type CheckRelease = { releasable: boolean; errors: string[]; packages: StoneVersionPrediction[] };
 
 type CheckReport = {
-  config?: object;
   root: { name: string; version: string };
   packages: { name: string; version: string }[];
   stones: CheckStone[];
@@ -32,7 +31,6 @@ const DEFAULT_VERSION = "0.0.0";
 export const check = defineCommand({
   name: "check",
   description: "Show workspace packages, pending stones and the combined release",
-  args: args({ config: { alias: "c", default: false, description: "Include config in output", type: "boolean" } }),
   json: true,
   examples: ["sis check", "sis check --json"],
   run: async (ctx) => {
@@ -45,7 +43,6 @@ export const check = defineCommand({
     const plan: PlanInput = { ignore, kinds: dependentsOptions(ctx.config).kinds, packages: scan.packages };
 
     const report: CheckReport = {
-      config: ctx.args.config ? ctx.config.getAll() : undefined,
       packages: scan.packageNames
         .filter((name) => !isIgnoredPackage(name, ignore))
         .map((name) => ({ name, version: scan.packages.get(name)?.version ?? DEFAULT_VERSION })),
@@ -100,10 +97,6 @@ function renderReport(report: CheckReport): string {
   if (report.stones.length > 0) {
     sections.push(`${color.bold(color.green("Stones:"))}\n\n${report.stones.map(renderStone).join("\n\n")}`);
     sections.push(renderRelease(report.release));
-  }
-
-  if (report.config) {
-    sections.push(`${color.bold(color.green("Config:"))}\n${color.dim(JSON.stringify(report.config, null, 2))}`);
   }
 
   sections.push(color.green("Sisyphus check complete."));

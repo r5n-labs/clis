@@ -13,10 +13,10 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { gitSync, initRepository, runProcess } from "@r5n/cli-core/testing";
-import { resolveLedgerPaths } from "../../../src/services/release-ledger/storage";
+import { resolveLedgerPaths } from "../../src/services/release-ledger/storage";
 
-const TEMPLATE_ROOT = join(import.meta.dir, "../../../src/commands/actions/templates");
-const REPOSITORY_RELEASE_WORKFLOW = join(import.meta.dir, "../../../../../.github/workflows/release.yml");
+const TEMPLATE_ROOT = join(import.meta.dir, "../../src/ci/templates");
+const REPOSITORY_RELEASE_WORKFLOW = join(import.meta.dir, "../../../../.github/workflows/release.yml");
 const GITHUB_RELEASE_TEMPLATE = join(TEMPLATE_ROOT, "github/sis-release.yml");
 const GITLAB_RELEASE_TEMPLATE = join(TEMPLATE_ROOT, "gitlab/sis-release.yml");
 const LEDGER_DIRECTORY = ".git/sisyphus/release";

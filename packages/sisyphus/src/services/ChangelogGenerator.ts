@@ -10,6 +10,11 @@ import { GitRemoteParser } from "./GitRemoteParser";
 const TITLE_PATTERN = /^#\s/;
 const RELEASE_HEADING_PATTERN = /^#{1,6}\s+\[?v?\d+\.\d+\.\d+/;
 const CARRIAGE_RETURN_SUFFIX = /\r$/;
+const ROOT_TITLE = "Changelog";
+
+export type ChangelogEntry = { file: string; entry: string };
+
+type PlannedEntry = ChangelogEntry & { title: string };
 
 function isTitleLine(line: string): boolean {
   return TITLE_PATTERN.test(line) && !RELEASE_HEADING_PATTERN.test(line);
@@ -35,18 +40,34 @@ export class ChangelogGenerator {
   }
 
   async generate(stones: Stone[], packages: Package[]) {
+    for (const planned of await this.plan(stones, packages)) {
+      await this.writeEntry(planned.file, planned.entry, planned.title);
+    }
+  }
+
+  async render(stones: Stone[], packages: Package[]): Promise<ChangelogEntry[]> {
+    const planned = await this.plan(stones, packages);
+    return planned.map(({ entry, file }) => ({ entry, file }));
+  }
+
+  private async plan(stones: Stone[], packages: Package[]): Promise<PlannedEntry[]> {
     await this.initCommitLinks();
     const packageMap = new Map(packages.map((p) => [p.name, p]));
+    const planned: PlannedEntry[] = packages.map((pkg) => ({
+      entry: this.formatEntry(
+        this.filterStonesForPackage(stones, pkg.name),
+        pkg,
+        this.getBumpedDependencies(pkg, packageMap),
+      ),
+      file: join(dirname(pkg.file), this.config.filename),
+      title: pkg.name,
+    }));
 
-    for (const pkg of packages) {
-      const relevantStones = this.filterStonesForPackage(stones, pkg.name);
-      const bumpedDeps = this.getBumpedDependencies(pkg, packageMap);
-      await this.generateForPackage(relevantStones, pkg, bumpedDeps);
-    }
-
-    if (this.config.root) {
-      await this.generateRoot(stones, packages);
-    }
+    if (!this.config.root) return planned;
+    return [
+      ...planned,
+      { entry: this.formatRootEntry(stones, packages), file: this.config.filename, title: ROOT_TITLE },
+    ];
   }
 
   private async initCommitLinks() {
@@ -83,20 +104,6 @@ export class ChangelogGenerator {
       }
     }
     this.originals.clear();
-  }
-
-  private async generateForPackage(stones: Stone[], pkg: Package, bumpedDependencies: Package[]) {
-    const changelogPath = join(dirname(pkg.file), this.config.filename);
-    const entry = this.formatEntry(stones, pkg, bumpedDependencies);
-
-    await this.writeEntry(changelogPath, entry, pkg.name);
-  }
-
-  private async generateRoot(stones: Stone[], packages: Package[]) {
-    const changelogPath = this.config.filename;
-    const entry = this.formatRootEntry(stones, packages);
-
-    await this.writeEntry(changelogPath, entry, "Changelog");
   }
 
   private async writeEntry(path: string, entry: string, defaultTitle: string) {

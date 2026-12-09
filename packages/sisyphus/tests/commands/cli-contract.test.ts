@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { git, initRepository, isolatedGitEnv } from "@r5n/cli-core/testing";
-import { version as packageVersion } from "../../package.json";
 import { CLI_PATH, runSis } from "../helpers/cli";
 import { createWorkspaceFixture } from "../helpers/workspace";
 
@@ -67,7 +66,7 @@ describe("broken config", () => {
   });
 
   test("stone commands refuse to run without a config and create nothing", async () => {
-    const result = await sis(["stone", "list"]);
+    const result = await sis(["stone"]);
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toMatch(/No Sisyphus config found at \S+\/\.sisyphus\/config\.json/);
@@ -112,6 +111,35 @@ describe("init", () => {
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({ status: "unchanged" });
     expect(readFileSync(join(root, CONFIG_FILE), "utf8")).toBe(before);
+  });
+
+  test("init on an existing config records a missing baseline once HEAD resolves", async () => {
+    const head = await git(root, "rev-parse", "HEAD");
+    writeConfig("{}\n");
+
+    const result = await sis(["init", "--json"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ lastStone: { commit: head }, status: "updated" });
+    expect(readConfig().lastStone).toMatchObject({ commit: head });
+  });
+
+  test("init on an existing config without a resolvable HEAD stays unchanged and warns", async () => {
+    const empty = createWorkspaceFixture([{ name: "@fixture/solo" }], "sisyphus-cli-contract-empty-");
+    try {
+      initRepository(empty);
+      mkdirSync(join(empty, ".sisyphus"));
+      writeFileSync(join(empty, CONFIG_FILE), "{}\n");
+
+      const result = await runSis(["init", "--json"], { cwd: empty, env: isolatedGitEnv() });
+
+      expect(result.exitCode).toBe(0);
+      expect(JSON.parse(result.stdout)).toMatchObject({ status: "unchanged" });
+      expect(result.stderr).toContain("No release baseline recorded");
+      expect(readFileSync(join(empty, CONFIG_FILE), "utf8")).toBe("{}\n");
+    } finally {
+      rmSync(empty, { force: true, recursive: true });
+    }
   });
 
   test("--default needs --force and -d is no longer a reset shortcut", async () => {
@@ -161,79 +189,6 @@ describe("check", () => {
       "@fixture/bar",
       "@fixture/foo",
     ]);
-  });
-});
-
-describe("migrate", () => {
-  test("a changeset that fails to parse aborts the migration without stones", async () => {
-    await sis(["init"]);
-    mkdirSync(join(root, ".changeset"));
-    writeFileSync(join(root, ".changeset/good.md"), '---\n"@fixture/foo": patch\n---\nGood change\n');
-    writeFileSync(join(root, ".changeset/broken.md"), '---\n"@fixture/foo": enormous\n---\nBroken change\n');
-
-    const result = await sis(["migrate", "--yes"]);
-
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("broken.md");
-    expect(stoneFiles()).toEqual([]);
-  });
-
-  test("running the migration twice does not duplicate stones", async () => {
-    await sis(["init"]);
-    mkdirSync(join(root, ".changeset"));
-    writeFileSync(join(root, ".changeset/good.md"), '---\n"@fixture/foo": patch\n---\nGood change\n');
-
-    const first = await sis(["migrate", "--yes", "--json"]);
-    const second = await sis(["migrate", "--yes", "--json"]);
-
-    expect(first.exitCode).toBe(0);
-    expect(second.exitCode).toBe(0);
-    expect(JSON.parse(first.stdout).created).toHaveLength(1);
-    expect(JSON.parse(second.stdout)).toMatchObject({ alreadyMigrated: ["good.md"], created: [] });
-    expect(stoneFiles()).toHaveLength(1);
-  });
-});
-
-describe("actions init", () => {
-  test("pins generated GitHub workflows to the running Sisyphus version", async () => {
-    await git(root, "remote", "add", "origin", "https://github.com/acme/widgets.git");
-
-    const result = await sis(["actions", "init", "--all", "--yes"]);
-
-    expect(result.exitCode).toBe(0);
-    for (const file of readdirSync(join(root, ".github/workflows"))) {
-      const content = readFileSync(join(root, ".github/workflows", file), "utf8");
-      expect(content).toContain(`@r5n/sisyphus@${packageVersion}`);
-      expect(content).not.toContain("__SISYPHUS_VERSION__");
-    }
-  });
-
-  test("--dry-run previews over existing workflows without --yes or writing", async () => {
-    await git(root, "remote", "add", "origin", "https://github.com/acme/widgets.git");
-    await sis(["actions", "init", "--all", "--yes"]);
-    const [workflow] = readdirSync(join(root, ".github/workflows"));
-    const path = join(root, ".github/workflows", workflow ?? "");
-    writeFileSync(path, "local edits\n");
-
-    const result = await sis(["actions", "init", "--all", "--dry-run", "--json"]);
-
-    expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout).files.some((file: { exists: boolean }) => file.exists)).toBe(true);
-    expect(readFileSync(path, "utf8")).toBe("local edits\n");
-  });
-
-  test("the GitLab include leaves the host pipeline's stages alone", async () => {
-    await git(root, "remote", "add", "origin", "https://gitlab.com/acme/widgets.git");
-
-    const result = await sis(["actions", "init", "--all", "--yes"]);
-
-    expect(result.exitCode).toBe(0);
-    const include = Bun.YAML.parse(readFileSync(join(root, ".gitlab-ci-sisyphus.yml"), "utf8")) as Record<
-      string,
-      unknown
-    >;
-    expect(Object.keys(include)).not.toContain("stages");
-    expect(result.stdout).toContain("stages:");
   });
 });
 

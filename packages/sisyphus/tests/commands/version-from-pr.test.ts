@@ -2,12 +2,18 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "@r5n/cli-core/testing";
+import { runSis } from "../helpers/cli";
 import { createPrFixture, type PrFixture, runPr } from "../helpers/pull-request";
 
 const fixtures: PrFixture[] = [];
 const GITHUB_FILE_LIMIT = 3000;
 const FILES_OVER_ONE_PAGE = 31;
 const SHORT_HASH_LENGTH = 7;
+const USAGE_EXIT_CODE = 2;
+
+function providerCalls(f: PrFixture): string[] {
+  return readFileSync(join(f.root, "provider-calls"), "utf8").split("\n").filter(Boolean);
+}
 
 async function fixture(provider: "github" | "gitlab" = "github"): Promise<PrFixture> {
   const value = await createPrFixture(provider);
@@ -155,20 +161,53 @@ describe("PR stones from provider files", () => {
 });
 
 describe("PR bump selection", () => {
-  test.each(["snapshot", "dependency", ""])(
-    "rejects unsupported explicit bump %j without persistence",
-    async (bump) => {
-      const f = await fixture();
-      const original = readFileSync(join(f.root, ".sisyphus/config.json"), "utf8");
+  test.each([
+    ["snapshot", 'Invalid bump type "snapshot"'],
+    ["dependency", 'Invalid bump type "dependency"'],
+    ["", "--bump cannot be empty"],
+  ])("rejects unsupported explicit bump %j as a usage error before any provider call", async (bump, message) => {
+    const f = await fixture();
+    const original = readFileSync(join(f.root, ".sisyphus/config.json"), "utf8");
 
-      const result = await runPr(f, ["--bump", bump]);
+    const result = await runPr(f, ["--bump", bump]);
 
-      expect(result.exitCode).toBe(1);
-      expect(result.output).toContain("Invalid bump type:");
-      expect(result.stones).toEqual([]);
-      expect(readFileSync(join(f.root, ".sisyphus/config.json"), "utf8")).toBe(original);
-    },
-  );
+    expect(result.exitCode).toBe(USAGE_EXIT_CODE);
+    expect(result.output).toContain(message);
+    expect(result.stones).toEqual([]);
+    expect(providerCalls(f)).toEqual([]);
+    expect(readFileSync(join(f.root, ".sisyphus/config.json"), "utf8")).toBe(original);
+  });
+
+  test("an undetermined bump exits 1 with a hint naming --bump instead of prompting", async () => {
+    const f = await fixture();
+    f.response.pr.title = "Update both packages";
+
+    const result = await runPr(f, ["--json"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout).error).toMatchObject({
+      message: "Cannot determine the bump type of this pull request",
+    });
+    expect(JSON.parse(result.stdout).error.hint).toContain("--bump");
+    expect(result.stones).toEqual([]);
+  });
+
+  test("--dry-run previews the stone without writing it", async () => {
+    const result = await runPr(await fixture(), ["--bump", "minor", "--dry-run", "--json"]);
+
+    expect(result.exitCode).toBe(0);
+    const document = JSON.parse(result.stdout);
+    expect(document).toMatchObject({ pr: { number: 7 }, status: "dry-run" });
+    expect(document.stone.minor).toEqual(["@fixture/foo", "@fixture/bar"]);
+    expect(result.stones).toEqual([]);
+  });
+
+  test("--message replaces the pull request title as the stone message", async () => {
+    const result = await runPr(await fixture(), ["--bump", "patch", "--message", "fix: steady the boulder"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stones[0]?.message).toBe("fix: steady the boulder");
+  });
 
   test.each(["major", "minor", "patch"] as const)("persists the explicit %s bump", async (bump) => {
     const result = await runPr(await fixture(), ["--bump", bump]);
@@ -271,5 +310,48 @@ describe("PR skips", () => {
     const document = JSON.parse(createdResult.stdout);
     expect(document.status).toBe("created");
     expect(createdResult.stones.map((stone) => stone.id)).toEqual([document.stoneId]);
+  });
+});
+
+describe("version --from-pr flag rules", () => {
+  test.each([
+    [["--all"], "--all"],
+    [["--major", "@fixture/foo"], "--major"],
+    [["--minor", "@fixture/foo"], "--minor"],
+    [["--patch", "@fixture/foo"], "--patch"],
+    [["--filter", "foo"], "--filter"],
+    [["--tag", "beta"], "--tag"],
+    [["--from-commits"], "--from-commits"],
+    [["fix: positional"], "a positional message"],
+    [["fix: positional", "details"], "a positional description"],
+  ])("--from-pr with %j exits 2 before any provider call", async (extra, flag) => {
+    const f = await fixture();
+    writeFileSync(join(f.root, "response.json"), JSON.stringify(f.response));
+
+    const result = await runSis(["version", "--from-pr", "--url", f.response.pr.html_url, "--yes", ...extra], {
+      cwd: f.root,
+      env: f.env,
+    });
+
+    expect(result.exitCode).toBe(USAGE_EXIT_CODE);
+    expect(result.stderr).toContain("--from-pr cannot be combined with");
+    expect(result.stderr).toContain(flag);
+    expect(providerCalls(f)).toEqual([]);
+  });
+
+  test.each([
+    [["--url", "https://github.com/current/project/pull/7"], "--url requires --from-pr"],
+    [["--packages", "@fixture/foo"], "--packages requires --from-pr"],
+  ])("%j without --from-pr exits 2", async (extra, message) => {
+    const f = await fixture();
+
+    const result = await runSis(["version", "--patch", "@fixture/foo", "--message", "fix: x", "--yes", ...extra], {
+      cwd: f.root,
+      env: f.env,
+    });
+
+    expect(result.exitCode).toBe(USAGE_EXIT_CODE);
+    expect(result.stderr).toContain(message);
+    expect(providerCalls(f)).toEqual([]);
   });
 });

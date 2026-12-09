@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { git, isolatedGitEnv } from "@r5n/cli-core/testing";
 
-const TEMPLATE_ROOT = join(import.meta.dir, "../../../src/commands/actions/templates/github");
+const TEMPLATE_ROOT = join(import.meta.dir, "../../src/ci/templates/github");
 const CREATE_STONE_TEMPLATE = join(TEMPLATE_ROOT, "sis-create-stone.yml");
 const RELEASE_TEMPLATE = join(TEMPLATE_ROOT, "sis-release.yml");
 const BASE_BRANCH = "main";
@@ -66,7 +66,7 @@ describe("GitHub create-stone concurrency", () => {
 
     expect(workflow.concurrency).toBeUndefined();
     expect(workflow.jobs["handle-merge"]?.concurrency).toBeUndefined();
-    expect(workflow.jobs["handle-merge"]?.steps.some((step) => step.run?.includes("release-pr"))).toBe(false);
+    expect(workflow.jobs["handle-merge"]?.steps.some((step) => step.run?.includes("roll --pr"))).toBe(false);
   });
 
   test("updates the release PR only after the stone reached the base branch", async () => {
@@ -74,7 +74,7 @@ describe("GitHub create-stone concurrency", () => {
 
     expect(job?.needs).toBe("handle-merge");
     expect(job?.if).toBe("needs.handle-merge.outputs.status == 'created'");
-    expect(job?.steps.at(-1)?.run).toBe("sis actions release-pr");
+    expect(job?.steps.at(-1)?.run).toBe("sis roll --pr");
   });
 });
 
@@ -92,8 +92,36 @@ describe("create-stone dependencies", () => {
   test("GitLab jobs never install project dependencies that could dirty the lockfile", async () => {
     const template = await Bun.file(join(TEMPLATE_ROOT, "../gitlab/sis-create-stone.yml")).text();
 
-    expect(template).toContain("sis actions release-pr");
+    expect(template).toContain("sis roll --pr");
     expect(template).not.toMatch(/^\s*- bun install\s*$/m);
+  });
+});
+
+describe("create-stone commands", () => {
+  const RETIRED_COMMAND = /\bsis (pr|actions|migrate|stone (list|show|delete|edit|merge))\b/;
+  const TEMPLATES = [
+    "github/sis-create-stone.yml",
+    "github/sis-release.yml",
+    "gitlab/sis-create-stone.yml",
+    "gitlab/sis-release.yml",
+  ];
+
+  test.each(["github", "gitlab"])(
+    "the %s template creates stones with version --from-pr and updates the PR with roll --pr",
+    async (provider) => {
+      const template = await Bun.file(join(TEMPLATE_ROOT, `../${provider}/sis-create-stone.yml`)).text();
+
+      expect(template).toContain('sis version --from-pr --url "');
+      expect(template).toContain("--yes --json");
+      expect(template).toContain("sis roll --pr");
+      expect(template).not.toContain("roll --pr --yes");
+    },
+  );
+
+  test.each(TEMPLATES)("%s calls no retired command", async (name) => {
+    const template = await Bun.file(join(TEMPLATE_ROOT, "..", name)).text();
+
+    expect(template).not.toMatch(RETIRED_COMMAND);
   });
 });
 

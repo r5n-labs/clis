@@ -188,6 +188,20 @@ describe("buildReleaseReport", () => {
     expect(report.warnings).not.toBe(warnings);
   });
 
+  test("carries dry-run changelog entries as file and entry pairs", () => {
+    const changelogs = [{ entry: "## 1.0.1\n\n- fix", file: "packages/a/CHANGELOG.md" }];
+    const report = buildReleaseReport({ ...baseInput, changelogs, ledger: null, mode: "dry-run" });
+
+    expect(report.changelogs).toEqual(changelogs);
+    expect(report).not.toHaveProperty("preview");
+  });
+
+  test("omits changelogs when none were rendered", () => {
+    const report = buildReleaseReport({ ...baseInput, ledger: makeLedger() });
+
+    expect(report).not.toHaveProperty("changelogs");
+  });
+
   test("emits a stable key set", () => {
     const report = buildReleaseReport({ ...baseInput, ledger: makeLedger() });
 

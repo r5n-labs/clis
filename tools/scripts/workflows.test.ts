@@ -89,7 +89,7 @@ describe("repository release PR workflow", () => {
 
   test("serialises updates so that concurrent pushes do not race to force-push the release branch", () => {
     expect(releasePrWorkflow.concurrency.group).toContain("github.ref_name");
-    expect(findStep(steps, "Create or update the release PR")?.run).toContain("bun sis actions release-pr --json");
+    expect(findStep(steps, "Create or update the release PR")?.run).toContain("bun sis roll --pr --json");
   });
 });
 

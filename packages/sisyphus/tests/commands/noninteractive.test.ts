@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { git, runProcess } from "@r5n/cli-core/testing";
 import { runSis } from "../helpers/cli";
 import {
   CHANGELOG_FILE,
+  commitPaths,
   type Fixture,
   makeConfig,
   PACKAGE_FILE,
@@ -55,8 +56,8 @@ describe("command mutation and prompt lifecycle", () => {
     const original = snapshot(files);
     const args =
       command === "delete"
-        ? ["stone", "delete", "0001-testtest", "--dry-run"]
-        : ["stone", "merge", "0001-testtest", "0002-testtest", "-m", "combined", "--delete", "--dry-run"];
+        ? ["stone", "0001-testtest", "--delete", "--dry-run"]
+        : ["stone", "0001-testtest", "0002-testtest", "--merge", "-m", "combined", "--delete", "--dry-run"];
     const result = await run(args);
     expect(result.exitCode).toBe(2);
     expect(result.stderr + result.stdout).toContain("Unknown option: --dry-run");
@@ -69,8 +70,8 @@ describe("command mutation and prompt lifecycle", () => {
     const second = readFileSync(join(fixture.root, SECOND_STONE));
     const args =
       command === "delete"
-        ? ["stone", "delete", "0001-testtest"]
-        : ["stone", "merge", "0001-testtest", "0002-testtest", "-m", "combined", "--delete"];
+        ? ["stone", "0001-testtest", "--delete"]
+        : ["stone", "0001-testtest", "0002-testtest", "--merge", "-m", "combined", "--delete"];
     const result = await run(args);
     expect(result.exitCode).toBe(0);
     expect(existsSync(join(fixture.root, STONE_FILE))).toBe(false);
@@ -87,44 +88,11 @@ describe("command mutation and prompt lifecycle", () => {
     expect(merged.minor).toEqual([PACKAGE_NAME]);
   });
 
-  test.each(["consent", "dry-run", "yes"])(
-    "migration completes a deterministic non-interactive %s path",
-    async (mode) => {
-      mkdirSync(join(fixture.root, ".changeset"));
-      const changeset = join(fixture.root, ".changeset/fixture.md");
-      const changesetConfig = join(fixture.root, ".changeset/config.json");
-      writeFileSync(changeset, `---\n"${PACKAGE_NAME}": patch\n---\nMigration fixture\n`);
-      writeFileSync(changesetConfig, JSON.stringify({ changelog: false, ignore: ["ignored-package"] }));
-      const inputs = [readFileSync(changeset), readFileSync(changesetConfig)];
-      const original = snapshot([STONE_FILE, CONFIG_FILE, PACKAGE_FILE]);
-      const result = await run(["migrate", ...(mode === "consent" ? [] : [`--${mode}`])]);
-      expect(result.exitCode).toBe(mode === "consent" ? 1 : 0);
-      expect([readFileSync(changeset), readFileSync(changesetConfig)]).toEqual(inputs);
-      const output = result.stdout + result.stderr;
-      if (mode !== "yes") {
-        expect(snapshot([STONE_FILE, CONFIG_FILE, PACKAGE_FILE])).toEqual(original);
-        expect(stoneFiles()).toEqual(["0001-testtest.json"]);
-        expect(output).toContain(mode === "consent" ? "--yes" : "No changes made");
-        expect(output).not.toContain("Migrate 1 changeset(s) to stones?");
-        return;
-      }
-      expect(output).toContain("Migration complete");
-      expect(output).toContain("sis roll --preview");
-      const migratedName = stoneFiles().find((name) => name !== "0001-testtest.json");
-      expect(migratedName).toBeDefined();
-      const migrated = JSON.parse(readFileSync(join(fixture.root, ".sisyphus/stones", migratedName ?? ""), "utf8"));
-      expect(migrated.message).toBe("Migration fixture");
-      expect(migrated.patch).toEqual([PACKAGE_NAME]);
-      const config = JSON.parse(readFileSync(join(fixture.root, CONFIG_FILE), "utf8"));
-      expect(config.changelog.generate).toBe(false);
-      expect(config.ignore).toEqual(["ignored-package"]);
-    },
-  );
-
-  async function preparePreview() {
+  async function prepareDryRun() {
     const config = makeConfig(fixture.root);
     config.set("changelog", { ...config.get("changelog"), root: true });
     writeFileSync(join(fixture.root, CHANGELOG_FILE), ORIGINAL_HISTORY);
+    await commitPaths(fixture.root, "prepare the dry run", "-A");
     return {
       bytes: snapshot([CHANGELOG_FILE, PACKAGE_FILE, STONE_FILE, CONFIG_FILE]),
       head: await git(fixture.root, "rev-parse", "HEAD"),
@@ -132,7 +100,7 @@ describe("command mutation and prompt lifecycle", () => {
     };
   }
 
-  async function expectRestored(before: Awaited<ReturnType<typeof preparePreview>>) {
+  async function expectRestored(before: Awaited<ReturnType<typeof prepareDryRun>>) {
     expect(snapshot([CHANGELOG_FILE, PACKAGE_FILE, STONE_FILE, CONFIG_FILE])).toEqual(before.bytes);
     expect(existsSync(join(fixture.root, "CHANGELOG.md"))).toBe(false);
     expect(await git(fixture.root, "status", "--porcelain")).toBe(before.status);
@@ -142,67 +110,45 @@ describe("command mutation and prompt lifecycle", () => {
   }
 
   test.each([{ flags: [] }, { flags: ["--yes"] }, { flags: ["--json"] }])(
-    "non-interactive preview %j restores original bytes and removes new history",
+    "non-interactive dry run %j writes no changelog and keeps the original bytes",
     async ({ flags }: { flags: readonly string[] }) => {
-      const before = await preparePreview();
-      const result = await run(["roll", "--preview", ...flags]);
+      const before = await prepareDryRun();
+      const result = await run(["roll", "--dry-run", "--changelog", "--no-npm", "--no-create-release", ...flags]);
       expect(result.exitCode).toBe(0);
       await expectRestored(before);
-      if (flags.includes("--json")) {
-        expect(JSON.parse(result.stdout)).toMatchObject({ mode: "preview", status: "previewed" });
-      } else {
-        expect(result.stdout).toContain("Changes reverted");
-        expect(result.stdout).not.toContain("Revert changes?");
+      if (!flags.includes("--json")) {
+        expect(result.stdout).toContain(CHANGELOG_FILE);
+        return;
       }
+      const report = JSON.parse(result.stdout) as { changelogs: { entry: string; file: string }[]; mode: string };
+      expect(report.mode).toBe("dry-run");
+      expect(report.changelogs.map((changelog) => changelog.file).sort()).toEqual(["CHANGELOG.md", CHANGELOG_FILE]);
+      expect(report.changelogs.every((changelog) => changelog.entry.includes("1.0.1"))).toBe(true);
     },
   );
 
-  test.each(["keep", "revert", "cancel", "yes"])(
-    "interactive preview honours %s without losing original history",
-    async (decision) => {
-      const before = await preparePreview();
-      const source = `
+  test("an interactive dry run renders changelogs without asking anything", async () => {
+    const before = await prepareDryRun();
+    const source = `
       import { mock } from "bun:test";
       const original = { ...await import(${JSON.stringify(PROMPTS_PATH)}) };
       let prompts = 0;
-      mock.module(${JSON.stringify(PROMPTS_PATH)}, () => ({
-        ...original,
-        confirm: async () => {
-          prompts++;
-          if (${JSON.stringify(decision)} === "yes") throw new Error("Unexpected confirmation");
-          if (${JSON.stringify(decision)} === "cancel") {
-            return original.confirm({ message: "Revert changes?", signal: AbortSignal.abort() });
-          }
-          return ${JSON.stringify(decision)} === "revert";
-        },
-      }));
+      const count = () => {
+        prompts++;
+        throw new Error("Unexpected prompt");
+      };
+      mock.module(${JSON.stringify(PROMPTS_PATH)}, () => ({ ...original, confirm: count, select: count, text: count }));
       Object.defineProperty(process.stdin, "isTTY", { value: true });
       Object.defineProperty(process.stdin, "setRawMode", { value: () => process.stdin });
       Object.defineProperty(process.stdout, "isTTY", { value: true });
       const { runRoll } = await import(${JSON.stringify(ROLL_HELPER_PATH)});
       const { makeConfig } = await import(${JSON.stringify(HELPERS_PATH)});
-      let outcome = "completed";
-      try {
-        await runRoll(makeConfig(process.cwd()), { preview: true, yes: ${decision === "yes"} });
-      } catch (error) {
-        if (error._tag !== "Cancel") throw error;
-        outcome = "cancelled";
-      }
-      process.stdout.write("RESULT:" + JSON.stringify({ prompts, outcome }) + "\\n");
+      await runRoll(makeConfig(process.cwd()), { changelog: true, createRelease: false, dryRun: true, npm: false, yes: false });
+      process.stdout.write("RESULT:" + JSON.stringify({ prompts }) + "\\n");
     `;
-      const result = await run([], source);
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain(
-        `RESULT:${JSON.stringify({ prompts: decision === "yes" ? 0 : 1, outcome: decision === "cancel" ? "cancelled" : "completed" })}`,
-      );
-      if (decision !== "keep") {
-        await expectRestored(before);
-        return;
-      }
-      expect(readFileSync(join(fixture.root, CHANGELOG_FILE), "utf8")).toContain("1.0.1");
-      expect(readFileSync(join(fixture.root, "CHANGELOG.md"), "utf8")).toContain("1.0.1");
-      expect(snapshot([PACKAGE_FILE, STONE_FILE, CONFIG_FILE])).toEqual(before.bytes.slice(1));
-      expect(await git(fixture.root, "rev-parse", "HEAD")).toBe(before.head);
-    },
-  );
+    const result = await run([], source);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(`RESULT:${JSON.stringify({ prompts: 0 })}`);
+    await expectRestored(before);
+  });
 });

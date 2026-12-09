@@ -1,5 +1,4 @@
-import { dirname, join } from "node:path";
-import { canPrompt, color, confirm, Exit, readTextIfPresent } from "@r5n/cli-core";
+import { color, Exit, UsageError } from "@r5n/cli-core";
 import { CLI_BIN, DEFAULT_NPM_TAG } from "../constants";
 import { defineCommand } from "../define-command";
 import { Package, Stone } from "../domain";
@@ -12,7 +11,6 @@ import {
   ReleaseLedger,
   ReleaseOrchestrator,
   type ReleaseReportChangelog,
-  type ReleaseReportMode,
   resolveNpmVisibilityTimeout,
   StoneManager,
   stripIgnoredFromStones,
@@ -32,36 +30,47 @@ import {
   resolveRollRuntime,
   rollArgs,
 } from "./roll-output";
+import { loadGitProvider, type ProviderLoader, runReleasePr } from "./roll-pr";
 import { executeAbort, executePublishOnly, executeResume, validateModeFlags } from "./roll-publish";
 import { executeRelease, type RollOptions } from "./roll-release";
 
 const IGNORED_ONLY_WARNING = "Pending stones reference only ignored packages";
 
-export const roll = defineCommand({
-  name: "roll",
-  description: "Execute a release from pending stones",
-  args: rollArgs,
-  json: true,
-  examples: [
-    "sis roll --dry-run",
-    "sis roll --npm --tags --push --yes",
-    "sis roll --json --yes",
-    "sis roll --resume --json",
-  ],
-  run: async (ctx) => {
-    const state = createRollState(ctx);
-
-    try {
-      return await executeRoll(state);
-    } catch (error) {
-      if (ctx.json && !state.emitted) {
-        state.report.ledger ??= (await ReleaseLedger.loadActive().catch(() => null))?.data;
-        emitReport(state, "failed", { error });
+export function createRollCommand(loadProvider: ProviderLoader = loadGitProvider) {
+  return defineCommand({
+    name: "roll",
+    description: "Release the pending stones, or prepare the release pull request with --pr",
+    args: rollArgs,
+    json: true,
+    examples: [
+      "sis roll --dry-run",
+      "sis roll --npm --tags --push --yes",
+      "sis roll --json --yes",
+      "sis roll --resume --json",
+      "sis roll --pr --dry-run",
+      "sis roll --pr --json",
+    ],
+    run: async (ctx): Promise<number | undefined> => {
+      if (ctx.args.pr) {
+        await runReleasePr(ctx, loadProvider);
+        return undefined;
       }
-      throw error;
-    }
-  },
-});
+
+      const state = createRollState(ctx);
+      try {
+        return await executeRoll(state);
+      } catch (error) {
+        if (ctx.json && !state.emitted) {
+          state.report.ledger ??= (await ReleaseLedger.loadActive().catch(() => null))?.data;
+          emitReport(state, "failed", { error });
+        }
+        throw error;
+      }
+    },
+  });
+}
+
+export const roll = createRollCommand();
 
 async function executeRoll(state: RollState): Promise<number | undefined> {
   const { ctx } = state;
@@ -112,29 +121,29 @@ async function executeRoll(state: RollState): Promise<number | undefined> {
     state,
     Package.applyStone(mergedStone, packages, dependentsOptions(ctx.config).kinds),
   );
-  const mode: ReleaseReportMode = options.dryRun ? "dry-run" : ctx.args.preview ? "preview" : "release";
+  const mode = options.dryRun ? "dry-run" : "release";
 
   if (updatedPackages.length === 0) {
     recordWarning(state, IGNORED_ONLY_WARNING);
     state.report = { mode, npmTag: DEFAULT_NPM_TAG, packages: [], stones, tagsEnabled: options.tags };
-    emitReport(state, "planned");
+    emitReport(state, "planned", options.dryRun ? { changelogs: [] } : {});
     return undefined;
   }
 
   state.report = { mode, npmTag: DEFAULT_NPM_TAG, packages: updatedPackages, stones, tagsEnabled: options.tags };
   state.report.npmTag = resolveReportNpmTag(state, updatedPackages, options.npm);
 
-  if (ctx.args.preview) {
-    await previewChangelogs(state, stones, updatedPackages);
-    return undefined;
-  }
-
   const reporter = createRollReporter(ctx.json);
   printPreview(reporter, mergedStone, updatedPackages, options);
 
   if (options.dryRun) {
+    const changelogs = options.changelog
+      ? await createChangelogGenerator(ctx.config).render(stones, updatedPackages)
+      : [];
+    printChangelogs(reporter, changelogs);
     const orchestrator = new ReleaseOrchestrator(ctx.config, options, resolveRollRuntime(ctx));
-    return reportDryRun(state, reporter, await orchestrator.inspectPreflight(updatedPackages, stones));
+    const blockers = await orchestrator.inspectPreflight(updatedPackages, stones);
+    return reportDryRun(state, reporter, blockers, { changelogs });
   }
 
   if (!(await confirmRelease(ctx, "Proceed with release?"))) return undefined;
@@ -155,99 +164,30 @@ function planPackages(state: RollState, packages: Package[]): Package[] {
   return ordered;
 }
 
-async function previewChangelogs(state: RollState, stones: Stone[], packages: Package[]): Promise<void> {
-  const { ctx } = state;
-  const changelogConfig = ctx.config.get("changelog");
-  const generator = createChangelogGenerator(ctx.config);
-  const reporter = createRollReporter(ctx.json);
-
-  reporter.start("Generating changelog preview...");
-  await generator.generate(stones, packages);
-  reporter.stop("Changelog preview generated");
-
-  const changelogFiles = packages.map((pkg) => join(dirname(pkg.file), changelogConfig.filename));
-  if (changelogConfig.root) changelogFiles.push(changelogConfig.filename);
-
-  const preview = await describePreview(ctx, reporter, changelogFiles).catch(async (error: unknown) => {
-    await generator.rollback();
-    reporter.info(color.dim("Changes reverted"));
-    throw error;
-  });
-
-  if (preview.kept) {
-    reporter.info(color.yellow("Changes kept"));
-  } else {
-    await generator.rollback();
-    reporter.info(color.dim("Changes reverted"));
-  }
-
-  emitReport(state, "previewed", { preview });
-}
-
-async function describePreview(
-  ctx: RollContext,
-  reporter: RollReporter,
-  files: readonly string[],
-): Promise<{ changelogs: ReleaseReportChangelog[]; kept: boolean }> {
-  const changelogs: ReleaseReportChangelog[] = [];
-  for (const file of files) {
-    const content = await readTextIfPresent(file);
-    if (content !== null) changelogs.push({ content, file });
-  }
-  reporter.info(`\nPreview files written:\n${files.map((file) => color.dim(`  ${file}`)).join("\n")}`);
-  reporter.info("");
-  return { changelogs, kept: await shouldKeepPreview(ctx) };
-}
-
-async function shouldKeepPreview(ctx: RollContext): Promise<boolean> {
-  if (ctx.args.keep) return true;
-  if (ctx.args.yes || !canPrompt(ctx)) return false;
-  return !(await confirm({ initialValue: true, message: "Revert changes?" }));
+function printChangelogs(reporter: RollReporter, changelogs: readonly ReleaseReportChangelog[]): void {
+  for (const { entry, file } of changelogs) reporter.info(`${color.bold(file)}\n${color.dim(entry)}`);
 }
 
 function resolveOptions(ctx: RollContext): RollOptions {
   const release = ctx.config.get("release");
-  const changelog = ctx.config.get("changelog");
-  const commit = !ctx.args.noCommit;
-
-  if (!commit) {
-    const dropped = [
-      ctx.args.createRelease ? "--create-release" : undefined,
-      ctx.args.push ? "--push" : undefined,
-      ctx.args.tags ? "--tags" : undefined,
-    ].filter((flag): flag is string => flag !== undefined);
-    if (dropped.length > 0) {
-      throw new Exit(
-        `--no-commit cannot be combined with ${dropped.join(", ")}`,
-        "Tags, pushes, and provider releases require the release commit",
-      );
-    }
-  }
-
-  const options = {
-    changelog: ctx.args.changelog ?? changelog.generate,
-    commit,
-    createRelease: commit ? (ctx.args.createRelease ?? release.createRelease) : false,
+  const options: RollOptions = {
+    changelog: ctx.args.changelog ?? ctx.config.get("changelog").generate,
+    createRelease: ctx.args.createRelease ?? release.createRelease,
     dryRun: ctx.args.dryRun ?? false,
     npm: ctx.args.npm ?? release.npm,
-    push: commit ? (ctx.args.push ?? release.push) : false,
-    tags: commit ? (ctx.args.tags ?? release.tags) : false,
+    push: ctx.args.push ?? release.push,
+    tags: ctx.args.tags ?? release.tags,
   };
+  if (!options.createRelease || (options.tags && options.push)) return options;
 
-  if (options.createRelease && (!options.tags || !options.push)) {
-    throw new Exit(
-      "Provider releases require both git tags and a remote push",
-      "Enable --tags and --push so the provider cannot create an implicit tag",
-    );
-  }
-  if (!options.commit && options.npm) {
-    throw new Exit(
-      "Npm publication requires a release commit",
-      "Remove --no-commit so package artifacts are bound to committed source",
-    );
-  }
-
-  return options;
+  const message = "Provider releases require both git tags and a remote push";
+  const hint = "Enable --tags and --push so the provider cannot create an implicit tag";
+  const disabled = [
+    { given: ctx.args.tags, value: options.tags },
+    { given: ctx.args.push, value: options.push },
+  ].filter((flag) => !flag.value);
+  const fromFlags = ctx.args.createRelease !== undefined && disabled.every((flag) => flag.given !== undefined);
+  throw fromFlags ? new UsageError(message, hint) : new Exit(message, hint);
 }
 
 function printPreview(reporter: RollReporter, stone: Stone, packages: Package[], options: RollOptions): void {

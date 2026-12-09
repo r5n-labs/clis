@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { runProcess } from "@r5n/cli-core/testing";
 
 type GitLabJob = { before_script: string[]; resource_group?: string; script: string[] };
-const TEMPLATE_PATH = join(import.meta.dir, "../../src/commands/actions/templates/gitlab/sis-create-stone.yml");
+const TEMPLATE_PATH = join(import.meta.dir, "../../src/ci/templates/gitlab/sis-create-stone.yml");
 const jobs = Bun.YAML.parse(await Bun.file(TEMPLATE_PATH).text()) as Record<string, GitLabJob>;
 const PROJECT_PATH = "group/subgroup/project";
 const EXECUTABLE_MODE = 0o755;
@@ -70,7 +70,7 @@ describe("GitLab create-stone workflow", () => {
 });
 
 describe("GitLab create-stone status handling", () => {
-  const stoneScript = jobs["handle-merge"]?.script.find((script) => script.includes("sis pr"));
+  const stoneScript = jobs["handle-merge"]?.script.find((script) => script.includes("sis version --from-pr"));
 
   async function prepareRepository(sisOutput: string, sisExitCode: number) {
     const remote = mkdtempSync(join(tmpdir(), "gitlab-template-remote-"));
@@ -84,7 +84,7 @@ describe("GitLab create-stone status handling", () => {
     mkdirSync(bin);
     writeFileSync(
       join(bin, "sis"),
-      `#!/bin/sh\necho "$*" >> "${join(root, ".bin/calls")}"\nif [ "$1" = "pr" ]; then mkdir -p .sisyphus && echo '{}' > .sisyphus/stone.json; printf '%s\\n' '${sisOutput}'; exit ${sisExitCode}; fi\n`,
+      `#!/bin/sh\necho "$*" >> "${join(root, ".bin/calls")}"\nif [ "$1 $2" = "version --from-pr" ]; then mkdir -p .sisyphus && echo '{}' > .sisyphus/stone.json; printf '%s\\n' '${sisOutput}'; exit ${sisExitCode}; fi\n`,
     );
     chmodSync(join(bin, "sis"), EXECUTABLE_MODE);
     writeFileSync(join(root, ".gitignore"), ".bin/\n");
@@ -112,14 +112,14 @@ describe("GitLab create-stone status handling", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("Stone status: skipped");
-    expect(repo.calls()).toEqual([expect.stringMatching(/^pr /)]);
+    expect(repo.calls()).toEqual([expect.stringMatching(/^version --from-pr --url /)]);
     expect(await Bun.$`git ls-remote ${repo.remote} main`.text()).toContain(
       (await Bun.$`git rev-parse HEAD`.cwd(root).text()).trim(),
     );
     rmSync(repo.remote, { force: true, recursive: true });
   });
 
-  test("a failing sis pr fails the job", async () => {
+  test("a failing sis version --from-pr fails the job", async () => {
     if (!stoneScript) throw new Error("Expected a stone creation script");
     const repo = await prepareRepository('{"error":{"message":"boom"}}', 1);
 
@@ -137,7 +137,7 @@ describe("GitLab create-stone status handling", () => {
     const result = await runScript(stoneScript, repo.env);
 
     expect(result.exitCode).toBe(0);
-    expect(repo.calls()).toEqual([expect.stringMatching(/^pr /), "actions release-pr"]);
+    expect(repo.calls()).toEqual([expect.stringMatching(/^version --from-pr --url /), "roll --pr"]);
     expect((await Bun.$`git --git-dir ${repo.remote} log -1 --format=%s main`.text()).trim()).toBe(
       "chore: add stone from MR !7",
     );
@@ -157,12 +157,18 @@ describe("GitLab create-stone status handling", () => {
     const result = await runScript(stoneScript, repo.env);
 
     expect(result.exitCode).toBe(0);
-    expect(repo.calls()).toEqual([expect.stringMatching(/^pr /), "actions release-pr"]);
+    expect(repo.calls()).toEqual([expect.stringMatching(/^version --from-pr --url /), "roll --pr"]);
     expect((await Bun.$`git --git-dir ${repo.remote} log -2 --format=%s main`.text()).trim()).toBe(
       "chore: add stone from MR !7\nchore: add stone from MR !6",
     );
     rmSync(other, { force: true, recursive: true });
     rmSync(repo.remote, { force: true, recursive: true });
+  });
+});
+
+describe("GitLab create-stone commands", () => {
+  test("handle-push updates the release merge request with roll --pr", () => {
+    expect(jobs["handle-push"]?.script.at(-1)).toBe("sis roll --pr");
   });
 });
 

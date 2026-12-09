@@ -5,9 +5,9 @@ import type { ReleaseLedgerData } from "./release-ledger";
 
 const RELEASE_REPORT_SCHEMA_VERSION = 1 as const;
 
-export type ReleaseReportMode = "abort" | "dry-run" | "preview" | "publish-only" | "release" | "resume";
+export type ReleaseReportMode = "abort" | "dry-run" | "publish-only" | "release" | "resume";
 
-export type ReleaseReportStatus = "aborted" | "blocked" | "completed" | "failed" | "planned" | "previewed";
+export type ReleaseReportStatus = "aborted" | "blocked" | "completed" | "failed" | "planned";
 
 export type ReleaseReportPackage = {
   name: string;
@@ -23,9 +23,7 @@ export type ReleaseReportPackage = {
 
 export type ReleaseReportIssue = { message: string; hint?: string };
 
-export type ReleaseReportChangelog = { file: string; content: string };
-
-export type ReleaseReportPreview = { kept: boolean; changelogs: ReleaseReportChangelog[] };
+export type ReleaseReportChangelog = { file: string; entry: string };
 
 export type ReleaseReportAbort = { commitDiscarded: boolean; deletedTags: string[] };
 
@@ -46,14 +44,14 @@ export type ReleaseReport = {
   warnings: string[];
   abort?: ReleaseReportAbort;
   blockers?: ReleaseReportIssue[];
-  preview?: ReleaseReportPreview;
+  changelogs?: ReleaseReportChangelog[];
   error?: { message: string; hint?: string; causes?: string[] };
 };
 
 export type ReleaseReportInput = {
   abort?: ReleaseReportAbort;
   blockers?: readonly ReleaseReportIssue[];
-  preview?: ReleaseReportPreview;
+  changelogs?: readonly ReleaseReportChangelog[];
   error?: unknown;
   ledger: ReleaseLedgerData | null;
   releaseCommit?: string;
@@ -101,12 +99,7 @@ export function buildReleaseReport(input: ReleaseReportInput): ReleaseReport {
   if (input.abort)
     report.abort = { commitDiscarded: input.abort.commitDiscarded, deletedTags: [...input.abort.deletedTags] };
   if (input.blockers) report.blockers = input.blockers.map((issue) => ({ ...issue }));
-  if (input.preview) {
-    report.preview = {
-      changelogs: input.preview.changelogs.map((changelog) => ({ ...changelog })),
-      kept: input.preview.kept,
-    };
-  }
+  if (input.changelogs) report.changelogs = input.changelogs.map((changelog) => ({ ...changelog }));
   if (input.error !== undefined) report.error = describeError(input.error);
 
   return report;

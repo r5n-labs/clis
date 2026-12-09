@@ -40,7 +40,7 @@ function makeCtx(
   options: { interactive?: boolean; positionals?: CtxPositionals } = {},
 ) {
   return {
-    args: { all: false, dryRun: false, fromCommits: false, yes: false, ...args },
+    args: { all: false, dryRun: false, fromCommits: false, fromPr: false, yes: false, ...args },
     config,
     interactive: options.interactive ?? false,
     positionals: { description: undefined, message: undefined, ...options.positionals },
@@ -353,7 +353,7 @@ describe("VersionCommand non-interactive flags", () => {
     expect(readStones()).toEqual([]);
   });
 
-  test("rejects --fromCommits with manual selections, --all, or messages", async () => {
+  test("rejects --from-commits with manual selections, --all, or messages", async () => {
     const conflictingArgs: CtxArgs[] = [
       { bump: "patch", fromCommits: true },
       { all: true, fromCommits: true },
@@ -362,7 +362,7 @@ describe("VersionCommand non-interactive flags", () => {
     ];
 
     for (const args of conflictingArgs) {
-      await expect(runCommand(version, makeCtx(config, args))).rejects.toThrow("--fromCommits cannot be combined");
+      await expect(runCommand(version, makeCtx(config, args))).rejects.toThrow("--from-commits cannot be combined");
     }
 
     const positionalMessageCtx = makeCtx(
@@ -370,7 +370,36 @@ describe("VersionCommand non-interactive flags", () => {
       { fromCommits: true },
       { interactive: false, positionals: { message: "release: x" } },
     );
-    await expect(runCommand(version, positionalMessageCtx)).rejects.toThrow("--fromCommits cannot be combined");
+    await expect(runCommand(version, positionalMessageCtx)).rejects.toThrow("--from-commits cannot be combined");
+  });
+
+  test.each([
+    [["--from-commits", "--bump", "patch"], "--from-commits cannot be combined"],
+    [["release: x", "--message", "release: y", "--patch", "@fixture/foo"], "Message cannot be provided both"],
+    [["--bump", " ", "--message", "release: x"], "--bump cannot be empty"],
+    [["--filter", " ", "--message", "release: x", "--patch", "@fixture/foo"], "--filter cannot be empty"],
+    [["--tag", " ", "--message", "release: x", "--patch", "@fixture/foo"], "--tag cannot be empty"],
+    [["--message", " ", "--patch", "@fixture/foo"], "Message cannot be empty"],
+    [["--tag", "Not A Tag", "--message", "release: x", "--patch", "@fixture/foo"], "--tag must be a supported"],
+    [["--bump", "huge", "--all", "--message", "release: x"], 'Invalid bump type "huge"'],
+    [["--all", "--bump", "patch", "--patch", "@fixture/foo", "--message", "release: x"], "--bump cannot be combined"],
+  ])("CLI exits 2 for the flag conflict or invalid value in %j", async (args, message) => {
+    const { exitCode, stderr } = await runSis(["version", ...args, "--yes"], { cwd: root });
+
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain(message);
+    expect(readStones()).toEqual([]);
+  });
+
+  test.each([
+    [["--patch", "@fixture/missing"], "@fixture/missing"],
+    [["--patch", "@fixture/foo", "--filter", "nothing-matches"], "No packages found"],
+  ])("CLI keeps exit 1 for a selection naming unknown or filtered packages: %j", async (args, message) => {
+    const { exitCode, stderr } = await runSis(["version", ...args, "--message", "release: x", "--yes"], { cwd: root });
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain(message);
+    expect(readStones()).toEqual([]);
   });
 
   test("accepts --fromCommits with filter, normalized tag, dryRun, and yes, then fails fast without a baseline", async () => {

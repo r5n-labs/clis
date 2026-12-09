@@ -35,7 +35,7 @@ handle-merge:
     - git config user.name "r5n-bot[bot]"
     - git config user.email "r5n-bot[bot]@users.noreply.gitlab.com"
     - |
-      RESULT=$(sis pr --url "$CI_PROJECT_URL/-/merge_requests/$MR_IID" --yes --json) || exit $?
+      RESULT=$(sis version --from-pr --url "$CI_PROJECT_URL/-/merge_requests/$MR_IID" --yes --json) || exit $?
       STATUS=$(printf '%s' "$RESULT" | bun -e 'console.log(JSON.parse(await Bun.stdin.text()).status)')
       echo "Stone status: $STATUS"
       if [ "$STATUS" != "created" ]; then
@@ -55,7 +55,7 @@ handle-merge:
         git rebase FETCH_HEAD
         attempt=$((attempt + 1))
       done
-      sis actions release-pr
+      sis roll --pr
 
 handle-push:
   stage: sisyphus
@@ -68,4 +68,4 @@ handle-push:
     - git fetch --unshallow || true
     - git config user.name "r5n-bot[bot]"
     - git config user.email "r5n-bot[bot]@users.noreply.gitlab.com"
-    - sis actions release-pr
+    - sis roll --pr
