@@ -8,7 +8,9 @@ import { contractText } from "../helpers/tasks";
 type RunReport = {
   task: string;
   agent: string;
-  outcome: "done" | "blocked";
+  outcome: "done" | "blocked" | "waiting";
+  reason: string | null;
+  waitsFor: "approval" | "contract" | null;
   turns: {
     stage: string;
     agent: string;
@@ -105,13 +107,18 @@ describe("ari run", () => {
     expect(JSON.parse(result.stdout) as RunReport).toEqual({
       agent: "fake",
       outcome: "done",
+      reason: null,
       task: id,
       turns: [turn()],
+      waitsFor: null,
     });
     expect(result.stderr).toContain("agent-noise");
     const [prompt] = prompts();
     expect(prompt).toContain(id);
     expect(prompt).toContain("Current stage: implement.");
+    expect(prompt).toContain(
+      `Work only inside the scope of task "${id}". Under .ari/, edit only the task's design, and its contract only when the stage asks for it.`,
+    );
   });
 
   test("feeds failures back and stops when the attempt budget is spent", async () => {
@@ -162,8 +169,10 @@ describe("ari run", () => {
     expect(JSON.parse(result.stdout) as RunReport).toEqual({
       agent: "fake",
       outcome: "blocked",
+      reason: "Which API?",
       task: id,
       turns: [turn({ outcome: "blocked" })],
+      waitsFor: null,
     });
     expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ attempts: 0, question: "Which API?" });
   });
@@ -228,6 +237,46 @@ describe("ari run", () => {
     expect((JSON.parse(result.stdout) as RunReport).outcome).toBe("done");
     expect(result.stderr).toContain(`ari could not save a snapshot of task "${id}"`);
     expect(result.stderr).toContain(`ari could not run the sleep pass after task "${id}" was done`);
+  });
+
+  test("stops when only a person can pass the stage instead of spending the budget on it", async () => {
+    configureAgent("true");
+    const id = await readyTask(3, "ls src/feature.txt", "Add the feature", "spec-driven");
+
+    const result = await ari(repo, ["run", "--agent", "fake", "--json"]);
+    const text = await ari(repo, ["run", "--agent", "fake"]);
+
+    expect(result.exitCode).toBe(1);
+    const reason = `stage specify has no approval; a human runs 'ari approve ${id}'`;
+    expect(JSON.parse(result.stdout) as RunReport).toEqual({
+      agent: "fake",
+      outcome: "waiting",
+      reason,
+      task: id,
+      turns: [turn({ failing: ["approval"], outcome: "failed", stage: "specify" })],
+      waitsFor: "approval",
+    });
+    expect(prompts()).toHaveLength(2);
+    expect(text.stdout).toContain(`Task "${id}" is waiting: ${reason}`);
+    expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ attempts: 2, status: "active" });
+  });
+
+  test("ends waiting for a person when the agent changes the frozen contract, and keeps the turn", async () => {
+    configureAgent("printf 'One more line.\\n' >> .ari/tasks/add-the-feature.md");
+    const id = await readyTask();
+
+    const result = await ari(repo, ["run", "--agent", "fake", "--json"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout) as RunReport).toEqual({
+      agent: "fake",
+      outcome: "waiting",
+      reason: `The contract of "${id}" changed after it was frozen; ask a person to accept the change ('ari approve ${id} --contract --reason <text>')`,
+      task: id,
+      turns: [turn({ outcome: "waiting" })],
+      waitsFor: "contract",
+    });
+    expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ attempts: 0, status: "active" });
   });
 
   test("never invents an agent command", async () => {

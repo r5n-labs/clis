@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { acceptCommand, answerCommand, blockCommand, startCommand } from "../domain/commands";
 import { compareStrings } from "../domain/compare";
 import { contractProblems, contractTemplate, hashContract, parseContract } from "../domain/contract";
@@ -102,6 +102,8 @@ export type TaskView = { task: Task; stage: string | null; instruction: string |
 
 type Workspace = { root: string; config: AriConfig; packs: Pack[]; projectPacks: Pack[]; state: string };
 type OccupyingStatus = Extract<TaskStatus, "active" | "blocked">;
+
+export const FROZEN_GATES_CHANGED = "FrozenGatesChanged";
 
 const TASK_ID_WORDS = 8;
 const TEMPLATE_SCOPE_LINE = "\nscope: []\n";
@@ -571,16 +573,17 @@ function requireActiveTask(workspace: Workspace, expected?: string): StoredTask 
 
 function requireFrozenGates(workspace: Workspace, { contractText, task }: StoredTask): void {
   const { contract } = task;
+  const hint = `Ask a person to accept the change ('${acceptCommand(contract.id)}')`;
+  const tagged = { tag: FROZEN_GATES_CHANGED };
   if (hashContract(contractText) !== task.record.contractHash) {
-    throw new Exit(
-      `The contract of "${contract.id}" changed after it was frozen`,
-      `Ask a person to accept the change ('${acceptCommand(contract.id)}')`,
-    );
+    throw new Exit(`The contract of "${contract.id}" changed after it was frozen`, hint, FAILURE_EXIT_CODE, tagged);
   }
   if (currentGatesHash(workspace, contract) !== task.record.gatesHash) {
     throw new Exit(
       `The gates of "${contract.id}" changed after they were frozen: its pack, or the test globs, regression setup or review command of .ari/config.json`,
-      `Ask a person to accept the change ('${acceptCommand(contract.id)}')`,
+      hint,
+      FAILURE_EXIT_CODE,
+      tagged,
     );
   }
 }

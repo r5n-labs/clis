@@ -1,5 +1,5 @@
 import { Exit, errorMessage } from "@r5n/cli-core";
-import { answerCommand, startCommand } from "../domain/commands";
+import { acceptCommand, answerCommand, startCommand } from "../domain/commands";
 import { resolvePack } from "../domain/packs";
 import type { AgentRef, AriConfig, GateKind, GateResult, HistoryType, TaskRecord, TaskStatus } from "../domain/types";
 import { type AgentInvocation, agentEnvironment, runAgentProcess, selectAgent } from "./agent-process";
@@ -13,6 +13,7 @@ import {
   type CompletionOptions,
   type CompletionOutcome,
   completeStage,
+  FROZEN_GATES_CHANGED,
   next,
   type StageCompletion,
   showTask,
@@ -21,16 +22,26 @@ import {
 
 export type AgentOutput = "inherit" | "stderr";
 export type RunOptions = { agent?: string; model?: string; task?: string; output?: AgentOutput; clock?: Clock };
+export type TurnOutcome = CompletionOutcome | "waiting";
+export type RunOutcome = "done" | "blocked" | "waiting";
+export type WaitsFor = "approval" | "contract";
 export type AgentTurn = {
   stage: string;
   agent: string;
   model: string | null;
   agentExitCode: number;
   timedOut: boolean;
-  outcome: CompletionOutcome;
+  outcome: TurnOutcome;
   failing: GateKind[];
 };
-export type RunReport = { task: string; agent: string | null; outcome: "done" | "blocked"; turns: AgentTurn[] };
+export type RunReport = {
+  task: string;
+  agent: string | null;
+  outcome: RunOutcome;
+  reason: string | null;
+  waitsFor: WaitsFor | null;
+  turns: AgentTurn[];
+};
 export type FinishedStage = StageCompletion & {
   sleep: SleepReport | null;
   snapshot: string | null;
@@ -43,7 +54,15 @@ const STAGE_RESULT_EVENTS: readonly HistoryType[] = ["advanced", "done", "failed
 const NO_SLEEP = { report: null, warning: null };
 const NO_SNAPSHOT = { id: null, warning: null };
 
-type StageAttempt = Pick<StageCompletion, "attempts" | "budget" | "gates" | "outcome" | "stage">;
+type StageAttempt = Pick<StageCompletion, "attempts" | "budget" | "gates" | "outcome" | "stage"> & {
+  question: string | null;
+};
+type RunEnding = Pick<RunReport, "outcome" | "reason" | "waitsFor">;
+type TurnContext = { id: string; recorded: number; stage: string; clock: Clock | undefined };
+type SettledTurn = Pick<AgentTurn, "failing" | "outcome" | "stage"> & {
+  ending: RunEnding | null;
+  failure: StageAttempt | null;
+};
 type RunnableTask = { id: string; claim: boolean };
 type SleepAfterDone = { report: SleepReport | null; warning: string | null };
 
@@ -94,23 +113,61 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
       stdout: options.output ?? "inherit",
       trust: { config, root },
     });
-    const attempt =
-      (await recordedAttempt(root, id, recorded)) ?? (await finishedTurn(root, { clock: options.clock, task: id }));
-    const failing = attempt.gates.filter((gate) => !gate.ok).map((gate) => gate.gate);
+    const settled = await settleTurn(root, { clock: options.clock, id, recorded, stage: view.stage ?? "" });
     turns.push({
       agent: agent.name,
       agentExitCode: ran.exitCode,
-      failing,
+      failing: settled.failing,
       model: agent.model,
-      outcome: attempt.outcome,
-      stage: attempt.stage,
+      outcome: settled.outcome,
+      stage: settled.stage,
       timedOut: ran.timedOut,
     });
-    if (attempt.outcome === "done" || attempt.outcome === "blocked") {
-      return { agent: options.agent ?? null, outcome: attempt.outcome, task: id, turns };
-    }
-    failure = attempt.outcome === "failed" ? attempt : null;
+    if (settled.ending !== null) return { agent: options.agent ?? null, ...settled.ending, task: id, turns };
+    failure = settled.failure;
   }
+}
+
+async function settleTurn(root: string, turn: TurnContext): Promise<SettledTurn> {
+  const attempt = await turnAttempt(root, turn);
+  if (attempt instanceof Exit) {
+    const reason = `${attempt.message}; ask a person to accept the change ('${acceptCommand(turn.id)}')`;
+    const ending = { outcome: "waiting", reason, waitsFor: "contract" } as const;
+    return { ending, failing: [], failure: null, outcome: "waiting", stage: turn.stage };
+  }
+  const failing = attempt.gates.filter((gate) => !gate.ok);
+  const settled = { failing: failing.map((gate) => gate.gate), outcome: attempt.outcome, stage: attempt.stage };
+  switch (attempt.outcome) {
+    case "done":
+      return { ...settled, ending: { outcome: "done", reason: null, waitsFor: null }, failure: null };
+    case "blocked":
+      return { ...settled, ending: { outcome: "blocked", reason: attempt.question, waitsFor: null }, failure: null };
+    case "advanced":
+      return { ...settled, ending: null, failure: null };
+    case "failed": {
+      if (!failing.every(isPeopleGate)) return { ...settled, ending: null, failure: attempt };
+      const reason = failing.map((gate) => gate.summary).join("; ");
+      return { ...settled, ending: { outcome: "waiting", reason, waitsFor: "approval" }, failure: null };
+    }
+  }
+}
+
+async function turnAttempt(root: string, { clock, id, recorded }: TurnContext): Promise<StageAttempt | Exit> {
+  try {
+    return (await recordedAttempt(root, id, recorded)) ?? attemptOf(await finishedTurn(root, { clock, task: id }));
+  } catch (error) {
+    if (error instanceof Exit && error._tag === FROZEN_GATES_CHANGED) return error;
+    throw error;
+  }
+}
+
+function attemptOf(finished: FinishedStage): StageAttempt {
+  const { attempts, budget, gates, outcome, stage, task } = finished;
+  return { attempts, budget, gates, outcome, question: task.record.question, stage };
+}
+
+function isPeopleGate(gate: GateResult): boolean {
+  return gate.gate === "approval" || (gate.gate === "review" && gate.checks.length === 0);
 }
 
 async function finishedTurn(root: string, options: CompletionOptions): Promise<FinishedStage> {
@@ -140,6 +197,7 @@ async function recordedAttempt(root: string, id: string, recorded: number): Prom
     budget: contract.budget.attempts,
     gates: settled?.type === "failed" ? (record.lastFailure?.gates ?? []) : [],
     outcome,
+    question: record.question,
     stage: settled?.stage ?? view.stage ?? "",
   };
 }
@@ -202,7 +260,7 @@ async function agentPrompt(root: string, id: string, failure: StageAttempt | nul
   const context = (await buildContext(root, { id })).text;
   const instruction = `Current stage: ${view.stage ?? "none"}. ${view.instruction ?? ""}`.trim();
   const rules = [
-    `Work only inside the scope of task "${id}". Do not edit files under .ari/ other than the task contract.`,
+    `Work only inside the scope of task "${id}". Under .ari/, edit only the task's design, and its contract only when the stage asks for it.`,
     "When the stage's work is complete, stop. Ariadne then runs 'ari done' and sends you any failures.",
   ].join("\n");
   const report = failure === null ? [] : [failureReport(failure)];

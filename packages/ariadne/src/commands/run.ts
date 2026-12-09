@@ -9,7 +9,8 @@ export const run = defineCommand({
     model: { description: "Model for the agent, overriding its model and the routing's", type: "string" },
     task: { description: "Task id (defaults to the active task, then the next startable one)", type: "string" },
   }),
-  description: "Drive a task headlessly with an agent until it is done, blocked or out of attempts",
+  description:
+    "Drive a task headlessly with an agent until it is done, blocked, out of attempts or waiting for a person",
   examples: [
     "ari run --agent claude",
     "ari run --agent codex --model gpt-5.5 --task add-profile-inheritance --json",
@@ -37,5 +38,6 @@ function renderRun(report: RunReport): string {
         turn.timedOut ? "timed out" : `exit ${turn.agentExitCode}`
       }, ${turn.outcome}${turn.failing.length === 0 ? "" : ` (${turn.failing.join(", ")})`}`,
   );
-  return [...turns, `Task "${report.task}" is ${report.outcome}`].join("\n");
+  const reason = report.reason === null ? "" : `: ${report.reason}`;
+  return [...turns, `Task "${report.task}" is ${report.outcome}${reason}`].join("\n");
 }
