@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ari, expectOk } from "../helpers/cli";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
@@ -39,8 +39,8 @@ function configureAgent(script: string): void {
   repo.write(".ari/config.json", JSON.stringify(config, null, 2));
 }
 
-async function readyTask(attempts = 3, run = "ls src/feature.txt"): Promise<string> {
-  const created = await ari(repo, ["task", "--new", "Add the feature", "--json"]);
+async function readyTask(attempts = 3, run = "ls src/feature.txt", title = "Add the feature"): Promise<string> {
+  const created = await ari(repo, ["task", "--new", title, "--json"]);
   const { id, contractPath } = JSON.parse(created.stdout) as { id: string; contractPath: string };
   repo.write(
     contractPath,
@@ -49,7 +49,7 @@ async function readyTask(attempts = 3, run = "ls src/feature.txt"): Promise<stri
       checks: { feature: { run } },
       criteria: [{ checks: ["feature"], id: "AC-1", text: "The feature file exists" }],
       scope: ["src/**"],
-      title: "Add the feature",
+      title,
     }),
   );
   await repo.commitAll("contract");
@@ -156,6 +156,23 @@ describe("ari run", () => {
     await expectOk(repo, ["run", "--agent", "fake"]);
 
     expect(prompts()[0]).toContain(check);
+  });
+
+  test("finishes only its own task when the worktree's pointer moves during a turn", async () => {
+    const other = await readyTask(3, "ls src/feature.txt", "Add another feature");
+    await expectOk(repo, ["task", other, "--start"]);
+    rmSync(join(repo.root, ".git", "ari", "active.json"));
+    configureAgent(`printf '{"since":"2026-12-01T00:00:00.000Z","task":"${other}"}' > .git/ari/active.json`);
+    const id = await readyTask();
+
+    const result = await ari(repo, ["run", "--agent", "fake", "--task", id, "--json"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout).error.message).toBe(
+      `This worktree holds task "${other}", not "${id}", so ari does not finish the stage of either`,
+    );
+    expect(JSON.parse(repo.read(`.ari/tasks/${other}.json`))).toMatchObject({ attempts: 0, status: "active" });
+    expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ attempts: 0, status: "active" });
   });
 
   test("never invents an agent command", async () => {

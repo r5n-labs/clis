@@ -70,6 +70,7 @@ import {
 import { claimsElsewhere } from "./worktrees";
 
 export type WorkflowOptions = { clock?: Clock };
+export type CompletionOptions = WorkflowOptions & { task?: string };
 export type CreateOptions = WorkflowOptions & { pack?: string; scope?: readonly string[] };
 export type AmendOptions = WorkflowOptions & { onto?: string };
 export type NoteOptions = WorkflowOptions & { task?: string };
@@ -196,9 +197,9 @@ export async function checkActive(root: string, options: WorkflowOptions = {}): 
   return { contractChanged, gates, gatesChanged, ok, stage: stage.name, task };
 }
 
-export async function completeStage(root: string, options: WorkflowOptions = {}): Promise<StageCompletion> {
+export async function completeStage(root: string, options: CompletionOptions = {}): Promise<StageCompletion> {
   const workspace = await openWorkspace(root);
-  const stored = requireActiveTask(workspace);
+  const stored = requireActiveTask(workspace, options.task);
   const { task } = stored;
   const { contract } = task;
   requireFrozenGates(workspace, stored);
@@ -551,8 +552,14 @@ function requireActivePointer(workspace: Workspace): string {
   throw new Exit("No task is active in this worktree", "Run 'ari next' to see what to do");
 }
 
-function requireActiveTask(workspace: Workspace): StoredTask {
+function requireActiveTask(workspace: Workspace, expected?: string): StoredTask {
   const id = requireActivePointer(workspace);
+  if (expected !== undefined && id !== expected) {
+    throw new Exit(
+      `This worktree holds task "${id}", not "${expected}", so ari does not finish the stage of either`,
+      "Run one 'ari run' per worktree, and leave .git/ari/active.json to ari",
+    );
+  }
   const stored = readTask(workspace.root, id, workspace.config);
   const { question, status } = stored.task.record;
   if (status === "active") return stored;

@@ -8,7 +8,15 @@ import { type SleepReport, sleep } from "./sleep";
 import { snapshotAutomatically } from "./snapshots/save";
 import { readConfig } from "./store";
 import { requireTrustedConfig } from "./trust/guard";
-import { type CompletionOutcome, completeStage, next, type StageCompletion, showTask, startTask } from "./workflow";
+import {
+  type CompletionOptions,
+  type CompletionOutcome,
+  completeStage,
+  next,
+  type StageCompletion,
+  showTask,
+  startTask,
+} from "./workflow";
 
 export type AgentOutput = "inherit" | "stderr";
 export type RunOptions = { agent?: string; model?: string; task?: string; output?: AgentOutput; clock?: Clock };
@@ -34,7 +42,7 @@ const STAGE_RESULT_EVENTS: readonly HistoryType[] = ["advanced", "done", "failed
 
 type StageAttempt = Pick<StageCompletion, "attempts" | "budget" | "gates" | "outcome" | "stage">;
 
-export async function finishStage(root: string, options: { clock?: Clock } = {}): Promise<FinishedStage> {
+export async function finishStage(root: string, options: CompletionOptions = {}): Promise<FinishedStage> {
   const completion = await completeStage(root, options);
   const consolidated = completion.outcome === "done" ? await sleep(root) : null;
   const saved =
@@ -66,7 +74,8 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
       stdout: options.output ?? "inherit",
       trust: { config, root },
     });
-    const attempt = (await recordedAttempt(root, id, recorded)) ?? (await finishStage(root, { clock: options.clock }));
+    const attempt =
+      (await recordedAttempt(root, id, recorded)) ?? (await finishStage(root, { clock: options.clock, task: id }));
     const failing = attempt.gates.filter((gate) => !gate.ok).map((gate) => gate.gate);
     turns.push({
       agent: agent.name,
