@@ -228,6 +228,24 @@ describe("sleep --apply", () => {
   });
 });
 
+describe("the sleep pass after the last stage", () => {
+  test("only warns when it fails, so ari done still reports the task done", async () => {
+    const id = await activeTask(repo, basicTask("Finish despite memory"));
+    repo.write("src/done.txt", "done\n");
+    repo.write(".ari/knowledge/broken-entry.md", "<<<<<<< ours\n");
+
+    const done = ariJson<{ outcome: string; sleep: unknown; task: string }>(repo, "done");
+
+    expect(done.exitCode).toBe(0);
+    expect(done.data).toMatchObject({ outcome: "done", sleep: null, task: id });
+    expect(done.stderr).toContain(
+      `ari could not run the sleep pass after task "${id}" was done (Invalid knowledge entry`,
+    );
+    expect(done.stderr).toContain("Run 'ari memory --sleep' to see the failure");
+    expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ status: "done" });
+  });
+});
+
 describe("ari memory --sleep", () => {
   test("reports the pass as JSON and rejects --force without --apply", () => {
     const { data, exitCode } = ariJson<SleepReport>(repo, "memory", "--sleep");

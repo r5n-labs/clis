@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorMessage } from "@r5n/cli-core";
 import { answerCommand, startCommand } from "../domain/commands";
 import { resolvePack } from "../domain/packs";
 import type { AgentRef, AriConfig, GateKind, GateResult, HistoryType, TaskRecord, TaskStatus } from "../domain/types";
@@ -34,24 +34,38 @@ export type RunReport = { task: string; agent: string | null; outcome: "done" | 
 export type FinishedStage = StageCompletion & {
   sleep: SleepReport | null;
   snapshot: string | null;
-  snapshotWarning: string | null;
+  warnings: string[];
 };
 
 const DETAIL_LINES_SHOWN = 20;
 const SECTION_BREAK = "\n\n";
 const STAGE_RESULT_EVENTS: readonly HistoryType[] = ["advanced", "done", "failed"];
+const NO_SLEEP = { report: null, warning: null };
+const NO_SNAPSHOT = { id: null, warning: null };
 
 type StageAttempt = Pick<StageCompletion, "attempts" | "budget" | "gates" | "outcome" | "stage">;
 type RunnableTask = { id: string; claim: boolean };
+type SleepAfterDone = { report: SleepReport | null; warning: string | null };
 
 export async function finishStage(root: string, options: CompletionOptions = {}): Promise<FinishedStage> {
   const completion = await completeStage(root, options);
-  const consolidated = completion.outcome === "done" ? await sleep(root) : null;
+  const id = completion.task.contract.id;
+  const consolidated = completion.outcome === "done" ? await sleepAfterDone(root, id) : NO_SLEEP;
   const saved =
-    completion.outcome === "advanced"
-      ? await snapshotAutomatically(root, completion.task.contract.id, "stage", options)
-      : { id: null, warning: null };
-  return { ...completion, sleep: consolidated, snapshot: saved.id, snapshotWarning: saved.warning };
+    completion.outcome === "advanced" ? await snapshotAutomatically(root, id, "stage", options) : NO_SNAPSHOT;
+  const warnings = [consolidated.warning, saved.warning].filter((warning) => warning !== null);
+  return { ...completion, sleep: consolidated.report, snapshot: saved.id, warnings };
+}
+
+async function sleepAfterDone(root: string, id: string): Promise<SleepAfterDone> {
+  try {
+    return { report: await sleep(root), warning: null };
+  } catch (error) {
+    return {
+      report: null,
+      warning: `ari could not run the sleep pass after task "${id}" was done (${errorMessage(error)}); Run 'ari memory --sleep' to see the failure`,
+    };
+  }
 }
 
 export async function runAgent(root: string, options: RunOptions): Promise<RunReport> {
@@ -81,7 +95,7 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
       trust: { config, root },
     });
     const attempt =
-      (await recordedAttempt(root, id, recorded)) ?? (await finishStage(root, { clock: options.clock, task: id }));
+      (await recordedAttempt(root, id, recorded)) ?? (await finishedTurn(root, { clock: options.clock, task: id }));
     const failing = attempt.gates.filter((gate) => !gate.ok).map((gate) => gate.gate);
     turns.push({
       agent: agent.name,
@@ -97,6 +111,12 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
     }
     failure = attempt.outcome === "failed" ? attempt : null;
   }
+}
+
+async function finishedTurn(root: string, options: CompletionOptions): Promise<FinishedStage> {
+  const finished = await finishStage(root, options);
+  for (const warning of finished.warnings) process.stderr.write(`${warning}\n`);
+  return finished;
 }
 
 function routeOf(config: AriConfig, stage: string): AgentRef | null {

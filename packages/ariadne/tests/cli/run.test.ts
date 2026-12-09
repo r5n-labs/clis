@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ari, expectOk } from "../helpers/cli";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
@@ -21,6 +21,20 @@ type RunReport = {
 };
 
 const PROMPT_SEPARATOR = "\n=== turn ===\n";
+const TWO_STAGE_PACK = [
+  "name: twice",
+  "description: Two passing stages",
+  "stages:",
+  "  - name: first",
+  "    instruction: Do the first part.",
+  "    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]",
+  "  - name: second",
+  "    instruction: Do the second part.",
+  "    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]",
+  "",
+].join("\n");
+const READ_ONLY = 0o555;
+const WRITABLE = 0o755;
 
 const repo = perTestRepo(() => createRepo({ initialise: false }));
 let promptLog: string;
@@ -39,7 +53,12 @@ function configureAgent(script: string): void {
   repo.write(".ari/config.json", JSON.stringify(config, null, 2));
 }
 
-async function readyTask(attempts = 3, run = "ls src/feature.txt", title = "Add the feature"): Promise<string> {
+async function readyTask(
+  attempts = 3,
+  run = "ls src/feature.txt",
+  title = "Add the feature",
+  pack = "basic",
+): Promise<string> {
   const created = await ari(repo, ["task", "--new", title, "--json"]);
   const { id, contractPath } = JSON.parse(created.stdout) as { id: string; contractPath: string };
   repo.write(
@@ -48,6 +67,7 @@ async function readyTask(attempts = 3, run = "ls src/feature.txt", title = "Add 
       budget: { attempts },
       checks: { feature: { run } },
       criteria: [{ checks: ["feature"], id: "AC-1", text: "The feature file exists" }],
+      pack,
       scope: ["src/**"],
       title,
     }),
@@ -189,6 +209,25 @@ describe("ari run", () => {
     expect(JSON.parse(result.stdout).error.message).toBe(`Task "${id}" is blocked: Which colour?`);
     expect(existsSync(promptLog)).toBe(false);
     expect(existsSync(join(repo.root, ".git", "ari", "active.json"))).toBe(false);
+  });
+
+  test("prints the warnings of the stages it finishes: a snapshot or a sleep pass that fails", async () => {
+    repo.write(".ari/packs/twice.yaml", TWO_STAGE_PACK);
+    configureAgent(
+      "if [ -f src/feature.txt ]; then mkdir -p .ari/knowledge && printf '<<<<<<< ours\\n' > .ari/knowledge/broken-entry.md; fi; mkdir -p src && echo done > src/feature.txt",
+    );
+    const id = await readyTask(3, "ls src/feature.txt", "Add the feature", "twice");
+    const snapshots = join(repo.root, ".git", "ari", "snapshots");
+    mkdirSync(snapshots, { recursive: true });
+    chmodSync(snapshots, READ_ONLY);
+
+    const result = await ari(repo, ["run", "--agent", "fake", "--json"]);
+    chmodSync(snapshots, WRITABLE);
+
+    expect(result.exitCode).toBe(0);
+    expect((JSON.parse(result.stdout) as RunReport).outcome).toBe("done");
+    expect(result.stderr).toContain(`ari could not save a snapshot of task "${id}"`);
+    expect(result.stderr).toContain(`ari could not run the sleep pass after task "${id}" was done`);
   });
 
   test("never invents an agent command", async () => {

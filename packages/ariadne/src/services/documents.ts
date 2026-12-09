@@ -112,9 +112,8 @@ export async function doneDocument(root: string): Promise<Reported<DoneDocument>
     task: finished.task.contract.id,
     ...(finished.snapshot === null ? {} : { snapshot: finished.snapshot }),
   };
-  const warnings = finished.snapshotWarning === null ? [] : [finished.snapshotWarning];
   const failed = finished.outcome !== "done" && finished.outcome !== "advanced";
-  return { data, failed, ...(warnings.length === 0 ? {} : { warnings }) };
+  return { data, failed, ...(finished.warnings.length === 0 ? {} : { warnings: finished.warnings }) };
 }
 
 export async function noteDocument(root: string, input: NoteInput): Promise<NoteDocument> {

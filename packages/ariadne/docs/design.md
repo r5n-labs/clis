@@ -242,7 +242,7 @@ When anything is left out, the pack ends with a line that counts what was omitte
 
 The deterministic pass always runs:
 
-1. **Prune.** For each `done` task with a journal, store journal statistics in its record (events by type, and `failedAttempts`) and delete the journal. `ari done` already does this for the task it finishes.
+1. **Prune.** For each `done` task with a journal, store journal statistics in its record (events by type, and `failedAttempts`) and delete the journal. `ari done` already does this for the task it finishes, and then runs the whole pass; that pass only warns when it fails, because the task is already done.
 2. **Deduplicate.** Active entries of the same kind whose normalised texts (lower case, collapsed white space) have a normalised Levenshtein similarity of at least `config.knowledge.duplicateSimilarity` (0.95) are duplicates: the newer one is archived with `supersededBy` pointing at the older.
 3. **Decay.** A `fact`, `pattern` or `gotcha` entry that was not used by any of the last `config.knowledge.decayAfterTasks` (25) done tasks, and is older than those tasks, is archived. `constraint` and `decision` entries are never archived automatically.
 4. **Budget.** While the active entries exceed `config.knowledge.maxBytes`, archive the eligible entry with the lowest utility (uses in done tasks, then age, then id).
