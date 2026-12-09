@@ -294,7 +294,9 @@ describe("block and resolve", () => {
   });
 
   test("requires a question and an answer", () => {
-    expect(exitFrom(() => block(active(), "", AT)).hint).toBe("Pass --reason <text>");
+    const blocked = exitFrom(() => block(active(), "", AT));
+    expect(blocked.message).toBe("Blocking a task needs a question for a person");
+    expect(blocked.hint).toBe("Run 'ari task task --block <question>'");
     expect(exitFrom(() => resolve(withStatus("blocked"), " ", AT)).hint).toBe("Pass --answer <text>");
   });
 });

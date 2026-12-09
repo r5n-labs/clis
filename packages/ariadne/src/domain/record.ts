@@ -1,5 +1,5 @@
 import { Exit } from "@r5n/cli-core";
-import { answerCommand, startCommand } from "./commands";
+import { answerCommand, blockCommand, startCommand } from "./commands";
 import { compareStrings } from "./compare";
 import { sha256Hex } from "./hash";
 import { stableStringify } from "./json";
@@ -149,7 +149,11 @@ export function amend(record: TaskRecord, amendment: Amendment, at: string): Tas
 
 export function block(record: TaskRecord, reason: string, at: string): TaskRecord {
   requireStatus(record, ["active"], "block");
-  const question = requireText(reason, "Blocking a task needs a question for a human", "Pass --reason <text>");
+  const question = requireText(
+    reason,
+    "Blocking a task needs a question for a person",
+    `Run '${blockCommand(record.id)}'`,
+  );
   return {
     ...record,
     history: [...record.history, historyEvent("blocked", at, { detail: question })],
