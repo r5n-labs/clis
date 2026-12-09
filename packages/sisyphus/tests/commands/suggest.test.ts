@@ -139,6 +139,17 @@ describe("suggestion hook", () => {
       ["sis version", "sis version --from-commits --dry-run", "sis init --ci release --yes"],
     ],
     [
+      "git, config, baseline, no stones, sis-create-stone.yml current and sis-release.yml pinned to another version",
+      {
+        config: "baseline",
+        workflows: {
+          ".github/workflows/sis-create-stone.yml": pinned(RUNNING_VERSION),
+          ".github/workflows/sis-release.yml": pinned(OTHER_VERSION),
+        },
+      },
+      ["sis version", "sis version --from-commits --dry-run", "sis init --ci all --yes"],
+    ],
+    [
       "git, config, two stones, gitlab file with only handle-merge and handle-push pinned to another version",
       {
         config: "baseline",

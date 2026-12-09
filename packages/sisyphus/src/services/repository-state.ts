@@ -143,8 +143,12 @@ function readCiState(cwd: string, version: string | undefined): CiState | undefi
   const contents = generated.map((path) => ({ content: readPrefix(path), path }));
   if (contents.some((entry) => entry.content === undefined)) return undefined;
 
-  const pinned = contents.map((entry) => SISYPHUS_PIN.exec(entry.content ?? "")?.[1]).find((pin) => pin !== undefined);
-  if (pinned === undefined || version === undefined || pinned === version) return { kind: "installed" };
+  if (version === undefined) return { kind: "installed" };
+
+  const pinned = contents
+    .map((entry) => SISYPHUS_PIN.exec(entry.content ?? "")?.[1])
+    .find((pin) => pin !== undefined && pin !== version);
+  if (pinned === undefined) return { kind: "installed" };
 
   const selection = installedSelection(cwd, contents);
   return selection === undefined ? undefined : { kind: "outdated", pinned, selection };
