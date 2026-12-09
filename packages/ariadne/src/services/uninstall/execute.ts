@@ -1,7 +1,7 @@
 import { dirname } from "node:path";
 import { errorMessage } from "@r5n/cli-core";
 import { planGitHookRemoval, uninstallGitHooks } from "../hooks/git";
-import { agentHooksFile, uninstallAgentHooks } from "../hooks/install";
+import { removeAgentHooks, uninstallAgentHooks } from "../hooks/install";
 import { hookAdapter } from "../hooks/registry";
 import { parseJsonObject } from "../hooks/settings-file";
 import { recordedKeys } from "../hooks/settings-keys";
@@ -74,7 +74,7 @@ async function hookRows(
   const state = await stateDirectory(root);
   const before = view.read(root, adapter.file);
   const keys = Object.keys(adapter.defaults ?? {});
-  const removed = removeManagedFile(agentHooksFile(root, adapter, state), view, false);
+  const removed = removeAgentHooks(root, adapter, state, view, false).hooks;
   const removal: HookRemoval = { adapter, before, keys, root, state };
   const memory = memoryRows(target, removal, view.read(root, adapter.file));
   if (context.mode === "apply") uninstallAgentHooks(root, adapter, state);

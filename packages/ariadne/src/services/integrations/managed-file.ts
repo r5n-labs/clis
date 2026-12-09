@@ -1,6 +1,6 @@
 import { type InstallReceipt, readReceipt, writeReceipt } from "../hooks/install-receipt";
 import { type InstallAction, settingsText, writeSettings } from "../hooks/settings-file";
-import { diskView, type FileView } from "./file-view";
+import type { FileView } from "./file-view";
 import { carryOut, DELETE_FILE, NO_REMOVAL, type Removal, type Removed, rewriteTo } from "./removal";
 
 export type RemovableFile = {
@@ -41,10 +41,6 @@ export function removeManagedFile(target: RemovableFile, view: FileView, forget:
   const removed = carryOut(base, file, managedRemoval(target, view.read(base, file), receipt), view);
   if (forget) writeReceipt(receipts.directory, file, null, receipts.store);
   return removed;
-}
-
-export function uninstallManagedFile(target: RemovableFile): InstallAction {
-  return removeManagedFile(target, diskView, true).action;
 }
 
 export function managedState(target: Pick<RemovableFile, "base" | "file" | "managed">): boolean {

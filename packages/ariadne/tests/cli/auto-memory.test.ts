@@ -166,6 +166,27 @@ describe("Claude Code's auto memory setting", () => {
     expect(receipt()?.[SETTINGS]).toBeUndefined();
   });
 
+  test.each([
+    ["ari uninstall --yes", ["uninstall", "--yes"]],
+    ["ari hooks uninstall", ["hooks", "uninstall", "--agent", "claude"]],
+  ])("%s removes the key it wrote after the hook entries went by hand", async (_name, args) => {
+    repo.write(SETTINGS, '{"theme":"dark"}\n');
+    expect((await installJson(["--init", "--agent", "claude", "--yes"])).result.exitCode).toBe(0);
+    const withoutHooks = settings();
+    delete withoutHooks.hooks;
+    repo.write(SETTINGS, `${JSON.stringify(withoutHooks, null, 2)}\n`);
+    const edited = repo.read(SETTINGS);
+
+    const preview = await ari(repo, ["uninstall", "--dry-run", "--json"]);
+    expect(preview.exitCode).toBe(0);
+    expect(memoryRow(JSON.parse(preview.stdout) as Report)).toMatchObject({ action: "removed", reason: null });
+    expect(repo.read(SETTINGS)).toBe(edited);
+
+    expect((await ari(repo, args)).exitCode).toBe(0);
+    expect(settings()).toEqual({ theme: "dark" });
+    expect(receipt()?.[SETTINGS]).toBeUndefined();
+  });
+
   test("installing for the other agents writes the key nowhere", async () => {
     const { result } = await installJson(["--init", "--agent", OTHER_AGENTS.join(","), "--yes"]);
 

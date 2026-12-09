@@ -2,6 +2,7 @@ import { UsageError } from "@r5n/cli-core";
 import { HOOK_ADAPTERS } from "../hooks/adapters";
 import { planGitHookRemoval } from "../hooks/git";
 import { agentHooksInstalled } from "../hooks/install";
+import { recordedKeys } from "../hooks/settings-keys";
 import { INSTALL_AGENT_NAMES } from "../install/planner";
 import type { InstallAgent } from "../install/types";
 import { managedState } from "../integrations/managed-file";
@@ -110,7 +111,8 @@ function installed(kind: AgentKind, agent: InstallAgent, root: string | null, ba
     }
     case "hooks": {
       const adapter = HOOK_ADAPTERS.find((candidate) => candidate.name === agent);
-      return root !== null && adapter !== undefined && agentHooksInstalled(root, adapter);
+      if (root === null || adapter === undefined) return false;
+      return agentHooksInstalled(root, adapter) || Object.keys(recordedKeys(base.receipts, adapter.file)).length > 0;
     }
   }
 }

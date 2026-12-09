@@ -1,5 +1,7 @@
 import { Exit } from "@r5n/cli-core";
-import { installManagedFile, type ManagedFile, uninstallManagedFile } from "../integrations/managed-file";
+import { diskView, type FileView } from "../integrations/file-view";
+import { installManagedFile, type ManagedFile, removeManagedFile } from "../integrations/managed-file";
+import type { Removed } from "../integrations/removal";
 import {
   type InstallAction,
   isJsonObject,
@@ -29,6 +31,7 @@ export type InstalledHooks = {
   settings: KeyChange[];
 };
 export type HookFilePlan = { next: string; hooks: InstallAction; settings: KeyChange[]; added: JsonObject };
+export type RemovedHooks = { hooks: Removed; keys: InstallAction };
 
 const HOOK_COMMAND = "ari hook";
 const FLAT_FORMAT_VERSION = 1;
@@ -83,9 +86,31 @@ export function agentHooksText(adapter: HookAdapter, before: string | null): str
 }
 
 export function uninstallAgentHooks(root: string, adapter: HookAdapter, state: string): UninstalledHooks {
-  const action = uninstallManagedFile(agentHooksFile(root, adapter, state));
-  forgetKeys(state, adapter.file);
-  return { action, agent: adapter.name, file: adapter.file };
+  const { hooks, keys } = removeAgentHooks(root, adapter, state, diskView, true);
+  return { action: hooks.action === "unchanged" ? keys : hooks.action, agent: adapter.name, file: adapter.file };
+}
+
+export function removeAgentHooks(
+  root: string,
+  adapter: HookAdapter,
+  state: string,
+  view: FileView,
+  forget: boolean,
+): RemovedHooks {
+  const hooks = removeManagedFile(agentHooksFile(root, adapter, state), view, forget);
+  const keys = removeRecordedKeys(root, adapter.file, state, view);
+  if (forget) forgetKeys(state, adapter.file);
+  return { hooks, keys };
+}
+
+function removeRecordedKeys(root: string, file: string, state: string, view: FileView): InstallAction {
+  const text = view.read(root, file);
+  const recorded = recordedKeys(state, file);
+  if (text === null || Object.keys(recorded).length === 0) return "unchanged";
+  const next = jsonObjectText(text, withoutRecordedKeys(parseJsonObject(file, text), recorded));
+  const action = plannedAction(text, next);
+  if (action !== "unchanged") view.write(root, file, next);
+  return action;
 }
 
 export function settingsPending(adapter: HookAdapter, text: string | null): boolean {
