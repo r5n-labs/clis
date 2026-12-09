@@ -288,7 +288,7 @@ describe("VersionCommand non-interactive flags", () => {
   test("message-only invocation without a TTY routes to the direct path instead of the multiselect", async () => {
     const { exitCode, stderr, stdout } = await runSis(["version", "--message", "release: headless"], { cwd: root });
 
-    expect(exitCode).not.toBe(0);
+    expect(exitCode).toBe(2);
     expect(`${stdout}\n${stderr}`).toContain("At least one of --major");
     expect(`${stdout}\n${stderr}`).not.toContain("Select packages");
     expect(readStones()).toEqual([]);
@@ -392,13 +392,26 @@ describe("VersionCommand non-interactive flags", () => {
   });
 
   test.each([
-    [["--patch", "@fixture/missing"], "@fixture/missing"],
-    [["--patch", "@fixture/foo", "--filter", "nothing-matches"], "No packages found"],
+    [["--patch", "@fixture/missing"], "Unknown packages: @fixture/missing"],
+    [["--patch", "@fixture/bar", "--filter", "foo"], 'Packages do not match --filter "foo": @fixture/bar'],
   ])("CLI keeps exit 1 for a selection naming unknown or filtered packages: %j", async (args, message) => {
     const { exitCode, stderr } = await runSis(["version", ...args, "--message", "release: x", "--yes"], { cwd: root });
 
     expect(exitCode).toBe(1);
     expect(stderr).toContain(message);
+    expect(readStones()).toEqual([]);
+  });
+
+  test("CLI keeps exit 1 for a selection naming an ignored package", async () => {
+    config.set("ignore", ["@fixture/bar"]);
+
+    const { exitCode, stderr } = await runSis(
+      ["version", "--patch", "@fixture/bar", "--message", "release: x", "--yes"],
+      { cwd: root },
+    );
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("Packages are excluded by config.ignore: @fixture/bar");
     expect(readStones()).toEqual([]);
   });
 
