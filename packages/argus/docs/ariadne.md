@@ -38,7 +38,7 @@ Then name that config in `.ari/config.json`, and trust the configuration with `a
 
 ## When Argus cannot answer
 
-A missing `argus` command, a failure, output that is not its JSON index, an index for another project or a timeout makes Ariadne continue without the section and report a warning. A changed file that Argus lists under `skipped`, because its grammar cannot parse it, gives no leads; Ariadne adds the warning `argus could not parse <path> and gave no leads for it` and keeps the verdict as it is. `ari review --argus` makes the same condition an error. A change to the working tree while Argus runs, or Argus state inside the repository that git does not ignore, stops the review in either case, because the review's fail-closed comparison would no longer mean anything.
+A missing `argus` command, a failure, output that is not its JSON index, an index for another project or a timeout makes Ariadne continue without the section and report a warning. `ari review --argus` makes the same condition an error. A changed file that Argus lists under `skipped`, because its grammar cannot parse it, gives no leads; Ariadne adds the warning `argus could not parse <path> and gave no leads for it` and keeps the verdict as it is, also with `--argus`. A change to the working tree while Argus runs, or Argus state inside the repository that git does not ignore, stops the review in either case, because the review's fail-closed comparison would no longer mean anything.
 
 ## Send the reviewer's answers back
 

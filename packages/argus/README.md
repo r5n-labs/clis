@@ -72,6 +72,8 @@ Add `--config <path>` when using an external configuration. `--only <globs>` lim
 
 Each removed command exits with code 2, the `_tag` `RetiredCommand` and a hint that names its replacement; `argus --help --json` lists them under `retired`.
 
+Upgrade argus and [Ariadne](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/README.md) together. An older Ariadne starts `argus check`, which argus 0.7 rejects with exit 2 and `RetiredCommand`, and the Ariadne release published with argus 0.7 fails against argus 0.6 on the unknown `run --dry-run` option.
+
 | 0.6 command | Now |
 | --- | --- |
 | `argus check` | `argus run --dry-run` (same JSON document, plus `skipped`) |
@@ -88,6 +90,7 @@ Each removed command exits with code 2, the `_tag` `RetiredCommand` and a hint t
 | `argus config question add <group> --file <json>` | `argus config question <group> --file <json>` |
 | `argus config question edit <group> <id> --file <json>` | `argus config question <group> <id> --file <json>` |
 | `argus config question remove <group> <id>` | `argus config question <group> <id> --remove` |
+| `argus config set` or `argus config set <key>` (prompted for the rest) | `argus config set <key> <value>` (both are required; a missing one exits 2), or "Edit settings" in the `argus config` menu |
 
 The `comments` and `tests` presets are gone; questions that they added stay in existing configs and keep their review queues. Scripts translate as follows:
 
