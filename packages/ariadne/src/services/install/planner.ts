@@ -45,7 +45,7 @@ export const GIT_TARGET = "git";
 const CONFIG_FILE = ".ari/config.json";
 const AGENTS_FILE = "AGENTS.md";
 const CLAUDE_HOOKS_FILE = ".claude/settings.json";
-const HOOK_READERS: readonly InstallAgent[] = ["cursor", "copilot"];
+export const HOOK_READERS: readonly InstallAgent[] = ["cursor", "copilot"];
 const CLAUDE_AGENT: InstallAgent = "claude";
 const PRESET_NAMES = ["claude", "codex", "gemini"];
 const ID_SEPARATOR = ":";
@@ -235,7 +235,7 @@ function hooksTwice({ effective, installed, requested, state }: WarningContext):
     const fix =
       drop.length > 0
         ? `Leave out ${label}'s hooks; it runs Claude Code's`
-        : `Run 'ari hooks uninstall --agent ${reader}', or leave out Claude Code's hooks`;
+        : `Run 'ari uninstall --agent ${reader} --hooks', or leave out Claude Code's hooks`;
     const message = `${label} also runs Claude Code's hooks from ${CLAUDE_HOOKS_FILE}, so every ari hook would run twice there`;
     return [warning("hooks-twice", message, fix, drop)];
   });
@@ -265,7 +265,7 @@ function checkRouting(state: InstallState, choice: RoutingChoice, initialising: 
   if (!state.initialised && !initialising) {
     throw new UsageError(
       "Routing needs .ari/config.json, which does not exist yet",
-      "Pass --init to create it in the same run, or run 'ari init' first",
+      "Run 'ari install' first; it creates .ari/config.json",
     );
   }
   const known = new Set([...state.configured.map((agent) => agent.name), ...PRESET_NAMES]);

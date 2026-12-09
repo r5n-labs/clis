@@ -1,4 +1,5 @@
 import { Exit } from "@r5n/cli-core";
+import { answerCommand, startCommand } from "./commands";
 import { compareStrings } from "./compare";
 import { sha256Hex } from "./hash";
 import { stableStringify } from "./json";
@@ -29,10 +30,10 @@ type EventDetails = { stage?: string | null; detail?: string | null; by?: string
 
 const STATUS_HINTS: Record<TaskStatus, (id: string) => string> = {
   active: () => "Run 'ari done' to finish the current stage",
-  blocked: (id) => `Run 'ari resolve ${id} --answer <text>'`,
-  done: () => "Done tasks are final; create a follow-up with 'ari new \"<title>\"'",
-  draft: (id) => `Complete the contract, then run 'ari ready ${id}'`,
-  ready: (id) => `Run 'ari start ${id}'`,
+  blocked: (id) => `A person answers it with '${answerCommand(id)}'`,
+  done: () => "Done tasks are final; create a follow-up with 'ari task --new \"<title>\"'",
+  draft: (id) => `Complete the contract, then run '${startCommand(id)}'`,
+  ready: (id) => `Run '${startCommand(id)}'`,
 };
 
 function historyEvent(type: HistoryType, at: string, details: EventDetails = {}): HistoryEvent {
@@ -205,7 +206,7 @@ export function withKnowledgeUsed(record: TaskRecord, ids: readonly string[]): T
 }
 
 export function markNotesPromoted(record: TaskRecord, indices: readonly number[]): TaskRecord {
-  const hint = `Run 'ari sleep' to list the unpromoted notes of "${record.id}"`;
+  const hint = `Run 'ari memory --sleep' to list the unpromoted notes of "${record.id}"`;
   for (const index of indices) {
     const note = record.notes[index];
     if (note === undefined) throw new Exit(`Task "${record.id}" has no note ${index}`, hint);

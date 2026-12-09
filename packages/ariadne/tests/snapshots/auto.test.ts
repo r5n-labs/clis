@@ -140,7 +140,7 @@ describe("snapshots when ari done advances a stage", () => {
       record: { stage: 1, stageName: "implement", status: "active" },
       trigger: "stage",
     });
-    expect((await ari(repo, ["snapshot", "show", done.snapshot ?? ""])).stdout).toContain("stage implement (2)");
+    expect((await ari(repo, ["memory", "--snapshots", done.snapshot ?? ""])).stdout).toContain("stage implement (2)");
   });
 
   test("says so in text mode", async () => {

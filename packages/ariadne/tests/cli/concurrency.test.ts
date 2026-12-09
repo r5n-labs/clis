@@ -18,7 +18,7 @@ test.each<[string, (id: string) => string[], number, (record: TaskRecord) => unk
   ],
   [
     "a block",
-    (id) => ["block", id, "--reason", "Which API?"],
+    (id) => ["task", id, "--block", "Which API?"],
     1,
     (record) => [record.status, record.evidence.length],
     ["blocked", 0],

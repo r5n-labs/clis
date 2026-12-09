@@ -1,4 +1,5 @@
 import { basename, dirname, join } from "node:path";
+import { acceptCommand } from "../../domain/commands";
 import { matchesAny } from "../../domain/glob";
 import { FATAL, runGit, SUCCESS, splitNul } from "../repo";
 import { ARI_DIRECTORY, isAriPath } from "../store";
@@ -94,7 +95,7 @@ function fileProblem(project: Project, file: string, covers = matchesAny): strin
   const task = project.workspace?.task ?? null;
   if (task === null || covers(file, task.contract.scope)) return null;
   const { id, scope } = task.contract;
-  return `${file} is outside the scope of task "${id}" (${scope.join(", ")}); change the scope with a contract edit and 'ari amend ${id} --reason <text>', or ask a human`;
+  return `${file} is outside the scope of task "${id}" (${scope.join(", ")}); ask a person to change the scope and accept the change ('${acceptCommand(id)}')`;
 }
 
 function directoryProblem(project: Project, directory: string): string | null {

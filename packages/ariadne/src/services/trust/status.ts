@@ -16,8 +16,8 @@ export const TRUST_ENVIRONMENT_VARIABLE = "ARI_TRUST_CONFIG";
 
 const ENVIRONMENT_OPT_IN = "1";
 
-export function trustedByEnvironment(): boolean {
-  return process.env[TRUST_ENVIRONMENT_VARIABLE] === ENVIRONMENT_OPT_IN;
+export function trustedByEnvironment(environment: NodeJS.ProcessEnv = process.env): boolean {
+  return environment[TRUST_ENVIRONMENT_VARIABLE] === ENVIRONMENT_OPT_IN;
 }
 
 export function trustStatus(root: string, config: AriConfig): TrustStatus {

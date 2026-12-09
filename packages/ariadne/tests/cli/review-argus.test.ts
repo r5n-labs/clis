@@ -329,7 +329,7 @@ describe("the safety of starting argus", () => {
     await changedTask();
     reply({ path: "src/feature.txt" });
     await trust();
-    const trusted = await ari(repo, ["trust", "--json"], { env: environment(UNTRUSTED) });
+    const trusted = await ari(repo, ["approve", "--config", "--json"], { env: environment(UNTRUSTED) });
     expect(JSON.parse(trusted.stdout)).toMatchObject({ state: "trusted" });
 
     configure(PASS);
@@ -339,7 +339,7 @@ describe("the safety of starting argus", () => {
     expect(refused.report.error).toMatchObject({ _tag: "ConfigNotTrusted" });
     expect(fake.calls()).toEqual([]);
     expect(existsSync(seen)).toBe(false);
-    const shown = await ari(repo, ["trust", "--json"], { env: environment(UNTRUSTED) });
+    const shown = await ari(repo, ["approve", "--config", "--json"], { env: environment(UNTRUSTED) });
     expect(JSON.parse(shown.stdout)).toMatchObject({ state: "changed" });
     expect(JSON.parse(shown.stdout).commands.map((command: { source: string }) => command.source)).toContain(
       "review.argus.command",

@@ -1,19 +1,9 @@
-import { Exit, errorMessage, UsageError } from "@r5n/cli-core";
-import { stateDirectory } from "../store";
+import { Exit, errorMessage, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
 import { HOOK_ADAPTERS, renderDecision } from "./adapters";
-import { GIT_HOOK_NAMES, gitHooksInstalled, type InstalledGitHooks, installGitHooks, uninstallGitHooks } from "./git";
-import {
-  agentHooksInstalled,
-  type InstalledHooks,
-  implementedEvents,
-  installAgentHooks,
-  type UninstalledHooks,
-  uninstallAgentHooks,
-} from "./install";
+import { implementedEvents } from "./install";
 import { evaluateHook } from "./policy";
 import { isJsonObject } from "./settings-file";
 import {
-  type AgentSupport,
   HOOK_EVENTS,
   type HookAdapter,
   type HookEvent,
@@ -23,22 +13,9 @@ import {
 } from "./types";
 
 export type HookResponse = { stdout: string; expired: boolean; warning: string | null };
-export type AgentSummary = {
-  agent: string;
-  label: string;
-  support: AgentSupport | "git";
-  file: string;
-  events: string[];
-  installed: boolean;
-};
 
 const GIT_AGENT = "git";
 const PLUGIN_ONLY_AGENTS: Readonly<Record<string, string>> = { amp: "Amp", opencode: "OpenCode" };
-const GIT_HOOKS_DIRECTORY = ".git/hooks";
-
-export function hookAgentNames(): string[] {
-  return [...HOOK_ADAPTERS.map((adapter) => adapter.name), GIT_AGENT];
-}
 
 export function hookAdapter(name: string): HookAdapter {
   const adapter = HOOK_ADAPTERS.find((candidate) => candidate.name === name);
@@ -46,53 +23,18 @@ export function hookAdapter(name: string): HookAdapter {
   if (name === GIT_AGENT) {
     throw new UsageError(
       "git hooks run 'ari scope --staged' and 'ari verify' directly",
-      "Run 'ari hooks install --agent git'",
+      "Run 'ari install --git-hooks'",
     );
   }
   const pluginOnly = PLUGIN_ONLY_AGENTS[name];
   if (pluginOnly !== undefined) {
     throw new Exit(
       `${pluginOnly} hooks run only as in-process plugins, which ari does not ship`,
-      "Rely on the AGENTS.md block from 'ari init', 'ari hooks install --agent git' and 'ari verify' in CI",
+      "Rely on the AGENTS.md block from 'ari install', the git hooks from 'ari install --git-hooks' and 'ari verify' in CI",
     );
   }
-  throw new UsageError(`Unknown agent "${name}"`, `Choose one of: ${hookAgentNames().join(", ")}`);
-}
-
-export function requireHookAgent(name: string): void {
-  if (name !== GIT_AGENT) hookAdapter(name);
-}
-
-export async function installHooks(root: string, agent: string): Promise<InstalledHooks | InstalledGitHooks> {
-  if (agent === GIT_AGENT) return installGitHooks(root);
-  return installAgentHooks(root, hookAdapter(agent), await stateDirectory(root));
-}
-
-export async function uninstallHooks(root: string, agent: string): Promise<UninstalledHooks | InstalledGitHooks> {
-  if (agent === GIT_AGENT) return uninstallGitHooks(root);
-  return uninstallAgentHooks(root, hookAdapter(agent), await stateDirectory(root));
-}
-
-export async function listHookAgents(root: string): Promise<AgentSummary[]> {
-  const agents = HOOK_ADAPTERS.map((adapter) => ({
-    agent: adapter.name,
-    events: implementedEvents(adapter),
-    file: adapter.file,
-    installed: agentHooksInstalled(root, adapter),
-    label: adapter.label,
-    support: adapter.support,
-  }));
-  return [
-    ...agents,
-    {
-      agent: GIT_AGENT,
-      events: [...GIT_HOOK_NAMES],
-      file: GIT_HOOKS_DIRECTORY,
-      installed: await gitHooksInstalled(root),
-      label: "git",
-      support: "git",
-    },
-  ];
+  const names = HOOK_ADAPTERS.map((candidate) => candidate.name).join(", ");
+  throw new UsageError(`Unknown agent "${name}"`, `Choose one of: ${names}`);
 }
 
 export async function respondToHook(agent: string, event: string, stdin: string, cwd: string): Promise<HookResponse> {
@@ -124,10 +66,21 @@ function requireEvent(adapter: HookAdapter, event: string): HookEvent {
 
 function parsePayload(stdin: string): HookPayload {
   if (stdin.trim().length === 0) return {};
-  let value: unknown = null;
+  const value = parsedJson(stdin);
+  if (isJsonObject(value.parsed)) return value.parsed;
+  const cause = value.error === undefined ? {} : { cause: value.error };
+  throw new Exit(
+    "The hook payload on stdin is not a JSON object",
+    "Agents call 'ari hook' with a JSON object",
+    FAILURE_EXIT_CODE,
+    cause,
+  );
+}
+
+function parsedJson(text: string): { parsed: unknown; error: unknown } {
   try {
-    value = JSON.parse(stdin);
-  } catch {}
-  if (isJsonObject(value)) return value;
-  throw new Exit("The hook payload on stdin is not a JSON object", "Agents call 'ari hook' with a JSON object");
+    return { error: undefined, parsed: JSON.parse(text) };
+  } catch (error) {
+    return { error, parsed: null };
+  }
 }

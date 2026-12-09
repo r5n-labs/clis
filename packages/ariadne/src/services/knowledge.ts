@@ -210,12 +210,12 @@ export function showKnowledge(root: string, id: string, tasks: readonly Task[]):
 export function archiveKnowledge(root: string, id: string, options: ArchiveOptions = {}): KnowledgeEntry {
   const entry = requireEntry(root, id);
   if (entry.status === "archived") {
-    throw new Exit(`Knowledge entry "${id}" is already archived`, "Run 'ari knowledge list' to see the active entries");
+    throw new Exit(`Knowledge entry "${id}" is already archived`, "Run 'ari memory' to see the active entries");
   }
   if (isProtected(entry) && options.force !== true) {
     throw new Exit(
       `Knowledge entry "${id}" is a ${entry.kind}; ${entry.kind} entries are archived only on purpose`,
-      `Run 'ari knowledge archive ${id} --force' if it no longer holds`,
+      `Run 'ari memory ${id} --archive --force' if it no longer holds`,
     );
   }
   const result = archived(entry, null);
@@ -226,7 +226,7 @@ export function archiveKnowledge(root: string, id: string, options: ArchiveOptio
 export function requireEntry(root: string, id: string): KnowledgeEntry {
   readConfig(root);
   if (knowledgeIds(root).includes(id)) return parseEntry(id, readFileSync(knowledgePath(root, id), "utf8"));
-  throw new Exit(`Knowledge entry "${id}" does not exist`, "Run 'ari knowledge list --all' to see every entry");
+  throw new Exit(`Knowledge entry "${id}" does not exist`, "Run 'ari memory --all' to see every entry");
 }
 
 function roundScore(score: number): number {

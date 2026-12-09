@@ -26,7 +26,7 @@ function writeConfig(change: Record<string, unknown>): void {
 
 async function startedTask(check: string, review: string): Promise<string> {
   writeConfig({ review: { command: review } });
-  const created = await ariJson<{ id: string; contractPath: string }>(repo, ["new", "Keep the gates"]);
+  const created = await ariJson<{ id: string; contractPath: string }>(repo, ["task", "--new", "Keep the gates"]);
   const criteria = [{ checks: ["works"], id: "AC-1", text: "The change works" }];
   repo.write(
     created.contractPath,
@@ -39,8 +39,8 @@ async function startedTask(check: string, review: string): Promise<string> {
     }),
   );
   await repo.commitAll("contract");
-  await expectOk(repo, ["ready", created.id]);
-  await expectOk(repo, ["start", created.id]);
+  await expectOk(repo, ["task", created.id, "--ready"]);
+  await expectOk(repo, ["task", created.id, "--start"]);
   return created.id;
 }
 
@@ -67,7 +67,7 @@ test.each<[string, { check: string; review: string }, () => void]>([
   const refused = await ari(repo, ["done"]);
   const status = (JSON.parse(repo.read(`.ari/tasks/${id}.json`)) as TaskRecord).status;
   const checked = await ariJson<{ gatesChanged: boolean }>(repo, ["check"]);
-  await expectOk(repo, ["amend", id, "--reason", "Gate settings changed on purpose"]);
+  await expectOk(repo, ["approve", id, "--contract", "--reason", "Gate settings changed on purpose"]);
   const accepted = JSON.parse(repo.read(`.ari/tasks/${id}.json`)) as TaskRecord;
 
   expect(refused.exitCode).toBe(1);

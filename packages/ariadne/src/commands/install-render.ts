@@ -3,6 +3,7 @@ import { color } from "@r5n/cli-core";
 import { describeModel, type RoutingChoice } from "../services/agents/routing-setup";
 import { fromInstallCheck } from "../services/doctor/result";
 import { AGENT_KINDS, agentInfo, CHANGED_ACTIONS, INSTALL_AGENT_NAMES, KIND_LABELS } from "../services/install/planner";
+import type { AgentReport, GitHooksReport } from "../services/install/report";
 import type {
   AgentInfo,
   AgentKind,
@@ -17,6 +18,8 @@ import { pad, renderChecks } from "./doctor-render";
 
 export type InstallReport = {
   root: string;
+  agents: AgentReport[];
+  gitHooks: GitHooksReport;
   check: boolean;
   dryRun: boolean;
   ok: boolean;
@@ -36,15 +39,16 @@ const UNDO_WIDTH = 44;
 const RESUME_WIDTH = 28;
 const MAX_UNDO_LINES = 8;
 const KEPT_LINE = "Kept: .ari/ data, the AGENTS.md block, routing and trust";
-const RESUME_NOTES: readonly (readonly [string, string])[] = [
-  ["ari next", "what to do now"],
-  ["ari list", "every task and where it stands"],
-  ["ari start ", "adopt a task that no worktree holds"],
-  ["ari context", "the context pack of the active task"],
-  ["ari sleep --undo", "undo the last memory consolidation"],
-  ["ari sleep", "consolidate memory, which is due"],
+const RESUME_NOTES: readonly (readonly [RegExp, string])[] = [
+  [/^ari next$/, "what to do now"],
+  [/^ari task$/, "every task and where it stands"],
+  [/^ari task \S+ --start$/, "adopt a task that no worktree holds"],
+  [/^ari context$/, "the context pack of the active task"],
+  [/^ari memory --sleep --undo$/, "undo the last memory consolidation"],
+  [/^ari memory --sleep$/, "consolidate memory, which is due"],
 ];
-export const NEXT_COMMANDS = ['ari new "Describe the first task"', "ari next"];
+const AGENTS_BLOCK = "AGENTS.md block";
+export const NEXT_COMMANDS = ['ari task --new "Describe the first task"', "ari next"];
 
 const NAME_WIDTH = 20;
 const RESULT_WIDTH = 26;
@@ -79,7 +83,7 @@ export function statusText(state: InstallState, version: string): string {
   const head = [
     row("Repository", shortPath(state.root)),
     row("Ariadne", `${version} · ${setup}`),
-    ...(agentsMd === undefined ? [] : [row("AGENTS.md", `${symbol(agentsMd)} ari block`)]),
+    ...(agentsMd === undefined ? [] : [row("AGENTS.md", `${symbol(agentsMd)} ${AGENTS_BLOCK}`)]),
     ...routingRow(state),
     row("Git hooks", gitStatus(state)),
   ];
@@ -201,10 +205,7 @@ function undoLabel(row: TargetReport): string {
 }
 
 function resumeNote(command: string): string {
-  const found = RESUME_NOTES.find(([prefix]) =>
-    prefix.endsWith(" ") ? command.startsWith(prefix) : command === prefix,
-  );
-  return found?.[1] ?? "";
+  return RESUME_NOTES.find(([pattern]) => pattern.test(command))?.[1] ?? "";
 }
 
 function followUp(report: InstallReport): string[] {
@@ -249,7 +250,7 @@ function checkVerdict(report: InstallReport): string {
 
 export function targetName(state: InstallState, target: Pick<TargetReport, "agent" | "kind" | "file">): string {
   if (target.kind === "git") return "git hooks";
-  if (target.kind === "config") return target.file === "AGENTS.md" ? "ari block" : "configuration";
+  if (target.kind === "config") return target.file === "AGENTS.md" ? AGENTS_BLOCK : "configuration";
   if (target.kind === "routing") return "routing";
   const label = target.agent === null ? "" : `${labelOf(state, target.agent)} `;
   return `${label}${target.kind === "memory" ? MEMORY_LABEL : KIND_LABELS[target.kind]}`;
@@ -290,7 +291,7 @@ function planLine(target: TargetReport): string {
 
 function detailOf(target: TargetReport): string {
   if (target.kind === "memory") return `${target.key ?? ""} false`;
-  return target.kind === "config" && target.file === "AGENTS.md" ? "ari block" : KIND_DETAILS[target.kind];
+  return target.kind === "config" && target.file === "AGENTS.md" ? AGENTS_BLOCK : KIND_DETAILS[target.kind];
 }
 
 const KIND_DETAILS: Readonly<Record<Exclude<TargetReport["kind"], "memory">, string>> = {

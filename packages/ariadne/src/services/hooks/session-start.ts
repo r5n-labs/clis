@@ -21,15 +21,15 @@ export const SESSION_RULES: readonly string[] = [
   "Rules:",
   "- Change only files inside the active task's scope.",
   "- Run 'ari check' before 'ari done', and fix what it reports.",
-  "- Never run 'ari approve', 'ari amend', 'ari resolve' or 'ari trust': people run them.",
-  `- When you are stuck, run 'ari block <id> --reason "<question>"' and stop.`,
+  "- Never run 'ari approve' or 'ari memory --restore': people run them.",
+  `- When you are stuck, run 'ari task <id> --block "<question>"' and stop.`,
 ];
 
 export const SESSION_MEMORY: readonly string[] = [
   "Memory:",
-  "- Before you design or decide, run 'ari knowledge search <query>'.",
+  "- Before you design or decide, run 'ari memory --search <words>'.",
   `- Record what you learn with 'ari note "<text>"'; add '--global --kind <fact|decision|constraint|pattern|gotcha>' for what outlives the task.`,
-  `- Run 'ari snapshot --reason "<why>"' before a risky change and before you ask a person to approve a design; after a reset, 'ari snapshot list' and 'ari snapshot show <id>' print the saved plan.`,
+  `- Run 'ari memory --snapshot --reason "<why>"' before a risky change and before you ask a person to approve a design; after a reset, 'ari memory --snapshots' and 'ari memory --snapshots <id>' print the saved plan.`,
   "- Never put tokens, credentials, private host names or personal data into a note: .ari/tasks/ and .ari/knowledge/ are committed, and the sleep pass can promote notes into knowledge.",
 ];
 

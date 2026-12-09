@@ -72,7 +72,7 @@ describe("the hook events that feed ari's memory", () => {
 
     expect(result).toMatchObject({ exitCode: 0, stdout: "" });
     expect(result.stderr).toContain("the sleep pass before compaction failed");
-    expect(result.stderr).toContain("ari sleep");
+    expect(result.stderr).toContain("ari memory --sleep");
     const [id = ""] = snapshotIds(repo);
     expect(readEntry(repo, id)).toMatchObject({ trigger: "pre-compact" });
     expect(journal(TASK).some((event) => event.type === "compact")).toBe(true);
@@ -96,13 +96,13 @@ describe("the hook events that feed ari's memory", () => {
 
 describe("hook registrations", () => {
   test.each(Object.keys(HOOK_FILES))(
-    "ari hooks install --agent %s writes ari 0.7's registrations byte for byte",
+    "ari install --agent %s --hooks writes ari 0.7's registrations byte for byte",
     async (agent) => {
       const captured = HOOK_FILES[agent];
       if (captured === undefined) throw new Error(`no captured hooks for ${agent}`);
       const fresh = await createRepo();
       try {
-        await expectOk(fresh, ["hooks", "install", "--agent", agent]);
+        await expectOk(fresh, ["install", "--agent", agent, "--hooks"]);
 
         const written = fresh.read(captured.file);
         const expected =
@@ -138,17 +138,17 @@ describe("the memory fields of the lifecycle commands", () => {
     expect(finished.sleep).toBeDefined();
   });
 
-  test("ari resolve names the decision entry it records", async () => {
+  test("ari approve --answer names the decision entry it records", async () => {
     const id = await startedTask(repo, {
       checks: { works: { run: "test -f src/done.txt" } },
       criteria: [{ checks: ["works"], id: "AC-1", text: "The change is done" }],
       scope: ["src/**"],
       title: "Ask first",
     });
-    await expectOk(repo, ["block", id, "--reason", "Which retry helper?"]);
+    await expectOk(repo, ["task", id, "--block", "Which retry helper?"]);
 
     const resolved = await ariJson<{ knowledgeId?: string }>(repo, [
-      "resolve",
+      "approve",
       id,
       "--answer",
       "Use the retry helper from src",

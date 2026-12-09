@@ -78,7 +78,7 @@ describe("ari install --check", () => {
     expect(report).toMatchObject({ check: true, dryRun: true, ok: false, upToDate: false });
     expect(report.targets.some((row) => row.action === "created")).toBe(true);
     expect(report.checks.find((check) => check.name === "install plan")).toMatchObject({
-      hint: "ari install --init --agent claude,codex --yes",
+      hint: "ari install --agent claude,codex --yes",
       ok: false,
     });
     expect(await untracked()).toBe("");
@@ -87,7 +87,7 @@ describe("ari install --check", () => {
     const text = await install([...SETUP, "--check"]);
     expect(text.exitCode).toBe(1);
     expect(text.stdout).toContain("FAIL  install plan");
-    expect(text.stdout).toContain("fix: ari install --init --agent claude,codex --yes");
+    expect(text.stdout).toContain("fix: ari install --agent claude,codex --yes");
     expect(text.stdout).toContain("Not up to date");
   });
 
@@ -103,7 +103,7 @@ describe("ari install --check", () => {
     expect(existsSync(join(repo.root, ".git/hooks/pre-push"))).toBe(false);
   });
 
-  test("an installation without the auto memory key is out of date for Claude Code only, until ari hooks install runs", async () => {
+  test("an installation without the auto memory key is out of date for Claude Code only, until ari install --agent claude --hooks runs", async () => {
     expect((await install(SETUP)).exitCode).toBe(0);
     const settings = JSON.parse(repo.read(".claude/settings.json"));
     delete settings.autoMemoryEnabled;
@@ -119,7 +119,7 @@ describe("ari install --check", () => {
     ).toEqual([["memory", ".claude/settings.json", "updated"]]);
     expect(repo.read(".claude/settings.json")).toBe(before);
 
-    expect((await ari(repo, ["hooks", "install", "--agent", "claude"])).exitCode).toBe(0);
+    expect((await ari(repo, ["install", "--agent", "claude", "--hooks"])).exitCode).toBe(0);
     const current = await installJson([...SETUP, "--check"]);
 
     expect(current.result.exitCode).toBe(0);
@@ -137,12 +137,12 @@ describe("ari install --check", () => {
   });
 
   test("asks for the same flags as --dry-run when it cannot ask", async () => {
-    const dryRun = await install(["--dry-run"]);
-    const check = await install(["--check"]);
+    const dryRun = await install(["--agent", "claude", "--dry-run"]);
+    const check = await install(["--agent", "claude", "--check"]);
 
     expect(check.exitCode).toBe(2);
     expect(dryRun.exitCode).toBe(2);
     expect(check.stderr).toBe(dryRun.stderr);
-    expect(check.stderr).toContain("ari install needs --init and --agent and --hooks or --git-hooks");
+    expect(check.stderr).toContain("ari install needs --hooks or --git-hooks");
   });
 });

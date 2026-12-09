@@ -8,6 +8,7 @@ export const doctor = defineCommand({
   examples: ["ari doctor", "ari doctor --json"],
   json: true,
   name: "doctor",
+  tier: "advanced",
   run: async (ctx) => {
     const report = await runDoctor({ cwd: process.cwd(), version: ctx.cli.version ?? "" });
     ctx.output.result(report, renderDoctor);

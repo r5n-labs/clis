@@ -301,5 +301,5 @@ async function commandGate(run: string, context: GateContext): Promise<GateResul
 
 function requireBase(task: Task): string {
   if (task.record.base !== null) return task.record.base;
-  throw new Error(`Task "${task.contract.id}" has no base commit; gates run only after 'ari start'`);
+  throw new Error(`Task "${task.contract.id}" has no base commit; gates run only after 'ari task <id> --start'`);
 }

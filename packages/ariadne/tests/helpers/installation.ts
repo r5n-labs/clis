@@ -9,7 +9,7 @@ export type Installer<Report> = {
   installJson: (args: readonly string[], options?: InstallOptions) => Promise<{ result: AriResult; report: Report }>;
 };
 
-export const SETUP = ["--init", "--agent", "claude,codex", "--yes"];
+export const SETUP = ["--agent", "claude,codex", "--yes"];
 
 const EXECUTABLE_MODE = 0o755;
 const FAKE_AGENTS = ["claude", "codex"];

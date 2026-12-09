@@ -40,7 +40,7 @@ const TASKS_DIRECTORY = "tasks";
 const KNOWLEDGE_DIRECTORY = "knowledge";
 const PACKS_DIRECTORY = "packs";
 const STATE_DIRECTORY = "ari";
-const ACTIVE_FILE = "active.json";
+export const ACTIVE_FILE = "active.json";
 const JOURNAL_DIRECTORY = "journal";
 const CONTRACT_EXTENSION = ".md";
 const RECORD_EXTENSION = ".json";
@@ -67,7 +67,7 @@ export function outsideAri(paths: readonly string[]): string[] {
 
 function requireInitialised(root: string): void {
   if (existsSync(join(root, ARI_DIRECTORY))) return;
-  throw new Exit("Ariadne is not initialised in this repository", "Run 'ari init'");
+  throw new Exit("Ariadne is not initialised in this repository", "Run 'ari install'");
 }
 
 export function defaultConfigText(): string {
@@ -87,7 +87,7 @@ export function isTaskId(id: string): boolean {
 
 export function requireTaskId(id: string): string {
   if (isTaskId(id)) return id;
-  throw new Exit(`"${id}" is not a task id`, "Task ids are lower-case words joined by hyphens; run 'ari list'");
+  throw new Exit(`"${id}" is not a task id`, "Task ids are lower-case words joined by hyphens; run 'ari task'");
 }
 
 export function contractFile(id: string): string {
@@ -116,15 +116,15 @@ export function readTask(root: string, id: string, config: AriConfig): StoredTas
   requireInitialised(root);
   const contractPath = join(root, contractFile(id));
   if (!existsSync(contractPath)) {
-    throw new Exit(`Task "${id}" does not exist`, "Run 'ari list' to see the tasks of this repository");
+    throw new Exit(`Task "${id}" does not exist`, "Run 'ari task' to see the tasks of this repository");
   }
   const contractText = readFileSync(contractPath, "utf8");
   return { contractText, task: { contract: parseContract(id, contractText, config), record: readRecord(root, id) } };
 }
 
-export function listTasks(root: string, config: AriConfig): TaskListing {
+export function listTasks(root: string, config: AriConfig, ids: readonly string[] = taskIds(root)): TaskListing {
   const listing: TaskListing = { invalid: [], tasks: [] };
-  for (const id of taskIds(root)) {
+  for (const id of ids) {
     try {
       listing.tasks.push(readTask(root, id, config).task);
     } catch (error) {
@@ -138,7 +138,7 @@ export function listTasks(root: string, config: AriConfig): TaskListing {
 export function createTaskFiles(root: string, state: string, record: TaskRecord, contractText: string): void {
   const { id } = record;
   const file = contractFile(id);
-  const exists = (): Exit => new Exit(`Task "${id}" already exists at ${file}`, "Run 'ari list'");
+  const exists = (): Exit => new Exit(`Task "${id}" already exists at ${file}`, "Run 'ari task'");
   withRecordLock(lockPath(state, id), id, () => {
     if (existsSync(join(root, file)) || !isReusableRecord(root, id)) throw exists();
     writeRecord(root, record);
@@ -168,18 +168,23 @@ export function updateRecord(
   });
 }
 
-export function listProjectPacks(root: string): Pack[] {
+export function projectPackNames(root: string): string[] {
   requireInitialised(root);
-  const directory = join(root, ARI_DIRECTORY, PACKS_DIRECTORY);
-  return idsWithExtension(directory, PACK_EXTENSION).map((name) => {
-    const file = packFile(name);
-    const pack = parsePack(readFileSync(join(root, file), "utf8"), file);
-    if (pack.name === name) return pack;
-    throw new Exit(
-      `${file} declares the pack "${pack.name}"`,
-      `Rename the file to ${pack.name}${PACK_EXTENSION} or fix its name`,
-    );
-  });
+  return idsWithExtension(join(root, ARI_DIRECTORY, PACKS_DIRECTORY), PACK_EXTENSION);
+}
+
+export function readProjectPack(root: string, name: string): Pack {
+  const file = packFile(name);
+  const pack = parsePack(readFileSync(join(root, file), "utf8"), file);
+  if (pack.name === name) return pack;
+  throw new Exit(
+    `${file} declares the pack "${pack.name}"`,
+    `Rename the file to ${pack.name}${PACK_EXTENSION} or fix its name`,
+  );
+}
+
+export function listProjectPacks(root: string): Pack[] {
+  return projectPackNames(root).map((name) => readProjectPack(root, name));
 }
 
 export function knowledgeIds(root: string): string[] {

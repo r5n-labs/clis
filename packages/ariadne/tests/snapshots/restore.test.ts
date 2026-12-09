@@ -26,7 +26,7 @@ const BINARY = Buffer.from([0xff, 0xfe, 0x00, 0x41, 0x0d, 0x0a, 0x80]);
 const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
 function restore(id: string, args: readonly string[] = []): Promise<Restored> {
-  return ariJson<Restored>(repo, ["snapshot", "restore", id, ...args]);
+  return ariJson<Restored>(repo, ["memory", "--restore", id, ...args]);
 }
 
 function bytes(path: string): Buffer {
@@ -37,7 +37,7 @@ function untouched(): Record<string, string> {
   return tree(repo, ".ari", "src", ".git/ari/snapshots");
 }
 
-describe("ari snapshot restore", () => {
+describe("ari memory --restore", () => {
   test("writes the design back byte for byte, prints the saved context pack and logs the restore", async () => {
     await startSdlc(repo);
     const original = "# Design\r\n\r\nCafé → naïve\r\n  trailing  \r\n";
@@ -47,7 +47,7 @@ describe("ari snapshot restore", () => {
     const beforeRecord = repo.read(`.ari/tasks/${TASK}.json`);
     const beforeContract = repo.read(`.ari/tasks/${TASK}.md`);
 
-    const text = await ari(repo, ["snapshot", "restore", saved.id]);
+    const text = await ari(repo, ["memory", "--restore", saved.id]);
 
     expect(text.exitCode).toBe(0);
     expect(bytes(DESIGN).toString("utf8")).toBe(original);
@@ -69,7 +69,7 @@ describe("ari snapshot restore", () => {
         },
       ],
     });
-    const listing = await ari(repo, ["snapshot", "list"]);
+    const listing = await ari(repo, ["memory", "--snapshots"]);
     expect(listing.stdout).toContain(`${restored}  restore of ${saved.id}  ${TASK}  1 file`);
   });
 
@@ -127,7 +127,7 @@ describe("ari snapshot restore", () => {
     const before = untouched();
 
     const report = await restore(saved.id, ["--dry-run"]);
-    const text = await ari(repo, ["snapshot", "restore", saved.id, "--dry-run"]);
+    const text = await ari(repo, ["memory", "--restore", saved.id, "--dry-run"]);
 
     expect(report).toMatchObject({
       dryRun: true,
@@ -171,7 +171,7 @@ describe("ari snapshot restore", () => {
     expect(repo.read("src/work.txt")).toBe("more work\n");
   });
 
-  test("refuses when the contract changed since the snapshot, says 'ari amend' and changes nothing", async () => {
+  test("refuses when the contract changed since the snapshot, asks a person to accept the change and changes nothing", async () => {
     await startSdlc(repo);
     repo.write(DESIGN, designText("v1"));
     const saved = await save(repo);
@@ -179,10 +179,10 @@ describe("ari snapshot restore", () => {
     repo.write(`.ari/tasks/${TASK}.md`, `${repo.read(`.ari/tasks/${TASK}.md`)}A new paragraph.\n`);
     const before = untouched();
 
-    const failure = await expectFailure(repo, ["snapshot", "restore", saved.id]);
+    const failure = await expectFailure(repo, ["memory", "--restore", saved.id]);
 
     expect(failure).toContain(`The contract of "${TASK}" changed since snapshot ${saved.id} was taken`);
-    expect(failure).toContain(`ari amend ${TASK} --reason <text>`);
+    expect(failure).toContain(`ask a person to accept it ('ari approve ${TASK} --contract --reason <text>')`);
     expect(untouched()).toEqual(before);
   });
 
@@ -193,7 +193,7 @@ describe("ari snapshot restore", () => {
     await expectOk(repo, ["done"]);
     const before = untouched();
 
-    const failure = await expectFailure(repo, ["snapshot", "restore", saved.id]);
+    const failure = await expectFailure(repo, ["memory", "--restore", saved.id]);
 
     expect(failure).toContain(`Task "${TASK}" is done, so its plan is final`);
     expect(untouched()).toEqual(before);
@@ -215,7 +215,7 @@ describe("ari snapshot restore", () => {
     repo.write(DESIGN, designText("v2"));
     const before = untouched();
 
-    const failure = await expectFailure(repo, ["snapshot", "restore", saved.id]);
+    const failure = await expectFailure(repo, ["memory", "--restore", saved.id]);
 
     expect(failure).toContain("src/app.txt");
     expect(failure).toContain('not an artifact path of pack "sdlc"');
@@ -234,10 +234,10 @@ describe("ari snapshot restore", () => {
         artifacts: [{ file: { content: OUTSIDE, encoding: "utf8", sha256: sha256Hex(OUTSIDE) }, path }],
       });
 
-      const failure = await expectFailure(repo, ["snapshot", "restore", saved.id]);
+      const failure = await expectFailure(repo, ["memory", "--restore", saved.id]);
       const listing = await ariJson<{ entries: unknown[]; unreadable: { id: string; problem: string }[] }>(repo, [
-        "snapshot",
-        "list",
+        "memory",
+        "--snapshots",
       ]);
 
       expect(failure).toContain("must be a path inside the repository");
@@ -261,7 +261,7 @@ describe("ari snapshot restore", () => {
     repo.write(DESIGN, designText("v2"));
     const before = untouched();
 
-    const failure = await expectFailure(repo, ["snapshot", "restore", saved.id]);
+    const failure = await expectFailure(repo, ["memory", "--restore", saved.id]);
 
     expect(failure).toContain(`Snapshot ${saved.id} is not intact: ${DESIGN} does not match its SHA-256`);
     expect(untouched()).toEqual(before);
@@ -277,7 +277,7 @@ describe("ari snapshot restore", () => {
       contract: { ...entry.contract, text: `${entry.contract.text}\nextra` },
     });
 
-    const failure = await expectFailure(repo, ["snapshot", "restore", saved.id]);
+    const failure = await expectFailure(repo, ["memory", "--restore", saved.id]);
 
     expect(failure).toContain("the contract text does not match its SHA-256");
     expect(failure).toContain("the context pack does not match its SHA-256");
@@ -291,7 +291,7 @@ describe("ari snapshot restore", () => {
     rmSync(join(repo.root, DESIGN));
     symlinkSync(join(repo.parent, "outside.md"), join(repo.root, DESIGN));
 
-    const failure = await expectFailure(repo, ["snapshot", "restore", saved.id]);
+    const failure = await expectFailure(repo, ["memory", "--restore", saved.id]);
 
     expect(failure).toContain(`${DESIGN} is a symbolic link or lies behind one`);
     expect(readFileSync(join(repo.parent, "outside.md"), "utf8")).toBe(OUTSIDE);
@@ -305,7 +305,7 @@ describe("ari snapshot restore", () => {
     mkdirSync(join(repo.parent, "elsewhere"));
     symlinkSync(join(repo.parent, "elsewhere"), join(repo.root, ".ari", "designs"));
 
-    const failure = await expectFailure(repo, ["snapshot", "restore", saved.id]);
+    const failure = await expectFailure(repo, ["memory", "--restore", saved.id]);
 
     expect(failure).toContain("is a symbolic link or lies behind one");
     expect(existsSync(join(repo.parent, "elsewhere", `${TASK}.md`))).toBe(false);
@@ -350,7 +350,7 @@ describe("ari snapshot restore", () => {
     repo.write(DESIGN, designText("v2"));
     const logged = (await restore(saved.id)).ledger ?? "";
 
-    const failure = await expectFailure(repo, ["snapshot", "restore", logged]);
+    const failure = await expectFailure(repo, ["memory", "--restore", logged]);
 
     expect(failure).toContain(`Snapshot entry ${logged} records a restore, not a saved plan`);
     expect(repo.read(DESIGN)).toBe(designText("v1"));
@@ -360,7 +360,7 @@ describe("ari snapshot restore", () => {
     await startSdlc(repo);
     const saved = await save(repo);
 
-    const failure = await expectFailure(repo, ["snapshot", "restore", "20200101T000000000Z"]);
+    const failure = await expectFailure(repo, ["memory", "--restore", "20200101T000000000Z"]);
 
     expect(failure).toContain('The snapshot history has no entry "20200101T000000000Z"');
     expect(failure).toContain(`Known entries: ${saved.id}`);

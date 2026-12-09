@@ -1,5 +1,6 @@
 import { args, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
+import { acceptCommand, answerCommand } from "../domain/commands";
 import type { NextAction } from "../domain/types";
 import { checkDocument, type DoneDocument, doneDocument } from "../services/documents";
 import { plural } from "../services/evidence";
@@ -32,7 +33,7 @@ export const check = defineCommand({
       ];
       const changed = frozen.map(
         (what) =>
-          `The ${what} changed since it was frozen; run 'ari amend ${report.task} --reason <text>' before 'ari done'`,
+          `The ${what} changed since it was frozen; ask a person to accept the change ('${acceptCommand(report.task)}') before 'ari done'`,
       );
       return [renderGates(report.gates), `${verdict} for "${report.task}"`, ...changed].join("\n");
     });
@@ -66,6 +67,7 @@ export const scope = defineCommand({
     ctx.output.result(report, renderScope);
     return report.ok ? undefined : FAILURE_EXIT_CODE;
   },
+  tier: "internal",
 });
 
 function renderNext(action: NextAction): string {
@@ -91,7 +93,7 @@ function renderOutcome(result: DoneDocument): string {
     case "blocked":
       return [
         renderGates(result.gates.filter((gate) => !gate.ok)),
-        `Task "${result.task}" is blocked: attempt budget exhausted; a human answers with 'ari resolve ${result.task} --answer <text>'`,
+        `Task "${result.task}" is blocked: attempt budget exhausted; a person answers with '${answerCommand(result.task)}'`,
       ].join("\n");
   }
 }

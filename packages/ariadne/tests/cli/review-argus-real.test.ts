@@ -74,7 +74,7 @@ beforeEach(async () => {
   repo.write("README.md", "# fixture\n");
   repo.write("src/unrelated.ts", "export function unrelated(): number {\n  return 1;\n}\n");
   await repo.commitAll("base");
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
   await repo.commitAll("init");
 });
 

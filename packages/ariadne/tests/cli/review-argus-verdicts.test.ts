@@ -680,7 +680,7 @@ describe("the safety of starting argus for verdicts", () => {
     expect(refused.report.error).toMatchObject({ _tag: "ConfigNotTrusted" });
     expect(fake.calls()).toEqual([]);
     expect(existsSync(seen)).toBe(false);
-    const shown = await ari(repo, ["trust", "--json"], { env: environment(UNTRUSTED) });
+    const shown = await ari(repo, ["approve", "--config", "--json"], { env: environment(UNTRUSTED) });
     const listed = (JSON.parse(shown.stdout).commands as { source: string; command: string }[])
       .filter((entry) => entry.source === "review.argus.command")
       .map((entry) => entry.command);

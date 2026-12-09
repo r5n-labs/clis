@@ -20,6 +20,7 @@ type Install = { warnings: { code: string; message: string; fix: string }[] };
 type Help = { suggestions: { command: string; reason: string }[] };
 
 const PROJECT_COMMAND = "ari uninstall --mcp --skills --yes";
+const LEGACY_COMMAND = /^ari uninstall --(?:mcp|skills)/;
 const USER_COMMAND = "ari uninstall --mcp --skills --scope user --yes";
 const CLAUDE_USER_FIX = "claude mcp remove --scope user ari";
 const CLAUDE_LOCAL_FIX = "claude mcp remove --scope local ari";
@@ -40,6 +41,10 @@ async function json<T>(args: readonly string[], env: Record<string, string> = {}
   const result = await ari(repo, [...args, "--json"], { env });
   if (result.stdout.length === 0) throw new Error(`ari ${args.join(" ")} printed nothing: ${result.stderr}`);
   return JSON.parse(result.stdout) as T;
+}
+
+function legacySuggestions(help: Help): string[] {
+  return help.suggestions.map((suggestion) => suggestion.command).filter((command) => LEGACY_COMMAND.test(command));
 }
 
 function legacyChecks(report: Doctor): Check[] {
@@ -103,7 +108,10 @@ describe("what ari 0.7 left in the repository and the home directory", () => {
     expect(legacyWarning(install)?.fix).toBe(`Run: ${PROJECT_COMMAND}; ${USER_COMMAND}`);
 
     const help = await json<Help>(["--help"]);
-    expect(help.suggestions.map((suggestion) => suggestion.command)).toEqual([PROJECT_COMMAND, USER_COMMAND]);
+    expect(help.suggestions.map((suggestion) => suggestion.command).slice(0, 2)).toEqual([
+      PROJECT_COMMAND,
+      USER_COMMAND,
+    ]);
 
     const located = await json<Help>(["--help"], { GIT_DIR: join(repo.root, ".git") });
     expect(located.suggestions.map((suggestion) => suggestion.command)).toEqual([USER_COMMAND]);
@@ -114,10 +122,7 @@ describe("what ari 0.7 left in the repository and the home directory", () => {
     writeLegacy(repo, "user", { skills: false });
 
     const help = await json<Help>(["--help"]);
-    expect(help.suggestions.map((suggestion) => suggestion.command)).toEqual([
-      "ari uninstall --skills --yes",
-      "ari uninstall --mcp --scope user --yes",
-    ]);
+    expect(legacySuggestions(help)).toEqual(["ari uninstall --skills --yes", "ari uninstall --mcp --scope user --yes"]);
   });
 
   test("ari uninstall --mcp --skills gives every file back byte for byte in each scope, and clears the receipts", async () => {
@@ -135,7 +140,7 @@ describe("what ari 0.7 left in the repository and the home directory", () => {
 
     const doctor = await json<Doctor>(["doctor"]);
     expect(legacyChecks(doctor)).toEqual([]);
-    expect((await json<Help>(["--help"])).suggestions).toEqual([]);
+    expect(legacySuggestions(await json<Help>(["--help"]))).toEqual([]);
   });
 
   test("an edited file loses only ari's entry or block, and a skill without ari's marker stays", async () => {
@@ -173,7 +178,7 @@ describe("an ari server in Claude Code's own state file", () => {
 
     const install = await json<Install>(["install", "--agent", "claude", "--hooks", "--dry-run"]);
     expect(legacyWarning(install)?.fix).toBe(`Run: ${CLAUDE_USER_FIX}; run '${CLAUDE_LOCAL_FIX}' in ${repo.root}`);
-    expect((await json<Help>(["--help"])).suggestions).toEqual([]);
+    expect(legacySuggestions(await json<Help>(["--help"]))).toEqual([]);
 
     expect((await uninstall("project")).exitCode).toBe(0);
     expect((await uninstall("user")).exitCode).toBe(0);
@@ -184,6 +189,6 @@ describe("an ari server in Claude Code's own state file", () => {
     expect(legacyChecks(await json<Doctor>(["doctor"]))).toEqual([]);
     const clean = await json<Install>(["install", "--agent", "claude", "--hooks", "--dry-run"]);
     expect(legacyWarning(clean)).toBeUndefined();
-    expect((await json<Help>(["--help"])).suggestions).toEqual([]);
+    expect(legacySuggestions(await json<Help>(["--help"]))).toEqual([]);
   });
 });

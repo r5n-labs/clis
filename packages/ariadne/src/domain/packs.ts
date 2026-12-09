@@ -137,7 +137,7 @@ export const BUILTIN_PACKS: readonly Pack[] = deepFreeze([
       {
         gates: [criteriaGate, approvalGate],
         instruction:
-          "Specify the criteria and their checks in the contract, then ask a person to run ari amend and to approve it.",
+          "Specify the criteria and their checks in the contract, then ask a person to run ari approve {id} --contract and to approve it.",
         name: "specify",
       },
       {

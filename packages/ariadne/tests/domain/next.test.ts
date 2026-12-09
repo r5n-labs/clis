@@ -65,8 +65,8 @@ describe("nextAction", () => {
 
     expect(nextAction(input(tasks, "login"))).toEqual({
       action: "resolve",
-      commands: ['ari resolve login --answer "<answer>"'],
-      instruction: "A human must answer: Which API?",
+      commands: ['ari approve login --answer "<answer>"'],
+      instruction: "A person must answer: Which API?",
       stage: "green",
       task: "login",
     });
@@ -83,7 +83,7 @@ describe("nextAction", () => {
 
     expect(nextAction(input(tasks))).toEqual({
       action: "start",
-      commands: ["ari start login"],
+      commands: ["ari task login --start"],
       instruction: 'Task "Title of login" is blocked, but no worktree holds it; adopt it here.',
       stage: "green",
       task: "login",
@@ -178,7 +178,7 @@ describe("nextAction", () => {
 
     expect(nextAction(input(tasks))).toEqual({
       action: "start",
-      commands: ["ari start zulu"],
+      commands: ["ari task zulu --start"],
       instruction: 'Start "Title of zulu".',
       stage: "implement",
       task: "zulu",
@@ -191,14 +191,14 @@ describe("nextAction", () => {
 
     expect(nextAction(input(drafts))).toEqual({
       action: "ready",
-      commands: ["ari ready beta"],
-      instruction: 'Complete the contract of "Title of beta", then mark it ready.',
+      commands: ["ari task beta --start"],
+      instruction: 'Complete the contract of "Title of beta", then start it; starting marks it ready first.',
       stage: null,
       task: "beta",
     });
     expect(nextAction(input([task("done", "done")]))).toEqual({
       action: "new",
-      commands: ['ari new "<title>"'],
+      commands: ['ari task --new "<title>"'],
       instruction: "Create a task and write its contract: scope, criteria and checks.",
       stage: null,
       task: null,

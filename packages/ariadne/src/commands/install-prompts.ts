@@ -1,7 +1,7 @@
 import { Cancel, color, confirm, log, multiselect, note, select, text } from "@r5n/cli-core";
 import type { AgentRef } from "../domain/types";
 import type { RoutingChoice } from "../services/agents/routing-setup";
-import { explicitTargets, type FlagAnswers } from "../services/install/answers";
+import { explicitTargets, type FlagAnswers, needsSetup } from "../services/install/answers";
 import {
   AGENT_KINDS,
   AGENTS_MD_TARGET,
@@ -37,23 +37,18 @@ export async function promptAnswers(state: InstallState, fixed: FlagAnswers): Pr
 }
 
 async function setupStep(state: InstallState, fixed: FlagAnswers): Promise<{ init: boolean; pack: string | null }> {
-  const asked = fixed.init === true || fixed.pack !== undefined;
-  if (state.initialised || asked) return { init: asked, pack: fixed.pack ?? null };
+  const init = needsSetup(state, fixed);
+  if (state.initialised || fixed.pack !== undefined) return { init, pack: fixed.pack ?? null };
   warn(
     ".ari/config.json is missing, so ari is not set up in this repository",
     "Setting it up writes .ari/config.json and a short block in AGENTS.md",
   );
-  const init = await confirm({ initialValue: true, message: "Set up ari in this repository?" });
-  if (!init) {
-    log.info(color.dim("Skipped. Routing needs the setup, so that step is skipped too."));
-    return { init: false, pack: null };
-  }
   const pack = await select({
     initialValue: DEFAULT_PACK,
     message: "Default methodology pack for new tasks",
     options: state.packs.map(({ description, name }) => ({ hint: description, label: name, value: name })),
   });
-  return { init: true, pack: pack === DEFAULT_PACK ? null : pack };
+  return { init, pack: pack === DEFAULT_PACK ? null : pack };
 }
 
 async function agentsStep(state: InstallState): Promise<InstallAgent[]> {

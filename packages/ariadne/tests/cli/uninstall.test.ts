@@ -133,7 +133,7 @@ describe("ari uninstall", () => {
     expect(repo.read("AGENTS.md")).toContain("<!-- ari:begin -->");
     expect(report.kept.map((item) => item.what)).toEqual([
       ".ari/: tasks, knowledge, configuration and routing, packs",
-      "The ari block in AGENTS.md",
+      "The AGENTS.md block",
       "Journals, the active-task pointer and the sleep ledger under the git directory",
       "The trust record for this repository on this machine",
     ]);
@@ -160,7 +160,7 @@ describe("ari uninstall", () => {
   test("--dry-run reports what the real run does and writes nothing, even where two layers share a file", async () => {
     repo.write(".gemini/settings.json", TEAM_GEMINI);
     await repo.commitAll("gemini settings");
-    await install(["--init", "--agent", "gemini", "--hooks", "--yes"]);
+    await install(["--agent", "gemini", "--hooks", "--yes"]);
     const hooked = repo.read(".gemini/settings.json");
     writeLegacy(repo, "project", { skills: false });
     repo.write(
@@ -200,7 +200,7 @@ describe("ari uninstall", () => {
     expect(result.stdout).toContain("remove     .codex/hooks.json");
     expect(result.stdout).toContain("Dry run: nothing was written");
     expect(result.stdout).toContain("Kept");
-    expect(result.stdout).toContain("Run 'ari trust --revoke' in this repository");
+    expect(result.stdout).toContain("Run 'ari approve --config --revoke' in this repository");
     expect(existsSync(join(repo.root, ".mcp.json"))).toBe(true);
   });
 });
@@ -231,7 +231,7 @@ describe("ari uninstall without a terminal", () => {
   });
 
   test("says that there is nothing to remove, in a repository where ari installed nothing", async () => {
-    expect((await ari(repo, ["init"])).exitCode).toBe(0);
+    expect((await ari(repo, ["install"])).exitCode).toBe(0);
 
     const { report, result } = await uninstallJson(["--yes"]);
     const text = await ari(repo, ["uninstall", "--yes"]);

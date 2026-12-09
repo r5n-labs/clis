@@ -7,9 +7,9 @@ import type { HookDecision } from "./types";
 import { writeProblems } from "./write-policy";
 
 const APPROVE_REASON =
-  "'ari approve' records a human approval; ask a person to run it, and pass text that contains these words in a file, as in 'git commit -F <file>'";
-const TRUST_REASON =
-  "'ari trust' records that a person has read the commands in .ari/config.json; ask a person to run it, and to run 'ari trust' without --yes to read them first";
+  "'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; ask a person to run it, and pass text that contains these words in a file, as in 'git commit -F <file>'";
+const RESTORE_REASON =
+  "'ari memory --restore' writes a snapshot's designs back over what a person may have approved; ask a person to run it";
 const UNINSTALL_REASON =
   "'ari uninstall' and 'ari hooks uninstall' remove the hooks that guard this repository; ask a person to run them";
 const COMMIT_REASON =
@@ -17,9 +17,16 @@ const COMMIT_REASON =
 const ADVICE = "run it as a plain command with literal paths, or ask a person to run it";
 const ARI_WORD = /(?:^|\/)(?:ari|ariadne)(?:@[^/]*)?$/;
 const APPROVE = "approve";
-const TRUST = "trust";
+const MEMORY = "memory";
+const RESTORE_FLAG = "--restore";
 const UNINSTALL = "uninstall";
 const HOOKS = "hooks";
+const LEGACY_PEOPLE_ONLY: readonly (readonly [string, string?])[] = [
+  ["trust"],
+  ["amend"],
+  ["resolve"],
+  ["snapshot", "restore"],
+];
 const GIT = "git";
 const COMMIT = "commit";
 const CONFIG = "config";
@@ -64,11 +71,28 @@ export async function shellDecision(projects: ProjectFinder, command: string, cw
 
 function forbiddenReason(commands: readonly ShellCommand[]): string | null {
   if (commands.some((command) => runsAri(command, APPROVE))) return APPROVE_REASON;
-  if (commands.some((command) => runsAri(command, TRUST))) return TRUST_REASON;
+  if (commands.some(restoresSnapshot)) return RESTORE_REASON;
+  const legacy = LEGACY_PEOPLE_ONLY.find(([subcommand, action]) =>
+    commands.some((command) => runsAri(command, subcommand, action)),
+  );
+  if (legacy !== undefined) return legacyReason(legacy.filter((word) => word !== undefined).join(" "));
   if (commands.some((command) => runsAri(command, UNINSTALL) || runsAri(command, HOOKS, UNINSTALL))) {
     return UNINSTALL_REASON;
   }
   return commands.some(skipsHooks) ? COMMIT_REASON : null;
+}
+
+function legacyReason(path: string): string {
+  return `'ari ${path}' is a decision that only a person makes in older ari versions; ask a person to run it`;
+}
+
+function restoresSnapshot({ words }: ShellCommand): boolean {
+  return words.some((word, index) => {
+    if (!ARI_WORD.test(word)) return false;
+    const rest = words.slice(index + 1);
+    if (rest.find((candidate) => !candidate.startsWith("-")) !== MEMORY) return false;
+    return rest.some((candidate) => candidate === RESTORE_FLAG || candidate.startsWith(`${RESTORE_FLAG}=`));
+  });
 }
 
 async function namesProject(projects: ProjectFinder, command: string, cwd: string): Promise<boolean> {

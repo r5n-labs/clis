@@ -58,16 +58,16 @@ describe("readSleepFacts", () => {
   });
 });
 
-describe("ari sleep --if-due", () => {
+describe("ari memory --sleep --if-due", () => {
   test("says that nothing is due, exits 0 and writes no ledger entry", () => {
-    const run = ari(repo, "sleep", "--if-due");
+    const run = ari(repo, "memory", "--sleep", "--if-due");
 
     expect(run.exitCode).toBe(0);
     expect(run.stdout).toBe(
       "Sleep is not due: no journals of done tasks, 0 of 60000 bytes of active knowledge, no candidates\n",
     );
     expect(ledgerIds(repo)).toEqual([]);
-    const document = ariJson<DueDocument>(repo, "sleep", "--if-due");
+    const document = ariJson<DueDocument>(repo, "memory", "--sleep", "--if-due");
     expect(document.data).toMatchObject({ due: { due: false, reasons: [] }, sleep: null });
   });
 
@@ -75,19 +75,19 @@ describe("ari sleep --if-due", () => {
     const task = await doneTask(repo, "Ship it", "src/done.txt");
     await recordContextIds(repo, task, ["late-entry"]);
 
-    const preview = ariJson<DueDocument>(repo, "sleep", "--if-due", "--dry-run");
+    const preview = ariJson<DueDocument>(repo, "memory", "--sleep", "--if-due", "--dry-run");
     expect(preview.data.due).toMatchObject({ due: true, reasons: ["journals"] });
     expect(preview.data.sleep?.pruned).toEqual([{ events: expect.any(Number), task }]);
     expect(ledgerIds(repo)).toEqual([]);
 
-    const run = ariJson<DueDocument>(repo, "sleep", "--if-due");
+    const run = ariJson<DueDocument>(repo, "memory", "--sleep", "--if-due");
 
     expect(run.data.sleep?.pruned).toEqual([{ events: expect.any(Number), task }]);
     expect(ledgerIds(repo)).toHaveLength(1);
-    expect(ariJson<DueDocument>(repo, "sleep", "--if-due").data.sleep).toBeNull();
+    expect(ariJson<DueDocument>(repo, "memory", "--sleep", "--if-due").data.sleep).toBeNull();
   });
 
   test("cannot be combined with --apply", () => {
-    expect(ari(repo, "sleep", "--if-due", "--apply", "proposal.json").exitCode).toBe(2);
+    expect(ari(repo, "memory", "--sleep", "--if-due", "--apply", "proposal.json").exitCode).toBe(2);
   });
 });

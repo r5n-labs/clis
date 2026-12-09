@@ -9,11 +9,11 @@ const UNTRUSTED = { env: { ARI_TRUST_CONFIG: "0" } };
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }, { initialise: false }));
 
 beforeEach(async () => {
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
 });
 
 async function state(): Promise<string> {
-  return (await ariJson<{ state: string }>(repo, ["trust"], UNTRUSTED)).state;
+  return (await ariJson<{ state: string }>(repo, ["approve", "--config"], UNTRUSTED)).state;
 }
 
 function records(): string[] {

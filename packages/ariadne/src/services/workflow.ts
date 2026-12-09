@@ -1,4 +1,5 @@
 import { Exit } from "@r5n/cli-core";
+import { acceptCommand, answerCommand, blockCommand, startCommand } from "../domain/commands";
 import { compareStrings } from "../domain/compare";
 import { contractProblems, contractTemplate, hashContract, parseContract } from "../domain/contract";
 import { cycleProblem, cycleThrough } from "../domain/dependencies";
@@ -103,8 +104,8 @@ const TASK_ID_WORDS = 8;
 const TEMPLATE_SCOPE_LINE = "\nscope: []\n";
 const DIRTY_PATHS_SHOWN = 10;
 const OCCUPYING_HINTS: Record<OccupyingStatus, (id: string) => string> = {
-  active: (id) => `Finish it with 'ari done', or block it with 'ari block ${id} --reason <text>'`,
-  blocked: (id) => `A human answers it with 'ari resolve ${id} --answer <text>'`,
+  active: (id) => `Finish it with 'ari done', or block it with '${blockCommand(id)}'`,
+  blocked: (id) => `A person answers it with '${answerCommand(id)}'`,
 };
 
 export async function createTask(root: string, title: string, options: CreateOptions = {}): Promise<CreatedTask> {
@@ -112,7 +113,10 @@ export async function createTask(root: string, title: string, options: CreateOpt
   const name = title.trim();
   const slug = slugify(name, TASK_ID_WORDS);
   if (slug.length === 0) {
-    throw new Exit(`The title "${title}" has no letters or digits to build a task id from`, 'Run ari new "<title>"');
+    throw new Exit(
+      `The title "${title}" has no letters or digits to build a task id from`,
+      'Run ari task --new "<title>"',
+    );
   }
   const pack = resolvePack(options.pack ?? workspace.config.pack, workspace.projectPacks);
   const scope = [...(options.scope ?? [])];
@@ -142,7 +146,7 @@ export async function readyTask(root: string, id: string, options: WorkflowOptio
     ...unknownDependencies(task.contract, root),
     ...cycleProblems(workspace, task.contract),
   ];
-  requireNoProblems(id, problems, `Fix ${contractFile(id)}, then run 'ari ready ${id}'`);
+  requireNoProblems(id, problems, `Fix ${contractFile(id)}, then run 'ari task ${id} --ready'`);
   const record = updateRecord(root, workspace.state, id, (fresh) => markReady(fresh, at));
   return { contract: task.contract, record };
 }
@@ -243,14 +247,14 @@ export async function amendTask(root: string, id: string, reason: string, option
   if (options.onto !== undefined && !started) {
     throw new Exit(
       `Task "${id}" is ${record.status}; only an active or blocked task has a base to move`,
-      `Run 'ari amend ${id} --reason <text>' without --onto`,
+      `Run '${acceptCommand(id)}' without --onto`,
     );
   }
   const lockHashes = await fileHashes(root, contract.lock);
   const reviewed = record.status !== "draft" && record.status !== "done";
   if (reviewed) {
     const problems = [...contractProblems(contract, workspace.packs), ...cycleProblems(workspace, contract)];
-    requireNoProblems(id, problems, `Fix ${contractFile(id)}, then run 'ari amend ${id}' again`);
+    requireNoProblems(id, problems, `Fix ${contractFile(id)}, then run '${acceptCommand(id)}' again`);
   }
   if (started) requireStageContinuity(task, packOf(workspace, contract));
   const stage = reviewed ? currentStage(task, packOf(workspace, contract)).name : null;
@@ -443,7 +447,7 @@ async function requireCleanTree(root: string, id: string): Promise<void> {
       : `; git hides ${hidden.slice(0, DIRTY_PATHS_SHOWN).join(", ")} until you run 'git update-index --no-skip-worktree <path>' or 'git update-index --no-assume-unchanged <path>', so keep local settings in an ignored file instead`;
   throw new Exit(
     `Task "${id}" cannot start with uncommitted changes outside .ari: ${dirty.slice(0, DIRTY_PATHS_SHOWN).join(", ")}${more}`,
-    `Commit, stash or ignore them, then run 'ari start ${id}'; the scope gate counts every change since the start commit${reveal}`,
+    `Commit, stash or ignore them, then run '${startCommand(id)}'; the scope gate counts every change since the start commit${reveal}`,
   );
 }
 
@@ -454,7 +458,7 @@ function requireStageContinuity(task: Task, pack: Pack): void {
   if (passed === undefined) return;
   throw new Exit(
     `Task "${id}" passed stage "${passed.stage}", which pack "${pack.name}" does not have as stage ${index + 1}`,
-    `Keep the pack that the passed stages belong to, or create a follow-up with 'ari new'`,
+    `Keep the pack that the passed stages belong to, or create a follow-up with 'ari task --new <title>'`,
   );
 }
 
@@ -548,13 +552,13 @@ function requireFrozenGates(workspace: Workspace, { contractText, task }: Stored
   if (hashContract(contractText) !== task.record.contractHash) {
     throw new Exit(
       `The contract of "${contract.id}" changed after it was frozen`,
-      `Run 'ari amend ${contract.id} --reason <text>' to accept the change`,
+      `Ask a person to accept the change ('${acceptCommand(contract.id)}')`,
     );
   }
   if (currentGatesHash(workspace, contract) !== task.record.gatesHash) {
     throw new Exit(
       `The gates of "${contract.id}" changed after they were frozen: its pack, or the test globs, regression setup or review command of .ari/config.json`,
-      `Run 'ari amend ${contract.id} --reason <text>' to accept the change`,
+      `Ask a person to accept the change ('${acceptCommand(contract.id)}')`,
     );
   }
 }

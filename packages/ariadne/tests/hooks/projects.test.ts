@@ -17,7 +17,7 @@ const repo = perTestRepo(() =>
 );
 
 beforeEach(async () => {
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
   await startedTask(repo, {
     checks: { app: { run: "test -f src/app.ts" } },
     criteria: [{ checks: ["app"], id: "AC-1", text: "The app exists" }],
@@ -121,7 +121,7 @@ describe("the contract of the active task", () => {
 
     await repo.git("reset", "--quiet");
     repo.write("docs/guide.md", "guide\n");
-    await expectOk(repo, ["amend", TASK, "--reason", "Document it"]);
+    await expectOk(repo, ["approve", TASK, "--contract", "--reason", "Document it"]);
     expect(await edit("docs/guide.md")).toBe("allow");
   });
 

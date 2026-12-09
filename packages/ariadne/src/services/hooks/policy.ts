@@ -1,6 +1,7 @@
 import { join, resolve } from "node:path";
 import { Exit, errorMessage } from "@r5n/cli-core";
 import { object, string } from "banditypes";
+import { blockCommand } from "../../domain/commands";
 import type { JournalEvent } from "../../domain/types";
 import { treeHash } from "../repo";
 import { sleep, sleepWhenPending } from "../sleep";
@@ -162,7 +163,7 @@ async function stopDecision(workspace: ActiveWorkspace): Promise<HookDecision> {
   journal(workspace, { detail: { blocked: true }, type: "stop" });
   return {
     kind: "block",
-    reason: `Task "${id}" has changes that no gate has passed yet. Run 'ari check', fix what it reports, then 'ari done'. If you are stuck, run 'ari block ${id} --reason <question>' for a human.`,
+    reason: `Task "${id}" has changes that no gate has passed yet. Run 'ari check', fix what it reports, then 'ari done'. If you are stuck, run '${blockCommand(id)}' for a person.`,
   };
 }
 
@@ -178,7 +179,7 @@ async function sleepAtStop(root: string): Promise<void> {
   } catch (error) {
     throw new Exit(
       `the sleep pass at stop failed (${errorMessage(error)})`,
-      "Run 'ari sleep' to see the failure, or set knowledge.sleepOnStop to false",
+      "Run 'ari memory --sleep' to see the failure, or set knowledge.sleepOnStop to false",
     );
   }
 }
@@ -189,7 +190,7 @@ async function sleepBeforeCompaction(root: string): Promise<void> {
   } catch (error) {
     throw new Exit(
       `the sleep pass before compaction failed (${errorMessage(error)})`,
-      "Run 'ari sleep' to see the failure",
+      "Run 'ari memory --sleep' to see the failure",
     );
   }
 }

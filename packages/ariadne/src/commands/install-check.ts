@@ -27,7 +27,6 @@ export function planDrift(
 
 function rerunCommand(flags: InstallFlags): string {
   const options: [string, string | boolean | undefined][] = [
-    ["--init", flags.init],
     ["--pack", flags.pack],
     ["--agent", flags.agent],
     ["--hooks", flags.hooks],

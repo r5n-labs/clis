@@ -100,6 +100,7 @@ async function detectAgentInfo(agent: InstallAgent): Promise<AgentInfo> {
   return {
     agent,
     binaries,
+    binary: found.path === null ? null : found.binary,
     kinds,
     label: adapter?.label ?? agent,
     path: found.path,

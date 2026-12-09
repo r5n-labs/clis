@@ -114,7 +114,7 @@ function routing({ mode, plan, root, view }: Context, target: PlannedTarget): Ta
   if (choice === null) return [];
   const before = mode === "apply" ? settingsText(root, CONFIG_PATH) : view.read(root, CONFIG_PATH);
   if (before === null) {
-    throw new Exit(`${CONFIG_PATH} does not exist, so ari cannot set the routing`, "Run 'ari init' first");
+    throw new Exit(`${CONFIG_PATH} does not exist, so ari cannot set the routing`, "Run 'ari install' first");
   }
   const edit = routingEdit(before, choice);
   if (mode === "apply") writeSettings(root, CONFIG_PATH, edit.next);

@@ -1,4 +1,4 @@
-import { UsageError } from "@r5n/cli-core";
+import { Exit, UsageError } from "@r5n/cli-core";
 import { KNOWLEDGE_KINDS } from "../domain/knowledge";
 import type { InvalidTask } from "../domain/next";
 import type { GateResult, KnowledgeEntry, KnowledgeKind, Task, TaskStatus } from "../domain/types";
@@ -7,6 +7,7 @@ import { buildContext, type ContextPack } from "./context";
 import type { ScaffoldedDesign } from "./design-scaffold";
 import { addGlobalNote, isKnowledgeKind } from "./knowledge";
 import { type FinishedStage, finishStage } from "./run-loop";
+import { readConfig, readTask } from "./store";
 import { addNote, blockTask, checkActive, createTask, listTasks, readyTask, startTask } from "./workflow";
 
 export { TASK_STATUSES };
@@ -61,6 +62,20 @@ export async function startDocument(root: string, id: string): Promise<StartDocu
   const started = await startTask(root, id);
   const { record } = started.task;
   return { base: record.base, id: record.id, instruction: started.instruction, stage: started.stage };
+}
+
+export async function startDraftDocument(root: string, id: string): Promise<StartDocument> {
+  const draft = readTask(root, id, readConfig(root)).task.record.status === "draft";
+  if (draft) await readyTask(root, id);
+  try {
+    return await startDocument(root, id);
+  } catch (error) {
+    if (!draft || !(error instanceof Exit)) throw error;
+    throw new Exit(`${error.message} (task "${id}" was made ready and stays ready)`, error.hint, error.exitCode, {
+      cause: error,
+      tag: error._tag,
+    });
+  }
 }
 
 export async function blockDocument(root: string, id: string, reason: string): Promise<BlockDocument> {

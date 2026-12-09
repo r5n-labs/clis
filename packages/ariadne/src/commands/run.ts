@@ -17,6 +17,7 @@ export const run = defineCommand({
   ],
   json: true,
   name: "run",
+  tier: "advanced",
   run: async (ctx) => {
     const report = await runAgent(await projectRoot(), {
       agent: optionalText(ctx.args.agent, "--agent"),

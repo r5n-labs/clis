@@ -98,7 +98,7 @@ function rehearsalFailure(lost: readonly RehearsalProblem[], rehearsed: number):
   const list = lost.map((problem) => `  - ${rehearsalMessage(problem)}`).join("\n");
   return new Exit(
     `The sleep proposal fails the rehearsal against the last ${rehearsed} done task(s):\n${list}`,
-    "Keep those entries out of the proposal, merge them into a successor, or run 'ari sleep --apply <file> --force' to apply it anyway",
+    "Keep those entries out of the proposal, merge them into a successor, or run 'ari memory --sleep --apply <file> --force' to apply it anyway",
   );
 }
 

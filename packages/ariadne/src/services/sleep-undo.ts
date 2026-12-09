@@ -52,7 +52,7 @@ type UndoPlan = {
 };
 
 const KNOWLEDGE_DIRECTORY = "knowledge";
-const HISTORY_HINT = "Every 'ari sleep' pass and '--apply' writes an entry under <git-path>/ari/sleep/";
+const HISTORY_HINT = "Every 'ari memory --sleep' pass and '--apply' writes an entry under <git-path>/ari/sleep/";
 
 export async function undoSleep(root: string, id: string | undefined, options: UndoOptions = {}): Promise<UndoReport> {
   const state = await stateDirectory(root);
@@ -84,10 +84,7 @@ export async function previewUndo(root: string, id: string | undefined): Promise
 export async function restoreKnowledge(root: string, id: string): Promise<KnowledgeEntry> {
   const entry = requireEntry(root, id);
   if (entry.status === "active") {
-    throw new Exit(
-      `Knowledge entry "${id}" is already active`,
-      "Run 'ari knowledge list --all' to see archived entries",
-    );
+    throw new Exit(`Knowledge entry "${id}" is already active`, "Run 'ari memory --all' to see archived entries");
   }
   const state = await stateDirectory(root);
   return withSleepLock(state, () => {
@@ -129,7 +126,7 @@ function planUndo(root: string, state: string, id: string | undefined): UndoPlan
     const list = problems.map((problem) => `  - ${problem}`).join("\n");
     throw new Exit(
       `Cannot undo sleep entry ${target.id}; ${problems.length} file(s) are not as it left them:\n${list}`,
-      "Nothing was changed. Restore those files from git, undo the later sleep entries first, or use 'ari knowledge restore <id>' for a single entry",
+      "Nothing was changed. Restore those files from git, undo the later sleep entries first, or use 'ari memory <id> --unarchive' for a single entry",
     );
   }
   return { remove, restore, target, unpromote: reopenable(root, target.promoted) };
@@ -150,7 +147,7 @@ function chooseTarget(entries: readonly LedgerEntry[], id: string | undefined): 
   if (!isWorkEntry(found)) {
     throw new Exit(
       `Ledger entry ${id} records an undo itself`,
-      "Run 'ari sleep' or 'ari knowledge restore <id>' instead",
+      "Run 'ari memory --sleep' or 'ari memory <id> --unarchive' instead",
     );
   }
   const by = undone.get(id);

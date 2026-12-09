@@ -6,6 +6,7 @@ import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { type ContractFields, contractText } from "../helpers/tasks";
 import { inTerminal } from "../helpers/terminal";
 
+type Revoked = { action: string; environment: boolean; root: string };
 type Report = {
   root: string;
   state: string;
@@ -54,7 +55,7 @@ beforeEach(async () => {
   repo.write("README.md", "# fixture\n");
   repo.write("src/app.txt", "v1\n");
   await repo.commitAll("base");
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
 });
 
 function builder(): Record<string, unknown> {
@@ -76,10 +77,10 @@ async function commit(message: string): Promise<void> {
 }
 
 async function readiedTask(pack = "basic"): Promise<string> {
-  const created = await ariJson<{ id: string; contractPath: string }>(repo, ["new", SIMPLE.title]);
+  const created = await ariJson<{ id: string; contractPath: string }>(repo, ["task", "--new", SIMPLE.title]);
   repo.write(created.contractPath, contractText({ ...SIMPLE, pack }));
   await commit("contract");
-  await expectOk(repo, ["ready", created.id]);
+  await expectOk(repo, ["task", created.id, "--ready"]);
   return created.id;
 }
 
@@ -92,7 +93,7 @@ async function failure(args: readonly string[], options = UNTRUSTED): Promise<Fa
 function expectRefusal(error: Failure["error"], fragment: string): void {
   expect(error._tag).toBe("ConfigNotTrusted");
   expect(error.message).toContain(fragment);
-  expect(error.hint).toContain("ari trust");
+  expect(error.hint).toContain("ari approve --config");
   expect(error.hint).toContain("ARI_TRUST_CONFIG=1");
 }
 
@@ -193,14 +194,14 @@ describe("what an untrusted configuration does not block", () => {
     const read = (args: string[]): Promise<number> => ari(repo, args, UNTRUSTED).then((result) => result.exitCode);
 
     expect(await read(["next"])).toBe(0);
-    expect(await read(["list"])).toBe(0);
-    expect(await read(["show", id])).toBe(0);
+    expect(await read(["task"])).toBe(0);
+    expect(await read(["task", id])).toBe(0);
     expect(await read(["context"])).toBe(0);
     expect(await read(["agents", "list"])).toBe(0);
     expect(await read(["check"])).toBe(0);
     expect(await read(["scope", "--staged"])).toBe(0);
     expect(await read(["next", "--json"])).toBe(0);
-    expect(await read(["show", id, "--json"])).toBe(0);
+    expect(await read(["task", id, "--json"])).toBe(0);
     expect(existsSync(marker)).toBe(false);
   });
 
@@ -219,14 +220,14 @@ describe("what an untrusted configuration does not block", () => {
   });
 });
 
-describe("ari trust", () => {
+describe("ari approve --config", () => {
   beforeEach(async () => {
     configure({ agents: { builder: builder() }, routing: { default: "builder" } });
     await commit("config");
   });
 
   test("shows what ari would run and exits 1 while the commands are not trusted", async () => {
-    const result = await ari(repo, ["trust", "--json"], UNTRUSTED);
+    const result = await ari(repo, ["approve", "--config", "--json"], UNTRUSTED);
     const report = JSON.parse(result.stdout) as Report;
 
     expect(result.exitCode).toBe(1);
@@ -238,16 +239,16 @@ describe("ari trust", () => {
         source: "agents.builder.command",
       },
     ]);
-    const text = await ari(repo, ["trust"], UNTRUSTED);
+    const text = await ari(repo, ["approve", "--config"], UNTRUSTED);
     expect(text.stdout).toContain("not trusted");
     expect(text.stdout).toContain("agents.builder.command:");
-    expect(text.stdout).toContain("ari trust --yes");
+    expect(text.stdout).toContain("ari approve --config --yes");
   });
 
   test("--yes records trust for this exact configuration, and ari run then works without the variable", async () => {
     await readiedTask();
 
-    const granted = await ari(repo, ["trust", "--yes", "--json"], UNTRUSTED);
+    const granted = await ari(repo, ["approve", "--config", "--yes", "--json"], UNTRUSTED);
 
     const report = JSON.parse(granted.stdout) as Report;
     expect(granted.exitCode).toBe(0);
@@ -256,17 +257,17 @@ describe("ari trust", () => {
     const run = await ariJson<{ outcome: string }>(repo, ["run"], UNTRUSTED);
     expect(run.outcome).toBe("done");
     expect(existsSync(marker)).toBe(true);
-    const again = await ariJson<Report>(repo, ["trust"], UNTRUSTED);
+    const again = await ariJson<Report>(repo, ["approve", "--config"], UNTRUSTED);
     expect(again).toMatchObject({ action: "none", state: "trusted" });
   });
 
   test("stops trusting a configuration whose commands changed, but not one whose routing did", async () => {
-    await expectOk(repo, ["trust", "--yes"]);
+    await expectOk(repo, ["approve", "--config", "--yes"]);
     configure({ routing: { default: "builder", stages: { implement: "builder" } } });
-    expect((await ariJson<Report>(repo, ["trust"], UNTRUSTED)).state).toBe("trusted");
+    expect((await ariJson<Report>(repo, ["approve", "--config"], UNTRUSTED)).state).toBe("trusted");
 
     configure({ regression: { setup: ["bun install"] } });
-    const changed = await ari(repo, ["trust", "--json"], UNTRUSTED);
+    const changed = await ari(repo, ["approve", "--config", "--json"], UNTRUSTED);
 
     expect(changed.exitCode).toBe(1);
     expect(JSON.parse(changed.stdout)).toMatchObject({ state: "changed" });
@@ -276,12 +277,12 @@ describe("ari trust", () => {
   });
 
   test("--revoke forgets the record, and says so when there is none", async () => {
-    await expectOk(repo, ["trust", "--yes"]);
+    await expectOk(repo, ["approve", "--config", "--yes"]);
 
-    const revoked = await ariJson<Report>(repo, ["trust", "--revoke"], UNTRUSTED);
-    const nothing = await ariJson<Report>(repo, ["trust", "--revoke"], UNTRUSTED);
+    const revoked = await ariJson<Revoked>(repo, ["approve", "--config", "--revoke"], UNTRUSTED);
+    const nothing = await ariJson<Revoked>(repo, ["approve", "--config", "--revoke"], UNTRUSTED);
 
-    expect(revoked).toMatchObject({ action: "revoked", state: "untrusted" });
+    expect(revoked).toEqual({ action: "revoked", environment: false, root: repo.root });
     expect(nothing.action).toBe("none");
     expect(records()).toEqual([]);
     await readiedTask();
@@ -289,7 +290,7 @@ describe("ari trust", () => {
   });
 
   test("--revoke and --yes together are a usage error", async () => {
-    const result = await ari(repo, ["trust", "--revoke", "--yes"], UNTRUSTED);
+    const result = await ari(repo, ["approve", "--config", "--revoke", "--yes"], UNTRUSTED);
 
     expect(result.exitCode).toBe(2);
     expect(records()).toEqual([]);
@@ -299,7 +300,7 @@ describe("ari trust", () => {
     await readiedTask();
 
     const run = await ariJson<{ outcome: string }>(repo, ["run"], { env: { ARI_TRUST_CONFIG: "1" } });
-    const status = await ari(repo, ["trust", "--json"], { env: { ARI_TRUST_CONFIG: "1" } });
+    const status = await ari(repo, ["approve", "--config", "--json"], { env: { ARI_TRUST_CONFIG: "1" } });
 
     expect(run.outcome).toBe("done");
     expect(status.exitCode).toBe(0);
@@ -316,7 +317,7 @@ describe("ari trust", () => {
 
   test("a configuration that starts no command needs no trust", async () => {
     configure({ agents: {}, routing: { default: null, stages: {}, review: null } });
-    const result = await ari(repo, ["trust", "--json"], UNTRUSTED);
+    const result = await ari(repo, ["approve", "--config", "--json"], UNTRUSTED);
 
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({ commands: [], state: "not-required" });
@@ -351,8 +352,8 @@ describe("in a terminal", () => {
     expect(records()).toEqual([]);
   });
 
-  test("ari trust asks, and a yes records the trust", async () => {
-    const session = await inTerminal(repo, ["trust"], { [PROMPT(repo.root)]: true }, UNTRUSTED.env);
+  test("ari approve --config asks, and a yes records the trust", async () => {
+    const session = await inTerminal(repo, ["approve", "--config"], { [PROMPT(repo.root)]: true }, UNTRUSTED.env);
 
     expect(session.exitCode).toBe(0);
     expect(session.stdout).toContain("trusted since");
@@ -387,7 +388,7 @@ describe("the characters of the commands that a person reads", () => {
     "",
   ].join("\n");
 
-  test("ari trust escapes them, indents the further lines of a command and leaves --json as it is", async () => {
+  test("ari approve --config escapes them, indents the further lines of a command and leaves --json as it is", async () => {
     repo.write(".ari/packs/gated.yaml", PACK);
     configure({
       agents: { builder: { command: ["builder", OTHERS, "{prompt}"] } },
@@ -395,8 +396,8 @@ describe("the characters of the commands that a person reads", () => {
       review: { argus: { config: "../\u202ereviews.json" }, command: HIDING },
     });
 
-    const text = await ari(repo, ["trust"], UNTRUSTED);
-    const report = await ariJson<Report>(repo, ["trust"], UNTRUSTED);
+    const text = await ari(repo, ["approve", "--config"], UNTRUSTED);
+    const report = await ariJson<Report>(repo, ["approve", "--config"], UNTRUSTED);
 
     expect(text.stdout).not.toMatch(HIDDEN_CHARACTER);
     expect(text.stdout).toContain(`agents.builder.command: builder "${OTHERS_SHOWN}" {prompt}\n`);
@@ -411,7 +412,7 @@ describe("the characters of the commands that a person reads", () => {
     );
   });
 
-  test("ari trust shows the model that reaches each agent command", async () => {
+  test("ari approve --config shows the model that reaches each agent command", async () => {
     configure({
       agents: {
         appended: { command: ["tool", "{prompt}"], model: "a\u202eb", modelFlag: "--settings" },
@@ -422,7 +423,7 @@ describe("the characters of the commands that a person reads", () => {
       },
     });
 
-    const { stdout } = await ari(repo, ["trust"], UNTRUSTED);
+    const { stdout } = await ari(repo, ["approve", "--config"], UNTRUSTED);
 
     const shown = (name: string, command: string, model: string[]): string =>
       [`agents.${name}.command: ${command}`, ...model, "  environment:"].join("\n");
@@ -442,12 +443,12 @@ describe("the characters of the commands that a person reads", () => {
     expect(stdout).not.toMatch(HIDDEN_CHARACTER);
   });
 
-  test.each(["trust", "run"])("the prompt of ari %s escapes them too", async (command) => {
+  test.each([["approve --config"], ["run"]])("the prompt of ari %s escapes them too", async (command) => {
     configure({ agents: { builder: builder() }, review: { command: HIDING }, routing: { default: "builder" } });
     await commit("config");
     await readiedTask();
 
-    const session = await inTerminal(repo, [command], { [PROMPT(repo.root)]: false }, UNTRUSTED.env);
+    const session = await inTerminal(repo, command.split(" "), { [PROMPT(repo.root)]: false }, UNTRUSTED.env);
 
     expect(session.shown).toHaveLength(1);
     expect(session.stdout).toContain(`review.command: ${HIDING_SHOWN}`);

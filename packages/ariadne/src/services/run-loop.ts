@@ -1,4 +1,5 @@
 import { Exit } from "@r5n/cli-core";
+import { answerCommand, startCommand } from "../domain/commands";
 import type { AgentRef, AriConfig, GateKind, GateResult, HistoryType, TaskStatus } from "../domain/types";
 import { type AgentInvocation, agentEnvironment, runAgentProcess, selectAgent } from "./agent-process";
 import type { Clock } from "./clock";
@@ -128,7 +129,7 @@ async function runnableTask(root: string, options: RunOptions): Promise<string> 
     case "blocked":
       throw new Exit(`Task "${id}" is blocked: ${question ?? "no question was recorded"}`, blockedHint(id));
     case "draft":
-      throw new Exit(`Task "${id}" is a draft`, `Complete its contract, then run 'ari ready ${id}'`);
+      throw new Exit(`Task "${id}" is a draft`, `Complete its contract, then run '${startCommand(id)}'`);
     case "done":
       throw new Exit(`Task "${id}" is already done`, "Run 'ari next' to see what to do");
   }
@@ -147,7 +148,7 @@ async function nextRunnableTask(root: string, clock: Clock | undefined): Promise
 }
 
 function blockedHint(id: string): string {
-  return `A human answers it with 'ari resolve ${id} --answer <text>'`;
+  return `A person answers it with '${answerCommand(id)}'`;
 }
 
 async function agentPrompt(root: string, id: string, failure: StageAttempt | null): Promise<string> {

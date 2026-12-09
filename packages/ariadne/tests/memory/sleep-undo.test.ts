@@ -169,7 +169,7 @@ describe("sleep --undo", () => {
 
   test("accepts a file that was already restored by hand", async () => {
     const { ledger } = await applyFixture();
-    ari(repo, "knowledge", "restore", "fact-c");
+    ari(repo, "memory", "fact-c", "--unarchive");
 
     const undone = await undoSleep(repo.root, ledger, { clock });
 
@@ -178,31 +178,31 @@ describe("sleep --undo", () => {
   });
 });
 
-describe("ari sleep --undo", () => {
+describe("ari memory --sleep --undo", () => {
   test("takes the ledger id as its argument and refuses combinations that make no sense", async () => {
     const { ledger } = await applyFixture();
 
-    expect(ari(repo, "sleep", ledger).exitCode).toBe(2);
-    expect(ari(repo, "sleep", "--undo", "--apply", "proposal.json").exitCode).toBe(2);
-    expect(ari(repo, "sleep", "--undo", "--if-due").exitCode).toBe(2);
-    expect(ari(repo, "sleep", "--undo", "--force").exitCode).toBe(2);
+    expect(ari(repo, "memory", "--sleep", ledger).exitCode).toBe(2);
+    expect(ari(repo, "memory", "--sleep", "--undo", "--apply", "proposal.json").exitCode).toBe(2);
+    expect(ari(repo, "memory", "--sleep", "--undo", "--if-due").exitCode).toBe(2);
+    expect(ari(repo, "memory", "--sleep", "--undo", "--force").exitCode).toBe(2);
 
-    const undone = ariJson<{ undoes: string; restored: { id: string }[] }>(repo, "sleep", "--undo", ledger);
+    const undone = ariJson<{ undoes: string; restored: { id: string }[] }>(repo, "memory", "--sleep", "--undo", ledger);
     expect(undone.exitCode).toBe(0);
     expect(undone.data.undoes).toBe(ledger);
     expect(undone.data.restored.map((file) => file.id)).toEqual(["fact-a", "fact-b", "fact-c"]);
-    expect(ari(repo, "sleep", "--undo", ledger).stderr).toContain("was already undone");
+    expect(ari(repo, "memory", "--sleep", "--undo", ledger).stderr).toContain("was already undone");
   });
 });
 
-describe("ari sleep --undo --dry-run", () => {
+describe("ari memory --sleep --undo --dry-run", () => {
   test("lists what would be restored and removed, and writes nothing", async () => {
     const task = await seedProposalFixture(repo);
     const file = writeProposal(repo, {
       archive: ["fact-c"],
       promotions: [{ entry: { kind: "gotcha", text: "Notes need a task." }, notes: [0], task }],
     });
-    expect(ari(repo, "sleep", "--apply", file).exitCode).toBe(0);
+    expect(ari(repo, "memory", "--sleep", "--apply", file).exitCode).toBe(0);
     const before = memoryTree(repo);
 
     const preview = ariJson<{
@@ -210,7 +210,7 @@ describe("ari sleep --undo --dry-run", () => {
       restored: { id: string }[];
       removed: { id: string }[];
       unpromoted: unknown[];
-    }>(repo, "sleep", "--undo", "--dry-run");
+    }>(repo, "memory", "--sleep", "--undo", "--dry-run");
 
     expect(preview.exitCode).toBe(0);
     expect(preview.data).toMatchObject({
@@ -221,22 +221,23 @@ describe("ari sleep --undo --dry-run", () => {
     });
     expect(memoryTree(repo)).toEqual(before);
     expect(ledgerIds(repo)).toHaveLength(1);
-    const entries = ariJson<{ entries: KnowledgeEntry[] }>(repo, "knowledge", "list", "--all").data.entries;
+    const entries = ariJson<{ entries: KnowledgeEntry[] }>(repo, "memory", "--all").data.entries;
     expect(entries.find((item) => item.id === "fact-c")?.status).toBe("archived");
   });
 });
 
-describe("ari knowledge restore", () => {
+describe("ari memory <id> --unarchive", () => {
   test("gives back the exact bytes that a pass archived", () => {
     const original = knowledgeCopy("2026-02-01").replaceAll("\n", "\r\n");
     addEntries(repo, entry({ created: "2026-01-01", id: "build-a", text: "The build uses Bun 1.4." }));
     repo.write(".ari/knowledge/build-b.md", original);
     expect(
-      ariJson<{ archived: { id: string; reason: string; supersededBy: string }[] }>(repo, "sleep").data.archived,
+      ariJson<{ archived: { id: string; reason: string; supersededBy: string }[] }>(repo, "memory", "--sleep").data
+        .archived,
     ).toEqual([{ id: "build-b", reason: "duplicate", supersededBy: "build-a" }]);
     expect(knowledgeText("build-b")).not.toBe(original);
 
-    const restored = ariJson<KnowledgeEntry>(repo, "knowledge", "restore", "build-b");
+    const restored = ariJson<KnowledgeEntry>(repo, "memory", "build-b", "--unarchive");
 
     expect(restored.exitCode).toBe(0);
     expect(restored.data).toMatchObject({ id: "build-b", status: "active", supersededBy: null });
@@ -246,14 +247,14 @@ describe("ari knowledge restore", () => {
   test("restores an entry that was archived by hand, and refuses an active or unknown one", () => {
     addEntries(repo, entry({ id: "runner-fact", text: "The runners are macOS machines." }));
     const before = knowledgeText("runner-fact");
-    expect(ari(repo, "knowledge", "restore", "runner-fact").stderr).toContain('"runner-fact" is already active');
+    expect(ari(repo, "memory", "runner-fact", "--unarchive").stderr).toContain('"runner-fact" is already active');
 
-    ari(repo, "knowledge", "archive", "runner-fact");
+    ari(repo, "memory", "runner-fact", "--archive");
     expect(knowledgeText("runner-fact")).not.toBe(before);
-    expect(ari(repo, "knowledge", "restore", "runner-fact").exitCode).toBe(0);
+    expect(ari(repo, "memory", "runner-fact", "--unarchive").exitCode).toBe(0);
 
     expect(knowledgeText("runner-fact")).toBe(before);
-    expect(ari(repo, "knowledge", "restore", "missing").stderr).toContain('"missing" does not exist');
+    expect(ari(repo, "memory", "missing", "--unarchive").stderr).toContain('"missing" does not exist');
   });
 });
 

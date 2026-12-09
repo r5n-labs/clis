@@ -45,7 +45,7 @@ beforeEach(async () => {
   repo.write("README.md", "# fixture\n");
   repo.write(".ari/packs/reviewed.yaml", REVIEW_PACK);
   await repo.commitAll("base");
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
   await repo.commitAll("init");
 });
 
@@ -213,7 +213,7 @@ describe("ari review", () => {
     const refused = await ari(repo, ["review", "--agent", "worker", "--json"]);
     expect(JSON.parse(refused.stdout).error).toMatchObject({ _tag: "AgentRoleMismatch" });
 
-    const created = await ariJson<{ id: string }>(repo, ["new", "Later"]);
+    const created = await ariJson<{ id: string }>(repo, ["task", "--new", "Later"]);
     const draft = await ari(repo, ["review", "--agent", "judge", "--task", created.id, "--json"]);
     expect(JSON.parse(draft.stdout).error).toMatchObject({ _tag: "TaskNotStarted" });
   });

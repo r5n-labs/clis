@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { acceptCommand } from "../../domain/commands";
 import { hashContract } from "../../domain/contract";
 import { resolvePack } from "../../domain/packs";
 import { type Clock, systemClock } from "../clock";
@@ -39,7 +40,7 @@ export async function restoreSnapshot(root: string, id: string, options: Restore
   if (!isSave(entry)) {
     throw new Exit(
       `Snapshot entry ${id} records a restore, not a saved plan`,
-      "Restore an entry that 'ari snapshot list' shows as a save",
+      "Restore an entry that 'ari memory --snapshots' shows as a save",
     );
   }
   const problems = integrityProblems(entry);
@@ -112,13 +113,13 @@ function requireRestorable(entry: SaveEntry, status: string, contractHash: strin
   if (status === "done") {
     throw new Exit(
       `Task "${entry.task}" is done, so its plan is final and snapshot ${entry.id} cannot be restored`,
-      `${NOTHING_CHANGED} 'ari snapshot show ${entry.id}' prints what the snapshot held`,
+      `${NOTHING_CHANGED} 'ari memory --snapshots ${entry.id}' prints what the snapshot held`,
     );
   }
   if (contractHash === entry.contract.sha256) return;
   throw new Exit(
     `The contract of "${entry.task}" changed since snapshot ${entry.id} was taken, so the designs of that plan may no longer fit it`,
-    `${NOTHING_CHANGED} Run 'ari amend ${entry.task} --reason <text>' if the change was intended and take a new snapshot, or put the contract back from 'ari snapshot show ${entry.id}' first`,
+    `${NOTHING_CHANGED} If the change was intended, ask a person to accept it ('${acceptCommand(entry.task)}') and take a new snapshot, or put the contract back from 'ari memory --snapshots ${entry.id}' first`,
   );
 }
 

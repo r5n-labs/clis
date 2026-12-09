@@ -124,6 +124,10 @@ export function agentHooksInstalled(root: string, adapter: HookAdapter): boolean
   return managedHooks(adapter, settingsText(root, adapter.file));
 }
 
+export function hooksInText(adapter: HookAdapter, text: string | null): boolean {
+  return managedHooks(adapter, text);
+}
+
 export function implementedEvents(adapter: HookAdapter): HookEvent[] {
   return [...new Set(adapter.registrations.map((entry) => entry.event))];
 }

@@ -5,6 +5,7 @@ import { projectRoot } from "../shared";
 
 export const context = defineCommand({
   name: "context",
+  tier: "advanced",
   description: "Print the context pack of a task within a token budget",
   args: args({
     budget: { description: "Token budget (default: context.budget from .ari/config.json)", type: "number" },

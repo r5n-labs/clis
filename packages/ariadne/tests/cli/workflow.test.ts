@@ -50,7 +50,7 @@ function failing(gates: readonly GateResult[]): GateKind[] {
 
 describe("basic pack", () => {
   test("a task goes from new to done only once its checks pass", async () => {
-    await expectOk(repo, ["init"]);
+    await expectOk(repo, ["install"]);
     const id = await startedTask(repo, featureContract());
 
     const refused = await ari(repo, ["done", "--json"]);
@@ -69,14 +69,14 @@ describe("basic pack", () => {
     const finished = await ari(repo, ["done", "--json"]);
     expect(finished.exitCode).toBe(0);
     expect(JSON.parse(finished.stdout)).toMatchObject({ outcome: "done", task: id });
-    expect((await ariJson<{ tasks: object[] }>(repo, ["list"])).tasks).toEqual([
+    expect((await ariJson<{ tasks: object[] }>(repo, ["task"])).tasks).toEqual([
       { id, pack: "basic", status: "done", title: "Add the feature" },
     ]);
     expect((await ariJson<NextAction>(repo, ["next"])).action).toBe("new");
   });
 
   test("a change outside the scope fails 'ari scope' and the scope gate", async () => {
-    await expectOk(repo, ["init"]);
+    await expectOk(repo, ["install"]);
     const id = await startedTask(repo, featureContract());
     repo.write("src/feature.txt", "ready\n");
     repo.write("docs/notes.md", "outside\n");
@@ -91,7 +91,7 @@ describe("basic pack", () => {
   });
 
   test("finishing a task runs the sleep pass, which archives a duplicate knowledge entry", async () => {
-    await expectOk(repo, ["init"]);
+    await expectOk(repo, ["install"]);
     writeEntry("fixture-needs-git", "2026-11-01", "The fixture needs a real git repository.");
     writeEntry("fixture-needs-git-2", "2026-11-02", "the fixture needs a real  git repository.");
     await startedTask(repo, featureContract());
@@ -110,7 +110,7 @@ describe("basic pack", () => {
 
 describe("tdd pack", () => {
   test("red needs a failing check, then green and refactor need it to pass", async () => {
-    await expectOk(repo, ["init", "--pack", "tdd"]);
+    await expectOk(repo, ["install", "--pack", "tdd"]);
     const id = await startedTask(repo, featureContract());
 
     const red = await ariJson<DoneResult>(repo, ["done"]);
@@ -131,18 +131,18 @@ describe("tdd pack", () => {
 
 describe("usage errors", () => {
   test("a required option that is missing exits 2", async () => {
-    await expectOk(repo, ["init"]);
-    const result = await ari(repo, ["amend", "some-task"]);
+    await expectOk(repo, ["install"]);
+    const result = await ari(repo, ["approve", "some-task", "--contract"]);
     expect(result.exitCode).toBe(2);
-    expect(result.stderr).toContain("--reason is required");
+    expect(result.stderr).toContain("--contract needs --reason with a non-empty text");
   });
 });
 
 describe("git pre-commit hook", () => {
   test("refuses a commit that stages a file outside the active task's scope", async () => {
-    await expectOk(repo, ["init"]);
+    await expectOk(repo, ["install"]);
     await startedTask(repo, featureContract());
-    await expectOk(repo, ["hooks", "install", "--agent", "git"]);
+    await expectOk(repo, ["install", "--git-hooks"]);
     repo.write("docs/notes.md", "outside\n");
     await repo.git("add", "docs/notes.md");
 

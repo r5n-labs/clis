@@ -123,7 +123,7 @@ describe("ari verify against a tampered done task", () => {
     [
       "widens the scope of the contract after the task is done",
       (task) => repo.write(`.ari/tasks/${task}.md`, contractText({ ...fields("basic"), scope: ["**"] })),
-      "the contract changed after 'ari start' or the last 'ari amend' froze it; a done contract must not change",
+      "the contract changed after the start or the last accepted change froze it; a done contract must not change",
     ],
   ])("fails a record that %s", async (_name, tamper, problem) => {
     tamper(id);
@@ -259,7 +259,7 @@ describe("ari verify after the history of a task was rewritten", () => {
     await moveMain();
     await repo.git("checkout", "--quiet", "feature");
     await repo.git("merge", "--quiet", "--no-edit", "main");
-    await expectOk(repo, ["amend", id, "--reason", "Integrated main", "--onto", "main"]);
+    await expectOk(repo, ["approve", id, "--contract", "--reason", "Integrated main", "--onto", "main"]);
     await expectOk(repo, ["done"]);
     await repo.commitAll("finish the task");
     await repo.git("checkout", "--quiet", "main");

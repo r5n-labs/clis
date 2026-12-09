@@ -29,7 +29,7 @@ beforeEach(async () => {
   promptLog = join(repo.parent, "prompts.log");
   repo.write("README.md", "# fixture\n");
   await repo.commitAll("base");
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
 });
 
 function configureAgent(script: string): void {
@@ -40,7 +40,7 @@ function configureAgent(script: string): void {
 }
 
 async function readyTask(attempts = 3, run = "ls src/feature.txt"): Promise<string> {
-  const created = await ari(repo, ["new", "Add the feature", "--json"]);
+  const created = await ari(repo, ["task", "--new", "Add the feature", "--json"]);
   const { id, contractPath } = JSON.parse(created.stdout) as { id: string; contractPath: string };
   repo.write(
     contractPath,
@@ -53,7 +53,7 @@ async function readyTask(attempts = 3, run = "ls src/feature.txt"): Promise<stri
     }),
   );
   await repo.commitAll("contract");
-  await expectOk(repo, ["ready", id]);
+  await expectOk(repo, ["task", id, "--ready"]);
   return id;
 }
 
@@ -133,7 +133,7 @@ describe("ari run", () => {
   });
 
   test("stops without another attempt when the agent blocks the task", async () => {
-    configureAgent("ari block add-the-feature --reason 'Which API?'");
+    configureAgent("ari task add-the-feature --block 'Which API?'");
     const id = await readyTask();
 
     const result = await ari(repo, ["run", "--agent", "fake", "--json"]);

@@ -123,43 +123,43 @@ describe("lifecycle", () => {
   });
 
   test.each<[string, TaskStatus, (record: TaskRecord) => TaskRecord, string, string]>([
-    ["mark ready", "ready", (record) => markReady(record, AT), "mark ready", "Run 'ari start task'"],
+    ["mark ready", "ready", (record) => markReady(record, AT), "mark ready", "Run 'ari task task --start'"],
     [
       "start",
       "draft",
       (record) => start(record, BASE, FROZEN, AT),
       "start",
-      "Complete the contract, then run 'ari ready task'",
+      "Complete the contract, then run 'ari task task --start'",
     ],
     [
       "start",
       "blocked",
       (record) => start(record, BASE, FROZEN, AT),
       "start",
-      "Run 'ari resolve task --answer <text>'",
+      "A person answers it with 'ari approve task --answer <text>'",
     ],
     [
       "finish",
       "ready",
       (record) => recordStageSuccess(record, evidence("a"), 1, {}),
       "record a passed stage for",
-      "Run 'ari start task'",
+      "Run 'ari task task --start'",
     ],
     [
       "fail",
       "blocked",
       (record) => recordFailure(record, failure("a"), 3),
       "record a failed attempt for",
-      "Run 'ari resolve task --answer <text>'",
+      "A person answers it with 'ari approve task --answer <text>'",
     ],
     [
       "amend",
       "done",
       (record) => amend(record, amendment(), AT),
       "amend",
-      "Done tasks are final; create a follow-up with 'ari new \"<title>\"'",
+      "Done tasks are final; create a follow-up with 'ari task --new \"<title>\"'",
     ],
-    ["block", "ready", (record) => block(record, "Why?", AT), "block", "Run 'ari start task'"],
+    ["block", "ready", (record) => block(record, "Why?", AT), "block", "Run 'ari task task --start'"],
     [
       "resolve",
       "active",
@@ -172,7 +172,7 @@ describe("lifecycle", () => {
       "blocked",
       (record) => approve(record, approved("design"), AT),
       "approve",
-      "Run 'ari resolve task --answer <text>'",
+      "A person answers it with 'ari approve task --answer <text>'",
     ],
   ])("refuses to %s a %s task", (_action, status, transition, verb, hint) => {
     const error = exitFrom(() => transition(withStatus(status)));

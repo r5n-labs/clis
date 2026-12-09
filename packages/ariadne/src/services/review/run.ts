@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { PROMPT_PLACEHOLDER } from "../../domain/agents-config";
+import { startCommand } from "../../domain/commands";
 import { sha256Hex } from "../../domain/hash";
 import type { AriConfig, CheckEvidence, GateResult, Task } from "../../domain/types";
 import { type PathEnvironment, withAbsolutePath } from "../absolute-path";
@@ -212,7 +213,7 @@ function requireBase(task: Task): string {
   if (task.record.base !== null) return task.record.base;
   throw new Exit(
     `Task "${task.contract.id}" has not started, so it has no change to review`,
-    `Run 'ari start ${task.contract.id}' first`,
+    `Run '${startCommand(task.contract.id)}' first`,
     FAILURE_EXIT_CODE,
     { tag: "TaskNotStarted" },
   );

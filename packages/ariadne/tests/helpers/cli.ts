@@ -53,11 +53,11 @@ export function cliEnv(repo: TestRepo): Record<string, string> {
 }
 
 export async function startedTask(repo: TestRepo, fields: ContractFields): Promise<string> {
-  const created = await ariJson<{ id: string; contractPath: string }>(repo, ["new", fields.title]);
+  const created = await ariJson<{ id: string; contractPath: string }>(repo, ["task", "--new", fields.title]);
   repo.write(created.contractPath, contractText(fields));
   await repo.commitAll(`contract ${created.id}`);
-  await expectOk(repo, ["ready", created.id]);
-  await expectOk(repo, ["start", created.id]);
+  await expectOk(repo, ["task", created.id, "--ready"]);
+  await expectOk(repo, ["task", created.id, "--start"]);
   return created.id;
 }
 

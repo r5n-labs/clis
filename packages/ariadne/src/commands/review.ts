@@ -33,6 +33,7 @@ export const review = defineCommand({
   ],
   json: true,
   name: "review",
+  tier: "advanced",
   run: async (ctx) => {
     const report = await reviewTask(await projectRoot(), {
       agent: optionalText(ctx.args.agent, "--agent"),

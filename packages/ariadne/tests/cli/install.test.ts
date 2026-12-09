@@ -27,7 +27,7 @@ type Report = {
   next: string[];
 };
 
-const NEXT = ['ari new "Describe the first task"', "ari next"];
+const NEXT = ['ari task --new "Describe the first task"', "ari next"];
 const EXECUTABLE_MODE = 0o755;
 const READ_ONLY = 0o555;
 const PROJECT_FILES = [
@@ -66,7 +66,7 @@ function snapshot(files: readonly string[]): Record<string, string | null> {
 
 describe("ari install without a terminal", () => {
   test("sets up two agents with --yes, checks the result, then changes no byte on a second run", async () => {
-    const { report, result } = await installJson(["--init", "--agent", "claude,codex", "--yes"]);
+    const { report, result } = await installJson(["--agent", "claude,codex", "--yes"]);
 
     expect(result.exitCode).toBe(0);
     expect(report.ok).toBe(true);
@@ -92,8 +92,8 @@ describe("ari install without a terminal", () => {
     expect(snapshot(PROJECT_FILES)).toEqual(before);
   });
 
-  test("names ari new as the next step for every agent and on a dry run", async () => {
-    const codex = await installJson(["--init", "--agent", "codex", "--yes"]);
+  test("names ari task --new as the next step for every agent and on a dry run", async () => {
+    const codex = await installJson(["--agent", "codex", "--yes"]);
     expect(codex.report.next).toEqual(NEXT);
 
     const claude = await installJson(["--agent", "claude", "--yes"]);
@@ -104,7 +104,7 @@ describe("ari install without a terminal", () => {
   });
 
   test("--dry-run reports the same plan and writes nothing", async () => {
-    const { report, result } = await installJson(["--init", "--agent", "claude,codex", "--yes", "--dry-run"]);
+    const { report, result } = await installJson(["--agent", "claude,codex", "--yes", "--dry-run"]);
 
     expect(result.exitCode).toBe(0);
     expect(report.dryRun).toBe(true);
@@ -115,7 +115,7 @@ describe("ari install without a terminal", () => {
   });
 
   test("prints a plain report without --json", async () => {
-    const result = await install(["--init", "--agent", "claude", "--hooks", "--dry-run"]);
+    const result = await install(["--agent", "claude", "--hooks", "--dry-run"]);
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("created    .claude/settings.json");
@@ -123,7 +123,7 @@ describe("ari install without a terminal", () => {
   });
 
   test("copilot gets its hooks and nothing else, and a missing binary is a warning, not an error", async () => {
-    const { report, result } = await installJson(["--init", "--agent", "copilot", "--yes"]);
+    const { report, result } = await installJson(["--agent", "copilot", "--yes"]);
 
     expect(result.exitCode).toBe(0);
     const copilot = report.targets.filter((row) => row.agent === "copilot");
@@ -133,7 +133,7 @@ describe("ari install without a terminal", () => {
 
   test("a git hook manager is reported: --yes skips the git hooks and shows the lines to add", async () => {
     repo.write("lefthook.yml", "pre-commit:\n  commands: {}\n");
-    const { report, result } = await installJson(["--init", "--agent", "claude", "--yes"]);
+    const { report, result } = await installJson(["--agent", "claude", "--yes"]);
 
     expect(result.exitCode).toBe(0);
     const git = report.targets.find((row) => row.kind === "git");
@@ -143,18 +143,20 @@ describe("ari install without a terminal", () => {
     expect(warning?.fix).toContain("ari-pre-commit:\n      run: ari scope --staged");
   });
 
-  test("names the missing flags and exits 2 instead of asking", async () => {
-    const result = await install([]);
+  test("names the missing flags of a partial layer and exits 2 instead of asking", async () => {
+    const result = await install(["--task-agent", "claude", "--review-agent", "codex"]);
 
     expect(result.exitCode).toBe(2);
-    expect(result.stderr).toContain(
-      "ari install needs --init and --agent and --hooks or --git-hooks when it cannot ask",
-    );
+    expect(result.stderr).toContain("ari install needs --agent and --hooks or --git-hooks when it cannot ask");
     expect(await repo.git("status", "--porcelain", "--untracked-files=all")).toBe("");
 
     const json = await install(["--agent", "claude", "--json"]);
     expect(json.exitCode).toBe(2);
-    expect(JSON.parse(json.stdout).error).toMatchObject({ _tag: "UsageError", exitCode: 2 });
+    expect(JSON.parse(json.stdout).error).toMatchObject({
+      _tag: "UsageError",
+      exitCode: 2,
+      message: "ari install needs --hooks or --git-hooks when it cannot ask",
+    });
   });
 
   test("stops at a failure, keeps what is done, lists what did not run and exits 1", async () => {
@@ -166,13 +168,22 @@ describe("ari install without a terminal", () => {
     expect(result.exitCode).toBe(1);
     expect(report.ok).toBe(false);
     expect(summary(report.targets)).toEqual([
+      "config:- .ari/config.json unchanged",
+      "config:- AGENTS.md created",
       "hooks:claude .claude/settings.json created",
       "memory:claude .claude/settings.json created",
       "hooks:codex .codex/hooks.json failed",
       "git:- .git/hooks pending",
     ]);
-    expect(report.targets.map((row) => row.undo)).toEqual(["ari hooks uninstall --agent claude", null, null, null]);
-    expect(report.targets[2]?.hint).toBe("Fix the cause, then run 'ari install' again; it keeps what is already done");
+    expect(report.targets.map((row) => row.undo)).toEqual([
+      null,
+      null,
+      "ari uninstall --agent claude --hooks",
+      null,
+      null,
+      null,
+    ]);
+    expect(report.targets[4]?.hint).toBe("Fix the cause, then run 'ari install' again; it keeps what is already done");
     expect(existsSync(join(repo.root, ".claude/settings.json"))).toBe(true);
   });
 
@@ -180,7 +191,6 @@ describe("ari install without a terminal", () => {
     const settings = '{\n  // team settings\n  "permissions": { "allow": ["Bash(make test)"] }\n}\n';
     repo.write(".claude/settings.json", settings);
     const { report, result } = await installJson([
-      "--init",
       "--agent",
       "claude,codex",
       "--hooks",
@@ -204,7 +214,7 @@ describe("ari install without a terminal", () => {
     expect(config.review).toMatchObject({ agent: "codex", model: "gpt-5.5" });
     expect(config.agents.codex.roles).toEqual(["review"]);
 
-    expect((await ari(repo, ["hooks", "uninstall", "--agent", "claude"])).exitCode).toBe(0);
+    expect((await ari(repo, ["uninstall", "--agent", "claude", "--hooks", "--yes"])).exitCode).toBe(0);
     expect(repo.read(".claude/settings.json")).toBe(settings);
   });
 
@@ -212,15 +222,15 @@ describe("ari install without a terminal", () => {
     const untrusted = { ARI_TRUST_CONFIG: "0" };
     const routing = ["--agent", "claude,codex", "--task-agent", "claude", "--review-agent", "codex", "--yes"];
     const trust = async (): Promise<{ exitCode: number; state: string }> => {
-      const result = await ari(repo, ["trust", "--json"], { env: untrusted });
+      const result = await ari(repo, ["approve", "--config", "--json"], { env: untrusted });
       return { exitCode: result.exitCode, state: JSON.parse(result.stdout).state };
     };
 
-    expect((await installJson(["--init", ...routing], { env: untrusted })).result.exitCode).toBe(0);
+    expect((await installJson([...routing], { env: untrusted })).result.exitCode).toBe(0);
     expect(await trust()).toEqual({ exitCode: 0, state: "trusted" });
 
     repo.write(".ari/config.json", JSON.stringify({ regression: { setup: ["touch ../brought-by-the-repository"] } }));
-    await ari(repo, ["trust", "--revoke"], { env: untrusted });
+    await ari(repo, ["approve", "--config", "--revoke"], { env: untrusted });
     expect((await installJson(routing, { env: untrusted })).result.exitCode).toBe(0);
     expect(JSON.parse(repo.read(".ari/config.json")).routing.default).toBe("claude");
     expect(await trust()).toEqual({ exitCode: 1, state: "untrusted" });
@@ -230,7 +240,7 @@ describe("ari install without a terminal", () => {
     repo.write(".claude/settings.json", "{");
     repo.write(".codex/hooks.json", "{}\n");
     chmodSync(join(repo.root, ".codex/hooks.json"), 0o000);
-    const { report, result } = await installJson(["--init", "--agent", "claude,codex,gemini", "--yes"]);
+    const { report, result } = await installJson(["--agent", "claude,codex,gemini", "--yes"]);
     chmodSync(join(repo.root, ".codex/hooks.json"), 0o644);
 
     expect(result.exitCode).toBe(0);
@@ -246,7 +256,7 @@ describe("ari install without a terminal", () => {
   });
 
   test("the self-check fails, with a hint, when agents cannot start ari", async () => {
-    const { report, result } = await installJson(["--init", "--agent", "claude", "--hooks"], { withAri: false });
+    const { report, result } = await installJson(["--agent", "claude", "--hooks"], { withAri: false });
 
     expect(result.exitCode).toBe(1);
     expect(report.ok).toBe(false);

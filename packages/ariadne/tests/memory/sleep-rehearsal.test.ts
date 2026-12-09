@@ -84,7 +84,7 @@ describe("the rehearsal before an apply", () => {
 
   test("follows an archived duplicate to its original, so retiring the original is refused", async () => {
     await doneTask(repo, "Use the copy", "src/one.txt", ["build-b"]);
-    ari(repo, "sleep");
+    ari(repo, "memory", "--sleep");
     expect(statuses(repo).find(([id]) => id === "build-b")).toEqual(["build-b", "archived", "build-a"]);
     const file = writeProposal(repo, { archive: ["build-a"] });
 
@@ -118,12 +118,12 @@ describe("the rehearsal before an apply", () => {
   test("is overridden by --force, which the ledger records", async () => {
     await doneTask(repo, "Use the fact", "src/one.txt", ["used-fact"]);
     const file = writeProposal(repo, { archive: ["used-fact"] });
-    const cli = ari(repo, "sleep", "--apply", file);
+    const cli = ari(repo, "memory", "--sleep", "--apply", file);
     expect(cli.exitCode).toBe(1);
     expect(cli.stderr).toContain('"used-fact" would no longer be active');
     expect(listKnowledge(repo.root).find((item) => item.id === "used-fact")?.status).toBe("active");
 
-    const forced = ari(repo, "sleep", "--apply", file, "--force");
+    const forced = ari(repo, "memory", "--sleep", "--apply", file, "--force");
 
     expect(forced.exitCode).toBe(0);
     const [id = ""] = ledgerIds(repo);

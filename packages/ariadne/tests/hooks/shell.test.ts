@@ -291,7 +291,7 @@ beforeAll(async () => {
     { "src/app.ts": "a\n", "src/locked.ts": "frozen\n", "docs/guide.md": "guide\n", ".gitignore": "dist/\n" },
     { initialise: false },
   );
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
   await startedTask(repo, {
     checks: { app: { run: "test -f src/app.ts" } },
     criteria: [{ checks: ["app"], id: "AC-1", text: "The app exists" }],

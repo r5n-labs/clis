@@ -56,7 +56,7 @@ async function doctorChecks(): Promise<Check[]> {
 
 describe("what ari writes now", () => {
   test("ari install with every agent writes no skill, MCP entry or TOML block, and reports none", async () => {
-    const { report, result } = await installJson(["--init", "--agent", ALL_AGENTS.join(","), "--yes"]);
+    const { report, result } = await installJson(["--agent", ALL_AGENTS.join(","), "--yes"]);
 
     expect(result.exitCode).toBe(0);
     expectNoLegacyWrites();
@@ -70,21 +70,36 @@ describe("what ari writes now", () => {
     expect(report.next).not.toContain("ari setup");
   });
 
-  test("ari init with every agent writes none of them, has no mcp or skills field and names ari new next", async () => {
-    const json = await ari(repo, ["init", "--agents", ALL_AGENTS.join(","), "--json"]);
+  test("ari install with every agent's hooks writes none of them, has no mcp or skills field and names ari task --new next", async () => {
+    const json = await ari(repo, ["install", "--agent", ALL_AGENTS.join(","), "--hooks", "--json"]);
     expect(json.exitCode).toBe(0);
     const document = JSON.parse(json.stdout) as Record<string, unknown>;
-    expect(Object.keys(document).sort()).toEqual(["agentsMd", "config", "hooks", "pack", "root"]);
+    expect(Object.keys(document).sort()).toEqual([
+      "agents",
+      "check",
+      "checks",
+      "dryRun",
+      "gitHooks",
+      "next",
+      "ok",
+      "resume",
+      "root",
+      "routing",
+      "targets",
+      "upToDate",
+      "warnings",
+    ]);
     expectNoLegacyWrites();
 
-    const text = await ari(repo, ["init"]);
-    expect(text.stdout).toContain('Next: ari new "<title>"');
+    const text = await ari(repo, ["install"]);
+    expect(text.stdout).toContain('next: ari task --new "Describe the first task"');
   });
 
-  test.each(HOOK_AGENTS)("ari hooks install --agent %s writes none of them", async (agent) => {
-    expect((await ari(repo, ["init"])).exitCode).toBe(0);
+  test.each(HOOK_AGENTS)("ari install for the %s hooks writes none of them", async (agent) => {
+    expect((await ari(repo, ["install"])).exitCode).toBe(0);
 
-    expect((await ari(repo, ["hooks", "install", "--agent", agent])).exitCode).toBe(0);
+    const flags = agent === "git" ? ["--git-hooks"] : ["--agent", agent, "--hooks"];
+    expect((await ari(repo, ["install", ...flags])).exitCode).toBe(0);
 
     expectNoLegacyWrites();
   });
@@ -93,8 +108,7 @@ describe("what ari writes now", () => {
     ["install --mcp", ["install", "--mcp", "--yes"]],
     ["install --skills", ["install", "--skills", "--yes"]],
     ["install --scope user", ["install", "--scope", "user", "--yes"]],
-    ["init --mcp claude", ["init", "--mcp", "claude"]],
-    ["init --skills claude", ["init", "--skills", "claude"]],
+    ["install --init", ["install", "--init"]],
   ])("ari %s is an unknown option", async (_name, argv) => {
     const result = await ari(repo, argv, { env: { PATH: installationPath(repo) } });
 
@@ -102,11 +116,25 @@ describe("what ari writes now", () => {
     expect(result.stderr.toLowerCase()).toContain("unknown option");
     expectNoLegacyWrites();
   });
+
+  test.each([
+    ["init --mcp claude", ["init", "--mcp", "claude"]],
+    ["init --skills claude", ["init", "--skills", "claude"]],
+  ])("ari %s is the retired ari init", async (_name, argv) => {
+    const result = await ari(repo, [...argv, "--json"], { env: { PATH: installationPath(repo) } });
+
+    expect(result.exitCode).toBe(2);
+    expect(JSON.parse(result.stdout).error).toMatchObject({
+      _tag: "RetiredCommand",
+      message: '"ari init" was removed',
+    });
+    expectNoLegacyWrites();
+  });
 });
 
 describe("ari doctor without the MCP server and the skills", () => {
   test("has no ari mcp serve check, no MCP or skill coverage warning, and says when no hooks are installed", async () => {
-    expect((await ari(repo, ["init"])).exitCode).toBe(0);
+    expect((await ari(repo, ["install"])).exitCode).toBe(0);
 
     const bare = await doctorChecks();
     expect(bare.find((check) => check.name === "agents")).toMatchObject({

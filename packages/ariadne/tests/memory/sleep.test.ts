@@ -228,9 +228,9 @@ describe("sleep --apply", () => {
   });
 });
 
-describe("ari sleep", () => {
+describe("ari memory --sleep", () => {
   test("reports the pass as JSON and rejects --force without --apply", () => {
-    const { data, exitCode } = ariJson<SleepReport>(repo, "sleep");
+    const { data, exitCode } = ariJson<SleepReport>(repo, "memory", "--sleep");
     expect(exitCode).toBe(0);
     expect(data).toEqual({
       activeBytes: 0,
@@ -241,8 +241,8 @@ describe("ari sleep", () => {
       pruned: [],
     });
 
-    expect(ari(repo, "sleep", "--force").exitCode).toBe(2);
-    const missing = ari(repo, "sleep", "--apply", "missing.json");
+    expect(ari(repo, "memory", "--sleep", "--force").exitCode).toBe(2);
+    const missing = ari(repo, "memory", "--sleep", "--apply", "missing.json");
     expect(missing.exitCode).toBe(1);
     expect(missing.stderr).toContain("missing.json does not exist");
   });

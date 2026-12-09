@@ -64,11 +64,19 @@ function design(overrides: Record<string, string> = {}): string {
 }
 
 async function startedFeature(fields: ContractFields = featureContract()): Promise<string> {
-  const created = await ariJson<NewResult>(repo, ["new", fields.title, "--pack", "feature", "--scope", "src/**"]);
+  const created = await ariJson<NewResult>(repo, [
+    "task",
+    "--new",
+    fields.title,
+    "--pack",
+    "feature",
+    "--scope",
+    "src/**",
+  ]);
   repo.write(created.contractPath, contractText(fields));
   await repo.commitAll(`contract ${created.id}`);
-  await expectOk(repo, ["ready", created.id]);
-  await expectOk(repo, ["start", created.id]);
+  await expectOk(repo, ["task", created.id, "--ready"]);
+  await expectOk(repo, ["task", created.id, "--start"]);
   return created.id;
 }
 
@@ -84,9 +92,9 @@ function gateOf(result: CheckResult | DoneResult, kind: GateResult["gate"]): Gat
   return found;
 }
 
-describe("ari new for a pack whose artifact has sections", () => {
+describe("ari task --new for a pack whose artifact has sections", () => {
   test("writes the design template and names the file in the JSON result", async () => {
-    const created = await ariJson<NewResult>(repo, ["new", "Add the thing", "--pack", "feature"]);
+    const created = await ariJson<NewResult>(repo, ["task", "--new", "Add the thing", "--pack", "feature"]);
 
     expect(created).toEqual({
       contractPath: ".ari/tasks/add-the-thing.md",
@@ -104,13 +112,13 @@ describe("ari new for a pack whose artifact has sections", () => {
   });
 
   test("names the file in the text output", async () => {
-    const created = await expectOk(repo, ["new", "Add the thing", "--pack", "feature"]);
+    const created = await expectOk(repo, ["task", "--new", "Add the thing", "--pack", "feature"]);
 
     expect(created.stdout).toBe(
       [
         'Created task "add-the-thing" at .ari/tasks/add-the-thing.md',
         "Wrote the design template to .ari/designs/add-the-thing.md",
-        "Complete its scope, criteria and checks, then run 'ari ready add-the-thing'",
+        "Complete its scope, criteria and checks, then run 'ari task add-the-thing --start'",
         "",
       ].join("\n"),
     );
@@ -119,18 +127,18 @@ describe("ari new for a pack whose artifact has sections", () => {
   test("never overwrites a design that exists", async () => {
     repo.write(".ari/designs/add-the-thing.md", "My own notes.\n");
 
-    const created = await ariJson<NewResult>(repo, ["new", "Add the thing", "--pack", "feature"]);
+    const created = await ariJson<NewResult>(repo, ["task", "--new", "Add the thing", "--pack", "feature"]);
 
     expect(created.designs).toEqual([{ created: false, path: ".ari/designs/add-the-thing.md" }]);
     expect(repo.read(".ari/designs/add-the-thing.md")).toBe("My own notes.\n");
-    const text = await expectOk(repo, ["new", "Add the thing again", "--pack", "feature"]);
+    const text = await expectOk(repo, ["task", "--new", "Add the thing again", "--pack", "feature"]);
     expect(text.stdout).toContain("Wrote the design template to .ari/designs/add-the-thing-again.md");
   });
 
   test("keeps a text output that names an existing design as one that was left alone", async () => {
     repo.write(".ari/designs/add-the-thing.md", "My own notes.\n");
 
-    const created = await expectOk(repo, ["new", "Add the thing", "--pack", "feature"]);
+    const created = await expectOk(repo, ["task", "--new", "Add the thing", "--pack", "feature"]);
 
     expect(created.stdout).toContain("Kept the existing design at .ari/designs/add-the-thing.md");
   });
@@ -141,7 +149,7 @@ describe("ari new for a pack whose artifact has sections", () => {
     mkdirSync(join(repo.root, ".ari"), { recursive: true });
     symlinkSync(outside, join(repo.root, ".ari/designs"));
 
-    const refused = await ari(repo, ["new", "Add the thing", "--pack", "feature", "--json"]);
+    const refused = await ari(repo, ["task", "--new", "Add the thing", "--pack", "feature", "--json"]);
 
     expect(refused.exitCode).toBe(1);
     expect((JSON.parse(refused.stdout) as Failure).error.message).toBe(
@@ -153,7 +161,7 @@ describe("ari new for a pack whose artifact has sections", () => {
   test("scaffolds the sections of a project pack after the standard ones", async () => {
     repo.write(".ari/packs/lean.yaml", LEAN_PACK);
 
-    const created = await ariJson<NewResult>(repo, ["new", "Slim", "--pack", "lean"]);
+    const created = await ariJson<NewResult>(repo, ["task", "--new", "Slim", "--pack", "lean"]);
 
     expect(created.designs).toEqual([{ created: true, path: ".ari/designs/slim.md" }]);
     expect(headings(repo.read(".ari/designs/slim.md"))).toEqual([
@@ -163,13 +171,13 @@ describe("ari new for a pack whose artifact has sections", () => {
   });
 
   test.each(["basic", "sdlc", "spike"])("leaves the %s pack exactly as it was", async (pack) => {
-    const created = await ariJson<NewResult>(repo, ["new", "Plain task", "--pack", pack]);
+    const created = await ariJson<NewResult>(repo, ["task", "--new", "Plain task", "--pack", pack]);
 
     expect(Object.keys(created).sort()).toEqual(["contractPath", "id", "pack", "status", "title"]);
     expect(existsSync(join(repo.root, ".ari/designs"))).toBe(false);
-    const text = await expectOk(repo, ["new", "Another plain task", "--pack", pack]);
+    const text = await expectOk(repo, ["task", "--new", "Another plain task", "--pack", pack]);
     expect(text.stdout).toBe(
-      "Created task \"another-plain-task\" at .ari/tasks/another-plain-task.md\nComplete its scope, criteria and checks, then run 'ari ready another-plain-task'\n",
+      "Created task \"another-plain-task\" at .ari/tasks/another-plain-task.md\nComplete its scope, criteria and checks, then run 'ari task another-plain-task --start'\n",
     );
   });
 });
@@ -239,11 +247,11 @@ describe("the design stage of the feature pack", () => {
   test("combines the minimum size with the sections", async () => {
     repo.write(".ari/packs/lean.yaml", LEAN_PACK);
     await repo.commitAll("lean pack");
-    const created = await ariJson<NewResult>(repo, ["new", "Slim", "--pack", "lean"]);
+    const created = await ariJson<NewResult>(repo, ["task", "--new", "Slim", "--pack", "lean"]);
     repo.write(created.contractPath, contractText(featureContract({ pack: "lean", title: "Slim" })));
     await repo.commitAll("contract");
-    await expectOk(repo, ["ready", created.id]);
-    await expectOk(repo, ["start", created.id]);
+    await expectOk(repo, ["task", created.id, "--ready"]);
+    await expectOk(repo, ["task", created.id, "--start"]);
     repo.write(`.ari/designs/${created.id}.md`, "## Summary\nShort.\n\n## Decision\nShorter.\n");
 
     const checked = await ariJson<CheckResult>(repo, ["check"]);
@@ -286,11 +294,13 @@ describe("the design stage of the feature pack", () => {
     expect(checked.contractChanged).toBe(true);
     const refused = await ariJson<Failure>(repo, ["done"]);
     expect(refused.error.message).toBe(`The contract of "${id}" changed after it was frozen`);
-    expect(refused.error.hint).toBe(`Run 'ari amend ${id} --reason <text>' to accept the change`);
+    expect(refused.error.hint).toBe(
+      `Ask a person to accept the change ('ari approve ${id} --contract --reason <text>')`,
+    );
     const approval = await ariJson<Failure>(repo, ["approve", id]);
     expect(approval.error.message).toBe(`The contract of "${id}" changed after it was frozen`);
 
-    await expectOk(repo, ["amend", id, "--reason", "Add a constraint"]);
+    await expectOk(repo, ["approve", id, "--contract", "--reason", "Add a constraint"]);
 
     const amended = await ariJson<CheckResult>(repo, ["check"]);
     expect(amended.contractChanged).toBe(false);

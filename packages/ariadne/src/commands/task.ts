@@ -1,0 +1,197 @@
+import { args, positionals, UsageError } from "@r5n/cli-core";
+import { defineCommand } from "../define-command";
+import { answerCommand, startCommand } from "../domain/commands";
+import type { ScaffoldedDesign } from "../services/design-scaffold";
+import {
+  blockDocument,
+  listDocument,
+  newTaskDocument,
+  parseStatuses,
+  readyDocument,
+  startDraftDocument,
+  TASK_STATUSES,
+  type TaskList,
+} from "../services/documents";
+import { splitGlobList } from "../services/knowledge";
+import { showTask, type TaskView } from "../services/workflow";
+import { commaList, projectRoot } from "./shared";
+
+type TaskMode = "new" | "ready" | "start" | "block";
+type TaskFlags = {
+  block?: string;
+  new?: string;
+  pack?: string;
+  ready?: boolean;
+  scope?: string;
+  start?: boolean;
+  status?: string;
+};
+
+const MODE_FLAGS: Readonly<Record<TaskMode, string>> = {
+  block: "--block",
+  new: "--new",
+  ready: "--ready",
+  start: "--start",
+};
+const MODE_FORMS: Readonly<Record<TaskMode, string>> = {
+  block: "ari task <id> --block <question>",
+  new: "ari task --new <title>",
+  ready: "ari task <id> --ready",
+  start: "ari task <id> --start",
+};
+const LIST_FORM = "ari task [--status <list>]";
+
+export const task = defineCommand({
+  args: args({
+    block: { description: "Block the task with this question for a person", type: "string" },
+    new: { description: "Create a task contract from this title", type: "string" },
+    pack: { description: "With --new: the methodology pack (default: config.pack)", type: "string" },
+    ready: { default: false, description: "Validate the draft contract and mark the task ready", type: "boolean" },
+    scope: { description: "With --new: scope globs, comma-separated", type: "string" },
+    start: {
+      default: false,
+      description: "Start the task in this worktree (a draft is made ready first), or adopt one no worktree holds",
+      type: "boolean",
+    },
+    status: {
+      description: `Without an id: list only these statuses, comma-separated (${TASK_STATUSES.join(",")})`,
+      type: "string",
+    },
+  }),
+  description: "List, show, create, ready, start and block tasks",
+  examples: [
+    "ari task",
+    "ari task --status ready,active --json",
+    "ari task add-profile-inheritance",
+    'ari task --new "Add profile inheritance" --pack tdd --scope "src/profiles/**"',
+    "ari task add-profile-inheritance --start",
+    'ari task add-profile-inheritance --block "Should child profiles inherit secrets?"',
+  ],
+  json: true,
+  name: "task",
+  positionals: positionals({ id: { description: "Task id (default: list the tasks)" } }),
+  run: async (ctx) => {
+    const flags: TaskFlags = ctx.args;
+    const { id } = ctx.positionals;
+    const mode = taskMode(flags, id);
+    const root = await projectRoot();
+    if (mode === null) {
+      if (id !== undefined) {
+        ctx.output.result(await showTask(root, id), renderShow);
+        return;
+      }
+      ctx.output.result(await listDocument(root, parseStatuses(commaList(flags.status))), renderList);
+      return;
+    }
+    const target = id ?? "";
+    switch (mode) {
+      case "new": {
+        const result = await newTaskDocument(root, {
+          pack: flags.pack,
+          scope: flags.scope === undefined ? [] : splitGlobList(flags.scope),
+          title: flags.new ?? "",
+        });
+        ctx.output.result(result, ({ contractPath, designs, id: created }) =>
+          [
+            `Created task "${created}" at ${contractPath}`,
+            ...(designs ?? []).map(renderDesign),
+            `Complete its scope, criteria and checks, then run '${startCommand(created)}'`,
+          ].join("\n"),
+        );
+        return;
+      }
+      case "ready":
+        ctx.output.result(
+          await readyDocument(root, target),
+          ({ id: ready }) => `Task "${ready}" is ready; run '${startCommand(ready)}'`,
+        );
+        return;
+      case "start":
+        ctx.output.result(
+          await startDraftDocument(root, target),
+          ({ id: started, instruction, stage }) =>
+            `Task "${started}" is active at stage ${stage}\n${instruction}\nThen: ari check, ari done`,
+        );
+        return;
+      case "block":
+        ctx.output.result(
+          await blockDocument(root, target, flags.block ?? ""),
+          ({ id: blocked }) => `Task "${blocked}" is blocked; a person answers with '${answerCommand(blocked)}'`,
+        );
+        return;
+    }
+  },
+});
+
+function taskMode(flags: TaskFlags, id: string | undefined): TaskMode | null {
+  const modes = (Object.keys(MODE_FLAGS) as TaskMode[]).filter((mode) => modeGiven(flags, mode));
+  const [mode, second] = modes;
+  if (second !== undefined && mode !== undefined) {
+    throw new UsageError(
+      `${MODE_FLAGS[mode]} and ${MODE_FLAGS[second]} exclude each other`,
+      `Pass at most one of ${Object.values(MODE_FLAGS).join(", ")}, as in '${MODE_FORMS[mode]}'`,
+    );
+  }
+  if (flags.status !== undefined && (mode !== undefined || id !== undefined)) {
+    throw new UsageError("--status filters the list of tasks", `Run '${LIST_FORM}' without an id or a mode`);
+  }
+  const extra = flags.pack !== undefined ? "--pack" : flags.scope !== undefined ? "--scope" : null;
+  if (extra !== null && mode !== "new") {
+    throw new UsageError(`${extra} applies only with --new`, `Run 'ari task --new <title> ${extra} <value>'`);
+  }
+  if (mode === undefined) return null;
+  if (mode === "new") {
+    if (id !== undefined) throw new UsageError("--new takes a title, not a task id", `Run '${MODE_FORMS.new}'`);
+    requireText(flags.new, mode);
+    return mode;
+  }
+  if (id === undefined) throw new UsageError(`${MODE_FLAGS[mode]} needs a task id`, `Run '${MODE_FORMS[mode]}'`);
+  if (mode === "block") requireText(flags.block, mode);
+  return mode;
+}
+
+function modeGiven(flags: TaskFlags, mode: TaskMode): boolean {
+  switch (mode) {
+    case "new":
+      return flags.new !== undefined;
+    case "block":
+      return flags.block !== undefined;
+    case "ready":
+      return flags.ready === true;
+    case "start":
+      return flags.start === true;
+  }
+}
+
+function requireText(value: string | undefined, mode: TaskMode): void {
+  if (value !== undefined && value.trim().length > 0) return;
+  throw new UsageError(`${MODE_FLAGS[mode]} needs a non-empty text`, `Run '${MODE_FORMS[mode]}'`);
+}
+
+function renderDesign({ created, path }: ScaffoldedDesign): string {
+  return created ? `Wrote the design template to ${path}` : `Kept the existing design at ${path}`;
+}
+
+function renderList(listing: TaskList): string {
+  if (listing.tasks.length === 0 && listing.invalid.length === 0) return 'No tasks yet. Run ari task --new "<title>"';
+  const rows = listing.tasks.map((item) => `${item.id}  ${item.status}  ${item.pack}  ${item.title}`);
+  const broken = listing.invalid.map((item) => `${item.id}  unreadable  ${item.problem}`);
+  return [...rows, ...broken].join("\n");
+}
+
+function renderShow(view: TaskView): string {
+  const { contract, record } = view.task;
+  const stage = view.stage === null ? [] : [`Stage: ${view.stage}${view.active ? " (active here)" : ""}`];
+  const instruction = view.instruction === null ? [] : [`Instruction: ${view.instruction}`];
+  const question = record.question === null ? [] : [`Question: ${record.question}`];
+  return [
+    `${contract.id}: ${contract.title}`,
+    `Status: ${record.status}  Pack: ${contract.pack}  Attempts: ${record.attempts}/${contract.budget.attempts}`,
+    ...stage,
+    ...instruction,
+    ...question,
+    `Scope: ${contract.scope.join(", ") || "none"}`,
+    ...contract.criteria.map((criterion) => `${criterion.id}: ${criterion.text} [${criterion.checks.join(", ")}]`),
+    ...contract.checks.map((check) => `check ${check.name} (expect ${check.expect}): ${check.run}`),
+  ].join("\n");
+}
