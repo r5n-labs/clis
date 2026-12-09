@@ -22,7 +22,7 @@ import { parsePack } from "../domain/packs";
 import { isUntouched } from "../domain/record";
 import type { ActivePointer, AriConfig, JournalEvent, KnowledgeEntry, Pack, Task, TaskRecord } from "../domain/types";
 import { readObject, readString, withValidation } from "../domain/validate";
-import { withRecordLock } from "./record-lock";
+import { withLock, withRecordLock } from "./record-lock";
 import { parseRecord } from "./record-schema";
 import { commonGitPath, gitPath } from "./repo";
 
@@ -57,6 +57,8 @@ const LINK_UNSUPPORTED = new Set(["EPERM", "ENOTSUP", "ENOSYS", "EXDEV"]);
 const LOCK_DIRECTORY = "locks";
 const LOCK_EXTENSION = ".lock";
 const CLAIM_LOCK_FILE = "tasks.claim.lock";
+const KNOWLEDGE_IDS_LOCK_FILE = "knowledge.ids.lock";
+const KNOWLEDGE_IDS_SUBJECT = "the knowledge entry ids";
 
 export function isAriPath(path: string): boolean {
   return path === ARI_DIRECTORY || path.startsWith(ARI_PREFIX);
@@ -201,6 +203,10 @@ export function writeKnowledgeEntry(root: string, entry: KnowledgeEntry): void {
   if (!ID_PATTERN.test(entry.id)) throw new Error(`Knowledge entry id "${entry.id}" is not a slug`);
   const path = knowledgePath(root, entry.id);
   writeExclusively(path, serialiseEntry(entry), () => new Error(`Knowledge entry ${path} already exists`));
+}
+
+export function withKnowledgeIdsLock<T>(state: string, use: () => T): T {
+  return withLock(join(state, LOCK_DIRECTORY, KNOWLEDGE_IDS_LOCK_FILE), KNOWLEDGE_IDS_SUBJECT, use);
 }
 
 export async function stateDirectory(root: string): Promise<string> {

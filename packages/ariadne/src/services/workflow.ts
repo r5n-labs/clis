@@ -51,7 +51,6 @@ import {
   contextIds,
   contractFile,
   createTaskFiles,
-  knowledgeIds,
   knowledgePath,
   listProjectPacks,
   outsideAri,
@@ -324,7 +323,7 @@ export async function resolveTask(
   try {
     const record = updateRecord(root, workspace.state, id, (fresh) => {
       const resolved = resolve(fresh, answer, at);
-      created.id = createEntry(root, draft, origin, new Set(knowledgeIds(root))).id;
+      created.id = createEntry(root, workspace.state, draft, origin).id;
       return resolved;
     });
     return { knowledgeId: created.id ?? "", task: { contract: task.contract, record } };

@@ -6,6 +6,7 @@ import { type Clock, systemClock } from "./clock";
 import { requireEntry, rewriteEntry } from "./knowledge";
 import { isTimestampId } from "./ledger-files";
 import {
+  changesKnowledge,
   digestOf,
   hashOfFile,
   isWorkEntry,
@@ -159,10 +160,6 @@ function chooseTarget(entries: readonly LedgerEntry[], id: string | undefined): 
     );
   }
   return found;
-}
-
-export function changesKnowledge(entry: LedgerWorkEntry): boolean {
-  return entry.archived.length > 0 || entry.created.length > 0 || entry.promoted.length > 0;
 }
 
 function reopenable(root: string, promoted: readonly PromotedNotes[]): PromotedNotes[] {

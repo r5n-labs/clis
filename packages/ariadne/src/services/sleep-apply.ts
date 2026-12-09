@@ -25,6 +25,7 @@ import {
   stateDirectory,
   listTasks as storedTasks,
   updateRecord,
+  withKnowledgeIdsLock,
   writeKnowledgeEntry,
 } from "./store";
 
@@ -49,19 +50,24 @@ export async function applyProposal(root: string, file: string, options: ApplyOp
   const force = options.force === true;
   return withSleepLock(state, () => {
     const { entries, proposal, sha256 } = check(root, file, config, force);
-    const plan = planned(root, proposal, entries, at);
-    const entry = writeLedger(state, at, {
-      archived: plannedRetirements(root, plan.retirements),
-      created: plannedCreations(plan.creations),
-      forced: force,
-      kind: "apply",
-      promoted: promotedNotes(proposal),
-      proposal: { sha256 },
-      pruned: [],
-      reason: proposal.reason,
+    const { entry, plan } = withKnowledgeIdsLock(state, () => {
+      const plan = planned(root, proposal, entries, at);
+      const entry = writeLedger(state, at, {
+        archived: plannedRetirements(root, plan.retirements),
+        created: plannedCreations(plan.creations),
+        forced: force,
+        kind: "apply",
+        promoted: promotedNotes(proposal),
+        proposal: { sha256 },
+        pruned: [],
+        reason: proposal.reason,
+      });
+      carryOutLogged(entry, () => {
+        for (const { entry: created } of plan.creations) writeKnowledgeEntry(root, created);
+      });
+      return { entry, plan };
     });
-    carryOutLogged(entry.id, () => {
-      for (const { entry: created } of plan.creations) writeKnowledgeEntry(root, created);
+    carryOutLogged(entry, () => {
       commitRetirements(root, plan.retirements);
       for (const { notes, task } of proposal.promotions) {
         updateRecord(root, state, task, (fresh) => markNotesPromoted(fresh, notes));

@@ -61,7 +61,7 @@ export async function sleep(root: string, options: SleepOptions = {}): Promise<S
       pruned: report.pruned,
       reason: null,
     });
-    carryOutLogged(entry.id, () => {
+    carryOutLogged(entry, () => {
       for (const { task } of report.pruned) pruneJournal(root, state, task);
       commitRetirements(root, retirements);
     });

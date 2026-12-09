@@ -21,7 +21,7 @@ Ariadne (`ari`) gives coding agents a thread through a task: a contract that say
 | `.ari/packs/<name>.yaml` | yes | people | Custom methodology packs |
 | `<git-path>/ari/active.json` | no | `ari` | Active task of this worktree |
 | `<git-path>/ari/journal/<id>.jsonl` | no | `ari` | Scratch journal (L0) of this worktree |
-| `<git-path>/ari/locks/<id>.lock` | no | `ari` | Held while one `ari` process updates the record; a lock whose process is gone is broken. `sleep.ledger.lock` makes sleep passes, applies and undos of this worktree take turns, and `snapshots.lock` does the same for snapshots. `tasks.claim.lock` lives in the common git directory's `ari/locks/` and makes task starts of every worktree take turns |
+| `<git-path>/ari/locks/<id>.lock` | no | `ari` | Held while one `ari` process updates the record; a lock whose process is gone is broken. `sleep.ledger.lock` makes sleep passes, applies and undos of this worktree take turns, and `snapshots.lock` does the same for snapshots. `knowledge.ids.lock` is held while a note, an answer or a sleep apply chooses a new knowledge entry's id and writes the file, so an apply never records an id that a note took after it planned. `tasks.claim.lock` lives in the common git directory's `ari/locks/` and makes task starts of every worktree take turns |
 | `<git-path>/ari/sleep/<timestamp>.json` | no | `ari` | Sleep ledger: one entry for every sleep pass, `--apply` and undo ([Sleep](#sleep)) |
 | `<git-path>/ari/snapshots/<timestamp>.json` | no | `ari` | Snapshots of a task's plan and context, and the log of each restore ([Snapshots](#snapshots)) |
 | `<git-path>/ari/hooks.json` | no | `ari` | Receipts of the files that `ari install` wrote hooks into, so uninstall can give back the original bytes |
@@ -282,7 +282,7 @@ Every deterministic pass, every `--apply` and every undo writes one JSON entry t
 - what was created: the origin (a `merge` of which entries, or a `promotion` of which notes of which task) and the SHA-256 of its file;
 - the notes promoted, the SHA-256 of the proposal file, the proposal's `reason` and whether `--force` was used.
 
-Entries are never rewritten; an undo is an entry of its own. A pass that changed nothing is recorded too. A pass and an `--apply` write their entry before they change any file, with the hashes that the files will have. When one stops half way, for example because a task record stays locked, the command fails with `SleepInterrupted` and names the entry, and `ari memory --sleep --undo <id>` reverses what it did change: a file it had not reached yet still has its old hash and is left alone. The ledger lives in the worktree's git directory and is not tracked, like the journal.
+Entries are never rewritten; an undo is an entry of its own. A pass that changed nothing is recorded too. A pass and an `--apply` write their entry before they change any file, with the hashes that the files will have. When one stops half way, for example because a task record stays locked, the command fails with `SleepInterrupted` and names the entry, and `ari memory --sleep --undo <id>` reverses what it did change: a file it had not reached yet still has its old hash and is left alone. A pass that archived nothing has nothing to undo, so its hint is to run the command again; the journals it pruned stay pruned. The ledger lives in the worktree's git directory and is not tracked, like the journal.
 
 #### Undo
 

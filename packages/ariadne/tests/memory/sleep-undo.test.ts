@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Exit } from "@r5n/cli-core";
 import type { KnowledgeEntry } from "../../src/domain/types";
@@ -7,6 +7,7 @@ import { sleep } from "../../src/services/sleep";
 import { applyProposal } from "../../src/services/sleep-apply";
 import { undoSleep } from "../../src/services/sleep-undo";
 import { appendJournal, readConfig, readTask, stateDirectory } from "../../src/services/store";
+import { ari as spawnAri } from "../helpers/cli";
 import { exitFrom } from "../helpers/errors";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { AT, clock } from "../helpers/tasks";
@@ -25,6 +26,8 @@ import {
 } from "./helpers";
 
 const MERGED = "bun-installs-are-fast-and-quick";
+const SEALED_DIRECTORY = 0o555;
+const OPEN_DIRECTORY = 0o755;
 
 const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
@@ -217,6 +220,47 @@ describe("an apply that stops half way", () => {
     expect(knowledgeTree()).toEqual(afterEarlier);
     expect(repo.read(`.ari/tasks/${task}.json`)).toBe(records);
     expect(ari(repo, "memory", "--sleep", "--apply", second).exitCode).toBe(0);
+  });
+
+  test("chooses its entry ids under the lock that notes take, so no note can take one before it is written", async () => {
+    await seedProposalFixture(repo);
+    const proposal = writeProposal(repo, {
+      merges: [{ entry: { kind: "pattern", text: "Bun installs are fast and quick." }, replace: ["fact-a", "fact-b"] }],
+    });
+    const before = knowledgeTree();
+    const lock = join(await stateDirectory(repo.root), "locks", "knowledge.ids.lock");
+    mkdirSync(dirname(lock), { recursive: true });
+    writeFileSync(lock, `${process.pid}`);
+
+    const [apply, note] = await Promise.all([
+      spawnAri(repo, ["memory", "--sleep", "--apply", proposal]),
+      spawnAri(repo, ["note", "--global", "Bun installs are fast and quick."]),
+    ]);
+    rmSync(lock);
+
+    for (const waited of [apply, note]) {
+      expect(waited.exitCode).toBe(1);
+      expect(waited.stderr).toContain("Another ari process is still changing the knowledge entry ids");
+    }
+    expect(ledgerIds(repo)).toEqual([]);
+    expect(knowledgeTree()).toEqual(before);
+  });
+});
+
+describe("a pass that stops half way", () => {
+  test("does not offer an undo when it changed no knowledge entry", async () => {
+    const task = await doneTask(repo, "Ship it", "src/done.txt");
+    const journals = join(await stateDirectory(repo.root), "journal");
+    appendJournal(await stateDirectory(repo.root), { at: AT, detail: { path: "src/app.txt" }, task, type: "edit" });
+    chmodSync(journals, SEALED_DIRECTORY);
+
+    const stopped = ari(repo, "memory", "--sleep");
+    chmodSync(journals, OPEN_DIRECTORY);
+
+    expect(stopped.exitCode).toBe(1);
+    expect(stopped.stderr).toContain("stopped half way");
+    expect(stopped.stderr).toContain("Run the command again; the journals that were pruned stay pruned");
+    expect(stopped.stderr).not.toContain("--undo");
   });
 });
 

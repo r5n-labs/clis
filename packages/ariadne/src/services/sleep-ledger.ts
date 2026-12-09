@@ -19,6 +19,7 @@ const LEDGER_DIRECTORY = "sleep";
 const LOCK_FILE = join("locks", "sleep.ledger.lock");
 const LOCK_SUBJECT = "the sleep ledger";
 const LEDGER_HINT = "Restore the file from a backup, or delete it to drop that entry from the sleep history";
+const RERUN_HINT = "Run the command again; the journals that were pruned stay pruned";
 
 function ledgerDirectory(state: string): string {
   return join(state, LEDGER_DIRECTORY);
@@ -45,13 +46,20 @@ export function writeLedger(state: string, at: string, body: LedgerBody): Ledger
   return entry;
 }
 
-export function carryOutLogged(ledger: string, work: () => void): void {
+export function changesKnowledge(entry: LedgerWorkEntry): boolean {
+  return entry.archived.length > 0 || entry.created.length > 0 || entry.promoted.length > 0;
+}
+
+export function carryOutLogged(entry: LedgerEntry, work: () => void): void {
   try {
     work();
   } catch (error) {
+    const undoable = isWorkEntry(entry) && changesKnowledge(entry);
     throw new Exit(
-      `Sleep ledger entry ${ledger} stopped half way: ${errorMessage(error)}`,
-      `Run 'ari memory --sleep --undo ${ledger}' to reverse what it changed, then run the command again`,
+      `Sleep ledger entry ${entry.id} stopped half way: ${errorMessage(error)}`,
+      undoable
+        ? `Run 'ari memory --sleep --undo ${entry.id}' to reverse what it changed, then run the command again`
+        : RERUN_HINT,
       FAILURE_EXIT_CODE,
       { cause: error, tag: "SleepInterrupted" },
     );

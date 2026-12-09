@@ -431,7 +431,11 @@ describe("human gates", () => {
     repo.write(`.ari/designs/${id}.md`, "d".repeat(199));
     await approveStage(repo.root, id, "Reviewer", { clock });
     await addNote(repo.root, "Notes do not change what was approved", { clock });
-    addKnowledge(repo.root, { kind: "fact", scope: [], text: "Knowledge does not change what was approved" });
+    addKnowledge(repo.root, await stateDirectory(repo.root), {
+      kind: "fact",
+      scope: [],
+      text: "Knowledge does not change what was approved",
+    });
     const short = await completeStage(repo.root, { clock });
     expect(gate(short.gates, "artifact")).toMatchObject({
       ok: false,
@@ -591,7 +595,11 @@ describe("ids", () => {
     const digest = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
     const created = await createTask(repo.root, `Compare ${digest} with ${digest} after ${digest}`, { clock });
-    const entry = addKnowledge(repo.root, { kind: "fact", scope: [], text: `Digest ${digest} equals ${digest}` });
+    const entry = addKnowledge(repo.root, await stateDirectory(repo.root), {
+      kind: "fact",
+      scope: [],
+      text: `Digest ${digest} equals ${digest}`,
+    });
 
     expect(created.id).toBe("compare");
     expect(existsSync(join(repo.root, contractFile(created.id)))).toBe(true);
