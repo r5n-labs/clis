@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { ari, ariJson, expectOk } from "../helpers/cli";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { ari, ariJson, cliEnv, expectOk } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { type ContractFields, contractText } from "../helpers/tasks";
 
@@ -7,6 +9,10 @@ type Failure = { error: { _tag: string; message: string; hint: string; exitCode:
 type Created = { id: string; contractPath: string; pack: string; status: string; title: string };
 
 const BRACE_GLOBS = ["src/{a,b}/**", "docs/**"];
+const EXECUTABLE_MODE = 0o755;
+const WORKTREE_FAILURE = "simulated worktree list failure";
+const FAILING_WORKTREE_LIST = (git: string): string =>
+  `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = worktree ]; then echo "fatal: ${WORKTREE_FAILURE}" >&2; exit 128; fi\ndone\nexec "${git}" "$@"\n`;
 const FIELDS: ContractFields = {
   checks: { feature: { run: "test -f src/feature.txt" } },
   criteria: [{ checks: ["feature"], id: "AC-1", text: "The feature file exists" }],
@@ -113,6 +119,24 @@ describe("ari task", () => {
     expect((JSON.parse(result.stdout) as Failure).error.message).toContain(
       `(task "${id}" was made ready and stays ready)`,
     );
+    expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`)).status).toBe("ready");
+  });
+
+  test("a draft whose start fails in git stays ready, and the error says so", async () => {
+    const { id } = await created();
+    const bin = join(repo.parent, "failing-git");
+    const git = Bun.which("git") ?? "git";
+    mkdirSync(bin);
+    writeFileSync(join(bin, "git"), FAILING_WORKTREE_LIST(git));
+    chmodSync(join(bin, "git"), EXECUTABLE_MODE);
+
+    const result = await ari(repo, ["task", id, "--start", "--json"], { env: { PATH: `${bin}:${cliEnv(repo).PATH}` } });
+
+    expect(result.exitCode).toBe(1);
+    const { error } = JSON.parse(result.stdout) as Failure;
+    expect(error.message).toContain(WORKTREE_FAILURE);
+    expect(error.message).toContain(`(task "${id}" was made ready and stays ready)`);
+    expect(error.hint).toBe(`Run 'ari task ${id} --start' again once the cause is fixed`);
     expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`)).status).toBe("ready");
   });
 

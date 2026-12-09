@@ -1,4 +1,5 @@
-import { Exit, UsageError } from "@r5n/cli-core";
+import { Exit, errorMessage, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
+import { startCommand } from "../domain/commands";
 import { KNOWLEDGE_KINDS } from "../domain/knowledge";
 import type { InvalidTask } from "../domain/next";
 import type { GateResult, KnowledgeEntry, KnowledgeKind, Task, TaskStatus } from "../domain/types";
@@ -70,11 +71,13 @@ export async function startDraftDocument(root: string, id: string): Promise<Star
   try {
     return await startDocument(root, id);
   } catch (error) {
-    if (!draft || !(error instanceof Exit)) throw error;
-    throw new Exit(`${error.message} (task "${id}" was made ready and stays ready)`, error.hint, error.exitCode, {
-      cause: error,
-      tag: error._tag,
-    });
+    if (!draft) throw error;
+    const stays = `(task "${id}" was made ready and stays ready)`;
+    if (!(error instanceof Exit)) {
+      const hint = `Run '${startCommand(id)}' again once the cause is fixed`;
+      throw new Exit(`${errorMessage(error)} ${stays}`, hint, FAILURE_EXIT_CODE, { cause: error });
+    }
+    throw new Exit(`${error.message} ${stays}`, error.hint, error.exitCode, { cause: error, tag: error._tag });
   }
 }
 
