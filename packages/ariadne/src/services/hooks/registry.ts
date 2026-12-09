@@ -6,6 +6,7 @@ import { isJsonObject } from "./settings-file";
 import {
   HOOK_EVENTS,
   type HookAdapter,
+  type HookDecision,
   type HookEvent,
   type HookPayload,
   isHookEvent,
@@ -15,6 +16,7 @@ import {
 export type HookResponse = { stdout: string; expired: boolean; warning: string | null };
 
 const GIT_AGENT = "git";
+const ALLOW: HookDecision = { kind: "allow" };
 const PLUGIN_ONLY_AGENTS: Readonly<Record<string, string>> = { amp: "Amp", opencode: "OpenCode" };
 
 export function hookAdapter(name: string): HookAdapter {
@@ -47,7 +49,10 @@ export async function respondToHook(agent: string, event: string, stdin: string,
     );
     return { expired, stdout: renderDecision(adapter, hookEvent, decision), warning };
   } catch (error) {
-    if (!PERMISSION_EVENTS.has(hookEvent)) throw error;
+    if (!PERMISSION_EVENTS.has(hookEvent)) {
+      const warning = `ari hook ${hookEvent} could not finish, so it allows: ${errorMessage(error)}`;
+      return { expired: false, stdout: renderDecision(adapter, hookEvent, ALLOW), warning };
+    }
     const reason = `ari could not check this ${hookEvent} event: ${errorMessage(error)}`;
     return { expired: false, stdout: renderDecision(adapter, hookEvent, { kind: "deny", reason }), warning: reason };
   }

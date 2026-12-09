@@ -124,7 +124,7 @@ async function decide(input: HookInput, workspace: ActiveWorkspace, warnings: st
       journal(workspace, toolEvent(input, workspace));
       return ALLOW;
     case "stop": {
-      const decision = await stopDecision(workspace);
+      const decision = await stopDecision(workspace, warnings);
       if (decision.kind === "allow" && workspace.config.knowledge.sleepOnStop) await sleepAtStop(workspace.root);
       return decision;
     }
@@ -150,7 +150,7 @@ function toolEvent(input: HookInput, workspace: ActiveWorkspace): Omit<JournalEv
   return { detail: input.tool === null ? {} : { tool: input.tool }, type: "tool" };
 }
 
-async function stopDecision(workspace: ActiveWorkspace): Promise<HookDecision> {
+async function stopDecision(workspace: ActiveWorkspace, warnings: string[]): Promise<HookDecision> {
   const { task } = workspace;
   if (task === null || task.record.status !== "active") return ALLOW;
   const id = task.contract.id;
@@ -159,8 +159,12 @@ async function stopDecision(workspace: ActiveWorkspace): Promise<HookDecision> {
   const path = join(workspace.state, STOP_MARKER_FILE);
   const marker = readState<StopMarker | null>(path, stopMarkerSchema, null);
   if (marker?.task === id && marker.tree === tree) return ALLOW;
+  try {
+    journal(workspace, { detail: { blocked: true }, type: "stop" });
+  } catch (error) {
+    warnings.push(`ari hook stop could not append to the journal: ${errorMessage(error)}`);
+  }
   writeAtomically(path, `${JSON.stringify({ task: id, tree })}\n`);
-  journal(workspace, { detail: { blocked: true }, type: "stop" });
   return {
     kind: "block",
     reason: `Task "${id}" has changes that no gate has passed yet. Run 'ari check', fix what it reports, then 'ari done'. If you are stuck, run '${blockCommand(id)}' for a person.`,

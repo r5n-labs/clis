@@ -9,7 +9,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { ari, ariJson, expectOk, startedTask } from "../helpers/cli";
 import { createRepo, perTestRepo, seededRepo } from "../helpers/git-repo";
 import { SESSION_MEMORY, SESSION_RULES } from "../helpers/session-text";
@@ -22,6 +22,8 @@ type HookCase = { name: string; agent: string; event: string; payload: (root: st
 const TASK = "add-the-feature";
 const MANY_FILES = 60;
 const GIT_CALL_LIMIT = 20;
+const READ_ONLY_FILE = 0o444;
+const WRITABLE_FILE = 0o644;
 const PATCH_OUTSIDE = "*** Begin Patch\n*** Add File: docs/notes.md\n+hi\n*** End Patch\n";
 const TWO_STAGE_PACK = [
   "name: twice",
@@ -344,6 +346,31 @@ describe("stop", () => {
 
     repo.write("src/app.ts", "c\n");
     expect(JSON.parse((await hook("claude", "stop", payload)).stdout)).toMatchObject({ decision: "block" });
+  });
+
+  test("blocks once even when the journal cannot be written, and the other events then only warn", async () => {
+    await startTask();
+    const journal = join(repo.root, ".git/ari/journal", `${TASK}.jsonl`);
+    mkdirSync(dirname(journal), { recursive: true });
+    writeFileSync(journal, "", { flag: "a" });
+    chmodSync(journal, READ_ONLY_FILE);
+    const run = (event: string, payload: object) =>
+      ari(repo, ["hook", "claude", event], { stdin: JSON.stringify(payload) });
+    try {
+      const first = await run("stop", { cwd: repo.root, stop_hook_active: false });
+      const second = await run("stop", { cwd: repo.root, stop_hook_active: false });
+      const tool = await run("after-tool", { cwd: repo.root, tool_input: { command: "ls" }, tool_name: "Bash" });
+
+      expect(first.exitCode).toBe(0);
+      expect(JSON.parse(first.stdout)).toMatchObject({ decision: "block" });
+      expect(first.stderr).toContain("ari hook stop could not append to the journal");
+      expect([second.exitCode, second.stdout.trim()]).toEqual([0, ""]);
+      expect(tool.exitCode).toBe(0);
+      expect(tool.stdout.trim()).toBe("");
+      expect(tool.stderr).toContain("ari hook after-tool could not finish, so it allows");
+    } finally {
+      chmodSync(journal, WRITABLE_FILE);
+    }
   });
 
   test.each([
