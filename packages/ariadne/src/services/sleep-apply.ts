@@ -3,16 +3,17 @@ import { compareStrings } from "../domain/compare";
 import { markNotesPromoted } from "../domain/record";
 import type { AriConfig, KnowledgeEntry, KnowledgeKind } from "../domain/types";
 import { type Clock, systemClock } from "./clock";
-import { allocateId, archived, createEntry, dateOf, type EntryDraft, type EntryOrigin, entryFrom } from "./knowledge";
+import { allocateId, archived, dateOf, type EntryDraft, type EntryOrigin, entryFrom } from "./knowledge";
 import {
   type Creation,
   commitRetirements,
   type EntryChange,
   entryChanges,
+  plannedCreations,
+  plannedRetirements,
   type Retirement,
-  recordCreations,
 } from "./sleep-changes";
-import { withSleepLock, writeLedger } from "./sleep-ledger";
+import { carryOutLogged, withSleepLock, writeLedger } from "./sleep-ledger";
 import type { PromotedNotes } from "./sleep-ledger-types";
 import { PROPOSAL_HINT, type Proposal, proposalProblems, readProposalFile } from "./sleep-proposal";
 import { type RehearsalProblem, rehearsalMessage, rehearse } from "./sleep-rehearsal";
@@ -24,6 +25,7 @@ import {
   stateDirectory,
   listTasks as storedTasks,
   updateRecord,
+  writeKnowledgeEntry,
 } from "./store";
 
 export type CreatedEntry = { id: string; kind: KnowledgeKind; origin: "merge" | "promotion" };
@@ -47,21 +49,23 @@ export async function applyProposal(root: string, file: string, options: ApplyOp
   const force = options.force === true;
   return withSleepLock(state, () => {
     const { entries, proposal, sha256 } = check(root, file, config, force);
-    const taken = new Set(knowledgeIds(root));
-    const plan = materialise(proposal, entries, dateOf(at), (draft, origin) => createEntry(root, draft, origin, taken));
-    const archivedFiles = commitRetirements(root, plan.retirements);
-    for (const { notes, task } of proposal.promotions) {
-      updateRecord(root, state, task, (fresh) => markNotesPromoted(fresh, notes));
-    }
+    const plan = planned(root, proposal, entries, at);
     const entry = writeLedger(state, at, {
-      archived: archivedFiles,
-      created: recordCreations(root, plan.creations),
+      archived: plannedRetirements(root, plan.retirements),
+      created: plannedCreations(plan.creations),
       forced: force,
       kind: "apply",
       promoted: promotedNotes(proposal),
       proposal: { sha256 },
       pruned: [],
       reason: proposal.reason,
+    });
+    carryOutLogged(entry.id, () => {
+      for (const { entry: created } of plan.creations) writeKnowledgeEntry(root, created);
+      commitRetirements(root, plan.retirements);
+      for (const { notes, task } of proposal.promotions) {
+        updateRecord(root, state, task, (fresh) => markNotesPromoted(fresh, notes));
+      }
     });
     return { ...viewOf(plan, proposal), ledger: entry.id };
   });
@@ -71,11 +75,15 @@ export function previewProposal(root: string, file: string, options: ApplyOption
   const config = readConfig(root);
   const at = (options.clock ?? systemClock)();
   const { entries, proposal } = check(root, file, config, options.force === true);
+  const plan = planned(root, proposal, entries, at);
+  return { ...viewOf(plan, proposal), changes: entryChanges(root, plan.retirements, plan.creations), dryRun: true };
+}
+
+function planned(root: string, proposal: Proposal, entries: ReadonlyMap<string, KnowledgeEntry>, at: string): Plan {
   const taken = new Set(knowledgeIds(root));
-  const plan = materialise(proposal, entries, dateOf(at), (draft, origin) =>
+  return materialise(proposal, entries, dateOf(at), (draft, origin) =>
     entryFrom(draft, { ...origin, id: allocateId(draft, taken) }),
   );
-  return { ...viewOf(plan, proposal), changes: entryChanges(root, plan.retirements, plan.creations), dryRun: true };
 }
 
 function check(root: string, file: string, config: AriConfig, force: boolean): Checked {

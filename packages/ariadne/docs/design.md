@@ -282,7 +282,7 @@ Every deterministic pass, every `--apply` and every undo writes one JSON entry t
 - what was created: the origin (a `merge` of which entries, or a `promotion` of which notes of which task) and the SHA-256 of its file;
 - the notes promoted, the SHA-256 of the proposal file, the proposal's `reason` and whether `--force` was used.
 
-Entries are never rewritten; an undo is an entry of its own. A pass that changed nothing is recorded too. The ledger lives in the worktree's git directory and is not tracked, like the journal.
+Entries are never rewritten; an undo is an entry of its own. A pass that changed nothing is recorded too. A pass and an `--apply` write their entry before they change any file, with the hashes that the files will have. When one stops half way, for example because a task record stays locked, the command fails with `SleepInterrupted` and names the entry, and `ari memory --sleep --undo <id>` reverses what it did change: a file it had not reached yet still has its old hash and is left alone. The ledger lives in the worktree's git directory and is not tracked, like the journal.
 
 #### Undo
 

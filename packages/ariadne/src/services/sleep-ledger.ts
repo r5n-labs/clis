@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorMessage, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { sha256Hex } from "../domain/hash";
 import { stableStringify } from "../domain/json";
 import { compareTimestampIds, ENTRY_EXTENSION, nextTimestampId, timestampedFiles } from "./ledger-files";
@@ -43,6 +43,19 @@ export function writeLedger(state: string, at: string, body: LedgerBody): Ledger
     () => new Error(`The sleep ledger entry ${id} already exists`),
   );
   return entry;
+}
+
+export function carryOutLogged(ledger: string, work: () => void): void {
+  try {
+    work();
+  } catch (error) {
+    throw new Exit(
+      `Sleep ledger entry ${ledger} stopped half way: ${errorMessage(error)}`,
+      `Run 'ari memory --sleep --undo ${ledger}' to reverse what it changed, then run the command again`,
+      FAILURE_EXIT_CODE,
+      { cause: error, tag: "SleepInterrupted" },
+    );
+  }
 }
 
 export function readLedger(state: string): LedgerEntry[] {

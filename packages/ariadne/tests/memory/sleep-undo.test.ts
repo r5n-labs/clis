@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { Exit } from "@r5n/cli-core";
 import type { KnowledgeEntry } from "../../src/domain/types";
 import { sleep } from "../../src/services/sleep";
@@ -175,6 +175,48 @@ describe("sleep --undo", () => {
 
     expect(undone.restored.map((file) => file.id)).toEqual(["fact-a", "fact-b"]);
     expect(knowledgeText("fact-c")).toContain('status: "active"');
+  });
+});
+
+describe("an apply that stops half way", () => {
+  test("is in the ledger before it changes a file, so --undo reverses what it changed", async () => {
+    const task = await seedProposalFixture(repo);
+    const earlier = (await applyProposal(repo.root, writeProposal(repo, { archive: ["fact-c"] }, "first.json"))).ledger;
+    const afterEarlier = knowledgeTree();
+    const records = repo.read(`.ari/tasks/${task}.json`);
+    const second = writeProposal(
+      repo,
+      {
+        merges: [
+          { entry: { kind: "pattern", text: "Bun installs are fast and quick." }, replace: ["fact-a", "fact-b"] },
+        ],
+        promotions: [{ entry: { kind: "gotcha", scope: ["src/**"], text: "Notes need a task." }, notes: [1], task }],
+      },
+      "second.json",
+    );
+    const lock = join(await stateDirectory(repo.root), "locks", `${task}.lock`);
+    mkdirSync(dirname(lock), { recursive: true });
+    writeFileSync(lock, `${process.pid}`);
+
+    const stopped = ari(repo, "memory", "--sleep", "--apply", second);
+    rmSync(lock);
+
+    expect(stopped.exitCode).toBe(1);
+    expect(stopped.stderr).toContain(`Another ari process is still changing task "${task}"`);
+    expect(stopped.stderr).toContain("ari memory --sleep --undo");
+    const preview = ariJson<{ undoes: string; restored: { id: string }[] }>(
+      repo,
+      "memory",
+      "--sleep",
+      "--undo",
+      "--dry-run",
+    );
+    expect(preview.data.undoes).not.toBe(earlier);
+    expect(preview.data.restored.map((item) => item.id).sort()).toEqual(["fact-a", "fact-b"]);
+    expect(ari(repo, "memory", "--sleep", "--undo").exitCode).toBe(0);
+    expect(knowledgeTree()).toEqual(afterEarlier);
+    expect(repo.read(`.ari/tasks/${task}.json`)).toBe(records);
+    expect(ari(repo, "memory", "--sleep", "--apply", second).exitCode).toBe(0);
   });
 });
 
