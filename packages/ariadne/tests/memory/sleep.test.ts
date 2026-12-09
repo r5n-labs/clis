@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { chmodSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { KnowledgeEntry } from "../../src/domain/types";
 import { type SleepReport, sleep } from "../../src/services/sleep";
@@ -26,6 +26,8 @@ import {
 } from "./helpers";
 
 const LEDGER_ID = /^\d{8}T\d{9}Z$/;
+const SEALED_DIRECTORY = 0o555;
+const OPEN_DIRECTORY = 0o755;
 
 const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
@@ -33,7 +35,7 @@ describe("sleep: deterministic pass", () => {
   test("prunes a done task's journal into its record without losing earlier counts", async () => {
     const id = await doneTask(repo, "Ship it", "src/done.txt");
     const before = readTask(repo.root, id, readConfig(repo.root)).task.record.journalStats;
-    expect(before).toEqual({ done: 1, failedAttempts: 0 });
+    expect(before).toEqual({ done: 1, failedAttempts: 0, foldedDigest: expect.any(Number) });
     const state = await stateDirectory(repo.root);
     await recordContextIds(repo, id, ["late-entry"]);
     appendJournal(state, { at: AT, detail: { path: "src/app.txt" }, task: id, type: "edit" });
@@ -42,7 +44,14 @@ describe("sleep: deterministic pass", () => {
 
     expect(report.pruned).toEqual([{ events: 2, task: id }]);
     const record = readTask(repo.root, id, readConfig(repo.root)).task.record;
-    expect(record.journalStats).toEqual({ context: 1, done: 1, edit: 1, failedAttempts: 0 });
+    expect(record.journalStats).toEqual({
+      context: 1,
+      done: 1,
+      edit: 1,
+      failedAttempts: 0,
+      foldedDigest: expect.any(Number),
+    });
+    expect(record.journalStats?.foldedDigest).not.toBe(before?.foldedDigest);
     expect(record.knowledgeUsed).toEqual(["late-entry"]);
     expect(existsSync(join(state, "journal", `${id}.jsonl`))).toBe(false);
   });
@@ -225,6 +234,26 @@ describe("sleep --apply", () => {
     );
     propose({ archive: ["fact-a"], extra: true });
     expect(await rejected(() => applyProposal(repo.root, proposalPath))).toContain('unknown key "extra"');
+  });
+});
+
+describe("a journal that outlived its fold", () => {
+  test("is not counted twice when ari done stopped before it could delete the journal", async () => {
+    const id = await activeTask(repo, basicTask("Fold the journal once"));
+    repo.write("src/done.txt", "done\n");
+    expect(ari(repo, "check").exitCode).toBe(0);
+    const journals = join(await stateDirectory(repo.root), "journal");
+    chmodSync(journals, SEALED_DIRECTORY);
+    const done = ari(repo, "done");
+    chmodSync(journals, OPEN_DIRECTORY);
+    const folded = readTask(repo.root, id, readConfig(repo.root)).task.record.journalStats;
+    expect([done.exitCode, existsSync(join(journals, `${id}.jsonl`))]).toEqual([1, true]);
+
+    const pass = ariJson<SleepReport>(repo, "memory", "--sleep");
+
+    expect(pass.data.pruned).toEqual([{ events: 2, task: id }]);
+    expect(readTask(repo.root, id, readConfig(repo.root)).task.record.journalStats).toEqual(folded);
+    expect(existsSync(join(journals, `${id}.jsonl`))).toBe(false);
   });
 });
 

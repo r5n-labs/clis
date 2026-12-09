@@ -16,6 +16,12 @@ import type {
 
 export const BUDGET_EXHAUSTED = "attempt budget exhausted";
 const FAILED_ATTEMPTS_STAT = "failedAttempts";
+const FOLDED_DIGEST_STAT = "foldedDigest";
+const DERIVED_STATS: ReadonlySet<string> = new Set([FAILED_ATTEMPTS_STAT, FOLDED_DIGEST_STAT]);
+const DIGEST_HEX_DIGITS = 12;
+const HEX_RADIX = 16;
+const NO_MARKER = -1;
+const LINE_BREAK = "\n";
 
 export type FrozenHashes = {
   contractHash: string;
@@ -196,12 +202,27 @@ export function addNote(record: TaskRecord, text: string, at: string): TaskRecor
 }
 
 export function withJournalStats(record: TaskRecord, journal: readonly JournalEvent[]): TaskRecord {
-  const counts = new Map<string, number>(
-    Object.entries(record.journalStats ?? {}).filter(([type]) => type !== FAILED_ATTEMPTS_STAT),
-  );
-  for (const event of journal) counts.set(event.type, (counts.get(event.type) ?? 0) + 1);
+  const stats = record.journalStats ?? {};
+  const counts = new Map<string, number>(Object.entries(stats).filter(([type]) => !DERIVED_STATS.has(type)));
+  const digests = prefixDigests(journal);
+  const folded = digests.lastIndexOf(stats[FOLDED_DIGEST_STAT] ?? NO_MARKER) + 1;
+  for (const event of journal.slice(folded)) counts.set(event.type, (counts.get(event.type) ?? 0) + 1);
   const failed = record.history.filter((event) => event.type === "failed").length;
-  return { ...record, journalStats: { ...Object.fromEntries(counts), [FAILED_ATTEMPTS_STAT]: failed } };
+  const marker = digests.at(-1);
+  const journalStats = {
+    ...Object.fromEntries(counts),
+    [FAILED_ATTEMPTS_STAT]: failed,
+    ...(marker === undefined ? {} : { [FOLDED_DIGEST_STAT]: marker }),
+  };
+  return { ...record, journalStats };
+}
+
+function prefixDigests(journal: readonly JournalEvent[]): number[] {
+  const hasher = new Bun.CryptoHasher("sha256");
+  return journal.map((event) => {
+    hasher.update(`${stableStringify(event)}${LINE_BREAK}`);
+    return Number.parseInt(hasher.copy().digest("hex").slice(0, DIGEST_HEX_DIGITS), HEX_RADIX);
+  });
 }
 
 export function withKnowledgeUsed(record: TaskRecord, ids: readonly string[]): TaskRecord {

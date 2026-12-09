@@ -99,7 +99,13 @@ describe("basic pack", () => {
     const { record } = completion.task;
     expect(record).toMatchObject({ base, lastFailure: null, stage: 0, status: "done" });
     expect(record.knowledgeUsed).toEqual(["alpha-rule", "zeta-fact"]);
-    expect(record.journalStats).toEqual({ check: 1, context: 1, done: 1, failedAttempts: 0 });
+    expect(record.journalStats).toEqual({
+      check: 1,
+      context: 1,
+      done: 1,
+      failedAttempts: 0,
+      foldedDigest: expect.any(Number),
+    });
     expect(existsSync(join(state, "journal", `${created.id}.jsonl`))).toBe(false);
     expect(record.history.map((event) => event.type)).toEqual(["created", "ready", "started", "done"]);
     const [evidence] = record.evidence;

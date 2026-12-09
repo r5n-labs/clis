@@ -147,13 +147,8 @@ function hasJournal(state: string, task: Task): boolean {
 }
 
 function foldJournal(record: TaskRecord, state: string, id: string): { record: TaskRecord; events: number } {
-  let folded = record;
-  let events = 0;
-  for (const batch of journalBatches(state, id)) {
-    folded = consolidated(folded, batch);
-    events += batch.length;
-  }
-  return { events, record: folded };
+  const journal = [...journalBatches(state, id)].flat();
+  return { events: journal.length, record: consolidated(record, journal) };
 }
 
 function consolidated(record: TaskRecord, journal: readonly JournalEvent[]): TaskRecord {
