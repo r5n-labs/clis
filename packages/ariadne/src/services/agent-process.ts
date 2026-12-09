@@ -195,7 +195,7 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
     stopping.done ??= gentle ? stopGroupGently(child.pid) : stopAgent(child);
     return stopping.done;
   };
-  const release = onInterrupt(stop);
+  const release = onInterrupt(() => stopAgent(child));
   const deadline = { timedOut: false };
   const seconds = options.timeoutSeconds;
   const timer =
