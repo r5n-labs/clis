@@ -140,7 +140,7 @@ describe("basic pack", () => {
     const resolved = await resolveTask(repo.root, id, answer, { clock });
 
     expect(resolved.task.record).toMatchObject({ attempts: 0, question: null, status: "active" });
-    expect(resolved.task.record.notes).toEqual([{ at: AT, promoted: false, text: answer }]);
+    expect(resolved.task.record.notes).toEqual([{ at: AT, promoted: true, text: answer }]);
     expect(listKnowledge(repo.root)).toEqual([
       {
         created: "2026-11-29",

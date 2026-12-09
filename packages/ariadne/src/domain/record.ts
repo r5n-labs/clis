@@ -169,7 +169,7 @@ export function resolve(record: TaskRecord, answer: string, at: string): TaskRec
     ...record,
     attempts: 0,
     history: [...record.history, historyEvent("resolved", at, { detail: text })],
-    notes: [...record.notes, { at, promoted: false, text }],
+    notes: [...record.notes, { at, promoted: true, text }],
     question: null,
     status: "active",
   };

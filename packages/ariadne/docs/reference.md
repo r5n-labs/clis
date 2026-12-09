@@ -361,7 +361,7 @@ The command for every decision that only a person makes. Agent hooks refuse it i
 
 `ari approve <id>` records a person's approval of the current stage, signed with git `user.name` (exit 1 when it is unset): `{ "by", "id", "stage" }`, plus `"snapshot"` with the id of the [snapshot](#snapshots) that was saved of the plan, when one was written. It holds for the working tree and the stage's artifacts at that moment, so a later change needs a new approval, also one that a check of the same stage makes; it is refused while the contract or the gates differ from the frozen ones.
 
-`ari approve <id> --answer <text>` answers a blocked task, records the answer as a task note and a `decision` knowledge entry, and resets the attempts: `{ "id", "knowledgeId", "status": "active" }`.
+`ari approve <id> --answer <text>` answers a blocked task, records the answer as a task note and a `decision` knowledge entry, and resets the attempts: `{ "id", "knowledgeId", "status": "active" }`. The note is marked promoted, because the entry already holds it, so the sleep pass does not offer it again. When the record cannot be written, for example because another answer came first, the entry is removed and nothing changes.
 
 `ari approve <id> --contract --reason <text> [--onto <ref>]` accepts a changed contract or changed gates: it re-freezes their hashes, the lock hashes and the current stage's test hashes, and withdraws the stage's approvals. Once stages have passed, another pack must start with the same stages. `--onto` moves the base after a rebase or merge.
 

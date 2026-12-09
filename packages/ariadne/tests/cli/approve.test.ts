@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, readdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { ari, ariJson, expectOk, startedTask } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import type { ContractFields } from "../helpers/tasks";
@@ -58,6 +58,39 @@ describe("ari approve", () => {
     expect(Object.keys(answered).sort()).toEqual(["id", "knowledgeId", "status"]);
     expect(answered).toMatchObject({ id, status: "active" });
     expect(repo.read(`.ari/knowledge/${answered.knowledgeId}.md`)).toContain("Plain text");
+  });
+
+  test("<id> --answer writes no decision entry when it cannot update the record", async () => {
+    const id = await startedTask(repo, FIELDS);
+    await expectOk(repo, ["task", id, "--block", "Which format?"]);
+    const lock = join(repo.root, ".git", "ari", "locks", `${id}.lock`);
+    mkdirSync(dirname(lock), { recursive: true });
+    writeFileSync(lock, `${process.pid}`);
+
+    const answered = await ari(repo, ["approve", id, "--answer", "Plain text"]);
+    rmSync(lock);
+
+    expect(answered.exitCode).toBe(1);
+    expect(answered.stderr).toContain(`Another ari process is still changing task "${id}"`);
+    expect(
+      existsSync(join(repo.root, ".ari", "knowledge")) ? readdirSync(join(repo.root, ".ari", "knowledge")) : [],
+    ).toEqual([]);
+    expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ status: "blocked" });
+  });
+
+  test("<id> --answer keeps the answer out of the notes that the sleep pass offers to promote", async () => {
+    const id = await startedTask(repo, { ...FIELDS, pack: "basic" });
+    await expectOk(repo, ["task", id, "--block", "Which format?"]);
+    await expectOk(repo, ["approve", id, "--answer", "Plain text"]);
+    repo.write("src/feature.txt", "done\n");
+    await expectOk(repo, ["done"]);
+
+    const preview = await ariJson<{ candidates: { notes: unknown[] } }>(repo, ["memory", "--sleep", "--dry-run"]);
+
+    expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`)).notes).toEqual([
+      expect.objectContaining({ promoted: true, text: "Plain text" }),
+    ]);
+    expect(preview.candidates.notes).toEqual([]);
   });
 
   test("<id> --contract --reason re-freezes a changed contract and prints the old amend document", async () => {

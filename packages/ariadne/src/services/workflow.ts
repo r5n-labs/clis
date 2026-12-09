@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { acceptCommand, answerCommand, blockCommand, startCommand } from "../domain/commands";
 import { compareStrings } from "../domain/compare";
@@ -51,6 +52,7 @@ import {
   contractFile,
   createTaskFiles,
   knowledgeIds,
+  knowledgePath,
   listProjectPacks,
   outsideAri,
   RECORD_GLOB,
@@ -316,14 +318,20 @@ export async function resolveTask(
       "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json",
     );
   }
-  const { id: knowledgeId } = createEntry(
-    root,
-    { kind: "decision", scope: task.contract.scope, text },
-    { created: dateOf(at), sources: [id], supersedes: [] },
-    new Set(knowledgeIds(root)),
-  );
-  const record = updateRecord(root, workspace.state, id, (fresh) => resolve(fresh, answer, at));
-  return { knowledgeId, task: { contract: task.contract, record } };
+  const draft = { kind: "decision" as const, scope: task.contract.scope, text };
+  const origin = { created: dateOf(at), sources: [id], supersedes: [] };
+  const created: { id: string | null } = { id: null };
+  try {
+    const record = updateRecord(root, workspace.state, id, (fresh) => {
+      const resolved = resolve(fresh, answer, at);
+      created.id = createEntry(root, draft, origin, new Set(knowledgeIds(root))).id;
+      return resolved;
+    });
+    return { knowledgeId: created.id ?? "", task: { contract: task.contract, record } };
+  } catch (error) {
+    if (created.id !== null) rmSync(knowledgePath(root, created.id), { force: true });
+    throw error;
+  }
 }
 
 export async function approveStage(root: string, id: string, by: string, options: WorkflowOptions = {}): Promise<Task> {

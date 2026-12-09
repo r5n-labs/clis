@@ -286,7 +286,7 @@ describe("block and resolve", () => {
 
     expect(blocked).toMatchObject({ question: "Which API version?", status: "blocked" });
     expect(resolved).toMatchObject({ attempts: 0, question: null, status: "active" });
-    expect(resolved.notes).toEqual([{ at: LATER, promoted: false, text: "Use v2" }]);
+    expect(resolved.notes).toEqual([{ at: LATER, promoted: true, text: "Use v2" }]);
     expect(resolved.history.slice(-2).map((event) => [event.type, event.detail])).toEqual([
       ["blocked", "Which API version?"],
       ["resolved", "Use v2"],
