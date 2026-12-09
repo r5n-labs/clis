@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { errorMessage } from "@r5n/cli-core";
 import type { JournalEvent, NextAction } from "../../domain/types";
 import { buildContext } from "../context";
-import { appendJournal } from "../store";
+import { ARI_DIRECTORY, appendJournal } from "../store";
 import { next } from "../workflow";
 import type { ActiveWorkspace } from "./active";
 import { sessionBrief } from "./brief";
@@ -57,6 +57,17 @@ export function hooksWithoutState(cwd: string, adapter: HookAdapter): boolean {
   } catch {
     return false;
   }
+}
+
+export function ariInstalledAt(cwd: string, adapter: HookAdapter): boolean {
+  return ariStateAbove(canonicalPath(cwd)) || hooksWithoutState(cwd, adapter);
+}
+
+function ariStateAbove(path: string): boolean {
+  const directory = isDirectory(path) ? path : dirname(path);
+  if (existsSync(join(directory, GIT_ENTRY)) && existsSync(join(directory, ARI_DIRECTORY))) return true;
+  const parent = dirname(directory);
+  return parent !== directory && ariStateAbove(parent);
 }
 
 function withFixedParts(first: string | null, action: string | null): string {

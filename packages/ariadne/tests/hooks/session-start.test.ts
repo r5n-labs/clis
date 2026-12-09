@@ -198,15 +198,45 @@ describe("session-start when a part cannot be built", () => {
     }
   });
 
-  test("an unreadable configuration gives the fault line that names ari doctor", async () => {
-    repo.write(".ari/config.json", "{");
+  test.each<[string, () => () => void]>([
+    [
+      "is not valid JSON",
+      () => {
+        repo.write(".ari/config.json", "{");
+        return () => {};
+      },
+    ],
+    [
+      "cannot be opened",
+      () => {
+        const config = join(repo.root, ".ari/config.json");
+        chmodSync(config, SEALED);
+        return () => chmodSync(config, OPEN);
+      },
+    ],
+    [
+      "is a directory",
+      () => {
+        const config = join(repo.root, ".ari/config.json");
+        rmSync(config);
+        mkdirSync(config);
+        return () => {};
+      },
+    ],
+  ])("a configuration that %s gives the fault line that names ari doctor", async (_case, damage) => {
+    const restore = damage();
+    try {
+      for (const agent of ["claude", "cursor"]) {
+        const { stderr, text } = await contextOf(agent);
 
-    const { stderr, text } = await contextOf("claude");
-
-    expect(text).toStartWith("ari cannot read this repository's Ariadne state: ");
-    expect(text.split("\n")[0]).toEndWith("Run 'ari doctor'.");
-    expect(text).toEndWith(FIXED);
-    expect(stderr).not.toBe("");
+        expect(text).toStartWith("ari cannot read this repository's Ariadne state: ");
+        expect(text.split("\n")[0]).toEndWith("Run 'ari doctor'.");
+        expect(text).toEndWith(FIXED);
+        expect(stderr).not.toBe("");
+      }
+    } finally {
+      restore();
+    }
   });
 });
 

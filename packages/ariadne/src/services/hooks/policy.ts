@@ -7,14 +7,15 @@ import { sleep, sleepWhenPending } from "../sleep";
 import { snapshotAutomatically } from "../snapshots/save";
 import { appendJournal, RECORD_GLOB } from "../store";
 import type { ActiveWorkspace } from "./active";
-import { canonicalPath, faultOf, inside, type ProjectFinder, projectFinder } from "./projects";
-import { faultText, hooksWithoutState, missingStateText, sessionStartText } from "./session-start";
+import { canonicalPath, faultOf, inside, type Project, type ProjectFinder, projectFinder } from "./projects";
+import { ariInstalledAt, faultText, hooksWithoutState, missingStateText, sessionStartText } from "./session-start";
 import { readState, writeAtomically } from "./settings-file";
 import { shellDecision } from "./shell-policy";
 import { type HookAdapter, type HookDecision, type HookInput, type HookOutcome, PERMISSION_EVENTS } from "./types";
 import { editProblem } from "./write-policy";
 
 type StopMarker = { task: string; tree: string };
+type OpenedProject = { project: Project | null; fault: string | null };
 
 const STOP_MARKER_FILE = "stop.json";
 const JOURNAL_COMMAND_LIMIT = 500;
@@ -53,17 +54,28 @@ function skipped({ event }: HookInput, fault: string): HookOutcome {
 }
 
 async function sessionStart(projects: ProjectFinder, input: HookInput, adapter: HookAdapter): Promise<HookOutcome> {
-  const project = await projects.at(input.cwd);
+  const opened = await openedProject(projects, input.cwd);
+  if (opened.fault !== null) return ariInstalledAt(input.cwd, adapter) ? stateFault(opened.fault) : decided(ALLOW);
+  const { project } = opened;
   if (project === null) {
     return decided(hooksWithoutState(input.cwd, adapter) ? context(missingStateText()) : ALLOW);
   }
-  if (project.workspace === null) {
-    const fault = project.fault ?? "";
-    return { ...decided(context(faultText(fault))), warning: `${SESSION_PARTS_LEFT_OUT} (${fault})` };
-  }
+  if (project.workspace === null) return stateFault(project.fault ?? "");
   const warnings: string[] = [];
   const text = await sessionStartText(project.workspace, warnings);
   return { ...decided(context(text)), warning: warnings.length === 0 ? null : warnings.join("; ") };
+}
+
+async function openedProject(projects: ProjectFinder, cwd: string): Promise<OpenedProject> {
+  try {
+    return { fault: null, project: await projects.at(cwd) };
+  } catch (error) {
+    return { fault: error instanceof Exit ? faultOf(error) : errorMessage(error), project: null };
+  }
+}
+
+function stateFault(fault: string): HookOutcome {
+  return { ...decided(context(faultText(fault))), warning: `${SESSION_PARTS_LEFT_OUT} (${fault})` };
 }
 
 function context(text: string): HookDecision {
