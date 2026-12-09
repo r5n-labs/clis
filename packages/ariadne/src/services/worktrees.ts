@@ -1,11 +1,16 @@
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
-import { Exit, errorCode } from "@r5n/cli-core";
+import { Exit, errorCode, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import type { ActivePointer } from "../domain/types";
 import { worktreeRoots } from "./repo";
+import { revision } from "./run-queue/git";
+import { readableLeases } from "./run-queue/lease";
+import { runPaths } from "./run-queue/paths";
+import { statusesAt } from "./run-queue/tip";
 import { readActive, stateDirectory } from "./store";
 
 const NOT_FOUND = "ENOENT";
+const DONE = "done";
 
 export async function claimsElsewhere(root: string): Promise<Map<string, string>> {
   const here = canonicalPath(root);
@@ -14,6 +19,10 @@ export async function claimsElsewhere(root: string): Promise<Map<string, string>
     if (canonicalPath(worktree) === here) continue;
     const pointer = readOtherPointer(await stateDirectory(worktree));
     if (pointer !== null && !claims.has(pointer.task)) claims.set(pointer.task, worktree);
+  }
+  for (const lease of readableLeases(await runPaths(root))) {
+    if (canonicalPath(lease.worktree) === here || !existsSync(lease.worktree)) continue;
+    if (!claims.has(lease.task)) claims.set(lease.task, lease.worktree);
   }
   return claims;
 }
@@ -34,4 +43,23 @@ function canonicalPath(path: string): string {
     if (errorCode(error) === NOT_FOUND) return resolve(path);
     throw error;
   }
+}
+
+export async function doneOnBranch(root: string, branch: string): Promise<Set<string>> {
+  const tip = await revision(root, `refs/heads/${branch}`);
+  if (tip === null) return new Set();
+  const statuses = await statusesAt(root, tip);
+  return new Set([...statuses].flatMap(([id, status]) => (status === DONE ? [id] : [])));
+}
+
+export async function requireHeldHere(root: string, id: string): Promise<void> {
+  if (readOtherPointer(await stateDirectory(root))?.task === id) return;
+  const holder = (await claimsElsewhere(root)).get(id);
+  if (holder === undefined) return;
+  throw new Exit(
+    `Task "${id}" runs in the worktree at ${holder}`,
+    `Run the same 'ari approve' command in ${holder}`,
+    FAILURE_EXIT_CODE,
+    { tag: "TaskHeldElsewhere" },
+  );
 }

@@ -70,7 +70,7 @@ import {
   updateRecord,
   writeActive,
 } from "./store";
-import { claimsElsewhere } from "./worktrees";
+import { claimsElsewhere, doneOnBranch } from "./worktrees";
 
 export type WorkflowOptions = { clock?: Clock };
 export type CompletionOptions = WorkflowOptions & { task?: string; successOnly?: boolean };
@@ -108,6 +108,8 @@ type Workspace = { root: string; config: AriConfig; packs: Pack[]; projectPacks:
 type OccupyingStatus = Extract<TaskStatus, "active" | "blocked">;
 
 export const FROZEN_GATES_CHANGED = "FrozenGatesChanged";
+export const TASK_HELD_ELSEWHERE = "TaskHeldElsewhere";
+export const TASK_DONE_ON_BRANCH = "TaskDoneOnBranch";
 
 const TASK_ID_WORDS = 8;
 const SUCCESS_ONLY_CLASSES: readonly StageClass[] = ["passed", "waiting", "escalated"];
@@ -420,7 +422,9 @@ export async function next(root: string): Promise<NextAction> {
   if (own !== null && "problem" in own) return nextAction({ ...alone, invalid: [own], tasks: [] });
   if (own !== null && isOccupying(own.record.status)) return nextAction({ ...alone, invalid: [], tasks: [own] });
   const { invalid, tasks } = storedTasks(root, workspace.config);
-  const claimed = new Set((await claimsElsewhere(root)).keys());
+  const done = await doneOnBranch(root, workspace.config.run.branch);
+  const unmerged = tasks.filter((task) => task.record.status !== "done" && done.has(task.contract.id));
+  const claimed = new Set([...(await claimsElsewhere(root)).keys(), ...unmerged.map((task) => task.contract.id)]);
   const uncoveredLocks = await uncoveredLockGlobs(root, tasks);
   return nextAction({ active, claimed, invalid, packs: workspace.packs, tasks, uncoveredLocks });
 }
@@ -512,10 +516,22 @@ async function requireClaimable(workspace: Workspace, id: string): Promise<void>
 
 async function requireUnclaimed(workspace: Workspace, id: string): Promise<void> {
   const holder = (await claimsElsewhere(workspace.root)).get(id);
-  if (holder === undefined) return;
+  if (holder !== undefined) {
+    throw new Exit(
+      `Task "${id}" is already held by the worktree at ${holder}`,
+      "Continue it there, or run 'ari next' here for other work",
+      FAILURE_EXIT_CODE,
+      { tag: TASK_HELD_ELSEWHERE },
+    );
+  }
+  const branch = workspace.config.run.branch;
+  const done = await doneOnBranch(workspace.root, branch);
+  if (!done.has(id) || readTask(workspace.root, id, workspace.config).task.record.status === "done") return;
   throw new Exit(
-    `Task "${id}" is already held by the worktree at ${holder}`,
-    "Continue it there, or run 'ari next' here for other work",
+    `Task "${id}" is done on ${branch}, which is not merged here`,
+    `Merge ${branch} into this branch first; 'ari run --report' shows the run`,
+    FAILURE_EXIT_CODE,
+    { tag: TASK_DONE_ON_BRANCH },
   );
 }
 

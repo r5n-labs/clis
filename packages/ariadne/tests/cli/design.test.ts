@@ -119,6 +119,7 @@ describe("ari task --new for a pack whose artifact has sections", () => {
         'Created task "add-the-thing" at .ari/tasks/add-the-thing.md',
         "Wrote the design template to .ari/designs/add-the-thing.md",
         "Complete its scope, criteria and checks, then run 'ari task add-the-thing --start'",
+        "'ari run --all' runs only committed tasks: commit .ari/tasks/add-the-thing.md and .ari/tasks/add-the-thing.json on this branch (merge ari/integration into it first if it holds work you have not merged), and the next run carries them onto ari/integration",
         "",
       ].join("\n"),
     );
@@ -177,7 +178,12 @@ describe("ari task --new for a pack whose artifact has sections", () => {
     expect(existsSync(join(repo.root, ".ari/designs"))).toBe(false);
     const text = await expectOk(repo, ["task", "--new", "Another plain task", "--pack", pack]);
     expect(text.stdout).toBe(
-      "Created task \"another-plain-task\" at .ari/tasks/another-plain-task.md\nComplete its scope, criteria and checks, then run 'ari task another-plain-task --start'\n",
+      [
+        'Created task "another-plain-task" at .ari/tasks/another-plain-task.md',
+        "Complete its scope, criteria and checks, then run 'ari task another-plain-task --start'",
+        "'ari run --all' runs only committed tasks: commit .ari/tasks/another-plain-task.md and .ari/tasks/another-plain-task.json on this branch (merge ari/integration into it first if it holds work you have not merged), and the next run carries them onto ari/integration",
+        "",
+      ].join("\n"),
     );
   });
 });

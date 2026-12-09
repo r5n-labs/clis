@@ -3,6 +3,7 @@ import { defineCommand } from "../define-command";
 import { gitUserName } from "../services/repo";
 import { snapshotAutomatically } from "../services/snapshots/save";
 import { amendTask, approveStage, resolveTask } from "../services/workflow";
+import { requireHeldHere } from "../services/worktrees";
 import { projectRoot, requireOutsideRun } from "./shared";
 import { renderRevoke, revokeTrust, showOrGrantTrust } from "./trust-mode";
 
@@ -68,6 +69,7 @@ export const approve = defineCommand({
     const mode = approveMode(flags, id);
     const root = await projectRoot();
     const target = id ?? "";
+    if (mode !== "config") await requireHeldHere(root, target);
     switch (mode) {
       case "config": {
         if (flags.revoke) {

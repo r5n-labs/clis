@@ -27,6 +27,8 @@ import { AUTO_MEMORY_KEY } from "./hooks/settings-keys";
 import type { HookAdapter } from "./hooks/types";
 import { HOOK_READERS } from "./install/planner";
 import { detectLegacy, type LegacyFindings, legacyReason, legacyUninstallCommand } from "./legacy/detect";
+import { REPORT_DIRECTORY, RUN_DIRECTORY } from "./run-queue/paths";
+import { newestReportFile, parseReportText, tasksWaitingForPeople } from "./run-queue/report";
 import {
   ACTIVE_FILE,
   ARI_DIRECTORY,
@@ -54,7 +56,7 @@ export const SUGGEST_MAX_FILE_BYTES = 256 * 1024;
 export const SUGGEST_MAX_REASON = 120;
 
 type Row = Suggestion | null;
-type Locations = { state: string; mainCheckout: string };
+type Locations = { state: string; mainCheckout: string; common: string };
 type Loaded<T> = { kind: "ok"; value: T } | { kind: "broken"; reason: string } | { kind: "skipped" };
 type ProjectPacks = { packs: Pack[]; bytes: number };
 type HookFinding = { adapter: HookAdapter; state: "missing" | "outdated" };
@@ -107,6 +109,7 @@ function projectRows(root: string, environment: NodeJS.ProcessEnv): Row[] {
         : null;
   return [
     state,
+    locations === null ? null : attempt(() => reportRow(locations.common)),
     attempt(() => blockRow(root)),
     attempt(() => hooksRow(root)),
     packs.kind === "ok" ? attempt(() => trustRow(root, config.value, environment)) : null,
@@ -194,6 +197,15 @@ function actionRow(action: NextAction, tasks: readonly Task[], invalid: readonly
     case "new":
       return suggestion("ari task --new <title>", "no tasks yet: create one and write its contract");
   }
+}
+
+function reportRow(common: string): Row {
+  const file = newestReportFile(join(common, STATE_DIRECTORY, RUN_DIRECTORY, REPORT_DIRECTORY));
+  if (file === null) return null;
+  const text = textWithin(file);
+  if (text === null) return null;
+  const waiting = tasksWaitingForPeople(parseReportText(text, file)).length;
+  return waiting === 0 ? null : suggestion("ari run --report", `${waiting} task(s) of the last run wait for a person`);
 }
 
 function blockRow(root: string): Row {
@@ -318,14 +330,14 @@ function taskFilesWithin(root: string, packBytes: number): string[] | null {
 
 function gitLocations(root: string): Locations {
   const entry = join(root, GIT_ENTRY);
-  if (statSync(entry).isDirectory()) return { mainCheckout: root, state: join(entry, STATE_DIRECTORY) };
+  if (statSync(entry).isDirectory()) return { common: entry, mainCheckout: root, state: join(entry, STATE_DIRECTORY) };
   const pointer = (textWithin(entry) ?? "").trim();
   if (!pointer.startsWith(GIT_FILE_PREFIX)) throw new Error(`${entry} does not name a git directory`);
   const gitDirectory = resolve(root, pointer.slice(GIT_FILE_PREFIX.length).trim());
   const common = textWithin(join(gitDirectory, COMMON_DIRECTORY_FILE));
   const commonDirectory = common === null ? gitDirectory : resolve(gitDirectory, common.trim());
   const mainCheckout = basename(commonDirectory) === GIT_ENTRY ? dirname(commonDirectory) : root;
-  return { mainCheckout, state: join(gitDirectory, STATE_DIRECTORY) };
+  return { common: commonDirectory, mainCheckout, state: join(gitDirectory, STATE_DIRECTORY) };
 }
 
 function repositoryRoot(directory: string): string | null {

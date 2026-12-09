@@ -13,6 +13,7 @@ import {
   type TaskList,
 } from "../services/documents";
 import { splitGlobList } from "../services/knowledge";
+import { readConfig } from "../services/store";
 import { showTask, type TaskView } from "../services/workflow";
 import { commaList, projectRoot } from "./shared";
 
@@ -96,6 +97,7 @@ export const task = defineCommand({
             `Created task "${created}" at ${contractPath}`,
             ...(designs ?? []).map(renderDesign),
             `Complete its scope, criteria and checks, then run '${startCommand(created)}'`,
+            commitHint(created, readConfig(root).run.branch),
           ].join("\n"),
         );
         return;
@@ -103,7 +105,8 @@ export const task = defineCommand({
       case "ready":
         ctx.output.result(
           await readyDocument(root, target),
-          ({ id: ready }) => `Task "${ready}" is ready; run '${startCommand(ready)}'`,
+          ({ id: ready }) =>
+            `Task "${ready}" is ready; run '${startCommand(ready)}'\n${commitHint(ready, readConfig(root).run.branch)}`,
         );
         return;
       case "start":
@@ -166,6 +169,10 @@ function modeGiven(flags: TaskFlags, mode: TaskMode): boolean {
 function requireText(value: string | undefined, mode: TaskMode): void {
   if (value !== undefined && value.trim().length > 0) return;
   throw new UsageError(`${MODE_FLAGS[mode]} needs a non-empty text`, `Run '${MODE_FORMS[mode]}'`);
+}
+
+function commitHint(id: string, branch: string): string {
+  return `'ari run --all' runs only committed tasks: commit .ari/tasks/${id}.md and .ari/tasks/${id}.json on this branch (merge ${branch} into it first if it holds work you have not merged), and the next run carries them onto ${branch}`;
 }
 
 function renderDesign({ created, path }: ScaffoldedDesign): string {
