@@ -69,22 +69,28 @@ export function refuseLiveLock(paths: RunPaths): void {
 export function takeRunLock(paths: RunPaths, fields: Omit<RunLock, "version" | "host">): TakenLock {
   const lock: RunLock = { ...fields, host: hostname(), version: LOCK_VERSION };
   const text = stableStringify(lock);
-  const taken = (() => {
-    try {
-      writeExclusively(paths.lock, text, () => new LockExists());
-      return true;
-    } catch (error) {
-      if (error instanceof LockExists) return false;
-      throw error;
-    }
-  })();
-  if (taken) return { lock, tookOver: null };
+  if (publishExclusively(paths, text)) return { lock, tookOver: null };
   return withLock(runLockPath(paths, TAKE_OVER_LOCK), "the run lock", () => {
-    const current = readRunLock(paths);
-    if (current !== null && lockLives(current)) throw inProgress(paths, current);
-    writeAtomically(paths.lock, text);
-    return { lock, tookOver: current };
+    for (;;) {
+      const current = readRunLock(paths);
+      if (current !== null && lockLives(current)) throw inProgress(paths, current);
+      if (current !== null) {
+        writeAtomically(paths.lock, text);
+        return { lock, tookOver: current };
+      }
+      if (publishExclusively(paths, text)) return { lock, tookOver: null };
+    }
   });
+}
+
+function publishExclusively(paths: RunPaths, text: string): boolean {
+  try {
+    writeExclusively(paths.lock, text, () => new LockExists());
+    return true;
+  } catch (error) {
+    if (error instanceof LockExists) return false;
+    throw error;
+  }
 }
 
 export function releaseRunLock(paths: RunPaths, run: string): void {

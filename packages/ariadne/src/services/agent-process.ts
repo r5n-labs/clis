@@ -201,7 +201,6 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
       throw error;
     }
   })();
-  options.onSpawn?.(child.pid);
   const gentle = options.gentleStop === true;
   const stopping: { done: Promise<void> | null } = { done: null };
   const stop = (): Promise<void> => {
@@ -209,6 +208,14 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
     return stopping.done;
   };
   const release = onInterrupt(() => stopAgent(child));
+  try {
+    options.onSpawn?.(child.pid);
+  } catch (error) {
+    signalGroup(child.pid, "SIGKILL");
+    release();
+    if (log !== null) closeSync(log);
+    throw error;
+  }
   const deadline = { timedOut: false };
   const seconds = options.timeoutSeconds;
   const timer =
