@@ -29,8 +29,6 @@ const OUTCOME_BUCKETS: Record<StopResult, "notRunning" | "stalePidFiles" | "stop
   stopped: "stopped",
 };
 
-const STILL_STOPPING = "RunnerStillStopping";
-
 type StopOutcome = { failure: RunnerFailure } | { id: string; outcome: StopResult };
 
 export const stop = defineCommand({
@@ -80,9 +78,7 @@ export const stop = defineCommand({
       if ("failure" in outcome) result.failed.push(outcome.failure);
       else result[OUTCOME_BUCKETS[outcome.outcome]].push(outcome.id);
     }
-    const stopping = result.failed.filter((failure) => failure._tag === STILL_STOPPING).map((failure) => failure.id);
-    const settled = [...result.stopped, ...result.stalePidFiles, ...result.notRunning, ...stopping];
-    await setDesiredState(ctx.config, profileName, settled, "stopped");
+    await setDesiredState(ctx.config, profileName, ids, "stopped");
 
     log.info(`${color.green("Stopped")} ${result.stopped.length} runner(s).`);
     ctx.output.result(result);

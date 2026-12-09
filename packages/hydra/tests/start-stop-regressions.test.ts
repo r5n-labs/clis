@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HydraConfig } from "../src/types";
 import {
@@ -97,6 +97,27 @@ describe("a stop that times out", () => {
     },
     STOP_TEST_TIMEOUT_MS,
   );
+});
+
+describe("a stop that fails another way", () => {
+  test("exits 1 with the failure and records desired: stopped", async () => {
+    const f = fixture();
+    addDownload(f.root);
+    runner(f, "runner-1");
+    const [entry] = f.config.runners ?? [];
+    if (!entry) throw new Error("Missing test runner");
+    entry.directory = join(f.root, "elsewhere", entry.id);
+    entry.desired = "running";
+    writeFileSync(f.configPath, JSON.stringify(f.config));
+
+    const result = await run(f, ["stop", "default", "runner-1", "--json"]);
+
+    expect(result.exitCode).toBe(FAILURE);
+    expect(JSON.parse(result.stdout).failed).toEqual([
+      expect.objectContaining({ _tag: "RunnerDirectoryMoved", id: "runner-1" }),
+    ]);
+    expect(desired(f, "runner-1")).toBe("stopped");
+  });
 });
 
 describe("unknown names", () => {
