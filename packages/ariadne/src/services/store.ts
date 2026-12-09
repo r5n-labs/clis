@@ -24,7 +24,7 @@ import type { ActivePointer, AriConfig, JournalEvent, KnowledgeEntry, Pack, Task
 import { readObject, readString, withValidation } from "../domain/validate";
 import { withRecordLock } from "./record-lock";
 import { parseRecord } from "./record-schema";
-import { gitPath } from "./repo";
+import { commonGitPath, gitPath } from "./repo";
 
 export type StoredTask = { task: Task; contractText: string };
 export type TaskListing = { tasks: Task[]; invalid: InvalidTask[] };
@@ -56,6 +56,7 @@ const ALREADY_EXISTS = "EEXIST";
 const LINK_UNSUPPORTED = new Set(["EPERM", "ENOTSUP", "ENOSYS", "EXDEV"]);
 const LOCK_DIRECTORY = "locks";
 const LOCK_EXTENSION = ".lock";
+const CLAIM_LOCK_FILE = "tasks.claim.lock";
 
 export function isAriPath(path: string): boolean {
   return path === ARI_DIRECTORY || path.startsWith(ARI_PREFIX);
@@ -204,6 +205,10 @@ export function writeKnowledgeEntry(root: string, entry: KnowledgeEntry): void {
 
 export async function stateDirectory(root: string): Promise<string> {
   return gitPath(root, STATE_DIRECTORY);
+}
+
+export async function claimLockPath(root: string): Promise<string> {
+  return commonGitPath(root, join(STATE_DIRECTORY, LOCK_DIRECTORY, CLAIM_LOCK_FILE));
 }
 
 export function readActive(state: string): ActivePointer | null {

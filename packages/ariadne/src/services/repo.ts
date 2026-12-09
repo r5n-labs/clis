@@ -84,6 +84,11 @@ export async function gitPath(root: string, relative: string, run: GitRunner = r
   return resolve(root, result.stdout.trim());
 }
 
+export async function commonGitPath(root: string, relative: string): Promise<string> {
+  const result = await runGit(root, ["rev-parse", "--git-common-dir"]);
+  return resolve(root, result.stdout.trim(), relative);
+}
+
 export async function headCommit(root: string): Promise<string> {
   const result = await runGit(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], {
     allowedExitCodes: [SUCCESS, VERIFY_MISSING],

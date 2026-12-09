@@ -41,9 +41,11 @@ import { type ScaffoldedDesign, scaffoldDesigns } from "./design-scaffold";
 import { currentStage, evaluateStage, reviewedState, scopedTestHashes } from "./gates";
 import { journalBatches } from "./journal";
 import { createEntry, dateOf } from "./knowledge";
+import { withLockWhile } from "./record-lock";
 import { changedFilesSince, fileHashes, headCommit, hiddenFiles, mergeBase, resolveCommit, treeHash } from "./repo";
 import {
   appendJournal,
+  claimLockPath,
   clearActive,
   contextIds,
   contractFile,
@@ -156,9 +158,8 @@ export async function startTask(root: string, id: string, options: WorkflowOptio
   const { contractText, task } = readTask(root, id, workspace.config);
   const { contract } = task;
   const at = clockOf(options)();
-  requireFreeWorktree(workspace, id);
-  await requireUnclaimed(workspace, id);
-  if (isOccupying(task.record.status)) return adoptTask(workspace, task, at);
+  await requireClaimable(workspace, id);
+  if (isOccupying(task.record.status)) return claimed(workspace, id, () => adoptTask(workspace, task, at));
   const base = await headCommit(root);
   const lockHashes = await fileHashes(root, contract.lock);
   const testHashes = await scopedTestHashes(root, workspace.config, contract);
@@ -174,10 +175,12 @@ export async function startTask(root: string, id: string, options: WorkflowOptio
   requireDependenciesDone(workspace, contract);
   await requireCleanTree(root, id);
   requireLockCoverage(contract, lockHashes);
-  const record = updateRecord(root, workspace.state, id, begin);
-  writeActive(workspace.state, { since: at, task: id });
-  const started = { contract, record };
-  return { ...instructionFor(started, packOf(workspace, contract)), task: started };
+  return claimed(workspace, id, () => {
+    const record = updateRecord(root, workspace.state, id, begin);
+    writeActive(workspace.state, { since: at, task: id });
+    const started = { contract, record };
+    return { ...instructionFor(started, packOf(workspace, contract)), task: started };
+  });
 }
 
 export async function checkActive(root: string, options: WorkflowOptions = {}): Promise<StageCheck> {
@@ -424,6 +427,18 @@ function adoptTask(workspace: Workspace, task: Task, at: string): StartedTask {
   const id = task.contract.id;
   if (readActive(workspace.state)?.task !== id) writeActive(workspace.state, { since: at, task: id });
   return { ...instructionFor(task, packOf(workspace, task.contract)), task };
+}
+
+async function claimed(workspace: Workspace, id: string, claim: () => StartedTask): Promise<StartedTask> {
+  return withLockWhile(await claimLockPath(workspace.root), "the tasks that worktrees hold", async () => {
+    await requireClaimable(workspace, id);
+    return claim();
+  });
+}
+
+async function requireClaimable(workspace: Workspace, id: string): Promise<void> {
+  requireFreeWorktree(workspace, id);
+  await requireUnclaimed(workspace, id);
 }
 
 async function requireUnclaimed(workspace: Workspace, id: string): Promise<void> {
