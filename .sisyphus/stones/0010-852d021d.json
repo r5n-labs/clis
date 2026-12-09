@@ -1,0 +1,8 @@
+{
+  "description": "ari memory --browse opens an interactive browser in a terminal over the committed and local knowledge entries (rules first, filtered by kind, status, tier, task and paths), a search, every task with its notes and answers, and this worktree's snapshots; it archives and unarchives as the commands do, asks before it archives a constraint or decision, and never offers a snapshot restore. ari memory --notes lists every task with counts of its notes, answers and entries, and ari memory --notes <task> shows a task's notes with their indexes, its questions and answers, the entries it produced and used, and its snapshots. --kind, --task, --path and --tier filter ari memory and ari memory --search; --task also keeps its meaning with --snapshot and --snapshots. On a terminal, bare ari memory points to the browser with one stderr line. Behaviour change: the text output of ari memory, ari memory <id>, --search, --snapshots, --snapshots <id> and ari context writes control and format characters as \\uXXXX escapes, and the list and search lines mark entries with an import source as (imported); JSON output is unchanged.",
+  "id": "0010-852d021d",
+  "message": "feat(ariadne): add the memory browser and task notes with memory --browse and memory --notes",
+  "minor": [
+    "@r5n/ariadne"
+  ]
+}
