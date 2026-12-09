@@ -5,6 +5,8 @@ import { ARGUS_DIR } from "../constants";
 import type { ArgusConfig, LoadedConfig } from "./types";
 import { parseConfig, record } from "./validation";
 
+const ROOT_HINT = "Set root in the config to an existing directory, relative to the config file";
+
 type ConfigDocument = { path: string; source: string; document: Record<string, unknown>; config: ArgusConfig };
 
 export function readJson(path: string): unknown {
@@ -22,35 +24,42 @@ function readJsonDocument(path: string): { source: string; value: unknown } {
 
 export function loadConfigDocument(configPath?: string): ConfigDocument {
   const path = configPath === undefined ? discoverConfig() : resolve(configPath);
+  const { source, value } = readJsonDocument(path);
   try {
-    const { source, value } = readJsonDocument(path);
     const document = record(value, "config");
     return { path, source, document, config: parseConfig(document) };
-  } catch (error) {
-    if (error instanceof Exit) throw error;
-    throw new Exit(`Invalid Argus config: ${path}`, "Check field types and the project root");
+  } catch (cause) {
+    throw new Exit(`Invalid Argus config: ${path}`, "Fix the field named below", FAILURE_EXIT_CODE, { cause });
   }
 }
 
 export function loadConfig(configPath?: string): LoadedConfig {
   const { path, config } = loadConfigDocument(configPath);
+  const resolved = resolve(dirname(path), config.root);
+  let root: string;
   try {
-    const root = realpathSync(resolve(dirname(path), config.root));
-    if (!statSync(root).isDirectory()) throw new Exit(`Project root is not a directory: ${root}`);
-    return { config, path, root, stateDir: dirname(path) };
-  } catch (error) {
-    if (error instanceof Exit) throw error;
-    throw new Exit(`Invalid Argus config: ${path}`, "Check field types and the project root");
+    root = realpathSync(resolved);
+  } catch (cause) {
+    throw new Exit(`Project root does not exist: ${resolved}`, ROOT_HINT, FAILURE_EXIT_CODE, { cause });
   }
+  if (statSync(root, { throwIfNoEntry: false })?.isDirectory() !== true)
+    throw new Exit(`Project root is not a directory: ${root}`, ROOT_HINT);
+  return { config, path, root, stateDir: dirname(path) };
 }
 
-function discoverConfig(): string {
-  let current = process.cwd();
+export function findConfig(start: string): string | undefined {
+  let current = resolve(start);
   while (true) {
     const path = join(current, ARGUS_DIR, "config.json");
     if (existsSync(path)) return path;
     const parent = dirname(current);
-    if (parent === current) throw new Exit("No Argus config found", "Run 'argus init' or pass --config <path>");
+    if (parent === current) return undefined;
     current = parent;
   }
+}
+
+function discoverConfig(): string {
+  const path = findConfig(process.cwd());
+  if (path === undefined) throw new Exit("No Argus config found", "Run 'argus init' or pass --config <path>");
+  return path;
 }

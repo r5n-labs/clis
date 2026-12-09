@@ -1,12 +1,10 @@
 import { Exit, log, select, text, UsageError } from "@r5n/cli-core";
 import { textValue } from "../../config/validation";
 
-export function requireTerminal(): void {
-  if (process.stdin.isTTY !== true || process.stdout.isTTY !== true)
-    throw new UsageError(
-      "Interactive configuration requires a terminal",
-      "Use explicit arguments; question add/edit also accept --file <json-path>",
-    );
+export const QUESTION_FILE_HINT = "Pass --file <json-path> to 'argus config question'";
+
+export function requirePrompt(interactive: boolean, hint: string): void {
+  if (!interactive) throw new UsageError("Interactive configuration requires a terminal", hint);
 }
 
 export function validationMessage(validate: () => unknown): string | undefined {
@@ -56,9 +54,10 @@ export async function promptList(message: string, initial: string[]): Promise<st
   }
 }
 
+const MIN_CHOICES = 2;
+
 export async function promptCriteria(initial: Record<string, string>): Promise<Record<string, string>> {
   let criteria = { ...initial };
-  const MIN_CHOICES = 2;
   while (true) {
     const action = await select({
       message: "Answer choices",

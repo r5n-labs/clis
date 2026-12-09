@@ -43,44 +43,37 @@ test("interactive review actions select inputs and retain root and submenu selec
     f.loaded.root,
     ["-i"],
     [
-      { prompt: "What would you like to do?", keys: [DOWN, DOWN, DOWN, DOWN, ENTER] },
+      { prompt: "What would you like to do?", keys: [DOWN, ENTER] },
       { prompt: "report:", keys: [ENTER] },
       { prompt: "report:", keys: [DOWN, DOWN, ENTER], contains: "Argus review snapshot" },
       { prompt: "Review candidate", keys: [ESCAPE] },
       { prompt: "report:", keys: [ENTER], contains: "● show" },
       { prompt: "Review candidate", keys: [ENTER] },
       { prompt: "report:", keys: [DOWN, ENTER], contains: "● show" },
-      { prompt: "Review candidate", keys: [ENTER] },
-      { prompt: "Evidence fragment", keys: [DOWN, ENTER] },
-      { prompt: "report:", keys: [DOWN, ENTER], contains: "● evidence" },
-      { prompt: "Review batch", keys: [ENTER] },
-      { prompt: "report:", keys: [ESCAPE], contains: "● batch" },
+      { prompt: "report:", keys: [ESCAPE], contains: "● export" },
       { prompt: "What would you like to do?", keys: [ENTER], contains: "● report" },
-      { prompt: "report:", keys: [ESCAPE], contains: "● batch" },
-      { prompt: "What would you like to do?", keys: [DOWN, ENTER] },
+      { prompt: "report:", keys: [DOWN, ENTER], contains: "● export" },
       { prompt: "Verdict file to import", keys: [ENTER] },
-      { prompt: "What would you like to do?", keys: [ESCAPE], contains: "Saved 1 verification verdicts" },
+      { prompt: "report:", keys: [ESCAPE], contains: "Saved 1 verification verdicts" },
+      { prompt: "What would you like to do?", keys: [ESCAPE] },
     ],
   );
   expect(output).toContain("const VALUE = 42");
   expect(output).toContain("verdictTemplate");
-  expect(output).not.toContain("Unknown review ID");
-  expect(output).not.toContain("Unknown evidence ID");
+  expect(output).not.toContain("Unknown review or evidence ID");
   expect((await cli(f.loaded.root, ["report", "create"])).stdout).toContain("0 candidates");
 });
 
 test("direct interactive commands offer pickers, manual verdict paths and safe cancellation", async () => {
   const f = await reviewFixture();
   const before = readFileSync(f.templatePath, "utf8");
-  for (const command of ["show", "evidence"])
-    await interactive(f.loaded.root, ["report", command], [{ prompt: "Review candidate", keys: [ESCAPE] }]);
-  await interactive(f.loaded.root, ["report", "batch"], [{ prompt: "Review batch", keys: [ESCAPE] }]);
-  await interactive(f.loaded.root, ["verify"], [{ prompt: "Verdict file to import", keys: [ESCAPE] }]);
+  await interactive(f.loaded.root, ["report", "show"], [{ prompt: "Review candidate", keys: [ESCAPE] }]);
+  await interactive(f.loaded.root, ["report", "verify"], [{ prompt: "Verdict file to import", keys: [ESCAPE] }]);
   expect(readFileSync(f.templatePath, "utf8")).toBe(before);
   expect((await cli(f.loaded.root, ["report", "create"])).stdout).toContain("1 candidates");
   const output = await interactive(
     f.loaded.root,
-    ["verify"],
+    ["report", "verify"],
     [
       { prompt: "Verdict file to import", keys: [DOWN, ENTER] },
       { prompt: "Verdict JSON path", keys: [f.templatePath, ENTER] },
@@ -92,10 +85,9 @@ test("direct interactive commands offer pickers, manual verdict paths and safe c
 test("missing inputs without a terminal produce usage errors rather than undefined IDs", async () => {
   const f = await reviewFixture();
   for (const [args, message] of [
-    [["report", "show"], "Use argus report show <review-id>"],
-    [["report", "evidence"], "Use argus report evidence <evidence-id>"],
-    [["report", "batch"], "Use argus report batch <number>"],
-    [["verify"], "Use --import <verdicts.json>"],
+    [["report", "show"], "Use argus report show <review-id or evidence-id>"],
+    [["report", "verify"], "Use argus report verify <verdicts.json>"],
+    [["report", "verify", "--json"], "Use argus report verify <verdicts.json>"],
   ] as const) {
     const result = await cli(f.loaded.root, [...args]);
     expect(result.code).toBe(2);
@@ -117,7 +109,7 @@ test("verdict picker shows modification dates and progress without being blocked
   ]);
   const output = await interactive(
     f.loaded.root,
-    ["verify"],
+    ["report", "verify"],
     [{ prompt: "Verdict file to import", keys: [ESCAPE], contains: "1/1 completed" }],
   );
   expect(output).toContain("Modified ");
@@ -125,7 +117,7 @@ test("verdict picker shows modification dates and progress without being blocked
   writeFileSync(emptyPath, '{"version":');
   const invalid = await interactive(
     f.loaded.root,
-    ["verify"],
+    ["report", "verify"],
     [{ prompt: "Verdict file to import", keys: [ESCAPE], contains: "Invalid or incomplete template" }],
   );
   expect(invalid).toContain("1/1 completed");
@@ -157,20 +149,20 @@ test("empty review menus explain their state and verification still offers a man
     f.loaded.root,
     ["-i"],
     [
-      { prompt: "What would you like to do?", keys: [DOWN, DOWN, DOWN, DOWN, ENTER] },
+      { prompt: "What would you like to do?", keys: [DOWN, ENTER] },
       { prompt: "report:", keys: [ENTER] },
       { prompt: "report:", keys: [DOWN, DOWN, ENTER] },
-      { prompt: "report:", keys: [DOWN, DOWN, ENTER], contains: "No review candidates" },
-      { prompt: "report:", keys: [ESCAPE], contains: "No review batches" },
+      { prompt: "report:", keys: [DOWN, ENTER], contains: "No review candidates" },
+      { prompt: "report:", keys: [ESCAPE], contains: "No unverified review candidates in this selection" },
       { prompt: "What would you like to do?", keys: [ESCAPE] },
     ],
   );
-  expect(output).not.toContain("Unknown review ID");
+  expect(output).not.toContain("Unknown review or evidence ID");
   const fresh = fixture();
   expect((await cli(fresh.loaded.root, ["init"])).code).toBe(0);
   await interactive(
     fresh.loaded.root,
-    ["verify"],
+    ["report", "verify"],
     [
       { prompt: "Verdict file to import", keys: [ENTER], contains: "Enter a file path" },
       { prompt: "Verdict JSON path", keys: [ESCAPE] },

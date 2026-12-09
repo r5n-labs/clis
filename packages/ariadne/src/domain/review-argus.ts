@@ -84,13 +84,13 @@ export function argusArgv(argus: ReviewArgus, step: ArgusStep, invocation: Argus
   const head = argus.command;
   switch (step) {
     case "check":
-      return [...head, "check", ...scope, "--json"];
+      return [...head, "run", "--dry-run", ...scope, "--json"];
     case "run":
       return [...head, "run", ...scope, "--limit", String(argus.limit), ...filter, "--json"];
     case "snapshot":
       return [...head, "report", "create", ...scope, ...filter, "--json"];
     case "import":
-      return [...head, "verify", "--import", file ?? "", ...scope, "--json"];
+      return [...head, "report", "verify", file ?? "", ...scope, "--json"];
   }
 }
 

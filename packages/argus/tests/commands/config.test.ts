@@ -16,10 +16,13 @@ import { createAnalysis } from "../../src/composition/analysis";
 import { ConfigEditor } from "../../src/config/ConfigEditor";
 import { loadConfig } from "../../src/config/loader";
 import { parseConfig, parseQuestion } from "../../src/config/validation";
-import { presetQuestions } from "../../src/presets";
+import architecture from "../../src/presets/architecture.json";
 import previousArchitecture from "../../src/presets/architecture-v1.json";
+import comments from "../../src/presets/comments.json";
 import previousComments from "../../src/presets/comments-v1.json";
+import naming from "../../src/presets/naming.json";
 import previousNaming from "../../src/presets/naming-v1.json";
+import translations from "../../src/presets/translations.json";
 import previousTranslations from "../../src/presets/translations-v1.json";
 import { ProjectScanner } from "../../src/services/ProjectScanner";
 import { ReviewPlanner } from "../../src/services/ReviewPlanner";
@@ -42,14 +45,14 @@ async function configuredFixture() {
   };
 }
 
-test("config show discovers config upwards and never rewrites it", async () => {
+test("config discovers its file upwards, prints it without a terminal and never rewrites it", async () => {
   const f = fixture();
   expect((await cli(f.loaded.root, ["init"])).code).toBe(0);
   const path = join(f.loaded.root, ".argus/config.json");
   const original = readFileSync(path, "utf8");
   const nested = join(f.loaded.root, "nested");
   mkdirSync(nested);
-  const result = await cli(nested, ["config", "show"]);
+  const result = await cli(nested, ["config"]);
   expect(result.code).toBe(0);
   expect(JSON.parse(result.stdout).questions.methods[0].id).toBe("naming-accuracy");
   expect(readFileSync(path, "utf8")).toBe(original);
@@ -93,30 +96,30 @@ test("preset additions are idempotent and preserve settings, schema and the exis
   const f = await configuredFixture();
   const document = { ...JSON.parse(f.source()), $schema: "./schema.json", maxQuestions: 7 };
   writeFileSync(f.loaded.path, JSON.stringify(document));
-  expect((await f.command("preset", "add", "comments", "architecture")).code).toBe(0);
-  expect(f.config().questions.methods.map((q) => q.id)).toEqual(["naming-accuracy", "comment-accuracy"]);
+  expect((await f.command("preset", "comment-contradictions", "architecture")).code).toBe(0);
+  expect(f.config().questions.methods.map((q) => q.id)).toEqual(["naming-accuracy", "comment-contradictions"]);
   expect(f.config().questions.classes.map((q) => q.id)).toEqual(["architecture-ownership"]);
   expect(f.config().maxQuestions).toBe(7);
   expect(JSON.parse(f.source()).$schema).toBe("./schema.json");
   const original = f.source();
-  expect((await f.command("preset", "add", "comments", "naming", "architecture")).code).toBe(0);
+  expect((await f.command("preset", "comment-contradictions", "naming", "architecture")).code).toBe(0);
   expect(f.source()).toBe(original);
-  const all = await f.command("preset", "add", "all");
+  const all = await f.command("preset", "all");
   expect(all.code).toBe(0);
   expect(all.stdout).toContain("--base");
-  expect(Object.values(f.config().questions).flat()).toHaveLength(9);
+  expect(Object.values(f.config().questions).flat()).toHaveLength(8);
 });
 
 test("preset conflicts and unknown presets leave the entire configuration unchanged", async () => {
   const f = await configuredFixture();
   const file = f.jsonFile("edit.json", { instructions: "My naming rubric" });
-  expect((await f.command("question", "edit", "methods", "naming-accuracy", "--file", file)).code).toBe(0);
+  expect((await f.command("question", "methods", "naming-accuracy", "--file", file)).code).toBe(0);
   const original = f.source();
-  const conflict = await f.command("preset", "add", "comments", "naming");
+  const conflict = await f.command("preset", "comment-contradictions", "naming");
   expect(conflict.code).toBe(1);
   expect(conflict.stdout + conflict.stderr).toContain("customised question");
   expect(f.source()).toBe(original);
-  expect((await f.command("preset", "add", "comments", "typo")).code).toBe(1);
+  expect((await f.command("preset", "architecture", "typo")).code).toBe(1);
   expect(f.source()).toBe(original);
 });
 
@@ -130,12 +133,12 @@ test("questions can be added, patched, renamed and removed without losing other 
     flag: ["yes"],
   };
   const file = f.jsonFile("question.json", question);
-  expect((await f.command("question", "add", "methods", "--file", file)).code).toBe(0);
+  expect((await f.command("question", "methods", "--file", file)).code).toBe(0);
   const added = f.source();
-  expect((await f.command("question", "add", "methods", "--file", file)).code).toBe(1);
+  expect((await f.command("question", "methods", "--file", file)).code).toBe(1);
   expect(f.source()).toBe(added);
   const patch = f.jsonFile("patch.json", { id: "side-effects", minConfidence: 0.8 });
-  expect((await f.command("question", "edit", "methods", "mutation", "--file", patch)).code).toBe(0);
+  expect((await f.command("question", "methods", "mutation", "--file", patch)).code).toBe(0);
   expect(f.config().questions.methods.find((q) => q.id === "side-effects")).toMatchObject({
     ...question,
     id: "side-effects",
@@ -143,11 +146,11 @@ test("questions can be added, patched, renamed and removed without losing other 
   });
   const invalid = f.jsonFile("invalid.json", { id: "naming-accuracy" });
   const edited = f.source();
-  expect((await f.command("question", "edit", "methods", "side-effects", "--file", invalid)).code).toBe(1);
+  expect((await f.command("question", "methods", "side-effects", "--file", invalid)).code).toBe(1);
   expect(f.source()).toBe(edited);
-  expect((await f.command("question", "remove", "methods", "side-effects")).code).toBe(0);
+  expect((await f.command("question", "methods", "side-effects", "--remove")).code).toBe(0);
   expect(f.config().questions.methods.map((q) => q.id)).toEqual(["naming-accuracy"]);
-  expect((await f.command("question", "remove", "methods", "absent")).code).toBe(1);
+  expect((await f.command("question", "methods", "absent", "--remove")).code).toBe(1);
 });
 
 test("settings accept strings, positive integers and JSON glob lists", async () => {
@@ -181,10 +184,10 @@ test.each([
   [["set", "version", "2"], 1],
   [["set", "maxQuestions", "16", "unexpected"], 2],
   [["set", "maxQuestions", "16", "--typo"], 2],
-  [["question", "remove", "invalid", "naming-accuracy"], 1],
-  [["question", "remove", "methods", "naming-accuracy", "unexpected"], 2],
-  [["question", "add", "methods", "--file"], 2],
-  [["show", "--json", "unexpected"], 2],
+  [["question", "invalid", "naming-accuracy", "--remove"], 1],
+  [["question", "methods", "naming-accuracy", "unexpected", "--remove"], 2],
+  [["question", "methods", "--file"], 2],
+  [["unexpected", "--json"], 2],
   [["set", "maxQuestions", "16", "--json"], 2],
 ])("invalid config command leaves the file unchanged: %j", async (args, code) => {
   const f = await configuredFixture();
@@ -194,25 +197,21 @@ test.each([
   expect(readdirSync(f.loaded.stateDir)).toEqual(["config.json"]);
 });
 
-test.each([
-  [[]],
-  [["preset", "add"]],
-  [["question", "add", "methods"]],
-  [["question", "edit", "methods", "naming-accuracy"]],
-  [["question", "remove"]],
-  [["set"]],
-])("prompts fail clearly without a terminal: %j", async (args) => {
-  const f = await configuredFixture();
-  const original = f.source();
-  const result = await f.command(...args);
-  expect(result.code).toBe(2);
-  expect(result.stdout + result.stderr).toContain("requires a terminal");
-  expect(f.source()).toBe(original);
-});
+test.each([[["preset"]], [["question", "methods"]], [["question", "methods", "naming-accuracy"]]])(
+  "prompts fail clearly without a terminal: %j",
+  async (args) => {
+    const f = await configuredFixture();
+    const original = f.source();
+    const result = await f.command(...args);
+    expect(result.code).toBe(2);
+    expect(result.stdout + result.stderr).toContain("requires a terminal");
+    expect(f.source()).toBe(original);
+  },
+);
 
-test("config show supports the global JSON contract", async () => {
+test("config --json prints the effective configuration", async () => {
   const f = await configuredFixture();
-  const result = await f.command("show", "--json");
+  const result = await f.command("--json");
   expect(result.code).toBe(0);
   expect(JSON.parse(result.stdout)).toEqual(f.config());
 });
@@ -227,15 +226,17 @@ test("configuration edits preserve cached naming answers and schedule only added
   const first = await plan();
   await f.evaluate(first);
   const cacheFiles = readdirSync(f.store.directory, { recursive: true });
-  expect((await f.command("preset", "add", "comments")).code).toBe(0);
+  expect((await f.command("preset", "comment-contradictions")).code).toBe(0);
   const added = await plan();
   expect(added.items.filter((item) => item.evaluation).map((item) => item.question.id)).toEqual(["naming-accuracy"]);
-  expect(added.items.filter((item) => !item.evaluation).map((item) => item.question.id)).toEqual(["comment-accuracy"]);
+  expect(added.items.filter((item) => !item.evaluation).map((item) => item.question.id)).toEqual([
+    "comment-contradictions",
+  ]);
   const threshold = f.jsonFile("threshold.json", { minConfidence: 0.95 });
-  expect((await f.command("question", "edit", "methods", "naming-accuracy", "--file", threshold)).code).toBe(0);
+  expect((await f.command("question", "methods", "naming-accuracy", "--file", threshold)).code).toBe(0);
   expect((await plan()).items.filter((item) => item.evaluation)).toHaveLength(1);
   const rubric = f.jsonFile("rubric.json", { instructions: "A different rubric" });
-  expect((await f.command("question", "edit", "methods", "naming-accuracy", "--file", rubric)).code).toBe(0);
+  expect((await f.command("question", "methods", "naming-accuracy", "--file", rubric)).code).toBe(0);
   expect((await plan()).items.every((item) => !item.evaluation)).toBe(true);
   expect(readdirSync(f.store.directory, { recursive: true })).toEqual(cacheFiles);
 });
@@ -260,25 +261,25 @@ test("question patches retain omitted thresholds and explicitly remove them with
   editor.editQuestion("methods", "naming-accuracy", { minConfidence: 0.8 });
   expect(editor.question("methods", "naming-accuracy").minConcernProbability).toBe(0.6);
   const patch = f.jsonFile("disable.json", { minConcernProbability: null });
-  expect((await f.command("question", "edit", "methods", "naming-accuracy", "--file", patch)).code).toBe(0);
+  expect((await f.command("question", "methods", "naming-accuracy", "--file", patch)).code).toBe(0);
   expect(f.config().questions.methods[0]?.minConcernProbability).toBeUndefined();
   expect(f.config().questions.methods[0]?.minConfidence).toBe(0.8);
   const source = f.source();
   const invalid = f.jsonFile("invalid.json", { instructions: null });
-  expect((await f.command("question", "edit", "methods", "naming-accuracy", "--file", invalid)).code).toBe(1);
+  expect((await f.command("question", "methods", "naming-accuracy", "--file", invalid)).code).toBe(1);
   expect(f.source()).toBe(source);
 });
 
 test.each([
-  ["architecture", "classes", previousArchitecture],
-  ["translations", "translations", previousTranslations],
-  ["comments", "methods", previousComments],
-  ["naming", "methods", previousNaming],
-] as const)("stock %s rubrics upgrade without overwriting customised questions", (preset, group, previous) => {
+  ["architecture", "classes", previousArchitecture, architecture],
+  ["translations", "translations", previousTranslations, translations],
+  ["comments", "methods", previousComments, comments],
+  ["naming", "methods", previousNaming, naming],
+] as const)("stock %s rubrics upgrade without overwriting customised questions", (_name, group, previous, latest) => {
   const f = fixture();
   const config = { ...f.loaded.config, questions: { [group]: [{ ...previous, minConfidence: 0.8 }] } };
   const upgraded = parseConfig(config).questions[group][0];
-  const current = presetQuestions([preset])[0]?.question;
+  const current = parseQuestion(latest);
   if (!upgraded || !current) throw new Error("Missing upgraded question");
   expect(upgraded).toEqual({ ...current, minConfidence: 0.8 });
   expect(questionFingerprint(upgraded, config.model)).not.toBe(

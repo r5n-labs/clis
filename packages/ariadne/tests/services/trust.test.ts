@@ -180,7 +180,7 @@ describe("what the trust prompt shows for review.argus", () => {
   test("is the command that ari starts, with the variables that argus gets and what leaves in run mode", () => {
     expect(listed({ config: "../reviews/config.json" })).toEqual([
       {
-        command: "argus check --config ../reviews/config.json --base {base} --json",
+        command: "argus run --dry-run --config ../reviews/config.json --base {base} --json",
         environment: "the base set of variables only and TYPESAFE_API_URL, CLEF_API_URL, CLEF_FLASH_API_URL, when set",
         source: "review.argus.command",
       },
@@ -204,7 +204,7 @@ describe("what the trust prompt shows for review.argus", () => {
         source: "review.argus.command",
       },
       {
-        command: "argus verify --import {verdicts-file} --config c.json --base {base} --json",
+        command: "argus report verify {verdicts-file} --config c.json --base {base} --json",
         environment: base,
         source: "review.argus.command",
       },
@@ -212,7 +212,7 @@ describe("what the trust prompt shows for review.argus", () => {
     expect(listed({ config: "c.json", limit: 5, mode: "run", verdicts: true }).map((entry) => entry.command)).toEqual([
       "argus run --config c.json --base {base} --limit 5 --only {changed-files} --json",
       "argus report create --config c.json --base {base} --only {changed-files} --json",
-      "argus verify --import {verdicts-file} --config c.json --base {base} --json",
+      "argus report verify {verdicts-file} --config c.json --base {base} --json",
     ]);
     expect(listed({ config: "c.json", mode: "run", verdicts: true }).map((entry) => entry.environment)).toEqual([
       RUN_ENVIRONMENT,

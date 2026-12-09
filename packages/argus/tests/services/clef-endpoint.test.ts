@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAnalysis } from "../../src/composition/analysis";
 import { loadConfig } from "../../src/config/loader";
@@ -9,6 +9,7 @@ import { RequestBatcher } from "../../src/services/RequestBatcher";
 import { ReviewPlanner } from "../../src/services/ReviewPlanner";
 import { ReviewRunner } from "../../src/services/ReviewRunner";
 import { EvaluationStore, writeJson } from "../../src/storage/EvaluationStore";
+import { questionFingerprint } from "../../src/storage/fingerprints";
 import { cli, fixture, response } from "../helpers";
 
 const CLEF_KEY = "clef-fixture-key";
@@ -85,7 +86,7 @@ function reviewFixture(model: string, files = 1): Fixture {
 }
 
 async function plan(f: Fixture, env: Record<string, string | undefined> = {}) {
-  const result = await cli(f.directory, ["check", "--config", f.loaded.path, "--json"], env);
+  const result = await cli(f.directory, ["run", "--dry-run", "--config", f.loaded.path, "--json"], env);
   expect(result.code).toBe(0);
   return JSON.parse(result.stdout) as { model: string; summary: { pending: number } };
 }
@@ -125,7 +126,7 @@ test.each(MODELS)(
     const f = reviewFixture(model, FILES);
     const server = endpoint();
     const before = await plan(f, { [pair.url]: server.url });
-    expect(before.model).toBe(`@cf/cloudflare/${pair.requestModel}`);
+    expect(before.model).toBe(`${pair.requestModel} (${pair.url})`);
     expect(before.summary.pending).toBe(FILES);
     const result = await run(f, pairEnv(pair, server.url));
     expect(result.code).toBe(0);
@@ -304,6 +305,34 @@ test.each(PAIRS)("answers from the %s URL keep their own cache identity", async 
   expect(rotated.code).toBe(0);
   expect(server.received).toHaveLength(1);
 });
+
+test.each(PAIRS)(
+  "%s names its URL variable in the progress line and the report while its cache identity stays the same",
+  async (model, pair) => {
+    const f = reviewFixture(model);
+    expect((await plan(f)).model).toBe(`@cf/cloudflare/${pair.requestModel}`);
+    const server = endpoint();
+    const label = `${pair.requestModel} (${pair.url})`;
+    const result = await run(f, pairEnv(pair, server.url));
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain(`Reviewing 1 requests with ${label}…`);
+    const document = JSON.parse(result.stdout);
+    expect(document.model).toBe(label);
+    expect(JSON.parse(readFileSync(document.reportPath, "utf8")).model).toBe(label);
+    expect(result.stdout + result.stderr).not.toContain(server.url);
+    const created = await cli(f.directory, ["report", "create", "--config", f.loaded.path, "--json"], {
+      [pair.url]: server.url,
+    });
+    expect(JSON.parse(created.stdout).model).toBe(label);
+    const [question] = f.loaded.config.questions.methods;
+    if (!question) throw new Error("Missing question");
+    const [check] = document.results;
+    expect(check.questionHash).toBe(questionFingerprint(question, `@cf/cloudflare/${pair.requestModel}`, server.url));
+    expect(check.evaluation.model).toBe(pair.requestModel);
+    expect(await pending(f, { [pair.url]: server.url })).toBe(0);
+    expect(await pending(f)).toBe(1);
+  },
+);
 
 test.each(PAIRS)("Workers AI answers for %s are pending while its URL is set", async (model, pair) => {
   const f = reviewFixture(model);

@@ -1,5 +1,5 @@
-import { Exit } from "@r5n/cli-core";
-import { boolean, fail, number, object, string } from "banditypes";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
+import { fail, number, object } from "banditypes";
 import { DEFAULT_EXCLUDE, DEFAULT_INCLUDE } from "../composition/scan-profile";
 import { CONFIG_VERSION, CONTEXT_MODES, DEFAULT_MODEL, GROUPS, MAX_QUESTIONS, MAX_REQUEST_BYTES } from "../constants";
 import type { ContextMode, Question } from "../domain/question";
@@ -40,9 +40,8 @@ export function closed(value: unknown, label: string, keys: readonly string[]): 
 }
 
 export function textValue(value: unknown): string {
-  const parsed = string()(value);
-  if (!parsed.trim()) throw new Exit("Expected a non-empty string");
-  return parsed;
+  if (typeof value !== "string" || !value.trim()) throw new Exit("Expected a non-empty string");
+  return value;
 }
 
 export function strings(value: unknown): string[] {
@@ -51,9 +50,24 @@ export function strings(value: unknown): string[] {
 }
 
 export function positiveInteger(value: unknown): number {
-  const parsed = number()(value);
-  if (!Number.isSafeInteger(parsed) || parsed <= 0) throw new Exit("Expected a positive integer");
-  return parsed;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0)
+    throw new Exit("Expected a positive integer");
+  return value;
+}
+
+function flag(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Exit("Expected true or false");
+  return value;
+}
+
+export function setting<T>(name: Setting, parse: () => T): T {
+  try {
+    return parse();
+  } catch (error) {
+    if (!(error instanceof Exit))
+      throw new Exit(`${name}: Invalid value`, undefined, FAILURE_EXIT_CODE, { cause: error });
+    throw new Exit(`${name}: ${error.message}`, error.hint, FAILURE_EXIT_CODE, { tag: error._tag });
+  }
 }
 
 const runReportLimitSchema = number().map((value) =>
@@ -69,9 +83,9 @@ export function runReportLimit(value: unknown): number {
 }
 
 export function probability(value: unknown): number {
-  const parsed = number()(value);
-  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1) throw new Exit("Expected a probability between 0 and 1");
-  return parsed;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1)
+    throw new Exit("Expected a probability between 0 and 1");
+  return value;
 }
 
 export function parseQuestion(value: unknown): Question {
@@ -107,7 +121,7 @@ export function parseQuestion(value: unknown): Question {
     },
     contextFiles: (v) => strings(v ?? []),
     include: (v) => strings(v ?? ["**"]),
-    hasComments: (v) => boolean()(v ?? false),
+    hasComments: (v) => flag(v ?? false),
     flag: (v) => strings(v ?? []),
     minConfidence: (v) => probability(v ?? 0),
     minConcernProbability: (v) => (v === undefined ? undefined : probability(v)),
@@ -146,14 +160,14 @@ export function parseConfig(value: unknown): ArgusConfig {
       if (v !== CONFIG_VERSION) throw new Exit(`Expected config version ${CONFIG_VERSION}`);
       return v;
     },
-    root: textValue,
-    model: (v) => resolveModel(textValue(v ?? DEFAULT_MODEL)).id,
-    include: (v) => strings(v ?? DEFAULT_INCLUDE),
-    exclude: (v) => strings(v ?? DEFAULT_EXCLUDE),
-    maxQuestions: (v) => positiveInteger(v ?? MAX_QUESTIONS),
-    maxRequestBytes: (v) => positiveInteger(v ?? MAX_REQUEST_BYTES),
-    keepRunReports: (v) => runReportLimit(v ?? DEFAULT_KEEP_RUN_REPORTS),
-    keepRequestPayloads: (v) => boolean()(v ?? false),
+    root: (v) => setting("root", () => textValue(v)),
+    model: (v) => setting("model", () => resolveModel(textValue(v ?? DEFAULT_MODEL)).id),
+    include: (v) => setting("include", () => strings(v ?? DEFAULT_INCLUDE)),
+    exclude: (v) => setting("exclude", () => strings(v ?? DEFAULT_EXCLUDE)),
+    maxQuestions: (v) => setting("maxQuestions", () => positiveInteger(v ?? MAX_QUESTIONS)),
+    maxRequestBytes: (v) => setting("maxRequestBytes", () => positiveInteger(v ?? MAX_REQUEST_BYTES)),
+    keepRunReports: (v) => setting("keepRunReports", () => runReportLimit(v ?? DEFAULT_KEEP_RUN_REPORTS)),
+    keepRequestPayloads: (v) => setting("keepRequestPayloads", () => flag(v ?? false)),
     questions: () =>
       Object.fromEntries(
         GROUPS.map((group) => {

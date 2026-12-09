@@ -14,7 +14,14 @@ export type ArgusCandidate = {
 export type ArgusCounts = { checked: number; pending: number; blocked: number };
 export type ArgusSnapshot = { id: string; verdictFile: string };
 export type ArgusReading =
-  | { kind: "report"; root: string; candidates: ArgusCandidate[]; counts: ArgusCounts; snapshot: ArgusSnapshot | null }
+  | {
+      kind: "report";
+      root: string;
+      candidates: ArgusCandidate[];
+      counts: ArgusCounts;
+      snapshot: ArgusSnapshot | null;
+      skipped: string[];
+    }
   | { kind: "failure"; message: string }
   | { kind: "invalid" };
 
@@ -34,9 +41,11 @@ const resultSchema = object({
   status: string(),
   target: string(),
 });
+const skippedSchema = array(object({ path: string(), reason: string() }));
 const reportSchema = object({
   results: array(resultSchema),
   root: string(),
+  skipped: skippedSchema.or(optional()),
   snapshotId: string().or(nullable()).or(optional()),
   verdictFile: string().or(nullable()).or(optional()),
 });
@@ -71,6 +80,9 @@ function reading(report: ReturnType<typeof reportSchema>, changed: ReadonlySet<s
     counts: { blocked: count("blocked"), checked: count("checked"), pending: count("pending") },
     kind: "report",
     root: report.root,
+    skipped: [...new Set((report.skipped ?? []).map((file) => file.path).filter((path) => changed.has(path)))].sort(
+      compareStrings,
+    ),
     snapshot: snapshotOf(report),
   };
 }

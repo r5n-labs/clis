@@ -124,12 +124,14 @@ function snapshot(
     version: 2,
   };
   writeFileSync(verdictFile, JSON.stringify(template));
-  fake.respondTo("report", argusReport(repo.root, results, { snapshotId: SNAPSHOT, verdictFile }));
-  fake.respondTo("verify", JSON.stringify({ imported: 0, remaining: 0, uncertain: 0 }));
+  fake.respondTo("report create", argusReport(repo.root, results, { snapshotId: SNAPSHOT, verdictFile }));
+  fake.respondTo("report verify", JSON.stringify({ imported: 0, remaining: 0, uncertain: 0 }));
 }
 
 function keepImport(): void {
-  fake.hook('if [ "$1" = verify ]; then cp "$3" "$dir/imported.json"; echo "$3" > "$dir/imported.path"; fi');
+  fake.hook(
+    'if [ "$1 $2" = "report verify" ]; then cp "$3" "$dir/imported.json"; echo "$3" > "$dir/imported.path"; fi',
+  );
 }
 
 function imported(): Submission {
@@ -248,7 +250,7 @@ describe("what is sent to argus", () => {
     await changedTask();
     snapshot(candidates(3));
     keepImport();
-    fake.respondTo("verify", JSON.stringify({ imported: 2, remaining: 1, uncertain: 0 }));
+    fake.respondTo("report verify", JSON.stringify({ imported: 2, remaining: 1, uncertain: 0 }));
 
     const { exitCode, report } = await review();
 
@@ -256,8 +258,8 @@ describe("what is sent to argus", () => {
     expect(report).toMatchObject({ ok: true, problems: [], verdict: "pass" });
     expect(report.argus?.verdicts).toEqual({ answered: 2, offered: 3, saved: 2, sent: 2, snapshotId: SNAPSHOT });
     expect(fake.calls()[1]).toEqual([
+      "report",
       "verify",
-      "--import",
       importedPath(),
       "--config",
       argusConfig,
@@ -297,7 +299,7 @@ describe("what is sent to argus", () => {
     configure(answers(answer(0, "confirmed", "Right."), { id: "nothere", rationale: "x", verdict: "confirmed" }));
     await changedTask();
     snapshot(candidates(2));
-    fake.respondTo("verify", JSON.stringify({ imported: 1, remaining: 1, uncertain: 0 }));
+    fake.respondTo("report verify", JSON.stringify({ imported: 1, remaining: 1, uncertain: 0 }));
 
     const result = await ari(repo, ["review"], { env: environment() });
 
@@ -326,7 +328,7 @@ describe("what is sent to argus", () => {
     await changedTask();
     snapshot(candidates(5));
     keepImport();
-    fake.respondTo("verify", JSON.stringify({ imported: 1, remaining: 4, uncertain: 0 }));
+    fake.respondTo("report verify", JSON.stringify({ imported: 1, remaining: 4, uncertain: 0 }));
 
     const { exitCode, report } = await review();
 
@@ -378,7 +380,7 @@ describe("what is sent to argus", () => {
 
     await review();
 
-    expect(fake.calls().map((call) => call[0])).toEqual(["report"]);
+    expect(fake.paths()).toEqual(["report create"]);
   });
 });
 
@@ -406,7 +408,7 @@ describe("what the answers cannot change", () => {
     expect(exitCode).toBe(0);
     expect(report).toMatchObject({ ok: true, problems: [], verdict: "pass" });
     expect(report.argus?.warnings.join("\n")).toContain("candidates must be a list, so no answer was sent");
-    expect(fake.calls().map((call) => call[0])).toEqual(["report"]);
+    expect(fake.paths()).toEqual(["report create"]);
   });
 
   test("stays an unknown key, as before, in a review without verdicts", async () => {
@@ -421,7 +423,7 @@ describe("what the answers cannot change", () => {
     expect(prompt()).not.toContain("Each lead has an ID");
     expect(leads()[0]).toStartWith(`- ${FEATURE}:1 `);
     expect(report.argus).not.toHaveProperty("verdicts");
-    expect(fake.calls().map((call) => call[0])).toEqual(["check"]);
+    expect(fake.paths()).toEqual(["run --dry-run"]);
   });
 
   test("sends nothing when the review did not run cleanly, and says so", async () => {
@@ -435,7 +437,7 @@ describe("what the answers cannot change", () => {
     expect(report.problems).toEqual(["the review agent exited with 3"]);
     expect(report.argus?.verdicts).toEqual({ answered: 1, offered: 1, saved: 0, sent: 0, snapshotId: SNAPSHOT });
     expect(report.argus?.warnings.join("\n")).toContain("did not finish cleanly, so no answer was sent");
-    expect(fake.calls().map((call) => call[0])).toEqual(["report"]);
+    expect(fake.paths()).toEqual(["report create"]);
   });
 
   test("sends nothing when the reviewer changed the working tree", async () => {
@@ -451,7 +453,7 @@ describe("what the answers cannot change", () => {
 
     expect(report.problems).toContain("the working tree changed while the review ran");
     expect(report.argus?.verdicts).toMatchObject({ sent: 0 });
-    expect(fake.calls().map((call) => call[0])).toEqual(["report"]);
+    expect(fake.paths()).toEqual(["report create"]);
   });
 });
 
@@ -460,7 +462,7 @@ describe("when argus does not take the answers", () => {
     configure(answers(answer(0, "confirmed", "Real.")));
     await changedTask();
     snapshot(candidates(1));
-    fake.respondTo("verify", argusFailure("Review evidence changed or cannot be read: src/x.ts"), 1);
+    fake.respondTo("report verify", argusFailure("Review evidence changed or cannot be read: src/x.ts"), 1);
 
     const { exitCode, report } = await review();
 
@@ -476,13 +478,13 @@ describe("when argus does not take the answers", () => {
     configure(answers(answer(0, "confirmed", "Real."), answer(1, "deferred", "Later.")));
     await changedTask();
     snapshot(candidates(2));
-    fake.respondTo("verify", "", 2);
+    fake.respondTo("report verify", "", 2);
 
     const crashed = await review();
     expect(crashed.exitCode).toBe(0);
     expect(crashed.report.argus?.warnings[0]).toContain("argus exited with 2 and did not print its JSON result");
 
-    fake.respondTo("verify", JSON.stringify({ imported: 1, remaining: 1, uncertain: 0 }));
+    fake.respondTo("report verify", JSON.stringify({ imported: 1, remaining: 1, uncertain: 0 }));
     const partial = await review();
     expect(partial.report.argus?.verdicts).toMatchObject({ saved: 1, sent: 2 });
     expect(partial.report.argus?.warnings).toEqual(["argus verdicts: argus saved 1 of 2 verdicts"]);
@@ -492,7 +494,7 @@ describe("when argus does not take the answers", () => {
     configure(answers(answer(0, "confirmed", "Real.")), { argus: { timeoutSeconds: 1 } });
     await changedTask();
     snapshot(candidates(1));
-    fake.hook('if [ "$1" = verify ]; then sleep 30; fi');
+    fake.hook('if [ "$1 $2" = "report verify" ]; then sleep 30; fi');
 
     const { exitCode, report } = await review();
 
@@ -505,7 +507,7 @@ describe("when argus does not take the answers", () => {
     await changedTask();
     snapshot(candidates(1));
     fake.hook(
-      `if [ "$1" = verify ]; then cp "$3" "$dir/imported.json"; echo "$3" > "$dir/imported.path"; echo sneaky > '${join(repo.root, "src/sneaky.txt")}'; fi`,
+      `if [ "$1 $2" = "report verify" ]; then cp "$3" "$dir/imported.json"; echo "$3" > "$dir/imported.path"; echo sneaky > '${join(repo.root, "src/sneaky.txt")}'; fi`,
     );
 
     const { exitCode, report } = await review();
@@ -519,10 +521,14 @@ describe("when argus does not take the answers", () => {
 
 describe("when argus cannot give the IDs", () => {
   const scenarios: [string, () => void, string][] = [
-    ["prints something that is not JSON", () => fake.respondTo("report", "<html>"), "did not print its JSON report"],
+    [
+      "prints something that is not JSON",
+      () => fake.respondTo("report create", "<html>"),
+      "did not print its JSON report",
+    ],
     [
       "saves no snapshot",
-      () => fake.respondTo("report", argusReport(repo.root, candidates(1))),
+      () => fake.respondTo("report create", argusReport(repo.root, candidates(1))),
       "argus report create saved no snapshot",
     ],
     [
@@ -539,7 +545,7 @@ describe("when argus cannot give the IDs", () => {
         const elsewhere = join(repo.parent, "elsewhere.json");
         writeFileSync(elsewhere, "{}");
         fake.respondTo(
-          "report",
+          "report create",
           argusReport(repo.root, candidates(1), { snapshotId: SNAPSHOT, verdictFile: elsewhere }),
         );
       },
@@ -550,7 +556,7 @@ describe("when argus cannot give the IDs", () => {
       () => {
         snapshot(candidates(1));
         fake.respondTo(
-          "report",
+          "report create",
           argusReport(repo.root, candidates(1), {
             snapshotId: sha256Hex("other"),
             verdictFile: join(reviews, `${SNAPSHOT}.verdicts.json`),
@@ -597,7 +603,7 @@ describe("when argus cannot give the IDs", () => {
   test("fails with --argus-verdicts, before the reviewer starts, and names the flag", async () => {
     configure(PASS, { argus: { verdicts: false } });
     await changedTask();
-    fake.respondTo("report", "<html>");
+    fake.respondTo("report create", "<html>");
 
     const { exitCode, report } = await review(["--argus-verdicts"]);
 
@@ -633,12 +639,12 @@ describe("the flags", () => {
     const on = await review(["--argus-verdicts"]);
     expect(on.exitCode).toBe(0);
     expect(on.report.argus?.verdicts).toMatchObject({ saved: 0, sent: 1 });
-    expect(fake.calls().map((call) => call[0])).toEqual(["report", "verify"]);
+    expect(fake.paths()).toEqual(["report create", "report verify"]);
 
     configure(PASS, { argus: { verdicts: true } });
     const off = await review(["--no-argus-verdicts"]);
     expect(off.report.argus).not.toHaveProperty("verdicts");
-    expect(fake.calls().map((call) => call[0])).toEqual(["report", "verify", "check"]);
+    expect(fake.paths()).toEqual(["report create", "report verify", "run --dry-run"]);
     expect(leads()[0]).toStartWith(`- ${FEATURE}:1 `);
     expect(prompt()).not.toContain("Each lead has an ID");
   });
@@ -680,7 +686,7 @@ describe("the safety of starting argus for verdicts", () => {
       .map((entry) => entry.command);
     expect(listed).toEqual([
       `argus report create --config ${argusConfig} --base {base} --only {changed-files} --json`,
-      `argus verify --import {verdicts-file} --config ${argusConfig} --base {base} --json`,
+      `argus report verify {verdicts-file} --config ${argusConfig} --base {base} --json`,
     ]);
 
     await trust();
@@ -708,12 +714,7 @@ describe("the safety of starting argus for verdicts", () => {
     const ran = await review([], hidden);
 
     const [run = "", snapshotStep = "", verify = ""] = fake.environments().slice(2);
-    expect(
-      fake
-        .calls()
-        .slice(2)
-        .map((call) => call[0]),
-    ).toEqual(["run", "report", "verify"]);
+    expect(fake.paths().slice(2)).toEqual(["run", "report create", "report verify"]);
     for (const kept of [
       ...URL_LINES,
       "TYPESAFE_API_KEY=typesafe-marker",
@@ -747,7 +748,7 @@ describe("the safety of starting argus for verdicts", () => {
     expect(checked.gates[0]?.details).toContain(
       "argus verdicts: 1 candidates offered to the reviewer, 1 answered, 1 sent to argus, 0 saved",
     );
-    expect(fake.calls().map((call) => call[0])).toEqual(["report", "verify"]);
+    expect(fake.paths()).toEqual(["report create", "report verify"]);
     expect(fake.directories()).toEqual([repo.root, repo.root]);
   });
 });
@@ -758,7 +759,7 @@ describe("an interrupt during the import", () => {
     await changedTask();
     snapshot(candidates(1));
     const started = join(fake.directory, "started");
-    fake.hook(`if [ "$1" = verify ]; then echo "$3" > '${started}'; sleep 30; fi`);
+    fake.hook(`if [ "$1 $2" = "report verify" ]; then echo "$3" > '${started}'; sleep 30; fi`);
     const child = spawnAri(repo, ["review", "--json"], { env: environment() });
     await until(() => hasLine(started), "argus to start the import", { timeoutMs: IMPORT_START_MS });
     const path = readFileSync(started, "utf8").trim();

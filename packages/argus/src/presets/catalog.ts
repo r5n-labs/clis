@@ -12,9 +12,7 @@ import translations from "./translations.json";
 
 export const PRESETS = {
   naming: { group: "methods", question: naming },
-  comments: { group: "methods", question: comments },
   architecture: { group: "classes", question: architecture },
-  tests: { group: "tests", question: tests },
   translations: { group: "translations", question: translations },
   changes: { group: "changes", question: changes },
   "comment-contradictions": { group: "methods", question: contradictions },
@@ -24,3 +22,5 @@ export const PRESETS = {
 } satisfies Record<string, { group: TargetGroup; question: unknown }>;
 
 export type PresetName = keyof typeof PRESETS;
+
+export const RETIRED_PRESET_QUESTIONS = [comments, tests];

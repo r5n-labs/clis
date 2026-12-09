@@ -25,7 +25,7 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 | Lint and format (writes) | `bun lint` |
 | Lint read-only | `bun biome check` |
 | Check file sizes | `bun run lint:size` |
-| Preview a diff's argus checks (no model call) | `bun argus check --base <rev>` |
+| Preview a diff's argus checks (no model call) | `bun argus run --dry-run --base <rev>` |
 | Type check every workspace | `bun check` |
 | Run all tests (sequential) | `bun run test` |
 | Run some tests | `bun test packages/sisyphus/tests --timeout 30000` |

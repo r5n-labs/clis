@@ -143,7 +143,7 @@ function failure(run: () => unknown): Exit {
 }
 
 async function pending(f: ReturnType<typeof fixture>, env: Record<string, string> = {}): Promise<number> {
-  const result = await cli(f.directory, ["check", "--config", f.loaded.path, "--json"], env);
+  const result = await cli(f.directory, ["run", "--dry-run", "--config", f.loaded.path, "--json"], env);
   expect(result.code).toBe(0);
   return JSON.parse(result.stdout).summary.pending;
 }
@@ -174,10 +174,10 @@ test.each(INVALID_CASES)("an unsafe %s is rejected without echoing it: %j", (nam
   expect(() => endpointIdentity(variable.model, { [name]: url })).toThrow(error.message);
 });
 
-test.each(INVALID_CASES)("check and run refuse an unsafe %s: %j", async (name, url, reason, variable) => {
+test.each(INVALID_CASES)("run and its dry run refuse an unsafe %s: %j", async (name, url, reason, variable) => {
   const f = reviewFixture(variable.model);
-  for (const command of ["check", "run"]) {
-    const result = await cli(f.directory, [command, "--config", f.loaded.path, "--json"], {
+  for (const command of [["run", "--dry-run"], ["run"]]) {
+    const result = await cli(f.directory, [...command, "--config", f.loaded.path, "--json"], {
       [variable.key]: KEY,
       [name]: url,
     });
@@ -372,7 +372,7 @@ test.each(URL_VARIABLES)("an unsafe $name stops run and check before any request
   expect(output).not.toContain(KEY);
   expect(server.received).toHaveLength(0);
   expect(existsSync(join(f.store.directory, "run.lock"))).toBe(false);
-  const check = await cli(f.directory, ["check", "--config", f.loaded.path], { [variable.name]: url });
+  const check = await cli(f.directory, ["run", "--dry-run", "--config", f.loaded.path], { [variable.name]: url });
   expect(check.code).toBe(1);
   expect(check.stdout + check.stderr).toContain(`${variable.name} must not contain a username or password`);
   expect(server.received).toHaveLength(0);

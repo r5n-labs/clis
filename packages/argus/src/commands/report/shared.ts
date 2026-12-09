@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { args, Exit, positionals } from "@r5n/cli-core";
+import { args, Exit, FAILURE_EXIT_CODE, positionals } from "@r5n/cli-core";
 import { loadConfig } from "../../config/loader";
 import type { LoadedConfig } from "../../config/types";
 import { parseReviewQueue } from "../../config/validation";
@@ -30,7 +30,7 @@ export const selectionArgs = args({
   },
 });
 export const idPositionals = positionals({
-  id: { description: "Full review or evidence ID (omit to choose interactively)" },
+  id: { description: "Full review or evidence ID (omit to choose a candidate in a terminal)" },
 });
 
 type SnapshotOptions = { config?: string; snapshot?: string; includeVerified?: boolean };
@@ -38,13 +38,13 @@ type SnapshotOptions = { config?: string; snapshot?: string; includeVerified?: b
 export function openSnapshot(
   options: SnapshotOptions,
   selection?: TemplateSelection,
-): { loaded: LoadedConfig; report: Report; catalogue: ReviewCatalogue } {
+): { loaded: LoadedConfig; report: Report; snapshots: ReviewSnapshotStore; catalogue: ReviewCatalogue } {
   validateStringOptions(options, ["config", "snapshot"]);
   const loaded = loadConfig(options.config);
   const snapshots = new ReviewSnapshotStore(loaded);
   const report = snapshots.read(options.snapshot);
   snapshots.attachTemplate(report, selection ?? (options.includeVerified ? "all-candidates" : "candidates"));
-  return { loaded, report, catalogue: new ReviewCatalogue(report, options.includeVerified) };
+  return { loaded, report, snapshots, catalogue: new ReviewCatalogue(report, options.includeVerified) };
 }
 
 export function openIndex(options: SnapshotOptions): SnapshotIndex {
@@ -68,8 +68,13 @@ export async function writeHtml(report: Report, stateDir: string, destination?: 
   try {
     mkdirSync(dirname(path), { recursive: true, mode: PRIVATE_DIRECTORY_MODE });
     writeFileSync(path, html, { flag: "wx", mode: PRIVATE_FILE_MODE });
-  } catch {
-    throw new Exit(`Cannot create report: ${path}`, "Choose an unused file path and check directory permissions");
+  } catch (cause) {
+    throw new Exit(
+      `Cannot create report: ${path}`,
+      "Choose an unused file path and check directory permissions",
+      FAILURE_EXIT_CODE,
+      { cause },
+    );
   }
   return path;
 }

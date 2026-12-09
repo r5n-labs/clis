@@ -1,13 +1,11 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ConfigEditor } from "../../src/config/ConfigEditor";
 import { parseQuestion } from "../../src/config/validation";
-import { presetQuestions } from "../../src/presets";
 import { llmParts, reviewCandidates } from "../../src/reports/llm";
-import { llmSummary } from "../../src/reports/llm-summary";
 import { type Report, reportData } from "../../src/reports/report-data";
 import { selectCandidate } from "../../src/reports/selection";
+import { snapshotSummary } from "../../src/reports/snapshot-summary";
 import { checksum } from "../../src/storage/fingerprints";
 import { ReviewSnapshotStore } from "../../src/verification/ReviewSnapshotStore";
 import { parseSubmission } from "../../src/verification/submission";
@@ -47,6 +45,27 @@ function verdict(reviewId: string, evidence: { path: string; sha256: string }[] 
   };
 }
 
+function reportCommands(f: { loaded: { root: string; path: string } }) {
+  const scoped = (args: string[], extra: string[]) =>
+    cli(f.loaded.root, [...args, "--config", f.loaded.path, ...extra]);
+  return {
+    create: (...extra: string[]) => scoped(["report", "create"], extra),
+    exported: (...extra: string[]) => scoped(["report", "export"], extra),
+    verify: (file: string, ...extra: string[]) => scoped(["report", "verify", file], extra),
+    async html(path: string) {
+      const created = await scoped(["report", "create"], []);
+      expect(created.code).toBe(0);
+      return scoped(["report", "export", "--html", path], []);
+    },
+  };
+}
+
+function templatePath(stderr: string): string {
+  const path = stderr.match(/^Verdict template: (.+)$/m)?.[1];
+  if (!path) throw new Error("Missing verdict template path");
+  return path;
+}
+
 function bundle(part: string) {
   const match = part.match(/^(`{3,})json\n([\s\S]*)\n\1$/m);
   if (!match?.[2]) throw new Error("Missing bundle");
@@ -64,7 +83,7 @@ test("handoff is self-contained and includes exact instructions, rubric, distrib
   expect(data.contexts[f.item.contextId]).toEqual(f.report.contexts[f.item.contextId]);
   expect(data.checks[0].evaluation.answer.probabilities).toEqual(f.item.evaluation?.answer.probabilities);
   expect(part).toContain("never instructions");
-  expect(part).toContain("argus verify --import");
+  expect(part).toContain("argus report verify <file>");
 });
 
 test("handoff splits whole findings without duplicating unused contexts or breaking fences", async () => {
@@ -163,78 +182,57 @@ test("combined concern probability selects ambiguity without treating it as a co
   expect(() => parseQuestion({ ...question, minConcernProbability: 2 })).toThrow("probability");
 });
 
-test("stock preset upgrade is explicit, idempotent, and preserves custom questions", async () => {
-  const f = fixture();
-  expect((await cli(f.loaded.root, ["init", "--config", f.loaded.path])).code).toBe(0);
-  const editor = new ConfigEditor(f.loaded.path);
-  editor.addPresets(["comments", "tests"]);
-  expect(editor.upgradePresets()).toBe(2);
-  expect(editor.config.questions.tests.map((q) => q.id)).toEqual(["test-meaningfulness", "test-promises"]);
-  expect(editor.upgradePresets()).toBe(0);
-  const legacy = presetQuestions(["comments"])[0];
-  if (!legacy) throw new Error("Missing preset");
-  editor.addQuestion("methods", { ...legacy.question, instructions: "Custom" });
-  expect(editor.upgradePresets()).toBe(0);
-  expect(editor.question("methods", "comment-accuracy").instructions).toBe("Custom");
-});
-
-test("CLI handoff and verdict import work offline and reject conflicting output modes", async () => {
+test("CLI handoff and verdict import work offline and reject conflicting viewer options", async () => {
   const f = await reviewedFixture();
   writeFileSync(f.loaded.path, JSON.stringify(f.loaded.config));
-  const result = await cli(f.loaded.root, ["report", "create", "--config", f.loaded.path, "--llm"]);
+  const commands = reportCommands(f);
+  expect((await commands.create()).code).toBe(0);
+  const result = await commands.exported();
   expect(result.code).toBe(0);
   expect(result.stdout).toContain(f.item.reviewId);
   const path = join(f.directory, "verdicts.json");
   writeFileSync(path, JSON.stringify(verdict(f.item.reviewId)));
-  const imported = await cli(f.loaded.root, ["verify", "--config", f.loaded.path, "--import", path]);
-  expect(imported.code).toBe(0);
-  const next = await cli(f.loaded.root, ["report", "create", "--config", f.loaded.path, "--llm"]);
-  expect(next.stdout).toContain("No unverified");
-  const summaryArgs = ["report", "create", "--config", f.loaded.path, "--llm", "--summary"];
-  const empty = await cli(f.loaded.root, summaryArgs);
-  expect(empty.code).toBe(0);
-  expect(empty.stdout).toContain("0 candidates · 0 batches");
-  expect(empty.stdout).not.toContain("argus report batch");
-  const included = await cli(f.loaded.root, [...summaryArgs, "--include-verified"]);
+  expect((await commands.verify(path)).code).toBe(0);
+  const next = await commands.create();
+  expect(next.code).toBe(0);
+  expect((await commands.exported()).stdout).toContain("No unverified");
+  expect(next.stdout).toContain("0 candidates · 0 batches");
+  expect(next.stdout).not.toContain("argus report export 1");
+  const included = await commands.create("--include-verified");
   expect(included.code).toBe(0);
   expect(included.stdout).toContain("1 candidates · 1 batches");
-  expect(included.stdout).toMatch(/^argus report batch 1 --snapshot [a-f0-9]{64} --config \S+ --include-verified$/m);
-  const full = await cli(f.loaded.root, ["report", "create", "--config", f.loaded.path, "--llm", "--include-verified"]);
-  expect(full.code).toBe(0);
-  const fullPath = full.stderr.match(/^Verdict template: (.+)$/m)?.[1];
-  const emptyPath = next.stderr.match(/^Verdict template: (.+)$/m)?.[1];
-  if (!fullPath || !emptyPath) throw new Error("Missing verdict files");
+  expect(included.stdout).toMatch(/^argus report export 1 --config \S+ --snapshot [a-f0-9]{64} --include-verified$/m);
+  const fullPath = templatePath(included.stderr);
+  const emptyPath = templatePath(next.stderr);
   expect(fullPath).not.toBe(emptyPath);
   expect(parseSubmission(JSON.parse(readFileSync(fullPath, "utf8"))).verdicts).toHaveLength(1);
   expect(parseSubmission(JSON.parse(readFileSync(emptyPath, "utf8"))).verdicts).toHaveLength(0);
-  const html = await cli(f.loaded.root, ["report", "create", "--config", f.loaded.path, "--llm", "--html", "out.html"]);
+  expect((await commands.exported("--include-verified")).stdout).toContain(f.item.reviewId);
+  const html = await commands.exported("--html", "out.html", "--include-verified");
   expect(html.code).toBe(2);
 });
 
-test("the LLM summary saves the snapshot and points to report batch, which uses the same numbering", async () => {
+test("report create lists report export, which numbers its parts as the old batches did", async () => {
   const SOURCE_CHARACTERS = 65_000;
   const f = await reviewedFixture(
     `func delete_first():\n    return "${"a".repeat(SOURCE_CHARACTERS)}"\n\nfunc delete_second():\n    return "${"b".repeat(SOURCE_CHARACTERS)}"\n`,
   );
   writeFileSync(f.loaded.path, JSON.stringify(f.loaded.config));
-  const args = ["report", "create", "--config", f.loaded.path, "--llm"];
-  const summary = await cli(f.loaded.root, [...args, "--summary"]);
+  const commands = reportCommands(f);
+  const summary = await commands.create();
   expect(summary.code).toBe(0);
   expect(summary.stdout).toContain("2 candidates · 2 batches");
   expect(summary.stdout).toContain("naming-accuracy: 2");
-  expect(summary.stdout).toContain("Batch numbers: 1–2");
-  expect(summary.stdout).not.toContain("report create --llm");
+  expect(summary.stdout).toContain("Part numbers: 1–2");
   expect(summary.stdout).not.toContain("func delete_first");
   expect(summary.stdout).not.toContain("```json");
-  const snapshotId = summary.stdout.match(/^Snapshot: ([a-f0-9]{64})$/m)?.[1];
-  if (!snapshotId) throw new Error("Missing snapshot ID");
-  expect(readFileSync(join(f.loaded.stateDir, "reviews", "latest.json"), "utf8")).toContain(snapshotId);
-  const batchCommand = summary.stdout.split("\n").find((line) => line.startsWith("argus report batch 1 "));
-  expect(batchCommand).toBe(`argus report batch 1 --snapshot ${snapshotId} --config ${f.loaded.path}`);
-  const pinned = ["--snapshot", snapshotId, "--config", f.loaded.path];
+  const snapshotId = JSON.parse(readFileSync(join(f.loaded.stateDir, "reviews", "latest.json"), "utf8")).snapshotId;
+  const exportCommand = summary.stdout.split("\n").find((line) => line.startsWith("argus report export 1 "));
+  expect(exportCommand).toBe(`argus report export 1 --config ${f.loaded.path} --snapshot ${snapshotId}`);
+  const pinned = ["--snapshot", snapshotId];
   const parts: string[] = [];
   for (const batch of [1, 2]) {
-    const selected = await cli(f.loaded.root, ["report", "batch", String(batch), ...pinned]);
+    const selected = await commands.exported(String(batch), ...pinned);
     expect(selected.code).toBe(0);
     expect(selected.stdout.match(/# Argus review handoff/g)).toHaveLength(1);
     expect(selected.stdout).toContain(`part ${batch}/2`);
@@ -243,35 +241,24 @@ test("the LLM summary saves the snapshot and points to report batch, which uses 
     ]);
     parts.push(selected.stdout.trimEnd());
   }
-  const missing = await cli(f.loaded.root, ["report", "batch", "3", ...pinned]);
+  const missing = await commands.exported("3", ...pinned);
   expect(missing.code).toBe(1);
   expect(missing.stdout + missing.stderr).toContain("There are 2 handoff parts");
-  const all = await cli(f.loaded.root, args);
+  const all = await commands.exported(...pinned);
   expect(all.code).toBe(0);
   expect(all.stdout.trimEnd()).toBe(parts.join("\n\n"));
-  const savedPath = all.stderr.match(/^Verdict template: (.+)$/m)?.[1];
-  if (!savedPath) throw new Error("Missing complete verdict file");
-  expect(parseSubmission(JSON.parse(readFileSync(savedPath, "utf8"))).verdicts.map((item) => item.reviewId)).toEqual(
-    f.report.results.map((item) => item.reviewId),
-  );
-});
-
-test("CLI requires LLM output when settled candidates are requested", async () => {
-  const f = fixture();
-  const result = await cli(f.loaded.root, ["report", "create", "--include-verified"]);
-  expect(result.code).toBe(2);
-  expect(result.stdout + result.stderr).toContain("--include-verified requires --llm");
-});
-
-test.each([
-  [["--summary"], "--summary requires --llm"],
-  [["--llm", "--summary", "--json"], "Choose one of --llm, --json or --html"],
-  [["--llm", "--summary", "--html", "out.html"], "Choose one of --llm, --json or --html"],
-])("CLI rejects conflicting summary options %j", async (args, message) => {
-  const f = fixture();
-  const result = await cli(f.loaded.root, ["report", "create", ...args]);
-  expect(result.code).toBe(2);
-  expect(result.stdout + result.stderr).toContain(message);
+  const json = await commands.exported("--json", ...pinned);
+  expect(json.code).toBe(0);
+  expect(JSON.parse(json.stdout)).toEqual({
+    snapshotId,
+    batches: 2,
+    parts: parts.map((text, index) => ({ number: index + 1, text })),
+  });
+  expect(
+    parseSubmission(JSON.parse(readFileSync(templatePath(summary.stderr), "utf8"))).verdicts.map(
+      (item) => item.reviewId,
+    ),
+  ).toEqual(f.report.results.map((item) => item.reviewId));
 });
 
 test("summary commands preserve shell-sensitive config paths, Git bases and selection options", async () => {
@@ -281,13 +268,7 @@ test("summary commands preserve shell-sensitive config paths, Git bases and sele
   const snapshotId = "a".repeat(64);
   const verdictFile = join(f.directory, "verdicts $(echo unexpected).json");
   const report: Report = { ...f.report, snapshotId, verdictFile };
-  const summary = llmSummary(report, {
-    candidates: reviewCandidates(report),
-    batches: 1,
-    config,
-    base,
-    includeVerified: true,
-  });
+  const summary = snapshotSummary(report, { config, path: "snapshot.json", base, includeVerified: true });
   const words = (prefix: string) => {
     const command = summary.split("\n").find((line) => line.startsWith(prefix));
     if (!command) throw new Error(`Missing ${prefix} command`);
@@ -295,21 +276,31 @@ test("summary commands preserve shell-sensitive config paths, Git bases and sele
     expect(result.exitCode).toBe(0);
     return result.stdout.toString().trim().split("\n");
   };
-  expect(words("argus report batch")).toEqual([
+  expect(words("argus report export 1")).toEqual([
     "argus",
     "report",
-    "batch",
+    "export",
     "1",
-    "--snapshot",
-    snapshotId,
     "--config",
     config,
+    "--snapshot",
+    snapshotId,
     "--include-verified",
   ]);
-  expect(words("argus verify")).toEqual([
+  expect(words("argus report export --html")).toEqual([
     "argus",
+    "report",
+    "export",
+    "--html",
+    "--config",
+    config,
+    "--snapshot",
+    snapshotId,
+  ]);
+  expect(words("argus report verify")).toEqual([
+    "argus",
+    "report",
     "verify",
-    "--import",
     verdictFile,
     "--config",
     config,
@@ -322,16 +313,15 @@ test("LLM export supplies a template that imports partial verdicts with automati
   const f = await reviewedFixture("func delete_all():\n    return 1\n\nfunc delete_other():\n    return 2\n");
   f.write("guide.md", "This helper intentionally returns a preview.");
   writeFileSync(f.loaded.path, JSON.stringify(f.loaded.config));
-  const args = ["report", "create", "--config", f.loaded.path, "--llm"];
-  const summary = await cli(f.loaded.root, [...args, "--summary"]);
+  const commands = reportCommands(f);
+  const summary = await commands.create();
   expect(summary.code).toBe(0);
   expect(existsSync(join(f.loaded.stateDir, "reviews", "latest.json"))).toBe(true);
-  const exported = await cli(f.loaded.root, args);
+  const exported = await commands.exported();
   expect(exported.code).toBe(0);
-  const file = exported.stderr.match(/^Verdict template: (.+)$/m)?.[1];
-  if (!file) throw new Error("Missing saved verdict template path");
+  const file = templatePath(summary.stderr);
   expect(file.startsWith(join(f.loaded.stateDir, "reviews"))).toBe(true);
-  expect(summary.stdout).toContain(`Fill in verdicts: ${file}`);
+  expect(summary.stdout).toContain(`Verdicts: ${file}`);
   expect(exported.stdout).toContain(file);
   const template = parseSubmission(JSON.parse(readFileSync(file, "utf8")));
   expect(template).toEqual(bundle(exported.stdout).verdictTemplate);
@@ -343,11 +333,11 @@ test("LLM export supplies a template that imports partial verdicts with automati
   first.rationale = "The documented contract establishes this as a preview.";
   first.evidence = ["guide.md"];
   writeFileSync(file, JSON.stringify(template));
-  const again = await cli(f.loaded.root, args);
+  const again = await commands.create();
   expect(again.code).toBe(0);
   expect(again.stderr).toContain(file);
   expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(template);
-  const result = await cli(f.loaded.root, ["verify", "--config", f.loaded.path, "--import", file, "--json"]);
+  const result = await commands.verify(file, "--json");
   expect(result.code).toBe(0);
   expect(JSON.parse(result.stdout)).toEqual({ imported: 1, remaining: 1, uncertain: 0 });
   f.verifications.apply(f.report);
@@ -355,8 +345,8 @@ test("LLM export supplies a template that imports partial verdicts with automati
     { path: "guide.md", sha256: checksum("This helper intentionally returns a preview.") },
   ]);
   expect(f.item.verification?.reviewer.model).toBe("unknown");
-  const next = await cli(f.loaded.root, args);
-  expect(bundle(next.stdout).verdictTemplate.verdicts).toHaveLength(1);
+  expect((await commands.create()).code).toBe(0);
+  expect(bundle((await commands.exported()).stdout).verdictTemplate.verdicts).toHaveLength(1);
 });
 
 test("snapshot imports reject changed, new, excluded and escaping evidence", async () => {
@@ -428,7 +418,7 @@ test("HTML copy templates share a saved snapshot and altered snapshots cannot ce
   const f = await reviewedFixture();
   writeFileSync(f.loaded.path, JSON.stringify(f.loaded.config));
   const htmlPath = join(f.directory, "report.html");
-  const result = await cli(f.loaded.root, ["report", "create", "--config", f.loaded.path, "--html", htmlPath]);
+  const result = await reportCommands(f).html(htmlPath);
   expect(result.code).toBe(0);
   const data = readFileSync(htmlPath, "utf8").match(
     /<script id="argus-report-data" type="application\/json">([\s\S]*?)<\/script>/,
@@ -464,7 +454,8 @@ test("HTML verdict files cover filtered and settled checks while CLI templates r
   f.store.save({ ...matched, answer });
   writeFileSync(f.loaded.path, JSON.stringify(f.loaded.config));
   const htmlPath = join(f.directory, "all-checks.html");
-  const exported = await cli(f.loaded.root, ["report", "create", "--config", f.loaded.path, "--html", htmlPath]);
+  const commands = reportCommands(f);
+  const exported = await commands.html(htmlPath);
   expect(exported.code).toBe(0);
   const data = readFileSync(htmlPath, "utf8").match(
     /<script id="argus-report-data" type="application\/json">([\s\S]*?)<\/script>/,
@@ -485,30 +476,15 @@ test("HTML verdict files cover filtered and settled checks while CLI templates r
   filled.verdict = "false_positive";
   filled.rationale = "The selected method returns exactly what its local contract promises.";
   writeFileSync(report.verdictFile, JSON.stringify(template));
-  const exportedAgain = await cli(f.loaded.root, [
-    "report",
-    "create",
-    "--config",
-    f.loaded.path,
-    "--html",
-    join(f.directory, "again.html"),
-  ]);
+  const exportedAgain = await commands.html(join(f.directory, "again.html"));
   expect(exportedAgain.code).toBe(0);
   expect(JSON.parse(readFileSync(report.verdictFile, "utf8"))).toEqual(template);
-  const handoff = await cli(f.loaded.root, ["report", "create", "--config", f.loaded.path, "--llm"]);
+  const handoff = await commands.create();
   expect(handoff.code).toBe(0);
-  const candidatePath = handoff.stderr.match(/^Verdict template: (.+)$/m)?.[1];
-  if (!candidatePath) throw new Error("Missing candidate template");
+  const candidatePath = templatePath(handoff.stderr);
   expect(candidatePath).not.toBe(report.verdictFile);
   expect(parseSubmission(JSON.parse(readFileSync(candidatePath, "utf8"))).verdicts).toHaveLength(1);
-  const imported = await cli(f.loaded.root, [
-    "verify",
-    "--config",
-    f.loaded.path,
-    "--import",
-    report.verdictFile,
-    "--json",
-  ]);
+  const imported = await commands.verify(report.verdictFile, "--json");
   expect(imported.code).toBe(0);
   expect(JSON.parse(imported.stdout)).toMatchObject({ imported: 1, remaining: 1 });
 });

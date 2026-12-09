@@ -7,7 +7,7 @@ export const configArgs = args({
   config: { type: "string", description: "Configuration file (defaults to discovered .argus/config.json)" },
 });
 
-export function configActions(values: { config?: string; file?: string }): ConfigActions {
+export function configActions(values: { config?: string; file?: string }, interactive: boolean): ConfigActions {
   validateStringOptions(values, ["config", "file"]);
-  return new ConfigActions(new ConfigEditor(values.config));
+  return new ConfigActions(new ConfigEditor(values.config), interactive);
 }

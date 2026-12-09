@@ -1,4 +1,4 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import type { GitSnapshot } from "../domain/source-target";
 
 const GIT_SUCCESS = 0;
@@ -23,9 +23,28 @@ async function executeGit(root: string, args: string[]) {
   return { stdout, stderr, code };
 }
 
-export async function git(root: string, args: string[], acceptedCode = GIT_SUCCESS): Promise<string> {
+type GitFailure = { message: string; hint: string };
+
+const CHANGES_FAILURE: GitFailure = {
+  message: "Cannot collect changes",
+  hint: "Check that the project is inside a Git repository and that git works there",
+};
+
+function gitError(args: readonly string[], code: number, stderr: string, failure: GitFailure): Exit {
+  const output = stderr.trim();
+  return new Exit(`${failure.message}: git ${args.join(" ")} exited with ${code}`, failure.hint, FAILURE_EXIT_CODE, {
+    cause: new Error(output || "git printed no error"),
+  });
+}
+
+export async function git(
+  root: string,
+  args: string[],
+  acceptedCode = GIT_SUCCESS,
+  failure: GitFailure = CHANGES_FAILURE,
+): Promise<string> {
   const { stdout, stderr, code } = await executeGit(root, args);
-  if (code !== GIT_SUCCESS && code !== acceptedCode) throw new Exit(`Cannot collect changes: ${stderr.trim()}`);
+  if (code !== GIT_SUCCESS && code !== acceptedCode) throw gitError(args, code, stderr, failure);
   return stdout;
 }
 
@@ -47,7 +66,11 @@ export async function readBlobs(root: string, ids: readonly string[]): Promise<M
   child.stdin.write(`${ids.join("\n")}\n`);
   await child.stdin.end();
   const [output, stderr, code] = await finished;
-  if (code !== GIT_SUCCESS) throw new Exit(`Cannot read baseline files: ${stderr.trim()}`);
+  if (code !== GIT_SUCCESS)
+    throw gitError(["cat-file", "--batch"], code, stderr, {
+      message: "Cannot read baseline files",
+      hint: "Check that the base revision is complete in this clone",
+    });
   const bytes = Buffer.from(output);
   let offset = 0;
   for (const id of ids) {
@@ -64,7 +87,12 @@ export async function readBlobs(root: string, ids: readonly string[]): Promise<M
 }
 
 export async function captureGitSnapshot(root: string, base: string): Promise<GitSnapshot> {
-  const commit = (await git(root, ["rev-parse", "--verify", "--end-of-options", `${base}^{commit}`])).trim();
+  const commit = (
+    await git(root, ["rev-parse", "--verify", "--end-of-options", `${base}^{commit}`], GIT_SUCCESS, {
+      message: `Cannot resolve the base revision ${base}`,
+      hint: "Pass --base a commit, branch or tag that exists in this repository, for example --base HEAD",
+    })
+  ).trim();
   const [prefix, entries, others, fileMode, changed] = await Promise.all([
     git(root, ["rev-parse", "--show-prefix"]),
     git(root, ["ls-files", "--stage", "-t", "-z"]),

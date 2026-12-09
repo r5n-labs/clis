@@ -5,7 +5,8 @@ import { REVIEW_PROTOCOL } from "./review-protocol";
 
 export const LLM_PART_BYTES = 120_000;
 const HANDOFF_OVERHEAD_BYTES = 6_000;
-const UNSAVED_SNAPSHOT_ID = "<snapshot unavailable; export with argus report create --llm>".padEnd(64, " ");
+const SNAPSHOT_ID_WIDTH = 64;
+const UNSAVED_SNAPSHOT_ID = "<snapshot unavailable; save one with argus report create>".padEnd(SNAPSHOT_ID_WIDTH, " ");
 type Result = Report["results"][number];
 
 export function reviewCandidates(report: Report, includeVerified = false): Result[] {
@@ -82,13 +83,13 @@ export function renderBundle(
         ]
       : []),
     'For additional files you inspect, put their project-relative paths in evidence, for example ["scripts/example.gd"]. Argus supplies their hashes from the saved export snapshot and checks the files are unchanged during import. Use evidence: [] when the supplied context suffices. If an additional file changed since export or was excluded from the snapshot, export a fresh report and review it again. Do not calculate hashes or invent reviewer metadata: leave model as unknown unless its exact identity is available. Set promptVersion only if you used a different review prompt.',
-    "Save the completed verdictTemplate object and import with `argus verify --import <file>` (use the same --config and --base if applicable). Partial submissions are accepted; Argus reports remaining candidates. You can merge verdicts arrays from parts with the same snapshotId, keeping each reviewId once. Keep submissions with different snapshot IDs separate.",
+    "Save the completed verdictTemplate object and import it with `argus report verify <file>` (use the same --config and --base if applicable). Partial submissions are accepted; Argus reports remaining candidates. You can merge verdicts arrays from parts with the same snapshotId, keeping each reviewId once. Keep submissions with different snapshot IDs separate.",
     ...(report.snapshotId
       ? []
       : [
-          "This report has no saved snapshot. Export it with argus report create --llm or --html before importing verdicts.",
+          "This report has no saved snapshot. Save one with argus report create and export it with argus report export before importing verdicts.",
         ]),
-    `This part contains ${results.length} checks. Each check is complete; a single large check may exceed the nominal part size. Other parts are independent. Fetch one numbered part of a saved snapshot with argus report batch <number> --snapshot <snapshotId>; HTML selections may differ from the default CLI candidate selection.`,
+    `This part contains ${results.length} checks. Each check is complete; a single large check may exceed the nominal part size. Other parts are independent. Fetch one numbered part of a saved snapshot with argus report export <number> --snapshot <snapshotId>; HTML selections may differ from the default CLI candidate selection.`,
     `${fence}json\n${bundle}\n${fence}`,
   ].join("\n\n");
 }

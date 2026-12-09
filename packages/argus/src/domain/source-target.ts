@@ -28,6 +28,7 @@ export type SourceFile = {
   references: string[];
   targets: SourceTarget[];
 };
+export type SkippedFile = { path: string; reason: string };
 export type FileMode = "100644" | "100755";
 export type GitSnapshot = {
   commit: string;
@@ -47,4 +48,5 @@ export type Project = {
   configuration: ReadonlyMap<string, string>;
   git?: GitSnapshot;
   notes?: readonly string[];
+  skipped?: readonly SkippedFile[];
 };

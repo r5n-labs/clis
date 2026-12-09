@@ -175,7 +175,7 @@ test("readers skip a journal that disappears while they scan the cache", async (
   f.write("example.gd", "func value():\n    return 1\n");
   mkdirSync(join(f.store.directory, "pending"));
   symlinkSync(join(f.directory, "committed.json"), join(f.store.directory, "pending", "vanished.json"));
-  const result = await cli(f.loaded.root, ["check", "--config", f.loaded.path, "--json"]);
+  const result = await cli(f.loaded.root, ["run", "--dry-run", "--config", f.loaded.path, "--json"]);
   expect(result.code).toBe(0);
   expect(JSON.parse(result.stdout).summary.pending).toBe(1);
 });

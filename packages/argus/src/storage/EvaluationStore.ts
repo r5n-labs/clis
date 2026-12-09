@@ -28,7 +28,7 @@ function processExists(pid: number): boolean {
   }
 }
 
-function isStaleLock(path: string): boolean {
+export function isStaleLock(path: string): boolean {
   try {
     const owner = record(JSON.parse(readFileSync(path, "utf8")), "cache lock");
     return owner.host === hostname() && Number.isSafeInteger(owner.pid) && !processExists(Number(owner.pid));

@@ -20,6 +20,7 @@ const optional =
   (value: unknown): T | undefined =>
     value === undefined ? undefined : parse(value);
 const unresolved = array(object({ path: textValue, expressions: strings }));
+const skipped = array(object({ path: textValue, reason: textValue }));
 
 const parseContext = object<ReviewContext>({
   language: textValue,
@@ -90,6 +91,7 @@ export function parseReport(value: unknown): Report {
       flagged: number(),
       requests: number(),
     }),
+    skipped: (v) => (v === undefined ? [] : skipped(v)),
     results: array(parseResult),
     contexts: (v) => dictionary(v, parseContext),
     questions: (v) => dictionary(v, parseQuestion),

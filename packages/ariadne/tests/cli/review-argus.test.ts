@@ -117,7 +117,7 @@ describe("ari review with review.argus", () => {
 
     await review();
 
-    expect(fake.calls()).toEqual([["check", "--config", argusConfig, "--base", base, "--json"]]);
+    expect(fake.calls()).toEqual([["run", "--dry-run", "--config", argusConfig, "--base", base, "--json"]]);
     expect(fake.directories()).toEqual([repo.root]);
   });
 
@@ -273,6 +273,37 @@ describe("ari review with review.argus", () => {
     expect(result.stdout).toContain(
       "  ~ argus (run) was allowed to send the source of the changed files to its model endpoint",
     );
+  });
+
+  test("warns once for each changed file that argus skipped, and keeps the verdict and exit status", async () => {
+    configure(PASS);
+    await changedTask();
+    const skipped = [
+      { path: "src/feature.txt", reason: "TypeScript syntax not understood: src/feature.txt:1:9" },
+      { path: "src/untouched.ts", reason: "TypeScript syntax not understood: src/untouched.ts:2:1" },
+    ];
+    const warning = "argus could not parse src/feature.txt and gave no leads for it";
+    fake.respond(argusReport(repo.root, [{ path: "src/feature.txt" }], undefined, skipped));
+
+    const { exitCode, report } = await review();
+
+    expect(exitCode).toBe(0);
+    expect(report).toMatchObject({ ok: true, verdict: "pass", problems: [] });
+    expect(report.argus).toMatchObject({ candidates: 1, used: true, warnings: [warning] });
+    const text = await ari(repo, ["review"], { env: environment() });
+    expect(text.exitCode).toBe(0);
+    expect(text.stdout).toContain(`  ~ ${warning}`);
+    expect(text.stdout).not.toContain("src/untouched.ts");
+  });
+
+  test("a document without skipped files or with only unchanged ones adds no warning", async () => {
+    configure(PASS);
+    await changedTask();
+    const outside = [{ path: "src/untouched.ts", reason: "TypeScript syntax not understood: src/untouched.ts:2:1" }];
+    fake.respond(argusReport(repo.root, [{ path: "src/feature.txt" }], undefined, outside));
+    expect((await review()).report.argus).toMatchObject({ candidates: 1, used: true, warnings: [] });
+    reply({ path: "src/feature.txt" });
+    expect((await review()).report.argus).toMatchObject({ candidates: 1, used: true, warnings: [] });
   });
 
   test("adds nothing for a change without a candidate, and does not start argus without a changed file", async () => {

@@ -3,7 +3,7 @@ import { ContextBuilder } from "../contexts/ContextBuilder";
 import type { ApiQuestion, Question } from "../domain/question";
 import type { ReviewContext, ReviewItem, ReviewPlan } from "../domain/review-plan";
 import type { Project, SourceTarget } from "../domain/source-target";
-import { resolveModel } from "../providers/models";
+import { modelLabel, resolveModel } from "../providers/models";
 import { payloadBytes } from "../providers/systemone/payload";
 import type { EvaluationStore } from "../storage/EvaluationStore";
 import {
@@ -84,7 +84,9 @@ export class ReviewPlanner {
     return {
       root: project.root,
       model: config.model,
+      modelLabel: modelLabel(model, this.endpoint),
       ...endpointScope(this.endpoint),
+      skipped: project.skipped ?? [],
       items,
       files: project.files.size,
       targets: new Set(items.map((item) => item.target.id)).size,

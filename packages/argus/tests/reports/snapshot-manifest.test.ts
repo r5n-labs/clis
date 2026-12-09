@@ -41,7 +41,7 @@ function unresolvedFixture() {
 
 test("JSON indexes count unresolved expressions without quoting their source", async () => {
   const f = unresolvedFixture();
-  const result = await cli(f.loaded.root, ["check", "--config", f.loaded.path, "--json"]);
+  const result = await cli(f.loaded.root, ["run", "--dry-run", "--config", f.loaded.path, "--json"]);
   expect(result.code).toBe(0);
   expect(result.stdout).not.toContain("dynamic.call");
   expect(result.stdout).not.toContain("receiver.value()");

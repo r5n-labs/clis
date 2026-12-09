@@ -27,7 +27,7 @@ test("an unreadable directory fails with its path and an exclude hint instead of
   const data = join(f.loaded.root, "data");
   mkdirSync(data);
   await whileUnreadable(data, RESTORED_DIRECTORY_MODE, async () => {
-    const result = await cli(f.loaded.root, ["check", "--config", f.loaded.path, "--json"]);
+    const result = await cli(f.loaded.root, ["run", "--dry-run", "--config", f.loaded.path, "--json"]);
     expect(result.code).toBe(1);
     expect(JSON.parse(result.stdout).error).toMatchObject({
       _tag: "UnreadableDirectory",
@@ -40,7 +40,7 @@ test("an unreadable directory fails with its path and an exclude hint instead of
 test("an unreadable selected source fails with its path", async () => {
   const f = await project();
   await whileUnreadable(join(f.loaded.root, "example.gd"), RESTORED_FILE_MODE, async () => {
-    const result = await cli(f.loaded.root, ["check", "--config", f.loaded.path, "--json"]);
+    const result = await cli(f.loaded.root, ["run", "--dry-run", "--config", f.loaded.path, "--json"]);
     expect(result.code).toBe(1);
     expect(JSON.parse(result.stdout).error).toMatchObject({
       _tag: "UnreadableFile",
