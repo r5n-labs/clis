@@ -1,11 +1,12 @@
 import { UsageError } from "@r5n/cli-core";
 import { HOOK_ADAPTERS } from "../hooks/adapters";
 import { planGitHookRemoval } from "../hooks/git";
-import { agentHooksInstalled } from "../hooks/install";
+import { agentHooksFile } from "../hooks/install";
+import { readReceipt } from "../hooks/install-receipt";
 import { recordedKeys } from "../hooks/settings-keys";
 import { INSTALL_AGENT_NAMES } from "../install/planner";
 import type { InstallAgent } from "../install/types";
-import { managedState } from "../integrations/managed-file";
+import { managedState, type RemovableFile } from "../integrations/managed-file";
 import { type InstallScope, type ScopeBase, scopeBase } from "../integrations/scope";
 import { CLAUDE_USER_MCP_REMOVAL, legacyMcpFile, legacyMcpTarget } from "../legacy/mcp";
 import { legacySkillFiles, legacySkillTarget } from "../legacy/skills";
@@ -103,18 +104,23 @@ function installed(kind: AgentKind, agent: InstallAgent, root: string | null, ba
     case "mcp": {
       const target = legacyMcpTarget(agent);
       const file = target === undefined ? null : legacyMcpFile(target, base);
-      return file !== null && managedState(file);
+      return file !== null && leftBehind(file);
     }
     case "skill": {
       const target = legacySkillTarget(agent);
-      return target !== undefined && legacySkillFiles(target, base).some((file) => managedState(file));
+      return target !== undefined && legacySkillFiles(target, base).some(leftBehind);
     }
     case "hooks": {
       const adapter = HOOK_ADAPTERS.find((candidate) => candidate.name === agent);
       if (root === null || adapter === undefined) return false;
-      return agentHooksInstalled(root, adapter) || Object.keys(recordedKeys(base.receipts, adapter.file)).length > 0;
+      const keys = Object.keys(recordedKeys(base.receipts, adapter.file)).length > 0;
+      return leftBehind(agentHooksFile(root, adapter, base.receipts)) || keys;
     }
   }
+}
+
+function leftBehind(file: RemovableFile): boolean {
+  return managedState(file) || readReceipt(file.receipts.directory, file.file, file.receipts.store) !== null;
 }
 
 function attempt<T>(read: () => T, fallback: T): T {

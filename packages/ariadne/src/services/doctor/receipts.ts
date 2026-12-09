@@ -2,7 +2,7 @@ import { HOOK_ADAPTERS } from "../hooks/adapters";
 import { agentHooksFile } from "../hooks/install";
 import { type InstallReceipt, inspectReceipts } from "../hooks/install-receipt";
 import { settingsText } from "../hooks/settings-file";
-import { installCommand } from "../install/commands";
+import { undoCommand } from "../install/commands";
 import type { RemovableFile } from "../integrations/managed-file";
 import type { InstallScope, ScopeBase } from "../integrations/scope";
 import { LEGACY_MCP_TARGETS, legacyMcpFile, MCP_RECEIPTS } from "../legacy/mcp";
@@ -20,7 +20,6 @@ const STORES: readonly Store[] = [
   { kind: "mcp", name: MCP_RECEIPTS },
   { kind: "skill", name: SKILLS_RECEIPTS },
 ];
-const REINSTALL_FALLBACK = "ari install";
 const LEGACY_FLAGS: Readonly<Record<Exclude<Kind, "hooks">, string>> = { mcp: "--mcp", skill: "--skills" };
 
 export function checkReceipts(scopes: readonly ScopeBase[]): DoctorCheck {
@@ -111,7 +110,7 @@ function ownedBy({ managed }: Described, text: string | null): boolean | null {
 }
 
 function repair(kind: Kind, agent: string, scope: InstallScope): string {
-  if (kind === "hooks") return installCommand({ agent, kind }) ?? REINSTALL_FALLBACK;
+  if (kind === "hooks") return `${undoCommand({ agent, kind })} --yes`;
   const where = scope === "user" ? " --scope user" : "";
   return `ari uninstall ${LEGACY_FLAGS[kind]} --agent ${agent}${where} --yes`;
 }

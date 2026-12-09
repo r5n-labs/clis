@@ -303,7 +303,7 @@ describe("ari doctor reports", () => {
     const gone = found((await doctor()).report, "receipts");
     expect(gone).toMatchObject({ status: "warn" });
     expect(gone.detail).toContain("names ari entries that are no longer there");
-    expect(gone.hint).toBe("ari install --agent codex --hooks");
+    expect(gone.hint).toBe("ari uninstall --agent codex --hooks --yes");
 
     writeFileSync(join(repo.root, ".git/ari/hooks.json"), "{");
     const damaged = found((await doctor()).report, "receipts");
