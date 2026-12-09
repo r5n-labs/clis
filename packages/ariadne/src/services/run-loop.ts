@@ -12,6 +12,7 @@ import type { AgentRef, AriConfig, Stage, TaskRecord } from "../domain/types";
 import { type AgentInvocation, selectAgent } from "./agent-process";
 import { type Clock, systemClock } from "./clock";
 import { nextTimestampId } from "./ledger-files";
+import { insideRun } from "./run-marker";
 import type { PromptLead, StageAttempt } from "./run-prompt";
 import {
   type AgentOutput,
@@ -21,6 +22,7 @@ import {
   type Settler,
   type StageSettle,
   settleOrFrozen,
+  type TurnHooks,
 } from "./run-turn";
 import { type SleepReport, sleep } from "./sleep";
 import { snapshotAutomatically } from "./snapshots/save";
@@ -37,7 +39,20 @@ import {
 } from "./workflow";
 
 export type { AgentOutput, AgentTurn, StageSettle } from "./run-turn";
-export type RunOptions = { agent?: string; model?: string; task?: string; output?: AgentOutput; clock?: Clock };
+export type RunResume = "interrupted" | "settle" | "gone";
+export type LoopHooks = TurnHooks & { onSettled?: () => void };
+export type RunOptions = {
+  agent?: string;
+  model?: string;
+  task?: string;
+  output?: AgentOutput;
+  clock?: Clock;
+  runId?: string;
+  hooks?: LoopHooks;
+  resume?: RunResume;
+  unattended?: boolean;
+};
+export type FinishOptions = CompletionOptions & { sleep?: boolean };
 export type RunOutcome = "done" | "blocked" | "waiting" | "unavailable";
 export type WaitsFor = "approval" | "contract";
 export type RunReport = {
@@ -66,11 +81,13 @@ const MS_PER_SECOND = 1000;
 const NO_SLEEP = { report: null, warning: null };
 const NO_SNAPSHOT = { id: null, warning: null };
 const FRESH: Pending = { lead: { kind: "none" }, resettle: null };
+const INTERRUPTED: Pending = { lead: { kind: "interrupted" }, resettle: null };
 
-export async function finishStage(root: string, options: CompletionOptions = {}): Promise<FinishedStage> {
+export async function finishStage(root: string, options: FinishOptions = {}): Promise<FinishedStage> {
   const completion = await completeStage(root, options);
   const id = completion.task.contract.id;
-  const consolidated = completion.outcome === "done" ? await sleepAfterDone(root, id) : NO_SLEEP;
+  const sleeps = completion.outcome === "done" && options.sleep !== false && !insideRun();
+  const consolidated = sleeps ? await sleepAfterDone(root, id) : NO_SLEEP;
   const saved =
     completion.outcome === "advanced" ? await snapshotAutomatically(root, id, "stage", options) : NO_SNAPSHOT;
   const warnings = [consolidated.warning, saved.warning].filter((warning) => warning !== null);
@@ -100,8 +117,10 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
   for (const stage of await stagesLeft(root, runnable.id)) choose(stage);
   await requireTrustedConfig({ config, root }, "run an agent");
   const id = runnable.claim ? (await startTask(root, runnable.id, { clock })).task.contract.id : runnable.id;
-  const runId = nextTimestampId(clock(), () => false);
-  const settle: Settler = async (completion) => attemptOf(await finishedTurn(root, { ...completion, clock, task: id }));
+  const runId = options.runId ?? nextTimestampId(clock(), () => false);
+  const sleeps = options.unattended !== true;
+  const settle: Settler = async (completion) =>
+    attemptOf(await finishedTurn(root, { ...completion, clock, sleep: sleeps, task: id }));
   const session: Session = { clock, config, faults: 0, id, root, settle };
   const turns: AgentTurn[] = [];
   const settles: StageSettle[] = [];
@@ -112,7 +131,9 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
     task: id,
     turns,
   });
-  let pending = FRESH;
+  const resumed = await resumedProgress(session, options.resume, settles);
+  if (resumed.ending !== null) return report(resumed.ending);
+  let pending = resumed.pending;
   for (;;) {
     const view = await showTask(root, id);
     const { record } = view.task;
@@ -142,7 +163,9 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
       root,
       runId,
       settle,
+      ...(options.hooks === undefined ? {} : { hooks: options.hooks }),
     });
+    options.hooks?.onSettled?.();
     turns.push(result.turn);
     if (result.frozen) return report(contractEnding(id));
     const progress =
@@ -157,15 +180,42 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
   }
 }
 
+async function resumedProgress(
+  session: Session,
+  resume: RunResume | undefined,
+  settles: StageSettle[],
+): Promise<Progress> {
+  switch (resume) {
+    case undefined:
+      return { ending: null, pending: FRESH };
+    case "interrupted":
+      return { ending: null, pending: INTERRUPTED };
+    case "settle":
+      return { ending: null, pending: { lead: { kind: "none" }, resettle: "resume" } };
+    case "gone": {
+      const view = await showTask(session.root, session.id);
+      if (view.task.record.status !== "active") return { ending: null, pending: FRESH };
+      const settled = await settleOrFrozen(session.settle, { successOnly: true });
+      if ("frozen" in settled) return { ending: contractEnding(session.id), pending: FRESH };
+      if (!settled.recorded) return { ending: null, pending: INTERRUPTED };
+      settles.push(settleEntry(view.stage ?? "", settled.attempt, session.clock(), 0));
+      return settledProgress(session, settled.attempt);
+    }
+  }
+}
+
 async function settleWithoutTurn(session: Session, stage: string, settles: StageSettle[]): Promise<Progress> {
   const startedAt = session.clock();
   const started = performance.now();
   const settled = await settleOrFrozen(session.settle, {});
   if ("frozen" in settled) return { ending: contractEnding(session.id), pending: FRESH };
   const { attempt } = settled;
-  const durationMs = Math.round(performance.now() - started);
-  settles.push({ durationMs, failing: failingKinds(attempt), outcome: attempt.outcome, stage, startedAt });
+  settles.push(settleEntry(stage, attempt, startedAt, Math.round(performance.now() - started)));
   return settledProgress(session, attempt);
+}
+
+function settleEntry(stage: string, attempt: StageAttempt, startedAt: string, durationMs: number): StageSettle {
+  return { durationMs, failing: failingKinds(attempt), outcome: attempt.outcome, stage, startedAt };
 }
 
 async function settledProgress(session: Session, attempt: StageAttempt): Promise<Progress> {
@@ -231,7 +281,7 @@ function attemptOf(finished: FinishedStage): StageAttempt & { recorded: boolean 
   return { attempts, budget, gates, outcome, question: task.record.question, recorded, stage };
 }
 
-async function finishedTurn(root: string, options: CompletionOptions): Promise<FinishedStage> {
+async function finishedTurn(root: string, options: FinishOptions): Promise<FinishedStage> {
   const finished = await finishStage(root, options);
   for (const warning of finished.warnings) process.stderr.write(`${warning}\n`);
   return finished;
@@ -241,7 +291,7 @@ function routeOf(config: AriConfig, stage: string): AgentRef | null {
   return config.routing.stages[stage] ?? config.routing.default;
 }
 
-function plannedRoutes(config: AriConfig, options: RunOptions): (AgentRef | null)[] {
+export function plannedRoutes(config: AriConfig, options: Pick<RunOptions, "agent">): (AgentRef | null)[] {
   if (options.agent !== undefined) return [null];
   const routes = [config.routing.default, ...Object.values(config.routing.stages)].filter((route) => route !== null);
   return routes.length === 0 ? [null] : routes;

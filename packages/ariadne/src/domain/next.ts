@@ -43,10 +43,10 @@ export function nextAction(input: NextInput): NextAction {
   if (orphan) return adoptAction(orphan, input.packs);
 
   const broken = brokenContracts(free, input);
-  const startable = startableTask(
+  const startable = startableTasks(
     tasks,
     free.filter((task) => !broken.has(task.contract.id)),
-  );
+  )[0];
   if (startable) return startAction(startable, input.packs);
 
   const problem = firstProblem(tasks, free, input, broken);
@@ -210,7 +210,7 @@ function firstProblem(
   )[0];
 }
 
-function startableTask(tasks: readonly Task[], candidates: readonly Task[]): Task | undefined {
+export function startableTasks(tasks: readonly Task[], candidates: readonly Task[]): Task[] {
   const byId = new Map(tasks.map((task) => [task.contract.id, task]));
   const depths = new Map<string, number>();
   const depthOf = (id: string, visiting: ReadonlySet<string>): number => {
@@ -234,5 +234,5 @@ function startableTask(tasks: readonly Task[], candidates: readonly Task[]): Tas
       (left, right) =>
         (depths.get(left.contract.id) ?? 0) - (depths.get(right.contract.id) ?? 0) ||
         compareStrings(left.contract.id, right.contract.id),
-    )[0];
+    );
 }

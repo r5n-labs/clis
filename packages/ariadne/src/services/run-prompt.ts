@@ -9,7 +9,11 @@ export type PromptLead =
   | { kind: "none" }
   | { kind: "failure"; attempt: StageAttempt }
   | { kind: "silent"; cause: string }
-  | { kind: "notes"; notes: readonly Note[] };
+  | { kind: "notes"; notes: readonly Note[] }
+  | { kind: "interrupted" };
+
+export const INTERRUPTED_LINE =
+  "The previous turn of this stage was interrupted before ari checked it; its changes are still in this worktree, so review them before you go on.";
 
 const DETAIL_LINES_SHOWN = 20;
 const SECTION_BREAK = "\n\n";
@@ -41,6 +45,8 @@ function leadText(lead: PromptLead): string | null {
       return null;
     case "failure":
       return failureReport(lead.attempt);
+    case "interrupted":
+      return INTERRUPTED_LINE;
     case "silent":
       return `The previous turn ended without a result: ${lead.cause}. Nothing was recorded.`;
     case "notes":

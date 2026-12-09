@@ -1,3 +1,5 @@
+import { closeSync, mkdirSync, openSync } from "node:fs";
+import { dirname } from "node:path";
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { agentRoles, MODEL_PLACEHOLDER, PROMPT_PLACEHOLDER } from "../domain/agents-config";
 import type { AgentConfig, AgentRef, AgentRole, AriConfig } from "../domain/types";
@@ -17,6 +19,8 @@ export type AgentProcessOptions = {
   stdout: AgentStdout;
   environment?: Record<string, string | undefined>;
   timeoutSeconds?: number;
+  onSpawn?: (pid: number) => void;
+  log?: string;
 };
 export type TrustedProcessOptions = AgentProcessOptions & {
   action: string;
@@ -188,7 +192,16 @@ function agentStartFailure({ name, role }: AgentInvocation, program: string, cau
 
 export async function runTrustedProcess(argv: string[], options: TrustedProcessOptions): Promise<AgentProcessResult> {
   await requireTrustedConfig(options.trust, options.action);
-  const child = spawnProcess(argv, options);
+  const log = options.log === undefined ? null : openLog(options.log);
+  const child = (() => {
+    try {
+      return spawnProcess(argv, options, log);
+    } catch (error) {
+      if (log !== null) closeSync(log);
+      throw error;
+    }
+  })();
+  options.onSpawn?.(child.pid);
   const gentle = options.gentleStop === true;
   const stopping: { done: Promise<void> | null } = { done: null };
   const stop = (): Promise<void> => {
@@ -215,18 +228,25 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
   if (options.reapGroup && gentle) await stop();
   if (options.reapGroup && !gentle) signalGroup(child.pid, "SIGKILL");
   release();
+  if (log !== null) closeSync(log);
   const { overflowed, text } = capture === null ? NOTHING_CAPTURED : await finishedCapture(capture);
   return { exitCode, overflowed, stdout: text, timedOut: deadline.timedOut };
 }
 
-function spawnProcess(argv: string[], options: TrustedProcessOptions): Bun.Subprocess {
-  const stdout = options.stdout === "inherit" ? "inherit" : options.stdout === "capture" ? "pipe" : STDERR_DESCRIPTOR;
+function openLog(path: string): number {
+  mkdirSync(dirname(path), { recursive: true });
+  return openSync(path, "a");
+}
+
+function spawnProcess(argv: string[], options: TrustedProcessOptions, log: number | null): Bun.Subprocess {
+  const chosen = options.stdout === "inherit" ? "inherit" : options.stdout === "capture" ? "pipe" : STDERR_DESCRIPTOR;
+  const stdout = log !== null && options.stdout !== "capture" ? log : chosen;
   try {
     return Bun.spawn(argv, {
       cwd: options.cwd,
       detached: true,
       env: options.environment,
-      stderr: "inherit",
+      stderr: log ?? "inherit",
       stdin: "ignore",
       stdout,
     });

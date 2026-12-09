@@ -29,12 +29,12 @@ export async function taskChanges(input: ChangesInput): Promise<TaskChanges> {
     if (!present) return missing(base);
     return known(await changedFilesSince(root, await integratedBase(root, base, target, "HEAD")));
   }
-  const { finished } = commits;
+  const { finished, started } = commits;
   const reachable = present && (await isAncestor(root, base, finished));
   const branch = target === null ? null : await commonAncestor(root, target, finished);
   if (branch === null || branch === finished) return mergedChanges(input, commits, reachable ? base : null);
   const from = reachable
-    ? await integratedBase(root, base, target, finished)
+    ? await nearest(root, await integratedBase(root, base, target, finished), input.otherFinishes, started)
     : await nearest(root, branch, input.otherFinishes, finished);
   return known(await changedFilesBetween(root, from, finished));
 }

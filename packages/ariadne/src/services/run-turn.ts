@@ -45,7 +45,9 @@ export type TurnRequest = {
   output: AgentOutput;
   clock: Clock;
   settle: Settler;
+  hooks?: TurnHooks;
 };
+export type TurnHooks = { onSpawn?: (pid: number) => void; onExit?: () => void; log?: string };
 export type TurnResult = { turn: AgentTurn; attempt: StageAttempt | null; cause: string | null; frozen: boolean };
 
 type Before = { history: number; lastFailureAt: string | null; tree: string };
@@ -67,7 +69,10 @@ export async function agentTurn(request: TurnRequest): Promise<TurnResult> {
     stdout: request.output,
     timeoutSeconds,
     trust: { config, root },
+    ...(request.hooks?.onSpawn === undefined ? {} : { onSpawn: request.hooks.onSpawn }),
+    ...(request.hooks?.log === undefined ? {} : { log: request.hooks.log }),
   });
+  request.hooks?.onExit?.();
   const durationMs = Math.round(performance.now() - started);
   const ended: TurnEnd = ran.timedOut ? "timed-out" : ran.exitCode === 0 ? "finished" : "exited";
   const base = { agent: agent.name, agentExitCode: ran.exitCode, durationMs, ended, model: agent.model, startedAt };
