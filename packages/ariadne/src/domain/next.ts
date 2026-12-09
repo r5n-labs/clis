@@ -3,6 +3,7 @@ import { answerCommand, NEW_TASK_COMMAND, startCommand } from "./commands";
 import { compareStrings } from "./compare";
 import { contractProblems } from "./contract";
 import { cycleProblem, cycleThrough } from "./dependencies";
+import { isWaiting, waitingInstruction } from "./outcomes";
 import { stageInstruction } from "./packs";
 import type { ActivePointer, NextAction, Pack, Stage, Task, TaskStatus } from "./types";
 
@@ -33,7 +34,7 @@ export function nextAction(input: NextInput): NextAction {
   if (held !== undefined && heldProblem !== null) {
     return fixAction({ id: held.contract.id, instruction: `${heldProblem.message}. ${heldProblem.hint}` });
   }
-  if (held?.record.status === "active") return continueAction(held, input.packs);
+  if (held?.record.status === "active") return activeAction(held, input.packs);
   if (held?.record.status === "blocked") return resolveAction(held, input.packs);
 
   const free = tasks.filter((task) => !input.claimed.has(task.contract.id));
@@ -63,8 +64,19 @@ export function nextAction(input: NextInput): NextAction {
   };
 }
 
-function continueAction(task: Task, packs: readonly Pack[]): NextAction {
+function activeAction(task: Task, packs: readonly Pack[]): NextAction {
   const stage = currentStage(task, packs);
+  if (!isWaiting(task.record, stage.name)) return continueAction(task, stage);
+  return {
+    action: "wait",
+    commands: [],
+    instruction: waitingInstruction(task.contract.id, stage.name),
+    stage: stage.name,
+    task: task.contract.id,
+  };
+}
+
+function continueAction(task: Task, stage: Stage): NextAction {
   return {
     action: "continue",
     commands: [...CONTINUE_COMMANDS],

@@ -175,6 +175,8 @@ function actionRow(action: NextAction, tasks: readonly Task[], invalid: readonly
   switch (action.action) {
     case "continue":
       return suggestion("ari check", `stage ${action.stage ?? ""} of ${id}, then ari done`);
+    case "wait":
+      return suggestion(`ari approve ${id}`, `a person approves stage ${action.stage ?? ""} of ${id}`);
     case "resolve":
       return suggestion(answerCommand(id), `a person answers: ${task?.record.question ?? ""}`);
     case "start":

@@ -3,7 +3,8 @@ import { agentRoles, MODEL_PLACEHOLDER, PROMPT_PLACEHOLDER } from "../domain/age
 import type { AgentConfig, AgentRef, AgentRole, AriConfig } from "../domain/types";
 import { DETACHED_GIT_ENVIRONMENT } from "./git-environment";
 import { isInterrupted, onInterrupt } from "./interrupts";
-import { signalGroup } from "./process-group";
+import { groupAlive, signalGroup } from "./process-group";
+import { RUN_VARIABLE } from "./run-marker";
 import { OUTPUT_GRACE_MS, settlesWithin } from "./runner";
 import { requireTrustedConfig, type TrustContext } from "./trust/guard";
 
@@ -20,6 +21,7 @@ export type AgentProcessOptions = {
 export type TrustedProcessOptions = AgentProcessOptions & {
   action: string;
   reapGroup: boolean;
+  gentleStop?: boolean;
   maxCaptureBytes: number;
   startFailure: (program: string, cause: unknown) => Exit;
 };
@@ -30,6 +32,8 @@ type Capture = { reader: ReadableStreamDefaultReader<Uint8Array>; done: Promise<
 
 const STDERR_DESCRIPTOR = 2;
 const AGENT_GRACE_MS = 5000;
+const GENTLE_STOP_MS = 2 * AGENT_GRACE_MS;
+const GROUP_POLL_MS = 50;
 const MS_PER_SECOND = 1000;
 const MAX_TIMER_MS = 2_147_483_647;
 const MAX_CAPTURE_BYTES = 1_048_576;
@@ -134,12 +138,14 @@ function escaped(text: string): string {
 }
 
 export function agentEnvironment(config: AgentConfig): Record<string, string | undefined> {
-  if (config.inheritEnv === true) return { ...process.env, ...DETACHED_GIT_ENVIRONMENT };
+  if (config.inheritEnv === true) return { ...process.env, ...DETACHED_GIT_ENVIRONMENT, [RUN_VARIABLE]: undefined };
   return minimalEnvironment(config.env ?? []);
 }
 
 export function minimalEnvironment(names: readonly string[]): Record<string, string | undefined> {
-  const wanted = [...BASE_ENVIRONMENT, ...names].filter((name) => !(name in DETACHED_GIT_ENVIRONMENT));
+  const wanted = [...BASE_ENVIRONMENT, ...names].filter(
+    (name) => !(name in DETACHED_GIT_ENVIRONMENT) && name !== RUN_VARIABLE,
+  );
   return Object.fromEntries(
     wanted.flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]]])),
   );
@@ -155,8 +161,9 @@ export async function runAgentProcess(
   return runTrustedProcess(argv, {
     ...options,
     action: `start the agent "${name}"`,
+    gentleStop: invocation.role === "task",
     maxCaptureBytes: MAX_CAPTURE_BYTES,
-    reapGroup: invocation.role === "review",
+    reapGroup: true,
     startFailure: (program, cause) => agentStartFailure(invocation, program, cause),
     timeoutSeconds: options.timeoutSeconds ?? invocation.config.timeoutSeconds,
   });
@@ -182,7 +189,13 @@ function agentStartFailure({ name, role }: AgentInvocation, program: string, cau
 export async function runTrustedProcess(argv: string[], options: TrustedProcessOptions): Promise<AgentProcessResult> {
   await requireTrustedConfig(options.trust, options.action);
   const child = spawnProcess(argv, options);
-  const release = onInterrupt(() => stopAgent(child));
+  const gentle = options.gentleStop === true;
+  const stopping: { done: Promise<void> | null } = { done: null };
+  const stop = (): Promise<void> => {
+    stopping.done ??= gentle ? stopGroupGently(child.pid) : stopAgent(child);
+    return stopping.done;
+  };
+  const release = onInterrupt(stop);
   const deadline = { timedOut: false };
   const seconds = options.timeoutSeconds;
   const timer =
@@ -191,7 +204,7 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
       : setTimeout(
           () => {
             deadline.timedOut = true;
-            void stopAgent(child);
+            void stop();
           },
           Math.min(seconds * MS_PER_SECOND, MAX_TIMER_MS),
         );
@@ -199,7 +212,8 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
   const exitCode = await child.exited;
   clearTimeout(timer);
   if (isInterrupted()) await new Promise<never>(() => undefined);
-  if (options.reapGroup) signalGroup(child.pid, "SIGKILL");
+  if (options.reapGroup && gentle) await stop();
+  if (options.reapGroup && !gentle) signalGroup(child.pid, "SIGKILL");
   release();
   const { overflowed, text } = capture === null ? NOTHING_CAPTURED : await finishedCapture(capture);
   return { exitCode, overflowed, stdout: text, timedOut: deadline.timedOut };
@@ -255,6 +269,13 @@ async function finishedCapture(capture: Capture): Promise<CapturedOutput> {
 
 function decoded(chunks: readonly Uint8Array[]): string {
   return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
+async function stopGroupGently(leader: number): Promise<void> {
+  signalGroup(leader, "SIGTERM");
+  const deadline = performance.now() + GENTLE_STOP_MS;
+  while (groupAlive(leader) && performance.now() < deadline) await Bun.sleep(GROUP_POLL_MS);
+  signalGroup(leader, "SIGKILL");
 }
 
 async function stopAgent(child: Bun.Subprocess): Promise<void> {

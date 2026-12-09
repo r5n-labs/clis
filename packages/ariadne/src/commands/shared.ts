@@ -1,6 +1,7 @@
-import { UsageError } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
 import type { GateResult } from "../domain/types";
 import { repositoryRoot } from "../services/repo";
+import { insideRun, RUN_VARIABLE } from "../services/run-marker";
 
 const TAIL_INDENT = "      ";
 
@@ -19,6 +20,16 @@ export function commaList(value: string | undefined): string[] {
 export function optionalText(value: string | undefined, flag: string): string | undefined {
   if (value === undefined || value.trim().length > 0) return value;
   throw new UsageError(`${flag} must not be empty`, `Leave ${flag} out, or give it a value`);
+}
+
+export function requireOutsideRun(action: string): void {
+  if (!insideRun()) return;
+  throw new Exit(
+    `'${action}' refuses to run inside an unattended 'ari run' (${RUN_VARIABLE} is set)`,
+    `A person runs '${action}' outside the agent's session`,
+    FAILURE_EXIT_CODE,
+    { tag: "InsideRun" },
+  );
 }
 
 export function renderGates(gates: readonly GateResult[]): string {

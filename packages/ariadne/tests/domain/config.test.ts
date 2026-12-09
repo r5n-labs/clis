@@ -37,6 +37,8 @@ const DESIGN_DEFAULTS = {
   ],
 };
 
+const RUN_DEFAULTS = { retries: 2, retryDelaySeconds: 60, turnTimeoutSeconds: 3600 };
+
 describe("DEFAULT_CONFIG", () => {
   test("matches the configuration documented in the design", () => {
     expect(DEFAULT_CONFIG).toEqual(DESIGN_DEFAULTS);
@@ -49,7 +51,7 @@ describe("parseConfig", () => {
     config.testGlobs.push("extra/**");
     config.knowledge.maxBytes = 1;
 
-    expect(parseConfig({})).toEqual(DESIGN_DEFAULTS);
+    expect(parseConfig({})).toEqual({ ...DESIGN_DEFAULTS, run: RUN_DEFAULTS });
   });
 
   test("merges nested sections over the defaults and replaces lists", () => {
@@ -66,6 +68,7 @@ describe("parseConfig", () => {
 
     expect(config).toEqual({
       ...DESIGN_DEFAULTS,
+      run: RUN_DEFAULTS,
       agents: { claude: { command: ["claude", "-p", "{prompt}"] } },
       context: { briefBytes: 2000, budget: 2000, journalTail: 20 },
       knowledge: { ...DESIGN_DEFAULTS.knowledge, maxBytes: 9000 },

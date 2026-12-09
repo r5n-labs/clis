@@ -2,11 +2,13 @@ import { join, resolve } from "node:path";
 import { Exit, errorMessage } from "@r5n/cli-core";
 import { object, string } from "banditypes";
 import { blockCommand } from "../../domain/commands";
+import { isWaiting } from "../../domain/outcomes";
+import { resolvePack } from "../../domain/packs";
 import type { JournalEvent } from "../../domain/types";
 import { treeHash } from "../repo";
 import { sleep, sleepWhenPending } from "../sleep";
 import { snapshotAutomatically } from "../snapshots/save";
-import { appendJournal, RECORD_GLOB } from "../store";
+import { appendJournal, listProjectPacks, RECORD_GLOB } from "../store";
 import type { ActiveWorkspace } from "./active";
 import { canonicalPath, faultOf, inside, type Project, type ProjectFinder, projectFinder } from "./projects";
 import { ariInstalledAt, faultText, hooksWithoutState, missingStateText, sessionStartText } from "./session-start";
@@ -156,6 +158,7 @@ async function stopDecision(workspace: ActiveWorkspace, warnings: string[]): Pro
   const id = task.contract.id;
   const tree = await treeHash(workspace.root, [RECORD_GLOB]);
   if (task.record.evidence.at(-1)?.treeHash === tree) return ALLOW;
+  if (task.record.lastFailure?.treeHash === tree && waits(workspace)) return ALLOW;
   const path = join(workspace.state, STOP_MARKER_FILE);
   const marker = readState<StopMarker | null>(path, stopMarkerSchema, null);
   if (marker?.task === id && marker.tree === tree) return ALLOW;
@@ -169,6 +172,12 @@ async function stopDecision(workspace: ActiveWorkspace, warnings: string[]): Pro
     kind: "block",
     reason: `Task "${id}" has changes that no gate has passed yet. Run 'ari check', fix what it reports, then 'ari done'. If you are stuck, run '${blockCommand(id)}' for a person.`,
   };
+}
+
+function waits({ root, task }: ActiveWorkspace): boolean {
+  if (task === null) return false;
+  const stage = resolvePack(task.contract.pack, listProjectPacks(root)).stages[task.record.stage];
+  return stage !== undefined && isWaiting(task.record, stage.name);
 }
 
 async function snapshotBeforeCompaction(workspace: ActiveWorkspace): Promise<string | null> {

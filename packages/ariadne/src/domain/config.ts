@@ -1,7 +1,7 @@
 import { checkAgentReferences, DEFAULT_ROUTING, readAgents, readRouting } from "./agents-config";
 import { deepFreeze } from "./freeze";
 import { readReviewArgus } from "./review-argus";
-import type { AriConfig } from "./types";
+import type { AriConfig, RunSettings } from "./types";
 import {
   childPath,
   readBoolean,
@@ -37,6 +37,10 @@ const DEFAULT_REHEARSAL_TASKS = 10;
 const DEFAULT_SLEEP_ON_STOP = false;
 const DEFAULT_SNAPSHOTS_AUTO = true;
 const DEFAULT_SNAPSHOTS_KEEP = 25;
+const DEFAULT_TURN_TIMEOUT_SECONDS = 3600;
+const DEFAULT_RUN_RETRIES = 2;
+const DEFAULT_RETRY_DELAY_SECONDS = 60;
+const MAX_RUN_RETRIES = 10;
 const DEFAULT_TEST_GLOBS = [
   "**/*.test.*",
   "**/*.spec.*",
@@ -63,9 +67,11 @@ const ROOT_KEYS = [
   "knowledge",
   "snapshots",
   "hooks",
+  "run",
   "agents",
   "routing",
 ];
+const RUN_KEYS = ["turnTimeoutSeconds", "retries", "retryDelaySeconds"];
 const KNOWLEDGE_KEYS = [
   "maxEntryBytes",
   "maxBytes",
@@ -76,7 +82,15 @@ const KNOWLEDGE_KEYS = [
   "sleepOnStop",
 ];
 
-export const DEFAULT_CONFIG: AriConfig = deepFreeze({
+export type DefaultConfig = Omit<AriConfig, "run">;
+
+export const RUN_DEFAULTS: RunSettings = deepFreeze({
+  retries: DEFAULT_RUN_RETRIES,
+  retryDelaySeconds: DEFAULT_RETRY_DELAY_SECONDS,
+  turnTimeoutSeconds: DEFAULT_TURN_TIMEOUT_SECONDS,
+});
+
+export const DEFAULT_CONFIG: DefaultConfig = deepFreeze({
   agents: {},
   checkTimeoutSeconds: DEFAULT_CHECK_TIMEOUT_SECONDS,
   context: {
@@ -132,6 +146,7 @@ function readConfig(value: unknown): AriConfig {
     requireTask: field("requireTask", readBoolean),
     review: field("review", readReview),
     routing: field("routing", readRouting),
+    run: readOptional(raw.run, { ...RUN_DEFAULTS }, readRun),
     snapshots: field("snapshots", readSnapshotSettings),
     testGlobs: field("testGlobs", readFileGlobList),
   };
@@ -184,6 +199,18 @@ function readSnapshotSettings(value: unknown): AriConfig["snapshots"] {
   const raw = readObject(value, "snapshots", ["auto", "keep"]);
   const field = fieldsOf(raw, "snapshots", DEFAULT_CONFIG.snapshots);
   return { auto: field("auto", readBoolean), keep: field("keep", readPositiveInteger) };
+}
+
+function readRun(value: unknown): RunSettings {
+  const raw = readObject(value, "run", RUN_KEYS);
+  const field = fieldsOf(raw, "run", RUN_DEFAULTS);
+  const retries = field("retries", readNonNegativeInteger);
+  if (retries > MAX_RUN_RETRIES) throw new ValidationError(`run.retries must be at most ${MAX_RUN_RETRIES}`);
+  return {
+    retries,
+    retryDelaySeconds: field("retryDelaySeconds", readNonNegativeInteger),
+    turnTimeoutSeconds: field("turnTimeoutSeconds", readPositiveInteger),
+  };
 }
 
 function readRegression(value: unknown): AriConfig["regression"] {

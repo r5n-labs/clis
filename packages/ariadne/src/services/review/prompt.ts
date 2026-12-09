@@ -1,4 +1,4 @@
-import type { Contract } from "../../domain/types";
+import type { Contract, HistoryEvent } from "../../domain/types";
 import { type ArgusSection, argusSection } from "./argus-prompt";
 import type { ArgusCandidate } from "./argus-report";
 import { WITHHELD_SUFFIX } from "./copy";
@@ -12,8 +12,10 @@ export type ReviewPromptInput = {
   base: string;
   changedFiles: readonly string[];
   diff: string;
+  answers?: readonly PersonAnswer[];
   argus?: { candidates: readonly ArgusCandidate[]; maxBytes: number };
 };
+export type PersonAnswer = { question: string; answer: string };
 export type ReviewPromptText = { prompt: string; argus: ArgusSection | null };
 
 const MAX_PROMPT_BYTES = 120_000;
@@ -23,6 +25,11 @@ const BREAKS_AROUND_SECTIONS = 3;
 const SHORT_COMMIT = 12;
 const SECTION_BREAK = "\n\n";
 const FENCE = "```";
+const MAX_ANSWER_PAIRS = 10;
+const MAX_ANSWER_BYTES = 1_000;
+const MAX_ANSWERS_SECTION_BYTES = 20_000;
+const ANSWERS_HEADING = "## People's answers";
+const QUOTE = "> ";
 const EXAMPLE = '{"verdict":"fail","findings":[{"severity":"major","file":"src/a.ts","line":12,"summary":"…"}]}';
 
 export function reviewPrompt(input: ReviewPromptInput): ReviewPromptText {
@@ -38,20 +45,54 @@ export function reviewPrompt(input: ReviewPromptInput): ReviewPromptText {
       "Answer with exactly one JSON object and nothing else, for example:",
       EXAMPLE,
       '- "verdict" is "pass" when the change meets the contract and has no critical or major problem, otherwise "fail".',
+      '- "verdict" is "escalate", with a non-empty "question", when the change depends on a decision that only a person can make and that the contract and the answers below leave open; ari then asks a person and counts no failure.',
       `- "severity" is one of ${REVIEW_SEVERITIES.join(", ")}; "file" and "line" may be null; "findings" may be empty.`,
     ].join("\n"),
   ].join(SECTION_BREAK);
+  const answers = answersSection(input.answers ?? []);
+  const answersRoom = answers.length === 0 ? 0 : bytes(answers[0] ?? "") + SECTION_BREAK.length;
   const reserved = MIN_DIFF_BYTES + bytes(diffSection("")) + SECTION_BREAK.length * BREAKS_AROUND_SECTIONS;
-  const spare = MAX_PROMPT_BYTES - reserved - bytes(opening);
+  const spare = MAX_PROMPT_BYTES - reserved - bytes(opening) - answersRoom;
   const contractSection = `## Contract (${input.contractPath})\n\n${contractWithin(input, spare - MIN_LIST_BYTES)}`;
   const heading = `## Files changed since ${input.base.slice(0, SHORT_COMMIT)}\n\n`;
   const listRoom = spare - bytes(contractSection) - bytes(heading);
   const files = `${heading}${fileLines(input.changedFiles, listRoom).join("\n")}`;
-  const base = [opening, contractSection, files].join(SECTION_BREAK);
+  const base = [opening, contractSection, ...answers, files].join(SECTION_BREAK);
   const argus = argusSectionWithin(input, base);
   const head = argus === null ? base : [base, argus.text].join(SECTION_BREAK);
   const room = Math.max(0, MAX_PROMPT_BYTES - bytes(head) - SECTION_BREAK.length - bytes(diffSection("")));
   return { argus, prompt: [head, diffSection(fitted(input.diff, room))].join(SECTION_BREAK) };
+}
+
+export function peopleAnswers(history: readonly HistoryEvent[]): PersonAnswer[] {
+  const pairs: PersonAnswer[] = [];
+  let question: string | null = null;
+  for (const event of history) {
+    if (event.type === "blocked") question = event.detail ?? "";
+    if (event.type !== "resolved" || question === null) continue;
+    pairs.push({ answer: event.detail ?? "", question });
+    question = null;
+  }
+  return pairs.slice(-MAX_ANSWER_PAIRS);
+}
+
+function answersSection(answers: readonly PersonAnswer[]): string[] {
+  const pairs = answers
+    .slice(-MAX_ANSWER_PAIRS)
+    .map(({ answer, question }) => `Question:\n${quoted(question)}\nAnswer:\n${quoted(answer)}`);
+  while (pairs.length > 0) {
+    const section = [ANSWERS_HEADING, ...pairs].join(SECTION_BREAK);
+    if (bytes(section) <= MAX_ANSWERS_SECTION_BYTES) return [section];
+    pairs.shift();
+  }
+  return [];
+}
+
+function quoted(text: string): string {
+  return cutBytes(text.trim(), MAX_ANSWER_BYTES)
+    .split("\n")
+    .map((line) => `${QUOTE}${line}`)
+    .join("\n");
 }
 
 function diffSection(diff: string): string {

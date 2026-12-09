@@ -8,6 +8,7 @@ import { buildContext, type ContextPack } from "./context";
 import type { ScaffoldedDesign } from "./design-scaffold";
 import { addGlobalNote, isKnowledgeKind } from "./knowledge";
 import { type FinishedStage, finishStage } from "./run-loop";
+import { insideRun } from "./run-marker";
 import { readConfig, readTask } from "./store";
 import { addNote, blockTask, checkActive, createTask, listTasks, readyTask, startTask } from "./workflow";
 
@@ -99,7 +100,7 @@ export async function checkDocument(root: string): Promise<Reported<CheckDocumen
   return { data, failed: !checked.ok };
 }
 
-export async function doneDocument(root: string): Promise<Reported<DoneDocument>> {
+export async function doneDocument(root: string): Promise<Reported<DoneDocument> & { question: string | null }> {
   const finished = await finishStage(root);
   const data = {
     attempts: finished.attempts,
@@ -113,7 +114,8 @@ export async function doneDocument(root: string): Promise<Reported<DoneDocument>
     ...(finished.snapshot === null ? {} : { snapshot: finished.snapshot }),
   };
   const failed = finished.outcome !== "done" && finished.outcome !== "advanced";
-  return { data, failed, ...(finished.warnings.length === 0 ? {} : { warnings: finished.warnings }) };
+  const warnings = finished.warnings.length === 0 ? {} : { warnings: finished.warnings };
+  return { data, failed, question: finished.task.record.question, ...warnings };
 }
 
 export async function noteDocument(root: string, input: NoteInput): Promise<NoteDocument> {
@@ -129,7 +131,7 @@ export async function noteDocument(root: string, input: NoteInput): Promise<Note
     const entry = await addGlobalNote(root, { kind: entryKind, scope: [...(scope ?? [])], text });
     return { entry, target: "knowledge" };
   }
-  const task = await addNote(root, text);
+  const task = await addNote(root, text, { byRun: insideRun() });
   const index = task.record.notes.length - 1;
   const added = task.record.notes[index];
   return { at: added?.at ?? "", index, target: "task", task: task.contract.id, text: added?.text ?? text };

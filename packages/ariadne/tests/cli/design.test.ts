@@ -270,7 +270,7 @@ describe("the design stage of the feature pack", () => {
     repo.write(`.ari/designs/${id}.md`, `${design()}\nOne more thought.\n`);
 
     const stale = await ariJson<DoneResult>(repo, ["done"]);
-    expect(stale.outcome).toBe("failed");
+    expect(stale.outcome).toBe("waiting");
     expect(artifact(stale).ok).toBe(true);
     expect(gateOf(stale, "approval")).toMatchObject({
       ok: false,
@@ -353,7 +353,7 @@ describe("the implement and review stages of the feature pack", () => {
     });
 
     const unreviewed = await ariJson<DoneResult>(repo, ["done"]);
-    expect(unreviewed.outcome).toBe("failed");
+    expect(unreviewed.outcome).toBe("waiting");
     expect(unreviewed.gates.map((gate) => [gate.gate, gate.ok])).toEqual([
       ["review", false],
       ["checks", true],

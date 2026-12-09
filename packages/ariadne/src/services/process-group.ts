@@ -9,3 +9,12 @@ export function signalGroup(leader: number, signal: NodeJS.Signals): void {
     if (!NOTHING_TO_SIGNAL.includes(errorCode(error))) throw error;
   }
 }
+
+export function groupAlive(leader: number): boolean {
+  try {
+    process.kill(-leader, 0);
+    return true;
+  } catch (error) {
+    return errorCode(error) !== "ESRCH";
+  }
+}

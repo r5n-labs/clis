@@ -8,6 +8,7 @@ import {
   type HistoryEvent,
   JOURNAL_EVENT_TYPES,
   type JournalEvent,
+  NOTE_AUTHORS,
   type Note,
   type StageEvidence,
   TASK_STATUSES,
@@ -129,11 +130,13 @@ function readApproval(value: unknown, path: string): Approval {
 }
 
 export function readNote(value: unknown, path: string): Note {
-  const raw = readObject(value, path, ["at", "promoted", "text"]);
+  const raw = readObject(value, path, ["at", "by", "promoted", "text"]);
+  const by = raw.by === undefined ? {} : { by: readEnum(NOTE_AUTHORS, raw.by, childPath(path, "by")) };
   return {
     at: readString(raw.at, childPath(path, "at")),
     promoted: readBoolean(raw.promoted, childPath(path, "promoted")),
     text: readString(raw.text, childPath(path, "text")),
+    ...by,
   };
 }
 

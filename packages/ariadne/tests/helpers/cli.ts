@@ -8,6 +8,7 @@ export type AriResult = { exitCode: number; stdout: string; stderr: string };
 export type AriOptions = { stdin?: string; cwd?: string; env?: Record<string, string> };
 
 const EXECUTABLE_MODE = 0o755;
+const RUN_VARIABLE = "ARI_RUN";
 
 export const CLI_ENTRY = join(import.meta.dir, "..", "..", "src", "cli.ts");
 
@@ -42,8 +43,9 @@ export async function ariJson<T>(repo: TestRepo, args: readonly string[], option
 
 export function cliEnv(repo: TestRepo): Record<string, string> {
   const bin = shimDirectory(repo);
+  const inherited = Object.fromEntries(Object.entries(repo.env).filter(([name]) => name !== RUN_VARIABLE));
   return {
-    ...repo.env,
+    ...inherited,
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: "",
     CLAUDE_CONFIG_DIR: "",
     HOME: join(repo.parent, "home"),

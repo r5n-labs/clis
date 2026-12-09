@@ -9,6 +9,7 @@ import {
   addNote,
   amendTask,
   approveStage,
+  type CompletionOutcome,
   checkActive,
   completeStage,
   createTask,
@@ -445,6 +446,7 @@ describe("human gates", () => {
 
     repo.write(`.ari/designs/${id}.md`, "d".repeat(200));
     const rewritten = await completeStage(repo.root, { clock });
+    expect([rewritten.outcome, rewritten.attempts]).toEqual(["waiting", 2]);
     expect(gate(rewritten.gates, "approval")).toMatchObject({
       ok: false,
       summary: `the working tree changed after Reviewer approved stage design; a human runs 'ari approve ${id}' again`,
@@ -458,6 +460,7 @@ describe("human gates", () => {
     expect(await completeStage(repo.root, { clock })).toMatchObject({ next: { stage: "review" }, outcome: "advanced" });
 
     const unreviewed = await completeStage(repo.root, { clock });
+    expect([unreviewed.outcome, unreviewed.attempts]).toEqual(["waiting", 2]);
     expect(gate(unreviewed.gates, "review")).toMatchObject({ ok: false });
     rmSync(join(repo.root, "src/done.txt"));
     await approveStage(repo.root, id, "Reviewer", { clock });
@@ -508,7 +511,7 @@ describe("human gates", () => {
     const result = await completeStage(repo.root, { clock });
 
     expect(amended.record.approvals).toEqual([]);
-    expect(result.outcome).toBe("failed");
+    expect(result.outcome).toBe("waiting");
     expect(gate(result.gates, "approval").ok).toBe(false);
   });
 
@@ -560,20 +563,21 @@ describe("review after the state it looked at changed", () => {
     return id;
   }
 
-  test.each<[string, string | null, string]>([
-    ["an approval", null, "the working tree changed after Reviewer approved stage build; a human runs"],
+  test.each<[string, string | null, string, CompletionOutcome]>([
+    ["an approval", null, "the working tree changed after Reviewer approved stage build; a human runs", "waiting"],
     [
       "a review command",
       `grep -q '^reviewed$' ${REVIEWED}`,
       "the working tree changed while the gates after the review",
+      "failed",
     ],
-  ])("a check that rewrites the files undoes %s", async (_name, command, summary) => {
+  ])("a check that rewrites the files undoes %s", async (_name, command, summary, outcome) => {
     const id = await startReviewed(`echo rewritten > ${REVIEWED}`, command);
     if (command === null) await approveStage(repo.root, id, "Reviewer", { clock });
 
     const result = await completeStage(repo.root, { clock });
 
-    expect(result.outcome).toBe("failed");
+    expect(result.outcome).toBe(outcome);
     expect(gate(result.gates, "checks").ok).toBe(true);
     expect(gate(result.gates, "review")).toMatchObject({ ok: false, summary: expect.stringContaining(summary) });
   });
@@ -583,7 +587,7 @@ describe("review after the state it looked at changed", () => {
     await approveStage(repo.root, id, "Reviewer", { clock });
     repo.write(`.ari/designs/${id}.md`, "another design\n");
 
-    expect((await completeStage(repo.root, { clock })).outcome).toBe("failed");
+    expect((await completeStage(repo.root, { clock })).outcome).toBe("waiting");
     await approveStage(repo.root, id, "Reviewer", { clock });
 
     expect((await completeStage(repo.root, { clock })).outcome).toBe("done");

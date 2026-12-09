@@ -10,7 +10,7 @@ import { listSnapshots, showSnapshot } from "../../services/snapshots/query";
 import { restoreSnapshot } from "../../services/snapshots/restore";
 import { saveSnapshot } from "../../services/snapshots/save";
 import { listTasks } from "../../services/workflow";
-import { projectRoot } from "../shared";
+import { projectRoot, requireOutsideRun } from "../shared";
 import { renderListing, renderRestore, renderSave, renderView } from "../snapshot-render";
 import { type MemoryFlags, type MemoryRequest, memoryRequest, type SleepRequest } from "./memory-modes";
 import { renderEntries, renderEntry, renderSearch } from "./memory-render";
@@ -89,6 +89,7 @@ export const memory = defineCommand({
   run: async (ctx) => {
     const flags: MemoryFlags = ctx.args;
     const request = memoryRequest(flags, ctx.positionals.operands);
+    if (request.kind === "restore") requireOutsideRun("ari memory --restore");
     await runRequest(ctx.output, await projectRoot(), request);
   },
 });

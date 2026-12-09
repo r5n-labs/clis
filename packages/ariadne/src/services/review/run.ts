@@ -4,6 +4,7 @@ import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { PROMPT_PLACEHOLDER } from "../../domain/agents-config";
 import { startCommand } from "../../domain/commands";
 import { sha256Hex } from "../../domain/hash";
+import { questionDetail, type ReviewSummaryKind, reviewSummary } from "../../domain/outcomes";
 import type { AriConfig, CheckEvidence, GateResult, Task } from "../../domain/types";
 import { type PathEnvironment, withAbsolutePath } from "../absolute-path";
 import { type AgentInvocation, agentArgv, agentEnvironment, runAgentProcess, selectAgent } from "../agent-process";
@@ -27,8 +28,9 @@ import { sendVerdicts } from "./argus-verdicts";
 import { requireCopyOutside, withholdAgentConfig } from "./copy";
 import { copyGit, copySettings, settingArguments } from "./copy-git";
 import { withIsolatedRepository } from "./isolated-repository";
-import { reviewPrompt } from "./prompt";
-import { blockingFindings, describeFinding, parseVerdict, type ReviewFinding } from "./verdict";
+import { peopleAnswers, reviewPrompt } from "./prompt";
+import { storedReview } from "./stored";
+import { blockingFindings, describeFinding, parseVerdict, type ReviewFinding, type VerdictName } from "./verdict";
 
 export type ArgusRequest = Pick<ArgusEvidenceInput, "argus" | "explicit" | "notify" | "verdictsExplicit">;
 export type ReviewTarget = {
@@ -43,7 +45,8 @@ export type ReviewOutcome = {
   agent: string;
   model: string | null;
   ok: boolean;
-  verdict: "pass" | "fail" | null;
+  verdict: VerdictName | null;
+  question: string | null;
   findings: ReviewFinding[];
   problems: string[];
   exitCode: number;
@@ -70,22 +73,30 @@ export async function agentReviewGate(target: Omit<ReviewTarget, "contractText">
   const { agent, model } = config.review;
   const invocation = selectAgent(config, { agent, model, role: "review", route: null });
   const contractText = readFileSync(join(root, contractFile(task.contract.id)), "utf8");
+  const stored = await storedReview(root, task, target.stage, invocation);
+  if (stored !== null) return stored;
   const { argus } = config.review;
-  const outcome = await runReview(
+  const { kind, outcome } = await classifiedReview(
     { ...target, contractText, ...(argus === undefined ? {} : { argus: { argus, explicit: false } }) },
     invocation,
   );
-  const verb = outcome.ok ? "passed" : "failed";
-  const details = [
-    ...outcome.problems,
-    ...outcome.findings.map(describeFinding),
-    ...(outcome.argus === undefined ? [] : argusLines(outcome.argus)),
-  ];
-  const summary = `the review agent ${outcome.agent} ${verb} the change`;
-  return gateResult("review", outcome.ok, summary, details, [outcome.evidence]);
+  const argusDetails = outcome.argus === undefined ? [] : argusLines(outcome.argus);
+  const question = outcome.question === null ? [] : [questionDetail(outcome.question)];
+  const details =
+    kind === "unavailable"
+      ? [...outcome.problems, ...argusDetails]
+      : [...question, ...outcome.problems, ...outcome.findings.map(describeFinding), ...argusDetails];
+  return gateResult("review", outcome.ok, reviewSummary(outcome.agent, kind), details, [outcome.evidence]);
 }
 
 export async function runReview(target: ReviewTarget, agent: AgentInvocation): Promise<ReviewOutcome> {
+  return (await classifiedReview(target, agent)).outcome;
+}
+
+async function classifiedReview(
+  target: ReviewTarget,
+  agent: AgentInvocation,
+): Promise<{ kind: ReviewSummaryKind; outcome: ReviewOutcome }> {
   const { config, root, task } = target;
   const base = requireBase(task);
   await requireTrustedConfig({ config, root }, `start the agent "${agent.name}"`);
@@ -112,6 +123,7 @@ export async function runReview(target: ReviewTarget, agent: AgentInvocation): P
     contract: task.contract,
     contractPath: contractFile(task.contract.id),
     contractText: target.contractText,
+    answers: peopleAnswers(task.record.history),
     diff,
     stage: target.stage,
   });
@@ -183,7 +195,9 @@ export async function runReview(target: ReviewTarget, agent: AgentInvocation): P
           offered,
           written: parsed.extras[ANSWERS_KEY],
         });
-  return {
+  const verdict = parsed.verdict?.verdict ?? null;
+  const kind = reviewKind(runProblems.length === 0, verdict, ok);
+  const outcome = {
     agent: agent.name,
     ...(found === null ? {} : { argus: summarise(found, section, sending ?? undefined) }),
     durationMs,
@@ -193,9 +207,17 @@ export async function runReview(target: ReviewTarget, agent: AgentInvocation): P
     model: agent.model,
     ok,
     problems,
+    question: parsed.verdict?.question ?? null,
     timedOut: ran.timedOut,
-    verdict: parsed.verdict?.verdict ?? null,
+    verdict,
   };
+  return { kind, outcome };
+}
+
+function reviewKind(clean: boolean, verdict: VerdictName | null, ok: boolean): ReviewSummaryKind {
+  if (!clean || verdict === null) return "unavailable";
+  if (verdict === "escalate") return "escalated";
+  return ok ? "passed" : "failed";
 }
 
 async function snapshotCommit(root: string, tree: string, base: string, id: string): Promise<string> {

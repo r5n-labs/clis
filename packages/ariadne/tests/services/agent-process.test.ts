@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { DEFAULT_CONFIG } from "../../src/domain/config";
+import { parseConfig } from "../../src/domain/config";
 import { type AgentInvocation, runAgentProcess } from "../../src/services/agent-process";
 import { TRUST_ENVIRONMENT_VARIABLE } from "../../src/services/trust/status";
 
@@ -33,7 +33,7 @@ async function startFailure(program: string, prompt: string): Promise<Exit> {
   const failure = await runAgentProcess(invocation(program), prompt, {
     cwd: root,
     stdout: "capture",
-    trust: { config: DEFAULT_CONFIG, root },
+    trust: { config: parseConfig({}), root },
   }).then(
     () => null,
     (error: unknown) => error,

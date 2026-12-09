@@ -19,7 +19,7 @@ import { executeUninstall } from "../services/uninstall/execute";
 import { keptByUninstall } from "../services/uninstall/kept";
 import { planUninstall, requireScopeFits, uninstallBases } from "../services/uninstall/plan";
 import type { UninstallKind, UninstallRow, UninstallSelection } from "../services/uninstall/types";
-import { projectRoot } from "./shared";
+import { projectRoot, requireOutsideRun } from "./shared";
 import { countsText, keptText, planText, renderUninstall, type UninstallReport } from "./uninstall-render";
 
 const NOTE_FORMAT = { format: (line: string) => line };
@@ -61,6 +61,7 @@ export const uninstall = defineCommand({
 type UninstallContext = CommandContext<AriadneState, typeof uninstallArgs>;
 
 async function runUninstall(ctx: UninstallContext): Promise<number> {
+  requireOutsideRun("ari uninstall");
   const selection = selectionOf(ctx.args);
   const dryRun = ctx.args.dryRun === true;
   const yes = ctx.args.yes === true;
