@@ -18,7 +18,7 @@ From the monorepo root:
 
 ```sh
 argus config set model clef --config /path/to/reviews/config.json
-argus check --config /path/to/reviews/config.json
+argus run --dry-run --config /path/to/reviews/config.json
 argus run --limit 5 --config /path/to/reviews/config.json
 ```
 
@@ -34,7 +34,7 @@ For Jev, supply `TYPESAFE_API_KEY`. [TypeSafe's documentation](https://docs.type
 
 For a [self-hosted Clef endpoint](#self-hosted-clef-endpoint), supply the key of that model's own pair: `CLEF_API_KEY` for `clef`, `CLEF_FLASH_API_KEY` for `clef-flash`. The Cloudflare variables are then not needed for that model.
 
-Credentials do not belong in Argus configuration and are never persisted in its cache or reports. [Atlas](../../atlas/README.md) can supply them through environment composition. `check`, configuration editing and report commands do not need API credentials or make model requests.
+Credentials do not belong in Argus configuration and are never persisted in its cache or reports. [Atlas](../../atlas/README.md) can supply them through environment composition. `run --dry-run`, configuration editing and report commands do not need API credentials or make model requests.
 
 `TYPESAFE_API_URL`, `CLEF_API_URL` and `CLEF_FLASH_API_URL` follow the same rule: they are read from the process environment only and are never configuration fields. They decide where your source code is sent, so they are treated like credentials.
 
@@ -45,7 +45,7 @@ By default every TypeSafe model, including Jev, sends its requests to `https://a
 ```sh
 export TYPESAFE_API_KEY=...
 export TYPESAFE_API_URL=https://llm.example.com/v1/systemone
-argus check --config /path/to/reviews/config.json
+argus run --dry-run --config /path/to/reviews/config.json
 argus run --limit 5 --config /path/to/reviews/config.json
 ```
 
@@ -66,7 +66,7 @@ By default Clef and Clef Flash run on Cloudflare Workers AI. To send one of them
 export CLEF_API_URL=https://clef.example/v1/systemone
 export CLEF_API_KEY=...
 argus config set model clef --config /path/to/reviews/config.json
-argus check --config /path/to/reviews/config.json
+argus run --dry-run --config /path/to/reviews/config.json
 argus run --limit 5 --config /path/to/reviews/config.json
 ```
 
@@ -74,7 +74,9 @@ The service receives a JSON `POST` with `Authorization: Bearer <key>`, the reque
 
 Each model reads only its own pair, so one host never receives the other host's key. With only `CLEF_API_URL` set, `clef-flash` still goes to Cloudflare Workers AI. TypeSafe models ignore the Clef variables, and Clef models ignore `TYPESAFE_API_URL`.
 
-When a URL variable is set, its key variable is required: `run` trims surrounding whitespace from the key, as it does for the other providers, and stops with exit code 1 before any request when the trimmed key is empty or still has whitespace inside it; the message names the key variable. `check` plans offline and needs no key. An HTTP 401 or 403 from the endpoint fails with a hint to check the key variable. Unset the URL variable to send the model back to Cloudflare Workers AI.
+When a URL variable is set, its key variable is required: `run` trims surrounding whitespace from the key, as it does for the other providers, and stops with exit code 1 before any request when the trimmed key is empty or still has whitespace inside it; the message names the key variable. `run --dry-run` plans offline and needs no key. An HTTP 401 or 403 from the endpoint fails with a hint to check the key variable. Unset the URL variable to send the model back to Cloudflare Workers AI.
+
+While a URL variable is set, the progress line of `run` and the `model` of the report name the model and the variable instead of the Cloudflare model ID, for example `clef-flash (CLEF_FLASH_API_URL)`, so you can see where the requests go without the URL being printed. The cache identity is unchanged by that label.
 
 Selected source code is sent to that URL in the request body, and the key goes with it. Point the URL variables only at services you trust with both.
 
@@ -96,9 +98,9 @@ An invalid value stops the command with exit code 1 (error tag `InvalidApiUrl`) 
 
 Redirects are never followed, so an endpoint cannot forward your key and source to another host; a redirect fails the request.
 
-Every command that plans a review (`check`, `run`, `report create` and `verify`) reads the URL variable of the configured model, so the cache lookup matches what `run` would send. Planning needs no API key and makes no request, so `check` works offline with a custom URL. Report retrieval and configuration commands do not read it.
+Every command that plans a review (`run`, `run --dry-run`, `report create` and `report verify`) reads the URL variable of the configured model, so the cache lookup matches what `run` would send. Planning needs no API key and makes no request, so `run --dry-run` works offline with a custom URL. Report retrieval and configuration commands do not read it.
 
-Answers and request receipts obtained through a custom URL are cached under their own identity: the normalised URL joins the question and request fingerprints. They are never mixed with answers from the default TypeSafe endpoint or from Cloudflare Workers AI, and two different URLs do not share answers. When the variable is unset, identities are exactly what they were before, so existing caches remain valid. Switching the URL schedules the affected checks again, and `check` shows how many. The API key is not part of the identity.
+Answers and request receipts obtained through a custom URL are cached under their own identity: the normalised URL joins the question and request fingerprints. They are never mixed with answers from the default TypeSafe endpoint or from Cloudflare Workers AI, and two different URLs do not share answers. When the variable is unset, identities are exactly what they were before, so existing caches remain valid. Switching the URL schedules the affected checks again, and `run --dry-run` shows how many. The API key is not part of the identity.
 
 ## Requests and limits
 

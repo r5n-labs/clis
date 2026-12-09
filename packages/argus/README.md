@@ -19,18 +19,18 @@ Install Argus, then initialise a review. An external configuration keeps Argus s
 ```sh
 bun add -g @r5n/argus
 argus init --root /path/to/project --config /path/to/reviews/config.json
-argus check --config /path/to/reviews/config.json
+argus run --dry-run --config /path/to/reviews/config.json
 ```
 
-`check` previews pending work without an API call. Set the credentials for your [chosen model](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/models.md), then try a small run:
+`run --dry-run` previews pending work without an API call, credentials or writes. Set the credentials for your [chosen model](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/models.md), then try a small run:
 
 ```sh
 argus run --limit 5 --config /path/to/reviews/config.json
 argus report create --config /path/to/reviews/config.json
-argus report html --config /path/to/reviews/config.json
+argus report export --html --config /path/to/reviews/config.json
 ```
 
-`report html` prints the saved HTML path. Open it locally; it includes its own data, source viewer and scripts. Repeating `run` resumes missing answers.
+`report export --html` prints the saved HTML path. Open it locally; it includes its own data, source viewer and scripts. Repeating `run` resumes missing answers.
 
 To switch from the default Jev model to Cloudflare Clef:
 
@@ -44,7 +44,7 @@ argus config set model clef --config /path/to/reviews/config.json
 Source + questions
        |
        v
-check -> run -> report create -> independent review -> verify --import
+run --dry-run -> run -> report create -> independent review -> report verify
          |            |
          v            v
     Cached answers  Saved evidence + verdict template
@@ -54,30 +54,65 @@ Model answers are candidates for review. Reports retain the evidence, probabilit
 
 | Task | Command |
 | --- | --- |
-| Preview requests and blocked checks | `argus check` |
+| Preview requests and blocked checks | `argus run --dry-run` |
 | Evaluate missing answers | `argus run` |
-| Add review presets | `argus config preset add all` |
 | Create an evidence snapshot | `argus report create` |
 | Browse candidates | `argus report list` |
-| Read a saved check or its source | `argus report show <review-id>` / `argus report evidence <evidence-id>` |
-| Export a review batch | `argus report batch 1` |
-| Import completed verdicts | `argus verify --import <verdicts.json>` |
+| Read a saved check or its source | `argus report show <review-id or evidence-id>` |
+| Export the handoff, one part of it, or the HTML viewer | `argus report export` / `argus report export 1` / `argus report export --html` |
+| Import completed verdicts | `argus report verify <verdicts.json>` |
+| Add review presets | `argus config preset <names...>` |
+| Print the effective configuration | `argus config --json` |
 
-Add `--config <path>` when using an external configuration. `--only <globs>` limits `check`, `run` and `report create` to the files that match, without changing any answer's identity ([details](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/execution.md)). Change questions require `--base <revision>` on `check`, `run`, `report create` and verification where applicable. `--preset naming` is the initial default; `all` adds comments, architecture, tests, translations and change checks. Use `argus -i` for the interactive menu or append `--help` to a command.
+`argus --help` lists `run` and `report` first, `init` and `config` under "More commands", and suggests up to three next commands from the local state (no config, an interrupted run, pending checks, a filled verdict template, open candidates). The suggestions read only small state files and never start Git.
+
+Add `--config <path>` when using an external configuration. `--only <globs>` limits `run`, `run --dry-run` and `report create` to the files that match, without changing any answer's identity ([details](https://github.com/r5n-labs/clis/blob/develop/packages/argus/docs/execution.md)). Change questions require `--base <revision>` on `run`, `run --dry-run`, `report create` and verification where applicable. `--preset naming` is the initial default; `all` adds architecture, translations, change checks and the focused comment and test presets. A file that Argus cannot parse is listed under `skipped` with the parser's position and gets no checks; the rest of the project is still planned. Use `argus -i` for the interactive menu or append `--help` to a command.
+
+## Migrating from 0.6
+
+Each removed command exits with code 2, the `_tag` `RetiredCommand` and a hint that names its replacement; `argus --help --json` lists them under `retired`.
+
+| 0.6 command | Now |
+| --- | --- |
+| `argus check` | `argus run --dry-run` (same JSON document, plus `skipped`) |
+| `argus verify --import <file>` | `argus report verify <file>` |
+| `argus report evidence <id>` | `argus report show <id>` (takes review and evidence IDs) |
+| `argus report batch <n>` | `argus report export <n>` |
+| `argus report html [path]` | `argus report export --html [path]` |
+| `argus report create --llm` | `argus report create`, then `argus report export` |
+| `argus report create --llm --summary` | `argus report create` |
+| `argus report create --html <path>` | `argus report create`, then `argus report export --html <path>` |
+| `argus config show` | `argus config --json` (or `argus config` without a terminal) |
+| `argus config preset add <names...>` | `argus config preset <names...>` |
+| `argus config preset upgrade` | remove `methods/comment-accuracy` and `tests/test-quality` with `argus config question <group> <id> --remove`, then add `comment-contradictions contract-explanations test-meaningfulness test-promises` |
+| `argus config question add <group> --file <json>` | `argus config question <group> --file <json>` |
+| `argus config question edit <group> <id> --file <json>` | `argus config question <group> <id> --file <json>` |
+| `argus config question remove <group> <id>` | `argus config question <group> <id> --remove` |
+
+The `comments` and `tests` presets are gone; questions that they added stay in existing configs and keep their review queues. Scripts translate as follows:
+
+```sh
+argus check --base main --json             # before
+argus run --dry-run --base main --json     # now
+argus verify --import verdicts.json        # before
+argus report verify verdicts.json          # now
+argus report batch 2 --snapshot "$id"      # before
+argus report export 2 --snapshot "$id"     # now
+```
 
 ## Scripts and agents
 
-`--json` (or `-j`) is a global flag, accepted before or after the command. In JSON mode stdout carries exactly one JSON document and all progress goes to stderr. `init`, `check`, `run`, `verify`, `config show`, `report create`, `report list`, `report show`, `report evidence` and `report html` support it; any other command rejects it as a usage error. A failure writes `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }`.
+`--json` (or `-j`) is a global flag, accepted before or after the command. In JSON mode stdout carries exactly one JSON document and all progress goes to stderr. `run`, `report create`, `report list`, `report show`, `report export`, `report verify`, `init` and `config` support it; any other command rejects it as a usage error. A failure writes `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }`.
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Success |
-| 1 | Failure, including `check` and `run` when a check is blocked |
-| 2 | Usage error: unknown command or option, surplus argument, missing or empty option value, unsupported `--json`, a missing `--base` for change questions, or input that needs a terminal |
+| 1 | Failure, including `run` and `run --dry-run` when a check is blocked |
+| 2 | Usage error: unknown or retired command or option, surplus argument, missing or empty option value, unsupported `--json`, a missing `--base` for change questions, or input that needs a terminal |
 
-`argus --help --json` describes every command, option and positional; `argus <command> --help --json` describes one. `argus --version --json` prints the name, binary and version.
+`argus --help --json` describes every command, option and positional, with each command's `tier`, the `suggestions` for the current directory and the `retired` paths; `argus <command> --help --json` describes one. `argus --version --json` prints the name, binary and version.
 
-`check --json`, `run --json` and `report create --json` print a compact index: summary, model and one entry per check with its status, answer, verification and context notes. Source, rubrics, per-check instructions and unresolved expressions stay out of it (`contextReview.unresolvedCount` counts the expressions); fetch them from the saved snapshot with `report show` and `report evidence`. `run --json` adds the saved run report's `reportPath` and the number of older run reports it pruned as `prunedReports`. `report create --json` saves the snapshot and template like the text form and adds `snapshotId`, `snapshotPath` and `verdictFile`. `init --json` returns the created config path and the `next` command to run.
+`run --dry-run --json`, `run --json` and `report create --json` print a compact index: summary, model, `skipped` (`{ path, reason }` for each file Argus could not parse) and one entry per check with its status, answer, verification and context notes. Source, rubrics, per-check instructions and unresolved expressions stay out of it (`contextReview.unresolvedCount` counts the expressions); fetch them from the saved snapshot with `report show`. `run --json` adds the saved run report's `reportPath` and the number of older run reports it pruned as `prunedReports`. `report create --json` saves the snapshot and template like the text form and adds `snapshotId`, `snapshotPath` and `verdictFile`. `report export --json` prints `{ snapshotId, batches, parts: [{ number, text }] }`, `report export --html --json` prints `{ path }` and `report verify --json` prints `{ imported, remaining, uncertain }`. `init --json` returns the created config path and the `next` command to run.
 
 ## Guides
 
