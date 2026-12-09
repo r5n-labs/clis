@@ -227,7 +227,8 @@ What the check cannot prove: it reads structure, not meaning. A section with one
 |---|---|---|---|---|
 | L0 journal | `<git-path>/ari/journal/<id>.jsonl` | hook adapters and `ari` itself | until the task is consolidated | last `config.context.journalTail` events |
 | L1 task notes | `notes` in the task record | `ari note` | with the task | all notes of the task, newest first |
-| L2 knowledge | `.ari/knowledge/<kid>.md` | `ari note --global`, `ari approve <id> --answer`, `ari memory --sleep --apply` | until archived | ranked, within budget |
+| L2 knowledge | `.ari/knowledge/<kid>.md` | `ari note --global`, `ari approve <id> --answer`, `ari memory --sleep --apply`, `ari memory --import --apply` | until archived | ranked, within budget |
+| L2 local knowledge | `<git-common-dir>/ari/local/knowledge/<12 hex>.md` | `ari note --local`, `ari memory --import --apply` | until archived or the clone is removed | ranked with L2, marked as local |
 
 A knowledge entry:
 
@@ -244,6 +245,18 @@ Profile resolution must stay synchronous: `atlas run` resolves before spawning.
 ```
 
 `kind` is one of `fact`, `decision`, `constraint`, `pattern` or `gotcha`. The id is a slug of the first words of the text, de-duplicated like task ids. An entry body is at most `config.knowledge.maxEntryBytes` bytes.
+
+### Two tiers of knowledge
+
+Committed knowledge travels with the repository, so it must never hold a private fact. Local knowledge is the place for one: `ari note --local "<text>"` writes an entry in the committed format under the git common directory, which every worktree of the clone shares and git never tracks. Its id is `local:` and 12 hex digits of the text's hash, so the id names no private word and no committed id can clash with it. Readers take both tiers, and every text that shows a local entry marks it `(local: never copy into a committed file)`. The sleep pass never sees the local tier, and ari refuses to copy a local entry into a committed file: a task note, `ari note --global`, a sleep proposal or an import entry that repeats an active local entry, and a design that cites a local id or repeats its text, are all refused. No local id reaches a task record, because the journal's context events keep only committed ids. The local tier keeps its own byte budget, `knowledge.maxBytes`, and `ari doctor` checks it.
+
+### Importing Claude Code's auto memory
+
+Where ari is installed, Claude Code's own memory is switched off, but what it already holds is often worth keeping. `ari memory --import` brings it over in one reviewed step without ever writing Claude Code's files. It finds the project's memory directory as Claude Code does, reads its Markdown files within fixed caps, and prints them as candidates with a content hash, a status, a suggested kind and tier and privacy flags. The bodies are untrusted text, so the document says to read them as data, and the text output fences them. An agent or a person writes a proposal outside the repository, keeping facts as entries with `"local": true` for private ones and rejecting the rest, and `ari memory --import --apply <file>` checks it whole: it refuses a committed entry whose text the privacy scan flags or that comes from a personal (`type: user`) file, a text that repeats an active entry, and a proposal file that a commit could carry.
+
+Each entry cites `claude-memory:<sha256>` of the file it came from, so a committed entry names the bytes but never the file. Decisions are recorded in an import ledger next to the local tier, clone-wide and never committed, and the status of a file comes from what the checkout holds first and the ledger second: a fresh clone sees committed imports by their sources, and an import made on another branch reads as `elsewhere` until its worktree is gone. `ari memory --import --undo` removes what one import created while it is unchanged, all or nothing. While Claude Code's auto memory is off and its project directory holds pending files, the session start, bare `ari`, `ari install` and `ari doctor` offer the import; a directory that serves other projects too is never offered.
+
+Imported text stays quoted wherever an agent reads it: the context pack and `ari memory <id>` put it in a fence that its own backticks cannot close, and the brief puts it in one code span, so a line such as `Rules:` in an imported file cannot pass for ari's own.
 
 ### Context pack
 
@@ -491,7 +504,7 @@ Adapters only exist for agents whose hook protocol is documented; others use the
 
 ### The session start
 
-`session-start` is the one channel that reaches every agent at every start, and Claude Code skips `AGENTS.md` whenever a `CLAUDE.md` hides it, so the hook carries what an agent must know: the context pack or the brief, the next action of `ari next` with its commands, four fixed rules (scope, `ari check` before `ari done`, the commands that only people run, which are `ari approve` and `ari memory --restore`, and `ari task <id> --block` when stuck) and four fixed lines on memory (search knowledge before deciding, `ari note` and its kinds, snapshots before a risky change and a design approval and after a reset, and no private fact in a note because `.ari/tasks/` and `.ari/knowledge/` are committed). The parts are built independently, and an error in the first two leaves only that part out, with a stderr line; the fixed parts are constants, so the answer is never empty where ari is installed. A blocked task gets a `Wait:` line that names the person's command instead of `Run:`, and so does a stage that waits for a person's approval; no `Run:` line names a people-only command. Inside an unattended run (`ARI_RUN` set) the rules are the unattended variant: nobody reads the session, the agent works only on the active task, ari runs `ari done` itself, and the agent blocks with a question when it needs a person. `docs/reference.md` gives the exact text.
+`session-start` is the one channel that reaches every agent at every start, and Claude Code skips `AGENTS.md` whenever a `CLAUDE.md` hides it, so the hook carries what an agent must know: the context pack or the brief, the next action of `ari next` with its commands, four fixed rules (scope, `ari check` before `ari done`, the commands that only people run, which are `ari approve` and `ari memory --restore`, and `ari task <id> --block` when stuck) and four fixed lines on memory (search knowledge before deciding, `ari note` and its kinds, snapshots before a risky change and a design approval and after a reset, and private facts only in `ari note --local` because `.ari/tasks/` and `.ari/knowledge/` are committed). While Claude Code's auto memory holds files that ari has not imported, an `Import:` part follows them, except inside an unattended run. The parts are built independently, and an error in the first two leaves only that part out, with a stderr line; the fixed parts are constants, so the answer is never empty where ari is installed. A blocked task gets a `Wait:` line that names the person's command instead of `Run:`, and so does a stage that waits for a person's approval; no `Run:` line names a people-only command. Inside an unattended run (`ARI_RUN` set) the rules are the unattended variant: nobody reads the session, the agent works only on the active task, ari runs `ari done` itself, and the agent blocks with a question when it needs a person. `docs/reference.md` gives the exact text.
 
 ### The session brief
 
