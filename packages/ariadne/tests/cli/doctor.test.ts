@@ -474,7 +474,8 @@ describe("ari doctor and Claude Code's auto memory", () => {
 
   test("reads the main checkout's local settings from a linked worktree", async () => {
     await setUp();
-    await repo.commitAll("ari installed");
+    await repo.git("add", "--all");
+    await repo.git("-c", "core.hooksPath=/dev/null", "commit", "--quiet", "--message", "ari installed");
     const linked = join(repo.parent, "linked");
     await repo.git("worktree", "add", "--quiet", "-b", "linked", linked);
     memorySetting(".claude/settings.local.json", true);
