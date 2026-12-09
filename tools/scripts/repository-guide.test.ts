@@ -1,21 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { argusPlanArgs } from "./test-support";
 
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const MAX_GUIDE_LINES = 150;
 const FILE_SIZE_CELL = "`bun run lint:size`";
 const ARI_BLOCK_START = "<!-- ari:begin -->";
-const CHECK_PLAN = { command: "bun argus check --base <rev>", marker: /\bargus check\b/ };
-const DRY_RUN_PLAN = { command: "bun argus run --dry-run --base <rev>", marker: /\bargus run --dry-run\b/ };
+const LIVE_PLAN = { command: "bun argus run --dry-run --base <rev>", marker: /\bargus run --dry-run\b/ };
+const RETIRED_PLAN = { command: "bun argus check --base <rev>", marker: /\bargus check\b/ };
 
 const read = (path: string) => readFileSync(join(REPOSITORY_ROOT, path), "utf8");
 const rootGuide = read("AGENTS.md");
 const toolsGuide = read("tools/AGENTS.md");
 const githubGuide = read(".github/AGENTS.md");
-const planArgs = await argusPlanArgs();
-const [livePlan, retiredPlan] = planArgs[0] === "check" ? [CHECK_PLAN, DRY_RUN_PLAN] : [DRY_RUN_PLAN, CHECK_PLAN];
 
 function section(markdown: string, heading: string): string | null {
   const lines = markdown.split("\n");
@@ -41,7 +38,7 @@ describe("the root AGENTS.md", () => {
   test("lists the file-size check and the live argus plan command in its Quick Reference", () => {
     const cells = tableCells(section(rootGuide, "## Quick Reference"));
     expect(cells).toContain(FILE_SIZE_CELL);
-    expect(cells).toContain(`\`${livePlan.command}\``);
+    expect(cells).toContain(`\`${LIVE_PLAN.command}\``);
   });
 
   test("introduces the custom checks in the git hooks section, before the ari block", () => {
@@ -67,14 +64,14 @@ describe("the argus plan command in the guides", () => {
     ["AGENTS.md", rootGuide],
     ["tools/AGENTS.md", toolsGuide],
   ])("%s names only the plan command that argus offers", (_path, guide) => {
-    expect(guide).not.toMatch(retiredPlan.marker);
+    expect(guide).not.toMatch(RETIRED_PLAN.marker);
   });
 
   test.each([
     ["AGENTS.md", rootGuide],
     ["tools/AGENTS.md", toolsGuide],
   ])("%s passes once only its plan command is swapped for the other form", (_path, guide) => {
-    expect(guide.replaceAll(livePlan.command, retiredPlan.command)).not.toMatch(livePlan.marker);
+    expect(guide.replaceAll(LIVE_PLAN.command, RETIRED_PLAN.command)).not.toMatch(LIVE_PLAN.marker);
   });
 });
 

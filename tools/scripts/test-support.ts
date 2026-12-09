@@ -3,10 +3,6 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const NOT_FOUND_STATUS = 404;
-const REPOSITORY_ROOT = join(import.meta.dir, "../..");
-const ARGUS_ENTRY = join(REPOSITORY_ROOT, "packages/argus/src/cli.ts");
-const ARGUS_CHECK_PLAN = ["check"] as const;
-const ARGUS_DRY_RUN_PLAN = ["run", "--dry-run"] as const;
 
 type ProcessResult = { exitCode: number; stderr: string; stdout: string };
 type ProcessOptions = { cwd?: string; env?: Record<string, string | undefined> };
@@ -22,17 +18,6 @@ export async function runProcess(command: readonly string[], options: ProcessOpt
     new Response(child.stderr).text(),
   ]);
   return { exitCode, stderr, stdout };
-}
-
-export async function argusPlanArgs(): Promise<readonly string[]> {
-  const result = await runProcess([process.execPath, ARGUS_ENTRY, "--help", "--json"], {
-    cwd: REPOSITORY_ROOT,
-    env: { ...process.env },
-  });
-  if (result.exitCode !== 0) throw new Error(`argus --help --json exited ${result.exitCode}: ${result.stderr}`);
-  const document = JSON.parse(result.stdout) as { commands?: { name?: unknown }[] };
-  const names = (document.commands ?? []).map((command) => command.name);
-  return names.includes("check") ? ARGUS_CHECK_PLAN : ARGUS_DRY_RUN_PLAN;
 }
 
 export async function initCommittedRepository(directory: string): Promise<void> {

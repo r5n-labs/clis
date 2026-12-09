@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { argusPlanArgs, initCommittedRepository, runProcess } from "./test-support";
+import { initCommittedRepository, runProcess } from "./test-support";
 
 type Question = { context?: string; flag?: string[]; id: string };
 type ArgusConfig = {
@@ -27,6 +27,7 @@ const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const ARGUS_ENTRY = join(REPOSITORY_ROOT, "packages/argus/src/cli.ts");
 const ARGUS_DIRECTORY = join(REPOSITORY_ROOT, ".argus");
 const CONFIG_PATH = join(ARGUS_DIRECTORY, "config.json");
+const PLAN_ARGS = ["run", "--dry-run"];
 const MODEL_VARIABLE_PREFIXES = ["CLOUDFLARE_", "TYPESAFE_", "CLEF_"];
 const REPOSITORY_PLAN_TIMEOUT_MS = 180_000;
 const MIN_REQUEST_BYTES = 200_000;
@@ -110,7 +111,6 @@ const FIXTURE_CHANGES: Record<string, (source: string) => string> = {
 };
 
 const config = JSON.parse(readFileSync(CONFIG_PATH, "utf8")) as ArgusConfig;
-const planArgs = await argusPlanArgs();
 let fixture: string;
 
 beforeEach(() => {
@@ -129,7 +129,7 @@ function offlineEnv(): Record<string, string | undefined> {
 
 async function plan(cwd: string, configPath: string) {
   return await runProcess(
-    [process.execPath, ARGUS_ENTRY, ...planArgs, "--config", configPath, "--base", "HEAD", "--json"],
+    [process.execPath, ARGUS_ENTRY, ...PLAN_ARGS, "--config", configPath, "--base", "HEAD", "--json"],
     { cwd, env: offlineEnv() },
   );
 }
