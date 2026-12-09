@@ -9,7 +9,7 @@ Sisyphus has five commands. `check`, `version`, `stone` and `roll` are the every
 - **Flags are kebab-case** in help and examples (`--dry-run`, `--from-commits`, `--create-release`). The camelCase spellings (`--dryRun`) are still accepted.
 - **Parsing is strict.** An unknown option, a missing option value or a malformed number stops the command before it touches anything.
 - **`-j, --json` is global.** Every command that produces data accepts it and writes exactly one JSON document to stdout; progress, prompts and warnings go to stderr. A failure writes `{"error": {"_tag", "message", "hint", "exitCode", "causes"}}` instead. `roll --json` keeps its release report (see below), and `--json` never prompts: a command that would need an answer fails instead (see the exit codes below).
-- **Exit codes:** `0` success (including a cancelled prompt), `1` failure, `2` usage error: an unknown option, a missing or invalid option value, options that cannot be combined, a prompt that cannot be shown because stdin or stdout is not a terminal or `--json` is set, `roll` run without `--yes` where it cannot ask for consent, or a [retired command](#migrating-from-015). State conflicts, such as an existing config or existing workflow files, and selections that name unknown, ignored or filtered-out packages exit `1`. Commands that check for a missing answer before prompting exit `1` with a plain error instead: `version` without a message or package selection.
+- **Exit codes:** `0` success (including a cancelled prompt), `1` failure, `2` usage error: an unknown option, a missing or invalid option value, options that cannot be combined, a prompt that cannot be shown because stdin or stdout is not a terminal or `--json` is set, `roll` run without `--yes` where it cannot ask for consent, `version` with a message but without a package selection (`--major`, `--minor`, `--patch`, or `--bump` with `--all`) outside a terminal, or a [retired command](#migrating-from-015). State conflicts, such as an existing config or existing workflow files, and selections that name unknown, ignored or filtered-out packages exit `1`. Commands that check for a missing answer before prompting exit `1` with a plain error instead: `version` without a message.
 - **Prompts need a terminal on both stdin and stdout.** With stdin closed or redirected, commands do not treat a terminal on stdout as interactive; they fail fast instead of exiting 0 after an empty prompt.
 - **A broken config fails fast.** Malformed JSON or a wrongly typed key in `.sisyphus/config.json` stops every command that reads the config with the file path and the offending key, instead of silently falling back to defaults. `init --ci` reads the `provider` setting, so a broken config stops it too. `stone` refuses to run before `sis init`.
 
@@ -70,7 +70,7 @@ sisyphus version --bump patch --all --filter @org/core --message "fix: beta repa
 
 With `--json`, `version` prints `{"dryRun", "stones"}`, where `stones` lists the stones it created (or would create).
 
-Conflicting options and invalid values exit 2 before anything is written: `--from-commits` with `--bump`, `--all`, a package list or a message; a message given both positionally and with `--message`; an empty `--bump`, `--filter`, `--tag` or message; a `--tag` that is not a prerelease identifier; `--bump` with `--major`, `--minor` or `--patch`. A selection that names unknown, ignored or filtered-out packages exits 1.
+Conflicting options and invalid values exit 2 before anything is written: `--from-commits` with `--bump`, `--all`, a package list or a message; a message given both positionally and with `--message`; an empty `--bump`, `--filter`, `--tag` or message; a `--tag` that is not a prerelease identifier; `--bump` with `--major`, `--minor` or `--patch`; outside a terminal, a message without `--major`, `--minor`, `--patch` or `--bump`. A selection that names unknown, ignored or filtered-out packages exits 1.
 
 Packages that depend on the bumped ones are picked up automatically and get a dependency (patch-level) bump.
 
@@ -220,13 +220,16 @@ The generated release workflows keep the recovery ledger between attempts, so re
 | `sis stone delete <id>` | `sis stone <id> --delete` |
 | `sis stone list -v` | `sis stone --verbose` |
 | `sis pr -u <url>` | `sis version --from-pr --url <url>` |
+| `sis pr -m <text>` / `-p <list>` | `sis version --from-pr --message <text>` / `--packages <list>` |
 | `sis actions release-pr` | `sis roll --pr` |
 | `sis actions init --all` | `sis init --ci all` |
 | `sis actions init --create-stone` / `--release` | `sis init --ci create-stone` / `--ci release` |
 | `sis roll --preview` | `sis roll --dry-run` (the report carries `changelogs`) |
-| `sis roll --keep`, `sis roll --no-commit` | removed |
+| `sis roll --preview --keep`, `sis roll --no-commit` | removed; for a local release, roll without `--tags`, `--push` and `--npm` |
 | `sis check --config` | removed; read `.sisyphus/config.json` |
 | `sis migrate` | removed; install 0.15 once to import changesets: `bun add --global @r5n/sisyphus@0.15 && sis migrate` |
+
+Under `version`, `-m` means `--minor` and `-p` means `--patch`, so `sis pr`'s short `-m` and `-p` do not carry over: `--from-pr` refuses them with exit 2. `sis stone <ids> --delete --json` prints `{ deleted: true, ids: [...] }` instead of `{ deleted: true, id }`.
 
 Workflows generated by 0.15 call `sis pr` and `sis actions release-pr` and pin `@r5n/sisyphus@0.15.x`, so they keep working until you regenerate them; run `sis init --ci all --yes` (or the selection you installed) to move them to the new commands. A release PR prepared by 0.15 still publishes with `roll --publish-only`, and an interrupted 0.15 roll still resumes.
 
