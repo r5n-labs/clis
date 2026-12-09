@@ -20,7 +20,7 @@ Five command-line tools built with TypeScript and [Bun](https://bun.sh). Each bu
 | <img src="packages/hydra/assets/logo.svg" width="48" alt="Hydra: three serpent heads"> | [**Hydra**](packages/hydra) | Create and manage a fleet of self-hosted GitHub Actions runners. | [npm](https://www.npmjs.com/package/@r5n/hydra) |
 | <img src="packages/atlas/assets/logo.svg" width="48" alt="Atlas: a globe held aloft"> | [**Atlas**](packages/atlas) | Combine environment profiles and pass them to a command or dotenv file. | [npm](https://www.npmjs.com/package/@r5n/atlas) |
 | <img src="packages/argus/assets/logo.svg" width="48" alt="Argus: a watchful eye"> | [**Argus**](packages/argus) | Review code incrementally with configurable questions, cached model answers and independent verdicts. | [npm](https://www.npmjs.com/package/@r5n/argus) |
-| <img src="packages/ariadne/assets/logo.svg" width="48" alt="Ariadne: a thread through a labyrinth"> | [**Ariadne**](packages/ariadne) | Give coding agents task contracts, gates the CLI evaluates, and memory that stays small. Works with any agent; hooks for Claude Code, Codex CLI and Gemini CLI, and an MCP server and skill for them and Cursor. | [npm](https://www.npmjs.com/package/@r5n/ariadne) |
+| <img src="packages/ariadne/assets/logo.svg" width="48" alt="Ariadne: a thread through a labyrinth"> | [**Ariadne**](packages/ariadne) | Give coding agents task contracts, gates the CLI evaluates, and memory that stays small. Works with any agent that runs shell commands; hooks for Claude Code, Codex CLI and Gemini CLI, and in part Cursor and GitHub Copilot CLI. | [npm](https://www.npmjs.com/package/@r5n/ariadne) |
 
 ## Get started
 
