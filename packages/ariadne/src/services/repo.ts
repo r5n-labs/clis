@@ -43,6 +43,9 @@ const WORKTREE_FIELD = "worktree ";
 const BARE_FIELD = "bare";
 const PRUNABLE_FIELD = "prunable";
 const ERROR_PREFIX = /^(?:error|fatal): /;
+const STOP_SIGNAL = "SIGKILL";
+const runningGit = new Set<Bun.Subprocess>();
+let gitStopped = false;
 
 export async function runGit(cwd: string, args: readonly string[], options: GitOptions = {}): Promise<GitOutput> {
   const argv = [...GIT, ...args];
@@ -56,6 +59,12 @@ export async function runGit(cwd: string, args: readonly string[], options: GitO
   if (allowed.includes(exitCode)) return { exitCode, stderr, stdout };
   const reason = stderr.trim() || stdout.trim() || "no output";
   throw new Error(`git ${args.join(" ")} failed in ${cwd} with exit code ${exitCode}: ${reason}`);
+}
+
+export function stopGitProcesses(): void {
+  gitStopped = true;
+  for (const child of runningGit) child.kill(STOP_SIGNAL);
+  runningGit.clear();
 }
 
 export function runGitWithoutHooks(cwd: string, args: readonly string[], options?: GitOptions): Promise<GitOutput> {
@@ -241,14 +250,18 @@ function sha256Path(path: string): string | null {
 }
 
 function spawnGit(argv: string[], cwd: string, options: GitOptions) {
+  if (gitStopped) throw new Error(`Did not run ${argv.join(" ")} in ${cwd}: ari stopped its git processes`);
   try {
-    return Bun.spawn(argv, {
+    const child = Bun.spawn(argv, {
       cwd,
       env: { ...process.env, ...absolutePathEnvironment(), ...options.env },
       stderr: "pipe",
       stdin: options.stdin === undefined ? "ignore" : new TextEncoder().encode(options.stdin),
       stdout: "pipe",
     });
+    runningGit.add(child);
+    void child.exited.finally(() => runningGit.delete(child));
+    return child;
   } catch (cause) {
     throw new Error(`Could not run ${argv.join(" ")} in ${cwd}`, { cause });
   }

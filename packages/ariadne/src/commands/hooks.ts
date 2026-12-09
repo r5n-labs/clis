@@ -10,6 +10,7 @@ import {
   respondToHook,
   uninstallHooks,
 } from "../services/hooks/registry";
+import { stopGitProcesses } from "../services/repo";
 import { projectRoot, requireText } from "./shared";
 
 type HooksChange = InstalledHooks | UninstalledHooks | InstalledGitHooks;
@@ -73,16 +74,11 @@ export const hook = defineCommand({
   run: async (ctx) => {
     const stdin = process.stdin.isTTY ? "" : await Bun.stdin.text();
     const response = await respondToHook(ctx.positionals.agent, ctx.positionals.event, stdin, process.cwd());
+    if (response.expired) stopGitProcesses();
     if (response.warning !== null) process.stderr.write(`${response.warning}\n`);
     if (response.stdout.length > 0) process.stdout.write(`${response.stdout}\n`);
-    if (response.expired) await stopPendingChecks();
   },
 });
-
-async function stopPendingChecks(): Promise<never> {
-  await new Promise<void>((resolve) => process.stdout.write("", () => resolve()));
-  return process.exit();
-}
 
 function renderChange(result: HooksChange): string {
   if ("files" in result) {
