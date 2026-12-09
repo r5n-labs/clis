@@ -246,6 +246,16 @@ describe("the local tier stays out of committed copies and the sleep pass", () =
       ok: false,
     });
     expect(await artifact("Short phrase here. Nothing private.")).toMatchObject({ ok: true });
+
+    const record = `.ari/tasks/${created.id}.json`;
+    for (const context of [`- ${local.id}: the gateway`, `We know that ${PRIVATE_TEXT.toLowerCase()}`]) {
+      repo.write(path, designText("Add the thing", { "Acceptance criteria": FEATURE_CRITERIA, Context: context }));
+      const done = await ari(repo, ["done", "--json"]);
+      expect(done.exitCode).toBe(1);
+      expect(done.stdout).toContain(local.id);
+      expect(repo.read(record)).not.toContain("local:");
+      expect(repo.read(record)).toContain("the local entry <local id>; local entries stay in this clone");
+    }
   });
 });
 

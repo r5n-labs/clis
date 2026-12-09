@@ -3,12 +3,14 @@ import type { KnowledgeEntry } from "./types";
 export const LOCAL_ID_PREFIX = "local:";
 export const LOCAL_MARK = " (local: never copy into a committed file)";
 export const IMPORTED_MARK = " (imported)";
+export const HIDDEN_LOCAL_ID = "<local id>";
 
 const MIN_FENCE = 3;
 const BACKTICK_RUNS = /`+/g;
 const TRAILING_NEWLINES = /\n+$/;
 const CONTINUATION = /\n/g;
 const ITEM_INDENT = "\n  ";
+const LOCAL_ID_TEXT = /local:[0-9a-f]{12}(?:-\d+)?/g;
 const IMPORTED_SOURCE = /^[a-z][a-z0-9-]*-memory:[0-9a-f]{64}$/;
 
 export function code(text: string): string {
@@ -40,6 +42,10 @@ export function isImported(entry: Pick<KnowledgeEntry, "sources">): boolean {
 
 export function isLocalId(id: string): boolean {
   return id.startsWith(LOCAL_ID_PREFIX);
+}
+
+export function withoutLocalIds(text: string): string {
+  return text.replace(LOCAL_ID_TEXT, HIDDEN_LOCAL_ID);
 }
 
 export function entryMarks(entry: Pick<KnowledgeEntry, "id" | "sources">): string {

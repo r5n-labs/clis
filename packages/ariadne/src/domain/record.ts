@@ -3,6 +3,7 @@ import { answerCommand, blockCommand, startCommand } from "./commands";
 import { compareStrings } from "./compare";
 import { sha256Hex } from "./hash";
 import { stableStringify } from "./json";
+import { withoutLocalIds } from "./quote";
 import type {
   ApprovedStage,
   FailedAttempt,
@@ -130,7 +131,7 @@ export function recordFailure(record: TaskRecord, attempt: FailedAttempt, budget
     ...record,
     attempts,
     history: exhausted ? [...record.history, failed, blocked] : [...record.history, failed],
-    lastFailure: attempt,
+    lastFailure: withoutLocalIdsIn(attempt),
     question: exhausted ? BUDGET_EXHAUSTED : record.question,
     status: exhausted ? "blocked" : "active",
   };
@@ -138,7 +139,16 @@ export function recordFailure(record: TaskRecord, attempt: FailedAttempt, budget
 
 export function recordWaiting(record: TaskRecord, attempt: FailedAttempt): TaskRecord {
   requireStatus(record, ["active"], "record a waiting stage for");
-  return { ...record, lastFailure: attempt };
+  return { ...record, lastFailure: withoutLocalIdsIn(attempt) };
+}
+
+function withoutLocalIdsIn(attempt: FailedAttempt): FailedAttempt {
+  const gates = attempt.gates.map((gate) => ({
+    ...gate,
+    details: gate.details.map(withoutLocalIds),
+    summary: withoutLocalIds(gate.summary),
+  }));
+  return { ...attempt, gates };
 }
 
 export function amend(record: TaskRecord, amendment: Amendment, at: string): TaskRecord {
