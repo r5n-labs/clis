@@ -29,6 +29,7 @@ const AGENT_GRACE_MS = 5000;
 const MS_PER_SECOND = 1000;
 const MAX_TIMER_MS = 2_147_483_647;
 const MAX_CAPTURE_BYTES = 1_048_576;
+const PLACEHOLDERS = new RegExp(`${escaped(PROMPT_PLACEHOLDER)}|${escaped(MODEL_PLACEHOLDER)}`, "g");
 const ABSOLUTE_PATH_HINT =
   ", and keep the directory of its program in an absolute entry of PATH (a review agent ignores the others)";
 const BASE_ENVIRONMENT = [
@@ -116,10 +117,14 @@ export function agentArgv(invocation: AgentInvocation, prompt: string): string[]
     );
   }
   const argv = command.map((part) =>
-    part.replaceAll(PROMPT_PLACEHOLDER, () => prompt).replaceAll(MODEL_PLACEHOLDER, () => model ?? ""),
+    part.replaceAll(PLACEHOLDERS, (token) => (token === PROMPT_PLACEHOLDER ? prompt : (model ?? ""))),
   );
   const appended = !takesModel && model !== null && config.modelFlag !== undefined ? [config.modelFlag, model] : [];
   return [...argv, ...appended];
+}
+
+function escaped(text: string): string {
+  return text.replace(/[{}]/g, (brace) => `\\${brace}`);
 }
 
 export function agentEnvironment(config: AgentConfig): Record<string, string | undefined> {

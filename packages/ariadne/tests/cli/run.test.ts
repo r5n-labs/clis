@@ -279,6 +279,19 @@ describe("ari run", () => {
     expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ attempts: 0, status: "active" });
   });
 
+  test("leaves {model} and {prompt} in the prompt text as the repository has them", async () => {
+    const check = "echo '{model} and {prompt}' && ls src/feature.txt";
+    const config = JSON.parse(repo.read(".ari/config.json"));
+    const script = `printf '%s${PROMPT_SEPARATOR}' "$1" >> '${promptLog}'; mkdir -p src && touch src/feature.txt`;
+    config.agents = { fake: { command: ["sh", "-c", script, "agent", "{prompt}", "{model}"], model: "m1" } };
+    repo.write(".ari/config.json", JSON.stringify(config, null, 2));
+    await readyTask(1, check);
+
+    await expectOk(repo, ["run", "--agent", "fake"]);
+
+    expect(prompts()[0]).toContain(check);
+  });
+
   test("never invents an agent command", async () => {
     await readyTask();
     const result = await ari(repo, ["run", "--agent", "claude"]);
