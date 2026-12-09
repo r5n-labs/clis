@@ -37,20 +37,14 @@ describe("ari init", () => {
     }
   });
 
-  test("names ari setup as the next step only when it wrote a skill for Claude Code", async () => {
+  test("names ari new as the next step, and reports the auto memory key it adds for Claude Code", async () => {
     const bare = await ari(repo, ["init"]);
     expect(bare.stdout).toContain('Next: ari new "<title>"');
-    expect(bare.stdout).not.toContain("ari setup");
 
-    const codex = await ari(repo, ["init", "--skills", "codex"]);
-    expect(codex.stdout).toContain('Next: ari new "<title>"');
-    expect(codex.stdout).not.toContain("ari setup");
-
-    const claude = await ari(repo, ["init", "--skills", "claude"]);
-    expect(claude.stdout).toContain('Next: ari setup, then ari new "<title>"');
-
-    const again = await ari(repo, ["init", "--skills", "claude"]);
-    expect(again.stdout).toContain('Next: ari setup, then ari new "<title>"');
+    const claude = await ari(repo, ["init", "--agents", "claude"]);
+    expect(claude.stdout).toContain('Next: ari new "<title>"');
+    expect(claude.stdout).toContain("claude autoMemoryEnabled: created (.claude/settings.json)");
+    expect(claude.stdout).not.toContain("ari setup");
   });
 
   test("is idempotent: a second run changes no byte", async () => {
@@ -100,7 +94,7 @@ describe("ari init", () => {
     const agents = repo.read("AGENTS.md");
     expect(agents).toBe(`# Rules\n\n${current}\n## Footer\n`);
     expect(agents).toContain("`ari snapshot`");
-    expect(agents).toContain("`ari skills list`");
+    expect(agents).not.toContain("skills");
     expect((await ariJson<InitResult>(repo, ["init"])).agentsMd.action).toBe("unchanged");
     const after = JSON.parse((await ari(repo, ["doctor", "--json"])).stdout) as {
       checks: { name: string; status: string }[];

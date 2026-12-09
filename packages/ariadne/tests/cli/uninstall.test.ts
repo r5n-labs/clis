@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { MCP_PROJECT_BEFORE } from "../fixtures/ari-0.7/mcp";
+import { writeFiles, writeLegacy } from "../helpers/ari-0.7";
 import { type AriResult, ari } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 import { installationPath, prepareInstallation, SETUP } from "../helpers/installation";
@@ -27,8 +29,6 @@ type Report = {
 
 const CONFIRM = "Remove these?";
 const TEAM_SETTINGS = '{\n  // team settings\n  "permissions": { "allow": ["Bash(make test)"] }\n}\n';
-const TEAM_SERVERS = '{"mcpServers":{"docs":{"command":"docs-mcp"}}}';
-const TEAM_CODEX = '[mcp_servers.docs]\ncommand = "docs-mcp"\n';
 const TEAM_GEMINI = '{\n  "theme": "dark"\n}\n';
 const SKIPPED_BY_ARI = [".git", ".ari", "AGENTS.md"];
 const FILE_MODE = 0o777;
@@ -83,6 +83,11 @@ function everything(): Record<string, Record<string, string>> {
   };
 }
 
+async function installWithLegacy(): Promise<void> {
+  await install(SETUP);
+  writeLegacy(repo, "project");
+}
+
 function summary(rows: readonly Row[]): string[] {
   return rows.map((row) => `${row.kind}:${row.agent ?? "-"} ${row.file ?? "-"} ${row.action}`);
 }
@@ -90,11 +95,10 @@ function summary(rows: readonly Row[]): string[] {
 describe("ari uninstall", () => {
   test("gives every file back as it was, removes what ari created and keeps what is not ari's", async () => {
     repo.write(".claude/settings.json", TEAM_SETTINGS);
-    repo.write(".mcp.json", TEAM_SERVERS);
-    repo.write(".codex/config.toml", TEAM_CODEX);
+    writeFiles(repo.root, MCP_PROJECT_BEFORE);
     await repo.commitAll("team files");
     const before = everything();
-    await install(SETUP);
+    await installWithLegacy();
     expect(repo.read(".claude/settings.json")).not.toBe(TEAM_SETTINGS);
 
     const { report, result } = await uninstallJson(["--yes"]);
@@ -104,12 +108,17 @@ describe("ari uninstall", () => {
     expect(summary(report.targets)).toEqual([
       "git:- .git/hooks/pre-commit removed",
       "git:- .git/hooks/pre-push removed",
+      "skill:cursor .cursor/skills removed",
+      "skill:gemini .gemini/skills removed",
       "skill:codex .agents/skills removed",
       "skill:claude .claude/skills removed",
-      "mcp:codex .codex/config.toml restored",
+      "mcp:cursor .cursor/mcp.json removed",
+      "mcp:gemini .gemini/settings.json restored",
+      "mcp:codex .codex/config.toml removed",
       "mcp:claude .mcp.json restored",
       "hooks:codex .codex/hooks.json removed",
       "hooks:claude .claude/settings.json restored",
+      "memory:claude .claude/settings.json removed",
     ]);
     expect(report.targets.filter((row) => row.action === "restored").map((row) => row.detail)).toEqual([
       "as it was before the install, byte for byte",
@@ -117,8 +126,7 @@ describe("ari uninstall", () => {
       "as it was before the install, byte for byte",
     ]);
     expect(repo.read(".claude/settings.json")).toBe(TEAM_SETTINGS);
-    expect(repo.read(".mcp.json")).toBe(TEAM_SERVERS);
-    expect(repo.read(".codex/config.toml")).toBe(TEAM_CODEX);
+    for (const [file, text] of Object.entries(MCP_PROJECT_BEFORE)) expect(repo.read(file)).toBe(text);
     expect(everything().work).toEqual(before.work);
     expect(everything().hooks).toEqual(before.hooks);
     expect(existsSync(join(repo.root, ".ari/config.json"))).toBe(true);
@@ -132,9 +140,9 @@ describe("ari uninstall", () => {
   });
 
   test("keeps an edit made after the install and removes only ari's entries", async () => {
-    await install(SETUP);
+    await installWithLegacy();
     repo.write(".claude/settings.json", repo.read(".claude/settings.json").replace("{\n", '{\n  "model": "opus",\n'));
-    repo.write(".mcp.json", repo.read(".mcp.json").replace('"mcpServers"', '"docs": {}, "mcpServers"'));
+    repo.write(".mcp.json", repo.read(".mcp.json").replace('"mcpServers"', '"theme": "dark", "mcpServers"'));
 
     const { report, result } = await uninstallJson(["--agent", "claude", "--yes"]);
 
@@ -143,13 +151,23 @@ describe("ari uninstall", () => {
     expect(restored.map((row) => row.file)).toEqual([".mcp.json", ".claude/settings.json"]);
     expect(restored.every((row) => row.detail?.includes("your edits stay"))).toBe(true);
     expect(JSON.parse(repo.read(".claude/settings.json"))).toEqual({ model: "opus" });
-    expect(JSON.parse(repo.read(".mcp.json"))).toEqual({ docs: {} });
+    expect(JSON.parse(repo.read(".mcp.json"))).toEqual({
+      mcpServers: { docs: { args: ["--stdio"], command: "docs-server" } },
+      theme: "dark",
+    });
   });
 
   test("--dry-run reports what the real run does and writes nothing, even where two layers share a file", async () => {
     repo.write(".gemini/settings.json", TEAM_GEMINI);
     await repo.commitAll("gemini settings");
-    await install(["--init", "--agent", "gemini", "--hooks", "--mcp", "--yes"]);
+    await install(["--init", "--agent", "gemini", "--hooks", "--yes"]);
+    const hooked = repo.read(".gemini/settings.json");
+    writeLegacy(repo, "project", { skills: false });
+    repo.write(
+      ".gemini/settings.json",
+      hooked.replace(/\n}\n$/, ',\n  "mcpServers": { "ari": { "command": "ari", "args": ["mcp", "serve"] } }\n}\n'),
+    );
+    for (const file of [".mcp.json", ".codex/config.toml", ".cursor/mcp.json"]) rmFile(file);
     const installed = repo.read(".gemini/settings.json");
     expect(installed).not.toBe(TEAM_GEMINI);
     const before = everything();
@@ -169,16 +187,17 @@ describe("ari uninstall", () => {
     ]);
     expect(summary(preview.report.targets)).toEqual(summary(real.report.targets));
     expect(preview.report.targets.map((row) => row.detail)).toEqual(real.report.targets.map((row) => row.detail));
-    expect(repo.read(".gemini/settings.json")).toBe(TEAM_GEMINI);
+    expect(JSON.parse(repo.read(".gemini/settings.json"))).toEqual(JSON.parse(TEAM_GEMINI));
   });
 
   test("prints planned verbs for a dry run and the kept list, in plain text", async () => {
-    await install(SETUP);
+    await installWithLegacy();
 
     const result = await ari(repo, ["uninstall", "--dry-run"]);
 
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain("remove     .mcp.json");
+    expect(result.stdout).toContain("restore    .mcp.json");
+    expect(result.stdout).toContain("remove     .codex/hooks.json");
     expect(result.stdout).toContain("Dry run: nothing was written");
     expect(result.stdout).toContain("Kept");
     expect(result.stdout).toContain("Run 'ari trust --revoke' in this repository");
@@ -225,21 +244,22 @@ describe("ari uninstall without a terminal", () => {
 
 describe("ari uninstall selections", () => {
   test("--agent removes that agent's layers and leaves the other agent and the git hooks", async () => {
-    await install(SETUP);
+    await installWithLegacy();
 
     const { report } = await uninstallJson(["--agent", "claude", "--yes"]);
 
     expect(summary(report.targets)).toEqual([
       "skill:claude .claude/skills removed",
-      "mcp:claude .mcp.json removed",
+      "mcp:claude .mcp.json restored",
       "hooks:claude .claude/settings.json removed",
+      "memory:claude .claude/settings.json removed",
     ]);
     expect(existsSync(join(repo.root, ".codex/hooks.json"))).toBe(true);
     expect(existsSync(join(repo.root, ".git/hooks/pre-push"))).toBe(true);
   });
 
   test("kind flags select kinds, and --git-hooks alone removes only the git hooks", async () => {
-    await install(SETUP);
+    await installWithLegacy();
 
     const git = await uninstallJson(["--git-hooks", "--yes"]);
     const mcp = await uninstallJson(["--mcp", "--yes"]);
@@ -249,8 +269,10 @@ describe("ari uninstall selections", () => {
       "git:- .git/hooks/pre-push removed",
     ]);
     expect(summary(mcp.report.targets)).toEqual([
+      "mcp:cursor .cursor/mcp.json removed",
+      "mcp:gemini .gemini/settings.json restored",
       "mcp:codex .codex/config.toml removed",
-      "mcp:claude .mcp.json removed",
+      "mcp:claude .mcp.json restored",
     ]);
     expect(existsSync(join(repo.root, ".claude/settings.json"))).toBe(true);
     expect(existsSync(join(repo.root, ".agents/skills/ariadne/SKILL.md"))).toBe(true);
@@ -269,8 +291,8 @@ describe("ari uninstall selections", () => {
     ]);
   });
 
-  test("removes the skills it wrote, keeps a skill of someone else's in the same directory, and says what it did", async () => {
-    await install(SETUP);
+  test("removes the skills ari 0.7 wrote, keeps a skill of someone else's in the same directory, and says what it did", async () => {
+    await installWithLegacy();
     const own = "---\nname: team-style\ndescription: The team's style guide\n---\nKeep functions short.\n";
     repo.write(".claude/skills/team-style/SKILL.md", own);
     repo.write(
@@ -286,8 +308,8 @@ describe("ari uninstall selections", () => {
     expect(existsSync(join(repo.root, ".agents/skills/ariadne-design/SKILL.md"))).toBe(true);
   });
 
-  test("removes the person-only skill with the others, edited or not, and leaves the other agent's skills alone", async () => {
-    await install(SETUP);
+  test("removes ari 0.7's person-only skill with the others, edited or not, and leaves the other agent's skills alone", async () => {
+    await installWithLegacy();
     const setup = ".claude/skills/ariadne-setup/SKILL.md";
     expect(existsSync(join(repo.root, setup))).toBe(true);
     repo.write(setup, `${repo.read(setup)}\nedited\n`);
@@ -306,7 +328,7 @@ describe("ari uninstall selections", () => {
   });
 
   test("drops the receipt of a file that is already gone, so it cannot misdirect a later restore", async () => {
-    await install(SETUP);
+    await installWithLegacy();
     const store = join(repo.root, ".git/ari/mcp.json");
     expect(Object.keys(JSON.parse(readFileSync(store, "utf8")))).toContain(".mcp.json");
     rmFile(".mcp.json");
@@ -320,7 +342,7 @@ describe("ari uninstall selections", () => {
 
 describe("ari uninstall and a file it cannot handle", () => {
   test("reports the file, its hint and exit 1, and still removes everything else", async () => {
-    await install(SETUP);
+    await installWithLegacy();
     repo.write(".claude/settings.json", "{");
 
     const { report, result } = await uninstallJson(["--yes"]);
@@ -334,21 +356,21 @@ describe("ari uninstall and a file it cannot handle", () => {
     expect(failed[0]?.reason).toContain(".claude/settings.json is not valid JSON");
     expect(failed[0]?.hint).toBe("Fix .claude/settings.json, then run the command again");
     expect(repo.read(".claude/settings.json")).toBe("{");
-    expect(existsSync(join(repo.root, ".mcp.json"))).toBe(false);
+    expect(existsSync(join(repo.root, ".cursor/mcp.json"))).toBe(false);
     expect(existsSync(join(repo.root, ".git/hooks/pre-commit"))).toBe(false);
   });
 });
 
 describe("ari uninstall in a terminal", () => {
   test("shows the plan, asks once and removes", async () => {
-    await install(SETUP);
+    await installWithLegacy();
 
     const session = await inTerminal(repo, ["uninstall"], { [CONFIRM]: true });
 
     expect(session.exitCode).toBe(0);
     expect(session.shown.map((prompt) => prompt.message)).toEqual([CONFIRM]);
     expect(session.stdout).toContain("remove");
-    expect(existsSync(join(repo.root, ".mcp.json"))).toBe(false);
+    expect(existsSync(join(repo.root, ".cursor/mcp.json"))).toBe(false);
     expect(existsSync(join(repo.root, ".git/hooks/pre-push"))).toBe(false);
   });
 
@@ -364,14 +386,14 @@ describe("ari uninstall in a terminal", () => {
   });
 
   test("--yes asks nothing, and a repository with nothing installed asks nothing either", async () => {
-    await install(SETUP);
+    await installWithLegacy();
 
     const first = await inTerminal(repo, ["uninstall", "--yes"], {});
     const second = await inTerminal(repo, ["uninstall"], {});
 
     expect(first.shown).toEqual([]);
     expect(first.exitCode).toBe(0);
-    expect(existsSync(join(repo.root, ".mcp.json"))).toBe(false);
+    expect(existsSync(join(repo.root, ".cursor/mcp.json"))).toBe(false);
     expect(second.shown).toEqual([]);
     expect(second.stdout).toContain("Nothing to remove");
   });
@@ -381,24 +403,23 @@ describe("ari uninstall --scope user", () => {
   test("works outside a repository and touches only the home directory", async () => {
     const outside = join(repo.parent, "outside");
     mkdirSync(outside);
-    for (const kind of ["mcp", "skills"]) {
-      const installed = await ari(repo, [kind, "install", "--agent", "codex", "--scope", "user"], { cwd: outside });
-      expect(installed.exitCode).toBe(0);
-    }
     const home = join(repo.parent, "home");
+    await installWithLegacy();
+    writeLegacy(repo, "user");
     expect(existsSync(join(home, ".codex/config.toml"))).toBe(true);
-    await install(SETUP);
 
-    const { report, result } = await uninstallJson(["--scope", "user", "--yes"], outside);
+    const { report, result } = await uninstallJson(["--scope", "user", "--agent", "codex", "--yes"], outside);
 
     expect(result.exitCode).toBe(0);
     expect(report).toMatchObject({ ok: true, root: null, scope: "user" });
     expect(summary(report.targets)).toEqual([
       "skill:codex ~/.agents/skills removed",
-      "mcp:codex ~/.codex/config.toml removed",
+      "mcp:codex ~/.codex/config.toml restored",
     ]);
-    expect(existsSync(join(home, ".codex/config.toml"))).toBe(false);
+    expect(repo.read(".codex/config.toml")).toContain("mcp_servers.ari");
+    expect(readFileSync(join(home, ".codex/config.toml"), "utf8")).toBe('model = "o3"\n');
     expect(existsSync(join(home, ".agents/skills/ariadne/SKILL.md"))).toBe(false);
+    expect(existsSync(join(home, ".claude/skills/ariadne/SKILL.md"))).toBe(true);
     expect(existsSync(join(repo.root, ".mcp.json"))).toBe(true);
     expect(report.kept.map((item) => item.what).join("\n")).toContain("~/.ari");
   });

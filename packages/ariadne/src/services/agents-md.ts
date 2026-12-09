@@ -13,26 +13,15 @@ import {
   settingsText,
   writeSettings,
 } from "./hooks/settings-file";
-import { requireTargets, type ScopeBase } from "./integrations/scope";
-import { installMcp, MCP_TARGETS, type McpChange } from "./mcp/install";
-import { installSkills, requireWritten, SKILL_TARGETS, type SkillChange } from "./skills/install";
-import { ARI_DIRECTORY, defaultConfigText, listProjectPacks, readConfig, stateDirectory } from "./store";
+import { ARI_DIRECTORY, defaultConfigText, listProjectPacks, readConfig } from "./store";
 
-export type InitOptions = {
-  pack?: string;
-  agents?: readonly string[];
-  gitHooks?: boolean;
-  mcp?: readonly string[];
-  skills?: readonly string[];
-};
+export type InitOptions = { pack?: string; agents?: readonly string[]; gitHooks?: boolean };
 export type InitResult = {
   root: string;
   config: InstallAction;
   pack: string;
   agentsMd: { path: string; action: InstallAction };
   hooks: (InstalledHooks | InstalledGitHooks)[];
-  mcp: McpChange[];
-  skills: SkillChange[];
 };
 
 type BlockMarker = { marker: string; start: number };
@@ -58,11 +47,10 @@ const BLOCK_LINES = [
   "3. Run `ari check` to evaluate the current stage's gates.",
   "4. Run `ari done`; it records evidence and advances. Fix what it reports and run it again.",
   "",
-  'Record learnings with `ari note "<text>"` and reload context with `ari context`. If you are stuck, ask a human with `ari block <id> --reason "<question>"`.',
-  "When your work is finished, remove the worktree and the branch you created for it, local branches included. Never remove a worktree you did not create, one with uncommitted changes or one that a process still uses.",
-  "When the task's pack starts with a design stage (the `feature` and `sdlc` packs), the design in `.ari/designs/<id>.md` comes first and a person approves it: run `ari snapshot` before you ask, and never run `ari approve` yourself.",
-  "Skills for designing, writing contracts, implementing, reviewing and memory (`ariadne`, `ariadne-design`, `ariadne-contract`, `ariadne-implement`, `ariadne-review`, `ariadne-memory`) load on demand from `.claude/skills`, `.agents/skills`, `.gemini/skills` or `.cursor/skills`; `ari skills list` shows them.",
-  "Edit task contracts (`.ari/tasks/*.md`) and designs, never other files under `.ari/`: ari writes them. `ari --help --json` describes every command.",
+  "ari is this project's memory: record what you learn with `ari note \"<text>\"` (`--global` for the whole project) and reload a task's context with `ari context`. Never record tokens, private host names or personal data: `.ari/tasks/` and `.ari/knowledge/` are committed.",
+  "Before you ask a person to approve a design, run `ari snapshot`.",
+  'If you are stuck, ask a person with `ari block <id> --reason "<question>"` and stop. Only people run `ari approve`, `ari amend`, `ari resolve` and `ari trust`.',
+  "Edit task contracts (`.ari/tasks/*.md`) and designs (`.ari/designs/*.md`), never other files under `.ari/`. `ari --help --json` describes every command.",
   BLOCK_END,
 ];
 
@@ -87,22 +75,13 @@ export async function initialiseProject(root: string, options: InitOptions = {})
   const requested = [...(options.agents ?? []), ...(options.gitHooks === true ? [GIT_AGENT] : [])];
   const agents = [...new Set(requested)];
   for (const agent of agents) requireHookAgent(agent);
-  const servers = requireTargets(MCP_TARGETS, options.mcp ?? [], "MCP");
-  const skillTargets = requireTargets(SKILL_TARGETS, options.skills ?? [], "skill");
   const projectPacks = existsSync(join(root, ARI_DIRECTORY)) ? listProjectPacks(root) : [];
   const pack = options.pack === undefined ? null : resolvePack(options.pack, projectPacks).name;
   const configAction = initialiseConfig(root, pack);
   const agentsMd = upsertAgentsBlock(root);
   const hooks: (InstalledHooks | InstalledGitHooks)[] = [];
   for (const agent of agents) hooks.push(await installHooks(root, agent));
-  const project: ScopeBase = { base: root, receipts: await stateDirectory(root), scope: "project" };
-  const mcp = servers.map((target) => installMcp(target, project));
-  const skills = skillTargets.flatMap((target) => {
-    const changes = installSkills(target, project);
-    requireWritten(changes, target.agent);
-    return changes;
-  });
-  return { agentsMd, config: configAction, hooks, mcp, pack: readConfig(root).pack, root, skills };
+  return { agentsMd, config: configAction, hooks, pack: readConfig(root).pack, root };
 }
 
 export function agentsBlockText(existing: string | null): string {

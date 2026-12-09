@@ -1,7 +1,6 @@
 import { color } from "@r5n/cli-core";
-import { KIND_LABELS } from "../services/install/planner";
 import type { InstallScope } from "../services/integrations/scope";
-import type { Kept, UninstallAction, UninstallRow } from "../services/uninstall/types";
+import type { Kept, UninstallAction, UninstallRow, UninstallRowKind } from "../services/uninstall/types";
 import { pad } from "./doctor-render";
 import { ACTION_WIDTH, FILE_WIDTH, fitLine, wrap } from "./install-render";
 
@@ -30,9 +29,17 @@ function nothingToRemove(report: UninstallReport): boolean {
   return report.targets.length === 0;
 }
 
+const ROW_LABELS: Readonly<Record<UninstallRowKind, string>> = {
+  git: "git hook",
+  hooks: "hooks",
+  mcp: "MCP server of ari 0.7",
+  memory: "auto memory",
+  skill: "skills of ari 0.7",
+};
+
 export function rowName(row: Pick<UninstallRow, "agent" | "kind">): string {
-  if (row.kind === "git") return "git hook";
-  return `${row.agent ?? ""} ${KIND_LABELS[row.kind]}`.trim();
+  if (row.kind === "git") return ROW_LABELS.git;
+  return `${row.agent ?? ""} ${ROW_LABELS[row.kind]}`.trim();
 }
 
 export function planText(rows: readonly UninstallRow[]): string {

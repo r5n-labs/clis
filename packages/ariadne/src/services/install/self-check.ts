@@ -1,37 +1,23 @@
-import { Exit, errorMessage } from "@r5n/cli-core";
+import { Exit } from "@r5n/cli-core";
 import { AGENTS_FILE, BLOCK_BEGIN } from "../agents-md";
-import { DETACHED_GIT_ENVIRONMENT } from "../git-environment";
 import { gitHooksInstalled } from "../hooks/git";
 import { agentHooksInstalled } from "../hooks/install";
 import { hookAdapter } from "../hooks/registry";
-import { isJsonObject, type JsonObject, settingsText } from "../hooks/settings-file";
-import { scopeBase } from "../integrations/scope";
-import { onInterrupt } from "../interrupts";
-import { mcpManagedFile, mcpTarget } from "../mcp/install";
-import { signalGroup } from "../process-group";
-import { skillManagedFile, skillTarget } from "../skills/install";
-import { skillsFor } from "../skills/registry";
-import { SKILL_MARKER } from "../skills/template";
+import { settingsText } from "../hooks/settings-file";
 import { CONFIG_PATH, readConfig } from "../store";
 import { installCommand } from "./commands";
 import { INSTALLED_ACTIONS } from "./planner";
 import type { InstallCheck, TargetReport } from "./types";
 
-const HANDSHAKE_TIMEOUT_MS = 5000;
-const PROTOCOL_VERSION = "2025-11-25";
-const LIST_ID = 2;
-const EXPECTED_TOOL = "ari_next";
-const AGENT_KINDS: ReadonlySet<string> = new Set(["hooks", "mcp", "skill", "git"]);
+const AGENT_KINDS: ReadonlySet<string> = new Set(["hooks", "git"]);
 const GIT_HOOKS = ".git/hooks";
 const INSTALL_HINT = "Install ari globally (bun add -g @r5n/ariadne), then run 'ari install' again";
 
 export async function selfCheck(root: string, rows: readonly TargetReport[]): Promise<InstallCheck[]> {
-  const installed = rows.filter((row) => INSTALLED_ACTIONS.has(row.action));
+  const installed = rows.filter((row) => INSTALLED_ACTIONS.has(row.action) && row.kind !== "memory");
   const files = await Promise.all(uniqueFiles(installed).map((row) => checkInstalledFile(root, row)));
   if (!installed.some((row) => AGENT_KINDS.has(row.kind))) return files;
-  const ari = Bun.which("ari");
-  const server = ari !== null && installed.some((row) => row.kind === "mcp") ? [await checkMcpServer(ari, root)] : [];
-  return [checkAriOnPath(ari), ...server, ...files];
+  return [checkAriOnPath(Bun.which("ari")), ...files];
 }
 
 export function checkAriOnPath(ari: string | null): InstallCheck {
@@ -73,10 +59,8 @@ export function checkName(row: Pick<TargetReport, "agent" | "kind" | "file">): s
   switch (row.kind) {
     case "hooks":
       return `${row.agent} hooks`;
-    case "mcp":
-      return `${row.agent} MCP server`;
-    case "skill":
-      return `${row.agent} skill`;
+    case "memory":
+      return `${row.agent} auto memory`;
     case "git":
       return "git hooks";
     case "config":
@@ -91,22 +75,8 @@ async function contains(root: string, row: TargetReport): Promise<string | null>
   switch (row.kind) {
     case "hooks":
       return agentHooksInstalled(root, hookAdapter(agent)) ? null : "has no ari hook entries";
-    case "mcp": {
-      const managed = mcpManagedFile(mcpTarget(agent), await scopeBase(row.scope, root));
-      return managed.managed(settingsText(managed.base, managed.file)) ? null : "does not register the ari server";
-    }
-    case "skill": {
-      const [target, base] = [skillTarget(agent), await scopeBase(row.scope, root)];
-      const wrong = skillsFor(agent)
-        .filter((skill) => {
-          const managed = skillManagedFile(target, base, skill);
-          const text = settingsText(managed.base, managed.file) ?? "";
-          return !(text.startsWith(`---\nname: ${skill.name}\n`) && text.includes(SKILL_MARKER));
-        })
-        .map((skill) => skill.name);
-      if (wrong.length === 0) return null;
-      return wrong.length === 1 ? `${wrong.join("")} is not ari's skill` : `${wrong.join(", ")} are not ari's skills`;
-    }
+    case "memory":
+      return null;
     case "git":
       return (await gitHooksInstalled(root)) ? null : "pre-commit and pre-push do not both run ari";
     case "config":
@@ -123,108 +93,14 @@ async function contains(root: string, row: TargetReport): Promise<string | null>
 function describe(row: TargetReport, file: string): string {
   switch (row.kind) {
     case "hooks":
-    case "mcp":
+    case "memory":
       return file;
-    case "skill":
-      return `${file} (${skillsFor(row.agent ?? "").length} skills)`;
     case "git":
       return "pre-commit and pre-push run ari";
     case "config":
     case "routing":
       return row.file === AGENTS_FILE ? "AGENTS.md has the ari block" : `${CONFIG_PATH} is valid`;
   }
-}
-
-export async function checkMcpServer(ari: string, root: string): Promise<InstallCheck> {
-  const name = "ari mcp serve";
-  const child = Bun.spawn([ari, "mcp", "serve"], {
-    cwd: root,
-    detached: true,
-    env: { ...process.env, ...DETACHED_GIT_ENVIRONMENT },
-    stderr: "pipe",
-    stdin: "pipe",
-    stdout: "pipe",
-  });
-  const stop = (): void => signalGroup(child.pid, "SIGKILL");
-  const release = onInterrupt(stop);
-  const timer = setTimeout(stop, HANDSHAKE_TIMEOUT_MS);
-  try {
-    child.stdin.write(handshakeMessages());
-    await child.stdin.flush();
-    const reply = await listReply(child.stdout);
-    await child.stdin.end();
-    return verdict(name, reply, await new Response(child.stderr).text());
-  } catch (error) {
-    return failed(name, `'ari mcp serve' failed: ${errorMessage(error)}`, INSTALL_HINT);
-  } finally {
-    clearTimeout(timer);
-    stop();
-    release();
-  }
-}
-
-function handshakeMessages(): string {
-  const messages = [
-    {
-      id: 1,
-      jsonrpc: "2.0",
-      method: "initialize",
-      params: {
-        capabilities: {},
-        clientInfo: { name: "ari-install", version: "1" },
-        protocolVersion: PROTOCOL_VERSION,
-      },
-    },
-    { jsonrpc: "2.0", method: "notifications/initialized" },
-    { id: LIST_ID, jsonrpc: "2.0", method: "tools/list" },
-  ];
-  return messages.map((message) => `${JSON.stringify(message)}\n`).join("");
-}
-
-async function listReply(stdout: ReadableStream<Uint8Array>): Promise<JsonObject | null> {
-  const decoder = new TextDecoder();
-  let pending = "";
-  for await (const chunk of stdout) {
-    pending += decoder.decode(chunk, { stream: true });
-    const lines = pending.split("\n");
-    pending = lines.pop() ?? "";
-    for (const line of lines) {
-      const message = parseLine(line);
-      if (message !== null && message.id === LIST_ID) return message;
-    }
-  }
-  return null;
-}
-
-function parseLine(line: string): JsonObject | null {
-  try {
-    const value: unknown = JSON.parse(line);
-    return isJsonObject(value) ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function verdict(name: string, reply: JsonObject | null, stderr: string): InstallCheck {
-  if (reply === null) {
-    const cause = stderr.trim().split("\n").at(-1) ?? "";
-    const detail =
-      cause.length > 0 ? `stopped without answering: ${cause}` : `did not answer within ${HANDSHAKE_TIMEOUT_MS} ms`;
-    return failed(name, detail, "Run 'ari mcp serve' in this repository to see why");
-  }
-  const tools = toolNames(reply);
-  if (!tools.includes(EXPECTED_TOOL)) {
-    return failed(name, "answered tools/list without ari's tools", "Make sure 'ari' on PATH is @r5n/ariadne");
-  }
-  return passed(name, `answers, with ${tools.length} tools`);
-}
-
-function toolNames(reply: JsonObject): string[] {
-  const result = reply.result;
-  if (!isJsonObject(result) || !Array.isArray(result.tools)) return [];
-  return result.tools.flatMap((tool: unknown) =>
-    isJsonObject(tool) && typeof tool.name === "string" ? [tool.name] : [],
-  );
 }
 
 function passed(name: string, detail: string): InstallCheck {

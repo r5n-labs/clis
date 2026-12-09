@@ -14,7 +14,6 @@ import { join } from "node:path";
 import { until } from "@r5n/cli-core/testing";
 import { version } from "../../package.json";
 import { sha256Hex } from "../../src/domain/hash";
-import { SKILLS } from "../../src/services/skills/registry";
 import { type AriResult, ari, expectOk, spawnAri, startedTask } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 import { installationPath, prepareInstallation } from "../helpers/installation";
@@ -116,12 +115,8 @@ describe("ari doctor in a healthy repository", () => {
       "AGENTS.md block",
       "claude hooks",
       "codex hooks",
-      "claude MCP server",
-      "codex MCP server",
-      "claude skill",
-      "codex skill",
       "git hooks",
-      "ari mcp serve",
+      "Claude Code auto memory",
       "receipts",
       "agent binaries",
       "active task",
@@ -134,7 +129,6 @@ describe("ari doctor in a healthy repository", () => {
     for (const check of report.checks) expect(Object.keys(check).sort()).toEqual(["detail", "hint", "name", "status"]);
     expect(report.checks.every((check) => check.status === "ok" && check.hint === null)).toBe(true);
     expect(found(report, "ari on PATH").detail).toContain(`Ariadne ${version}`);
-    expect(found(report, "ari mcp serve").detail).toMatch(/answers, with \d+ tools/);
   });
 
   test("prints one line per check, with the fix under a warning or a failure", async () => {
@@ -165,7 +159,6 @@ describe("ari doctor outside a repository", () => {
   test("checks what makes sense and says what it skipped", async () => {
     const outside = join(repo.parent, "outside");
     mkdirSync(outside);
-    expect((await run(["mcp", "install", "--agent", "codex", "--scope", "user"], {}, outside)).exitCode).toBe(0);
 
     const { report, result } = await doctor({}, outside);
 
@@ -174,8 +167,6 @@ describe("ari doctor outside a repository", () => {
     expect(report.checks.map((check) => [check.name, check.status])).toEqual([
       ["ari on PATH", "ok"],
       ["git on PATH", "ok"],
-      ["codex MCP server (user)", "ok"],
-      ["ari mcp serve", "ok"],
       ["receipts", "ok"],
     ]);
     expect(report.skipped.map((skip) => skip.name)).toEqual([
@@ -186,7 +177,8 @@ describe("ari doctor outside a repository", () => {
       "agent binaries",
       "tasks",
       "temporary files",
-      "sleep and knowledge size",
+      "sleep",
+      "knowledge size",
       "snapshots",
     ]);
     expect(report.skipped.every((skip) => skip.reason === "not inside a git working tree")).toBe(true);
@@ -203,7 +195,8 @@ describe("ari doctor reports", () => {
       "trust",
       "agent binaries",
       "tasks",
-      "sleep and knowledge size",
+      "sleep",
+      "knowledge size",
       "snapshots",
     ]);
   });
@@ -254,16 +247,9 @@ describe("ari doctor reports", () => {
       "ari hooks install --agent claude",
     ],
     [
-      "a skill that was edited",
-      () => repo.write(".claude/skills/ariadne/SKILL.md", `${repo.read(".claude/skills/ariadne/SKILL.md")}\nmine\n`),
-      "claude skill",
-      "warn",
-      "ari skills install --agent claude",
-    ],
-    [
-      "an MCP file that is not valid JSON",
-      () => repo.write(".mcp.json", "{"),
-      "claude MCP server",
+      "a hooks file that is not valid JSON",
+      () => repo.write(".codex/hooks.json", "{"),
+      "codex hooks",
       "fail",
       "then run 'ari doctor' again",
     ],
@@ -288,13 +274,6 @@ describe("ari doctor reports", () => {
       "warn",
       "ari init",
     ],
-    [
-      "a set-up agent without its skill",
-      async () => void (await expectOk(repo, ["skills", "uninstall", "--agent", "codex"])),
-      "codex skill",
-      "warn",
-      "ari skills install --agent codex",
-    ],
   ])("%s", async (_name, damage, check, status, hint) => {
     await setUp();
     await damage();
@@ -303,99 +282,6 @@ describe("ari doctor reports", () => {
     expect(found(report, check)).toMatchObject({ status });
     expect(found(report, check).hint).toContain(hint);
     expect(result.exitCode).toBe(status === "fail" ? 1 : 0);
-  });
-
-  test("names each missing and each outdated skill, and the command that fixes them", async () => {
-    await setUp();
-    rmSync(join(repo.root, ".claude/skills/ariadne-review/SKILL.md"));
-    rmSync(join(repo.root, ".claude/skills/ariadne-contract/SKILL.md"));
-    repo.write(
-      ".claude/skills/ariadne-memory/SKILL.md",
-      `${repo.read(".claude/skills/ariadne-memory/SKILL.md")}\nedited\n`,
-    );
-
-    const { report, result } = await doctor();
-
-    expect(found(report, "claude skill")).toMatchObject({
-      detail: ".claude/skills: ariadne-contract, ariadne-review are missing; ariadne-memory is outdated",
-      hint: "ari skills install --agent claude",
-      status: "warn",
-    });
-    expect(found(report, "codex skill").status).toBe("ok");
-    expect(found(report, "codex skill").detail).toBe(".agents/skills: 6 skills");
-    expect(result.exitCode).toBe(0);
-  });
-
-  test("a skill that ari did not write is a failure that says to move it, even while another skill is outdated", async () => {
-    await setUp();
-    repo.write(".claude/skills/ariadne-review/SKILL.md", "---\nname: ariadne-review\ndescription: Mine\n---\nMine.\n");
-    repo.write(
-      ".claude/skills/ariadne-memory/SKILL.md",
-      `${repo.read(".claude/skills/ariadne-memory/SKILL.md")}\nedited\n`,
-    );
-
-    const { report, result } = await doctor();
-
-    expect(found(report, "claude skill")).toMatchObject({
-      detail: ".claude/skills/ariadne-review/SKILL.md exists and ari did not write it",
-      hint: "Move or remove that skill, then run 'ari skills install --agent claude' again",
-      status: "fail",
-    });
-    expect(result.exitCode).toBe(1);
-  });
-
-  test("an installation with only the old ariadne skill reports the other five as missing, and install adds them", async () => {
-    await setUp();
-    for (const name of SKILLS.slice(1).map((skill) => skill.name)) {
-      rmSync(join(repo.root, ".claude/skills", name), { recursive: true });
-    }
-    repo.write(
-      ".claude/skills/ariadne/SKILL.md",
-      repo.read(".claude/skills/ariadne/SKILL.md").replace("# Ariadne", "# Ariadne (older text)"),
-    );
-
-    const { report } = await doctor();
-
-    expect(found(report, "claude skill")).toMatchObject({
-      detail:
-        ".claude/skills: ariadne-design, ariadne-contract, ariadne-implement, ariadne-review, ariadne-memory, ariadne-setup are missing; ariadne is outdated",
-      status: "warn",
-    });
-    expect(found(report, "codex skill")).toMatchObject({ detail: ".agents/skills: 6 skills", status: "ok" });
-    expect((await run(["install", "--agent", "claude", "--skills", "--yes"])).exitCode).toBe(0);
-    expect(found((await doctor()).report, "claude skill")).toMatchObject({
-      detail: ".claude/skills: 7 skills",
-      status: "ok",
-    });
-  });
-
-  test("an installation from before ariadne-setup warns for Claude Code only, until ari skills install runs again", async () => {
-    await setUp();
-    rmSync(join(repo.root, ".claude/skills/ariadne-setup"), { recursive: true });
-
-    const { report, result } = await doctor();
-
-    expect(found(report, "claude skill")).toMatchObject({
-      detail: ".claude/skills: ariadne-setup is missing",
-      hint: "ari skills install --agent claude",
-      status: "warn",
-    });
-    expect(found(report, "codex skill")).toMatchObject({ detail: ".agents/skills: 6 skills", status: "ok" });
-    expect(result.exitCode).toBe(0);
-    expect((await run(["skills", "install", "--agent", "claude"])).exitCode).toBe(0);
-    expect(found((await doctor()).report, "claude skill").status).toBe("ok");
-  });
-
-  test("a codex-only installation never reports ariadne-setup, which only Claude Code gets", async () => {
-    expect((await run(["install", "--init", "--agent", "codex", "--yes"])).exitCode).toBe(0);
-
-    const { report, result } = await doctor();
-
-    expect(found(report, "codex skill")).toMatchObject({ detail: ".agents/skills: 6 skills", status: "ok" });
-    expect(JSON.stringify(report)).not.toContain("ariadne-setup");
-    expect(existsSync(join(repo.root, ".agents/skills/ariadne-setup"))).toBe(false);
-    expect(existsSync(join(repo.root, ".claude/skills"))).toBe(false);
-    expect(result.exitCode).toBe(0);
   });
 
   test("a repository with a configuration but no integration, and says to run ari install", async () => {
@@ -413,11 +299,11 @@ describe("ari doctor reports", () => {
     expect(edited.status).toBe("ok");
     expect(edited.detail).toContain("1 edited since install, which uninstall keeps");
 
-    rmSync(join(repo.root, ".mcp.json"));
+    repo.write(".codex/hooks.json", "{}\n");
     const gone = found((await doctor()).report, "receipts");
     expect(gone).toMatchObject({ status: "warn" });
     expect(gone.detail).toContain("names ari entries that are no longer there");
-    expect(gone.hint).toBe("ari mcp install --agent claude");
+    expect(gone.hint).toBe("ari hooks install --agent codex");
 
     writeFileSync(join(repo.root, ".git/ari/hooks.json"), "{");
     const damaged = found((await doctor()).report, "receipts");
@@ -493,6 +379,174 @@ describe("ari doctor reports", () => {
     expect(result.exitCode).toBe(0);
     expect(found(report, "knowledge size")).toMatchObject({ hint: "ari sleep", status: "warn" });
     expect(found(report, "sleep")).toMatchObject({ hint: "ari sleep", status: "warn" });
+  });
+});
+
+const AUTO_MEMORY = "Claude Code auto memory";
+const INSTRUCTIONS = "Claude Code instructions";
+const MEMORY_VARIABLE = "CLAUDE_CODE_DISABLE_AUTO_MEMORY";
+const TURNED_OFF = ["1", "TRUE", "yes", "On"];
+const TURNED_ON = ["0", "False", "no", "OFF"];
+const ADD_IMPORT = "Add the line";
+
+function memorySetting(file: string, value: boolean, base = repo.root): void {
+  mkdirSync(join(base, file, ".."), { recursive: true });
+  writeFileSync(join(base, file), `${JSON.stringify({ autoMemoryEnabled: value }, null, 2)}\n`);
+}
+
+function unsetProjectSetting(): void {
+  const settings = JSON.parse(repo.read(".claude/settings.json")) as Record<string, unknown>;
+  delete settings.autoMemoryEnabled;
+  repo.write(".claude/settings.json", `${JSON.stringify(settings, null, 2)}\n`);
+}
+
+type InstallWarning = { code: string; message: string; fix: string };
+
+async function warningsOfInstall(env: Record<string, string> = {}): Promise<InstallWarning[]> {
+  const result = await run(["install", "--agent", "claude", "--hooks", "--dry-run", "--json"], env);
+  return (JSON.parse(result.stdout) as { warnings: InstallWarning[] }).warnings;
+}
+
+describe("ari doctor and Claude Code's auto memory", () => {
+  test.each(TURNED_OFF)("passes with %s in the variable, whatever the settings files say", async (value) => {
+    await setUp();
+    memorySetting(".claude/settings.local.json", true);
+
+    const { report } = await doctor({ [MEMORY_VARIABLE]: value });
+
+    expect(found(report, AUTO_MEMORY)).toMatchObject({
+      detail: `${MEMORY_VARIABLE}=${value} turns it off`,
+      status: "ok",
+    });
+  });
+
+  test.each(TURNED_ON)(
+    "warns with %s in the variable and names it, even when the settings turn it off",
+    async (value) => {
+      await setUp();
+      expect(JSON.parse(repo.read(".claude/settings.json")).autoMemoryEnabled).toBe(false);
+
+      const { report } = await doctor({ [MEMORY_VARIABLE]: value });
+
+      const check = found(report, AUTO_MEMORY);
+      expect(check.status).toBe("warn");
+      expect(check.detail).toContain(`${MEMORY_VARIABLE}=${value}`);
+      expect(check.hint).toContain(MEMORY_VARIABLE);
+    },
+  );
+
+  test("takes the first settings file that sets the key, local, then project, then the user's", async () => {
+    await setUp();
+    const home = join(repo.parent, "home");
+
+    expect(found((await doctor({ [MEMORY_VARIABLE]: "" })).report, AUTO_MEMORY)).toMatchObject({
+      detail: ".claude/settings.json sets autoMemoryEnabled to false",
+      status: "ok",
+    });
+
+    memorySetting(".claude/settings.local.json", true);
+    const local = found((await doctor()).report, AUTO_MEMORY);
+    expect(local.status).toBe("warn");
+    expect(local.detail).toContain(".claude/settings.local.json sets autoMemoryEnabled to true");
+
+    rmSync(join(repo.root, ".claude/settings.local.json"));
+    unsetProjectSetting();
+    memorySetting(".claude/settings.json", false, home);
+    expect(found((await doctor()).report, AUTO_MEMORY)).toMatchObject({
+      detail: "~/.claude/settings.json sets autoMemoryEnabled to false",
+      status: "ok",
+    });
+
+    const configured = join(repo.parent, "claude-config");
+    memorySetting("settings.json", true, configured);
+    const user = found((await doctor({ CLAUDE_CONFIG_DIR: configured })).report, AUTO_MEMORY);
+    expect(user.status).toBe("warn");
+    expect(user.detail).toContain(`${join(configured, "settings.json")} sets autoMemoryEnabled to true`);
+
+    rmSync(join(home, ".claude/settings.json"));
+    expect(found((await doctor()).report, AUTO_MEMORY)).toMatchObject({
+      hint: "ari install --agent claude",
+      status: "warn",
+    });
+    expect(found((await doctor()).report, AUTO_MEMORY).detail).toContain("nothing turns it off");
+  });
+
+  test("reads the main checkout's local settings from a linked worktree", async () => {
+    await setUp();
+    await repo.commitAll("ari installed");
+    const linked = join(repo.parent, "linked");
+    await repo.git("worktree", "add", "--quiet", "-b", "linked", linked);
+    memorySetting(".claude/settings.local.json", true);
+    memorySetting(".claude/settings.local.json", false, linked);
+
+    const check = found((await doctor({}, linked)).report, AUTO_MEMORY);
+
+    expect(check.status).toBe("warn");
+    expect(check.detail).toContain(".claude/settings.local.json sets autoMemoryEnabled to true");
+  });
+
+  test("is absent without ari's Claude Code hooks", async () => {
+    const result = await run(["install", "--init", "--agent", "codex", "--yes"]);
+    expect(result.exitCode).toBe(0);
+
+    const { report } = await doctor();
+
+    expect(report.checks.map((check) => check.name)).not.toContain(AUTO_MEMORY);
+  });
+});
+
+describe("ari doctor and Claude Code's instruction files", () => {
+  test.each([
+    ["CLAUDE.md", "@AGENTS.md"],
+    [".claude/CLAUDE.md", "@../AGENTS.md"],
+    ["CLAUDE.local.md", "@AGENTS.md"],
+  ])("warns about %s in the root that does not import AGENTS.md, and install says the same", async (file, line) => {
+    await setUp();
+    repo.write(file, "# Team notes\n");
+
+    const check = found((await doctor()).report, INSTRUCTIONS);
+    const warnings = (await warningsOfInstall()).filter((warning) => warning.code === "agents-md-skipped");
+
+    expect(check.status).toBe("warn");
+    expect(check.detail).toContain(file);
+    expect(check.hint).toBe(`${ADD_IMPORT} ${line} to ${file}`);
+    expect(warnings.map((warning) => [warning.message, warning.fix])).toEqual([[check.detail, check.hint ?? ""]]);
+  });
+
+  test("warns about a CLAUDE.md above the repository that does not reach AGENTS.md", async () => {
+    await setUp();
+    writeFileSync(join(repo.parent, "CLAUDE.md"), "# Everything here\n");
+
+    const check = found((await doctor()).report, INSTRUCTIONS);
+
+    expect(check.detail).toContain(join(repo.parent, "CLAUDE.md"));
+    expect(check.hint).toBe(`${ADD_IMPORT} @repo/AGENTS.md to ${join(repo.parent, "CLAUDE.md")}`);
+    expect((await warningsOfInstall()).map((warning) => warning.code)).toContain("agents-md-skipped");
+  });
+
+  test("says nothing about a file that imports AGENTS.md, directly or through another file", async () => {
+    await setUp();
+    repo.write("CLAUDE.md", "# Team notes\n\n@docs/agents.md\n");
+    repo.write("docs/agents.md", "@../AGENTS.md\n");
+    repo.write("CLAUDE.local.md", "@AGENTS.md\n");
+
+    const { report } = await doctor();
+
+    expect(report.checks.map((check) => check.name)).not.toContain(INSTRUCTIONS);
+    expect((await warningsOfInstall()).map((warning) => warning.code)).not.toContain("agents-md-skipped");
+  });
+
+  test("says nothing about the user's own .claude/CLAUDE.md in a home directory that holds the repository", async () => {
+    await setUp();
+    mkdirSync(join(repo.parent, ".claude"), { recursive: true });
+    writeFileSync(join(repo.parent, ".claude/CLAUDE.md"), "# My preferences\n");
+    expect(found((await doctor()).report, INSTRUCTIONS).status).toBe("warn");
+
+    const { report } = await doctor({ HOME: repo.parent });
+
+    expect(report.checks.map((check) => check.name)).not.toContain(INSTRUCTIONS);
+    const warnings = await warningsOfInstall({ HOME: repo.parent });
+    expect(warnings.map((warning) => warning.code)).not.toContain("agents-md-skipped");
   });
 });
 

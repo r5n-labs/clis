@@ -18,7 +18,6 @@ import type {
   TargetState,
   TargetStatus,
 } from "../../src/services/install/types";
-import type { InstallScope } from "../../src/services/integrations/scope";
 import { exitFrom } from "../helpers/errors";
 
 const ALL_AGENTS: readonly InstallAgent[] = ["claude", "codex", "gemini", "cursor", "copilot"];
@@ -29,20 +28,14 @@ const LABELS: Record<InstallAgent, string> = {
   cursor: "Cursor",
   gemini: "Gemini CLI",
 };
-const FILES: Record<InstallAgent, Partial<Record<AgentKind, string>>> = {
-  claude: { hooks: ".claude/settings.json", mcp: ".mcp.json", skill: ".claude/skills" },
-  codex: { hooks: ".codex/hooks.json", mcp: ".codex/config.toml", skill: ".agents/skills" },
+const FILES: Record<InstallAgent, Record<AgentKind, string>> = {
+  claude: { hooks: ".claude/settings.json" },
+  codex: { hooks: ".codex/hooks.json" },
   copilot: { hooks: ".github/hooks/ari.json" },
-  cursor: { hooks: ".cursor/hooks.json", mcp: ".cursor/mcp.json", skill: ".cursor/skills" },
-  gemini: { hooks: ".gemini/settings.json", mcp: ".gemini/settings.json", skill: ".gemini/skills" },
+  cursor: { hooks: ".cursor/hooks.json" },
+  gemini: { hooks: ".gemini/settings.json" },
 };
-const USER_SCOPE: Record<InstallAgent, readonly AgentKind[]> = {
-  claude: ["skill"],
-  codex: ["mcp", "skill"],
-  copilot: [],
-  cursor: ["mcp", "skill"],
-  gemini: ["mcp", "skill"],
-};
+const NO_LEGACY = { mcp: [], skills: [] };
 const PRESETS: readonly InstallAgent[] = ["claude", "codex", "gemini"];
 const MANAGER_HINT = "pre-commit:\n  commands:\n    ari:\n      run: ari hook git pre-commit";
 
@@ -54,48 +47,32 @@ type StateOptions = {
   hookManager?: boolean;
   configured?: readonly ConfiguredAgent[];
   reviewCommand?: string | null;
+  legacy?: InstallState["legacy"];
+  instructions?: InstallState["instructions"];
 };
 
 function makeState(options: StateOptions = {}): InstallState {
   const onPath = options.onPath ?? ["claude", "codex"];
   const initialised = options.initialised ?? true;
-  const target = (
-    id: string,
-    agent: InstallAgent | null,
-    kind: TargetState["kind"],
-    scope: InstallScope,
-    file: string,
-  ): TargetState => {
-    const key = scope === "user" ? `${id}@user` : id;
-    return {
-      agent,
-      file: scope === "user" ? `~/${file}` : file,
-      id,
-      kind,
-      problem: options.problems?.[key] ?? null,
-      scope,
-      status: options.status?.[key] ?? "missing",
-    };
-  };
-  const perAgent = ALL_AGENTS.flatMap((agent) =>
-    (["hooks", "mcp", "skill"] as const).flatMap((kind) => {
-      const file = FILES[agent][kind];
-      if (file === undefined) return [];
-      const id = `${kind}:${agent}`;
-      const user = kind !== "hooks" && USER_SCOPE[agent].includes(kind) ? [target(id, agent, kind, "user", file)] : [];
-      return [target(id, agent, kind, "project", file), ...user];
-    }),
-  );
+  const target = (id: string, agent: InstallAgent | null, kind: TargetState["kind"], file: string): TargetState => ({
+    agent,
+    file,
+    id,
+    kind,
+    problem: options.problems?.[id] ?? null,
+    scope: "project",
+    status: options.status?.[id] ?? "missing",
+  });
+  const perAgent = ALL_AGENTS.map((agent) => target(`hooks:${agent}`, agent, "hooks", FILES[agent].hooks));
   return {
     agents: ALL_AGENTS.map((agent) => ({
       agent,
       binaries: [agent],
-      kinds: (["hooks", "mcp", "skill"] as const).filter((kind) => FILES[agent][kind] !== undefined),
+      kinds: ["hooks"],
       label: LABELS[agent],
       path: onPath.includes(agent) ? `/usr/local/bin/${agent}` : null,
       preset: PRESETS.includes(agent),
       support: agent === "copilot" ? "partial" : "verified",
-      userScope: USER_SCOPE[agent],
       version: onPath.includes(agent) ? "1.0.0" : null,
     })),
     configured: options.configured ?? [],
@@ -103,6 +80,12 @@ function makeState(options: StateOptions = {}): InstallState {
     hookManager:
       options.hookManager === true ? { hint: MANAGER_HINT, lines: MANAGER_HINT.split("\n"), name: "lefthook" } : null,
     initialised,
+    instructions: options.instructions ?? [],
+    legacy: options.legacy ?? {
+      claude: [],
+      project: { ...NO_LEGACY, scope: "project" },
+      user: { ...NO_LEGACY, scope: "user" },
+    },
     pack: null,
     packs: [
       { description: "Implement the contract", name: "basic" },
@@ -111,16 +94,15 @@ function makeState(options: StateOptions = {}): InstallState {
     root: "/repo",
     routing: { review: null, reviewCommand: options.reviewCommand ?? null, task: null },
     targets: [
-      ...(initialised ? [target("agents-md", null, "config", "project", "AGENTS.md")] : []),
+      ...(initialised ? [target("agents-md", null, "config", "AGENTS.md")] : []),
       ...perAgent,
-      ...(options.hookManager === true ? [] : [target("git", null, "git", "project", ".git/hooks")]),
+      ...(options.hookManager === true ? [] : [target("git", null, "git", ".git/hooks")]),
     ],
   };
 }
 
 function answers(state: InstallState, overrides: Partial<InstallAnswers> = {}): InstallAnswers {
   const agents = overrides.agents ?? ["claude", "codex"];
-  const scope = overrides.scope ?? "project";
   const init = overrides.init ?? false;
   return {
     agents,
@@ -128,8 +110,7 @@ function answers(state: InstallState, overrides: Partial<InstallAnswers> = {}): 
     pack: null,
     recommended: true,
     routing: null,
-    scope,
-    targets: candidateTargets(state, agents, scope, init),
+    targets: candidateTargets(state, agents, init),
     ...overrides,
   };
 }
@@ -143,15 +124,13 @@ function codes(state: InstallState, given: InstallAnswers): string[] {
 }
 
 describe("install planner: recommended targets", () => {
-  test("installs every supported target and skips copilot's missing integrations with a reason", () => {
+  test("installs the hooks of every agent, and leaves out a reader of Claude Code's hooks with the reason", () => {
     const state = makeState({ onPath: ["claude", "copilot"] });
     const plan = skips(state, answers(state, { agents: ["claude", "copilot"] }));
 
-    expect(plan["mcp:copilot"]).toBe("ari has no MCP server integration for GitHub Copilot CLI");
-    expect(plan["skill:copilot"]).toBe("ari has no skill integration for GitHub Copilot CLI");
+    expect(Object.keys(plan)).toEqual(["agents-md", "hooks:claude", "hooks:copilot", "git"]);
     expect(plan["hooks:copilot"]).toBe("GitHub Copilot CLI runs Claude Code's hooks from .claude/settings.json");
     expect(plan["hooks:claude"]).toBeNull();
-    expect(plan["mcp:claude"]).toBeNull();
     expect(plan.git).toBeNull();
   });
 
@@ -161,19 +140,9 @@ describe("install planner: recommended targets", () => {
     const plan = skips(state, given);
 
     expect(plan["hooks:cursor"]).toBe("Cursor runs Claude Code's hooks from .claude/settings.json");
-    expect(plan["skill:gemini"]).toBe("Gemini CLI also reads .agents/skills, where Codex CLI's copy is");
-    expect(plan["skill:cursor"]).toBe("Cursor also reads .claude/skills, where Claude Code's copy is");
     const warnings = planInstall(state, given).warnings;
     expect(warnings.filter((warning) => warning.code === "hooks-twice")).toEqual([]);
-    expect(warnings.filter((warning) => warning.code === "skill-twice")).toEqual([
-      {
-        code: "skill-twice",
-        drop: [],
-        fix: "The copies match apart from ariadne-setup, which only .claude/skills holds; keep both while Claude Code and Codex CLI need them",
-        message:
-          "Cursor reads .claude/skills and .agents/skills, so it would load the ariadne skills twice, apart from ariadne-setup, which only .claude/skills holds",
-      },
-    ]);
+    expect(warnings.map((warning) => warning.code)).not.toContain("skill-twice");
   });
 
   test("orders configuration first and routing last", () => {
@@ -194,19 +163,15 @@ describe("install planner: recommended targets", () => {
     expect(plan.pack).toBe("tdd");
   });
 
-  test("pre-selects only what is missing or outdated and not installed in the other scope", () => {
-    const state = makeState({
-      status: { "hooks:claude": "current", "mcp:codex": "outdated", "skill:codex@user": "current" },
-    });
+  test("pre-selects only what is missing or outdated, and Claude Code's hooks while the settings key is missing", () => {
+    const current = makeState({ status: { "hooks:claude": "current", "hooks:codex": "outdated" } });
 
-    expect(preselectedTargets(state, ["claude", "codex"], "project", false)).toEqual([
-      "agents-md",
-      "hooks:codex",
-      "mcp:claude",
-      "mcp:codex",
-      "skill:claude",
-      "git",
-    ]);
+    expect(preselectedTargets(current, ["claude", "codex"], false)).toEqual(["agents-md", "hooks:codex", "git"]);
+
+    const pending = makeState({ status: { "hooks:claude": "current" } });
+    const claude = pending.targets.find((target) => target.id === "hooks:claude");
+    if (claude !== undefined) Object.assign(claude, { settingsPending: true });
+    expect(preselectedTargets(pending, ["claude"], false)).toEqual(["agents-md", "hooks:claude", "git"]);
   });
 
   test("an unknown pack is a usage error", () => {
@@ -230,14 +195,40 @@ describe("install planner: warnings", () => {
     expect(skips(state, answers(state))["hooks:codex"]).toBeNull();
   });
 
-  test("Claude Code user-scope MCP is skipped with the command that does it", () => {
-    const state = makeState();
-    const given = answers(state, { recommended: false, scope: "user", targets: ["mcp:claude", "mcp:codex"] });
-    const warning = installWarnings(state, given).find((item) => item.code === "claude-user-mcp");
+  test("what ari 0.7 left is one warning whose fix lists the uninstall commands and Claude Code's own", () => {
+    const state = makeState({
+      legacy: {
+        claude: [
+          { file: "~/.claude.json", fix: "claude mcp remove --scope user ari", project: null },
+          { file: "~/.claude.json", fix: "run 'claude mcp remove --scope local ari' in /repo", project: "/repo" },
+        ],
+        project: { mcp: [".mcp.json"], scope: "project", skills: [] },
+        user: { mcp: [], scope: "user", skills: ["~/.claude/skills/ariadne/SKILL.md"] },
+      },
+    });
+    const warning = installWarnings(state, answers(state)).find((item) => item.code === "legacy-integrations");
 
-    expect(warning?.fix).toBe("Run: claude mcp add --scope user ari -- ari mcp serve");
-    expect(skips(state, given)["mcp:claude"]).toContain("claude mcp add --scope user ari -- ari mcp serve");
-    expect(skips(state, given)["mcp:codex"]).toBeNull();
+    expect(warning?.message).toContain(".mcp.json, ~/.claude/skills/ariadne/SKILL.md");
+    expect(warning?.fix).toBe(
+      "Run: ari uninstall --mcp --yes; ari uninstall --skills --scope user --yes; claude mcp remove --scope user ari; run 'claude mcp remove --scope local ari' in /repo",
+    );
+    expect(codes(makeState(), answers(makeState()))).not.toContain("legacy-integrations");
+  });
+
+  test("a CLAUDE.md that hides AGENTS.md is a warning when Claude Code is chosen and the block is there", () => {
+    const hidden = [{ file: "CLAUDE.md", line: "@AGENTS.md" }];
+    const state = makeState({ instructions: hidden, status: { "agents-md": "current" } });
+
+    expect(installWarnings(state, answers(state)).find((item) => item.code === "agents-md-skipped")).toEqual({
+      code: "agents-md-skipped",
+      drop: [],
+      fix: "Add the line @AGENTS.md to CLAUDE.md",
+      message: expect.stringContaining("CLAUDE.md"),
+    });
+    expect(codes(state, answers(state, { agents: ["codex"] }))).not.toContain("agents-md-skipped");
+    const fresh = makeState({ initialised: false, instructions: hidden });
+    expect(codes(fresh, answers(fresh))).not.toContain("agents-md-skipped");
+    expect(codes(fresh, answers(fresh, { init: true }))).toContain("agents-md-skipped");
   });
 
   test("a git hook manager skips the git hooks and shows the lines to add", () => {
@@ -274,59 +265,10 @@ describe("install planner: warnings", () => {
     expect(twice[0]?.fix).toBe("Run 'ari hooks uninstall --agent cursor', or leave out Claude Code's hooks");
   });
 
-  test("a Gemini skill beside Codex's is loaded twice; the fix leaves out Gemini's copy", () => {
-    const state = makeState({ onPath: ["codex", "gemini"] });
-    const given = answers(state, {
-      agents: ["codex", "gemini"],
-      recommended: false,
-      targets: ["skill:codex", "skill:gemini"],
-    });
-    const twice = installWarnings(state, given).filter((item) => item.code === "skill-twice");
-
-    expect(twice).toEqual([
-      {
-        code: "skill-twice",
-        drop: ["skill:gemini"],
-        fix: "Leave out Gemini CLI's own skill; it reads the copy in .agents/skills",
-        message: "Gemini CLI reads .gemini/skills and .agents/skills, so it would load the ariadne skills twice",
-      },
-    ]);
-  });
-
-  test("a Cursor skill beside Claude's is loaded twice, except the setup skill that only Claude's copy holds", () => {
-    const state = makeState({ onPath: ["claude", "cursor"] });
-    const given = answers(state, {
-      agents: ["claude", "cursor"],
-      recommended: false,
-      targets: ["skill:claude", "skill:cursor"],
-    });
-    const twice = installWarnings(state, given).filter((item) => item.code === "skill-twice");
-
-    expect(twice).toEqual([
-      {
-        code: "skill-twice",
-        drop: ["skill:cursor"],
-        fix: "Leave out Cursor's own skill; it reads the copy in .claude/skills",
-        message:
-          "Cursor reads .cursor/skills and .claude/skills, so it would load the ariadne skills twice, apart from ariadne-setup, which only .claude/skills holds",
-      },
-    ]);
-  });
-
-  test("a skill only for Cursor raises no duplicate warning", () => {
-    const state = makeState({ onPath: ["cursor"] });
-    const given = answers(state, { agents: ["cursor"], recommended: false, targets: ["skill:cursor"] });
-
-    expect(codes(state, given)).not.toContain("skill-twice");
-  });
-
   test("a target whose file ari cannot edit is warned about, and skipped when recommended", () => {
-    const problem = {
-      hint: "Rename the existing 'ari' server",
-      message: ".mcp.json has an 'ari' server ari did not add",
-    };
-    const state = makeState({ problems: { "mcp:claude": problem } });
-    const explicit = answers(state, { recommended: false, targets: ["mcp:claude"] });
+    const problem = { hint: "Fix .codex/hooks.json by hand", message: ".codex/hooks.json is not valid JSON" };
+    const state = makeState({ problems: { "hooks:codex": problem } });
+    const explicit = answers(state, { recommended: false, targets: ["hooks:codex"] });
 
     expect(installWarnings(state, explicit).find((item) => item.code === "target-blocked")).toEqual({
       code: "target-blocked",
@@ -334,8 +276,8 @@ describe("install planner: warnings", () => {
       fix: problem.hint,
       message: problem.message,
     });
-    expect(skips(state, explicit)["mcp:claude"]).toBeNull();
-    expect(skips(state, answers(state))["mcp:claude"]).toBe(`${problem.message}. ${problem.hint}`);
+    expect(skips(state, explicit)["hooks:codex"]).toBeNull();
+    expect(skips(state, answers(state))["hooks:codex"]).toBe(`${problem.message}. ${problem.hint}`);
   });
 });
 
@@ -388,9 +330,7 @@ describe("install flags", () => {
     const error = exitFrom(() => unattended(makeState({ initialised: false }), {}, false));
 
     expect(error).toBeInstanceOf(UsageError);
-    expect(error.message).toBe(
-      "ari install needs --init and --agent and --hooks, --mcp, --skills or --git-hooks when it cannot ask",
-    );
+    expect(error.message).toBe("ari install needs --init and --agent and --hooks or --git-hooks when it cannot ask");
     expect(error.hint).toContain("ari install --init --agent claude,codex --yes");
   });
 
@@ -400,8 +340,7 @@ describe("install flags", () => {
 
     expect(given.agents).toEqual(["codex", "gemini"]);
     expect(given.recommended).toBe(true);
-    expect(given.scope).toBe("project");
-    expect(given.targets).toContain("skill:gemini");
+    expect(given.targets).toContain("hooks:gemini");
   });
 
   test("--yes with no agent found asks for --agent", () => {
@@ -413,9 +352,9 @@ describe("install flags", () => {
   test("kind flags install exactly those kinds; --git-hooks alone needs no agent", () => {
     const state = makeState();
 
-    expect(unattended(state, { agent: "claude,codex", mcp: true }, false)).toMatchObject({
+    expect(unattended(state, { agent: "claude,codex", hooks: true }, false)).toMatchObject({
       recommended: false,
-      targets: ["mcp:claude", "mcp:codex"],
+      targets: ["hooks:claude", "hooks:codex"],
     });
     expect(unattended(state, { gitHooks: true }, false)).toMatchObject({ agents: [], targets: ["git"] });
   });
@@ -431,7 +370,6 @@ describe("install flags", () => {
     [{ agent: " , " }, "--agent needs at least one agent"],
     [{ taskModel: "opus" }, "--task-model needs --task-agent and --review-agent"],
     [{ taskAgent: "claude" }, "Routing needs --review-agent as well"],
-    [{ scope: "global" }, "global"],
     [{ pack: " " }, "--pack must not be empty"],
   ] as const)("rejects %p", (flags, message) => {
     const error = exitFrom(() => flagAnswers(flags));

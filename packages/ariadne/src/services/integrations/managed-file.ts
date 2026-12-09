@@ -3,14 +3,15 @@ import { type InstallAction, settingsText, writeSettings } from "../hooks/settin
 import { diskView, type FileView } from "./file-view";
 import { carryOut, DELETE_FILE, NO_REMOVAL, type Removal, type Removed, rewriteTo } from "./removal";
 
-export type ManagedFile = {
+export type RemovableFile = {
   base: string;
   file: string;
   receipts: { directory: string; store: string };
   managed(text: string | null): boolean;
-  install(text: string | null): string;
   remove(text: string): string | null;
 };
+
+export type ManagedFile = RemovableFile & { install(text: string | null): string };
 
 export function installManagedFile(target: ManagedFile): InstallAction {
   const { base, file, receipts } = target;
@@ -25,7 +26,7 @@ export function installManagedFile(target: ManagedFile): InstallAction {
   return action;
 }
 
-function managedRemoval(target: ManagedFile, before: string | null, receipt: InstallReceipt | null): Removal {
+function managedRemoval(target: RemovableFile, before: string | null, receipt: InstallReceipt | null): Removal {
   if (before === null || !target.managed(before)) return NO_REMOVAL;
   if (receipt?.installed !== before) {
     const remaining = target.remove(before);
@@ -34,7 +35,7 @@ function managedRemoval(target: ManagedFile, before: string | null, receipt: Ins
   return receipt.original === null ? DELETE_FILE : rewriteTo(receipt.original, true);
 }
 
-export function removeManagedFile(target: ManagedFile, view: FileView, forget: boolean): Removed {
+export function removeManagedFile(target: RemovableFile, view: FileView, forget: boolean): Removed {
   const { base, file, receipts } = target;
   const receipt = readReceipt(receipts.directory, file, receipts.store);
   const removed = carryOut(base, file, managedRemoval(target, view.read(base, file), receipt), view);
@@ -42,10 +43,10 @@ export function removeManagedFile(target: ManagedFile, view: FileView, forget: b
   return removed;
 }
 
-export function uninstallManagedFile(target: ManagedFile): InstallAction {
+export function uninstallManagedFile(target: RemovableFile): InstallAction {
   return removeManagedFile(target, diskView, true).action;
 }
 
-export function managedState(target: Pick<ManagedFile, "base" | "file" | "managed">): boolean {
+export function managedState(target: Pick<RemovableFile, "base" | "file" | "managed">): boolean {
   return target.managed(settingsText(target.base, target.file));
 }

@@ -60,7 +60,7 @@ describe("ari install --check", () => {
     expect(result.exitCode).toBe(0);
     expect(report).toMatchObject({ check: true, dryRun: true, ok: true, upToDate: true });
     expect(new Set(report.targets.map((row) => row.action))).toEqual(new Set(["unchanged"]));
-    expect(report.checks.map((check) => check.name)).toContain("ari mcp serve");
+    expect(report.checks.some((check) => check.name.includes("mcp") || check.name.includes("skill"))).toBe(false);
     expect(report.checks.every((check) => check.ok)).toBe(true);
     expect(await untracked()).toBe(before);
 
@@ -103,9 +103,12 @@ describe("ari install --check", () => {
     expect(existsSync(join(repo.root, ".git/hooks/pre-push"))).toBe(false);
   });
 
-  test("an installation from before ariadne-setup is out of date for Claude Code only, until ari skills install runs", async () => {
+  test("an installation without the auto memory key is out of date for Claude Code only, until ari hooks install runs", async () => {
     expect((await install(SETUP)).exitCode).toBe(0);
-    rmSync(join(repo.root, ".claude/skills/ariadne-setup"), { recursive: true });
+    const settings = JSON.parse(repo.read(".claude/settings.json"));
+    delete settings.autoMemoryEnabled;
+    repo.write(".claude/settings.json", `${JSON.stringify(settings, null, 2)}\n`);
+    const before = repo.read(".claude/settings.json");
 
     const stale = await installJson([...SETUP, "--check"]);
 
@@ -113,10 +116,10 @@ describe("ari install --check", () => {
     expect(stale.report.upToDate).toBe(false);
     expect(
       stale.report.targets.filter((row) => row.action !== "unchanged").map((row) => [row.kind, row.file, row.action]),
-    ).toEqual([["skill", ".claude/skills", "updated"]]);
-    expect(existsSync(join(repo.root, ".claude/skills/ariadne-setup"))).toBe(false);
+    ).toEqual([["memory", ".claude/settings.json", "updated"]]);
+    expect(repo.read(".claude/settings.json")).toBe(before);
 
-    expect((await ari(repo, ["skills", "install", "--agent", "claude"])).exitCode).toBe(0);
+    expect((await ari(repo, ["hooks", "install", "--agent", "claude"])).exitCode).toBe(0);
     const current = await installJson([...SETUP, "--check"]);
 
     expect(current.result.exitCode).toBe(0);
@@ -140,6 +143,6 @@ describe("ari install --check", () => {
     expect(check.exitCode).toBe(2);
     expect(dryRun.exitCode).toBe(2);
     expect(check.stderr).toBe(dryRun.stderr);
-    expect(check.stderr).toContain("ari install needs --init and --agent and --hooks, --mcp, --skills or --git-hooks");
+    expect(check.stderr).toContain("ari install needs --init and --agent and --hooks or --git-hooks");
   });
 });

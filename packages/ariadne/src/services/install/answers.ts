@@ -1,6 +1,5 @@
 import { UsageError } from "@r5n/cli-core";
 import type { RoutingChoice } from "../agents/routing-setup";
-import { type InstallScope, requireScope } from "../integrations/scope";
 import {
   AGENT_KINDS,
   candidateTargets,
@@ -15,10 +14,7 @@ import type { AgentKind, InstallAgent, InstallAnswers, InstallState } from "./ty
 export type InstallFlags = {
   agent?: string;
   hooks?: boolean;
-  mcp?: boolean;
-  skills?: boolean;
   gitHooks?: boolean;
-  scope?: string;
   init?: boolean;
   pack?: string;
   taskAgent?: string;
@@ -34,19 +30,14 @@ export type FlagAnswers = {
   pack: string | undefined;
   agents: InstallAgent[] | undefined;
   kinds: ReadonlySet<TargetKindFlag> | undefined;
-  scope: InstallScope | undefined;
   routing: RoutingChoice | undefined;
 };
 
-const KIND_FLAGS = "--hooks, --mcp, --skills or --git-hooks";
+const KIND_FLAGS = "--hooks or --git-hooks";
 
-export function kindFlags(
-  flags: Pick<InstallFlags, "hooks" | "mcp" | "skills" | "gitHooks">,
-): Set<TargetKindFlag> | undefined {
+export function kindFlags(flags: Pick<InstallFlags, "hooks" | "gitHooks">): Set<TargetKindFlag> | undefined {
   const kinds = new Set<TargetKindFlag>([
     ...(flags.hooks === true ? (["hooks"] as const) : []),
-    ...(flags.mcp === true ? (["mcp"] as const) : []),
-    ...(flags.skills === true ? (["skill"] as const) : []),
     ...(flags.gitHooks === true ? (["git"] as const) : []),
   ]);
   return kinds.size === 0 ? undefined : kinds;
@@ -59,7 +50,6 @@ export function flagAnswers(flags: InstallFlags): FlagAnswers {
     kinds: kindFlags(flags),
     pack: text(flags.pack, "--pack"),
     routing: routingFlags(flags),
-    scope: flags.scope === undefined ? undefined : requireScope(flags.scope),
   };
 }
 
@@ -84,7 +74,6 @@ export function unattendedAnswers(state: InstallState, fixed: FlagAnswers, yes: 
   if (fixed.agents === undefined && !onlyGit && (!yes || noneFound)) missing.push("--agent");
   if (fixed.kinds === undefined && !yes) missing.push(KIND_FLAGS);
   if (missing.length > 0) throw missingFlags(missing, noneFound);
-  const scope = fixed.scope ?? "project";
   const recommended = fixed.kinds === undefined;
   return {
     agents: chosen,
@@ -92,10 +81,7 @@ export function unattendedAnswers(state: InstallState, fixed: FlagAnswers, yes: 
     pack: fixed.pack ?? null,
     recommended,
     routing: fixed.routing ?? null,
-    scope,
-    targets: recommended
-      ? candidateTargets(state, chosen, scope, init)
-      : explicitTargets(chosen, fixed.kinds ?? new Set()),
+    targets: recommended ? candidateTargets(state, chosen, init) : explicitTargets(chosen, fixed.kinds ?? new Set()),
   };
 }
 

@@ -2,14 +2,11 @@ import { Exit, errorMessage } from "@r5n/cli-core";
 import { type RoutingChoice, routingEdit } from "../agents/routing-setup";
 import { AGENTS_FILE, agentsBlockText, configText, initialiseConfig, upsertAgentsBlock } from "../agents-md";
 import { installGitHooks, planGitHooks } from "../hooks/git";
-import { agentHooksText } from "../hooks/install";
-import { hookAdapter, installHooks } from "../hooks/registry";
+import { installAgentHooks, planHookFile } from "../hooks/install";
+import { hookAdapter } from "../hooks/registry";
 import { type InstallAction, plannedAction, settingsText, writeSettings } from "../hooks/settings-file";
+import type { KeyChange } from "../hooks/settings-keys";
 import { type FileView, overlayView } from "../integrations/file-view";
-import { displayPath, type InstallScope, type ScopeBase, scopeBase } from "../integrations/scope";
-import { installMcp, mcpManagedFile, mcpTarget } from "../mcp/install";
-import { combineActions, installSkills, requireWritten, skillManagedFile, skillTarget } from "../skills/install";
-import { skillsFor } from "../skills/registry";
 import { CONFIG_PATH, stateDirectory } from "../store";
 import { undoCommand } from "./commands";
 import { AGENTS_MD_TARGET, CONFIG_TARGET, INSTALLED_ACTIONS } from "./planner";
@@ -24,9 +21,10 @@ export type ExecutionEvents = {
 export type Execution = { rows: TargetReport[]; failed: boolean };
 
 const RETRY_HINT = "Fix the cause, then run 'ari install' again; it keeps what is already done";
+const MEMORY_KIND = "memory";
 
-type Scopes = Record<InstallScope, ScopeBase>;
-type Context = { root: string; plan: InstallPlan; scopes: Scopes; view: FileView; mode: ExecutionMode };
+type Context = { root: string; plan: InstallPlan; view: FileView; mode: ExecutionMode };
+type HookRows = { action: InstallAction; settings: readonly KeyChange[] };
 
 export async function executePlan(
   root: string,
@@ -34,7 +32,7 @@ export async function executePlan(
   mode: ExecutionMode,
   events: ExecutionEvents = {},
 ): Promise<Execution> {
-  const context: Context = { mode, plan, root, scopes: await scopes(root), view: overlayView() };
+  const context: Context = { mode, plan, root, view: overlayView() };
   const rows: TargetReport[] = [];
   let failed = false;
   for (const target of plan.targets) {
@@ -63,17 +61,14 @@ async function runTarget(context: Context, target: PlannedTarget): Promise<Targe
   const { agent } = target;
   switch (target.kind) {
     case "hooks":
-      return [fileRow(target, await agentHooks(context, required(agent)))];
-    case "mcp":
-      return [fileRow(target, mcpServer(context, required(agent), target.scope))];
-    case "skill":
-      return [fileRow(target, skills(context, required(agent), target.scope))];
+      return hookRows(target, await agentHooks(context, required(agent)));
     case "git":
       return gitHooks(context, target);
     case "routing":
       return routing(context, target);
     case "config":
-      throw new Error(`ari has no configuration target "${target.id}"`);
+    case "memory":
+      throw new Error(`ari has no ${target.kind} target "${target.id}"`);
   }
 }
 
@@ -87,33 +82,26 @@ function agentsBlock({ mode, root, view }: Context): InstallAction {
   return previewWrite(view, root, AGENTS_FILE, agentsBlockText);
 }
 
-async function agentHooks({ mode, root, view }: Context, agent: InstallAgent): Promise<InstallAction> {
+async function agentHooks({ mode, root, view }: Context, agent: InstallAgent): Promise<HookRows> {
   const adapter = hookAdapter(agent);
-  if (mode === "preview") return previewWrite(view, root, adapter.file, (before) => agentHooksText(adapter, before));
-  const installed = await installHooks(root, agent);
-  return "action" in installed ? installed.action : "unchanged";
+  if (mode === "apply") return installAgentHooks(root, adapter, await stateDirectory(root));
+  const plan = planHookFile(adapter, view.read(root, adapter.file));
+  view.write(root, adapter.file, plan.next);
+  return { action: plan.hooks, settings: plan.settings };
 }
 
-function mcpServer({ mode, scopes, view }: Context, agent: InstallAgent, scope: InstallScope): InstallAction {
-  const base = scopes[scope];
-  if (mode === "apply") return installMcp(mcpTarget(agent), base).action;
-  const file = mcpManagedFile(mcpTarget(agent), base);
-  return previewWrite(view, file.base, file.file, (before) => file.install(before));
+function hookRows(target: PlannedTarget, { action, settings }: HookRows): TargetReport[] {
+  const memory = settings.map((change) => ({
+    ...report({ ...target, kind: MEMORY_KIND }, change.action, keyReason(target, change)),
+    key: change.key,
+    undo: null,
+  }));
+  return [fileRow(target, action), ...memory];
 }
 
-function skills({ mode, scopes, view }: Context, agent: InstallAgent, scope: InstallScope): InstallAction {
-  const base = scopes[scope];
-  const target = skillTarget(agent);
-  if (mode === "apply") {
-    const changes = installSkills(target, base);
-    requireWritten(changes, agent);
-    return combineActions(changes.flatMap((change) => (change.action === "refused" ? [] : [change.action])));
-  }
-  const planned = skillsFor(agent).map((skill) => {
-    const file = skillManagedFile(target, base, skill);
-    return previewWrite(view, file.base, file.file, (before) => file.install(before));
-  });
-  return combineActions(planned);
+function keyReason(target: PlannedTarget, change: KeyChange): string | null {
+  if (change.action !== "skipped") return null;
+  return `${target.file ?? ""} sets ${change.key} itself; ari leaves a value you set`;
 }
 
 async function gitHooks({ mode, root }: Context, target: PlannedTarget): Promise<TargetReport[]> {
@@ -151,24 +139,16 @@ function previewWrite(
   return plannedAction(before, next);
 }
 
-async function scopes(root: string): Promise<Scopes> {
-  return {
-    project: { base: root, receipts: await stateDirectory(root), scope: "project" },
-    user: await scopeBase("user", root),
-  };
-}
-
 function fileRow(target: PlannedTarget, action: InstallAction): TargetReport {
   return report(target, actionOf(action), null);
 }
 
 function report(target: PlannedTarget, action: TargetAction, reason: string | null): TargetReport {
-  const file = target.file === null ? null : target.file;
   return {
     action,
     agent: target.agent,
     detail: null,
-    file: file === null ? null : displayFile(target.scope, file),
+    file: target.file,
     hint: null,
     key: null,
     kind: target.kind,
@@ -176,10 +156,6 @@ function report(target: PlannedTarget, action: TargetAction, reason: string | nu
     scope: target.scope,
     undo: INSTALLED_ACTIONS.has(action) ? undoCommand(target) : null,
   };
-}
-
-function displayFile(scope: InstallScope, file: string): string {
-  return scope === "user" && !file.startsWith("~/") ? displayPath(scope, file) : file;
 }
 
 function actionOf(action: InstallAction): TargetAction {

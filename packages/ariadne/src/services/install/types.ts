@@ -1,10 +1,12 @@
 import type { AgentRef } from "../../domain/types";
 import type { RoutingChoice } from "../agents/routing-setup";
 import type { InstallScope } from "../integrations/scope";
+import type { ClaudeStateServer } from "../legacy/claude-state";
+import type { LegacyFindings } from "../legacy/detect";
 
 export type InstallAgent = "claude" | "codex" | "gemini" | "cursor" | "copilot";
-export type AgentKind = "hooks" | "mcp" | "skill";
-export type TargetKind = AgentKind | "config" | "git" | "routing";
+export type AgentKind = "hooks";
+export type TargetKind = AgentKind | "config" | "git" | "routing" | "memory";
 export type TargetStatus = "current" | "outdated" | "missing";
 export type TargetAction = "created" | "updated" | "unchanged" | "skipped" | "failed" | "pending";
 export type Problem = { message: string; hint: string };
@@ -17,11 +19,8 @@ export type AgentInfo = {
   path: string | null;
   version: string | null;
   kinds: readonly AgentKind[];
-  userScope: readonly AgentKind[];
   preset: boolean;
 };
-
-export type TargetPart = { name: string; status: TargetStatus };
 
 export type TargetState = {
   id: string;
@@ -31,13 +30,15 @@ export type TargetState = {
   file: string;
   status: TargetStatus;
   problem: Problem | null;
-  parts?: readonly TargetPart[];
+  settingsPending?: boolean;
 };
 
 export type ConfiguredAgent = { name: string; roles: readonly string[]; model: string | null };
 
 export type InstallState = {
   root: string;
+  legacy: LegacyState;
+  instructions: readonly HiddenInstructions[];
   initialised: boolean;
   pack: string | null;
   packs: readonly { name: string; description: string }[];
@@ -53,7 +54,6 @@ export type InstallAnswers = {
   init: boolean;
   pack: string | null;
   agents: readonly InstallAgent[];
-  scope: InstallScope;
   targets: readonly string[];
   recommended: boolean;
   routing: RoutingChoice | null;
@@ -70,10 +70,10 @@ export type PlannedTarget = {
 
 export type WarningCode =
   | "agent-not-found"
-  | "claude-user-mcp"
+  | "agents-md-skipped"
   | "git-hooks-managed"
   | "hooks-twice"
-  | "skill-twice"
+  | "legacy-integrations"
   | "target-blocked";
 
 export type InstallWarning = { code: WarningCode; message: string; fix: string; drop: readonly string[] };
@@ -81,7 +81,6 @@ export type InstallWarning = { code: WarningCode; message: string; fix: string; 
 export type InstallPlan = {
   init: boolean;
   pack: string | null;
-  scope: InstallScope;
   targets: readonly PlannedTarget[];
   routing: RoutingChoice | null;
   warnings: readonly InstallWarning[];
@@ -99,5 +98,9 @@ export type TargetReport = {
   hint: string | null;
   undo: string | null;
 };
+
+export type LegacyState = { project: LegacyFindings; user: LegacyFindings; claude: readonly ClaudeStateServer[] };
+
+export type HiddenInstructions = { file: string; line: string };
 
 export type InstallCheck = { name: string; ok: boolean; detail: string; hint: string | null };

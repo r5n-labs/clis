@@ -12,7 +12,6 @@ const FULL_SETUP: Record<string, Answer> = {
   "Run tasks and reviews on different agents or models?": true,
   "Set up ari in this repository?": true,
   "What should ari install?": INITIAL,
-  "Where should MCP servers and skills go?": "project",
   "Which agent implements tasks?": "claude",
   "Which agent reviews changes?": "codex",
   "Which agents do you use in this repository?": INITIAL,
@@ -42,7 +41,6 @@ describe("ari install in a terminal", () => {
       "Set up ari in this repository?",
       "Default methodology pack for new tasks",
       "Which agents do you use in this repository?",
-      "Where should MCP servers and skills go?",
       "What should ari install?",
       "Run tasks and reviews on different agents or models?",
       "Which agent implements tasks?",
@@ -51,27 +49,17 @@ describe("ari install in a terminal", () => {
       "Model for codex on reviews",
       "Write these changes?",
     ]);
-    const [, , agents, , targets] = result.shown;
+    const [, , agents, targets] = result.shown;
     expect(agents?.initial).toEqual(["claude", "codex"]);
-    expect(targets?.initial).toEqual([
-      "hooks:claude",
-      "hooks:codex",
-      "mcp:claude",
-      "mcp:codex",
-      "skill:claude",
-      "skill:codex",
-      "git",
-    ]);
+    expect(targets?.initial).toEqual(["hooks:claude", "hooks:codex", "git"]);
     const config = JSON.parse(repo.read(".ari/config.json"));
     expect(config.pack).toBe("tdd");
     expect(config.review).toMatchObject({ agent: "codex", model: "gpt-5.5" });
-    expect(existsSync(join(repo.root, ".agents/skills/ariadne/SKILL.md"))).toBe(true);
-    expect(existsSync(join(repo.root, ".agents/skills/ariadne-design/SKILL.md"))).toBe(true);
-    expect(existsSync(join(repo.root, ".claude/skills/ariadne-setup/SKILL.md"))).toBe(true);
-    expect(existsSync(join(repo.root, ".agents/skills/ariadne-setup"))).toBe(false);
+    expect(JSON.parse(repo.read(".claude/settings.json")).autoMemoryEnabled).toBe(false);
+    expect(existsSync(join(repo.root, ".claude/skills"))).toBe(false);
+    expect(existsSync(join(repo.root, ".mcp.json"))).toBe(false);
     const plain = Bun.stripANSI(result.stdout);
-    expect(plain).toMatch(/\.claude\/skills\s+7 skills/);
-    expect(plain).toMatch(/\.agents\/skills\s+6 skills/);
+    expect(plain).toMatch(/\.claude\/settings\.json\s+autoMemoryEnabled false/);
     expect(result.stdout).toContain("Self-check passed");
     expect(result.stdout).toContain("ari is ready");
   });
@@ -115,20 +103,20 @@ describe("ari install in a terminal", () => {
     expect(existsSync(join(repo.root, ".git/hooks/pre-commit"))).toBe(false);
   });
 
-  test("choosing a skill another agent's copy covers asks before installing it twice", async () => {
+  test("choosing hooks that Claude Code's already cover asks before installing them twice", async () => {
     const result = await session({
       ...FULL_SETUP,
-      "Leave out the Gemini CLI skill?": true,
+      "Leave out the Cursor hooks?": true,
       "Run tasks and reviews on different agents or models?": false,
-      "What should ari install?": ["hooks:claude", "skill:codex", "skill:gemini"],
-      "Which agents do you use in this repository?": ["claude", "codex", "gemini"],
+      "What should ari install?": ["hooks:claude", "hooks:cursor"],
+      "Which agents do you use in this repository?": ["claude", "cursor"],
     });
 
     expect(result.exitCode).toBe(0);
-    expect(messages(result.shown)).toContain("Leave out the Gemini CLI skill?");
-    expect(result.stdout).toContain("Gemini CLI was not found on PATH");
-    expect(existsSync(join(repo.root, ".agents/skills/ariadne/SKILL.md"))).toBe(true);
-    expect(existsSync(join(repo.root, ".gemini/skills/ariadne/SKILL.md"))).toBe(false);
+    expect(messages(result.shown)).toContain("Leave out the Cursor hooks?");
+    expect(result.stdout).toContain("Cursor was not found on PATH");
+    expect(existsSync(join(repo.root, ".claude/settings.json"))).toBe(true);
+    expect(existsSync(join(repo.root, ".cursor/hooks.json"))).toBe(false);
   });
 
   test("a git hook manager is shown with its lines, and declining to continue writes nothing", async () => {

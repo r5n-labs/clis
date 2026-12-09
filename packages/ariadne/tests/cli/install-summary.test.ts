@@ -47,27 +47,21 @@ describe("the ari install summary", () => {
       ["config", null, null],
       ["config", null, null],
       ["hooks", "claude", "ari hooks uninstall --agent claude"],
+      ["memory", "claude", null],
       ["hooks", "codex", "ari hooks uninstall --agent codex"],
-      ["mcp", "claude", "ari mcp uninstall --agent claude"],
-      ["mcp", "codex", "ari mcp uninstall --agent codex"],
-      ["skill", "claude", "ari skills uninstall --agent claude"],
-      ["skill", "codex", "ari skills uninstall --agent codex"],
       ["git", null, "ari hooks uninstall --agent git"],
       ["git", null, "ari hooks uninstall --agent git"],
     ]);
   });
 
-  test("names a user-scope target's undo with its scope, and gives none to one that was skipped or not written", async () => {
-    const { report } = await installJson([...SETUP, "--mcp", "--scope", "user"]);
-
-    expect(report.targets.filter((row) => row.scope === "user").map((row) => [row.action, row.undo])).toEqual([
-      ["skipped", null],
-      ["created", "ari mcp uninstall --agent codex --scope user"],
-    ]);
+  test("keeps the project scope on every row, and gives no undo to a row that was not written", async () => {
     const { report: dryRun } = await installJson([...SETUP, "--dry-run"]);
     expect(dryRun.dryRun).toBe(true);
     expect(dryRun.targets.every((row) => row.undo === null)).toBe(true);
     expect(dryRun.resume).toEqual([]);
+
+    const { report } = await installJson(SETUP);
+    expect(new Set(report.targets.map((row) => row.scope))).toEqual(new Set(["project"]));
   });
 
   test("prints the undo block and the way back to the tasks, and says what stays", async () => {

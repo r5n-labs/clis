@@ -5,7 +5,6 @@ import { ari, ariJson, expectOk, startedTask } from "../helpers/cli";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { type ContractFields, contractText } from "../helpers/tasks";
 import { inTerminal } from "../helpers/terminal";
-import { callTool } from "../mcp/helpers";
 
 type Report = {
   root: string;
@@ -164,16 +163,13 @@ describe("an untrusted configuration", () => {
     expect(repo.read(`.ari/tasks/${id}.json`)).toBe(before);
   });
 
-  test("answers an MCP tool call that needs the commands with the same refusal", async () => {
+  test("answers ari check --json that needs the commands with the same refusal", async () => {
     repo.write(".ari/packs/reviewed.yaml", REVIEWED_PACK);
     configure({ review: { command: `touch '${marker}'` } });
     await commit("config");
     await startedTask(repo, { ...SIMPLE, pack: "reviewed" });
 
-    const check = await callTool<Failure>(repo, "ari_check", {}, UNTRUSTED.env);
-
-    expect(check.isError).toBe(true);
-    expect(check.data.error._tag).toBe("ConfigNotTrusted");
+    expectRefusal(await failure(["check"]), "");
     expect(existsSync(marker)).toBe(false);
   });
 });
@@ -191,7 +187,7 @@ describe("what an untrusted configuration does not block", () => {
     return startedTask(repo, SIMPLE);
   }
 
-  test("reads, ari check, ari verify, the git hook commands and the MCP read tools", async () => {
+  test("reads, ari check, ari verify and the git hook commands", async () => {
     const id = await everything();
     repo.write(FEATURE, "done\n");
     const read = (args: string[]): Promise<number> => ari(repo, args, UNTRUSTED).then((result) => result.exitCode);
@@ -203,8 +199,8 @@ describe("what an untrusted configuration does not block", () => {
     expect(await read(["agents", "list"])).toBe(0);
     expect(await read(["check"])).toBe(0);
     expect(await read(["scope", "--staged"])).toBe(0);
-    expect((await callTool<{ action: string }>(repo, "ari_next", {}, UNTRUSTED.env)).isError).toBe(false);
-    expect((await callTool<unknown>(repo, "ari_show", { id }, UNTRUSTED.env)).isError).toBe(false);
+    expect(await read(["next", "--json"])).toBe(0);
+    expect(await read(["show", id, "--json"])).toBe(0);
     expect(existsSync(marker)).toBe(false);
   });
 

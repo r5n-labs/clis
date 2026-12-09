@@ -13,7 +13,6 @@ import {
   init,
   install,
   list,
-  mcp,
   newTask,
   next,
   ready,
@@ -21,22 +20,21 @@ import {
   review,
   run,
   scope,
-  setup,
   show,
-  skills,
   snapshot,
   start,
   trust,
   uninstall,
 } from "./commands";
 import { memoryCommands } from "./commands/memory";
+import { RETIRED_COMMANDS } from "./retired";
+import { legacySuggestions } from "./services/suggest";
 
 const cli = defineCli({
   bin: "ari",
   commands: [
     init,
     install,
-    setup,
     uninstall,
     doctor,
     newTask,
@@ -58,13 +56,13 @@ const cli = defineCli({
     hook,
     run,
     review,
-    mcp,
-    skills,
     agents,
     trust,
   ],
   description: "Task contracts, CLI-evaluated gates and tiered memory for coding agents",
   name: "Ariadne",
+  retired: RETIRED_COMMANDS,
+  suggest: ({ cwd }) => legacySuggestions(cwd),
   version,
 });
 

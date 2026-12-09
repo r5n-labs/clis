@@ -2,6 +2,7 @@ import type { InstallAgent } from "../install/types";
 import type { InstallScope } from "../integrations/scope";
 
 export type UninstallKind = "hooks" | "mcp" | "skill" | "git";
+export type UninstallRowKind = UninstallKind | "memory";
 export type UninstallAction = "removed" | "restored" | "unchanged" | "skipped" | "failed";
 
 export type UninstallSelection = {
@@ -21,7 +22,7 @@ export type UninstallPlan = { scope: InstallScope; targets: readonly UninstallTa
 
 export type UninstallRow = {
   agent: string | null;
-  kind: UninstallKind;
+  kind: UninstallRowKind;
   scope: InstallScope;
   file: string | null;
   action: UninstallAction;

@@ -1,7 +1,9 @@
 import { Exit, UsageError } from "@r5n/cli-core";
 import type { RoutingChoice } from "../agents/routing-setup";
+import { hiddenFix, hiddenText } from "../doctor/instructions";
 import type { InstallScope } from "../integrations/scope";
-import { SKILLS, skillsFor } from "../skills/registry";
+import { claudeStateFixes } from "../legacy/claude-state";
+import { legacyUninstallCommand } from "../legacy/detect";
 import type {
   AgentInfo,
   AgentKind,
@@ -26,31 +28,28 @@ export type TargetOption = {
   status: TargetStatus | null;
   skip: string | null;
   problem: Problem | null;
-  elsewhere: InstallScope | null;
+  pending: boolean;
 };
 
 export type RoutingCandidate = { name: string; roles: readonly string[]; model: string | null; configured: boolean };
 
 export const INSTALL_AGENT_NAMES: readonly InstallAgent[] = ["claude", "codex", "gemini", "cursor", "copilot"];
-export const AGENT_KINDS: readonly AgentKind[] = ["hooks", "mcp", "skill"];
-export const KIND_LABELS: Readonly<Record<AgentKind, string>> = { hooks: "hooks", mcp: "MCP server", skill: "skill" };
+export const AGENT_KINDS: readonly AgentKind[] = ["hooks"];
+export const KIND_LABELS: Readonly<Record<AgentKind, string>> = { hooks: "hooks" };
 export const INSTALLED_ACTIONS: ReadonlySet<TargetAction> = new Set(["created", "updated", "unchanged"]);
 export const CHANGED_ACTIONS: ReadonlySet<TargetAction> = new Set(["created", "updated"]);
 export const CONFIG_TARGET = "config";
 export const AGENTS_MD_TARGET = "agents-md";
 export const GIT_TARGET = "git";
-export const CLAUDE_USER_MCP_COMMAND = "claude mcp add --scope user ari -- ari mcp serve";
 
 const CONFIG_FILE = ".ari/config.json";
 const AGENTS_FILE = "AGENTS.md";
 const CLAUDE_HOOKS_FILE = ".claude/settings.json";
 const HOOK_READERS: readonly InstallAgent[] = ["cursor", "copilot"];
-const SKILL_READERS: Readonly<Partial<Record<InstallAgent, readonly InstallAgent[]>>> = {
-  cursor: ["claude", "codex"],
-  gemini: ["codex"],
-};
+const CLAUDE_AGENT: InstallAgent = "claude";
 const PRESET_NAMES = ["claude", "codex", "gemini"];
 const ID_SEPARATOR = ":";
+const PROJECT: InstallScope = "project";
 
 export function targetId(kind: AgentKind, agent: InstallAgent): string {
   return `${kind}${ID_SEPARATOR}${agent}`;
@@ -74,25 +73,17 @@ export function relevantAgents(state: InstallState): InstallAgent[] {
 export function targetOptions(
   state: InstallState,
   agents: readonly InstallAgent[],
-  scope: InstallScope,
   initialising: boolean,
 ): TargetOption[] {
-  const agentsMd = state.initialised && !initialising ? [fromState(state, AGENTS_MD_TARGET, "project")] : [];
+  const agentsMd = state.initialised && !initialising ? [fromState(state, AGENTS_MD_TARGET)] : [];
   const perAgent = AGENT_KINDS.flatMap((kind) =>
-    INSTALL_AGENT_NAMES.filter((agent) => agents.includes(agent)).map((agent) =>
-      agentOption(state, agent, kind, scope),
-    ),
+    INSTALL_AGENT_NAMES.filter((agent) => agents.includes(agent)).map((agent) => agentOption(state, agent, kind)),
   );
   return [...agentsMd, ...perAgent, gitOption(state)];
 }
 
-function recommendedTargets(
-  state: InstallState,
-  agents: readonly InstallAgent[],
-  scope: InstallScope,
-  initialising: boolean,
-): string[] {
-  const usable = targetOptions(state, agents, scope, initialising).filter(
+function recommendedTargets(state: InstallState, agents: readonly InstallAgent[], initialising: boolean): string[] {
+  const usable = targetOptions(state, agents, initialising).filter(
     (option) => option.skip === null && option.problem === null,
   );
   const ids = usable.map((option) => option.id);
@@ -103,23 +94,19 @@ function recommendedTargets(
 export function candidateTargets(
   state: InstallState,
   agents: readonly InstallAgent[],
-  scope: InstallScope,
   initialising: boolean,
 ): string[] {
-  return targetOptions(state, agents, scope, initialising).map((option) => option.id);
+  return targetOptions(state, agents, initialising).map((option) => option.id);
 }
 
 export function preselectedTargets(
   state: InstallState,
   agents: readonly InstallAgent[],
-  scope: InstallScope,
   initialising: boolean,
 ): string[] {
-  const options = targetOptions(state, agents, scope, initialising);
-  const pending = new Set(
-    options.filter((option) => option.status !== "current" && option.elsewhere === null).map((option) => option.id),
-  );
-  return recommendedTargets(state, agents, scope, initialising).filter((id) => pending.has(id));
+  const options = targetOptions(state, agents, initialising);
+  const pending = new Set(options.filter((option) => option.pending).map((option) => option.id));
+  return recommendedTargets(state, agents, initialising).filter((id) => pending.has(id));
 }
 
 export function routingCandidates(state: InstallState, agents: readonly InstallAgent[]): RoutingCandidate[] {
@@ -140,7 +127,7 @@ export function planInstall(state: InstallState, answers: InstallAnswers): Insta
   }
   if (answers.routing !== null) checkRouting(state, answers.routing, answers.init);
   const initialising = answers.init;
-  const options = targetOptions(state, answers.agents, answers.scope, initialising);
+  const options = targetOptions(state, answers.agents, initialising);
   const requested = new Set(answers.targets);
   const drops = answers.recommended ? duplicateDrops(state, answers.targets) : [];
   const dropped = new Map(drops.map(({ id, reason }) => [id, reason]));
@@ -163,14 +150,13 @@ export function planInstall(state: InstallState, answers: InstallAnswers): Insta
     init: initialising,
     pack: answers.pack,
     routing: answers.routing,
-    scope: answers.scope,
     targets: [...config, ...chosen, ...routing],
     warnings: installWarnings(state, { ...answers, targets: answers.targets.filter((id) => !dropped.has(id)) }),
   };
 }
 
 export function installWarnings(state: InstallState, answers: InstallAnswers): InstallWarning[] {
-  const options = targetOptions(state, answers.agents, answers.scope, answers.init);
+  const options = targetOptions(state, answers.agents, answers.init);
   const requested = new Set(answers.targets);
   const usable = new Set(options.filter((option) => option.skip === null).map((option) => option.id));
   const installed = installedIds(state);
@@ -178,10 +164,10 @@ export function installWarnings(state: InstallState, answers: InstallAnswers): I
   const context: WarningContext = { answers, effective, installed, requested, state };
   return [
     ...missingBinaries(context),
-    ...claudeUserMcp(context),
+    ...legacyIntegrations(context),
+    ...hiddenAgentsMd(context),
     ...managedGitHooks(context),
     ...hooksTwice(context),
-    ...skillsTwice(context),
     ...blockedTargets(context, options),
   ];
 }
@@ -208,15 +194,28 @@ function missingBinaries({ answers, state }: WarningContext): InstallWarning[] {
   });
 }
 
-function claudeUserMcp({ answers, requested }: WarningContext): InstallWarning[] {
-  if (answers.scope !== "user" || !requested.has(targetId("mcp", "claude"))) return [];
+function legacyIntegrations({ state }: WarningContext): InstallWarning[] {
+  const { claude, project, user } = state.legacy;
+  const commands = [project, user].flatMap((findings) => legacyUninstallCommand(findings) ?? []);
+  const fixes = [...commands, ...claudeStateFixes(claude)];
+  if (fixes.length === 0) return [];
+  const files = [...project.mcp, ...project.skills, ...user.mcp, ...user.skills];
+  const servers = claude.length === 0 ? [] : ["an 'ari mcp serve' server in Claude Code's own state file"];
+  const left = [...files, ...servers].join(", ");
   return [
     warning(
-      "claude-user-mcp",
-      "Claude Code keeps user-scope MCP servers in its own state file, which ari does not edit",
-      `Run: ${CLAUDE_USER_MCP_COMMAND}`,
+      "legacy-integrations",
+      `ari 0.7 left integrations that start or name removed commands: ${left}`,
+      `Run: ${fixes.join("; ")}`,
     ),
   ];
+}
+
+function hiddenAgentsMd({ answers, state }: WarningContext): InstallWarning[] {
+  if (!answers.agents.includes(CLAUDE_AGENT)) return [];
+  const block = state.targets.some((target) => target.id === AGENTS_MD_TARGET && target.status !== "missing");
+  if (!block && !answers.init) return [];
+  return state.instructions.map((hidden) => warning("agents-md-skipped", hiddenText(hidden), hiddenFix(hidden)));
 }
 
 function managedGitHooks({ requested, state }: WarningContext): InstallWarning[] {
@@ -242,40 +241,6 @@ function hooksTwice({ effective, installed, requested, state }: WarningContext):
   });
 }
 
-function skillsTwice({ answers, effective, installed, requested, state }: WarningContext): InstallWarning[] {
-  return INSTALL_AGENT_NAMES.flatMap((reader) => {
-    const others = SKILL_READERS[reader];
-    if (others === undefined || !answers.agents.includes(reader)) return [];
-    const sources = [reader, ...others].filter((agent) => effective.has(targetId("skill", agent)));
-    if (sources.length < 2 || !sources.some((agent) => requested.has(targetId("skill", agent)))) return [];
-    const label = agentInfo(state, reader).label;
-    const own = targetId("skill", reader);
-    const drop = requested.has(own) && !installed.has(own) && sources.includes(reader) ? [own] : [];
-    const directories = sources.map((agent) => skillDirectory(state, agent));
-    const copies = sources.filter((agent) => agent !== reader).map((agent) => skillDirectory(state, agent));
-    const gap = skillGap(state, sources);
-    const needed = sources.map((agent) => agentInfo(state, agent).label).join(" and ");
-    const fix =
-      drop.length > 0
-        ? `Leave out ${label}'s own skill; it reads the copy in ${copies.join(" and ")}`
-        : sources.includes(reader)
-          ? `Run 'ari skills uninstall --agent ${reader}'; ${label} reads the copy in ${copies.join(" and ")}`
-          : `The copies ${gap === null ? "are identical" : `match ${gap}`}; keep both while ${needed} need them`;
-    const message = `${label} reads ${directories.join(" and ")}, so it would load the ariadne skills ${times(sources.length)}${gap === null ? "" : `, ${gap}`}`;
-    return [warning("skill-twice", message, fix, drop)];
-  });
-}
-
-function skillGap(state: InstallState, sources: readonly InstallAgent[]): string | null {
-  const gaps = SKILLS.flatMap((skill) => {
-    const holders = sources.filter((agent) => skillsFor(agent).includes(skill));
-    if (holders.length === 0 || holders.length === sources.length) return [];
-    const where = holders.map((agent) => skillDirectory(state, agent)).join(" and ");
-    return [`${skill.name}, which only ${where} ${holders.length === 1 ? "holds" : "hold"}`];
-  });
-  return gaps.length === 0 ? null : `apart from ${gaps.join(" and ")}`;
-}
-
 function blockedTargets({ requested }: WarningContext, options: readonly TargetOption[]): InstallWarning[] {
   return options.flatMap((option) => {
     if (option.problem === null || option.skip !== null || !requested.has(option.id)) return [];
@@ -287,22 +252,13 @@ export function duplicateDrops(state: InstallState, ids: readonly string[]): { i
   const chosen = new Set(ids);
   const installed = installedIds(state);
   const effective = new Set([...chosen, ...installed]);
-  const claudeHooks = effective.has(targetId("hooks", "claude"));
-  const hooks = HOOK_READERS.flatMap((reader) => {
+  const claudeHooks = effective.has(targetId("hooks", CLAUDE_AGENT));
+  return HOOK_READERS.flatMap((reader) => {
     const id = targetId("hooks", reader);
     if (!claudeHooks || !chosen.has(id) || installed.has(id)) return [];
     const reason = `${agentInfo(state, reader).label} runs Claude Code's hooks from ${CLAUDE_HOOKS_FILE}`;
     return [{ id, reason }];
   });
-  const skills = INSTALL_AGENT_NAMES.flatMap((reader) => {
-    const id = targetId("skill", reader);
-    const source = (SKILL_READERS[reader] ?? []).find((agent) => effective.has(targetId("skill", agent)));
-    if (source === undefined || !chosen.has(id) || installed.has(id)) return [];
-    const where = skillDirectory(state, source);
-    const reason = `${agentInfo(state, reader).label} also reads ${where}, where ${agentInfo(state, source).label}'s copy is`;
-    return [{ id, reason }];
-  });
-  return [...hooks, ...skills];
 }
 
 function checkRouting(state: InstallState, choice: RoutingChoice, initialising: boolean): void {
@@ -333,46 +289,36 @@ function checkRouting(state: InstallState, choice: RoutingChoice, initialising: 
   );
 }
 
-function agentOption(state: InstallState, agent: InstallAgent, kind: AgentKind, scope: InstallScope): TargetOption {
+function agentOption(state: InstallState, agent: InstallAgent, kind: AgentKind): TargetOption {
   const info = agentInfo(state, agent);
   const id = targetId(kind, agent);
-  const where: InstallScope = kind === "hooks" ? "project" : scope;
-  const base = { agent, elsewhere: null, file: null, id, kind, problem: null, scope: where, status: null };
+  const base = { agent, file: null, id, kind, pending: false, problem: null, scope: PROJECT, status: null };
   if (!info.kinds.includes(kind)) {
     return { ...base, skip: `ari has no ${KIND_LABELS[kind]} integration for ${info.label}` };
   }
-  if (where === "user" && !info.userScope.includes(kind)) {
-    return { ...base, skip: `${info.label} keeps user-scope MCP servers itself; run '${CLAUDE_USER_MCP_COMMAND}'` };
-  }
-  const target = findTarget(state, id, where);
-  const otherScope: InstallScope = where === "user" ? "project" : "user";
-  const other =
-    kind === "hooks"
-      ? undefined
-      : state.targets.find((candidate) => candidate.id === id && candidate.scope === otherScope);
-  const elsewhere = other !== undefined && isInstalled(other) ? other.scope : null;
-  return { ...base, elsewhere, file: target.file, problem: target.problem, skip: null, status: target.status };
+  return { ...fromState(state, id), agent };
 }
 
 function gitOption(state: InstallState): TargetOption {
   const manager = state.hookManager;
-  const base = { agent: null, elsewhere: null, id: GIT_TARGET, kind: "git" as const, scope: "project" as const };
+  const base = { agent: null, id: GIT_TARGET, kind: "git" as const, pending: false, scope: PROJECT };
   if (manager !== null) {
     return { ...base, file: state.gitHooksDirectory, problem: null, skip: managerMessage(manager.name), status: null };
   }
-  return fromState(state, GIT_TARGET, "project");
+  return fromState(state, GIT_TARGET);
 }
 
-function fromState(state: InstallState, id: string, scope: InstallScope): TargetOption {
-  const target = findTarget(state, id, scope);
+function fromState(state: InstallState, id: string): TargetOption {
+  const target = findTarget(state, id);
   const { agent, file, kind, problem, status } = target;
-  return { agent, elsewhere: null, file, id, kind, problem, scope, skip: null, status };
+  const pending = status !== "current" || target.settingsPending === true;
+  return { agent, file, id, kind, pending, problem, scope: PROJECT, skip: null, status };
 }
 
-function findTarget(state: InstallState, id: string, scope: InstallScope): TargetState {
-  const target = state.targets.find((candidate) => candidate.id === id && candidate.scope === scope);
+function findTarget(state: InstallState, id: string): TargetState {
+  const target = state.targets.find((candidate) => candidate.id === id);
   if (target !== undefined) return target;
-  throw new Error(`No detected state for ${id} in the ${scope} scope`);
+  throw new Error(`No detected state for ${id}`);
 }
 
 function installedIds(state: InstallState): Set<string> {
@@ -381,10 +327,6 @@ function installedIds(state: InstallState): Set<string> {
 
 function isInstalled(target: TargetState): boolean {
   return target.status !== "missing" && target.agent !== null;
-}
-
-function skillDirectory(state: InstallState, agent: InstallAgent): string {
-  return findTarget(state, targetId("skill", agent), "project").file;
 }
 
 function managerMessage(name: string): string {
@@ -408,8 +350,4 @@ function planned(
 
 function warning(code: InstallWarning["code"], message: string, fix: string, drop: string[] = []): InstallWarning {
   return { code, drop, fix, message };
-}
-
-function times(count: number): string {
-  return count === 2 ? "twice" : `${count} times`;
 }

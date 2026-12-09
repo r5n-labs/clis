@@ -12,13 +12,13 @@ import {
   UsageError,
 } from "@r5n/cli-core";
 import { type AriadneState, defineCommand } from "../define-command";
-import { kindFlags, parseAgents } from "../services/install/answers";
+import { parseAgents } from "../services/install/answers";
 import { INSTALL_AGENT_NAMES } from "../services/install/planner";
 import { requireScope } from "../services/integrations/scope";
 import { executeUninstall } from "../services/uninstall/execute";
 import { keptByUninstall } from "../services/uninstall/kept";
 import { planUninstall, requireScopeFits, uninstallBases } from "../services/uninstall/plan";
-import type { UninstallRow, UninstallSelection } from "../services/uninstall/types";
+import type { UninstallKind, UninstallRow, UninstallSelection } from "../services/uninstall/types";
 import { projectRoot } from "./shared";
 import { countsText, keptText, planText, renderUninstall, type UninstallReport } from "./uninstall-render";
 
@@ -28,25 +28,28 @@ const uninstallArgs = args({
   agent: { description: `Only these agents, comma-separated: ${INSTALL_AGENT_NAMES.join(", ")}`, type: "string" },
   dryRun: { alias: "d", description: "Show what would be removed and write nothing", type: "boolean" },
   gitHooks: { description: "Remove the pre-commit and pre-push git hooks", type: "boolean" },
-  hooks: { description: "Remove each agent's hooks", type: "boolean" },
-  mcp: { description: "Remove ari's MCP server from each agent", type: "boolean" },
+  hooks: {
+    description: "Remove each agent's hooks, and the auto memory setting ari added for Claude Code",
+    type: "boolean",
+  },
+  mcp: { description: "Remove the MCP server entries that ari 0.7 registered", type: "boolean" },
   scope: {
-    description: "Where MCP servers and skills were installed: project or user (default: project)",
+    description: "Where ari 0.7 put its MCP server entries and skills: project or user (default: project)",
     type: "string",
   },
-  skills: { description: "Remove ari's skills from each agent", type: "boolean" },
+  skills: { description: "Remove the skills that ari 0.7 installed", type: "boolean" },
   yes: { alias: "y", description: "Remove without asking", type: "boolean" },
 });
 
 export const uninstall = defineCommand({
   args: uninstallArgs,
   description:
-    "Remove what 'ari install' put here: agent hooks, MCP server, skills and git hooks, giving every file back as it was",
+    "Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was",
   examples: [
     "ari uninstall --dry-run",
     "ari uninstall --yes",
     "ari uninstall --agent claude --yes",
-    "ari uninstall --mcp --scope user --yes",
+    "ari uninstall --mcp --skills --scope user --yes",
   ],
   json: true,
   name: "uninstall",
@@ -127,11 +130,22 @@ async function withCancel(run: () => Promise<void>): Promise<void> {
 function selectionOf(flags: UninstallContext["args"]): UninstallSelection {
   const selection: UninstallSelection = {
     agents: flags.agent === undefined ? undefined : parseAgents(flags.agent, "uninstall"),
-    kinds: kindFlags(flags),
+    kinds: kindsOf(flags),
     scope: requireScope(flags.scope),
   };
   requireScopeFits(selection);
   return selection;
+}
+
+function kindsOf(flags: UninstallContext["args"]): Set<UninstallKind> | undefined {
+  const chosen: [boolean | undefined, UninstallKind][] = [
+    [flags.hooks, "hooks"],
+    [flags.mcp, "mcp"],
+    [flags.skills, "skill"],
+    [flags.gitHooks, "git"],
+  ];
+  const kinds = new Set(chosen.flatMap(([flag, kind]) => (flag === true ? [kind] : [])));
+  return kinds.size === 0 ? undefined : kinds;
 }
 
 function cannotAsk(): UsageError {
