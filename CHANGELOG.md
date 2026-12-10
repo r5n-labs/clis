@@ -1,5 +1,887 @@
 # Changelog
 
+## 2026-12-10 - @r5n/ariadne@0.9.0
+
+**Packages**
+- ✨ `@r5n/ariadne` 0.8.0 → 0.9.0
+
+### 🪨 feat(ariadne): import Claude Code auto memory with memory --import and keep private facts in local knowledge
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Description</summary>
+
+  ari memory --import lists the files of Claude Code's auto memory for this repository as candidates, with hashes, statuses, suggested kinds and tiers and privacy flags; ari memory --import --apply <file> checks a proposal whole and writes its entries, citing claude-memory:<sha256>, and ari memory --import --undo removes what one import created. ari note --local writes local knowledge under the git common directory, which every worktree of the clone shares and git never tracks; ari memory lists, searches, shows, archives and unarchives it with a marker, and ari doctor checks it. While Claude Code's auto memory is off and its project directory holds pending files, the session start adds an Import: part outside an unattended run, bare ari suggests ari memory --import, ari install names it first under next and ari doctor warns. Imported text is fenced in the context pack and ari memory <id> and quoted in a code span in the brief. Behaviour change: ari note, ari note --global and sleep proposals refuse a text that repeats an active local entry. Behaviour change: the design gate fails a design that cites a local entry or repeats its text, and the design template's Context instruction asks for committed entries only. Behaviour change: the fourth session-start memory line and the AGENTS.md block's privacy sentence now send private host names and personal data to ari note --local, so bare ari suggests ari install until an older block is refreshed.
+</details>
+
+### 🪨 feat(ariadne): settle run outcomes so waiting for a person or a missing verdict spends no attempt
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Description</summary>
+
+  Behaviour change: ari done reports the outcome waiting, with exit 1 and no attempt spent, where it reported failed for a missing or stale approval (or a review that falls back to one); the result is kept in lastFailure and ari next prints the new action wait, which session start shows as a Wait: line, the suggestions as 'ari approve <id>' and the stop hook allows. Behaviour change: a review agent that times out, exits non-zero, prints no valid answer, changes its copy or sees the tree change gives no verdict; ari done then reports unavailable and records nothing, and the review gate's summary says that the agent gave no verdict. Review agents may answer the new verdict escalate with a question, which blocks the task with 'The reviewer asks: <question>' without an attempt, and the review prompt now carries the people's answers to the task's earlier blocks. An unchanged tree keeps its verdict: after a fail verdict, ari done and ari check reuse the stored result instead of starting the reviewer again. Behaviour change: ari run settles an approved stage without a turn, ends waiting with no turn while a stage waits or the contract changed after it was frozen (instead of failing with an error), bounds every turn with the agent's timeoutSeconds or the new run.turnTimeoutSeconds, settles a timed-out turn only when that spends no attempt, retries silent turns and missing verdicts run.retries times after run.retryDelaySeconds, ends unavailable after that, and stops each task agent's process group after its turn, background processes included. Its report gains settles, and each turn gains startedAt, durationMs, ended and settled. Task agents see ARI_RUN; while it is set, ari approve, ari memory --restore, ari uninstall and ari run refuse with the tag InsideRun, a note records by run and never re-opens a waiting stage, and session start prints the unattended rules. The optional run configuration key (turnTimeoutSeconds, retries, retryDelaySeconds) is not written by ari install and is outside the frozen gates and the trust digest; an older ari rejects a configuration that holds it, and a task record with a note that an agent wrote during a run (by run), so upgrade every copy of ari that reads the repository, CI included, before the first ari run.
+</details>
+
+### 🪨 feat(ariadne): add the run queue: ari run --all takes every ready task through its own worktree and integration branch
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Description</summary>
+
+  ari run --all takes every ready task committed on the integration branch (run.branch, default ari/integration) through its own worktree under .ari-worktrees/<id> on the branch ari/task/<id>, commits it with the user's hooks, rebases it, verifies it again on the combined tree and moves the integration branch forward by compare-and-swap; it never pushes, fetches or changes the launch checkout. ari run --report prints the newest report, live while a run is going, and the text report leads with what each waiting task needs: cd into the task worktree, then approve. New optional run keys: run.branch, run.worktrees, run.copy (ignored files copied into each worktree) and run.setup (commands run in each new worktree, part of the trust digest only when non-empty). A task whose turn timed out or crashed ends unavailable and the queue goes on; after two runs in a row ari blocks it with a question that names the cause and its log, and the queue stops only when the agent cannot start or two tasks end unavailable in one run. A crashed run is recovered by the next one, which stops only the agent processes it can prove it started. Behaviour change: ari next no longer offers a task that a run's lease holds or that is done on the unmerged integration branch, and ari task <id> --start and ari run --task <id> refuse such a task with TaskHeldElsewhere or TaskDoneOnBranch. Behaviour change: ari approve <id>, --answer and --contract refuse with TaskHeldElsewhere outside the worktree that holds the task. Behaviour change: ari scope --staged accepts ari's own commit of a done task without an active task. Behaviour change: the automatic sleep pass no longer runs while ARI_RUN is set, so run ari memory --sleep after integrating. ari task --new and --ready now say to commit the task files so that a run sees them, and bare ari suggests ari run --report while the last run waits for a person.
+</details>
+
+### 🪨 feat(ariadne): add the memory browser and task notes with memory --browse and memory --notes
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Description</summary>
+
+  ari memory --browse opens an interactive browser in a terminal over the committed and local knowledge entries (rules first, filtered by kind, status, tier, task and paths), a search, every task with its notes and answers, and this worktree's snapshots; it archives and unarchives as the commands do, asks before it archives a constraint or decision, and never offers a snapshot restore. ari memory --notes lists every task with counts of its notes, answers and entries, and ari memory --notes <task> shows a task's notes with their indexes, its questions and answers, the entries it produced and used, and its snapshots. --kind, --task, --path and --tier filter ari memory and ari memory --search; --task also keeps its meaning with --snapshot and --snapshots. On a terminal, bare ari memory points to the browser with one stderr line. Behaviour change: the text output of every ari memory mode (the list, ari memory <id>, --search, --notes, --snapshot, --snapshots, --snapshots <id>, --restore, --sleep and --import) and of ari context writes control and format characters as \uXXXX escapes, and the list and search lines mark entries with an import source as (imported); JSON output is unchanged.
+</details>
+
+### 🪨 feat(ariadne): add the run ledger: every agent process of a run is recorded with its log, usage and totals
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Description</summary>
+
+  Every ari run records each task and review agent process in <git-common-dir>/ari/run/turns/<run>.jsonl (a launch line, an exit line with its exit code, duration, signal and timeout, and a settled line per settle) and writes each process's output to run/logs/<run>/<task>-<n>.log or <task>-<n>-review.log. The report of ari run --all carries turnCount, durationMs, tokens, costUsd, usageTurns, tail and interruptedLog per task, and its text form prints them. The new optional key run.usage names a parser (claude-json, claude-stream-json, codex-jsonl, gemini-json or gemini-stream-json) that reads tokens and cost from a task agent's own output; it needs no trust and no contract acceptance, and an older ari rejects a configuration that holds it. ari doctor adds the checks run lock, run leases, run worktrees, run agent groups, run branch and run setup once run state exists; they only warn. Behaviour change: every ari run writes a turns file and logs under run/, kept for the newest 20 runs. Behaviour change: agents see pipes instead of the terminal; ari forwards their output as before and, in JSON mode, to stderr. Behaviour change: reading an agent's output stops 5 seconds after its process group ended, also for a person's ari review. Behaviour change: inside a run, ari done, ari check and ari review append their review agents to the run's turns file. The report files of ari run --all have mode 0600 in a directory of mode 0700.
+</details>
+
+### 🪨 feat(ariadne): run independent tasks at once with parallel run workers (ari run --all --workers)
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Description</summary>
+
+  ari run --all --workers <n> and the new optional key run.workers (a whole number from 1 to 8, default 1) run up to n tasks at once, each in a child process of the same ari that runs ari run --task <id> --json in the task's worktree. Two tasks run at once only when the static prefixes of their scope and lock globs do not meet, and conflicting tasks start in queue order; the supervisor alone integrates, one task at a time, and a task that finishes after another was integrated is rebased onto it and checked again. Each child's stderr goes to <git-common-dir>/ari/run/workers/<run>/<id>.log and its report to <id>.json beside it, mode 0600 and pruned with the run ledger's files; the supervisor's stderr gets one line per task start and end. The report names workers and, per task, worker with the log, result and exit code. SIGINT, SIGTERM and SIGHUP stop every child within a 15-second grace before the run ends interrupted; a child that dies leaves its task skipped with a reason that names its log; a supervisor that dies leaves its children working, and the next run adopts them. run.workers needs no trust and no contract acceptance, and an older ari rejects a configuration that holds it. An ari run --all started while another live process owns a task's lease adopts that task (recovered kind adopted), starts no agent for it and integrates it once that process ends. The recovery of ari run --all writes itself as the owner of every lease whose owner is dead, so ari run in such a worktree exits 1 with RunInProgress while that run lives. ari run without --all in a task worktree whose lease names a dead run takes the lease over, stops an agent group left there that it can prove it started and resumes the task; there ari run --task with another task exits 1 with RunInTaskWorktree.
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`637f5a9`](https://github.com/r5n-labs/clis/commit/637f5a9) feat(ariadne): run tasks unattended in a queue with workers, and browse and import memory (#167)
+  <details>
+  <summary>Details</summary>
+
+  * feat(ariadne): settle run outcomes so waiting for a person or a missing verdict spends no attempt
+  
+  ari done counted a missing approval and a reviewer that timed out or
+  answered nonsense as failed attempts, so an unattended run burnt its
+  budget on stages that only a person, or a later retry, could pass.
+  
+  A classifier in domain/outcomes.ts now sorts a stage's failing gates.
+  A stage that waits only for a person records a waiting result in
+  lastFailure without an attempt; a review agent that gave no verdict
+  records nothing; a valid escalate verdict blocks the task with the
+  reviewer's question. ari next gains the wait action, which session
+  start, the suggest hook and the stop hook follow. A stored fail
+  verdict stands on an unchanged tree instead of rerolling the reviewer,
+  and the review prompt carries people's earlier answers.
+  
+  ari run settles an approved stage before it starts an agent, ends
+  waiting when the stage waits or the contract changed after it was
+  frozen, bounds each turn with run.turnTimeoutSeconds, retries silent
+  turns and missing verdicts run.retries times, and stops each task
+  agent's process group gently so a nested ari done can clean up. Task
+  agents see ARI_RUN; approve, memory --restore, uninstall and run refuse
+  under it, notes written under it record by "run" and never re-open a
+  waiting stage, and session start prints the unattended rules.
+  
+  * docs(ariadne): describe run outcomes, the escalate verdict and unattended runs
+  
+  The outcomes that ari done and ari run report changed, so the README,
+  the reference and the design say when a stage fails, waits for a
+  person, has no verdict or is escalated, that an unchanged tree keeps
+  its review verdict, how the three run keys and ARI_RUN shape an
+  unattended run, and why a long task raises run.turnTimeoutSeconds
+  rather than the reviewer's timeoutSeconds. The reference holds the
+  unattended prompt block byte for byte.
+  
+  * chore(ariadne): add the release stone for run outcomes
+  
+  A minor release carries the new waiting, unavailable and escalated
+  outcomes, the run configuration key and ARI_RUN; the stone describes
+  the behaviour changes in prose so the release notes name them.
+  
+  * build(ariadne): raise the size budget for the run outcomes
+  
+  The outcome classifier, the stored-review reuse, the unattended prompt
+  and the turn and retry handling add about 3 KB to the bundle, which
+  now measures 435.16 KB; the budget becomes that size plus 10 KB.
+  
+  * fix(ariadne): stop an interrupted run's task agent with the five-second stop
+  
+  The gentle stop (SIGTERM, up to ten seconds for the group to empty, then
+  SIGKILL) is meant for the turn limit and the reap after the leader exits,
+  so that a nested 'ari done' can clean up. An interrupt had picked it up
+  as well, which made 'ari run' wait twice as long as the design says before
+  it kills the agent's group.
+  
+  * fix(ariadne): let a task agent stop inside an unattended run
+  
+  Inside 'ari run' the session-start rules tell the agent to stop when the
+  stage's work is complete because the run settles the stage itself, but
+  the stop hook still blocked the first stop and told the agent to run
+  'ari done'. The two instructions contradicted each other; the stop hook
+  now allows every stop while ARI_RUN is set.
+  
+  * test(ariadne): pin the run's stop hook, retry line, answer limits and ARI_RUN rules
+  
+  The run outcomes tests counted prompts without reading the retry line,
+  checked one short answer pair, never ran a reviewer inside a run and
+  tried an empty ARI_RUN with one command only. They now check the retry
+  line after a timed-out and a silent turn, the ten-pair, 1,000-byte and
+  20,000-byte limits of the people's answers, that a reviewer started by
+  the agent's own 'ari done' never sees ARI_RUN with any environment
+  setting, that an empty ARI_RUN refuses none of the people-only commands,
+  and that the stop hook allows a stop inside a run.
+  
+  * docs(ariadne): warn that run notes need an upgraded ari and say when a verdict is redone
+  
+  A note written inside 'ari run' records "by": "run", which an older ari
+  rejects when it reads the task record, for example a pinned 'ari verify'
+  in CI; the docs and the release stone warned only about the run key. The
+  README also said a stored verdict is dropped only when a file in the
+  scope changes, while any change to the tree outside the task records
+  starts the reviewer again. The README now holds the unattended block,
+  and the docs say that the stop hook allows every stop inside a run.
+  
+  * feat(ariadne): read the run queue's branch, location, copy and setup keys
+  
+  The run queue needs to know which branch it integrates on, where task
+  worktrees live, which ignored files to carry into them and what to run
+  in each before its first turn. The four keys are optional and have their
+  defaults in code, so existing configurations keep working.
+  
+  run.branch is checked without git, so a name that git or ari's own task
+  branches would refuse fails when the configuration is read. Only a
+  non-empty run.setup joins the trust subject, because it starts
+  processes; every existing trust record stays valid until someone adds a
+  setup command, and ari approve --config lists each one.
+  
+  * feat(ariadne): run every ready task through its own worktree with ari run --all
+  
+  One ari run drives one task in the current checkout, so a backlog of
+  ready tasks still needs a person to start each run and to keep parallel
+  work apart. ari run --all reads the tasks committed on the integration
+  branch, gives each its own worktree and task branch, drives it with the
+  existing loop, commits it with the user's hooks, rebases it onto the
+  branch, verifies it again on the combined tree and moves the branch only
+  by compare-and-swap. ari run --report prints the newest report, also
+  while a run is going.
+  
+  State that must outlive a crash is a file with a pid and a start token:
+  the run lock and one lease per task. The next run stops only an agent
+  group whose leader still carries the recorded token, aborts only its own
+  rebase, and lists everything else for a person. Task worktrees are never
+  removed with --force.
+  
+  A turn that timed out or crashed leaves only its task unavailable; the
+  queue goes on and blocks the task after two such runs in a row, and
+  stops only when the agent cannot start or two tasks fail in one run.
+  Queue settles skip the sleep pass, and so does an agent's own ari done
+  while ARI_RUN is set, because consolidation belongs after integration.
+  
+  taskChanges now narrows a reachable base to the nearest other task's
+  finish, so a task rebased over another task's commit counts only its own
+  files and ari verify --base passes on the integration branch. The bundle
+  grows by about 51 KB, so the size budget rises to 497 KB.
+  
+  * feat(ariadne): guard tasks that a run holds or has finished on its branch
+  
+  A task that a run leaves in integration has no active pointer, and a
+  task done on the unmerged integration branch is still ready in the
+  launch checkout, so ari next would offer both again and two copies of
+  the same work could start. Leases now count as claims, ari next hides
+  tasks done on run.branch, and ari task --start and ari run --task refuse
+  them with TaskHeldElsewhere or TaskDoneOnBranch.
+  
+  The record that a person approves lives in the worktree where the task
+  runs, so ari approve <id>, --answer and --contract outside that worktree
+  now refuse with TaskHeldElsewhere and name it, instead of changing a
+  copy that the run never reads.
+  
+  ari's own commit of a done task has no active task, so ari scope
+  --staged now accepts a commit that stages exactly one record turning
+  done with every other file in that task's scope; any other commit keeps
+  the requireTask rule. Bare ari suggests ari run --report while the last
+  run waits for a person, and ari task --new and --ready say to commit the
+  task files, because a run only sees tasks committed on its branch.
+  
+  * docs(ariadne): document unattended runs and what a person does in them
+  
+  The run queue adds commands, keys, state files, tags and a report, and
+  it leaves people a few jobs beyond the four approvals: resolving a
+  rebase conflict, a failed re-verification, a branch that moved outside
+  ari, leftover agent processes and merging the integration branch. The
+  README's new section leads with "cd into the task worktree, then
+  approve", sets run.setup first and names the agent trust that ari never
+  grants; the reference lists every tag, key, file and report key with a
+  command for each person action.
+  
+  SECURITY.md says which ignored files ari run --all copies into task
+  worktrees and how long they stay there, and the root .gitignore ignores
+  the default worktree location for tools that do not read info/exclude.
+  
+  * chore(ariadne): add the minor stone for the run queue
+  
+  The run queue adds ari run --all and ari run --report and changes what
+  ari next, ari approve and ari scope --staged accept, so ariadne takes a
+  minor release; the stone describes each behaviour change in prose.
+  
+  * fix(ariadne): lead the run report with "cd into the task worktree, then approve"
+  
+  People reading a report of tasks that wait for them need the one rule
+  that ari approve enforces first: the approval only works in the task's
+  own worktree. The lead line now says so in the words the README uses,
+  before the per-task commands.
+  
+  * fix(ariadne): close the spawn-hook and lock take-over races of the run queue
+  
+  The queue's spawn hook writes the lease under a lock that can time out.
+  It ran before the interrupt cleanup was registered and without a guard,
+  so a failure left the agent's group running unsupervised with its log
+  open. The hook now runs after the cleanup is registered, and a failure
+  kills the group, releases the cleanup and closes the log.
+  
+  Taking over the run lock replaced the lock file atomically even when it
+  had disappeared meanwhile, so a third run that published its own lock
+  exclusively in that window was overwritten and two runs went on. The
+  take-over now replaces only a dead owner's lock and otherwise publishes
+  exclusively again.
+  
+  * refactor(ariadne): define the TaskHeldElsewhere tag once
+  
+  worktrees.ts repeated the tag as a string literal although workflow.ts
+  exported it. The constant now lives in worktrees.ts, which workflow.ts
+  already imports, so both refusals share one definition.
+  
+  * fix(ariadne): keep ari run --all going and reporting through task failures
+  
+  Review found several ways a run left a stale report, a held lock, or a
+  task that could never move again:
+  
+  - A run.setup program missing from PATH made Bun.spawn throw, and every
+    error that was not an Exit escaped runQueue before the report was
+    finished and the lock released. runLimited now reports a program that
+    cannot start, so only that task is skipped. Any other error becomes a
+    RunFailed exit, and the run always writes its failed report and
+    releases the lock.
+  - Git calls inside task worktrees during integration and recovery now go
+    through taskGit. A RunGitFailed there leaves the task in integration at
+    its current step instead of ending the run. A task worktree whose
+    record cannot be read is now skipped and kept, instead of failing
+    every run at recovery.
+  - A failed re-verification was retried only when the task branch moved.
+    It now also runs again when the integration branch's tip differs from
+    the lease's tip. The lease's fork is now recorded as soon as ari
+    rebases or finds the tip already in the branch, so the next rebase
+    replays only the task's own commits.
+  - The queue claimed a lease without checking its owner, so it could take
+    a task back from a person's ari run that had taken it mid-run. The
+    claim now happens under the lease lock, and the pick step keeps leases
+    that another live process drives.
+  - The block after two unavailable runs in a row returned before the
+    check that stops the queue at the second unavailable task, so an
+    outage blocked every task in turn. The stop now comes first.
+  - Integration failures put git commands into action, which the report
+    reserves for the four ari approve commands. Their action is now null,
+    and the reason names the command and the worktree.
+  
+  * fix(ariadne): end the run report with the merge line and document null actions
+  
+  The text report ended with a summary line after a merge sentence that
+  differed from the specification. The summary now comes first, and the
+  report ends with "Merge <branch> into your branch when you want its
+  work; ari never pushes." while the branch is ahead.
+  
+  The reference and README now say that integration and leftover rows
+  have no action and that their reason names the command. The reference
+  also says that every run past the refusals writes its report, including
+  RunFailed.
+  
+  New tests pin the commit hint of 'ari task <id> --ready', the text of
+  the notOnBranch row, and the last line of the text report.
+  
+  * feat(ariadne): record every agent process of a run in a turns file with its own log
+  
+  A run's report said a task was unavailable but not why, and nothing
+  recorded how long agents ran or what they cost. Every ari run now
+  appends a launch, an exit and a settled line per process and settle to
+  run/turns/<run>.jsonl under run/locks/turns.lock, ending a half-written
+  line first so a crashed writer damages only its own record, and writes
+  each process's output to run/logs/<run>/<task>-<n>.log or
+  <task>-<n>-review.log with mode 0600.
+  
+  Agents now get pipes: ari forwards their output as before, keeps stdout
+  free for the document in JSON mode, and stops reading five seconds
+  after the group ended so a process that left the group cannot hang a
+  turn. The optional run.usage key names a parser for a task agent's own
+  output; it sits outside trust and the frozen gates and never changes an
+  outcome. The queue's report gains per-task totals, the log tail of an
+  unavailable task and the log of a process that a killed run left open,
+  and report files become mode 0600 because the tail holds agent output.
+  Inside a run, ari done, ari check and ari review add their review
+  agents only when ARI_RUN names a run with an open turn of that task.
+  
+  The bundle grows past its budget, so the cap moves to 522 KB.
+  
+  * feat(ariadne): warn in ari doctor about what runs left behind
+  
+  A killed run can leave a stale lock, broken leases, stray worktrees or
+  agent groups, and a run without run.setup starts worktrees without the
+  checkout's dependencies. Once run state exists and the configuration is
+  readable, ari doctor adds six read-only checks for these that warn with
+  a hint and never fail, so doctor keeps changing nothing.
+  
+  * docs(ariadne): document the run ledger, its logs, usage parsers and doctor checks
+  
+  People need to know where a run's records and logs live, that logs hold
+  whatever agents printed, and how to get token figures without touching
+  the reviewer's entry, whose output must stay a verdict and whose whole
+  entry the frozen gates cover. The security policy now says the logs and
+  the report's tail stay in the clone with mode 0600.
+  
+  * chore(ariadne): add the minor stone for the run ledger
+  
+  The run ledger changes what ari run writes and how agents see their output, so ariadne needs a minor release that says so.
+  
+  * refactor(ariadne): keep the usage parser names in the domain layer
+  
+  The configuration and its types imported the parser list from
+  services/run-ledger/usage.ts, the only place where src/domain depended
+  on src/services. The names and statuses now live in
+  domain/usage-parsers.ts, which the configuration, the turns schema and
+  the parsers all read.
+  
+  isUsageParser was exported but never used, because configuration
+  validation goes through readEnum; it is removed.
+  
+  * fix(ariadne): let nested commands ignore a turns file they cannot read
+  
+  Inside a run, ari done, ari check and ari review look for the open task
+  turn that ARI_RUN names, and the design says they record nothing and
+  fail on nothing when there is none. ledgerFromEnvironment only caught
+  Exit, so an error such as EACCES on the turns file made ari done fail
+  before any gate ran. Reading the run paths and the turns file now
+  yields no ledger on any error; resolving the active task keeps its
+  behaviour.
+  
+  * fix(ariadne): open each agent's log before the agent starts
+  
+  The log was opened by the output pump after the agent had been spawned
+  in its own process group and outside any error handling. When the open
+  failed (EEXIST, EACCES, ENOSPC, EMFILE), the agent kept running with
+  nothing to reap it, its launch line stayed open and a bare fs error
+  escaped without the agent's name.
+  
+  The ledger now opens the log right after it appends the launch line.
+  A failure records an exit with the error and throws an AgentStartFailed
+  exit that names the agent, the log path and the task, so no process is
+  started and the queue treats it like any other agent that cannot start.
+  The package guide describes both this and the narrower null contract of
+  ledgerFromEnvironment, and where the usage parser names now live.
+  
+  * fix(ariadne): create the run reports directory with mode 0700
+  
+  SECURITY.md says the logs and the reports are kept in directories of
+  mode 0700, because a report's tail repeats what an agent printed.
+  writeReport created run/reports/ with the default mode; it now uses the
+  same private directory helper as the turns and logs directories, and
+  the run-logs test asserts the directory mode.
+  
+  * test(ariadne): pin review usage and run setup with an ignored node_modules
+  
+  The review usage test let the reviewer print only a verdict, which the
+  claude-json parser never recognises, so it passed even if review agents
+  were given a parser. The reviewer now prints a Claude Code result that
+  the configured parser would read, and the test asserts the review exit
+  still carries null usage.
+  
+  The doctor run setup criterion names an ignored node_modules that must
+  turn ok once run.setup holds a command; only the unignored .venv case
+  checked that. Both fixtures now run through the same test.
+  
+  * test(ariadne): give the JSON documents test back its mcp-parity path
+  
+  The command surface renamed tests/cli/mcp-parity.test.ts to
+  json-documents.test.ts when it rewrote the file for the merged
+  commands. The file is a criterion test of ariadne-scope-reduction, and
+  the done-task checks of the command surface, run outcomes, run queue
+  and run ledger all run it by that path, so each of them failed on a
+  file that no longer existed. The command surface's design also says
+  that such a file is rewritten in place and never renamed.
+  
+  The content stays as the command surface left it; only the path goes
+  back.
+  
+  * build(ariadne): put the bundle budget back on the 16 KB grid
+  
+  The run ledger grew the bundle from 488.2 KB to 511.8 KB. That is 23.5
+  KB against the design's estimate of about 10 KB, and more than the 18
+  KB that calls for a look before the budget moves. Comparing the
+  metafiles of 98de1e82 and the ledger's tip accounts for all of the
+  growth in the ledger's own modules and its plumbing; core, banditypes
+  and every unrelated module kept their size, apart from 0.3 KB of
+  renamed identifiers.
+  
+  The planned parts weigh 20.8 KB: the turns file, its closed schema and
+  the ledger handle (5.9, against 2; the estimate left out the schema),
+  the five usage parsers (5.2, against 3), the doctor's run checks (3.5,
+  against 1.5), the report keys, totals and text (3.1, against 1), the
+  pipes, logs and drain (1.9, against 2), retention (0.8, against 0.5)
+  and the run.usage key (0.4, against 0.5). The estimate left out the
+  plumbing, 2.5 KB: the recorder in agent-process, the settled lines and
+  the fault in the run loop, review recording and the queue's wiring.
+  
+  The ledger moved the budget to 522 KB, which is neither the measured
+  size rounded up to the next multiple of 16 KB nor within the 512 KB
+  that the owner has to approve exceeding. The rounded size is 512.
+  
+  * feat(ariadne): add run.workers and the static-prefix overlap rule
+  
+  Parallel run workers need a worker count that a clone can set once and a
+  rule that decides which tasks may run side by side. run.workers takes a
+  whole number from 1 to 8 (default 1) and sits outside the trust subject
+  and the frozen gates, so adding it changes no started task.
+  
+  The overlap rule compares the static prefix of every scope and lock glob,
+  the path before its first wildcard segment. It errs towards running tasks
+  one after another, because a task may create files that no glob of the
+  other matches yet, and it never lets two lock globs conflict on their own.
+  
+  * build(ariadne): raise the bundle budget to 534 KB
+  
+  The parallel run workers (the worker pool, adoption, the lease handshake
+  and the worker process files) bring the bundle from 511.82 KB to
+  523.12 KB, which the 512 KB budget no longer holds. The new budget is the
+  measured size plus 10 KB.
+  
+  * feat(ariadne): run independent tasks at once with parallel run workers
+  
+  ari run --all --workers <n>, or run.workers, now runs up to n tasks at
+  once. Each task runs in a child process of the same ari, which runs
+  ari run --task <id> --json in the task's worktree, so a task runs the same
+  loop alone or beside others and a crash loses at most that process. The
+  supervisor keeps the lock, the integration and the report, fills free
+  slots in the queue's pick order and starts a task only when it does not
+  conflict with a running one. Each child's stdout and stderr go to private
+  files under ari/run/workers/<run>/, pruned with the run ledger, so the
+  supervisor's stdout keeps only the report. Signals reach every child with
+  a 15-second grace before SIGKILL.
+  
+  A lease now names the one process that owns its task, and every change
+  of owner happens in one hold of the lease lock. Recovery writes the
+  current run into every lease whose owner is dead, and a lease whose owner
+  still lives is adopted: the run starts no agent for it and settles the
+  task once that process ends. This replaces leaving such a worktree under
+  kept, which stranded the task when a supervisor died with its children
+  still working.
+  
+  Behaviour change: ari run --all adopts a task whose lease another live
+  process owns (recovered kind adopted) instead of listing it under kept,
+  and ari run without --all in a task worktree whose lease names a dead run
+  takes the lease over and stops an agent group that it can prove, where it
+  refused before; there ari run --task with another task exits 1 with
+  RunInTaskWorktree. The report gains workers and, per task, worker.
+  
+  * docs(ariadne): document parallel run workers
+  
+  Readers need to know how many tasks run at once, why two tasks wait for
+  each other, where each worker's output goes and what happens when a
+  worker or the supervisor dies. The README gains a Parallel workers
+  section, the reference documents the option rules, the overlap rule with
+  its static prefix, the lease check of ari run, adoption, the crash rows
+  and the report keys, and the design notes and the security policy name
+  the worker files under ari/run/workers/. The run docs test now expects
+  the report's workers key as well.
+  
+  * test(ariadne): cover parallel run workers at the CLI boundary
+  
+  Each criterion of the run workers design gets a test file that spawns
+  ari run --all with stand-in agents. The agents find their task from the
+  worktree name, write start and end markers outside the repository and
+  wait for each other with bounded loops, so parallelism is proven by the
+  markers rather than by timing, and a serial run fails instead of hanging.
+  The files cover parallel starts, the overlap rule, integration order,
+  the worker files and stderr lines, signals, crashes and adoption, the
+  lease check of ari run, tasks that wait for a person or are unavailable,
+  and the option, the config key and the docs.
+  
+  * chore(ariadne): add the minor stone for parallel run workers
+  
+  The next release of @r5n/ariadne needs a changelog entry for ari run
+  --all --workers and run.workers, and the behaviour changes of the lease
+  check and adoption need to reach readers before they upgrade.
+  
+  * feat(ariadne): import Claude Code auto memory and keep private facts in local knowledge
+  
+  ari switches Claude Code's auto memory off where it is installed, but
+  the facts Claude Code already remembered stayed stranded in its memory
+  directory, and the only advice was to retype them with ari note, which
+  committed everything, private host names included.
+  
+  ari memory --import finds the project's memory directory as Claude Code
+  does, lists its files as candidates with hashes, statuses, suggested
+  kinds and tiers and privacy flags, and never writes Claude Code's files.
+  --apply checks a proposal whole, writes entries citing
+  claude-memory:<sha256> and records the decisions in a clone-wide ledger
+  written before the entries; --undo removes what one import created.
+  
+  ari note --local and the import's local entries form a tier under the
+  git common directory that git never tracks. Every reader marks it, the
+  sleep pass never sees it, and notes, sleep proposals, imports and
+  designs refuse to copy it into committed files. Imported text is fenced
+  or quoted wherever an agent reads it.
+  
+  The session start, bare ari, ari install and ari doctor offer the
+  import while auto memory is off and the project's own directory holds
+  pending files. The bundle grows by about 34 KB, so the size budget
+  moves to 468 KB.
+  
+  * docs(ariadne): document the memory import and the local knowledge tier
+  
+  The README, the command reference and the design describe the import's
+  formats, status rules, privacy and type tables and lookup order, and
+  the local tier with its marker and refusals. The migration step for
+  Claude Code's MEMORY.md now names ari memory --import instead of
+  retyping facts with ari note. The README warns that the local tier
+  travels with copies of the project folder, and SECURITY.md says that
+  the context pack and the session brief carry it to the agent's provider.
+  
+  * chore(ariadne): add the release stone for the memory import
+  
+  The memory import and the local knowledge tier ship in the next minor
+  release of @r5n/ariadne.
+  
+  * test(ariadne): pin the design template's committed-entries instruction
+  
+  The template's Context instruction now asks for committed knowledge
+  entries only, so the design command test checks the new phrase.
+  
+  * fix(ariadne): report a missing import proposal with the proposal hint
+  
+  The proposal path check resolved the file with realpathSync before the
+  reader looked for it, so a wrong path made 'ari memory --import --apply'
+  (and its --dry-run) fail with a raw ENOENT error and no hint. The path
+  check now leaves a missing file to the reader, which reports "The proposal
+  file <path> does not exist" with the usual proposal hint.
+  
+  * fix(ariadne): keep local ids out of the failed attempt in a task record
+  
+  The design gate names the local entry a design cites or repeats. A failed
+  'ari done' stored those gate details as lastFailure in the committed task
+  record, so a local id (12 hex digits of the private text's hash) could
+  reach git and let anyone holding the repository confirm a guessed private
+  fact. The recorded attempt now shows <local id> in place of each local id;
+  'ari check' and 'ari done' still print the id for the person at the
+  terminal.
+  
+  * fix(ariadne): serialise local tier changes and give a changed local entry its remedy
+  
+  The local lock that 'ari note --local' and the import apply hold did not
+  cover every change to the local tier. The import undo hashed and removed
+  files under the import lock alone, --archive and --unarchive of a local
+  entry took no lock, and the apply checked the local budget and local twins
+  before taking the local lock. A concurrent change could slip between the
+  check and the write: an undo could delete an entry archived after it was
+  checked, or a note could push the tier over knowledge.maxBytes.
+  
+  The undo now plans and removes under the import, sleep, knowledge-id and
+  local locks, in the order the apply uses; the apply checks inside the
+  local lock; and --archive/--unarchive of a local id read and rewrite the
+  entry under the local lock.
+  
+  An undo refused because a local entry changed pointed at git and the
+  sleep pass, neither of which applies to local entries. The problem line
+  now names the local id, and the hint says that 'ari memory <id>
+  --unarchive' restores an archived local entry.
+  
+  * test(ariadne): build the import suggestion cap fixtures from valid files
+  
+  The cap tests wrote ledger and knowledge files that ari cannot parse, so
+  the suggestion vanished on the parse error and the assertions held even
+  with the caps removed. The fixtures are now well-formed undo entries and
+  local knowledge entries in the committed format: 100 ledger files keep
+  the suggestion and 101 drop it, and exactly 2 MiB of ledger and knowledge
+  bytes keep it while one more entry drops it.
+  
+  * refactor(ariadne): share the import command and the local tier hints
+  
+  'ari memory --import' was spelled out in three places and the local
+  budget and fix hints in two, so a wording change could miss one. They are
+  now single exports. The unused isPersonalType now carries the proposal's
+  personal-file check it was written for, and nextImportId is private to
+  the ledger.
+  
+  * refactor(ariadne): share the trust prompt's escape of hidden characters
+  
+  The memory views are about to print stored knowledge, notes and answers,
+  which anyone who can push writes. They need the same escape of control
+  and format characters that the trust prompt uses, so it moves into a
+  domain module that both can call. The trust prompt's text is unchanged.
+  
+  * feat(ariadne): add the memory browser, task notes and memory filters
+  
+  A person who finishes a task or a project, or starts a new session, had
+  only one-shot reads of what ari remembers: no way to narrow the entry
+  list, no readable form of a task's answers or of the entries it produced
+  and used, and nothing that joined them.
+  
+  ari memory --browse opens a loop of core's prompts over the knowledge
+  entries (rules first, filtered by kind, status, tier, task and paths), a
+  search, every task with its notes and answers, and this worktree's
+  snapshots. Each view shows the text of a form without prompts, so the
+  browser and the commands cannot drift: ari memory --notes [<task>] joins
+  what ari keeps about a task, and --kind, --task, --path and --tier filter
+  the list and --search for agents too. --task already named the task of
+  the snapshot modes, so it names the task an entry came from as well.
+  
+  The browser writes only through archive and unarchive, asks before it
+  archives a constraint or decision, and never offers a snapshot restore.
+  It needs a terminal and refuses --json and other options; bare
+  ari memory on a terminal points to it on stderr.
+  
+  Stored text is untrusted, so the text output of ari memory, ari context
+  and the browser now escapes control and format characters, and entries
+  with an import source carry (imported) in every one-line summary. JSON
+  documents are unchanged.
+  
+  * docs(ariadne): document the memory browser, task notes and memory filters
+  
+  The README gains a Browsing memory part with what the browser shows, that
+  it needs a terminal and that snapshots belong to one worktree. The
+  reference documents --browse, --notes with its two documents, the four
+  filters and the escaping of stored text, and the design explains why the
+  browser is a mode flag whose views are the commands' own text.
+  
+  * chore(ariadne): add the release stone for the memory browser
+  
+  The browser, the task notes and the filters ship as a minor release of
+  @r5n/ariadne. The bundle grows by about 6 KB over its 468 KB budget, so
+  the budget rises to the measured 474 KB plus a 10 KB margin.
+  
+  * docs(ariadne): point the package guide at the memory browser
+  
+  Agents that change ari's memory commands need to know that the browser's
+  views are the commands' own text and that every stored text goes through
+  the shared escape, so the guide says where both live.
+  
+  * fix(ariadne): escape stored text in the sleep, import and snapshot save output
+  
+  The docs promise that the text output of every ari memory mode writes
+  control and format characters as \uXXXX, but --sleep printed note
+  first lines and entry diffs raw, --import printed Claude Code memory
+  bodies raw, and --snapshot printed its warnings raw. A stored ESC
+  sequence could therefore repaint the terminal through those modes.
+  
+  Pass their renderers through escapeHidden, and pin the escape of the
+  entry list, --search, --snapshots and --snapshots <id> with tests
+  that fail when a renderer drops it; the browser comparison passed
+  either way because both sides came from the same renderer.
+  
+  * fix(ariadne): print the task notes snapshot line as designed
+  
+  The design fixes the last line of 'ari memory --notes <task>' as
+  "Snapshots in this worktree: <count>; ari memory --snapshots --task
+  <id> lists them", but a task without snapshots dropped the pointer to
+  the command. Print the designed line for every count.
+  
+  Document the text forms of --notes in the reference, including the
+  one refinement kept on purpose: counts of one use the singular noun.
+  The one-task block in the reference was JSON under a text fence.
+  
+  * refactor(ariadne): share one count helper and drop unused exports
+  
+  The memory browser added two identical count helpers next to the one
+  in snapshot-render.ts; keep a single one in domain/plural.ts. Remove
+  isFiltered, which nothing calls, and stop exporting TIERS,
+  LABEL_MARGIN, latestActivity, answersOf and entrySummary, which only
+  their own modules use.
+  
+  * chore(ariadne): name the sleep, import and snapshot save output in the release stone
+  
+  These modes now escape stored control characters too, so the stone's behaviour change has to list them for the changelog to be accurate.
+  
+  * fix(ariadne): mark local entries in the archive and unarchive output
+  
+  Every text output that shows a local entry is meant to carry the
+  "(local: never copy into a committed file)" marker, but ari memory <id>
+  --archive and --unarchive printed "Archived fact local:..." and
+  "Restored fact local:..." without it, and the browser's confirmation
+  lines did the same.
+  
+  Both now share renderArchived and renderUnarchived, which append the
+  marker for a local id only. The tests pin the text of both commands for
+  a local and a committed entry, and that the browser logs the same line
+  as the command.
+  
+  * fix(ariadne): name --import in the usage errors of --apply, --undo and --dry-run
+  
+  --import also takes --apply, --undo and --dry-run, but a misplaced one
+  still said "--undo applies only with --sleep" or "--dry-run applies only
+  with --restore or --sleep", and the hint offered only the sleep and
+  restore forms. An agent that typed 'ari memory --undo' was sent to the
+  sleep undo instead of the import undo.
+  
+  --if-due keeps its sleep-only message. --apply and --undo now name
+  --sleep or --import and show both forms; --dry-run names every mode
+  that takes it and shows the import form as well, as the option
+  descriptions and the reference already do.
+  
+  * test(ariadne): pin the escapes of the snapshot save and restore text
+  
+  The escapes that 8bda03aa added to the --snapshot warnings and that the
+  browser commit added around the --restore output, context pack
+  included, had no test, so dropping either escapeHidden call passed the
+  suite.
+  
+  The save test captures a design path holding ESC that is a directory,
+  so its warning carries the character; the restore test stores a
+  constraint holding ESC, BEL and U+202E in the snapshot's context pack.
+  Both assert the \uXXXX escapes and no raw character in the text, and the
+  raw text in JSON. Both fail with the escapes removed.
+  
+  * fix(ariadne): use the singular noun in the browser's task hints
+  
+  The hint of each task in the browser's Tasks select always used the
+  plural, so a task with one entry showed "1 entries", while ari memory
+  --notes prints the singular noun for a count of one. The hint now uses
+  the shared count helper, and the test pins the hints of two tasks,
+  one of them with a single entry.
+  
+  * refactor(ariadne): use the count helper in the import output and drop removeLocalEntry
+  
+  The import's apply and undo summaries and the local knowledge doctor
+  check still built "entry" and "entries" by hand after d50c2cfd added
+  the shared count helper; they use it now, with the same output.
+  
+  removeLocalEntry had no caller, because the import undo removes local
+  files itself, so it goes with its rmSync import.
+  
+  * chore(ariadne): name --restore among the escaping modes in the release stone
+  
+  The browser commit also wrapped the --restore text, restored context
+  pack included, in the escape of control and format characters, but the
+  stone's list of modes whose text output changes left it out.
+  
+  * refactor(ariadne): stop exporting browser helpers used only in their module
+  
+  label, entryLabel and entryHint in browse-format.ts and the Navigation
+  type in browse-session.ts have no importer outside their own file, like
+  the helpers whose exports d50c2cfd already dropped. Keeping them module
+  private keeps the browser's public surface to what other modules use.
+  
+  * docs(ariadne): name the lines that carry the imported mark
+  
+  The README said imported entries carry (imported) in every line that
+  shows them, but the archive and unarchive confirmations, the
+  "Entries it used:" line of --notes and the snapshot view print bare ids.
+  Name the places that do mark them: the list, --search and --notes entry
+  lines, the ari memory <id> header, the browser's entry labels and the
+  entry lines of ari context.
+  
+  * test(ariadne): pin that an unattended run's session start has no import hint
+  
+  The run lane and the memory lane both extended the session start. An
+  unattended run has no person to review an import proposal, and its rules
+  keep the agent on the active task, so the Import part is left out whenever
+  ARI_RUN is set. The test fails if the hint reaches a run's agent.
+  
+  * test(ariadne): pin that a waiting stage's record hides local ids too
+  
+  The memory lane keeps local ids out of the failed attempt stored in a
+  committed task record, and the run lane added a second writer of that
+  field for stages that wait for a person. Both writers now hide local ids,
+  and the test covers each of them.
+  
+  * fix(ariadne): start no worker child once a run is interrupted
+  
+  The interrupt cleanup stops the children that run when the signal
+  arrives, but the main flow went on preparing the next task while the
+  cleanup waited for them. When that preparation ended within the grace
+  period, the supervisor spawned a child that nobody signalled: it passed
+  the handshake, started its agent and outlived the supervisor. The pool
+  now checks the interrupt in the same synchronous step as the spawn, as
+  the agent start already does, so no child starts after the signal.
+  
+  * fix(ariadne): read a worker's result without a closed key list
+  
+  The supervisor read a child's run report and error document against a
+  fixed list of keys. A child that runs a newer ari during a long run, for
+  example after an upgrade, could add one field and turn every finished
+  task into a crash: reported skipped and recovered instead of integrated.
+  The supervisor now checks only the fields it uses (outcome, reason and
+  waitsFor, or the error's tag, message and hint) and ignores the rest.
+  
+  * docs(ariadne): correct how parallel workers handle errors and one worker
+  
+  The reference said that a child's ConfigNotTrusted error stops the queue,
+  while the supervisor makes that task wait for 'ari approve --config' and
+  goes on, and it left out the skipped fallback for other errors. It also
+  said that one worker drives each task in its own process, when the queue
+  then drives every task inside the 'ari run --all' process and starts no
+  child. The README, published to npm, named this repository's old tasks
+  as its overlap example; it now uses a general one.
+  
+  * fix(ariadne): give an out-of-range --workers the designed hint
+  
+  The design fixes the hint for a --workers value outside 1 to 8 as "Pass
+  --workers <1-8>, or leave it out to use run.workers (default 1)", and
+  the code printed other wording. The command, the reference and the test
+  now use the designed text, and the test pins the message and the hint
+  exactly instead of a fragment of the range.
+  
+  * chore(ariadne): describe the final run and memory behaviour in the stones
+  
+  The run queue, the run ledger and parallel workers ship in one release,
+  so the workers stone's "instead of listing its worktree under kept" and
+  "where it refused before", and the ledger stone's report fields that the
+  report "gains", described states that no release had. Those sentences now
+  state the final behaviour. The memory import stone also says that the
+  session start leaves the Import part out inside an unattended run, as the
+  merged lanes do.
+  
+  * build(ariadne): raise the bundle budget to 585 KB
+  
+  The run lane and the memory lane each raised the budget for their own
+  code from the same base, so the combined bundle measures 574.24 KB
+  against the run lane's 534 KB. The budget is the measured size rounded
+  up plus 10 KB.
+  
+  * test(ariadne): share the process and newest-report helpers of the run tests
+  
+  The worker tests carried a copy of the alive helper that the other tests
+  import from helpers/process, and the recovery and crash tests each read
+  the newest report to find an adopted task, beside a copy of waitFor. They
+  now import alive from helpers/process and waitFor and one
+  adoptedInNewestReport helper from helpers/workers.
+  
+  * docs(ariadne): list the run report row in the order of the suggestions
+  
+  The reference lists bare ari's suggestion rows in the order the hook
+  builds them, and the memory lane placed the import row last among them.
+  The run queue's 'ari run --report' row, which follows the state row, was
+  named only in the section on leases, so the ordered list now names it in
+  its place.
+  
+  * fix(ariadne): say that only more than one worker starts worker processes
+  
+  With one worker every task runs inside the ari run --all process, so the option text no longer says that each task gets its own process.
+  
+  * test(ariadne): read a carried file's mode with GNU stat before BSD stat
+  
+  On Linux 'stat -f' reports the file system and exits 0, so the BSD form must come second for the mode check to hold on CI.
+  </details>
+
+</details>
+
 ## 2026-12-10 - @r5n/argus@0.7.0, @r5n/ariadne@0.8.0, @r5n/atlas@0.8.0, @r5n/cli-core@0.8.0, @r5n/hydra@2.1.0, @r5n/sisyphus@0.16.0, @r5n/tools@0.6.0
 
 **Packages**
