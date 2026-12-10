@@ -297,7 +297,7 @@ A headless agent needs its own allow rules for the commands it runs, and some ag
 { "run": { "workers": 2 } }
 ```
 
-ari cuts every scope and lock glob at its first wildcard segment (`src/**` becomes `src`, `pkg/a/*.ts` becomes `pkg/a`, and `**/*.ts` becomes empty and so meets every path). Two tasks run at once only when no scope prefix of either equals, contains or lies inside a scope or lock prefix of the other; tasks that conflict run one after another in queue order, and no later task overtakes a waiting one that it conflicts with. In this monorepo every task of the ariadne package claims `packages/ariadne/**`, so those tasks run one at a time.
+ari cuts every scope and lock glob at its first wildcard segment (`src/**` becomes `src`, `pkg/a/*.ts` becomes `pkg/a`, and `**/*.ts` becomes empty and so meets every path). Two tasks run at once only when no scope prefix of either equals, contains or lies inside a scope or lock prefix of the other; tasks that conflict run one after another in queue order, and no later task overtakes a waiting one that it conflicts with. Two tasks that both claim `packages/app/**` therefore run one at a time.
 
 Each task is integrated as it finishes, one at a time: a task that finishes after another was integrated is rebased onto it and its checks run again. Stdout still holds only the report. Stderr gets one line per task when it starts, naming its worktree and its worker log, and one when it ends, naming its outcome. Each child's stderr, which holds what its agents printed, goes to `.git/ari/run/workers/<run>/<id>.log`, and its own report to the `.json` file beside it; both are mode 0600 and kept for the newest 20 runs, like the run ledger.
 
