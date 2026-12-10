@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { Exit } from "@r5n/cli-core";
+import { count } from "../../domain/plural";
 import type { KnowledgeEntry } from "../../domain/types";
 import { locateClaudeMemory } from "../claude-memory/locate";
 import { memoryFileNames } from "../claude-memory/scan";
@@ -66,8 +67,7 @@ export function checkLocalKnowledge(local: string, maxBytes: number): DoctorChec
       return [fail(LOCAL, `${path} cannot be read: ${error.message}`, localFixHint(path))];
     }
   }
-  const count = entries.length;
   const bytes = activeTextBytes(entries);
-  const used = `${count} local ${count === 1 ? "entry" : "entries"}, ${bytes} of ${maxBytes} bytes of active local knowledge`;
+  const used = `${count(entries.length, "local entry", "local entries")}, ${bytes} of ${maxBytes} bytes of active local knowledge`;
   return [bytes <= maxBytes ? pass(LOCAL, used) : warn(LOCAL, `${used}: over the budget`, LOCAL_BUDGET_HINT)];
 }

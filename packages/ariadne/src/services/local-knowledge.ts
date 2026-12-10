@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exit, writeFileAtomically } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
@@ -89,10 +89,6 @@ export function writeLocalEntry(local: string, entry: KnowledgeEntry): void {
 export function rewriteLocalEntry(local: string, entry: KnowledgeEntry): void {
   makePrivateDirectory(localKnowledgeDirectory(local));
   writeFileAtomically(localPath(local, entry.id), serialiseEntry(entry), { mode: PRIVATE_FILE_MODE });
-}
-
-export function removeLocalEntry(local: string, id: string): void {
-  rmSync(localPath(local, id), { force: true });
 }
 
 export function makePrivateDirectory(directory: string): void {

@@ -1,3 +1,4 @@
+import { count } from "../../domain/plural";
 import { describeFlag } from "../../domain/privacy";
 import { fenced } from "../../domain/quote";
 import { escapeHidden } from "../../domain/visible-text";
@@ -50,7 +51,7 @@ function fileBlock(file: CandidateFile): string {
 export function renderImportApplied(result: ImportApplied | ImportPreview): string {
   const committed = result.created.filter((item) => item.tier === "committed").length;
   const local = result.created.length - committed;
-  const entries = `${result.created.length} ${result.created.length === 1 ? "entry" : "entries"}`;
+  const entries = count(result.created.length, "entry", "entries");
   const tally = `(${committed} committed, ${local} local) and recorded ${result.imported.length} file(s) as imported and ${result.rejected.length} as rejected`;
   if ("dryRun" in result) {
     const ids = result.created.map((item) => `  ${item.id} (${item.kind}, ${item.tier})`);
@@ -68,7 +69,7 @@ export function renderImportApplied(result: ImportApplied | ImportPreview): stri
 }
 
 export function renderImportUndone(result: ImportUndone | ImportUndoPreview): string {
-  const removed = `${result.removed.length} ${result.removed.length === 1 ? "entry" : "entries"}`;
+  const removed = count(result.removed.length, "entry", "entries");
   const reopened = `${result.reopened.length} file(s)`;
   if ("dryRun" in result) {
     return `Would undo import ${result.undoes}: remove ${removed}; ${reopened} would be pending again. Nothing was changed.`;
