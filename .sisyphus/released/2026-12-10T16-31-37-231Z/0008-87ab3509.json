@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "roll --pr hashed the plan with its stones in collection order, pending\nstones first and generated stones after them, while publish-only reads\nthe archived stones back sorted by file name. A generated stone is\nnumbered after the count of pending stones, so when the pending stones\ncarried higher numbers the two sides hashed the same stones in a\ndifferent order and publish-only refused a plan that had not changed.",
+      "hash": "8eb82bd",
+      "message": "hash a release plan independently of its stone order (#169)",
+      "packages": [
+        "@r5n/sisyphus"
+      ],
+      "scope": "sisyphus",
+      "subject": "fix(sisyphus): hash a release plan independently of its stone order (#169)",
+      "type": "fix"
+    }
+  ],
+  "id": "0008-87ab3509",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/sisyphus"
+  ]
+}

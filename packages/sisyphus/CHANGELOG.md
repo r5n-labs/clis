@@ -1,5 +1,21 @@
 # @r5n/sisyphus
 
+## 🐛 0.16.1 (2026-12-10)
+
+### 🪨 Bug fixes
+
+- [`8eb82bd`](https://github.com/r5n-labs/clis/commit/8eb82bd) fix(sisyphus): hash a release plan independently of its stone order (#169)
+  <details>
+  <summary>Details</summary>
+
+  roll --pr hashed the plan with its stones in collection order, pending
+  stones first and generated stones after them, while publish-only reads
+  the archived stones back sorted by file name. A generated stone is
+  numbered after the count of pending stones, so when the pending stones
+  carried higher numbers the two sides hashed the same stones in a
+  different order and publish-only refused a plan that had not changed.
+  </details>
+
 ## ✨ 0.16.0 (2026-12-10)
 
 ### 🪨 feat(sisyphus): fold the command surface into five commands with guided help
