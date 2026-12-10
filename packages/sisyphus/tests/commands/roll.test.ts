@@ -350,9 +350,10 @@ describe("RollCommand release metadata", () => {
     }
   });
 
-  async function preparePublishOnlyRelease(): Promise<void> {
+  async function preparePublishOnlyRelease(generated: Stone[] = []): Promise<void> {
     const manager = new StoneManager(config);
-    const stones = await manager.list();
+    const stones = [...(await manager.list()), ...generated];
+    for (const stone of generated) await manager.save(stone);
     const timestamp = await manager.archive(stones);
     writeFileSync(
       join(root, PACKAGE_FILE),
@@ -362,7 +363,7 @@ describe("RollCommand release metadata", () => {
     const plan = {
       packages: { [PACKAGE_NAME]: { newVersion: "1.0.1", oldVersion: "1.0.0" } },
       sourceHash,
-      stoneIds: [STONE_ID],
+      stoneIds: stones.map((stone) => stone.id),
       timestamp,
     };
     config.set("currentRelease", {
@@ -393,6 +394,15 @@ describe("RollCommand release metadata", () => {
     await expect(runRoll(config, { dryRun: true, publishOnly: true, tags: true })).rejects.toThrow(
       "Prepared release plan has changed",
     );
+  });
+
+  test("publish-only accepts a prepared plan whose generated stone sorts before the pending ones", async () => {
+    remotes.push(await addPushRemote(root));
+    await preparePublishOnlyRelease([
+      Stone.fromJson({ id: "0000-generated", message: "fix: generated from commits", patch: [PACKAGE_NAME] }),
+    ]);
+
+    await expect(runRoll(config, { dryRun: true, publishOnly: true, tags: true })).resolves.toBeUndefined();
   });
 
   test("publish-only preserves workspace edges when validating archived prerelease graduation", async () => {
