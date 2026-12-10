@@ -1,0 +1,79 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "ari hook codex before-edit",
+            "statusMessage": "ari before-edit",
+            "timeout": 30,
+            "type": "command"
+          }
+        ],
+        "matcher": "^apply_patch$"
+      },
+      {
+        "hooks": [
+          {
+            "command": "ari hook codex before-shell",
+            "statusMessage": "ari before-shell",
+            "timeout": 30,
+            "type": "command"
+          }
+        ],
+        "matcher": "^Bash$"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "ari hook codex after-tool",
+            "statusMessage": "ari after-tool",
+            "timeout": 30,
+            "type": "command"
+          }
+        ],
+        "matcher": "^(Bash|apply_patch)$"
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "ari hook codex stop",
+            "statusMessage": "ari stop",
+            "timeout": 120,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "command": "ari hook codex pre-compact",
+            "statusMessage": "ari pre-compact",
+            "timeout": 120,
+            "type": "command"
+          }
+        ],
+        "matcher": "manual|auto"
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "ari hook codex session-start",
+            "statusMessage": "ari session-start",
+            "timeout": 30,
+            "type": "command"
+          }
+        ],
+        "matcher": "startup|resume|clear|compact|fork"
+      }
+    ]
+  }
+}
