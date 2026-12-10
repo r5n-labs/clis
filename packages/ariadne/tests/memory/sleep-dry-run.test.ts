@@ -1,14 +1,19 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { addNote } from "../../src/services/workflow";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
+import { clock } from "../helpers/tasks";
 import {
+  activeTask,
   addEntries,
   ari,
   ariJson,
+  basicTask,
   configure,
   doneTask,
   entry,
+  finishActive,
   ledgerIds,
   memoryTree,
   recordContextIds,
@@ -19,6 +24,8 @@ import {
 type Change = { id: string; change: string; reason: string; supersededBy: string | null; diff: string[] };
 type Preview = { dryRun: true; changes: Change[]; archived: unknown[]; pruned: unknown[]; created?: unknown[] };
 
+const ESC = "\u001b";
+const RLO = "\u202e";
 const MERGED = "bun-installs-are-fast-and-quick";
 
 const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
@@ -72,6 +79,22 @@ describe("ari memory --sleep --dry-run", () => {
     expect(run.stdout).toContain("archived build-b (duplicate by build-a)");
     expect(run.stdout).toContain('  +status: "archived"');
     expect(run.stdout).not.toContain("Ledger entry");
+  });
+
+  test("escapes the control characters of a stored note in the text", async () => {
+    await activeTask(repo, basicTask("Take notes"));
+    await addNote(repo.root, `Keep ${ESC}[2Kwiped ${RLO}reversed`, { clock });
+    repo.write("src/done.txt", "done\n");
+    await finishActive(repo);
+
+    for (const flags of [["--dry-run"], ["--if-due"]]) {
+      const run = ari(repo, "memory", "--sleep", ...flags);
+
+      expect(run.exitCode, flags.join(" ")).toBe(0);
+      expect(run.stdout).toContain("note 0: Keep \\u001b[2Kwiped \\u202ereversed");
+      expect(run.stdout).not.toContain(ESC);
+      expect(run.stdout).not.toContain(RLO);
+    }
   });
 });
 

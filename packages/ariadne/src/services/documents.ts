@@ -6,8 +6,11 @@ import type { GateResult, KnowledgeEntry, KnowledgeKind, Task, TaskStatus } from
 import { TASK_STATUSES } from "../domain/types";
 import { buildContext, type ContextPack } from "./context";
 import type { ScaffoldedDesign } from "./design-scaffold";
-import { addGlobalNote, isKnowledgeKind } from "./knowledge";
+import { addGlobalNote, addLocalNote, isKnowledgeKind } from "./knowledge";
+import { localDirectory, requireNoLocalTwin } from "./local-knowledge";
+import { ledgerFromEnvironment } from "./run-ledger/ledger";
 import { type FinishedStage, finishStage } from "./run-loop";
+import { insideRun } from "./run-marker";
 import { readConfig, readTask } from "./store";
 import { addNote, blockTask, checkActive, createTask, listTasks, readyTask, startTask } from "./workflow";
 
@@ -33,8 +36,9 @@ export type DoneDocument = Pick<
 > & { task: string; snapshot?: string };
 export type NoteDocument =
   | { target: "task"; task: string; index: number; at: string; text: string }
-  | { target: "knowledge"; entry: KnowledgeEntry };
-export type NoteInput = { text: string; global: boolean; kind?: string; scope?: readonly string[] };
+  | { target: "knowledge"; entry: KnowledgeEntry }
+  | { target: "local"; entry: KnowledgeEntry };
+export type NoteInput = { text: string; global: boolean; local?: boolean; kind?: string; scope?: readonly string[] };
 export type NewTaskInput = { title: string; pack?: string; scope: readonly string[] };
 
 const DEFAULT_KIND: KnowledgeKind = "fact";
@@ -87,7 +91,7 @@ export async function blockDocument(root: string, id: string, reason: string): P
 }
 
 export async function checkDocument(root: string): Promise<Reported<CheckDocument>> {
-  const checked = await checkActive(root);
+  const checked = await checkActive(root, { ledger: await ledgerFromEnvironment(root, null) });
   const data = {
     contractChanged: checked.contractChanged,
     gates: checked.gates,
@@ -99,8 +103,8 @@ export async function checkDocument(root: string): Promise<Reported<CheckDocumen
   return { data, failed: !checked.ok };
 }
 
-export async function doneDocument(root: string): Promise<Reported<DoneDocument>> {
-  const finished = await finishStage(root);
+export async function doneDocument(root: string): Promise<Reported<DoneDocument> & { question: string | null }> {
+  const finished = await finishStage(root, { ledger: await ledgerFromEnvironment(root, null) });
   const data = {
     attempts: finished.attempts,
     budget: finished.budget,
@@ -113,23 +117,32 @@ export async function doneDocument(root: string): Promise<Reported<DoneDocument>
     ...(finished.snapshot === null ? {} : { snapshot: finished.snapshot }),
   };
   const failed = finished.outcome !== "done" && finished.outcome !== "advanced";
-  return { data, failed, ...(finished.warnings.length === 0 ? {} : { warnings: finished.warnings }) };
+  const warnings = finished.warnings.length === 0 ? {} : { warnings: finished.warnings };
+  return { data, failed, question: finished.task.record.question, ...warnings };
 }
 
 export async function noteDocument(root: string, input: NoteInput): Promise<NoteDocument> {
   const { global, kind, scope, text } = input;
-  if (!global && (kind !== undefined || scope !== undefined)) {
-    throw new UsageError("--kind and --scope apply only to knowledge entries", "Add --global, or drop them");
+  const local = input.local === true;
+  if (global && local) {
+    throw new UsageError(
+      "--global and --local exclude each other",
+      "Pass --global for a committed entry or --local for one that stays in this clone",
+    );
+  }
+  if (!global && !local && (kind !== undefined || scope !== undefined)) {
+    throw new UsageError("--kind and --scope apply only to knowledge entries", "Add --global or --local, or drop them");
   }
   const entryKind = kind ?? DEFAULT_KIND;
   if (!isKnowledgeKind(entryKind)) {
     throw new UsageError(`--kind must be one of ${KNOWLEDGE_KINDS.join(", ")}, got "${entryKind}"`, "Pass --kind fact");
   }
-  if (global) {
-    const entry = await addGlobalNote(root, { kind: entryKind, scope: [...(scope ?? [])], text });
-    return { entry, target: "knowledge" };
-  }
-  const task = await addNote(root, text);
+  const draft = { kind: entryKind, scope: [...(scope ?? [])], text };
+  if (local) return { entry: await addLocalNote(root, draft), target: "local" };
+  if (global) return { entry: await addGlobalNote(root, draft), target: "knowledge" };
+  readConfig(root);
+  requireNoLocalTwin(await localDirectory(root), text, "The note");
+  const task = await addNote(root, text, { byRun: insideRun() });
   const index = task.record.notes.length - 1;
   const added = task.record.notes[index];
   return { at: added?.at ?? "", index, target: "task", task: task.contract.id, text: added?.text ?? text };

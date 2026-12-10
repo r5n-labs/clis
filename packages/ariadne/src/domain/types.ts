@@ -1,4 +1,5 @@
 import type { ReviewArgus } from "./review-argus";
+import type { UsageParserName } from "./usage-parsers";
 
 export type CheckExpectation = "pass" | "fail" | "regression";
 
@@ -95,7 +96,10 @@ export type Approval = ReviewedState & { stage: string; at: string; by: string }
 
 export type ApprovedStage = Omit<Approval, "at">;
 
-export type Note = { at: string; text: string; promoted: boolean };
+export const NOTE_AUTHORS = ["run"] as const;
+export type NoteAuthor = (typeof NOTE_AUTHORS)[number];
+
+export type Note = { at: string; text: string; promoted: boolean; by?: NoteAuthor };
 
 export type TaskRecord = {
   id: string;
@@ -150,6 +154,18 @@ export type AgentConfig = {
   roles?: AgentRole[];
 };
 
+export type RunSettings = {
+  turnTimeoutSeconds: number;
+  retries: number;
+  retryDelaySeconds: number;
+  branch: string;
+  worktrees: string;
+  copy: string[];
+  setup: string[][];
+  usage: Record<string, UsageParserName>;
+  workers: number;
+};
+
 export type AriConfig = {
   pack: string;
   requireTask: boolean;
@@ -169,6 +185,7 @@ export type AriConfig = {
     sleepOnStop: boolean;
   };
   snapshots: { auto: boolean; keep: number };
+  run: RunSettings;
   agents: Record<string, AgentConfig>;
   routing: { default: AgentRef | null; stages: Record<string, AgentRef>; review: AgentRef | null };
 };
@@ -196,7 +213,7 @@ export type JournalEvent = {
 
 export type ActivePointer = { task: string; since: string };
 
-export type NextActionKind = "continue" | "resolve" | "start" | "fix" | "ready" | "new";
+export type NextActionKind = "continue" | "wait" | "resolve" | "start" | "fix" | "ready" | "new";
 
 export type NextAction = {
   action: NextActionKind;

@@ -108,7 +108,7 @@ describe("ari task --new for a pack whose artifact has sections", () => {
     expect(text).toStartWith("# Add the thing\n\n## Problem\n<!--\n");
     expect(headings(text)).toEqual(SECTION_NAMES.map((name) => `## ${name}`));
     expect(text.split(PLACEHOLDER)).toHaveLength(SECTION_NAMES.length + 1);
-    expect(text).toContain("List the knowledge entries you consulted by id");
+    expect(text).toContain("List the committed knowledge entries you consulted by id");
   });
 
   test("names the file in the text output", async () => {
@@ -119,6 +119,7 @@ describe("ari task --new for a pack whose artifact has sections", () => {
         'Created task "add-the-thing" at .ari/tasks/add-the-thing.md',
         "Wrote the design template to .ari/designs/add-the-thing.md",
         "Complete its scope, criteria and checks, then run 'ari task add-the-thing --start'",
+        "'ari run --all' runs only committed tasks: commit .ari/tasks/add-the-thing.md and .ari/tasks/add-the-thing.json on this branch (merge ari/integration into it first if it holds work you have not merged), and the next run carries them onto ari/integration",
         "",
       ].join("\n"),
     );
@@ -177,7 +178,12 @@ describe("ari task --new for a pack whose artifact has sections", () => {
     expect(existsSync(join(repo.root, ".ari/designs"))).toBe(false);
     const text = await expectOk(repo, ["task", "--new", "Another plain task", "--pack", pack]);
     expect(text.stdout).toBe(
-      "Created task \"another-plain-task\" at .ari/tasks/another-plain-task.md\nComplete its scope, criteria and checks, then run 'ari task another-plain-task --start'\n",
+      [
+        'Created task "another-plain-task" at .ari/tasks/another-plain-task.md',
+        "Complete its scope, criteria and checks, then run 'ari task another-plain-task --start'",
+        "'ari run --all' runs only committed tasks: commit .ari/tasks/another-plain-task.md and .ari/tasks/another-plain-task.json on this branch (merge ari/integration into it first if it holds work you have not merged), and the next run carries them onto ari/integration",
+        "",
+      ].join("\n"),
     );
   });
 });
@@ -270,7 +276,7 @@ describe("the design stage of the feature pack", () => {
     repo.write(`.ari/designs/${id}.md`, `${design()}\nOne more thought.\n`);
 
     const stale = await ariJson<DoneResult>(repo, ["done"]);
-    expect(stale.outcome).toBe("failed");
+    expect(stale.outcome).toBe("waiting");
     expect(artifact(stale).ok).toBe(true);
     expect(gateOf(stale, "approval")).toMatchObject({
       ok: false,
@@ -353,7 +359,7 @@ describe("the implement and review stages of the feature pack", () => {
     });
 
     const unreviewed = await ariJson<DoneResult>(repo, ["done"]);
-    expect(unreviewed.outcome).toBe("failed");
+    expect(unreviewed.outcome).toBe("waiting");
     expect(unreviewed.gates.map((gate) => [gate.gate, gate.ok])).toEqual([
       ["review", false],
       ["checks", true],

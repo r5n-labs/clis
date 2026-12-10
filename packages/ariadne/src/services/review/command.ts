@@ -1,6 +1,7 @@
 import { Exit, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
 import type { AgentRef, AriConfig } from "../../domain/types";
 import { selectAgent } from "../agent-process";
+import { ledgerFromEnvironment } from "../run-ledger/ledger";
 import { readActive, readConfig, readTask, stateDirectory } from "../store";
 import { showTask } from "../workflow";
 import { type ArgusRequest, type ReviewOutcome, runReview } from "./run";
@@ -23,7 +24,8 @@ export async function reviewTask(root: string, options: ReviewOptions): Promise<
   const stage = view.stage ?? view.task.record.status;
   const { contractText } = readTask(root, id, config);
   const argus = argusRequest(config, options);
-  const target = { config, contractText, root, stage, task: view.task, ...(argus === null ? {} : { argus }) };
+  const ledger = await ledgerFromEnvironment(root, id);
+  const target = { config, contractText, ledger, root, stage, task: view.task, ...(argus === null ? {} : { argus }) };
   const { evidence: _, ...outcome } = await runReview(target, agent);
   return { ...outcome, stage, task: id };
 }

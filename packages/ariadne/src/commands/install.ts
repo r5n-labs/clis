@@ -22,13 +22,14 @@ import { resumeCommands } from "../services/install/resume";
 import { selfCheck } from "../services/install/self-check";
 import { detectInstallState } from "../services/install/state";
 import type { InstallAnswers, InstallCheck, InstallPlan, InstallState, TargetReport } from "../services/install/types";
+import { pendingImport } from "../services/memory-import/candidates";
 import { carryTrust } from "../services/trust/carry";
 import { planDrift } from "./install-check";
 import { promptAnswers } from "./install-prompts";
 import {
   checksText,
   type InstallReport,
-  NEXT_COMMANDS,
+  nextCommands,
   planText,
   renderReport,
   resultLine,
@@ -192,7 +193,7 @@ async function finish(
     checks: outcome.checks,
     dryRun: options.dryRun,
     gitHooks: integrations.gitHooks,
-    next: NEXT_COMMANDS,
+    next: nextCommands(!(options.dryRun || failed) && (await importPendingAt(state.root))),
     ok: !failed,
     resume: options.dryRun || failed ? [] : await resumeCommands(state.root),
     root: state.root,
@@ -204,6 +205,14 @@ async function finish(
   if (options.visual) closing(state, report);
   ctx.output.result(report, options.visual ? undefined : renderReport);
   return failed ? FAILURE_EXIT_CODE : 0;
+}
+
+async function importPendingAt(root: string): Promise<boolean> {
+  try {
+    return (await pendingImport(root)) !== null;
+  } catch {
+    return false;
+  }
 }
 
 function closing(state: InstallState, report: InstallReport): void {

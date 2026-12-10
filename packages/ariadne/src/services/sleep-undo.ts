@@ -1,10 +1,12 @@
 import { rmSync } from "node:fs";
 import { Exit } from "@r5n/cli-core";
+import { isLocalId } from "../domain/quote";
 import { unmarkNotesPromoted } from "../domain/record";
 import type { KnowledgeEntry } from "../domain/types";
 import { type Clock, systemClock } from "./clock";
-import { requireEntry, rewriteEntry } from "./knowledge";
+import { requireAnyEntry, requireEntry, rewriteEntry } from "./knowledge";
 import { isTimestampId } from "./ledger-files";
+import { rewriteLocalEntry, withLocalLock } from "./local-knowledge";
 import {
   changesKnowledge,
   digestOf,
@@ -82,11 +84,19 @@ export async function previewUndo(root: string, id: string | undefined): Promise
   return { ...viewOf(planUndo(root, state, id)), dryRun: true };
 }
 
-export async function restoreKnowledge(root: string, id: string): Promise<KnowledgeEntry> {
-  const entry = requireEntry(root, id);
-  if (entry.status === "active") {
-    throw new Exit(`Knowledge entry "${id}" is already active`, "Run 'ari memory --all' to see archived entries");
+export async function restoreKnowledge(root: string, local: string, id: string): Promise<KnowledgeEntry> {
+  if (isLocalId(id)) {
+    return withLocalLock(local, () => {
+      const restored: KnowledgeEntry = {
+        ...requireArchived(requireAnyEntry(root, local, id)),
+        status: "active",
+        supersededBy: null,
+      };
+      rewriteLocalEntry(local, restored);
+      return restored;
+    });
   }
+  const entry = requireArchived(requireEntry(root, id));
   const state = await stateDirectory(root);
   return withSleepLock(state, () => {
     const path = knowledgePath(root, id);
@@ -103,6 +113,11 @@ export async function restoreKnowledge(root: string, id: string): Promise<Knowle
     else writeAtomically(path, snapshotBytes(original));
     return requireEntry(root, id);
   });
+}
+
+function requireArchived(entry: KnowledgeEntry): KnowledgeEntry {
+  if (entry.status !== "active") return entry;
+  throw new Exit(`Knowledge entry "${entry.id}" is already active`, "Run 'ari memory --all' to see archived entries");
 }
 
 function planUndo(root: string, state: string, id: string | undefined): UndoPlan {

@@ -6,6 +6,7 @@ import { sha256Hex } from "../../src/domain/hash";
 import { saveSnapshot } from "../../src/services/snapshots/save";
 import { ari, ariJson, expectOk } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
+import { ESC, ESCAPES, withoutRaw } from "../helpers/memory-browser";
 import { clock } from "../helpers/tasks";
 import { addEntries, entry } from "../memory/helpers";
 import {
@@ -185,6 +186,34 @@ describe("ari memory --snapshot", () => {
     expect(saved.artifacts).toEqual([]);
     expect(saved.warnings).toEqual([`${DESIGN} was not captured: it is a symbolic link or lies behind one`]);
     expect(JSON.stringify(storedEntry(repo, saved.id))).not.toContain("OUTSIDE-CONTENT");
+  });
+
+  test("escapes the control characters of a warning in the text, and keeps them in JSON", async () => {
+    const hidden = `docs/{id}${ESC}[2K.md`;
+    repo.write(
+      ".ari/packs/write-up.yaml",
+      [
+        "name: write-up",
+        "stages:",
+        "  - name: write",
+        "    instruction: Write {id}.",
+        "    gates:",
+        `      - { kind: artifact, path: "${hidden}", minBytes: 1 }`,
+        "",
+      ].join("\n"),
+    );
+    await repo.commitAll("pack");
+    await startSdlc(repo, { pack: "write-up" });
+    const artifact = hidden.replace("{id}", TASK);
+    mkdirSync(join(repo.root, artifact), { recursive: true });
+    const warning = `${artifact} was not captured: it is not a regular file`;
+
+    const text = (await expectOk(repo, ["memory", "--snapshot"])).stdout;
+    const saved = await save(repo);
+
+    expect(text).toContain(`warning: docs/${TASK}${ESCAPES.esc}[2K.md was not captured`);
+    expect(withoutRaw(text, [ESC]), text).toBe(true);
+    expect(saved.warnings).toEqual([warning]);
   });
 
   test("keeps the newest entries of each task and records what it pruned in the entry that did it", async () => {

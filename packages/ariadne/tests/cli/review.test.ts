@@ -16,6 +16,7 @@ type Review = {
   verdict: string | null;
   findings: Finding[];
   problems: string[];
+  question: string | null;
   exitCode: number;
   timedOut: boolean;
   durationMs: number;
@@ -82,6 +83,7 @@ describe("ari review", () => {
       model: null,
       ok: true,
       problems: [],
+      question: null,
       stage: "implement",
       task: id,
       timedOut: false,

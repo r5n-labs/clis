@@ -1,16 +1,19 @@
 import { Exit } from "@r5n/cli-core";
 import { rankBm25 } from "../domain/bm25";
 import { compareStrings } from "../domain/compare";
+import { scopesOverlap } from "../domain/entry-filter";
 import { matchesAny } from "../domain/glob";
 import { sha256Hex } from "../domain/hash";
 import { stableStringify } from "../domain/json";
 import { resolvePack, stageInstruction } from "../domain/packs";
+import { code, entryMarks, fenced, indent, isImported, isLocalId } from "../domain/quote";
 import { estimateTokens, utf8ByteLength } from "../domain/tokens";
 import type { FailedAttempt, JournalEvent, KnowledgeEntry, Note, Task } from "../domain/types";
 import { type Clock, systemClock } from "./clock";
 import { currentStage } from "./gates";
 import { journalTail } from "./journal";
-import { isProtected, repositoryFiles, scopesOverlap } from "./knowledge";
+import { isProtected, repositoryFiles } from "./knowledge";
+import { listLocalKnowledge, localDirectory } from "./local-knowledge";
 import {
   appendJournal,
   CONTEXT_IDS_KEY,
@@ -57,11 +60,7 @@ type OpenSection = { name: ContextSectionName; items: string[]; knowledge: strin
 const BYTES_PER_TOKEN = 4;
 const SECTION_SEPARATOR = "\n\n";
 const ITEM_SEPARATOR = "\n";
-const MIN_FENCE = 3;
-const BACKTICK_RUNS = /`+/g;
 const FENCE_LINE = /^ {0,3}(?:```|~~~)/;
-const TRAILING_NEWLINES = /\n+$/;
-const CONTINUATION = /\n/g;
 const ITEM_INDENT = "\n  ";
 const NONE = "none";
 const PROTECTED_ORDER: Readonly<Record<string, number>> = { constraint: 0, decision: 1 };
@@ -83,7 +82,8 @@ export async function buildContext(root: string, options: ContextOptions = {}): 
   const id = options.id ?? requireActiveId(state);
   const budget = options.budget ?? config.context.budget;
   const { task } = readTask(root, id, config);
-  const entries = listKnowledge(root).filter((entry) => entry.status === "active");
+  const local = await localDirectory(root);
+  const entries = [...listKnowledge(root), ...listLocalKnowledge(local)].filter((entry) => entry.status === "active");
   const files = (await repositoryFiles(root)).filter((path) => matchesAny(path, task.contract.scope));
   const header = headerSection(root, task);
   const contract = contractSection(task);
@@ -97,7 +97,8 @@ export async function buildContext(root: string, options: ContextOptions = {}): 
   const pack = assemble(id, budget, header, contract, candidates);
   if (task.record.status !== "done" && options.journal !== false) {
     const at = (options.clock ?? systemClock)();
-    const detail = { [CONTEXT_IDS_KEY]: pack.knowledge, tokens: pack.estimatedTokens };
+    const committed = pack.knowledge.filter((knowledgeId) => !isLocalId(knowledgeId));
+    const detail = { [CONTEXT_IDS_KEY]: committed, tokens: pack.estimatedTokens };
     appendJournal(state, { at, detail, task: id, type: "context" });
   }
   return pack;
@@ -310,7 +311,11 @@ function knowledgeCandidates(task: Task, entries: readonly KnowledgeEntry[], fil
 
 function knowledgeCandidate(section: ContextSectionName, entry: KnowledgeEntry): Candidate {
   const scope = entry.scope.length === 0 ? "" : ` (scope: ${globList(entry.scope)})`;
-  return { knowledgeId: entry.id, section, text: `- ${entry.kind} ${code(entry.id)}${scope}: ${indent(entry.text)}` };
+  const head = `- ${entry.kind} ${code(entry.id)}${entryMarks(entry)}${scope}:`;
+  const text = isImported(entry)
+    ? `${head}${ITEM_INDENT}${indent(fenced(entry.text))}`
+    : `${head} ${indent(entry.text)}`;
+  return { knowledgeId: entry.id, section, text };
 }
 
 function journalCandidates(tail: readonly JournalEvent[]): Candidate[] {
@@ -323,23 +328,4 @@ function journalCandidates(tail: readonly JournalEvent[]): Candidate[] {
 
 function globList(globs: readonly string[]): string {
   return globs.length === 0 ? NONE : globs.map(code).join(", ");
-}
-
-function code(text: string): string {
-  const fence = "`".repeat(longestBacktickRun(text) + 1);
-  const padding = text.startsWith("`") || text.endsWith("`") ? " " : "";
-  return `${fence}${padding}${text}${padding}${fence}`;
-}
-
-function fenced(text: string): string {
-  const fence = "`".repeat(Math.max(MIN_FENCE, longestBacktickRun(text) + 1));
-  return `${fence}\n${text.replace(TRAILING_NEWLINES, "")}\n${fence}`;
-}
-
-function longestBacktickRun(text: string): number {
-  return Math.max(0, ...[...text.matchAll(BACKTICK_RUNS)].map((match) => match[0].length));
-}
-
-function indent(text: string): string {
-  return text.replace(CONTINUATION, ITEM_INDENT);
 }

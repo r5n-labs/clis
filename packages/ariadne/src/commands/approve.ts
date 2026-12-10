@@ -3,7 +3,8 @@ import { defineCommand } from "../define-command";
 import { gitUserName } from "../services/repo";
 import { snapshotAutomatically } from "../services/snapshots/save";
 import { amendTask, approveStage, resolveTask } from "../services/workflow";
-import { projectRoot } from "./shared";
+import { requireHeldHere } from "../services/worktrees";
+import { projectRoot, requireOutsideRun } from "./shared";
 import { renderRevoke, revokeTrust, showOrGrantTrust } from "./trust-mode";
 
 type ApproveMode = "stage" | "answer" | "contract" | "config";
@@ -62,11 +63,13 @@ export const approve = defineCommand({
   name: "approve",
   positionals: positionals({ id: { description: "Task id (not with --config)" } }),
   run: async (ctx) => {
+    requireOutsideRun("ari approve");
     const flags: ApproveFlags = ctx.args;
     const { id } = ctx.positionals;
     const mode = approveMode(flags, id);
     const root = await projectRoot();
     const target = id ?? "";
+    if (mode !== "config") await requireHeldHere(root, target);
     switch (mode) {
       case "config": {
         if (flags.revoke) {

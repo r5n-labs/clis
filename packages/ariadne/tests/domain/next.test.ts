@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type InvalidTask, type NextInput, nextAction } from "../../src/domain/next";
+import { type InvalidTask, type NextInput, nextAction, startableTasks } from "../../src/domain/next";
 import { availablePacks } from "../../src/domain/packs";
 import { newRecord } from "../../src/domain/record";
 import type { Contract, Task, TaskRecord, TaskStatus } from "../../src/domain/types";
@@ -232,5 +232,25 @@ describe("nextAction", () => {
       stage: null,
       task: "login",
     });
+  });
+});
+
+describe("startableTasks", () => {
+  test("orders candidates by dependency depth, then id, and leaves out those with unfinished dependencies", () => {
+    const tasks = [
+      task("a", "done"),
+      task("b", "ready", { depends: ["a"] }),
+      task("c", "ready"),
+      task("d", "ready", { depends: ["e"] }),
+      task("e", "ready"),
+    ];
+
+    expect(startableTasks(tasks, tasks.slice(1)).map((candidate) => candidate.contract.id)).toEqual(["c", "e", "b"]);
+  });
+
+  test("returns nothing when no candidate can start", () => {
+    const tasks = [task("a", "ready", { depends: ["b"] }), task("b", "draft")];
+
+    expect(startableTasks(tasks, [tasks[0] as Task])).toEqual([]);
   });
 });

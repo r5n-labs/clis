@@ -3,6 +3,7 @@ import { answerCommand, NEW_TASK_COMMAND, startCommand } from "./commands";
 import { compareStrings } from "./compare";
 import { contractProblems } from "./contract";
 import { cycleProblem, cycleThrough } from "./dependencies";
+import { isWaiting, waitingInstruction } from "./outcomes";
 import { stageInstruction } from "./packs";
 import type { ActivePointer, NextAction, Pack, Stage, Task, TaskStatus } from "./types";
 
@@ -33,7 +34,7 @@ export function nextAction(input: NextInput): NextAction {
   if (held !== undefined && heldProblem !== null) {
     return fixAction({ id: held.contract.id, instruction: `${heldProblem.message}. ${heldProblem.hint}` });
   }
-  if (held?.record.status === "active") return continueAction(held, input.packs);
+  if (held?.record.status === "active") return activeAction(held, input.packs);
   if (held?.record.status === "blocked") return resolveAction(held, input.packs);
 
   const free = tasks.filter((task) => !input.claimed.has(task.contract.id));
@@ -42,10 +43,10 @@ export function nextAction(input: NextInput): NextAction {
   if (orphan) return adoptAction(orphan, input.packs);
 
   const broken = brokenContracts(free, input);
-  const startable = startableTask(
+  const startable = startableTasks(
     tasks,
     free.filter((task) => !broken.has(task.contract.id)),
-  );
+  )[0];
   if (startable) return startAction(startable, input.packs);
 
   const problem = firstProblem(tasks, free, input, broken);
@@ -63,8 +64,19 @@ export function nextAction(input: NextInput): NextAction {
   };
 }
 
-function continueAction(task: Task, packs: readonly Pack[]): NextAction {
+function activeAction(task: Task, packs: readonly Pack[]): NextAction {
   const stage = currentStage(task, packs);
+  if (!isWaiting(task.record, stage.name)) return continueAction(task, stage);
+  return {
+    action: "wait",
+    commands: [],
+    instruction: waitingInstruction(task.contract.id, stage.name),
+    stage: stage.name,
+    task: task.contract.id,
+  };
+}
+
+function continueAction(task: Task, stage: Stage): NextAction {
   return {
     action: "continue",
     commands: [...CONTINUE_COMMANDS],
@@ -198,7 +210,7 @@ function firstProblem(
   )[0];
 }
 
-function startableTask(tasks: readonly Task[], candidates: readonly Task[]): Task | undefined {
+export function startableTasks(tasks: readonly Task[], candidates: readonly Task[]): Task[] {
   const byId = new Map(tasks.map((task) => [task.contract.id, task]));
   const depths = new Map<string, number>();
   const depthOf = (id: string, visiting: ReadonlySet<string>): number => {
@@ -222,5 +234,5 @@ function startableTask(tasks: readonly Task[], candidates: readonly Task[]): Tas
       (left, right) =>
         (depths.get(left.contract.id) ?? 0) - (depths.get(right.contract.id) ?? 0) ||
         compareStrings(left.contract.id, right.contract.id),
-    )[0];
+    );
 }

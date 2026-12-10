@@ -14,6 +14,7 @@ import {
   withValidation,
 } from "../domain/validate";
 import { type EntryDraft, isProtected, readDraft } from "./knowledge";
+import { localTwin } from "./local-knowledge";
 
 export type Proposal = {
   merges: ProposedMerge[];
@@ -97,6 +98,17 @@ export function proposalProblems(
     promoted.set(promotion.task, seen);
   });
   return problems;
+}
+
+export function localTwinProblems(proposal: Proposal, local: readonly KnowledgeEntry[]): string[] {
+  const drafts = [
+    ...proposal.merges.map((merge, index) => ({ entry: merge.entry, where: `merges[${index}].entry` })),
+    ...proposal.promotions.map((promotion, index) => ({ entry: promotion.entry, where: `promotions[${index}].entry` })),
+  ];
+  return drafts.flatMap(({ entry, where }) => {
+    const twin = localTwin(local, entry.text);
+    return twin === null ? [] : [`${where} repeats the local entry ${twin.id}; local entries stay in this clone`];
+  });
 }
 
 function readProposal(value: unknown, limit: number): Proposal {

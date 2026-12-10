@@ -25,9 +25,15 @@ function agent(name: string, script: string, extra: Record<string, unknown> = {}
   return { command: ["sh", "-c", `shift; echo "${name} $*" >> '${log}'; ${script}`, name, "{prompt}"], ...extra };
 }
 
-function configure(agents: Record<string, unknown>, routing: Record<string, unknown> = {}): void {
+const NO_RETRIES = { run: { retries: 0, retryDelaySeconds: 0 } };
+
+function configure(
+  agents: Record<string, unknown>,
+  routing: Record<string, unknown> = {},
+  extra: Record<string, unknown> = {},
+): void {
   const config = JSON.parse(repo.read(".ari/config.json"));
-  repo.write(".ari/config.json", JSON.stringify({ ...config, agents, routing }, null, 2));
+  repo.write(".ari/config.json", JSON.stringify({ ...config, agents, routing, ...extra }, null, 2));
 }
 
 async function readyTask(pack = "basic", attempts = 3): Promise<string> {
@@ -103,6 +109,7 @@ describe("ari run without --agent", () => {
         other: agent("other", "exit 1", { modelFlag: "--model" }),
       },
       { default: { agent: "other", model: "ignored" } },
+      NO_RETRIES,
     );
     await readyTask();
 
@@ -115,7 +122,8 @@ describe("ari run without --agent", () => {
 
     await readyTaskAgain();
     const routed = await ariJson<RunReport>(repo, ["run", "--model", "loud"]);
-    expect(routed.turns[0]).toMatchObject({ agent: "other", model: "loud" });
+    expect(routed.outcome).toBe("unavailable");
+    expect(routed.turns).toEqual([expect.objectContaining({ agent: "other", model: "loud", outcome: "silent" })]);
     expect(readFileSync(log, "utf8")).toContain("other --model loud\n");
   });
 
@@ -171,15 +179,19 @@ describe("ari run without --agent", () => {
 describe("agent limits", () => {
   test("stops an agent and its process group at timeoutSeconds", async () => {
     const pidFile = join(repo.parent, "child.pid");
-    configure({ slow: agent("slow", `sleep 60 & echo $! > '${pidFile}'; wait`, { timeoutSeconds: 1 }) });
+    configure(
+      { slow: agent("slow", `sleep 60 & echo $! > '${pidFile}'; wait`, { timeoutSeconds: 1 }) },
+      {},
+      NO_RETRIES,
+    );
     await readyTask("basic", 1);
     const started = performance.now();
 
     const report = await ariJson<RunReport>(repo, ["run", "--agent", "slow"]);
 
     expect(performance.now() - started).toBeLessThan(20_000);
-    expect(report.outcome).toBe("blocked");
-    expect(report.turns).toEqual([expect.objectContaining({ agent: "slow", outcome: "blocked", timedOut: true })]);
+    expect(report.outcome).toBe("unavailable");
+    expect(report.turns).toEqual([expect.objectContaining({ agent: "slow", outcome: "silent", timedOut: true })]);
     const pid = Number(readFileSync(pidFile, "utf8").trim());
     expect(alive(pid)).toBe(false);
   });

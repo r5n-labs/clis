@@ -11,7 +11,8 @@ import {
 
 export type ReviewSeverity = "critical" | "major" | "minor" | "info";
 export type ReviewFinding = { severity: ReviewSeverity; file: string | null; line: number | null; summary: string };
-export type ReviewVerdict = { verdict: "pass" | "fail"; findings: ReviewFinding[] };
+export type VerdictName = (typeof VERDICTS)[number];
+export type ReviewVerdict = { verdict: VerdictName; findings: ReviewFinding[]; question: string | null };
 export type ParsedVerdict = ({ verdict: ReviewVerdict; problem: null } | { verdict: null; problem: string }) & {
   extras: Record<string, unknown>;
 };
@@ -19,8 +20,9 @@ export type ParsedVerdict = ({ verdict: ReviewVerdict; problem: null } | { verdi
 export const REVIEW_SEVERITIES: readonly ReviewSeverity[] = ["critical", "major", "minor", "info"];
 const BLOCKING_SEVERITIES: readonly ReviewSeverity[] = ["critical", "major"];
 
-const VERDICTS = ["pass", "fail"] as const;
-const VERDICT_KEYS = ["verdict", "findings"];
+const VERDICTS = ["pass", "fail", "escalate"] as const;
+const ESCALATE = "escalate";
+const VERDICT_KEYS = ["verdict", "findings", "question"];
 const FINDING_KEYS = ["severity", "file", "line", "summary"];
 const FENCED = /^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/;
 
@@ -57,7 +59,12 @@ export function describeFinding(finding: ReviewFinding): string {
 function readVerdict(raw: UnknownRecord): ReviewVerdict {
   const verdict = readEnum(VERDICTS, raw.verdict, "verdict");
   const findings = readList(raw.findings, "findings", readFinding);
-  return { findings, verdict };
+  if (verdict !== ESCALATE) {
+    if (raw.question !== undefined) throw new ValidationError("question is only allowed with the verdict escalate");
+    return { findings, question: null, verdict };
+  }
+  if (raw.question === undefined) throw new ValidationError("question is required with the verdict escalate");
+  return { findings, question: readNonEmptyString(raw.question, "question").trim(), verdict };
 }
 
 function readFinding(value: unknown, path: string): ReviewFinding {

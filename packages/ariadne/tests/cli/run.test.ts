@@ -8,15 +8,20 @@ import { contractText } from "../helpers/tasks";
 type RunReport = {
   task: string;
   agent: string;
-  outcome: "done" | "blocked" | "waiting";
+  outcome: "done" | "blocked" | "waiting" | "unavailable";
   reason: string | null;
   waitsFor: "approval" | "contract" | null;
+  settles: { stage: string; outcome: string; failing: string[] }[];
   turns: {
     stage: string;
     agent: string;
     model: string | null;
     agentExitCode: number;
     timedOut: boolean;
+    startedAt: unknown;
+    durationMs: unknown;
+    ended: string;
+    settled: boolean;
     outcome: string;
     failing: string[];
   }[];
@@ -83,10 +88,14 @@ function turn(fields: Partial<RunReport["turns"][number]> = {}): RunReport["turn
   return {
     agent: "fake",
     agentExitCode: 0,
+    durationMs: expect.any(Number),
+    ended: "finished",
     failing: [],
     model: null,
     outcome: "done",
+    settled: true,
     stage: "implement",
+    startedAt: expect.any(String),
     timedOut: false,
     ...fields,
   };
@@ -108,6 +117,7 @@ describe("ari run", () => {
       agent: "fake",
       outcome: "done",
       reason: null,
+      settles: [],
       task: id,
       turns: [turn()],
       waitsFor: null,
@@ -122,7 +132,7 @@ describe("ari run", () => {
   });
 
   test("feeds failures back and stops when the attempt budget is spent", async () => {
-    configureAgent("exit 3");
+    configureAgent("mkdir -p src && date >> src/partial.txt; exit 3");
     const id = await readyTask(2);
 
     const result = await ari(repo, ["run", "--agent", "fake", "--task", id, "--json"]);
@@ -131,8 +141,8 @@ describe("ari run", () => {
     const report = JSON.parse(result.stdout) as RunReport;
     expect(report.outcome).toBe("blocked");
     expect(report.turns).toEqual([
-      turn({ agentExitCode: 3, failing: ["checks"], outcome: "failed" }),
-      turn({ agentExitCode: 3, failing: ["checks"], outcome: "blocked" }),
+      turn({ agentExitCode: 3, ended: "exited", failing: ["checks"], outcome: "failed" }),
+      turn({ agentExitCode: 3, ended: "exited", failing: ["checks"], outcome: "blocked" }),
     ]);
     const [first, second] = prompts();
     expect(first).not.toContain("'ari done' failed");
@@ -153,7 +163,7 @@ describe("ari run", () => {
     const report = JSON.parse(result.stdout) as RunReport;
     expect([report.outcome, report.turns]).toEqual([
       "done",
-      [turn({ agentExitCode: 1, failing: ["checks"], outcome: "failed" }), turn()],
+      [turn({ agentExitCode: 1, ended: "exited", failing: ["checks"], outcome: "failed" }), turn()],
     ]);
     const record = JSON.parse(repo.read(`.ari/tasks/${id}.json`)) as { attempts: number; evidence: unknown[] };
     expect([record.attempts, record.evidence.length]).toEqual([1, 1]);
@@ -170,6 +180,7 @@ describe("ari run", () => {
       agent: "fake",
       outcome: "blocked",
       reason: "Which API?",
+      settles: [],
       task: id,
       turns: [turn({ outcome: "blocked" })],
       waitsFor: null,
@@ -247,18 +258,19 @@ describe("ari run", () => {
     const text = await ari(repo, ["run", "--agent", "fake"]);
 
     expect(result.exitCode).toBe(1);
-    const reason = `stage specify has no approval; a human runs 'ari approve ${id}'`;
+    const reason = `Stage specify of ${id} waits for a person: ask a person to run 'ari approve ${id}'.`;
     expect(JSON.parse(result.stdout) as RunReport).toEqual({
       agent: "fake",
       outcome: "waiting",
       reason,
+      settles: [],
       task: id,
-      turns: [turn({ failing: ["approval"], outcome: "failed", stage: "specify" })],
+      turns: [turn({ failing: ["approval"], outcome: "waiting", stage: "specify" })],
       waitsFor: "approval",
     });
-    expect(prompts()).toHaveLength(2);
+    expect(prompts()).toHaveLength(1);
     expect(text.stdout).toContain(`Task "${id}" is waiting: ${reason}`);
-    expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ attempts: 2, status: "active" });
+    expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ attempts: 0, status: "active" });
   });
 
   test("ends waiting for a person when the agent changes the frozen contract, and keeps the turn", async () => {
@@ -271,9 +283,10 @@ describe("ari run", () => {
     expect(JSON.parse(result.stdout) as RunReport).toEqual({
       agent: "fake",
       outcome: "waiting",
-      reason: `The contract of "${id}" changed after it was frozen; ask a person to accept the change ('ari approve ${id} --contract --reason <text>')`,
+      reason: `The contract or gates of ${id} changed after they were frozen: ask a person to run 'ari approve ${id} --contract --reason <text>'.`,
+      settles: [],
       task: id,
-      turns: [turn({ outcome: "waiting" })],
+      turns: [turn({ outcome: "waiting", settled: false })],
       waitsFor: "contract",
     });
     expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ attempts: 0, status: "active" });

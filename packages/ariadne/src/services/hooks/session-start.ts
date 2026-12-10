@@ -3,6 +3,9 @@ import { dirname, join } from "node:path";
 import { errorMessage } from "@r5n/cli-core";
 import type { JournalEvent, NextAction } from "../../domain/types";
 import { buildContext } from "../context";
+import { autoMemoryDecisionAt } from "../doctor/auto-memory";
+import { importHint, importHintLines } from "../memory-import/status";
+import { insideRun } from "../run-marker";
 import { ARI_DIRECTORY, appendJournal } from "../store";
 import { next } from "../workflow";
 import type { ActiveWorkspace } from "./active";
@@ -15,7 +18,7 @@ const PART_SEPARATOR = "\n\n";
 const LINE_SEPARATOR = "\n";
 const COMMAND_SEPARATOR = ", ";
 const GIT_ENTRY = ".git";
-const WAITING_ACTION = "resolve";
+const DONE_COMMAND = "ari done";
 
 export const SESSION_RULES: readonly string[] = [
   "Rules:",
@@ -30,7 +33,16 @@ export const SESSION_MEMORY: readonly string[] = [
   "- Before you design or decide, run 'ari memory --search <words>'.",
   `- Record what you learn with 'ari note "<text>"'; add '--global --kind <fact|decision|constraint|pattern|gotcha>' for what outlives the task.`,
   `- Run 'ari memory --snapshot --reason "<why>"' before a risky change and before you ask a person to approve a design; after a reset, 'ari memory --snapshots' and 'ari memory --snapshots <id>' print the saved plan.`,
-  "- Never put tokens, credentials, private host names or personal data into a note: .ari/tasks/ and .ari/knowledge/ are committed, and the sleep pass can promote notes into knowledge.",
+  "- Never put tokens or credentials into a note, and put private host names and personal data only into 'ari note --local \"<text>\"', which stays in this clone: .ari/tasks/ and .ari/knowledge/ are committed, and the sleep pass can promote notes into knowledge.",
+];
+
+export const UNATTENDED_SESSION_RULES: readonly string[] = [
+  "Rules:",
+  "- This run is unattended: no person reads this session or answers questions in it.",
+  "- Work only on the active task, inside its scope. Under .ari/, edit only the task's design, and its contract only when the stage asks for it.",
+  "- When the stage's work is complete, stop: ari runs 'ari done' itself and sends you any failures.",
+  `- When you need a person, run 'ari task <id> --block "<question>"' and stop.`,
+  "- Never run 'ari approve', 'ari memory --restore' or 'ari uninstall'; they refuse during this run.",
 ];
 
 export const MISSING_STATE = "ari's hooks are installed here but .ari/ is missing; run 'ari doctor'.";
@@ -38,7 +50,22 @@ export const MISSING_STATE = "ari's hooks are installed here but .ari/ is missin
 export async function sessionStartText(workspace: ActiveWorkspace, warnings: string[]): Promise<string> {
   const first = await attemptPart(warnings, firstPartName(workspace), () => firstPart(workspace, warnings));
   const action = await attemptPart(warnings, "the next action", async () => nextLines(await next(workspace.root)));
-  return withFixedParts(first, action);
+  return withFixedParts(first, action, importPart(workspace, warnings));
+}
+
+function importPart(workspace: ActiveWorkspace, warnings: string[]): string[] {
+  if (insideRun()) return [];
+  try {
+    const input = { ...workspace, environment: process.env };
+    const pending = importHint(
+      input,
+      () => autoMemoryDecisionAt(workspace.root, workspace.mainCheckout, process.env).off,
+    );
+    return pending === null ? [] : importHintLines(pending);
+  } catch (error) {
+    warnings.push(`ari left the import hint out (${errorMessage(error)})`);
+    return [];
+  }
 }
 
 export function faultText(fault: string): string {
@@ -70,8 +97,14 @@ function ariStateAbove(path: string): boolean {
   return parent !== directory && ariStateAbove(parent);
 }
 
-function withFixedParts(first: string | null, action: string | null): string {
-  const fixed = [...(action === null ? [] : [action]), ...SESSION_RULES, ...SESSION_MEMORY].join(LINE_SEPARATOR);
+export function sessionRules(environment: NodeJS.ProcessEnv = process.env): readonly string[] {
+  return insideRun(environment) ? UNATTENDED_SESSION_RULES : SESSION_RULES;
+}
+
+function withFixedParts(first: string | null, action: string | null, imports: readonly string[] = []): string {
+  const fixed = [...(action === null ? [] : [action]), ...sessionRules(), ...SESSION_MEMORY, ...imports].join(
+    LINE_SEPARATOR,
+  );
   return [...(first === null || first.trim().length === 0 ? [] : [first]), fixed].join(PART_SEPARATOR);
 }
 
@@ -93,12 +126,16 @@ async function firstPart(workspace: ActiveWorkspace, warnings: string[]): Promis
 }
 
 function nextLines(action: NextAction): string {
-  const commands = action.commands.join(COMMAND_SEPARATOR);
-  const run =
-    action.action === WAITING_ACTION
-      ? `Wait: a person answers with '${action.commands[0] ?? ""}'.`
-      : `Run: ${commands}`;
-  return [`Next: ${action.instruction}`, run].join(LINE_SEPARATOR);
+  return [`Next: ${action.instruction}`, actionLine(action)].join(LINE_SEPARATOR);
+}
+
+function actionLine(action: NextAction): string {
+  if (action.action === "resolve") return `Wait: a person answers with '${action.commands[0] ?? ""}'.`;
+  if (action.action === "wait") {
+    return `Wait: ask a person to run 'ari approve ${action.task ?? ""}' for stage ${action.stage ?? ""}.`;
+  }
+  const commands = insideRun() ? action.commands.filter((command) => command !== DONE_COMMAND) : action.commands;
+  return `Run: ${commands.join(COMMAND_SEPARATOR)}`;
 }
 
 async function attemptPart(

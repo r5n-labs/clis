@@ -1,12 +1,15 @@
-import { checkAgentReferences, DEFAULT_ROUTING, readAgents, readRouting } from "./agents-config";
+import { agentRoles, checkAgentReferences, DEFAULT_ROUTING, readAgents, readRouting } from "./agents-config";
 import { deepFreeze } from "./freeze";
 import { readReviewArgus } from "./review-argus";
-import type { AriConfig } from "./types";
+import type { AriConfig, RunSettings } from "./types";
+import { USAGE_PARSERS, type UsageParserName } from "./usage-parsers";
 import {
   childPath,
   readBoolean,
+  readEnum,
   readFileGlobList,
   readList,
+  readMap,
   readName,
   readNonEmptyString,
   readNonNegativeInteger,
@@ -37,6 +40,15 @@ const DEFAULT_REHEARSAL_TASKS = 10;
 const DEFAULT_SLEEP_ON_STOP = false;
 const DEFAULT_SNAPSHOTS_AUTO = true;
 const DEFAULT_SNAPSHOTS_KEEP = 25;
+const DEFAULT_TURN_TIMEOUT_SECONDS = 3600;
+const DEFAULT_RUN_RETRIES = 2;
+const DEFAULT_RETRY_DELAY_SECONDS = 60;
+const MAX_RUN_RETRIES = 10;
+const DEFAULT_RUN_WORKERS = 1;
+export const MAX_RUN_WORKERS = 8;
+export const DEFAULT_RUN_BRANCH = "ari/integration";
+export const DEFAULT_RUN_WORKTREES = ".ari-worktrees";
+export const TASK_BRANCH_PREFIX = "ari/task/";
 const DEFAULT_TEST_GLOBS = [
   "**/*.test.*",
   "**/*.spec.*",
@@ -49,6 +61,11 @@ const DEFAULT_TEST_GLOBS = [
   "**/tests/**",
   "**/__tests__/**",
 ];
+
+const LOCK_SUFFIX = ".lock";
+const INVALID_BRANCH_TEXT = /\.\.|@\{|[ ~^:?*[\\]/;
+const LAST_CONTROL_CODE = 0x1f;
+const DELETE_CODE = 0x7f;
 
 const CONFIG_HINT = "Fix the reported value in .ari/config.json";
 const ROOT_KEYS = [
@@ -63,8 +80,20 @@ const ROOT_KEYS = [
   "knowledge",
   "snapshots",
   "hooks",
+  "run",
   "agents",
   "routing",
+];
+const RUN_KEYS = [
+  "turnTimeoutSeconds",
+  "retries",
+  "retryDelaySeconds",
+  "branch",
+  "worktrees",
+  "copy",
+  "setup",
+  "usage",
+  "workers",
 ];
 const KNOWLEDGE_KEYS = [
   "maxEntryBytes",
@@ -76,7 +105,21 @@ const KNOWLEDGE_KEYS = [
   "sleepOnStop",
 ];
 
-export const DEFAULT_CONFIG: AriConfig = deepFreeze({
+export type DefaultConfig = Omit<AriConfig, "run">;
+
+export const RUN_DEFAULTS: RunSettings = deepFreeze({
+  branch: DEFAULT_RUN_BRANCH,
+  copy: [],
+  retries: DEFAULT_RUN_RETRIES,
+  retryDelaySeconds: DEFAULT_RETRY_DELAY_SECONDS,
+  setup: [],
+  turnTimeoutSeconds: DEFAULT_TURN_TIMEOUT_SECONDS,
+  usage: {},
+  workers: DEFAULT_RUN_WORKERS,
+  worktrees: DEFAULT_RUN_WORKTREES,
+});
+
+export const DEFAULT_CONFIG: DefaultConfig = deepFreeze({
   agents: {},
   checkTimeoutSeconds: DEFAULT_CHECK_TIMEOUT_SECONDS,
   context: {
@@ -132,10 +175,12 @@ function readConfig(value: unknown): AriConfig {
     requireTask: field("requireTask", readBoolean),
     review: field("review", readReview),
     routing: field("routing", readRouting),
+    run: readOptional(raw.run, structuredClone(RUN_DEFAULTS) as RunSettings, readRun),
     snapshots: field("snapshots", readSnapshotSettings),
     testGlobs: field("testGlobs", readFileGlobList),
   };
   checkAgentReferences(config);
+  checkUsageAgents(config);
   return config;
 }
 
@@ -184,6 +229,81 @@ function readSnapshotSettings(value: unknown): AriConfig["snapshots"] {
   const raw = readObject(value, "snapshots", ["auto", "keep"]);
   const field = fieldsOf(raw, "snapshots", DEFAULT_CONFIG.snapshots);
   return { auto: field("auto", readBoolean), keep: field("keep", readPositiveInteger) };
+}
+
+function readRun(value: unknown): RunSettings {
+  const raw = readObject(value, "run", RUN_KEYS);
+  const field = fieldsOf(raw, "run", RUN_DEFAULTS);
+  const retries = field("retries", readNonNegativeInteger);
+  if (retries > MAX_RUN_RETRIES) throw new ValidationError(`run.retries must be at most ${MAX_RUN_RETRIES}`);
+  return {
+    branch: field("branch", readBranchName),
+    copy: field("copy", readFileGlobList),
+    retries,
+    retryDelaySeconds: field("retryDelaySeconds", readNonNegativeInteger),
+    setup: field("setup", (value, path) => readList(value, path, readArgv)),
+    turnTimeoutSeconds: field("turnTimeoutSeconds", readPositiveInteger),
+    usage: field("usage", readUsage),
+    workers: field("workers", readWorkers),
+    worktrees: field("worktrees", readNonEmptyString),
+  };
+}
+
+function readWorkers(value: unknown, path: string): number {
+  const workers = readPositiveInteger(value, path);
+  if (workers > MAX_RUN_WORKERS) throw new ValidationError(`${path} must be at most ${MAX_RUN_WORKERS}`);
+  return workers;
+}
+
+function readUsage(value: unknown, path: string): Record<string, UsageParserName> {
+  return Object.fromEntries(
+    readMap(value, path, (item, itemPath) => readEnum(USAGE_PARSERS, item, itemPath)),
+  ) as Record<string, UsageParserName>;
+}
+
+function checkUsageAgents(config: AriConfig): void {
+  for (const name of Object.keys(config.run.usage)) {
+    const path = childPath("run.usage", name);
+    const agent = config.agents[name];
+    if (agent === undefined) throw new ValidationError(`${path} names no agent in agents`);
+    if (!agentRoles(agent).includes("task")) {
+      throw new ValidationError(`${path} names an agent that is not a task agent; usage is read from task turns only`);
+    }
+  }
+}
+
+function readArgv(value: unknown, path: string): string[] {
+  const argv = readList(value, path, readNonEmptyString);
+  if (argv.length === 0) throw new ValidationError(`${path} must name a program and its arguments`);
+  return argv;
+}
+
+function readBranchName(value: unknown, path: string): string {
+  const name = readNonEmptyString(value, path);
+  const problem = branchNameProblem(name);
+  if (problem !== null) throw new ValidationError(`${path} ${JSON.stringify(name)} ${problem}`);
+  return name;
+}
+
+export function branchNameProblem(name: string): string | null {
+  const taskBranch = TASK_BRANCH_PREFIX.slice(0, -1);
+  if (name === taskBranch || name.startsWith(TASK_BRANCH_PREFIX)) {
+    return `must not be ${taskBranch} or lie under ${TASK_BRANCH_PREFIX}, where ari keeps its task branches`;
+  }
+  const components = name.split("/");
+  const invalid =
+    INVALID_BRANCH_TEXT.test(name) ||
+    [...name].some((character) => {
+      const code = character.codePointAt(0) ?? 0;
+      return code <= LAST_CONTROL_CODE || code === DELETE_CODE;
+    }) ||
+    name === "@" ||
+    name.startsWith("-") ||
+    name.endsWith(".") ||
+    components.some(
+      (component) => component.length === 0 || component.startsWith(".") || component.endsWith(LOCK_SUFFIX),
+    );
+  return invalid ? "is not a valid branch name ('git check-ref-format --branch' refuses it)" : null;
 }
 
 function readRegression(value: unknown): AriConfig["regression"] {

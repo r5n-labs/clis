@@ -54,13 +54,21 @@ export function userSettings(environment: NodeJS.ProcessEnv): { base: string; fi
 }
 
 export async function checkAutoMemory(root: string, environment: NodeJS.ProcessEnv): Promise<DoctorCheck> {
+  return autoMemoryCheck(autoMemoryDecisionAt(root, await mainCheckout(root), environment));
+}
+
+export function autoMemoryDecisionAt(
+  root: string,
+  checkout: string,
+  environment: NodeJS.ProcessEnv,
+): AutoMemoryDecision {
   const user = userSettings(environment);
   const settings: AutoMemorySettings[] = [
-    { label: LOCAL_SETTINGS, scope: "local", settings: readJsonObject(await mainCheckout(root), LOCAL_SETTINGS) },
+    { label: LOCAL_SETTINGS, scope: "local", settings: readJsonObject(checkout, LOCAL_SETTINGS) },
     { label: PROJECT_SETTINGS, scope: "project", settings: readJsonObject(root, PROJECT_SETTINGS) },
     { label: user.label, scope: "user", settings: readJsonObject(user.base, user.file) },
   ];
-  return autoMemoryCheck(decideAutoMemory(environment[AUTO_MEMORY_VARIABLE], settings));
+  return decideAutoMemory(environment[AUTO_MEMORY_VARIABLE], settings);
 }
 
 function autoMemoryCheck(decision: AutoMemoryDecision): DoctorCheck {

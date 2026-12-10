@@ -1,5 +1,6 @@
 import { args, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
+import { escapeHidden } from "../../domain/visible-text";
 import { contextDocument } from "../../services/documents";
 import { projectRoot } from "../shared";
 
@@ -15,6 +16,6 @@ export const context = defineCommand({
   examples: ["ari context", "ari context add-profile-inheritance --budget 2000", "ari context --json"],
   run: async (ctx) => {
     const pack = await contextDocument(await projectRoot(), { budget: ctx.args.budget, id: ctx.positionals.id });
-    ctx.output.result(pack, ({ text }) => text);
+    ctx.output.result(pack, ({ text }) => escapeHidden(text));
   },
 });

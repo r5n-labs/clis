@@ -1,6 +1,7 @@
 import { args, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import { acceptCommand, answerCommand } from "../domain/commands";
+import { unavailableProblems } from "../domain/outcomes";
 import type { NextAction } from "../domain/types";
 import { checkDocument, type DoneDocument, doneDocument } from "../services/documents";
 import { plural } from "../services/evidence";
@@ -42,14 +43,16 @@ export const check = defineCommand({
 });
 
 export const done = defineCommand({
-  description: "Evaluate the current stage's gates, record evidence and advance",
+  description:
+    "Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt",
   examples: ["ari done", "ari done --json"],
   json: true,
   name: "done",
   run: async (ctx) => {
-    const finished = await doneDocument(await projectRoot());
+    const root = await projectRoot();
+    const finished = await doneDocument(root);
     for (const warning of finished.warnings ?? []) process.stderr.write(`${warning}\n`);
-    ctx.output.result(finished.data, renderDone);
+    ctx.output.result(finished.data, (result) => renderDone(result, { question: finished.question, root }));
     return finished.failed ? FAILURE_EXIT_CODE : undefined;
   },
 });
@@ -74,26 +77,36 @@ function renderNext(action: NextAction): string {
   return [action.instruction, ...action.commands.map((command) => `  ${command}`)].join("\n");
 }
 
-function renderDone(result: DoneDocument): string {
+type DoneContext = { question: string | null; root: string };
+
+function renderDone(result: DoneDocument, context: DoneContext): string {
   const saved = result.snapshot === undefined ? [] : [`Snapshot ${result.snapshot} saved`];
-  return [renderOutcome(result), ...saved].join("\n");
+  return [renderOutcome(result, context), ...saved].join("\n");
 }
 
-function renderOutcome(result: DoneDocument): string {
+function renderOutcome(result: DoneDocument, { question, root }: DoneContext): string {
+  const failing = renderGates(result.gates.filter((gate) => !gate.ok));
   switch (result.outcome) {
     case "done":
       return `Task "${result.task}" is done`;
     case "advanced":
       return `Stage ${result.stage} passed. Next stage ${result.next?.stage ?? ""}: ${result.next?.instruction ?? ""}`;
     case "failed":
-      return [
-        renderGates(result.gates.filter((gate) => !gate.ok)),
-        `Stage ${result.stage} failed: attempt ${result.attempts} of ${result.budget}`,
-      ].join("\n");
+      return [failing, `Stage ${result.stage} failed: attempt ${result.attempts} of ${result.budget}`].join("\n");
     case "blocked":
       return [
-        renderGates(result.gates.filter((gate) => !gate.ok)),
-        `Task "${result.task}" is blocked: attempt budget exhausted; a person answers with '${answerCommand(result.task)}'`,
+        failing,
+        `Task "${result.task}" is blocked: ${question ?? "no question was recorded"}; a person answers with '${answerCommand(result.task)}'`,
+      ].join("\n");
+    case "waiting":
+      return [
+        failing,
+        `Stage ${result.stage} of ${result.task} waits for a person: ask a person to run 'ari approve ${result.task}' in ${root}. No attempt was spent; stop here.`,
+      ].join("\n");
+    case "unavailable":
+      return [
+        failing,
+        `No agent gave a verdict: ${unavailableProblems(result.gates).join("; ")}. Nothing was recorded and no attempt was spent. Run 'ari done' again later.`,
       ].join("\n");
   }
 }

@@ -3,7 +3,7 @@ import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { GateKind, StageEvidence, TaskRecord } from "../../src/domain/types";
 import type { VerifyReport } from "../../src/services/verify";
-import { ari, CLI_ENTRY, cliEnv, expectOk, startedTask } from "../helpers/cli";
+import { ari, ariJson, CLI_ENTRY, cliEnv, expectOk, startedTask } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { type ContractFields, contractText } from "../helpers/tasks";
 
@@ -270,6 +270,41 @@ describe("ari verify after the history of a task was rewritten", () => {
 
     expect(await outsideScope("--base", "main")).toEqual({ [first]: [], [second]: [] });
     expect(await outsideScope("--all")).toEqual({ [first]: [], [second]: [] });
+  });
+
+  test("keeps a task rebased over another task's finish on an integration branch", async () => {
+    const docs = {
+      ...fields("basic"),
+      checks: { works: { run: "test -f docs/done.md" } },
+      scope: ["docs/**"],
+      title: "Write docs",
+    };
+    const ids: string[] = [];
+    for (const task of [fields("basic"), docs]) {
+      const created = await ariJson<{ id: string; contractPath: string }>(repo, ["task", "--new", task.title]);
+      repo.write(created.contractPath, contractText(task));
+      await expectOk(repo, ["task", created.id, "--ready"]);
+      ids.push(created.id);
+    }
+    const [source = "", written = ""] = ids;
+    await repo.commitAll("ready both tasks");
+    const launch = await repo.git("rev-parse", "HEAD");
+    await repo.git("checkout", "--quiet", "-b", "source-task");
+    await expectOk(repo, ["task", source, "--start"]);
+    repo.write("src/done.txt", "done\n");
+    await expectOk(repo, ["done"]);
+    await repo.commitAll(`finish ${source}`);
+    await repo.git("checkout", "--quiet", "-b", "queue", launch);
+    await expectOk(repo, ["task", written, "--start"]);
+    repo.write("docs/done.md", "done\n");
+    await expectOk(repo, ["done"]);
+    await repo.commitAll(`finish ${written}`);
+    await repo.git("checkout", "--quiet", "source-task");
+    await repo.git("rebase", "--quiet", "queue");
+    await repo.git("checkout", "--quiet", "queue");
+    await repo.git("merge", "--quiet", "--ff-only", "source-task");
+
+    expect(await outsideScope("--base", launch)).toEqual({ [source]: [], [written]: [] });
   });
 
   test("keeps a merged task that moved its base to upstream work", async () => {

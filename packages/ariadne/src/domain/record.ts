@@ -3,12 +3,14 @@ import { answerCommand, blockCommand, startCommand } from "./commands";
 import { compareStrings } from "./compare";
 import { sha256Hex } from "./hash";
 import { stableStringify } from "./json";
+import { withoutLocalIds } from "./quote";
 import type {
   ApprovedStage,
   FailedAttempt,
   HistoryEvent,
   HistoryType,
   JournalEvent,
+  NoteAuthor,
   StageEvidence,
   TaskRecord,
   TaskStatus,
@@ -129,10 +131,24 @@ export function recordFailure(record: TaskRecord, attempt: FailedAttempt, budget
     ...record,
     attempts,
     history: exhausted ? [...record.history, failed, blocked] : [...record.history, failed],
-    lastFailure: attempt,
+    lastFailure: withoutLocalIdsIn(attempt),
     question: exhausted ? BUDGET_EXHAUSTED : record.question,
     status: exhausted ? "blocked" : "active",
   };
+}
+
+export function recordWaiting(record: TaskRecord, attempt: FailedAttempt): TaskRecord {
+  requireStatus(record, ["active"], "record a waiting stage for");
+  return { ...record, lastFailure: withoutLocalIdsIn(attempt) };
+}
+
+function withoutLocalIdsIn(attempt: FailedAttempt): FailedAttempt {
+  const gates = attempt.gates.map((gate) => ({
+    ...gate,
+    details: gate.details.map(withoutLocalIds),
+    summary: withoutLocalIds(gate.summary),
+  }));
+  return { ...attempt, gates };
 }
 
 export function amend(record: TaskRecord, amendment: Amendment, at: string): TaskRecord {
@@ -153,7 +169,7 @@ export function amend(record: TaskRecord, amendment: Amendment, at: string): Tas
   };
 }
 
-export function block(record: TaskRecord, reason: string, at: string): TaskRecord {
+export function block(record: TaskRecord, reason: string, at: string, by: string | null = null): TaskRecord {
   requireStatus(record, ["active"], "block");
   const question = requireText(
     reason,
@@ -162,7 +178,7 @@ export function block(record: TaskRecord, reason: string, at: string): TaskRecor
   );
   return {
     ...record,
-    history: [...record.history, historyEvent("blocked", at, { detail: question })],
+    history: [...record.history, historyEvent("blocked", at, { by, detail: question })],
     question,
     status: "blocked",
   };
@@ -196,9 +212,10 @@ export function approve(record: TaskRecord, approved: ApprovedStage, at: string)
   };
 }
 
-export function addNote(record: TaskRecord, text: string, at: string): TaskRecord {
+export function addNote(record: TaskRecord, text: string, at: string, by: NoteAuthor | null = null): TaskRecord {
   const note = requireText(text, "A note needs text", "Pass the note text as an argument");
-  return { ...record, notes: [...record.notes, { at, promoted: false, text: note }] };
+  const author = by === null ? {} : { by };
+  return { ...record, notes: [...record.notes, { at, promoted: false, text: note, ...author }] };
 }
 
 export function withJournalStats(record: TaskRecord, journal: readonly JournalEvent[]): TaskRecord {

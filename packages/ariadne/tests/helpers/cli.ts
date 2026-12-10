@@ -8,6 +8,7 @@ export type AriResult = { exitCode: number; stdout: string; stderr: string };
 export type AriOptions = { stdin?: string; cwd?: string; env?: Record<string, string> };
 
 const EXECUTABLE_MODE = 0o755;
+const RUN_VARIABLE = "ARI_RUN";
 
 export const CLI_ENTRY = join(import.meta.dir, "..", "..", "src", "cli.ts");
 
@@ -40,16 +41,14 @@ export async function ariJson<T>(repo: TestRepo, args: readonly string[], option
   return JSON.parse(result.stdout) as T;
 }
 
+const CLAUDE_VARIABLES = ["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_PROJECT_DIR_NAME", "CLAUDE_CODE_DISABLE_AUTO_MEMORY"];
+
 export function cliEnv(repo: TestRepo): Record<string, string> {
   const bin = shimDirectory(repo);
-  return {
-    ...repo.env,
-    CLAUDE_CODE_DISABLE_AUTO_MEMORY: "",
-    CLAUDE_CONFIG_DIR: "",
-    HOME: join(repo.parent, "home"),
-    NO_COLOR: "1",
-    PATH: `${bin}:${repo.env.PATH ?? ""}`,
-  };
+  const inherited = Object.fromEntries(
+    Object.entries(repo.env).filter(([key]) => key !== RUN_VARIABLE && !CLAUDE_VARIABLES.includes(key)),
+  );
+  return { ...inherited, HOME: join(repo.parent, "home"), NO_COLOR: "1", PATH: `${bin}:${repo.env.PATH ?? ""}` };
 }
 
 export async function startedTask(repo: TestRepo, fields: ContractFields): Promise<string> {

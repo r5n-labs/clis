@@ -9,6 +9,7 @@ import { fileGlobProblem, matchesAny } from "../domain/glob";
 import { slugify, uniqueId } from "../domain/ids";
 import { stableStringify } from "../domain/json";
 import { type InvalidTask, nextAction } from "../domain/next";
+import { classifyStage, escalationOf, REVIEWER_ASKS, RUN_NOTE_AUTHOR, type StageClass } from "../domain/outcomes";
 import { availablePacks, gatesHash, resolvePack, stageInstruction } from "../domain/packs";
 import {
   amend,
@@ -19,6 +20,7 @@ import {
   addNote as noteOn,
   recordFailure,
   recordStageSuccess,
+  recordWaiting,
   resolve,
   start,
   withJournalStats,
@@ -44,6 +46,7 @@ import { journalBatches } from "./journal";
 import { createEntry, dateOf } from "./knowledge";
 import { withLockWhile } from "./record-lock";
 import { changedFilesSince, fileHashes, headCommit, hiddenFiles, mergeBase, resolveCommit, treeHash } from "./repo";
+import type { Ledger } from "./run-ledger/ledger";
 import {
   appendJournal,
   claimLockPath,
@@ -68,13 +71,13 @@ import {
   updateRecord,
   writeActive,
 } from "./store";
-import { claimsElsewhere } from "./worktrees";
+import { claimsElsewhere, doneOnBranch, TASK_HELD_ELSEWHERE } from "./worktrees";
 
-export type WorkflowOptions = { clock?: Clock };
-export type CompletionOptions = WorkflowOptions & { task?: string };
+export type WorkflowOptions = { clock?: Clock; ledger?: Ledger | null };
+export type CompletionOptions = WorkflowOptions & { task?: string; successOnly?: boolean };
 export type CreateOptions = WorkflowOptions & { pack?: string; scope?: readonly string[] };
 export type AmendOptions = WorkflowOptions & { onto?: string };
-export type NoteOptions = WorkflowOptions & { task?: string };
+export type NoteOptions = WorkflowOptions & { task?: string; byRun?: boolean };
 export type TaskFilter = { statuses?: readonly TaskStatus[] };
 
 export type CreatedTask = { id: string; contractPath: string; task: Task; designs: ScaffoldedDesign[] };
@@ -88,7 +91,7 @@ export type StageCheck = {
   contractChanged: boolean;
   gatesChanged: boolean;
 };
-export type CompletionOutcome = "advanced" | "done" | "failed" | "blocked";
+export type CompletionOutcome = "advanced" | "done" | "failed" | "blocked" | "waiting" | "unavailable";
 export type StageCompletion = {
   outcome: CompletionOutcome;
   task: Task;
@@ -97,6 +100,7 @@ export type StageCompletion = {
   next: StageInstruction | null;
   attempts: number;
   budget: number;
+  recorded: boolean;
 };
 export type ResolvedTask = { task: Task; knowledgeId: string };
 export type TaskView = { task: Task; stage: string | null; instruction: string | null; active: boolean };
@@ -105,8 +109,10 @@ type Workspace = { root: string; config: AriConfig; packs: Pack[]; projectPacks:
 type OccupyingStatus = Extract<TaskStatus, "active" | "blocked">;
 
 export const FROZEN_GATES_CHANGED = "FrozenGatesChanged";
+export const TASK_DONE_ON_BRANCH = "TaskDoneOnBranch";
 
 const TASK_ID_WORDS = 8;
+const SUCCESS_ONLY_CLASSES: readonly StageClass[] = ["passed", "waiting", "escalated"];
 const TEMPLATE_SCOPE_LINE = "\nscope: []\n";
 const DIRTY_PATHS_SHOWN = 10;
 const OCCUPYING_HINTS: Record<OccupyingStatus, (id: string) => string> = {
@@ -192,12 +198,22 @@ export async function checkActive(root: string, options: WorkflowOptions = {}): 
   const { contractText, task } = requireActiveTask(workspace);
   const pack = packOf(workspace, task.contract);
   const stage = currentStage(task, pack);
-  const gates = await evaluateStage({ config: workspace.config, pack, root, task });
+  const tree = await treeHash(root, [RECORD_GLOB]);
+  const gates = await evaluateStage({ config: workspace.config, ledger: options.ledger ?? null, pack, root, task });
   const ok = gates.every((gate) => gate.ok);
-  appendJournal(workspace.state, gateEvent("check", task, stage, gates, clockOf(options)()));
+  const outcome = classifyStage(gates);
+  appendJournal(workspace.state, gateEvent("check", task, stage, gates, clockOf(options)(), { outcome, tree }));
   const contractChanged = hashContract(contractText) !== task.record.contractHash;
   const gatesChanged = currentGatesHash(workspace, task.contract) !== task.record.gatesHash;
   return { contractChanged, gates, gatesChanged, ok, stage: stage.name, task };
+}
+
+export async function frozenInputsChanged(root: string, id: string): Promise<boolean> {
+  const workspace = await openWorkspace(root);
+  const { contractText, task } = readTask(root, id, workspace.config);
+  if (task.record.status !== "active") return false;
+  const contractChanged = hashContract(contractText) !== task.record.contractHash;
+  return contractChanged || currentGatesHash(workspace, task.contract) !== task.record.gatesHash;
 }
 
 export async function completeStage(root: string, options: CompletionOptions = {}): Promise<StageCompletion> {
@@ -208,10 +224,13 @@ export async function completeStage(root: string, options: CompletionOptions = {
   requireFrozenGates(workspace, stored);
   const pack = packOf(workspace, contract);
   const stage = currentStage(task, pack);
+  const clock = clockOf(options);
+  const started = clock();
   const tree = await treeHash(root, [RECORD_GLOB]);
-  const gates = await evaluateStage({ config: workspace.config, pack, root, task });
-  const at = clockOf(options)();
-  appendJournal(workspace.state, gateEvent("done", task, stage, gates, at));
+  const gates = await evaluateStage({ config: workspace.config, ledger: options.ledger ?? null, pack, root, task });
+  const at = clock();
+  const outcome = classifyStage(gates);
+  appendJournal(workspace.state, gateEvent("done", task, stage, gates, at, { outcome, tree }));
   const budget = contract.budget.attempts;
   const summary = { budget, gates, stage: stage.name };
   const journal = [...journalBatches(workspace.state, contract.id)].flat();
@@ -220,13 +239,45 @@ export async function completeStage(root: string, options: CompletionOptions = {
       requireUnchangedGateInputs(task.record, fresh);
       return change({ ...fresh, knowledgeUsed: usedKnowledge(fresh.knowledgeUsed, journal) });
     });
+  const settled = (record: TaskRecord, result: CompletionOutcome): StageCompletion => ({
+    ...summary,
+    attempts: record.attempts,
+    next: null,
+    outcome: result,
+    recorded: true,
+    task: { contract, record },
+  });
+  const unrecorded = { ...summary, attempts: task.record.attempts, next: null, recorded: false, task };
 
-  if (!gates.every((gate) => gate.ok)) {
-    const record = settle((current) =>
-      recordFailure(current, { at, gates, stage: stage.name, treeHash: tree }, budget),
-    );
-    const outcome = record.status === "blocked" ? "blocked" : "failed";
-    return { ...summary, attempts: record.attempts, next: null, outcome, task: { contract, record } };
+  if (options.successOnly === true && !SUCCESS_ONLY_CLASSES.includes(outcome)) {
+    return { ...unrecorded, outcome: outcome === "unavailable" ? "unavailable" : "failed" };
+  }
+  switch (outcome) {
+    case "unavailable":
+      return { ...unrecorded, outcome: "unavailable" };
+    case "failed": {
+      const record = settle((current) =>
+        recordFailure(current, { at, gates, stage: stage.name, treeHash: tree }, budget),
+      );
+      return settled(record, record.status === "blocked" ? "blocked" : "failed");
+    }
+    case "escalated": {
+      const escalation = escalationOf(gates);
+      const question = `${REVIEWER_ASKS}${escalation?.question ?? ""}`;
+      return settled(
+        settle((current) => block(current, question, at, escalation?.by ?? null)),
+        "blocked",
+      );
+    }
+    case "waiting": {
+      const waiting = { at: started, gates, stage: stage.name, treeHash: tree };
+      return settled(
+        settle((current) => recordWaiting(current, waiting)),
+        "waiting",
+      );
+    }
+    case "passed":
+      break;
   }
 
   const testHashes = await scopedTestHashes(root, workspace.config, contract);
@@ -240,10 +291,9 @@ export async function completeStage(root: string, options: CompletionOptions = {
   if (finished) {
     clearActive(workspace.state);
     removeJournal(workspace.state, contract.id);
-    return { ...summary, attempts: record.attempts, next: null, outcome: "done", task: advanced };
+    return settled(record, "done");
   }
-  const following = instructionFor(advanced, pack);
-  return { ...summary, attempts: record.attempts, next: following, outcome: "advanced", task: advanced };
+  return { ...settled(record, "advanced"), next: instructionFor(advanced, pack) };
 }
 
 export async function amendTask(root: string, id: string, reason: string, options: AmendOptions = {}): Promise<Task> {
@@ -354,7 +404,8 @@ export async function addNote(root: string, text: string, options: NoteOptions =
   const id = options.task ?? requireActivePointer(workspace);
   const { task } = readTask(root, id, workspace.config);
   const at = clockOf(options)();
-  const record = updateRecord(root, workspace.state, id, (fresh) => noteOn(fresh, text, at));
+  const by = options.byRun === true ? RUN_NOTE_AUTHOR : null;
+  const record = updateRecord(root, workspace.state, id, (fresh) => noteOn(fresh, text, at, by));
   return { contract: task.contract, record };
 }
 
@@ -371,7 +422,9 @@ export async function next(root: string): Promise<NextAction> {
   if (own !== null && "problem" in own) return nextAction({ ...alone, invalid: [own], tasks: [] });
   if (own !== null && isOccupying(own.record.status)) return nextAction({ ...alone, invalid: [], tasks: [own] });
   const { invalid, tasks } = storedTasks(root, workspace.config);
-  const claimed = new Set((await claimsElsewhere(root)).keys());
+  const done = await doneOnBranch(root, workspace.config.run.branch);
+  const unmerged = tasks.filter((task) => task.record.status !== "done" && done.has(task.contract.id));
+  const claimed = new Set([...(await claimsElsewhere(root)).keys(), ...unmerged.map((task) => task.contract.id)]);
   const uncoveredLocks = await uncoveredLockGlobs(root, tasks);
   return nextAction({ active, claimed, invalid, packs: workspace.packs, tasks, uncoveredLocks });
 }
@@ -463,10 +516,22 @@ async function requireClaimable(workspace: Workspace, id: string): Promise<void>
 
 async function requireUnclaimed(workspace: Workspace, id: string): Promise<void> {
   const holder = (await claimsElsewhere(workspace.root)).get(id);
-  if (holder === undefined) return;
+  if (holder !== undefined) {
+    throw new Exit(
+      `Task "${id}" is already held by the worktree at ${holder}`,
+      "Continue it there, or run 'ari next' here for other work",
+      FAILURE_EXIT_CODE,
+      { tag: TASK_HELD_ELSEWHERE },
+    );
+  }
+  const branch = workspace.config.run.branch;
+  const done = await doneOnBranch(workspace.root, branch);
+  if (!done.has(id) || readTask(workspace.root, id, workspace.config).task.record.status === "done") return;
   throw new Exit(
-    `Task "${id}" is already held by the worktree at ${holder}`,
-    "Continue it there, or run 'ari next' here for other work",
+    `Task "${id}" is done on ${branch}, which is not merged here`,
+    `Merge ${branch} into this branch first; 'ari run --report' shows the run`,
+    FAILURE_EXIT_CODE,
+    { tag: TASK_DONE_ON_BRANCH },
   );
 }
 
@@ -637,7 +702,9 @@ function gateEvent(
   stage: Stage,
   gates: readonly GateResult[],
   at: string,
+  settled: { outcome: StageClass; tree: string },
 ): JournalEvent {
   const failing = gates.filter((gate) => !gate.ok).map((gate) => gate.gate);
-  return { at, detail: { failing, ok: failing.length === 0, stage: stage.name }, task: task.contract.id, type };
+  const detail = { failing, ok: failing.length === 0, outcome: settled.outcome, stage: stage.name, tree: settled.tree };
+  return { at, detail, task: task.contract.id, type };
 }

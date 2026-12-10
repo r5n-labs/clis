@@ -37,6 +37,18 @@ const DESIGN_DEFAULTS = {
   ],
 };
 
+const RUN_DEFAULTS = {
+  branch: "ari/integration",
+  copy: [],
+  retries: 2,
+  retryDelaySeconds: 60,
+  setup: [],
+  turnTimeoutSeconds: 3600,
+  usage: {},
+  workers: 1,
+  worktrees: ".ari-worktrees",
+};
+
 describe("DEFAULT_CONFIG", () => {
   test("matches the configuration documented in the design", () => {
     expect(DEFAULT_CONFIG).toEqual(DESIGN_DEFAULTS);
@@ -44,12 +56,25 @@ describe("DEFAULT_CONFIG", () => {
 });
 
 describe("parseConfig", () => {
+  test("reads the run queue keys", () => {
+    const config = parseConfig({
+      run: { branch: "work/queue", copy: [".env", "config/*.local"], setup: [["bun", "install"]], worktrees: "~/wt" },
+    });
+
+    expect(config.run).toMatchObject({
+      branch: "work/queue",
+      copy: [".env", "config/*.local"],
+      setup: [["bun", "install"]],
+      worktrees: "~/wt",
+    });
+  });
+
   test("returns an independent copy of the defaults for an empty object", () => {
     const config = parseConfig({});
     config.testGlobs.push("extra/**");
     config.knowledge.maxBytes = 1;
 
-    expect(parseConfig({})).toEqual(DESIGN_DEFAULTS);
+    expect(parseConfig({})).toEqual({ ...DESIGN_DEFAULTS, run: RUN_DEFAULTS });
   });
 
   test("merges nested sections over the defaults and replaces lists", () => {
@@ -66,6 +91,7 @@ describe("parseConfig", () => {
 
     expect(config).toEqual({
       ...DESIGN_DEFAULTS,
+      run: RUN_DEFAULTS,
       agents: { claude: { command: ["claude", "-p", "{prompt}"] } },
       context: { briefBytes: 2000, budget: 2000, journalTail: 20 },
       knowledge: { ...DESIGN_DEFAULTS.knowledge, maxBytes: 9000 },
@@ -183,6 +209,27 @@ describe("parseConfig", () => {
       { agents: { codex: { command: ["codex"] } }, review: { agent: "codex" } },
       'review.agent names agent "codex", whose roles do not include "review"; add it to agents.codex.roles',
     ],
+    [
+      { run: { branch: "bad..name" } },
+      "run.branch \"bad..name\" is not a valid branch name ('git check-ref-format --branch' refuses it)",
+    ],
+    [
+      { run: { branch: "ari/task/x" } },
+      'run.branch "ari/task/x" must not be ari/task or lie under ari/task/, where ari keeps its task branches',
+    ],
+    [
+      { run: { branch: "ari/task" } },
+      'run.branch "ari/task" must not be ari/task or lie under ari/task/, where ari keeps its task branches',
+    ],
+    [
+      { run: { branch: "work/queue.lock" } },
+      "run.branch \"work/queue.lock\" is not a valid branch name ('git check-ref-format --branch' refuses it)",
+    ],
+    [
+      { run: { branch: "tab\tname" } },
+      "run.branch \"tab\\tname\" is not a valid branch name ('git check-ref-format --branch' refuses it)",
+    ],
+    [{ run: { setup: [[]] } }, "run.setup[0] must name a program and its arguments"],
   ])("rejects %j with a clear message", (value, message) => {
     expect(() => parseConfig(value)).toThrow(Exit);
     expect(() => parseConfig(value)).toThrow(`Invalid config: ${message}`);

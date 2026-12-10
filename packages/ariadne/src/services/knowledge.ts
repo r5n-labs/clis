@@ -1,13 +1,25 @@
 import { readFileSync } from "node:fs";
 import { Exit } from "@r5n/cli-core";
 import { rankBm25 } from "../domain/bm25";
-import { matchesAny } from "../domain/glob";
+import { type EntryFilter, filterEntries, NO_FILTER } from "../domain/entry-filter";
 import { slugify, uniqueId } from "../domain/ids";
 import { KNOWLEDGE_KINDS, parseEntry, serialiseEntry } from "../domain/knowledge";
+import { isLocalId } from "../domain/quote";
 import { utf8ByteLength } from "../domain/tokens";
 import type { KnowledgeEntry, KnowledgeKind, Task } from "../domain/types";
 import { readEnum, readGlobList, readNonEmptyString, ValidationError, withValidation } from "../domain/validate";
 import { type Clock, systemClock } from "./clock";
+import {
+  listLocalKnowledge,
+  localDirectory,
+  localIdFor,
+  readLocalEntry,
+  requireLocalBudget,
+  requireNoLocalTwin,
+  rewriteLocalEntry,
+  withLocalLock,
+  writeLocalEntry,
+} from "./local-knowledge";
 import { runGit } from "./repo";
 import {
   knowledgeIds,
@@ -29,7 +41,7 @@ export type KnowledgeListing = { entries: KnowledgeEntry[] };
 export type KnowledgeMatch = { entry: KnowledgeEntry; score: number };
 export type KnowledgeSearch = { query: string; matches: KnowledgeMatch[] };
 export type KnowledgeView = { entry: KnowledgeEntry; uses: number };
-export type ListOptions = { all?: boolean };
+export type ListOptions = { all?: boolean; filter?: EntryFilter; files?: readonly string[] };
 export type ArchiveOptions = { force?: boolean };
 export type AddOptions = { clock?: Clock; sources?: readonly string[] };
 
@@ -135,12 +147,6 @@ export async function repositoryFiles(root: string): Promise<string[]> {
   return outsideAri([...new Set(listed.stdout.split(NUL).filter((path) => path.length > 0))]);
 }
 
-export function scopesOverlap(left: readonly string[], right: readonly string[], files: readonly string[]): boolean {
-  if (left.length === 0 || right.length === 0) return true;
-  const globsMeet = left.some((a) => right.some((b) => a === b || matchesAny(a, [b]) || matchesAny(b, [a])));
-  return globsMeet || files.some((path) => matchesAny(path, left) && matchesAny(path, right));
-}
-
 export function splitGlobList(value: string): string[] {
   const globs: string[] = [];
   const closers: string[] = [];
@@ -183,19 +189,49 @@ export async function addGlobalNote(
 ): Promise<KnowledgeEntry> {
   readConfig(root);
   const state = await stateDirectory(root);
+  requireNoLocalTwin(await localDirectory(root), input.text, "The entry");
+  return addKnowledge(root, state, input, { ...options, sources: activeSources(root, state) });
+}
+
+export async function addLocalNote(root: string, input: EntryDraft, options: AddOptions = {}): Promise<KnowledgeEntry> {
+  const config = readConfig(root);
+  const state = await stateDirectory(root);
+  const local = await localDirectory(root);
+  const draft = withValidation("note", "Shorten the text or fix the --kind and --scope values", () =>
+    readDraft(input, "note", config.knowledge.maxEntryBytes),
+  );
+  const created = dateOf((options.clock ?? systemClock)());
+  const sources = activeSources(root, state);
+  return withLocalLock(local, () => {
+    const entries = listLocalKnowledge(local);
+    requireLocalBudget(entries, [draft.text], config.knowledge.maxBytes);
+    const id = localIdFor(draft.text, new Set(entries.map((entry) => entry.id)));
+    const entry = entryFrom(draft, { created, id, sources, supersedes: [] });
+    writeLocalEntry(local, entry);
+    return entry;
+  });
+}
+
+function activeSources(root: string, state: string): string[] {
   const active = readActive(state)?.task;
-  const sources = active !== undefined && taskIds(root).includes(active) ? [active] : [];
-  return addKnowledge(root, state, input, { ...options, sources });
+  return active !== undefined && taskIds(root).includes(active) ? [active] : [];
 }
 
-export function listEntries(root: string, options: ListOptions = {}): KnowledgeListing {
+export function listEntries(root: string, local: string, options: ListOptions = {}): KnowledgeListing {
   readConfig(root);
-  const entries = listKnowledge(root).filter((entry) => options.all === true || entry.status === "active");
-  return { entries };
+  const entries = [...listKnowledge(root), ...listLocalKnowledge(local)].filter(
+    (entry) => options.all === true || entry.status === "active",
+  );
+  return { entries: filterEntries(entries, options.filter ?? NO_FILTER, options.files ?? []) };
 }
 
-export function searchKnowledge(root: string, query: string, options: ListOptions = {}): KnowledgeSearch {
-  const { entries } = listEntries(root, options);
+export function searchKnowledge(
+  root: string,
+  local: string,
+  query: string,
+  options: ListOptions = {},
+): KnowledgeSearch {
+  const { entries } = listEntries(root, local, options);
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const ranked = rankBm25(
     query,
@@ -208,12 +244,30 @@ export function searchKnowledge(root: string, query: string, options: ListOption
   return { matches, query };
 }
 
-export function showKnowledge(root: string, id: string, tasks: readonly Task[]): KnowledgeView {
-  return { entry: requireEntry(root, id), uses: usageCounts(tasks).get(id) ?? 0 };
+export function showKnowledge(root: string, local: string, id: string, tasks: readonly Task[]): KnowledgeView {
+  return { entry: requireAnyEntry(root, local, id), uses: usageCounts(tasks).get(id) ?? 0 };
 }
 
-export function archiveKnowledge(root: string, id: string, options: ArchiveOptions = {}): KnowledgeEntry {
-  const entry = requireEntry(root, id);
+export function archiveKnowledge(
+  root: string,
+  local: string,
+  id: string,
+  options: ArchiveOptions = {},
+): KnowledgeEntry {
+  if (!isLocalId(id)) {
+    const result = archivedEntry(requireEntry(root, id), options);
+    rewriteEntry(root, result);
+    return result;
+  }
+  return withLocalLock(local, () => {
+    const result = archivedEntry(requireAnyEntry(root, local, id), options);
+    rewriteLocalEntry(local, result);
+    return result;
+  });
+}
+
+function archivedEntry(entry: KnowledgeEntry, options: ArchiveOptions): KnowledgeEntry {
+  const { id } = entry;
   if (entry.status === "archived") {
     throw new Exit(`Knowledge entry "${id}" is already archived`, "Run 'ari memory' to see the active entries");
   }
@@ -223,9 +277,15 @@ export function archiveKnowledge(root: string, id: string, options: ArchiveOptio
       `Run 'ari memory ${id} --archive --force' if it no longer holds`,
     );
   }
-  const result = archived(entry, null);
-  rewriteEntry(root, result);
-  return result;
+  return archived(entry, null);
+}
+
+export function requireAnyEntry(root: string, local: string, id: string): KnowledgeEntry {
+  if (!isLocalId(id)) return requireEntry(root, id);
+  readConfig(root);
+  const entry = readLocalEntry(local, id);
+  if (entry !== null) return entry;
+  throw new Exit(`Knowledge entry "${id}" does not exist`, "Run 'ari memory --all' to see every entry");
 }
 
 export function requireEntry(root: string, id: string): KnowledgeEntry {

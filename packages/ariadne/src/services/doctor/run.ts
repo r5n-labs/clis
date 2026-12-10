@@ -4,6 +4,7 @@ import { AGENTS_MD_TARGET } from "../install/planner";
 import { detectInstallState, detectLegacyState } from "../install/state";
 import type { InstallState } from "../install/types";
 import { scopeBase } from "../integrations/scope";
+import { localDirectory } from "../local-knowledge";
 import { repositoryRoot } from "../repo";
 import { checkAgentBinaries } from "./agent-binaries";
 import { checkAutoMemory } from "./auto-memory";
@@ -14,8 +15,10 @@ import { coverageChecks, targetChecks } from "./integrations";
 import { checkLeftovers } from "./leftovers";
 import { legacyChecks } from "./legacy";
 import { checkMemory } from "./memory";
+import { checkLocalKnowledge, checkMemoryImport } from "./memory-import";
 import { checkReceipts } from "./receipts";
 import { countChecks, type DoctorCheck, type DoctorReport, type DoctorSkip, fail, pass, warn } from "./result";
+import { runStateChecks } from "./run-state";
 import { checkSnapshots } from "./snapshots";
 import { checkTasks } from "./tasks";
 
@@ -24,6 +27,7 @@ export type DoctorOptions = { cwd: string; version: string; environment?: NodeJS
 type Section = { checks: DoctorCheck[]; skipped: DoctorSkip[] };
 
 const GIT = "git on PATH";
+const MEMORY_IMPORT = "Claude Code memory import";
 const INSTRUCTIONS = "Claude Code instructions";
 const CLAUDE_HOOKS = "hooks:claude";
 const REPORT_COMMAND = "ari doctor --json";
@@ -94,7 +98,7 @@ async function repositorySection(root: string, environment: NodeJS.ProcessEnv): 
     checkReceipts(await Promise.all([scopeBase("project", root), scopeBase("user", root)])),
   ]);
   const leftovers = await attempt("temporary files", async () => [await checkLeftovers(root)]);
-  const dependent = config === null ? { first: [], last: [] } : await configured(root, config);
+  const dependent = config === null ? { first: [], last: [] } : await configured(root, config, environment);
   const skip = configuration.skipReason;
   return {
     checks: [configuration.check, ...dependent.first, ...detected, ...scopes, ...dependent.last, ...leftovers],
@@ -102,13 +106,22 @@ async function repositorySection(root: string, environment: NodeJS.ProcessEnv): 
   };
 }
 
-async function configured(root: string, config: AriConfig): Promise<{ first: DoctorCheck[]; last: DoctorCheck[] }> {
+async function configured(
+  root: string,
+  config: AriConfig,
+  environment: NodeJS.ProcessEnv,
+): Promise<{ first: DoctorCheck[]; last: DoctorCheck[] }> {
   const first = await attempt("trust", () => [checkTrust(root, config)]);
   const agents = await attempt("agent binaries", () => checkAgentBinaries(config));
   const tasks = await attempt("tasks", () => checkTasks(root, config));
-  const memory = await attempt("sleep", () => checkMemory(root));
+  const memory = await attempt("sleep", async () => [
+    ...(await checkMemory(root)),
+    ...checkLocalKnowledge(await localDirectory(root), config.knowledge.maxBytes),
+  ]);
+  const imports = await attempt(MEMORY_IMPORT, () => checkMemoryImport(root, environment));
   const snapshots = await attempt("snapshots", async () => [await checkSnapshots(root)]);
-  return { first, last: [...agents, ...tasks, ...memory, ...snapshots] };
+  const runState = await attempt("run state", () => runStateChecks(root, config));
+  return { first, last: [...agents, ...tasks, ...memory, ...imports, ...snapshots, ...runState] };
 }
 
 async function autoMemoryChecks(state: InstallState, environment: NodeJS.ProcessEnv): Promise<DoctorCheck[]> {
