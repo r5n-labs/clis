@@ -96,7 +96,7 @@ describe("tasks whose agent gives no result", () => {
     expect(first.report.state).toBe("finished");
     expect(first.report.reason).toBeNull();
     expect(taskOf(first.report, "a").outcome).toBe("unavailable");
-    expect(taskOf(first.report, "a").reason).toContain(`logs/${first.report.run}/a.log`);
+    expect(taskOf(first.report, "a").reason).toContain(`logs/${first.report.run}/a-1.log`);
     expect(taskOf(first.report, "b").outcome).toBe("integrated");
     expect(readLeaseFile(repo, "a").unavailableRuns).toBe(1);
 
@@ -108,7 +108,7 @@ describe("tasks whose agent gives no result", () => {
     const blocked = taskOf(second.report, "a");
     expect(blocked.outcome).toBe("blocked");
     expect(blocked.reason).toContain("unavailable in 2 runs in a row");
-    expect(blocked.reason).toContain(`logs/${second.report.run}/a.log`);
+    expect(blocked.reason).toContain(`logs/${second.report.run}/a-1.log`);
     expect(blocked.action).toEqual({ command: 'ari approve a --answer "<answer>"', cwd: worktreeOf(repo, "a") });
   });
 

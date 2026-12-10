@@ -7,6 +7,7 @@ import { TASK_STATUSES } from "../domain/types";
 import { buildContext, type ContextPack } from "./context";
 import type { ScaffoldedDesign } from "./design-scaffold";
 import { addGlobalNote, isKnowledgeKind } from "./knowledge";
+import { ledgerFromEnvironment } from "./run-ledger/ledger";
 import { type FinishedStage, finishStage } from "./run-loop";
 import { insideRun } from "./run-marker";
 import { readConfig, readTask } from "./store";
@@ -88,7 +89,7 @@ export async function blockDocument(root: string, id: string, reason: string): P
 }
 
 export async function checkDocument(root: string): Promise<Reported<CheckDocument>> {
-  const checked = await checkActive(root);
+  const checked = await checkActive(root, { ledger: await ledgerFromEnvironment(root, null) });
   const data = {
     contractChanged: checked.contractChanged,
     gates: checked.gates,
@@ -101,7 +102,7 @@ export async function checkDocument(root: string): Promise<Reported<CheckDocumen
 }
 
 export async function doneDocument(root: string): Promise<Reported<DoneDocument> & { question: string | null }> {
-  const finished = await finishStage(root);
+  const finished = await finishStage(root, { ledger: await ledgerFromEnvironment(root, null) });
   const data = {
     attempts: finished.attempts,
     budget: finished.budget,

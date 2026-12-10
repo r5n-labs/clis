@@ -1,13 +1,19 @@
-import { closeSync, mkdirSync, openSync } from "node:fs";
-import { dirname } from "node:path";
-import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
+import { Exit, errorMessage, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { agentRoles, MODEL_PLACEHOLDER, PROMPT_PLACEHOLDER } from "../domain/agents-config";
 import type { AgentConfig, AgentRef, AgentRole, AriConfig } from "../domain/types";
 import { DETACHED_GIT_ENVIRONMENT } from "./git-environment";
 import { isInterrupted, onInterrupt } from "./interrupts";
 import { groupAlive, signalGroup } from "./process-group";
+import { type GroupIdentity, startToken } from "./process-identity";
+import {
+  OUTPUT_DRAIN_MS,
+  type ProcessExitFields,
+  type ProcessRecorder,
+  type StdoutRoute,
+  startPump,
+} from "./run-ledger/output";
 import { RUN_VARIABLE } from "./run-marker";
-import { OUTPUT_GRACE_MS, settlesWithin } from "./runner";
+import { settlesWithin } from "./runner";
 import { requireTrustedConfig, type TrustContext } from "./trust/guard";
 
 export type AgentInvocation = { name: string; config: AgentConfig; model: string | null; role: AgentRole };
@@ -19,8 +25,8 @@ export type AgentProcessOptions = {
   stdout: AgentStdout;
   environment?: Record<string, string | undefined>;
   timeoutSeconds?: number;
-  onSpawn?: (pid: number) => void;
-  log?: string;
+  onSpawn?: (group: GroupIdentity) => void;
+  recorder?: ProcessRecorder;
 };
 export type TrustedProcessOptions = AgentProcessOptions & {
   action: string;
@@ -43,6 +49,7 @@ const MAX_TIMER_MS = 2_147_483_647;
 const MAX_CAPTURE_BYTES = 1_048_576;
 const NOTHING_CAPTURED: CapturedOutput = { overflowed: false, text: "" };
 const ARGUMENTS_TOO_LONG = "E2BIG";
+const ROUTES: Record<AgentStdout, StdoutRoute> = { capture: "capture", inherit: "stdout", stderr: "stderr" };
 const PLACEHOLDERS = new RegExp(`${escaped(PROMPT_PLACEHOLDER)}|${escaped(MODEL_PLACEHOLDER)}`, "g");
 const ABSOLUTE_PATH_HINT =
   ", and keep the directory of its program in an absolute entry of PATH (a review agent ignores the others)";
@@ -192,15 +199,29 @@ function agentStartFailure({ name, role }: AgentInvocation, program: string, cau
 
 export async function runTrustedProcess(argv: string[], options: TrustedProcessOptions): Promise<AgentProcessResult> {
   await requireTrustedConfig(options.trust, options.action);
-  const log = options.log === undefined ? null : openLog(options.log);
+  const recorded = options.recorder?.launch() ?? null;
+  const started = performance.now();
   const child = (() => {
     try {
-      return spawnProcess(argv, options, log);
+      return spawnProcess(argv, options, recorded !== null);
     } catch (error) {
-      if (log !== null) closeSync(log);
+      recorded?.exit(startFailed(error));
       throw error;
     }
   })();
+  const pump =
+    recorded === null
+      ? null
+      : startPump(child, {
+          log: recorded.log,
+          maxCaptureBytes: options.maxCaptureBytes,
+          parser: recorded.parser,
+          route: ROUTES[options.stdout],
+        });
+  const identity =
+    recorded === null && options.onSpawn === undefined
+      ? null
+      : { pgid: child.pid, pid: child.pid, start: startToken(child.pid) };
   const gentle = options.gentleStop === true;
   const stopping: { done: Promise<void> | null } = { done: null };
   const stop = (): Promise<void> => {
@@ -209,11 +230,12 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
   };
   const release = onInterrupt(() => stopAgent(child));
   try {
-    options.onSpawn?.(child.pid);
+    if (identity !== null) options.onSpawn?.(identity);
   } catch (error) {
     signalGroup(child.pid, "SIGKILL");
     release();
-    if (log !== null) closeSync(log);
+    pump?.close();
+    recorded?.exit({ ...startFailed(error), ...identity });
     throw error;
   }
   const deadline = { timedOut: false };
@@ -228,34 +250,62 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
           },
           Math.min(seconds * MS_PER_SECOND, MAX_TIMER_MS),
         );
-  const capture = options.stdout === "capture" ? startCapture(child, options.maxCaptureBytes) : null;
+  const capture = pump === null && options.stdout === "capture" ? startCapture(child, options.maxCaptureBytes) : null;
   const exitCode = await child.exited;
+  const durationMs = Math.round(performance.now() - started);
   clearTimeout(timer);
   if (isInterrupted()) await new Promise<never>(() => undefined);
   if (options.reapGroup && gentle) await stop();
   if (options.reapGroup && !gentle) signalGroup(child.pid, "SIGKILL");
   release();
-  if (log !== null) closeSync(log);
+  if (pump !== null && recorded !== null) {
+    const drained = await pump.drain();
+    pump.close();
+    recorded.exit({
+      durationMs,
+      error: null,
+      exitCode,
+      outputBytes: drained.outputBytes,
+      pgid: identity?.pgid ?? child.pid,
+      pid: child.pid,
+      signal: child.signalCode === null ? null : String(child.signalCode),
+      start: identity?.start ?? null,
+      timedOut: deadline.timedOut,
+      truncated: drained.truncated,
+      usage: recorded.parser?.finish(exitCode) ?? null,
+    });
+    return { exitCode, overflowed: drained.overflowed, stdout: drained.stdout, timedOut: deadline.timedOut };
+  }
   const { overflowed, text } = capture === null ? NOTHING_CAPTURED : await finishedCapture(capture);
   return { exitCode, overflowed, stdout: text, timedOut: deadline.timedOut };
 }
 
-function openLog(path: string): number {
-  mkdirSync(dirname(path), { recursive: true });
-  return openSync(path, "a");
+function startFailed(error: unknown): ProcessExitFields {
+  return {
+    durationMs: 0,
+    error: errorMessage(error),
+    exitCode: null,
+    outputBytes: 0,
+    pgid: null,
+    pid: null,
+    signal: null,
+    start: null,
+    timedOut: false,
+    truncated: false,
+    usage: null,
+  };
 }
 
-function spawnProcess(argv: string[], options: TrustedProcessOptions, log: number | null): Bun.Subprocess {
+function spawnProcess(argv: string[], options: TrustedProcessOptions, piped: boolean): Bun.Subprocess {
   const chosen = options.stdout === "inherit" ? "inherit" : options.stdout === "capture" ? "pipe" : STDERR_DESCRIPTOR;
-  const stdout = log !== null && options.stdout !== "capture" ? log : chosen;
   try {
     return Bun.spawn(argv, {
       cwd: options.cwd,
       detached: true,
       env: options.environment,
-      stderr: log ?? "inherit",
+      stderr: piped ? "pipe" : "inherit",
       stdin: "ignore",
-      stdout,
+      stdout: piped ? "pipe" : chosen,
     });
   } catch (error) {
     throw options.startFailure(argv[0] ?? "", error);
@@ -290,7 +340,7 @@ async function readCapture(
 }
 
 async function finishedCapture(capture: Capture): Promise<CapturedOutput> {
-  if (!(await settlesWithin(capture.done, OUTPUT_GRACE_MS))) await capture.reader.cancel();
+  if (!(await settlesWithin(capture.done, OUTPUT_DRAIN_MS))) await capture.reader.cancel();
   return capture.done;
 }
 

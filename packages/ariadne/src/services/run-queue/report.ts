@@ -1,10 +1,10 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
-import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE, writeFileAtomically } from "@r5n/cli-core";
 import { stableStringify } from "../../domain/json";
 import { withValidation } from "../../domain/validate";
 import { compareTimestampIds, isTimestampId } from "../ledger-files";
-import { writeAtomically } from "../store";
+import { PRIVATE_FILE_MODE } from "../run-ledger/turns";
 import { stateHint } from "./lease-schema";
 import { JSON_EXTENSION, type RunPaths, reportPath } from "./paths";
 import { type ReportTask, type RunQueueReport, readReport } from "./report-schema";
@@ -13,7 +13,8 @@ export const KEPT_REPORTS = 20;
 export const NO_REPORT = "NoRunReport";
 
 export function writeReport(paths: RunPaths, report: RunQueueReport): void {
-  writeAtomically(reportPath(paths, report.run), stableStringify(report));
+  mkdirSync(paths.reports, { recursive: true });
+  writeFileAtomically(reportPath(paths, report.run), stableStringify(report), { mode: PRIVATE_FILE_MODE });
 }
 
 export function pruneReports(paths: RunPaths, live: string): void {
@@ -21,7 +22,6 @@ export function pruneReports(paths: RunPaths, live: string): void {
   const surplus = runs.length - (KEPT_REPORTS - 1);
   for (const run of runs.slice(0, Math.max(0, surplus))) {
     rmSync(reportPath(paths, run), { force: true });
-    rmSync(join(paths.logs, run), { force: true, recursive: true });
   }
 }
 

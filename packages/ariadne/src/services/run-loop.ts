@@ -12,8 +12,14 @@ import type { AgentRef, AriConfig, Stage, TaskRecord } from "../domain/types";
 import { type AgentInvocation, selectAgent } from "./agent-process";
 import { type Clock, systemClock } from "./clock";
 import { nextTimestampId } from "./ledger-files";
+import { treeHash } from "./repo";
+import { type Ledger, recordSettled, runLedger } from "./run-ledger/ledger";
+import { pruneRunFiles } from "./run-ledger/retention";
+import { turnsFileExists } from "./run-ledger/turns";
+import type { SettledOutcome } from "./run-ledger/turns-schema";
 import { insideRun } from "./run-marker";
 import type { PromptLead, StageAttempt } from "./run-prompt";
+import { runPaths } from "./run-queue/paths";
 import {
   type AgentOutput,
   type AgentTurn,
@@ -26,7 +32,7 @@ import {
 } from "./run-turn";
 import { type SleepReport, sleep } from "./sleep";
 import { snapshotAutomatically } from "./snapshots/save";
-import { listProjectPacks, readConfig } from "./store";
+import { listProjectPacks, RECORD_GLOB, readConfig } from "./store";
 import { requireTrustedConfig } from "./trust/guard";
 import {
   type CompletionOptions,
@@ -75,7 +81,24 @@ type RunnableTask = { id: string; claim: boolean };
 type SleepAfterDone = { report: SleepReport | null; warning: string | null };
 type Pending = { lead: PromptLead; resettle: string | null };
 type Progress = { ending: RunEnding | null; pending: Pending };
-type Session = { root: string; id: string; config: AriConfig; clock: Clock; faults: number; settle: Settler };
+type Session = {
+  root: string;
+  id: string;
+  config: AriConfig;
+  clock: Clock;
+  faults: number;
+  settle: Settler;
+  ledger: Ledger;
+};
+type SettleRecord = {
+  turn: number | null;
+  stage: string;
+  outcome: SettledOutcome;
+  attempt: StageAttempt | null;
+  failing: string[];
+  gates: boolean;
+  reviews: number;
+};
 
 const MS_PER_SECOND = 1000;
 const NO_SLEEP = { report: null, warning: null };
@@ -116,12 +139,15 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
   const runnable = await runnableTask(root, options);
   for (const stage of await stagesLeft(root, runnable.id)) choose(stage);
   await requireTrustedConfig({ config, root }, "run an agent");
+  const paths = await runPaths(root);
+  const runId = options.runId ?? nextTimestampId(clock(), (taken) => turnsFileExists(paths, taken));
+  if (options.unattended !== true) pruneRunFiles(paths, runId);
   const id = runnable.claim ? (await startTask(root, runnable.id, { clock })).task.contract.id : runnable.id;
-  const runId = options.runId ?? nextTimestampId(clock(), () => false);
   const sleeps = options.unattended !== true;
+  const ledger = runLedger(paths, runId, id, clock);
   const settle: Settler = async (completion) =>
-    attemptOf(await finishedTurn(root, { ...completion, clock, sleep: sleeps, task: id }));
-  const session: Session = { clock, config, faults: 0, id, root, settle };
+    attemptOf(await finishedTurn(root, { ...completion, clock, ledger, sleep: sleeps, task: id }));
+  const session: Session = { clock, config, faults: 0, id, ledger, root, settle };
   const turns: AgentTurn[] = [];
   const settles: StageSettle[] = [];
   const report = (ending: RunEnding): RunReport => ({
@@ -153,17 +179,29 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
     if (isWaiting(record, stage)) return report(waitingEnding(id, stage));
     const notes = holdsWaitingResult(record, stage) ? notesSinceWait(record) : [];
     const lead: PromptLead = notes.length > 0 ? { kind: "notes", notes } : pending.lead;
+    ledger.turn = null;
+    const reviews = ledger.reviews.length;
     const result = await agentTurn({
       agent: choose(stage),
       clock,
       config,
       id,
       lead,
+      ledger,
       output: options.output ?? "inherit",
       root,
       runId,
       settle,
       ...(options.hooks === undefined ? {} : { hooks: options.hooks }),
+    });
+    await recordSettle(session, {
+      attempt: result.attempt,
+      failing: result.turn.failing,
+      gates: !result.frozen && result.turn.outcome !== "silent",
+      outcome: result.turn.outcome,
+      reviews,
+      stage: result.turn.stage,
+      turn: ledger.turn,
     });
     options.hooks?.onSettled?.();
     turns.push(result.turn);
@@ -195,10 +233,13 @@ async function resumedProgress(
     case "gone": {
       const view = await showTask(session.root, session.id);
       if (view.task.record.status !== "active") return { ending: null, pending: FRESH };
+      session.ledger.turn = null;
+      const reviews = session.ledger.reviews.length;
       const settled = await settleOrFrozen(session.settle, { successOnly: true });
       if ("frozen" in settled) return { ending: contractEnding(session.id), pending: FRESH };
       if (!settled.recorded) return { ending: null, pending: INTERRUPTED };
       settles.push(settleEntry(view.stage ?? "", settled.attempt, session.clock(), 0));
+      await recordSettle(session, noTurnSettle(view.stage ?? "", settled.attempt, reviews));
       return settledProgress(session, settled.attempt);
     }
   }
@@ -207,11 +248,44 @@ async function resumedProgress(
 async function settleWithoutTurn(session: Session, stage: string, settles: StageSettle[]): Promise<Progress> {
   const startedAt = session.clock();
   const started = performance.now();
+  session.ledger.turn = null;
+  const reviews = session.ledger.reviews.length;
   const settled = await settleOrFrozen(session.settle, {});
   if ("frozen" in settled) return { ending: contractEnding(session.id), pending: FRESH };
   const { attempt } = settled;
   settles.push(settleEntry(stage, attempt, startedAt, Math.round(performance.now() - started)));
+  await recordSettle(session, noTurnSettle(stage, attempt, reviews));
   return settledProgress(session, attempt);
+}
+
+function noTurnSettle(stage: string, attempt: StageAttempt, reviews: number): SettleRecord {
+  const failing = failingKinds(attempt);
+  return {
+    attempt,
+    failing,
+    gates: true,
+    outcome: attempt.outcome,
+    reviews,
+    stage: attempt.stage || stage,
+    turn: null,
+  };
+}
+
+async function recordSettle(session: Session, settled: SettleRecord): Promise<void> {
+  const { ledger } = session;
+  const attempts = settled.attempt?.attempts ?? (await showTask(session.root, session.id)).task.record.attempts;
+  const tree = settled.gates ? await treeHash(session.root, [RECORD_GLOB]) : null;
+  const review = ledger.reviews.length > settled.reviews ? (ledger.reviews.at(-1) ?? null) : null;
+  const fault = settled.outcome === "silent" ? settled.turn : settled.outcome === "unavailable" ? review : null;
+  recordSettled(ledger, {
+    attempts,
+    failing: settled.failing,
+    fault,
+    outcome: settled.outcome,
+    stage: settled.stage,
+    tree,
+    turn: settled.turn,
+  });
 }
 
 function settleEntry(stage: string, attempt: StageAttempt, startedAt: string, durationMs: number): StageSettle {

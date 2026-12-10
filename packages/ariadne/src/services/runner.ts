@@ -9,7 +9,7 @@ const MS_PER_SECOND = 1000;
 const MAX_TIMER_MS = 2_147_483_647;
 const TAIL_LINES = 60;
 const TAIL_MAX_BYTES = 8192;
-const TAIL_WINDOW_BYTES = TAIL_MAX_BYTES * 2;
+export const TAIL_WINDOW_BYTES = TAIL_MAX_BYTES * 2;
 export const OUTPUT_GRACE_MS = 1000;
 const MERGE_STDERR_INTO_STDOUT = "exec 2>&1\n";
 const UTF8_CONTINUATION_MASK = 0xc0;
@@ -118,11 +118,15 @@ export function textTail(text: string): string {
   return outputTail(lastBytes(new TextEncoder().encode(text), TAIL_WINDOW_BYTES));
 }
 
-function outputTail(window: Uint8Array): string {
+export function linesTail(window: Uint8Array, count: number): string {
+  return outputTail(lastBytes(window, TAIL_WINDOW_BYTES), count);
+}
+
+function outputTail(window: Uint8Array, count = TAIL_LINES): string {
   const text = new TextDecoder().decode(fromCharacterBoundary(window));
   const lines = text.split(LINE_BREAK);
   if (lines.at(-1) === "") lines.pop();
-  const tail = new TextEncoder().encode(lines.slice(-TAIL_LINES).join(LINE_BREAK));
+  const tail = new TextEncoder().encode(lines.slice(-count).join(LINE_BREAK));
   return new TextDecoder().decode(fromCharacterBoundary(lastBytes(tail, TAIL_MAX_BYTES)));
 }
 

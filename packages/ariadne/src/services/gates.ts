@@ -31,10 +31,11 @@ import { targetAt } from "./paths";
 import { evaluateRegression } from "./regression";
 import { changedFilesSince, fileHashes, treeHash } from "./repo";
 import { agentReviewGate } from "./review/run";
+import type { Ledger } from "./run-ledger/ledger";
 import { contractFile, isAriPath, outsideAri } from "./store";
 
 export type ArtifactGate = Extract<Gate, { kind: "artifact" }>;
-export type StageInput = { root: string; task: Task; pack: Pack; config: AriConfig };
+export type StageInput = { root: string; task: Task; pack: Pack; config: AriConfig; ledger?: Ledger | null };
 
 type GateContext = StageInput & { stage: Stage; changedFiles: () => Promise<string[]> };
 type ReviewKind = Extract<Gate["kind"], "approval" | "review">;
@@ -279,7 +280,7 @@ async function reviewGate(context: GateContext): Promise<GateResult> {
   const { agent, command } = context.config.review;
   if (agent !== undefined) {
     const { config, root, stage, task } = context;
-    return agentReviewGate({ config, root, stage: stage.name, task });
+    return agentReviewGate({ config, ledger: context.ledger ?? null, root, stage: stage.name, task });
   }
   if (command === null) return approvalGate("review", context);
   const spec = { name: "review", run: command, timeoutSeconds: context.config.checkTimeoutSeconds };

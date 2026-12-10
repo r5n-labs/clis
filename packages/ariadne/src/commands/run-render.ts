@@ -1,3 +1,4 @@
+import { totalsLines } from "../services/run-ledger/totals";
 import type { RunReport } from "../services/run-loop";
 import { tasksWaitingForPeople } from "../services/run-queue/report";
 import type { ReportTask, RunQueueReport } from "../services/run-queue/report-schema";
@@ -55,8 +56,7 @@ function taskLines(task: ReportTask): string[] {
   const reason = task.reason === null ? "" : `: ${task.reason}`;
   const action = task.action === null ? [] : [`  In ${task.action.cwd}: ${task.action.command}`];
   const design = task.design === null ? [] : [`  Design: ${task.design}`];
-  const log = task.log === null ? [] : [`  Log: ${task.log}`];
-  return [`${task.id}: ${task.outcome}${stage}${reason}`, ...action, ...design, ...log];
+  return [`${task.id}: ${task.outcome}${stage}${reason}`, ...totalsLines(task), ...action, ...design];
 }
 
 function failingText(failing: readonly string[]): string {

@@ -9,8 +9,10 @@ import type { AriConfig, Task } from "../../domain/types";
 import { selectAgent } from "../agent-process";
 import { onInterrupt } from "../interrupts";
 import { nextTimestampId } from "../ledger-files";
-import { currentProcess, stopProvenGroup } from "../process-identity";
+import { currentProcess, ownerAlive, stopProvenGroup } from "../process-identity";
 import { SUCCESS, worktreeRoots } from "../repo";
+import { pruneRunFiles } from "../run-ledger/retention";
+import { interruptedLog, NO_TOTALS } from "../run-ledger/totals";
 import { plannedRoutes } from "../run-loop";
 import { listTasks, readActive, readConfig, stateDirectory } from "../store";
 import { requireTrustedConfig } from "../trust/guard";
@@ -83,6 +85,7 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
     options,
     paths,
     picked: new Set(),
+    interrupted: new Map(),
     report: emptyReport(run, root, config.run.branch, options.clock()),
     root,
     run,
@@ -103,6 +106,7 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
     queue.report.warnings = await warnings(root, paths, config);
     saveReport(queue);
     pruneReports(paths, run);
+    pruneRunFiles(paths, run);
     await work(queue, head);
   } catch (error) {
     const ended = asExit(error);
@@ -213,6 +217,11 @@ async function work(queue: Queue, head: string): Promise<void> {
 }
 
 async function recoverOne(queue: Queue, lease: Lease): Promise<void> {
+  const mine = lease.pid === queue.me.pid && lease.start === queue.me.start;
+  if (!mine && !ownerAlive({ pid: lease.pid, start: lease.start }) && existsSync(lease.worktree)) {
+    const log = interruptedLog(queue.paths, lease.run, lease.task);
+    if (log !== null) queue.interrupted.set(lease.task, log);
+  }
   const context = {
     actions: () => null,
     branch: queue.branch,
@@ -309,7 +318,7 @@ async function freshTasks(queue: Queue, tip: TipState): Promise<Task | undefined
       commit: null,
       design: null,
       id: task.contract.id,
-      log: null,
+      ...NO_TOTALS,
       outcome: "skipped",
       reason: `the contract has ${problems.length} problem(s): ${problems.join("; ")}`,
       stage: null,

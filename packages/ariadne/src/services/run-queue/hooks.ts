@@ -1,7 +1,7 @@
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { stableStringify } from "../../domain/json";
 import type { Clock } from "../clock";
-import { groupState, ownerAlive, type ProcessIdentity, startToken } from "../process-identity";
+import { groupState, ownerAlive, type ProcessIdentity } from "../process-identity";
 import type { LoopHooks } from "../run-loop";
 import { writeAtomically } from "../store";
 import { readableLeases, readLease, updateLease, withLeaseLock } from "./lease";
@@ -9,9 +9,8 @@ import type { Lease } from "./lease-schema";
 import { RUN_IN_PROGRESS } from "./lock";
 import { canonical, leasePath, type RunPaths } from "./paths";
 
-export function leaseHooks(paths: RunPaths, id: string, clock: Clock, log: string | null): LoopHooks {
+export function leaseHooks(paths: RunPaths, id: string, clock: Clock): LoopHooks {
   return {
-    ...(log === null ? {} : { log }),
     onExit: () => {
       updateLease(paths, id, (lease) => ({
         ...lease,
@@ -22,8 +21,8 @@ export function leaseHooks(paths: RunPaths, id: string, clock: Clock, log: strin
     onSettled: () => {
       updateLease(paths, id, (lease) => ({ ...lease, agent: null, updated: clock() }));
     },
-    onSpawn: (pid) => {
-      const agent = { exited: false, pgid: pid, pid, since: clock(), start: startToken(pid) };
+    onSpawn: (group) => {
+      const agent = { exited: false, pgid: group.pgid, pid: group.pid, since: clock(), start: group.start };
       updateLease(paths, id, (lease) => ({ ...lease, agent, updated: clock() }));
     },
   };

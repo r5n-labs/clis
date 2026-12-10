@@ -1,12 +1,15 @@
-import { checkAgentReferences, DEFAULT_ROUTING, readAgents, readRouting } from "./agents-config";
+import { USAGE_PARSERS, type UsageParserName } from "../services/run-ledger/usage";
+import { agentRoles, checkAgentReferences, DEFAULT_ROUTING, readAgents, readRouting } from "./agents-config";
 import { deepFreeze } from "./freeze";
 import { readReviewArgus } from "./review-argus";
 import type { AriConfig, RunSettings } from "./types";
 import {
   childPath,
   readBoolean,
+  readEnum,
   readFileGlobList,
   readList,
+  readMap,
   readName,
   readNonEmptyString,
   readNonNegativeInteger,
@@ -79,7 +82,16 @@ const ROOT_KEYS = [
   "agents",
   "routing",
 ];
-const RUN_KEYS = ["turnTimeoutSeconds", "retries", "retryDelaySeconds", "branch", "worktrees", "copy", "setup"];
+const RUN_KEYS = [
+  "turnTimeoutSeconds",
+  "retries",
+  "retryDelaySeconds",
+  "branch",
+  "worktrees",
+  "copy",
+  "setup",
+  "usage",
+];
 const KNOWLEDGE_KEYS = [
   "maxEntryBytes",
   "maxBytes",
@@ -99,6 +111,7 @@ export const RUN_DEFAULTS: RunSettings = deepFreeze({
   retryDelaySeconds: DEFAULT_RETRY_DELAY_SECONDS,
   setup: [],
   turnTimeoutSeconds: DEFAULT_TURN_TIMEOUT_SECONDS,
+  usage: {},
   worktrees: DEFAULT_RUN_WORKTREES,
 });
 
@@ -163,6 +176,7 @@ function readConfig(value: unknown): AriConfig {
     testGlobs: field("testGlobs", readFileGlobList),
   };
   checkAgentReferences(config);
+  checkUsageAgents(config);
   return config;
 }
 
@@ -225,8 +239,26 @@ function readRun(value: unknown): RunSettings {
     retryDelaySeconds: field("retryDelaySeconds", readNonNegativeInteger),
     setup: field("setup", (value, path) => readList(value, path, readArgv)),
     turnTimeoutSeconds: field("turnTimeoutSeconds", readPositiveInteger),
+    usage: field("usage", readUsage),
     worktrees: field("worktrees", readNonEmptyString),
   };
+}
+
+function readUsage(value: unknown, path: string): Record<string, UsageParserName> {
+  return Object.fromEntries(
+    readMap(value, path, (item, itemPath) => readEnum(USAGE_PARSERS, item, itemPath)),
+  ) as Record<string, UsageParserName>;
+}
+
+function checkUsageAgents(config: AriConfig): void {
+  for (const name of Object.keys(config.run.usage)) {
+    const path = childPath("run.usage", name);
+    const agent = config.agents[name];
+    if (agent === undefined) throw new ValidationError(`${path} names no agent in agents`);
+    if (!agentRoles(agent).includes("task")) {
+      throw new ValidationError(`${path} names an agent that is not a task agent; usage is read from task turns only`);
+    }
+  }
 }
 
 function readArgv(value: unknown, path: string): string[] {

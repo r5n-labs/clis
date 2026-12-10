@@ -1,3 +1,4 @@
+import type { UsageParserName } from "../services/run-ledger/usage";
 import type { ReviewArgus } from "./review-argus";
 
 export type CheckExpectation = "pass" | "fail" | "regression";
@@ -161,6 +162,7 @@ export type RunSettings = {
   worktrees: string;
   copy: string[];
   setup: string[][];
+  usage: Record<string, UsageParserName>;
 };
 
 export type AriConfig = {

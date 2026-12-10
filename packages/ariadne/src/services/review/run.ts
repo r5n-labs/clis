@@ -11,6 +11,7 @@ import { type AgentInvocation, agentArgv, agentEnvironment, runAgentProcess, sel
 import { withBaseWorktree } from "../base-worktree";
 import { gateResult } from "../evidence";
 import { runGit, splitNul, treeHash } from "../repo";
+import { type Ledger, reviewRecorder } from "../run-ledger/ledger";
 import { textTail } from "../runner";
 import { contractFile } from "../store";
 import { requireTrustedConfig } from "../trust/guard";
@@ -40,6 +41,7 @@ export type ReviewTarget = {
   contractText: string;
   stage: string;
   argus?: ArgusRequest;
+  ledger?: Ledger | null;
 };
 export type ReviewOutcome = {
   agent: string;
@@ -144,6 +146,18 @@ async function classifiedReview(
           stdout: "capture",
           timeoutSeconds,
           trust: { config, root },
+          ...(target.ledger === undefined || target.ledger === null
+            ? {}
+            : {
+                recorder: reviewRecorder(target.ledger, {
+                  agent: agent.name,
+                  attempts: task.record.attempts,
+                  command: agentArgv(agent, PROMPT_PLACEHOLDER),
+                  cwd: directory,
+                  model: agent.model,
+                  stage: target.stage,
+                }),
+              }),
         }),
       );
       return { copyChanged: (await treeHash(directory, [], git)) !== prepared, ran };

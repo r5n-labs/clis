@@ -44,6 +44,7 @@ const RUN_DEFAULTS = {
   retryDelaySeconds: 60,
   setup: [],
   turnTimeoutSeconds: 3600,
+  usage: {},
   worktrees: ".ari-worktrees",
 };
 

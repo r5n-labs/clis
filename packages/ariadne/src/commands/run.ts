@@ -112,7 +112,7 @@ async function personHold(root: string): Promise<{ runId?: string; hooks?: LoopH
   if (lease === null) return {};
   const runId = nextTimestampId(systemClock(), () => false);
   takeLease(paths, lease.task, currentProcess(), runId, systemClock);
-  return { hooks: leaseHooks(paths, lease.task, systemClock, null), runId };
+  return { hooks: leaseHooks(paths, lease.task, systemClock), runId };
 }
 
 async function aheadOfHead(root: string, report: RunQueueReport): Promise<boolean> {

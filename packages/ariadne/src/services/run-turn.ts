@@ -1,9 +1,12 @@
 import { Exit } from "@r5n/cli-core";
+import { PROMPT_PLACEHOLDER } from "../domain/agents-config";
 import { isWaiting } from "../domain/outcomes";
 import type { AriConfig, GateKind, HistoryType, TaskRecord } from "../domain/types";
-import { type AgentInvocation, agentEnvironment, runAgentProcess } from "./agent-process";
+import { type AgentInvocation, agentArgv, agentEnvironment, runAgentProcess } from "./agent-process";
 import type { Clock } from "./clock";
+import type { GroupIdentity } from "./process-identity";
 import { treeHash } from "./repo";
+import { closeOpenReviews, type Ledger, taskRecorder } from "./run-ledger/ledger";
 import { RUN_VARIABLE } from "./run-marker";
 import type { PromptLead, StageAttempt } from "./run-prompt";
 import { runPrompt } from "./run-prompt";
@@ -45,9 +48,10 @@ export type TurnRequest = {
   output: AgentOutput;
   clock: Clock;
   settle: Settler;
+  ledger: Ledger;
   hooks?: TurnHooks;
 };
-export type TurnHooks = { onSpawn?: (pid: number) => void; onExit?: () => void; log?: string };
+export type TurnHooks = { onSpawn?: (group: GroupIdentity) => void; onExit?: () => void };
 export type TurnResult = { turn: AgentTurn; attempt: StageAttempt | null; cause: string | null; frozen: boolean };
 
 type Before = { history: number; lastFailureAt: string | null; tree: string };
@@ -63,15 +67,28 @@ export async function agentTurn(request: TurnRequest): Promise<TurnResult> {
   const timeoutSeconds = agent.config.timeoutSeconds ?? config.run.turnTimeoutSeconds;
   const startedAt = clock();
   const started = performance.now();
+  const { ledger } = request;
+  const launch = {
+    agent: agent.name,
+    attempts: view.task.record.attempts,
+    command: agentArgv(agent, PROMPT_PLACEHOLDER),
+    cwd: root,
+    model: agent.model,
+    stage,
+  };
+  const recorder = taskRecorder(ledger, launch, config.run.usage[agent.name] ?? null, (n) => {
+    ledger.turn = n;
+  });
   const ran = await runAgentProcess(agent, prompt, {
     cwd: root,
     environment: { ...agentEnvironment(agent.config), [RUN_VARIABLE]: request.runId },
+    recorder,
     stdout: request.output,
     timeoutSeconds,
     trust: { config, root },
     ...(request.hooks?.onSpawn === undefined ? {} : { onSpawn: request.hooks.onSpawn }),
-    ...(request.hooks?.log === undefined ? {} : { log: request.hooks.log }),
   });
+  if (ledger.turn !== null) closeOpenReviews(ledger, ledger.turn);
   request.hooks?.onExit?.();
   const durationMs = Math.round(performance.now() - started);
   const ended: TurnEnd = ran.timedOut ? "timed-out" : ran.exitCode === 0 ? "finished" : "exited";

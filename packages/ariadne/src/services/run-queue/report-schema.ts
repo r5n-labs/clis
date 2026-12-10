@@ -3,6 +3,7 @@ import {
   readBoolean,
   readEnum,
   readList,
+  readNonNegativeInteger,
   readNullableString,
   readObject,
   readPositiveInteger,
@@ -10,6 +11,8 @@ import {
   readStringList,
   ValidationError,
 } from "../../domain/validate";
+import { type LedgerTotals, NO_TOTALS } from "../run-ledger/totals";
+import type { UsageTokens } from "../run-ledger/usage";
 import { type PersonAction, readAction } from "./lease-schema";
 
 export const REPORT_VERSION = 1;
@@ -39,7 +42,7 @@ export const RECOVERED_KINDS = [
 export type ReportState = (typeof REPORT_STATES)[number];
 export type TaskOutcome = (typeof TASK_OUTCOMES)[number];
 export type RecoveredKind = (typeof RECOVERED_KINDS)[number];
-export type ReportTask = {
+export type ReportTask = LedgerTotals & {
   id: string;
   outcome: TaskOutcome;
   stage: string | null;
@@ -50,7 +53,6 @@ export type ReportTask = {
   changed: boolean;
   design: string | null;
   action: PersonAction | null;
-  log: string | null;
 };
 export type WaitingTask = { id: string; dependsOn: string[] };
 export type DraftTask = { id: string; worktree: string | null };
@@ -107,7 +109,15 @@ const TASK_KEYS = [
   "design",
   "action",
   "log",
+  "turnCount",
+  "durationMs",
+  "tokens",
+  "costUsd",
+  "usageTurns",
+  "tail",
+  "interruptedLog",
 ];
+const TOKEN_KEYS = ["input", "output", "cacheRead", "cacheWrite", "reasoning"];
 
 export function readReport(value: unknown): RunQueueReport {
   const raw = readObject(value, "report", REPORT_KEYS);
@@ -142,14 +152,54 @@ function readTask(value: unknown, path: string): ReportTask {
     branch: readNullableString(raw.branch, at("branch")),
     changed: readBoolean(raw.changed, at("changed")),
     commit: readNullableString(raw.commit, at("commit")),
+    costUsd: optional(raw.costUsd, NO_TOTALS.costUsd, (value) => nullable(value, at("costUsd"), readAmount)),
     design: readNullableString(raw.design, at("design")),
+    durationMs: optional(raw.durationMs, NO_TOTALS.durationMs, (value) =>
+      readNonNegativeInteger(value, at("durationMs")),
+    ),
     id: readString(raw.id, at("id")),
+    interruptedLog: optional(raw.interruptedLog, NO_TOTALS.interruptedLog, (value) =>
+      readNullableString(value, at("interruptedLog")),
+    ),
     log: readNullableString(raw.log, at("log")),
     outcome: readEnum(TASK_OUTCOMES, raw.outcome, at("outcome")),
     reason: readNullableString(raw.reason, at("reason")),
     stage: readNullableString(raw.stage, at("stage")),
+    tail: optional(raw.tail, NO_TOTALS.tail, (value) => readNullableString(value, at("tail"))),
+    tokens: optional(raw.tokens, NO_TOTALS.tokens, (value) => nullable(value, at("tokens"), readTokens)),
+    turnCount: optional(raw.turnCount, NO_TOTALS.turnCount, (value) => readNonNegativeInteger(value, at("turnCount"))),
+    usageTurns: optional(raw.usageTurns, NO_TOTALS.usageTurns, (value) =>
+      readNonNegativeInteger(value, at("usageTurns")),
+    ),
     worktree: readNullableString(raw.worktree, at("worktree")),
   };
+}
+
+function readTokens(value: unknown, path: string): UsageTokens {
+  const raw = readObject(value, path, TOKEN_KEYS);
+  const field = (key: string): number | null => nullable(raw[key], childPath(path, key), readNonNegativeInteger);
+  return {
+    cacheRead: field("cacheRead"),
+    cacheWrite: field("cacheWrite"),
+    input: field("input"),
+    output: field("output"),
+    reasoning: field("reasoning"),
+  };
+}
+
+function nullable<T>(value: unknown, path: string, read: (value: unknown, path: string) => T): T | null {
+  return value === null ? null : read(value, path);
+}
+
+function optional<T>(value: unknown, fallback: T, read: (value: unknown) => T): T {
+  return value === undefined ? fallback : read(value);
+}
+
+function readAmount(value: unknown, path: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    throw new ValidationError(`${path} must be a non-negative number`);
+  }
+  return value;
 }
 
 function readWaiting(value: unknown, path: string): WaitingTask {

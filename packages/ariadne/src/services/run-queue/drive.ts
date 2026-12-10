@@ -5,6 +5,7 @@ import { acceptCommand, answerCommand } from "../../domain/commands";
 import type { AriConfig, Task } from "../../domain/types";
 import type { Clock } from "../clock";
 import type { ProcessIdentity } from "../process-identity";
+import { type LedgerTotals, NO_TOTALS, taskTotals } from "../run-ledger/totals";
 import { type AgentOutput, type RunReport, type RunResume, runAgent } from "../run-loop";
 import { readConfig } from "../store";
 import { needsTrust, trustedByEnvironment, trustStatus } from "../trust/status";
@@ -15,7 +16,7 @@ import { cleanUp, commitTask, type Integration, integrateTask, type StepFailure 
 import { readLease, removeLease, updateLease, writeLease } from "./lease";
 import { LEASE_VERSION, type Lease, type LeaseState, type PersonAction } from "./lease-schema";
 import type { Location } from "./location";
-import { logPath, type RunPaths } from "./paths";
+import type { RunPaths } from "./paths";
 import type { Mark } from "./recovery";
 import { keep } from "./recovery";
 import { upsertTask, writeReport } from "./report";
@@ -47,6 +48,7 @@ export type Queue = {
   picked: Set<string>;
   marks: Map<string, Mark>;
   unavailable: Map<string, string>;
+  interrupted: Map<string, string>;
   stopped: boolean;
   current: string | null;
   ended: Exit | null;
@@ -154,19 +156,30 @@ export function trustReady(worktree: string): boolean {
 }
 
 export function entryOf(queue: Queue, lease: Lease, changed: boolean | null): ReportTask {
+  const outcome = OUTCOMES[lease.state];
   return {
+    ...totalsOf(queue, lease.task, outcome === "unavailable"),
     action: lease.action,
     branch: lease.branch,
     changed: changed ?? false,
     commit: lease.commit,
     design: designOf(lease),
     id: lease.task,
-    log: existsSync(logPath(queue.paths, queue.run, lease.task)) ? logPath(queue.paths, queue.run, lease.task) : null,
-    outcome: OUTCOMES[lease.state],
+    outcome,
     reason: lease.reason,
     stage: null,
     worktree: lease.worktree,
   };
+}
+
+export function totalsOf(queue: Queue, id: string, unavailable: boolean): LedgerTotals {
+  return { ...taskTotals(queue.paths, queue.run, id, unavailable), interruptedLog: queue.interrupted.get(id) ?? null };
+}
+
+function refreshTotals(queue: Queue, id: string): void {
+  const entry = queue.report.tasks.find((task) => task.id === id);
+  if (entry === undefined) return;
+  record(queue, { ...entry, ...totalsOf(queue, id, entry.outcome === "unavailable") });
 }
 
 export async function stageOf(worktree: string, id: string): Promise<string | null> {
@@ -209,13 +222,19 @@ async function runLoop(queue: Queue, lease: Lease, resume: RunResume | undefined
   record(queue, { ...entryOf(queue, running, null), stage: await stageOf(lease.worktree, id) });
   if (await frozenInputsChanged(lease.worktree, id))
     return settleState(queue, id, "waiting", contractReason(id), "contract");
-  const log = logPath(queue.paths, queue.run, id);
+  const hooks = leaseHooks(queue.paths, id, queue.options.clock);
   let result: RunReport;
   try {
     result = await runAgent(lease.worktree, {
       agent: queue.options.agent,
       clock: queue.options.clock,
-      hooks: leaseHooks(queue.paths, id, queue.options.clock, log),
+      hooks: {
+        ...hooks,
+        onSettled: () => {
+          hooks.onSettled?.();
+          refreshTotals(queue, id);
+        },
+      },
       model: queue.options.model,
       output: queue.options.output,
       resume,
@@ -239,8 +258,11 @@ async function runLoop(queue: Queue, lease: Lease, resume: RunResume | undefined
       return settleState(queue, id, "blocked", result.reason, "approval");
     case "waiting":
       return settleState(queue, id, "waiting", result.reason, result.waitsFor ?? "approval");
-    case "unavailable":
-      return unavailable(queue, id, `${result.reason ?? "no agent gave a result"}; the agent's output is in ${log}`);
+    case "unavailable": {
+      const { log } = taskTotals(queue.paths, queue.run, id, true);
+      const cause = result.reason ?? "no agent gave a result";
+      return unavailable(queue, id, log === null ? cause : `${cause}; the agent's output is in ${log}`);
+    }
   }
 }
 
@@ -408,13 +430,13 @@ function freshLease(queue: Queue, id: string, worktree: string): Lease {
 
 function bare(id: string, outcome: TaskOutcome, reason: string | null): ReportTask {
   return {
+    ...NO_TOTALS,
     action: null,
     branch: null,
     changed: false,
     commit: null,
     design: null,
     id,
-    log: null,
     outcome,
     reason,
     stage: null,

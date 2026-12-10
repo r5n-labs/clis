@@ -13,6 +13,7 @@ export type RunPaths = {
   tasks: string;
   reports: string;
   logs: string;
+  turns: string;
   locks: string;
 };
 
@@ -25,10 +26,12 @@ export const JSON_EXTENSION = ".json";
 
 const GIT_ENTRY = ".git";
 const LOG_DIRECTORY = "logs";
+const TURNS_DIRECTORY = "turns";
 const LOCKS_DIRECTORY = "locks";
 const TASK_LOCKS_DIRECTORY = "tasks";
 const LOCK_EXTENSION = ".lock";
 const LOG_EXTENSION = ".log";
+const REVIEW_SUFFIX = "-review";
 const NOT_FOUND = "ENOENT";
 
 export async function runPaths(root: string): Promise<RunPaths> {
@@ -51,6 +54,7 @@ export function pathsUnder(common: string, mainCheckout: string): RunPaths {
     reports: join(run, REPORT_DIRECTORY),
     run,
     tasks: join(run, LEASE_DIRECTORY),
+    turns: join(run, TURNS_DIRECTORY),
   };
 }
 
@@ -70,8 +74,12 @@ export function reportPath(paths: RunPaths, run: string): string {
   return join(paths.reports, `${run}${JSON_EXTENSION}`);
 }
 
-export function logPath(paths: RunPaths, run: string, id: string): string {
-  return join(paths.logs, run, `${id}${LOG_EXTENSION}`);
+export function runLogDirectory(paths: RunPaths, run: string): string {
+  return join(paths.logs, run);
+}
+
+export function processLogPath(paths: RunPaths, run: string, id: string, n: number, review: boolean): string {
+  return join(paths.logs, run, `${id}-${n}${review ? REVIEW_SUFFIX : ""}${LOG_EXTENSION}`);
 }
 
 export function canonical(path: string): string {

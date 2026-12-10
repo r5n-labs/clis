@@ -46,6 +46,7 @@ import { journalBatches } from "./journal";
 import { createEntry, dateOf } from "./knowledge";
 import { withLockWhile } from "./record-lock";
 import { changedFilesSince, fileHashes, headCommit, hiddenFiles, mergeBase, resolveCommit, treeHash } from "./repo";
+import type { Ledger } from "./run-ledger/ledger";
 import {
   appendJournal,
   claimLockPath,
@@ -72,7 +73,7 @@ import {
 } from "./store";
 import { claimsElsewhere, doneOnBranch, TASK_HELD_ELSEWHERE } from "./worktrees";
 
-export type WorkflowOptions = { clock?: Clock };
+export type WorkflowOptions = { clock?: Clock; ledger?: Ledger | null };
 export type CompletionOptions = WorkflowOptions & { task?: string; successOnly?: boolean };
 export type CreateOptions = WorkflowOptions & { pack?: string; scope?: readonly string[] };
 export type AmendOptions = WorkflowOptions & { onto?: string };
@@ -198,7 +199,7 @@ export async function checkActive(root: string, options: WorkflowOptions = {}): 
   const pack = packOf(workspace, task.contract);
   const stage = currentStage(task, pack);
   const tree = await treeHash(root, [RECORD_GLOB]);
-  const gates = await evaluateStage({ config: workspace.config, pack, root, task });
+  const gates = await evaluateStage({ config: workspace.config, ledger: options.ledger ?? null, pack, root, task });
   const ok = gates.every((gate) => gate.ok);
   const outcome = classifyStage(gates);
   appendJournal(workspace.state, gateEvent("check", task, stage, gates, clockOf(options)(), { outcome, tree }));
@@ -226,7 +227,7 @@ export async function completeStage(root: string, options: CompletionOptions = {
   const clock = clockOf(options);
   const started = clock();
   const tree = await treeHash(root, [RECORD_GLOB]);
-  const gates = await evaluateStage({ config: workspace.config, pack, root, task });
+  const gates = await evaluateStage({ config: workspace.config, ledger: options.ledger ?? null, pack, root, task });
   const at = clock();
   const outcome = classifyStage(gates);
   appendJournal(workspace.state, gateEvent("done", task, stage, gates, at, { outcome, tree }));
