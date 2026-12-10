@@ -47,7 +47,7 @@ export type InstallState = {
   agents: readonly AgentInfo[];
   targets: readonly TargetState[];
   gitHooksDirectory: string;
-  hookManager: { name: string; hint: string; lines: readonly string[] } | null;
+  hookManager: { name: string; hint: string; lines: readonly string[]; runsAri: boolean } | null;
   configured: readonly ConfiguredAgent[];
   routing: { task: AgentRef | null; review: AgentRef | null; reviewCommand: string | null };
 };

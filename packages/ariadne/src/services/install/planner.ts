@@ -220,7 +220,7 @@ function hiddenAgentsMd({ answers, state }: WarningContext): InstallWarning[] {
 
 function managedGitHooks({ requested, state }: WarningContext): InstallWarning[] {
   const manager = state.hookManager;
-  if (manager === null || !requested.has(GIT_TARGET)) return [];
+  if (manager === null || manager.runsAri || !requested.has(GIT_TARGET)) return [];
   return [warning("git-hooks-managed", managerMessage(manager.name), manager.hint)];
 }
 

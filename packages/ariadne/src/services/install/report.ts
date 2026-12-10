@@ -21,7 +21,7 @@ export type IntegrationReport = { agents: AgentReport[]; gitHooks: GitHooksRepor
 
 export async function integrationReport(state: InstallState): Promise<IntegrationReport> {
   const agents = state.agents.map((info) => agentReport(state.root, info));
-  const installed = state.hookManager === null && (await gitHooksInstalled(state.root));
+  const installed = state.hookManager === null ? await gitHooksInstalled(state.root) : state.hookManager.runsAri;
   return {
     agents,
     gitHooks: { directory: state.gitHooksDirectory, installed, manager: state.hookManager?.name ?? null },

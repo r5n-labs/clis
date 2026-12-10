@@ -45,6 +45,7 @@ type StateOptions = {
   problems?: Record<string, Problem>;
   initialised?: boolean;
   hookManager?: boolean;
+  hookManagerRunsAri?: boolean;
   configured?: readonly ConfiguredAgent[];
   reviewCommand?: string | null;
   legacy?: InstallState["legacy"];
@@ -80,7 +81,14 @@ function makeState(options: StateOptions = {}): InstallState {
     configured: options.configured ?? [],
     gitHooksDirectory: ".git/hooks",
     hookManager:
-      options.hookManager === true ? { hint: MANAGER_HINT, lines: MANAGER_HINT.split("\n"), name: "lefthook" } : null,
+      options.hookManager === true
+        ? {
+            hint: MANAGER_HINT,
+            lines: MANAGER_HINT.split("\n"),
+            name: "lefthook",
+            runsAri: options.hookManagerRunsAri ?? false,
+          }
+        : null,
     initialised,
     instructions: options.instructions ?? [],
     legacy: options.legacy ?? {
@@ -240,6 +248,14 @@ describe("install planner: warnings", () => {
 
     expect(warning?.message).toBe("lefthook manages this repository's git hooks, so ari leaves them alone");
     expect(warning?.fix).toBe(MANAGER_HINT);
+    expect(skips(state, given).git).toBe("lefthook manages this repository's git hooks, so ari leaves them alone");
+  });
+
+  test("a git hook manager that already runs ari's checks gets no lines to add", () => {
+    const state = makeState({ hookManager: true, hookManagerRunsAri: true });
+    const given = answers(state, { recommended: false, targets: ["git"] });
+
+    expect(codes(state, given)).not.toContain("git-hooks-managed");
     expect(skips(state, given).git).toBe("lefthook manages this repository's git hooks, so ari leaves them alone");
   });
 

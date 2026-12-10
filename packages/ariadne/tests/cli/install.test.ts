@@ -25,6 +25,7 @@ type Report = {
   checks: Check[];
   warnings: { code: string; message: string; fix: string }[];
   next: string[];
+  gitHooks: { directory: string; installed: boolean; manager: string | null };
 };
 
 const NEXT = ['ari task --new "Describe the first task"', "ari next"];
@@ -141,6 +142,23 @@ describe("ari install without a terminal", () => {
     expect(git?.reason).toContain("lefthook (lefthook.yml) manages this repository's git hooks");
     const warning = report.warnings.find((item) => item.code === "git-hooks-managed");
     expect(warning?.fix).toContain("ari-pre-commit:\n      run: ari scope --staged");
+  });
+
+  test("a git hook manager that already runs ari's checks is not asked to add them again", async () => {
+    repo.write(
+      "lefthook.yml",
+      "pre-commit:\n  commands:\n    ari-pre-commit:\n      run: ari scope --staged\npre-push:\n  commands:\n    ari-pre-push:\n      run: ari verify\n",
+    );
+    const { report, result } = await installJson(["--agent", "claude", "--yes"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(report.targets.find((row) => row.kind === "git")?.action).toBe("skipped");
+    expect(report.warnings.map((item) => item.code)).not.toContain("git-hooks-managed");
+    expect(report.gitHooks).toEqual({
+      directory: expect.any(String),
+      installed: true,
+      manager: "lefthook (lefthook.yml)",
+    });
   });
 
   test("names the missing flags of a partial layer and exits 2 instead of asking", async () => {
