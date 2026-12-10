@@ -24,7 +24,8 @@ const REPOSITORY = join(PACKAGE, "..", "..");
 const RUN_TIMEOUT_MS = 120_000;
 const UNTRUSTED = { ARI_TRUST_CONFIG: "0" };
 const USAGE_EXIT = 2;
-const RANGE_HINT = "1 to 8";
+const RANGE_MESSAGE = "--workers takes a whole number from 1 to 8";
+const RANGE_HINT = "Pass --workers <1-8>, or leave it out to use run.workers (default 1)";
 const OUT_OF_RANGE = ["0", "9", "1.5"];
 const WITHOUT_ALL: [string, string[]][] = [
   ["alone", ["--workers", "2"]],
@@ -71,7 +72,8 @@ describe("the --workers option", () => {
   test.each(OUT_OF_RANGE)("refuses --workers %s with a hint that names the range", async (value) => {
     const error = await usageError(["--all", "--workers", value]);
 
-    expect(error.hint).toContain(RANGE_HINT);
+    expect(error.message).toBe(RANGE_MESSAGE);
+    expect(error.hint).toBe(RANGE_HINT);
   });
 
   test("refuses a value that is not a number with the parser's message", async () => {

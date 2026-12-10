@@ -18,7 +18,7 @@ type RunMode = "all" | "report" | "one";
 const REPORT_ONLY = "--report only reads the last run's report";
 const REPORT_FORM = "Run 'ari run --report'";
 const WORKERS_RANGE = `--workers takes a whole number from 1 to ${MAX_RUN_WORKERS}`;
-const WORKERS_HINT = `Pass a number from 1 to ${MAX_RUN_WORKERS}, or leave --workers out to use run.workers (default 1)`;
+const WORKERS_HINT = `Pass --workers <1-${MAX_RUN_WORKERS}>, or leave it out to use run.workers (default 1)`;
 
 export const run = defineCommand({
   args: args({
