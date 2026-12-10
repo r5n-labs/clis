@@ -1,17 +1,11 @@
-import { Exit, errorMessage, FAILURE_EXIT_CODE } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { agentRoles, MODEL_PLACEHOLDER, PROMPT_PLACEHOLDER } from "../domain/agents-config";
 import type { AgentConfig, AgentRef, AgentRole, AriConfig } from "../domain/types";
 import { DETACHED_GIT_ENVIRONMENT } from "./git-environment";
 import { isInterrupted, onInterrupt } from "./interrupts";
 import { groupAlive, signalGroup } from "./process-group";
 import { type GroupIdentity, startToken } from "./process-identity";
-import {
-  OUTPUT_DRAIN_MS,
-  type ProcessExitFields,
-  type ProcessRecorder,
-  type StdoutRoute,
-  startPump,
-} from "./run-ledger/output";
+import { OUTPUT_DRAIN_MS, type ProcessRecorder, type StdoutRoute, startFailed, startPump } from "./run-ledger/output";
 import { RUN_VARIABLE } from "./run-marker";
 import { settlesWithin } from "./runner";
 import { requireTrustedConfig, type TrustContext } from "./trust/guard";
@@ -205,6 +199,7 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
     try {
       return spawnProcess(argv, options, recorded !== null);
     } catch (error) {
+      recorded?.log.close();
       recorded?.exit(startFailed(error));
       throw error;
     }
@@ -278,22 +273,6 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
   }
   const { overflowed, text } = capture === null ? NOTHING_CAPTURED : await finishedCapture(capture);
   return { exitCode, overflowed, stdout: text, timedOut: deadline.timedOut };
-}
-
-function startFailed(error: unknown): ProcessExitFields {
-  return {
-    durationMs: 0,
-    error: errorMessage(error),
-    exitCode: null,
-    outputBytes: 0,
-    pgid: null,
-    pid: null,
-    signal: null,
-    start: null,
-    timedOut: false,
-    truncated: false,
-    usage: null,
-  };
 }
 
 function spawnProcess(argv: string[], options: TrustedProcessOptions, piped: boolean): Bun.Subprocess {

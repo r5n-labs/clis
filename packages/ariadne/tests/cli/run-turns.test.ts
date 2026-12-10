@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileS
 import { join } from "node:path";
 import { ari, spawnAri } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
+import { PASS_VERDICT } from "../helpers/run";
 import {
   EXIT_KEYS,
   LAUNCH_KEYS,
@@ -259,4 +260,26 @@ describe("ari done inside a run", () => {
       expect(existsSync(logsDirectory(repo))).toBe(false);
     },
   );
+
+  test("starts no review agent and records the failure when its log cannot be opened", async () => {
+    const started = marker("reviewer-started");
+    ledgerAgent(repo, WRITE_OWN_FILE);
+    ledgerReviewer(repo, `touch '${started}'; echo '${PASS_VERDICT}'`);
+    await repo.commitAll("agents");
+    const [id = ""] = await readyTasks(repo, [reviewedContract("g")]);
+    expect((await ari(repo, ["task", id, "--start"])).exitCode).toBe(0);
+    repo.write("g/file.txt", "done\n");
+    writeOpenLaunch(id);
+    const taken = join(logsDirectory(repo, RUN), `${id}-2-review.log`);
+    mkdirSync(taken, { recursive: true });
+
+    const result = await ari(repo, ["done", "--json"], { env: { ARI_RUN: RUN } });
+
+    expect(existsSync(started)).toBe(false);
+    expect(JSON.stringify(JSON.parse(result.stdout))).toContain(taken);
+    const review = turnsOf(repo, RUN, id).filter((line) => line.role === "review");
+    expect(review.map((line) => line.type)).toEqual(["launch", "exit"]);
+    expect(review[1]).toMatchObject({ exitCode: null, n: 2, pgid: null, pid: null });
+    expect(String(review[1]?.error)).toContain("EEXIST");
+  });
 });

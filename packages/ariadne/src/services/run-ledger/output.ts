@@ -1,4 +1,5 @@
 import { closeSync, openSync, writeSync } from "node:fs";
+import { errorMessage } from "@r5n/cli-core";
 import { signalGroup } from "../process-group";
 import { settlesWithin } from "../runner";
 import { PRIVATE_FILE_MODE } from "./turns";
@@ -18,13 +19,13 @@ export type ProcessExitFields = {
   usage: Usage | null;
   error: string | null;
 };
-export type RecordedProcess = { log: string; parser: UsageParser | null; exit: (fields: ProcessExitFields) => void };
+export type RecordedProcess = { log: LogWriter; parser: UsageParser | null; exit: (fields: ProcessExitFields) => void };
 export type ProcessRecorder = { launch: () => RecordedProcess };
-export type PumpRequest = { log: string; parser: UsageParser | null; route: StdoutRoute; maxCaptureBytes: number };
+export type PumpRequest = { log: LogWriter; parser: UsageParser | null; route: StdoutRoute; maxCaptureBytes: number };
 export type Drained = { truncated: boolean; outputBytes: number; stdout: string; overflowed: boolean };
 export type OutputPump = { drain: () => Promise<Drained>; close: () => void };
 
-type LogWriter = {
+export type LogWriter = {
   write: (chunk: Uint8Array) => void;
   note: (line: string) => void;
   close: () => void;
@@ -38,6 +39,22 @@ export const DRAIN_NOTE = `[ari] stopped reading output ${OUTPUT_DRAIN_MS} ms af
 export const CUT_NOTE = "[ari] log cut at 64 MiB";
 
 const NEWLINE_BYTE = 10;
+
+export function startFailed(error: unknown): ProcessExitFields {
+  return {
+    durationMs: 0,
+    error: errorMessage(error),
+    exitCode: null,
+    outputBytes: 0,
+    pgid: null,
+    pid: null,
+    signal: null,
+    start: null,
+    timedOut: false,
+    truncated: false,
+    usage: null,
+  };
+}
 
 export function openLog(path: string): LogWriter {
   const descriptor = openSync(path, "wx", PRIVATE_FILE_MODE);
@@ -77,7 +94,7 @@ export function openLog(path: string): LogWriter {
 }
 
 export function startPump(child: Bun.Subprocess, request: PumpRequest): OutputPump {
-  const log = openLog(request.log);
+  const { log } = request;
   const state = { bytes: 0, captured: [] as Uint8Array[], capturedBytes: 0, overflowed: false };
   const stdoutReader = readerOf(child.stdout);
   const stderrReader = readerOf(child.stderr);

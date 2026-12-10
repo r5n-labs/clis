@@ -1,14 +1,23 @@
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import type { UsageParserName } from "../../domain/usage-parsers";
 import { type Clock, systemClock } from "../clock";
 import { isTimestampId } from "../ledger-files";
 import { RUN_VARIABLE } from "../run-marker";
 import { processLogPath, type RunPaths, runLogDirectory, runPaths } from "../run-queue/paths";
 import { readActive, stateDirectory } from "../store";
-import type { ProcessExitFields, ProcessRecorder, RecordedProcess } from "./output";
+import {
+  type LogWriter,
+  openLog,
+  type ProcessExitFields,
+  type ProcessRecorder,
+  type RecordedProcess,
+  startFailed,
+} from "./output";
 import { appendLaunch, appendTurn, openTaskTurn, privateDirectory, readTurns, turnsFileExists } from "./turns";
-import { type LineBase, type ProcessRole, type SettledOutcome, TURNS_VERSION } from "./turns-schema";
+import { type LaunchLine, type LineBase, type ProcessRole, type SettledOutcome, TURNS_VERSION } from "./turns-schema";
 import { usageParser } from "./usage";
+
+const AGENT_START_FAILED = "AgentStartFailed";
 
 export type Ledger = {
   paths: RunPaths;
@@ -136,6 +145,7 @@ function recorder(
       const line = appendLaunch(ledger.paths, { ...base(ledger), ...fields, role, turn, type: "launch" }, (n) =>
         processLogPath(ledger.paths, ledger.run, ledger.task, n, role === "review"),
       );
+      const log = openRecordedLog(ledger, line, role);
       const parser = launched(line.n);
       return {
         exit: (result: ProcessExitFields) =>
@@ -148,11 +158,32 @@ function recorder(
             type: "exit",
             usage: role === "review" ? null : result.usage,
           }),
-        log: line.log,
+        log,
         parser,
       };
     },
   };
+}
+
+function openRecordedLog(ledger: Ledger, line: LaunchLine, role: ProcessRole): LogWriter {
+  try {
+    return openLog(line.log);
+  } catch (error) {
+    appendTurn(ledger.paths, {
+      ...base(ledger),
+      ...startFailed(error),
+      interrupted: false,
+      n: line.n,
+      role,
+      type: "exit",
+    });
+    throw new Exit(
+      `Agent "${line.agent}" could not start: its log ${line.log} could not be opened for task ${ledger.task}`,
+      "Check that the run's log directory is writable and has free space, then run again",
+      FAILURE_EXIT_CODE,
+      { cause: error, tag: AGENT_START_FAILED },
+    );
+  }
 }
 
 function base(ledger: Ledger): LineBase {
