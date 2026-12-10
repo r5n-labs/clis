@@ -1,14 +1,5 @@
-export const USAGE_PARSERS = [
-  "claude-json",
-  "claude-stream-json",
-  "codex-jsonl",
-  "gemini-json",
-  "gemini-stream-json",
-] as const;
-export const USAGE_STATUSES = ["finished", "turn-limit", "budget-limit", "error", "unknown"] as const;
+import type { UsageParserName, UsageStatus } from "../../domain/usage-parsers";
 
-export type UsageParserName = (typeof USAGE_PARSERS)[number];
-export type UsageStatus = (typeof USAGE_STATUSES)[number];
 export type UsageTokens = {
   input: number | null;
   output: number | null;
@@ -41,10 +32,6 @@ const CLAUDE_STATUS: Record<string, UsageStatus> = {
 };
 const CODEX_EVENTS = new Set(["thread.started", "turn.started", "turn.completed", "turn.failed", "error"]);
 const CODEX_ITEM_PREFIX = "item.";
-
-export function isUsageParser(name: string): name is UsageParserName {
-  return (USAGE_PARSERS as readonly string[]).includes(name);
-}
 
 export function usageParser(name: UsageParserName): UsageParser {
   switch (name) {

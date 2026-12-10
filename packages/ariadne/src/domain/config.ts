@@ -1,8 +1,8 @@
-import { USAGE_PARSERS, type UsageParserName } from "../services/run-ledger/usage";
 import { agentRoles, checkAgentReferences, DEFAULT_ROUTING, readAgents, readRouting } from "./agents-config";
 import { deepFreeze } from "./freeze";
 import { readReviewArgus } from "./review-argus";
 import type { AriConfig, RunSettings } from "./types";
+import { USAGE_PARSERS, type UsageParserName } from "./usage-parsers";
 import {
   childPath,
   readBoolean,

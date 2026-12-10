@@ -1,5 +1,5 @@
-import type { UsageParserName } from "../services/run-ledger/usage";
 import type { ReviewArgus } from "./review-argus";
+import type { UsageParserName } from "./usage-parsers";
 
 export type CheckExpectation = "pass" | "fail" | "regression";
 

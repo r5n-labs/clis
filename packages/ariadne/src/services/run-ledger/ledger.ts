@@ -1,4 +1,5 @@
 import { Exit } from "@r5n/cli-core";
+import type { UsageParserName } from "../../domain/usage-parsers";
 import { type Clock, systemClock } from "../clock";
 import { isTimestampId } from "../ledger-files";
 import { RUN_VARIABLE } from "../run-marker";
@@ -7,7 +8,7 @@ import { readActive, stateDirectory } from "../store";
 import type { ProcessExitFields, ProcessRecorder, RecordedProcess } from "./output";
 import { appendLaunch, appendTurn, openTaskTurn, privateDirectory, readTurns, turnsFileExists } from "./turns";
 import { type LineBase, type ProcessRole, type SettledOutcome, TURNS_VERSION } from "./turns-schema";
-import { type UsageParserName, usageParser } from "./usage";
+import { usageParser } from "./usage";
 
 export type Ledger = {
   paths: RunPaths;

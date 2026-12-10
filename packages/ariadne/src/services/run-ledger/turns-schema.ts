@@ -1,3 +1,4 @@
+import { USAGE_PARSERS, USAGE_STATUSES } from "../../domain/usage-parsers";
 import {
   childPath,
   readBoolean,
@@ -10,7 +11,7 @@ import {
   readString,
   ValidationError,
 } from "../../domain/validate";
-import { USAGE_PARSERS, USAGE_STATUSES, type Usage, type UsageTokens } from "./usage";
+import type { Usage, UsageTokens } from "./usage";
 
 export const TURNS_VERSION = 1;
 export const PROCESS_ROLES = ["task", "review"] as const;
