@@ -16,6 +16,7 @@ import { legacyChecks } from "./legacy";
 import { checkMemory } from "./memory";
 import { checkReceipts } from "./receipts";
 import { countChecks, type DoctorCheck, type DoctorReport, type DoctorSkip, fail, pass, warn } from "./result";
+import { runStateChecks } from "./run-state";
 import { checkSnapshots } from "./snapshots";
 import { checkTasks } from "./tasks";
 
@@ -108,7 +109,8 @@ async function configured(root: string, config: AriConfig): Promise<{ first: Doc
   const tasks = await attempt("tasks", () => checkTasks(root, config));
   const memory = await attempt("sleep", () => checkMemory(root));
   const snapshots = await attempt("snapshots", async () => [await checkSnapshots(root)]);
-  return { first, last: [...agents, ...tasks, ...memory, ...snapshots] };
+  const runState = await attempt("run state", () => runStateChecks(root, config));
+  return { first, last: [...agents, ...tasks, ...memory, ...snapshots, ...runState] };
 }
 
 async function autoMemoryChecks(state: InstallState, environment: NodeJS.ProcessEnv): Promise<DoctorCheck[]> {
