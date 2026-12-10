@@ -189,8 +189,9 @@ function quoteStdinPath(path: string): string {
 }
 
 export function hashReleasePlan(plan: ReleasePlan, stones: readonly StoneJson[]): string {
+  const orderedStones = [...stones].sort((left, right) => compareText(left.id, right.id));
   return createHash("sha256")
-    .update(JSON.stringify(canonicalizeJson({ ...plan, stones })))
+    .update(JSON.stringify(canonicalizeJson({ ...plan, stones: orderedStones })))
     .digest("hex");
 }
 
@@ -200,9 +201,13 @@ export function canonicalizeJson(value: unknown): unknown {
   return Object.fromEntries(
     Object.entries(value)
       .filter(([, entry]) => entry !== undefined)
-      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+      .sort(([left], [right]) => compareText(left, right))
       .map(([key, entry]) => [key, canonicalizeJson(entry)]),
   );
+}
+
+function compareText(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 async function toMetadataGitPath(repositoryRoot: string, path: string): Promise<string> {
