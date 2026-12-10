@@ -94,7 +94,7 @@ async function targetsStep(state: InstallState, agents: readonly InstallAgent[],
 
 async function gitManagerStep(state: InstallState): Promise<void> {
   const manager = state.hookManager;
-  if (manager === null) return;
+  if (manager === null || manager.runsAri) return;
   warn(
     `${manager.name} manages this repository's git hooks, so ari will not write .git/hooks`,
     "Add these lines to it, or commits and pushes skip ari's checks",

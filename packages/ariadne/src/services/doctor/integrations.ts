@@ -48,8 +48,10 @@ function missingKinds(state: InstallState, agent: (typeof INSTALL_AGENT_NAMES)[n
 }
 
 function gitCoverage(state: InstallState): DoctorCheck[] {
-  if (state.hookManager !== null) {
-    return [pass(GIT_HOOKS, `${state.hookManager.name} manages them, so ari leaves them alone`)];
+  const manager = state.hookManager;
+  if (manager !== null) {
+    const detail = manager.runsAri ? "and runs ari's checks" : "so ari leaves them alone";
+    return [pass(GIT_HOOKS, `${manager.name} manages them, ${detail}`)];
   }
   const git = state.targets.find((target) => target.id === "git");
   if (git === undefined || git.status !== "missing" || git.problem !== null) return [];

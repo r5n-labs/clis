@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { CONFIG_UNSET, gitPath, runGit, SUCCESS } from "../repo";
 import type { InstallAction } from "./settings-file";
@@ -8,7 +8,7 @@ import { writeAtomically } from "./settings-file";
 export type GitHookFile = { hook: string; path: string; action: InstallAction };
 export type InstalledGitHooks = { agent: "git"; files: GitHookFile[] };
 
-export type GitHookManager = { name: string; hint: string; lines: readonly string[] };
+export type GitHookManager = { name: string; hint: string; lines: readonly string[]; runsAri: boolean };
 export type PlannedGitHook = GitHookFile & { target: string; script: string };
 
 type GitHook = { name: string; command: string };
@@ -122,30 +122,51 @@ export async function gitHookManager(root: string): Promise<GitHookManager | nul
   });
   const hooksPath = configured.stdout.trim();
   if (configured.exitCode === SUCCESS && hooksPath.length > 0) {
-    return withLines(`core.hooksPath (${hooksPath})`, hookLines(`${hooksPath}/`), "Add the lines yourself: ");
+    const directory = isAbsolute(hooksPath) ? hooksPath : join(root, hooksPath);
+    return withLines(
+      `core.hooksPath (${hooksPath})`,
+      hookLines(`${hooksPath}/`),
+      "Add the lines yourself: ",
+      hookFilesRunAri(directory),
+    );
   }
   const lefthook = LEFTHOOK_FILES.find((file) => existsSync(join(root, file)));
   if (lefthook !== undefined) {
     const lines = YAML_FILE.test(lefthook) ? lefthookYaml() : hookLines("lefthook ");
+    const config = readText(join(root, lefthook));
     return withLines(
       `lefthook (${lefthook})`,
       lines,
       YAML_FILE.test(lefthook) ? `Add to ${lefthook}:\n` : "Add the lines yourself: ",
+      GIT_HOOKS.every(({ command }) => config.includes(command)),
     );
   }
   if (existsSync(join(root, HUSKY_DIRECTORY))) {
-    return withLines("husky", hookLines(`${HUSKY_DIRECTORY}/`), "Add the lines yourself: ");
+    return withLines(
+      "husky",
+      hookLines(`${HUSKY_DIRECTORY}/`),
+      "Add the lines yourself: ",
+      hookFilesRunAri(join(root, HUSKY_DIRECTORY)),
+    );
   }
   return null;
+}
+
+function hookFilesRunAri(directory: string): boolean {
+  return GIT_HOOKS.every(({ command, name }) => readText(join(directory, name)).includes(command));
+}
+
+function readText(path: string): string {
+  return existsSync(path) && statSync(path).isFile() ? readFileSync(path, "utf-8") : "";
 }
 
 function hookLines(prefix: string): string[] {
   return GIT_HOOKS.map((hook) => `${prefix}${hook.name}: ${hook.command}`);
 }
 
-function withLines(name: string, lines: readonly string[], lead: string): GitHookManager {
+function withLines(name: string, lines: readonly string[], lead: string, runsAri: boolean): GitHookManager {
   const separator = lead.endsWith("\n") ? "\n" : "; ";
-  return { hint: `${lead}${lines.join(separator)}`, lines, name };
+  return { hint: `${lead}${lines.join(separator)}`, lines, name, runsAri };
 }
 
 function lefthookYaml(): string[] {
