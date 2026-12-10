@@ -1,21 +1,19 @@
+# base
 .DS_Store
-node_modules
-dist/
-gh-runners
-.claude
-.env*
-!.env.example
-CLAUDE.md
-
-# Bun cache
 .bun/
+.env*
+.vscode/launch.json
+CLAUDE.md
+dist/
+node_modules
 var/
 
-.vscode/launch.json
-
-# Argus state beside the committed review config
+# clis
 .argus/*
-!.argus/config.json
-
-# Task worktrees of ari run --all
+.claude
 /.ari-worktrees/
+gh-runners
+
+# excluded
+!.argus/config.json
+!.env.example
