@@ -12,6 +12,7 @@ import {
   newRecord,
   recordFailure,
   recordStageSuccess,
+  recordWaiting,
   resolve,
   start,
 } from "../../src/domain/record";
@@ -221,6 +222,33 @@ describe("recordFailure", () => {
       ["failed", "attempt 2 of 2: checks, scope"],
       ["blocked", "attempt budget exhausted"],
     ]);
+  });
+});
+
+describe("local ids in a recorded attempt", () => {
+  const LOCAL_ID = "local:0123456789ab";
+  const attempt: FailedAttempt = {
+    at: LATER,
+    gates: [
+      { checks: [], details: [`the design cites ${LOCAL_ID}`], gate: "approval", ok: false, summary: LOCAL_ID },
+      { checks: [], details: [`${LOCAL_ID}-2 was named`], gate: "review", ok: false, summary: "no verdict" },
+    ],
+    stage: "design",
+    treeHash: "f",
+  };
+  const hidden = [
+    { details: ["the design cites <local id>"], summary: "<local id>" },
+    { details: ["<local id> was named"], summary: "no verdict" },
+  ];
+
+  test.each([
+    ["a failed attempt", (record: TaskRecord) => recordFailure(record, attempt, 3)],
+    ["a waiting stage", (record: TaskRecord) => recordWaiting(record, attempt)],
+  ])("are hidden in %s", (_name, write) => {
+    const written = write(active());
+
+    expect(JSON.stringify(written)).not.toContain("local:");
+    expect(written.lastFailure?.gates).toMatchObject(hidden);
   });
 });
 
