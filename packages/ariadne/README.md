@@ -215,6 +215,7 @@ Every task agent of a run sees `ARI_RUN`, set to the run's id. While it is set, 
 ```sh
 ari run --all --agent claude   # take every ready task through its worktree
 ari run --report               # what the last run did and what waits for you, live while a run is going
+ari run --all --workers 2      # two independent tasks at once
 ```
 
 Set `run.setup` first, so each worktree installs its own packages (here `bun install --frozen-lockfile`) instead of resolving them from the main checkout's `node_modules/` (the report warns while it is empty):
@@ -250,6 +251,20 @@ Other states that need a person carry no `In <worktree>:` line; the task's `reas
 A task whose agent cannot be reached (a timeout, a crash) is `unavailable` and the queue goes on with the others; after two runs in a row it blocks the task with a question that names the cause and its log under `.git/ari/run/logs/`. The queue stops for every task only when the agent cannot start or two tasks are unavailable in one run. A run killed half way is picked up by the next one, which stops only the agent processes it can prove it started. A run skips the automatic sleep pass of the tasks it finishes: run `ari memory --sleep` after you merge the integration branch, by hand or in CI.
 
 A headless agent needs its own allow rules for the commands it runs, and some agents need their own trust for every new worktree path, which ari never grants: for Gemini CLI set `GEMINI_CLI_TRUST_WORKSPACE=true` where `ari run --all` starts and list it in `agents.<name>.env`; for Codex, trust the worktree location in its project trust. See [the command reference](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#unattended-runs).
+
+### Parallel workers
+
+`ari run --all --workers 2` runs up to two tasks at once, each in a child process of its own: the same ari, running `ari run --task <id> --json` in the task's worktree. `run.workers` (1 to 8, default 1) sets the number for the clone and `--workers` overrides it for one run; with one worker the queue runs in its own process as before. Neither changes a started task's frozen gates or the trust digest.
+
+```json
+{ "run": { "workers": 2 } }
+```
+
+ari cuts every scope and lock glob at its first wildcard segment (`src/**` becomes `src`, `pkg/a/*.ts` becomes `pkg/a`, and `**/*.ts` becomes empty and so meets every path). Two tasks run at once only when no scope prefix of either equals, contains or lies inside a scope or lock prefix of the other; tasks that conflict run one after another in queue order, and no later task overtakes a waiting one that it conflicts with. In this monorepo every task of the ariadne package claims `packages/ariadne/**`, so those tasks run one at a time.
+
+Each task is integrated as it finishes, one at a time: a task that finishes after another was integrated is rebased onto it and its checks run again. Stdout still holds only the report. Stderr gets one line per task when it starts, naming its worktree and its worker log, and one when it ends, naming its outcome. Each child's stderr, which holds what its agents printed, goes to `.git/ari/run/workers/<run>/<id>.log`, and its own report to the `.json` file beside it; both are mode 0600 and kept for the newest 20 runs, like the run ledger.
+
+Ctrl-C stops every child and its agents, waiting up to 15 seconds before it kills what is left, and the next run resumes each task. A child that dies leaves its task `skipped`, with a reason that names its log, and the next run resumes it. When `ari run --all` itself dies, its children go on working: the next run lists each of them under `recovered` as `adopted`, starts no agent for its task and integrates the task once the child ends.
 
 ### Run ledger
 

@@ -29,6 +29,7 @@ const REPORT_KEYS = [
   "notOnBranch",
   "recovered",
   "kept",
+  "workers",
 ];
 
 function read(...path: string[]): string {

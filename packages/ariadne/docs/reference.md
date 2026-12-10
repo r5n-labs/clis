@@ -606,9 +606,9 @@ A long task needs a higher `run.turnTimeoutSeconds`. Set `agents.<name>.timeoutS
 
 ### Unattended runs
 
-`ari run --all [--agent <name>] [--model <model>]` (JSON) runs every ready task in its own worktree and branch and integrates it on `run.branch`. `ari run --report` (JSON) prints the newest report of this clone, from any of its worktrees, live while a run is going. `--all`, `--report` and `--task` are modes and at most one is given; `--report` takes no other option. A misuse exits 2 with the right form as its hint: `--all --task x` gives `--all runs every ready task and --task runs one` (`Run 'ari run --all' or 'ari run --task <id>'`), and `--report` with any other option gives `--report only reads the last run's report` (`Run 'ari run --report'`).
+`ari run --all [--agent <name>] [--model <model>] [--workers <n>]` (JSON) runs every ready task in its own worktree and branch and integrates it on `run.branch`, up to `--workers` tasks at once (see [Parallel workers](#parallel-workers)). `ari run --report` (JSON) prints the newest report of this clone, from any of its worktrees, live while a run is going. `--all`, `--report` and `--task` are modes and at most one is given; `--report` takes no other option. A misuse exits 2 with the right form as its hint: `--all --task x` gives `--all runs every ready task and --task runs one` (`Run 'ari run --all' or 'ari run --task <id>'`), `--report` with any other option gives `--report only reads the last run's report` (`Run 'ari run --report'`), `--workers` without `--all` gives `--workers needs --all` (`Run 'ari run --all --workers <n>'`), a value that is not a whole number from 1 to 8 gives `--workers takes a whole number from 1 to 8` (`Pass a number from 1 to 8, or leave --workers out to use run.workers (default 1)`), and a value that is not a number at all gives the parser's `Invalid number for --workers: "<value>"`.
 
-`ari run --all` exits 0 when every task of its report is `integrated` (or there is none) and `waitingOn` is empty, 1 otherwise or when an error ended the run, and 130, 143 or 129 on SIGINT, SIGTERM or SIGHUP. `ari run --report` exits 1 with `No run report exists in this clone` and the hint `Run 'ari run --all' first` when there is no report. Before it changes anything, `ari run --all` refuses with exit 1, in this order:
+`ari run --all` exits 0 when every task of its report is `integrated` (or there is none) and `waitingOn` is empty, 1 otherwise or when an error ended the run, and 130, 143 or 129 on SIGINT, SIGTERM or SIGHUP, with workers only after every child has ended. `ari run --report` exits 1 with `No run report exists in this clone` and the hint `Run 'ari run --all' first` when there is no report. Before it changes anything, `ari run --all` refuses with exit 1, in this order:
 
 | Tag | When |
 | --- | --- |
@@ -623,7 +623,17 @@ A long task needs a higher `run.turnTimeoutSeconds`. Set `agents.<name>.timeoutS
 
 Past these refusals every run writes and prints its report, also when an error ends it: the report's `state` is then `failed`, and an error that is not one of ari's own (a git command or a file that fails unexpectedly) carries the tag `RunFailed`. A failing git command inside one task worktree (`RunGitFailed`) or a task record there that cannot be read stops only that task.
 
-A person's `ari run` in a task worktree takes that task's lease, so a run started meanwhile, or one already running that reaches the task later, leaves the task alone and lists it under `kept`; it refuses with `RunInProgress` while the lease's run or its agent's process group is alive.
+`ari run` without `--all` in a task worktree checks that task's lease before it reads or changes anything, in one hold of the lease's lock, and the first row that applies decides:
+
+| The lease | What `ari run` does |
+| --- | --- |
+| belongs to this worktree's task, and `--task` names another task | refuses with `RunInTaskWorktree` and `This checkout is the task worktree of "<task>"; ari run here drives only that task` |
+| names the `ari run --all` that started this process as a worker (its parent, with the same start token as `lock.json`) | worker mode: writes its own pid and start token and the run id of `lock.json`, and drives the task unattended |
+| names another live process with its start token (another `ari run`, a worker, or the run whose recovery owns it) | refuses with `RunInProgress`, `Another ari run (pid <pid>) is driving task "<id>" in this worktree` and the hint `Wait for it, or run 'ari run --report' to follow it` |
+| names a dead owner whose recorded agent group lost its leader but still has members | refuses with `RunInProgress`, naming the group |
+| names a dead owner otherwise | writes its own pid, start token and a new run id into the lease, stops the dead owner's agent group when its leader still has the recorded start token, and resumes the task: after a stopped or vanished turn its first prompt holds the interrupted line, and a turn that ended is settled first |
+
+So `ari run --task <id>` in the worktree takes over a task that a dead run left, and an `ari run --all` started meanwhile, or one already running that reaches the task, adopts it instead of starting an agent for it.
 
 #### The queue
 
@@ -644,7 +654,35 @@ A person's `ari run` in a task worktree takes that task's lease, so a run starte
 6. After `done`, ari checks that the worktree is still on `ari/task/<id>`, runs `git add --all` and `git commit` with your hooks (never `--no-verify`), subject the contract's title and body `Ariadne task <id> (<pack>), run <run>.`, rebases the task's own commits with `git rebase --onto <tip> <fork>`, re-runs `ari verify --base <tip>` in the worktree when it rebased or the committed tree differs from the checked one outside `.ari/`, and moves the branch with a compare-and-swap. Then `git worktree remove` (never `--force`), the task branch, its trust record and its lease go.
 7. Repeat until nothing can be picked, write the final report and remove `lock.json`.
 
+Recovery and every later take of a lease happen in one hold of the lease's lock with the read that justifies them: a lease whose owner is dead gets the current run's pid and start token (its `run` stays), and a lease whose owner lives with its start token is adopted (below), whatever the worker count.
+
 A task whose turn timed out or crashed is `unavailable` and the queue goes on with the others. After two runs in a row in which the same task ends `unavailable` (a counter in its lease), ari blocks it with a question that names the cause and the log. The queue stops for every task only when the agent cannot start, or when two tasks end `unavailable` in one run. ari skips the automatic sleep pass of the tasks that an unattended run finishes, also an agent's own `ari done` while `ARI_RUN` is set: a person or CI runs `ari memory --sleep` after integrating.
+
+#### Parallel workers
+
+`ari run --all --workers <n>`, or `run.workers` without the option, runs up to `n` tasks at once (1 to 8; `--workers` wins over `run.workers`). With one worker the queue drives each task in its own process and no worker file is written. With two or more, the run, the supervisor, keeps the lock, the leases, the integration and the report, and starts one child process per task: the same executable with the runtime flags it was started with (`--no-env-file`, `--env-file=<path>`, `--config=<path>`), the same entry script and `run --task <id> --json`, plus `--agent` and `--model` when given. The child runs in the task's worktree with the supervisor's environment, without `ARI_RUN` and without git's location variables (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and the like), and its own lease check (above) recognises its parent and puts it in worker mode.
+
+The supervisor fills free slots in the queue's pick order and starts a task only when it does not conflict with a running or adopted task, or with an earlier task that is waiting for one. Conflicts follow the static prefix of each glob: the path segments before the first one that holds an unescaped `*`, `?`, `[` or `{`, with escape backslashes dropped (`src/**` gives `src`, `src/a.ts` gives `src/a.ts`, `pkg/a/*.ts` gives `pkg/a`, `**/*.ts` and `{x,y}/**` give an empty prefix, `lit/\*/**` gives `lit/*`). Two prefixes meet when they are equal, one is empty, or one is a parent directory of the other (`src` meets `src/a.ts`; `src/a.ts` does not meet `src/a.ts.bak`). Two tasks conflict when a scope glob of either meets a scope or lock glob of the other; two lock globs never conflict, and globs under `.ari/` are left out. The contract at the integration branch's tip decides, else the worktree's; a footprint that cannot be read conflicts with everything.
+
+A task that finishes is integrated as before, one at a time, so a task that ends after another was integrated is rebased onto it and its checks run again on the combined tree. A task that waits for a person, is blocked or is `unavailable` frees its slot; new starts stop only when the queue stops (the agent cannot start, or two tasks end `unavailable`), and running children then finish and are integrated. Every child's stdout and stderr go to two files, never to the supervisor's terminal:
+
+| File | Content |
+| --- | --- |
+| `ari/run/workers/<run>/<id>.log` | the child's stderr: its own messages and what its agents print, appended |
+| `ari/run/workers/<run>/<id>.json` | the child's stdout: its `ari run --json` report, or the error document of a refusal; truncated at each start |
+
+Both sit under `<git-common-dir>/`, mode 0600 in a directory of mode 0700, and are pruned with the run ledger's files of the same run. The supervisor's stdout holds only the report, and its stderr gets, in both modes, one line per start and one per end, each prefixed with ari run:, giving `<id> started in <worktree>; its output is in <log>` and `<id> <outcome>`.
+
+When a child exits, the supervisor takes its lease back in one hold of the lease's lock and settles the task from the child's report: a `done` task is committed and integrated, a waiting or blocked one gets its person action, an unavailable one is counted as in process. An error document of `ConfigNotTrusted` or `AgentStartFailed` stops the queue as in process; changed frozen inputs make the task wait for a contract approval. On SIGINT, SIGTERM or SIGHUP the supervisor sends SIGTERM to every child, which stops its agent group, waits up to 15 seconds, sends SIGKILL to those still running, writes the report as `interrupted`, removes the lock and exits with the signal's code; no record changes, and the next run resumes each task with the interrupted line.
+
+| Crash | What is left | What happens |
+| --- | --- | --- |
+| a child dies (SIGKILL, a crash) | a lease whose owner is dead, perhaps a live agent group | at once, the supervisor takes the lease back, stops the group only when its leader has the recorded start token, reports the task `skipped` with `the worker for <id> exited <code> without a result; see <log>`, keeps the lease for the next run and goes on; the next run resumes the task without spending an attempt |
+| the supervisor dies while children run | children that own their leases, a stale `lock.json` | the next `ari run --all` takes over the lock (`recovered` kind `lock`) and adopts every lease whose owner lives |
+| the supervisor dies before a child's handshake | a child whose parent is gone | the child finds the lease's owner dead and takes the lease over, so the next run adopts it, or the child refuses with `RunInProgress` when that run's recovery took the lease first |
+| the supervisor dies while it integrates | the queue's integration rows | as without workers; the other children go on and are adopted |
+
+An adopted owner is listed under `recovered` with kind `adopted`. It counts toward the worker cap and the conflict rule, gets no agent and no recovery, and is polled; a run with one worker waits for it before it uses its slot. When it ends, the supervisor takes the lease over only while the lease still names that owner, then settles the task from the worktree's record as recovery does: a done task is integrated, a waiting or blocked one gets its action, and any other goes back into the pick order. The lease's `run` names the adopted owner's run, so the task's `worker` entry names that run's worker files when they exist.
 
 #### Worktrees, carried files and setup
 
@@ -660,6 +698,7 @@ ari copies into each new worktree, byte for byte with its mode, every ignored fi
 | `run.worktrees` | `.ari-worktrees` | Where task worktrees live |
 | `run.copy` | `[]` | Globs of ignored files to copy into each new worktree |
 | `run.setup` | `[]` | Commands (argv arrays) to run in each new worktree before its first turn; part of the trust subject as `run.setup[<i>]` when non-empty |
+| `run.workers` | 1 | How many tasks run at once, each in its own process ([Parallel workers](#parallel-workers)); a whole number from 1 to 8, outside the trust subject and the frozen gates |
 
 #### Run state
 
@@ -673,6 +712,7 @@ Everything lives in `<git-common-dir>/ari/run/` and is written atomically:
 | `reports/<run>.json` | the reports, mode 0600; the newest 20 are kept |
 | `turns/<run>.jsonl` | the [run ledger](#the-run-ledger): one line per agent process launch and exit and per settle |
 | `logs/<run>/<task>-<n>.log`, `logs/<run>/<task>-<n>-review.log` | the output of each agent process, mode 0600 |
+| `workers/<run>/<id>.log`, `workers/<run>/<id>.json` | the stderr and the report of each worker process of a run with two or more workers, mode 0600 |
 | `locks/` | lock files held while one process writes the files above |
 
 A file that fails to parse is named with the hint `Delete <path> if no ari run is running; the next run rebuilds what it can from the worktrees and branches`.
@@ -693,17 +733,18 @@ A file that fails to parse is named with the hint `Delete <path> if no ari run i
   "reason": null,
   "warnings": [],
   "tasks": [
-    { "id": "add-login", "outcome": "waiting", "stage": "design", "reason": "…", "worktree": "/work/project/.ari-worktrees/add-login", "branch": "ari/task/add-login", "commit": null, "changed": false, "design": ".ari/designs/add-login.md", "action": { "cwd": "/work/project/.ari-worktrees/add-login", "command": "ari approve add-login" }, "turnCount": 1, "durationMs": 412000, "tokens": null, "costUsd": null, "usageTurns": 0, "log": "…", "tail": null, "interruptedLog": null }
+    { "id": "add-login", "outcome": "waiting", "stage": "design", "reason": "…", "worktree": "/work/project/.ari-worktrees/add-login", "branch": "ari/task/add-login", "commit": null, "changed": false, "design": ".ari/designs/add-login.md", "action": { "cwd": "/work/project/.ari-worktrees/add-login", "command": "ari approve add-login" }, "turnCount": 1, "durationMs": 412000, "tokens": null, "costUsd": null, "usageTurns": 0, "log": "…", "tail": null, "interruptedLog": null, "worker": { "log": "/work/project/.git/ari/run/workers/20261209T120000000Z/add-login.log", "result": "/work/project/.git/ari/run/workers/20261209T120000000Z/add-login.json", "exitCode": 0 } }
   ],
   "waitingOn": [{ "id": "add-logout", "dependsOn": ["add-login"] }],
   "drafts": [{ "id": "idea", "worktree": null }],
   "notOnBranch": ["late-task"],
   "recovered": [{ "id": "add-login", "kind": "agent-stopped", "detail": "…" }],
-  "kept": [{ "worktree": "…", "reason": "…" }]
+  "kept": [{ "worktree": "…", "reason": "…" }],
+  "workers": 2
 }
 ```
 
-`state` is `running`, `finished`, `interrupted` or `failed`; `reason` holds the error's message and hint for a `failed` run and the cause when the queue stopped for unavailable tasks. `warnings` holds lines that do not stop the run, such as an empty `run.setup` beside an ignored `node_modules/`. A task's `outcome` is `integrated`, `waiting`, `blocked`, `unavailable`, `integration`, `leftover`, `skipped` or `running`; `action` is `{ cwd, command }` with one of `ari approve <id>`, `ari approve <id> --answer "<answer>"`, `ari approve <id> --contract --reason "<text>"` and `ari approve --config`, or `null`: states that a person resolves with git (`integration`, `leftover`) have no `action` and say in `reason` what to run and where, and `log`, `tail`, `turnCount`, `durationMs`, `tokens`, `costUsd`, `usageTurns` and `interruptedLog` are the [run ledger's totals](#the-run-ledger). `recovered` kinds are `lock`, `creating-removed`, `agent-stopped`, `pid-reused`, `agent-gone`, `turn-settled`, `committed`, `rebase-aborted` and `cleaned-up`.
+`state` is `running`, `finished`, `interrupted` or `failed`; `reason` holds the error's message and hint for a `failed` run and the cause when the queue stopped for unavailable tasks. `warnings` holds lines that do not stop the run, such as an empty `run.setup` beside an ignored `node_modules/`. A task's `outcome` is `integrated`, `waiting`, `blocked`, `unavailable`, `integration`, `leftover`, `skipped` or `running`; `action` is `{ cwd, command }` with one of `ari approve <id>`, `ari approve <id> --answer "<answer>"`, `ari approve <id> --contract --reason "<text>"` and `ari approve --config`, or `null`: states that a person resolves with git (`integration`, `leftover`) have no `action` and say in `reason` what to run and where, and `log`, `tail`, `turnCount`, `durationMs`, `tokens`, `costUsd`, `usageTurns` and `interruptedLog` are the [run ledger's totals](#the-run-ledger). `recovered` kinds are `lock`, `creating-removed`, `agent-stopped`, `pid-reused`, `agent-gone`, `turn-settled`, `committed`, `rebase-aborted`, `cleaned-up` and `adopted`. `workers` is the worker count of the run, and a task's `worker` is `{ log, result, exitCode }` with absolute paths when a worker process drove it (`exitCode` is `null` while it runs), else `null`.
 
 The text report leads with `<n> task(s) wait for a person: cd into the task worktree, then approve with the command shown under each task.` and prints each action as `In <worktree>: <command>`. A `notOnBranch` line says to commit the task's `.ari/tasks/<id>.md` and `.ari/tasks/<id>.json` so that they reach the integration branch, and while the branch is ahead of your `HEAD` the report ends with `Merge <branch> into your branch when you want its work; ari never pushes.`
 
