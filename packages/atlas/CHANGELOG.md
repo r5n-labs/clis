@@ -1,5 +1,22 @@
 # @r5n/atlas
 
+## 🐛 0.8.1 (2026-12-10)
+
+### 🪨 Bug fixes
+
+- [`cd28741`](https://github.com/r5n-labs/clis/commit/cd28741) fix(atlas): forward a signal that arrives while the command starts (#177)
+  <details>
+  <summary>Details</summary>
+
+  atlas run spawned the command first and registered its signal
+  forwarding afterwards. A SIGTERM or SIGHUP that reached atlas in
+  between took the default action: atlas died with 128 plus the signal
+  and left the command running without a parent to forward to. The
+  handlers are now registered before the spawn, and a signal that comes
+  before the child exists is sent to it as soon as it does. Parallel
+  test runs exposed the window.
+  </details>
+
 ## ✨ 0.8.0 (2026-12-10)
 
 ### 🪨 feat(atlas): merge the profiles commands, export to stdout with --out - and suggest the next command in help
