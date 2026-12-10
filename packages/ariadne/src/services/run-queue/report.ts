@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { Exit, FAILURE_EXIT_CODE, writeFileAtomically } from "@r5n/cli-core";
 import { stableStringify } from "../../domain/json";
 import { withValidation } from "../../domain/validate";
 import { compareTimestampIds, isTimestampId } from "../ledger-files";
-import { PRIVATE_FILE_MODE } from "../run-ledger/turns";
+import { PRIVATE_FILE_MODE, privateDirectory } from "../run-ledger/turns";
 import { stateHint } from "./lease-schema";
 import { JSON_EXTENSION, type RunPaths, reportPath } from "./paths";
 import { type ReportTask, type RunQueueReport, readReport } from "./report-schema";
@@ -13,7 +13,7 @@ export const KEPT_REPORTS = 20;
 export const NO_REPORT = "NoRunReport";
 
 export function writeReport(paths: RunPaths, report: RunQueueReport): void {
-  mkdirSync(paths.reports, { recursive: true });
+  privateDirectory(paths.reports);
   writeFileAtomically(reportPath(paths, report.run), stableStringify(report), { mode: PRIVATE_FILE_MODE });
 }
 

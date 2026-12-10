@@ -148,6 +148,7 @@ describe("the log of an unavailable task", () => {
     expect(String(lost.tail).split("\n")).toEqual(Array.from({ length: 20 }, (_, index) => `line ${index + 11}`));
     expect((taskOf(shown, "kept") as unknown as Record<string, unknown>).tail).toBeNull();
     expect(modeOf(join(runDirectory(repo), "reports", `${shown.run}.json`))).toBe(PRIVATE_FILE);
+    expect(modeOf(join(runDirectory(repo), "reports"))).toBe(PRIVATE_DIRECTORY);
   });
 
   test("names the review agent that gave no verdict and its last 20 lines", async () => {
