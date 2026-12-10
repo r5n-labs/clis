@@ -29,6 +29,7 @@ export type RunLock = {
 export type TakenLock = { lock: RunLock; tookOver: RunLock | null };
 
 export const RUN_IN_PROGRESS = "RunInProgress";
+export const RUN_IN_TASK_WORKTREE = "RunInTaskWorktree";
 
 const LOCK_VERSION = 1;
 const LOCK_KEYS = ["version", "run", "pid", "host", "start", "root", "branch", "startedAt"];

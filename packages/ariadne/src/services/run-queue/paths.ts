@@ -15,7 +15,9 @@ export type RunPaths = {
   logs: string;
   turns: string;
   locks: string;
+  workers: string;
 };
+export type WorkerFiles = { log: string; result: string };
 
 export const RUN_DIRECTORY = "run";
 export const LEASE_DIRECTORY = "tasks";
@@ -27,6 +29,7 @@ export const JSON_EXTENSION = ".json";
 const GIT_ENTRY = ".git";
 const LOG_DIRECTORY = "logs";
 const TURNS_DIRECTORY = "turns";
+const WORKERS_DIRECTORY = "workers";
 const LOCKS_DIRECTORY = "locks";
 const TASK_LOCKS_DIRECTORY = "tasks";
 const LOCK_EXTENSION = ".lock";
@@ -55,7 +58,17 @@ export function pathsUnder(common: string, mainCheckout: string): RunPaths {
     run,
     tasks: join(run, LEASE_DIRECTORY),
     turns: join(run, TURNS_DIRECTORY),
+    workers: join(run, WORKERS_DIRECTORY),
   };
+}
+
+export function workerDirectory(paths: RunPaths, run: string): string {
+  return join(paths.workers, run);
+}
+
+export function workerFiles(paths: RunPaths, run: string, id: string): WorkerFiles {
+  const directory = workerDirectory(paths, run);
+  return { log: join(directory, `${id}${LOG_EXTENSION}`), result: join(directory, `${id}${JSON_EXTENSION}`) };
 }
 
 export function leasePath(paths: RunPaths, id: string): string {

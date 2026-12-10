@@ -19,6 +19,7 @@ export type QueueTask = {
   design: string | null;
   action: { cwd: string; command: string } | null;
   log: string | null;
+  worker: { log: string; result: string; exitCode: number | null } | null;
 };
 export type QueueReport = {
   version: number;
@@ -38,6 +39,7 @@ export type QueueReport = {
   notOnBranch: string[];
   recovered: { id: string | null; kind: string; detail: string }[];
   kept: { worktree: string; reason: string }[];
+  workers: number;
 };
 export type QueueResult = AriResult & { report: QueueReport };
 export type ErrorDocument = { error: { _tag: string; message: string; hint: string; exitCode: number } };

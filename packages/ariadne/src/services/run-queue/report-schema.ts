@@ -37,11 +37,13 @@ export const RECOVERED_KINDS = [
   "committed",
   "rebase-aborted",
   "cleaned-up",
+  "adopted",
 ] as const;
 
 export type ReportState = (typeof REPORT_STATES)[number];
 export type TaskOutcome = (typeof TASK_OUTCOMES)[number];
 export type RecoveredKind = (typeof RECOVERED_KINDS)[number];
+export type WorkerEntry = { log: string; result: string; exitCode: number | null };
 export type ReportTask = LedgerTotals & {
   id: string;
   outcome: TaskOutcome;
@@ -53,6 +55,7 @@ export type ReportTask = LedgerTotals & {
   changed: boolean;
   design: string | null;
   action: PersonAction | null;
+  worker: WorkerEntry | null;
 };
 export type WaitingTask = { id: string; dependsOn: string[] };
 export type DraftTask = { id: string; worktree: string | null };
@@ -76,6 +79,7 @@ export type RunQueueReport = {
   notOnBranch: string[];
   recovered: Recovered[];
   kept: Kept[];
+  workers: number;
 };
 
 const REPORT_KEYS = [
@@ -96,6 +100,7 @@ const REPORT_KEYS = [
   "notOnBranch",
   "recovered",
   "kept",
+  "workers",
 ];
 const TASK_KEYS = [
   "id",
@@ -116,8 +121,11 @@ const TASK_KEYS = [
   "usageTurns",
   "tail",
   "interruptedLog",
+  "worker",
 ];
 const TOKEN_KEYS = ["input", "output", "cacheRead", "cacheWrite", "reasoning"];
+const WORKER_KEYS = ["log", "result", "exitCode"];
+const IN_PROCESS = 1;
 
 export function readReport(value: unknown): RunQueueReport {
   const raw = readObject(value, "report", REPORT_KEYS);
@@ -141,6 +149,7 @@ export function readReport(value: unknown): RunQueueReport {
     version: REPORT_VERSION,
     waitingOn: readList(raw.waitingOn, "waitingOn", readWaiting),
     warnings: readStringList(raw.warnings, "warnings"),
+    workers: optional(raw.workers, IN_PROCESS, (value) => readPositiveInteger(value, "workers")),
   };
 }
 
@@ -171,8 +180,23 @@ function readTask(value: unknown, path: string): ReportTask {
     usageTurns: optional(raw.usageTurns, NO_TOTALS.usageTurns, (value) =>
       readNonNegativeInteger(value, at("usageTurns")),
     ),
+    worker: optional(raw.worker, null, (value) => nullable(value, at("worker"), readWorker)),
     worktree: readNullableString(raw.worktree, at("worktree")),
   };
+}
+
+function readWorker(value: unknown, path: string): WorkerEntry {
+  const raw = readObject(value, path, WORKER_KEYS);
+  return {
+    exitCode: nullable(raw.exitCode, childPath(path, "exitCode"), readExitCode),
+    log: readString(raw.log, childPath(path, "log")),
+    result: readString(raw.result, childPath(path, "result")),
+  };
+}
+
+function readExitCode(value: unknown, path: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value)) throw new ValidationError(`${path} must be an integer`);
+  return value;
 }
 
 function readTokens(value: unknown, path: string): UsageTokens {

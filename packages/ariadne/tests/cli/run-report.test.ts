@@ -46,6 +46,7 @@ const REPORT_TYPES: Record<string, string> = {
   version: "number",
   waitingOn: "array",
   warnings: "array",
+  workers: "number",
 };
 const TASK_TYPES: Record<string, string[]> = {
   action: ["null", "object"],
@@ -57,6 +58,7 @@ const TASK_TYPES: Record<string, string[]> = {
   outcome: ["string"],
   reason: ["null", "string"],
   stage: ["null", "string"],
+  worker: ["null", "object"],
   worktree: ["null", "string"],
 };
 

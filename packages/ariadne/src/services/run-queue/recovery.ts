@@ -1,16 +1,18 @@
 import { existsSync } from "node:fs";
 import { Exit } from "@r5n/cli-core";
+import { stableStringify } from "../../domain/json";
 import { isWaiting } from "../../domain/outcomes";
 import type { Clock } from "../clock";
 import { groupState, ownerAlive, type ProcessIdentity, stopProvenGroup } from "../process-identity";
 import { gitPath } from "../repo";
+import { writeAtomically } from "../store";
 import { statusAt } from "../task-history";
 import { showTask } from "../workflow";
 import { branchRef } from "./branch";
 import { ancestor, reasonOf, revision, taskGit } from "./git";
-import { removeLease, updateLease } from "./lease";
+import { readLease, removeLease, updateLease, withLeaseLock } from "./lease";
 import type { Lease, LeaseState, PersonAction } from "./lease-schema";
-import type { RunPaths } from "./paths";
+import { leasePath, type RunPaths } from "./paths";
 import type { Kept, Recovered } from "./report-schema";
 import { deleteTaskBranch, removeWorktree, type WorktreeContext } from "./worktree";
 
@@ -29,18 +31,40 @@ export type RecoveryContext = WorktreeContext & {
   actions: (lease: Lease, state: LeaseState, question: string | null) => PersonAction | null;
 };
 
+export type Ownership = { kind: "mine"; lease: Lease } | { kind: "adopted"; lease: Lease } | { kind: "gone" };
+export type Owner = { pid: number; start: string | null };
+
 type AgentFate = "none" | "interrupted" | "gone" | "exited";
 
 const REBASE_DIRECTORIES = ["rebase-merge", "rebase-apply"];
 const DONE = "done";
 
+export function sameOwner(lease: Owner, owner: Owner): boolean {
+  return lease.pid === owner.pid && lease.start === owner.start;
+}
+
+export function ownLease(
+  paths: RunPaths,
+  id: string,
+  me: ProcessIdentity,
+  clock: Clock,
+  change: ((lease: Lease) => Partial<Lease>) | null = null,
+): Ownership {
+  return withLeaseLock(paths, id, () => {
+    const lease = readLease(paths, id);
+    if (lease === null) return { kind: "gone" };
+    const mine = sameOwner(lease, me);
+    if (!mine && ownerAlive({ pid: lease.pid, start: lease.start })) return { kind: "adopted", lease };
+    const fields = change?.(lease) ?? {};
+    if (mine && Object.keys(fields).length === 0) return { kind: "mine", lease };
+    const owned: Lease = { ...lease, ...fields, pid: me.pid, start: me.start, updated: clock() };
+    writeAtomically(leasePath(paths, id), stableStringify(owned));
+    return { kind: "mine", lease: owned };
+  });
+}
+
 export async function recoverLease(context: RecoveryContext, lease: Lease): Promise<Recovery> {
   const id = lease.task;
-  const mine = lease.pid === context.me.pid && lease.start === context.me.start;
-  if (!mine && ownerAlive({ pid: lease.pid, start: lease.start })) {
-    keep(context, lease.worktree, `task "${id}" is driven by pid ${lease.pid}`);
-    return { kind: "stop" };
-  }
   if (!existsSync(lease.worktree)) {
     removeLease(context.paths, id);
     return { kind: "stop" };
@@ -141,7 +165,6 @@ async function classify(context: RecoveryContext, lease: Lease, fate: AgentFate)
   if (record.status === "blocked") return left(context, lease, "blocked", record.question);
   if (record.status === "active" && isWaiting(record, view.stage ?? "")) return left(context, lease, "waiting", null);
   if (fate === "exited") {
-    write(context, lease, { agent: null });
     context.recovered.push({ detail: "settling the stage that the last turn left", id, kind: "turn-settled" });
     return { kind: "mark", mark: "settle" };
   }
@@ -149,10 +172,7 @@ async function classify(context: RecoveryContext, lease: Lease, fate: AgentFate)
     write(context, lease, { agent: null });
     return { kind: "mark", mark: "interrupted" };
   }
-  if (record.status === "active" && fate === "gone") {
-    write(context, lease, { agent: null });
-    return { kind: "mark", mark: "gone" };
-  }
+  if (record.status === "active" && fate === "gone") return { kind: "mark", mark: "gone" };
   write(context, lease, { agent: null });
   return { kind: "left", state: lease.state };
 }

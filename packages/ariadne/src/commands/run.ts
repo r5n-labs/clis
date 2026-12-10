@@ -1,11 +1,10 @@
 import { args, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
+import { MAX_RUN_WORKERS } from "../domain/config";
 import { systemClock } from "../services/clock";
-import { nextTimestampId } from "../services/ledger-files";
-import { currentProcess } from "../services/process-identity";
-import { type LoopHooks, runAgent } from "../services/run-loop";
+import { holdLease } from "../services/run-handshake";
+import { runAgent } from "../services/run-loop";
 import { git, revision } from "../services/run-queue/git";
-import { leaseHooks, leaseOfWorktree, takeLease } from "../services/run-queue/hooks";
 import { runPaths } from "../services/run-queue/paths";
 import { runQueue } from "../services/run-queue/queue";
 import { newestReport } from "../services/run-queue/report";
@@ -13,11 +12,13 @@ import type { RunQueueReport } from "../services/run-queue/report-schema";
 import { renderQueue, renderRun } from "./run-render";
 import { optionalText, projectRoot, requireOutsideRun } from "./shared";
 
-type RunFlags = { all: boolean; report: boolean; task?: string; agent?: string; model?: string };
+type RunFlags = { all: boolean; report: boolean; task?: string; agent?: string; model?: string; workers?: number };
 type RunMode = "all" | "report" | "one";
 
 const REPORT_ONLY = "--report only reads the last run's report";
 const REPORT_FORM = "Run 'ari run --report'";
+const WORKERS_RANGE = `--workers takes a whole number from 1 to ${MAX_RUN_WORKERS}`;
+const WORKERS_HINT = `Pass a number from 1 to ${MAX_RUN_WORKERS}, or leave --workers out to use run.workers (default 1)`;
 
 export const run = defineCommand({
   args: args({
@@ -34,6 +35,10 @@ export const run = defineCommand({
       type: "boolean",
     },
     task: { description: "Task id (defaults to the active task, then the next startable one)", type: "string" },
+    workers: {
+      description: `With --all, run up to this many tasks at once, 1 to ${MAX_RUN_WORKERS}, each in its own process (default: run.workers, else 1)`,
+      type: "number",
+    },
   }),
   description:
     "Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --report shows the last such run",
@@ -41,6 +46,7 @@ export const run = defineCommand({
     "ari run --agent claude",
     "ari run --agent codex --model gpt-5.5 --task add-profile-inheritance --json",
     "ari run --all --agent claude",
+    "ari run --all --workers 2",
     "ari run --report",
     "ari run --json",
   ],
@@ -63,31 +69,33 @@ export const run = defineCommand({
     const root = await projectRoot();
     if (mode === "all") {
       const output = ctx.json ? "stderr" : "inherit";
-      const report = await runQueue(root, { agent, clock: systemClock, model, output });
+      const workers = flags.workers;
+      const report = await runQueue(root, { agent, clock: systemClock, model, output, workers });
       const ahead = await aheadOfHead(root, report);
       ctx.output.result(report, (shown) => renderQueue(shown, ahead));
       return queueSucceeded(report) ? undefined : FAILURE_EXIT_CODE;
     }
-    const held = await personHold(root);
-    const report = await runAgent(root, {
-      agent,
-      model,
-      output: ctx.json ? "stderr" : "inherit",
-      task: optionalText(flags.task, "--task"),
-      ...held,
-    });
+    const held = await holdLease(root, optionalText(flags.task, "--task"), systemClock);
+    const report = await runAgent(root, { agent, model, output: ctx.json ? "stderr" : "inherit", ...held });
     ctx.output.result(report, renderRun);
     return report.outcome === "done" ? undefined : FAILURE_EXIT_CODE;
   },
 });
 
+function workersInRange(workers: number): boolean {
+  return Number.isInteger(workers) && workers >= 1 && workers <= MAX_RUN_WORKERS;
+}
+
 function runMode(flags: RunFlags): RunMode {
   if (flags.report) {
-    if (flags.all || flags.task !== undefined || flags.agent !== undefined || flags.model !== undefined) {
-      throw new UsageError(REPORT_ONLY, REPORT_FORM);
-    }
+    const extra = [flags.task, flags.agent, flags.model, flags.workers].some((value) => value !== undefined);
+    if (flags.all || extra) throw new UsageError(REPORT_ONLY, REPORT_FORM);
     return "report";
   }
+  if (flags.workers !== undefined && !flags.all) {
+    throw new UsageError("--workers needs --all", "Run 'ari run --all --workers <n>'");
+  }
+  if (flags.workers !== undefined && !workersInRange(flags.workers)) throw new UsageError(WORKERS_RANGE, WORKERS_HINT);
   if (flags.all && flags.task !== undefined) {
     throw new UsageError(
       "--all runs every ready task and --task runs one",
@@ -104,15 +112,6 @@ function queueSucceeded(report: RunQueueReport): boolean {
     report.waitingOn.length === 0 &&
     report.tasks.every((task) => task.outcome === "integrated")
   );
-}
-
-async function personHold(root: string): Promise<{ runId?: string; hooks?: LoopHooks }> {
-  const paths = await runPaths(root);
-  const lease = leaseOfWorktree(paths, root);
-  if (lease === null) return {};
-  const runId = nextTimestampId(systemClock(), () => false);
-  takeLease(paths, lease.task, currentProcess(), runId, systemClock);
-  return { hooks: leaseHooks(paths, lease.task, systemClock), runId };
 }
 
 async function aheadOfHead(root: string, report: RunQueueReport): Promise<boolean> {

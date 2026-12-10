@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { startToken } from "../../src/services/process-identity";
@@ -88,6 +88,19 @@ async function oneTask(script: string, fields = basicContract("a")): Promise<Que
   return agent;
 }
 
+function newestReportAdopted(id: string): boolean {
+  const reports = join(runDirectory(repo), "reports");
+  if (!existsSync(reports)) return false;
+  const newest = readdirSync(reports).sort().at(-1);
+  if (newest === undefined) return false;
+  try {
+    const report = JSON.parse(readFileSync(join(reports, newest), "utf8")) as QueueReport;
+    return report.recovered.some((entry) => entry.id === id && entry.kind === "adopted");
+  } catch {
+    return false;
+  }
+}
+
 function kinds(report: QueueReport): string[] {
   return report.recovered.map((entry) => entry.kind);
 }
@@ -128,8 +141,17 @@ describe("a run that another run holds", () => {
     expect(await attemptsOnBranch("a")).toBe(0);
   });
 
-  test("leaves a task alone while a person's ari run drives it", async () => {
-    await oneTask(agentScript());
+  test("adopts a task that a person's ari run drives and integrates it once that run ends", async () => {
+    const personRelease = marker("person-release");
+    await oneTask(
+      [
+        `echo $$ > "${marker("$id.leader")}"`,
+        'case "$1" in',
+        `  *"was interrupted before ari checked it"*) : > "${marker("person.started")}"; until [ -e '${personRelease}' ]; do sleep 0.1; done; ${WRITE_OWN_FILE} ;;`,
+        `  *) : > "${marker("$id.started")}"; until [ -e '${marker("release")}' ]; do sleep 0.1; done; ${WRITE_OWN_FILE} ;;`,
+        "esac",
+      ].join("\n"),
+    );
     await killed(await startedRun("a"));
     process.kill(-leader("a"), SIGKILL);
     await waitFor(() => !alive(leader("a")), "the killed agent");
@@ -140,21 +162,28 @@ describe("a run that another run holds", () => {
       stdin: "ignore",
       stdout: "pipe",
     });
+    await waitFor(() => existsSync(marker("person.started")), "the person's agent");
+    expect(readLeaseFile(repo, "a").pid).toBe(person.pid);
+    const meanwhile = spawnAri(repo, ["run", "--all", "--json"]);
     try {
-      await waitFor(() => readLeaseFile(repo, "a").pid === person.pid, "the person's run to take the lease");
-      await waitFor(() => readLeaseFile(repo, "a").agent !== null, "the person's agent");
+      await waitFor(() => newestReportAdopted("a"), "the run to adopt the person's lease");
 
-      const meanwhile = await runAll(repo);
+      writeFileSync(personRelease, "");
+      await person.exited;
+      await meanwhile.exited;
+      const report = JSON.parse(await new Response(meanwhile.stdout).text()) as QueueReport;
 
-      expect(meanwhile.report.kept.map((entry) => entry.worktree)).toContain(worktreeOf(repo, "a"));
-      expect(meanwhile.report.tasks.find((task) => task.id === "a")?.outcome).not.toBe("integrated");
+      expect(person.exitCode).toBe(0);
+      expect(meanwhile.exitCode).toBe(0);
+      expect(report.recovered).toContainEqual(expect.objectContaining({ id: "a", kind: "adopted" }));
+      expect(report.kept).toEqual([]);
+      expect(taskOf(report, "a").outcome).toBe("integrated");
     } finally {
+      writeFileSync(personRelease, "");
       writeFileSync(marker("release"), "");
       await person.exited;
+      await meanwhile.exited;
     }
-    expect(person.exitCode).toBe(0);
-    const after = await runAll(repo);
-    expect(taskOf(after.report, "a").outcome).toBe("integrated");
   });
 
   test("skips only the task whose worktree record cannot be read and runs the others", async () => {
@@ -177,7 +206,7 @@ describe("a run that another run holds", () => {
     expect(result.report.kept.map((entry) => entry.worktree)).toContain(worktreeOf(repo, "w"));
   });
 
-  test("never takes back a task that a person's ari run took while the queue was busy with another", async () => {
+  test("adopts a task that another process took while the queue was busy and takes it back only once it ends", async () => {
     const agent = queueAgent(
       repo,
       `case "$id" in w) exit 3 ;; b) : > "${marker("b.started")}"; until [ -e '${marker("release")}' ]; do sleep 0.1; done ;; esac; ${WRITE_OWN_FILE}`,
@@ -196,13 +225,18 @@ describe("a run that another run holds", () => {
       const child = await startedRun("b");
       writeLeaseFile(repo, "w", { ...readLeaseFile(repo, "w"), pid: person.pid, start: startToken(person.pid) });
       writeFileSync(marker("release"), "");
+      await waitFor(() => newestReportAdopted("w"), "the run to adopt w");
+
+      expect(readLeaseFile(repo, "w").pid).toBe(person.pid);
+      expect(agent.turns().filter((turn) => turn.cwd === worktreeOf(repo, "w"))).toHaveLength(turnsInW);
+
+      person.kill(SIGKILL);
       await child.exited;
       const report = JSON.parse(await new Response(child.stdout).text()) as QueueReport;
 
       expect(taskOf(report, "b").outcome).toBe("integrated");
-      expect(report.kept.map((entry) => entry.worktree)).toContain(worktreeOf(repo, "w"));
-      expect(readLeaseFile(repo, "w").pid).toBe(person.pid);
-      expect(agent.turns().filter((turn) => turn.cwd === worktreeOf(repo, "w"))).toHaveLength(turnsInW);
+      expect(report.kept.map((entry) => entry.worktree)).not.toContain(worktreeOf(repo, "w"));
+      expect(readLeaseFile(repo, "w").pid).not.toBe(person.pid);
     } finally {
       person.kill(SIGKILL);
       await person.exited;
