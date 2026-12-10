@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { sha256Hex } from "../../src/domain/hash";
 import { ari, ariJson, expectOk } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
+import { BEL, ESC, ESCAPES, HIDDEN_TEXT, RLO, withoutRaw } from "../helpers/memory-browser";
+import { addEntries, entry } from "../memory/helpers";
 import {
   DESIGN,
   designText,
@@ -137,6 +139,22 @@ describe("ari memory --restore", () => {
     expect(text.stdout).toContain("Dry run: restoring snapshot");
     expect(text.stdout).toContain(`would write ${DESIGN}`);
     expect(untouched()).toEqual(before);
+  });
+
+  test("escapes the control characters of the stored context pack in the text, and keeps them in JSON", async () => {
+    addEntries(repo, entry({ id: "hidden-rule", kind: "constraint", text: `Rule ${HIDDEN_TEXT}` }));
+    await startSdlc(repo);
+    repo.write(DESIGN, designText("v1"));
+    const saved = await save(repo);
+    expect(readEntry(repo, saved.id).context.text).toContain(`Rule ${HIDDEN_TEXT}`);
+    repo.write(DESIGN, designText("v2"));
+
+    const text = (await expectOk(repo, ["memory", "--restore", saved.id, "--dry-run"])).stdout;
+    const report = await restore(saved.id, ["--dry-run"]);
+
+    expect(text).toContain(`Rule ${ESCAPES.esc}[31mred${ESCAPES.bel} and ${ESCAPES.rlo}reversed`);
+    expect(withoutRaw(text, [ESC, BEL, RLO]), text).toBe(true);
+    expect(report.context.text).toContain(`Rule ${HIDDEN_TEXT}`);
   });
 
   test("changes nothing and logs nothing when the files already are as the snapshot holds them", async () => {
