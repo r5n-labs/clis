@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "ari install warned on every run that lefthook, husky or core.hooksPath\nmanage the git hooks and printed the lines to add, even when the\nmanager already ran ari scope --staged and ari verify. ari now reads the\nmanager's configuration and drops the warning and the interactive step\nonce both commands are there; ari doctor says the manager runs ari's\nchecks, and the install report counts the git hooks as installed.",
+      "hash": "52b8d79",
+      "message": "stop asking for git hook lines that lefthook already runs (#174)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): stop asking for git hook lines that lefthook already runs (#174)",
+      "type": "fix"
+    }
+  ],
+  "id": "0001-008ead0a",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}

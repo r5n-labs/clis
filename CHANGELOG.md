@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-10 - @r5n/ariadne@0.9.1
+
+**Packages**
+- 🐛 `@r5n/ariadne` 0.9.0 → 0.9.1
+
+### 🪨 Bug fixes
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`52b8d79`](https://github.com/r5n-labs/clis/commit/52b8d79) fix(ariadne): stop asking for git hook lines that lefthook already runs (#174)
+  <details>
+  <summary>Details</summary>
+
+  ari install warned on every run that lefthook, husky or core.hooksPath
+  manage the git hooks and printed the lines to add, even when the
+  manager already ran ari scope --staged and ari verify. ari now reads the
+  manager's configuration and drops the warning and the interactive step
+  once both commands are there; ari doctor says the manager runs ari's
+  checks, and the install report counts the git hooks as installed.
+  </details>
+
+</details>
+
 ## 2026-12-10 - @r5n/ariadne@0.9.0, @r5n/sisyphus@0.16.1
 
 **Packages**
