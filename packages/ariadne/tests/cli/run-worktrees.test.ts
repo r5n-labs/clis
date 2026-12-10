@@ -22,7 +22,7 @@ import {
 type TrustDocument = { sha256: string; commands: { source: string; command: string }[] };
 
 const PRIVATE_MODE = 0o600;
-const MODE_OF = 'stat -f %Lp "$f" 2>/dev/null || stat -c %a "$f"';
+const MODE_OF = 'stat -c %a "$f" 2>/dev/null || stat -f %Lp "$f"';
 const MODE_BITS = 0o777;
 const UNTRUSTED = { ARI_TRUST_CONFIG: "0" };
 const GITIGNORE = ["/config/*.local", "/.env", "/.env.*", "/.setup-marker", "/.claude/", "/secret.txt", ""].join("\n");
