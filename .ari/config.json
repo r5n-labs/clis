@@ -1,0 +1,50 @@
+{
+  "agents": {},
+  "checkTimeoutSeconds": 300,
+  "context": {
+    "briefBytes": 2000,
+    "budget": 6000,
+    "journalTail": 20
+  },
+  "hooks": {
+    "brief": true
+  },
+  "knowledge": {
+    "decayAfterTasks": 25,
+    "duplicateSimilarity": 0.95,
+    "maxBytes": 60000,
+    "maxEntryBytes": 1200,
+    "mergeSimilarity": 0.75,
+    "rehearsalTasks": 10,
+    "sleepOnStop": false
+  },
+  "pack": "basic",
+  "regression": {
+    "setup": []
+  },
+  "requireTask": false,
+  "review": {
+    "command": null
+  },
+  "routing": {
+    "default": null,
+    "review": null,
+    "stages": {}
+  },
+  "snapshots": {
+    "auto": true,
+    "keep": 25
+  },
+  "testGlobs": [
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/*_test.*",
+    "**/*-test.{js,cjs,mjs,ts,cts,mts}",
+    "**/test-*.{js,cjs,mjs,ts,cts,mts}",
+    "**/test.{js,cjs,mjs,ts,cts,mts}",
+    "**/test_*.py",
+    "**/test/**",
+    "**/tests/**",
+    "**/__tests__/**"
+  ]
+}

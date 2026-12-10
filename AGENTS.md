@@ -128,6 +128,22 @@ throw new UsageError("--from and --to conflict", "Pass one of them");           
 
 ## Git Hooks and Custom Checks
 
-`lefthook.yml` runs Biome in write mode on staged `*.{jsx,tsx,ts,js,json}` files before every commit and re-stages what it fixes. Hooks are installed by lefthook's postinstall.
+`lefthook.yml` runs Biome in write mode on staged `*.{jsx,tsx,ts,js,json}` files and re-stages what it fixes, then `ari scope --staged`, before every commit, and `ari verify` before every push; both need the global `ari` and pass when no task is active. Hooks are installed by lefthook's postinstall, which skips CI. Biome ignores `.ari/` and `.codex/hooks.json`, which ari writes.
 
 `.argus/config.json` holds the repository's argus review questions, Biome rejects any `zod` import, and `bun run lint:size`, which CI runs after Biome, fails on any tracked `.ts` or `.tsx` file over 1000 lines; `tools/AGENTS.md` covers the details.
+
+<!-- ari:begin -->
+## Ariadne
+
+This repository tracks work as Ariadne (`ari`) tasks. Work in this loop:
+
+1. Run `ari next` and follow the one action it prints.
+2. Change only files inside the active task's `scope`.
+3. Run `ari check` to evaluate the current stage's gates.
+4. Run `ari done`; it records evidence and advances. Fix what it reports and run it again.
+
+ari is this project's memory: record what you learn with `ari note "<text>"` (`--global` for the whole project) and reload a task's context with `ari context`. Never record tokens or credentials, and record private host names and personal data only with `ari note --local`, which stays in this clone: `.ari/tasks/` and `.ari/knowledge/` are committed.
+Before you ask a person to approve a design, run `ari memory --snapshot`.
+If you are stuck, ask a person with `ari task <id> --block "<question>"` and stop. Only people run `ari approve` and `ari memory --restore`.
+Under `.ari/`, edit only the active task's design (`.ari/designs/<id>.md`), and its contract (`.ari/tasks/<id>.md`) only when the stage asks for it. `ari --help --json` describes every command.
+<!-- ari:end -->
