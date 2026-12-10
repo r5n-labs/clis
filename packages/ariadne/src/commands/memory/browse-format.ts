@@ -22,7 +22,7 @@ export function visible(text: string): string {
   return escapeHidden(text).replace(LINE_BREAKS, " ");
 }
 
-export function label(text: string): string {
+function label(text: string): string {
   const width = (process.stdout.columns ?? DEFAULT_COLUMNS) - LABEL_MARGIN;
   const line = visible(text);
   if (Bun.stringWidth(line) <= width) return line;
@@ -51,11 +51,11 @@ export function byEntryOrder(left: KnowledgeEntry, right: KnowledgeEntry): numbe
   );
 }
 
-export function entryLabel(entry: KnowledgeEntry): string {
+function entryLabel(entry: KnowledgeEntry): string {
   return `${entry.kind} ${entry.id}${isImported(entry) ? IMPORTED_MARK : ""}: ${firstLine(entry.text)}`;
 }
 
-export function entryHint(entry: KnowledgeEntry): string {
+function entryHint(entry: KnowledgeEntry): string {
   const tier = tierOf(entry) === "local" ? LOCAL_TIER : "committed";
   const scope = entry.scope.length === 0 ? "all paths" : entry.scope.join(", ");
   const from = entry.sources.length === 0 ? NONE : entry.sources.join(", ");

@@ -5,7 +5,7 @@ import { listEntries, repositoryFiles } from "../../services/knowledge";
 import { localDirectory } from "../../services/local-knowledge";
 import { byEntryOrder, visible } from "./browse-format";
 
-export type Navigation = { entries: () => Promise<void>; task: (id: string) => Promise<void> };
+type Navigation = { entries: () => Promise<void>; task: (id: string) => Promise<void> };
 
 export type Session = {
   root: string;
