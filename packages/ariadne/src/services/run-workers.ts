@@ -104,6 +104,7 @@ async function startChild(queue: Queue, pool: WorkerPool, lease: Lease): Promise
   const id = lease.task;
   if (!(await startRunning(queue, lease, {}))) return;
   const footprint = await worktreeFootprint(lease.worktree, id);
+  if (isInterrupted()) return halted();
   const { agent, model } = queue.options;
   const started = startWorker(queue.paths, queue.run, id, lease.worktree, {
     ...(agent === undefined ? {} : { agent }),

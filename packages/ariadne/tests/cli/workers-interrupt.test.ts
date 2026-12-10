@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { INTERRUPTED_LINE } from "../../src/services/run-prompt";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
@@ -22,11 +22,14 @@ import {
   startWorkers,
   waitFor,
   workersAgent,
+  workersDirectory,
 } from "../helpers/workers";
 
 const TASKS = ["int-one", "int-two"];
 const BACKGROUND_SECONDS = 60;
 const RUN_TIMEOUT_MS = 120_000;
+const LINGER_SECONDS = 4;
+const EXECUTABLE_MODE = 0o755;
 const SIGNALS = [
   { code: 130, name: "SIGINT" },
   { code: 143, name: "SIGTERM" },
@@ -68,6 +71,72 @@ async function waitingAgents(): Promise<QueueAgent> {
 function promptsOf(agent: QueueAgent, id: string): string[] {
   return agent.prompts().filter((prompt) => prompt.includes(`scope of task "${id}"`));
 }
+
+function holdCheckout(id: string): void {
+  const hooks = join(repo.root, ".git", "hooks");
+  mkdirSync(hooks, { recursive: true });
+  const hook = join(hooks, "post-checkout");
+  writeFileSync(
+    hook,
+    [
+      "#!/bin/sh",
+      'case "$PWD" in',
+      `  */${id}) : > "${file(`${id}.held`)}"; until [ -e "${file("release")}" ]; do sleep 0.1; done ;;`,
+      "esac",
+      "exit 0",
+      "",
+    ].join("\n"),
+  );
+  chmodSync(hook, EXECUTABLE_MODE);
+}
+
+function workerFilesOf(id: string): string[] {
+  const directory = workersDirectory(repo);
+  if (!existsSync(directory)) return [];
+  return readdirSync(directory).flatMap((run) =>
+    readdirSync(join(directory, run)).filter((name) => name.startsWith(`${id}.`)),
+  );
+}
+
+describe("ari run --all --workers 2 interrupted while it prepares a task", () => {
+  test(
+    "starts no child for that task, even when the preparation ends while the running children stop",
+    async () => {
+      const [first = "", second = ""] = TASKS;
+      workersAgent(
+        repo,
+        [
+          "started",
+          'case "$id" in',
+          `  ${first}) trap ': > "${file(`${first}.stopping`)}"; sleep ${LINGER_SECONDS}; exit 143' TERM; : > "${file(`${first}.leader`)}"; await_file "${file("never")}" ;;`,
+          "  *) ended ;;",
+          "esac",
+        ].join("\n"),
+      );
+      await repo.commitAll("agent");
+      await readyTasks(
+        repo,
+        TASKS.map((id) => basicContract(id)),
+      );
+      holdCheckout(second);
+      const run = startWorkers(repo, ["--workers", "2", "--json"]);
+      await waitFor(() => existsSync(file(`${first}.leader`)) && existsSync(file(`${second}.held`)), "the hold");
+
+      process.kill(run.pid, "SIGTERM");
+      await waitFor(() => existsSync(file(`${first}.stopping`)), "the first agent to get the stop");
+      writeFileSync(file("release"), "");
+      const result = await finished(run);
+
+      expect(result.exitCode).toBe(143);
+      expect(workerFilesOf(first)).not.toEqual([]);
+      expect(workerFilesOf(second)).toEqual([]);
+      expect(starts(repo, second)).toEqual([]);
+      expect(existsSync(join(runDirectory(repo), "lock.json"))).toBe(false);
+      expect(newestReport(repo)?.state).toBe("interrupted");
+    },
+    RUN_TIMEOUT_MS,
+  );
+});
 
 describe("ari run --all --workers 2 interrupted", () => {
   for (const signal of SIGNALS) {
