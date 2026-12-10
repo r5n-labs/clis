@@ -143,7 +143,7 @@ function readGlob(value: unknown, path: string, problemOf: (glob: string) => str
   return glob;
 }
 
-function requireRecord(value: unknown, path: string): UnknownRecord {
+export function requireRecord(value: unknown, path: string): UnknownRecord {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new ValidationError(`${path} must be an object`);
   }

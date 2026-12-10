@@ -1,6 +1,6 @@
 import { closeSync, fchmodSync, openSync, readFileSync } from "node:fs";
 import { Exit, errorCode, FAILURE_EXIT_CODE } from "@r5n/cli-core";
-import { readEnum, readNullableString, readObject, readString } from "../domain/validate";
+import { readEnum, readNullableString, readString, requireRecord } from "../domain/validate";
 import { DETACHED_GIT_ENVIRONMENT } from "./git-environment";
 import { startToken } from "./process-identity";
 import { PRIVATE_FILE_MODE, privateDirectory } from "./run-ledger/turns";
@@ -19,8 +19,6 @@ const RUNTIME_FLAG = "--no-env-file";
 const RUNTIME_PREFIXES = ["--env-file=", "--config="];
 const OUTCOMES: readonly WorkerOutcome[] = ["done", "blocked", "waiting", "unavailable"];
 const WAITS_FOR = ["approval", "contract"] as const;
-const REPORT_KEYS = ["task", "agent", "outcome", "waitsFor", "reason", "settles", "turns"];
-const ERROR_KEYS = ["_tag", "message", "hint", "exitCode", "causes"];
 const NO_SUCH_PROCESS = "ESRCH";
 const TRUNCATE = "w";
 const APPEND = "a";
@@ -103,7 +101,7 @@ export function readWorkerResult(path: string): WorkerResult {
     return NO_RESULT;
   }
   try {
-    const document = readObject(parsed, "result", [...REPORT_KEYS, "error"]);
+    const document = requireRecord(parsed, "result");
     if (document.error !== undefined) return { error: errorOf(document.error), kind: "error" };
     const waitsFor = document.waitsFor === null ? null : readEnum(WAITS_FOR, document.waitsFor, "waitsFor");
     return {
@@ -120,7 +118,7 @@ export function readWorkerResult(path: string): WorkerResult {
 }
 
 function errorOf(value: unknown): Exit {
-  const raw = readObject(value, "error", ERROR_KEYS);
+  const raw = requireRecord(value, "error");
   const hint = raw.hint === undefined || raw.hint === null ? undefined : readString(raw.hint, "error.hint");
   return new Exit(readString(raw.message, "error.message"), hint, FAILURE_EXIT_CODE, {
     tag: readString(raw._tag, "error._tag"),
