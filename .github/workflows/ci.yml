@@ -93,7 +93,7 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
 
       - name: Run tests
-        run: bun test --pass-with-no-tests --timeout 30000
+        run: bun test --parallel --pass-with-no-tests --timeout 30000
 
   linux-test:
     name: Linux Tests
@@ -128,7 +128,7 @@ jobs:
           echo "$NPM_DIR/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Run tests
-        run: bun test --pass-with-no-tests --timeout 30000
+        run: bun test --parallel --pass-with-no-tests --timeout 30000
 
   build:
     name: Build

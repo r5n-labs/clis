@@ -30,7 +30,7 @@
     "argus:dbg": "bun --inspect-brk packages/argus/src/cli.ts",
     "ari": "bun --bun packages/ariadne/src/cli.ts",
     "ari:dbg": "bun --inspect-brk packages/ariadne/src/cli.ts",
-    "test": "bun test --timeout 30000"
+    "test": "bun test --parallel --timeout 30000"
   },
   "version": "0.0.0",
   "workspaces": {

@@ -27,7 +27,7 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 | Check file sizes | `bun run lint:size` |
 | Preview a diff's argus checks (no model call) | `bun argus run --dry-run --base <rev>` |
 | Type check every workspace | `bun check` |
-| Run all tests (sequential) | `bun run test` |
+| Run all tests (parallel worker processes) | `bun run test` |
 | Run some tests | `bun test packages/sisyphus/tests --timeout 30000` |
 | Run tests by name | `bun test -t "pattern"` |
 | Lint workflows | `actionlint` |
@@ -121,7 +121,7 @@ throw new UsageError("--from and --to conflict", "Pass one of them");           
 
 - Test at the public boundary: spawn the CLI or call `cli.run(argv)`; call `command.run(ctx)` directly only for focused logic. Prefer integration tests over broad mocking.
 - Pin every bug fix with a regression test that fails on the previous behaviour. Performance tests pin structural counters, never wall-clock budgets.
-- `bun run test` is sequential; many tests call `process.chdir` and mutate `process.env`, so never use `--concurrent`. Pass `--timeout 30000` to any multi-file `bun test`: Bun applies `test-setup.ts`'s timeout to the first file only and ignores the TOML `test.timeout`.
+- `bun run test` runs the test files in parallel worker processes (`--parallel`, one per CPU core), each file in a fresh process state, so its `process.chdir` and `process.env` changes stay its own. Inside a file tests run one after another: many call `process.chdir` and mutate `process.env`, so never use `--concurrent`. Pass `--timeout 30000` to any multi-file `bun test`: Bun applies `test-setup.ts`'s timeout to the first file only and ignores the TOML `test.timeout`.
 - Build fixtures with `mkdtempSync(join(tmpdir(), "<prefix>-"))` and remove them in `afterEach`. `git` and `npm` (11 or 12) must be on PATH.
 - Pass command shims through a subprocess `env`, never by changing `process.env.PATH` in the test process. Isolate global Git config (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`) whenever a test uses a real host URL. Tests never contact real GitHub or GitLab services.
 - The preload lets git use local paths only, so a git command that escapes its fixture cannot reach a network remote. A fixture with a stand-in `ssh` opts in with `git config protocol.ssh.allow always` in its own repository. A subprocess given its own `env` must keep the `GIT_CONFIG_*` variables. Run mutation checks of git or release code only in a throwaway clone without a remote.
