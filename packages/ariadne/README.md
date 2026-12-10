@@ -143,7 +143,7 @@ Never put tokens or credentials into a note. Task notes and the answers given wi
 
 It needs a terminal on stdin and stdout, refuses `--json`, and takes no other option: filter inside it. On a terminal, bare `ari memory` (also from the `ari -i` menu) ends its list with a line on stderr that points to it. Every view has a form without prompts, which is also what the browser shows: `ari memory <id>`, `ari memory --notes <task>` and `ari memory --snapshots <id>`. The browser never restores a snapshot, runs the sleep pass or writes a note.
 
-Knowledge and notes are untrusted text: anyone who can push writes them, and some come from Claude Code's memory files. The text output of `ari memory`, `ari context` and the browser writes control and format characters as `\uXXXX`, so a stored escape sequence cannot repaint the terminal; `--json` keeps the text as it is. Entries imported from Claude Code's memory carry `(imported)` in every line that shows them.
+Knowledge and notes are untrusted text: anyone who can push writes them, and some come from Claude Code's memory files. The text output of `ari memory`, `ari context` and the browser writes control and format characters as `\uXXXX`, so a stored escape sequence cannot repaint the terminal; `--json` keeps the text as it is. Entries imported from Claude Code's memory carry `(imported)` in the list, `--search` and `--notes` entry lines, the `ari memory <id>` header, the browser's entry labels and the entry lines of `ari context`.
 
 ### Local knowledge
 
