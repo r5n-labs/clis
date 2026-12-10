@@ -257,6 +257,7 @@ Reads the setup and writes nothing, not even the receipts or the temporary files
 | `active task`, `tasks`, `task <id>` | The pointer of this worktree, and every contract and record |
 | `knowledge size`, `sleep` | Active knowledge against `maxBytes`, and whether [sleep is due](#sleep) |
 | `snapshots` | Every [snapshot](#snapshots) entry can be read and matches its hashes, and the directory can be written; a damaged entry or a read-only directory warns with the command that fixes it. Doctor only reads, so it asks the file system whether the directory is writable and creates none |
+| `run lock`, `run leases`, `run worktrees`, `run agent groups`, `run branch`, `run setup` | What runs left behind, only when `<git-common-dir>/ari/run/` exists; each warns, never fails (see [the run ledger](#the-run-ledger)) |
 | `temporary files` | An `ari-base-*` worktree or an `ari-index-<tag>-*` directory of this repository that is older than an hour, which a killed run leaves behind. It is only reported, with the command that removes it (for the copy of a killed review, which is a repository of its own, `rm -r` and then `git worktree prune`); `<tag>` is the first 12 hex digits of the SHA-256 of the repository's real path, so another repository's leftovers are not yours |
 
 Outside a repository it checks `ari`, `git`, the user-scope leftovers of ari 0.7, Claude Code's state file and the receipts under `~/.ari/receipts`, and lists what it skipped in `skipped`, with the reason. Where the configuration is missing or invalid, the checks that need it are skipped the same way, under their names (`sleep` and `knowledge size` among them).
@@ -555,7 +556,7 @@ Drives a task headlessly until it ends `done`, `blocked`, `waiting` or `unavaila
 5. Notes that a person added since the stage waited give it one more turn, with the notes in the prompt under "## Notes since the stage waited".
 6. Otherwise the agent gets a turn with the context pack, the current instruction and, after a failure, the failing gates, and ari settles it with `ari done`.
 
-When the agent ran `ari done` itself, that result counts and no second attempt is made; when it blocked the task, the run ends as `blocked`, as it does when a reviewer escalates. The attempt budget bounds the failures. `reason` is `null` when the task is done, the task's question when it is blocked, what a person has to do when it waits, and the cause when it is unavailable. Warnings of the stages it finishes, such as a snapshot or a sleep pass that failed, go to stderr, as with `ari done`. It finishes only the stage of the task it runs: when the worktree's pointer names another task after a turn, it stops with an error and records nothing for either. The agent runs in its own process group, without a terminal, and stops with ari when ari is interrupted. Every turn is bounded by the agent's `timeoutSeconds`, else `run.turnTimeoutSeconds`. After every turn ari stops what is left of the group gently: SIGTERM, up to 10 seconds for the group to empty, then SIGKILL, so that an `ari done` that the agent started can stop its reviewer and remove its copy. A turn that timed out is settled in a success-only mode, which records only results that spend no attempt (passed, waiting, escalated); anything else makes the turn `silent`, as does an agent that exits non-zero without changing a file. A silent turn and an `unavailable` settle are faults: ari waits `run.retryDelaySeconds` and tries again, up to `run.retries` times in a row, and then ends the run `unavailable`. The prompt is one argument, so a prompt larger than the operating system accepts (on Linux, 128 KiB for one argument) fails with `PromptTooLarge` instead of `AgentStartFailed`. Exits 1 unless the task is done. In JSON mode the agent's stdout goes to stderr.
+When the agent ran `ari done` itself, that result counts and no second attempt is made; when it blocked the task, the run ends as `blocked`, as it does when a reviewer escalates. The attempt budget bounds the failures. `reason` is `null` when the task is done, the task's question when it is blocked, what a person has to do when it waits, and the cause when it is unavailable. Warnings of the stages it finishes, such as a snapshot or a sleep pass that failed, go to stderr, as with `ari done`. It finishes only the stage of the task it runs: when the worktree's pointer names another task after a turn, it stops with an error and records nothing for either. The agent runs in its own process group, without a terminal: its stdout and stderr are pipes that ari reads, logs and forwards (see [the run ledger](#the-run-ledger)), and it stops with ari when ari is interrupted. Every turn is bounded by the agent's `timeoutSeconds`, else `run.turnTimeoutSeconds`. After every turn ari stops what is left of the group gently: SIGTERM, up to 10 seconds for the group to empty, then SIGKILL, so that an `ari done` that the agent started can stop its reviewer and remove its copy. A turn that timed out is settled in a success-only mode, which records only results that spend no attempt (passed, waiting, escalated); anything else makes the turn `silent`, as does an agent that exits non-zero without changing a file. A silent turn and an `unavailable` settle are faults: ari waits `run.retryDelaySeconds` and tries again, up to `run.retries` times in a row, and then ends the run `unavailable`. The prompt is one argument, so a prompt larger than the operating system accepts (on Linux, 128 KiB for one argument) fails with `PromptTooLarge` instead of `AgentStartFailed`. Exits 1 unless the task is done. In JSON mode the agent's stdout goes to stderr.
 
 Without `--agent`, each turn takes the agent that `routing` gives the current stage. Every agent that the run may use is checked before a task starts: the default and every stage route, and the route of each stage of the task's pack that is still ahead, so a stage that falls back to an empty `routing.default` fails with `NoAgentChosen` while the task is still ready. `agent` is the `--agent` value, or `null` when the routing chose; each turn names its own.
 
@@ -599,6 +600,7 @@ The optional `run` object in `.ari/config.json` tunes `ari run`. `ari install` d
 | `run.turnTimeoutSeconds` | 3600 | The limit of a turn for an agent without its own `timeoutSeconds`; a positive integer |
 | `run.retries` | 2 | How many faults in a row ari retries before the run ends `unavailable`; an integer from 0 to 10 |
 | `run.retryDelaySeconds` | 60 | The wait before a retry; a non-negative integer |
+| `run.usage` | `{}` | The usage parser of each task agent's output: `claude-json`, `claude-stream-json`, `codex-jsonl`, `gemini-json` or `gemini-stream-json` (see [the run ledger](#the-run-ledger)) |
 
 A long task needs a higher `run.turnTimeoutSeconds`. Set `agents.<name>.timeoutSeconds` only on an agent that `review.agent` does not name: on the reviewer's entry it changes the frozen gates of every started task, the trust digest and the review timeout. An older ari rejects a configuration that holds `run`, so upgrade every copy of ari that reads the repository before you add it. A note that an agent writes during a run records `"by": "run"` in `.ari/tasks/<id>.json`, and an older ari (a pinned `ari verify` in CI, for example) rejects that record, so upgrade every copy before the first `ari run`.
 
@@ -638,7 +640,7 @@ A person's `ari run` in a task worktree takes that task's lease, so a run starte
 | diverged otherwise | uses it as it is | true |
 
 4. Read the contracts, records, packs and configuration at the branch's tip from git objects; the launch checkout's records never decide what runs. Then pick, in this order: leases that recovery marked, waiting or blocked leases that a person's action lets go on, leases in `integration`, ready tasks whose dependencies are done at the tip (by dependency depth, then id; a task with contract problems is `skipped`), and last the `unavailable` leases.
-5. A new task gets its lease, `git worktree add -b ari/task/<id> <location>/<id> <tip>`, the carried files, trust carried from the launch checkout when it trusted exactly those commands, `run.setup`, and `ari task <id> --start` there. Its agent runs with `ARI_RUN=<run>` and writes its output to `<git-common-dir>/ari/run/logs/<run>/<id>.log`.
+5. A new task gets its lease, `git worktree add -b ari/task/<id> <location>/<id> <tip>`, the carried files, trust carried from the launch checkout when it trusted exactly those commands, `run.setup`, and `ari task <id> --start` there. Its agent runs with `ARI_RUN=<run>`, and the run ledger records each of its processes and their output.
 6. After `done`, ari checks that the worktree is still on `ari/task/<id>`, runs `git add --all` and `git commit` with your hooks (never `--no-verify`), subject the contract's title and body `Ariadne task <id> (<pack>), run <run>.`, rebases the task's own commits with `git rebase --onto <tip> <fork>`, re-runs `ari verify --base <tip>` in the worktree when it rebased or the committed tree differs from the checked one outside `.ari/`, and moves the branch with a compare-and-swap. Then `git worktree remove` (never `--force`), the task branch, its trust record and its lease go.
 7. Repeat until nothing can be picked, write the final report and remove `lock.json`.
 
@@ -668,8 +670,9 @@ Everything lives in `<git-common-dir>/ari/run/` and is written atomically:
 | `lock.json` | `version`, `run`, `pid`, `host`, `start`, `root`, `branch`, `startedAt` of the run that holds the queue; taken over when its process is gone on this host |
 | `branch.json` | `version`, `branch`, `tip`, `next`: where ari last left the integration branch, so a move outside ari is noticed |
 | `tasks/<id>.json` | the lease of a task: its worktree, branch, fork, state (`creating`, `running`, `waiting`, `blocked`, `unavailable`, `integration`, `leftover`, `skipped`), reason, action, owner process, agent process group, commit, integration step and its count of runs in a row that ended `unavailable` |
-| `reports/<run>.json` | the reports; the newest 20 are kept |
-| `logs/<run>/<id>.log` | the output of each task's agent turns |
+| `reports/<run>.json` | the reports, mode 0600; the newest 20 are kept |
+| `turns/<run>.jsonl` | the [run ledger](#the-run-ledger): one line per agent process launch and exit and per settle |
+| `logs/<run>/<task>-<n>.log`, `logs/<run>/<task>-<n>-review.log` | the output of each agent process, mode 0600 |
 | `locks/` | lock files held while one process writes the files above |
 
 A file that fails to parse is named with the hint `Delete <path> if no ari run is running; the next run rebuilds what it can from the worktrees and branches`.
@@ -690,7 +693,7 @@ A file that fails to parse is named with the hint `Delete <path> if no ari run i
   "reason": null,
   "warnings": [],
   "tasks": [
-    { "id": "add-login", "outcome": "waiting", "stage": "design", "reason": "…", "worktree": "/work/project/.ari-worktrees/add-login", "branch": "ari/task/add-login", "commit": null, "changed": false, "design": ".ari/designs/add-login.md", "action": { "cwd": "/work/project/.ari-worktrees/add-login", "command": "ari approve add-login" }, "log": "…" }
+    { "id": "add-login", "outcome": "waiting", "stage": "design", "reason": "…", "worktree": "/work/project/.ari-worktrees/add-login", "branch": "ari/task/add-login", "commit": null, "changed": false, "design": ".ari/designs/add-login.md", "action": { "cwd": "/work/project/.ari-worktrees/add-login", "command": "ari approve add-login" }, "turnCount": 1, "durationMs": 412000, "tokens": null, "costUsd": null, "usageTurns": 0, "log": "…", "tail": null, "interruptedLog": null }
   ],
   "waitingOn": [{ "id": "add-logout", "dependsOn": ["add-login"] }],
   "drafts": [{ "id": "idea", "worktree": null }],
@@ -700,7 +703,7 @@ A file that fails to parse is named with the hint `Delete <path> if no ari run i
 }
 ```
 
-`state` is `running`, `finished`, `interrupted` or `failed`; `reason` holds the error's message and hint for a `failed` run and the cause when the queue stopped for unavailable tasks. `warnings` holds lines that do not stop the run, such as an empty `run.setup` beside an ignored `node_modules/`. A task's `outcome` is `integrated`, `waiting`, `blocked`, `unavailable`, `integration`, `leftover`, `skipped` or `running`; `action` is `{ cwd, command }` with one of `ari approve <id>`, `ari approve <id> --answer "<answer>"`, `ari approve <id> --contract --reason "<text>"` and `ari approve --config`, or `null`: states that a person resolves with git (`integration`, `leftover`) have no `action` and say in `reason` what to run and where, and `log` is the agent's log of this run or `null`. `recovered` kinds are `lock`, `creating-removed`, `agent-stopped`, `pid-reused`, `agent-gone`, `turn-settled`, `committed`, `rebase-aborted` and `cleaned-up`.
+`state` is `running`, `finished`, `interrupted` or `failed`; `reason` holds the error's message and hint for a `failed` run and the cause when the queue stopped for unavailable tasks. `warnings` holds lines that do not stop the run, such as an empty `run.setup` beside an ignored `node_modules/`. A task's `outcome` is `integrated`, `waiting`, `blocked`, `unavailable`, `integration`, `leftover`, `skipped` or `running`; `action` is `{ cwd, command }` with one of `ari approve <id>`, `ari approve <id> --answer "<answer>"`, `ari approve <id> --contract --reason "<text>"` and `ari approve --config`, or `null`: states that a person resolves with git (`integration`, `leftover`) have no `action` and say in `reason` what to run and where, and `log`, `tail`, `turnCount`, `durationMs`, `tokens`, `costUsd`, `usageTurns` and `interruptedLog` are the [run ledger's totals](#the-run-ledger). `recovered` kinds are `lock`, `creating-removed`, `agent-stopped`, `pid-reused`, `agent-gone`, `turn-settled`, `committed`, `rebase-aborted` and `cleaned-up`.
 
 The text report leads with `<n> task(s) wait for a person: cd into the task worktree, then approve with the command shown under each task.` and prints each action as `In <worktree>: <command>`. A `notOnBranch` line says to commit the task's `.ari/tasks/<id>.md` and `.ari/tasks/<id>.json` so that they reach the integration branch, and while the branch is ahead of your `HEAD` the report ends with `Merge <branch> into your branch when you want its work; ari never pushes.`
 
@@ -722,9 +725,94 @@ Beyond the four people-only `ari approve` modes, run in the task's worktree:
 
 A lease counts as a claim: `ari next` elsewhere does not offer its task, and `ari task <id> --start` there refuses with `TaskHeldElsewhere`, naming the worktree. `ari approve <id>`, `--answer` and `--contract` outside the worktree that holds the task refuse with `TaskHeldElsewhere` and the hint `Run the same 'ari approve' command in <worktree>`. While the integration branch holds a done task that this checkout does not, `ari next` hides it and `ari task <id> --start` refuses with `TaskDoneOnBranch` until you merge the branch. `ari scope --staged` accepts ari's own commit of a done task: one staged record that turns `done`, with every other staged file outside `.ari/` in that task's scope. Bare `ari` suggests `ari run --report` while the newest report holds a task that waits for a person.
 
+#### The run ledger
+
+Every `ari run`, with or without `--all`, records each agent process it starts, task agents and review agents alike, in a turns file, and writes each process's output to a log of its own. Both live under `<git-common-dir>/ari/run/`, beside the queue's state.
+
+**The turns file.** `run/turns/<run>.jsonl` holds one JSON object per line, with sorted keys. It is created with mode 0600 in `run/turns/` (mode 0700). Every line holds `v` (1), `type`, `run`, `task` and `at` (ISO time), and one of three types:
+
+| Type | Written | Further keys |
+| --- | --- | --- |
+| `launch` | after the trust check, right before the spawn | `n`, `role` (`task` or `review`), `turn`, `stage`, `agent`, `model`, `command`, `attempts`, `cwd`, `log` |
+| `exit` | after the process group was stopped and its output read | `n`, `role`, `pid`, `pgid`, `start`, `durationMs`, `exitCode`, `signal`, `timedOut`, `truncated`, `interrupted`, `outputBytes`, `usage`, `error` |
+| `settled` | after every task turn, and after every settle without an agent turn | `turn`, `stage`, `outcome`, `attempts`, `tree`, `failing`, `fault` |
+
+- `n` numbers the processes of one task within one run, both roles together: one more than the task's `launch` lines already in the file, counted under the lock that appends the new one.
+- `turn` is, in a review `launch`, the `n` of the task turn it ran in (null when the run settled a stage with no agent turn), and null in a task `launch`; in `settled` it is the task turn's `n`, or null for a settle with no turn.
+- `command` is the argv with `{prompt}` in place of the prompt; the prompt is never written. `attempts` is the record's attempts before the process in `launch` and after the settle in `settled`.
+- `pid` and `pgid` are the spawned leader's, and `start` its start token or null. `durationMs` runs from the spawn to the leader's exit; `signal` is the signal that ended it, or null.
+- `truncated` is true when ari stopped reading the output at the drain or stopped writing the log at its size cap; `outputBytes` counts every byte read from both streams.
+- `interrupted` is true only in an `exit` that the run wrote for a review agent whose own `ari` was stopped with the task agent's group; its result keys are then null.
+- `usage` is the parsed usage record (below) or null, and always null for role `review`. `error` is the message when the process could not start; `pid`, `pgid`, `start`, `exitCode` and `signal` are then null and `durationMs` 0.
+- `outcome` is the turn's outcome (`advanced`, `done`, `failed`, `blocked`, `waiting`, `unavailable` or `silent`), `tree` the tree hash that the settle evaluated or null when no gates ran, `failing` the failing gate kinds, and `fault` the `n` of the process whose result was a fault (the task turn of a `silent` turn, the review agent that gave no verdict for an `unavailable` settle) or null.
+
+A task turn writes its `launch`, then the lines of each review agent that the agent's own `ari done`, `ari check` or `ari review` started, its `exit`, the lines of the review agents of the run's own settle, and its `settled`. Every write takes `run/locks/turns.lock`, ends a line that a writer left half-written with a newline first, and writes the whole line with one write call; a reader skips any line that does not parse or match its type, so a damaged line costs only its own record. A `launch` with no `exit` is a process whose end no ari process saw: when the queue's recovery takes up a lease whose owner died, the new report names that process's log in `interruptedLog`.
+
+**Logs.** Each recorded process writes its output to `run/logs/<run>/<task>-<n>.log` (a task agent) or `run/logs/<run>/<task>-<n>-review.log` (a review agent). The directories have mode 0700; a log is created exclusively with mode 0600 and never overwritten, and the `launch` line names it in `log`.
+
+**Output.** A recorded agent's stdout and stderr are pipes. ari reads both, appends every chunk to the log in the order it reads them, and forwards it:
+
+| Process | Mode | The agent's stdout | The agent's stderr |
+| --- | --- | --- | --- |
+| task agent | text | ari's stdout | ari's stderr |
+| task agent | JSON | ari's stderr | ari's stderr |
+| review agent | any | read for the verdict (at most 1 MiB), never forwarded | ari's stderr |
+
+After the leader exits and its group is stopped, ari reads each pipe until it ends or for at most 5 seconds. A process that left the group can hold a pipe open; past the bound ari stops reading, appends `[ari] stopped reading output 5000 ms after the agent's process group ended; a process outside the group still holds it open` to the log and sets `truncated`. The bound applies to every agent pipe, also for a person's `ari review` outside a run. A log grows to at most 64 MiB; past that ari keeps forwarding, writes `[ari] log cut at 64 MiB` and nothing more, and sets `truncated`. A person's `ari done`, `ari check` or `ari review` outside a run writes no log and keeps the agent's streams as before.
+
+**Nested commands.** Inside a run, `ari done`, `ari check` and `ari review` add their review agents to the run's turns file, with `turn` set to the open task turn, when `ARI_RUN` is a run id, `run/turns/<ARI_RUN>.jsonl` exists and it holds a task `launch` for the task with no `exit` yet. Otherwise they record nothing and fail on nothing, so a value that someone sets cannot point a write elsewhere. They still record nothing in the task's record, evidence or journal. After each task turn the run writes an `interrupted` `exit` for every review agent of that turn that has none.
+
+**Retention.** At the start of every `ari run`, after its refusals and before its first agent, ari removes the turns files and log directories of every run beyond the newest 20 that appear in either directory, the current run counted. It never removes the current run, the run that `run/lock.json` names or a run that a lease names. A refused `ari run` creates nothing under `run/`.
+
+**Usage.** `run.usage` maps an agent name to a parser that reads its task turns' stdout; a review agent's `usage` is always null, because its stdout must be exactly the verdict. Usage never changes an outcome, a settle or an exit code. The record in an `exit` line:
+
+```json
+{ "parser": "claude-stream-json", "sessionId": "…", "status": "finished", "agentTurns": 12, "tokens": { "input": 1200, "output": 3400, "cacheRead": 56000, "cacheWrite": 7800, "reasoning": null }, "costUsd": 0.42 }
+```
+
+`status` is `finished`, `turn-limit`, `budget-limit`, `error` or `unknown`. `tokens` is null when the agent reported none; `input` counts input tokens not read from a cache, `cacheRead` those read from one, and a field the agent does not report is null. `agentTurns` is the agent's own count of its model turns.
+
+| Parser | Mapping |
+| --- | --- |
+| `claude-json` (Claude Code `--output-format json`) | The whole stdout, at most 1 MiB, as one result object: `sessionId` `session_id`, `agentTurns` `num_turns`, `costUsd` `total_cost_usd` (the agent's estimate), `tokens` summed over `modelUsage` (`inputTokens`, `outputTokens`, `cacheReadInputTokens`, `cacheCreationInputTokens`) or from `usage` without it, `reasoning` null; `status` `finished` for `success`, `turn-limit` for `error_max_turns`, `budget-limit` for `error_max_budget_usd`, `error` otherwise |
+| `claude-stream-json` (`--output-format stream-json`) | One object per line: the last `result` line as `claude-json`; without one, `sessionId` from the `init` line, `status` `unknown` and every other field null |
+| `codex-jsonl` (Codex CLI `exec --json`) | `sessionId` `thread_id`; summed over `turn.completed`: `input` `input_tokens` minus `cached_input_tokens` (never below 0), `cacheRead` `cached_input_tokens`, `output` `output_tokens`, `reasoning` `reasoning_output_tokens`, `cacheWrite` null; `status` `error` after `turn.failed` or `error`, else `finished` after a `turn.completed`, else `unknown`; `agentTurns` and `costUsd` null |
+| `gemini-json` (Gemini CLI `--output-format json`) | The whole stdout, at most 1 MiB, as one object over any number of lines: `sessionId` `session_id`; summed over `stats.models`: `input` `tokens.input`, `cacheRead` `tokens.cached`, `output` `tokens.candidates`, `reasoning` `tokens.thoughts`; `status` `turn-limit` for exit 53, `error` with `error` or another non-zero exit, else `finished` |
+| `gemini-stream-json` (`--output-format stream-json`) | `sessionId` from `init`; from the last `result`: `input` `stats.input_tokens` minus `stats.cached`, `cacheRead` `stats.cached`, `output` `stats.output_tokens`; `status` `turn-limit` for exit 53, `error` or `finished` from its `status`; without a `result`, `status` `unknown` and `tokens` null |
+
+A parser that recognises nothing gives null, and a line longer than 1 MiB is skipped. An unknown parser fails with `run.usage.<name> must be one of claude-json, claude-stream-json, codex-jsonl, gemini-json, gemini-stream-json`, a name missing from `agents` with `run.usage.<name> names no agent in agents`, and an agent without the `task` role with `run.usage.<name> names an agent that is not a task agent; usage is read from task turns only`.
+
+ari adds no output flag. Put it in a separate task-only agent entry (`"roles": ["task"]`) whose `command` holds the flag, point `routing.default` or `routing.stages` at it and name it in `run.usage`; never put it into the entry that `review.agent` names, whose whole entry the frozen gates cover and whose review stdout must stay a verdict. The new entry changes the trust digest once, which `ari approve --config` accepts. With a stream format, text mode shows one JSON line per event.
+
+**Report totals.** Each task entry of the queue's report carries, from the turns file of the run that drove it:
+
+| Key | Value |
+| --- | --- |
+| `turnCount` | the task's `launch` lines with role `task` |
+| `durationMs` | the sum of `durationMs` over its `exit` lines of both roles |
+| `tokens` | each field summed over the task turns that report it, null for a field that none reports, and null when none reports tokens |
+| `costUsd` | the sum of the task turns' `costUsd`, or null when none reports one |
+| `usageTurns` | the task turns that report tokens; below `turnCount` the totals are partial |
+| `log` | for an `unavailable` task with a `fault`, that process's log; otherwise the log of its highest `n`; null without a process |
+| `tail` | in that `unavailable` case, the last 20 lines of the log (at most 8192 bytes); otherwise null |
+| `interruptedLog` | the log of a process that an earlier run left without an `exit`, or null |
+
+The report is rewritten after every turn, so `ari run --report` during a run shows the processes that have ended, and every report file has mode 0600. The text report prints under each task `<n> turn(s), <m>m <s>s of agent time`, the tokens and `about $<cost> by the agent's estimate` when known, and `log <path>`, then the tail of an `unavailable` task and a line naming `interruptedLog`. `ari run --json` and `ari run --task <id> --json` keep their documents.
+
+**Doctor checks.** When `run/` exists and the configuration is readable, `ari doctor` adds six checks that are `ok` or `warn` with a hint, never `fail`, and change nothing:
+
+| Check | Warns when |
+| --- | --- |
+| `run lock` | `run/lock.json` names a dead process or one with another start token on this host, or names another host |
+| `run leases` | a lease does not parse, or names a worktree that does not exist |
+| `run worktrees` | a directory under the worktree location is named by no lease |
+| `run agent groups` | a lease's agent group still has members while no live process owns the lease |
+| `run branch` | `run.branch` is checked out in a worktree |
+| `run setup` | `run.setup` is empty while this checkout holds an untracked `node_modules`, `.venv` or `vendor` directory |
+
 ### `ari review [--agent <name>] [--model <model>] [--task <id>] [--argus | --no-argus] [--argus-verdicts | --no-argus-verdicts]` (JSON)
 
-Has a review agent judge the change of the active task (or `--task`, which must have started) and records nothing. The agent comes from `--agent`, else `routing.review`, else `review.agent`, and needs the `review` role.
+Has a review agent judge the change of the active task (or `--task`, which must have started) and records nothing about the task; inside a run, the run's turns file lists the review agent (see [the run ledger](#the-run-ledger)). The agent comes from `--agent`, else `routing.review`, else `review.agent`, and needs the `review` role.
 
 Ariadne commits a snapshot of the working tree (an unreferenced commit, which git's garbage collection removes later; no ref or index changes), checks it out in a temporary worktree outside the repository and runs the agent's review command there, with the contract, the files changed since the task's base and their diff in the prompt. The prompt stays within about 120 KB, one argument for every operating system: a contract or a list of files so long that less than 20 KB would be left for the diff is cut first, with a line that says how many files the list leaves out, and then the diff is cut. The agent must print exactly one JSON object, bare or as the only fenced block:
 

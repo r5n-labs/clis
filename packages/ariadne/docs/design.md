@@ -27,7 +27,9 @@ Ariadne (`ari`) gives coding agents a thread through a task: a contract that say
 | `<git-common-dir>/ari/run/lock.json` | no | `ari` | The lock of the `ari run --all` that runs tasks from this clone: run id, pid, host, start token, root, branch and start time; removed when the run ends and taken over when its process is gone ([Unattended runs](#unattended-runs)) |
 | `<git-common-dir>/ari/run/branch.json` | no | `ari` | Where ari last left the integration branch (`tip`) and where it is moving it (`next`), so a move outside ari stops the next run |
 | `<git-common-dir>/ari/run/tasks/<id>.json` | no | `ari` | The lease of a task that a run took: its worktree, branch, fork, state, the process that drives it and its agent's process group |
-| `<git-common-dir>/ari/run/reports/<run>.json`, `run/logs/<run>/` | no | `ari` | The newest 20 run reports and the agent output of each task of those runs |
+| `<git-common-dir>/ari/run/reports/<run>.json` | no | `ari` | The newest 20 run reports (mode 0600) |
+| `<git-common-dir>/ari/run/turns/<run>.jsonl` | no | `ari` | The run ledger: a `launch` and an `exit` line for every agent process of the run and a `settled` line per settle, appended under `run/locks/turns.lock` (mode 0600, [Run ledger](#run-ledger)) |
+| `<git-common-dir>/ari/run/logs/<run>/<task>-<n>.log`, `<task>-<n>-review.log` | no | `ari` | The output of each agent process of the run (mode 0600 in directories of mode 0700); the turns files and logs of the newest 20 runs are kept |
 | `<main checkout>/.ari-worktrees/<id>` | no | `ari` | The worktree of a task that a run drives, on the branch `ari/task/<id>`; removed without `--force` after the task is integrated |
 | `<git-path>/ari/hooks.json` | no | `ari` | Receipts of the files that `ari install` wrote hooks into, so uninstall can give back the original bytes |
 | `<git-path>/ari/settings-keys.json` | no | `ari` | The settings keys that an adapter added beside its hooks (Claude Code's `autoMemoryEnabled`), so uninstall removes only those, and only while they still hold ari's value (mode 0600) |
@@ -121,7 +123,7 @@ An attempt is the budget for work that failed, so only a failure of the work spe
 
 The waiting state is derived, never stored as a status: a task waits while it is active, its `lastFailure` is for the current stage and holds only people's gates or gates without a verdict, at least one of them a person's, and neither an approval of the stage nor a note written outside an unattended run is newer than that result. Its time is read before the gates run, so a note written while they ran still re-opens the stage. `ari next` turns it into the `wait` action from the record and the pack alone, without the configuration, so session start, the suggest hook and the stop hook, which read the same, agree with it. A note that an agent writes while `ARI_RUN` is set records `"by": "run"` and never re-opens a waiting stage: otherwise an agent could talk itself past a person. Records without the field read as before.
 
-`ari check` evaluates the same gates without recording an attempt or advancing, and says when the contract or the gates differ from the frozen ones.
+`ari check` evaluates the same gates without recording an attempt or advancing, and says when the contract or the gates differ from the frozen ones. It records nothing about the task; inside a run, the run's ledger lists the review agents that it starts.
 
 `ari next` prints exactly one next action, computed only from the records, contracts, packs and the active pointers of every worktree:
 
@@ -403,6 +405,14 @@ A restore that wrote files is itself an entry (`kind: "restore"`), with the id o
 State that must outlive a crash is a file with a pid and a start token, never a held lock: `run/lock.json` for the run, and a lease per task in `run/tasks/`. A process group is signalled only while its leader still has the recorded start token, so after a crash the next run stops what it can prove it started and leaves everything else alone, listing it under `kept` or `leftover`. A task's record lock is always taken before a run lock file, and no lock is held across an `await`. Task worktrees are removed without `--force`, so uncommitted work is never thrown away.
 
 A cause that belongs to one task (a turn that timed out or crashed) leaves that task `unavailable` and the queue goes on; two runs in a row block the task for a person. A cause that is not task-specific (the agent cannot start, or two tasks fail in one run) stops the queue. Runs skip the automatic sleep pass: consolidation is a person's or CI's step after integrating, because the worktrees that the queue removes would otherwise each consolidate alone. The full rules are in [the command reference](reference.md#unattended-runs).
+
+### Run ledger
+
+Every `ari run` appends one JSON line per event to `run/turns/<run>.jsonl`: a `launch` before each agent process starts, an `exit` after its group was stopped and its output read, and a `settled` after each settle. The output of each process goes to its own log in `run/logs/<run>/`, numbered per task in the order of the launches. A JSON Lines file costs the same to append to however long the run is, and a reader can follow a live run.
+
+An append is not an atomic replace, so the file follows one rule instead: every write takes `run/locks/turns.lock`, takes no other lock inside it and never waits on anything else while it holds it; when the file does not end in a newline, the writer writes one first, then the whole line in one write call. A writer that died half way thus damages only its own line, and readers skip any line that does not parse or match its schema. The process number comes from the same lock hold that appends the `launch`, so numbers stay unique whichever process writes: the run, or an agent's own `ari done`, `ari check` or `ari review`, which records its review agents only when `ARI_RUN` names a run whose file holds an open task turn of that task, so a value that someone sets cannot point a write elsewhere.
+
+ari reads the agents' output through pipes, so text mode looks as before while JSON mode keeps stdout for the document, and it stops reading 5 seconds after the agent's group has ended, because a process that left the group can hold a pipe open. Usage comes only from parsers that `run.usage` names for task agents, outside the trust subject and the frozen gates, and never changes an outcome.
 
 ## Verification
 

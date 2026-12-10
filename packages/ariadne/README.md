@@ -251,6 +251,31 @@ A task whose agent cannot be reached (a timeout, a crash) is `unavailable` and t
 
 A headless agent needs its own allow rules for the commands it runs, and some agents need their own trust for every new worktree path, which ari never grants: for Gemini CLI set `GEMINI_CLI_TRUST_WORKSPACE=true` where `ari run --all` starts and list it in `agents.<name>.env`; for Codex, trust the worktree location in its project trust. See [the command reference](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#unattended-runs).
 
+### Run ledger
+
+Every `ari run` records each agent process it starts, task agents and review agents alike, in `.git/ari/run/turns/<run>.jsonl`: one line when it starts, one when it ends (exit code, duration, whether it timed out) and one per settled turn. Each process's output also goes to a log of its own under `.git/ari/run/logs/<run>/`. The agent now sees pipes instead of your terminal: ari forwards what it prints as before (in JSON mode to stderr) and stops reading 5 seconds after the agent's process group has ended. Turn files and logs are mode 0600 in directories of mode 0700, stay in the clone and are kept for the newest 20 runs. Inside a run, the review agents that an agent's own `ari done`, `ari check` or `ari review` starts land in the same file.
+
+The report of `ari run --all` adds per task `turnCount`, `durationMs`, `tokens`, `costUsd`, `usageTurns`, `log`, `tail` (the last 20 lines of the log of an `unavailable` task) and `interruptedLog` (the log of a process that a killed run left behind), and its text form prints them under each task:
+
+```text
+add-login: integrated
+  2 turn(s), 6m 52s of agent time, 58200 input and 3400 output tokens, about $0.42 by the agent's estimate; log .git/ari/run/logs/20261209T120000000Z/add-login-3-review.log
+```
+
+Tokens and cost come from `run.usage`, which names a parser for the output of an agent's task turns: `claude-json`, `claude-stream-json`, `codex-jsonl`, `gemini-json` or `gemini-stream-json`. ari adds no output flag itself, so put the flag in a separate task agent entry and never into the entry that `review.agent` names: a reviewer's output must stay a verdict, and that entry is part of every started task's frozen gates. Then route tasks to the new entry:
+
+```json
+{
+  "agents": {
+    "claude-usage": { "command": ["claude", "-p", "{prompt}", "--output-format", "json"], "roles": ["task"] }
+  },
+  "routing": { "default": "claude-usage" },
+  "run": { "usage": { "claude-usage": "claude-json" } }
+}
+```
+
+The new entry changes the trust digest once (`ari approve --config`); `run.usage` itself needs no trust. An older ari rejects a configuration with `run.usage`, so upgrade every copy first. `ari doctor` adds six checks once `.git/ari/run/` exists (`run lock`, `run leases`, `run worktrees`, `run agent groups`, `run branch` and `run setup`), which warn about what runs left behind and change nothing. See [the run ledger](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#the-run-ledger).
+
 ## Trust
 
 `.ari/config.json` and the project packs in `.ari/packs/` can start processes: agent commands, `review.command`, `review.argus`, `regression.setup` and `command` gates. Like direnv with an `.envrc`, ari starts them only after you trust them on this machine: `ari approve --config` shows the exact commands, `--yes` trusts them and `--revoke` forgets the record and records the SHA-256 of that configuration in `~/.ari/trust/`, and any change to those commands asks again. In CI, set `ARI_TRUST_CONFIG=1` for a repository that you control. Reading commands, `ari verify`, the git and agent hooks and gates that only run a contract's checks never need it. `ari install` and `ari agents add` keep trust for the configuration that they write themselves. See [the command reference](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#trust) and the [security policy](https://github.com/r5n-labs/clis/blob/develop/SECURITY.md).
