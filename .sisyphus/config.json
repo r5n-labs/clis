@@ -39,7 +39,7 @@
     "updateInternal": "always"
   },
   "ignore": [],
-  "lastStone": { "commit": "53c9d23080b9a37382307e2195ec837b73a40147", "date": "2026-12-07T19:07:23.347Z" },
+  "lastStone": { "commit": "de78459f817cb3ce2c6bcd1c119256e9e543b492", "date": "2026-12-10T00:05:42.960Z" },
   "plugins": [],
   "pr": {
     "labelMapping": {
@@ -74,15 +74,47 @@
   "currentRelease": {
     "packages": {
       "@r5n/hydra": {
-        "newVersion": "2.0.1",
-        "oldVersion": "2.0.0"
+        "newVersion": "2.1.0",
+        "oldVersion": "2.0.1"
+      },
+      "@r5n/argus": {
+        "newVersion": "0.7.0",
+        "oldVersion": "0.6.6"
+      },
+      "@r5n/ariadne": {
+        "newVersion": "0.8.0",
+        "oldVersion": "0.7.0"
+      },
+      "@r5n/atlas": {
+        "newVersion": "0.8.0",
+        "oldVersion": "0.7.7"
+      },
+      "@r5n/cli-core": {
+        "newVersion": "0.8.0",
+        "oldVersion": "0.7.7"
+      },
+      "@r5n/sisyphus": {
+        "newVersion": "0.16.0",
+        "oldVersion": "0.15.7"
+      },
+      "@r5n/tools": {
+        "newVersion": "0.6.0",
+        "oldVersion": "0.5.6"
       }
     },
-    "sourceHash": "25cfd88d685feec48cc877f433bf0f8198c35f8e6441ffb53da12dcc60548752",
+    "sourceHash": "9fc501ece79dbbf4d3dbc6b9472dc7a69db66d4efef4bc0453fc3ca62f3613b1",
     "stoneIds": [
-      "0001-5a049c75"
+      "0001-e3ca7dc1",
+      "0002-32ae3ddf",
+      "0002-384050c8",
+      "0002-5a8d34b7",
+      "0002-5b2e25a7",
+      "0002-ccbc5922",
+      "0007-ed64e39d",
+      "0008-1f504196",
+      "0009-59fe1e3b"
     ],
-    "timestamp": "2026-12-07T19-07-23-052Z",
-    "planHash": "7330de5f5eb38ca70a7d8735013261e3a74f633f61efcfd7c1b3cc2c60dc0901"
+    "timestamp": "2026-12-10T00-05-42-378Z",
+    "planHash": "ecdad510fadd4ff1df5fc6e3698805462b57a067185db70d15492dbc8392008c"
   }
 }
