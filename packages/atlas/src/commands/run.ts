@@ -29,7 +29,7 @@ export const run = defineCommand({
     const cwd = resolveWorkingDirectory(ctx.args.cwd, CWD_USAGE);
     const profiles = parseProfileOption(ctx.args.profile, PROFILE_USAGE);
     const env = buildRunEnvironment(cwd, profiles);
-    return await waitForChild(spawnChild(ctx.positionals.command, cwd, env));
+    return await runChild(() => spawnChild(ctx.positionals.command, cwd, env));
   },
 });
 
@@ -74,16 +74,24 @@ function spawnFailure(name: string, error: unknown): Exit {
   );
 }
 
-async function waitForChild(child: Child): Promise<number> {
+export async function runChild(spawn: () => Child): Promise<number> {
   const terminalOwnsInterrupts = isAttachedToTerminal();
+  const early: NodeJS.Signals[] = [];
+  let child: Child | undefined;
+  const forward = (signal: NodeJS.Signals): void => {
+    if (child === undefined) early.push(signal);
+    else child.kill(signal);
+  };
   const handlers = [...FORWARDED_SIGNALS, ...TERMINAL_SIGNALS].map((signal) => {
     const fromTerminal = terminalOwnsInterrupts && (TERMINAL_SIGNALS as readonly string[]).includes(signal);
-    const handler = fromTerminal ? () => undefined : () => child.kill(signal);
+    const handler = fromTerminal ? () => undefined : () => forward(signal);
     process.on(signal, handler);
     return { handler, signal };
   });
 
   try {
+    child = spawn();
+    for (const signal of early) child.kill(signal);
     return await child.exited;
   } finally {
     for (const { handler, signal } of handlers) process.off(signal, handler);

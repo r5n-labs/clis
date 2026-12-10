@@ -6,11 +6,12 @@ import { tempDirectoryFactory, until } from "@r5n/cli-core/testing";
 import { CLI_SHEBANG } from "@r5n/tools/builder";
 import { version } from "../../package.json";
 import { CLI_ENTRY, caught, cliEnv, spawnAtlas, testContext, writeJson, writeText } from "../testing/helpers";
-import { run } from "./run";
+import { run, runChild } from "./run";
 
 const CHILD_KEEPALIVE_INTERVAL_MS = 1_000;
 const EXECUTABLE_FILE_MODE = 0o755;
 const SIGNAL_EXIT_CODE = 42;
+const TERMINATED_BY_SIGTERM = 143;
 const CHILD_EXIT_CODE = 7;
 const SECOND_SIGNAL_GRACE_MS = 300;
 const TEST_TIMEOUT_MS = 5_000;
@@ -244,6 +245,19 @@ describe("atlas run through the CLI", () => {
 });
 
 describe("atlas run signal handling", () => {
+  test("forwards a signal that arrives before the child exists once the child is spawned", async () => {
+    let listening = 0;
+    const exitCode = await runChild(() => {
+      listening = process.listenerCount("SIGTERM");
+      process.emit("SIGTERM", "SIGTERM");
+      return Bun.spawn([process.execPath, "-e", "setTimeout(() => {}, 30_000)"], { stdin: "ignore" });
+    });
+
+    expect(listening).toBeGreaterThan(0);
+    expect(exitCode).toBe(TERMINATED_BY_SIGTERM);
+    expect(process.listenerCount("SIGTERM")).toBe(0);
+  });
+
   test.each(["SIGTERM", "SIGINT", "SIGHUP"] as const)(
     "forwards a %s sent to atlas to the child and returns the child's exit code",
     async (signal) => {
