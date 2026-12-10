@@ -163,6 +163,7 @@ export type RunSettings = {
   copy: string[];
   setup: string[][];
   usage: Record<string, UsageParserName>;
+  workers: number;
 };
 
 export type AriConfig = {

@@ -45,6 +45,7 @@ const RUN_DEFAULTS = {
   setup: [],
   turnTimeoutSeconds: 3600,
   usage: {},
+  workers: 1,
   worktrees: ".ari-worktrees",
 };
 

@@ -44,6 +44,8 @@ const DEFAULT_TURN_TIMEOUT_SECONDS = 3600;
 const DEFAULT_RUN_RETRIES = 2;
 const DEFAULT_RETRY_DELAY_SECONDS = 60;
 const MAX_RUN_RETRIES = 10;
+const DEFAULT_RUN_WORKERS = 1;
+export const MAX_RUN_WORKERS = 8;
 export const DEFAULT_RUN_BRANCH = "ari/integration";
 export const DEFAULT_RUN_WORKTREES = ".ari-worktrees";
 export const TASK_BRANCH_PREFIX = "ari/task/";
@@ -91,6 +93,7 @@ const RUN_KEYS = [
   "copy",
   "setup",
   "usage",
+  "workers",
 ];
 const KNOWLEDGE_KEYS = [
   "maxEntryBytes",
@@ -112,6 +115,7 @@ export const RUN_DEFAULTS: RunSettings = deepFreeze({
   setup: [],
   turnTimeoutSeconds: DEFAULT_TURN_TIMEOUT_SECONDS,
   usage: {},
+  workers: DEFAULT_RUN_WORKERS,
   worktrees: DEFAULT_RUN_WORKTREES,
 });
 
@@ -240,8 +244,15 @@ function readRun(value: unknown): RunSettings {
     setup: field("setup", (value, path) => readList(value, path, readArgv)),
     turnTimeoutSeconds: field("turnTimeoutSeconds", readPositiveInteger),
     usage: field("usage", readUsage),
+    workers: field("workers", readWorkers),
     worktrees: field("worktrees", readNonEmptyString),
   };
+}
+
+function readWorkers(value: unknown, path: string): number {
+  const workers = readPositiveInteger(value, path);
+  if (workers > MAX_RUN_WORKERS) throw new ValidationError(`${path} must be at most ${MAX_RUN_WORKERS}`);
+  return workers;
 }
 
 function readUsage(value: unknown, path: string): Record<string, UsageParserName> {
