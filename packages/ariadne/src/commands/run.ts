@@ -36,7 +36,7 @@ export const run = defineCommand({
     },
     task: { description: "Task id (defaults to the active task, then the next startable one)", type: "string" },
     workers: {
-      description: `With --all, run up to this many tasks at once, 1 to ${MAX_RUN_WORKERS}, each in its own process (default: run.workers, else 1)`,
+      description: `With --all, run up to this many tasks at once, 1 to ${MAX_RUN_WORKERS}; more than 1 runs each task in its own worker process (default: run.workers, else 1)`,
       type: "number",
     },
   }),
