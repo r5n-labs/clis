@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { startToken } from "../../src/services/process-identity";
 import { INTERRUPTED_LINE } from "../../src/services/run-prompt";
 import { ari, CLI_ENTRY, cliEnv, spawnAri } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
+import { alive } from "../helpers/process";
 import { editConfig, NO_RETRIES } from "../helpers/run";
 import {
   basicContract,
@@ -26,9 +27,8 @@ import {
   writeLeaseFile,
   writeLockFile,
 } from "../helpers/run-queue";
+import { adoptedInNewestReport, waitFor } from "../helpers/workers";
 
-const POLL_MS = 50;
-const POLLS = 600;
 const SIGKILL = 9;
 const LONG_SLEEP_SECONDS = 120;
 
@@ -47,23 +47,6 @@ function agentScript(options: { finish?: string } = {}): string {
     `  *) mkdir -p "$id" && echo partial > "$id/partial.txt"; : > "${marker("$id.started")}"; until [ -e '${marker("release")}' ]; do sleep 0.1; done; ${finish} ;;`,
     "esac",
   ].join("\n");
-}
-
-async function waitFor(condition: () => boolean, what: string): Promise<void> {
-  for (let poll = 0; poll < POLLS; poll++) {
-    if (condition()) return;
-    await Bun.sleep(POLL_MS);
-  }
-  throw new Error(`timed out waiting for ${what}`);
-}
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function leader(id: string): number {
@@ -86,19 +69,6 @@ async function oneTask(script: string, fields = basicContract("a")): Promise<Que
   await repo.commitAll("agent");
   await readyTasks(repo, [fields]);
   return agent;
-}
-
-function newestReportAdopted(id: string): boolean {
-  const reports = join(runDirectory(repo), "reports");
-  if (!existsSync(reports)) return false;
-  const newest = readdirSync(reports).sort().at(-1);
-  if (newest === undefined) return false;
-  try {
-    const report = JSON.parse(readFileSync(join(reports, newest), "utf8")) as QueueReport;
-    return report.recovered.some((entry) => entry.id === id && entry.kind === "adopted");
-  } catch {
-    return false;
-  }
 }
 
 function kinds(report: QueueReport): string[] {
@@ -166,7 +136,7 @@ describe("a run that another run holds", () => {
     expect(readLeaseFile(repo, "a").pid).toBe(person.pid);
     const meanwhile = spawnAri(repo, ["run", "--all", "--json"]);
     try {
-      await waitFor(() => newestReportAdopted("a"), "the run to adopt the person's lease");
+      await waitFor(() => adoptedInNewestReport(repo, "a"), "the run to adopt the person's lease");
 
       writeFileSync(personRelease, "");
       await person.exited;
@@ -225,7 +195,7 @@ describe("a run that another run holds", () => {
       const child = await startedRun("b");
       writeLeaseFile(repo, "w", { ...readLeaseFile(repo, "w"), pid: person.pid, start: startToken(person.pid) });
       writeFileSync(marker("release"), "");
-      await waitFor(() => newestReportAdopted("w"), "the run to adopt w");
+      await waitFor(() => adoptedInNewestReport(repo, "w"), "the run to adopt w");
 
       expect(readLeaseFile(repo, "w").pid).toBe(person.pid);
       expect(agent.turns().filter((turn) => turn.cwd === worktreeOf(repo, "w"))).toHaveLength(turnsInW);

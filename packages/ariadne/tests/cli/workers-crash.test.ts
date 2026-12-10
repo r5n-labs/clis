@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ari } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
+import { alive } from "../helpers/process";
 import {
   basicContract,
   type ErrorDocument,
@@ -14,11 +15,10 @@ import {
   worktreeOf,
 } from "../helpers/run-queue";
 import {
-  alive,
+  adoptedInNewestReport,
   finished,
   fixtureFile,
   indexOf,
-  newestReport,
   starts,
   startWorkers,
   waitFor,
@@ -41,10 +41,6 @@ function pidIn(name: string): number {
 
 async function attemptsOnBranch(id: string): Promise<number> {
   return JSON.parse(await repo.git("show", `ari/integration:.ari/tasks/${id}.json`)).attempts;
-}
-
-function adopted(id: string): boolean {
-  return newestReport(repo)?.recovered.some((entry) => entry.id === id && entry.kind === "adopted") ?? false;
 }
 
 async function releasedAgent(): Promise<void> {
@@ -137,7 +133,7 @@ describe("a supervisor that dies", () => {
       expect(await repo.gitIn(worktreeOf(repo, "s-task"), "status", "--porcelain")).toBe(status);
 
       const second = startWorkers(repo, ["--workers", "2", "--json"]);
-      await waitFor(() => adopted("s-task"), "the second run to adopt s-task");
+      await waitFor(() => adoptedInNewestReport(repo, "s-task"), "the second run to adopt s-task");
       writeFileSync(file("release"), "");
       const result = await finished(second);
 
@@ -159,7 +155,7 @@ describe("a supervisor that dies", () => {
       await readyTasks(repo, [basicContract("t-second")]);
 
       const second = startWorkers(repo, ["--json"]);
-      await waitFor(() => adopted("s-task"), "the run to adopt s-task");
+      await waitFor(() => adoptedInNewestReport(repo, "s-task"), "the run to adopt s-task");
       expect(starts(repo, "t-second")).toHaveLength(0);
       writeFileSync(file("release"), "");
       const result = await finished(second);

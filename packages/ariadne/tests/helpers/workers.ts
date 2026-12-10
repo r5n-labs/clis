@@ -120,15 +120,6 @@ export async function waitFor(condition: () => boolean, what: string): Promise<v
   throw new Error(`timed out waiting for ${what}`);
 }
 
-export function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function newestReport(repo: TestRepo): QueueReport | null {
   const reports = join(runDirectory(repo), "reports");
   if (!existsSync(reports)) return null;
@@ -139,6 +130,10 @@ export function newestReport(repo: TestRepo): QueueReport | null {
   } catch {
     return null;
   }
+}
+
+export function adoptedInNewestReport(repo: TestRepo, id: string): boolean {
+  return newestReport(repo)?.recovered.some((entry) => entry.id === id && entry.kind === "adopted") ?? false;
 }
 
 export function workersDirectory(repo: TestRepo): string {

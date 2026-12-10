@@ -2,8 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
+import { alive } from "../helpers/process";
 import { basicContract, type QueueReport, readyTasks, runDirectory, taskOf, worktreeOf } from "../helpers/run-queue";
-import { alive, finished, indexOf, sawEachOther, starts, startWorkers, workersAgent } from "../helpers/workers";
+import { finished, indexOf, sawEachOther, starts, startWorkers, workersAgent } from "../helpers/workers";
 
 const TASKS = ["a", "b", "c"];
 const WORKERS = 2;

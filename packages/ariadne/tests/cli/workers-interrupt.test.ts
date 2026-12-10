@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileS
 import { join } from "node:path";
 import { INTERRUPTED_LINE } from "../../src/services/run-prompt";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
+import { alive } from "../helpers/process";
 import {
   basicContract,
   type QueueAgent,
@@ -14,7 +15,6 @@ import {
   worktreeOf,
 } from "../helpers/run-queue";
 import {
-  alive,
   finished,
   fixtureFile,
   newestReport,

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { INTERRUPTED_LINE } from "../../src/services/run-prompt";
 import { ari, CLI_ENTRY, cliEnv } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
+import { alive } from "../helpers/process";
 import { designWriter, featureContract, PASS_VERDICT, standInReviewer } from "../helpers/run";
 import {
   basicContract,
@@ -16,16 +17,7 @@ import {
   taskOf,
   worktreeOf,
 } from "../helpers/run-queue";
-import {
-  alive,
-  finished,
-  fixtureFile,
-  newestReport,
-  starts,
-  startWorkers,
-  waitFor,
-  workersAgent,
-} from "../helpers/workers";
+import { finished, fixtureFile, newestReport, starts, startWorkers, waitFor, workersAgent } from "../helpers/workers";
 
 const SIGKILL = 9;
 const BACKGROUND_SECONDS = 60;
