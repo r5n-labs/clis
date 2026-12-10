@@ -1,5 +1,6 @@
 import { compareStrings } from "../../domain/compare";
 import { type EntryFilter, tierOf } from "../../domain/entry-filter";
+import { count } from "../../domain/plural";
 import { IMPORTED_MARK, isImported, LOCAL_MARK } from "../../domain/quote";
 import type { KnowledgeEntry, KnowledgeKind } from "../../domain/types";
 import { escapeHidden } from "../../domain/visible-text";
@@ -69,7 +70,7 @@ export function taskOption(row: TaskNotesRow): Option {
   return option(
     `task:${row.id}`,
     `${row.id}  ${row.status}  ${row.title}`,
-    `${row.notes} notes, ${row.unpromoted} unpromoted, ${row.answers} answers, ${row.entries} entries`,
+    `${count(row.notes, "note")}, ${row.unpromoted} unpromoted, ${count(row.answers, "answer")}, ${count(row.entries, "entry", "entries")}`,
   );
 }
 

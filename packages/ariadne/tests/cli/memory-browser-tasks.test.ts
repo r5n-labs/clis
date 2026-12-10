@@ -65,6 +65,9 @@ describe("the task and snapshot views of ari memory --browse", () => {
     const [list] = prompts(session, TASKS);
     expect(values(list)).toEqual([...listing.tasks.map((row) => `task:${row.id}`), "back"]);
     expect(values(list)).toHaveLength(6);
+    const hintOf = (id: string) => list?.options.find((option) => option.value === `task:${id}`)?.hint;
+    expect(hintOf(tasks.done)).toBe("2 notes, 2 unpromoted, 0 answers, 2 entries");
+    expect(hintOf(tasks.blocked)).toBe("2 notes, 1 unpromoted, 2 answers, 1 entry");
     const noteOf = (id: string) => notes(session).find((note) => note.title === id);
     const [done, ready, blocked] = [noteOf(tasks.done), noteOf(tasks.ready), noteOf(tasks.blocked)];
     expect(done).toEqual({
