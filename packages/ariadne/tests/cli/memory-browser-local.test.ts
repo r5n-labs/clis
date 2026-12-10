@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { ariJson, expectOk, startedTask } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { basicFields, LOCAL_MARK, listedIds, stateFiles, stdoutOf } from "../helpers/memory-browser";
-import { inTerminalSteps, notes, prompts, type Step, values } from "../helpers/terminal";
+import { inTerminalSteps, notes, prompts, type Step, type StepSession, values } from "../helpers/terminal";
 
 type Noted = { entry: { id: string } };
 
@@ -27,6 +27,10 @@ async function seeded(): Promise<{ task: string; local: string; committed: strin
   const local = (await ariJson<Noted>(repo, ["note", "--local", LOCAL_TEXT])).entry.id;
   await repo.commitAll("knowledge");
   return { committed, local, task };
+}
+
+function successes(session: StepSession): string[] {
+  return session.events.flatMap((event) => (event.type === "log" && event.level === "success" ? [event.text] : []));
 }
 
 function localFile(id: string): string {
@@ -109,8 +113,10 @@ describe("local entries in ari memory --browse", () => {
     expect(values(prompts(archived, `Entry ${local}`)[0])).toContain("archive");
     const browsedArchive = readFileSync(localFile(local), "utf8");
     writeFileSync(localFile(local), original);
-    await expectOk(repo, ["memory", local, "--archive"]);
+    const archivedText = (await expectOk(repo, ["memory", local, "--archive"])).stdout;
     expect(browsedArchive).toBe(readFileSync(localFile(local), "utf8"));
+    expect(archivedText).toBe(`Archived fact ${local} ${LOCAL_MARK}\n`);
+    expect(successes(archived)).toEqual([archivedText.trimEnd()]);
 
     const unarchived = await inTerminalSteps(
       repo,
@@ -129,8 +135,10 @@ describe("local entries in ari memory --browse", () => {
     expect(values(prompts(unarchived, `Entry ${local}`)[0])).toContain("unarchive");
     const browsedRestore = readFileSync(localFile(local), "utf8");
     writeFileSync(localFile(local), browsedArchive);
-    await expectOk(repo, ["memory", local, "--unarchive"]);
+    const restoredText = (await expectOk(repo, ["memory", local, "--unarchive"])).stdout;
     expect(browsedRestore).toBe(readFileSync(localFile(local), "utf8"));
+    expect(restoredText).toBe(`Restored fact ${local} ${LOCAL_MARK}\n`);
+    expect(successes(unarchived)).toEqual([restoredText.trimEnd()]);
     expect(browsedRestore).toBe(original);
     expect(await repo.git("status", "--porcelain", "--", ".ari")).toBe("");
   });

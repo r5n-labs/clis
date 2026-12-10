@@ -34,7 +34,15 @@ import {
   memoryRequest,
   type SleepRequest,
 } from "./memory-modes";
-import { renderEntries, renderEntry, renderNotesListing, renderSearch, renderTaskNotes } from "./memory-render";
+import {
+  renderArchived,
+  renderEntries,
+  renderEntry,
+  renderNotesListing,
+  renderSearch,
+  renderTaskNotes,
+  renderUnarchived,
+} from "./memory-render";
 import { type DueResult, renderApplied, renderDue, renderReport, renderUndone } from "./sleep-render";
 
 const BROWSE_POINTER = "Browse interactively with 'ari memory --browse'.";
@@ -197,14 +205,11 @@ async function runRequest(output: Output, root: string, request: MemoryRequest):
     case "archive":
       output.result(
         archiveKnowledge(root, await localDirectory(root), request.id, { force: request.force }),
-        (entry) => `Archived ${entry.kind} ${entry.id}`,
+        renderArchived,
       );
       return;
     case "unarchive":
-      output.result(
-        await restoreKnowledge(root, await localDirectory(root), request.id),
-        (entry) => `Restored ${entry.kind} ${entry.id}`,
-      );
+      output.result(await restoreKnowledge(root, await localDirectory(root), request.id), renderUnarchived);
       return;
     case "import":
       await runImport(output, root, request.request);

@@ -142,6 +142,18 @@ describe("ari memory over both tiers", () => {
       id: local.id,
       status: "active",
     });
+    expect((await expectOk(repo, ["memory", local.id, "--archive", "--force"])).stdout).toBe(
+      `Archived constraint ${local.id} ${MARK}\n`,
+    );
+    expect((await expectOk(repo, ["memory", local.id, "--unarchive"])).stdout).toBe(
+      `Restored constraint ${local.id} ${MARK}\n`,
+    );
+    expect((await expectOk(repo, ["memory", "builds-use-bun", "--archive"])).stdout).toBe(
+      "Archived fact builds-use-bun\n",
+    );
+    expect((await expectOk(repo, ["memory", "builds-use-bun", "--unarchive"])).stdout).toBe(
+      "Restored fact builds-use-bun\n",
+    );
     expect(await repo.git("status", "--porcelain", "--untracked-files=all")).toBe(
       "?? .ari/knowledge/builds-use-bun.md",
     );

@@ -16,7 +16,7 @@ import { listTasks } from "../../services/workflow";
 import { entryOption, filterSummary, type Option, option, visible } from "./browse-format";
 import { ask, chosenId, filteredEntries, guarded, type Session } from "./browse-session";
 import { parsePaths } from "./memory-modes";
-import { renderEntry } from "./memory-render";
+import { renderArchived, renderEntry, renderUnarchived } from "./memory-render";
 
 type FilterChoice = "kinds" | "status" | "tier" | "task" | "paths" | "clear" | "back";
 type TierChoice = Tier | "both";
@@ -111,14 +111,14 @@ async function archive(session: Session, entry: KnowledgeEntry): Promise<void> {
   const done = await guarded(() => archiveKnowledge(session.root, session.local, entry.id, { force }));
   if (done === null) return;
   session.archived.push(done.id);
-  log.success(visible(`Archived ${done.kind} ${done.id}`));
+  log.success(visible(renderArchived(done)));
 }
 
 async function unarchive(session: Session, entry: KnowledgeEntry): Promise<void> {
   const done = await guarded(() => restoreKnowledge(session.root, session.local, entry.id));
   if (done === null) return;
   session.unarchived.push(done.id);
-  log.success(visible(`Restored ${done.kind} ${done.id}`));
+  log.success(visible(renderUnarchived(done)));
 }
 
 async function filters(session: Session): Promise<void> {

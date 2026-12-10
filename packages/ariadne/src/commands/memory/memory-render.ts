@@ -1,6 +1,6 @@
 import { NEW_TASK_COMMAND } from "../../domain/commands";
 import { count } from "../../domain/plural";
-import { entryMarks, fenced, indent, isImported } from "../../domain/quote";
+import { entryMarks, fenced, indent, isImported, isLocalId, LOCAL_MARK } from "../../domain/quote";
 import type { KnowledgeEntry } from "../../domain/types";
 import { escapeHidden } from "../../domain/visible-text";
 import type { KnowledgeListing, KnowledgeSearch, KnowledgeView } from "../../services/knowledge";
@@ -42,6 +42,14 @@ export function renderEntry(view: KnowledgeView): string {
   );
 }
 
+export function renderArchived(entry: KnowledgeEntry): string {
+  return `Archived ${entry.kind} ${entry.id}${localMark(entry)}`;
+}
+
+export function renderUnarchived(entry: KnowledgeEntry): string {
+  return `Restored ${entry.kind} ${entry.id}${localMark(entry)}`;
+}
+
 export function renderNotesListing(listing: TaskNotesListing): string {
   const rows = listing.tasks.map(
     (row) =>
@@ -74,6 +82,10 @@ export function renderTaskNotes(notes: TaskNotes): string {
 function entrySummary(entry: KnowledgeEntry): string {
   const status = entry.status === "active" ? "" : ` [${entry.status}]`;
   return `${entry.id} (${entry.kind})${status}${entryMarks(entry)}: ${firstLine(entry.text)}`;
+}
+
+function localMark(entry: KnowledgeEntry): string {
+  return isLocalId(entry.id) ? LOCAL_MARK : "";
 }
 
 export function firstLine(text: string): string {
