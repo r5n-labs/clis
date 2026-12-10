@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ari, startedTask } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
-import { editConfig, PASS_VERDICT } from "../helpers/run";
+import { editConfig, NO_RETRIES } from "../helpers/run";
 import {
   type LedgerLine,
   ledgerAgent,
@@ -266,19 +266,18 @@ describe("run.usage", () => {
   });
 
   test("never reads usage from a review agent", async () => {
-    ledgerAgent(repo, `cat '${outputFile(repo, "result", `${JSON.stringify(claudeResult())}\n`)}'; ${writes("rv")}`);
-    ledgerReviewer(repo, `echo '${PASS_VERDICT}'`);
+    ledgerAgent(repo, writes("rv"));
+    ledgerReviewer(repo, `cat '${outputFile(repo, "result", `${JSON.stringify(claudeResult())}\n`)}'`);
     editConfig(repo, (config) => {
       const agents = config.agents as Record<string, Record<string, unknown>>;
       agents.judge = { ...agents.judge, roles: ["task", "review"] };
+      config.run = { ...NO_RETRIES, usage: { judge: "claude-json" } };
     });
-    setUsageParser("judge", "claude-json");
     await repo.commitAll("agents");
     await readyTasks(repo, [reviewedContract("rv")]);
 
-    const result = await ari(repo, ["run", "--task", "rv", "--json"]);
+    await ari(repo, ["run", "--task", "rv", "--json"]);
 
-    expect(result.exitCode).toBe(0);
     const [run = ""] = runIds(turnsDirectory(repo));
     const review = turnsOf(repo, run, "rv").find((line) => line.type === "exit" && line.role === "review");
     expect(review).toBeDefined();

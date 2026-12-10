@@ -148,9 +148,26 @@ describe("the run checks of ari doctor", () => {
     }
   });
 
-  test("warns about a dependency directory that git neither tracks nor ignores, and not once run.setup is set", async () => {
+  test.each([
+    [
+      "an ignored node_modules",
+      "node_modules",
+      async () => {
+        repo.write(".gitignore", "node_modules/\n");
+        await repo.commitAll("ignore");
+        repo.write("node_modules/pkg/index.js", "");
+      },
+    ],
+    [
+      "a .venv that git neither tracks nor ignores",
+      ".venv",
+      async () => {
+        repo.write(".venv/bin/python", "");
+      },
+    ],
+  ])("warns about %s, and not once run.setup is set", async (_name, directory, create) => {
     mkdirSync(runDirectory(repo), { recursive: true });
-    repo.write(".venv/bin/python", "");
+    await create();
 
     const missing = check(await doctor(), "run setup");
     editConfig(repo, (config) => {
@@ -159,7 +176,7 @@ describe("the run checks of ari doctor", () => {
     const set = check(await doctor(), "run setup");
 
     expect(missing?.status).toBe("warn");
-    expect(missing?.hint).toContain(".venv");
+    expect(missing?.hint).toContain(directory);
     expect(set?.status).toBe("ok");
   });
 
