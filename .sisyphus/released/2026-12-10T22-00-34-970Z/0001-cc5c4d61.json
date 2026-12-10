@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "atlas run spawned the command first and registered its signal\nforwarding afterwards. A SIGTERM or SIGHUP that reached atlas in\nbetween took the default action: atlas died with 128 plus the signal\nand left the command running without a parent to forward to. The\nhandlers are now registered before the spawn, and a signal that comes\nbefore the child exists is sent to it as soon as it does. Parallel\ntest runs exposed the window.",
+      "hash": "cd28741",
+      "message": "forward a signal that arrives while the command starts (#177)",
+      "packages": [
+        "@r5n/atlas"
+      ],
+      "scope": "atlas",
+      "subject": "fix(atlas): forward a signal that arrives while the command starts (#177)",
+      "type": "fix"
+    }
+  ],
+  "id": "0001-cc5c4d61",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/atlas"
+  ]
+}
