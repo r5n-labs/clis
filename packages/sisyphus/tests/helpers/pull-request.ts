@@ -152,15 +152,18 @@ export async function runPr(
   args: string[] = [],
 ): Promise<{ exitCode: number; output: string; stdout: string; stones: StoneJson[] }> {
   writeFileSync(join(fixture.root, "response.json"), JSON.stringify(fixture.response));
-  const { exitCode, stderr, stdout } = await runSis(["pr", "--url", fixture.response.pr.html_url, "--yes", ...args], {
-    cwd: fixture.root,
-    env: fixture.env,
-  });
+  const { exitCode, stderr, stdout } = await runSis(
+    ["version", "--from-pr", "--url", fixture.response.pr.html_url, "--yes", ...args],
+    { cwd: fixture.root, env: fixture.env },
+  );
+  return { exitCode, output: stdout + stderr, stdout, stones: readPrStones(fixture) };
+}
+
+export function readPrStones(fixture: PrFixture): StoneJson[] {
   const directory = join(fixture.root, ".sisyphus/stones");
-  const stones = existsSync(directory)
+  return existsSync(directory)
     ? readdirSync(directory)
         .filter((name) => name.endsWith(".json"))
         .map((name): StoneJson => JSON.parse(readFileSync(join(directory, name), "utf8")))
     : [];
-  return { exitCode, output: stdout + stderr, stdout, stones };
 }

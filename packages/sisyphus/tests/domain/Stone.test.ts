@@ -332,6 +332,21 @@ describe("immutable update methods", () => {
     });
     expect(original.message).toBe("release v1.0.0");
   });
+
+  test.each(["", "   "])("withMessage() rejects the blank message %j", (message) => {
+    const original = Stone.create(baseData);
+
+    expect(() => original.withMessage(message)).toThrow(`Invalid message in stone ${original.id}`);
+  });
+});
+
+describe("Stone.merge() message validation", () => {
+  test.each(["", "  \n "])("rejects the blank merged message %j", (message) => {
+    const stoneA = Stone.create({ message: "stone A", patch: ["@app/a"] });
+    const stoneB = Stone.create({ message: "stone B", patch: ["@app/b"] });
+
+    expect(() => Stone.merge([stoneA, stoneB], message)).toThrow("Invalid message in stone");
+  });
 });
 
 describe("toJson()", () => {

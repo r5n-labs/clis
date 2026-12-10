@@ -42,7 +42,7 @@ jobs:
         run: |
           set -eo pipefail
           REPORT="$RUNNER_TEMP/release-pr.json"
-          bun sis actions release-pr --json > "$REPORT"
+          bun sis roll --pr --json > "$REPORT"
           cat "$REPORT"
           STATUS=$(jq -r '.status' "$REPORT")
           {

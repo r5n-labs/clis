@@ -16,6 +16,7 @@ const OFFLINE_AFTER_MINUTES = OFFLINE_AFTER_MS / MS_PER_MINUTE;
 export const superviseCommand = defineCommand({
   name: "supervise",
   description: "Keep the runners that should be running alive, and watch them on GitHub, until stopped",
+  tier: "internal",
   args: args({
     checkInterval: {
       default: DEFAULT_CHECK_MINUTES,

@@ -1,9 +1,11 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { args, color, Exit, log, positionals, UsageError } from "@r5n/cli-core";
+import { NO_RUNNERS_HINT } from "../constants";
 import { defineCommand } from "../define-command";
 import type { RunnerLogFile } from "../providers";
 import { createProvider, formatFileSize, pickLogFile, tailLines } from "../providers";
+import { positiveInteger } from "../schema";
 import type { RunnerEntry } from "../types";
 
 const DEFAULT_TAIL_LINES = 100;
@@ -12,8 +14,7 @@ const LOG_TYPE_LABELS = { runner: "runner daemon log", worker: "job log" } as co
 
 export type LogsResult =
   | { directory: string; files: RunnerLogFile[]; runner: string }
-  | { content: string; file: RunnerLogFile; runner: string }
-  | { opened: string; runner: string };
+  | { content: string; file: RunnerLogFile; runner: string };
 
 export const logs = defineCommand({
   name: "logs",
@@ -21,18 +22,17 @@ export const logs = defineCommand({
   args: args({
     lines: { alias: "n", default: DEFAULT_TAIL_LINES, description: "Number of lines to show", type: "number" },
     list: { alias: "l", default: false, description: "List log files instead of showing one", type: "boolean" },
-    open: { alias: "o", default: false, description: "Open the log file", type: "boolean" },
     runner: { alias: "r", default: false, description: "Show the runner log instead of a job log", type: "boolean" },
   }),
   positionals: positionals({ id: { description: "Runner ID" } }),
   json: true,
   examples: ["hydra logs runner-1", "hydra logs runner-1 --list", "hydra logs runner-1 --runner -n 50"],
   run: async (ctx) => {
-    if (ctx.json && ctx.args.open) throw new UsageError("--open cannot be combined with --json");
+    const lines = parseLines(ctx.args.lines);
     const entries = ctx.config.get("runners") ?? [];
 
     if (entries.length === 0) {
-      throw new Exit("No runners found", "Run hydra create to provision runners");
+      throw new Exit("No runners found", NO_RUNNERS_HINT);
     }
 
     const entry = resolveEntry(ctx.positionals.id, entries);
@@ -44,7 +44,10 @@ export const logs = defineCommand({
     }
 
     if (!existsSync(entry.directory)) {
-      throw new Exit(`Runner directory not found: ${entry.directory}`, "Run hydra create to provision this runner");
+      throw new Exit(
+        `Runner directory not found: ${entry.directory}`,
+        `Drop its record with hydra remove ${entry.profile} ${entry.id}, then run hydra start ${entry.profile} --create`,
+      );
     }
 
     const files = await createProvider(profile, ctx.config).logFiles(entry.id);
@@ -58,14 +61,7 @@ export const logs = defineCommand({
     }
 
     const file = selectFile(ctx.args.runner, entry, files);
-
-    if (ctx.args.open) {
-      await openFile(file);
-      ctx.output.result<LogsResult>({ opened: file.path, runner: entry.id });
-      return;
-    }
-
-    const content = tailLines(await readFile(file.path, "utf-8"), ctx.args.lines);
+    const content = tailLines(await readFile(file.path, "utf-8"), lines);
     log.info(
       [
         `${color.bold(entry.name)} ${color.dim(LOG_TYPE_LABELS[file.type])}`,
@@ -76,6 +72,14 @@ export const logs = defineCommand({
     ctx.output.result<LogsResult>({ content, file, runner: entry.id }, () => content);
   },
 });
+
+function parseLines(value: number): number {
+  try {
+    return positiveInteger(value);
+  } catch {
+    throw new UsageError(`--lines must be a positive whole number, not ${value}`, 'Run "hydra logs --help" for usage.');
+  }
+}
 
 function resolveEntry(id: string | undefined, entries: RunnerEntry[]): RunnerEntry {
   if (id) {
@@ -121,25 +125,4 @@ function listText(entry: RunnerEntry, files: RunnerLogFile[]): string {
     lines.push(`  ${type} ${file.name} ${color.dim(`${file.mtime.toISOString()} · ${formatFileSize(file.size)}`)}`);
   }
   return lines.join("\n");
-}
-
-async function openFile(file: RunnerLogFile): Promise<void> {
-  const [editor, ...editorArgs] = (process.env.EDITOR ?? "").split(" ").filter(Boolean);
-
-  if (editor) {
-    const proc = Bun.spawn([editor, ...editorArgs, file.path], {
-      stderr: "inherit",
-      stdin: "inherit",
-      stdout: "inherit",
-    });
-    await proc.exited;
-    return;
-  }
-
-  if (process.platform === "darwin") {
-    await Bun.$`open ${file.path}`.quiet();
-    return;
-  }
-
-  throw new Exit("No editor configured", "Set $EDITOR to open log files");
 }

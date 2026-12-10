@@ -27,7 +27,7 @@ test("a baseline file with invalid syntax is supplied as text instead of blockin
   f.write("b.ts", "export function broken( { return 2;\n");
   initRepository(f.loaded.root, { commit: "broken baseline" });
   f.write("b.ts", "export function repaired() { return 2; }\n");
-  const result = await cli(f.loaded.root, ["check", "--config", f.loaded.path, "--base", "HEAD", "--json"]);
+  const result = await cli(f.loaded.root, ["run", "--dry-run", "--config", f.loaded.path, "--base", "HEAD", "--json"]);
   expect(result.stderr).not.toContain("syntax not understood");
   expect(result.code).toBe(0);
   const change = JSON.parse(result.stdout).results.find(
@@ -132,7 +132,7 @@ test("change reviews keep unresolved expressions out of JSON indexes and count t
     "test.gd",
     "func test_value():\n    var receiver = Counter.new()\n    receiver = mystery()\n    receiver.value()\n",
   );
-  const checked = await cli(f.loaded.root, ["check", "--config", f.loaded.path, "--base", "HEAD", "--json"]);
+  const checked = await cli(f.loaded.root, ["run", "--dry-run", "--config", f.loaded.path, "--base", "HEAD", "--json"]);
   expect(checked.code).toBe(0);
   expect(checked.stdout).not.toContain("mystery()");
   const created = await cli(f.loaded.root, ["report", "create", "--config", f.loaded.path, "--base", "HEAD", "--json"]);

@@ -1,19 +1,32 @@
 export { Cancel } from "./src/cancel";
 export * from "./src/cli";
 export {
+  type RequestKind,
+  type ResolvedRequest,
+  type RetiredCommand,
+  resolveRequest,
+  type SuggestContext,
+  type SuggestHook,
+  type Suggestion,
+} from "./src/cli";
+export {
   type ArgDefinition,
   type ArgDefinitions,
   type ArgType,
   type ArgValue,
   args,
   type CliInfo,
+  COMMAND_TIERS,
   type Command,
   type CommandContext,
   type CommandDefinition,
   type CommandFactory,
+  type CommandShape,
+  type CommandTier,
   createCommandFactory,
   type InferArgs,
   type InferPositionals,
+  isCommandTier,
   type Output,
   type PositionalDefinition,
   type PositionalDefinitions,

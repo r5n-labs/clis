@@ -7,24 +7,35 @@ import type { CleanupReport } from "../providers";
 import { formatFileSize, isAutoCleanupDue, performCleanup, resolveCleanupConfig, totalFreedBytes } from "../providers";
 import type { CleanupTarget, HydraConfig } from "../types";
 import { requireProfiles } from "../utils";
+import {
+  deleteRegistrations,
+  planRegistrations,
+  type RegistrationPlan,
+  type RegistrationsResult,
+  registrationSummary,
+} from "./registrations";
 
 const DAYS_UNSET = 0;
+const REGISTRATIONS_REFUSAL = "Deleting registrations requires confirmation";
 
 const TARGET_UNITS: Record<CleanupTarget, string> = { logs: "file(s)", shared: "version(s)", work: "item(s)" };
 
 const WORK_QUESTION = "Delete _work contents (checkouts and caches) of stopped runners?";
+const LOCAL_TARGETS = ["logs", "work", "shared"] as const;
 
 export type CleanupResult = {
   dryRun: boolean;
   freedBytes: number;
   olderThanDays: number;
+  registrations?: RegistrationsResult;
   report: CleanupReport;
   targets: CleanupTarget[];
 };
 
 export const cleanup = defineCommand({
   name: "cleanup",
-  description: "Remove logs, workspaces, and old runner versions",
+  description: "Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations",
+  tier: "advanced",
   args: args({
     days: {
       alias: "d",
@@ -35,18 +46,37 @@ export const cleanup = defineCommand({
     },
     dryRun: { alias: "n", default: false, description: "Preview cleanup without deleting", type: "boolean" },
     logs: { alias: "l", default: false, description: "Remove old diagnostic logs", type: "boolean" },
+    registrations: {
+      alias: "r",
+      default: false,
+      description: "Delete GitHub registrations of runners this home records but no longer has",
+      type: "boolean",
+    },
     shared: { alias: "s", default: false, description: "Remove unused runner versions", type: "boolean" },
     work: { alias: "w", default: false, description: "Clear stopped runners' workspaces", type: "boolean" },
-    yes: { alias: "y", default: false, description: "Clear workspaces without a confirmation prompt", type: "boolean" },
+    yes: {
+      alias: "y",
+      default: false,
+      description: "Clear workspaces and delete registrations without a confirmation prompt",
+      type: "boolean",
+    },
   }),
   json: true,
-  examples: ["hydra cleanup --dry-run", "hydra cleanup --work --yes", "hydra cleanup --json"],
+  examples: [
+    "hydra cleanup --dry-run",
+    "hydra cleanup --work --yes",
+    "hydra cleanup --registrations --dry-run",
+    "hydra cleanup --registrations --yes --json",
+  ],
   run: async (ctx) => {
     requireProfiles(ctx.config);
 
     const resolved = resolveCleanupConfig(ctx.config.get("cleanup"));
-    const explicit = (["logs", "work", "shared"] as const).filter((target) => ctx.args[target]);
-    const requested = explicit.length > 0 ? [...explicit] : resolved.targets;
+    const explicit = LOCAL_TARGETS.filter((target) => ctx.args[target]);
+    const requested = explicit.length > 0 || ctx.args.registrations ? [...explicit] : resolved.targets;
+    const plan = ctx.args.registrations
+      ? await planRegistrations(ctx.config, { dryRun: ctx.args.dryRun, json: ctx.json })
+      : undefined;
     const olderThanDays = ctx.args.days > DAYS_UNSET ? ctx.args.days : resolved.olderThanDays;
     const keepWork =
       requested.includes("work") &&
@@ -58,10 +88,12 @@ export const cleanup = defineCommand({
         "Pass --yes to clear them, or --dry-run to preview what would be removed",
       ));
     const targets = keepWork ? requested.filter((target) => target !== "work") : requested;
+    const deleting = plan !== undefined && (await registrationConsent(ctx, plan));
 
     const report = await runCleanup(ctx.config, targets, olderThanDays, ctx.args.dryRun);
-    if (!ctx.args.dryRun)
+    if (!ctx.args.dryRun && targets.length > 0)
       ctx.config.set("cleanup", { ...ctx.config.get("cleanup"), lastRun: new Date().toISOString() });
+    if (plan && deleting) plan.result.deleted = await deleteRegistrations(plan, ctx.json);
 
     const result: CleanupResult = {
       dryRun: ctx.args.dryRun,
@@ -69,6 +101,7 @@ export const cleanup = defineCommand({
       olderThanDays,
       report,
       targets,
+      ...(plan ? { registrations: plan.result } : {}),
     };
     ctx.output.result(result, renderReport);
     if (report.shared?.error) {
@@ -81,6 +114,14 @@ export const cleanup = defineCommand({
     }
   },
 });
+
+async function registrationConsent(
+  ctx: { readonly args: { dryRun: boolean; yes: boolean }; readonly json: boolean },
+  plan: RegistrationPlan,
+): Promise<boolean> {
+  if (ctx.args.dryRun || plan.stale.length === 0) return false;
+  return consented(ctx, `Delete ${plan.stale.length} registration(s) from GitHub?`, REGISTRATIONS_REFUSAL);
+}
 
 export async function maybeAutoCleanup(config: ConfigManager<HydraConfig>): Promise<void> {
   try {
@@ -116,7 +157,13 @@ async function runCleanup(
   });
 }
 
-function renderReport({ dryRun, freedBytes, report }: CleanupResult): string {
+function renderReport({ dryRun, freedBytes, registrations, report, targets }: CleanupResult): string {
+  const summary = registrations ? [registrationSummary(registrations, dryRun)] : [];
+  if (targets.length === 0 && registrations) return summary.join("\n");
+  return [localLines(dryRun, freedBytes, report), ...summary].join("\n");
+}
+
+function localLines(dryRun: boolean, freedBytes: number, report: CleanupReport): string {
   const lines: string[] = [];
 
   for (const [target, outcome] of Object.entries(report) as [CleanupTarget, CleanupReport[CleanupTarget]][]) {

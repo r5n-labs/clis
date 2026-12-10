@@ -3,6 +3,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { color, Exit, log, positionals, spinner } from "@r5n/cli-core";
 import { checkConsentArgs, consentArgs, consented } from "../consent";
+import { NO_RUNNERS_HINT } from "../constants";
 import { defineCommand } from "../define-command";
 import { createProvider, RUNNER_FILE } from "../providers";
 import { assertRecordedDirectory, dropRunnerRecords } from "../runner-records";
@@ -16,6 +17,7 @@ export type RemoveResult = { dryRun: boolean; plan: RemovalPlan[]; profile: stri
 export const remove = defineCommand({
   name: "remove",
   description: "Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt",
+  tier: "advanced",
   args: consentArgs,
   positionals: positionals({
     profile: { description: "Profile to use" },
@@ -29,7 +31,7 @@ export const remove = defineCommand({
 
     const profileEntries = (ctx.config.get("runners") ?? []).filter((entry) => entry.profile === profileName);
     if (profileEntries.length === 0) {
-      throw new Exit(`No runners found for profile "${profileName}"`, "Run hydra create to provision runners");
+      throw new Exit(`No runners found for profile "${profileName}"`, NO_RUNNERS_HINT);
     }
 
     const requested = ctx.positionals.ids ?? [];
@@ -46,7 +48,7 @@ export const remove = defineCommand({
     }));
     const result: RemoveResult = { dryRun: ctx.args.dryRun, plan, profile: profileName, removed: [] };
 
-    log.info(planText(plan, ctx.args.dryRun));
+    if (!ctx.json) log.info(planText(plan, ctx.args.dryRun));
     if (ctx.args.dryRun) {
       ctx.output.result(result);
       return;
@@ -80,7 +82,7 @@ export const remove = defineCommand({
       s.stop(`${color.red("-")} ${entry.id}`);
     }
 
-    log.info(`${color.green("Removed")} ${result.removed.length} runner(s).`);
+    if (!ctx.json) log.info(`${color.green("Removed")} ${result.removed.length} runner(s).`);
     ctx.output.result(result);
   },
 });

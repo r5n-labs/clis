@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Exit } from "@r5n/cli-core";
+import { Exit, errorMessage, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { sha256Hex } from "../domain/hash";
 import { stableStringify } from "../domain/json";
 import { compareTimestampIds, ENTRY_EXTENSION, nextTimestampId, timestampedFiles } from "./ledger-files";
@@ -19,6 +19,7 @@ const LEDGER_DIRECTORY = "sleep";
 const LOCK_FILE = join("locks", "sleep.ledger.lock");
 const LOCK_SUBJECT = "the sleep ledger";
 const LEDGER_HINT = "Restore the file from a backup, or delete it to drop that entry from the sleep history";
+const RERUN_HINT = "Run the command again; the journals that were pruned stay pruned";
 
 function ledgerDirectory(state: string): string {
   return join(state, LEDGER_DIRECTORY);
@@ -43,6 +44,26 @@ export function writeLedger(state: string, at: string, body: LedgerBody): Ledger
     () => new Error(`The sleep ledger entry ${id} already exists`),
   );
   return entry;
+}
+
+export function changesKnowledge(entry: LedgerWorkEntry): boolean {
+  return entry.archived.length > 0 || entry.created.length > 0 || entry.promoted.length > 0;
+}
+
+export function carryOutLogged(entry: LedgerEntry, work: () => void): void {
+  try {
+    work();
+  } catch (error) {
+    const undoable = isWorkEntry(entry) && changesKnowledge(entry);
+    throw new Exit(
+      `Sleep ledger entry ${entry.id} stopped half way: ${errorMessage(error)}`,
+      undoable
+        ? `Run 'ari memory --sleep --undo ${entry.id}' to reverse what it changed, then run the command again`
+        : RERUN_HINT,
+      FAILURE_EXIT_CODE,
+      { cause: error, tag: "SleepInterrupted" },
+    );
+  }
 }
 
 export function readLedger(state: string): LedgerEntry[] {

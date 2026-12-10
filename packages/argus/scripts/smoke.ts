@@ -46,15 +46,20 @@ try {
   const config = JSON.parse(readFileSync(configPath, "utf8"));
   config.questions.changes = [];
   writeFileSync(configPath, JSON.stringify(config));
-  const report = JSON.parse(await command(["check", "--config", configPath, "--json"]));
+  const report = JSON.parse(await command(["run", "--dry-run", "--config", configPath, "--json"]));
   assert.equal(report.summary.files, EXPECTED_FILES);
+  assert.deepEqual(report.skipped, []);
   assert.equal(report.summary.checked, 0);
   assert.ok(report.summary.pending > 0);
   assert.deepEqual(
     new Set(report.results.map((item: { group: string }) => item.group)),
     new Set(["methods", "classes", "translations"]),
   );
-  await command(["report", "create", "--config", configPath, "--html", htmlPath]);
+  await command(["report", "create", "--config", configPath]);
+  const exported = JSON.parse(
+    await command(["report", "export", "--config", configPath, "--html", htmlPath, "--json"]),
+  );
+  assert.equal(exported.path, htmlPath);
   const html = readFileSync(htmlPath, "utf8");
   assert.match(html, /id="argus-report-data"/);
   assert.match(html, /id="root"/);

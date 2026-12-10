@@ -1,4 +1,5 @@
-import { UsageError } from "@r5n/cli-core";
+import { Exit, errorMessage, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
+import { startCommand } from "../domain/commands";
 import { KNOWLEDGE_KINDS } from "../domain/knowledge";
 import type { InvalidTask } from "../domain/next";
 import type { GateResult, KnowledgeEntry, KnowledgeKind, Task, TaskStatus } from "../domain/types";
@@ -7,6 +8,7 @@ import { buildContext, type ContextPack } from "./context";
 import type { ScaffoldedDesign } from "./design-scaffold";
 import { addGlobalNote, isKnowledgeKind } from "./knowledge";
 import { type FinishedStage, finishStage } from "./run-loop";
+import { readConfig, readTask } from "./store";
 import { addNote, blockTask, checkActive, createTask, listTasks, readyTask, startTask } from "./workflow";
 
 export { TASK_STATUSES };
@@ -63,6 +65,22 @@ export async function startDocument(root: string, id: string): Promise<StartDocu
   return { base: record.base, id: record.id, instruction: started.instruction, stage: started.stage };
 }
 
+export async function startDraftDocument(root: string, id: string): Promise<StartDocument> {
+  const draft = readTask(root, id, readConfig(root)).task.record.status === "draft";
+  if (draft) await readyTask(root, id);
+  try {
+    return await startDocument(root, id);
+  } catch (error) {
+    if (!draft) throw error;
+    const stays = `(task "${id}" was made ready and stays ready)`;
+    if (!(error instanceof Exit)) {
+      const hint = `Run '${startCommand(id)}' again once the cause is fixed`;
+      throw new Exit(`${errorMessage(error)} ${stays}`, hint, FAILURE_EXIT_CODE, { cause: error });
+    }
+    throw new Exit(`${error.message} ${stays}`, error.hint, error.exitCode, { cause: error, tag: error._tag });
+  }
+}
+
 export async function blockDocument(root: string, id: string, reason: string): Promise<BlockDocument> {
   const task = await blockTask(root, id, reason);
   return { id: task.contract.id, question: task.record.question, status: task.record.status };
@@ -94,9 +112,8 @@ export async function doneDocument(root: string): Promise<Reported<DoneDocument>
     task: finished.task.contract.id,
     ...(finished.snapshot === null ? {} : { snapshot: finished.snapshot }),
   };
-  const warnings = finished.snapshotWarning === null ? [] : [finished.snapshotWarning];
   const failed = finished.outcome !== "done" && finished.outcome !== "advanced";
-  return { data, failed, ...(warnings.length === 0 ? {} : { warnings }) };
+  return { data, failed, ...(finished.warnings.length === 0 ? {} : { warnings: finished.warnings }) };
 }
 
 export async function noteDocument(root: string, input: NoteInput): Promise<NoteDocument> {

@@ -3,16 +3,17 @@ import { compareStrings } from "../domain/compare";
 import { markNotesPromoted } from "../domain/record";
 import type { AriConfig, KnowledgeEntry, KnowledgeKind } from "../domain/types";
 import { type Clock, systemClock } from "./clock";
-import { allocateId, archived, createEntry, dateOf, type EntryDraft, type EntryOrigin, entryFrom } from "./knowledge";
+import { allocateId, archived, dateOf, type EntryDraft, type EntryOrigin, entryFrom } from "./knowledge";
 import {
   type Creation,
   commitRetirements,
   type EntryChange,
   entryChanges,
+  plannedCreations,
+  plannedRetirements,
   type Retirement,
-  recordCreations,
 } from "./sleep-changes";
-import { withSleepLock, writeLedger } from "./sleep-ledger";
+import { carryOutLogged, withSleepLock, writeLedger } from "./sleep-ledger";
 import type { PromotedNotes } from "./sleep-ledger-types";
 import { PROPOSAL_HINT, type Proposal, proposalProblems, readProposalFile } from "./sleep-proposal";
 import { type RehearsalProblem, rehearsalMessage, rehearse } from "./sleep-rehearsal";
@@ -24,6 +25,8 @@ import {
   stateDirectory,
   listTasks as storedTasks,
   updateRecord,
+  withKnowledgeIdsLock,
+  writeKnowledgeEntry,
 } from "./store";
 
 export type CreatedEntry = { id: string; kind: KnowledgeKind; origin: "merge" | "promotion" };
@@ -47,21 +50,28 @@ export async function applyProposal(root: string, file: string, options: ApplyOp
   const force = options.force === true;
   return withSleepLock(state, () => {
     const { entries, proposal, sha256 } = check(root, file, config, force);
-    const taken = new Set(knowledgeIds(root));
-    const plan = materialise(proposal, entries, dateOf(at), (draft, origin) => createEntry(root, draft, origin, taken));
-    const archivedFiles = commitRetirements(root, plan.retirements);
-    for (const { notes, task } of proposal.promotions) {
-      updateRecord(root, state, task, (fresh) => markNotesPromoted(fresh, notes));
-    }
-    const entry = writeLedger(state, at, {
-      archived: archivedFiles,
-      created: recordCreations(root, plan.creations),
-      forced: force,
-      kind: "apply",
-      promoted: promotedNotes(proposal),
-      proposal: { sha256 },
-      pruned: [],
-      reason: proposal.reason,
+    const { entry, plan } = withKnowledgeIdsLock(state, () => {
+      const plan = planned(root, proposal, entries, at);
+      const entry = writeLedger(state, at, {
+        archived: plannedRetirements(root, plan.retirements),
+        created: plannedCreations(plan.creations),
+        forced: force,
+        kind: "apply",
+        promoted: promotedNotes(proposal),
+        proposal: { sha256 },
+        pruned: [],
+        reason: proposal.reason,
+      });
+      carryOutLogged(entry, () => {
+        for (const { entry: created } of plan.creations) writeKnowledgeEntry(root, created);
+      });
+      return { entry, plan };
+    });
+    carryOutLogged(entry, () => {
+      commitRetirements(root, plan.retirements);
+      for (const { notes, task } of proposal.promotions) {
+        updateRecord(root, state, task, (fresh) => markNotesPromoted(fresh, notes));
+      }
     });
     return { ...viewOf(plan, proposal), ledger: entry.id };
   });
@@ -71,11 +81,15 @@ export function previewProposal(root: string, file: string, options: ApplyOption
   const config = readConfig(root);
   const at = (options.clock ?? systemClock)();
   const { entries, proposal } = check(root, file, config, options.force === true);
+  const plan = planned(root, proposal, entries, at);
+  return { ...viewOf(plan, proposal), changes: entryChanges(root, plan.retirements, plan.creations), dryRun: true };
+}
+
+function planned(root: string, proposal: Proposal, entries: ReadonlyMap<string, KnowledgeEntry>, at: string): Plan {
   const taken = new Set(knowledgeIds(root));
-  const plan = materialise(proposal, entries, dateOf(at), (draft, origin) =>
+  return materialise(proposal, entries, dateOf(at), (draft, origin) =>
     entryFrom(draft, { ...origin, id: allocateId(draft, taken) }),
   );
-  return { ...viewOf(plan, proposal), changes: entryChanges(root, plan.retirements, plan.creations), dryRun: true };
 }
 
 function check(root: string, file: string, config: AriConfig, force: boolean): Checked {
@@ -98,7 +112,7 @@ function rehearsalFailure(lost: readonly RehearsalProblem[], rehearsed: number):
   const list = lost.map((problem) => `  - ${rehearsalMessage(problem)}`).join("\n");
   return new Exit(
     `The sleep proposal fails the rehearsal against the last ${rehearsed} done task(s):\n${list}`,
-    "Keep those entries out of the proposal, merge them into a successor, or run 'ari sleep --apply <file> --force' to apply it anyway",
+    "Keep those entries out of the proposal, merge them into a successor, or run 'ari memory --sleep --apply <file> --force' to apply it anyway",
   );
 }
 

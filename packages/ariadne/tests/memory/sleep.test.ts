@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { chmodSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { KnowledgeEntry } from "../../src/domain/types";
 import { type SleepReport, sleep } from "../../src/services/sleep";
@@ -26,6 +26,8 @@ import {
 } from "./helpers";
 
 const LEDGER_ID = /^\d{8}T\d{9}Z$/;
+const SEALED_DIRECTORY = 0o555;
+const OPEN_DIRECTORY = 0o755;
 
 const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
@@ -33,7 +35,7 @@ describe("sleep: deterministic pass", () => {
   test("prunes a done task's journal into its record without losing earlier counts", async () => {
     const id = await doneTask(repo, "Ship it", "src/done.txt");
     const before = readTask(repo.root, id, readConfig(repo.root)).task.record.journalStats;
-    expect(before).toEqual({ done: 1, failedAttempts: 0 });
+    expect(before).toEqual({ done: 1, failedAttempts: 0, foldedDigest: expect.any(Number) });
     const state = await stateDirectory(repo.root);
     await recordContextIds(repo, id, ["late-entry"]);
     appendJournal(state, { at: AT, detail: { path: "src/app.txt" }, task: id, type: "edit" });
@@ -42,7 +44,14 @@ describe("sleep: deterministic pass", () => {
 
     expect(report.pruned).toEqual([{ events: 2, task: id }]);
     const record = readTask(repo.root, id, readConfig(repo.root)).task.record;
-    expect(record.journalStats).toEqual({ context: 1, done: 1, edit: 1, failedAttempts: 0 });
+    expect(record.journalStats).toEqual({
+      context: 1,
+      done: 1,
+      edit: 1,
+      failedAttempts: 0,
+      foldedDigest: expect.any(Number),
+    });
+    expect(record.journalStats?.foldedDigest).not.toBe(before?.foldedDigest);
     expect(record.knowledgeUsed).toEqual(["late-entry"]);
     expect(existsSync(join(state, "journal", `${id}.jsonl`))).toBe(false);
   });
@@ -228,9 +237,47 @@ describe("sleep --apply", () => {
   });
 });
 
-describe("ari sleep", () => {
+describe("a journal that outlived its fold", () => {
+  test("is not counted twice when ari done stopped before it could delete the journal", async () => {
+    const id = await activeTask(repo, basicTask("Fold the journal once"));
+    repo.write("src/done.txt", "done\n");
+    expect(ari(repo, "check").exitCode).toBe(0);
+    const journals = join(await stateDirectory(repo.root), "journal");
+    chmodSync(journals, SEALED_DIRECTORY);
+    const done = ari(repo, "done");
+    chmodSync(journals, OPEN_DIRECTORY);
+    const folded = readTask(repo.root, id, readConfig(repo.root)).task.record.journalStats;
+    expect([done.exitCode, existsSync(join(journals, `${id}.jsonl`))]).toEqual([1, true]);
+
+    const pass = ariJson<SleepReport>(repo, "memory", "--sleep");
+
+    expect(pass.data.pruned).toEqual([{ events: 2, task: id }]);
+    expect(readTask(repo.root, id, readConfig(repo.root)).task.record.journalStats).toEqual(folded);
+    expect(existsSync(join(journals, `${id}.jsonl`))).toBe(false);
+  });
+});
+
+describe("the sleep pass after the last stage", () => {
+  test("only warns when it fails, so ari done still reports the task done", async () => {
+    const id = await activeTask(repo, basicTask("Finish despite memory"));
+    repo.write("src/done.txt", "done\n");
+    repo.write(".ari/knowledge/broken-entry.md", "<<<<<<< ours\n");
+
+    const done = ariJson<{ outcome: string; sleep: unknown; task: string }>(repo, "done");
+
+    expect(done.exitCode).toBe(0);
+    expect(done.data).toMatchObject({ outcome: "done", sleep: null, task: id });
+    expect(done.stderr).toContain(
+      `ari could not run the sleep pass after task "${id}" was done (Invalid knowledge entry`,
+    );
+    expect(done.stderr).toContain("Run 'ari memory --sleep' to see the failure");
+    expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ status: "done" });
+  });
+});
+
+describe("ari memory --sleep", () => {
   test("reports the pass as JSON and rejects --force without --apply", () => {
-    const { data, exitCode } = ariJson<SleepReport>(repo, "sleep");
+    const { data, exitCode } = ariJson<SleepReport>(repo, "memory", "--sleep");
     expect(exitCode).toBe(0);
     expect(data).toEqual({
       activeBytes: 0,
@@ -241,8 +288,8 @@ describe("ari sleep", () => {
       pruned: [],
     });
 
-    expect(ari(repo, "sleep", "--force").exitCode).toBe(2);
-    const missing = ari(repo, "sleep", "--apply", "missing.json");
+    expect(ari(repo, "memory", "--sleep", "--force").exitCode).toBe(2);
+    const missing = ari(repo, "memory", "--sleep", "--apply", "missing.json");
     expect(missing.exitCode).toBe(1);
     expect(missing.stderr).toContain("missing.json does not exist");
   });

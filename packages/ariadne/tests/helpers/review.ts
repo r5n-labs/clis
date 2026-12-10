@@ -23,6 +23,10 @@ export const ARGUS_CREDENTIALS = {
   CLOUDFLARE_AUTH_TOKEN: "auth-marker",
   TYPESAFE_API_KEY: "typesafe-marker",
   TYPESAFE_API_URL: "http://127.0.0.1:9/v1/systemone",
+  CLEF_API_KEY: "clef-marker",
+  CLEF_API_URL: "http://127.0.0.1:9/v1/clef",
+  CLEF_FLASH_API_KEY: "flash-marker",
+  CLEF_FLASH_API_URL: "http://127.0.0.1:9/v1/clef-flash",
 };
 
 const REVIEW_PACK = [
@@ -46,7 +50,7 @@ export async function createArgusRepo(): Promise<ArgusRepo> {
   repo.write("README.md", "# fixture\n");
   repo.write(".ari/packs/reviewed.yaml", REVIEW_PACK);
   await repo.commitAll("base");
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
   await repo.commitAll("init");
   return { argusConfig, fake, repo, seen: join(repo.parent, "prompt.txt") };
 }
@@ -89,7 +93,9 @@ export function argusReview<Report>(current: () => ArgusRepo): ArgusReview<Repor
       return text.slice(start, end === -1 ? undefined : end);
     },
     trust: async () => {
-      const result = await ari(current().repo, ["trust", "--yes", "--json"], { env: environment(UNTRUSTED) });
+      const result = await ari(current().repo, ["approve", "--config", "--yes", "--json"], {
+        env: environment(UNTRUSTED),
+      });
       expect(result.exitCode).toBe(0);
     },
   };

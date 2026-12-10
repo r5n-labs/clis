@@ -17,7 +17,7 @@ The guarantee has limits:
 - It covers Bun's start-up only. Commands that deliberately run repository code, such as `sis roll` running the declared release build or `atlas run` starting a child process, still execute that code with the caller's privileges.
 - `env -S` is not part of POSIX: the shebang targets macOS and Linux with GNU coreutils 8.30 or newer. The cwd `bunfig.toml` test in `builder/index.test.ts` runs on macOS and Linux in CI, and the CI `Linux Launchers` job checks the built launcher lines in Docker.
 
-Run `bun test tools --timeout 30000` and `bun check -p tools` from the repository root to validate the utilities.
+Run `bun test tools --timeout 30000` and `bun check -p tools` from the repository root to validate the utilities, and `bun run lint:size` to check that no tracked `.ts` or `.tsx` file exceeds 1000 lines.
 
 The setup composite action installs Bun through `oven-sh/setup-bun`, pinned to a commit, rather than by running a script downloaded at job time. It skips the Actions cache (`no-cache`), so a job never restores an executable that an earlier run saved. Its optional `bun-version` input defaults to `latest`; dependency installation preserves the frozen lockfile on retries.
 

@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SKILLS } from "../../src/services/skills/registry";
 import { ari } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 import { installer, prepareInstallation } from "../helpers/installation";
@@ -28,7 +27,7 @@ type Report = {
   next: string[];
 };
 
-const SETUP_SKILL_NAME = "ariadne-setup";
+const NEXT = ['ari task --new "Describe the first task"', "ari next"];
 const EXECUTABLE_MODE = 0o755;
 const READ_ONLY = 0o555;
 const PROJECT_FILES = [
@@ -36,10 +35,6 @@ const PROJECT_FILES = [
   "AGENTS.md",
   ".claude/settings.json",
   ".codex/hooks.json",
-  ".mcp.json",
-  ".codex/config.toml",
-  ...SKILLS.map((skill) => `.claude/skills/${skill.name}/SKILL.md`),
-  ...SKILLS.filter((skill) => skill.name !== SETUP_SKILL_NAME).map((skill) => `.agents/skills/${skill.name}/SKILL.md`),
   ".git/hooks/pre-commit",
   ".git/hooks/pre-push",
 ];
@@ -71,7 +66,7 @@ function snapshot(files: readonly string[]): Record<string, string | null> {
 
 describe("ari install without a terminal", () => {
   test("sets up two agents with --yes, checks the result, then changes no byte on a second run", async () => {
-    const { report, result } = await installJson(["--init", "--agent", "claude,codex", "--yes"]);
+    const { report, result } = await installJson(["--agent", "claude,codex", "--yes"]);
 
     expect(result.exitCode).toBe(0);
     expect(report.ok).toBe(true);
@@ -79,17 +74,13 @@ describe("ari install without a terminal", () => {
       "config:- .ari/config.json created",
       "config:- AGENTS.md created",
       "hooks:claude .claude/settings.json created",
+      "memory:claude .claude/settings.json created",
       "hooks:codex .codex/hooks.json created",
-      "mcp:claude .mcp.json created",
-      "mcp:codex .codex/config.toml created",
-      "skill:claude .claude/skills created",
-      "skill:codex .agents/skills created",
       "git:- .git/hooks/pre-commit created",
       "git:- .git/hooks/pre-push created",
     ]);
     expect(report.checks.every((check) => check.ok)).toBe(true);
-    expect(report.checks.map((check) => check.name)).toContain("ari mcp serve");
-    expect(report.next).toEqual(["ari setup", 'ari new "Describe the first task"', "ari next"]);
+    expect(report.next).toEqual(NEXT);
     const before = snapshot(PROJECT_FILES);
     expect(Object.values(before).every((text) => text !== null)).toBe(true);
 
@@ -101,67 +92,48 @@ describe("ari install without a terminal", () => {
     expect(snapshot(PROJECT_FILES)).toEqual(before);
   });
 
-  test("installs the person-only skill for Claude Code and no other agent, and counts the skills of each", async () => {
-    const { report, result } = await installJson(["--init", "--agent", "claude,codex", "--yes"]);
-
-    expect(result.exitCode).toBe(0);
-    expect(existsSync(join(repo.root, `.claude/skills/${SETUP_SKILL_NAME}/SKILL.md`))).toBe(true);
-    expect(existsSync(join(repo.root, `.agents/skills/${SETUP_SKILL_NAME}`))).toBe(false);
-    const details = Object.fromEntries(
-      report.checks.filter((check) => check.name.endsWith(" skill")).map((check) => [check.name, check.detail]),
-    );
-    expect(details).toEqual({
-      "claude skill": ".claude/skills (7 skills)",
-      "codex skill": ".agents/skills (6 skills)",
-    });
-  });
-
-  test("names ari setup as the first next step only when a skill for Claude Code is there", async () => {
-    const codex = await installJson(["--init", "--agent", "codex", "--yes"]);
-    expect(codex.report.next).toEqual(['ari new "Describe the first task"', "ari next"]);
+  test("names ari task --new as the next step for every agent and on a dry run", async () => {
+    const codex = await installJson(["--agent", "codex", "--yes"]);
+    expect(codex.report.next).toEqual(NEXT);
 
     const claude = await installJson(["--agent", "claude", "--yes"]);
-    expect(claude.report.next).toEqual(["ari setup", 'ari new "Describe the first task"', "ari next"]);
+    expect(claude.report.next).toEqual(NEXT);
 
     const planned = await installJson(["--agent", "claude", "--yes", "--dry-run"]);
-    expect(planned.report.next).toEqual(['ari new "Describe the first task"', "ari next"]);
+    expect(planned.report.next).toEqual(NEXT);
   });
 
   test("--dry-run reports the same plan and writes nothing", async () => {
-    const { report, result } = await installJson(["--init", "--agent", "claude,codex", "--yes", "--dry-run"]);
+    const { report, result } = await installJson(["--agent", "claude,codex", "--yes", "--dry-run"]);
 
     expect(result.exitCode).toBe(0);
     expect(report.dryRun).toBe(true);
-    expect(report.targets.filter((row) => row.action === "created")).toHaveLength(10);
+    expect(report.targets.filter((row) => row.action === "created")).toHaveLength(7);
     expect(report.checks).toEqual([]);
     expect(await repo.git("status", "--porcelain", "--untracked-files=all")).toBe("");
     expect(existsSync(join(repo.root, ".git/hooks/pre-commit"))).toBe(false);
   });
 
   test("prints a plain report without --json", async () => {
-    const result = await install(["--init", "--agent", "claude", "--hooks", "--dry-run"]);
+    const result = await install(["--agent", "claude", "--hooks", "--dry-run"]);
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("created    .claude/settings.json");
     expect(result.stdout).toContain("Dry run: nothing was written");
   });
 
-  test("copilot's missing integrations are skipped with a reason, not an error", async () => {
-    const { report, result } = await installJson(["--init", "--agent", "copilot", "--yes"]);
+  test("copilot gets its hooks and nothing else, and a missing binary is a warning, not an error", async () => {
+    const { report, result } = await installJson(["--agent", "copilot", "--yes"]);
 
     expect(result.exitCode).toBe(0);
     const copilot = report.targets.filter((row) => row.agent === "copilot");
-    expect(copilot.map(({ action, kind, reason }) => [kind, action, reason])).toEqual([
-      ["hooks", "created", null],
-      ["mcp", "skipped", "ari has no MCP server integration for GitHub Copilot CLI"],
-      ["skill", "skipped", "ari has no skill integration for GitHub Copilot CLI"],
-    ]);
+    expect(copilot.map(({ action, kind, reason }) => [kind, action, reason])).toEqual([["hooks", "created", null]]);
     expect(report.warnings.map((warning) => warning.code)).toContain("agent-not-found");
   });
 
   test("a git hook manager is reported: --yes skips the git hooks and shows the lines to add", async () => {
     repo.write("lefthook.yml", "pre-commit:\n  commands: {}\n");
-    const { report, result } = await installJson(["--init", "--agent", "claude", "--yes"]);
+    const { report, result } = await installJson(["--agent", "claude", "--yes"]);
 
     expect(result.exitCode).toBe(0);
     const git = report.targets.find((row) => row.kind === "git");
@@ -171,87 +143,57 @@ describe("ari install without a terminal", () => {
     expect(warning?.fix).toContain("ari-pre-commit:\n      run: ari scope --staged");
   });
 
-  test("names the missing flags and exits 2 instead of asking", async () => {
-    const result = await install([]);
+  test("names the missing flags of a partial layer and exits 2 instead of asking", async () => {
+    const result = await install(["--task-agent", "claude", "--review-agent", "codex"]);
 
     expect(result.exitCode).toBe(2);
-    expect(result.stderr).toContain(
-      "ari install needs --init and --agent and --hooks, --mcp, --skills or --git-hooks when it cannot ask",
-    );
+    expect(result.stderr).toContain("ari install needs --agent and --hooks or --git-hooks when it cannot ask");
     expect(await repo.git("status", "--porcelain", "--untracked-files=all")).toBe("");
 
     const json = await install(["--agent", "claude", "--json"]);
     expect(json.exitCode).toBe(2);
-    expect(JSON.parse(json.stdout).error).toMatchObject({ _tag: "UsageError", exitCode: 2 });
+    expect(JSON.parse(json.stdout).error).toMatchObject({
+      _tag: "UsageError",
+      exitCode: 2,
+      message: "ari install needs --hooks or --git-hooks when it cannot ask",
+    });
   });
 
   test("stops at a failure, keeps what is done, lists what did not run and exits 1", async () => {
     repo.write(".ari/config.json", "{}\n");
     mkdirSync(join(repo.root, ".codex"));
     chmodSync(join(repo.root, ".codex"), READ_ONLY);
-    const { report, result } = await installJson(["--agent", "claude,codex", "--hooks", "--mcp"]);
+    const { report, result } = await installJson(["--agent", "codex,claude", "--hooks", "--git-hooks"]);
 
     expect(result.exitCode).toBe(1);
     expect(report.ok).toBe(false);
     expect(summary(report.targets)).toEqual([
+      "config:- .ari/config.json unchanged",
+      "config:- AGENTS.md created",
       "hooks:claude .claude/settings.json created",
+      "memory:claude .claude/settings.json created",
       "hooks:codex .codex/hooks.json failed",
-      "mcp:claude .mcp.json pending",
-      "mcp:codex .codex/config.toml pending",
+      "git:- .git/hooks pending",
     ]);
-    expect(report.targets.map((row) => row.undo)).toEqual(["ari hooks uninstall --agent claude", null, null, null]);
-    expect(report.targets[1]?.hint).toBe("Fix the cause, then run 'ari install' again; it keeps what is already done");
+    expect(report.targets.map((row) => row.undo)).toEqual([
+      null,
+      null,
+      "ari uninstall --agent claude --hooks",
+      null,
+      null,
+      null,
+    ]);
+    expect(report.targets[4]?.hint).toBe("Fix the cause, then run 'ari install' again; it keeps what is already done");
     expect(existsSync(join(repo.root, ".claude/settings.json"))).toBe(true);
-  });
-
-  test("a problem found before writing leaves every file alone", async () => {
-    repo.write(".ari/config.json", "{}\n");
-    const foreign = '{ "mcpServers": { "ari": { "command": "someone-else" } } }\n';
-    repo.write(".mcp.json", foreign);
-    const { report, result } = await installJson(["--agent", "claude", "--hooks", "--mcp"]);
-
-    expect(result.exitCode).toBe(1);
-    expect(summary(report.targets)).toEqual([
-      "hooks:claude .claude/settings.json pending",
-      "mcp:claude .mcp.json failed",
-    ]);
-    expect(report.targets[1]?.hint).toBe("Rename or remove mcpServers.ari in .mcp.json, then run the command again");
-    expect(existsSync(join(repo.root, ".claude/settings.json"))).toBe(false);
-    expect(repo.read(".mcp.json")).toBe(foreign);
-  });
-
-  test("a skill that is not ari's stops the install before it writes anything, and names that skill", async () => {
-    repo.write(".ari/config.json", "{}\n");
-    const foreign = "---\nname: ariadne-review\ndescription: Mine\n---\nMy review notes.\n";
-    repo.write(".claude/skills/ariadne-review/SKILL.md", foreign);
-
-    const { report, result } = await installJson(["--agent", "claude", "--hooks", "--skills"]);
-
-    expect(result.exitCode).toBe(1);
-    expect(summary(report.targets)).toEqual([
-      "hooks:claude .claude/settings.json pending",
-      "skill:claude .claude/skills failed",
-    ]);
-    expect(report.targets[1]?.reason).toContain(
-      ".claude/skills/ariadne-review/SKILL.md exists and ari did not write it",
-    );
-    expect(report.targets[1]?.hint).toContain("ari skills install --agent claude");
-    expect(existsSync(join(repo.root, ".claude/settings.json"))).toBe(false);
-    expect(existsSync(join(repo.root, ".claude/skills/ariadne/SKILL.md"))).toBe(false);
-    expect(repo.read(".claude/skills/ariadne-review/SKILL.md")).toBe(foreign);
   });
 
   test("writes the routing through config validation, and uninstall gives files back byte for byte", async () => {
     const settings = '{\n  // team settings\n  "permissions": { "allow": ["Bash(make test)"] }\n}\n';
-    const servers = '{"mcpServers":{"docs":{"command":"docs-mcp"}}}';
     repo.write(".claude/settings.json", settings);
-    repo.write(".mcp.json", servers);
     const { report, result } = await installJson([
-      "--init",
       "--agent",
       "claude,codex",
       "--hooks",
-      "--mcp",
       "--task-agent",
       "claude",
       "--review-agent",
@@ -272,25 +214,23 @@ describe("ari install without a terminal", () => {
     expect(config.review).toMatchObject({ agent: "codex", model: "gpt-5.5" });
     expect(config.agents.codex.roles).toEqual(["review"]);
 
-    expect((await ari(repo, ["hooks", "uninstall", "--agent", "claude"])).exitCode).toBe(0);
-    expect((await ari(repo, ["mcp", "uninstall", "--agent", "claude"])).exitCode).toBe(0);
+    expect((await ari(repo, ["uninstall", "--agent", "claude", "--hooks", "--yes"])).exitCode).toBe(0);
     expect(repo.read(".claude/settings.json")).toBe(settings);
-    expect(repo.read(".mcp.json")).toBe(servers);
   });
 
   test("records trust for the configuration that it wrote, and for none that it only extended", async () => {
     const untrusted = { ARI_TRUST_CONFIG: "0" };
     const routing = ["--agent", "claude,codex", "--task-agent", "claude", "--review-agent", "codex", "--yes"];
     const trust = async (): Promise<{ exitCode: number; state: string }> => {
-      const result = await ari(repo, ["trust", "--json"], { env: untrusted });
+      const result = await ari(repo, ["approve", "--config", "--json"], { env: untrusted });
       return { exitCode: result.exitCode, state: JSON.parse(result.stdout).state };
     };
 
-    expect((await installJson(["--init", ...routing], { env: untrusted })).result.exitCode).toBe(0);
+    expect((await installJson([...routing], { env: untrusted })).result.exitCode).toBe(0);
     expect(await trust()).toEqual({ exitCode: 0, state: "trusted" });
 
     repo.write(".ari/config.json", JSON.stringify({ regression: { setup: ["touch ../brought-by-the-repository"] } }));
-    await ari(repo, ["trust", "--revoke"], { env: untrusted });
+    await ari(repo, ["approve", "--config", "--revoke"], { env: untrusted });
     expect((await installJson(routing, { env: untrusted })).result.exitCode).toBe(0);
     expect(JSON.parse(repo.read(".ari/config.json")).routing.default).toBe("claude");
     expect(await trust()).toEqual({ exitCode: 1, state: "untrusted" });
@@ -298,29 +238,72 @@ describe("ari install without a terminal", () => {
 
   test("a settings file that cannot be parsed or read blocks only its own target", async () => {
     repo.write(".claude/settings.json", "{");
-    repo.write(".codex/config.toml", '[mcp_servers.other]\ncommand = "x"\n');
-    chmodSync(join(repo.root, ".codex/config.toml"), 0o000);
-    const { report, result } = await installJson(["--init", "--agent", "claude,codex", "--yes"]);
-    chmodSync(join(repo.root, ".codex/config.toml"), 0o644);
+    repo.write(".codex/hooks.json", "{}\n");
+    chmodSync(join(repo.root, ".codex/hooks.json"), 0o000);
+    const { report, result } = await installJson(["--agent", "claude,codex,gemini", "--yes"]);
+    chmodSync(join(repo.root, ".codex/hooks.json"), 0o644);
 
     expect(result.exitCode).toBe(0);
     const blocked = report.targets.filter((row) => row.action === "skipped");
     expect(blocked.map((row) => [row.kind, row.agent, row.file])).toEqual([
       ["hooks", "claude", ".claude/settings.json"],
-      ["mcp", "codex", ".codex/config.toml"],
+      ["hooks", "codex", ".codex/hooks.json"],
     ]);
     expect(blocked[0]?.reason).toContain(".claude/settings.json is not valid JSON");
-    expect(blocked[1]?.reason).toContain(".codex/config.toml cannot be read (EACCES)");
-    expect(report.targets.find((row) => row.kind === "hooks" && row.agent === "codex")?.action).toBe("created");
+    expect(blocked[1]?.reason).toContain(".codex/hooks.json cannot be read (EACCES)");
+    expect(report.targets.find((row) => row.kind === "hooks" && row.agent === "gemini")?.action).toBe("created");
     expect(repo.read(".claude/settings.json")).toBe("{");
   });
 
+  test("an invalid configuration fails only its own row and leaves the hooks to install", async () => {
+    expect((await install([])).exitCode).toBe(0);
+    repo.write(".ari/config.json", '{ "pack": 5 }\n');
+
+    const hooks = await installJson(["--agent", "claude", "--hooks"]);
+    const setup = await installJson([]);
+
+    expect(hooks.result.exitCode).toBe(0);
+    expect(summary(hooks.report.targets)).toEqual([
+      "hooks:claude .claude/settings.json created",
+      "memory:claude .claude/settings.json created",
+    ]);
+    expect(setup.result.exitCode).toBe(1);
+    expect(summary(setup.report.targets)).toEqual(["config:- .ari/config.json failed", "config:- AGENTS.md pending"]);
+    expect(setup.report.targets[0]?.reason).toContain("pack must be a string");
+  });
+
+  test("an invalid configuration that defines the routed agent fails the routing row instead of the whole plan", async () => {
+    expect((await install([])).exitCode).toBe(0);
+    repo.write(
+      ".ari/config.json",
+      `${JSON.stringify({ agents: { mine: { command: ["mine", "{prompt}"], roles: ["task", "review"] } }, pack: 5 })}\n`,
+    );
+
+    const { report, result } = await installJson([
+      "--task-agent",
+      "mine",
+      "--review-agent",
+      "mine",
+      "--agent",
+      "claude",
+      "--hooks",
+    ]);
+
+    expect(result.exitCode).toBe(1);
+    expect(summary(report.targets)).toEqual([
+      "hooks:claude .claude/settings.json pending",
+      "memory:claude .claude/settings.json pending",
+      "routing:- .ari/config.json failed",
+    ]);
+    expect(report.targets.at(-1)?.reason).toContain("pack must be a string");
+  });
+
   test("the self-check fails, with a hint, when agents cannot start ari", async () => {
-    const { report, result } = await installJson(["--init", "--agent", "claude", "--mcp"], { withAri: false });
+    const { report, result } = await installJson(["--agent", "claude", "--hooks"], { withAri: false });
 
     expect(result.exitCode).toBe(1);
     expect(report.ok).toBe(false);
-    expect(report.targets.find((row) => row.kind === "mcp")?.action).toBe("created");
+    expect(report.targets.find((row) => row.kind === "hooks")?.action).toBe("created");
     expect(report.checks.find((check) => !check.ok)).toEqual({
       detail: "ari is not on PATH, so agents cannot start it",
       hint: "Install ari globally (bun add -g @r5n/ariadne), then run 'ari install' again",

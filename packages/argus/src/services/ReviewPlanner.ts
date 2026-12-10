@@ -85,6 +85,7 @@ export class ReviewPlanner {
       root: project.root,
       model: config.model,
       ...endpointScope(this.endpoint),
+      skipped: project.skipped ?? [],
       items,
       files: project.files.size,
       targets: new Set(items.map((item) => item.target.id)).size,

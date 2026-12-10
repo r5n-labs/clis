@@ -18,6 +18,7 @@ const EXECUTABLE_MODE = 0o755;
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const TEST_SETUP = join(REPOSITORY_ROOT, "test-setup.ts");
 const SMOKE_TESTED_CLIS = ["hydra", "sisyphus", "atlas", "argus", "ariadne"];
+const FILE_SIZE_COMMAND = "bun run lint:size";
 const readYaml = (path: string) => Bun.YAML.parse(readFileSync(join(REPOSITORY_ROOT, path), "utf8"));
 const releaseWorkflow = readYaml(".github/workflows/release.yml") as Workflow;
 const releasePrWorkflow = readYaml(".github/workflows/release-pr.yml") as Workflow;
@@ -88,7 +89,7 @@ describe("repository release PR workflow", () => {
 
   test("serialises updates so that concurrent pushes do not race to force-push the release branch", () => {
     expect(releasePrWorkflow.concurrency.group).toContain("github.ref_name");
-    expect(findStep(steps, "Create or update the release PR")?.run).toContain("bun sis actions release-pr --json");
+    expect(findStep(steps, "Create or update the release PR")?.run).toContain("bun sis roll --pr --json");
   });
 });
 
@@ -182,6 +183,23 @@ describe("repository CI workflow", () => {
   test("fails on formatting and lint drift instead of rewriting it", () => {
     const lint = findStep(ciWorkflow.jobs.lint?.steps ?? [], "Run linter");
     expect(lint?.run).toBe("bun biome check");
+  });
+
+  test("checks tracked TypeScript file sizes in a step of its own after the linter", () => {
+    const steps = ciWorkflow.jobs.lint?.steps ?? [];
+    const linterIndex = steps.findIndex((step) => step.name === "Run linter");
+    const sizeSteps = steps.filter((step) => step.run?.includes("lint:size"));
+    expect(linterIndex).toBeGreaterThanOrEqual(0);
+    expect(sizeSteps.map((step) => step.run)).toEqual([FILE_SIZE_COMMAND]);
+    expect(steps.findIndex((step) => step.run === FILE_SIZE_COMMAND)).toBeGreaterThan(linterIndex);
+  });
+
+  test("runs the file-size check through a root script that does not shadow Bun's check", () => {
+    const { scripts } = JSON.parse(readFileSync(join(REPOSITORY_ROOT, "package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    expect(scripts["lint:size"]).toBe("bun tools/scripts/check-file-size.ts");
+    expect(Object.keys(scripts)).not.toContain("check");
   });
 
   test.each(Object.keys(ciWorkflow.jobs))("%s checks out the pull request's own head commit", (job) => {

@@ -59,7 +59,7 @@ describe("roll to a self-hosted provider named in the config", () => {
     return git(fixture.root, "rev-parse", "HEAD");
   }
 
-  test("previews changelog commit links on the configured host", async () => {
+  test("a dry run renders changelog commit links on the configured host", async () => {
     const commit = {
       hash: "abc1234",
       message: "fix: steady the boulder",
@@ -71,7 +71,7 @@ describe("roll to a self-hosted provider named in the config", () => {
     writeFileSync(join(fixture.root, STONE_FILE), `${JSON.stringify(stone)}\n`);
     await Bun.$`git commit -q -am "record the stone commit"`.quiet();
 
-    const { error, reports } = await runRollJson(config(), { preview: true });
+    const { error, reports } = await runRollJson(config(), { changelog: true, dryRun: true });
 
     expect(error).toBeNull();
     expect(JSON.stringify(reports[0])).toContain("https://sisyphus.test/acme/widgets/commit/abc1234");

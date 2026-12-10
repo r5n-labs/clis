@@ -20,7 +20,7 @@ test("report only groups subcommands and shows help without loading a project or
   const f = fixture();
   const result = await cli(f.loaded.root, ["report"]);
   expect(result.code).toBe(0);
-  expect(result.stdout).toContain("Create and inspect review snapshots");
+  expect(result.stdout).toContain("Create review snapshots, read them, export their handoff and import verdicts");
   expect(result.stdout).toContain("create");
   expect(result.stdout).toContain("list");
   expect(result.stdout).not.toContain("Verdict template:");
@@ -50,7 +50,7 @@ test("CLI initialises external config, previews JSON without writes, rejects typ
   const original = readFileSync(f.loaded.path, "utf8");
   expect((await cli(f.directory, ["init", "--config", f.loaded.path])).code).toBe(1);
   expect(readFileSync(f.loaded.path, "utf8")).toBe(original);
-  const preview = await cli(f.directory, ["check", "--config", f.loaded.path, "--json"]);
+  const preview = await cli(f.directory, ["run", "--dry-run", "--config", f.loaded.path, "--json"]);
   expect(preview.code).toBe(0);
   expect(JSON.parse(preview.stdout).summary.pending).toBe(1);
   expect(existsSync(f.store.directory)).toBe(false);
@@ -60,37 +60,56 @@ test("CLI initialises external config, previews JSON without writes, rejects typ
   expect(existsSync(join(f.store.directory, "run.lock"))).toBe(false);
 });
 
-test.each([false, true])("report html writes a private report beside the config (external: %s)", async (external) => {
-  const f = fixture();
-  f.write("example.gd", "func value():\n    return 1\n");
-  const configArgs = external ? ["--config", f.loaded.path] : [];
-  expect((await cli(f.loaded.root, ["init", "--root", f.loaded.root, ...configArgs])).code).toBe(0);
-  const reports = join(external ? f.loaded.stateDir : join(f.loaded.root, ".argus"), "reports");
-  expect((await cli(f.loaded.root, ["report", "create", ...configArgs])).code).toBe(0);
-  expect(existsSync(reports)).toBe(false);
-  const conflict = await cli(f.loaded.root, ["report", "create", ...configArgs, "--html", "out.html", "--json"]);
-  expect(conflict.code).toBe(2);
-  expect(JSON.parse(conflict.stdout).error.message).toBe("Choose either --json or --html");
-  expect(existsSync(reports)).toBe(false);
-  const result = await cli(f.loaded.root, ["report", "html", ...configArgs]);
-  expect(result.code).toBe(0);
-  const files = readdirSync(reports);
-  expect(files).toHaveLength(1);
-  const filename = files[0];
-  if (!filename) throw new Error("Missing HTML report");
-  expect(filename).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z\.html$/);
-  const path = join(reports, filename);
-  expect(realpathSync(result.stdout.trim().replace(/^Report: /, ""))).toBe(realpathSync(path));
-  expect(readFileSync(path, "utf8")).toContain('<script id="argus-report-data"');
-  expect(statSync(path).mode & PERMISSION_BITS).toBe(PRIVATE_FILE_MODE);
-  expect(statSync(reports).mode & PERMISSION_BITS).toBe(PRIVATE_DIRECTORY_MODE);
-  const json = await cli(f.loaded.root, ["report", "html", ...configArgs, join(reports, "agent.html"), "--json"]);
-  expect(json.code).toBe(0);
-  expect(JSON.parse(json.stdout)).toEqual({ path: join(reports, "agent.html") });
-});
+test.each([false, true])(
+  "report export --html writes a private report beside the config (external: %s)",
+  async (external) => {
+    const f = fixture();
+    f.write("example.gd", "func value():\n    return 1\n");
+    const configArgs = external ? ["--config", f.loaded.path] : [];
+    expect((await cli(f.loaded.root, ["init", "--root", f.loaded.root, ...configArgs])).code).toBe(0);
+    const reports = join(external ? f.loaded.stateDir : join(f.loaded.root, ".argus"), "reports");
+    expect((await cli(f.loaded.root, ["report", "create", ...configArgs])).code).toBe(0);
+    expect(existsSync(reports)).toBe(false);
+    const conflict = await cli(f.loaded.root, [
+      "report",
+      "export",
+      ...configArgs,
+      "--html",
+      "out.html",
+      "--queue",
+      "findings",
+      "--json",
+    ]);
+    expect(conflict.code).toBe(2);
+    expect(JSON.parse(conflict.stdout).error.message).toContain("--html writes every check");
+    expect(existsSync(reports)).toBe(false);
+    const result = await cli(f.loaded.root, ["report", "export", "--html", ...configArgs]);
+    expect(result.code).toBe(0);
+    const files = readdirSync(reports);
+    expect(files).toHaveLength(1);
+    const filename = files[0];
+    if (!filename) throw new Error("Missing HTML report");
+    expect(filename).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z\.html$/);
+    const path = join(reports, filename);
+    expect(realpathSync(result.stdout.trim().replace(/^Report: /, ""))).toBe(realpathSync(path));
+    expect(readFileSync(path, "utf8")).toContain('<script id="argus-report-data"');
+    expect(statSync(path).mode & PERMISSION_BITS).toBe(PRIVATE_FILE_MODE);
+    expect(statSync(reports).mode & PERMISSION_BITS).toBe(PRIVATE_DIRECTORY_MODE);
+    const json = await cli(f.loaded.root, [
+      "report",
+      "export",
+      "--html",
+      ...configArgs,
+      join(reports, "agent.html"),
+      "--json",
+    ]);
+    expect(json.code).toBe(0);
+    expect(JSON.parse(json.stdout)).toEqual({ path: join(reports, "agent.html"), verdictFile: expect.any(String) });
+  },
+);
 
-test.each([[["--no-html"]], [["--html"]], [["--html", "   "]]])(
-  "invalid HTML options preserve review state: %j",
+test.each([[["--html", "out.html"]], [["--llm"]], [["--summary"]], [["--no-html"]]])(
+  "report create rejects the removed handoff option %j and preserves review state",
   async (args) => {
     const f = fixture();
     f.write("example.gd", "func value():\n    return 1\n");
@@ -98,23 +117,24 @@ test.each([[["--no-html"]], [["--html"]], [["--html", "   "]]])(
     const original = readFileSync(f.loaded.path, "utf8");
     const result = await cli(f.loaded.root, ["report", "create", "--config", f.loaded.path, ...args]);
     expect(result.code).toBe(2);
-    expect(result.stderr).toContain("--html needs a value");
+    expect(result.stderr).toContain("Unknown option");
     expect(readdirSync(f.loaded.stateDir)).toEqual(["config.json"]);
     expect(readFileSync(f.loaded.path, "utf8")).toBe(original);
   },
 );
 
-test("--html creates explicit parent directories and preserves existing reports", async () => {
+test("report export --html creates explicit parent directories and preserves existing reports", async () => {
   const f = fixture();
   expect((await cli(f.loaded.root, ["init"])).code).toBe(0);
+  expect((await cli(f.loaded.root, ["report", "create"])).code).toBe(0);
   const relativePath = ".argus/reports/full.html";
-  const result = await cli(f.loaded.root, ["report", "create", "--html", relativePath]);
+  const result = await cli(f.loaded.root, ["report", "export", "--html", relativePath]);
   expect(result.code).toBe(0);
   const path = join(f.loaded.root, relativePath);
   expect(realpathSync(result.stdout.trim().replace(/^Report: /, ""))).toBe(realpathSync(path));
   const original = readFileSync(path, "utf8");
   expect(original).toContain("<!doctype html>");
-  expect((await cli(f.loaded.root, ["report", "create", "--html", relativePath])).code).toBe(1);
+  expect((await cli(f.loaded.root, ["report", "export", "--html", relativePath])).code).toBe(1);
   expect(readFileSync(path, "utf8")).toBe(original);
 });
 

@@ -46,7 +46,7 @@ function bundle(part: string) {
 test("report create is compact; listing and inspection retrieve shared evidence from its snapshot", async () => {
   const f = await reviewed();
   expect(f.overview.stdout).toContain("6 candidates");
-  expect(f.overview.stdout).toContain("argus report batch 1");
+  expect(f.overview.stdout).toContain("argus report export 1");
   expect(f.overview.stdout).not.toContain("func first");
   const listed = await f.command(["report", "list", "--json"]);
   expect(listed.code).toBe(0);
@@ -63,7 +63,7 @@ test("report create is compact; listing and inspection retrieve shared evidence 
   expect(detail.verdictFile).toEndWith(".verdicts.json");
   expect(detail.context.sourceId).toMatch(/^[a-f0-9]{64}$/);
   expect(shown.stdout).not.toContain("func first");
-  const evidence = await f.command(["report", "evidence", detail.context.sourceId]);
+  const evidence = await f.command(["report", "show", detail.context.sourceId]);
   expect(evidence.code).toBe(0);
   expect(JSON.parse(evidence.stdout).source).toContain("func first");
   const saved = JSON.parse(readFileSync(f.snapshots.location(f.id), "utf8"));
@@ -77,9 +77,9 @@ test("report create is compact; listing and inspection retrieve shared evidence 
   for (const context of Object.values(data.contexts) as { sourceId: string }[])
     expect(data.evidence[context.sourceId]).toBeDefined();
   const htmlPath = join(f.directory, "snapshot.html");
-  expect((await f.command(["report", "html", htmlPath])).code).toBe(0);
+  expect((await f.command(["report", "export", "--html", htmlPath])).code).toBe(0);
   expect(readFileSync(htmlPath, "utf8")).toContain("argus-report-data");
-  expect((await f.command(["report", "html", htmlPath])).code).toBe(1);
+  expect((await f.command(["report", "export", "--html", htmlPath])).code).toBe(1);
 });
 
 test("listing reads only the saved candidate index, not the snapshot", async () => {
@@ -126,13 +126,13 @@ test("a pinned snapshot without its index stays readable once the source has cha
   const { error } = JSON.parse((await f.command(["report", "list", ...pinned, "--json"])).stdout);
   expect(error.message).toContain(f.id);
   expect(error.hint).toContain("'argus report create' and list the snapshot it saves");
-  expect(error.hint).toContain("show, batch and export still read this one");
+  expect(error.hint).toContain("argus report show and argus report export still read this one");
   expect((await f.command(["report", "create"])).code).toBe(0);
   const listed = JSON.parse((await f.command(["report", "list", "--json"])).stdout);
   expect(listed.snapshotId).not.toBe(f.id);
   const [candidate] = f.report.results;
   if (!candidate) throw new Error("Missing review");
-  for (const command of [["show", candidate.reviewId], ["batch", "1"], ["export"]]) {
+  for (const command of [["show", candidate.reviewId], ["export", "1"], ["export"]]) {
     const read = await f.command(["report", ...command, ...pinned]);
     expect(read.code).toBe(0);
     expect(read.stdout).toContain(f.id);
@@ -181,8 +181,8 @@ test("snapshot batches survive partial imports and new snapshots omit unchanged 
   const f = await reviewed(
     `func first():\n    return "${"a".repeat(65000)}"\n\nfunc second():\n    return "${"b".repeat(65000)}"\n`,
   );
-  const first = await f.command(["report", "batch", "1", "--snapshot", f.id]);
-  const second = await f.command(["report", "batch", "2", "--snapshot", f.id]);
+  const first = await f.command(["report", "export", "1", "--snapshot", f.id]);
+  const second = await f.command(["report", "export", "2", "--snapshot", f.id]);
   expect(first.code).toBe(0);
   expect(second.code).toBe(0);
   const submission = parseSubmission(bundle(first.stdout).verdictTemplate);
@@ -192,9 +192,9 @@ test("snapshot batches survive partial imports and new snapshots omit unchanged 
   }
   const path = join(f.directory, "partial.json");
   writeFileSync(path, JSON.stringify(submission));
-  expect((await f.command(["verify", "--import", path])).code).toBe(0);
-  expect((await f.command(["report", "batch", "1", "--snapshot", f.id])).stdout).toBe(first.stdout);
-  expect((await f.command(["report", "batch", "2", "--snapshot", f.id])).stdout).toBe(second.stdout);
+  expect((await f.command(["report", "verify", path])).code).toBe(0);
+  expect((await f.command(["report", "export", "1", "--snapshot", f.id])).stdout).toBe(first.stdout);
+  expect((await f.command(["report", "export", "2", "--snapshot", f.id])).stdout).toBe(second.stdout);
   expect((await f.command(["report", "create"])).code).toBe(0);
   const latest = await f.command(["report", "list", "--json"]);
   const list = JSON.parse(latest.stdout);
@@ -217,7 +217,7 @@ test("snapshot batches survive partial imports and new snapshots omit unchanged 
   expect(settled.verdictFile).toBeUndefined();
   expect(settled.verdictTemplate.verdicts[0].reviewId).toBe(settledVerdict.reviewId);
   expect(JSON.parse((await f.command(["report", "list", "--json", "--include-verified"])).stdout).total).toBe(6);
-  expect((await f.command(["report", "batch", "2", "--snapshot", f.id])).stdout).toBe(second.stdout);
+  expect((await f.command(["report", "export", "2", "--snapshot", f.id])).stdout).toBe(second.stdout);
 });
 
 test("run ends with a compact summary and a fresh report command, including after verdict imports", async () => {
@@ -229,14 +229,14 @@ test("run ends with a compact summary and a fresh report command, including afte
   expect(
     runSummary(f.report, { config: "/project with spaces/config.json", path: "report.json", base: "HEAD~1" }),
   ).toContain("argus report create --config '/project with spaces/config.json' --base 'HEAD~1'");
-  const submission = parseSubmission(bundle((await f.command(["report", "batch", "1"])).stdout).verdictTemplate);
+  const submission = parseSubmission(bundle((await f.command(["report", "export", "1"])).stdout).verdictTemplate);
   for (const verdict of submission.verdicts) {
     verdict.verdict = "false_positive";
     verdict.rationale = "The supplied source satisfies its contract.";
   }
   const path = join(f.directory, "settled.json");
   writeFileSync(path, JSON.stringify(submission));
-  expect((await f.command(["verify", "--import", path])).code).toBe(0);
+  expect((await f.command(["report", "verify", path])).code).toBe(0);
   const run = await f.command(["run"]);
   expect(run.code).toBe(0);
   expect(run.stdout).toContain("6 checked");
@@ -252,7 +252,7 @@ test("run ends with a compact summary and a fresh report command, including afte
 
 test("retrieval uses saved evidence after edits; verification still rejects stale source", async () => {
   const f = await reviewed();
-  const old = await f.command(["report", "batch", "1"]);
+  const old = await f.command(["report", "export", "1"]);
   const submission = parseSubmission(bundle(old.stdout).verdictTemplate);
   const item = submission.verdicts[0];
   if (!item) throw new Error("Missing verdict");
@@ -261,8 +261,8 @@ test("retrieval uses saved evidence after edits; verification still rejects stal
   const path = join(f.directory, "verdict.json");
   writeFileSync(path, JSON.stringify(submission));
   f.write("example.gd", "func first():\n    return 999\n");
-  expect((await f.command(["report", "batch", "1"])).stdout).toBe(old.stdout);
-  const imported = await f.command(["verify", "--import", path]);
+  expect((await f.command(["report", "export", "1"])).stdout).toBe(old.stdout);
+  const imported = await f.command(["report", "verify", path]);
   expect(imported.code).toBe(1);
   expect(imported.stdout + imported.stderr).toContain("stale");
 });
@@ -276,12 +276,12 @@ test("unknown IDs, invalid option values and missing snapshots fail clearly", as
   const reviewedFixture = await reviewed();
   for (const [args, code] of [
     [["show", "unknown"], 1],
-    [["evidence", "constructor"], 1],
+    [["show", "constructor"], 1],
     [["list", "--queue", "unknown"], 1],
     [["list", "--page", "0"], 2],
     [["list", "--page", "999"], 1],
-    [["batch", "1.5"], 2],
-    [["batch", "999"], 1],
+    [["export", "1.5"], 2],
+    [["export", "999"], 1],
     [["list", "--snapshot", "../outside"], 1],
   ] as const)
     expect((await reviewedFixture.command(["report", ...args])).code).toBe(code);
@@ -372,7 +372,7 @@ test("empty snapshots and blocked checks have useful queue output", async () => 
   expect(run.stdout).toContain("1 blocked");
   expect(run.stdout).toContain("1 review candidates");
   expect(run.stdout).not.toContain("example.gd:");
-  const check = await cli(f.loaded.root, ["check", "--config", f.loaded.path]);
+  const check = await cli(f.loaded.root, ["run", "--dry-run", "--config", f.loaded.path]);
   expect(check.code).toBe(1);
   expect(check.stdout).toContain("example.gd:");
 });

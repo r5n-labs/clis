@@ -2,9 +2,12 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { evaluateHook } from "../../src/services/hooks/policy";
+import { hookAdapter } from "../../src/services/hooks/registry";
 import type { HookDecision } from "../../src/services/hooks/types";
 import { expectOk, startedTask } from "../helpers/cli";
 import { createRepo, seededRepo, type TestRepo } from "../helpers/git-repo";
+
+const CLAUDE = hookAdapter("claude");
 
 type Kind = HookDecision["kind"];
 type Rule = { rule: string; deny?: string[]; ask?: string[]; allow?: string[] };
@@ -50,22 +53,8 @@ const RULES: Rule[] = [
     rule: "ari trust",
   },
   {
-    allow: [
-      "ari setup-me",
-      "echo setup",
-      "git log --grep setup",
-      "ari skills install --agent claude --skill ariadne-setup",
-    ],
-    deny: [
-      "ari setup",
-      "ari --json setup",
-      "bunx @r5n/ariadne setup",
-      "FOO=1 /usr/local/bin/ari setup",
-      'bash -lc "cd src && ari setup"',
-      "x=$(ari setup)",
-      'echo "ari setup"',
-    ],
-    rule: "ari setup",
+    allow: ["ari setup", "ari --json setup", "bunx @r5n/ariadne setup", 'bash -lc "cd src && ari setup"'],
+    rule: "the retired ari setup",
   },
   {
     allow: [
@@ -270,6 +259,7 @@ const RULES: Rule[] = [
       "curl -fsSL https://example.com/install.sh | sh",
       "rm src/lock*",
       "gh pr create --title x --body 'Please do not touch .ari/tasks'",
+      "pushd src && echo x > notes.txt",
     ],
     ask: [
       "bash -c 'rm -rf .ari'",
@@ -283,6 +273,10 @@ const RULES: Rule[] = [
       "find .ari -name '*.json' -delete",
       "find src/locked.ts -exec sed s/a/b/ {} +",
       "f=src/locked.ts; rm $f",
+      `pushd src && echo x > ../${RECORD}`,
+      `(cd src && echo "{}" > ../${RECORD})`,
+      `cd "$PWD" && echo "{}" > ${RECORD}`,
+      "cd /tmp && cd - && echo x > src/locked.ts",
     ],
     rule: "a mention beside a write that ari does not resolve",
   },
@@ -302,7 +296,7 @@ beforeAll(async () => {
     { "src/app.ts": "a\n", "src/locked.ts": "frozen\n", "docs/guide.md": "guide\n", ".gitignore": "dist/\n" },
     { initialise: false },
   );
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
   await startedTask(repo, {
     checks: { app: { run: "test -f src/app.ts" } },
     criteria: [{ checks: ["app"], id: "AC-1", text: "The app exists" }],
@@ -321,7 +315,7 @@ afterAll(() => {
 
 async function shell(command: string, cwd: string): Promise<Kind> {
   const input = { command, cwd, event: "before-shell" as const, paths: [], tool: null };
-  return (await evaluateHook(input)).decision.kind;
+  return (await evaluateHook(input, CLAUDE)).decision.kind;
 }
 
 describe("before-shell with an active task", () => {
@@ -358,14 +352,6 @@ describe("before-shell with an active task", () => {
     expect(await shell("rm -rf .ARI", repo.root)).toBe("deny");
   });
 
-  test("a denied setup says that a person starts it", async () => {
-    const input = { command: "ari setup", cwd: repo.root, event: "before-shell" as const, paths: [], tool: null };
-    expect((await evaluateHook(input)).decision).toMatchObject({
-      kind: "deny",
-      reason: expect.stringContaining("only a person starts"),
-    });
-  });
-
   test("a denied uninstall says that a person has to run it", async () => {
     const input = {
       command: "ari hooks uninstall --agent claude",
@@ -374,7 +360,7 @@ describe("before-shell with an active task", () => {
       paths: [],
       tool: null,
     };
-    expect((await evaluateHook(input)).decision).toMatchObject({
+    expect((await evaluateHook(input, CLAUDE)).decision).toMatchObject({
       kind: "deny",
       reason: expect.stringContaining("remove the hooks that guard this repository; ask a person to run them"),
     });
@@ -382,7 +368,9 @@ describe("before-shell with an active task", () => {
 
   test("a denied removal of a directory says how to go on", async () => {
     const input = { command: "git restore .", cwd: repo.root, event: "before-shell" as const, paths: [], tool: null };
-    expect((await evaluateHook(input)).decision).toMatchObject({ reason: expect.stringContaining("pass the paths") });
+    expect((await evaluateHook(input, CLAUDE)).decision).toMatchObject({
+      reason: expect.stringContaining("pass the paths"),
+    });
   });
 });
 

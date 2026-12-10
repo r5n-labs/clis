@@ -1,0 +1,9 @@
+{
+  "description": "CLEF_API_URL with CLEF_API_KEY moves clef, and CLEF_FLASH_API_URL with CLEF_FLASH_API_KEY moves clef-flash, from Cloudflare Workers AI to a self-hosted service that speaks the System One protocol and answers with the TypeSafe-shaped body. The variables are read from the environment only, follow the TYPESAFE_API_URL rules, and give the answers their own cache identity, so existing Workers AI caches stay valid. Each model reads only its own pair, so one host never receives another host's key. Ariadne passes the URL variables to every argus step and the keys to argus run only, and its trust prompt names them.",
+  "id": "0001-e3ca7dc1",
+  "message": "feat(argus): send Clef models to a self-hosted System One endpoint",
+  "minor": [
+    "@r5n/argus",
+    "@r5n/ariadne"
+  ]
+}

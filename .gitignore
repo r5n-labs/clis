@@ -2,8 +2,9 @@
 node_modules
 dist/
 gh-runners
-
 .claude
+.env*
+!.env.example
 CLAUDE.md
 
 # Bun cache
@@ -11,3 +12,7 @@ CLAUDE.md
 var/
 
 .vscode/launch.json
+
+# Argus state beside the committed review config
+.argus/*
+!.argus/config.json

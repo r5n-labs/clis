@@ -1,10 +1,10 @@
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { args, Exit, UsageError } from "@r5n/cli-core";
+import { args, Exit, FAILURE_EXIT_CODE, hasErrorCode, UsageError } from "@r5n/cli-core";
 import { ARGUS_DIR, JSON_INDENT } from "../constants";
 import { defineCommand } from "../define-command";
 import { defaultConfig } from "../presets";
-import { shellArgument } from "../reports/llm-summary";
+import { shellCommand } from "../reports/shell";
 import { validateStringOptions } from "./options";
 
 const PRESETS = ["naming", "all"] as const;
@@ -16,9 +16,42 @@ function initPreset(value: string): InitPreset {
   return preset;
 }
 
+function requireDirectory(root: string): void {
+  let directory: boolean;
+  try {
+    directory = statSync(root).isDirectory();
+  } catch (cause) {
+    throw new Exit(`Project root must be an existing directory: ${root}`, undefined, FAILURE_EXIT_CODE, { cause });
+  }
+  if (!directory) throw new Exit(`Project root must be an existing directory: ${root}`);
+}
+
+function writeConfig(path: string, source: string): void {
+  const directory = dirname(path);
+  try {
+    mkdirSync(directory, { recursive: true });
+  } catch (cause) {
+    throw new Exit(
+      `Cannot create the config directory: ${directory}`,
+      "Choose a config path whose parent directories can be created",
+      FAILURE_EXIT_CODE,
+      { cause },
+    );
+  }
+  try {
+    writeFileSync(path, source, { flag: "wx" });
+  } catch (cause) {
+    const hint = hasErrorCode(cause, "EEXIST")
+      ? "Choose a new config path; existing files are never overwritten"
+      : "Check the path and the permissions of its directory";
+    throw new Exit(`Cannot create ${path}`, hint, FAILURE_EXIT_CODE, { cause });
+  }
+}
+
 export const init = defineCommand({
   name: "init",
   description: "Create an Argus project config",
+  tier: "advanced",
   args: args({
     config: { type: "string", description: "Where to create config.json" },
     root: { type: "string", description: "Project to review (defaults to current directory)" },
@@ -31,25 +64,17 @@ export const init = defineCommand({
     const preset = initPreset(ctx.args.preset);
     const path = resolve(ctx.args.config ?? join(ARGUS_DIR, "config.json"));
     const root = resolve(ctx.args.root ?? process.cwd());
-    try {
-      if (!statSync(root).isDirectory()) throw new Error("Not a directory");
-    } catch {
-      throw new Exit(`Project root must be an existing directory: ${root}`);
-    }
+    requireDirectory(root);
     const config = defaultConfig(relative(dirname(path), root) || ".", preset);
-    mkdirSync(dirname(path), { recursive: true });
-    try {
-      writeFileSync(path, `${JSON.stringify(config, null, JSON_INDENT)}\n`, { flag: "wx" });
-    } catch {
-      throw new Exit(`Cannot create ${path}`, "Choose a new config path; existing files are never overwritten");
-    }
-    const next = [
+    writeConfig(path, `${JSON.stringify(config, null, JSON_INDENT)}\n`);
+    const next = shellCommand([
       "argus",
-      "check",
+      "run",
+      "--dry-run",
       "--config",
-      shellArgument(path),
+      path,
       ...(config.questions.changes.length ? ["--base", "HEAD"] : []),
-    ].join(" ");
-    ctx.output.result({ config: path, root, preset, next }, () => `Created ${path}\nPreview requests:\n${next}`);
+    ]);
+    ctx.output.result({ config: path, root, preset, next }, () => `Created ${path}\nPreview the requests:\n${next}`);
   },
 });

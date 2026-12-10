@@ -1,14 +1,15 @@
 import { UsageError } from "@r5n/cli-core";
 import { HOOK_ADAPTERS } from "../hooks/adapters";
 import { planGitHookRemoval } from "../hooks/git";
-import { agentHooksInstalled } from "../hooks/install";
+import { agentHooksFile } from "../hooks/install";
+import { readReceipt } from "../hooks/install-receipt";
+import { recordedKeys } from "../hooks/settings-keys";
 import { INSTALL_AGENT_NAMES } from "../install/planner";
 import type { InstallAgent } from "../install/types";
-import { managedState } from "../integrations/managed-file";
+import { managedState, type RemovableFile } from "../integrations/managed-file";
 import { type InstallScope, type ScopeBase, scopeBase } from "../integrations/scope";
-import { MCP_TARGETS, mcpManagedFile, mcpTarget } from "../mcp/install";
-import { SKILL_TARGETS, skillManagedFile, skillTarget } from "../skills/install";
-import { skillsFor } from "../skills/registry";
+import { CLAUDE_USER_MCP_REMOVAL, legacyMcpFile, legacyMcpTarget } from "../legacy/mcp";
+import { legacySkillFiles, legacySkillTarget } from "../legacy/skills";
 import { stateDirectory } from "../store";
 import type { UninstallKind, UninstallPlan, UninstallSelection, UninstallTarget } from "./types";
 
@@ -22,7 +23,7 @@ const REPOSITORY_ONLY: ReadonlySet<UninstallKind> = new Set(["hooks", "git"]);
 const REMOVAL_ORDER: readonly InstallAgent[] = [...INSTALL_AGENT_NAMES].reverse();
 const NOT_HERE = "ari does not write this";
 const USER_MCP_REMOVAL: Partial<Record<InstallAgent, string>> = {
-  claude: "Claude Code keeps user-scope MCP servers itself; run 'claude mcp remove --scope user ari'",
+  claude: `Claude Code keeps user-scope MCP servers itself; run '${CLAUDE_USER_MCP_REMOVAL}'`,
 };
 
 export async function uninstallBases(root: string | null, scope: InstallScope): Promise<UninstallBases> {
@@ -80,14 +81,17 @@ async function gitTargets(root: string | null, selection: UninstallSelection): P
   return present || named ? [{ agent: null, kind: "git", scope: "project", skip: null }] : [];
 }
 
-function fileOf(kind: AgentKind, agent: InstallAgent, scope: InstallScope): string | null | undefined {
-  if (kind === "hooks") {
-    const adapter = HOOK_ADAPTERS.find((candidate) => candidate.name === agent);
-    return adapter === undefined ? undefined : scope === "project" ? adapter.file : null;
+export function fileOf(kind: AgentKind, agent: InstallAgent, scope: InstallScope): string | null | undefined {
+  switch (kind) {
+    case "hooks": {
+      const adapter = HOOK_ADAPTERS.find((candidate) => candidate.name === agent);
+      return adapter === undefined ? undefined : scope === "project" ? adapter.file : null;
+    }
+    case "mcp":
+      return legacyMcpTarget(agent)?.[scope];
+    case "skill":
+      return legacySkillTarget(agent)?.directory;
   }
-  const targets: readonly { agent: string; project: string | null; user: string | null }[] =
-    kind === "mcp" ? MCP_TARGETS : SKILL_TARGETS;
-  return targets.find((candidate) => candidate.agent === agent)?.[scope];
 }
 
 function unsupported(kind: AgentKind, agent: InstallAgent, scope: InstallScope): string {
@@ -96,13 +100,27 @@ function unsupported(kind: AgentKind, agent: InstallAgent, scope: InstallScope):
 }
 
 function installed(kind: AgentKind, agent: InstallAgent, root: string | null, base: ScopeBase): boolean {
-  if (kind === "mcp") return managedState(mcpManagedFile(mcpTarget(agent), base));
-  if (kind === "skill") {
-    const target = skillTarget(agent);
-    return skillsFor(agent).some((skill) => managedState(skillManagedFile(target, base, skill)));
+  switch (kind) {
+    case "mcp": {
+      const target = legacyMcpTarget(agent);
+      const file = target === undefined ? null : legacyMcpFile(target, base);
+      return file !== null && leftBehind(file);
+    }
+    case "skill": {
+      const target = legacySkillTarget(agent);
+      return target !== undefined && legacySkillFiles(target, base).some(leftBehind);
+    }
+    case "hooks": {
+      const adapter = HOOK_ADAPTERS.find((candidate) => candidate.name === agent);
+      if (root === null || adapter === undefined) return false;
+      const keys = Object.keys(recordedKeys(base.receipts, adapter.file)).length > 0;
+      return leftBehind(agentHooksFile(root, adapter, base.receipts)) || keys;
+    }
   }
-  const adapter = HOOK_ADAPTERS.find((candidate) => candidate.name === agent);
-  return root !== null && adapter !== undefined && agentHooksInstalled(root, adapter);
+}
+
+function leftBehind(file: RemovableFile): boolean {
+  return managedState(file) || readReceipt(file.receipts.directory, file.file, file.receipts.store) !== null;
 }
 
 function attempt<T>(read: () => T, fallback: T): T {

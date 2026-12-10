@@ -4,13 +4,14 @@ import { Exit } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
 import { matchesAny } from "../domain/glob";
 import { availablePacks } from "../domain/packs";
-import type { AriConfig, CheckEvidence, GateKind, GateResult, Pack, Task } from "../domain/types";
+import type { AriConfig, CheckEvidence, Contract, GateKind, GateResult, Pack, Task } from "../domain/types";
 import { describeCheck, runSpecs } from "./evidence";
 import { evidenceProblems, reproducibleGates } from "./evidence-integrity";
 import { currentGates, finishedGates } from "./finished-gates";
 import { hashDifferences } from "./gates";
 import { changedFilesSince, fileHashes, headCommit, resolveCommit, runGit } from "./repo";
 import {
+  ARI_DIRECTORY,
   CONTRACT_GLOB,
   isTaskId,
   listProjectPacks,
@@ -59,8 +60,11 @@ const HEAD = "HEAD";
 const DONE = "done";
 const TASK_FILES = [RECORD_GLOB, CONTRACT_GLOB];
 const INVALID_STATUS = "invalid";
+const INVARIANT_NAME = /^invariants\[(\d+)\]$/;
 
 export async function verify(root: string, mode: VerifyMode): Promise<VerifyReport> {
+  const ref = mode.kind === "base" ? mode.ref : null;
+  if (!existsSync(join(root, ARI_DIRECTORY))) return { failed: [], mode: mode.kind, ref, tasks: [] };
   const config = readConfig(root);
   await headCommit(root);
   const listing = storedTasks(root, config);
@@ -87,12 +91,7 @@ export async function verify(root: string, mode: VerifyMode): Promise<VerifyRepo
     if (problem === null) continue;
     tasks.push({ gates: [], ok: false, problems: [problem], stage: null, status: INVALID_STATUS, task: id });
   }
-  return {
-    failed: tasks.filter((task) => !task.ok).map((task) => task.task),
-    mode: mode.kind,
-    ref: mode.kind === "base" ? mode.ref : null,
-    tasks,
-  };
+  return { failed: tasks.filter((task) => !task.ok).map((task) => task.task), mode: mode.kind, ref, tasks };
 }
 
 async function selectedIds(
@@ -181,7 +180,7 @@ async function reproduce(verifier: Verifier, task: Task, recorded: GateResult): 
     case "checks":
     case "invariants": {
       const checks = reproducibleChecks(task, recorded.checks);
-      return checks.length === 0 ? null : rerun(verifier, task, checks);
+      return checks.length === 0 ? null : rerun(verifier, task, recorded.gate, checks);
     }
     case "locked":
       return locked(verifier, task);
@@ -197,11 +196,18 @@ function reproducibleChecks(task: Task, checks: readonly CheckEvidence[]): Check
   return checks.filter((check) => check.expect === "pass");
 }
 
-async function rerun(verifier: Verifier, task: Task, recorded: readonly CheckEvidence[]): Promise<GateOutcome> {
+async function rerun(
+  verifier: Verifier,
+  task: Task,
+  kind: "checks" | "invariants",
+  recorded: readonly CheckEvidence[],
+): Promise<GateOutcome> {
   const details: string[] = [];
   let current = true;
   for (const check of recorded) {
-    const spec = { name: check.name, run: check.command, timeoutSeconds: timeoutOf(verifier, task, check.name) };
+    const run = contractCommand(task.contract, kind, check.name);
+    if (run === null) continue;
+    const spec = { name: check.name, run, timeoutSeconds: timeoutOf(verifier, task, check.name) };
     const [now] = await runSpecs([spec], check.expect, verifier.root);
     if (now === undefined) continue;
     current &&= now.ok;
@@ -209,6 +215,12 @@ async function rerun(verifier: Verifier, task: Task, recorded: readonly CheckEvi
     details.push(now.ok ? `${check.name} now meets its expectation (${check.expect})` : describeCheck(now));
   }
   return { current, details };
+}
+
+function contractCommand(contract: Contract, kind: "checks" | "invariants", name: string): string | null {
+  if (kind === "checks") return contract.checks.find((check) => check.name === name)?.run ?? null;
+  const index = INVARIANT_NAME.exec(name)?.[1];
+  return index === undefined ? null : (contract.invariants[Number(index)] ?? null);
 }
 
 function timeoutOf(verifier: Verifier, task: Task, name: string): number {

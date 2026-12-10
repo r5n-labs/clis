@@ -1,9 +1,9 @@
-import { Exit, log, positionals, select } from "@r5n/cli-core";
+import { canPrompt, Exit, log, positionals, select } from "@r5n/cli-core";
+import type { ArgusConfig } from "../../config/types";
 import { JSON_INDENT } from "../../constants";
 import { defineCommand } from "../../define-command";
 import type { ConfigActions } from "./ConfigActions";
 import { preset } from "./preset";
-import { requireTerminal } from "./prompt-values";
 import { question } from "./question";
 import { configActions, configArgs } from "./shared";
 
@@ -18,38 +18,32 @@ const MENU_ACTIONS = [
 ] as const;
 type MenuAction = Exclude<(typeof MENU_ACTIONS)[number]["value"], "done">;
 
-const configShow = defineCommand({
-  name: "show",
-  description: "Print the effective configuration as JSON",
-  args: configArgs,
-  json: true,
-  run: async (ctx) => {
-    ctx.output.result(configActions(ctx.args).config(), (config) => JSON.stringify(config, null, JSON_INDENT));
-  },
-});
+function formatConfig(config: ArgusConfig): string {
+  return JSON.stringify(config, null, JSON_INDENT);
+}
 
 const configSet = defineCommand({
   name: "set",
-  description: "Edit a project setting",
+  description: "Save one project setting",
   args: configArgs,
   positionals: positionals({
     key: {
+      required: true,
       description:
         "root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports or keepRequestPayloads",
     },
-    value: { description: "New value; include/exclude take a quoted JSON array" },
+    value: { required: true, description: "New value; include and exclude take a quoted JSON array" },
   }),
-  prompts: true,
   examples: ["argus config set maxQuestions 16", `argus config set include '["src/**"]'`],
   run: async (ctx) => {
-    await configActions(ctx.args).set(ctx.positionals.key, ctx.positionals.value);
+    configActions(ctx.args, false).setValue(ctx.positionals.key, ctx.positionals.value);
   },
 });
 
 async function perform(actions: ConfigActions, action: MenuAction): Promise<void> {
   switch (action) {
     case "show":
-      console.log(JSON.stringify(actions.config(), null, JSON_INDENT));
+      console.log(formatConfig(actions.config()));
       return;
     case "preset":
       return actions.addPresets();
@@ -60,24 +54,31 @@ async function perform(actions: ConfigActions, action: MenuAction): Promise<void
     case "remove":
       return actions.removeQuestion();
     case "set":
-      return actions.set();
+      return actions.promptSetting();
   }
 }
 
 export const config = defineCommand({
   name: "config",
-  description: "Manage project settings, presets and questions",
+  description: "Print the effective configuration, or edit it from a menu in a terminal",
+  tier: "advanced",
   args: configArgs,
-  subcommands: [configShow, preset, question, configSet],
+  subcommands: [preset, question, configSet],
+  json: true,
   prompts: true,
+  examples: ["argus config", "argus config --json", "argus config set maxQuestions 16"],
   run: async (ctx) => {
-    configActions(ctx.args);
-    requireTerminal();
+    const interactive = canPrompt(ctx);
+    const actions = configActions(ctx.args, interactive);
+    if (!interactive) {
+      ctx.output.result(actions.config(), formatConfig);
+      return;
+    }
     while (true) {
       const action = await select({ message: "Argus configuration", options: [...MENU_ACTIONS] });
       if (action === "done") return;
       try {
-        await perform(configActions(ctx.args), action);
+        await perform(configActions(ctx.args, interactive), action);
       } catch (error) {
         if (!(error instanceof Exit)) throw error;
         log.warn(error.message);

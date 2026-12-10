@@ -2,18 +2,21 @@
 
 [Hydra](../README.md) / Command and configuration reference
 
+Coming from Hydra 2.0? [Upgrading](upgrading.md) maps each removed command to the one that replaces it.
+
 ## Commands
 
+`hydra --help` lists the everyday commands, `init`, `start`, `stop`, `status` and `logs`, and then the others under "More commands". `supervise`, which the [service](#service) runs, is internal: `hydra help --all` lists it. Bare `hydra` and `hydra --help` start with up to three suggested commands, read from the files in the [home](#hydra-home) without contacting GitHub or running another program, such as `hydra doctor` for a `config.json` that cannot be read, `hydra start --create` for a profile short of runners or `hydra service install --dry-run` when nothing restarts runners that should be running; `hydra --help --json` carries them as `suggestions`. A command that Hydra 2.0 had and that was merged into another exits 2 with `_tag` `RetiredCommand` and names its replacement; [upgrading](upgrading.md) lists them.
 
 ### Output, exit codes and scripting
 
-Every command except `alerts` and `supervise` accepts the global `-j, --json`, before or after the command name: `init`, `create`, `start`, `stop`, `status`, `logs`, `update`, `reconcile`, `cleanup`, `remove`, `profile list`, `profile default`, `profile remove`, `service print`, `service install`, `service uninstall`, `service status` and `doctor`. With it, stdout carries exactly one JSON document, the command's result or, on failure, `{"error": {"_tag", "message", "hint", "exitCode", "causes"}}`; progress, warnings and summaries go to stderr. A check that finds a problem still writes its result and then exits with code 1, as it does without `--json`. `--json` on `alerts` or `supervise` is a usage error. `hydra --help --json` describes every command, `hydra <command> --help --json` one command, and `hydra --version --json` prints the version.
+Every command except `supervise` accepts the global `-j, --json`, before or after the command name: `init`, `start`, `stop`, `status`, `logs`, `update`, `cleanup`, `remove`, `profile`, `service`, `service install`, `service uninstall`, `alerts` and `doctor`. With it, stdout carries exactly one JSON document, the command's result or, on failure, `{"error": {"_tag", "message", "hint", "exitCode", "causes"}}`; progress, warnings and summaries go to stderr. A check that finds a problem still writes its result and then exits with code 1, as it does without `--json`. `--json` on `supervise` is a usage error. `hydra --help --json` describes every command, `hydra <command> --help --json` one command, and `hydra --version --json` prints the version.
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | success |
 | 1 | failure: the command, or at least one runner in a batch, did not finish what it was asked to do |
-| 2 | usage error: an unknown command or option, a malformed or misplaced value, a missing or surplus argument, `--json` on a command without JSON output, a relative `--home` or `HYDRA_HOME`, or a step that needs confirmation without `--yes` while there is no terminal or `--json` is set |
+| 2 | usage error: an unknown or removed command or option, a malformed or misplaced value, a missing or surplus argument, `--json` on a command without JSON output, a relative `--home` or `HYDRA_HOME`, or a step that needs confirmation without `--yes` while there is no terminal or `--json` is set |
 
 Options are parsed strictly: an unknown option such as `--dry-rum` stops the command before it changes anything, and a boolean flag never consumes the next word. Hydra never waits on a prompt without a terminal: a step that needs confirmation exits 2 and names the flag to pass instead. The batch commands (`start`, `stop`, `update`) carry on past a runner that fails, report each failure with its tag in the JSON `failed` list and exit 1 at the end.
 
@@ -27,37 +30,37 @@ When `config.json` names [alert sinks](#alert-sinks), `doctor` lists them after 
 
 ### alerts
 
-`hydra alerts set` chooses where Hydra sends [alerts](#alert-sinks), and `hydra alerts test` checks that they arrive.
+Bare `hydra alerts` shows where Hydra sends [alerts](#alert-sinks): each sink with a problem `hydra doctor` would report, the sinks Discord stopped and how many alerts wait for each sink. With `--json` it writes `sinks` (`name`, `description`, `problem`), `stopped` (`sink`, `at`, `status`, `detail`) and `queued` (`sink`, `count`); the same files always give the same document.
 
-- `hydra alerts set discord --webhook-file <path>` sends alerts through a Discord webhook whose URL the file holds.
-- `hydra alerts set discord --bot-token-file <path> --channel-id <id>` posts them as a Discord bot, whose token the file holds, to the channel with that id.
-- `hydra alerts set command --argv <json>` runs a fixed command for each alert, given as a JSON array such as `'["/usr/local/bin/notify", "--from", "hydra"]'`.
+A sink name sets that sink:
 
-`set` checks the secret file's owner and mode and that it holds a webhook URL or a bot token, or that the command's program is an executable file, then writes the sink to `config.json` beside the other one. It never prints a secret. Setting the Discord sink replaces the webhook or bot set before.
+- `hydra alerts discord --webhook-file <path>` sends alerts through a Discord webhook whose URL the file holds.
+- `hydra alerts discord --bot-token-file <path> --channel-id <id>` posts them as a Discord bot, whose token the file holds, to the channel with that id.
+- `hydra alerts command --argv <json>` runs a fixed command for each alert, given as a JSON array such as `'["/usr/local/bin/notify", "--from", "hydra"]'`.
 
-`hydra alerts test` sends one test alert to each sink and prints, per sink, the HTTP status and Discord's message id, or the command's exit code. It exits with code 1 when any sink did not take the alert. It writes nothing and leaves the [alert queue](#delivery) alone.
+Setting a sink checks the secret file's owner and mode and that it holds a webhook URL or a bot token, or that the command's program is an executable file, then writes the sink to `config.json` beside the other one and prints `sink` and `description`. It never prints a secret. Setting the Discord sink replaces the webhook or bot set before.
 
-- `--sink <discord|command>` test only that sink
-- `--burst <n>` raise n test alerts, up to 50, each with a key of its own, through the [rate limits](#rate-limits); Discord receives at most 10 of them and one digest of the rest, which `test` sends at once rather than at the end of the window
+`hydra alerts --test` sends one test alert to each sink and prints, per sink, the HTTP status and Discord's message id, or the command's exit code; with `--json` it writes a `deliveries` list. It exits with code 1 when any sink did not take the alert. It writes nothing and leaves the [alert queue](#delivery) alone.
 
+- `--sink <discord|command>` test only that sink; it needs `--test`
+
+A sink flag without a sink name, a flag of the other sink, `--test` together with a sink name, or an unknown sink exits 2 and leaves `config.json` unchanged.
 
 ### init
 
-`hydra init [url]` writes a profile to `config.json` in the [Hydra home](#hydra-home), creating the home with mode `0700` if it does not exist. The first profile becomes the default. Run with no arguments it opens an interactive form; when any positional or piped input is involved the URL is required.
+`hydra init [url]` writes a profile to `config.json` in the [Hydra home](#hydra-home), creating the home with mode `0700` if it does not exist. The first profile, or the first one written while `config.json` names no default, becomes the default. Run with no arguments it opens an interactive form; when any positional or piped input is involved the URL is required. It writes `osx` or `linux` for the host and refuses any other system.
 
-- `-p, --profile` profile name (default: `default`)
+- `-p, --profile` profile name (default: `main`); `list`, `remove` and `default` are refused with exit code 2, because `hydra profile <name>` cannot reach a profile of that name
 - `-n, --name` base name for runners (default: `runner`); it must start with a letter or digit and hold only letters, digits, `.`, `_` and `-`, so a name such as `../x` or a blank name is refused with exit code 2
 - `-c, --runners` number of runners (default: 1)
 - `-l, --labels` comma-separated extra labels
 - `-f, --force` overwrite an existing profile; the profile keeps its runners `directory`, so the runners it already has stay reachable
 
-### create
-
-`hydra create [profile] [count]` downloads the latest `actions/runner` release (once per version, shared across runners), then registers runners named `<name>-1`, `<name>-2`, … and installs their [job hooks](#job-hooks). It tops up to the target count: if the profile already has enough runners recorded, it does nothing. `count` overrides the profile's `numberOfMachines`. Runners register in parallel, `--concurrency <n>` at a time (default 8). After the first failure `create` starts no more registrations, lets those in flight finish, keeps every runner that registered and exits 1 with the failures in the JSON `failed` list.
-
 ### start / stop
 
-`hydra start [profile] [ids...]` launches each runner's `run.sh` as a detached background process and records its pid. A runner whose directory is missing, holds no `.runner` file or has no `run.sh` is reported and skipped; the others still start and the command exits 1. `hydra stop [profile] [ids...]` stops them at once, even a runner in the middle of a job: it sends `SIGTERM` to each runner's process group and waits, up to 30 seconds per runner, until `run.sh` and every `Runner.Listener` and `Runner.Worker` running from its directory have exited; only then does it delete the `.pid` file. A runner that is still exiting after that is reported and the command exits 1. Omit the ids to target every runner in the profile; omit the profile to use the default.
+`hydra start [profile] [ids...]` launches each runner's `run.sh` as a detached background process and records its pid. A runner whose directory is missing, holds no `.runner` file or has no `run.sh` is reported and skipped; the others still start and the command exits 1. `hydra stop [profile] [ids...]` stops them at once, even a runner in the middle of a job: it sends `SIGTERM` to each runner's process group and waits, up to 30 seconds per runner, until `run.sh` and every `Runner.Listener` and `Runner.Worker` running from its directory have exited; only then does it delete the `.pid` file. A runner that is still exiting after that is reported as `RunnerStillStopping`, still recorded as stopped, and the command exits 1. Omit the ids to target every runner in the profile; omit the profile to use the default. A runner id given twice is acted on once. An unknown profile or runner id exits 1 and lists the known profiles or the profile's runner ids.
+
+`hydra start [profile] --create` first registers runners up to the target count and then starts every runner of the profile. It downloads the latest `actions/runner` release (once per version, shared across runners), registers runners named `<name>-1`, `<name>-2`, … and installs their [job hooks](#job-hooks). If the profile already has enough runners recorded, it registers none. `--count <n>` overrides the profile's `numberOfMachines` and needs `--create`; `--create` takes no runner ids, because it brings up the whole profile. Runners register in parallel, `--concurrency <n>` at a time (default 8). After the first failure it starts no more registrations, lets those in flight finish, keeps every runner that registered, starts none and exits 1 with `RunnersNotCreated`. With `--json` the document adds `create`, holding `created`, `failed` and the runner `version`. Plain `hydra start` never registers a runner, and on a profile without runners it exits 1 and points at `--create`.
 
 Both commands work on `--concurrency <n>` runners at a time (default 8), so a fleet of 32 does not start one by one. `start --wait` then polls GitHub until every runner it started shows `online`, for up to `--timeout <seconds>` (default 120), and exits 1 with the runners still missing in the `RunnersNotOnline` failure when the time runs out.
 
@@ -73,33 +76,15 @@ Each runner starts with a minimal environment rather than the shell's: `HOME`, `
 
 - `-g, --github` also lists the runners registered on GitHub for each organisation or repository the profiles use, and compares them with the runners in this home
 
-With `--github`, each runner gets one line per organisation or repository. A runner in both places shows its local state, GitHub's status (`online` or `offline`, `idle` or `busy`) and its GitHub id. A runner only in this home is marked `not on GitHub`. A runner that `config.json` records but whose directory is gone or holds no `.runner` file is shown as `recorded, no runner here`, with its registration if GitHub still lists one. Such a registration is marked `stale` when [`hydra reconcile`](#reconcile) would delete it, and `left alone` with the reasons otherwise. A registration that nothing in this home records is always `left alone`. Hydra matches a runner to its registration by the id in its `.runner` file, or in `config.json` once that file is gone, and by name when neither records an id. Every directory under a profile's `directory` counts as a runner of this home, even when `config.json` has no record of it and it has no `.runner` file yet. Profiles share one runners directory by default, so a recorded runner appears only under its own profile's organisation or repository, and a directory nothing records appears under the one its `.runner` file names; a directory without a usable `.runner` appears under every organisation or repository whose profiles use that runners directory. Each directory appears at most once per organisation or repository, and its name still protects registrations of that name everywhere. When another Hydra home's `config.json` cannot be read, `status --github` names it and marks nothing stale.
-
-### reconcile
-
-`hydra reconcile` deletes registrations that GitHub still lists for runners this home records but no longer has, for example after a runner directory was deleted by hand. It compares the runners as `status --github` does and deletes a registration, by its id, only when all of these hold:
-
-- `config.json` records the runner under a profile that uses the same organisation or repository, and its directory is gone or holds no `.runner` file;
-- the registration has the id the record holds, or its name when the record holds no id (Hydra records the id when it creates a runner);
-- GitHub reports it `offline` and not busy;
-- its name is `<name>-<n>`, where `<name>` is the runner name of a profile that uses the same organisation or repository;
-- no other runner in this home uses that name, and no other Hydra home that [`hydra doctor`](#doctor) would list records a runner with it.
-
-Everything else is reported and left alone: registrations that nothing in this home records, even when their name looks like one Hydra gives (runners of other hosts, homes or tools), online and busy runners, and runners in this home that GitHub does not list. Right before each delete Hydra checks that the runner's directory still holds no `.runner` file, then reads the registration again by id and keeps it if it has gone, changed its name, come online or started a job; GitHub itself refuses to delete a runner that is running a job. Any API error while listing stops the command before anything is deleted, and so does another home whose `config.json` cannot be read, with or without `--dry-run`.
-
-- `-n, --dry-run` list what would be deleted, delete nothing
-- `-y, --yes` delete without a confirmation prompt
-
-Without either flag, `hydra reconcile` asks for confirmation on a terminal; without a terminal, or with `--json`, it exits 2 and names `--yes`. Listing and deleting registrations needs the same access as minting tokens; see [GitHub credentials](#github-credentials).
+With `--github`, each runner gets one line per organisation or repository. A runner in both places shows its local state, GitHub's status (`online` or `offline`, `idle` or `busy`) and its GitHub id. A runner only in this home is marked `not on GitHub`. A runner that `config.json` records but whose directory is gone or holds no `.runner` file is shown as `recorded, no runner here`, with its registration if GitHub still lists one. Such a registration is marked `stale` when [`hydra cleanup --registrations`](#registrations) would delete it, and `left alone` with the reasons otherwise. A registration that nothing in this home records is always `left alone`. Hydra matches a runner to its registration by the id in its `.runner` file, or in `config.json` once that file is gone, and by name when neither records an id. Every directory under a profile's `directory` counts as a runner of this home, even when `config.json` has no record of it and it has no `.runner` file yet. Profiles share one runners directory by default, so a recorded runner appears only under its own profile's organisation or repository, and a directory nothing records appears under the one its `.runner` file names; a directory without a usable `.runner` appears under every organisation or repository whose profiles use that runners directory. Each directory appears at most once per organisation or repository, and its name still protects registrations of that name everywhere. When another Hydra home's `config.json` cannot be read, `status --github` names it and marks nothing stale.
 
 ### logs
 
 `hydra logs [id]` tails the newest job log (`Worker_*.log`) from the runner's `_diag` directory. If no job has run yet it falls back to the runner daemon log with a warning. The id can be omitted when there is exactly one runner.
 
-- `-n, --lines` lines to tail (default: 100)
+- `-n, --lines` lines to tail, a positive whole number (default: 100)
 - `-r, --runner` show the runner daemon log (`Runner_*.log`) instead of the job log
 - `-l, --list` list available log files with timestamps and sizes
-- `-o, --open` open the log in `$EDITOR` (falls back to `open` on macOS); refused with `--json`
 
 When more than one runner matches and no id is given, `logs` exits 2 and lists the ids.
 
@@ -110,13 +95,28 @@ When more than one runner matches and no id is given, `logs` exits 2 and lists t
 - `-l, --logs` prune old `_diag` log files
 - `-w, --work` delete `_work` contents of stopped runners
 - `-s, --shared` remove unused shared runner versions
+- `-r, --registrations` delete [stale GitHub registrations](#registrations) of runners this home no longer has
 - `-d, --days` age threshold in days for log pruning (default: 7, or `cleanup.olderThanDays`)
 - `-n, --dry-run` list what would be deleted with sizes, delete nothing
-- `-y, --yes` clear `_work` without a confirmation prompt
+- `-y, --yes` clear `_work` and delete registrations without a confirmation prompt
 
-Passing any of `-l`/`-w`/`-s` cleans only those targets; with none, the targets come from the `cleanup` config section (default: logs and shared). Clearing `_work` asks for confirmation on a terminal; without a terminal, or with `--json`, it needs `--yes` (or `--dry-run`) and exits 2 otherwise.
+Passing any of `-l`/`-w`/`-s`/`-r` cleans only those targets; with none, the targets come from the `cleanup` config section (default: logs and shared), which never includes registrations, so `hydra cleanup` without `-r` never contacts GitHub. Clearing `_work` asks for confirmation on a terminal; without a terminal, or with `--json`, it needs `--yes` (or `--dry-run`) and exits 2 otherwise.
 
-A shared version counts as in use when the `externals` link of any directory under a profile's `directory` points at it, recorded or not, so a runner that `create` is still registering keeps its version. If Hydra cannot read a runners directory or an `externals` link, it keeps every shared version, reports why and exits 1.
+A shared version counts as in use when the `externals` link of any directory under a profile's `directory` points at it, recorded or not, so a runner that `start --create` is still registering keeps its version. If Hydra cannot read a runners directory or an `externals` link, it keeps every shared version, reports why and exits 1.
+
+#### Registrations
+
+`hydra cleanup --registrations` deletes registrations that GitHub still lists for runners this home records but no longer has, for example after a runner directory was deleted by hand. It compares the runners as `status --github` does and deletes a registration, by its id, only when all of these hold:
+
+- `config.json` records the runner under a profile that uses the same organisation or repository, and its directory is gone or holds no `.runner` file;
+- the registration has the id the record holds, or its name when the record holds no id (Hydra records the id when it creates a runner);
+- GitHub reports it `offline` and not busy;
+- its name is `<name>-<n>`, where `<name>` is the runner name of a profile that uses the same organisation or repository;
+- no other runner in this home uses that name, and no other Hydra home that [`hydra doctor`](#doctor) would list records a runner with it.
+
+Everything else is reported and left alone: registrations that nothing in this home records, even when their name looks like one Hydra gives (runners of other hosts, homes or tools), online and busy runners, and runners in this home that GitHub does not list. Right before each delete Hydra checks that the runner's directory still holds no `.runner` file, then reads the registration again by id and keeps it if it has gone, changed its name, come online or started a job; GitHub itself refuses to delete a runner that is running a job. Hydra compares before it cleans anything else: any API error while listing stops the command before anything is deleted, locally or on GitHub, and so does another home whose `config.json` cannot be read, with or without `--dry-run`.
+
+`--dry-run` lists what would be deleted and deletes nothing. Without `--dry-run` or `--yes`, deleting asks for confirmation on a terminal; without a terminal, or with `--json`, it exits 2 and names `--yes`. With `--json` the document adds `registrations`, holding `deleted` (`id`, `name`, `outcome`), `scopes` and `stale`. Listing and deleting registrations needs the same access as minting tokens; see [GitHub credentials](#github-credentials).
 
 ### update
 
@@ -130,19 +130,19 @@ By default `update` works through the runners one at a time. `--batch <n>` resta
 
 - every `--interval <seconds>` (default 15) it starts each runner recorded as `desired: "running"` whose process is gone. After a restart it waits 5 seconds before it tries that runner again, then 15 seconds, one minute and five minutes, and forgets the failures once the runner has stayed up for ten minutes. A runner that needs five restarts within 20 minutes is left alone for 30 minutes, and the supervisor raises a `runner-crash-loop` [alert](#alert-sinks) once
 - every `--check-interval <minutes>` (default 5; 0 turns it off) it compares each running runner with what GitHub shows. A runner whose process runs but that GitHub has shown offline, or not listed, for `--offline-after <minutes>` (default 10) raises `runner-offline` and is restarted unless it is running a job
-- every `--reconcile-interval <minutes>` (default 60; 0 turns it off) it deletes the stale registrations that [`hydra reconcile`](#reconcile) would delete, with the same safeguards, and does nothing while another home may record the runners
+- every `--reconcile-interval <minutes>` (default 60; 0 turns it off) it deletes the stale registrations that [`hydra cleanup --registrations`](#registrations) would delete, with the same safeguards, and does nothing while another home may record the runners
 - a restart raises `runner-down`, and a runner it cannot start raises it with the reason; the [rate limits](#rate-limits) keep a bad night to a few messages
 
-`--once` looks once, acts and exits, for a cron job or a test. Output is one timestamped line per action on stdout. The supervisor reads `config.json` on every pass, so `hydra start`, `hydra stop`, `hydra create` and `hydra remove` take effect without restarting it. Its pid file is `supervisor/.pid` in the home.
+`--once` looks once, acts and exits, for a cron job or a test. Output is one timestamped line per action on stdout. The supervisor reads `config.json` on every pass, so `hydra start`, `hydra stop` and `hydra remove` take effect without restarting it. Its pid file is `supervisor/.pid` in the home.
 
 ### service
 
 `hydra service` runs the supervisor for you, so the fleet comes back after a reboot and after a crash.
 
-- `hydra service print` shows the definition that would be installed and writes nothing. `--daemon` prints a macOS LaunchDaemon that starts at boot, for you to review and install as root
-- `hydra service install` writes the definition, adopts the runners that are running but have no recorded state (they become `desired: "running"`) and loads the service; `--dry-run` shows what it would do, and without a terminal it needs `--yes`
-- `hydra service uninstall` unloads and removes it; runners that are running keep running
-- `hydra service status` shows whether the service is installed and loaded, whether the supervisor runs, and which runners that should be running are not
+- bare `hydra service` shows whether the service is installed and loaded, whether the supervisor runs, and which runners that should be running are not
+- `hydra service install` writes the definition, adopts the runners that are running but have no recorded state (they become `desired: "running"`) and loads the service; without a terminal it needs `--yes`
+- `hydra service install --dry-run` writes the definition it would install to stdout, or as `content` with `--json`, and writes and loads nothing. `--dry-run --daemon` gives a macOS LaunchDaemon that starts at boot, for you to review and install as root; `--daemon` without `--dry-run`, or off macOS, exits 2
+- `hydra service uninstall` unloads and removes it; runners that are running keep running. When `systemctl --user disable --now` fails it keeps the file, and when `systemctl --user daemon-reload` fails after the file is gone it says so; both exit 1 with `ServiceCommandFailed`
 
 On macOS the service is a LaunchAgent in `~/Library/LaunchAgents` with `RunAtLoad`, `KeepAlive` and `AbandonProcessGroup`, so it starts when you log in. On Linux it is a systemd user unit in `~/.config/systemd/user` with `Restart=always` and `KillMode=process`; run `loginctl enable-linger <user>` once as root to start it at boot without a login. The service runs `hydra supervise --home <home>` with the `PATH` of the shell that installed it, and logs to `supervisor/supervisor.log` in the home. The default home uses the label `org.r5nlabs.hydra`; any other home adds a short hash of its path, so two homes install two services.
 
@@ -153,13 +153,15 @@ On macOS the service is a LaunchAgent in `~/Library/LaunchAgents` with `RunAtLoa
 - `-n, --dry-run` print the plan, change nothing
 - `-y, --yes` remove every runner of the profile without a confirmation prompt
 
-A runner whose directory holds no `.runner` file can still be registered. `remove` asks GitHub by the recorded id, or by name when no id is recorded, and keeps the record while GitHub still lists it, pointing to [`hydra reconcile`](#reconcile); once GitHub no longer lists it, `remove` drops the record.
+A runner whose directory holds no `.runner` file can still be registered. `remove` asks GitHub by the recorded id, or by name when no id is recorded, and keeps the record while GitHub still lists it, pointing to [`hydra cleanup --registrations`](#registrations); once GitHub no longer lists it, `remove` drops the record.
 
 ### profile
 
-- `hydra profile list` — profiles with URL, OS, and created/running counts
-- `hydra profile default <name>` — set the default profile
-- `hydra profile remove <name> [--yes]` — remove a profile; if it has runners, stops and deregisters them first. It asks for confirmation on a terminal (the default answer is no); without a terminal, or with `--json`, it needs `--yes` and exits 2 otherwise.
+- bare `hydra profile` lists the profiles with URL, OS, and created/running counts; `hydra profile <name>` shows one of them in the same form
+- `hydra profile <name> --default` makes it the default profile
+- `hydra profile <name> --remove [--yes]` removes a profile; if it has runners, it stops and deregisters them first. It asks for confirmation on a terminal (the default answer is no); without a terminal, or with `--json`, it needs `--yes` and exits 2 otherwise.
+
+`--default` and `--remove` each need a name and exclude each other, and `--yes` needs `--remove`. A profile named `list`, `remove` or `default` from an older `config.json` is reached with the option first, as in `hydra profile --default default`.
 
 
 ## Hydra home
@@ -184,7 +186,7 @@ The path must be absolute. Hydra refuses a relative one rather than resolving it
 
 Every command reads `config.json` strictly. If the file cannot be read or is not valid JSON, if a profile lacks its `url`, `name`, `directory`, `os` or `provider`, if a runner record lacks its `id`, `profile` or `directory`, or if a known field has the wrong type, the command stops with exit code 1 and names the problem. An `alerts` section that breaks a rule in [alert sinks](#alert-sinks) stops every command the same way. The settings inside a profile's `jobHooks` are checked when a command installs or reports the hooks. Hydra never falls back to an empty configuration, so it cannot overwrite a damaged file or lose track of registered runners. `--help` and `--version` still work, and `hydra doctor` still lists the homes it finds before it reports the problem.
 
-When the working directory holds a `.hydra` directory with a `config.json` that is not the home in use, and neither `--home` nor `HYDRA_HOME` selects a home, Hydra cannot tell which fleet you mean. Commands that change runners or the configuration (among them `init`, `create`, `start`, `stop`, `update`, `remove`, `cleanup`, `profile remove`, `profile default`, and interactive mode) refuse to run and name both homes. Help and `--version` work anywhere. `--help` prints help wherever it appears before `--`, so `hydra --help stop default` shows the options of `stop` and runs nothing. `status`, `logs` and `profile list` run against the home in use and warn that they are ignoring the other one, and `hydra doctor` lists it. Once a home is selected explicitly, every command runs and warns about the ignored one.
+When the working directory holds a `.hydra` directory with a `config.json` that is not the home in use, and neither `--home` nor `HYDRA_HOME` selects a home, Hydra cannot tell which fleet you mean. Commands that change runners or the configuration (among them `init`, `start`, `stop`, `update`, `remove`, `cleanup`, `profile <name> --default`, `profile <name> --remove`, `alerts discord`, `alerts command`, `service install`, `service uninstall` and interactive mode) refuse to run and name both homes. Help, `--version`, removed commands and unknown commands work anywhere. `--help` prints help wherever it appears before `--`, so `hydra --help stop default` shows the options of `stop` and runs nothing. `status`, `logs`, bare `profile` and `profile <name>`, bare `service`, `service install --dry-run`, bare `alerts` and `alerts --test` run against the home in use and warn that they are ignoring the other one, and `hydra doctor` lists it. Once a home is selected explicitly, every command runs and warns about the ignored one.
 
 ### Upgrading from 0.12 or earlier
 
@@ -194,7 +196,7 @@ Hydra 0.12 and earlier kept the home in `.hydra` of the working directory, so ea
 export HYDRA_HOME=/path/to/fleet/.hydra
 ```
 
-Those versions wrote relative paths such as `.hydra/runners`. In a home named `.hydra`, Hydra resolves a relative `directory` against the directory that holds the home, which is the working directory the earlier version ran in, so the fleet works from any directory. In a home with any other name, a relative `directory` resolves against the home itself. A command that saves the profiles, such as `hydra init` or `hydra profile remove`, writes these paths as absolute ones; commands that change only runner records or the default profile leave them as they are. Leave the home where it is: registered runners and their `externals` links record absolute paths. With more than one fleet, run `hydra doctor` to list them and select each with `--home`. 
+Those versions wrote relative paths such as `.hydra/runners`. In a home named `.hydra`, Hydra resolves a relative `directory` against the directory that holds the home, which is the working directory the earlier version ran in, so the fleet works from any directory. In a home with any other name, a relative `directory` resolves against the home itself. A command that saves the profiles, such as `hydra init` or `hydra profile <name> --remove`, writes these paths as absolute ones; commands that change only runner records or the default profile leave them as they are. Leave the home where it is: registered runners and their `externals` links record absolute paths. With more than one fleet, run `hydra doctor` to list them and select each with `--home`. 
 
 
 ## Configuration
@@ -208,9 +210,9 @@ The `profiles` section, which the profile commands and [`hydra doctor`](#doctor)
 
 ```json
 {
-  "defaultProfile": "default",
+  "defaultProfile": "main",
   "profiles": {
-    "default": {
+    "main": {
       "url": "https://github.com/owner/repo",
       "name": "runner",
       "numberOfMachines": 2,
@@ -225,16 +227,14 @@ The `profiles` section, which the profile commands and [`hydra doctor`](#doctor)
         "workspaceCleanup": { "enabled": true, "keepToolCache": true }
       },
       "os": "osx",
-      "provider": "github",
-      "overwrite": false,
-      "run": false
+      "provider": "github"
     }
   },
   "runners": []
 }
 ```
 
-`os` is one of `osx` | `linux` | `windows` (auto-detected by `hydra init`). An optional `runnerGroup` string is passed through to `config.sh --runnergroup`; runner groups only apply to organisation runners. The `runners` array is Hydra's record of what it created — leave it alone.
+`os` is `osx` or `linux` (detected by `hydra init`) and `provider` is `github`: Hydra supports only GitHub runners on macOS and Linux, and a `config.json` with another value fails to load, naming the key. `overwrite` and `run`, which Hydra 2.0 wrote, are accepted and ignored. An optional `runnerGroup` string is passed through to `config.sh --runnergroup`; runner groups only apply to organisation runners. The `runners` array is Hydra's record of what it created — leave it alone.
 
 An optional `cleanup` section controls `hydra cleanup` and automatic cleanup:
 
@@ -249,7 +249,7 @@ The `url` is either a repository URL (`https://github.com/owner/repo`) or an org
 
 ## Alert sinks
 
-Alerts tell the operator when a runner needs a person: a runner that exited and was restarted, one that kept exiting until Hydra stopped restarting it, one whose process runs while GitHub shows it offline, a sink that stopped, or an alert that has waited over an hour for a sink. The `alerts` section of `config.json` names the sinks, and [`hydra alerts set`](#alerts) writes it:
+Alerts tell the operator when a runner needs a person: a runner that exited and was restarted, one that kept exiting until Hydra stopped restarting it, one whose process runs while GitHub shows it offline, a sink that stopped, or an alert that has waited over an hour for a sink. The `alerts` section of `config.json` names the sinks, and [`hydra alerts discord` or `hydra alerts command`](#alerts) writes it:
 
 ```json
 "alerts": {
@@ -302,7 +302,7 @@ Hydra keeps alerts in `alerts/` of the [Hydra home](#hydra-home) until a sink ta
 
 ## GitHub credentials
 
-Hydra calls the GitHub REST API to read the latest runner release, to mint the short-lived registration and removal tokens that `config.sh` needs, and to list and delete runner registrations for `status --github`, `reconcile` and `remove`. The optional `credentials` section of `config.json` chooses how it authenticates:
+Hydra calls the GitHub REST API to read the latest runner release, to mint the short-lived registration and removal tokens that `config.sh` needs, and to list and delete runner registrations for `status --github`, `cleanup --registrations` and `remove`. The optional `credentials` section of `config.json` chooses how it authenticates:
 
 | Mode | Token | Access needed for repository runners | Access needed for organisation runners |
 | --- | --- | --- | --- |
@@ -331,7 +331,7 @@ Hydra hands the registration or removal token to `config.sh` in the `ACTIONS_RUN
 
 ## Job hooks
 
-Hydra installs its own scripts as the runner's [job hooks](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/run-scripts). The runner runs the job-started hook as a "Set up runner" step at the start of every job and the job-completed hook as a "Complete runner" step at the end, and fails the job when a hook exits non-zero. `hydra create` writes the scripts into `<runner>/hydra-hooks/` after registration, `hydra update` rewrites them from the profile, and both point the runner's `.env` at them (`ACTIONS_RUNNER_HOOK_JOB_STARTED` and `ACTIONS_RUNNER_HOOK_JOB_COMPLETED`). New profiles get the `jobHooks` section from `hydra init`, with both hooks on. Profiles without the section use the defaults below: the DNS wait is on and workspace cleanup stays off until you enable it.
+Hydra installs its own scripts as the runner's [job hooks](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/run-scripts). The runner runs the job-started hook as a "Set up runner" step at the start of every job and the job-completed hook as a "Complete runner" step at the end, and fails the job when a hook exits non-zero. `hydra start --create` writes the scripts into `<runner>/hydra-hooks/` after registration, `hydra update` rewrites them from the profile, and both point the runner's `.env` at them (`ACTIONS_RUNNER_HOOK_JOB_STARTED` and `ACTIONS_RUNNER_HOOK_JOB_COMPLETED`). New profiles get the `jobHooks` section from `hydra init`, with both hooks on. Profiles without the section use the defaults below: the DNS wait is on and workspace cleanup stays off until you enable it.
 
 While a hook is enabled Hydra owns its `.env` key and replaces any other value; the other `.env` lines are left alone. Disabling a hook removes Hydra's line and turns its script into a no-op, so runners that are still running keep finding it until they restart. Script changes apply from the next job; `.env` changes apply when the runner restarts.
 

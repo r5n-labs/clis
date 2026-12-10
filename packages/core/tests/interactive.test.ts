@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { canPrompt } from "../index";
-import { demoInTerminal } from "./helpers/demo";
+import { type DemoTerminal, demoInTerminal, GUIDED_CLI } from "./helpers/demo";
 
 const MENU_PROMPT = "What would you like to do?";
 const DOWN = "\x1b[B";
@@ -9,6 +9,31 @@ const ENTER = "\r";
 const ESCAPE = "\x1b";
 const CTRL_D = "\x04";
 const USAGE_EXIT_CODE = 2;
+const MORE_PROMPT = "More commands:";
+
+function guidedMenu(mode: string): DemoTerminal {
+  return demoInTerminal(["--interactive"], { env: { GUIDED_SUGGEST: mode }, script: GUIDED_CLI });
+}
+
+function occurrences(output: string, text: string): number {
+  return output.split(text).length - 1;
+}
+
+function pressEach(cli: DemoTerminal, ...keys: string[]): void {
+  for (const key of keys) cli.press(key);
+}
+
+async function pressAndWait(cli: DemoTerminal, key: string, text: string): Promise<void> {
+  const seen = occurrences(cli.output(), text);
+  cli.press(key);
+  await cli.waitFor(text, seen + 1);
+}
+
+async function waitAfter(cli: DemoTerminal, marker: string, text: string): Promise<void> {
+  await cli.waitFor(marker);
+  const output = cli.output();
+  await cli.waitFor(text, occurrences(output.slice(0, output.lastIndexOf(marker)), text) + 1);
+}
 
 describe("interactive mode on a terminal", () => {
   test("shows an Exit from a menu command, returns to the menu and closes with 0 on Escape", async () => {
@@ -150,5 +175,82 @@ describe("interactive mode on a terminal", () => {
 
     expect(await cli.exited()).toBe(USAGE_EXIT_CODE);
     expect(cli.output()).toContain("Cannot prompt for Proceed? without a terminal");
+  });
+});
+
+describe("the guided menu", () => {
+  test("shows the suggestions before the first select and the advanced commands under More commands", async () => {
+    const cli = guidedMenu("ok");
+
+    await cli.waitFor(MENU_PROMPT);
+    const opening = cli.output();
+    expect(opening).toContain("Suggested");
+    expect(opening.indexOf("guided start --create")).toBeLessThan(opening.indexOf(MENU_PROMPT));
+    expect(opening).toContain("No runner is configured here");
+    expect(opening).toContain("More commands");
+    expect(opening).not.toContain("doctor");
+
+    pressEach(cli, DOWN, DOWN, DOWN);
+    await pressAndWait(cli, ENTER, MORE_PROMPT);
+    pressEach(cli, DOWN, ENTER);
+    await waitAfter(cli, "ran guided doctor", MORE_PROMPT);
+    await pressAndWait(cli, ESCAPE, MENU_PROMPT);
+    cli.press(ESCAPE);
+
+    expect(await cli.exited()).toBe(0);
+    expect(cli.output()).toContain("config");
+    expect(cli.output()).toContain("Bye from guided");
+    expect(cli.output()).not.toContain("supervise");
+  });
+
+  test("splits the subcommands of a group the same way and never lists internal ones", async () => {
+    const cli = guidedMenu("ok");
+
+    await cli.waitFor(MENU_PROMPT);
+    pressEach(cli, DOWN, DOWN);
+    await pressAndWait(cli, ENTER, "stone:");
+    await cli.waitFor("merge");
+    expect(cli.output()).not.toContain("delete");
+
+    pressEach(cli, DOWN, DOWN);
+    await pressAndWait(cli, ENTER, MORE_PROMPT);
+    cli.press(ENTER);
+    await waitAfter(cli, "ran guided stone delete", MORE_PROMPT);
+    await pressAndWait(cli, ESCAPE, "stone:");
+    await pressAndWait(cli, ESCAPE, MENU_PROMPT);
+    cli.press(ESCAPE);
+
+    expect(await cli.exited()).toBe(0);
+    expect(cli.output()).not.toContain("repair");
+    expect(cli.output()).not.toContain("supervise");
+  });
+
+  test("keeps the menu and the chosen command on stdout after the hook ran", async () => {
+    const cli = demoInTerminal(["--interactive"], {
+      env: { GUIDED_SUGGEST: "ok" },
+      script: GUIDED_CLI,
+      stderrToNull: true,
+    });
+
+    await cli.waitFor(MENU_PROMPT);
+    expect(cli.output()).toContain("No runner is configured here");
+    cli.press(ENTER);
+    await waitAfter(cli, "ran guided start", MENU_PROMPT);
+    cli.press(ESCAPE);
+
+    expect(await cli.exited()).toBe(0);
+    expect(cli.output()).toContain("Bye from guided");
+  });
+
+  test("opens without the note when the hook fails", async () => {
+    const cli = guidedMenu("throw");
+
+    await cli.waitFor(MENU_PROMPT);
+    cli.press(ENTER);
+    await waitAfter(cli, "ran guided start", MENU_PROMPT);
+    cli.press(ESCAPE);
+
+    expect(await cli.exited()).toBe(0);
+    expect(cli.output()).not.toContain("Suggested");
   });
 });

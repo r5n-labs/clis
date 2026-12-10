@@ -9,7 +9,7 @@ import { EXECUTABLE_MODE, FAILURE, runHydra, SUCCESS } from "./helpers/cli";
 import { UNREACHABLE_API_URL } from "./helpers/fake-github";
 
 const OPEN_KEY_MODE = 0o644;
-const SEQUENTIAL_LOOKUPS_MS = 4_500;
+const BARRIER_TRIES = 100;
 
 const tempRoot = tempDirectoryFactory("hydra-doctor-");
 
@@ -34,9 +34,7 @@ test("doctor reports DNS servers, timed lookups and each runner's job hooks", as
     name: "runner",
     numberOfMachines: 3,
     os: "osx",
-    overwrite: false,
     provider: "github",
-    run: false,
     url: "https://github.com/example/repo",
   };
   const runners: RunnerEntry[] = ["runner-1", "runner-2", "runner-3"].map((id) => {
@@ -119,9 +117,7 @@ test("an API root Hydra refuses fails no local command and doctor reports it", a
     name: "runner",
     numberOfMachines: 1,
     os: "osx",
-    overwrite: false,
     provider: "github",
-    run: false,
     url: "https://github.com/example/repo",
   };
   mkdirSync(join(directory, "runner-1"), { recursive: true });
@@ -159,9 +155,18 @@ function lookupFixture(profiles: Record<string, string[]>) {
   writeFileSync(join(bin, "scutil"), "#!/bin/sh\nprintf '  nameserver[0] : 192.0.2.53\\n'\n", {
     mode: EXECUTABLE_MODE,
   });
+  const hostCount = new Set(Object.values(profiles).flat()).size;
+  const events = JSON.stringify(join(root, "events"));
   writeFileSync(
     join(bin, "dscacheutil"),
-    `#!/bin/sh\necho "$5" >> ${JSON.stringify(join(root, "lookups"))}\nsleep 2\nprintf 'ip_address: 192.0.2.10\\n'\n`,
+    `#!/bin/sh
+echo "$5" >> ${JSON.stringify(join(root, "lookups"))}
+echo "start $5" >> ${events}
+i=0
+while [ "$(grep -c '^start ' ${events})" -lt ${hostCount} ] && [ $i -lt ${BARRIER_TRIES} ]; do sleep 0.05; i=$((i+1)); done
+echo "end $5" >> ${events}
+printf 'ip_address: 192.0.2.10\\n'
+`,
     { mode: EXECUTABLE_MODE },
   );
   const config: HydraConfig = {
@@ -175,9 +180,7 @@ function lookupFixture(profiles: Record<string, string[]>) {
           name,
           numberOfMachines: 1,
           os: "osx",
-          overwrite: false,
           provider: "github",
-          run: false,
           url: `https://github.com/example/${name}`,
         } satisfies Profile,
       ]),
@@ -198,14 +201,13 @@ async function doctor(root: string, bin: string, argv: readonly string[] = []) {
 test("doctor looks each distinct host up once, concurrently, across profiles that share hosts", async () => {
   const { bin, root } = lookupFixture({ app: ["a.test", "b.test", "c.test"], web: ["b.test", "c.test", "a.test"] });
 
-  const started = performance.now();
   const result = await doctor(root, bin);
-  const elapsed = performance.now() - started;
 
   expect(result.exitCode).toBe(SUCCESS);
   const lookups = readFileSync(join(root, "lookups"), "utf8").trim().split("\n").sort();
   expect(lookups).toEqual(["a.test", "b.test", "c.test"]);
-  expect(elapsed).toBeLessThan(SEQUENTIAL_LOOKUPS_MS);
+  const events = readFileSync(join(root, "events"), "utf8").trim().split("\n");
+  expect(events.slice(0, lookups.length).every((line) => line.startsWith("start "))).toBe(true);
   expect(result.stdout.match(/✓ b\.test \d+ ms · 192\.0\.2\.10/g)).toHaveLength(2);
 });
 

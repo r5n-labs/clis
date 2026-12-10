@@ -85,7 +85,10 @@ describe("runner safety", () => {
       profile: "default",
       removed: [],
     });
-    expect(preview.stderr).toContain("would remove runner-1 · stop, deregister from GitHub and delete");
+    expect(preview.stderr).not.toContain("would remove");
+    const textPreview = await run(f, ["remove", "default", "--dry-run"]);
+    expect(textPreview.exitCode).toBe(SUCCESS);
+    expect(textPreview.output).toContain("would remove runner-1 · stop, deregister from GitHub and delete");
 
     expect((await run(f, ["remove", "default", "--dry-run", "--yes"])).exitCode).toBe(USAGE);
     expect(readFileSync(f.configPath, "utf8")).toBe(original);
@@ -115,7 +118,7 @@ describe("runner safety", () => {
     expect(refused.output).toContain(
       `Runner runner-1 has no .runner file here, but GitHub still lists it as id ${AGENT_ID}`,
     );
-    expect(refused.output).toContain("run hydra reconcile");
+    expect(refused.output).toContain("run hydra cleanup --registrations");
     expect(records(f)).toEqual(["runner-1"]);
 
     listed = false;
@@ -147,16 +150,27 @@ describe("runner safety", () => {
     const f = fixture();
     addDownload(f.root);
     f.profile.directory = join(f.root, "custom");
+    f.config.profiles = { fleet: f.profile };
+    f.config.defaultProfile = "fleet";
     writeFileSync(f.configPath, JSON.stringify(f.config));
-    addRunner(f, "runner-1");
+    addRunner(f, "runner-1", "fleet");
 
-    const result = await run(f, ["init", "https://github.com/example/repo", "--force", "--runners", "3"]);
-    const stopped = await run(f, ["stop", "default"]);
+    const result = await run(f, [
+      "init",
+      "https://github.com/example/repo",
+      "--profile",
+      "fleet",
+      "--force",
+      "--runners",
+      "3",
+    ]);
+    const stopped = await run(f, ["stop", "fleet"]);
 
     expect(result.exitCode).toBe(SUCCESS);
     const saved = JSON.parse(readFileSync(f.configPath, "utf8")) as HydraConfig;
-    expect(saved.profiles.default?.directory).toBe(join(f.root, "custom"));
-    expect(saved.profiles.default?.numberOfMachines).toBe(3);
+    expect(Object.keys(saved.profiles)).toEqual(["fleet"]);
+    expect(saved.profiles.fleet?.directory).toBe(join(f.root, "custom"));
+    expect(saved.profiles.fleet?.numberOfMachines).toBe(3);
     expect(records(f)).toEqual(["runner-1"]);
     expect(stopped.exitCode).toBe(SUCCESS);
   });
@@ -187,7 +201,7 @@ describe("runner safety", () => {
     expect(result.output).toContain("runners[0].id must be a runner id without path separators");
   });
 
-  test("create keeps runner records that another command wrote while it was registering", async () => {
+  test("start --create keeps runner records that another command wrote while it was registering", async () => {
     const f = fixture();
     const shared = addDownload(f.root);
     const configScript = join(shared, "config.sh");
@@ -198,7 +212,7 @@ describe("runner safety", () => {
       source.replace("#!/bin/sh\n", '#!/bin/sh\nwhile [ ! -f "$HYDRA_TEST_ROOT/release" ]; do sleep 0.05; done\n'),
       { mode: 0o755 },
     );
-    const create = Bun.spawn([process.execPath, CLI_PATH, "create", "default", "1"], {
+    const create = Bun.spawn([process.execPath, CLI_PATH, "start", "default", "--create", "--count", "1"], {
       cwd: f.root,
       env: {
         ...process.env,
@@ -217,7 +231,8 @@ describe("runner safety", () => {
       if (Date.now() >= deadline) throw new Error("create did not reach registration");
       await Bun.sleep(POLL_MS);
     }
-    const concurrent = addRunner(f, "elsewhere-1", "default", OLD_VERSION);
+    const concurrent = addRunner(f, "elsewhere-1", "default", VERSION);
+    script(join(concurrent, "run.sh"), "#!/bin/sh\nwhile true; do sleep 1; done\n");
     writeFileSync(join(f.root, "release"), "");
 
     expect(await create.exited).toBe(SUCCESS);
@@ -279,13 +294,14 @@ describe("runner subprocess failures", () => {
       '#!/bin/sh\necho "token $ACTIONS_RUNNER_INPUT_TOKEN was refused" >&2\necho "Http response code: Forbidden" >&2\nexit 1\n',
     );
 
-    const result = await run(f, ["create", "default", "1", "--json"]);
+    const result = await run(f, ["start", "default", "--create", "--count", "1", "--json"]);
 
     expect(result.exitCode).toBe(FAILURE);
-    const { created, failed } = JSON.parse(result.stdout) as {
-      created: string[];
-      failed: { _tag: string; hint: string; id: string; message: string }[];
-    };
+    const { created, failed } = (
+      JSON.parse(result.stdout) as {
+        create: { created: string[]; failed: { _tag: string; hint: string; id: string; message: string }[] };
+      }
+    ).create;
     const [error] = failed;
     expect(created).toEqual([]);
     expect(failed).toHaveLength(1);

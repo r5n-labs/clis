@@ -5,7 +5,7 @@ import { type DoctorCheck, fail, pass, warn } from "./result";
 
 const KNOWLEDGE = "knowledge size";
 const SLEEP = "sleep";
-const SLEEP_COMMAND = "ari sleep";
+const SLEEP_COMMAND = "ari memory --sleep";
 const DOCTOR_COMMAND = "ari doctor";
 
 export async function checkMemory(root: string): Promise<DoctorCheck[]> {

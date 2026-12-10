@@ -38,7 +38,7 @@ type HomeScopes = { homeNames: ReadonlySet<string>; scopes: LocalScope[] };
 
 const PERMISSION_STATUSES: ReadonlySet<number> = new Set([401, 403, 404]);
 const LIST_HINT = "Nothing was changed; retry once GitHub answers";
-const DELETE_HINT = "Registrations reported as deleted stay deleted; run hydra reconcile again to finish";
+const DELETE_HINT = "Registrations reported as deleted stay deleted; run hydra cleanup --registrations again to finish";
 
 export async function compareFleet(
   config: ConfigManager<HydraConfig>,

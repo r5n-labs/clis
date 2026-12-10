@@ -1,5 +1,13 @@
 import { toKebabCase } from "../util/mri-utils";
-import type { ArgDefinitions, Command, CommandDefinition, CommandShape, PositionalDefinitions } from "./types";
+import {
+  type ArgDefinitions,
+  COMMAND_TIERS,
+  type Command,
+  type CommandDefinition,
+  type CommandShape,
+  isCommandTier,
+  type PositionalDefinitions,
+} from "./types";
 
 const COMMAND_NAME_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const RESERVED_OPTIONS: ReadonlySet<string> = new Set(["help", "json"]);
@@ -27,10 +35,15 @@ export function createCommandFactory<TConfig extends object = object>(): Command
       run: definition.run,
       strict: definition.strict ?? true,
       subcommands: definition.subcommands ?? [],
+      tier: definition.tier ?? "primary",
     };
     validateCommand(command);
     return Object.freeze(command);
   };
+}
+
+export function isCommandName(word: string): boolean {
+  return COMMAND_NAME_PATTERN.test(word);
 }
 
 export function validateSiblings(owner: string, commands: readonly CommandShape[]): void {
@@ -40,10 +53,13 @@ export function validateSiblings(owner: string, commands: readonly CommandShape[
 
 function validateCommand(command: CommandShape): void {
   const label = `Command "${command.name}"`;
-  if (!COMMAND_NAME_PATTERN.test(command.name)) {
+  if (!isCommandName(command.name)) {
     throw new Error(`${label} must be named with a lower-case word such as "list" or "dry-run"`);
   }
   if (!command.run && command.subcommands.length === 0) throw new Error(`${label} needs run or subcommands`);
+  if (!isCommandTier(command.tier)) {
+    throw new Error(`${label} has the tier "${command.tier}": use ${COMMAND_TIERS.join(", ")}`);
+  }
 
   for (const [name, definition] of Object.entries(command.args)) {
     if (RESERVED_OPTIONS.has(toKebabCase(name))) {

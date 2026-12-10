@@ -32,12 +32,12 @@ beforeEach(async () => {
   await repo.commitAll("finish tasks");
 });
 
-describe("ari replay", () => {
+describe("ari verify --replay", () => {
   test("re-runs only the done tasks whose scope changed and reports the regressions with their knowledge", async () => {
     await repo.git("rm", "--quiet", "src/done.txt");
     await repo.commitAll("break the source");
 
-    const { data, exitCode } = ariJson<ReplayReport>(repo, "replay");
+    const { data, exitCode } = ariJson<ReplayReport>(repo, "verify", "--replay");
 
     expect(exitCode).toBe(1);
     expect(data.since).toBe("HEAD~1");
@@ -64,7 +64,7 @@ describe("ari replay", () => {
     const finished = await repo.commitAll("finish the task");
     repo.write("docs/guide.md", "# Guide\n");
 
-    const { data, exitCode } = ariJson<ReplayReport>(repo, "replay", "--since", finished);
+    const { data, exitCode } = ariJson<ReplayReport>(repo, "verify", "--replay", "--since", finished);
 
     expect(exitCode).toBe(0);
     const task = data.tasks.find((candidate) => candidate.task === id);
@@ -75,11 +75,11 @@ describe("ari replay", () => {
     repo.write("docs/guide.md", "# Guide\n");
     await repo.commitAll("more docs");
 
-    const run = ari(repo, "replay");
+    const run = ari(repo, "verify", "--replay");
     expect(run.exitCode).toBe(0);
     expect(run.stdout).toBe(`Replayed 1 done tasks against HEAD~1 (1 changed files)\nok ${docs}\n`);
 
-    const missing = ari(repo, "replay", "--since", "no-such-ref");
+    const missing = ari(repo, "verify", "--replay", "--since", "no-such-ref");
     expect(missing.exitCode).toBe(1);
     expect(missing.stderr).toContain('"no-such-ref" does not name a commit');
   });

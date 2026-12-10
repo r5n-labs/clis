@@ -1,4 +1,15 @@
-import { args, type CommandContext, canPrompt, color, confirm, log, note, spinner, UsageError } from "@r5n/cli-core";
+import {
+  args,
+  type CommandContext,
+  canPrompt,
+  color,
+  confirm,
+  errorMessage,
+  log,
+  note,
+  spinner,
+  UsageError,
+} from "@r5n/cli-core";
 import { DEFAULT_NPM_TAG } from "../constants";
 import type { Package, Stone } from "../domain";
 import {
@@ -24,13 +35,15 @@ export const rollArgs = args({
   },
   changelog: { alias: "c", description: "Generate changelogs", type: "boolean" },
   createRelease: { alias: "r", description: "Create a release on git provider", type: "boolean" },
-  dryRun: { alias: "d", description: "Check and preview the release without making changes", type: "boolean" },
-  keep: { default: false, description: "Keep the changelog files written by --preview", type: "boolean" },
-  noCommit: { default: false, description: "Skip creating release commit", type: "boolean" },
+  dryRun: {
+    alias: "d",
+    description: "Check the release and show the changelog entries without making changes",
+    type: "boolean",
+  },
   npm: { alias: "n", description: "Publish to NPM", type: "boolean" },
-  preview: {
+  pr: {
     default: false,
-    description: "Write the changelogs, report them, then revert them unless --keep is passed",
+    description: "Prepare or update the release pull request instead of releasing",
     type: "boolean",
   },
   publishOnly: { default: false, description: "Publish from currentRelease (no file changes)", type: "boolean" },
@@ -146,16 +159,21 @@ export function emitReport(
   state.ctx.output.result(buildReport(state, status, extra));
 }
 
-export function reportDryRun(state: RollState, reporter: RollReporter, blockers: PreflightIssue[]): number | undefined {
+export function reportDryRun(
+  state: RollState,
+  reporter: RollReporter,
+  blockers: PreflightIssue[],
+  extra: Partial<ReleaseReportInput> = {},
+): number | undefined {
   if (blockers.length === 0) {
     reporter.info(color.yellow("Dry run complete - no changes made"));
-    emitReport(state, "planned");
+    emitReport(state, "planned", extra);
     return undefined;
   }
 
   const lines = blockers.map((issue) => `  ${issue.message}${issue.hint ? `\n    ${color.dim(issue.hint)}` : ""}`);
   reporter.warn(`Dry run blocked - the release would stop before changing anything:\n${lines.join("\n")}`);
-  emitReport(state, "blocked", { blockers });
+  emitReport(state, "blocked", { ...extra, blockers });
   return BLOCKED_EXIT_CODE;
 }
 
@@ -177,7 +195,7 @@ export function resolveReportNpmTag(state: RollState, packages: readonly Package
   try {
     return resolveReleaseNpmTag(packages, tag);
   } catch (error) {
-    recordWarning(state, `Npm publication would fail: ${error instanceof Error ? error.message : String(error)}`);
+    recordWarning(state, `Npm publication would fail: ${errorMessage(error)}`);
     return getNpmTag(tag);
   }
 }

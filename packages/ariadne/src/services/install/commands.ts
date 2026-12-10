@@ -1,37 +1,28 @@
-import type { InstallScope } from "../integrations/scope";
 import type { TargetKind } from "./types";
 
-export type TargetLocation = { kind: TargetKind; agent: string | null; scope: InstallScope };
+export type TargetLocation = { kind: TargetKind; agent: string | null };
 
 type Verb = "install" | "uninstall";
 
-const GIT_AGENT = "git";
-const INIT_COMMAND = "ari init";
+const SETUP_COMMAND = "ari install";
 
 export function installCommand(target: TargetLocation): string | null {
-  return target.kind === "config" ? INIT_COMMAND : layerCommand("install", target);
+  return target.kind === "config" ? SETUP_COMMAND : layerCommand("install", target);
 }
 
 export function undoCommand(target: TargetLocation): string | null {
   return layerCommand("uninstall", target);
 }
 
-function layerCommand(verb: Verb, { agent, kind, scope }: TargetLocation): string | null {
+function layerCommand(verb: Verb, { agent, kind }: TargetLocation): string | null {
   switch (kind) {
     case "hooks":
-      return agent === null ? null : `ari hooks ${verb} --agent ${agent}`;
+      return agent === null ? null : `ari ${verb} --agent ${agent} --hooks`;
     case "git":
-      return `ari hooks ${verb} --agent ${GIT_AGENT}`;
-    case "mcp":
-      return agent === null ? null : `ari mcp ${verb} --agent ${agent}${scopeFlag(scope)}`;
-    case "skill":
-      return agent === null ? null : `ari skills ${verb} --agent ${agent}${scopeFlag(scope)}`;
+      return `ari ${verb} --git-hooks`;
+    case "memory":
     case "config":
     case "routing":
       return null;
   }
-}
-
-function scopeFlag(scope: InstallScope): string {
-  return scope === "user" ? " --scope user" : "";
 }

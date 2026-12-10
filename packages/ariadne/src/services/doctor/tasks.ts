@@ -1,15 +1,14 @@
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import type { ActivePointer, AriConfig, Task } from "../../domain/types";
-import { listTasks, readActive, readTask, recordIds, stateDirectory, taskIds } from "../store";
+import { ACTIVE_FILE, listTasks, readActive, readTask, recordIds, stateDirectory, taskIds } from "../store";
 import { type DoctorCheck, fail, pass, quote, warn } from "./result";
 
 const ACTIVE = "active task";
 const TASKS = "tasks";
-const ACTIVE_FILE = "active.json";
 const MAX_INVALID_ROWS = 10;
 const OCCUPYING = new Set(["active", "blocked"]);
-const LIST_COMMAND = "ari list";
+const LIST_COMMAND = "ari task";
 const RECHECK = "then run 'ari doctor' again";
 
 export async function checkTasks(root: string, config: AriConfig): Promise<DoctorCheck[]> {

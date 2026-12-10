@@ -24,7 +24,7 @@ export async function consented(
   return confirm({ initialValue: false, message: question });
 }
 
-export type ProceedTexts = { dry: string; empty: string; question: string; refusal?: string };
+export type ProceedTexts = { dry: string; empty: string; question: string };
 
 export async function proceedWith(
   ctx: { readonly args: ConsentArgs; readonly json: boolean; readonly output: { result(data: unknown): void } },
@@ -37,5 +37,5 @@ export async function proceedWith(
     ctx.output.result(result);
     return false;
   }
-  return consented(ctx, texts.question, texts.refusal);
+  return consented(ctx, texts.question);
 }

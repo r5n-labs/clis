@@ -1,7 +1,8 @@
 import mri from "mri";
-import type { ArgDefinition, ArgValue } from "../command/args";
+import type { ArgDefinition, ArgType, ArgValue } from "../command/args";
 import type { PositionalDefinition } from "../command/positionals";
 import { UsageError } from "../exit";
+import { closeMatches, didYouMean } from "./did-you-mean";
 
 type ParserOptions = {
   alias: Record<string, string>;
@@ -25,6 +26,7 @@ const STDIN_OPERAND = "-";
 const NEGATION_PREFIX = "no-";
 const BOOLEAN_VALUES: ReadonlySet<string> = new Set(["false", "true"]);
 const LONG_FLAG = /^--([^=]+)(?:=(.*))?$/s;
+const LONG_OPTION_NAME = /^--([^-].*)$/s;
 const SHORT_FLAGS = /^-([^-=][^=]*)(?:=(.*))?$/s;
 const MALFORMED_FLAG = /^(?:---|-no-|-_|-[^-=][^=]*_)/;
 const POSITIONALS_KEY = "_";
@@ -103,10 +105,17 @@ export function validateKnownArgs(
   argDefs: Record<string, ArgDefinition>,
   hint: string,
   argv: readonly string[],
+  offered: Record<string, ArgDefinition> = argDefs,
 ): void {
   const { alias } = buildParserOptions(argDefs);
   const unknown = Object.keys(args).find((key) => !Object.hasOwn(argDefs, key) && !Object.hasOwn(alias, key));
-  if (unknown !== undefined) throw new UsageError(`Unknown option: ${typedFlag(unknown, argv)}`, hint);
+  if (unknown === undefined) return;
+
+  const flag = typedFlag(unknown, argv);
+  const name = LONG_OPTION_NAME.exec(flag)?.[1];
+  const flags = Object.keys(offered).map(toKebabCase);
+  const matches = name === undefined ? [] : closeMatches(name, flags).map((match) => `--${match}`);
+  throw new UsageError(`Unknown option: ${flag}`, `${didYouMean(matches)}${hint}`);
 }
 
 function typedFlag(key: string, argv: readonly string[]): string {
@@ -294,7 +303,8 @@ function prepareFlagValues(
   definitions: Record<string, ArgDefinition>,
 ): string[] {
   const typeOf = (spelling: string) => definitions[canonicalName(spelling, options)]?.type;
-  const takesNext = (next: string | undefined) => next !== undefined && !next.startsWith("-");
+  const takesNext = (next: string | undefined, type: ArgType | undefined) =>
+    next !== undefined && (!next.startsWith("-") || (type === "string" && next === STDIN_OPERAND));
 
   const checked = mapOptionTokens(argv, (token, next) => {
     const long = LONG_FLAG.exec(token);
@@ -307,7 +317,7 @@ function prepareFlagValues(
       const type = typeOf(name);
       const last = index === names.length - 1;
       const flag = resolveFlagToken(canonicalName(name, options), definitions);
-      const absent = !last || (inline === undefined && !takesNext(next));
+      const absent = !last || (inline === undefined && !takesNext(next, type));
       if (type === "string" && (absent || inline === "")) throw missingValue(flag);
       if (type === "number" && absent) throw new UsageError(`${flag} needs a value`, `Use ${flag}=<number>`);
       if (type === "boolean" && last && inline !== undefined && !BOOLEAN_VALUES.has(inline)) {

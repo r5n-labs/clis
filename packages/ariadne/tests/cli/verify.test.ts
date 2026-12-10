@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { GateKind, StageEvidence, TaskRecord } from "../../src/domain/types";
 import type { VerifyReport } from "../../src/services/verify";
@@ -123,7 +123,7 @@ describe("ari verify against a tampered done task", () => {
     [
       "widens the scope of the contract after the task is done",
       (task) => repo.write(`.ari/tasks/${task}.md`, contractText({ ...fields("basic"), scope: ["**"] })),
-      "the contract changed after 'ari start' or the last 'ari amend' froze it; a done contract must not change",
+      "the contract changed after the start or the last accepted change froze it; a done contract must not change",
     ],
   ])("fails a record that %s", async (_name, tamper, problem) => {
     tamper(id);
@@ -136,6 +136,27 @@ describe("ari verify against a tampered done task", () => {
     expect(report.failed).toEqual([id]);
     expect(report.tasks[0]?.problems).toContain(problem);
   });
+});
+
+test("ari verify runs the contract's commands, never a command that only the record names", async () => {
+  const id = await startedTask(repo, fields("basic"));
+  repo.write("src/done.txt", "done\n");
+  await expectOk(repo, ["done"]);
+  await repo.commitAll("finish the task");
+  const marker = join(repo.parent, "ran-from-the-record");
+  rewriteRecord(id, (record) => {
+    for (const gate of finalEvidence(record).gates) {
+      for (const check of gate.checks) check.command = `touch '${marker}'; ${CHECK}`;
+    }
+  });
+  await repo.commitAll("tamper with the record");
+
+  for (const mode of [["--all"], ["--base", "main~1"]]) {
+    const { exitCode, report } = await verifyJson(...mode);
+    expect(exitCode, mode.join(" ")).toBe(1);
+    expect(report.tasks[0]?.problems.join("\n")).toContain("but the contract asks for works");
+  }
+  expect(existsSync(marker)).toBe(false);
 });
 
 const DAMAGES: Record<string, { apply: (id: string) => void; problem: string }> = {
@@ -259,7 +280,7 @@ describe("ari verify after the history of a task was rewritten", () => {
     await moveMain();
     await repo.git("checkout", "--quiet", "feature");
     await repo.git("merge", "--quiet", "--no-edit", "main");
-    await expectOk(repo, ["amend", id, "--reason", "Integrated main", "--onto", "main"]);
+    await expectOk(repo, ["approve", id, "--contract", "--reason", "Integrated main", "--onto", "main"]);
     await expectOk(repo, ["done"]);
     await repo.commitAll("finish the task");
     await repo.git("checkout", "--quiet", "main");

@@ -62,17 +62,20 @@ export const status = defineCommand({
     }
 
     lines.push("", color.dim(`${result.total} runner(s) total, ${result.running} running`));
-    log.info(lines.join("\n"));
+    if (!ctx.json) log.info(lines.join("\n"));
 
-    if (ctx.args.github) result.github = await printGitHubComparison(ctx.config);
+    if (ctx.args.github) result.github = await printGitHubComparison(ctx.config, ctx.json);
     ctx.output.result(result);
   },
 });
 
-async function printGitHubComparison(config: ConfigManager<HydraConfig>): Promise<StatusResult["github"]> {
+async function printGitHubComparison(
+  config: ConfigManager<HydraConfig>,
+  json: boolean,
+): Promise<StatusResult["github"]> {
   const { scopes, unreadableHomes } = await compareFleet(config, githubConnection(config));
   if (scopes.length === 0) {
-    log.info(color.dim("No GitHub profiles to compare."));
+    if (!json) log.info(color.dim("No GitHub profiles to compare."));
     return { scopes: [], stale: 0, unreadableHomes };
   }
 
@@ -81,10 +84,12 @@ async function printGitHubComparison(config: ConfigManager<HydraConfig>): Promis
   if (stale > 0) {
     lines.push(
       "",
-      color.yellow(`Run ${color.green("hydra reconcile --dry-run")} to review ${stale} stale registration(s).`),
+      color.yellow(
+        `Run ${color.green("hydra cleanup --registrations --dry-run")} to review ${stale} stale registration(s).`,
+      ),
     );
   }
-  log.info(lines.join("\n"));
+  if (!json) log.info(lines.join("\n"));
   for (const path of unreadableHomes) log.warn(color.yellow(`Cannot read the runner records of ${path}`));
   return { scopes: scopes.map(scopeDocument), stale, unreadableHomes };
 }

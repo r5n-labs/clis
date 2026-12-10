@@ -3,7 +3,6 @@ import { type InvalidTask, type NextInput, nextAction } from "../../src/domain/n
 import { availablePacks } from "../../src/domain/packs";
 import { newRecord } from "../../src/domain/record";
 import type { Contract, Task, TaskRecord, TaskStatus } from "../../src/domain/types";
-import { exitFrom } from "../helpers/errors";
 
 const AT = "2026-11-29T10:00:00.000Z";
 const PACKS = availablePacks([]);
@@ -65,8 +64,8 @@ describe("nextAction", () => {
 
     expect(nextAction(input(tasks, "login"))).toEqual({
       action: "resolve",
-      commands: ['ari resolve login --answer "<answer>"'],
-      instruction: "A human must answer: Which API?",
+      commands: ['ari approve login --answer "<answer>"'],
+      instruction: "A person must answer: Which API?",
       stage: "green",
       task: "login",
     });
@@ -83,7 +82,7 @@ describe("nextAction", () => {
 
     expect(nextAction(input(tasks))).toEqual({
       action: "start",
-      commands: ["ari start login"],
+      commands: ["ari task login --start"],
       instruction: 'Task "Title of login" is blocked, but no worktree holds it; adopt it here.',
       stage: "green",
       task: "login",
@@ -178,7 +177,7 @@ describe("nextAction", () => {
 
     expect(nextAction(input(tasks))).toEqual({
       action: "start",
-      commands: ["ari start zulu"],
+      commands: ["ari task zulu --start"],
       instruction: 'Start "Title of zulu".',
       stage: "implement",
       task: "zulu",
@@ -191,14 +190,14 @@ describe("nextAction", () => {
 
     expect(nextAction(input(drafts))).toEqual({
       action: "ready",
-      commands: ["ari ready beta"],
-      instruction: 'Complete the contract of "Title of beta", then mark it ready.',
+      commands: ["ari task beta --start"],
+      instruction: 'Complete the contract of "Title of beta", then start it; starting marks it ready first.',
       stage: null,
       task: "beta",
     });
     expect(nextAction(input([task("done", "done")]))).toEqual({
       action: "new",
-      commands: ['ari new "<title>"'],
+      commands: ['ari task --new "<title>"'],
       instruction: "Create a task and write its contract: scope, criteria and checks.",
       stage: null,
       task: null,
@@ -225,9 +224,13 @@ describe("nextAction", () => {
     expect(nextAction(input(tasks)).task).toBe("b");
   });
 
-  test("reports an active task whose pack is unknown", () => {
-    const error = exitFrom(() => nextAction(input([task("login", "active", { pack: "gone" })], "login")));
-
-    expect(error.message).toBe('Unknown pack "gone" in task "login"');
+  test("names a fix for the held task when its pack is unknown", () => {
+    expect(nextAction(input([task("login", "active", { pack: "gone" })], "login"))).toEqual({
+      action: "fix",
+      commands: ["ari next"],
+      instruction: `Unknown pack "gone" in task "login". Fix the contract's pack`,
+      stage: null,
+      task: "login",
+    });
   });
 });

@@ -3,7 +3,7 @@ import type { AgentConfig, AriConfig } from "../../domain/types";
 import { type DoctorCheck, fail, pass, warn } from "./result";
 
 const AGENTS = "agent binaries";
-const DETECT_COMMAND = "ari agents detect";
+const DETECT_COMMAND = "ari install --dry-run";
 
 export function checkAgentBinaries(config: AriConfig): DoctorCheck[] {
   const names = Object.keys(config.agents).sort(compareStrings);

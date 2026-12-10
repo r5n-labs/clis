@@ -68,7 +68,7 @@ export function readSnapshot(state: string, id: string): SnapshotEntry {
   const ids = [...known.entries.map((entry) => entry.id), ...known.unreadable.map((entry) => entry.id)];
   throw new Exit(
     `The snapshot history has no entry "${id}"`,
-    ids.length === 0 ? "Run 'ari snapshot' to save the first one" : `Known entries: ${ids.join(", ")}`,
+    ids.length === 0 ? "Run 'ari memory --snapshot' to save the first one" : `Known entries: ${ids.join(", ")}`,
   );
 }
 

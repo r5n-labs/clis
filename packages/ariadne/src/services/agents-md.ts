@@ -1,11 +1,5 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { parseConfig } from "../domain/config";
-import { resolvePack } from "../domain/packs";
-import type { InstalledGitHooks } from "./hooks/git";
-import type { InstalledHooks } from "./hooks/install";
-import { installHooks, requireHookAgent } from "./hooks/registry";
 import {
   type InstallAction,
   jsonObjectText,
@@ -13,27 +7,7 @@ import {
   settingsText,
   writeSettings,
 } from "./hooks/settings-file";
-import { requireTargets, type ScopeBase } from "./integrations/scope";
-import { installMcp, MCP_TARGETS, type McpChange } from "./mcp/install";
-import { installSkills, requireWritten, SKILL_TARGETS, type SkillChange } from "./skills/install";
-import { ARI_DIRECTORY, defaultConfigText, listProjectPacks, readConfig, stateDirectory } from "./store";
-
-export type InitOptions = {
-  pack?: string;
-  agents?: readonly string[];
-  gitHooks?: boolean;
-  mcp?: readonly string[];
-  skills?: readonly string[];
-};
-export type InitResult = {
-  root: string;
-  config: InstallAction;
-  pack: string;
-  agentsMd: { path: string; action: InstallAction };
-  hooks: (InstalledHooks | InstalledGitHooks)[];
-  mcp: McpChange[];
-  skills: SkillChange[];
-};
+import { ARI_DIRECTORY, defaultConfigText } from "./store";
 
 type BlockMarker = { marker: string; start: number };
 
@@ -44,7 +18,6 @@ const MARKER_LINE = /^ {0,3}(<!-- ari:(?:begin|end) -->)\s*$/;
 const FENCE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
 const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/;
 const CONFIG_FILE = `${ARI_DIRECTORY}/config.json`;
-const GIT_AGENT = "git";
 const CRLF = "\r\n";
 const LF = "\n";
 const BLOCK_LINES = [
@@ -58,11 +31,10 @@ const BLOCK_LINES = [
   "3. Run `ari check` to evaluate the current stage's gates.",
   "4. Run `ari done`; it records evidence and advances. Fix what it reports and run it again.",
   "",
-  'Record learnings with `ari note "<text>"` and reload context with `ari context`. If you are stuck, ask a human with `ari block <id> --reason "<question>"`.',
-  "When your work is finished, remove the worktree and the branch you created for it, local branches included. Never remove a worktree you did not create, one with uncommitted changes or one that a process still uses.",
-  "When the task's pack starts with a design stage (the `feature` and `sdlc` packs), the design in `.ari/designs/<id>.md` comes first and a person approves it: run `ari snapshot` before you ask, and never run `ari approve` yourself.",
-  "Skills for designing, writing contracts, implementing, reviewing and memory (`ariadne`, `ariadne-design`, `ariadne-contract`, `ariadne-implement`, `ariadne-review`, `ariadne-memory`) load on demand from `.claude/skills`, `.agents/skills`, `.gemini/skills` or `.cursor/skills`; `ari skills list` shows them.",
-  "Edit task contracts (`.ari/tasks/*.md`) and designs, never other files under `.ari/`: ari writes them. `ari --help --json` describes every command.",
+  "ari is this project's memory: record what you learn with `ari note \"<text>\"` (`--global` for the whole project) and reload a task's context with `ari context`. Never record tokens, private host names or personal data: `.ari/tasks/` and `.ari/knowledge/` are committed.",
+  "Before you ask a person to approve a design, run `ari memory --snapshot`.",
+  'If you are stuck, ask a person with `ari task <id> --block "<question>"` and stop. Only people run `ari approve` and `ari memory --restore`.',
+  "Under `.ari/`, edit only the active task's design (`.ari/designs/<id>.md`), and its contract (`.ari/tasks/<id>.md`) only when the stage asks for it. `ari --help --json` describes every command.",
   BLOCK_END,
 ];
 
@@ -77,32 +49,9 @@ export function initialiseConfig(root: string, pack: string | null): InstallActi
 
 export function configText(text: string | null, pack: string | null): string {
   const base = text ?? defaultConfigText();
-  if (pack === null) return base;
   const settings = parseJsonObject(CONFIG_FILE, base);
-  if (parseConfig(settings).pack === pack) return base;
-  return jsonObjectText(base, { ...settings, pack });
-}
-
-export async function initialiseProject(root: string, options: InitOptions = {}): Promise<InitResult> {
-  const requested = [...(options.agents ?? []), ...(options.gitHooks === true ? [GIT_AGENT] : [])];
-  const agents = [...new Set(requested)];
-  for (const agent of agents) requireHookAgent(agent);
-  const servers = requireTargets(MCP_TARGETS, options.mcp ?? [], "MCP");
-  const skillTargets = requireTargets(SKILL_TARGETS, options.skills ?? [], "skill");
-  const projectPacks = existsSync(join(root, ARI_DIRECTORY)) ? listProjectPacks(root) : [];
-  const pack = options.pack === undefined ? null : resolvePack(options.pack, projectPacks).name;
-  const configAction = initialiseConfig(root, pack);
-  const agentsMd = upsertAgentsBlock(root);
-  const hooks: (InstalledHooks | InstalledGitHooks)[] = [];
-  for (const agent of agents) hooks.push(await installHooks(root, agent));
-  const project: ScopeBase = { base: root, receipts: await stateDirectory(root), scope: "project" };
-  const mcp = servers.map((target) => installMcp(target, project));
-  const skills = skillTargets.flatMap((target) => {
-    const changes = installSkills(target, project);
-    requireWritten(changes, target.agent);
-    return changes;
-  });
-  return { agentsMd, config: configAction, hooks, mcp, pack: readConfig(root).pack, root, skills };
+  const current = parseConfig(settings).pack;
+  return pack === null || current === pack ? base : jsonObjectText(base, { ...settings, pack });
 }
 
 export function agentsBlockText(existing: string | null): string {
@@ -117,8 +66,8 @@ export function agentsBlockText(existing: string | null): string {
   }
   if (markers.length !== 2 || begin.marker !== BLOCK_BEGIN || end?.marker !== BLOCK_END) {
     throw new Exit(
-      `${AGENTS_FILE} has a damaged ari block: expect one ${BLOCK_BEGIN} followed by one ${BLOCK_END}`,
-      `Remove the ari markers and the lines between them from ${AGENTS_FILE}, then run 'ari init' again`,
+      `The AGENTS.md block in ${AGENTS_FILE} is damaged: expect one ${BLOCK_BEGIN} followed by one ${BLOCK_END}`,
+      `Remove the ari markers and the lines between them from ${AGENTS_FILE}, then run 'ari install' again`,
     );
   }
   return `${text.slice(0, begin.start)}${block}${text.slice(end.start + BLOCK_END.length)}`;

@@ -1,4 +1,4 @@
-import { color, Exit, errorMessage, log, note } from "@r5n/cli-core";
+import { color, Exit, errorMessage, log, note, UsageError } from "@r5n/cli-core";
 import { CLI_BIN, DEFAULT_NPM_TAG } from "../constants";
 import { BumpType, Package, Stone } from "../domain";
 import {
@@ -46,10 +46,7 @@ function incompatibleWith(mode: RecordedMode, args: RollContext["args"]): string
     [args.changelog !== undefined, "--changelog"],
     [args.createRelease !== undefined, "--create-release"],
     [args.dryRun !== undefined, "--dry-run"],
-    [args.keep, "--keep"],
-    [args.noCommit, "--no-commit"],
     [args.npm !== undefined, "--npm"],
-    [args.preview, "--preview"],
     [args.publishOnly, "--publish-only"],
     [args.push !== undefined, "--push"],
     [mode === "abort" && args.resume, "--resume"],
@@ -63,37 +60,21 @@ export function validateModeFlags(ctx: RollContext): void {
 
   if (mode) {
     const incompatible = incompatibleWith(mode, args);
-    if (incompatible.length > 0) {
-      throw new Exit(`--${mode} cannot be combined with ${incompatible.join(", ")}`, RECORDED_MODE_HINTS[mode]);
-    }
-    return;
-  }
-
-  if (args.keep && !args.preview) {
-    throw new Exit("--keep requires --preview", "Pass --preview --keep to write the changelogs and keep them");
-  }
-
-  if (args.preview && args.dryRun) {
-    throw new Exit(
-      "--preview cannot be combined with --dry-run",
-      "Preview writes the changelog files and reverts them unless --keep is passed",
-    );
+    if (incompatible.length === 0) return;
+    throw new UsageError(`--${mode} cannot be combined with ${incompatible.join(", ")}`, RECORDED_MODE_HINTS[mode]);
   }
 
   if (!args.publishOnly) return;
 
   const incompatible = setFlags([
     [args.changelog !== undefined, "--changelog"],
-    [args.noCommit, "--no-commit"],
-    [args.preview, "--preview"],
     [args.push !== undefined, "--push"],
   ]);
-  if (incompatible.length > 0) {
-    throw new Exit(
-      `--publish-only cannot be combined with ${incompatible.join(", ")}`,
-      "Publish-only supports --create-release, --dry-run, --npm, --tags, and --yes",
-    );
-  }
+  if (incompatible.length === 0) return;
+  throw new UsageError(
+    `--publish-only cannot be combined with ${incompatible.join(", ")}`,
+    "Publish-only supports --create-release, --dry-run, --npm, --tags, and --yes",
+  );
 }
 
 export async function executePublishOnly(state: RollState): Promise<number | undefined> {
@@ -102,10 +83,7 @@ export async function executePublishOnly(state: RollState): Promise<number | und
   const currentRelease = ctx.config.get("currentRelease");
 
   if (!currentRelease) {
-    throw new Exit(
-      "No currentRelease found in config",
-      `Run \`${CLI_BIN} actions release-pr\` first to prepare a release`,
-    );
+    throw new Exit("No currentRelease found in config", `Run \`${CLI_BIN} roll --pr\` first to prepare a release`);
   }
 
   const sourceHash = await hashReleaseSource(...getReleaseMetadataPaths(ctx.config));

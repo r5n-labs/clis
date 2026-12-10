@@ -18,6 +18,7 @@ import {
   readConfig,
   stateDirectory,
   taskIds,
+  withKnowledgeIdsLock,
   writeAtomically,
   writeKnowledgeEntry,
 } from "./store";
@@ -86,19 +87,22 @@ export function allocateId(draft: EntryDraft, taken: Set<string>): string {
 
 export function createEntry(
   root: string,
+  state: string,
   draft: EntryDraft,
   origin: Omit<EntryOrigin, "id">,
-  taken: Set<string>,
 ): KnowledgeEntry {
-  for (;;) {
-    const entry = entryFrom(draft, { ...origin, id: allocateId(draft, taken) });
-    try {
-      writeKnowledgeEntry(root, entry);
-      return entry;
-    } catch (error) {
-      if (!knowledgeIds(root).includes(entry.id)) throw error;
+  return withKnowledgeIdsLock(state, () => {
+    const taken = new Set(knowledgeIds(root));
+    for (;;) {
+      const entry = entryFrom(draft, { ...origin, id: allocateId(draft, taken) });
+      try {
+        writeKnowledgeEntry(root, entry);
+        return entry;
+      } catch (error) {
+        if (!knowledgeIds(root).includes(entry.id)) throw error;
+      }
     }
-  }
+  });
 }
 
 export function archived(entry: KnowledgeEntry, supersededBy: string | null): KnowledgeEntry {
@@ -162,14 +166,14 @@ export function splitGlobList(value: string): string[] {
   return globs.filter((glob) => glob.length > 0);
 }
 
-export function addKnowledge(root: string, input: EntryDraft, options: AddOptions = {}): KnowledgeEntry {
+export function addKnowledge(root: string, state: string, input: EntryDraft, options: AddOptions = {}): KnowledgeEntry {
   const config = readConfig(root);
   const draft = withValidation("note", "Shorten the text or fix the --kind and --scope values", () =>
     readDraft(input, "note", config.knowledge.maxEntryBytes),
   );
   const created = dateOf((options.clock ?? systemClock)());
   const origin = { created, sources: [...(options.sources ?? [])], supersedes: [] };
-  return createEntry(root, draft, origin, new Set(knowledgeIds(root)));
+  return createEntry(root, state, draft, origin);
 }
 
 export async function addGlobalNote(
@@ -178,9 +182,10 @@ export async function addGlobalNote(
   options: AddOptions = {},
 ): Promise<KnowledgeEntry> {
   readConfig(root);
-  const active = readActive(await stateDirectory(root))?.task;
+  const state = await stateDirectory(root);
+  const active = readActive(state)?.task;
   const sources = active !== undefined && taskIds(root).includes(active) ? [active] : [];
-  return addKnowledge(root, input, { ...options, sources });
+  return addKnowledge(root, state, input, { ...options, sources });
 }
 
 export function listEntries(root: string, options: ListOptions = {}): KnowledgeListing {
@@ -210,12 +215,12 @@ export function showKnowledge(root: string, id: string, tasks: readonly Task[]):
 export function archiveKnowledge(root: string, id: string, options: ArchiveOptions = {}): KnowledgeEntry {
   const entry = requireEntry(root, id);
   if (entry.status === "archived") {
-    throw new Exit(`Knowledge entry "${id}" is already archived`, "Run 'ari knowledge list' to see the active entries");
+    throw new Exit(`Knowledge entry "${id}" is already archived`, "Run 'ari memory' to see the active entries");
   }
   if (isProtected(entry) && options.force !== true) {
     throw new Exit(
       `Knowledge entry "${id}" is a ${entry.kind}; ${entry.kind} entries are archived only on purpose`,
-      `Run 'ari knowledge archive ${id} --force' if it no longer holds`,
+      `Run 'ari memory ${id} --archive --force' if it no longer holds`,
     );
   }
   const result = archived(entry, null);
@@ -226,7 +231,7 @@ export function archiveKnowledge(root: string, id: string, options: ArchiveOptio
 export function requireEntry(root: string, id: string): KnowledgeEntry {
   readConfig(root);
   if (knowledgeIds(root).includes(id)) return parseEntry(id, readFileSync(knowledgePath(root, id), "utf8"));
-  throw new Exit(`Knowledge entry "${id}" does not exist`, "Run 'ari knowledge list --all' to see every entry");
+  throw new Exit(`Knowledge entry "${id}" does not exist`, "Run 'ari memory --all' to see every entry");
 }
 
 function roundScore(score: number): number {

@@ -16,7 +16,7 @@ test("init emits a runnable next command for config paths with spaces and shell 
   const path = join(f.directory, "reviewer's state $(false)", "config.json");
   const initialised = await cli(f.loaded.root, ["init", "--config", path]);
   expect(initialised.code).toBe(0);
-  const command = initialised.stdout.match(/argus check --config .+/)?.[0];
+  const command = initialised.stdout.match(/argus run --dry-run --config .+/)?.[0];
   if (!command) throw new Error("Missing next command");
   const { stdout, stderr, code } = await runNext(f.loaded.root, command);
   expect({ code, stderr }).toEqual({ code: 0, stderr: "" });

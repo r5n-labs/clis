@@ -23,7 +23,36 @@ test("interactive config menu adds presets and edits a setting", async () => {
   );
   const config = loadConfig(f.loaded.path).config;
   expect(config.maxQuestions).toBe(16);
-  expect(config.questions.methods.map((q) => q.id)).toEqual(["naming-accuracy", "comment-accuracy"]);
+  expect(config.questions.methods.map((q) => q.id)).toEqual(["naming-accuracy"]);
+  expect(config.questions.classes.map((q) => q.id)).toEqual(["architecture-ownership"]);
+});
+
+test("config preset without names opens a picker that offers no retired preset", async () => {
+  const f = fixture();
+  expect((await cli(f.loaded.root, ["init", "--config", f.loaded.path])).code).toBe(0);
+  const output = await interactive(
+    f.loaded.root,
+    ["config", "preset", "--config", f.loaded.path],
+    [{ prompt: "Add presets", keys: [DOWN, " ", ENTER], contains: "comment-contradictions" }],
+  );
+  const offered = [...output.matchAll(/◻ ([\w-]+)/g)].map((match) => match[1]);
+  expect(offered).toContain("test-promises");
+  expect(offered).not.toContain("comments");
+  expect(offered).not.toContain("tests");
+  expect(loadConfig(f.loaded.path).config.questions.classes.map((q) => q.id)).toEqual(["architecture-ownership"]);
+});
+
+test("config in a terminal opens the menu, which closes without changing the file", async () => {
+  const f = fixture();
+  expect((await cli(f.loaded.root, ["init", "--config", f.loaded.path])).code).toBe(0);
+  const before = readFileSync(f.loaded.path, "utf8");
+  const output = await interactive(
+    f.loaded.root,
+    ["config", "--config", f.loaded.path],
+    [{ prompt: "Argus configuration", keys: [ESCAPE] }],
+  );
+  expect(output).not.toContain('"version": 1');
+  expect(readFileSync(f.loaded.path, "utf8")).toBe(before);
 });
 
 test("guided question creation, editing, cancellation and removal persist only completed operations", async () => {
@@ -31,7 +60,7 @@ test("guided question creation, editing, cancellation and removal persist only c
   expect((await cli(f.loaded.root, ["init", "--config", f.loaded.path])).code).toBe(0);
   await interactive(
     f.loaded.root,
-    ["config", "question", "add", "methods", "--config", f.loaded.path],
+    ["config", "question", "methods", "--config", f.loaded.path],
     [
       { prompt: "Question ID", keys: ["mutation", ENTER] },
       { prompt: "What should the model evaluate?", keys: ["Does this mutate state?", ENTER] },
@@ -47,7 +76,7 @@ test("guided question creation, editing, cancellation and removal persist only c
   );
   const created = loadConfig(f.loaded.path).config.questions.methods.find((q) => q.id === "mutation");
   expect(created?.criteria).toEqual({ yes: "Mutates", no: "Read only" });
-  const edit = ["config", "question", "edit", "methods", "mutation", "--config", f.loaded.path];
+  const edit = ["config", "question", "methods", "mutation", "--config", f.loaded.path];
   await interactive(f.loaded.root, edit, [
     { prompt: "Question: mutation", keys: [UP, UP, ENTER] },
     { prompt: "Minimum reporting confidence", keys: ["\u007f", "0.8", ENTER] },
@@ -63,11 +92,13 @@ test("guided question creation, editing, cancellation and removal persist only c
   expect(readFileSync(f.loaded.path, "utf8")).toBe(saved);
   await interactive(
     f.loaded.root,
-    ["config", "question", "remove", "--config", f.loaded.path],
+    ["config", "--config", f.loaded.path],
     [
+      { prompt: "Argus configuration", keys: [DOWN, DOWN, DOWN, DOWN, ENTER] },
       { prompt: "Question group", keys: [ENTER] },
       { prompt: "Question", keys: [DOWN, ENTER] },
       { prompt: "Remove methods/mutation?", keys: ["y", ENTER] },
+      { prompt: "Argus configuration", keys: [UP, ENTER] },
     ],
   );
   expect(loadConfig(f.loaded.path).config.questions.methods.map((q) => q.id)).toEqual(["naming-accuracy"]);
@@ -79,7 +110,7 @@ test("guided edits persist disabling the concern threshold", async () => {
   new ConfigEditor(f.loaded.path).editQuestion("methods", "naming-accuracy", { minConcernProbability: 0.6 });
   await interactive(
     f.loaded.root,
-    ["config", "question", "edit", "methods", "naming-accuracy", "--config", f.loaded.path],
+    ["config", "question", "methods", "naming-accuracy", "--config", f.loaded.path],
     [
       { prompt: "Question: naming-accuracy", keys: [UP, UP, UP, ENTER] },
       { prompt: "Select ambiguous candidates using combined concern probability?", keys: ["n"] },
@@ -100,7 +131,7 @@ test("guided edits configure review queues for custom answer choices", async () 
   });
   await interactive(
     f.loaded.root,
-    ["config", "question", "edit", "methods", "custom", "--config", f.loaded.path],
+    ["config", "question", "methods", "custom", "--config", f.loaded.path],
     [
       { prompt: "Question: custom", keys: [UP, UP, UP, UP, ENTER] },
       { prompt: "Review queue for unclear", keys: [DOWN, ENTER] },
@@ -127,7 +158,7 @@ test("removing an answer choice prunes its flags and queues before saving", asyn
   });
   await interactive(
     f.loaded.root,
-    ["config", "question", "edit", "methods", "custom", "--config", f.loaded.path],
+    ["config", "question", "methods", "custom", "--config", f.loaded.path],
     [
       { prompt: "Question: custom", keys: [DOWN, DOWN, ENTER] },
       { prompt: "Answer choices", keys: [DOWN, ENTER] },

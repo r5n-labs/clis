@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 export const DEMO_CLI = `${import.meta.dir}/../fixtures/demo-cli.ts`;
+export const GUIDED_CLI = `${import.meta.dir}/../fixtures/guided-cli.ts`;
 export const STARTUP_FAILURE = `${import.meta.dir}/../fixtures/startup-failure.ts`;
+export const TIERS_CLI = `${import.meta.dir}/../fixtures/tiers-cli.ts`;
 export const UNFINISHED = `${import.meta.dir}/../fixtures/unfinished.ts`;
 
 const CLI_TIMEOUT_MS = 10_000;
@@ -13,6 +15,7 @@ const POLL_INTERVAL_MS = 20;
 const SHELL = "/bin/sh";
 const STDIN_FROM_NULL_SCRIPT = 'exec "$@" < /dev/null';
 const IGNORE_HANG_UP_SCRIPT = `trap "" HUP; exec "$@"`;
+const STDERR_TO_NULL_SCRIPT = 'exec "$@" 2> /dev/null';
 const READER_SCRIPTS = {
   stderr:
     'status="$1"; reader="$2"; shift 2; { { "$@"; echo "$?" > "$status"; } 2>&1 >&3 | sh -c "$reader" >&2; } 3>&1',
@@ -65,9 +68,22 @@ export function demoWithStdin(argv: readonly string[], stdin: string): DemoResul
   return { exitCode, stderr: stderr.toString(), stdout: stdout.toString() };
 }
 
-export function runScript(script: string, argv: readonly string[], env: Record<string, string> = {}): DemoResult {
-  const { exitCode, stderr, stdout } = spawnScript(script, argv, env, "pipe");
+export function runScript(
+  script: string,
+  argv: readonly string[],
+  env: Record<string, string> = {},
+  cwd?: string,
+): DemoResult {
+  const { exitCode, stderr, stdout } = spawnScript(script, argv, env, "pipe", "ignore", cwd);
   return { exitCode, stderr: stderr.toString(), stdout: stdout.toString() };
+}
+
+export function guided(argv: readonly string[], env: Record<string, string> = {}, cwd?: string): DemoResult {
+  return runScript(GUIDED_CLI, argv, env, cwd);
+}
+
+export function tiers(argv: readonly string[]): DemoResult {
+  return runScript(TIERS_CLI, argv);
 }
 
 function spawnScript<Out extends "pipe" | Bun.BunFile>(
@@ -76,10 +92,12 @@ function spawnScript<Out extends "pipe" | Bun.BunFile>(
   env: Record<string, string>,
   stdout: Out,
   stdin: "ignore" | Uint8Array = "ignore",
+  cwd?: string,
 ) {
   const { FORCE_COLOR: _force, NO_COLOR: _noColor, ...inherited } = process.env;
   return Bun.spawnSync({
     cmd: [process.execPath, script, ...argv],
+    cwd,
     env: { ...inherited, ...env },
     stderr: "pipe",
     stdin,
@@ -101,11 +119,25 @@ export type DemoTerminal = {
   exited(): Promise<number>;
 };
 
-export type TerminalOptions = { ignoreHangUp?: boolean; stdinFromNull?: boolean; term?: string };
+export type TerminalOptions = {
+  env?: Record<string, string>;
+  ignoreHangUp?: boolean;
+  script?: string;
+  stderrToNull?: boolean;
+  stdinFromNull?: boolean;
+  term?: string;
+};
 
 export function demoInTerminal(
   argv: readonly string[],
-  { ignoreHangUp = false, stdinFromNull = false, term }: TerminalOptions = {},
+  {
+    env: extra = {},
+    ignoreHangUp = false,
+    script: cli = DEMO_CLI,
+    stderrToNull = false,
+    stdinFromNull = false,
+    term,
+  }: TerminalOptions = {},
 ): DemoTerminal {
   const decoder = new TextDecoder();
   let raw = "";
@@ -117,10 +149,15 @@ export function demoInTerminal(
     rows: TERMINAL_ROWS,
   });
   const { FORCE_COLOR: _force, NO_COLOR: _noColor, ...inherited } = process.env;
-  const command = [process.execPath, DEMO_CLI, ...argv];
-  const script = stdinFromNull ? STDIN_FROM_NULL_SCRIPT : ignoreHangUp ? IGNORE_HANG_UP_SCRIPT : undefined;
+  const command = [process.execPath, cli, ...argv];
+  const scripts = [
+    [stdinFromNull, STDIN_FROM_NULL_SCRIPT],
+    [ignoreHangUp, IGNORE_HANG_UP_SCRIPT],
+    [stderrToNull, STDERR_TO_NULL_SCRIPT],
+  ] as const;
+  const script = scripts.find(([enabled]) => enabled)?.[1];
   const cmd = script === undefined ? command : [SHELL, "-c", script, SHELL, ...command];
-  const env = term === undefined ? { ...inherited, NO_COLOR: "1" } : { ...inherited, TERM: term };
+  const env = { ...inherited, ...(term === undefined ? { NO_COLOR: "1" } : { TERM: term }), ...extra };
   const child = Bun.spawn(cmd, { env, terminal });
   const output = () => stripVTControlCharacters(raw);
 

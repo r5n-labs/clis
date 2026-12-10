@@ -40,7 +40,7 @@ function project() {
 }
 
 async function index(f: ReturnType<typeof fixture>, extra: string[] = [], env: Record<string, string> = {}) {
-  const result = await cli(f.directory, ["check", "--config", f.loaded.path, "--json", ...extra], env);
+  const result = await cli(f.directory, ["run", "--dry-run", "--config", f.loaded.path, "--json", ...extra], env);
   expect(result.code).toBe(0);
   return JSON.parse(result.stdout) as Index;
 }

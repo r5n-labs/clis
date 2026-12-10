@@ -21,7 +21,12 @@ beforeEach(() => {
 
 describe("Hydra mutating command option validation", () => {
   test.each([
-    { argv: ["create", "--dry-run"], exitCode: 2, existingRunner: true, output: "Unknown option: --dry-run" },
+    {
+      argv: ["start", "--create", "--dry-run"],
+      exitCode: 2,
+      existingRunner: true,
+      output: "Unknown option: --dry-run",
+    },
     { argv: ["remove", "--dry-rum"], exitCode: 2, existingRunner: true, output: "Unknown option: --dry-rum" },
     { argv: ["start", "--dry-rum"], exitCode: 2, existingRunner: false, output: "Unknown option: --dry-rum" },
     { argv: ["stop", "--dry-rum"], exitCode: 2, existingRunner: false, output: "Unknown option: --dry-rum" },
@@ -33,13 +38,13 @@ describe("Hydra mutating command option validation", () => {
       output: "Unknown option: --gloabl",
     },
     {
-      argv: ["profile", "default", "other", "--dry-run"],
+      argv: ["profile", "other", "--default", "--dry-run"],
       exitCode: 2,
       existingRunner: false,
       output: "Unknown option: --dry-run",
     },
     {
-      argv: ["profile", "remove", "other", "--froce"],
+      argv: ["profile", "other", "--remove", "--froce"],
       exitCode: 2,
       existingRunner: false,
       output: "Unknown option: --froce",

@@ -5,6 +5,7 @@ import type { Question } from "../../domain/question";
 import { REVIEW_QUEUES } from "../../domain/review-queue";
 import { promptCriteria, promptList, promptNumber, promptText, validationMessage } from "./prompt-values";
 
+const DEFAULT_CONCERN_PROBABILITY = 0.5;
 const FIELDS = {
   id: "Question ID",
   instructions: "Instructions",
@@ -110,7 +111,7 @@ async function editField(draft: Question, field: keyof typeof FIELDS): Promise<v
       }
       draft.minConcernProbability = await promptNumber(
         "Combined concern probability (0–1)",
-        draft.minConcernProbability ?? 0.5,
+        draft.minConcernProbability ?? DEFAULT_CONCERN_PROBABILITY,
         probability,
       );
       return;

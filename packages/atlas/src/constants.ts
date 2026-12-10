@@ -13,3 +13,11 @@ export const DEFAULT_ATLAS_CONFIG: AtlasConfig = {
   defaults: { profiles: [], exportFile: DEFAULT_EXPORT_FILE },
   profiles: {},
 };
+
+export const UNKNOWN_PROFILE_TAG = "AtlasUnknownProfile";
+export const PROFILE_CYCLE_TAG = "AtlasProfileCycle";
+export const INVALID_CONFIG_TAG = "AtlasInvalidConfig";
+export const OUTPUT_NOT_FILE_TAG = "AtlasOutputNotFile";
+export const OUTPUT_EXISTS_TAG = "AtlasOutputExists";
+export const WRITE_FAILED_TAG = "AtlasWriteFailed";
+export const NOTHING_TO_EXPORT_TAG = "AtlasNothingToExport";

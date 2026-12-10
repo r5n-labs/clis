@@ -54,9 +54,7 @@ function legacyHome(parent: string): { config: string; home: string } {
         name: "runner",
         numberOfMachines: 1,
         os: "osx",
-        overwrite: false,
         provider: "github",
-        run: false,
         url: URL,
       },
     },
@@ -104,9 +102,7 @@ function userHomeWithRunningRunner(user: string) {
         name: "build",
         numberOfMachines: 1,
         os: "osx",
-        overwrite: false,
         provider: "github",
-        run: false,
         url: URL,
       },
     },
@@ -191,12 +187,12 @@ describe("Hydra home", () => {
     const home = join(user, ".hydra");
 
     expect((await run(["init", URL], first, { HOME: user })).exitCode).toBe(SUCCESS);
-    const listed = await run(["profile", "list"], second, { HOME: user });
+    const listed = await run(["profile"], second, { HOME: user });
 
     expect(listed.exitCode).toBe(SUCCESS);
     expect(listed.output).toContain(URL);
     const config = JSON.parse(readFileSync(join(home, "config.json"), "utf8")) as HydraConfig;
-    expect(config.profiles.default?.directory).toBe(join(home, "runners"));
+    expect(config.profiles.main?.directory).toBe(join(home, "runners"));
     expect(statSync(home).mode & MODE_MASK).toBe(PRIVATE_DIRECTORY_MODE);
     expect(existsSync(join(home, "shared"))).toBe(true);
     expect(existsSync(join(first, ".hydra"))).toBe(false);
@@ -233,7 +229,8 @@ describe("Hydra home", () => {
   test.each([
     { argv: ["stop", "default", "build-1"] },
     { argv: ["remove", "default", "build-1"] },
-    { argv: ["profile", "remove", "default"] },
+    { argv: ["profile", "--remove", "default"] },
+    { argv: ["profile", "x", "--default"] },
     { argv: ["init", URL, "--force"] },
     { argv: ["--interactive"] },
     { argv: ["stop", "default", "--", "--help"] },

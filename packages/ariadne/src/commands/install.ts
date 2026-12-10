@@ -11,11 +11,13 @@ import {
   note,
   outro,
   spinner,
+  UsageError,
 } from "@r5n/cli-core";
 import { type AriadneState, defineCommand } from "../define-command";
 import { flagAnswers, hasChoices, type InstallFlags, unattendedAnswers } from "../services/install/answers";
 import { type ExecutionEvents, executePlan } from "../services/install/apply";
 import { CHANGED_ACTIONS, INSTALL_AGENT_NAMES, planInstall } from "../services/install/planner";
+import { integrationReport } from "../services/install/report";
 import { resumeCommands } from "../services/install/resume";
 import { selfCheck } from "../services/install/self-check";
 import { detectInstallState } from "../services/install/state";
@@ -27,7 +29,6 @@ import {
   checksText,
   type InstallReport,
   NEXT_COMMANDS,
-  nextCommands,
   planText,
   renderReport,
   resultLine,
@@ -51,13 +52,9 @@ const installArgs = args({
   dryRun: { alias: "d", description: "Show the plan and write nothing", type: "boolean" },
   gitHooks: { description: "Install the pre-commit and pre-push git hooks", type: "boolean" },
   hooks: { description: "Install each agent's hooks", type: "boolean" },
-  init: { description: "Create .ari/config.json and the AGENTS.md block when they are missing", type: "boolean" },
-  mcp: { description: "Register ari's MCP server with each agent", type: "boolean" },
-  pack: { description: "Default methodology pack when setting up (implies --init)", type: "string" },
+  pack: { description: "Default methodology pack for new tasks, written to .ari/config.json", type: "string" },
   reviewAgent: { description: "Agent for the review gate and 'ari review' (with --task-agent)", type: "string" },
   reviewModel: { description: "Model for the review agent (default: the agent CLI's own)", type: "string" },
-  scope: { description: "Where MCP servers and skills go: project or user (default: project)", type: "string" },
-  skills: { description: "Install ari's skills for each agent", type: "boolean" },
   taskAgent: { description: "Agent that 'ari run' gives tasks to (with --review-agent)", type: "string" },
   taskModel: { description: "Model for the task agent (default: the agent CLI's own)", type: "string" },
   yes: {
@@ -70,16 +67,20 @@ const installArgs = args({
 export const install = defineCommand({
   args: installArgs,
   description:
-    "Set up ari here: configuration, hooks, MCP server, skills, git hooks and agent routing, in one guided step",
+    "Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks and agent routing, in one guided step",
   examples: [
     "ari install",
+    "ari install --pack tdd",
     "ari install --yes",
-    "ari install --init --agent claude,codex --yes --dry-run",
-    "ari install --init --agent claude,codex --yes --check",
-    "ari install --agent claude,codex --hooks --mcp --skills --task-agent claude --review-agent codex --review-model gpt-5.5",
+    "ari install --agent claude --hooks",
+    "ari install --git-hooks",
+    "ari install --agent claude,codex --yes --check",
+    "ari install --dry-run --json",
+    "ari install --agent claude,codex --hooks --task-agent claude --review-agent codex --review-model gpt-5.5",
   ],
   json: true,
   name: "install",
+  tier: "advanced",
   prompts: true,
   run: async (ctx) => runInstall(ctx),
 });
@@ -168,8 +169,9 @@ async function upToDate(state: InstallState, root: string): Promise<Outcome | nu
 function safeDefaults(state: InstallState): InstallAnswers | null {
   try {
     return unattendedAnswers(state, flagAnswers({}), true);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof UsageError) return null;
+    throw error;
   }
 }
 
@@ -183,11 +185,14 @@ async function finish(
     outcome.rows.some((row) => row.action === "failed") ||
     outcome.checks.some((check) => !check.ok) ||
     (options.check && !options.upToDate);
+  const integrations = await integrationReport(state);
   const report: InstallReport = {
+    agents: integrations.agents,
     check: options.check,
     checks: outcome.checks,
     dryRun: options.dryRun,
-    next: options.dryRun ? NEXT_COMMANDS : nextCommands(outcome.rows),
+    gitHooks: integrations.gitHooks,
+    next: NEXT_COMMANDS,
     ok: !failed,
     resume: options.dryRun || failed ? [] : await resumeCommands(state.root),
     root: state.root,
@@ -223,7 +228,7 @@ function closing(state: InstallState, report: InstallReport): void {
   if (report.upToDate) {
     note(summaryText(report), "Everything is up to date", NOTE_FORMAT);
     followUp(report);
-    outro(color.dim("To add an agent: ari install --agent <name>"));
+    outro(color.dim("To add an agent: ari install --agent <name> --hooks"));
     return;
   }
   note(summaryText(report), report.ok ? "Done" : "Done, with problems", NOTE_FORMAT);

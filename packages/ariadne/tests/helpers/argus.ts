@@ -5,9 +5,10 @@ export type FakeArgus = {
   directory: string;
   command: string;
   respond: (stdout: string, exitCode?: number) => void;
-  respondTo: (subcommand: string, stdout: string, exitCode?: number) => void;
+  respondTo: (path: ArgusCommandPath, stdout: string, exitCode?: number) => void;
   hook: (script: string) => void;
   calls: () => string[][];
+  paths: () => string[];
   environments: () => string[];
   directories: () => string[];
 };
@@ -24,6 +25,7 @@ export type ArgusResult = {
   reviewId?: string;
 };
 export type ArgusSnapshotFile = { snapshotId: string; verdictFile: string };
+export type ArgusCommandPath = "run --dry-run" | "run" | "report create" | "report verify";
 
 const EXECUTABLE_MODE = 0o755;
 const SHIM = [
@@ -34,14 +36,25 @@ const SHIM = [
   'env | sort > "$dir/env.$n"',
   'pwd > "$dir/cwd.$n"',
   'if [ -f "$dir/hook.sh" ]; then . "$dir/hook.sh"; fi',
-  'if [ -f "$dir/stdout.$1.json" ]; then',
-  '  cat "$dir/stdout.$1.json"',
-  '  exit "$(cat "$dir/exit-code.$1" 2>/dev/null || echo 0)"',
+  'case "$1 $2" in',
+  '  "run --dry-run"*) path="run --dry-run" ;;',
+  '  "report "*) path="report $2" ;;',
+  '  *) path="$1" ;;',
+  "esac",
+  'if [ -f "$dir/stdout.$path.json" ]; then',
+  '  cat "$dir/stdout.$path.json"',
+  '  exit "$(cat "$dir/exit-code.$path" 2>/dev/null || echo 0)"',
   "fi",
   'cat "$dir/stdout.json"',
   'exit "$(cat "$dir/exit-code" 2>/dev/null || echo 0)"',
   "",
 ].join("\n");
+
+function commandPath(argv: readonly string[]): string {
+  const [first = "", second = ""] = argv;
+  if (first === "run" && second === "--dry-run") return "run --dry-run";
+  return first === "report" ? `report ${second}` : first;
+}
 
 export function fakeArgus(parent: string): FakeArgus {
   const directory = join(parent, "argus-bin");
@@ -56,25 +69,34 @@ export function fakeArgus(parent: string): FakeArgus {
           .sort()
           .map((name) => readFileSync(join(directory, name), "utf8"))
       : [];
+  const calls = (): string[][] => written("args").map((text) => text.split("\0").slice(0, -1));
   return {
-    calls: () => written("args").map((text) => text.split("\0").slice(0, -1)),
+    calls,
     command,
     directories: () => written("cwd").map((text) => text.trim()),
     directory,
     environments: () => written("env"),
+    paths: () => calls().map(commandPath),
     hook: (script) => writeFileSync(join(directory, "hook.sh"), `${script}\n`),
     respond: (stdout, exitCode = 0) => {
       writeFileSync(join(directory, "stdout.json"), stdout);
       writeFileSync(join(directory, "exit-code"), String(exitCode));
     },
-    respondTo: (subcommand, stdout, exitCode = 0) => {
-      writeFileSync(join(directory, `stdout.${subcommand}.json`), stdout);
-      writeFileSync(join(directory, `exit-code.${subcommand}`), String(exitCode));
+    respondTo: (path, stdout, exitCode = 0) => {
+      writeFileSync(join(directory, `stdout.${path}.json`), stdout);
+      writeFileSync(join(directory, `exit-code.${path}`), String(exitCode));
     },
   };
 }
 
-export function argusReport(root: string, results: readonly ArgusResult[], snapshot?: ArgusSnapshotFile): string {
+export type ArgusSkipped = { path: string; reason: string };
+
+export function argusReport(
+  root: string,
+  results: readonly ArgusResult[],
+  snapshot?: ArgusSnapshotFile,
+  skipped?: readonly ArgusSkipped[],
+): string {
   return JSON.stringify({
     formatVersion: 2,
     model: "jev-1.13.0",
@@ -108,6 +130,7 @@ export function argusReport(root: string, results: readonly ArgusResult[], snaps
     snapshotId: snapshot?.snapshotId ?? null,
     summary: { checked: 0, pending: 0 },
     ...(snapshot === undefined ? {} : { verdictFile: snapshot.verdictFile }),
+    ...(skipped === undefined ? {} : { skipped }),
   });
 }
 

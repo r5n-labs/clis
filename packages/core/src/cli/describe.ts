@@ -1,6 +1,7 @@
-import type { ArgDefinition, ArgType, ArgValue, CliInfo, CommandShape } from "../command";
+import type { ArgDefinition, ArgType, ArgValue, CliInfo, CommandShape, CommandTier } from "../command";
 import { toKebabCase } from "../util/mri-utils";
 import { EXIT_CODE_DESCRIPTIONS, GLOBAL_ARGS } from "./global-args";
+import type { RetiredCommand, Suggestion } from "./types";
 
 export type OptionDescription = {
   name: string;
@@ -18,6 +19,7 @@ export type CommandDescription = {
   name: string;
   path: string;
   description: string;
+  tier: CommandTier;
   json: boolean;
   prompts: boolean;
   passthrough: boolean;
@@ -32,20 +34,33 @@ export type CliDescription = {
   bin: string;
   version?: string;
   description?: string;
+  suggestions: Suggestion[];
   exitCodes: Record<string, string>;
   options: OptionDescription[];
   commands: CommandDescription[];
+  retired: RetiredCommand[];
 };
 
-export function describeCli(cli: CliInfo, commands: readonly CommandShape[]): CliDescription {
+export function describeCli(
+  cli: CliInfo,
+  commands: readonly CommandShape[],
+  suggestions: readonly Suggestion[],
+  retired: readonly RetiredCommand[],
+): CliDescription {
   return {
     name: cli.name,
     bin: cli.bin,
     version: cli.version,
     description: cli.description,
+    suggestions: [...suggestions],
     exitCodes: { ...EXIT_CODE_DESCRIPTIONS },
     options: describeOptions(GLOBAL_ARGS),
     commands: commands.map((command) => describeCommand(command, `${cli.bin} ${command.name}`)),
+    retired: retired.map(({ path, replacement, hint }) => ({
+      path: `${cli.bin} ${path}`,
+      replacement,
+      ...(hint === undefined ? {} : { hint }),
+    })),
   };
 }
 
@@ -54,6 +69,7 @@ export function describeCommand(command: CommandShape, path: string): CommandDes
     name: command.name,
     path,
     description: command.description,
+    tier: command.tier,
     json: command.json,
     prompts: command.prompts,
     passthrough: command.passthrough,

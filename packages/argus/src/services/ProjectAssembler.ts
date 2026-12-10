@@ -1,7 +1,8 @@
 import { Exit } from "@r5n/cli-core";
 import type { AnalysisServices } from "../analysis/contracts";
 import type { LoadedConfig } from "../config/types";
-import type { FileMode, Project, SourceFile } from "../domain/source-target";
+import type { FileMode, Project, SkippedFile, SourceFile } from "../domain/source-target";
+import { SYNTAX_ERROR_TAG } from "../syntax/syntax-error";
 import { isExcluded, matches } from "./project-files";
 
 export class ProjectAssembler {
@@ -10,6 +11,7 @@ export class ProjectAssembler {
   private readonly fileModes = new Map<string, FileMode>();
   private readonly configuration = new Map<string, string>();
   private readonly notes: string[] = [];
+  private readonly skipped: SkippedFile[] = [];
 
   constructor(
     private readonly loaded: LoadedConfig,
@@ -34,25 +36,26 @@ export class ProjectAssembler {
     if (!this.accepts(path)) return;
     if (source.includes("\0")) throw new Exit(`Selected file is binary: ${path}`);
     if (this.analysis.needsFile(path)) this.configuration.set(path, source);
-    if (matches(path, this.patterns)) {
-      const known = this.parsed.get(path);
-      this.files.set(
-        path,
-        known?.source === source
-          ? known
-          : await (label ? this.parseLeniently(path, source, label) : this.analysis.parse(path, source)),
-      );
-      this.fileModes.set(path, mode);
-    }
+    if (!matches(path, this.patterns)) return;
+    const known = this.parsed.get(path);
+    const file = known?.source === source ? known : await this.parse(path, source, label);
+    if (!file) return;
+    this.files.set(path, file);
+    this.fileModes.set(path, mode);
   }
 
-  private async parseLeniently(path: string, source: string, label: string) {
+  private async parse(path: string, source: string, label?: string): Promise<SourceFile | undefined> {
     try {
       return await this.analysis.parse(path, source);
     } catch (error) {
       if (!(error instanceof Exit)) throw error;
-      this.notes.push(`${label}:${path} could not be parsed (${error.message}); it is supplied as plain text.`);
-      return this.analysis.parseText(path, source);
+      if (label) {
+        this.notes.push(`${label}:${path} could not be parsed (${error.message}); it is supplied as plain text.`);
+        return this.analysis.parseText(path, source);
+      }
+      if (error._tag !== SYNTAX_ERROR_TAG) throw error;
+      this.skipped.push({ path, reason: error.message });
+      return undefined;
     }
   }
 
@@ -70,6 +73,7 @@ export class ProjectAssembler {
       analysis: this.analysis,
       configuration: this.configuration,
       ...(this.notes.length ? { notes: this.notes } : {}),
+      ...(this.skipped.length ? { skipped: this.skipped } : {}),
     };
   }
 }

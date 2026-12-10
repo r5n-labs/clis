@@ -99,7 +99,13 @@ describe("basic pack", () => {
     const { record } = completion.task;
     expect(record).toMatchObject({ base, lastFailure: null, stage: 0, status: "done" });
     expect(record.knowledgeUsed).toEqual(["alpha-rule", "zeta-fact"]);
-    expect(record.journalStats).toEqual({ check: 1, context: 1, done: 1, failedAttempts: 0 });
+    expect(record.journalStats).toEqual({
+      check: 1,
+      context: 1,
+      done: 1,
+      failedAttempts: 0,
+      foldedDigest: expect.any(Number),
+    });
     expect(existsSync(join(state, "journal", `${created.id}.jsonl`))).toBe(false);
     expect(record.history.map((event) => event.type)).toEqual(["created", "ready", "started", "done"]);
     const [evidence] = record.evidence;
@@ -140,7 +146,7 @@ describe("basic pack", () => {
     const resolved = await resolveTask(repo.root, id, answer, { clock });
 
     expect(resolved.task.record).toMatchObject({ attempts: 0, question: null, status: "active" });
-    expect(resolved.task.record.notes).toEqual([{ at: AT, promoted: false, text: answer }]);
+    expect(resolved.task.record.notes).toEqual([{ at: AT, promoted: true, text: answer }]);
     expect(listKnowledge(repo.root)).toEqual([
       {
         created: "2026-11-29",
@@ -425,7 +431,11 @@ describe("human gates", () => {
     repo.write(`.ari/designs/${id}.md`, "d".repeat(199));
     await approveStage(repo.root, id, "Reviewer", { clock });
     await addNote(repo.root, "Notes do not change what was approved", { clock });
-    addKnowledge(repo.root, { kind: "fact", scope: [], text: "Knowledge does not change what was approved" });
+    addKnowledge(repo.root, await stateDirectory(repo.root), {
+      kind: "fact",
+      scope: [],
+      text: "Knowledge does not change what was approved",
+    });
     const short = await completeStage(repo.root, { clock });
     expect(gate(short.gates, "artifact")).toMatchObject({
       ok: false,
@@ -585,7 +595,11 @@ describe("ids", () => {
     const digest = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
     const created = await createTask(repo.root, `Compare ${digest} with ${digest} after ${digest}`, { clock });
-    const entry = addKnowledge(repo.root, { kind: "fact", scope: [], text: `Digest ${digest} equals ${digest}` });
+    const entry = addKnowledge(repo.root, await stateDirectory(repo.root), {
+      kind: "fact",
+      scope: [],
+      text: `Digest ${digest} equals ${digest}`,
+    });
 
     expect(created.id).toBe("compare");
     expect(existsSync(join(repo.root, contractFile(created.id)))).toBe(true);

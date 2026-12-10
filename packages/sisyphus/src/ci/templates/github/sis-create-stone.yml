@@ -1,0 +1,126 @@
+name: Sisyphus - Handle PR Merge
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+jobs:
+  handle-merge:
+    if: github.event_name == 'pull_request' && github.event.pull_request.merged == true && !contains(github.event.pull_request.labels.*.name, 'sisyphus-release')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      status: ${{ steps.stone.outputs.status }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.base.ref }}
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install Sisyphus
+        run: bun add --global @r5n/sisyphus@__SISYPHUS_VERSION__
+
+      - name: Configure git
+        run: |
+          git config user.name "r5n-bot[bot]"
+          git config user.email "r5n-bot[bot]@users.noreply.github.com"
+
+      - name: Create stone from PR
+        id: stone
+        run: |
+          RESULT=$(sis version --from-pr --url "$PR_URL" --yes --json) || exit $?
+          STATUS=$(printf '%s' "$RESULT" | bun -e 'console.log(JSON.parse(await Bun.stdin.text()).status)')
+          echo "Stone status: $STATUS"
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+        env:
+          GH_ENTERPRISE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+
+      - name: Commit and push stone
+        if: steps.stone.outputs.status == 'created'
+        run: |
+          git add .sisyphus/
+          git diff --cached --quiet || git commit -m "chore: add stone from PR #$PR_NUMBER"
+          for attempt in 1 2 3 4 5; do
+            if git push origin "HEAD:$BASE_REF"; then
+              exit 0
+            fi
+            echo "Stone push to $BASE_REF was rejected (attempt $attempt); rebasing onto the latest $BASE_REF" >&2
+            git fetch origin "$BASE_REF"
+            git rebase FETCH_HEAD
+          done
+          echo "Could not push the stone to $BASE_REF after 5 attempts" >&2
+          exit 1
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+
+  release-pr:
+    needs: handle-merge
+    if: needs.handle-merge.outputs.status == 'created'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: sisyphus-release-pr-${{ github.event.pull_request.base.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.base.ref }}
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install Sisyphus
+        run: bun add --global @r5n/sisyphus@__SISYPHUS_VERSION__
+
+      - name: Configure git
+        run: |
+          git config user.name "r5n-bot[bot]"
+          git config user.email "r5n-bot[bot]@users.noreply.github.com"
+
+      - name: Create or update release PR
+        run: sis roll --pr
+        env:
+          GH_ENTERPRISE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  handle-push:
+    if: github.event_name == 'push' && github.event.head_commit.committer.username != 'web-flow'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: sisyphus-release-pr-${{ github.ref_name }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install Sisyphus
+        run: bun add --global @r5n/sisyphus@__SISYPHUS_VERSION__
+
+      - name: Configure git
+        run: |
+          git config user.name "r5n-bot[bot]"
+          git config user.email "r5n-bot[bot]@users.noreply.github.com"
+
+      - name: Update release PR
+        run: sis roll --pr
+        env:
+          GH_ENTERPRISE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,6 +1,5 @@
 import { args, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
-import { type DetectedAgent, detectAgents } from "../services/agents/detect";
 import {
   type AgentChange,
   type AgentListing,
@@ -66,20 +65,11 @@ const remove = defineCommand({
   },
 });
 
-const detect = defineCommand({
-  description: "Find the preset agents' binaries on PATH and their versions, running only '<binary> --version'",
-  examples: ["ari agents detect --json"],
-  json: true,
-  name: "detect",
-  run: async (ctx) => {
-    ctx.output.result({ agents: await detectAgents() }, ({ agents }) => agents.map(renderDetected).join("\n"));
-  },
-});
-
 export const agents = defineCommand({
   description: "Configure the agents that 'ari run' and 'ari review' start",
   name: "agents",
-  subcommands: [list, add, remove, detect],
+  subcommands: [list, add, remove],
+  tier: "advanced",
 });
 
 function renderListing(listing: AgentListing): string {
@@ -98,9 +88,4 @@ function renderListing(listing: AgentListing): string {
 
 function renderChange(change: AgentChange): string {
   return `Agent "${change.name}" ${change.action} in .ari/config.json`;
-}
-
-function renderDetected(agent: DetectedAgent): string {
-  if (agent.path === null) return `${agent.preset}  not found on PATH`;
-  return `${agent.preset}  ${agent.path}  ${agent.version ?? "version unknown"}`;
 }

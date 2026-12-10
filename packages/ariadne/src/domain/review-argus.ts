@@ -26,9 +26,11 @@ export type ReviewArgus = {
 export type ArgusStep = "check" | "run" | "snapshot" | "import";
 export type ArgusInvocation = { configPath: string; base: string; only: string | null; file?: string };
 
-const ARGUS_URL_VARIABLE = "TYPESAFE_API_URL";
+const ARGUS_URL_VARIABLES: readonly string[] = ["TYPESAFE_API_URL", "CLEF_API_URL", "CLEF_FLASH_API_URL"];
 const ARGUS_CREDENTIAL_VARIABLES: readonly string[] = [
   "TYPESAFE_API_KEY",
+  "CLEF_API_KEY",
+  "CLEF_FLASH_API_KEY",
   "CLOUDFLARE_ACCOUNT_ID",
   "CLOUDFLARE_API_TOKEN",
   "CLOUDFLARE_AUTH_TOKEN",
@@ -62,7 +64,7 @@ export function readReviewArgus(value: unknown): ReviewArgus {
 }
 
 function argusVariables(mode: ArgusMode): string[] {
-  return mode === "run" ? [ARGUS_URL_VARIABLE, ...ARGUS_CREDENTIAL_VARIABLES] : [ARGUS_URL_VARIABLE];
+  return mode === "run" ? [...ARGUS_URL_VARIABLES, ...ARGUS_CREDENTIAL_VARIABLES] : [...ARGUS_URL_VARIABLES];
 }
 
 export function argusSteps(argus: ReviewArgus): ArgusStep[] {
@@ -82,13 +84,13 @@ export function argusArgv(argus: ReviewArgus, step: ArgusStep, invocation: Argus
   const head = argus.command;
   switch (step) {
     case "check":
-      return [...head, "check", ...scope, "--json"];
+      return [...head, "run", "--dry-run", ...scope, "--json"];
     case "run":
       return [...head, "run", ...scope, "--limit", String(argus.limit), ...filter, "--json"];
     case "snapshot":
       return [...head, "report", "create", ...scope, ...filter, "--json"];
     case "import":
-      return [...head, "verify", "--import", file ?? "", ...scope, "--json"];
+      return [...head, "report", "verify", file ?? "", ...scope, "--json"];
   }
 }
 

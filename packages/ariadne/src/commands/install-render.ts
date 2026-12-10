@@ -3,6 +3,7 @@ import { color } from "@r5n/cli-core";
 import { describeModel, type RoutingChoice } from "../services/agents/routing-setup";
 import { fromInstallCheck } from "../services/doctor/result";
 import { AGENT_KINDS, agentInfo, CHANGED_ACTIONS, INSTALL_AGENT_NAMES, KIND_LABELS } from "../services/install/planner";
+import type { AgentReport, GitHooksReport } from "../services/install/report";
 import type {
   AgentInfo,
   AgentKind,
@@ -13,11 +14,12 @@ import type {
   TargetReport,
   TargetState,
 } from "../services/install/types";
-import { skillsFor } from "../services/skills/registry";
 import { pad, renderChecks } from "./doctor-render";
 
 export type InstallReport = {
   root: string;
+  agents: AgentReport[];
+  gitHooks: GitHooksReport;
   check: boolean;
   dryRun: boolean;
   ok: boolean;
@@ -37,24 +39,16 @@ const UNDO_WIDTH = 44;
 const RESUME_WIDTH = 28;
 const MAX_UNDO_LINES = 8;
 const KEPT_LINE = "Kept: .ari/ data, the AGENTS.md block, routing and trust";
-const RESUME_NOTES: readonly (readonly [string, string])[] = [
-  ["ari next", "what to do now"],
-  ["ari list", "every task and where it stands"],
-  ["ari start ", "adopt a task that no worktree holds"],
-  ["ari context", "the context pack of the active task"],
-  ["ari sleep --undo", "undo the last memory consolidation"],
-  ["ari sleep", "consolidate memory, which is due"],
+const RESUME_NOTES: readonly (readonly [RegExp, string])[] = [
+  [/^ari next$/, "what to do now"],
+  [/^ari task$/, "every task and where it stands"],
+  [/^ari task \S+ --start$/, "adopt a task that no worktree holds"],
+  [/^ari context$/, "the context pack of the active task"],
+  [/^ari memory --sleep --undo$/, "undo the last memory consolidation"],
+  [/^ari memory --sleep$/, "consolidate memory, which is due"],
 ];
-export const NEXT_COMMANDS = ['ari new "Describe the first task"', "ari next"];
-const SETUP_COMMAND = "ari setup";
-const SKILL_WRITTEN = new Set<TargetAction>(["created", "updated", "unchanged"]);
-
-export function nextCommands(rows: readonly TargetReport[]): string[] {
-  const claudeSkills = rows.some(
-    (row) => row.kind === "skill" && row.agent === "claude" && SKILL_WRITTEN.has(row.action),
-  );
-  return claudeSkills ? [SETUP_COMMAND, ...NEXT_COMMANDS] : NEXT_COMMANDS;
-}
+const AGENTS_BLOCK = "AGENTS.md block";
+export const NEXT_COMMANDS = ['ari task --new "Describe the first task"', "ari next"];
 
 const NAME_WIDTH = 20;
 const RESULT_WIDTH = 26;
@@ -68,6 +62,8 @@ const ELLIPSIS = "…";
 const HOME_PREFIX = "~";
 const CONFIG_FILE = ".ari/config.json";
 const INDENT = "  ";
+const MEMORY_LABEL = "auto memory";
+const COLUMN_TITLES: Readonly<Record<AgentKind, string>> = { hooks: "Hooks" };
 const LEGEND = `${color.green("✓")} installed  ${color.yellow("↑")} update  ${color.dim("·")} not installed  ${color.dim("–")} not supported`;
 
 const PLAN_WORDS: Readonly<Record<TargetAction, string>> = {
@@ -87,7 +83,7 @@ export function statusText(state: InstallState, version: string): string {
   const head = [
     row("Repository", shortPath(state.root)),
     row("Ariadne", `${version} · ${setup}`),
-    ...(agentsMd === undefined ? [] : [row("AGENTS.md", `${symbol(agentsMd)} ari block`)]),
+    ...(agentsMd === undefined ? [] : [row("AGENTS.md", `${symbol(agentsMd)} ${AGENTS_BLOCK}`)]),
     ...routingRow(state),
     row("Git hooks", gitStatus(state)),
   ];
@@ -204,15 +200,12 @@ export function resumeLines(report: InstallReport): string[] {
 
 function undoLabel(row: TargetReport): string {
   if (row.kind === "git") return "git hooks";
-  const label = row.kind === "hooks" || row.kind === "mcp" || row.kind === "skill" ? KIND_LABELS[row.kind] : row.kind;
+  const label = row.kind === "hooks" ? KIND_LABELS[row.kind] : row.kind;
   return `${row.agent ?? ""} ${label}`.trim();
 }
 
 function resumeNote(command: string): string {
-  const found = RESUME_NOTES.find(([prefix]) =>
-    prefix.endsWith(" ") ? command.startsWith(prefix) : command === prefix,
-  );
-  return found?.[1] ?? "";
+  return RESUME_NOTES.find(([pattern]) => pattern.test(command))?.[1] ?? "";
 }
 
 function followUp(report: InstallReport): string[] {
@@ -257,10 +250,10 @@ function checkVerdict(report: InstallReport): string {
 
 export function targetName(state: InstallState, target: Pick<TargetReport, "agent" | "kind" | "file">): string {
   if (target.kind === "git") return "git hooks";
-  if (target.kind === "config") return target.file === "AGENTS.md" ? "ari block" : "configuration";
+  if (target.kind === "config") return target.file === "AGENTS.md" ? AGENTS_BLOCK : "configuration";
   if (target.kind === "routing") return "routing";
   const label = target.agent === null ? "" : `${labelOf(state, target.agent)} `;
-  return `${label}${KIND_LABELS[target.kind]}`;
+  return `${label}${target.kind === "memory" ? MEMORY_LABEL : KIND_LABELS[target.kind]}`;
 }
 
 function actionWord(action: TargetAction, planned: boolean): string {
@@ -297,15 +290,14 @@ function planLine(target: TargetReport): string {
 }
 
 function detailOf(target: TargetReport): string {
-  if (target.kind === "skill") return `${skillsFor(target.agent ?? "").length} skills`;
-  return target.kind === "config" && target.file === "AGENTS.md" ? "ari block" : KIND_DETAILS[target.kind];
+  if (target.kind === "memory") return `${target.key ?? ""} false`;
+  return target.kind === "config" && target.file === "AGENTS.md" ? AGENTS_BLOCK : KIND_DETAILS[target.kind];
 }
 
-const KIND_DETAILS: Readonly<Record<Exclude<TargetReport["kind"], "skill">, string>> = {
+const KIND_DETAILS: Readonly<Record<Exclude<TargetReport["kind"], "memory">, string>> = {
   config: "configuration",
   git: "git hook",
   hooks: "hooks",
-  mcp: "MCP server",
   routing: "routing",
 };
 
@@ -359,9 +351,8 @@ function cell(state: InstallState, agent: InstallAgent, kind: AgentKind): string
   if (found.some((target) => target.problem !== null)) return color.red("!");
   const installed = found.filter((target) => target.status !== "missing");
   if (installed.length === 0) return color.dim("·");
-  const mark = installed.some((target) => target.status === "outdated") ? color.yellow("↑") : color.green("✓");
-  if (installed.length > 1) return `${mark} both`;
-  return installed[0]?.scope === "user" ? `${mark} user` : mark;
+  const pending = installed.some((target) => target.status === "outdated" || target.settingsPending === true);
+  return pending ? color.yellow("↑") : color.green("✓");
 }
 
 function routingRow(state: InstallState): string[] {
@@ -387,7 +378,7 @@ function symbol(target: TargetState): string {
 }
 
 function columnTitle(kind: AgentKind): string {
-  return kind === "mcp" ? "MCP" : kind === "hooks" ? "Hooks" : "Skill";
+  return COLUMN_TITLES[kind];
 }
 
 function row(label: string, value: string): string {

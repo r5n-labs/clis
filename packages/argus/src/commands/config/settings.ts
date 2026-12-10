@@ -1,6 +1,6 @@
-import { confirm, Exit, select } from "@r5n/cli-core";
+import { confirm, Exit, FAILURE_EXIT_CODE, select } from "@r5n/cli-core";
 import type { ArgusConfig } from "../../config/types";
-import { positiveInteger, runReportLimit, SETTINGS, type Setting } from "../../config/validation";
+import { positiveInteger, runReportLimit, SETTINGS, type Setting, setting } from "../../config/validation";
 import { promptList, promptNumber, promptText } from "./prompt-values";
 
 export function settingName(value: string): Setting {
@@ -10,17 +10,34 @@ export function settingName(value: string): Setting {
 }
 
 export function parseSettingValue(key: Setting, value: string): unknown {
-  if (key === "include" || key === "exclude") {
-    try {
-      return JSON.parse(value);
-    } catch {
-      throw new Exit(`${key} must be a JSON array of glob patterns`, `Example: argus config set ${key} '["src/**"]'`);
-    }
+  switch (key) {
+    case "include":
+    case "exclude":
+      return globList(key, value);
+    case "maxQuestions":
+    case "maxRequestBytes":
+      return setting(key, () => positiveInteger(Number(value)));
+    case "keepRunReports":
+      return runReportLimit(Number(value));
+    case "keepRequestPayloads":
+      return booleanSetting(key, value);
+    case "root":
+    case "model":
+      return value;
   }
-  if (key === "maxQuestions" || key === "maxRequestBytes") return positiveInteger(Number(value));
-  if (key === "keepRunReports") return runReportLimit(Number(value));
-  if (key === "keepRequestPayloads") return booleanSetting(key, value);
-  return value;
+}
+
+function globList(key: Setting, value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch (cause) {
+    throw new Exit(
+      `${key} must be a JSON array of glob patterns`,
+      `Example: argus config set ${key} '["src/**"]'`,
+      FAILURE_EXIT_CODE,
+      { cause },
+    );
+  }
 }
 
 function booleanSetting(key: Setting, value: string): boolean {
@@ -28,14 +45,13 @@ function booleanSetting(key: Setting, value: string): boolean {
   throw new Exit(`${key} must be true or false`, `Example: argus config set ${key} true`);
 }
 
-export async function promptSetting(config: ArgusConfig, key?: Setting): Promise<{ key: Setting; value: unknown }> {
-  const field =
-    key ?? (await select({ message: "Setting", options: SETTINGS.map((value) => ({ label: value, value })) }));
+export async function promptSetting(config: ArgusConfig): Promise<{ key: Setting; value: unknown }> {
+  const field = await select({ message: "Setting", options: SETTINGS.map((value) => ({ label: value, value })) });
   switch (field) {
     case "root":
       return { key: field, value: await promptText("Project root (relative to the config file)", config.root) };
     case "model":
-      return { key: field, value: await promptText("Review model (Jev, clef or clef-flash)", config.model) };
+      return { key: field, value: await promptText("Review model (jev-1.13.0, clef or clef-flash)", config.model) };
     case "include":
     case "exclude":
       return { key: field, value: await promptList(`${field} file patterns`, config[field]) };

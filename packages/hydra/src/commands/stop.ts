@@ -1,8 +1,9 @@
 import { args, color, Exit, log, positionals } from "@r5n/cli-core";
 import { concurrencyArgs, mapLimit, parseConcurrency } from "../concurrency";
+import { NO_RUNNERS_HINT } from "../constants";
 import { defineCommand } from "../define-command";
 import { createProvider, type StopResult } from "../providers";
-import { assertRecordedDirectory, setDesiredState } from "../runner-records";
+import { assertRecordedDirectory, DIRECTORY_MOVED, setDesiredState } from "../runner-records";
 import type { RunnerEntry } from "../types";
 import { resolveProfile, resolveRunnerIds } from "../utils";
 import { batchFailure, failureLine, type RunnerFailure, runnerFailure } from "./runner-failures";
@@ -22,6 +23,12 @@ const OUTCOME_LINES: Record<StopResult, (id: string) => string> = {
   stopped: (id) => `${color.red("■")} ${id}`,
 };
 
+const OUTCOME_BUCKETS: Record<StopResult, "notRunning" | "stalePidFiles" | "stopped"> = {
+  "not-running": "notRunning",
+  "stale-pid": "stalePidFiles",
+  stopped: "stopped",
+};
+
 type StopOutcome = { failure: RunnerFailure } | { id: string; outcome: StopResult };
 
 export const stop = defineCommand({
@@ -38,7 +45,7 @@ export const stop = defineCommand({
     const { name: profileName, profile } = resolveProfile(ctx.config, ctx.positionals.profile);
     const profileEntries = (ctx.config.get("runners") ?? []).filter((entry) => entry.profile === profileName);
     if (profileEntries.length === 0) {
-      throw new Exit(`No runners found for profile "${profileName}"`, "Run hydra create to provision runners");
+      throw new Exit(`No runners found for profile "${profileName}"`, NO_RUNNERS_HINT);
     }
 
     const ids = resolveRunnerIds(
@@ -68,20 +75,12 @@ export const stop = defineCommand({
     });
 
     for (const outcome of outcomes) {
-      if ("failure" in outcome) {
-        result.failed.push(outcome.failure);
-        continue;
-      }
-      const bucket =
-        outcome.outcome === "stopped"
-          ? result.stopped
-          : outcome.outcome === "stale-pid"
-            ? result.stalePidFiles
-            : result.notRunning;
-      bucket.push(outcome.id);
+      if ("failure" in outcome) result.failed.push(outcome.failure);
+      else result[OUTCOME_BUCKETS[outcome.outcome]].push(outcome.id);
     }
-    const settled = [...result.stopped, ...result.stalePidFiles, ...result.notRunning];
-    await setDesiredState(ctx.config, profileName, settled, "stopped");
+    const refused = new Set(result.failed.filter((failure) => failure._tag === DIRECTORY_MOVED).map(({ id }) => id));
+    const intended = ids.filter((id) => !refused.has(id));
+    await setDesiredState(ctx.config, profileName, intended, "stopped");
 
     log.info(`${color.green("Stopped")} ${result.stopped.length} runner(s).`);
     ctx.output.result(result);

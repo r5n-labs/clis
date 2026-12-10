@@ -21,12 +21,10 @@ test("help and version describe the CLI as JSON", async () => {
   const description = JSON.parse(help.stdout);
   expect(description.bin).toBe("argus");
   expect(description.commands.map((command: { name: string }) => command.name)).toEqual([
-    "init",
-    "config",
-    "check",
     "run",
     "report",
-    "verify",
+    "init",
+    "config",
   ]);
   const run = description.commands.find((command: { name: string }) => command.name === "run");
   expect(run.json).toBe(true);
@@ -36,9 +34,9 @@ test("help and version describe the CLI as JSON", async () => {
   expect(JSON.parse(version.stdout)).toMatchObject({ name: "Argus", bin: "argus" });
 });
 
-test("check --json is a compact index without inline source, rubrics or duplicated instructions", async () => {
+test("run --dry-run --json is a compact index without inline source, rubrics or duplicated instructions", async () => {
   const f = await initialised();
-  const result = await f.command(["check", "--json"]);
+  const result = await f.command(["run", "--dry-run", "--json"]);
   expect(result.code).toBe(0);
   const document = JSON.parse(result.stdout);
   expect(document.summary).toMatchObject({ files: 1, pending: 1 });
@@ -65,7 +63,8 @@ test("report create --json saves the snapshot that retrieval commands then read"
 
 test("retrieval commands never write verdict templates", async () => {
   const f = await initialised();
-  expect((await f.command(["report", "create", "--html", join(f.directory, "report.html")])).code).toBe(0);
+  expect((await f.command(["report", "create"])).code).toBe(0);
+  expect((await f.command(["report", "export", "--html", join(f.directory, "report.html")])).code).toBe(0);
   const reviews = join(f.loaded.stateDir, "reviews");
   const saved = readdirSync(reviews).sort();
   expect(saved.filter((name) => name.endsWith(".report-verdicts.json"))).toHaveLength(1);
@@ -84,9 +83,8 @@ test("retrieval commands never write verdict templates", async () => {
 test("commands without a JSON mode reject --json as a usage error", async () => {
   const f = await initialised();
   for (const args of [
-    ["report", "batch", "1"],
-    ["report", "export"],
     ["config", "set", "maxQuestions", "4"],
+    ["config", "preset", "naming"],
   ]) {
     const result = await f.command([...args, "--json"]);
     expect(result.code).toBe(2);
@@ -94,13 +92,13 @@ test("commands without a JSON mode reject --json as a usage error", async () => 
   }
 });
 
-test("check and run return exit code 1 for blocked checks after emitting exactly one document", async () => {
+test("run and its dry run return exit code 1 for blocked checks after emitting exactly one document", async () => {
   const f = await initialised();
   unlinkSync(join(f.loaded.root, "example.gd"));
   f.write("large.gd", `func large():\n    return "${"x".repeat(BLOCKING_SOURCE_BYTES)}"\n`);
   expect((await f.command(["config", "set", "maxRequestBytes", String(SMALL_REQUEST_BYTES)])).code).toBe(0);
-  for (const command of ["check", "run"]) {
-    const result = await f.command([command, "--json"]);
+  for (const command of [["run", "--dry-run"], ["run"]]) {
+    const result = await f.command([...command, "--json"]);
     expect(result.code).toBe(1);
     const document = JSON.parse(result.stdout);
     expect(document.summary.blocked).toBeGreaterThan(0);

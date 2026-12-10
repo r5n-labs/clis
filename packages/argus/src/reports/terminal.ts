@@ -1,12 +1,22 @@
 import { reviewCandidates } from "./llm";
-import { shellArgument } from "./llm-summary";
 import type { Report } from "./report-data";
+import { shellCommand } from "./shell";
 
 function summaryLines(report: Report): string[] {
   const { summary } = report;
   return [
     `${summary.files} files · ${summary.targets} targets · ${summary.questions} checks`,
     `${summary.checked} checked · ${summary.pending} pending · ${summary.blocked} blocked · ${summary.requests} requests needed · ${summary.flagged} flagged`,
+    ...skippedLines(report),
+  ];
+}
+
+export function skippedLines(report: Pick<Report, "skipped">): string[] {
+  const count = report.skipped.length;
+  if (!count) return [];
+  return [
+    `Skipped ${count} ${count === 1 ? "file" : "files"} that Argus cannot parse; fix the syntax or add the file to exclude:`,
+    ...report.skipped.map(({ path, reason }) => `  ${path}: ${reason}`),
   ];
 }
 
@@ -23,7 +33,7 @@ export function runSummary(report: Report, options: { config: string; path: stri
     ...summaryLines(report),
     `${reviewCandidates(report).length} review candidates (unchanged settled verdicts excluded)`,
     `Report: ${options.path}`,
-    `Review queue: ${command.map(shellArgument).join(" ")}`,
+    `Review queue: ${shellCommand(command)}`,
   ].join("\n");
 }
 

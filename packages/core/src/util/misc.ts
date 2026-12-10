@@ -1,10 +1,9 @@
-import { closest } from "fastest-levenshtein";
 import { UsageError } from "../exit";
+import { closeMatches, didYouMean } from "./did-you-mean";
 
-export function unknownCommand(name: string, available: readonly string[], helpPath: string): UsageError {
-  const suggestion = available.length > 0 ? closest(name, [...available]) : undefined;
+export function unknownCommand(name: string, candidates: readonly string[], helpPath: string): UsageError {
   const usage = `Run "${helpPath} --help" for usage.`;
-  return new UsageError(`Unknown command: ${name}`, suggestion ? `Did you mean "${suggestion}"? ${usage}` : usage);
+  return new UsageError(`Unknown command: ${name}`, `${didYouMean(closeMatches(name, candidates))}${usage}`);
 }
 
 export function deepMerge<T>(target: unknown, source: unknown): T {

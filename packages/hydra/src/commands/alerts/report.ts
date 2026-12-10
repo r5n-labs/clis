@@ -12,8 +12,7 @@ import {
 } from "../../alerts";
 import { type AlertsConfig, configuredSinks, isWebhook, type SinkName } from "../../config/alerts";
 
-export const NO_SINK_HINT =
-  "Run hydra alerts set discord --webhook-file <path>, or hydra alerts set command --argv <json>";
+export const NO_SINK_HINT = "Run hydra alerts discord --webhook-file <path>, or hydra alerts command --argv <json>";
 
 export type AlertReportContext = { env: Record<string, string | undefined>; home: string; now: number };
 

@@ -16,11 +16,6 @@ export function commaList(value: string | undefined): string[] {
     .filter((item) => item.length > 0);
 }
 
-export function requireText(value: string | undefined, flag: string, example: string): string {
-  if (value !== undefined && value.trim().length > 0) return value;
-  throw new UsageError(`${flag} is required`, `Run ${example}`);
-}
-
 export function optionalText(value: string | undefined, flag: string): string | undefined {
   if (value === undefined || value.trim().length > 0) return value;
   throw new UsageError(`${flag} must not be empty`, `Leave ${flag} out, or give it a value`);

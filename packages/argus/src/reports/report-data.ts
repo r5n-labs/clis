@@ -82,6 +82,7 @@ export function reportData(plan: ReviewPlan, requests: number) {
       flagged: results.filter((item) => item.flagged).length,
       requests,
     },
+    skipped: [...(plan.skipped ?? [])].sort((left, right) => left.path.localeCompare(right.path)),
     results,
     contexts,
     questions,

@@ -11,7 +11,7 @@ Atlas reads two optional config layers:
 
 The upward search does not stop at the repository root: a config in any ancestor directory, such as `/tmp` or a shared volume, is found too. The home directory's own `.atlas/config.json` is always the global layer, even when `HOME` and the current directory reach it through different symbolic links.
 
-Project defaults override global scalar defaults, project profiles override global profiles with the same name, and default profile lists are appended in global-then-project order. `atlas profiles list` reports which configs were found, the default profiles, the resolved export file and, for every profile, the config it came from and any global profile it overrides.
+Project defaults override global scalar defaults, project profiles override global profiles with the same name, and default profile lists are appended in global-then-project order. `atlas profiles` reports which configs were found, the default profiles, the resolved export file and, for every profile, the config it came from and any global profile it overrides.
 
 Profiles can contain:
 
@@ -73,15 +73,25 @@ Atlas composes the environment itself, so the installed `atlas` binary starts Bu
 ## Commands
 
 ```bash
-atlas init [--global] [--force]
-atlas profiles list [--cwd <dir>]
-atlas profiles show <profile> [--cwd <dir>]
+atlas init [--global]
+atlas profiles [profile] [--cwd <dir>]
 atlas run [--profile app:web,env:dev] [--cwd <dir>] [--] <command...>
-atlas export [--profile app:web,env:dev] [--cwd <dir>] [--out .env] [--force]
-atlas export [--profile app:web,env:dev] [--cwd <dir>] --stdout
+atlas export [--profile app:web,env:dev] [--cwd <dir>] [--out <path>|-] [--force]
 ```
 
-Options are parsed strictly. An unknown or repeated option, a blank `--cwd`, `--out` or `--profile`, or a `--cwd` that is not an existing directory is a usage error with exit code 2. `--cwd` and `--out` expand a leading `~`.
+Options are parsed strictly. An unknown or repeated option, a blank `--cwd`, `--out` or `--profile`, or a `--cwd` that is not an existing directory is a usage error with exit code 2. `--cwd` and `--out` expand a leading `~`. A lone `-` after an option that takes a value is that value, so `--profile -` names a profile called `-` and `--cwd -` a directory called `-`.
+
+`atlas profiles list` and `atlas profiles show` were merged into `atlas profiles`; both old forms fail with exit code 2, `_tag` `RetiredCommand` and a hint naming the replacement. A profile named `list` or `show` is listed by `atlas profiles` but cannot be shown with `atlas profiles <profile>`, because the retired path wins.
+
+### `init`
+
+`atlas init` writes an empty config, `{ "defaults": { "profiles": [], "exportFile": ".env" }, "profiles": {} }`, with mode `0600` to `.atlas/config.json` in the current directory, or to `~/.atlas/config.json` with `--global`. It never replaces an existing config: delete the file it names and run `atlas init` again to start over.
+
+The nearest project config hides every project config above it, so `atlas init` below a directory, other than the home directory, that already holds `.atlas/config.json` still writes its config and exits 0, then warns on stderr: `Profiles in <ancestor config> are now hidden from <directory> down`. The warning names the ancestor even when it is untrusted or malformed, because `init` never reads it. `--global` and an `init` in the home directory write the global config, which hides nothing, and print no warning.
+
+### `profiles`
+
+`atlas profiles` lists every profile, the configs that were found, the default profiles and the export file. `atlas profiles <profile>` shows one profile as it is configured and the config it comes from. An unknown name fails with exit code 1 and `_tag` `AtlasUnknownProfile`.
 
 ### `run`
 
@@ -93,7 +103,9 @@ Put Atlas options before the command. Atlas stops reading options at the first w
 
 ### `export`
 
-`--stdout` prints the dotenv body instead of writing a file, so it cannot be combined with `--out` or `--json`. Diagnostics always go to stderr, and the body is written only after every value has resolved, so a failed `--stdout` export writes nothing to stdout; check the exit status, because a shell redirection such as `> .env` truncates the target before Atlas starts.
+`--out -` (also `--out=-` and `-o -`) prints the dotenv body instead of writing a file and writes nothing else on success; `--force` is accepted and ignored there, and `--json` is a usage error. Diagnostics always go to stderr, and the body is written only after every value has resolved, so a failed `--out -` export writes nothing to stdout; check the exit status, because a shell redirection such as `> .env` truncates the target before Atlas starts. To write a file named `-`, pass `--out ./-`.
+
+An export needs at least one profile, from `defaults.profiles` or `--profile`. Without one it fails with exit code 1 and `_tag` `AtlasNothingToExport` and writes nothing: the hint says to run `atlas init` when no config exists, and otherwise to pass `--profile` or set `defaults.profiles` in the config it names.
 
 ### JSON output
 
@@ -103,9 +115,43 @@ Put Atlas options before the command. Atlas stops reading options at the first w
 | --- | --- |
 | `init` | `{ "path" }` |
 | `export` | `{ "path", "profiles", "keys" }`: the written file, the applied profiles in order and the exported key names, never values |
-| `profiles list` | `{ "globalPath", "projectPath", "defaults": { "profiles", "exportFile" }, "profiles": [{ "name", "description", "layer", "path", "shadows" }] }` |
-| `profiles show` | `{ "name", "layer", "path", "shadows", "profile" }` |
+| `profiles` | `{ "globalPath", "projectPath", "defaults": { "profiles", "exportFile" }, "profiles": [{ "name", "description", "layer", "path", "shadows" }] }` |
+| `profiles <profile>` | `{ "name", "layer", "path", "shadows", "profile" }` |
 
 `layer` is `global` or `project`, `path` is the config file that defined the profile, and `shadows` is the global config whose profile of the same name it overrides, or `null`. Paths that were not found are `null`.
 
-A failure writes `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }` to stdout and the same message to stderr. `atlas --help --json` and `atlas <command> --help --json` describe the commands, options and exit codes.
+A failure writes `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }` to stdout and the same message to stderr. `atlas --help --json` and `atlas <command> --help --json` describe the commands, options and exit codes; the first also carries `suggestions` and `retired`.
+
+### Error tags
+
+These expected failures carry their own `_tag` for scripts to match, a hint, and the original error in `causes` where there is one. Other failures, such as a missing env file or secret, keep the generic `_tag` `Exit`.
+
+| `_tag` | Exit code | Failure |
+| --- | --- | --- |
+| `AtlasUnknownProfile` | 1 | A requested or default profile is not defined |
+| `AtlasProfileCycle` | 1 | Profiles extend each other in a cycle |
+| `AtlasInvalidConfig` | 1 | A config is not valid JSON or does not match the schema |
+| `AtlasUntrustedConfig` | 1 | A discovered project config fails the trust check |
+| `AtlasNothingToExport` | 1 | `atlas export` has no profile to apply |
+| `AtlasOutputNotFile` | 1 | The output path exists and is not a regular file |
+| `AtlasOutputExists` | 1 | `export` without `--force` found its output file, or `init` found a config |
+| `AtlasWriteFailed` | 1 | Writing the named file failed; the filesystem error is the cause |
+| `AtlasNulValue` | 1 | A resolved value contains a NUL byte |
+| `AtlasInvalidEncoding` | 1 | An env or secret file is not valid UTF-8 |
+| `DotenvUnrepresentableValue` | 1 | A value cannot round-trip through a dotenv file |
+| `RetiredCommand` | 2 | `atlas profiles list` or `atlas profiles show` |
+
+## Suggestions
+
+`atlas`, `atlas --help` and `atlas help` list up to three suggested commands for the current directory under `Suggested:`, and `atlas --help --json` lists them in `suggestions`. Command help and `--version` show none. To choose them, Atlas loads the configs as every command does, after the same trust check, and checks whether the export file exists; it never reads env or secret files, runs nothing and uses no network, and a reason names profiles and config paths, never a value. The first matching state decides:
+
+| State | Suggested |
+| --- | --- |
+| A config is untrusted, unreadable or invalid | `atlas profiles`, which reports why |
+| No config | `atlas init`, then `atlas init --global`; only `atlas init --global` in the home directory |
+| A config without profiles | `atlas profiles`, naming the config to edit |
+| A default profile that no config defines | `atlas profiles`, naming the profile |
+| Default profiles | `atlas run <command>`, then `atlas run -p <first other profile> <command>`, then `atlas export` when `defaults.exportFile` is set and the file does not exist yet |
+| Profiles without defaults | `atlas run -p <first profile> <command>`, then `atlas profiles` |
+
+With profiles but only the global config, and outside the home directory, `atlas init` is added last, because a project config there would add project profiles. Inside a configured project it is never suggested, because a nested config would hide the project's profiles.

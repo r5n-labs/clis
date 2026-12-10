@@ -3,6 +3,7 @@ import { args, UsageError } from "@r5n/cli-core";
 import { createAnalysis } from "../composition/analysis";
 import { loadConfig } from "../config/loader";
 import type { LoadedConfig } from "../config/types";
+import { CACHE_DIRECTORY } from "../constants";
 import { collectChanges } from "../contexts/ChangeContextBuilder";
 import type { ReviewPlan } from "../domain/review-plan";
 import { endpointIdentity } from "../providers/create-evaluator";
@@ -31,7 +32,7 @@ export function loadReview(options: { config?: string; base?: string; only?: str
 } {
   validateStringOptions(options, ["config", "base", "only"]);
   const loaded = loadConfig(options.config);
-  const store = new EvaluationStore(join(loaded.stateDir, "cache"));
+  const store = new EvaluationStore(join(loaded.stateDir, CACHE_DIRECTORY));
   const only = options.only === undefined ? undefined : onlyGlobs(options.only);
   return { loaded, store, ...(only === undefined ? {} : { only }) };
 }

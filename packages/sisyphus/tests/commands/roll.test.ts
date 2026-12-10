@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ConfigManager } from "@r5n/cli-core";
+import { ConfigManager, Exit, UsageError } from "@r5n/cli-core";
 import { git } from "@r5n/cli-core/testing";
 import { SISYPHUS_DEFAULT_CONFIG } from "../../src/constants";
 import { Package, Stone } from "../../src/domain";
@@ -204,13 +204,6 @@ describe("RollCommand release metadata", () => {
     expect(await ReleaseLedger.loadActive(root)).not.toBeNull();
   });
 
-  test("no-commit release leaves lastStone metadata unchanged", async () => {
-    await runRoll(config, { noCommit: true });
-
-    const releasedConfig = JSON.parse(readFileSync(join(root, ".sisyphus/config.json"), "utf-8")) as SisyphusConfig;
-    expect(releasedConfig.lastStone).toEqual(PREVIOUS_LAST_STONE);
-  });
-
   test("preserves the committed baseline marker after the npm boundary is crossed", async () => {
     writeFileSync(
       join(root, PACKAGE_FILE),
@@ -303,8 +296,6 @@ describe("RollCommand release metadata", () => {
   test("rejects normal-roll-only flags in publish-only mode before checking the ledger", async () => {
     const cases: Array<[Partial<RollArgs>, string]> = [
       [{ changelog: true }, "--changelog"],
-      [{ noCommit: true }, "--no-commit"],
-      [{ preview: true }, "--preview"],
       [{ push: true }, "--push"],
     ];
     const activeLedger = writeLedgerSentinel(root);
@@ -334,10 +325,8 @@ describe("RollCommand release metadata", () => {
       ["--no-create-release", "--create-release"],
       ["--dry-run", "--dry-run"],
       ["--no-dry-run", "--dry-run"],
-      ["--noCommit", "--no-commit"],
       ["--npm", "--npm"],
       ["--no-npm", "--npm"],
-      ["--preview", "--preview"],
       ["--publish-only", "--publish-only"],
       ["--push", "--push"],
       ["--no-push", "--push"],
@@ -494,27 +483,44 @@ describe("RollCommand release metadata", () => {
     expect(await git(root, "tag", "--list")).toBe("");
   });
 
-  test("rejects preview combined with dryRun before touching the workspace", async () => {
-    const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
+  test.each([["--preview"], ["--keep"], ["--no-commit"], ["--noCommit"]])(
+    "CLI rejects the removed %s option as unknown",
+    async (flag) => {
+      const originalPackage = readFileSync(join(root, PACKAGE_FILE), "utf-8");
 
-    await expect(runRoll(config, { dryRun: true, preview: true })).rejects.toThrow(
-      "--preview cannot be combined with --dry-run",
-    );
+      const result = await runSis(["roll", flag, "--yes"], { cwd: root });
 
-    expect(readFileSync(join(root, PACKAGE_FILE), "utf-8")).toBe(originalPackage);
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain(flag);
+      expect(readFileSync(join(root, PACKAGE_FILE), "utf-8")).toBe(originalPackage);
+      expect(existsSync(join(root, STONE_FILE))).toBe(true);
+    },
+  );
+
+  test("--create-release without tags or push from the command line is a usage error", async () => {
+    const error = await runRoll(config, { createRelease: true, push: true, tags: false }).catch((failure) => failure);
+
+    expect(error).toBeInstanceOf(UsageError);
+    expect(error.message).toBe("Provider releases require both git tags and a remote push");
     expect(existsSync(join(root, STONE_FILE))).toBe(true);
   });
 
-  test("rejects explicit release flags combined with --noCommit", async () => {
-    await expect(runRoll(config, { createRelease: true, noCommit: true, push: true, tags: true })).rejects.toThrow(
-      "--no-commit cannot be combined with --create-release, --push, --tags",
-    );
-    await expect(runRoll(config, { noCommit: true, tags: true })).rejects.toThrow(
-      "--no-commit cannot be combined with --tags",
-    );
-    expect(existsSync(join(root, STONE_FILE))).toBe(true);
+  test("--create-release clashing with a configured tags setting stays a runtime error", async () => {
+    config.set("release", { ...config.get("release"), tags: false });
 
-    await expect(runRoll(config, { noCommit: true, tags: false })).resolves.toBeUndefined();
+    const error = await runRoll(config, { createRelease: true, push: true }).catch((failure) => failure);
+
+    expect(error).toBeInstanceOf(Exit);
+    expect(error).not.toBeInstanceOf(UsageError);
+    expect(error.message).toBe("Provider releases require both git tags and a remote push");
+    expect(existsSync(join(root, STONE_FILE))).toBe(true);
+  });
+
+  test("CLI exits 2 when --publish-only meets a normal-roll flag", async () => {
+    const result = await runSis(["roll", "--publish-only", "--push", "--yes"], { cwd: root });
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("--publish-only cannot be combined with --push");
   });
 
   test("--json failure after a rollback does not report the discarded commit or ledger", async () => {
@@ -555,9 +561,7 @@ describe("RollCommand release metadata", () => {
       [{ changelog: true }, "--changelog"],
       [{ createRelease: false }, "--create-release"],
       [{ dryRun: true }, "--dry-run"],
-      [{ noCommit: true }, "--no-commit"],
       [{ npm: true }, "--npm"],
-      [{ preview: true }, "--preview"],
       [{ publishOnly: true }, "--publish-only"],
       [{ push: false }, "--push"],
       [{ resume: true }, "--resume"],

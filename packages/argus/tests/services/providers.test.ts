@@ -126,7 +126,7 @@ test("Cloudflare previews need no credentials and unsupported selectors fail off
   const f = fixture();
   f.write("example.ts", "export function value() { return 1; }");
   writeJson(f.loaded.path, { ...f.loaded.config, model: "clef" });
-  const preview = await cli(f.directory, ["check", "--config", f.loaded.path, "--json"]);
+  const preview = await cli(f.directory, ["run", "--dry-run", "--config", f.loaded.path, "--json"]);
   expect(preview.code).toBe(0);
   expect(JSON.parse(preview.stdout)).toMatchObject({ model: "@cf/cloudflare/clef", summary: { pending: 1 } });
   expect(existsSync(f.store.directory)).toBe(false);
@@ -135,7 +135,7 @@ test("Cloudflare previews need no credentials and unsupported selectors fail off
   expect(run.stdout + run.stderr).toContain("CLOUDFLARE_ACCOUNT_ID");
   expect(existsSync(join(f.store.directory, "run.lock"))).toBe(false);
   writeJson(f.loaded.path, { ...f.loaded.config, model: "@cf/meta/llama-3.1-8b-instruct" });
-  const unsupported = await cli(f.directory, ["check", "--config", f.loaded.path]);
+  const unsupported = await cli(f.directory, ["run", "--dry-run", "--config", f.loaded.path]);
   expect(unsupported.code).toBe(1);
   expect(unsupported.stdout + unsupported.stderr).toContain("Unsupported Cloudflare review model");
 });

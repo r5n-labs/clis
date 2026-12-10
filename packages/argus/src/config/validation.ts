@@ -1,5 +1,5 @@
-import { Exit } from "@r5n/cli-core";
-import { boolean, fail, number, object, string } from "banditypes";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
+import { fail, number, object } from "banditypes";
 import { DEFAULT_EXCLUDE, DEFAULT_INCLUDE } from "../composition/scan-profile";
 import { CONFIG_VERSION, CONTEXT_MODES, DEFAULT_MODEL, GROUPS, MAX_QUESTIONS, MAX_REQUEST_BYTES } from "../constants";
 import type { ContextMode, Question } from "../domain/question";
@@ -40,9 +40,8 @@ export function closed(value: unknown, label: string, keys: readonly string[]): 
 }
 
 export function textValue(value: unknown): string {
-  const parsed = string()(value);
-  if (!parsed.trim()) throw new Exit("Expected a non-empty string");
-  return parsed;
+  if (typeof value !== "string" || !value.trim()) throw new Exit("Expected a non-empty string");
+  return value;
 }
 
 export function strings(value: unknown): string[] {
@@ -51,9 +50,28 @@ export function strings(value: unknown): string[] {
 }
 
 export function positiveInteger(value: unknown): number {
-  const parsed = number()(value);
-  if (!Number.isSafeInteger(parsed) || parsed <= 0) throw new Exit("Expected a positive integer");
-  return parsed;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0)
+    throw new Exit("Expected a positive integer");
+  return value;
+}
+
+function flag(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Exit("Expected true or false");
+  return value;
+}
+
+export function labelled<T>(label: string, parse: () => T): T {
+  try {
+    return parse();
+  } catch (error) {
+    if (!(error instanceof Exit))
+      throw new Exit(`${label}: Invalid value`, undefined, FAILURE_EXIT_CODE, { cause: error });
+    throw new Exit(`${label}: ${error.message}`, error.hint, FAILURE_EXIT_CODE, { tag: error._tag });
+  }
+}
+
+export function setting<T>(name: Setting, parse: () => T): T {
+  return labelled(name, parse);
 }
 
 const runReportLimitSchema = number().map((value) =>
@@ -69,9 +87,9 @@ export function runReportLimit(value: unknown): number {
 }
 
 export function probability(value: unknown): number {
-  const parsed = number()(value);
-  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1) throw new Exit("Expected a probability between 0 and 1");
-  return parsed;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1)
+    throw new Exit("Expected a probability between 0 and 1");
+  return value;
 }
 
 export function parseQuestion(value: unknown): Question {
@@ -90,32 +108,38 @@ export function parseQuestion(value: unknown): Question {
     "reviewQueues",
   ]);
   const question = object<Question>({
-    id: textValue,
+    id: (v) => labelled("id", () => textValue(v)),
     type: (v) => {
       if (v !== "choice") throw new Exit("Question type must be choice");
       return v;
     },
-    instructions: textValue,
+    instructions: (v) => labelled("instructions", () => textValue(v)),
     criteria: (v) =>
-      Object.fromEntries(
-        Object.entries(record(v, "criteria")).map(([key, description]) => [textValue(key), textValue(description)]),
+      labelled("criteria", () =>
+        Object.fromEntries(
+          Object.entries(record(v, "criteria")).map(([key, description]) => [textValue(key), textValue(description)]),
+        ),
       ),
-    context: (v) => {
-      const mode = v ?? "class";
-      if (!CONTEXT_MODES.some((item) => item === mode)) throw new Exit(`Unknown context mode: ${String(mode)}`);
-      return mode as ContextMode;
-    },
-    contextFiles: (v) => strings(v ?? []),
-    include: (v) => strings(v ?? ["**"]),
-    hasComments: (v) => boolean()(v ?? false),
-    flag: (v) => strings(v ?? []),
-    minConfidence: (v) => probability(v ?? 0),
-    minConcernProbability: (v) => (v === undefined ? undefined : probability(v)),
+    context: (v) =>
+      labelled("context", () => {
+        const mode = v ?? "class";
+        if (!CONTEXT_MODES.some((item) => item === mode)) throw new Exit(`Unknown context mode: ${String(mode)}`);
+        return mode as ContextMode;
+      }),
+    contextFiles: (v) => labelled("contextFiles", () => strings(v ?? [])),
+    include: (v) => labelled("include", () => strings(v ?? ["**"])),
+    hasComments: (v) => labelled("hasComments", () => flag(v ?? false)),
+    flag: (v) => labelled("flag", () => strings(v ?? [])),
+    minConfidence: (v) => labelled("minConfidence", () => probability(v ?? 0)),
+    minConcernProbability: (v) =>
+      v === undefined ? undefined : labelled("minConcernProbability", () => probability(v)),
     reviewQueues: (v) =>
       v === undefined
         ? undefined
-        : Object.fromEntries(
-            Object.entries(record(v, "review queues")).map(([choice, queue]) => [choice, parseReviewQueue(queue)]),
+        : labelled("reviewQueues", () =>
+            Object.fromEntries(
+              Object.entries(record(v, "review queues")).map(([choice, queue]) => [choice, parseReviewQueue(queue)]),
+            ),
           ),
   })(raw);
   if (question.minConcernProbability === undefined) delete question.minConcernProbability;
@@ -146,20 +170,23 @@ export function parseConfig(value: unknown): ArgusConfig {
       if (v !== CONFIG_VERSION) throw new Exit(`Expected config version ${CONFIG_VERSION}`);
       return v;
     },
-    root: textValue,
-    model: (v) => resolveModel(textValue(v ?? DEFAULT_MODEL)).id,
-    include: (v) => strings(v ?? DEFAULT_INCLUDE),
-    exclude: (v) => strings(v ?? DEFAULT_EXCLUDE),
-    maxQuestions: (v) => positiveInteger(v ?? MAX_QUESTIONS),
-    maxRequestBytes: (v) => positiveInteger(v ?? MAX_REQUEST_BYTES),
+    root: (v) => setting("root", () => textValue(v)),
+    model: (v) => setting("model", () => resolveModel(textValue(v ?? DEFAULT_MODEL)).id),
+    include: (v) => setting("include", () => strings(v ?? DEFAULT_INCLUDE)),
+    exclude: (v) => setting("exclude", () => strings(v ?? DEFAULT_EXCLUDE)),
+    maxQuestions: (v) => setting("maxQuestions", () => positiveInteger(v ?? MAX_QUESTIONS)),
+    maxRequestBytes: (v) => setting("maxRequestBytes", () => positiveInteger(v ?? MAX_REQUEST_BYTES)),
     keepRunReports: (v) => runReportLimit(v ?? DEFAULT_KEEP_RUN_REPORTS),
-    keepRequestPayloads: (v) => boolean()(v ?? false),
+    keepRequestPayloads: (v) => setting("keepRequestPayloads", () => flag(v ?? false)),
     questions: () =>
       Object.fromEntries(
         GROUPS.map((group) => {
           const entries = questions[group] ?? [];
           if (!Array.isArray(entries)) throw new Exit(`questions.${group} must be an array`);
-          const parsed = entries.map(parseQuestion).map(upgradeBundledQuestion).map(withReviewQueues);
+          const parsed = entries
+            .map((entry, index) => labelled(`questions.${group}[${index}]`, () => parseQuestion(entry)))
+            .map(upgradeBundledQuestion)
+            .map(withReviewQueues);
           if (new Set(parsed.map((q) => q.id)).size !== parsed.length)
             throw new Exit(`Duplicate question ID in ${group}`);
           return [group, parsed];

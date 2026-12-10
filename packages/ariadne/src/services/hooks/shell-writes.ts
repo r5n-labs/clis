@@ -1,9 +1,9 @@
-import { basename, isAbsolute, join, normalize, resolve } from "node:path";
+import { basename, isAbsolute, join, resolve } from "node:path";
 import { isDirectory } from "./projects";
 import { baseName, gitCall, type ShellCommand } from "./shell-words";
 import type { WriteTarget } from "./write-policy";
 
-export type ShellStep = { command: ShellCommand; targets: WriteTarget[]; resolved: boolean };
+export type ShellStep = { command: ShellCommand; targets: WriteTarget[]; resolved: boolean; hiddenOutput: boolean };
 type ShellSteps = { directory: string; steps: ShellStep[] };
 
 type Writes = { removed?: string[]; written?: string[]; created?: string[] };
@@ -66,11 +66,6 @@ export function simpleWords({ words }: ShellCommand): string[] {
   return start === -1 ? [] : [baseName(words[start] ?? ""), ...words.slice(start + 1)];
 }
 
-export function namesOtherDescriptor(path: string): boolean {
-  const spelt = normalize(path);
-  return OTHER_DESCRIPTOR.test(spelt) && !OWN_OUTPUT.test(spelt);
-}
-
 function operands(args: readonly string[], valued = ""): string[] {
   const options = new Set(valued.split(" "));
   const end = args.indexOf(END_OF_OPTIONS);
@@ -90,19 +85,21 @@ function optionName(arg: string): string {
 }
 
 function shellStep(command: ShellCommand, base: string | null): ShellStep {
-  if (!command.literal) return { command, resolved: false, targets: [] };
+  if (!command.literal) return { command, hiddenOutput: command.outputs.length > 0, resolved: false, targets: [] };
   const [name = "", ...args] = simpleWords(command);
   const call = name === "git" ? gitCall(args) : null;
   const from = base === null ? null : resolve(base, ...(call?.directories ?? []));
   const writes = call === null ? commandWrites(name, args, base) : gitWrites(call.subcommand, call.args, from);
+  const outputs = targets(base, "file", command.outputs);
   const located = [
-    ...targets(base, "file", command.outputs),
+    ...outputs,
     ...targets(from, "file", writes?.written),
     ...targets(from, "directory", writes?.created),
     ...targets(from, "removed", writes?.removed),
   ];
   const known = located.filter((target): target is WriteTarget => target !== null);
-  return { command, resolved: writes !== null && known.length === located.length, targets: known };
+  const hiddenOutput = outputs.some((target) => target === null);
+  return { command, hiddenOutput, resolved: writes !== null && known.length === located.length, targets: known };
 }
 
 function targets(

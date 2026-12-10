@@ -1,9 +1,9 @@
 import { Exit } from "@r5n/cli-core";
+import { startCommand } from "../../domain/commands";
 import type { Task } from "../../domain/types";
 import { readSleepFacts } from "../sleep";
 import { sleepDue } from "../sleep-due";
-import { isWorkEntry, readLedger, undoneBy } from "../sleep-ledger";
-import { changesKnowledge } from "../sleep-undo";
+import { changesKnowledge, isWorkEntry, readLedger, undoneBy } from "../sleep-ledger";
 import { listTasks, readActive, readConfig, stateDirectory } from "../store";
 import { claimsElsewhere } from "../worktrees";
 
@@ -22,8 +22,8 @@ export async function resumeCommands(root: string): Promise<string[]> {
   const known = tasks.length + (listing?.invalid.length ?? 0) > 0;
   return [
     "ari next",
-    ...(known ? ["ari list"] : []),
-    ...orphans.slice(0, MAX_ADOPTED).map((id) => `ari start ${id}`),
+    ...(known ? ["ari task"] : []),
+    ...orphans.slice(0, MAX_ADOPTED).map((id) => startCommand(id)),
     ...(holdsHere ? ["ari context"] : []),
     ...(await memoryCommands(root, state)),
   ];
@@ -47,7 +47,7 @@ async function claimsOrNone(root: string): Promise<Map<string, string>> {
 async function memoryCommands(root: string, state: string): Promise<string[]> {
   const due = await quietly(() => sleepDueNow(root));
   const undoable = await quietly(() => hasUndoableSleep(state));
-  return [...(due === true ? ["ari sleep"] : []), ...(undoable === true ? ["ari sleep --undo"] : [])];
+  return [...(due === true ? ["ari memory --sleep"] : []), ...(undoable === true ? ["ari memory --sleep --undo"] : [])];
 }
 
 async function sleepDueNow(root: string): Promise<boolean> {

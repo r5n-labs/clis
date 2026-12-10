@@ -24,6 +24,8 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 | Build one package | `bun --filter @r5n/sisyphus build` |
 | Lint and format (writes) | `bun lint` |
 | Lint read-only | `bun biome check` |
+| Check file sizes | `bun run lint:size` |
+| Preview a diff's argus checks (no model call) | `bun argus run --dry-run --base <rev>` |
 | Type check every workspace | `bun check` |
 | Run all tests (sequential) | `bun run test` |
 | Run some tests | `bun test packages/sisyphus/tests --timeout 30000` |
@@ -110,6 +112,7 @@ throw new UsageError("--from and --to conflict", "Pass one of them");           
 - `--help/-h`, `--interactive/-i`, `--version/-v` and `--json/-j` are global. Parsing is strict; `strict: false` and `passthrough: true` (`atlas run`) are the exceptions.
 - A command with `json: true` emits exactly one `ctx.output.result(data, render?)`. In JSON mode stdout carries only that document, so logs, prompts and subprocess output go to stderr. Failures write `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }`.
 - Commands return a number or throw: `Exit` (1), `UsageError` (2), `Cancel` (0). They never call `process.exit` or set `process.exitCode`; `cli.main()` is the only exit point, and startup code uses `renderFailure`. The entry module calls `void cli.main()` and never awaits it: awaiting keeps a command alive that can no longer finish.
+- Give each command a `tier`: `primary` (default), `advanced`, or `internal` for machine-called commands, which help and the menu hide while `--help --json` still lists them. `defineCli({ suggest })` takes a hook for global help that reads local files only (no network, subprocess or prompt) and returns at most three `{ command, reason }` entries; `retired` lists removed or merged paths (`{ path, replacement, hint? }`), which fail with exit 2 and `_tag` `RetiredCommand`. No aliases, no argv forwarding.
 - `ConfigManager` holds `<path>.lock` while it saves, so a config directory must be writable.
 - Prompts need a terminal: guard them with `canPrompt()` and offer a flag for every prompt. `ctx.interactive` needs `prompts: true`, no positionals, stdin and stdout on a terminal and JSON mode off.
 - Wrap subprocess failures with context (`runInContext` in sisyphus) so messages carry operation, input and cause. Never swallow `.nothrow()` results: inspect `exitCode` and surface stderr.
@@ -123,6 +126,8 @@ throw new UsageError("--from and --to conflict", "Pass one of them");           
 - Pass command shims through a subprocess `env`, never by changing `process.env.PATH` in the test process. Isolate global Git config (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`) whenever a test uses a real host URL. Tests never contact real GitHub or GitLab services.
 - The preload lets git use local paths only, so a git command that escapes its fixture cannot reach a network remote. A fixture with a stand-in `ssh` opts in with `git config protocol.ssh.allow always` in its own repository. A subprocess given its own `env` must keep the `GIT_CONFIG_*` variables. Run mutation checks of git or release code only in a throwaway clone without a remote.
 
-## Git Hooks
+## Git Hooks and Custom Checks
 
 `lefthook.yml` runs Biome in write mode on staged `*.{jsx,tsx,ts,js,json}` files before every commit and re-stages what it fixes. Hooks are installed by lefthook's postinstall.
+
+`.argus/config.json` holds the repository's argus review questions, Biome rejects any `zod` import, and `bun run lint:size`, which CI runs after Biome, fails on any tracked `.ts` or `.tsx` file over 1000 lines; `tools/AGENTS.md` covers the details.

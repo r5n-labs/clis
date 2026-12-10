@@ -16,8 +16,9 @@ export async function collectChanges(loaded: LoadedConfig, project: Project): Pr
   const { commit } = project.git;
   const baseline = await baselineProject(loaded, commit, project.git.prefix, project);
   const changes: ChangedFile[] = [];
+  const skipped = new Set(project.skipped?.map((file) => file.path));
   for (const path of [...new Set([...project.git.changed, ...project.git.untracked])].sort()) {
-    if (!matches(path, loaded.config.include) || isExcluded(path, loaded.config.exclude)) continue;
+    if (skipped.has(path) || !matches(path, loaded.config.include) || isExcluded(path, loaded.config.exclude)) continue;
     const file = project.git.tracked.has(path) || project.git.untracked.has(path) ? project.files.get(path) : undefined;
     if (!file && project.git.skipWorktree.has(path)) continue;
     const previous = baseline.files.get(path);

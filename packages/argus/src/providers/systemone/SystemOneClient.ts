@@ -74,8 +74,8 @@ export class SystemOneClient implements Evaluator {
         headers: { Authorization: `Bearer ${this.provider.key}`, "Content-Type": "application/json" },
         body,
       });
-    } catch {
-      throw new RequestFailure(`${this.provider.name} request failed or timed out`, true);
+    } catch (cause) {
+      throw new RequestFailure(`${this.provider.name} request failed or timed out`, true, 0, { cause });
     }
     if (!response.ok) {
       const failure = httpFailure(response, this.scheduler.now(), this.provider.name);

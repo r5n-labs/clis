@@ -6,15 +6,7 @@ import { testContext } from "./context";
 
 export type RollArgs = InferArgs<typeof rollArgs>;
 
-const DEFAULT_ROLL_ARGS: RollArgs = {
-  abort: false,
-  keep: false,
-  noCommit: false,
-  preview: false,
-  publishOnly: false,
-  resume: false,
-  yes: true,
-};
+const DEFAULT_ROLL_ARGS: RollArgs = { abort: false, pr: false, publishOnly: false, resume: false, yes: true };
 
 export async function runRoll(
   config: ConfigManager<SisyphusConfig>,

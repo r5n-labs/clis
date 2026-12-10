@@ -1,4 +1,5 @@
 import { Exit } from "@r5n/cli-core";
+import { answerCommand, blockCommand, startCommand } from "./commands";
 import { compareStrings } from "./compare";
 import { sha256Hex } from "./hash";
 import { stableStringify } from "./json";
@@ -15,6 +16,12 @@ import type {
 
 export const BUDGET_EXHAUSTED = "attempt budget exhausted";
 const FAILED_ATTEMPTS_STAT = "failedAttempts";
+const FOLDED_DIGEST_STAT = "foldedDigest";
+const DERIVED_STATS: ReadonlySet<string> = new Set([FAILED_ATTEMPTS_STAT, FOLDED_DIGEST_STAT]);
+const DIGEST_HEX_DIGITS = 12;
+const HEX_RADIX = 16;
+const NO_MARKER = -1;
+const LINE_BREAK = "\n";
 
 export type FrozenHashes = {
   contractHash: string;
@@ -29,10 +36,10 @@ type EventDetails = { stage?: string | null; detail?: string | null; by?: string
 
 const STATUS_HINTS: Record<TaskStatus, (id: string) => string> = {
   active: () => "Run 'ari done' to finish the current stage",
-  blocked: (id) => `Run 'ari resolve ${id} --answer <text>'`,
-  done: () => "Done tasks are final; create a follow-up with 'ari new \"<title>\"'",
-  draft: (id) => `Complete the contract, then run 'ari ready ${id}'`,
-  ready: (id) => `Run 'ari start ${id}'`,
+  blocked: (id) => `A person answers it with '${answerCommand(id)}'`,
+  done: () => "Done tasks are final; create a follow-up with 'ari task --new \"<title>\"'",
+  draft: (id) => `Complete the contract, then run '${startCommand(id)}'`,
+  ready: (id) => `Run '${startCommand(id)}'`,
 };
 
 function historyEvent(type: HistoryType, at: string, details: EventDetails = {}): HistoryEvent {
@@ -148,7 +155,11 @@ export function amend(record: TaskRecord, amendment: Amendment, at: string): Tas
 
 export function block(record: TaskRecord, reason: string, at: string): TaskRecord {
   requireStatus(record, ["active"], "block");
-  const question = requireText(reason, "Blocking a task needs a question for a human", "Pass --reason <text>");
+  const question = requireText(
+    reason,
+    "Blocking a task needs a question for a person",
+    `Run '${blockCommand(record.id)}'`,
+  );
   return {
     ...record,
     history: [...record.history, historyEvent("blocked", at, { detail: question })],
@@ -164,7 +175,7 @@ export function resolve(record: TaskRecord, answer: string, at: string): TaskRec
     ...record,
     attempts: 0,
     history: [...record.history, historyEvent("resolved", at, { detail: text })],
-    notes: [...record.notes, { at, promoted: false, text }],
+    notes: [...record.notes, { at, promoted: true, text }],
     question: null,
     status: "active",
   };
@@ -191,12 +202,27 @@ export function addNote(record: TaskRecord, text: string, at: string): TaskRecor
 }
 
 export function withJournalStats(record: TaskRecord, journal: readonly JournalEvent[]): TaskRecord {
-  const counts = new Map<string, number>(
-    Object.entries(record.journalStats ?? {}).filter(([type]) => type !== FAILED_ATTEMPTS_STAT),
-  );
-  for (const event of journal) counts.set(event.type, (counts.get(event.type) ?? 0) + 1);
+  const stats = record.journalStats ?? {};
+  const counts = new Map<string, number>(Object.entries(stats).filter(([type]) => !DERIVED_STATS.has(type)));
+  const digests = prefixDigests(journal);
+  const folded = digests.lastIndexOf(stats[FOLDED_DIGEST_STAT] ?? NO_MARKER) + 1;
+  for (const event of journal.slice(folded)) counts.set(event.type, (counts.get(event.type) ?? 0) + 1);
   const failed = record.history.filter((event) => event.type === "failed").length;
-  return { ...record, journalStats: { ...Object.fromEntries(counts), [FAILED_ATTEMPTS_STAT]: failed } };
+  const marker = digests.at(-1);
+  const journalStats = {
+    ...Object.fromEntries(counts),
+    [FAILED_ATTEMPTS_STAT]: failed,
+    ...(marker === undefined ? {} : { [FOLDED_DIGEST_STAT]: marker }),
+  };
+  return { ...record, journalStats };
+}
+
+function prefixDigests(journal: readonly JournalEvent[]): number[] {
+  const hasher = new Bun.CryptoHasher("sha256");
+  return journal.map((event) => {
+    hasher.update(`${stableStringify(event)}${LINE_BREAK}`);
+    return Number.parseInt(hasher.copy().digest("hex").slice(0, DIGEST_HEX_DIGITS), HEX_RADIX);
+  });
 }
 
 export function withKnowledgeUsed(record: TaskRecord, ids: readonly string[]): TaskRecord {
@@ -205,7 +231,7 @@ export function withKnowledgeUsed(record: TaskRecord, ids: readonly string[]): T
 }
 
 export function markNotesPromoted(record: TaskRecord, indices: readonly number[]): TaskRecord {
-  const hint = `Run 'ari sleep' to list the unpromoted notes of "${record.id}"`;
+  const hint = `Run 'ari memory --sleep' to list the unpromoted notes of "${record.id}"`;
   for (const index of indices) {
     const note = record.notes[index];
     if (note === undefined) throw new Exit(`Task "${record.id}" has no note ${index}`, hint);

@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { args, Cancel, color, confirm, Exit, group, note, positionals, text, UsageError } from "@r5n/cli-core";
-import { CLI_BIN, DEFAULT_PROFILE } from "../constants";
+import { CLI_BIN, INIT_PROFILE, RESERVED_PROFILE_NAMES } from "../constants";
 import { defineCommand } from "../define-command";
 import { homeOf, type StatePaths, statePaths } from "../home";
 import { newProfileJobHooks, parseGitHubUrl } from "../providers";
@@ -26,7 +26,7 @@ export const init = defineCommand({
       displayDefault: DEFAULT_NAME_PREFIX,
       type: "string",
     },
-    profile: { alias: "p", description: "Set the profile name", displayDefault: DEFAULT_PROFILE, type: "string" },
+    profile: { alias: "p", description: "Set the profile name", displayDefault: INIT_PROFILE, type: "string" },
     runners: { alias: "c", description: "Set the runner count", displayDefault: "1", type: "number" },
   }),
   positionals: positionals({ url: { description: "GitHub repository or organisation URL" } }),
@@ -35,8 +35,9 @@ export const init = defineCommand({
   examples: ["hydra init https://github.com/owner/repo -c 2", "hydra init https://github.com/org --profile org"],
   run: async (ctx) => {
     const profileName = ctx.interactive
-      ? await text({ initialValue: ctx.args.profile ?? DEFAULT_PROFILE, message: "Profile name", validate: blankName })
-      : parseProfileName(ctx.args.profile ?? DEFAULT_PROFILE);
+      ? await text({ initialValue: ctx.args.profile ?? INIT_PROFILE, message: "Profile name", validate: nameProblem })
+      : parseProfileName(ctx.args.profile ?? INIT_PROFILE);
+    const os = hostOs();
 
     const isNewInit = !ctx.config.exists();
     const existing = isNewInit ? undefined : ownProfile(ctx.config.get("profiles"), profileName);
@@ -54,8 +55,8 @@ export const init = defineCommand({
     const paths = statePaths(homeOf(ctx.config));
     const directory = existing?.directory ?? paths.runners;
     const profile = ctx.interactive
-      ? await runInitForm(directory)
-      : profileFromArgs(ctx.positionals.url, ctx.args, directory);
+      ? await runInitForm(directory, os)
+      : profileFromArgs(ctx.positionals.url, ctx.args, directory, os);
     await ensureDirectories(paths);
     const profiles = { ...(isNewInit ? {} : ctx.config.get("profiles")), [profileName]: profile };
 
@@ -72,7 +73,7 @@ export const init = defineCommand({
         `${color.dim("Name:")} ${profile.name}`,
         profile.labels ? `${color.dim("Labels:")} ${profile.labels}` : "",
         "",
-        `Run ${color.green(`${CLI_BIN} create${profileName !== ctx.config.get("defaultProfile") ? ` ${profileName}` : ""}`)} to provision runners.`,
+        `Run ${color.green(`${CLI_BIN} start${profileName !== ctx.config.get("defaultProfile") ? ` ${profileName}` : ""} --create`)} to provision and start runners.`,
       ]
         .filter(Boolean)
         .join("\n"),
@@ -88,13 +89,15 @@ function ownProfile(profiles: Record<string, Profile>, name: string): Profile | 
   return Object.hasOwn(profiles, name) ? profiles[name] : undefined;
 }
 
-function blankName(value: string | undefined): string | undefined {
-  return value?.trim() ? undefined : "Profile name is required";
+function nameProblem(value: string | undefined): string | undefined {
+  if (!value?.trim()) return "Profile name is required";
+  if (!RESERVED_PROFILE_NAMES.includes(value)) return undefined;
+  return `The profile name "${value}" is reserved: hydra profile ${value} names a removed command`;
 }
 
 function parseProfileName(value: string): string {
-  const problem = blankName(value);
-  if (problem) throw new UsageError(problem, "Pass --profile <name>");
+  const problem = nameProblem(value);
+  if (problem) throw new UsageError(problem, `Pass --profile <name> other than ${RESERVED_PROFILE_NAMES.join(", ")}`);
   return value;
 }
 
@@ -104,7 +107,7 @@ async function ensureDirectories(paths: StatePaths): Promise<void> {
   await mkdir(paths.runners, { recursive: true });
 }
 
-async function runInitForm(directory: string): Promise<Profile> {
+async function runInitForm(directory: string, os: Os): Promise<Profile> {
   const values = await group(
     {
       url: () =>
@@ -145,7 +148,7 @@ async function runInitForm(directory: string): Promise<Profile> {
     },
   );
 
-  return newProfile(directory, {
+  return newProfile(directory, os, {
     labels: values.labels || undefined,
     name: values.name,
     numberOfMachines: parseRunnerCount(values.runners),
@@ -153,11 +156,11 @@ async function runInitForm(directory: string): Promise<Profile> {
   });
 }
 
-function profileFromArgs(url: string | undefined, values: InitArgs, directory: string): Profile {
+function profileFromArgs(url: string | undefined, values: InitArgs, directory: string, os: Os): Profile {
   if (!url) throw new UsageError("URL is required", "Usage: hydra init <url>");
   validateUrl(url);
 
-  return newProfile(directory, {
+  return newProfile(directory, os, {
     labels: values.labels,
     name: parseRunnerNamePrefix(values.name ?? DEFAULT_NAME_PREFIX),
     numberOfMachines: parseRunnerCount(values.runners ?? DEFAULT_RUNNER_COUNT),
@@ -167,6 +170,7 @@ function profileFromArgs(url: string | undefined, values: InitArgs, directory: s
 
 function newProfile(
   directory: string,
+  os: Os,
   values: { labels: string | undefined; name: string; numberOfMachines: number; url: string },
 ): Profile {
   return {
@@ -175,10 +179,8 @@ function newProfile(
     labels: values.labels,
     name: values.name,
     numberOfMachines: values.numberOfMachines,
-    os: detectOs(),
-    overwrite: false,
+    os,
     provider: "github",
-    run: false,
     url: values.url,
   };
 }
@@ -194,8 +196,15 @@ function validateUrl(url: string): void {
   }
 }
 
-function detectOs(): Os {
-  if (process.platform === "darwin") return "osx";
-  if (process.platform === "win32") return "windows";
-  return "linux";
+const HOST_OS: Partial<Record<NodeJS.Platform, Os>> = { darwin: "osx", linux: "linux" };
+
+function hostOs(): Os {
+  const os = HOST_OS[process.platform];
+  if (os) return os;
+  throw new Exit(
+    `Hydra runs runners on macOS and Linux, not on ${process.platform}`,
+    "Run hydra on a macOS or Linux host",
+    undefined,
+    { tag: "PlatformUnsupported" },
+  );
 }

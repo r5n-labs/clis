@@ -1,14 +1,15 @@
 import { join } from "node:path";
-import { args } from "@r5n/cli-core";
+import { args, type CommandContext, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import type { LoadedConfig } from "../config/types";
-import { defineCommand } from "../define-command";
+import { VERIFICATIONS_DIRECTORY } from "../constants";
+import { type CliState, defineCommand } from "../define-command";
 import type { RequestBatch, ReviewPlan } from "../domain/review-plan";
 import { createEvaluator } from "../providers/create-evaluator";
 import { DEFAULT_RETRIES, MAX_RETRIES } from "../providers/retries";
 import { ReviewProgress } from "../reports/ReviewProgress";
-import { reportData } from "../reports/report-data";
+import { type Report, reportData } from "../reports/report-data";
 import { reportIndex } from "../reports/report-index";
-import { runSummary } from "../reports/terminal";
+import { runSummary, terminalReport } from "../reports/terminal";
 import { RequestBatcher } from "../services/RequestBatcher";
 import { DEFAULT_CONCURRENCY, MAX_CONCURRENCY, ReviewRunner } from "../services/ReviewRunner";
 import { DEFAULT_FOLLOW_UP_LIMIT, ReviewSession, selectRequests } from "../services/ReviewSession";
@@ -19,10 +20,27 @@ import { integerBetween, nonNegativeInteger } from "./options";
 import { reviewBase } from "./prompts";
 import { loadReview, prepareReview, scopedArgs } from "./shared";
 
-const BLOCKED_EXIT_CODE = 1;
 const MIN_CONCURRENCY = 1;
 const MIN_RETRIES = 0;
 
+const runArgs = args({
+  ...scopedArgs,
+  dryRun: {
+    type: "boolean",
+    default: false,
+    description: "Only plan: list pending checks and the request count, with no model call, credentials or writes",
+  },
+  limit: { type: "number", default: 0, description: "Maximum requests this run (0 means unlimited)" },
+  concurrency: { type: "number", default: DEFAULT_CONCURRENCY, description: "Maximum simultaneous requests (1–32)" },
+  retries: { type: "number", default: DEFAULT_RETRIES, description: "Retries per failed request (0–10)" },
+  followUpLimit: {
+    type: "number",
+    default: DEFAULT_FOLLOW_UP_LIMIT,
+    description: "Maximum expanded-context requests this run (0 disables them); also counts towards --limit",
+  },
+});
+
+type RunOptions = CommandContext<CliState, typeof runArgs>["args"];
 type RunSettings = {
   loaded: LoadedConfig;
   store: EvaluationStore;
@@ -30,6 +48,17 @@ type RunSettings = {
   concurrency: number;
   retries: number;
 };
+
+function requestSettings(options: RunOptions): Pick<RunSettings, "options" | "concurrency" | "retries"> {
+  return {
+    options: {
+      limit: nonNegativeInteger(options.limit, "--limit"),
+      followUpLimit: nonNegativeInteger(options.followUpLimit, "--follow-up-limit"),
+    },
+    concurrency: integerBetween(options.concurrency, "--concurrency", MIN_CONCURRENCY, MAX_CONCURRENCY),
+    retries: integerBetween(options.retries, "--retries", MIN_RETRIES, MAX_RETRIES),
+  };
+}
 
 async function evaluatePending(
   plan: ReviewPlan,
@@ -61,39 +90,39 @@ function reportPruning(pruned: string[], failures: string[], keep: number): void
   for (const failure of failures) console.error(`Cannot prune old run report ${failure}`);
 }
 
+function exitCode(report: Report): number | undefined {
+  return report.summary.blocked ? FAILURE_EXIT_CODE : undefined;
+}
+
 export const run = defineCommand({
   name: "run",
-  description: "Evaluate only the questions missing from the cache",
-  args: args({
-    ...scopedArgs,
-    limit: { type: "number", default: 0, description: "Maximum requests this run (0 means unlimited)" },
-    concurrency: { type: "number", default: DEFAULT_CONCURRENCY, description: "Maximum simultaneous requests (1–32)" },
-    retries: { type: "number", default: DEFAULT_RETRIES, description: "Retries per failed request (0–10)" },
-    followUpLimit: {
-      type: "number",
-      default: DEFAULT_FOLLOW_UP_LIMIT,
-      description: "Maximum expanded-context requests this run (0 disables them); also counts towards --limit",
-    },
-  }),
+  description: "Evaluate the checks missing from the cache, or preview them with --dry-run",
+  args: runArgs,
   json: true,
   prompts: true,
-  examples: ["argus run --limit 5", "argus run --base HEAD --json", "argus run --only 'src/**' --limit 5"],
+  examples: [
+    "argus run --dry-run",
+    "argus run --dry-run --base HEAD --json",
+    "argus run --limit 5",
+    "argus run --only 'src/**' --limit 5 --json",
+  ],
   run: async (ctx) => {
-    const options = {
-      limit: nonNegativeInteger(ctx.args.limit, "--limit"),
-      followUpLimit: nonNegativeInteger(ctx.args.followUpLimit, "--follow-up-limit"),
-    };
-    const concurrency = integerBetween(ctx.args.concurrency, "--concurrency", MIN_CONCURRENCY, MAX_CONCURRENCY);
-    const retries = integerBetween(ctx.args.retries, "--retries", MIN_RETRIES, MAX_RETRIES);
+    const settings = requestSettings(ctx.args);
     const { loaded, store, only } = loadReview(ctx.args);
     const base = await reviewBase(loaded, ctx.args.base, ctx.interactive);
+    if (ctx.args.dryRun) {
+      const plan = await prepareReview(loaded, store, base, only);
+      const report = reportData(plan, new RequestBatcher().batches(plan, loaded.config).length);
+      ctx.output.result(reportIndex(report), () => terminalReport(report, false));
+      return exitCode(report);
+    }
     const release = store.lock();
     try {
       const plan = await prepareReview(loaded, store, base, only);
       const pending = new RequestBatcher().batches(plan, loaded.config);
-      const remaining = await evaluatePending(plan, pending, { loaded, store, options, concurrency, retries });
+      const remaining = await evaluatePending(plan, pending, { loaded, store, ...settings });
       const report = reportData(plan, remaining.length);
-      new VerificationStore(loaded.root, join(loaded.stateDir, "verifications")).apply(report);
+      new VerificationStore(loaded.root, join(loaded.stateDir, VERIFICATIONS_DIRECTORY)).apply(report);
       const document = reportIndex(report);
       const keep = loaded.config.keepRunReports;
       const saved = saveRunReport(runReportPath(loaded.stateDir), document, keep);
@@ -101,7 +130,7 @@ export const run = defineCommand({
       ctx.output.result({ ...document, reportPath: saved.path, prunedReports: saved.pruned.length }, () =>
         runSummary(report, { config: loaded.path, path: saved.path, base }),
       );
-      return report.summary.blocked ? BLOCKED_EXIT_CODE : undefined;
+      return exitCode(report);
     } finally {
       release();
     }

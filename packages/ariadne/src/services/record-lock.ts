@@ -25,6 +25,15 @@ export function withLock<T>(path: string, subject: string, use: () => T): T {
   }
 }
 
+export async function withLockWhile<T>(path: string, subject: string, use: () => Promise<T>): Promise<T> {
+  acquire(path, subject);
+  try {
+    return await use();
+  } finally {
+    rmSync(path, { force: true });
+  }
+}
+
 function acquire(path: string, subject: string): void {
   mkdirSync(dirname(path), { recursive: true });
   const deadline = Date.now() + TIMEOUT_MS;

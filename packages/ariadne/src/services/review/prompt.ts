@@ -18,6 +18,7 @@ export type ReviewPromptText = { prompt: string; argus: ArgusSection | null };
 
 const MAX_PROMPT_BYTES = 120_000;
 const MIN_DIFF_BYTES = 20_000;
+const MIN_LIST_BYTES = 4_000;
 const BREAKS_AROUND_SECTIONS = 3;
 const SHORT_COMMIT = 12;
 const SECTION_BREAK = "\n\n";
@@ -26,7 +27,7 @@ const EXAMPLE = '{"verdict":"fail","findings":[{"severity":"major","file":"src/a
 
 export function reviewPrompt(input: ReviewPromptInput): ReviewPromptText {
   const { contract, stage } = input;
-  const base = [
+  const opening = [
     [
       `You review a change for the Ariadne task "${contract.id}" (${contract.title}), at stage ${stage}.`,
       "You run in a temporary copy of the repository. Read any file you need, but change nothing: a changed file fails the review.",
@@ -39,30 +40,70 @@ export function reviewPrompt(input: ReviewPromptInput): ReviewPromptText {
       '- "verdict" is "pass" when the change meets the contract and has no critical or major problem, otherwise "fail".',
       `- "severity" is one of ${REVIEW_SEVERITIES.join(", ")}; "file" and "line" may be null; "findings" may be empty.`,
     ].join("\n"),
-    `## Contract (${input.contractPath})\n\n${input.contractText.trim()}`,
-    [
-      `## Files changed since ${input.base.slice(0, SHORT_COMMIT)}`,
-      "",
-      ...(input.changedFiles.length === 0 ? ["(none)"] : input.changedFiles.map((file) => `- ${file}`)),
-    ].join("\n"),
   ].join(SECTION_BREAK);
+  const reserved = MIN_DIFF_BYTES + bytes(diffSection("")) + SECTION_BREAK.length * BREAKS_AROUND_SECTIONS;
+  const spare = MAX_PROMPT_BYTES - reserved - bytes(opening);
+  const contractSection = `## Contract (${input.contractPath})\n\n${contractWithin(input, spare - MIN_LIST_BYTES)}`;
+  const heading = `## Files changed since ${input.base.slice(0, SHORT_COMMIT)}\n\n`;
+  const listRoom = spare - bytes(contractSection) - bytes(heading);
+  const files = `${heading}${fileLines(input.changedFiles, listRoom).join("\n")}`;
+  const base = [opening, contractSection, files].join(SECTION_BREAK);
   const argus = argusSectionWithin(input, base);
   const head = argus === null ? base : [base, argus.text].join(SECTION_BREAK);
-  const room = MAX_PROMPT_BYTES - Buffer.byteLength(head) - SECTION_BREAK.length * 2;
-  const prompt = [head, `## Diff\n\n${FENCE}diff\n${fitted(input.diff, room)}\n${FENCE}`].join(SECTION_BREAK);
-  return { argus, prompt };
+  const room = Math.max(0, MAX_PROMPT_BYTES - bytes(head) - SECTION_BREAK.length - bytes(diffSection("")));
+  return { argus, prompt: [head, diffSection(fitted(input.diff, room))].join(SECTION_BREAK) };
+}
+
+function diffSection(diff: string): string {
+  return `## Diff\n\n${FENCE}diff\n${diff}\n${FENCE}`;
+}
+
+function contractWithin(input: ReviewPromptInput, room: number): string {
+  const text = input.contractText.trim();
+  if (bytes(text) <= room) return text;
+  const notice = `\n[contract cut after ${room} bytes; read ${input.contractPath} in the copy]`;
+  return `${cutBytes(text, room - bytes(notice))}${notice}`;
+}
+
+function fileLines(files: readonly string[], room: number): string[] {
+  if (files.length === 0) return ["(none)"];
+  const lines: string[] = [];
+  let used = 0;
+  for (const [index, file] of files.entries()) {
+    const line = `- ${file}`;
+    const left = files.length - index - 1;
+    const reserve = left === 0 ? 0 : bytes(omitted(left));
+    if (used + bytes(line) + reserve > room) return [...lines, omitted(files.length - index)];
+    lines.push(line);
+    used += bytes(line) + 1;
+  }
+  return lines;
+}
+
+function omitted(count: number): string {
+  return `- … and ${count} more changed files; the diff and the copy show every one`;
 }
 
 function argusSectionWithin(input: ReviewPromptInput, base: string): ArgusSection | null {
   if (input.argus === undefined) return null;
-  const spare = MAX_PROMPT_BYTES - Buffer.byteLength(base) - SECTION_BREAK.length * BREAKS_AROUND_SECTIONS;
+  const spare = MAX_PROMPT_BYTES - bytes(base) - SECTION_BREAK.length * BREAKS_AROUND_SECTIONS;
   return argusSection(input.argus.candidates, Math.max(0, Math.min(input.argus.maxBytes, spare - MIN_DIFF_BYTES)));
 }
 
 function fitted(diff: string, room: number): string {
-  const bytes = Buffer.from(diff.trimEnd());
-  if (bytes.length <= room) return bytes.toString();
+  const text = diff.trimEnd();
+  if (bytes(text) <= room) return text;
   const notice = `\n[diff truncated after ${room} bytes; read the changed files in the copy]`;
-  const kept = bytes.subarray(0, Math.max(0, room - Buffer.byteLength(notice))).toString();
-  return `${kept.replace(/�$/, "")}${notice}`;
+  return `${cutBytes(text, room - bytes(notice))}${notice}`;
+}
+
+function cutBytes(text: string, size: number): string {
+  return Buffer.from(text)
+    .subarray(0, Math.max(0, size))
+    .toString()
+    .replace(/\uFFFD$/, "");
+}
+
+function bytes(text: string): number {
+  return Buffer.byteLength(text);
 }

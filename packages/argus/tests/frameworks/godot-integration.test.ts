@@ -115,7 +115,7 @@ test("a baseline scene that only parses as text does not stop a change review", 
     "player.tscn",
     '[gd_scene format=3]\n[ext_resource type="Script" path="res://player.gd" id="1"]\n[node name="Root" type="Node"]\nscript = ExtResource("1")\n',
   );
-  const result = await cli(f.loaded.root, ["check", "--config", f.loaded.path, "--base", "HEAD", "--json"]);
+  const result = await cli(f.loaded.root, ["run", "--dry-run", "--config", f.loaded.path, "--base", "HEAD", "--json"]);
   expect(result.stderr).not.toContain("syntax not understood");
   expect(result.code).toBe(0);
   const changes = JSON.parse(result.stdout).results.filter((item: { group: string }) => item.group === "changes");

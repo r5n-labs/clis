@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { Exit } from "@r5n/cli-core";
 import type { KnowledgeEntry } from "../../src/domain/types";
 import { sleep } from "../../src/services/sleep";
 import { applyProposal } from "../../src/services/sleep-apply";
 import { undoSleep } from "../../src/services/sleep-undo";
 import { appendJournal, readConfig, readTask, stateDirectory } from "../../src/services/store";
+import { ari as spawnAri } from "../helpers/cli";
 import { exitFrom } from "../helpers/errors";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { AT, clock } from "../helpers/tasks";
@@ -25,6 +26,8 @@ import {
 } from "./helpers";
 
 const MERGED = "bun-installs-are-fast-and-quick";
+const SEALED_DIRECTORY = 0o555;
+const OPEN_DIRECTORY = 0o755;
 
 const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
@@ -169,7 +172,7 @@ describe("sleep --undo", () => {
 
   test("accepts a file that was already restored by hand", async () => {
     const { ledger } = await applyFixture();
-    ari(repo, "knowledge", "restore", "fact-c");
+    ari(repo, "memory", "fact-c", "--unarchive");
 
     const undone = await undoSleep(repo.root, ledger, { clock });
 
@@ -178,31 +181,114 @@ describe("sleep --undo", () => {
   });
 });
 
-describe("ari sleep --undo", () => {
-  test("takes the ledger id as its argument and refuses combinations that make no sense", async () => {
-    const { ledger } = await applyFixture();
+describe("an apply that stops half way", () => {
+  test("is in the ledger before it changes a file, so --undo reverses what it changed", async () => {
+    const task = await seedProposalFixture(repo);
+    const earlier = (await applyProposal(repo.root, writeProposal(repo, { archive: ["fact-c"] }, "first.json"))).ledger;
+    const afterEarlier = knowledgeTree();
+    const records = repo.read(`.ari/tasks/${task}.json`);
+    const second = writeProposal(
+      repo,
+      {
+        merges: [
+          { entry: { kind: "pattern", text: "Bun installs are fast and quick." }, replace: ["fact-a", "fact-b"] },
+        ],
+        promotions: [{ entry: { kind: "gotcha", scope: ["src/**"], text: "Notes need a task." }, notes: [1], task }],
+      },
+      "second.json",
+    );
+    const lock = join(await stateDirectory(repo.root), "locks", `${task}.lock`);
+    mkdirSync(dirname(lock), { recursive: true });
+    writeFileSync(lock, `${process.pid}`);
 
-    expect(ari(repo, "sleep", ledger).exitCode).toBe(2);
-    expect(ari(repo, "sleep", "--undo", "--apply", "proposal.json").exitCode).toBe(2);
-    expect(ari(repo, "sleep", "--undo", "--if-due").exitCode).toBe(2);
-    expect(ari(repo, "sleep", "--undo", "--force").exitCode).toBe(2);
+    const stopped = ari(repo, "memory", "--sleep", "--apply", second);
+    rmSync(lock);
 
-    const undone = ariJson<{ undoes: string; restored: { id: string }[] }>(repo, "sleep", "--undo", ledger);
-    expect(undone.exitCode).toBe(0);
-    expect(undone.data.undoes).toBe(ledger);
-    expect(undone.data.restored.map((file) => file.id)).toEqual(["fact-a", "fact-b", "fact-c"]);
-    expect(ari(repo, "sleep", "--undo", ledger).stderr).toContain("was already undone");
+    expect(stopped.exitCode).toBe(1);
+    expect(stopped.stderr).toContain(`Another ari process is still changing task "${task}"`);
+    expect(stopped.stderr).toContain("ari memory --sleep --undo");
+    const preview = ariJson<{ undoes: string; restored: { id: string }[] }>(
+      repo,
+      "memory",
+      "--sleep",
+      "--undo",
+      "--dry-run",
+    );
+    expect(preview.data.undoes).not.toBe(earlier);
+    expect(preview.data.restored.map((item) => item.id).sort()).toEqual(["fact-a", "fact-b"]);
+    expect(ari(repo, "memory", "--sleep", "--undo").exitCode).toBe(0);
+    expect(knowledgeTree()).toEqual(afterEarlier);
+    expect(repo.read(`.ari/tasks/${task}.json`)).toBe(records);
+    expect(ari(repo, "memory", "--sleep", "--apply", second).exitCode).toBe(0);
+  });
+
+  test("chooses its entry ids under the lock that notes take, so no note can take one before it is written", async () => {
+    await seedProposalFixture(repo);
+    const proposal = writeProposal(repo, {
+      merges: [{ entry: { kind: "pattern", text: "Bun installs are fast and quick." }, replace: ["fact-a", "fact-b"] }],
+    });
+    const before = knowledgeTree();
+    const lock = join(await stateDirectory(repo.root), "locks", "knowledge.ids.lock");
+    mkdirSync(dirname(lock), { recursive: true });
+    writeFileSync(lock, `${process.pid}`);
+
+    const [apply, note] = await Promise.all([
+      spawnAri(repo, ["memory", "--sleep", "--apply", proposal]),
+      spawnAri(repo, ["note", "--global", "Bun installs are fast and quick."]),
+    ]);
+    rmSync(lock);
+
+    for (const waited of [apply, note]) {
+      expect(waited.exitCode).toBe(1);
+      expect(waited.stderr).toContain("Another ari process is still changing the knowledge entry ids");
+    }
+    expect(ledgerIds(repo)).toEqual([]);
+    expect(knowledgeTree()).toEqual(before);
   });
 });
 
-describe("ari sleep --undo --dry-run", () => {
+describe("a pass that stops half way", () => {
+  test("does not offer an undo when it changed no knowledge entry", async () => {
+    const task = await doneTask(repo, "Ship it", "src/done.txt");
+    const journals = join(await stateDirectory(repo.root), "journal");
+    appendJournal(await stateDirectory(repo.root), { at: AT, detail: { path: "src/app.txt" }, task, type: "edit" });
+    chmodSync(journals, SEALED_DIRECTORY);
+
+    const stopped = ari(repo, "memory", "--sleep");
+    chmodSync(journals, OPEN_DIRECTORY);
+
+    expect(stopped.exitCode).toBe(1);
+    expect(stopped.stderr).toContain("stopped half way");
+    expect(stopped.stderr).toContain("Run the command again; the journals that were pruned stay pruned");
+    expect(stopped.stderr).not.toContain("--undo");
+  });
+});
+
+describe("ari memory --sleep --undo", () => {
+  test("takes the ledger id as its argument and refuses combinations that make no sense", async () => {
+    const { ledger } = await applyFixture();
+
+    expect(ari(repo, "memory", "--sleep", ledger).exitCode).toBe(2);
+    expect(ari(repo, "memory", "--sleep", "--undo", "--apply", "proposal.json").exitCode).toBe(2);
+    expect(ari(repo, "memory", "--sleep", "--undo", "--if-due").exitCode).toBe(2);
+    expect(ari(repo, "memory", "--sleep", "--undo", "--force").exitCode).toBe(2);
+
+    const undone = ariJson<{ undoes: string; restored: { id: string }[] }>(repo, "memory", "--sleep", "--undo", ledger);
+    expect(undone.exitCode).toBe(0);
+    expect(undone.data.undoes).toBe(ledger);
+    expect(undone.data.restored.map((file) => file.id)).toEqual(["fact-a", "fact-b", "fact-c"]);
+    expect(ari(repo, "memory", "--sleep", "--undo", ledger).stderr).toContain("was already undone");
+  });
+});
+
+describe("ari memory --sleep --undo --dry-run", () => {
   test("lists what would be restored and removed, and writes nothing", async () => {
     const task = await seedProposalFixture(repo);
     const file = writeProposal(repo, {
       archive: ["fact-c"],
       promotions: [{ entry: { kind: "gotcha", text: "Notes need a task." }, notes: [0], task }],
     });
-    expect(ari(repo, "sleep", "--apply", file).exitCode).toBe(0);
+    expect(ari(repo, "memory", "--sleep", "--apply", file).exitCode).toBe(0);
     const before = memoryTree(repo);
 
     const preview = ariJson<{
@@ -210,7 +296,7 @@ describe("ari sleep --undo --dry-run", () => {
       restored: { id: string }[];
       removed: { id: string }[];
       unpromoted: unknown[];
-    }>(repo, "sleep", "--undo", "--dry-run");
+    }>(repo, "memory", "--sleep", "--undo", "--dry-run");
 
     expect(preview.exitCode).toBe(0);
     expect(preview.data).toMatchObject({
@@ -221,22 +307,23 @@ describe("ari sleep --undo --dry-run", () => {
     });
     expect(memoryTree(repo)).toEqual(before);
     expect(ledgerIds(repo)).toHaveLength(1);
-    const entries = ariJson<{ entries: KnowledgeEntry[] }>(repo, "knowledge", "list", "--all").data.entries;
+    const entries = ariJson<{ entries: KnowledgeEntry[] }>(repo, "memory", "--all").data.entries;
     expect(entries.find((item) => item.id === "fact-c")?.status).toBe("archived");
   });
 });
 
-describe("ari knowledge restore", () => {
+describe("ari memory <id> --unarchive", () => {
   test("gives back the exact bytes that a pass archived", () => {
     const original = knowledgeCopy("2026-02-01").replaceAll("\n", "\r\n");
     addEntries(repo, entry({ created: "2026-01-01", id: "build-a", text: "The build uses Bun 1.4." }));
     repo.write(".ari/knowledge/build-b.md", original);
     expect(
-      ariJson<{ archived: { id: string; reason: string; supersededBy: string }[] }>(repo, "sleep").data.archived,
+      ariJson<{ archived: { id: string; reason: string; supersededBy: string }[] }>(repo, "memory", "--sleep").data
+        .archived,
     ).toEqual([{ id: "build-b", reason: "duplicate", supersededBy: "build-a" }]);
     expect(knowledgeText("build-b")).not.toBe(original);
 
-    const restored = ariJson<KnowledgeEntry>(repo, "knowledge", "restore", "build-b");
+    const restored = ariJson<KnowledgeEntry>(repo, "memory", "build-b", "--unarchive");
 
     expect(restored.exitCode).toBe(0);
     expect(restored.data).toMatchObject({ id: "build-b", status: "active", supersededBy: null });
@@ -246,14 +333,14 @@ describe("ari knowledge restore", () => {
   test("restores an entry that was archived by hand, and refuses an active or unknown one", () => {
     addEntries(repo, entry({ id: "runner-fact", text: "The runners are macOS machines." }));
     const before = knowledgeText("runner-fact");
-    expect(ari(repo, "knowledge", "restore", "runner-fact").stderr).toContain('"runner-fact" is already active');
+    expect(ari(repo, "memory", "runner-fact", "--unarchive").stderr).toContain('"runner-fact" is already active');
 
-    ari(repo, "knowledge", "archive", "runner-fact");
+    ari(repo, "memory", "runner-fact", "--archive");
     expect(knowledgeText("runner-fact")).not.toBe(before);
-    expect(ari(repo, "knowledge", "restore", "runner-fact").exitCode).toBe(0);
+    expect(ari(repo, "memory", "runner-fact", "--unarchive").exitCode).toBe(0);
 
     expect(knowledgeText("runner-fact")).toBe(before);
-    expect(ari(repo, "knowledge", "restore", "missing").stderr).toContain('"missing" does not exist');
+    expect(ari(repo, "memory", "missing", "--unarchive").stderr).toContain('"missing" does not exist');
   });
 });
 

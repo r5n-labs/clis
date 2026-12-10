@@ -25,15 +25,22 @@ const UNSET_PROVIDER_ENV = {
   CLOUDFLARE_API_TOKEN: "",
   CLOUDFLARE_AUTH_TOKEN: "",
   TYPESAFE_API_URL: "",
+  CLEF_API_URL: "",
+  CLEF_API_KEY: "",
+  CLEF_FLASH_API_URL: "",
+  CLEF_FLASH_API_KEY: "",
 };
 
-export async function runCommand(command: string[], options: { cwd?: string; env?: Record<string, string> } = {}) {
+export async function runCommand(
+  command: string[],
+  options: { cwd?: string; env?: Record<string, string | undefined> } = {},
+) {
   const env = { ...Bun.env, ...UNSET_PROVIDER_ENV, ...options.env };
   const { exitCode, stderr, stdout } = await runProcess(command, { cwd: options.cwd, env });
   return { stdout, stderr, code: exitCode };
 }
 
-export function cli(cwd: string, args: string[], env: Record<string, string> = {}) {
+export function cli(cwd: string, args: string[], env: Record<string, string | undefined> = {}) {
   return runCommand(["bun", CLI, ...args], { cwd, env });
 }
 

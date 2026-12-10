@@ -50,7 +50,7 @@ import { outputTail } from "./subprocess";
 import type { DownloadResult, RunnerInfo, RunnerLogFile, RunnerProvider } from "./types";
 
 const RUNNER_REPO = "actions/runner";
-const PLATFORM_MAP = { linux: "linux-x64", osx: "osx-arm64", windows: "win-x64" } as const;
+const PLATFORM_MAP = { linux: "linux-x64", osx: "osx-arm64" } as const;
 const HARDLINK_DIRS = ["bin"];
 const SYMLINK_DIRS = ["externals"];
 const DOWNLOAD_LOCK_TIMEOUT_MS = 5_000;
@@ -287,7 +287,7 @@ export class GitHubRunnerProvider implements RunnerProvider {
     if (!listed) return;
     throw new Exit(
       `Runner ${entry.id} has no .runner file here, but GitHub still lists it as id ${listed.id}`,
-      "Its record is kept; run hydra reconcile to delete the registration once it is offline, then run hydra remove again",
+      "Its record is kept; run hydra cleanup --registrations to delete the registration once it is offline, then run hydra remove again",
       undefined,
       { tag: "RunnerStillRegistered" },
     );

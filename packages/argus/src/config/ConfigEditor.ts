@@ -1,13 +1,16 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { Exit, writeFileAtomically } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE, writeFileAtomically } from "@r5n/cli-core";
 import { JSON_INDENT } from "../constants";
 import type { Question, TargetGroup } from "../domain/question";
 import { presetQuestions } from "../presets";
 import { loadConfigDocument } from "./loader";
 import type { ArgusConfig } from "./types";
-import { parseConfig, parseQuestion, record, type Setting } from "./validation";
+import { labelled, parseConfig, parseQuestion, record, type Setting } from "./validation";
+
+const CHANGE_HINT = "Check the field types named below";
+const ROOT_HINT = "Use a root relative to the configuration file";
 
 export class ConfigEditor {
   readonly path: string;
@@ -49,60 +52,28 @@ export class ConfigEditor {
     return changed;
   }
 
-  upgradePresets(): number {
-    const questions = this.config.questions;
-    let changed = 0;
-    for (const [legacy, replacements] of [
-      ["comments", ["comment-contradictions", "contract-explanations"]],
-      ["tests", ["test-meaningfulness", "test-promises"]],
-    ] as const) {
-      const original = presetQuestions([legacy])[0];
-      if (!original) continue;
-      const entries = questions[original.group];
-      const existing = entries.find((entry) => entry.id === original.question.id);
-      if (!existing || !isDeepStrictEqual(existing, original.question)) continue;
-      const additions = presetQuestions([...replacements]).map((entry) => entry.question);
-      if (
-        additions.some((question) =>
-          entries.some((entry) => entry.id === question.id && !isDeepStrictEqual(entry, question)),
-        )
-      )
-        throw new Exit(
-          "Focused presets conflict with customised questions",
-          "Edit the conflicting question explicitly",
-        );
-      questions[original.group] = entries.filter((entry) => entry !== existing);
-      for (const addition of additions)
-        if (!questions[original.group].some((entry) => entry.id === addition.id))
-          questions[original.group].push(addition);
-      changed++;
-    }
-    if (changed) this.save({ ...this.document, questions });
-    return changed;
-  }
-
-  addQuestion(group: TargetGroup, value: unknown): void {
-    const question = parseQuestion(value);
+  addQuestion(group: TargetGroup, value: unknown, source?: string): void {
+    const question = fromSource(source, () => parseQuestion(value));
     const questions = this.config.questions;
     if (questions[group].some((entry) => entry.id === question.id))
       throw new Exit(
         `Question '${question.id}' already exists in ${group}`,
-        "Use 'argus config question edit' to change it",
+        "Use 'argus config question <group> <id> --file <patch.json>' to change it",
       );
     questions[group].push(question);
     this.save({ ...this.document, questions });
   }
 
-  editQuestion(group: TargetGroup, id: string, value: unknown): void {
-    const patch = record(value, "question");
+  editQuestion(group: TargetGroup, id: string, value: unknown, source?: string): void {
+    const patch = fromSource(source, () => record(value, "question"));
     const merged = { ...this.question(group, id), ...patch };
     if (patch.minConcernProbability === null) delete merged.minConcernProbability;
-    this.replaceQuestion(group, id, merged);
+    this.replaceQuestion(group, id, merged, source);
   }
 
-  replaceQuestion(group: TargetGroup, id: string, value: unknown): void {
+  replaceQuestion(group: TargetGroup, id: string, value: unknown, source?: string): void {
     this.question(group, id);
-    const question = parseQuestion(value);
+    const question = fromSource(source, () => parseQuestion(value));
     const questions = this.config.questions;
     questions[group] = questions[group].map((entry) => (entry.id === id ? question : entry));
     this.save({ ...this.document, questions });
@@ -119,28 +90,44 @@ export class ConfigEditor {
     this.save({ ...this.document, [key]: value });
   }
 
-  private save(document: Record<string, unknown>): void {
+  private validate(document: Record<string, unknown>): void {
+    let config: ArgusConfig;
     try {
-      const config = parseConfig(document);
-      if (!statSync(resolve(dirname(this.path), config.root)).isDirectory())
-        throw new Exit("Project root must be an existing directory");
-    } catch (error) {
-      if (error instanceof Exit) throw error;
-      throw new Exit(
-        "Invalid configuration change",
-        "Check field types and use a root relative to the configuration file",
-      );
+      config = parseConfig(document);
+    } catch (cause) {
+      throw new Exit("Invalid configuration change", CHANGE_HINT, FAILURE_EXIT_CODE, { cause });
     }
+    const root = resolve(dirname(this.path), config.root);
+    let directory: boolean;
+    try {
+      directory = statSync(root).isDirectory();
+    } catch (cause) {
+      throw new Exit(`Project root must be an existing directory: ${root}`, ROOT_HINT, FAILURE_EXIT_CODE, { cause });
+    }
+    if (!directory) throw new Exit(`Project root must be an existing directory: ${root}`, ROOT_HINT);
+  }
+
+  private save(document: Record<string, unknown>): void {
+    this.validate(document);
     if (readFileSync(this.path, "utf8") !== this.source)
       throw new Exit("Configuration changed while editing", "Run the command again to load the latest configuration");
     const savePath = realpathSync(this.path);
     const source = `${JSON.stringify(document, null, JSON_INDENT)}\n`;
     try {
       writeFileAtomically(savePath, source, { mode: statSync(savePath).mode });
-    } catch {
-      throw new Exit(`Cannot save configuration: ${this.path}`, "Check file and directory permissions");
+    } catch (cause) {
+      throw new Exit(
+        `Cannot save configuration: ${this.path}`,
+        "Check file and directory permissions",
+        FAILURE_EXIT_CODE,
+        { cause },
+      );
     }
     this.document = document;
     this.source = source;
   }
+}
+
+function fromSource<T>(source: string | undefined, parse: () => T): T {
+  return source === undefined ? parse() : labelled(source, parse);
 }

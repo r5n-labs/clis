@@ -6,7 +6,7 @@ import { DEFAULT_CONFIG_DIR, DEFAULT_RELEASED_DIR, DEFAULT_STONES_DIR } from "..
 import { Stone, type StoneData, type StoneJson } from "../domain";
 import type { SisyphusConfig } from "../types";
 
-const STONE_ID_PATTERN = /^[0-9A-Za-z][0-9A-Za-z_-]*$/;
+export const STONE_ID_PATTERN = /^[0-9A-Za-z][0-9A-Za-z_-]*$/;
 const RELEASE_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/;
 
 export class StoneManager {

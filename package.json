@@ -15,6 +15,7 @@
     "clean": "bun --filter '*' clean; rm -rf node_modules; bun install",
     "deps": "bun update -r -i --latest",
     "lint": "bun biome check --write --unsafe",
+    "lint:size": "bun tools/scripts/check-file-size.ts",
     "package:prepare": "bun --filter '*' package:prepare",
     "release:check": "bun sis check",
     "release:roll": "bun sis roll",

@@ -43,9 +43,7 @@ function profile(root: string): Profile {
     name: "runner",
     numberOfMachines: 3,
     os: "osx",
-    overwrite: false,
     provider: "github",
-    run: false,
     url: "https://github.com/example/repo",
   };
 }

@@ -112,11 +112,11 @@ describe("pull requests on self-hosted providers", () => {
     });
   });
 
-  test("actions init generates the configured provider's workflows for an SSH host alias", async () => {
+  test("init --ci generates the configured provider's workflows for an SSH host alias", async () => {
     const f = await fixture("github", { remote: "git@github-work:current/project.git" });
     configure(f, { host: "github.example.com", type: "github" });
 
-    const result = await runSis(["actions", "init", "--all", "--dry-run", "--json"], { cwd: f.root, env: f.env });
+    const result = await runSis(["init", "--ci", "all", "--dry-run", "--json"], { cwd: f.root, env: f.env });
 
     expect(result.exitCode).toBe(0);
     const document = JSON.parse(result.stdout);

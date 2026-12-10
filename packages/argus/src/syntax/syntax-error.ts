@@ -2,7 +2,7 @@ import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import type { Node } from "web-tree-sitter";
 import { ONE_BASED_LINE } from "../constants";
 
-const SYNTAX_ERROR_TAG = "SyntaxNotUnderstood";
+export const SYNTAX_ERROR_TAG = "SyntaxNotUnderstood";
 
 export type SourcePosition = Readonly<{ line: number; column?: number }>;
 

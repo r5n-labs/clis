@@ -1,4 +1,5 @@
 import { args, type ConfigManager, color, Exit, errorMessage, log, spinner, UsageError } from "@r5n/cli-core";
+import { NO_RUNNERS_HINT } from "../constants";
 import { defineCommand } from "../define-command";
 import { createProvider, resolveJobHooks } from "../providers";
 import type { RunnerProvider } from "../providers/types";
@@ -36,6 +37,7 @@ const MS_PER_SECOND = 1_000;
 export const update = defineCommand({
   name: "update",
   description: "Update runner binaries and job hooks; restarts idle running runners, skips busy ones",
+  tier: "advanced",
   args: args({
     batch: {
       default: DEFAULT_BATCH,
@@ -62,7 +64,7 @@ export const update = defineCommand({
     const profiles = ctx.config.get("profiles");
     const entries = ctx.config.get("runners") ?? [];
     if (entries.length === 0) {
-      throw new Exit("No runners found", "Run hydra create to provision runners");
+      throw new Exit("No runners found", NO_RUNNERS_HINT);
     }
 
     const byProfile = Map.groupBy(entries, (entry) => entry.profile);

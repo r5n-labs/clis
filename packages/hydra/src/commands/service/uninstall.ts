@@ -12,6 +12,7 @@ export type ServiceUninstallResult = { dryRun: boolean; label: string; path: str
 export const serviceUninstall = defineCommand({
   name: "uninstall",
   description: "Remove the supervisor service; runners that are running keep running",
+  tier: "advanced",
   args: consentArgs,
   json: true,
   examples: ["hydra service uninstall --yes"],
@@ -34,11 +35,25 @@ export const serviceUninstall = defineCommand({
     });
     if (!proceed) return;
 
-    await unloadService(plan.target);
+    await reported(ctx.output, result, () => unloadService(plan.target));
     await rm(plan.placement.path, { force: true });
-    await reloadAfterRemoval(plan.target);
     result.removed = true;
-    log.info(`${color.green("Removed")} ${plan.placement.path}. Runners that were running keep running.`);
+    await reported(ctx.output, result, () => reloadAfterRemoval(plan.target));
+    if (!ctx.json)
+      log.info(`${color.green("Removed")} ${plan.placement.path}. Runners that were running keep running.`);
     ctx.output.result(result);
   },
 });
+
+async function reported(
+  output: { result(data: unknown): void },
+  result: ServiceUninstallResult,
+  step: () => Promise<void>,
+): Promise<void> {
+  try {
+    await step();
+  } catch (error) {
+    output.result(result);
+    throw error;
+  }
+}

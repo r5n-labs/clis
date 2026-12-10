@@ -9,11 +9,12 @@ import {
   note,
   positionals,
   text,
+  UsageError,
 } from "@r5n/cli-core";
 import { CLI_BIN } from "../constants";
 import { defineCommand } from "../define-command";
 import { BUMP_COLORS, BumpType, nonEmpty, Package, Stone, type StoneData } from "../domain";
-import { requirePrereleaseTag } from "../domain/prerelease-tag";
+import { isPrereleaseTag, PRERELEASE_TAG_HINT } from "../domain/prerelease-tag";
 import {
   CommitAnalyzer,
   collectDependents,
@@ -23,6 +24,8 @@ import {
   WorkspaceScanner,
 } from "../services";
 import type { SisyphusConfig } from "../types";
+import { runFromPr } from "./version-from-pr";
+import { normaliseNonEmpty, parseBump, parsePackageList } from "./version-input";
 
 const versionPositionals = positionals({
   message: { description: "Stone message (commit message)" },
@@ -35,11 +38,14 @@ const versionArgs = args({
   dryRun: { alias: "d", default: false, description: "Preview without writing files", type: "boolean" },
   filter: { alias: "f", description: "Filter packages by name", type: "string" },
   fromCommits: { default: false, description: "Generate stones from conventional commits", type: "boolean" },
+  fromPr: { default: false, description: "Create the stone from a pull or merge request", type: "boolean" },
   major: { alias: "M", description: "Packages for major bump (comma-separated)", type: "string" },
   message: { description: "Stone message (skips the message prompt)", type: "string" },
   minor: { alias: "m", description: "Packages for minor bump (comma-separated)", type: "string" },
+  packages: { description: "With --from-pr, keep only these affected packages (comma-separated)", type: "string" },
   patch: { alias: "p", description: "Packages for patch bump (comma-separated)", type: "string" },
   tag: { alias: "t", description: "Prerelease tag (e.g. beta, alpha)", type: "string" },
+  url: { description: "With --from-pr, the pull or merge request URL", type: "string" },
   yes: { alias: "y", default: false, description: "Skip confirmation prompts", type: "boolean" },
 });
 
@@ -74,8 +80,12 @@ export const version = defineCommand({
     'sis version --bump minor --all --message "feat: update everything" --yes',
     'sis version --minor @org/core --patch @org/utils --message "feat: update core" --yes --json',
     "sis version --from-commits --dry-run",
+    "sis version --from-pr --url https://github.com/org/repo/pull/123 --yes --json",
   ],
   run: async (ctx) => {
+    rejectPrFlagConflicts(ctx);
+    if (ctx.args.fromPr) return runFromPr(ctx);
+
     const input = normalizeInput(ctx);
     validateFromCommitsInput(ctx, input);
     if (!ctx.args.fromCommits) validateManualSelectionInput(ctx, input);
@@ -88,6 +98,37 @@ export const version = defineCommand({
     ctx.output.result<VersionResult>({ dryRun: ctx.args.dryRun, stones: created });
   },
 });
+
+function rejectPrFlagConflicts(ctx: VersionContext): void {
+  const { args, positionals } = ctx;
+  if (!args.fromPr) {
+    const prOnly = [args.url !== undefined && "--url", args.packages !== undefined && "--packages"].filter(isFlag);
+    if (prOnly.length === 0) return;
+    throw new UsageError(`${prOnly.join(" and ")} requires --from-pr`, "Pass --from-pr to create the stone from a PR");
+  }
+
+  const conflicts = [
+    args.fromCommits && "--from-commits",
+    args.all && "--all",
+    args.major !== undefined && "--major",
+    args.minor !== undefined && "--minor",
+    args.patch !== undefined && "--patch",
+    args.filter !== undefined && "--filter",
+    args.tag !== undefined && "--tag",
+    positionals.message !== undefined && "a positional message",
+    positionals.description !== undefined && "a positional description",
+  ].filter(isFlag);
+  if (conflicts.length === 0) return;
+
+  throw new UsageError(
+    `--from-pr cannot be combined with ${conflicts.join(", ")}`,
+    "--from-pr takes --url, --bump, --packages, --message, --dry-run and --yes",
+  );
+}
+
+function isFlag(value: string | false): value is string {
+  return value !== false;
+}
 
 function normalizeInput(ctx: VersionContext): NormalizedVersionInput {
   const packageSelectionSupplied =
@@ -102,66 +143,41 @@ function normalizeInput(ctx: VersionContext): NormalizedVersionInput {
   const positionalMessageSupplied = ctx.positionals.message !== undefined;
   const flagMessageSupplied = ctx.args.message !== undefined;
   if (positionalMessageSupplied && flagMessageSupplied) {
-    throw new Exit("Message cannot be provided both positionally and with --message");
+    throw new UsageError("Message cannot be provided both positionally and with --message");
   }
 
   const messageSource = positionalMessageSupplied ? ctx.positionals.message : ctx.args.message;
-  const bump = normalizeNonEmptyValue(ctx.args.bump, "--bump");
-  const filter = normalizeNonEmptyValue(ctx.args.filter, "--filter");
+  const bump = normaliseNonEmpty(ctx.args.bump, "--bump");
+  const filter = normaliseNonEmpty(ctx.args.filter, "--filter");
 
   return {
     bump,
     description: ctx.positionals.description?.trim() || undefined,
     filter,
     hasManualSelection: bump !== undefined || packageSelectionSupplied || ctx.args.all,
-    message: normalizeNonEmptyValue(messageSource, "Message"),
+    message: normaliseNonEmpty(messageSource, "Message"),
     packageSelection,
     packageSelectionSupplied,
     tag: normalizeTag(ctx.args.tag),
   };
 }
 
-function normalizeNonEmptyValue(value: string | undefined, label: string): string | undefined {
-  if (value === undefined) return undefined;
-
-  const normalized = value.trim();
-  if (!normalized) throw new Exit(`${label} cannot be empty`);
-  return normalized;
-}
-
 function normalizeTag(value: string | undefined): string | undefined {
-  const tag = normalizeNonEmptyValue(value, "--tag");
-  if (tag === undefined) return undefined;
-  return requirePrereleaseTag(tag, "--tag must be a supported prerelease identifier");
+  const tag = normaliseNonEmpty(value, "--tag");
+  if (tag === undefined || isPrereleaseTag(tag)) return tag;
+  throw new UsageError("--tag must be a supported prerelease identifier", PRERELEASE_TAG_HINT);
 }
 
-function parsePackageList(value: string | undefined, flag: string): string[] {
-  if (value === undefined) return [];
-
-  const packageNames = value.split(",").map((name) => name.trim());
-  if (packageNames.some((name) => !name)) {
-    throw new Exit(`${flag} must contain one or more non-empty package names`);
-  }
-
-  return [...new Set(packageNames)];
-}
+const BUMP_GROUPS: readonly (keyof PackageSelection)[] = ["major", "minor", "patch"];
 
 function validateExclusiveBumpGroups(selection: PackageSelection): void {
-  const assignedGroups = new Map<string, keyof PackageSelection>();
-  const groups: Array<[keyof PackageSelection, string[]]> = [
-    ["major", selection.major],
-    ["minor", selection.minor],
-    ["patch", selection.patch],
-  ];
+  const assignments = BUMP_GROUPS.flatMap((group) => selection[group].map((name) => ({ group, name })));
+  const firstGroup = new Map<string, keyof PackageSelection>();
 
-  for (const [group, packageNames] of groups) {
-    for (const packageName of packageNames) {
-      const assignedGroup = assignedGroups.get(packageName);
-      if (assignedGroup) {
-        throw new Exit(`Package "${packageName}" cannot be assigned to both --${assignedGroup} and --${group}`);
-      }
-      assignedGroups.set(packageName, group);
-    }
+  for (const { group, name } of assignments) {
+    const assigned = firstGroup.get(name);
+    if (assigned) throw new UsageError(`Package "${name}" cannot be assigned to both --${assigned} and --${group}`);
+    firstGroup.set(name, group);
   }
 }
 
@@ -169,26 +185,19 @@ function validateFromCommitsInput(ctx: VersionContext, input: NormalizedVersionI
   if (!ctx.args.fromCommits) return;
   if (!input.hasManualSelection && input.message === undefined) return;
 
-  throw new Exit("--fromCommits cannot be combined with --bump, --all, --major, --minor, --patch, or a message");
+  throw new UsageError("--from-commits cannot be combined with --bump, --all, --major, --minor, --patch, or a message");
 }
 
 function validateManualSelectionInput(ctx: VersionContext, input: NormalizedVersionInput): void {
   if (ctx.args.all && input.bump === undefined) {
-    throw new Exit("--all requires a valid --bump", "Use --bump major, --bump minor, or --bump patch");
+    throw new UsageError("--all requires a valid --bump", "Use --bump major, --bump minor, or --bump patch");
   }
 
   if (input.bump !== undefined && input.packageSelectionSupplied) {
-    throw new Exit("--bump cannot be combined with --major, --minor, or --patch");
+    throw new UsageError("--bump cannot be combined with --major, --minor, or --patch");
   }
 
-  if (
-    input.bump !== undefined &&
-    input.bump !== BumpType.Major &&
-    input.bump !== BumpType.Minor &&
-    input.bump !== BumpType.Patch
-  ) {
-    throw new Exit(`Invalid bump type "${input.bump}"`, "Use major, minor, or patch");
-  }
+  parseBump(input.bump);
 }
 
 async function scanPackages(ctx: VersionContext, filter: string | undefined) {
@@ -245,7 +254,7 @@ function resolveSelection(
   }
 
   if (!ctx.args.all && !ctx.args.yes) {
-    throw new Exit("--bump selects every (filtered) package", "Confirm the selection with --all or --yes");
+    throw new UsageError("--bump selects every (filtered) package", "Confirm the selection with --all or --yes");
   }
 
   const names = [...packageNames];
@@ -257,7 +266,7 @@ function resolveSelection(
 function requirePackageSelection(selection: PackageSelection): PackageSelection {
   const hasPackages = selection.major.length > 0 || selection.minor.length > 0 || selection.patch.length > 0;
   if (!hasPackages) {
-    throw new Exit(
+    throw new UsageError(
       "At least one of --major (-M), --minor (-m), or --patch (-p) is required",
       "Or use --bump <type> with --all to select every package",
     );
@@ -298,7 +307,7 @@ async function executeFromCommits(ctx: VersionContext, input: NormalizedVersionI
   if (!ctx.config.get("lastStone")?.commit) {
     throw new Exit(
       "No release baseline recorded",
-      `Set lastStone.commit (run ${CLI_BIN} init in an existing repo, or complete one release) before using --fromCommits`,
+      `Run '${CLI_BIN} init' to record HEAD as the baseline once the repository has a commit (or complete one release) before using --from-commits`,
     );
   }
 
@@ -319,15 +328,7 @@ async function executeFromCommits(ctx: VersionContext, input: NormalizedVersionI
 
   for (const group of commitGroups) {
     const stoneData = CommitAnalyzer.buildStoneData(group, packages, dependentsOptions(ctx.config, input.tag));
-
-    if (ctx.args.dryRun) {
-      logPreview(ctx, stoneData, packages);
-      stones.push({ ...stoneData });
-    } else {
-      const stone = await manager.create(stoneData);
-      stones.push({ ...stoneData, id: stone.id });
-      log.success(`Created stone: ${color.bold(stone.id)}`);
-    }
+    stones.push(ctx.args.dryRun ? previewStone(ctx, stoneData, packages) : await createFromCommits(manager, stoneData));
   }
 
   if (!ctx.args.dryRun && stones.length > 0) {
@@ -339,6 +340,17 @@ async function executeFromCommits(ctx: VersionContext, input: NormalizedVersionI
   }
 
   return stones;
+}
+
+function previewStone(ctx: VersionContext, data: StoneData, packages: Map<string, Package>): VersionStone {
+  logPreview(ctx, data, packages);
+  return { ...data };
+}
+
+async function createFromCommits(manager: StoneManager, data: StoneData): Promise<VersionStone> {
+  const stone = await manager.create(data);
+  log.success(`Created stone: ${color.bold(stone.id)}`);
+  return { ...data, id: stone.id };
 }
 
 async function selectPackagesInteractive(

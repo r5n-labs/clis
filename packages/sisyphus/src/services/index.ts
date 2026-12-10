@@ -1,5 +1,4 @@
 export * from "./ChangelogGenerator";
-export * from "./ChangesetParser";
 export * from "./CommitAnalyzer";
 export * from "./dependency-graph";
 export * from "./GitRemoteParser";

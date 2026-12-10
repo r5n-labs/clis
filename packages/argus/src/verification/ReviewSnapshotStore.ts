@@ -5,7 +5,13 @@ import { object } from "banditypes";
 import { readJson } from "../config/loader";
 import type { LoadedConfig } from "../config/types";
 import { closed, record, strings, textValue } from "../config/validation";
-import { JSON_INDENT } from "../constants";
+import {
+  CACHE_DIRECTORY,
+  JSON_INDENT,
+  REPORTS_DIRECTORY,
+  REVIEWS_DIRECTORY,
+  VERIFICATIONS_DIRECTORY,
+} from "../constants";
 import { reviewCandidates } from "../reports/llm";
 import type { Report } from "../reports/report-data";
 import { REVIEW_PROTOCOL } from "../reports/review-protocol";
@@ -34,8 +40,9 @@ type SnapshotIdentity = {
 };
 
 const INDEX_HINT =
-  "Run 'argus report create' and list the snapshot it saves; show, batch and export still read this one without its index";
+  "Run 'argus report create' and list the snapshot it saves; argus report show and argus report export still read this one without its index";
 const TEMPLATE_FILE_MODE = 0o600;
+export const LATEST_SNAPSHOT_FILE = "latest.json";
 const TEMPLATE_SUFFIXES = {
   candidates: "verdicts",
   "all-candidates": "all-verdicts",
@@ -44,17 +51,40 @@ const TEMPLATE_SUFFIXES = {
 export type TemplateSelection = keyof typeof TEMPLATE_SUFFIXES;
 type VerdictTemplateSummary = { path: string; modified: number; progress: { completed: number; total: number } | null };
 
+export function reviewsDirectory(stateDir: string): string {
+  return join(stateDir, REVIEWS_DIRECTORY);
+}
+
+export function templateFile(directory: string, snapshotId: string, selection: TemplateSelection): string {
+  return join(directory, `${hashValue(snapshotId)}.${TEMPLATE_SUFFIXES[selection]}.json`);
+}
+
+export function indexFile(directory: string, snapshotId: string): string {
+  return join(directory, `${hashValue(snapshotId)}.index.json`);
+}
+
+function templateProgress(path: string): VerdictTemplateSummary["progress"] {
+  try {
+    const { verdicts } = parseSubmission(readJson(path));
+    return { completed: verdicts.filter((item) => item.verdict !== "").length, total: verdicts.length };
+  } catch {
+    return null;
+  }
+}
+
 export class ReviewSnapshotStore {
   private readonly directory: string;
 
   constructor(private readonly loaded: LoadedConfig) {
-    this.directory = join(loaded.stateDir, "reviews");
+    this.directory = reviewsDirectory(loaded.stateDir);
   }
 
   captureFiles(): Record<string, string> {
     const { root, stateDir, config } = this.loaded;
     const state = relative(root, stateDir);
-    const statePaths = state ? [state] : ["cache", "reports", "reviews", "verifications"];
+    const statePaths = state
+      ? [state]
+      : [CACHE_DIRECTORY, REPORTS_DIRECTORY, REVIEWS_DIRECTORY, VERIFICATIONS_DIRECTORY];
     const exclude = [...config.exclude, ".git", ...statePaths];
     const files = new Map<string, string>();
     for (const path of projectPaths(root, exclude)) {
@@ -86,7 +116,7 @@ export class ReviewSnapshotStore {
     }
     writeJson(this.indexPath(id), snapshotIndex(id, report), "compact");
     report.snapshotId = id;
-    writeJson(join(this.directory, "latest.json"), { snapshotId: id });
+    writeJson(join(this.directory, LATEST_SNAPSHOT_FILE), { snapshotId: id });
   }
 
   resolve(value: unknown): VerificationImport {
@@ -137,7 +167,7 @@ export class ReviewSnapshotStore {
   }
 
   private templatePath(snapshotId: string, selection: TemplateSelection): string {
-    return join(this.directory, `${hashValue(snapshotId)}.${TEMPLATE_SUFFIXES[selection]}.json`);
+    return templateFile(this.directory, snapshotId, selection);
   }
 
   read(id?: string): Report {
@@ -170,7 +200,7 @@ export class ReviewSnapshotStore {
 
   private resolveId(id?: string): string {
     if (id !== undefined) return id;
-    const latest = join(this.directory, "latest.json");
+    const latest = join(this.directory, LATEST_SNAPSHOT_FILE);
     if (!existsSync(latest)) throw new Exit("No review snapshot found", "Run 'argus report create' first");
     return hashValue(record(readJson(latest), "latest snapshot").snapshotId);
   }
@@ -194,18 +224,9 @@ export class ReviewSnapshotStore {
       )
       .map((entry) => {
         const path = join(this.directory, entry.name);
-        return { path, modified: statSync(path).mtimeMs, progress: this.templateProgress(path) };
+        return { path, modified: statSync(path).mtimeMs, progress: templateProgress(path) };
       })
       .sort((a, b) => b.modified - a.modified || a.path.localeCompare(b.path));
-  }
-
-  private templateProgress(path: string): VerdictTemplateSummary["progress"] {
-    try {
-      const { verdicts } = parseSubmission(readJson(path));
-      return { completed: verdicts.filter((item) => item.verdict !== "").length, total: verdicts.length };
-    } catch {
-      return null;
-    }
   }
 
   private load(id: string): { identity: SnapshotIdentity; report: Record<string, unknown> } {
@@ -238,7 +259,7 @@ export class ReviewSnapshotStore {
   }
 
   private indexPath(id: string): string {
-    return join(this.directory, `${hashValue(id)}.index.json`);
+    return indexFile(this.directory, id);
   }
 }
 

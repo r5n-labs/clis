@@ -43,6 +43,9 @@ const WORKTREE_FIELD = "worktree ";
 const BARE_FIELD = "bare";
 const PRUNABLE_FIELD = "prunable";
 const ERROR_PREFIX = /^(?:error|fatal): /;
+const STOP_SIGNAL = "SIGKILL";
+const runningGit = new Set<Bun.Subprocess>();
+let gitStopped = false;
 
 export async function runGit(cwd: string, args: readonly string[], options: GitOptions = {}): Promise<GitOutput> {
   const argv = [...GIT, ...args];
@@ -56,6 +59,12 @@ export async function runGit(cwd: string, args: readonly string[], options: GitO
   if (allowed.includes(exitCode)) return { exitCode, stderr, stdout };
   const reason = stderr.trim() || stdout.trim() || "no output";
   throw new Error(`git ${args.join(" ")} failed in ${cwd} with exit code ${exitCode}: ${reason}`);
+}
+
+export function stopGitProcesses(): void {
+  gitStopped = true;
+  for (const child of runningGit) child.kill(STOP_SIGNAL);
+  runningGit.clear();
 }
 
 export function runGitWithoutHooks(cwd: string, args: readonly string[], options?: GitOptions): Promise<GitOutput> {
@@ -73,6 +82,11 @@ export async function repositoryRoot(cwd: string): Promise<string> {
 export async function gitPath(root: string, relative: string, run: GitRunner = runGit): Promise<string> {
   const result = await run(root, ["rev-parse", "--git-path", relative]);
   return resolve(root, result.stdout.trim());
+}
+
+export async function commonGitPath(root: string, relative: string): Promise<string> {
+  const result = await runGit(root, ["rev-parse", "--git-common-dir"]);
+  return resolve(root, result.stdout.trim(), relative);
 }
 
 export async function headCommit(root: string): Promise<string> {
@@ -241,14 +255,18 @@ function sha256Path(path: string): string | null {
 }
 
 function spawnGit(argv: string[], cwd: string, options: GitOptions) {
+  if (gitStopped) throw new Error(`Did not run ${argv.join(" ")} in ${cwd}: ari stopped its git processes`);
   try {
-    return Bun.spawn(argv, {
+    const child = Bun.spawn(argv, {
       cwd,
       env: { ...process.env, ...absolutePathEnvironment(), ...options.env },
       stderr: "pipe",
       stdin: options.stdin === undefined ? "ignore" : new TextEncoder().encode(options.stdin),
       stdout: "pipe",
     });
+    runningGit.add(child);
+    void child.exited.finally(() => runningGit.delete(child));
+    return child;
   } catch (cause) {
     throw new Error(`Could not run ${argv.join(" ")} in ${cwd}`, { cause });
   }

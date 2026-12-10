@@ -117,7 +117,7 @@ describe("ari review with review.argus", () => {
 
     await review();
 
-    expect(fake.calls()).toEqual([["check", "--config", argusConfig, "--base", base, "--json"]]);
+    expect(fake.calls()).toEqual([["run", "--dry-run", "--config", argusConfig, "--base", base, "--json"]]);
     expect(fake.directories()).toEqual([repo.root]);
   });
 
@@ -161,7 +161,7 @@ describe("ari review with review.argus", () => {
     expect(prompt().match(/^## Diff$/gm)).toHaveLength(1);
   });
 
-  test("passes argus the base set of variables and the endpoint URL, but no credential, in cached mode", async () => {
+  test("passes argus the base set of variables and the endpoint URLs, but no credential, in cached mode", async () => {
     configure(PASS);
     await changedTask();
     reply({ path: "src/feature.txt" });
@@ -173,8 +173,23 @@ describe("ari review with review.argus", () => {
     expect(result.exitCode).toBe(0);
     expect(names).toContain("PATH");
     expect(names).toContain("HOME");
-    expect(fake.environments()[0]).toContain("TYPESAFE_API_URL=http://127.0.0.1:9/v1/systemone");
-    for (const hidden of ["ARI_HIDDEN", "CLOUDFLARE_", "TYPESAFE_API_KEY", "ARI_TRUST_CONFIG", "GIT_CONFIG_GLOBAL"]) {
+    for (const url of [
+      "TYPESAFE_API_URL=http://127.0.0.1:9/v1/systemone",
+      "CLEF_API_URL=http://127.0.0.1:9/v1/clef",
+      "CLEF_FLASH_API_URL=http://127.0.0.1:9/v1/clef-flash",
+    ]) {
+      expect(fake.environments()[0]).toContain(url);
+    }
+    for (const hidden of [
+      "ARI_HIDDEN",
+      "CLOUDFLARE_",
+      "TYPESAFE_API_KEY",
+      "CLEF_API_KEY",
+      "CLEF_FLASH_API_KEY",
+      "marker",
+      "ARI_TRUST_CONFIG",
+      "GIT_CONFIG_GLOBAL",
+    ]) {
       expect(fake.environments()[0]).not.toContain(hidden);
     }
   });
@@ -217,6 +232,10 @@ describe("ari review with review.argus", () => {
     for (const kept of [
       "TYPESAFE_API_KEY=typesafe-marker",
       "TYPESAFE_API_URL=http://127.0.0.1:9/v1/systemone",
+      "CLEF_API_KEY=clef-marker",
+      "CLEF_API_URL=http://127.0.0.1:9/v1/clef",
+      "CLEF_FLASH_API_KEY=flash-marker",
+      "CLEF_FLASH_API_URL=http://127.0.0.1:9/v1/clef-flash",
       "CLOUDFLARE_ACCOUNT_ID=account-marker",
       "CLOUDFLARE_API_TOKEN=cloudflare-marker",
       "CLOUDFLARE_AUTH_TOKEN=auth-marker",
@@ -228,7 +247,14 @@ describe("ari review with review.argus", () => {
     expect(result.stderr).toContain(
       "may send the source of the changed files to its model endpoint, in at most 7 requests",
     );
-    for (const marker of ["typesafe-marker", "cloudflare-marker", "auth-marker", "account-marker"]) {
+    for (const marker of [
+      "typesafe-marker",
+      "clef-marker",
+      "flash-marker",
+      "cloudflare-marker",
+      "auth-marker",
+      "account-marker",
+    ]) {
       expect(result.stdout + result.stderr).not.toContain(marker);
     }
   });
@@ -247,6 +273,37 @@ describe("ari review with review.argus", () => {
     expect(result.stdout).toContain(
       "  ~ argus (run) was allowed to send the source of the changed files to its model endpoint",
     );
+  });
+
+  test("warns once for each changed file that argus skipped, and keeps the verdict and exit status", async () => {
+    configure(PASS);
+    await changedTask();
+    const skipped = [
+      { path: "src/feature.txt", reason: "TypeScript syntax not understood: src/feature.txt:1:9" },
+      { path: "src/untouched.ts", reason: "TypeScript syntax not understood: src/untouched.ts:2:1" },
+    ];
+    const warning = "argus could not parse src/feature.txt and gave no leads for it";
+    fake.respond(argusReport(repo.root, [{ path: "src/feature.txt" }], undefined, skipped));
+
+    const { exitCode, report } = await review();
+
+    expect(exitCode).toBe(0);
+    expect(report).toMatchObject({ ok: true, verdict: "pass", problems: [] });
+    expect(report.argus).toMatchObject({ candidates: 1, used: true, warnings: [warning] });
+    const text = await ari(repo, ["review"], { env: environment() });
+    expect(text.exitCode).toBe(0);
+    expect(text.stdout).toContain(`  ~ ${warning}`);
+    expect(text.stdout).not.toContain("src/untouched.ts");
+  });
+
+  test("a document without skipped files or with only unchanged ones adds no warning", async () => {
+    configure(PASS);
+    await changedTask();
+    const outside = [{ path: "src/untouched.ts", reason: "TypeScript syntax not understood: src/untouched.ts:2:1" }];
+    fake.respond(argusReport(repo.root, [{ path: "src/feature.txt" }], undefined, outside));
+    expect((await review()).report.argus).toMatchObject({ candidates: 1, used: true, warnings: [] });
+    reply({ path: "src/feature.txt" });
+    expect((await review()).report.argus).toMatchObject({ candidates: 1, used: true, warnings: [] });
   });
 
   test("adds nothing for a change without a candidate, and does not start argus without a changed file", async () => {
@@ -272,7 +329,7 @@ describe("the safety of starting argus", () => {
     await changedTask();
     reply({ path: "src/feature.txt" });
     await trust();
-    const trusted = await ari(repo, ["trust", "--json"], { env: environment(UNTRUSTED) });
+    const trusted = await ari(repo, ["approve", "--config", "--json"], { env: environment(UNTRUSTED) });
     expect(JSON.parse(trusted.stdout)).toMatchObject({ state: "trusted" });
 
     configure(PASS);
@@ -282,7 +339,7 @@ describe("the safety of starting argus", () => {
     expect(refused.report.error).toMatchObject({ _tag: "ConfigNotTrusted" });
     expect(fake.calls()).toEqual([]);
     expect(existsSync(seen)).toBe(false);
-    const shown = await ari(repo, ["trust", "--json"], { env: environment(UNTRUSTED) });
+    const shown = await ari(repo, ["approve", "--config", "--json"], { env: environment(UNTRUSTED) });
     expect(JSON.parse(shown.stdout)).toMatchObject({ state: "changed" });
     expect(JSON.parse(shown.stdout).commands.map((command: { source: string }) => command.source)).toContain(
       "review.argus.command",

@@ -1,4 +1,5 @@
 import { Exit } from "@r5n/cli-core";
+import { acceptCommand } from "../../domain/commands";
 import { hashContract } from "../../domain/contract";
 import type { AriConfig, Task, TaskRecord } from "../../domain/types";
 import {
@@ -43,7 +44,7 @@ function missingContract(id: string): Exit {
   return new Exit(`the contract of the active task "${id}" is missing`, `Restore ${contractFile(id)}`);
 }
 
-function contractDrift({ contract, record }: Task, contractText: string): string | null {
+export function contractDrift({ contract, record }: Task, contractText: string): string | null {
   if (record.contractHash === null || hashContract(contractText) === record.contractHash) return null;
-  return `the contract of task "${contract.id}" changed after its approval; run 'ari amend ${contract.id} --reason <text>' or restore ${contractFile(contract.id)}`;
+  return `the contract of task "${contract.id}" changed after it was frozen; ask a person to accept the change ('${acceptCommand(contract.id)}') or restore ${contractFile(contract.id)}`;
 }

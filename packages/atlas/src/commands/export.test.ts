@@ -4,6 +4,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   statSync,
   symlinkSync,
@@ -54,21 +55,16 @@ async function failChmod(): Promise<() => void> {
   return () => chmodSpy.mockRestore();
 }
 
-async function runExport(input: {
-  cwd: string;
-  force?: boolean;
-  out?: string;
-  profile?: string;
-  stdout?: boolean;
-}): Promise<unknown> {
+function expectWriteFailure(error: unknown, outputPath: string, cause: string): void {
+  expect(error).toBeInstanceOf(Exit);
+  expect(error).toMatchObject({ _tag: "AtlasWriteFailed", message: `Failed to write ${outputPath}` });
+  expect((error as Exit).hint).toBeString();
+  expect(((error as Exit).cause as Error).message).toBe(cause);
+}
+
+async function runExport(input: { cwd: string; force?: boolean; out?: string; profile?: string }): Promise<unknown> {
   const { ctx } = testContext(exportEnv, {
-    args: {
-      cwd: input.cwd,
-      force: input.force ?? false,
-      out: input.out,
-      profile: input.profile,
-      stdout: input.stdout ?? false,
-    },
+    args: { cwd: input.cwd, force: input.force ?? false, out: input.out, profile: input.profile },
     positionals: {},
   });
   return await exportEnv.run?.(ctx);
@@ -90,7 +86,10 @@ describe("atlas export", () => {
     writeConfig();
     writeFileSync(join(project, ".env.generated"), "EXISTING=1\n", "utf8");
 
-    await expect(runExport({ cwd: project })).rejects.toThrow(Exit);
+    const error = await caught(runExport({ cwd: project }));
+
+    expect(error).toBeInstanceOf(Exit);
+    expect(error).toMatchObject({ _tag: "AtlasOutputExists", hint: "Use --force to overwrite it" });
     expect(readFileSync(join(project, ".env.generated"), "utf8")).toBe("EXISTING=1\n");
   });
 
@@ -145,12 +144,14 @@ describe("atlas export", () => {
     writeFileSync(outputPath, existingContent, "utf8");
     const restoreChmod = await failChmod();
 
+    let error: unknown;
     try {
-      await expect(runExport({ cwd: project, force: true })).rejects.toThrow("chmod failed");
+      error = await caught(runExport({ cwd: project, force: true }));
     } finally {
       restoreChmod();
     }
 
+    expectWriteFailure(error, outputPath, "chmod failed");
     expect(readFileSync(outputPath, "utf8")).toBe(existingContent);
   });
 
@@ -158,11 +159,13 @@ describe("atlas export", () => {
     const outputPath = join(project, ".env.generated");
     writeConfig();
     const restoreChmod = await failChmod();
+    let error: unknown;
     try {
-      await expect(runExport({ cwd: project })).rejects.toThrow("chmod failed");
+      error = await caught(runExport({ cwd: project }));
     } finally {
       restoreChmod();
     }
+    expectWriteFailure(error, outputPath, "chmod failed");
     expect(existsSync(outputPath)).toBe(false);
     await runExport({ cwd: project });
     expect(readFileSync(outputPath, "utf8")).toBe("APP=web\n");
@@ -208,16 +211,6 @@ describe("atlas export", () => {
     expect(existsSync(join(project, ".env.generated"))).toBe(false);
   });
 
-  test("rejects --stdout with --out before writing a file", async () => {
-    writeConfig({ defaults: { profiles: ["app:web"] }, profiles: { "app:web": { vars: { APP: "web" } } } });
-
-    const error = await caught(runExport({ cwd: project, out: ".env.prod", stdout: true }));
-
-    expect(error).toBeInstanceOf(UsageError);
-    expect((error as UsageError).message).toBe("--stdout cannot be combined with --out");
-    expect(existsSync(join(project, ".env.prod"))).toBe(false);
-  });
-
   test("reports an unrepresentable value as a tagged user error without the value or a file", async () => {
     writeConfig({
       defaults: { exportFile: ".env.generated", profiles: ["app"] },
@@ -260,25 +253,73 @@ describe("atlas export", () => {
 });
 
 describe("atlas export through the CLI", () => {
-  test("prints exactly the dotenv body with --stdout", async () => {
-    writeConfig({ defaults: { profiles: ["app:web"] }, profiles: { "app:web": { vars: { APP: "web" } } } });
+  function runCli(argv: readonly string[], cwd = project) {
+    return spawnAtlas(argv, { cwd, home: join(tmpRoot, "home") });
+  }
 
-    const result = await spawnAtlas(["export", "--stdout"], { cwd: project, home: join(tmpRoot, "home") });
+  test.each([[["--out", "-"]], [["--out=-"]], [["-o", "-"]], [["--out", "-", "--force"]]])(
+    "prints exactly the dotenv body with %j and writes no file",
+    async (argv) => {
+      writeConfig({
+        defaults: { exportFile: ".env.generated", profiles: ["app:web"] },
+        profiles: { "app:web": { vars: { APP: "web" } } },
+      });
+      const before = readdirSync(project).sort();
 
-    expect(result).toEqual({ exitCode: 0, stderr: "", stdout: "APP=web\n" });
-  });
+      const result = await runCli(["export", ...argv]);
+
+      expect(result).toEqual({ exitCode: 0, stderr: "", stdout: "APP=web\n" });
+      expect(readdirSync(project).sort()).toEqual(before);
+      expect(existsSync(join(project, "-"))).toBe(false);
+    },
+  );
 
   test.each([
-    { argv: ["export", "--stdout", "-p", "broken"], message: "Atlas env file not found" },
-    { argv: ["export", "--stdout", "--cwd", "missing"], message: "Working directory is not a directory" },
-  ])("keeps stdout empty when --stdout fails: $message", async ({ argv, message }) => {
+    { argv: ["export", "--out", "-", "-p", "broken"], message: "Atlas env file not found" },
+    { argv: ["export", "--out", "-", "--cwd", "missing"], message: "Working directory is not a directory" },
+    { argv: ["export", "--out", "-", "-p", "unknown"], message: "Unknown Atlas profile: unknown" },
+  ])("keeps stdout empty when --out - fails: $message", async ({ argv, message }) => {
     writeConfig({ profiles: { broken: { envFiles: ["missing.env"] }, ok: { vars: { SECRET: "value" } } } });
 
-    const result = await spawnAtlas(argv, { cwd: project, home: join(tmpRoot, "home") });
+    const result = await runCli(argv);
 
     expect(result.exitCode).not.toBe(0);
     expect(result.stdout).toBe("");
     expect(result.stderr).toContain(message);
+  });
+
+  test("rejects --out - with --json as a usage error document", async () => {
+    writeConfig();
+
+    const result = await runCli(["export", "--out", "-", "--json"]);
+
+    expect(result.exitCode).toBe(USAGE_EXIT_CODE);
+    expect(JSON.parse(result.stdout).error).toMatchObject({
+      _tag: "UsageError",
+      exitCode: USAGE_EXIT_CODE,
+      message: "--out - cannot be combined with --json",
+    });
+    expect(existsSync(join(project, ".env.generated"))).toBe(false);
+  });
+
+  test("writes a file named - with --out ./-", async () => {
+    writeConfig();
+
+    const result = await runCli(["export", "--out", "./-"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(readFileSync(join(project, "-"), "utf8")).toBe("APP=web\n");
+  });
+
+  test("rejects the removed --stdout as an unknown option without writing a file", async () => {
+    writeConfig();
+
+    const result = await runCli(["export", "--stdout"]);
+
+    expect(result.exitCode).toBe(USAGE_EXIT_CODE);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("Unknown option: --stdout");
+    expect(existsSync(join(project, ".env.generated"))).toBe(false);
   });
 
   test("writes one JSON document describing the export with --json", async () => {
@@ -287,7 +328,7 @@ describe("atlas export through the CLI", () => {
       profiles: { app: { vars: { MODE: "test", APP: "web" } } },
     });
 
-    const result = await spawnAtlas(["export", "--json"], { cwd: project, home: join(tmpRoot, "home") });
+    const result = await runCli(["export", "--json"]);
 
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({
@@ -297,17 +338,83 @@ describe("atlas export through the CLI", () => {
     });
     expect(readFileSync(join(project, ".env.generated"), "utf8")).toBe("APP=web\nMODE=test\n");
   });
+});
 
-  test("rejects --stdout with --json as a usage error document", async () => {
-    writeConfig({ profiles: {} });
+describe("atlas export with no profile to apply", () => {
+  const configPath = () => join(project, ".atlas", "config.json");
 
-    const result = await spawnAtlas(["export", "--stdout", "--json"], { cwd: project, home: join(tmpRoot, "home") });
+  function runCli(argv: readonly string[], cwd: string) {
+    return spawnAtlas(argv, { cwd, home: join(tmpRoot, "home") });
+  }
 
-    expect(result.exitCode).toBe(USAGE_EXIT_CODE);
-    expect(JSON.parse(result.stdout).error).toMatchObject({
-      _tag: "UsageError",
-      exitCode: USAGE_EXIT_CODE,
-      message: "--stdout cannot be combined with --json",
+  function emptyDirectory(): string {
+    const empty = join(tmpRoot, "empty");
+    mkdirSync(empty, { recursive: true });
+    return empty;
+  }
+
+  function writeConfigWithoutDefaults(): string[] {
+    writeConfig({ defaults: { exportFile: ".env.generated" }, profiles: { app: { vars: { APP: "web" } } } });
+    writeFileSync(join(project, ".env.generated"), "EXISTING=1\n");
+    writeFileSync(join(project, "custom.env"), "CUSTOM=1\n");
+    return readdirSync(project).sort();
+  }
+
+  test.each([[[]], [["--force"]], [["--out", "-"]]])(
+    "refuses without any Atlas config and points at atlas init: %j",
+    async (argv) => {
+      const empty = emptyDirectory();
+
+      const result = await runCli(["export", ...argv], empty);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain("Nothing to export: no Atlas config found");
+      expect(result.stderr).toContain("Run 'atlas init' to create a config");
+      expect(readdirSync(empty)).toEqual([]);
+    },
+  );
+
+  test.each([[[]], [["--force"]], [["--out", "-"]], [["--out", "custom.env", "--force"]]])(
+    "refuses with a config but no default profile and points at --profile: %j",
+    async (argv) => {
+      const before = writeConfigWithoutDefaults();
+
+      const result = await runCli(["export", ...argv], project);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain("Nothing to export: no Atlas profile applies");
+      expect(result.stderr).toContain(`Pass --profile <name>, or set defaults.profiles in ${configPath()}`);
+      expect(readdirSync(project).sort()).toEqual(before);
+      expect(readFileSync(join(project, ".env.generated"), "utf8")).toBe("EXISTING=1\n");
+      expect(readFileSync(join(project, "custom.env"), "utf8")).toBe("CUSTOM=1\n");
+    },
+  );
+
+  test("writes AtlasNothingToExport error documents in JSON mode", async () => {
+    const empty = emptyDirectory();
+    writeConfigWithoutDefaults();
+
+    const withoutConfig = await runCli(["export", "--json"], empty);
+    const withConfig = await runCli(["export", "--force", "--json"], project);
+
+    expect(withoutConfig.exitCode).toBe(1);
+    expect(JSON.parse(withoutConfig.stdout).error).toEqual({
+      _tag: "AtlasNothingToExport",
+      causes: [],
+      exitCode: 1,
+      hint: "Run 'atlas init' to create a config",
+      message: "Nothing to export: no Atlas config found",
     });
+    expect(withConfig.exitCode).toBe(1);
+    expect(JSON.parse(withConfig.stdout).error).toEqual({
+      _tag: "AtlasNothingToExport",
+      causes: [],
+      exitCode: 1,
+      hint: `Pass --profile <name>, or set defaults.profiles in ${configPath()}`,
+      message: "Nothing to export: no Atlas profile applies",
+    });
+    expect(readdirSync(empty)).toEqual([]);
   });
 });

@@ -4,7 +4,11 @@ import { dirname, join } from "node:path";
 import { ari, expectOk, startedTask } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 
-type Payload = { state: { path: string }; questions: Record<string, { criteria: Record<string, string> }> };
+type Payload = {
+  model: string;
+  state: { path: string };
+  questions: Record<string, { criteria: Record<string, string> }>;
+};
 type Review = {
   ok: boolean;
   argus?: {
@@ -19,6 +23,15 @@ type Review = {
 
 const ARGUS_CLI = join(import.meta.dir, "..", "..", "..", "argus", "src", "cli.ts");
 const KEY = "fixture-key";
+const CLEF_KEY = "clef-fixture-key";
+const UNSET_ENDPOINTS = {
+  CLEF_API_KEY: "",
+  CLEF_API_URL: "",
+  CLEF_FLASH_API_KEY: "",
+  CLEF_FLASH_API_URL: "",
+  TYPESAFE_API_KEY: "",
+  TYPESAFE_API_URL: "",
+};
 const FLAGGED = "misleading";
 const CONFIDENCE = 0.9;
 const PASS = '{"verdict":"pass","findings":[]}';
@@ -49,7 +62,7 @@ beforeEach(async () => {
           return [key, { choice: FLAGGED, confidence: CONFIDENCE, probabilities, type: "choice" }];
         }),
       );
-      return Response.json({ answers, model: "jev-1.13.0", usage: { input_tokens: 1, output_tokens: 1 } });
+      return Response.json({ answers, model: payload.model, usage: { input_tokens: 1, output_tokens: 1 } });
     },
     hostname: "127.0.0.1",
     port: 0,
@@ -61,7 +74,7 @@ beforeEach(async () => {
   repo.write("README.md", "# fixture\n");
   repo.write("src/unrelated.ts", "export function unrelated(): number {\n  return 1;\n}\n");
   await repo.commitAll("base");
-  await expectOk(repo, ["init"]);
+  await expectOk(repo, ["install"]);
   await repo.commitAll("init");
 });
 
@@ -106,7 +119,7 @@ function configure(mode: "cached" | "run", verdicts = false, answering = verdict
 }
 
 async function review(env: Record<string, string>): Promise<Review> {
-  const result = await ari(repo, ["review", "--json"], { env });
+  const result = await ari(repo, ["review", "--json"], { env: { ...UNSET_ENDPOINTS, ...env } });
   if (result.exitCode !== 0) throw new Error(`ari review exited ${result.exitCode}: ${result.stdout}${result.stderr}`);
   return JSON.parse(result.stdout) as Review;
 }
@@ -146,6 +159,40 @@ test("reads what the real argus prints: cached answers, the endpoint identity, a
   expect(asked.map((request) => request.path)).toEqual(["src/feature.ts", "src/fresh.ts"]);
   expect(asked[1]?.authorization).toBe(`Bearer ${KEY}`);
   expect(readFileSync(seen, "utf8")).toContain("src/fresh.ts:1 fresh.ts.freshFlag");
+});
+
+test("reads the answers of a self-hosted Clef endpoint only while CLEF_API_URL names it", async () => {
+  expect((await argus(["init", "--root", repo.root, "--config", argusConfig, "--json"])).code).toBe(0);
+  expect((await argus(["config", "set", "model", "clef", "--config", argusConfig])).code).toBe(0);
+  configure("cached");
+  await startedTask(repo, {
+    checks: { feature: { run: "test -f src/feature.ts" } },
+    criteria: [{ checks: ["feature"], id: "AC-1", text: "The feature exists" }],
+    scope: ["src/**"],
+    title: "Add the feature",
+  });
+  repo.write("src/feature.ts", "export function readFlag(): number {\n  return 1;\n}\n");
+  const credentials = { CLEF_API_KEY: CLEF_KEY, CLEF_API_URL: endpoint() };
+  const primed = await argus(
+    ["run", "--config", argusConfig, "--only", "src/feature.ts", "--retries", "0", "--json"],
+    credentials,
+  );
+  expect(primed.code).toBe(0);
+  expect(asked).toEqual([{ authorization: `Bearer ${CLEF_KEY}`, path: "src/feature.ts" }]);
+
+  const cached = await review({ CLEF_API_URL: endpoint() });
+  expect(cached.argus).toMatchObject({ candidates: 1, included: 1, pending: 0, used: true });
+
+  const unset = await review({});
+  expect(unset.argus).toMatchObject({ candidates: 0, pending: 1, used: true });
+  expect(asked).toHaveLength(1);
+
+  repo.write("src/fresh.ts", "export function freshFlag(): number {\n  return 2;\n}\n");
+  configure("run");
+  const ran = await review(credentials);
+  expect(ran.argus).toMatchObject({ candidates: 2, used: true });
+  expect(asked.map((request) => request.path)).toEqual(["src/feature.ts", "src/fresh.ts"]);
+  expect(asked[1]?.authorization).toBe(`Bearer ${CLEF_KEY}`);
 });
 
 test("sends an explicit answer through the real argus: snapshot, template, import, and the verdict is stored", async () => {

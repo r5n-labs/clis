@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { gitSync, initRepository } from "@r5n/cli-core/testing";
 import { cli, fixture } from "../helpers";
-import { DOWN, ENTER, ESCAPE, interactive } from "../terminal";
+import { ENTER, ESCAPE, interactive } from "../terminal";
 
 async function changeFixture() {
   const f = fixture();
@@ -13,15 +13,13 @@ async function changeFixture() {
   return f;
 }
 
-test("interactive check and run accept a Git base from the root menu", async () => {
+test("interactive run accepts a Git base from the root menu", async () => {
   const f = await changeFixture();
   const output = await interactive(
     f.loaded.root,
     ["-i"],
     [
-      { prompt: "What would you like to do?", keys: [DOWN, DOWN, ENTER] },
-      { prompt: "Git base revision for change questions", keys: ["HEAD", ENTER] },
-      { prompt: "What would you like to do?", keys: [DOWN, ENTER], contains: "0 checked" },
+      { prompt: "What would you like to do?", keys: [ENTER] },
       { prompt: "Git base revision for change questions", keys: ["HEAD", ENTER] },
       { prompt: "What would you like to do?", keys: [ESCAPE], contains: "--base HEAD" },
     ],
@@ -31,12 +29,15 @@ test("interactive check and run accept a Git base from the root menu", async () 
   expect(existsSync(join(f.loaded.root, ".argus", "cache", "run.lock"))).toBe(false);
 });
 
-test.each(["check", "run"])("direct %s cancellation leaves review state untouched", async (command) => {
-  const f = await changeFixture();
-  await interactive(f.loaded.root, [command], [{ prompt: "Git base revision for change questions", keys: [ESCAPE] }]);
-  expect(existsSync(join(f.loaded.root, ".argus", "cache"))).toBe(false);
-  expect(existsSync(join(f.loaded.root, ".argus", "reports"))).toBe(false);
-  const headless = await cli(f.loaded.root, [command]);
-  expect(headless.code).toBe(2);
-  expect(headless.stdout + headless.stderr).toContain("Change questions require --base");
-});
+test.each([[["run", "--dry-run"]], [["run"]]])(
+  "direct %j cancellation leaves review state untouched",
+  async (command) => {
+    const f = await changeFixture();
+    await interactive(f.loaded.root, command, [{ prompt: "Git base revision for change questions", keys: [ESCAPE] }]);
+    expect(existsSync(join(f.loaded.root, ".argus", "cache"))).toBe(false);
+    expect(existsSync(join(f.loaded.root, ".argus", "reports"))).toBe(false);
+    const headless = await cli(f.loaded.root, command);
+    expect(headless.code).toBe(2);
+    expect(headless.stdout + headless.stderr).toContain("Change questions require --base");
+  },
+);

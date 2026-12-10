@@ -1,6 +1,6 @@
 import type { Evaluation } from "./evaluation";
 import type { ApiQuestion, Question } from "./question";
-import type { SourceTarget } from "./source-target";
+import type { SkippedFile, SourceTarget } from "./source-target";
 
 export type ReviewContext = {
   language: string;
@@ -28,6 +28,7 @@ export type ReviewPlan = {
   root: string;
   model: string;
   endpoint?: string;
+  skipped?: readonly SkippedFile[];
   items: ReviewItem[];
   files: number;
   targets: number;

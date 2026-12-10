@@ -14,4 +14,4 @@ await bunPackageBuilder({
   type: "cli",
 });
 
-await cp("src/commands/actions/templates", "dist/templates", { recursive: true });
+await cp("src/ci/templates", "dist/templates", { recursive: true });

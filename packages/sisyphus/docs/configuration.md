@@ -53,7 +53,7 @@
 - `commit` — release commit author/email and subject template; a valid `email` is required whenever `author` is set. The subject substitutes `{versions}` (`name@version` for up to three packages, public ones and the largest bumps first, then `+N more`), `{packages}` (every package name) and `{message}` (the stone titles joined with `; `, such as `Features; Bug fixes`). The default is `chore(release): {versions}`. The body lists every released package as `- name@version`, then the changes grouped under the `changelog.sections` headings, breaking changes first. Sisyphus recognises its own release commits by the subject template and that package list, so `version --from-commits` never turns them into stones
 - `changelog` — `sections` maps conventional commit types (`feat`, `fix`, `breaking`, ...) to headings; `root` adds a combined root changelog; `packageHeader`/`rootHeader` support `{emoji}`, `{version}`, `{date}`, `{packages}`
 - `changelog.append` — `false` (the default) writes each release entry above the previous ones, newest first; `true` writes it after them, oldest first. The file's title line stays at the top either way. Configs written by older versions of `init` contain `"append": true`, which was previously ignored and now produces oldest-first changelogs; set it to `false` to keep newest first
-- `commits.skip` / `pr.skip` — filters for `version --from-commits` and `pr`
+- `commits.skip` / `pr.skip` — filters for `version --from-commits` and `version --from-pr`
 - `release` — defaults for the corresponding `roll` flags, plus `release.build` (see below)
 - `release.npmVisibilityTimeout` — seconds to wait after npm publication for each released version to appear on its registry with the integrity of the packed artifact. npm can take minutes, occasionally much longer, to list a new version, so versions still missing after the timeout become report warnings rather than a failed release. `0` (the default) skips the check
 - `dependents` — which manifest sections pull a dependent into a release (`kinds`) and whether dependents are always released or only when their published range no longer admits the new version (`updateInternal`)
@@ -64,7 +64,7 @@
 
 ## Self-hosted providers
 
-Sisyphus finds the git provider from the `origin` remote. It recognises `github.com`, `gitlab.com` and `bitbucket.org`, plus the CI server's own host: `CI_SERVER_HOST` in GitLab CI and the host of `GITHUB_SERVER_URL` in GitHub Actions. For GitHub Enterprise Server, self-managed GitLab outside its own CI, or an SSH host alias such as `git@github.com-work:org/repo.git`, name the provider; `pr`, `actions init` and the provider releases of `roll` read this setting:
+Sisyphus finds the git provider from the `origin` remote. It recognises `github.com`, `gitlab.com` and `bitbucket.org`, plus the CI server's own host: `CI_SERVER_HOST` in GitLab CI and the host of `GITHUB_SERVER_URL` in GitHub Actions. For GitHub Enterprise Server, self-managed GitLab outside its own CI, or an SSH host alias such as `git@github.com-work:org/repo.git`, name the provider; `version --from-pr`, `roll --pr`, `init --ci` and the provider releases of `roll` read this setting:
 
 ```json
 { "provider": { "type": "github", "host": "github.example.com" } }
@@ -80,7 +80,7 @@ Sisyphus finds the git provider from the `origin` remote. It recognises `github.
 
 A pull request URL from a different host than the repository's is refused before any stone is written.
 
-`gh` sends `GH_TOKEN` and `GITHUB_TOKEN` only to `github.com` and `*.ghe.com`. A GitHub Enterprise Server host needs `gh auth login --hostname <host>` or a `GH_ENTERPRISE_TOKEN`, so the workflows from `actions init` pass the job's token as both `GITHUB_TOKEN` and `GH_ENTERPRISE_TOKEN` and work on either.
+`gh` sends `GH_TOKEN` and `GITHUB_TOKEN` only to `github.com` and `*.ghe.com`. A GitHub Enterprise Server host needs `gh auth login --hostname <host>` or a `GH_ENTERPRISE_TOKEN`, so the workflows from `init --ci` pass the job's token as both `GITHUB_TOKEN` and `GH_ENTERPRISE_TOKEN` and work on either.
 
 ## Stones
 

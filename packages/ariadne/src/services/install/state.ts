@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { Exit, errorCode } from "@r5n/cli-core";
 import { agentRoles } from "../../domain/agents-config";
@@ -7,25 +8,22 @@ import type { AriConfig } from "../../domain/types";
 import { detectBinary } from "../agents/detect";
 import { AGENT_PRESETS } from "../agents/presets";
 import { AGENTS_FILE, agentsBlockText, BLOCK_BEGIN } from "../agents-md";
+import { hiddenInstructions } from "../doctor/instructions";
 import { HOOK_ADAPTERS } from "../hooks/adapters";
 import { gitHookManager, gitHooksDirectory, gitHooksInstalled, planGitHooks } from "../hooks/git";
-import { agentHooksInstalled, agentHooksText } from "../hooks/install";
+import { agentHooksInstalled, agentHooksText, settingsPending } from "../hooks/install";
 import { settingsText } from "../hooks/settings-file";
-import { type ManagedFile, managedState } from "../integrations/managed-file";
-import { displayPath, INSTALL_SCOPES, type InstallScope, type ScopeBase, scopeBase } from "../integrations/scope";
-import { MCP_TARGETS, mcpManagedFile } from "../mcp/install";
-import { SKILL_TARGETS, skillManagedFile, skillTarget } from "../skills/install";
-import { skillsFor } from "../skills/registry";
-import { skillStates } from "../skills/status";
-import { ARI_DIRECTORY, CONFIG_PATH, listProjectPacks, readConfig, stateDirectory } from "../store";
+import { claudeStateServers } from "../legacy/claude-state";
+import { detectLegacy } from "../legacy/detect";
+import { ARI_DIRECTORY, CONFIG_PATH, listProjectPacks, readConfig } from "../store";
 import { AGENTS_MD_TARGET, GIT_TARGET, INSTALL_AGENT_NAMES, targetId } from "./planner";
 import type {
   AgentInfo,
   AgentKind,
   InstallAgent,
   InstallState,
+  LegacyState,
   Problem,
-  TargetPart,
   TargetState,
   TargetStatus,
 } from "./types";
@@ -39,13 +37,10 @@ const AGENT_BINARIES: Readonly<Record<InstallAgent, readonly string[]>> = {
 };
 const FILE_ERRORS: ReadonlySet<string> = new Set(["EACCES", "EISDIR", "ELOOP", "ENOTDIR", "EPERM"]);
 
-type Scopes = Partial<Record<InstallScope, ScopeBase>>;
-
 export async function detectInstallState(root: string, known?: AriConfig | null): Promise<InstallState> {
   const initialised = existsSync(join(root, CONFIG_PATH));
-  const config = known !== undefined ? known : initialised ? readConfig(root) : null;
+  const config = known !== undefined ? known : initialised ? readableConfig(root) : null;
   const projectPacks = existsSync(join(root, ARI_DIRECTORY)) ? listProjectPacks(root) : [];
-  const scopes = { project: await projectScope(root), user: await scopeBase("user", root) };
   const [agents, manager, hooksDirectory] = await Promise.all([
     Promise.all(INSTALL_AGENT_NAMES.map(detectAgentInfo)),
     gitHookManager(root),
@@ -53,27 +48,30 @@ export async function detectInstallState(root: string, known?: AriConfig | null)
   ]);
   const targets = [
     ...(initialised ? [agentsMdState(root)] : []),
-    ...HOOK_ADAPTERS.map((adapter) =>
-      fileState(
-        targetId("hooks", installAgent(adapter.name)),
-        installAgent(adapter.name),
+    ...HOOK_ADAPTERS.map((adapter) => {
+      const agent = installAgent(adapter.name);
+      const state = fileState(
+        targetId("hooks", agent),
+        agent,
         "hooks",
-        "project",
         adapter.file,
         () => agentHooksInstalled(root, adapter),
         () => agentHooksText(adapter, settingsText(root, adapter.file)) === settingsText(root, adapter.file),
-      ),
-    ),
-    ...managedStates("mcp", scopes),
-    ...managedStates("skill", scopes),
+      );
+      const pending = attempt(() => settingsPending(adapter, settingsText(root, adapter.file)), adapter.file);
+      return pending.value === true ? { ...state, settingsPending: true } : state;
+    }),
     ...(manager === null ? [await gitState(root, hooksDirectory)] : []),
   ];
   return {
     agents,
+    configInvalid: initialised && config === null,
     configured: configuredAgents(config),
     gitHooksDirectory: hooksDirectory,
     hookManager: manager,
     initialised,
+    instructions: hiddenInstructions(root),
+    legacy: detectLegacyState(root),
     pack: config?.pack ?? null,
     packs: availablePacks(projectPacks).map(({ description, name }) => ({ description, name })),
     root,
@@ -87,91 +85,50 @@ export async function detectInstallState(root: string, known?: AriConfig | null)
   };
 }
 
-export async function detectUserTargets(cwd: string): Promise<TargetState[]> {
-  const scopes: Scopes = { user: await scopeBase("user", cwd) };
-  return [...managedStates("mcp", scopes), ...managedStates("skill", scopes)];
+function readableConfig(root: string): AriConfig | null {
+  try {
+    return readConfig(root);
+  } catch (error) {
+    if (error instanceof Exit) return null;
+    throw error;
+  }
+}
+
+export function detectLegacyState(root: string | null): LegacyState {
+  return {
+    claude: claudeStateServers(),
+    project: root === null ? { mcp: [], scope: "project", skills: [] } : detectLegacy(root, "project"),
+    user: detectLegacy(homedir(), "user"),
+  };
 }
 
 async function detectAgentInfo(agent: InstallAgent): Promise<AgentInfo> {
   const adapter = HOOK_ADAPTERS.find((candidate) => candidate.name === agent);
-  const mcp = MCP_TARGETS.find((candidate) => candidate.agent === agent);
-  const skill = SKILL_TARGETS.find((candidate) => candidate.agent === agent);
   const binaries = AGENT_BINARIES[agent];
   const found = await detectBinary(binaries);
-  const kinds: AgentKind[] = [
-    ...(adapter === undefined ? [] : (["hooks"] as const)),
-    ...(mcp === undefined ? [] : (["mcp"] as const)),
-    ...(skill === undefined ? [] : (["skill"] as const)),
-  ];
-  const userScope: AgentKind[] = [
-    ...(mcp?.user == null ? [] : (["mcp"] as const)),
-    ...(skill?.user == null ? [] : (["skill"] as const)),
-  ];
+  const kinds: AgentKind[] = adapter === undefined ? [] : ["hooks"];
   return {
     agent,
     binaries,
+    binary: found.path === null ? null : found.binary,
     kinds,
     label: adapter?.label ?? agent,
     path: found.path,
     preset: AGENT_PRESETS.some((preset) => preset.name === agent),
     support: adapter?.support ?? "partial",
-    userScope,
     version: found.version,
   };
-}
-
-function managedStates(kind: "mcp" | "skill", scopes: Scopes): TargetState[] {
-  const targets: readonly { agent: string; project: string | null; user: string | null }[] =
-    kind === "mcp" ? MCP_TARGETS : SKILL_TARGETS;
-  return targets.flatMap((target) =>
-    INSTALL_SCOPES.flatMap((scope) => {
-      const base = scopes[scope];
-      if (target[scope] === null || base === undefined) return [];
-      const agent = installAgent(target.agent);
-      return [kind === "mcp" ? mcpState(agent, scope, base) : skillsState(agent, scope, base)];
-    }),
-  );
-}
-
-function mcpState(agent: InstallAgent, scope: InstallScope, base: ScopeBase): TargetState {
-  const target = MCP_TARGETS.find((candidate) => candidate.agent === agent);
-  if (target === undefined) throw new Error(`ari has no mcp target for ${agent}`);
-  const managed = mcpManagedFile(target, base);
-  const current = () =>
-    managed.install(settingsText(managed.base, managed.file)) === settingsText(managed.base, managed.file);
-  return fileState(targetId("mcp", agent), agent, "mcp", scope, managed.file, () => managedState(managed), current);
-}
-
-function skillsState(agent: InstallAgent, scope: InstallScope, base: ScopeBase): TargetState {
-  const target = skillTarget(agent);
-  const files: ManagedFile[] = skillsFor(agent).map((skill) => skillManagedFile(target, base, skill));
-  const installed = () => files.some((managed) => managedState(managed));
-  const current = () =>
-    files
-      .map((managed) => {
-        const text = settingsText(managed.base, managed.file);
-        return managed.install(text) === text;
-      })
-      .every(Boolean);
-  const state = fileState(targetId("skill", agent), agent, "skill", scope, target[scope], installed, current);
-  return { ...state, parts: skillParts(agent, base) };
-}
-
-function skillParts(agent: InstallAgent, base: ScopeBase): TargetPart[] {
-  const found = attempt(() => skillStates(skillTarget(agent), base), "");
-  return (found.value ?? []).map((state) => ({ name: state.skill, status: statusOf(state.installed, state.current) }));
 }
 
 function fileState(
   id: string,
   agent: InstallAgent,
   kind: AgentKind,
-  scope: ScopeBase["scope"],
   file: string,
   installed: () => boolean,
   current: () => boolean,
 ): TargetState {
-  const base = { agent, file: displayPath(scope, file), id, kind, scope };
+  const base = { agent, file, id, kind, scope: "project" as const };
   const found = attempt(installed, base.file);
   if (found.problem !== null) return { ...base, problem: found.problem, status: "outdated" };
   const present = found.value === true;
@@ -222,10 +179,6 @@ function configuredAgents(config: AriConfig | null): InstallState["configured"] 
   return Object.entries(config.agents)
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([name, agent]) => ({ model: agent.model ?? null, name, roles: agentRoles(agent) }));
-}
-
-async function projectScope(root: string): Promise<ScopeBase> {
-  return { base: root, receipts: await stateDirectory(root), scope: "project" };
 }
 
 function statusOf(installed: boolean, current: boolean): TargetStatus {

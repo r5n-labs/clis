@@ -1,24 +1,46 @@
 import { randomUUID } from "node:crypto";
-import { type FileHandle, link, lstat, open, rename, rm } from "node:fs/promises";
+import { type FileHandle, link, lstat, mkdir, open, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { Exit, hasErrorCode } from "@r5n/cli-core";
+import { OUTPUT_EXISTS_TAG, OUTPUT_NOT_FILE_TAG, WRITE_FAILED_TAG } from "../constants";
+
+export type PrivateFileOptions = { force: boolean; existsHint: string; label?: string };
 
 const PRIVATE_FILE_MODE = 0o600;
+const DEFAULT_LABEL = "Output file";
 
-export async function writePrivateFile(
-  outputPath: string,
-  body: string,
-  force: boolean,
-  label = "Output file",
-): Promise<void> {
+export async function writePrivateFile(outputPath: string, body: string, options: PrivateFileOptions): Promise<void> {
+  try {
+    await mkdir(dirname(outputPath), { recursive: true });
+    await assertWritableTarget(outputPath);
+    await writeThroughTemporaryFile(outputPath, body, options);
+  } catch (error) {
+    if (error instanceof Exit) throw error;
+    throw new Exit(
+      `Failed to write ${outputPath}`,
+      `Check that ${dirname(outputPath)} is a writable directory`,
+      undefined,
+      { cause: error, tag: WRITE_FAILED_TAG },
+    );
+  }
+}
+
+async function assertWritableTarget(outputPath: string): Promise<void> {
   const destination = await lstat(outputPath).catch((error) => {
     if (hasErrorCode(error, "ENOENT")) return null;
     throw error;
   });
-  if (destination && !destination.isFile() && !destination.isSymbolicLink()) {
-    throw new Exit(`Output path is not a regular file: ${outputPath}`);
-  }
+  if (!destination || destination.isFile() || destination.isSymbolicLink()) return;
 
+  throw new Exit(
+    `Output path is not a regular file: ${outputPath}`,
+    "Choose a path that is a regular file or does not exist yet",
+    undefined,
+    { tag: OUTPUT_NOT_FILE_TAG },
+  );
+}
+
+async function writeThroughTemporaryFile(outputPath: string, body: string, options: PrivateFileOptions): Promise<void> {
   const tempPath = join(dirname(outputPath), `.${basename(outputPath)}.${randomUUID()}.tmp`);
   let fileHandle: FileHandle | null = null;
   try {
@@ -28,14 +50,17 @@ export async function writePrivateFile(
     await fileHandle.sync();
     await fileHandle.close();
     fileHandle = null;
-    if (force) {
+    if (options.force) {
       await rename(tempPath, outputPath);
     } else {
       await link(tempPath, outputPath).catch((error) => {
-        if (hasErrorCode(error, "EEXIST")) {
-          throw new Exit(`${label} already exists: ${outputPath}`, "Use --force to overwrite it");
-        }
-        throw error;
+        if (!hasErrorCode(error, "EEXIST")) throw error;
+        throw new Exit(
+          `${options.label ?? DEFAULT_LABEL} already exists: ${outputPath}`,
+          options.existsHint,
+          undefined,
+          { tag: OUTPUT_EXISTS_TAG },
+        );
       });
       await rm(tempPath);
     }

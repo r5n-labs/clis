@@ -12,7 +12,7 @@ import type { AriConfig } from "../../domain/types";
 import { type ArgusOffer, readOffer } from "./argus-offer";
 import { MAX_OUTPUT_BYTES, startArgus } from "./argus-process";
 import type { ArgusSection } from "./argus-prompt";
-import { type ArgusCandidate, type ArgusCounts, type ArgusReading, readArgusOutput } from "./argus-report";
+import { type ArgusCandidate, type ArgusCounts, type ArgusReading, readArgusOutput, singleLine } from "./argus-report";
 import { locateArgusConfig, requireQuietState } from "./argus-state";
 
 export type ArgusEvidenceInput = {
@@ -56,6 +56,7 @@ export type ArgusVerdictSummary = {
 type Report = Extract<ArgusReading, { kind: "report" }>;
 
 const MAX_ONLY_FILES = 500;
+const MAX_PATH_CHARACTERS = 300;
 const NO_COUNTS: ArgusCounts = { blocked: 0, checked: 0, pending: 0 };
 const GLOB_CHARACTERS = /[\\*?[\]{}()!@+,#]/g;
 const SENT_NOTICE = "argus (run) was allowed to send the source of the changed files to its model endpoint";
@@ -79,11 +80,12 @@ export async function collectArgusEvidence(input: ArgusEvidenceInput): Promise<A
   if (argus.mode === "run") input.notify?.(modelNotice(argus.limit));
   const reading = await readSteps(input, invocation);
   if (typeof reading === "string") return unavailable(input, reading);
-  if (argus.verdicts !== true) return evidence(argus.mode, true, reading.candidates, reading.counts, only.warnings);
+  const warnings = [...only.warnings, ...reading.skipped.map(skippedWarning)];
+  if (argus.verdicts !== true) return evidence(argus.mode, true, reading.candidates, reading.counts, warnings);
   if (reading.snapshot === null) return unavailable(input, "argus report create saved no snapshot");
   const offered = readOffer(reading.snapshot, reading.candidates, located.location);
   if (typeof offered === "string") return unavailable(input, offered);
-  return { ...evidence(argus.mode, true, offered.candidates, reading.counts, only.warnings), offer: offered.offer };
+  return { ...evidence(argus.mode, true, offered.candidates, reading.counts, warnings), offer: offered.offer };
 }
 
 export function summarise(
@@ -185,6 +187,10 @@ function limitedFiles(changedFiles: readonly string[]): { files: string[]; warni
   const left = usable.length - files.length;
   const warning = `argus was asked about the first ${files.length} changed files; ${left} more were left out`;
   return { files, warnings: left > 0 ? [warning] : [] };
+}
+
+function skippedWarning(path: string): string {
+  return `argus could not parse ${singleLine(path, MAX_PATH_CHARACTERS)} and gave no leads for it`;
 }
 
 function escapeGlob(path: string): string {

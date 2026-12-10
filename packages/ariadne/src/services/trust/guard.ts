@@ -16,7 +16,7 @@ export async function requireTrustedConfig({ config, root }: TrustContext, actio
   const status = trustStatus(root, config);
   if (!needsTrust(status)) return;
   if (canPrompt() && (await askToTrust(status.root, status.commands))) {
-    grantTrust(root, config);
+    grantTrust(root, config, status);
     return;
   }
   const reason =
@@ -25,7 +25,7 @@ export async function requireTrustedConfig({ config, root }: TrustContext, actio
       : "nobody has trusted the commands in .ari on this machine";
   throw new Exit(
     `Cannot ${action}: ${reason}`,
-    `Review them with 'ari trust', trust them with 'ari trust --yes', or set ${TRUST_ENVIRONMENT_VARIABLE}=1 where the repository is already trusted, such as in CI`,
+    `A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes', or set ${TRUST_ENVIRONMENT_VARIABLE}=1 where the repository is already trusted, such as in CI`,
     FAILURE_EXIT_CODE,
     { tag: "ConfigNotTrusted" },
   );

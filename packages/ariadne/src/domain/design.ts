@@ -27,7 +27,7 @@ export const DESIGN_SECTIONS: readonly string[] = [
 const SECTION_INSTRUCTIONS: Readonly<Record<string, readonly string[]>> = {
   Context: [
     "What already exists that this design has to respect.",
-    "List the knowledge entries you consulted by id, one per line: - <id>: why it matters (find them with ari knowledge search <query>).",
+    "List the knowledge entries you consulted by id, one per line: - <id>: why it matters (find them with ari memory --search <words>).",
   ],
   Decision: ["The option you chose, and why it beats the others."],
   Options: ["Two or more ways to solve the problem, each with what it costs."],

@@ -1,35 +1,31 @@
 import { Exit, errorMessage } from "@r5n/cli-core";
 import type { AriConfig } from "../../domain/types";
-import { checkMcpServer } from "../install/self-check";
-import { detectInstallState, detectUserTargets } from "../install/state";
-import type { TargetState } from "../install/types";
+import { AGENTS_MD_TARGET } from "../install/planner";
+import { detectInstallState, detectLegacyState } from "../install/state";
+import type { InstallState } from "../install/types";
 import { scopeBase } from "../integrations/scope";
 import { repositoryRoot } from "../repo";
 import { checkAgentBinaries } from "./agent-binaries";
+import { checkAutoMemory } from "./auto-memory";
 import { checkConfiguration, checkTrust } from "./configuration";
 import { checkExecutable } from "./executable";
+import { hiddenFix, hiddenText } from "./instructions";
 import { coverageChecks, targetChecks } from "./integrations";
 import { checkLeftovers } from "./leftovers";
+import { legacyChecks } from "./legacy";
 import { checkMemory } from "./memory";
 import { checkReceipts } from "./receipts";
-import {
-  countChecks,
-  type DoctorCheck,
-  type DoctorReport,
-  type DoctorSkip,
-  fail,
-  fromInstallCheck,
-  pass,
-} from "./result";
+import { countChecks, type DoctorCheck, type DoctorReport, type DoctorSkip, fail, pass, warn } from "./result";
 import { checkSnapshots } from "./snapshots";
 import { checkTasks } from "./tasks";
 
-export type DoctorOptions = { cwd: string; version: string };
+export type DoctorOptions = { cwd: string; version: string; environment?: NodeJS.ProcessEnv };
 
 type Section = { checks: DoctorCheck[]; skipped: DoctorSkip[] };
 
 const GIT = "git on PATH";
-const MCP_SERVER_COMMAND = "ari mcp serve";
+const INSTRUCTIONS = "Claude Code instructions";
+const CLAUDE_HOOKS = "hooks:claude";
 const REPORT_COMMAND = "ari doctor --json";
 const NOT_A_REPOSITORY = "not inside a git working tree";
 const NO_GIT = "git is not on PATH";
@@ -41,21 +37,24 @@ const REPOSITORY_ONLY = [
   "agent binaries",
   "tasks",
   "temporary files",
-  "sleep and knowledge size",
+  "sleep",
+  "knowledge size",
   "snapshots",
 ] as const;
-const NEEDS_CONFIGURATION = ["trust", "agent binaries", "tasks", "sleep and knowledge size", "snapshots"] as const;
+const NEEDS_CONFIGURATION = ["trust", "agent binaries", "tasks", "sleep", "knowledge size", "snapshots"] as const;
 
-export async function runDoctor({ cwd, version }: DoctorOptions): Promise<DoctorReport> {
+export async function runDoctor({ cwd, environment = process.env, version }: DoctorOptions): Promise<DoctorReport> {
   const git = Bun.which("git");
   const root = git === null ? null : await findRoot(cwd);
-  const environment = [
+  const tools = [
     ...(await attempt("ari on PATH", async () => [await checkExecutable(version)])),
     git === null ? fail(GIT, "git is not on PATH, so ari cannot read any repository", "Install git") : pass(GIT, git),
   ];
   const section =
-    root === null ? await outsideSection(cwd, git === null ? NO_GIT : NOT_A_REPOSITORY) : await repositorySection(root);
-  const checks = [...environment, ...section.checks];
+    root === null
+      ? await outsideSection(cwd, git === null ? NO_GIT : NOT_A_REPOSITORY)
+      : await repositorySection(root, environment);
+  const checks = [...tools, ...section.checks];
   const summary = countChecks(checks);
   return { checks, ok: summary.fail === 0, root, skipped: section.skipped, summary, version };
 }
@@ -70,22 +69,26 @@ async function findRoot(cwd: string): Promise<string | null> {
 }
 
 async function outsideSection(cwd: string, reason: string): Promise<Section> {
-  const targets = await detectUserTargets(cwd);
   const user = await scopeBase("user", cwd);
   const checks = [
-    ...targetChecks(targets),
-    ...(await attempt("ari mcp serve", () => serverChecks(cwd, targets))),
+    ...(await attempt("legacy integrations", () => legacyChecks(detectLegacyState(null)))),
     ...(await attempt("receipts", () => [checkReceipts([user])])),
   ];
   return { checks, skipped: REPOSITORY_ONLY.map((name) => ({ name, reason })) };
 }
 
-async function repositorySection(root: string): Promise<Section> {
+async function repositorySection(root: string, environment: NodeJS.ProcessEnv): Promise<Section> {
   const configuration = checkConfiguration(root);
   const { config } = configuration;
   const detected = await attempt("integrations", async () => {
     const state = await detectInstallState(root, config);
-    return [...targetChecks(state.targets), ...coverageChecks(state), ...(await serverChecks(root, state.targets))];
+    return [
+      ...targetChecks(state.targets),
+      ...coverageChecks(state),
+      ...(await attempt("Claude Code auto memory", () => autoMemoryChecks(state, environment))),
+      ...instructionChecks(state),
+      ...legacyChecks(state.legacy),
+    ];
   });
   const scopes = await attempt("receipts", async () => [
     checkReceipts(await Promise.all([scopeBase("project", root), scopeBase("user", root)])),
@@ -108,11 +111,18 @@ async function configured(root: string, config: AriConfig): Promise<{ first: Doc
   return { first, last: [...agents, ...tasks, ...memory, ...snapshots] };
 }
 
-async function serverChecks(root: string, targets: readonly TargetState[]): Promise<DoctorCheck[]> {
-  const registered = targets.some((target) => target.kind === "mcp" && target.status !== "missing");
-  const ari = Bun.which("ari");
-  if (!registered || ari === null) return [];
-  return [fromInstallCheck(await checkMcpServer(ari, root), MCP_SERVER_COMMAND)];
+async function autoMemoryChecks(state: InstallState, environment: NodeJS.ProcessEnv): Promise<DoctorCheck[]> {
+  if (!installed(state, CLAUDE_HOOKS)) return [];
+  return [await checkAutoMemory(state.root, environment)];
+}
+
+function instructionChecks(state: InstallState): DoctorCheck[] {
+  if (!installed(state, CLAUDE_HOOKS) || !installed(state, AGENTS_MD_TARGET)) return [];
+  return state.instructions.map((hidden) => warn(INSTRUCTIONS, hiddenText(hidden), hiddenFix(hidden)));
+}
+
+function installed(state: InstallState, id: string): boolean {
+  return state.targets.some((target) => target.id === id && target.status !== "missing");
 }
 
 async function attempt(name: string, run: () => DoctorCheck[] | Promise<DoctorCheck[]>): Promise<DoctorCheck[]> {

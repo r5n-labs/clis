@@ -27,14 +27,10 @@ export function planDrift(
 
 function rerunCommand(flags: InstallFlags): string {
   const options: [string, string | boolean | undefined][] = [
-    ["--init", flags.init],
     ["--pack", flags.pack],
     ["--agent", flags.agent],
     ["--hooks", flags.hooks],
-    ["--mcp", flags.mcp],
-    ["--skills", flags.skills],
     ["--git-hooks", flags.gitHooks],
-    ["--scope", flags.scope],
     ["--task-agent", flags.taskAgent],
     ["--task-model", flags.taskModel],
     ["--review-agent", flags.reviewAgent],

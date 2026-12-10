@@ -1,12 +1,11 @@
 import { Cancel, color, confirm, log, multiselect, note, select, text } from "@r5n/cli-core";
 import type { AgentRef } from "../domain/types";
 import type { RoutingChoice } from "../services/agents/routing-setup";
-import { explicitTargets, type FlagAnswers } from "../services/install/answers";
+import { explicitTargets, type FlagAnswers, needsSetup } from "../services/install/answers";
 import {
   AGENT_KINDS,
   AGENTS_MD_TARGET,
   agentInfo,
-  CLAUDE_USER_MCP_COMMAND,
   duplicateDrops,
   GIT_TARGET,
   INSTALL_AGENT_NAMES,
@@ -20,49 +19,36 @@ import {
   targetOptions,
 } from "../services/install/planner";
 import type { InstallAgent, InstallAnswers, InstallState } from "../services/install/types";
-import type { InstallScope } from "../services/integrations/scope";
-import { skillsFor } from "../services/skills/registry";
 import { fitLine, versionOf, warningText } from "./install-render";
 
 const DEFAULT_PACK = "basic";
 const MINIMUM_ROUTING_AGENTS = 2;
 const MODEL_PLACEHOLDER = "CLI default";
+const CANDIDATE_NAME_WIDTH = 10;
 
 export async function promptAnswers(state: InstallState, fixed: FlagAnswers): Promise<InstallAnswers> {
   const { init, pack } = await setupStep(state, fixed);
   const agents = fixed.agents ?? (await agentsStep(state));
-  showWarnings(state, { agents, init, scope: "project", targets: [] }, ["agent-not-found"]);
-  const scope = fixed.scope ?? (await scopeStep(state, agents));
-  if (scope === "user" && agents.includes("claude")) {
-    warn(
-      "Claude Code keeps user-scope MCP servers in its own state file, which ari does not edit",
-      `Run: ${CLAUDE_USER_MCP_COMMAND}`,
-    );
-  }
+  showWarnings(state, { agents, init, targets: [] }, ["agent-not-found", "legacy-integrations", "agents-md-skipped"]);
   const targets =
-    fixed.kinds === undefined ? await targetsStep(state, agents, scope, init) : explicitTargets(agents, fixed.kinds);
+    fixed.kinds === undefined ? await targetsStep(state, agents, init) : explicitTargets(agents, fixed.kinds);
   const routing = fixed.routing ?? (await routingStep(state, agents, state.initialised || init));
-  return { agents, init, pack, recommended: false, routing, scope, targets };
+  return { agents, init, pack, recommended: false, routing, targets };
 }
 
 async function setupStep(state: InstallState, fixed: FlagAnswers): Promise<{ init: boolean; pack: string | null }> {
-  const asked = fixed.init === true || fixed.pack !== undefined;
-  if (state.initialised || asked) return { init: asked, pack: fixed.pack ?? null };
+  const init = needsSetup(state, fixed);
+  if (state.initialised || fixed.pack !== undefined) return { init, pack: fixed.pack ?? null };
   warn(
     ".ari/config.json is missing, so ari is not set up in this repository",
     "Setting it up writes .ari/config.json and a short block in AGENTS.md",
   );
-  const init = await confirm({ initialValue: true, message: "Set up ari in this repository?" });
-  if (!init) {
-    log.info(color.dim("Skipped. Routing needs the setup, so that step is skipped too."));
-    return { init: false, pack: null };
-  }
   const pack = await select({
     initialValue: DEFAULT_PACK,
     message: "Default methodology pack for new tasks",
     options: state.packs.map(({ description, name }) => ({ hint: description, label: name, value: name })),
   });
-  return { init: true, pack: pack === DEFAULT_PACK ? null : pack };
+  return { init, pack: pack === DEFAULT_PACK ? null : pack };
 }
 
 async function agentsStep(state: InstallState): Promise<InstallAgent[]> {
@@ -73,34 +59,15 @@ async function agentsStep(state: InstallState): Promise<InstallAgent[]> {
       const info = agentInfo(state, agent);
       const found = info.path === null ? "not on PATH" : versionOf(info);
       const support = info.support === "verified" ? "hooks verified" : "hooks in part";
-      const extras = info.kinds.filter((kind) => kind !== "hooks").map((kind) => KIND_LABELS[kind]);
-      return { hint: `${found} · ${[support, ...extras].join(", ")}`, label: info.label, value: agent };
+      return { hint: `${found} · ${support}`, label: info.label, value: agent };
     }),
     required: false,
   });
 }
 
-async function scopeStep(state: InstallState, agents: readonly InstallAgent[]): Promise<InstallScope> {
-  if (!agents.some((agent) => agentInfo(state, agent).userScope.length > 0)) return "project";
-  const claude = agents.includes("claude") ? "; Claude Code's MCP server stays per repository" : "";
-  return select<InstallScope>({
-    initialValue: "project",
-    message: "Where should MCP servers and skills go?",
-    options: [
-      { hint: "commit them so the whole team gets them", label: "This repository", value: "project" },
-      { hint: `every repository on this machine${claude}`, label: "Your home directory", value: "user" },
-    ],
-  });
-}
-
-async function targetsStep(
-  state: InstallState,
-  agents: readonly InstallAgent[],
-  scope: InstallScope,
-  init: boolean,
-): Promise<string[]> {
+async function targetsStep(state: InstallState, agents: readonly InstallAgent[], init: boolean): Promise<string[]> {
   await gitManagerStep(state);
-  const options = targetOptions(state, agents, scope, init).filter((option) => option.skip === null);
+  const options = targetOptions(state, agents, init).filter((option) => option.skip === null);
   for (const option of options.filter((candidate) => candidate.problem !== null)) {
     warn(option.problem?.message ?? "", option.problem?.hint ?? "");
   }
@@ -112,7 +79,7 @@ async function targetsStep(
   const ids = offered.map((option) => option.id);
   const covered = new Map(duplicateDrops(state, ids).map(({ id, reason }) => [id, reason]));
   const chosen = await multiselect<string>({
-    initialValues: preselectedTargets(state, agents, scope, init),
+    initialValues: preselectedTargets(state, agents, init),
     message: "What should ari install?",
     options: offered.map((option) => ({
       hint: covered.get(option.id) ?? optionHint(option),
@@ -121,7 +88,7 @@ async function targetsStep(
     })),
     required: false,
   });
-  const kept = await leaveOutDuplicates(state, { agents, init, scope, targets: chosen });
+  const kept = await leaveOutDuplicates(state, { agents, init, targets: chosen });
   return state.hookManager === null ? kept : [...kept, GIT_TARGET];
 }
 
@@ -140,7 +107,7 @@ async function gitManagerStep(state: InstallState): Promise<void> {
 async function leaveOutDuplicates(state: InstallState, draft: Draft): Promise<string[]> {
   let targets = [...draft.targets];
   const warnings = installWarnings(state, answersOf({ ...draft, targets })).filter(
-    (warning) => warning.code === "hooks-twice" || warning.code === "skill-twice",
+    (warning) => warning.code === "hooks-twice",
   );
   for (const warning of warnings) {
     warn(warning.message, warning.fix);
@@ -215,12 +182,11 @@ function candidateLine(state: InstallState, candidate: RoutingCandidate): string
     info === undefined ? "" : info.path === null ? color.dim("  not on PATH") : color.dim(`  ${versionOf(info)}`);
   const roles = candidate.configured ? `configured: ${candidate.roles.join(", ")}` : "preset, not configured yet";
   const model = candidate.model === null ? "" : color.dim(`  model ${candidate.model}`);
-  return fitLine(`${candidate.name.padEnd(10)}${roles}${model}${found}`);
+  return fitLine(`${candidate.name.padEnd(CANDIDATE_NAME_WIDTH)}${roles}${model}${found}`);
 }
 
 function optionHint(option: TargetOption): string | undefined {
-  if (option.file === null) return undefined;
-  return option.kind === "skill" ? `${option.file} · ${skillsFor(option.agent ?? "").length} skills` : option.file;
+  return option.file ?? undefined;
 }
 
 function optionLabel(state: InstallState, option: TargetOption): string {
@@ -238,12 +204,11 @@ function targetLabel(state: InstallState, id: string): string {
 }
 
 function statusSuffix(option: TargetOption): string {
-  if (option.elsewhere !== null && option.status === "missing") return color.dim(` (${option.elsewhere} scope)`);
-  if (option.status === "current") return color.green(" ✓");
-  return option.status === "outdated" ? color.yellow(" ↑") : "";
+  if (option.status === "current" && !option.pending) return color.green(" ✓");
+  return option.status === "missing" || option.status === null ? "" : color.yellow(" ↑");
 }
 
-type Draft = { agents: readonly InstallAgent[]; init: boolean; scope: InstallScope; targets: readonly string[] };
+type Draft = { agents: readonly InstallAgent[]; init: boolean; targets: readonly string[] };
 
 function answersOf(draft: Draft): InstallAnswers {
   return { ...draft, pack: null, recommended: false, routing: null };

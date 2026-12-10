@@ -1,17 +1,37 @@
 import { Exit } from "@r5n/cli-core";
-import { installManagedFile, type ManagedFile, uninstallManagedFile } from "../integrations/managed-file";
+import { diskView, type FileView } from "../integrations/file-view";
+import { installManagedFile, type ManagedFile, removeManagedFile } from "../integrations/managed-file";
+import type { Removed } from "../integrations/removal";
 import {
   type InstallAction,
   isJsonObject,
   type JsonObject,
   jsonObjectText,
   parseJsonObject,
+  plannedAction,
   settingsText,
 } from "./settings-file";
+import {
+  forgetKeys,
+  type KeyChange,
+  missingKeys,
+  plannedKeys,
+  recordedKeys,
+  recordKeys,
+  withoutRecordedKeys,
+} from "./settings-keys";
 import type { HookAdapter, HookEvent, HookRegistration } from "./types";
 
 export type UninstalledHooks = { agent: string; file: string; action: InstallAction };
-export type InstalledHooks = { agent: string; file: string; action: InstallAction; events: HookEvent[] };
+export type InstalledHooks = {
+  agent: string;
+  file: string;
+  action: InstallAction;
+  events: HookEvent[];
+  settings: KeyChange[];
+};
+export type HookFilePlan = { next: string; hooks: InstallAction; settings: KeyChange[]; added: JsonObject };
+export type RemovedHooks = { hooks: Removed; keys: InstallAction };
 
 const HOOK_COMMAND = "ari hook";
 const FLAT_FORMAT_VERSION = 1;
@@ -26,16 +46,38 @@ export function agentHooksFile(root: string, adapter: HookAdapter, state: string
   return {
     base: root,
     file,
-    install: (text) => agentHooksText(adapter, text),
+    install: (text) => planHookFile(adapter, text).next,
     managed: (text) => managedHooks(adapter, text),
     receipts: { directory: state, store: RECEIPTS_STORE },
-    remove: (text) => jsonObjectText(text, withRegistrations(parseJsonObject(file, text), adapter, [])),
+    remove: (text) => {
+      const settings = withRegistrations(parseJsonObject(file, text), adapter, []);
+      return jsonObjectText(text, withoutRecordedKeys(settings, recordedKeys(state, file)));
+    },
   };
 }
 
 export function installAgentHooks(root: string, adapter: HookAdapter, state: string): InstalledHooks {
-  const action = installManagedFile(agentHooksFile(root, adapter, state));
-  return { action, agent: adapter.name, events: implementedEvents(adapter), file: adapter.file };
+  const plan = planHookFile(adapter, settingsText(root, adapter.file));
+  installManagedFile(agentHooksFile(root, adapter, state));
+  recordKeys(state, adapter.file, plan.added);
+  return {
+    action: plan.hooks,
+    agent: adapter.name,
+    events: implementedEvents(adapter),
+    file: adapter.file,
+    settings: plan.settings,
+  };
+}
+
+export function planHookFile(adapter: HookAdapter, before: string | null): HookFilePlan {
+  const hooksText = agentHooksText(adapter, before);
+  const hooks = plannedAction(before, hooksText);
+  const defaults = adapter.defaults ?? {};
+  if (Object.keys(defaults).length === 0) return { added: {}, hooks, next: hooksText, settings: [] };
+  const settings = parseJsonObject(adapter.file, hooksText);
+  const added = missingKeys(defaults, settings);
+  const next = Object.keys(added).length === 0 ? hooksText : jsonObjectText(hooksText, { ...settings, ...added });
+  return { added, hooks, next, settings: plannedKeys(defaults, before, settings) };
 }
 
 export function agentHooksText(adapter: HookAdapter, before: string | null): string {
@@ -44,12 +86,46 @@ export function agentHooksText(adapter: HookAdapter, before: string | null): str
 }
 
 export function uninstallAgentHooks(root: string, adapter: HookAdapter, state: string): UninstalledHooks {
-  const action = uninstallManagedFile(agentHooksFile(root, adapter, state));
-  return { action, agent: adapter.name, file: adapter.file };
+  const { hooks, keys } = removeAgentHooks(root, adapter, state, diskView, true);
+  return { action: hooks.action === "unchanged" ? keys : hooks.action, agent: adapter.name, file: adapter.file };
+}
+
+export function removeAgentHooks(
+  root: string,
+  adapter: HookAdapter,
+  state: string,
+  view: FileView,
+  forget: boolean,
+): RemovedHooks {
+  const hooks = removeManagedFile(agentHooksFile(root, adapter, state), view, forget);
+  const keys = removeRecordedKeys(root, adapter.file, state, view);
+  if (forget) forgetKeys(state, adapter.file);
+  return { hooks, keys };
+}
+
+function removeRecordedKeys(root: string, file: string, state: string, view: FileView): InstallAction {
+  const text = view.read(root, file);
+  const recorded = recordedKeys(state, file);
+  if (text === null || Object.keys(recorded).length === 0) return "unchanged";
+  const next = jsonObjectText(text, withoutRecordedKeys(parseJsonObject(file, text), recorded));
+  const action = plannedAction(text, next);
+  if (action !== "unchanged") view.write(root, file, next);
+  return action;
+}
+
+export function settingsPending(adapter: HookAdapter, text: string | null): boolean {
+  const defaults = adapter.defaults ?? {};
+  if (Object.keys(defaults).length === 0) return false;
+  const settings = text === null ? {} : parseJsonObject(adapter.file, text);
+  return Object.keys(missingKeys(defaults, settings)).length > 0;
 }
 
 export function agentHooksInstalled(root: string, adapter: HookAdapter): boolean {
   return managedHooks(adapter, settingsText(root, adapter.file));
+}
+
+export function hooksInText(adapter: HookAdapter, text: string | null): boolean {
+  return managedHooks(adapter, text);
 }
 
 export function implementedEvents(adapter: HookAdapter): HookEvent[] {

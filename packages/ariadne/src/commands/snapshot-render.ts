@@ -25,7 +25,7 @@ export function renderSave(result: SaveResult): string {
 export function renderListing(listing: SnapshotListing): string {
   const rows = listing.entries.map(renderRow);
   const broken = listing.unreadable.map(({ id, problem }) => `${id}  unreadable  ${problem}`);
-  if (rows.length === 0 && broken.length === 0) return "No snapshots yet. Run 'ari snapshot' to save one";
+  if (rows.length === 0 && broken.length === 0) return "No snapshots yet. Run 'ari memory --snapshot' to save one";
   return [...rows, ...broken].join("\n");
 }
 

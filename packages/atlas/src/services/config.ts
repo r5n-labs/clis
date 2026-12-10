@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { Exit } from "@r5n/cli-core";
 import { boolean, object, optional, string } from "banditypes";
-import { DEFAULT_EXPORT_FILE } from "../constants";
+import { DEFAULT_EXPORT_FILE, INVALID_CONFIG_TAG, PROFILE_CYCLE_TAG, UNKNOWN_PROFILE_TAG } from "../constants";
 import type {
   AtlasConfig,
   AtlasDefaults,
@@ -81,12 +81,15 @@ export function resolveAtlasEnv(loaded: LoadedAtlasConfig, options: ResolveOptio
     if (appliedSet.has(name)) return;
 
     const profile = Object.hasOwn(loaded.config.profiles, name) ? loaded.config.profiles[name] : undefined;
-    if (!profile) {
-      throw new Exit(`Unknown Atlas profile: ${name}`, "Run 'atlas profiles list'");
-    }
+    if (!profile) throw unknownProfileError(name);
 
     if (stack.includes(name)) {
-      throw new Exit(`Profile inheritance cycle: ${[...stack, name].join(" -> ")}`);
+      throw new Exit(
+        `Profile inheritance cycle: ${[...stack, name].join(" -> ")}`,
+        `Remove ${name} from the extends of ${stack.at(-1) ?? name}`,
+        undefined,
+        { tag: PROFILE_CYCLE_TAG },
+      );
     }
 
     for (const parent of profile.extends ?? []) {
@@ -119,6 +122,10 @@ export function resolveAtlasEnv(loaded: LoadedAtlasConfig, options: ResolveOptio
   return { env, exportFile: resolveExportFile(loaded), profiles: applied };
 }
 
+export function unknownProfileError(name: string): Exit {
+  return new Exit(`Unknown Atlas profile: ${name}`, "Run 'atlas profiles'", undefined, { tag: UNKNOWN_PROFILE_TAG });
+}
+
 export function resolveExportFile(loaded: LoadedAtlasConfig): string {
   return resolvePath(loaded.config.defaults?.exportFile ?? DEFAULT_EXPORT_FILE, loaded.projectRoot ?? loaded.cwd);
 }
@@ -146,7 +153,10 @@ function loadConfig(path: string | undefined, rootDir: string | undefined, layer
     parsed = JSON.parse(content);
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw new Exit(`Invalid JSON in Atlas config ${path}`, "Fix the JSON syntax in the config file");
+      throw new Exit(`Invalid JSON in Atlas config ${path}`, "Fix the JSON syntax in the config file", undefined, {
+        cause: error,
+        tag: INVALID_CONFIG_TAG,
+      });
     }
     throw error;
   }
@@ -154,8 +164,13 @@ function loadConfig(path: string | undefined, rootDir: string | undefined, layer
   try {
     return { config: parseAtlasConfig(parsed), layer, path, rootDir };
   } catch (error) {
-    const reason = error instanceof AtlasConfigValidationError ? error.message : "config failed validation";
-    throw new Exit(`Invalid Atlas config at ${path}: ${reason}`);
+    const known = error instanceof AtlasConfigValidationError;
+    throw new Exit(
+      `Invalid Atlas config at ${path}: ${known ? error.message : "config failed validation"}`,
+      "Fix the reported field in the config file",
+      undefined,
+      known ? { tag: INVALID_CONFIG_TAG } : { cause: error, tag: INVALID_CONFIG_TAG },
+    );
   }
 }
 
