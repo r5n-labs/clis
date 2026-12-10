@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ari, spawnAri } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
@@ -25,6 +25,7 @@ import { readyTasks, runAll, taskOf, WRITE_OWN_FILE, worktreeOf } from "../helpe
 const POLL_MS = 50;
 const POLLS = 600;
 const SIGKILL = 9;
+const SEALED = 0o000;
 
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }));
 const children: Bun.Subprocess[] = [];
@@ -188,17 +189,10 @@ describe("the turns file of a run", () => {
 });
 
 describe("ari done inside a run", () => {
-  test.each([
-    ["a value that is not a run id", "../x"],
-    ["a run without an open task turn", "20261209T120000000Z"],
-  ])("records nothing for %s", async (_name, value) => {
-    ledgerAgent(repo, WRITE_OWN_FILE);
-    ledgerReviewer(repo);
-    await repo.commitAll("agents");
-    const [id = ""] = await readyTasks(repo, [reviewedContract("e")]);
-    expect((await ari(repo, ["task", id, "--start"])).exitCode).toBe(0);
-    repo.write("e/file.txt", "done\n");
-    const closed = turnsPath(repo, "20261209T120000000Z");
+  const RUN = "20261209T120000000Z";
+
+  function writeOpenLaunch(task: string): string {
+    const path = turnsPath(repo, RUN);
     const line = {
       agent: "worker",
       at: "2026-12-09T12:00:00.000Z",
@@ -209,22 +203,60 @@ describe("ari done inside a run", () => {
       model: null,
       n: 1,
       role: "task",
-      run: "20261209T120000000Z",
+      run: RUN,
       stage: "implement",
-      task: "other",
+      task,
       turn: null,
       type: "launch",
       v: 1,
     };
     mkdirSync(turnsDirectory(repo), { recursive: true });
-    writeFileSync(closed, `${JSON.stringify(line)}\n`);
+    writeFileSync(path, `${JSON.stringify(line)}\n`);
+    return path;
+  }
+
+  test.each([
+    ["a value that is not a run id", "../x"],
+    ["a run without an open task turn", RUN],
+  ])("records nothing for %s", async (_name, value) => {
+    ledgerAgent(repo, WRITE_OWN_FILE);
+    ledgerReviewer(repo);
+    await repo.commitAll("agents");
+    const [id = ""] = await readyTasks(repo, [reviewedContract("e")]);
+    expect((await ari(repo, ["task", id, "--start"])).exitCode).toBe(0);
+    repo.write("e/file.txt", "done\n");
+    const closed = writeOpenLaunch("other");
     const before = readFileSync(closed, "utf8");
 
     const result = await ari(repo, ["done", "--json"], { env: { ARI_RUN: value } });
 
     expect(JSON.parse(result.stdout).outcome).toBe("done");
-    expect(readdirSync(turnsDirectory(repo))).toEqual(["20261209T120000000Z.jsonl"]);
+    expect(readdirSync(turnsDirectory(repo))).toEqual([`${RUN}.jsonl`]);
     expect(readFileSync(closed, "utf8")).toBe(before);
     expect(existsSync(logsDirectory(repo))).toBe(false);
   });
+
+  test.skipIf(process.getuid?.() === 0)(
+    "records nothing and still settles when the turns file cannot be read",
+    async () => {
+      ledgerAgent(repo, WRITE_OWN_FILE);
+      ledgerReviewer(repo);
+      await repo.commitAll("agents");
+      const [id = ""] = await readyTasks(repo, [reviewedContract("u")]);
+      expect((await ari(repo, ["task", id, "--start"])).exitCode).toBe(0);
+      repo.write("u/file.txt", "done\n");
+      const path = writeOpenLaunch(id);
+      const before = readFileSync(path, "utf8");
+      chmodSync(path, SEALED);
+
+      const result = await ari(repo, ["done", "--json"], { env: { ARI_RUN: RUN } }).finally(() =>
+        chmodSync(path, PRIVATE_FILE),
+      );
+
+      expect(result.exitCode).toBe(0);
+      expect(JSON.parse(result.stdout).outcome).toBe("done");
+      expect(readFileSync(path, "utf8")).toBe(before);
+      expect(existsSync(logsDirectory(repo))).toBe(false);
+    },
+  );
 });

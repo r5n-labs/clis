@@ -47,17 +47,28 @@ export async function ledgerFromEnvironment(
 ): Promise<Ledger | null> {
   const run = environment[RUN_VARIABLE] ?? "";
   if (!isTimestampId(run)) return null;
+  const id = await taskOf(root, task);
+  return id === null ? null : await openTurnLedger(root, run, id);
+}
+
+async function taskOf(root: string, task: string | null): Promise<string | null> {
+  if (task !== null) return task;
   try {
-    const id = task ?? readActive(await stateDirectory(root))?.task ?? null;
-    if (id === null) return null;
-    const paths = await runPaths(root);
-    if (!turnsFileExists(paths, run)) return null;
-    const open = openTaskTurn(readTurns(paths, run), id);
-    if (open === null) return null;
-    return { ...runLedger(paths, run, id), turn: open.n };
+    return readActive(await stateDirectory(root))?.task ?? null;
   } catch (error) {
     if (error instanceof Exit) return null;
     throw error;
+  }
+}
+
+async function openTurnLedger(root: string, run: string, task: string): Promise<Ledger | null> {
+  try {
+    const paths = await runPaths(root);
+    if (!turnsFileExists(paths, run)) return null;
+    const open = openTaskTurn(readTurns(paths, run), task);
+    return open === null ? null : { ...runLedger(paths, run, task), turn: open.n };
+  } catch {
+    return null;
   }
 }
 
