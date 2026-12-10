@@ -184,12 +184,19 @@ function requireDependentOptions(flags: MemoryFlags, mode: Mode | null, operands
   }
   if (flags.dryRun && !(mode === "restore" || mode === "sleep")) {
     throw new UsageError(
-      "--dry-run applies only with --restore or --sleep",
-      `Run '${FORMS.restore}' or 'ari memory --sleep --dry-run'`,
+      "--dry-run applies only with --restore, --sleep, --import --apply or --import --undo",
+      `Run '${FORMS.restore}', 'ari memory --sleep --dry-run' or 'ari memory --import --apply <file> --dry-run'`,
     );
   }
-  const sleepOnly = flags.ifDue ? "--if-due" : flags.apply !== undefined ? "--apply" : flags.undo ? "--undo" : null;
-  if (sleepOnly !== null && mode !== "sleep") throw usage(`${sleepOnly} applies only with --sleep`, "sleep");
+  if (mode === "sleep") return;
+  if (flags.ifDue) throw usage("--if-due applies only with --sleep", "sleep");
+  const ledgerFlag = flags.apply !== undefined ? "--apply" : flags.undo ? "--undo" : null;
+  if (ledgerFlag !== null) {
+    throw new UsageError(
+      `${ledgerFlag} applies only with --sleep or --import`,
+      `Run '${FORMS.sleep}' or '${FORMS.import}'`,
+    );
+  }
 }
 
 function browseRequest(flags: MemoryFlags, operands: readonly string[], json: boolean): MemoryRequest {

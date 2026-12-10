@@ -182,10 +182,14 @@ describe("the mode rules of ari memory and ari verify", () => {
     ["--reason on an entry", ["memory", "a", "--reason", "x"], "--reason applies only with --snapshot"],
     ["--task on an entry", ["memory", "a", "--task", "x"], "--task applies only to the list, --search, --snapshot"],
     ["--task on one snapshot", ["memory", "--snapshots", "a", "--task", "x"], "--task applies only"],
-    ["--dry-run on the list", ["memory", "--dry-run"], "--dry-run applies only with --restore or --sleep"],
+    [
+      "--dry-run on the list",
+      ["memory", "--dry-run"],
+      "--dry-run applies only with --restore, --sleep, --import --apply or --import --undo",
+    ],
     ["--if-due without --sleep", ["memory", "--if-due"], "--if-due applies only with --sleep"],
-    ["--apply without --sleep", ["memory", "--apply", "p.json"], "--apply applies only with --sleep"],
-    ["--undo without --sleep", ["memory", "--undo"], "--undo applies only with --sleep"],
+    ["--apply without --sleep", ["memory", "--apply", "p.json"], "--apply applies only with --sleep or --import"],
+    ["--undo without --sleep", ["memory", "--undo"], "--undo applies only with --sleep or --import"],
     ["a ledger id without --undo", ["memory", "--sleep", "x"], "A ledger id needs --undo"],
     ["--undo with --if-due", ["memory", "--sleep", "--undo", "--if-due"], "--undo cannot be combined with --if-due"],
     ["--apply with --if-due", ["memory", "--sleep", "--apply", "p.json", "--if-due"], "--if-due cannot be combined"],
@@ -203,6 +207,14 @@ describe("the mode rules of ari memory and ari verify", () => {
     );
     expect((await usageError(["memory", "--snapshots", "--reason", "x"])).message).toContain(
       "--snapshots lists or shows snapshots, --snapshot saves one",
+    );
+    for (const flag of [["--undo"], ["--apply", "p.json"]]) {
+      const { hint } = await usageError(["memory", ...flag]);
+      expect(hint, flag.join(" ")).toContain("ari memory --sleep [--dry-run]");
+      expect(hint, flag.join(" ")).toContain("ari memory --import --undo [<ledger-id>] [--dry-run]");
+    }
+    expect((await usageError(["memory", "--dry-run"])).hint).toContain(
+      "'ari memory --import --apply <file> --dry-run'",
     );
   });
 });
