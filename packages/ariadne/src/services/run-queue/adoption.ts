@@ -7,7 +7,7 @@ import { type Adopted, cleanUpIntegrated, entryOf, type Queue, record, saveRepor
 import { listLeases, readLease } from "./lease";
 import type { Lease } from "./lease-schema";
 import { workerFiles } from "./paths";
-import { ownLease, type RecoveryContext, recoverLease, sameOwner } from "./recovery";
+import { ownLease, type Recovery, type RecoveryContext, recoverLease, sameOwner } from "./recovery";
 
 export const ADOPTED_POLL_MS = 500;
 
@@ -46,7 +46,20 @@ export async function settleRecovered(queue: Queue, lease: Lease): Promise<void>
   const recovered = await recoverLease(recoveryContext(queue), lease);
   if (recovered.kind === "mark") queue.marks.set(lease.task, recovered.mark);
   if (recovered.kind === "cleanup") await cleanUpIntegrated(queue, lease);
+  if (queue.notify.enabled) await announceRecovered(queue, lease, recovered);
   saveReport(queue);
+}
+
+async function announceRecovered(queue: Queue, before: Lease, recovered: Recovery): Promise<void> {
+  const after = readLease(queue.paths, before.task);
+  if (recovered.kind === "cleanup") {
+    const worktree = after === null ? null : before.worktree;
+    const entry = entryOf(queue, after ?? before, null);
+    queue.notify.taskEntered({ ...entry, action: null, design: null, outcome: "integrated", reason: null, worktree });
+    return;
+  }
+  if (after === null || after.state === before.state) return;
+  queue.notify.taskEntered({ ...entryOf(queue, after, null), stage: await stageOf(after.worktree, after.task) });
 }
 
 export function adoptLive(queue: Queue, busy: ReadonlySet<string> = NOTHING_BUSY): void {

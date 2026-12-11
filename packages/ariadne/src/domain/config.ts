@@ -1,7 +1,14 @@
-import { agentRoles, checkAgentReferences, DEFAULT_ROUTING, readAgents, readRouting } from "./agents-config";
+import {
+  agentRoles,
+  checkAgentReferences,
+  DEFAULT_ROUTING,
+  readAgents,
+  readEnvNames,
+  readRouting,
+} from "./agents-config";
 import { deepFreeze } from "./freeze";
 import { readReviewArgus } from "./review-argus";
-import type { AriConfig, RunSettings } from "./types";
+import type { AriConfig, RunNotify, RunSettings } from "./types";
 import { USAGE_PARSERS, type UsageParserName } from "./usage-parsers";
 import {
   childPath,
@@ -45,6 +52,8 @@ const DEFAULT_RUN_RETRIES = 2;
 const DEFAULT_RETRY_DELAY_SECONDS = 60;
 const MAX_RUN_RETRIES = 10;
 const DEFAULT_RUN_WORKERS = 1;
+const DEFAULT_NOTIFY_TIMEOUT_SECONDS = 10;
+const MAX_NOTIFY_TIMEOUT_SECONDS = 60;
 export const MAX_RUN_WORKERS = 8;
 export const MIN_WATCH_INTERVAL_SECONDS = 5;
 export const MAX_WATCH_INTERVAL_SECONDS = 3600;
@@ -98,6 +107,18 @@ const RUN_KEYS = [
   "usage",
   "workers",
   "watchIntervalSeconds",
+  "notify",
+];
+const NOTIFY_KEYS = ["command", "env", "timeoutSeconds"];
+const RESERVED_NOTIFY_VARIABLES = [
+  "ARI_RUN",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_COMMON_DIR",
+  "GIT_DIR",
+  "GIT_INDEX_FILE",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_PREFIX",
+  "GIT_WORK_TREE",
 ];
 const KNOWLEDGE_KEYS = [
   "maxEntryBytes",
@@ -252,6 +273,7 @@ function readRun(value: unknown): RunSettings {
     watchIntervalSeconds: field("watchIntervalSeconds", readWatchInterval),
     workers: field("workers", readWorkers),
     worktrees: field("worktrees", readNonEmptyString),
+    ...(raw.notify === undefined ? {} : { notify: readNotify(raw.notify) }),
   };
 }
 
@@ -267,6 +289,26 @@ function readWatchInterval(value: unknown, path: string): number {
     );
   }
   return seconds;
+}
+
+function readNotify(value: unknown): RunNotify {
+  const path = "run.notify";
+  const raw = readObject(value, path, NOTIFY_KEYS);
+  const command = readArgv(raw.command, childPath(path, "command"));
+  const env = readOptional(raw.env, [], (field) => readEnvNames(field, childPath(path, "env")));
+  const reserved = env.find((name) => RESERVED_NOTIFY_VARIABLES.includes(name));
+  if (reserved !== undefined) {
+    throw new ValidationError(
+      `${childPath(path, "env")} must not name ${reserved}, which ari clears for every command`,
+    );
+  }
+  const timeoutSeconds = readOptional(raw.timeoutSeconds, DEFAULT_NOTIFY_TIMEOUT_SECONDS, (field) =>
+    readPositiveInteger(field, childPath(path, "timeoutSeconds")),
+  );
+  if (timeoutSeconds > MAX_NOTIFY_TIMEOUT_SECONDS) {
+    throw new ValidationError(`${childPath(path, "timeoutSeconds")} must be at most ${MAX_NOTIFY_TIMEOUT_SECONDS}`);
+  }
+  return { command, env, timeoutSeconds };
 }
 
 function readWorkers(value: unknown, path: string): number {

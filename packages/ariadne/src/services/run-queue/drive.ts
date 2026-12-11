@@ -7,6 +7,7 @@ import type { Clock } from "../clock";
 import type { ProcessIdentity } from "../process-identity";
 import { type LedgerTotals, NO_TOTALS, taskTotals } from "../run-ledger/totals";
 import { type AgentOutput, type RunReport, type RunResume, runAgent } from "../run-loop";
+import type { Notifier } from "../run-notify/notifier";
 import { readConfig } from "../store";
 import { needsTrust, trustedByEnvironment, trustStatus } from "../trust/status";
 import { blockTask, FROZEN_GATES_CHANGED, frozenInputsChanged, showTask, startTask } from "../workflow";
@@ -60,6 +61,7 @@ export type Queue = {
   adopted: Map<string, Adopted>;
   drivers: Map<string, string>;
   loop: LoopRunner;
+  notify: Notifier;
 };
 
 export const UNAVAILABLE_RUNS_BEFORE_BLOCK = 2;
@@ -203,6 +205,7 @@ export async function stageOf(worktree: string, id: string): Promise<string | nu
 }
 
 export function record(queue: Queue, entry: ReportTask): void {
+  queue.notify.taskEntered(entry);
   upsertTask(queue.report, entry);
   saveReport(queue);
 }
