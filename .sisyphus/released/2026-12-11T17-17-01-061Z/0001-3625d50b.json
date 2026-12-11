@@ -1,0 +1,53 @@
+{
+  "commits": [
+    {
+      "body": "run.notify names a trusted command that receives one JSON event on stdin when an unattended run's task needs a person, is integrated, left over or unavailable, or when the run ends; repeated outcomes are not sent again, a failing notifier only warns, and its output goes to an append-only notify.log.",
+      "hash": "619a569",
+      "message": "notify a person when an unattended run needs them (#182)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "feat(ariadne): notify a person when an unattended run needs them (#182)",
+      "type": "feat"
+    },
+    {
+      "body": "Adds an opencode preset (opencode run --standalone --agent build with --model) for the task role only: OpenCode's plan agent was observed writing through its shell tool, subagents and a permissive user configuration, so --role review, --role both and --review-agent opencode are refused. The installer derives its preset names from the presets, and the review copy withholds OpenCode's configuration.",
+      "hash": "f270b34",
+      "message": "add an opencode agent preset for tasks (#181)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "feat(ariadne): add an opencode agent preset for tasks (#181)",
+      "type": "feat"
+    },
+    {
+      "body": "ari run --all --watch runs each pass as a child 'ari run --all --json', starts a new one when a signature of the refs, leases and leased worktree state changes, retries refusals a person can clear and unavailable tasks after a floor, and stops the pass in progress on a signal. Raises the ariadne bundle budget to 600 KB.",
+      "hash": "efcf5a5",
+      "message": "keep the run queue watching for new work (#183)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "feat(ariadne): keep the run queue watching for new work (#183)",
+      "type": "feat"
+    },
+    {
+      "body": "Contracts gain optional priority and labels; ari next, the run queue and the brief order ready tasks by effective priority, then depth, then id, and ari task --label filters the list. Adds the autonomous ari pack and a Claude review agent for design review.",
+      "hash": "9135c3d",
+      "message": "order and group tasks with priority and labels (#180)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "feat(ariadne): order and group tasks with priority and labels (#180)",
+      "type": "feat"
+    }
+  ],
+  "id": "0001-3625d50b",
+  "message": "Features",
+  "minor": [
+    "@r5n/ariadne"
+  ]
+}
