@@ -696,7 +696,7 @@ A long task needs a higher `run.turnTimeoutSeconds`. Set `agents.<name>.timeoutS
 
 ### Unattended runs
 
-`ari run --all [--agent <name>] [--model <model>] [--workers <n>]` (JSON) runs every ready task in its own worktree and branch and integrates it on `run.branch`, up to `--workers` tasks at once (see [Parallel workers](#parallel-workers)). `ari run --report` (JSON) prints the newest report of this clone, from any of its worktrees, live while a run is going. `--all`, `--report` and `--task` are modes and at most one is given; `--report` takes no other option. A misuse exits 2 with the right form as its hint: `--all --task x` gives `--all runs every ready task and --task runs one` (`Run 'ari run --all' or 'ari run --task <id>'`), `--report` with any other option gives `--report only reads the last run's report` (`Run 'ari run --report'`), `--workers` without `--all` gives `--workers needs --all` (`Run 'ari run --all --workers <n>'`), a value that is not a whole number from 1 to 8 gives `--workers takes a whole number from 1 to 8` (`Pass --workers <1-8>, or leave it out to use run.workers (default 1)`), and a value that is not a number at all gives the parser's `Invalid number for --workers: "<value>"`.
+`ari run --all [--agent <name>] [--model <model>] [--workers <n>]` (JSON) runs every ready task in its own worktree and branch and integrates it on `run.branch`, up to `--workers` tasks at once (see [Parallel workers](#parallel-workers)). With `--watch [--interval <seconds>]` it keeps watching for new work and runs the queue again when some may be there (see [Watching for new work](#watching-for-new-work)). `ari run --report` (JSON) prints the newest report of this clone, from any of its worktrees, live while a run is going. `--all`, `--report` and `--task` are modes and at most one is given; `--report` takes no other option. A misuse exits 2 with the right form as its hint: `--all --task x` gives `--all runs every ready task and --task runs one` (`Run 'ari run --all' or 'ari run --task <id>'`), `--report` with any other option gives `--report only reads the last run's report` (`Run 'ari run --report'`), `--workers` without `--all` gives `--workers needs --all` (`Run 'ari run --all --workers <n>'`), a value that is not a whole number from 1 to 8 gives `--workers takes a whole number from 1 to 8` (`Pass --workers <1-8>, or leave it out to use run.workers (default 1)`), a value that is not a number at all gives the parser's `Invalid number for --workers: "<value>"`, `--watch` without `--all` gives `--watch needs --all` (`Run 'ari run --all --watch'`), `--interval` without `--watch` gives `--interval needs --watch` (`Run 'ari run --all --watch --interval <seconds>'`), `--report` with `--watch` or `--interval` gives `--report only reads the last run's report`, and an interval that is not a whole number from 5 to 3600 gives `--interval takes a whole number of seconds from 5 to 3600` (`Pass --interval <5-3600>, or leave it out to use run.watchIntervalSeconds (default 60)`).
 
 `ari run --all` exits 0 when every task of its report is `integrated` (or there is none) and `waitingOn` is empty, 1 otherwise or when an error ended the run, and 130, 143 or 129 on SIGINT, SIGTERM or SIGHUP, with workers only after every child has ended. `ari run --report` exits 1 with `No run report exists in this clone` and the hint `Run 'ari run --all' first` when there is no report. Before it changes anything, `ari run --all` refuses with exit 1, in this order:
 
@@ -774,6 +774,53 @@ When a child exits, the supervisor takes its lease back in one hold of the lease
 
 An adopted owner is listed under `recovered` with kind `adopted`. It counts toward the worker cap and the conflict rule, gets no agent and no recovery, and is polled; a run with one worker waits for it before it uses its slot. When it ends, the supervisor takes the lease over only while the lease still names that owner, then settles the task from the worktree's record as recovery does: a done task is integrated, a waiting or blocked one gets its action, and any other goes back into the pick order. The lease's `run` names the adopted owner's run, so the task's `worker` entry names that run's worker files when they exist.
 
+#### Watching for new work
+
+`ari run --all --watch [--interval <seconds>] [--agent <name>] [--model <model>] [--workers <n>]` (JSON) runs the queue, waits, and runs it again whenever new work may be there: a person committed ready tasks, approved a stage, answered a blocked task, or tasks that ended `unavailable` are due a retry. It is a foreground process that a person starts and stops, not a daemon, and every pass is an ordinary run.
+
+Each pass is a child process of the same executable with the runtime flags it was started with (`--no-env-file`, `--env-file=<path>`, `--config=<path>`), the same entry script and `run --all --json`, plus `--agent`, `--model` and `--workers` when given. It runs in the launch checkout with the watch's environment, without `ARI_RUN` and without git's location variables, and with stdin that is not a terminal, so an untrusted configuration is refused instead of prompted for. The watch reads the child's stdout as its report or error document and passes the child's stderr through. The watch itself takes no lock and writes no lease: between passes `lock.json` is gone and every lease names a dead owner, so a person's own `ari run --all` or `ari run --task <id>` recovers it exactly as after any finished run, and while a person's run holds the lock the watch's next pass is refused with `RunInProgress` and tried again.
+
+Between passes the watch reads a signature, a SHA-256 over:
+
+- the launch `HEAD`, or, while the last report said `diverged`, the merge base of `HEAD` and `run.branch`, because a pass would not see new commits on a diverged branch;
+- the commit of `run.branch`;
+- the bytes of every lease file;
+- the active-task pointer of every worktree;
+- for every leased worktree that exists: its `HEAD`, its task branch, its `.ari/config.json` and `.ari/packs/`, the leased task's `.ari/tasks/<id>.md` and `.ari/tasks/<id>.json`, and whether its trust record matches its configuration.
+
+A file or worktree that is missing hashes as an explicit marker. The signature reads refs and files only: it takes no lock and starts no process but `git rev-parse` and `git merge-base`. These are the inputs that the queue's pick order and recovery read, so a new pick condition there must join the signature.
+
+The next pass starts when the signature differs from a baseline, which depends on what the previous pass did:
+
+| The previous pass | Baseline | Effect |
+| --- | --- | --- |
+| did work: a task ran a turn (`turnCount` above 0) and ended other than `unavailable`, a task was `integrated`, or recovery settled a turn or committed a task | the signature read right before that pass | the pass's own changes start one follow-up pass, which also sees what a person did while the pass ran |
+| did no work | the signature read right after that pass | recovery's rewrite of lease owners is absorbed, so an idle queue settles |
+
+A task that ended `unavailable` alone starts a pass only 15 minutes after the pass that left it, so a short outage does not block it within one interval. Every pass of the queue retries `unavailable` leases, though, and counts them toward the two runs in a row that block a task for a person, so unrelated passes (a follow-up after real work, or a pass that a new task started) also retry them and can block a task sooner than the 15 minutes imply. An unchanged state starts no child and writes no report.
+
+Before each pass the watch reads `.ari/config.json` itself. While it does not load (a half-edited file), the watch starts no child, waits one interval and prints one stderr line for each new message. What each pass produces decides what follows:
+
+| The pass produced | What the watch does |
+| --- | --- |
+| an error document tagged `RunConfigUncommitted`, `InvalidConfig`, `RunBranchUnusable`, `RunWorktreesLocation`, `ConfigNotTrusted` or `RunInProgress` | waits one interval and tries again, with one stderr line each time the cause changes |
+| a report whose `state` is `failed` (or `interrupted`), or no report or error document it can read (the child was killed or crashed) | waits one interval and tries again; three such passes in a row end the watch with exit 1 |
+| a report with `state` `finished` and a non-null `reason`: the queue stopped | ends the watch with exit 1 |
+| any other error document, such as `RunInTaskWorktree` or a usage error | ends the watch with the framework's error document and that document's exit code |
+
+`InsideRun` is refused once, before the first pass. The watch registers one interrupt handler for its whole life: on SIGINT, SIGTERM or SIGHUP during a pass it sends the child SIGTERM, waits up to 15 seconds as the worker supervisor does, then SIGKILL, and exits with 130, 143 or 129; the child writes its report as `interrupted`. Between passes the signal cancels the wait and the watch exits with the same codes. Neither prints a result document.
+
+Stderr gets, in both modes, lines prefixed with ari run:, giving `watch pass <n> (<cause>)` when a pass starts, `watch pass <n>: run <run> <state>, <counts>` after it, followed by each person action as `In <worktree>: <command>`, and `watching; next check in <s>s` when the watch goes idle. A watch that ends without a signal or a refusal prints one result document and exits 1:
+
+```json
+{
+  "watch": { "passes": ["20261211T100000000Z", "20261211T101500000Z"], "startedAt": "…", "endedAt": "…", "reason": "the queue stopped: …" },
+  "report": { "version": 1, "run": "20261211T101500000Z", "state": "finished", "reason": "…" }
+}
+```
+
+`passes` lists the run ids of the passes that wrote a report, `reason` says why the watch ended, and `report` is the last pass's full report, or `null`. Outside JSON mode it is rendered as `The watch ended after <n> reported pass(es): <reason>` followed by the last report. Every pass writes a report like any run, and only the newest 20 reports are kept, so a long watch with many passes pushes older ones out; the watch writes none while nothing changes.
+
 #### Worktrees, carried files and setup
 
 `run.worktrees` (default `.ari-worktrees`, resolved against the main checkout; absolute and `~/` paths are allowed) must not lie inside the git directory, inside a worktree's `.ari/`, inside a linked worktree, or under the system temporary directory outside the main checkout; inside the main checkout it must hold no tracked file and be ignored by git, except that the default only needs the `info/exclude` line that ari adds. A directory under it that no lease names is listed under `kept` and never touched.
@@ -789,6 +836,7 @@ ari copies into each new worktree, byte for byte with its mode, every ignored fi
 | `run.copy` | `[]` | Globs of ignored files to copy into each new worktree |
 | `run.setup` | `[]` | Commands (argv arrays) to run in each new worktree before its first turn; part of the trust subject as `run.setup[<i>]` when non-empty |
 | `run.workers` | 1 | How many tasks run at once; with two or more, each runs in a child process of its own ([Parallel workers](#parallel-workers)); a whole number from 1 to 8, outside the trust subject and the frozen gates |
+| `run.watchIntervalSeconds` | 60 | Seconds between the checks of `ari run --all --watch` when `--interval` is not given ([Watching for new work](#watching-for-new-work)); a whole number from 5 to 3600, outside the trust subject and the frozen gates |
 
 #### Run state
 

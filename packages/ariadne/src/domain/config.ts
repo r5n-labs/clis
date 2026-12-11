@@ -46,6 +46,9 @@ const DEFAULT_RETRY_DELAY_SECONDS = 60;
 const MAX_RUN_RETRIES = 10;
 const DEFAULT_RUN_WORKERS = 1;
 export const MAX_RUN_WORKERS = 8;
+export const MIN_WATCH_INTERVAL_SECONDS = 5;
+export const MAX_WATCH_INTERVAL_SECONDS = 3600;
+const DEFAULT_WATCH_INTERVAL_SECONDS = 60;
 export const DEFAULT_RUN_BRANCH = "ari/integration";
 export const DEFAULT_RUN_WORKTREES = ".ari-worktrees";
 export const TASK_BRANCH_PREFIX = "ari/task/";
@@ -94,6 +97,7 @@ const RUN_KEYS = [
   "setup",
   "usage",
   "workers",
+  "watchIntervalSeconds",
 ];
 const KNOWLEDGE_KEYS = [
   "maxEntryBytes",
@@ -115,6 +119,7 @@ export const RUN_DEFAULTS: RunSettings = deepFreeze({
   setup: [],
   turnTimeoutSeconds: DEFAULT_TURN_TIMEOUT_SECONDS,
   usage: {},
+  watchIntervalSeconds: DEFAULT_WATCH_INTERVAL_SECONDS,
   workers: DEFAULT_RUN_WORKERS,
   worktrees: DEFAULT_RUN_WORKTREES,
 });
@@ -244,9 +249,24 @@ function readRun(value: unknown): RunSettings {
     setup: field("setup", (value, path) => readList(value, path, readArgv)),
     turnTimeoutSeconds: field("turnTimeoutSeconds", readPositiveInteger),
     usage: field("usage", readUsage),
+    watchIntervalSeconds: field("watchIntervalSeconds", readWatchInterval),
     workers: field("workers", readWorkers),
     worktrees: field("worktrees", readNonEmptyString),
   };
+}
+
+export function watchIntervalInRange(seconds: number): boolean {
+  return Number.isInteger(seconds) && seconds >= MIN_WATCH_INTERVAL_SECONDS && seconds <= MAX_WATCH_INTERVAL_SECONDS;
+}
+
+function readWatchInterval(value: unknown, path: string): number {
+  const seconds = readPositiveInteger(value, path);
+  if (!watchIntervalInRange(seconds)) {
+    throw new ValidationError(
+      `${path} must be from ${MIN_WATCH_INTERVAL_SECONDS} to ${MAX_WATCH_INTERVAL_SECONDS} seconds`,
+    );
+  }
+  return seconds;
 }
 
 function readWorkers(value: unknown, path: string): number {

@@ -28,18 +28,19 @@ export function runtimeFlags(execArgv: readonly string[]): string[] {
   return execArgv.filter((flag) => flag === RUNTIME_FLAG || RUNTIME_PREFIXES.some((prefix) => flag.startsWith(prefix)));
 }
 
+export function selfArgv(args: readonly string[]): string[] {
+  return [process.execPath, ...runtimeFlags(process.execArgv), process.argv[1] ?? "", ...args];
+}
+
 export function workerArgv(id: string, options: WorkerOptions): string[] {
-  return [
-    process.execPath,
-    ...runtimeFlags(process.execArgv),
-    process.argv[1] ?? "",
+  return selfArgv([
     "run",
     "--task",
     id,
     "--json",
     ...(options.agent === undefined ? [] : ["--agent", options.agent]),
     ...(options.model === undefined ? [] : ["--model", options.model]),
-  ];
+  ]);
 }
 
 export function workerEnvironment(): Record<string, string> {

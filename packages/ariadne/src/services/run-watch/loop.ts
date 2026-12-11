@@ -1,0 +1,157 @@
+import { Exit } from "@r5n/cli-core";
+import type { Clock } from "../clock";
+import { tasksWaitingForPeople } from "../run-queue/report";
+import type { RunQueueReport } from "../run-queue/report-schema";
+import { classifyPass, didWork, leftUnavailable, type PassVerdict } from "./classify";
+import type { Pass } from "./pass";
+
+export type WatchSettings = { intervalSeconds: number; problem: string | null };
+export type WatchDeps = {
+  clock: Clock;
+  wait: (ms: number) => Promise<void>;
+  settings: () => WatchSettings;
+  signature: (diverged: boolean) => Promise<string>;
+  startPass: () => Pass;
+  log: (line: string) => void;
+};
+export type WatchSummary = { passes: string[]; startedAt: string; endedAt: string; reason: string };
+export type WatchResult = { watch: WatchSummary; report: RunQueueReport | null };
+
+type WatchState = {
+  passes: string[];
+  report: RunQueueReport | null;
+  count: number;
+  failed: number;
+  notice: string | null;
+  baseline: string | null;
+  unavailableAt: number | null;
+  idle: boolean;
+};
+
+const UNAVAILABLE_RETRY_MINUTES = 15;
+const MS_PER_MINUTE = 60_000;
+
+export const UNAVAILABLE_RETRY_MS = UNAVAILABLE_RETRY_MINUTES * MS_PER_MINUTE;
+export const FAILED_PASSES_LIMIT = 3;
+export const FIRST_PASS = "first pass";
+export const STATE_CHANGED = "the watched state changed";
+export const UNAVAILABLE_DUE = "unavailable tasks are due a retry";
+export const TRYING_AGAIN = "trying again";
+
+const MS_PER_SECOND = 1000;
+
+export async function watchLoop(deps: WatchDeps): Promise<WatchResult> {
+  const startedAt = deps.clock();
+  const state: WatchState = {
+    baseline: null,
+    count: 0,
+    failed: 0,
+    idle: false,
+    notice: null,
+    passes: [],
+    report: null,
+    unavailableAt: null,
+  };
+  let pending: string | null = FIRST_PASS;
+  for (;;) {
+    const settings = deps.settings();
+    const interval = settings.intervalSeconds * MS_PER_SECOND;
+    if (settings.problem !== null) {
+      notify(
+        state,
+        deps,
+        `the configuration does not load: ${settings.problem}; checking again in ${settings.intervalSeconds}s`,
+      );
+      await deps.wait(interval);
+      continue;
+    }
+    const cause = pending ?? (await nextCause(state, deps));
+    if (cause === null) {
+      if (!state.idle) deps.log(`watching; next check in ${settings.intervalSeconds}s`);
+      state.idle = true;
+      await deps.wait(interval);
+      continue;
+    }
+    pending = null;
+    state.idle = false;
+    const before = await deps.signature(diverged(state));
+    state.count += 1;
+    deps.log(`watch pass ${state.count} (${cause})`);
+    const verdict = classifyPass(await deps.startPass().result);
+    const ended = await settle(state, deps, verdict, { before, seconds: settings.intervalSeconds });
+    if (ended !== null) return { report: state.report, watch: { ...ended, startedAt } };
+    if (verdict.kind === "failed" || verdict.kind === "retry") {
+      await deps.wait(interval);
+      pending = TRYING_AGAIN;
+    }
+  }
+}
+
+async function settle(
+  state: WatchState,
+  deps: WatchDeps,
+  verdict: PassVerdict,
+  { before, seconds }: { before: string; seconds: number },
+): Promise<Omit<WatchSummary, "startedAt"> | null> {
+  if (verdict.kind === "refused") {
+    const { error } = verdict;
+    throw new Exit(error.message, error.hint ?? undefined, error.exitCode, { tag: error.tag });
+  }
+  const end = (reason: string) => ({ endedAt: deps.clock(), passes: state.passes, reason });
+  if (verdict.kind === "retry") {
+    notify(state, deps, `the pass was refused with ${verdict.cause}; trying again in ${seconds}s`);
+    return null;
+  }
+  if (verdict.kind === "failed") {
+    record(state, verdict.report);
+    state.failed += 1;
+    if (state.failed >= FAILED_PASSES_LIMIT)
+      return end(`${FAILED_PASSES_LIMIT} passes in a row failed; the last: ${verdict.cause}`);
+    notify(state, deps, `${verdict.cause}; trying again in ${seconds}s`);
+    return null;
+  }
+  const { report } = verdict;
+  record(state, report);
+  state.failed = 0;
+  state.notice = null;
+  for (const line of summary(state.count, report)) deps.log(line);
+  if (verdict.kind === "stopped") return end(`the queue stopped: ${verdict.reason}`);
+  state.baseline = didWork(report) ? before : await deps.signature(report.diverged);
+  state.unavailableAt = leftUnavailable(report) ? Date.parse(deps.clock()) : null;
+  return null;
+}
+
+async function nextCause(state: WatchState, deps: WatchDeps): Promise<string | null> {
+  if ((await deps.signature(diverged(state))) !== state.baseline) return STATE_CHANGED;
+  if (state.unavailableAt === null) return null;
+  return Date.parse(deps.clock()) - state.unavailableAt >= UNAVAILABLE_RETRY_MS ? UNAVAILABLE_DUE : null;
+}
+
+function record(state: WatchState, report: RunQueueReport | null): void {
+  if (report === null) return;
+  state.report = report;
+  state.passes.push(report.run);
+}
+
+function diverged(state: WatchState): boolean {
+  return state.report?.diverged ?? false;
+}
+
+function notify(state: WatchState, deps: WatchDeps, line: string): void {
+  if (state.notice === line) return;
+  state.notice = line;
+  deps.log(line);
+}
+
+function summary(count: number, report: RunQueueReport): string[] {
+  const outcomes = new Map<string, number>();
+  for (const task of report.tasks) outcomes.set(task.outcome, (outcomes.get(task.outcome) ?? 0) + 1);
+  const counts = [...outcomes].map(([outcome, n]) => `${n} ${outcome}`);
+  const tasks = counts.length === 0 ? "no tasks" : counts.join(", ");
+  return [
+    `watch pass ${count}: run ${report.run} ${report.state}, ${tasks}`,
+    ...tasksWaitingForPeople(report).flatMap(({ action }) =>
+      action === null ? [] : [`In ${action.cwd}: ${action.command}`],
+    ),
+  ];
+}

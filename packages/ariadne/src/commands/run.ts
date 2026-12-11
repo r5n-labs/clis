@@ -1,6 +1,11 @@
 import { args, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
-import { MAX_RUN_WORKERS } from "../domain/config";
+import {
+  MAX_RUN_WORKERS,
+  MAX_WATCH_INTERVAL_SECONDS,
+  MIN_WATCH_INTERVAL_SECONDS,
+  watchIntervalInRange,
+} from "../domain/config";
 import { systemClock } from "../services/clock";
 import { holdLease } from "../services/run-handshake";
 import { runAgent } from "../services/run-loop";
@@ -9,16 +14,28 @@ import { runPaths } from "../services/run-queue/paths";
 import { runQueue } from "../services/run-queue/queue";
 import { newestReport } from "../services/run-queue/report";
 import type { RunQueueReport } from "../services/run-queue/report-schema";
-import { renderQueue, renderRun } from "./run-render";
+import { runWatch } from "../services/run-watch/watch";
+import { renderQueue, renderRun, renderWatch } from "./run-render";
 import { optionalText, projectRoot, requireOutsideRun } from "./shared";
 
-type RunFlags = { all: boolean; report: boolean; task?: string; agent?: string; model?: string; workers?: number };
-type RunMode = "all" | "report" | "one";
+type RunFlags = {
+  all: boolean;
+  report: boolean;
+  watch: boolean;
+  task?: string;
+  agent?: string;
+  model?: string;
+  workers?: number;
+  interval?: number;
+};
+type RunMode = "all" | "watch" | "report" | "one";
 
 const REPORT_ONLY = "--report only reads the last run's report";
 const REPORT_FORM = "Run 'ari run --report'";
 const WORKERS_RANGE = `--workers takes a whole number from 1 to ${MAX_RUN_WORKERS}`;
 const WORKERS_HINT = `Pass --workers <1-${MAX_RUN_WORKERS}>, or leave it out to use run.workers (default 1)`;
+const INTERVAL_RANGE = `--interval takes a whole number of seconds from ${MIN_WATCH_INTERVAL_SECONDS} to ${MAX_WATCH_INTERVAL_SECONDS}`;
+const INTERVAL_HINT = `Pass --interval <${MIN_WATCH_INTERVAL_SECONDS}-${MAX_WATCH_INTERVAL_SECONDS}>, or leave it out to use run.watchIntervalSeconds (default 60)`;
 
 export const run = defineCommand({
   args: args({
@@ -28,6 +45,10 @@ export const run = defineCommand({
       description: "Run every ready task, each in its own worktree and branch, and integrate it on run.branch",
       type: "boolean",
     },
+    interval: {
+      description: `With --watch, seconds between checks for new work, ${MIN_WATCH_INTERVAL_SECONDS} to ${MAX_WATCH_INTERVAL_SECONDS} (default: run.watchIntervalSeconds, else 60)`,
+      type: "number",
+    },
     model: { description: "Model for the agent, overriding its model and the routing's", type: "string" },
     report: {
       default: false,
@@ -35,18 +56,25 @@ export const run = defineCommand({
       type: "boolean",
     },
     task: { description: "Task id (defaults to the active task, then the next startable one)", type: "string" },
+    watch: {
+      default: false,
+      description:
+        "With --all, keep watching: run each pass as an ordinary 'ari run --all' and start the next one when new work may be there",
+      type: "boolean",
+    },
     workers: {
       description: `With --all, run up to this many tasks at once, 1 to ${MAX_RUN_WORKERS}; more than 1 runs each task in its own worker process (default: run.workers, else 1)`,
       type: "number",
     },
   }),
   description:
-    "Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --report shows the last such run",
+    "Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run",
   examples: [
     "ari run --agent claude",
     "ari run --agent codex --model gpt-5.5 --task add-profile-inheritance --json",
     "ari run --all --agent claude",
     "ari run --all --workers 2",
+    "ari run --all --watch --interval 30",
     "ari run --report",
     "ari run --json",
   ],
@@ -67,6 +95,12 @@ export const run = defineCommand({
     const agent = optionalText(flags.agent, "--agent");
     const model = optionalText(flags.model, "--model");
     const root = await projectRoot();
+    if (mode === "watch") {
+      const options = { agent, clock: systemClock, intervalSeconds: flags.interval, model, workers: flags.workers };
+      const result = await runWatch(root, options);
+      ctx.output.result(result, renderWatch);
+      return FAILURE_EXIT_CODE;
+    }
     if (mode === "all") {
       const output = ctx.json ? "stderr" : "inherit";
       const workers = flags.workers;
@@ -88,9 +122,18 @@ function workersInRange(workers: number): boolean {
 
 function runMode(flags: RunFlags): RunMode {
   if (flags.report) {
-    const extra = [flags.task, flags.agent, flags.model, flags.workers].some((value) => value !== undefined);
-    if (flags.all || extra) throw new UsageError(REPORT_ONLY, REPORT_FORM);
+    const extra = [flags.task, flags.agent, flags.model, flags.workers, flags.interval].some(
+      (value) => value !== undefined,
+    );
+    if (flags.all || flags.watch || extra) throw new UsageError(REPORT_ONLY, REPORT_FORM);
     return "report";
+  }
+  if (flags.watch && !flags.all) throw new UsageError("--watch needs --all", "Run 'ari run --all --watch'");
+  if (flags.interval !== undefined && !flags.watch) {
+    throw new UsageError("--interval needs --watch", "Run 'ari run --all --watch --interval <seconds>'");
+  }
+  if (flags.interval !== undefined && !watchIntervalInRange(flags.interval)) {
+    throw new UsageError(INTERVAL_RANGE, INTERVAL_HINT);
   }
   if (flags.workers !== undefined && !flags.all) {
     throw new UsageError("--workers needs --all", "Run 'ari run --all --workers <n>'");
@@ -103,7 +146,8 @@ function runMode(flags: RunFlags): RunMode {
     );
   }
   if (flags.task !== undefined) optionalText(flags.task, "--task");
-  return flags.all ? "all" : "one";
+  if (!flags.all) return "one";
+  return flags.watch ? "watch" : "all";
 }
 
 function queueSucceeded(report: RunQueueReport): boolean {

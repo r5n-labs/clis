@@ -2,6 +2,7 @@ import { totalsLines } from "../services/run-ledger/totals";
 import type { RunReport } from "../services/run-loop";
 import { tasksWaitingForPeople } from "../services/run-queue/report";
 import type { ReportTask, RunQueueReport } from "../services/run-queue/report-schema";
+import type { WatchResult } from "../services/run-watch/loop";
 
 export type RenderedQueue = { report: RunQueueReport; ahead: boolean };
 
@@ -49,6 +50,12 @@ export function renderQueue(report: RunQueueReport, ahead: boolean): string {
     ...(ahead ? [`Merge ${report.branch} into your branch when you want its work; ari never pushes.`] : []),
   ];
   return lines.join("\n");
+}
+
+export function renderWatch(result: WatchResult): string {
+  const { passes, reason } = result.watch;
+  const head = `The watch ended after ${passes.length} reported pass(es): ${reason}`;
+  return result.report === null ? head : [head, renderQueue(result.report, false)].join("\n");
 }
 
 function taskLines(task: ReportTask): string[] {
