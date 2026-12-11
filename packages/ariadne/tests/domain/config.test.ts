@@ -45,6 +45,7 @@ const RUN_DEFAULTS = {
   setup: [],
   turnTimeoutSeconds: 3600,
   usage: {},
+  watchIntervalSeconds: 60,
   workers: 1,
   worktrees: ".ari-worktrees",
 };
@@ -67,6 +68,11 @@ describe("parseConfig", () => {
       setup: [["bun", "install"]],
       worktrees: "~/wt",
     });
+  });
+
+  test("reads the watch interval and keeps the other run defaults", () => {
+    expect(parseConfig({ run: { watchIntervalSeconds: 5 } }).run).toEqual({ ...RUN_DEFAULTS, watchIntervalSeconds: 5 });
+    expect(parseConfig({ run: { watchIntervalSeconds: 3600 } }).run.watchIntervalSeconds).toBe(3600);
   });
 
   test("returns an independent copy of the defaults for an empty object", () => {
@@ -230,6 +236,10 @@ describe("parseConfig", () => {
       "run.branch \"tab\\tname\" is not a valid branch name ('git check-ref-format --branch' refuses it)",
     ],
     [{ run: { setup: [[]] } }, "run.setup[0] must name a program and its arguments"],
+    [{ run: { watchIntervalSeconds: 4 } }, "run.watchIntervalSeconds must be from 5 to 3600 seconds"],
+    [{ run: { watchIntervalSeconds: 3601 } }, "run.watchIntervalSeconds must be from 5 to 3600 seconds"],
+    [{ run: { watchIntervalSeconds: 30.5 } }, "run.watchIntervalSeconds must be a positive integer"],
+    [{ run: { watchIntervalSeconds: "60" } }, "run.watchIntervalSeconds must be a positive integer"],
   ])("rejects %j with a clear message", (value, message) => {
     expect(() => parseConfig(value)).toThrow(Exit);
     expect(() => parseConfig(value)).toThrow(`Invalid config: ${message}`);

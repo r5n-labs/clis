@@ -167,6 +167,7 @@ export type RunSettings = {
   setup: string[][];
   usage: Record<string, UsageParserName>;
   workers: number;
+  watchIntervalSeconds: number;
 };
 
 export type AriConfig = {

@@ -305,6 +305,16 @@ Each task is integrated as it finishes, one at a time: a task that finishes afte
 
 Ctrl-C stops every child and its agents, waiting up to 15 seconds before it kills what is left, and the next run resumes each task. A child that dies leaves its task `skipped`, with a reason that names its log, and the next run resumes it. When `ari run --all` itself dies, its children go on working: the next run lists each of them under `recovered` as `adopted`, starts no agent for its task and integrates the task once the child ends.
 
+### Watching for new work
+
+`ari run --all --watch` keeps the queue going after it runs dry. Each pass is an ordinary `ari run --all --json` in a child process, so between passes the watch holds no lock and no lease, and your own `ari run --all` or `ari run --task <id>` runs as it would after any finished run. Between passes it checks, every `--interval` seconds (5 to 3600; `run.watchIntervalSeconds`, default 60), whether anything that could give a pass work has changed: your branch, the integration branch, the leases, the worktrees' active tasks, and each leased worktree's branch, configuration, contract, record and trust. A new commit with ready tasks, an approval or an answer therefore starts the next pass; an unchanged state starts none and writes no report.
+
+```sh
+ari run --all --watch --interval 30   # run now, then again whenever new work may be there
+```
+
+Stderr gets one line per pass, a summary with each person action as `In <worktree>: <command>`, and one line when the watch goes idle. Refusals that a person can clear, such as uncommitted configuration or another run holding the lock, are retried every interval. A watch runs in your terminal until you stop it with Ctrl-C, which stops the pass in progress; it is not a daemon. It ends by itself when the queue stops (the agent cannot start, or two tasks are unavailable), after three failed passes in a row, or on any other refusal.
+
 ### Run ledger
 
 Every `ari run` records each agent process it starts, task agents and review agents alike, in `.git/ari/run/turns/<run>.jsonl`: one line when it starts, one when it ends (exit code, duration, whether it timed out) and one per settled turn. Each process's output also goes to a log of its own under `.git/ari/run/logs/<run>/`. The agent now sees pipes instead of your terminal: ari forwards what it prints as before (in JSON mode to stderr) and stops reading 5 seconds after the agent's process group has ended. Turn files and logs are mode 0600 in directories of mode 0700, stay in the clone and are kept for the newest 20 runs. Inside a run, the review agents that an agent's own `ari done`, `ari check` or `ari review` starts land in the same file.

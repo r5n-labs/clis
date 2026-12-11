@@ -1,0 +1,515 @@
+{
+  "approvals": [],
+  "attempts": 2,
+  "base": "6bb0e03a1e51403034d5835f8adbf493e3a42a53",
+  "contractHash": "c9ec56bdaa152585e6bd14f8caf851ee46fc3a0af9ead98e8adc047bc431eade",
+  "evidence": [
+    {
+      "at": "2026-12-11T09:10:29.922Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/keep-the-run-queue-watching-for-new-work.md has 16187 bytes, 7 required sections filled, 6 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 36120,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "4be42c655c05fb6801a0d660502b8bd91c6983e5dab6121161adc5de13c79fd6",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/keep-the-run-queue-watching-for-new-work.md\",\"line\":125,\"summary\":\"The Docs paragraph only says what docs/reference.md will contain. AC-6 asks both docs/reference.md and docs/design.md to describe the watch: every pass is an ordinary run, a foreground watch is not a daemon, unrelated passes also retry unavailable tasks, and only 20 reports are kept. docs/design.md is in the Scope section and in the design's AC-6 line, but the Docs paragraph should also say what design.md gains beside the pinned 'No daemon' line.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/keep-the-run-queue-watching-for-new-work.md\",\"line\":104,\"summary\":\"AC-3 lists failed reports as the only thing that counts toward 'three in a row'. The design also counts a child that exits without a readable report or error document (SIGKILL, OOM, crash). This makes the watch more robust, but it goes beyond the criterion. The watch-refusals tests should pin both cases so the counter is clear.\"},{\"severity\":\"info\",\"file\":\".ari/config.json\",\"line\":null,\"summary\":\"The .ari/config.json change (claude agent, routing.default, review.agent with opus) and the new .ari/packs/autonomous.yaml are outside the contract's scope list. The design says a person made them, so they are not part of this task. The claude preset uses acceptEdits, and its review command is read-only with dontAsk and --strict-mcp-config. Neither has a permission-bypass flag.\"},{\"severity\":\"info\",\"file\":null,\"line\":null,\"summary\":\"I checked the design's claims against the code and they hold. Every refusal tag it names exists: RunConfigUncommitted (queue.ts), InvalidConfig, RunBranchUnusable, RunWorktreesLocation, ConfigNotTrusted, RunInProgress, RunInTaskWorktree (lock.ts), and InsideRun (commands/shared.ts). workerArgv is in run-worker-process.ts and readConfig in store.ts. interrupts.ts awaits pending cleanups before process.exit, so a cleanup that forwards SIGTERM and waits for the child works as described. A second signal is ignored, so a terminal SIGINT that reaches both processes is harmless. KEPT_REPORTS is 20, UNAVAILABLE_RUNS_BEFORE_BLOCK is 2, and report.diverged and turnCount exist. Running each pass as a child keeps every queue guarantee with no change to the locked queue code.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/keep-the-run-queue-watching-for-new-work.md:125: The Docs paragraph only says what docs/reference.md will contain. AC-6 asks both docs/reference.md and docs/design.md to describe the watch: every pass is an ordinary run, a foreground watch is not a daemon, unrelated passes also retry unavailable tasks, and only 20 reports are kept. docs/design.md is in the Scope section and in the design's AC-6 line, but the Docs paragraph should also say what design.md gains beside the pinned 'No daemon' line.",
+            "minor .ari/designs/keep-the-run-queue-watching-for-new-work.md:104: AC-3 lists failed reports as the only thing that counts toward 'three in a row'. The design also counts a child that exits without a readable report or error document (SIGKILL, OOM, crash). This makes the watch more robust, but it goes beyond the criterion. The watch-refusals tests should pin both cases so the counter is clear.",
+            "info .ari/config.json: The .ari/config.json change (claude agent, routing.default, review.agent with opus) and the new .ari/packs/autonomous.yaml are outside the contract's scope list. The design says a person made them, so they are not part of this task. The claude preset uses acceptEdits, and its review command is read-only with dontAsk and --strict-mcp-config. Neither has a permission-bypass flag.",
+            "info: I checked the design's claims against the code and they hold. Every refusal tag it names exists: RunConfigUncommitted (queue.ts), InvalidConfig, RunBranchUnusable, RunWorktreesLocation, ConfigNotTrusted, RunInProgress, RunInTaskWorktree (lock.ts), and InsideRun (commands/shared.ts). workerArgv is in run-worker-process.ts and readConfig in store.ts. interrupts.ts awaits pending cleanups before process.exit, so a cleanup that forwards SIGTERM and waits for the child works as described. A second signal is ignored, so a terminal SIGINT that reaches both processes is harmless. KEPT_REPORTS is 20, UNAVAILABLE_RUNS_BEFORE_BLOCK is 2, and report.diverged and turnCount exist. Running each pass as a child keeps every queue guarantee with no change to the locked queue code."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/domain/config.test.ts": "c0141a7fbcb0e29d60366eb0a8b7e3ec3e8e1a9f50e42f2816db112897d1d231"
+      },
+      "treeHash": "f74e3264ed2df9d34c37f15991ccb48cc1d774e6"
+    },
+    {
+      "at": "2026-12-11T12:32:23.064Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/run-watch.test.ts --timeout 30000",
+              "durationMs": 17759,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "watch-passes",
+              "ok": true,
+              "outputSha256": "4f98c844c0d287426230c5f2442475dd3abdcccd06c0969c85711b34c18da19d",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 15 pass\n 0 fail\n 65 expect() calls\nRan 15 tests across 1 file. [17.75s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-queue.test.ts packages/ariadne/tests/cli/run-recovery.test.ts packages/ariadne/tests/cli/workers-integration.test.ts --timeout 30000",
+              "durationMs": 46547,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "queue-unchanged",
+              "ok": true,
+              "outputSha256": "8830440b317a16cf7bc20b0e0a0559ec2927823e942ea00398698be2f3cef128",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 20 pass\n 0 fail\n 136 expect() calls\nRan 20 tests across 3 files. [46.54s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/run-watch-refusals.test.ts --timeout 30000",
+              "durationMs": 7152,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "watch-refusals",
+              "ok": true,
+              "outputSha256": "0069e42fa1a6f519ae27b63991c4468d871ba4d3dfd4b4d92333b85f6f20c7fc",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 19 pass\n 0 fail\n 73 expect() calls\nRan 19 tests across 1 file. [7.14s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-watch-signals.test.ts --timeout 30000",
+              "durationMs": 4778,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "watch-signals",
+              "ok": true,
+              "outputSha256": "a1b3677c38fa5acd5215ed1c8b387f67f4038f918b6658138f9e1965d622c95a",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 25 expect() calls\nRan 6 tests across 1 file. [4.77s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-watch-usage.test.ts packages/ariadne/tests/domain/config.test.ts --timeout 30000",
+              "durationMs": 4074,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "watch-usage",
+              "ok": true,
+              "outputSha256": "85c9bf58498dc5178aa68c7b370a81d688cd10ea5d78512a470083b7c75ac418",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 107 pass\n 0 fail\n 223 expect() calls\nRan 107 tests across 2 files. [4.07s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 855,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "398995d803447299b4a97ccbb2142a9368b3fcc90efcda3002c7169bf678005d",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [846.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-docs.test.ts --timeout 30000",
+              "durationMs": 82,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs-pinned",
+              "ok": true,
+              "outputSha256": "5cbc31b7cd5358b2be3718f6c2f2eedfe1764cb5a6318f656084ed69087c2d71",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 4 pass\n 0 fail\n 66 expect() calls\nRan 4 tests across 1 file. [74.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 113,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "49d34105f2b3d334b4de0461a0485c08f5368aec028fef4c02db70054f6d140d",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,335 files across 7 projects [194.88ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 231,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "515f9d97fc3ae7eeacc9b25280d2a8fca6c0a97df4681d3c77b8739b842d549b",
+              "outputTail": "Checked 431 files in 165ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 85,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "c42cf21a5891a3c59fc96478240b798787a5c7090fbb1346d567adb6da7f3e5e",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1082 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "19 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-watch-signals.test.ts": "6150614dadab9f3d1ef58f42a50381198400f4120e269a0c3e20917868b32d28",
+        "packages/ariadne/tests/cli/run-watch-usage.test.ts": "b2d5eceb94ff9d373601125203806c8ea1f76180d902670787eec6ecd7558db4",
+        "packages/ariadne/tests/domain/config.test.ts": "685875c18d0a9b2bd3d03e5d41bf84c8e5fe5ee60c788f696c160d5e10cddde9",
+        "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+        "packages/ariadne/tests/services/run-watch-refusals.test.ts": "686a79e9a9e4fc9c153b0c64841e1db566c3f20f2553b181b8eb2306695759c3",
+        "packages/ariadne/tests/services/run-watch.test.ts": "ff5df0aa2ca06ad9be89c301431108a6fc9258b96fdad17558130fd75e5832b0"
+      },
+      "treeHash": "3d7f581a1e5b0c2b55cc6bdb4c259d252b91fb25"
+    },
+    {
+      "at": "2026-12-11T12:35:05.917Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 78434,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "6f46db3cc72f9bbdbb44bf2e66246149a27678eef1a546faab21e88042c22ddd",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/run-watch/signature.ts\",\"line\":46,\"summary\":\"The signature runs `revision(worktree, \\\"HEAD\\\")` through `git()`, which accepts only exit codes 0 and 1. A leased worktree outside the main checkout whose directory still exists but is no longer a git worktree makes rev-parse exit 128. The resulting throw leaves `watchLoop`, so one broken leftover worktree ends a watch that should keep running. The queue's own recovery handles that case. Treating a git failure here as the MISSING marker would keep the watch alive.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/run-watch/loop.ts\",\"line\":104,\"summary\":\"A `retry` verdict (a clearable refusal) does not reset `state.failed`. The sequence failed, RunInProgress, failed, failed therefore ends the watch as \\\"3 passes in a row failed\\\" even though a refusal came in between. This is a loose reading of AC-3's \\\"three failed reports in a row\\\". It is harmless but worth pinning down or resetting.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/tests/services/run-watch.test.ts\",\"line\":337,\"summary\":\"The test sets `process.env.ARI_TRUST_CONFIG = \\\"0\\\"` but its finally block restores only HOME, so the trust switch-off leaks into the rest of the file's tests. The tests after it read no leased worktree, so none fails today, but the setting should be restored as HOME is.\"},{\"severity\":\"info\",\"file\":\".ari/config.json\",\"line\":null,\"summary\":\"The `.ari/config.json` (claude agent, routing, review model) and `.ari/packs/autonomous.yaml` changes are outside the contract scope. The design says a person made them as the accepted contract change and that they are the same in the other task branches. They do not touch the watch's code.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/run-watch/watch.ts\",\"line\":24,\"summary\":\"Signal handling is correct. One `onInterrupt` cleanup lives for the whole watch and stops the active child through `stopWorkers` (SIGTERM, a 15-second grace period, then SIGKILL). `interrupts.ts` waits for that cleanup before `process.exit`, and a settled result returns a promise that never resolves once interrupted, so no result document is printed after a signal. Between passes the cleanup has nothing to stop, so the process exits at once with 129, 130 or 143.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/run-watch/signature.ts:46: The signature runs `revision(worktree, \"HEAD\")` through `git()`, which accepts only exit codes 0 and 1. A leased worktree outside the main checkout whose directory still exists but is no longer a git worktree makes rev-parse exit 128. The resulting throw leaves `watchLoop`, so one broken leftover worktree ends a watch that should keep running. The queue's own recovery handles that case. Treating a git failure here as the MISSING marker would keep the watch alive.",
+            "minor packages/ariadne/src/services/run-watch/loop.ts:104: A `retry` verdict (a clearable refusal) does not reset `state.failed`. The sequence failed, RunInProgress, failed, failed therefore ends the watch as \"3 passes in a row failed\" even though a refusal came in between. This is a loose reading of AC-3's \"three failed reports in a row\". It is harmless but worth pinning down or resetting.",
+            "minor packages/ariadne/tests/services/run-watch.test.ts:337: The test sets `process.env.ARI_TRUST_CONFIG = \"0\"` but its finally block restores only HOME, so the trust switch-off leaks into the rest of the file's tests. The tests after it read no leased worktree, so none fails today, but the setting should be restored as HOME is.",
+            "info .ari/config.json: The `.ari/config.json` (claude agent, routing, review model) and `.ari/packs/autonomous.yaml` changes are outside the contract scope. The design says a person made them as the accepted contract change and that they are the same in the other task branches. They do not touch the watch's code.",
+            "info packages/ariadne/src/services/run-watch/watch.ts:24: Signal handling is correct. One `onInterrupt` cleanup lives for the whole watch and stops the active child through `stopWorkers` (SIGTERM, a 15-second grace period, then SIGKILL). `interrupts.ts` waits for that cleanup before `process.exit`, and a settled result returns a promise that never resolves once interrupted, so no result document is printed after a signal. Between passes the cleanup has nothing to stop, so the process exits at once with 129, 130 or 143."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/run-watch.test.ts --timeout 30000",
+              "durationMs": 17494,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "watch-passes",
+              "ok": true,
+              "outputSha256": "3dbbc25768af54fa49f3408a2e6e3c60e63f73e544282ceac1c03733bd8609fc",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 15 pass\n 0 fail\n 65 expect() calls\nRan 15 tests across 1 file. [17.49s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-queue.test.ts packages/ariadne/tests/cli/run-recovery.test.ts packages/ariadne/tests/cli/workers-integration.test.ts --timeout 30000",
+              "durationMs": 45258,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "queue-unchanged",
+              "ok": true,
+              "outputSha256": "fb5baa5f49cd8f567849c866d00a74ea11642cb0a843a4fe9bf79957caf5055d",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 20 pass\n 0 fail\n 136 expect() calls\nRan 20 tests across 3 files. [45.25s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/run-watch-refusals.test.ts --timeout 30000",
+              "durationMs": 7120,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "watch-refusals",
+              "ok": true,
+              "outputSha256": "4ca7c72af55ef26e61a98bea042ba40027f89c832d91fefa8abf7dc31b45cef6",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 19 pass\n 0 fail\n 73 expect() calls\nRan 19 tests across 1 file. [7.11s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-watch-signals.test.ts --timeout 30000",
+              "durationMs": 4637,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "watch-signals",
+              "ok": true,
+              "outputSha256": "b10ddd446fc027adc041c5f9d87e13957e8314d27d0d3ca41f969546161725f7",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 25 expect() calls\nRan 6 tests across 1 file. [4.63s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-watch-usage.test.ts packages/ariadne/tests/domain/config.test.ts --timeout 30000",
+              "durationMs": 3907,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "watch-usage",
+              "ok": true,
+              "outputSha256": "a8b4ce47d0cd222f20f237951f65b6155f73d01a02fde75d621e6669506da5e3",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 107 pass\n 0 fail\n 223 expect() calls\nRan 107 tests across 2 files. [3.90s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 851,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "b8ae65043092bcfd4d1598eae3891237d7d99a74b185896a3809f6e8ebcefd04",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [843.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-docs.test.ts --timeout 30000",
+              "durationMs": 85,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs-pinned",
+              "ok": true,
+              "outputSha256": "5137e9c7a731945a425e4e5d743d01272d20ac6b7826e08f607d6de51c134637",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 4 pass\n 0 fail\n 66 expect() calls\nRan 4 tests across 1 file. [77.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 113,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "25c2a64bd198b7d0574f4d2a719accee726abf9ad7bfa57d71be8d3069a68907",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,335 files across 7 projects [190.26ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 229,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "3327d9dd28be36c1d77c4d6895fe23fbf7fe56f1004485821231a3febbf3a43d",
+              "outputTail": "Checked 431 files in 166ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 83,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "c42cf21a5891a3c59fc96478240b798787a5c7090fbb1346d567adb6da7f3e5e",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1082 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "19 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-watch-signals.test.ts": "6150614dadab9f3d1ef58f42a50381198400f4120e269a0c3e20917868b32d28",
+        "packages/ariadne/tests/cli/run-watch-usage.test.ts": "b2d5eceb94ff9d373601125203806c8ea1f76180d902670787eec6ecd7558db4",
+        "packages/ariadne/tests/domain/config.test.ts": "685875c18d0a9b2bd3d03e5d41bf84c8e5fe5ee60c788f696c160d5e10cddde9",
+        "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+        "packages/ariadne/tests/services/run-watch-refusals.test.ts": "686a79e9a9e4fc9c153b0c64841e1db566c3f20f2553b181b8eb2306695759c3",
+        "packages/ariadne/tests/services/run-watch.test.ts": "ff5df0aa2ca06ad9be89c301431108a6fc9258b96fdad17558130fd75e5832b0"
+      },
+      "treeHash": "3d7f581a1e5b0c2b55cc6bdb4c259d252b91fb25"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-11T08:11:10.773Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-11T08:16:02.838Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-11T08:26:09.292Z",
+      "by": null,
+      "detail": "6bb0e03a1e51403034d5835f8adbf493e3a42a53",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-11T09:05:56.747Z",
+      "by": null,
+      "detail": "Switch to the autonomous pack: the design is judged by the review agent instead of a person's approval; review.agent claude (opus) added (contract c9ec56bdaa152585e6bd14f8caf851ee46fc3a0af9ead98e8adc047bc431eade, gates 8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122, locks 3c31e67740903f864fade9e6a07af7d29c847d1f5418d15a66b7cec71830049a, tests 08434267160c61124cb6369e198867cd1cc6ec06dd5fb8f17cb04e4f19f24806)",
+      "stage": null,
+      "type": "amended"
+    },
+    {
+      "at": "2026-12-11T09:07:25.638Z",
+      "by": null,
+      "detail": "attempt 1 of 4: review",
+      "stage": "design",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-11T09:09:35.456Z",
+      "by": null,
+      "detail": "attempt 2 of 4: review",
+      "stage": "design",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-11T09:10:29.922Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-11T12:32:23.064Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-11T12:35:05.917Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "keep-the-run-queue-watching-for-new-work",
+  "journalStats": {
+    "check": 3,
+    "context": 1,
+    "done": 7,
+    "edit": 11,
+    "failedAttempts": 2,
+    "foldedDigest": 80654849989003,
+    "shell": 257,
+    "stop": 3,
+    "tool": 42
+  },
+  "knowledgeUsed": [
+    "a-merged-release-commit-whose-publish",
+    "a-test-that-fails-once-on",
+    "ari-covers-the-run-loop-task",
+    "ariadne-s-editjson-and-cli-core",
+    "atlas-is-released-code-a-profile",
+    "before-merging-a-release-pr-check",
+    "commits-and-pull-requests-carry-no",
+    "hydra-2-keeps-persistent-runner-profiles",
+    "mutation-checks-of-git-or-release",
+    "no-source-or-test-file-may",
+    "publish-a-release-that-is-waiting",
+    "r5n-cli-core-testing-is-test",
+    "sisyphus-releases-a-package-for-any",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "the-design-gate-checks-structure-only",
+    "the-sisyphus-release-pr-is-opened",
+    "when-a-piece-of-work-is"
+  ],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/tests/cli/run-docs.test.ts": "a58ee6e11f47c9ffc325797f4bf16b409cc966b3ed6155d9214f2da9aad01335",
+    "packages/ariadne/tests/cli/run-queue.test.ts": "19101be7f1945c356ab2d2ef40dc06accbd0e2cae6b86c95bcb4125ce1967fd7",
+    "packages/ariadne/tests/cli/run-recovery.test.ts": "b633bef20cf295d963e9dfbc29e67dc02f5f89025a25333b26bcc8da107c9cfc",
+    "packages/ariadne/tests/cli/workers-integration.test.ts": "25589fcfafdc32ff346c32948243330e6606021832c0bbe63767101810b1c3da"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/run-watch-signals.test.ts": "6150614dadab9f3d1ef58f42a50381198400f4120e269a0c3e20917868b32d28",
+    "packages/ariadne/tests/cli/run-watch-usage.test.ts": "b2d5eceb94ff9d373601125203806c8ea1f76180d902670787eec6ecd7558db4",
+    "packages/ariadne/tests/domain/config.test.ts": "685875c18d0a9b2bd3d03e5d41bf84c8e5fe5ee60c788f696c160d5e10cddde9",
+    "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+    "packages/ariadne/tests/services/run-watch-refusals.test.ts": "686a79e9a9e4fc9c153b0c64841e1db566c3f20f2553b181b8eb2306695759c3",
+    "packages/ariadne/tests/services/run-watch.test.ts": "ff5df0aa2ca06ad9be89c301431108a6fc9258b96fdad17558130fd75e5832b0"
+  },
+  "status": "done"
+}
