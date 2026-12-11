@@ -49,7 +49,8 @@ test("SIGTERM during 'ari run' stops the agent with its processes and records no
   run.kill("SIGTERM");
   await run.exited;
 
-  expect(run.exitCode).toBe(143);
+  const stderr = await new Response(run.stderr).text();
+  expect({ exitCode: run.exitCode, signal: run.signalCode, stderr }).toMatchObject({ exitCode: 143 });
   await until(() => !pids.some(alive), "the agent processes to exit");
   expect(repo.read("src/app.txt")).toBe("v1\n");
   expect(repo.read(`.ari/tasks/${id}.json`)).toBe(record);

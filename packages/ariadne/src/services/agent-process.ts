@@ -195,15 +195,19 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
   await requireTrustedConfig(options.trust, options.action);
   const recorded = options.recorder?.launch() ?? null;
   const started = performance.now();
+  const spawned: { child: Bun.Subprocess | null } = { child: null };
+  const release = onInterrupt(() => (spawned.child === null ? undefined : stopAgent(spawned.child)));
   const child = (() => {
     try {
       return spawnProcess(argv, options, recorded !== null);
     } catch (error) {
+      release();
       recorded?.log.close();
       recorded?.exit(startFailed(error));
       throw error;
     }
   })();
+  spawned.child = child;
   const pump =
     recorded === null
       ? null
@@ -223,7 +227,6 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
     stopping.done ??= gentle ? stopGroupGently(child.pid) : stopAgent(child);
     return stopping.done;
   };
-  const release = onInterrupt(() => stopAgent(child));
   try {
     if (identity !== null) options.onSpawn?.(identity);
   } catch (error) {

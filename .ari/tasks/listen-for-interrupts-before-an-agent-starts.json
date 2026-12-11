@@ -1,0 +1,393 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "9135c3d94d60892348f9f8f9232da364764117cc",
+  "contractHash": "91b704e76152f823ce047abb78b2e7965a87f521361ca41045315b1cd833e88f",
+  "evidence": [
+    {
+      "at": "2026-12-11T16:22:32.787Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/listen-for-interrupts-before-an-agent-starts.md has 5361 bytes, 7 required sections filled, 3 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 25580,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "9a818d9f2c31c29552b7743c362a5c0b85bbcff606d5bfe89a7f7400d11abe7a",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/agent-process.ts\",\"line\":196,\"summary\":\"The design says to register the cleanup 'before spawnProcess', but `options.recorder?.launch()` also runs before the spawn. If the registration goes before `launch()`, a `launch()` that throws (for example, a log it cannot open) leaves the cleanup registered and the signal handlers installed. Put the registration after `launch()`, or have that throw path call `release()` too.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/interrupts.ts\",\"line\":18,\"summary\":\"The design's reasoning holds. `onInterrupt` installs the process-level handlers when the first cleanup is registered. JS signal callbacks only run on the event loop. The spawn, `spawned.child = child` and the rest of the synchronous start (`startPump`, `startToken`) all run in one turn before `await child.exited`. So registering first means a SIGTERM sent at start no longer kills ari by the default action: it is queued, and it finds the child already set.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/cli/workers-crash.test.ts\",\"line\":99,\"summary\":\"Switching the single `alive` check to the existing `waitFor` helper keeps the same assertion, that every process of the group ends, within a bounded timeout. This is the right fix for the reaping race.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/cli/interrupt-at-start.test.ts\",\"line\":null,\"summary\":\"The new test checks the background process only 'when one started', which is a weak check of 'stops the agent's group'. The exit 143 assertion and the unchanged `src/app.txt` still pin the main behaviour, and the design says plainly that the test cannot reproduce the CI timing.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/agent-process.ts:196: The design says to register the cleanup 'before spawnProcess', but `options.recorder?.launch()` also runs before the spawn. If the registration goes before `launch()`, a `launch()` that throws (for example, a log it cannot open) leaves the cleanup registered and the signal handlers installed. Put the registration after `launch()`, or have that throw path call `release()` too.",
+            "info packages/ariadne/src/services/interrupts.ts:18: The design's reasoning holds. `onInterrupt` installs the process-level handlers when the first cleanup is registered. JS signal callbacks only run on the event loop. The spawn, `spawned.child = child` and the rest of the synchronous start (`startPump`, `startToken`) all run in one turn before `await child.exited`. So registering first means a SIGTERM sent at start no longer kills ari by the default action: it is queued, and it finds the child already set.",
+            "info packages/ariadne/tests/cli/workers-crash.test.ts:99: Switching the single `alive` check to the existing `waitFor` helper keeps the same assertion, that every process of the group ends, within a bounded timeout. This is the right fix for the reaping race.",
+            "info packages/ariadne/tests/cli/interrupt-at-start.test.ts: The new test checks the background process only 'when one started', which is a weak check of 'stops the agent's group'. The exit 143 assertion and the unchanged `src/app.txt` still pin the main behaviour, and the design says plainly that the test cannot reproduce the CI timing."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/interrupt.test.ts": "970b35942c832d8d80e397e308a4cef1da1bb177a035e87d0996c13bf060c28d",
+        "packages/ariadne/tests/cli/workers-crash.test.ts": "fa862004dfe0652f43d121a59e86682116f64d78bf3e9130bf5849ee8b9f2435"
+      },
+      "treeHash": "979a68178cd2f7f5135e4fc43327d0232ba4efbc"
+    },
+    {
+      "at": "2026-12-11T16:25:07.696Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "3 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/interrupt-at-start.test.ts --timeout 120000",
+              "durationMs": 3203,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "at-start",
+              "ok": true,
+              "outputSha256": "71ea6ac0f72c586549e4e763cc02e044b01ba3cafa6a2d2520719ee5b0228e20",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 0 fail\n 20 expect() calls\nRan 1 test across 1 file. [3.19s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/interrupt.test.ts --timeout 60000",
+              "durationMs": 6172,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "interrupts",
+              "ok": true,
+              "outputSha256": "0481002cc0be5661f130b9dd05dc70edb411f5808f026fd0dbc00cb42cceddae",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 20 expect() calls\nRan 6 tests across 1 file. [6.16s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/workers-crash.test.ts --timeout 120000",
+              "durationMs": 10801,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "crash",
+              "ok": true,
+              "outputSha256": "8b9b6d3711d583b6cf2a7a64635c158d69826b4cf71c4b060561ea89f5f54641",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 3 pass\n 0 fail\n 27 expect() calls\nRan 3 tests across 1 file. [10.79s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run.test.ts packages/ariadne/tests/cli/review.test.ts --timeout 60000",
+              "durationMs": 56843,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "33036b488983691ffb4b64bd571aa3ec0b0a51a11b70762cdb859c25b7e2d6da",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 35 pass\n 0 fail\n 113 expect() calls\nRan 35 tests across 2 files. [56.83s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 111,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "edda506c3c354a43e6eacc7f83110e19b5b410b437d6828abdc30b2feef2342e",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,333 files across 7 projects [184.65ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 231,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "69635375d2d7f7f72f6b1068c973d89401bb2dd4c67c4cde20be86af4f1a742d",
+              "outputTail": "Checked 429 files in 167ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 82,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "3c6f8c546f377ff5524ea9e4516cf48f3b49ebbbc82b6cb6744f5c0ab73cd85a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1089 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/interrupt-at-start.test.ts": "aafaafc1a7b72faf3aa865396b5e94dfd7d67016b9a7b3e65d38d0f97ca67ca2",
+        "packages/ariadne/tests/cli/interrupt.test.ts": "e0136a0eb316394a6af4436e5370c7f0d81e6a4a8f9724cf38f079e6df25485d",
+        "packages/ariadne/tests/cli/workers-crash.test.ts": "7dd2c2b74783e2575858a4b50a01d434d61fbdbb2cfe02e03414e5e1efaefa75"
+      },
+      "treeHash": "5783bca2e36789b19df932d47cc620f22b3d99ec"
+    },
+    {
+      "at": "2026-12-11T16:27:08.953Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 26222,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "17441dbca5421b6a9a37bfd85b0c9d0c77c89514db6fb380d5e0d744162e6457",
+              "outputTail": "```json\n{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/tests/cli/interrupt-at-start.test.ts\",\"line\":36,\"summary\":\"The test only checks the agent's group when the started file already exists at the moment ari exits. The agent sends SIGTERM before it starts the background `sleep`, so the file usually does not exist yet. If a regression left the group running, the shell could write the file after this check, and the test would still pass. Recording the shell's own pid first (`echo $$`) and waiting for that pid to exit would pin the 'stops the agent's group' part of AC-1.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/cli/interrupt-at-start.test.ts\",\"line\":39,\"summary\":\"'Changes no file' is checked only through `src/app.txt`. Unlike interrupt.test.ts, the test does not compare the task record before and after the run. This is enough for the criterion as written, but it is narrower.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/agent-process.ts\",\"line\":199,\"summary\":\"The cleanup is now registered before the spawn and reads the child through `spawned.child`, which is set in the same synchronous turn as the spawn. The spawn-failure path releases the cleanup before it rethrows, and the later duplicate registration is removed. Every other exit path still calls `release()` exactly once, so this is correct and stays inside the scope.\"}]}\n```",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/tests/cli/interrupt-at-start.test.ts:36: The test only checks the agent's group when the started file already exists at the moment ari exits. The agent sends SIGTERM before it starts the background `sleep`, so the file usually does not exist yet. If a regression left the group running, the shell could write the file after this check, and the test would still pass. Recording the shell's own pid first (`echo $$`) and waiting for that pid to exit would pin the 'stops the agent's group' part of AC-1.",
+            "info packages/ariadne/tests/cli/interrupt-at-start.test.ts:39: 'Changes no file' is checked only through `src/app.txt`. Unlike interrupt.test.ts, the test does not compare the task record before and after the run. This is enough for the criterion as written, but it is narrower.",
+            "info packages/ariadne/src/services/agent-process.ts:199: The cleanup is now registered before the spawn and reads the child through `spawned.child`, which is set in the same synchronous turn as the spawn. The spawn-failure path releases the cleanup before it rethrows, and the later duplicate registration is removed. Every other exit path still calls `release()` exactly once, so this is correct and stays inside the scope."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/interrupt-at-start.test.ts --timeout 120000",
+              "durationMs": 4875,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "at-start",
+              "ok": true,
+              "outputSha256": "71789b80e69909b265dc5a3d15b50248e339ae15b823fb3184d49e7becaa56ae",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 0 fail\n 20 expect() calls\nRan 1 test across 1 file. [4.86s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/interrupt.test.ts --timeout 60000",
+              "durationMs": 8268,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "interrupts",
+              "ok": true,
+              "outputSha256": "8cf78e01476f8c0c7512b020ac81b3dd0ce3ff13bc50ab39ff85ed6955f2e440",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 20 expect() calls\nRan 6 tests across 1 file. [8.26s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/workers-crash.test.ts --timeout 120000",
+              "durationMs": 14008,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "crash",
+              "ok": true,
+              "outputSha256": "986c499099470e98fb7bd82bbf08b3686448bbf262755b6b50d039365f259ea0",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 3 pass\n 0 fail\n 27 expect() calls\nRan 3 tests across 1 file. [14.00s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run.test.ts packages/ariadne/tests/cli/review.test.ts --timeout 60000",
+              "durationMs": 66426,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "36173e1f4bb012153adce4b361c8b190c09cc7ec798aa8dd99e59f728fee275e",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 35 pass\n 0 fail\n 113 expect() calls\nRan 35 tests across 2 files. [66.41s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 113,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "42044a5070ce1460f23efdb9018597ca0c0c5b67cd38fa68960072ee27c3a4ac",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,333 files across 7 projects [199.47ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 234,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "d235f65d39adf606afd789bb6122243dfb3c01fe5a26ba2017f9352bafa231f1",
+              "outputTail": "Checked 429 files in 170ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 81,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "3c6f8c546f377ff5524ea9e4516cf48f3b49ebbbc82b6cb6744f5c0ab73cd85a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1089 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/interrupt-at-start.test.ts": "aafaafc1a7b72faf3aa865396b5e94dfd7d67016b9a7b3e65d38d0f97ca67ca2",
+        "packages/ariadne/tests/cli/interrupt.test.ts": "e0136a0eb316394a6af4436e5370c7f0d81e6a4a8f9724cf38f079e6df25485d",
+        "packages/ariadne/tests/cli/workers-crash.test.ts": "7dd2c2b74783e2575858a4b50a01d434d61fbdbb2cfe02e03414e5e1efaefa75"
+      },
+      "treeHash": "5783bca2e36789b19df932d47cc620f22b3d99ec"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-11T16:00:55.823Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-11T16:06:25.268Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-11T16:06:31.255Z",
+      "by": null,
+      "detail": "9135c3d94d60892348f9f8f9232da364764117cc",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-11T16:22:32.787Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-11T16:25:07.696Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-11T16:27:08.953Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "listen-for-interrupts-before-an-agent-starts",
+  "journalStats": {
+    "check": 1,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 177479779932067,
+    "shell": 4
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/tests/cli/review.test.ts": "baffca0bb7b9d1a6f61156fb1a4d08630ce94c2dce6842bb3088fd7dad62115f",
+    "packages/ariadne/tests/cli/run.test.ts": "802e8a92c62efaf10d7e9650e315325fef7d2174511165356564546016b5e4e2"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/interrupt-at-start.test.ts": "aafaafc1a7b72faf3aa865396b5e94dfd7d67016b9a7b3e65d38d0f97ca67ca2",
+    "packages/ariadne/tests/cli/interrupt.test.ts": "e0136a0eb316394a6af4436e5370c7f0d81e6a4a8f9724cf38f079e6df25485d",
+    "packages/ariadne/tests/cli/workers-crash.test.ts": "7dd2c2b74783e2575858a4b50a01d434d61fbdbb2cfe02e03414e5e1efaefa75"
+  },
+  "status": "done"
+}
