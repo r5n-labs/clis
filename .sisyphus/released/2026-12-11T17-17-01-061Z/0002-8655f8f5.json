@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "Register the interrupt cleanup before an agent is spawned, so a signal in that window still stops the agent; wait for a killed agent group to be reaped in the worker crash test; report the signal and stderr when the SIGTERM test for 'ari run' does not see exit 143.",
+      "hash": "4ea9836",
+      "message": "listen for interrupts before an agent starts (#185)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): listen for interrupts before an agent starts (#185)",
+      "type": "fix"
+    }
+  ],
+  "id": "0002-8655f8f5",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}

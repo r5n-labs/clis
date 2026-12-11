@@ -1,5 +1,58 @@
 # Changelog
 
+## 2026-12-11 - @r5n/ariadne@0.10.0
+
+**Packages**
+- ✨ `@r5n/ariadne` 0.9.1 → 0.10.0
+
+### 🪨 Features
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (4)</summary>
+
+- [`619a569`](https://github.com/r5n-labs/clis/commit/619a569) feat(ariadne): notify a person when an unattended run needs them (#182)
+  <details>
+  <summary>Details</summary>
+
+  run.notify names a trusted command that receives one JSON event on stdin when an unattended run's task needs a person, is integrated, left over or unavailable, or when the run ends; repeated outcomes are not sent again, a failing notifier only warns, and its output goes to an append-only notify.log.
+  </details>
+- [`f270b34`](https://github.com/r5n-labs/clis/commit/f270b34) feat(ariadne): add an opencode agent preset for tasks (#181)
+  <details>
+  <summary>Details</summary>
+
+  Adds an opencode preset (opencode run --standalone --agent build with --model) for the task role only: OpenCode's plan agent was observed writing through its shell tool, subagents and a permissive user configuration, so --role review, --role both and --review-agent opencode are refused. The installer derives its preset names from the presets, and the review copy withholds OpenCode's configuration.
+  </details>
+- [`efcf5a5`](https://github.com/r5n-labs/clis/commit/efcf5a5) feat(ariadne): keep the run queue watching for new work (#183)
+  <details>
+  <summary>Details</summary>
+
+  ari run --all --watch runs each pass as a child 'ari run --all --json', starts a new one when a signature of the refs, leases and leased worktree state changes, retries refusals a person can clear and unavailable tasks after a floor, and stops the pass in progress on a signal. Raises the ariadne bundle budget to 600 KB.
+  </details>
+- [`9135c3d`](https://github.com/r5n-labs/clis/commit/9135c3d) feat(ariadne): order and group tasks with priority and labels (#180)
+  <details>
+  <summary>Details</summary>
+
+  Contracts gain optional priority and labels; ari next, the run queue and the brief order ready tasks by effective priority, then depth, then id, and ari task --label filters the list. Adds the autonomous ari pack and a Claude review agent for design review.
+  </details>
+
+</details>
+
+### 🪨 Bug fixes
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`4ea9836`](https://github.com/r5n-labs/clis/commit/4ea9836) fix(ariadne): listen for interrupts before an agent starts (#185)
+  <details>
+  <summary>Details</summary>
+
+  Register the interrupt cleanup before an agent is spawned, so a signal in that window still stops the agent; wait for a killed agent group to be reaped in the worker crash test; report the signal and stderr when the SIGTERM test for 'ari run' does not see exit 143.
+  </details>
+
+</details>
+
 ## 2026-12-10 - @r5n/atlas@0.8.1
 
 **Packages**
