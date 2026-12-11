@@ -1,5 +1,30 @@
 {
-  "agents": {},
+  "agents": {
+    "claude": {
+      "command": [
+        "claude",
+        "-p",
+        "{prompt}",
+        "--permission-mode",
+        "acceptEdits"
+      ],
+      "reviewCommand": [
+        "claude",
+        "-p",
+        "{prompt}",
+        "--tools",
+        "Read,Grep,Glob",
+        "--permission-mode",
+        "dontAsk",
+        "--strict-mcp-config"
+      ],
+      "modelFlag": "--model",
+      "roles": [
+        "task",
+        "review"
+      ]
+    }
+  },
   "checkTimeoutSeconds": 300,
   "context": {
     "briefBytes": 2000,
@@ -24,10 +49,12 @@
   },
   "requireTask": false,
   "review": {
-    "command": null
+    "command": null,
+    "agent": "claude",
+    "model": "opus"
   },
   "routing": {
-    "default": null,
+    "default": "claude",
     "review": null,
     "stages": {}
   },
