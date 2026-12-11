@@ -8,7 +8,7 @@ export type AgentPreset = {
   label: string;
   binary: string;
   command: string[];
-  reviewCommand: string[];
+  reviewCommand: string[] | null;
   modelFlag: string;
 };
 
@@ -56,7 +56,7 @@ export const AGENT_PRESETS: readonly AgentPreset[] = [
     label: "OpenCode",
     modelFlag: MODEL_FLAG,
     name: "opencode",
-    reviewCommand: ["opencode", "run", "--standalone", "--agent", "plan", PROMPT_PLACEHOLDER],
+    reviewCommand: null,
   },
 ];
 
@@ -76,20 +76,28 @@ export function requirePresetRole(value: string | undefined): PresetRole {
   throw new UsageError(`Unknown role "${role}"`, `Choose one of: ${PRESET_ROLES.join(", ")}`);
 }
 
+export function presetRoles(preset: AgentPreset): readonly PresetRole[] {
+  return preset.reviewCommand === null ? ["task"] : PRESET_ROLES;
+}
+
+export function isTaskOnlyPreset(name: string): boolean {
+  return AGENT_PRESETS.some((preset) => preset.name === name && preset.reviewCommand === null);
+}
+
+export function taskOnlyPresetError(name: string, subject: string): UsageError {
+  const label = AGENT_PRESETS.find((preset) => preset.name === name)?.label ?? name;
+  const reviewers = AGENT_PRESETS.filter((preset) => preset.reviewCommand !== null).map((preset) => preset.name);
+  return new UsageError(
+    `${subject}: the ${name} preset offers the task role only, because ${label} has no read-only mode, so ari does not offer it as a reviewer`,
+    `Use ${name} for tasks and review with one of: ${reviewers.join(", ")}, or write a reviewer entry for ${name} in .ari/config.json yourself`,
+  );
+}
+
 export function presetEntry(preset: AgentPreset, role: PresetRole, model: string | undefined): AgentConfig {
   const models = model === undefined ? {} : { model };
-  switch (role) {
-    case "task":
-      return { command: preset.command, ...models, modelFlag: preset.modelFlag, roles: ["task"] };
-    case "review":
-      return { command: preset.reviewCommand, ...models, modelFlag: preset.modelFlag, roles: ["review"] };
-    case "both":
-      return {
-        command: preset.command,
-        reviewCommand: preset.reviewCommand,
-        ...models,
-        modelFlag: preset.modelFlag,
-        roles: ["task", "review"],
-      };
-  }
+  if (role === "task") return { command: preset.command, ...models, modelFlag: preset.modelFlag, roles: ["task"] };
+  const reviewCommand = preset.reviewCommand;
+  if (reviewCommand === null) throw taskOnlyPresetError(preset.name, `--role ${role}`);
+  if (role === "review") return { command: reviewCommand, ...models, modelFlag: preset.modelFlag, roles: ["review"] };
+  return { command: preset.command, reviewCommand, ...models, modelFlag: preset.modelFlag, roles: ["task", "review"] };
 }

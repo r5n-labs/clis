@@ -33,18 +33,8 @@ function agents(): Record<string, { command: string[]; reviewCommand?: string[] 
 }
 
 describe("the opencode preset", () => {
-  test("writes the build and plan commands with --model for every role, without a bypass flag", async () => {
+  test("writes only the build command with --model and the task role, without a bypass flag", async () => {
     const task = await ariJson<Change>(repo, ["agents", "add", "opencode"]);
-    const review = await ariJson<Change>(repo, [
-      "agents",
-      "add",
-      "opencode",
-      "--name",
-      "oc-review",
-      "--role",
-      "review",
-    ]);
-    const both = await ariJson<Change>(repo, ["agents", "add", "opencode", "--name", "oc-both", "--role", "both"]);
 
     expect(task).toEqual({
       action: "updated",
@@ -52,16 +42,22 @@ describe("the opencode preset", () => {
       name: "opencode",
       preset: "opencode",
     });
-    expect(review.entry).toEqual({ command: OPENCODE_REVIEW_COMMAND, modelFlag: "--model", roles: ["review"] });
-    expect(both.entry).toEqual({
-      command: OPENCODE_TASK_COMMAND,
-      modelFlag: "--model",
-      reviewCommand: OPENCODE_REVIEW_COMMAND,
-      roles: ["task", "review"],
-    });
     for (const entry of Object.values(agents())) {
       const words = [...entry.command, ...(entry.reviewCommand ?? [])];
       expect(words.filter((word) => BYPASS_FLAGS.some((flag) => word.includes(flag)))).toEqual([]);
+    }
+  });
+
+  test("refuses the review and both roles and writes nothing", async () => {
+    const before = repo.read(".ari/config.json");
+    for (const role of ["review", "both"]) {
+      const result = await ari(repo, ["agents", "add", "opencode", "--role", role]);
+
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain("the opencode preset offers the task role only");
+      expect(result.stderr).toContain("no read-only mode");
+      expect(result.stderr).toContain("review with one of: claude, codex, gemini");
+      expect(repo.read(".ari/config.json")).toBe(before);
     }
   });
 
@@ -72,10 +68,13 @@ describe("the opencode preset", () => {
     expect(result.stderr).toContain("Choose one of: claude, codex, gemini, opencode");
   });
 
-  test("a review puts the model flag and its value after the message", async () => {
+  test("a hand-written opencode reviewer puts the model flag and its value after the message", async () => {
     const stub = opencodeStub(repo);
-    await expectOk(repo, ["agents", "add", "opencode", "--role", "review", "--model", MODEL]);
     editConfig(repo, (config) => {
+      config.agents = {
+        ...config.agents,
+        opencode: { command: OPENCODE_REVIEW_COMMAND, model: MODEL, modelFlag: "--model", roles: ["review"] },
+      };
       config.review = { agent: "opencode", command: null };
     });
     await startedTask(repo, {

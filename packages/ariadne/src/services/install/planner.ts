@@ -1,5 +1,5 @@
 import { Exit, UsageError } from "@r5n/cli-core";
-import { AGENT_PRESETS } from "../agents/presets";
+import { AGENT_PRESETS, isTaskOnlyPreset, taskOnlyPresetError } from "../agents/presets";
 import type { RoutingChoice } from "../agents/routing-setup";
 import { hiddenFix, hiddenText } from "../doctor/instructions";
 import type { InstallScope } from "../integrations/scope";
@@ -280,6 +280,10 @@ function checkRouting(state: InstallState, choice: RoutingChoice, initialising: 
       `${flag} names "${ref.agent}", which is neither a configured agent nor a preset`,
       `Choose one of: ${[...known].join(", ")}`,
     );
+  }
+  const reviewer = state.configured.find((agent) => agent.name === choice.review.agent);
+  if (isTaskOnlyPreset(choice.review.agent) && !(reviewer?.roles.includes("review") ?? false)) {
+    throw taskOnlyPresetError(choice.review.agent, `--review-agent ${choice.review.agent}`);
   }
   const command = state.routing.reviewCommand;
   if (command === null) return;

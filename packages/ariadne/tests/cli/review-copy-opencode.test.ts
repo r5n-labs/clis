@@ -50,8 +50,8 @@ describe("OpenCode's project configuration in the review copy", () => {
     });
     write({ ...ADDED, "src/app.txt": "v2\n" });
     const stub = opencodeStub(repo);
-    await expectOk(repo, ["agents", "add", "opencode", "--role", "review"]);
     editConfig(repo, (config) => {
+      config.agents = { ...config.agents, opencode: { command: OPENCODE_REVIEW_COMMAND, roles: ["review"] } };
       config.review = { agent: "opencode", command: null };
     });
 
