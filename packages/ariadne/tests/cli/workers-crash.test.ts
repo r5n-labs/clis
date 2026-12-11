@@ -96,7 +96,7 @@ describe("a worker that dies", () => {
       expect(skipped.outcome).toBe("skipped");
       expect(skipped.reason).toContain(join(runDirectory(repo), "workers", report.run, "k-task.log"));
       expect(taskOf(report, "o-task").outcome).toBe("integrated");
-      for (const pid of group) expect(alive(pid)).toBe(false);
+      await waitFor(() => !group.some((pid) => alive(pid)), "the agent group of k-task to exit");
 
       const next = await runAll(repo);
 
