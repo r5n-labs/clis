@@ -291,6 +291,14 @@ Other states that need a person carry no `In <worktree>:` line; the task's `reas
 
 A task whose agent cannot be reached (a timeout, a crash) is `unavailable` and the queue goes on with the others; after two runs in a row it blocks the task with a question that names the cause and its log under `.git/ari/run/logs/`. The queue stops for every task only when the agent cannot start or two tasks are unavailable in one run. A run killed half way is picked up by the next one, which stops only the agent processes it can prove it started. A run skips the automatic sleep pass of the tasks it finishes: run `ari memory --sleep` after you merge the integration branch, by hand or in CI.
 
+To hear about it at once instead of reading the report later, set `run.notify` to a command that reads one JSON event on stdin. ari runs it when a task starts waiting for a person, is blocked, hits an integration conflict or leaves processes behind, when a task ends `unavailable` or is integrated, and once when the run ends, but never twice for a task that stays as the last run left it:
+
+```json
+{ "run": { "notify": { "command": ["sh", "-c", "cat >> \"$HOME/ari-events.jsonl\""], "env": ["CHAT_TOKEN"], "timeoutSeconds": 10 } } }
+```
+
+The command runs in the main checkout with the base set of variables plus those that `env` names, joins the trust subject (`ari approve --config` shows it), and writes its output to `.git/ari/run/logs/<run>/notify.log`. A failing or slow command adds one warning to the report and never changes an outcome. An event carries absolute paths and the untrusted `reason` text of agents' questions and git's output, so escape what a notifier posts to a chat. See [Notifications](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#notifications).
+
 A headless agent needs its own allow rules for the commands it runs, and some agents need their own trust for every new worktree path, which ari never grants: for Gemini CLI set `GEMINI_CLI_TRUST_WORKSPACE=true` where `ari run --all` starts and list it in `agents.<name>.env`; for Codex, trust the worktree location in its project trust. See [the command reference](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#unattended-runs).
 
 ### Parallel workers

@@ -851,6 +851,9 @@ ari copies into each new worktree, byte for byte with its mode, every ignored fi
 | `run.setup` | `[]` | Commands (argv arrays) to run in each new worktree before its first turn; part of the trust subject as `run.setup[<i>]` when non-empty |
 | `run.workers` | 1 | How many tasks run at once; with two or more, each runs in a child process of its own ([Parallel workers](#parallel-workers)); a whole number from 1 to 8, outside the trust subject and the frozen gates |
 | `run.watchIntervalSeconds` | 60 | Seconds between the checks of `ari run --all --watch` when `--interval` is not given ([Watching for new work](#watching-for-new-work)); a whole number from 5 to 3600, outside the trust subject and the frozen gates |
+| `run.notify` | absent | `{ command, env, timeoutSeconds }`: the command that gets one JSON event per notable change ([Notifications](#notifications)); part of the trust subject as `run.notify` when set, and absent from the parsed configuration and the trust subject otherwise |
+| `run.notify.env` | `[]` | Variable names that the notify command gets on top of the base set; `ARI_RUN` and git's location variables are refused |
+| `run.notify.timeoutSeconds` | 10 | How long one notify command may run; a whole number from 1 to 60 |
 
 #### Run state
 
@@ -864,6 +867,7 @@ Everything lives in `<git-common-dir>/ari/run/` and is written atomically:
 | `reports/<run>.json` | the reports, mode 0600; the newest 20 are kept |
 | `turns/<run>.jsonl` | the [run ledger](#the-run-ledger): one line per agent process launch and exit and per settle |
 | `logs/<run>/<task>-<n>.log`, `logs/<run>/<task>-<n>-review.log` | the output of each agent process, mode 0600 |
+| `logs/<run>/notify.log` | the output of every `run.notify` command of the run, appended, mode 0600 |
 | `workers/<run>/<id>.log`, `workers/<run>/<id>.json` | the stderr and the report of each worker process of a run with two or more workers, mode 0600 |
 | `locks/` | lock files held while one process writes the files above |
 
@@ -913,6 +917,51 @@ Beyond the four people-only `ari approve` modes, run in the task's worktree:
 | `leftover` | processes of the agent's group outlived the run | `pgrep -l -g <pgid>` lists them; stop them and run again |
 | `kept` | a rebase in progress, a directory no lease names, or a worktree git would not remove | `git rebase --continue`, or remove it yourself |
 | merging | the integration branch holds finished work | `git merge <branch>` in your checkout; ari never pushes |
+
+#### Notifications
+
+`run.notify` names a command that `ari run --all` starts with one JSON event on stdin whenever a task needs a person, a task is integrated or the run ends, so that a desktop notification, a chat message or a script can tell someone at once:
+
+```json
+{ "run": { "notify": { "command": ["sh", "-c", "cat >> \"$HOME/ari-events.jsonl\""], "env": ["CHAT_TOKEN"], "timeoutSeconds": 10 } } }
+```
+
+`run.notify.command` is a non-empty argv array that ari starts directly, without a shell. `run.notify.env` names the variables that the command gets on top of the base set that an agent without `env` gets; naming `ARI_RUN` or one of git's location variables (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and the like) is a configuration error. `run.notify.timeoutSeconds` (default 10, a whole number from 1 to 60) limits each start. Each event is one line of JSON:
+
+```json
+{ "version": 1, "kind": "task", "run": "20261209T120000000Z", "root": "/work/project", "branch": "ari/integration", "task": { "id": "add-login", "outcome": "waiting", "stage": "design", "reason": "…", "action": { "cwd": "/work/project/.ari-worktrees/add-login", "command": "ari approve add-login" }, "worktree": "/work/project/.ari-worktrees/add-login", "design": ".ari/designs/add-login.md" }, "summary": null }
+{ "version": 1, "kind": "run", "run": "20261209T120000000Z", "root": "/work/project", "branch": "ari/integration", "task": null, "summary": { "state": "finished", "reason": null, "outcomes": { "integrated": 2, "waiting": 1, "blocked": 0, "unavailable": 0, "integration": 0, "leftover": 0, "skipped": 0, "running": 0 } } }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `version` | 1 |
+| `kind` | `task` or `run` |
+| `run` | the run id, as in the report |
+| `root` | the absolute path of the launch checkout |
+| `branch` | the integration branch |
+| `task` | for a `task` event, `id`, `outcome`, `stage`, `reason`, `action`, `worktree` and `design`, copied from the task's report entry; otherwise `null` |
+| `summary` | for a `run` event, `state` (`finished` or `failed`), `reason` (the report's) and `outcomes`, the number of the report's tasks for every outcome; otherwise `null` |
+
+What is announced:
+
+- A `task` event when a task enters `waiting`, `blocked`, `integration`, `leftover` or `unavailable`, or is `integrated`: when the queue records an outcome other than the one it last recorded for the task in this run, and when the recovery at run start, or the recovery of an adopted lease or of a crashed worker, moves a lease into another state.
+- `skipped` is never announced, because it repeats on every run, and neither are the entries that the end of the run lists for leases of earlier runs.
+- An event whose task and outcome equal that task's entry in the newest earlier report is dropped, so a task that stays waiting, or hits the same conflict again, is announced once and not on every run.
+- One `run` event when the run ends `finished` or `failed`. An interrupted run sends none: the person who stopped it knows.
+
+Events wait in a queue of the run and go out in order, one process each, at four send points, so that no event waits behind an agent turn:
+
+1. at the top of every pass of the queue with one worker;
+2. after each task start, with one worker or more;
+3. before the supervisor of parallel workers waits for its next worker event;
+4. when the run ends: after its final state is set, before its warnings are added and the report is saved.
+
+`ari run` without `--all`, and so a worker child, sends none. The command starts in the main checkout, with the event on stdin and the base set plus `run.notify.env` as its environment, in a process group of its own that ari reaps once the command exits or, after `run.notify.timeoutSeconds`, stops with SIGTERM and then SIGKILL. Its stdout and stderr go only to `run/logs/<run>/notify.log`, appended for every event after a heading line (`[ari] <time> task <id> <outcome>` or `[ari] <time> run <state>`), mode 0600 in a directory of mode 0700 and pruned with the run's other logs; its starts never enter the turns file. A slow command delays the queue by at most its timeout plus up to 10 seconds of stop grace and output drain per event.
+
+`run.notify` is in the trust record, so `ari run --all` refuses with `ConfigNotTrusted` before it takes the lock while it is untrusted. Each start checks the record again and never prompts. A trust refusal, a command that cannot start, a non-zero exit or a timeout adds one line to the report's `warnings` per cause and run, however often it happens, and changes no task outcome, the report's `state` or the exit code.
+
+An event carries absolute paths, which name your home directory, and `reason`, which holds an agent's question or git's error output: untrusted text that can carry markup or mentions. A command that posts to a chat service sends all of it there, so escape what you post.
 
 #### Guards outside the run
 
@@ -1176,7 +1225,7 @@ Shows the commands that ari would run for this repository and whether you trust 
 - `model` is present on an agent command that a model name reaches, and says how: through `{model}` in the command, or appended after `modelFlag`, with `agents.<name>.model` as the default. The text output and the prompt show it under the command.
 - In the text output and in the prompt, control, format (bidirectional formatting included) and line or paragraph separator characters in a command appear as `\uXXXX` escapes; newlines and tabs stay as they are, and the further lines of a multi-line command are indented by four spaces under their entry. `--json` carries the strings unchanged.
 
-**What the record pins.** The SHA-256 of the canonicalised executable part of the configuration: every entry of `agents` with all its keys (`command`, `reviewCommand`, `model`, `modelFlag`, `env`, `inheritEnv`, `timeoutSeconds`, `roles`), `review.command`, `review.argus` (every key), `regression.setup` and the `command` gates of the project packs. Changing any of them makes the state `changed`. The routing, the default pack, `testGlobs`, the timeouts and the other settings are outside it, because they only choose among commands that the record already pins. A model that `routing`, `review.model` or `--model` names replaces `agents.<name>.model` in `{model}` or after `modelFlag` without changing the record; check that the command and `modelFlag` that you trust are safe with any model name. A record belongs to the real path of the repository's root, so each git worktree is trusted on its own, and a symbolic link to a trusted repository counts as that repository.
+**What the record pins.** The SHA-256 of the canonicalised executable part of the configuration: every entry of `agents` with all its keys (`command`, `reviewCommand`, `model`, `modelFlag`, `env`, `inheritEnv`, `timeoutSeconds`, `roles`), `review.command`, `review.argus` (every key), `regression.setup`, `run.setup` and `run.notify` (every key) when they are set, and the `command` gates of the project packs. Changing any of them makes the state `changed`. The routing, the default pack, `testGlobs`, the timeouts and the other settings are outside it, because they only choose among commands that the record already pins. A model that `routing`, `review.model` or `--model` names replaces `agents.<name>.model` in `{model}` or after `modelFlag` without changing the record; check that the command and `modelFlag` that you trust are safe with any model name. A record belongs to the real path of the repository's root, so each git worktree is trusted on its own, and a symbolic link to a trusted repository counts as that repository.
 
 **Where it lives.** `~/.ari/trust/<sha256 of the real path>.json` holds the path, the SHA-256 and the time (mode 0600); `HOME` moves the directory. A record that cannot be read, or names another path, counts as no trust.
 
@@ -1189,6 +1238,7 @@ Shows the commands that ari would run for this repository and whether you trust 
 | `ari review` and the `review` gate with `review.argus` | argus starts (`review.argus.command`) |
 | the `regression` gate | `regression.setup` is not empty |
 | a `command` gate of a project pack | the command runs |
+| `ari run --all` | before it takes the lock, whenever the configuration starts a command; a `run.notify` start that finds the record changed adds a warning instead (see [Notifications](#notifications)) |
 
 That reaches `ari check` and `ari done` when the stage has such a gate. A refusal happens before the command starts and records nothing: no failed attempt, no journal entry, no started task.
 

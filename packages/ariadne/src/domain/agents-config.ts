@@ -129,7 +129,7 @@ function readFlag(value: unknown, path: string): string {
   throw new ValidationError(`${path} must be an option such as "--model"`);
 }
 
-function readEnvNames(value: unknown, path: string): string[] {
+export function readEnvNames(value: unknown, path: string): string[] {
   const names = readList(value, path, (item, itemPath) => {
     const name = readString(item, itemPath);
     if (ENV_NAME.test(name)) return name;

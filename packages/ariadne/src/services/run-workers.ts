@@ -44,6 +44,7 @@ export async function runPool(queue: Queue, pool: WorkerPool): Promise<void> {
     await halted();
     if (!stopping(queue)) await refill(queue, pool);
     if (pool.running.size === 0 && (queue.adopted.size === 0 || stopping(queue))) return;
+    await queue.notify.flush();
     const event = await nextEvent(queue, pool);
     await halted();
     if (event.kind === "exit") await childExited(queue, pool, event.worker);
@@ -80,6 +81,7 @@ async function startOne(queue: Queue, pool: WorkerPool, list: readonly Candidate
     if (!candidate.slot) {
       await candidate.start();
       announce(queue, candidate.id);
+      await queue.notify.flush();
       return true;
     }
     if (taken.length >= pool.size) continue;
@@ -90,6 +92,7 @@ async function startOne(queue: Queue, pool: WorkerPool, list: readonly Candidate
     }
     await candidate.start();
     if (!pool.running.has(candidate.id)) announce(queue, candidate.id);
+    await queue.notify.flush();
     return true;
   }
   return false;

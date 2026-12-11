@@ -75,6 +75,19 @@ describe("parseConfig", () => {
     expect(parseConfig({ run: { watchIntervalSeconds: 3600 } }).run.watchIntervalSeconds).toBe(3600);
   });
 
+  test("reads run.notify with its defaults, and leaves it out when it is not set", () => {
+    expect(parseConfig({ run: { notify: { command: ["notify-send", "ari"] } } }).run.notify).toEqual({
+      command: ["notify-send", "ari"],
+      env: [],
+      timeoutSeconds: 10,
+    });
+    expect(
+      parseConfig({ run: { notify: { command: ["post"], env: ["CHAT_TOKEN"], timeoutSeconds: 60 } } }).run.notify,
+    ).toEqual({ command: ["post"], env: ["CHAT_TOKEN"], timeoutSeconds: 60 });
+    expect("notify" in parseConfig({}).run).toBe(false);
+    expect("notify" in parseConfig({ run: { workers: 2 } }).run).toBe(false);
+  });
+
   test("returns an independent copy of the defaults for an empty object", () => {
     const config = parseConfig({});
     config.testGlobs.push("extra/**");
@@ -240,6 +253,26 @@ describe("parseConfig", () => {
     [{ run: { watchIntervalSeconds: 3601 } }, "run.watchIntervalSeconds must be from 5 to 3600 seconds"],
     [{ run: { watchIntervalSeconds: 30.5 } }, "run.watchIntervalSeconds must be a positive integer"],
     [{ run: { watchIntervalSeconds: "60" } }, "run.watchIntervalSeconds must be a positive integer"],
+    [{ run: { notify: {} } }, "run.notify.command must be a list"],
+    [{ run: { notify: { command: [] } } }, "run.notify.command must name a program and its arguments"],
+    [{ run: { notify: { command: ["post"], channel: "x" } } }, 'run.notify has unknown key "channel"'],
+    [
+      { run: { notify: { command: ["post"], env: ["ARI_RUN"] } } },
+      "run.notify.env must not name ARI_RUN, which ari clears for every command",
+    ],
+    [
+      { run: { notify: { command: ["post"], env: ["GIT_DIR"] } } },
+      "run.notify.env must not name GIT_DIR, which ari clears for every command",
+    ],
+    [
+      { run: { notify: { command: ["post"], env: ["TOKEN=x"] } } },
+      "run.notify.env[0] must be an environment variable name, not a value",
+    ],
+    [
+      { run: { notify: { command: ["post"], timeoutSeconds: 0 } } },
+      "run.notify.timeoutSeconds must be a positive integer",
+    ],
+    [{ run: { notify: { command: ["post"], timeoutSeconds: 61 } } }, "run.notify.timeoutSeconds must be at most 60"],
   ])("rejects %j with a clear message", (value, message) => {
     expect(() => parseConfig(value)).toThrow(Exit);
     expect(() => parseConfig(value)).toThrow(`Invalid config: ${message}`);

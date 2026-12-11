@@ -12,7 +12,7 @@ import { requireTrustedConfig, type TrustContext } from "./trust/guard";
 
 export type AgentInvocation = { name: string; config: AgentConfig; model: string | null; role: AgentRole };
 export type AgentRequest = { agent?: string; model?: string; route: AgentRef | null; role: AgentRole };
-export type AgentStdout = "inherit" | "stderr" | "capture";
+export type AgentStdout = "inherit" | "stderr" | "capture" | "log";
 export type AgentProcessOptions = {
   cwd: string;
   trust: TrustContext;
@@ -22,9 +22,12 @@ export type AgentProcessOptions = {
   onSpawn?: (group: GroupIdentity) => void;
   recorder?: ProcessRecorder;
 };
+export type TrustCheck = (context: TrustContext, action: string) => Promise<void>;
 export type TrustedProcessOptions = AgentProcessOptions & {
   action: string;
   reapGroup: boolean;
+  stdin?: string;
+  trustCheck?: TrustCheck;
   gentleStop?: boolean;
   maxCaptureBytes: number;
   startFailure: (program: string, cause: unknown) => Exit;
@@ -43,7 +46,18 @@ const MAX_TIMER_MS = 2_147_483_647;
 const MAX_CAPTURE_BYTES = 1_048_576;
 const NOTHING_CAPTURED: CapturedOutput = { overflowed: false, text: "" };
 const ARGUMENTS_TOO_LONG = "E2BIG";
-const ROUTES: Record<AgentStdout, StdoutRoute> = { capture: "capture", inherit: "stdout", stderr: "stderr" };
+const ROUTES: Record<AgentStdout, StdoutRoute> = {
+  capture: "capture",
+  inherit: "stdout",
+  log: "log",
+  stderr: "stderr",
+};
+const UNPIPED: Record<AgentStdout, "inherit" | "pipe" | "ignore" | typeof STDERR_DESCRIPTOR> = {
+  capture: "pipe",
+  inherit: "inherit",
+  log: "ignore",
+  stderr: STDERR_DESCRIPTOR,
+};
 const PLACEHOLDERS = new RegExp(`${escaped(PROMPT_PLACEHOLDER)}|${escaped(MODEL_PLACEHOLDER)}`, "g");
 const ABSOLUTE_PATH_HINT =
   ", and keep the directory of its program in an absolute entry of PATH (a review agent ignores the others)";
@@ -192,7 +206,7 @@ function agentStartFailure({ name, role }: AgentInvocation, program: string, cau
 }
 
 export async function runTrustedProcess(argv: string[], options: TrustedProcessOptions): Promise<AgentProcessResult> {
-  await requireTrustedConfig(options.trust, options.action);
+  await (options.trustCheck ?? requireTrustedConfig)(options.trust, options.action);
   const recorded = options.recorder?.launch() ?? null;
   const started = performance.now();
   const spawned: { child: Bun.Subprocess | null } = { child: null };
@@ -279,14 +293,14 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
 }
 
 function spawnProcess(argv: string[], options: TrustedProcessOptions, piped: boolean): Bun.Subprocess {
-  const chosen = options.stdout === "inherit" ? "inherit" : options.stdout === "capture" ? "pipe" : STDERR_DESCRIPTOR;
+  const chosen = UNPIPED[options.stdout];
   try {
     return Bun.spawn(argv, {
       cwd: options.cwd,
       detached: true,
       env: options.environment,
       stderr: piped ? "pipe" : "inherit",
-      stdin: "ignore",
+      stdin: options.stdin === undefined ? "ignore" : new TextEncoder().encode(options.stdin),
       stdout: piped ? "pipe" : chosen,
     });
   } catch (error) {

@@ -30,6 +30,7 @@ export function trustSubject(root: string, config: AriConfig): TrustSubject {
     regressionSetup: config.regression.setup,
     reviewCommand: config.review.command,
     ...(config.review.argus === undefined ? {} : { reviewArgus: config.review.argus }),
+    ...(config.run.notify === undefined ? {} : { runNotify: config.run.notify }),
     ...(config.run.setup.length === 0 ? {} : { runSetup: config.run.setup }),
     version: FORMAT_VERSION,
   };
@@ -55,10 +56,13 @@ function describeCommands(config: AriConfig, packCommands: readonly PackCommand[
   const argus = describeArgus(config.review.argus);
   const setup = config.regression.setup.map((command, index) => line(`regression.setup[${index}]`, command));
   const runSetup = config.run.setup.map((argv, index) => line(`run.setup[${index}]`, shellLine(argv)));
+  const notify = config.run.notify;
+  const runNotify =
+    notify === undefined ? [] : [line("run.notify", shellLine(notify.command), namedEnvironment(notify.env))];
   const gates = packCommands.map(({ pack, run, stage }) =>
     line(`.ari/packs/${pack}: stage ${stage}, command gate`, run),
   );
-  return [...agents, ...review, ...argus, ...setup, ...runSetup, ...gates];
+  return [...agents, ...review, ...argus, ...setup, ...runSetup, ...runNotify, ...gates];
 }
 
 function describeAgent(name: string, agent: AgentConfig): TrustedCommand[] {
@@ -103,7 +107,11 @@ function describeArgus(argus: ReviewArgus | undefined): TrustedCommand[] {
 
 function environmentOf(agent: AgentConfig): string {
   if (agent.inheritEnv === true) return EVERYTHING;
-  return agent.env === undefined || agent.env.length === 0 ? BASE_ONLY : `${BASE_ONLY} and ${agent.env.join(", ")}`;
+  return namedEnvironment(agent.env ?? []);
+}
+
+function namedEnvironment(names: readonly string[]): string {
+  return names.length === 0 ? BASE_ONLY : `${BASE_ONLY} and ${names.join(", ")}`;
 }
 
 function line(source: string, command: string, environment: string | null = null): TrustedCommand {

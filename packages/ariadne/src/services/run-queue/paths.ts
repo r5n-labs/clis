@@ -35,6 +35,7 @@ const TASK_LOCKS_DIRECTORY = "tasks";
 const LOCK_EXTENSION = ".lock";
 const LOG_EXTENSION = ".log";
 const REVIEW_SUFFIX = "-review";
+const NOTIFY_LOG = "notify.log";
 const NOT_FOUND = "ENOENT";
 
 export async function runPaths(root: string): Promise<RunPaths> {
@@ -89,6 +90,10 @@ export function reportPath(paths: RunPaths, run: string): string {
 
 export function runLogDirectory(paths: RunPaths, run: string): string {
   return join(paths.logs, run);
+}
+
+export function notifyLogPath(paths: RunPaths, run: string): string {
+  return join(paths.logs, run, NOTIFY_LOG);
 }
 
 export function processLogPath(paths: RunPaths, run: string, id: string, n: number, review: boolean): string {

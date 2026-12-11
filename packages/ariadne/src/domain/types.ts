@@ -157,6 +157,8 @@ export type AgentConfig = {
   roles?: AgentRole[];
 };
 
+export type RunNotify = { command: string[]; env: string[]; timeoutSeconds: number };
+
 export type RunSettings = {
   turnTimeoutSeconds: number;
   retries: number;
@@ -168,6 +170,7 @@ export type RunSettings = {
   usage: Record<string, UsageParserName>;
   workers: number;
   watchIntervalSeconds: number;
+  notify?: RunNotify;
 };
 
 export type AriConfig = {

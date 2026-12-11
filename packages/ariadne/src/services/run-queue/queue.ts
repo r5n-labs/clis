@@ -9,6 +9,7 @@ import { currentProcess, stopProvenGroup } from "../process-identity";
 import { SUCCESS } from "../repo";
 import { pruneRunFiles } from "../run-ledger/retention";
 import { plannedRoutes } from "../run-loop";
+import { runNotifier } from "../run-notify/notifier";
 import { runPool, workerPool } from "../run-workers";
 import { listTasks, readConfig } from "../store";
 import { requireTrustedConfig } from "../trust/guard";
@@ -56,6 +57,7 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
     start: me.start,
     startedAt: options.clock(),
   });
+  const report: RunQueueReport = { ...emptyReport(run, root, config.run.branch, options.clock()), workers };
   const queue: Queue = {
     branch: config.run.branch,
     config,
@@ -65,11 +67,12 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
     location,
     marks: new Map(),
     me,
+    notify: runNotifier({ clock: options.clock, config, paths, report, root }),
     options,
     paths,
     picked: new Set(),
     interrupted: new Map(),
-    report: { ...emptyReport(run, root, config.run.branch, options.clock()), workers },
+    report,
     root,
     run,
     stopped: false,
@@ -190,6 +193,7 @@ async function work(queue: Queue, head: string, pool: ReturnType<typeof workerPo
   saveReport(queue);
   if (pool !== null) return runPool(queue, pool);
   for (;;) {
+    await queue.notify.flush();
     if (queue.stopped || queue.ended !== null) return;
     const tip = await currentTip(queue);
     if (tip === null) return;
@@ -202,6 +206,7 @@ async function work(queue: Queue, head: string, pool: ReturnType<typeof workerPo
     const [next] = await candidates(queue, tip, NOTHING_BUSY);
     if (next === undefined) return;
     await next.start();
+    await queue.notify.flush();
   }
 }
 
@@ -215,6 +220,9 @@ async function finish(queue: Queue): Promise<void> {
   report.state = queue.ended === null ? "finished" : "failed";
   if (queue.ended !== null) report.reason = reasonOf(queue.ended);
   report.endedAt = queue.options.clock();
+  queue.notify.runEnded();
+  await queue.notify.flush();
+  report.warnings.push(...queue.notify.warnings());
   saveReport(queue);
 }
 

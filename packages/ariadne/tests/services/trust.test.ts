@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseConfig } from "../../src/domain/config";
+import { commandLines } from "../../src/services/trust/guard";
 import { removeTrustRecord } from "../../src/services/trust/record";
 import { grantTrust, trustedByEnvironment, trustStatus } from "../../src/services/trust/status";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
@@ -12,6 +13,7 @@ const BUILDER = { command: ["builder", "{prompt}"], roles: ["task", "review"] };
 const BASE: ConfigInput = { agents: { builder: BUILDER } };
 const PACK_FILE = ".ari/packs/extra.yaml";
 const ARGUS = { config: "../reviews/config.json" };
+const NOTIFY = { command: ["notify-send", "ari"] };
 const RUN_ENVIRONMENT =
   "the base set of variables only and TYPESAFE_API_URL, CLEF_API_URL, CLEF_FLASH_API_URL, TYPESAFE_API_KEY, CLEF_API_KEY, CLEF_FLASH_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, CLOUDFLARE_AUTH_TOKEN, when set; argus sends the source of the changed files to the model endpoint";
 
@@ -67,6 +69,7 @@ describe("what the trust record pins", () => {
     ["review.command", { ...BASE, review: { command: "bun run review" } }],
     ["regression.setup", { ...BASE, regression: { setup: ["bun install"] } }],
     ["review.argus", { ...BASE, review: { argus: ARGUS } }],
+    ["run.notify", { ...BASE, run: { notify: NOTIFY } }],
   ])("changes with %s", (_label, change) => {
     expect(digest(change)).not.toBe(digest(BASE));
   });
@@ -106,6 +109,42 @@ describe("what the trust record pins", () => {
     expect(digest({ ...BASE, regression: { setup: ["bun install"] }, review: { command: "bun run review" } })).toBe(
       "d5d73edeacd6307a488ea6b930af4e787d5f7d01b642515919e2ebad3e16ae7a",
     );
+  });
+
+  test.each<[string, Record<string, unknown>]>([
+    ["its command", { command: ["notify-send", "--urgent", "ari"] }],
+    ["its environment names", { env: ["CHAT_TOKEN"] }],
+    ["its timeout", { timeoutSeconds: 30 }],
+  ])("changes with run.notify %s", (_label, change) => {
+    const notify = (fields: Record<string, unknown>): ConfigInput => ({
+      ...BASE,
+      run: { notify: { ...NOTIFY, ...fields } },
+    });
+
+    expect(digest(notify(change))).not.toBe(digest(notify({})));
+  });
+
+  test("keeps the digest of a configuration without run.notify, whatever its other run keys", () => {
+    expect(digest({ ...BASE, run: { branch: "work/queue", workers: 2 } })).toBe(
+      "de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f",
+    );
+  });
+
+  test("lists run.notify with the variables that it gets, as the trust prompt shows it", () => {
+    const status = trustStatus(
+      repo.root,
+      parseConfig({ ...BASE, run: { notify: { command: ["notify-send", "two words"], env: ["CHAT_TOKEN"] } } }),
+    );
+
+    expect(status.commands.at(-1)).toEqual({
+      command: 'notify-send "two words"',
+      environment: "the base set of variables only and CHAT_TOKEN",
+      source: "run.notify",
+    });
+    expect(commandLines(status.commands).slice(-2)).toEqual([
+      'run.notify: notify-send "two words"',
+      "  environment: the base set of variables only and CHAT_TOKEN",
+    ]);
   });
 
   test.each<[string, ConfigInput]>([

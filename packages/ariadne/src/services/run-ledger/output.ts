@@ -5,7 +5,7 @@ import { settlesWithin } from "../runner";
 import { PRIVATE_FILE_MODE } from "./turns";
 import type { Usage, UsageParser } from "./usage";
 
-export type StdoutRoute = "stdout" | "stderr" | "capture";
+export type StdoutRoute = "stdout" | "stderr" | "capture" | "log";
 export type ProcessExitFields = {
   pid: number | null;
   pgid: number | null;
@@ -39,6 +39,8 @@ export const DRAIN_NOTE = `[ari] stopped reading output ${OUTPUT_DRAIN_MS} ms af
 export const CUT_NOTE = "[ari] log cut at 64 MiB";
 
 const NEWLINE_BYTE = 10;
+const EXCLUSIVE_FLAGS = "wx";
+const APPEND_FLAGS = "a";
 
 export function startFailed(error: unknown): ProcessExitFields {
   return {
@@ -57,7 +59,14 @@ export function startFailed(error: unknown): ProcessExitFields {
 }
 
 export function openLog(path: string): LogWriter {
-  const descriptor = openSync(path, "wx", PRIVATE_FILE_MODE);
+  return logWriter(openSync(path, EXCLUSIVE_FLAGS, PRIVATE_FILE_MODE));
+}
+
+export function appendLog(path: string): LogWriter {
+  return logWriter(openSync(path, APPEND_FLAGS, PRIVATE_FILE_MODE));
+}
+
+function logWriter(descriptor: number): LogWriter {
   const state = { closed: false, cut: false, endsWithNewline: true, written: 0 };
   const raw = (bytes: Uint8Array): void => {
     if (bytes.length === 0) return;
@@ -116,7 +125,7 @@ export function startPump(child: Bun.Subprocess, request: PumpRequest): OutputPu
   const onStderr = (chunk: Uint8Array): void => {
     state.bytes += chunk.length;
     log.write(chunk);
-    process.stderr.write(chunk);
+    if (request.route !== "log") process.stderr.write(chunk);
   };
   const done = Promise.all([pump(stdoutReader, onStdout), pump(stderrReader, onStderr)]);
   return {
