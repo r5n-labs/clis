@@ -11,7 +11,7 @@ import {
   parseJsonObject,
 } from "../hooks/settings-file";
 import { CONFIG_PATH } from "../store";
-import { AGENT_PRESETS, PRESET_ROLES, type PresetRole, presetEntry } from "./presets";
+import { AGENT_PRESETS, type PresetRole, presetEntry, presetRoles } from "./presets";
 
 export type RoutingChoice = { task: AgentRef; review: AgentRef };
 export type RoutingChange = { agent: string; key: string; action: InstallAction; detail: string };
@@ -96,7 +96,8 @@ function entryFor(name: string, roles: AgentRole[], existing: unknown): EntryPla
   if (roles.every((wanted) => current.includes(wanted))) return { action: "unchanged", entry: null, name, roles };
   const model = isJsonObject(existing) && typeof existing.model === "string" ? existing.model : undefined;
   const fromPreset =
-    preset !== undefined && PRESET_ROLES.some((each) => isDeepStrictEqual(existing, presetEntry(preset, each, model)));
+    preset !== undefined &&
+    presetRoles(preset).some((each) => isDeepStrictEqual(existing, presetEntry(preset, each, model)));
   if (preset !== undefined && fromPreset) {
     return { action: "updated", entry: presetEntry(preset, "both", model), name, roles };
   }

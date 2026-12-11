@@ -1,0 +1,450 @@
+{
+  "approvals": [],
+  "attempts": 1,
+  "base": "0f647552c21ec8824be097eaad9000ae8a34ca6a",
+  "contractHash": "7edafd60f635a01c2bbb29908e1e4b6c0f2b5c46c2028d7d705c8998f1db95a5",
+  "evidence": [
+    {
+      "at": "2026-12-11T14:48:00.938Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/offer-the-opencode-preset-for-tasks-only.md has 9463 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 44268,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "938c60bbe282be875b4a871e2759e94db394a5fb019b9e43166d203025e27bd4",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/offer-the-opencode-preset-for-tasks-only.md\",\"line\":null,\"summary\":\"The design says the interactive prompts never offer opencode. That is not fully true. `routingCandidates` (planner.ts:113) also lists every configured agent, so an opencode task entry made by `ari agents add opencode` would appear in the \\\"Which agent reviews changes?\\\" prompt. It is still safe: `planInstall` calls `checkRouting` on the prompted answers, so the new rule refuses it with exit 2 and writes nothing. The Context and Scope sections should give this reason, and a test of the prompt path would be worth adding.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/agents/presets.ts\",\"line\":85,\"summary\":\"If `reviewCommand` becomes `string[] | null`, TypeScript requires `presetEntry` to refuse a missing review command before the `review` and `both` branches. The design places the refusal there. The only other code that reads `AgentPreset` is `routing-setup.ts` (in scope), `commands/agents.ts` and `install/state.ts`; the last two use only `name`, so `bun check` should not touch any file outside the scope.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/agents/routing-setup.ts\",\"line\":99,\"summary\":\"Switching the preset comparison from `PRESET_ROLES` to `presetRoles(preset)` is needed. Without it, `entryFor` would call `presetEntry(opencode, \\\"review\\\")` while comparing, and once that call throws, every existing opencode entry would make routing fail.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/offer-the-opencode-preset-for-tasks-only.md: The design says the interactive prompts never offer opencode. That is not fully true. `routingCandidates` (planner.ts:113) also lists every configured agent, so an opencode task entry made by `ari agents add opencode` would appear in the \"Which agent reviews changes?\" prompt. It is still safe: `planInstall` calls `checkRouting` on the prompted answers, so the new rule refuses it with exit 2 and writes nothing. The Context and Scope sections should give this reason, and a test of the prompt path would be worth adding.",
+            "info packages/ariadne/src/services/agents/presets.ts:85: If `reviewCommand` becomes `string[] | null`, TypeScript requires `presetEntry` to refuse a missing review command before the `review` and `both` branches. The design places the refusal there. The only other code that reads `AgentPreset` is `routing-setup.ts` (in scope), `commands/agents.ts` and `install/state.ts`; the last two use only `name`, so `bun check` should not touch any file outside the scope.",
+            "info packages/ariadne/src/services/agents/routing-setup.ts:99: Switching the preset comparison from `PRESET_ROLES` to `presetRoles(preset)` is needed. Without it, `entryFor` would call `presetEntry(opencode, \"review\")` while comparing, and once that call throws, every existing opencode entry would make routing fail."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-opencode.test.ts": "57c9784b437b8c83229b511d79c34ee0d86addec75b656ead313156ddfc65440",
+        "packages/ariadne/tests/cli/install-opencode.test.ts": "913295985ccb381057818cd669f8203df9a6f614f819d91600b69147455aae17",
+        "packages/ariadne/tests/cli/review-copy-opencode.test.ts": "2b0ac7050f0de2b6e15f225006dab3336636594a96bf2a27e9b0085e17859c47",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849"
+      },
+      "treeHash": "1b38bb00fcc5129df54ba647af292a7b2c4bca67"
+    },
+    {
+      "at": "2026-12-11T15:01:05.070Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/agents-opencode.test.ts --timeout 30000",
+              "durationMs": 5515,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "preset",
+              "ok": true,
+              "outputSha256": "2c6ec35d3e250a30e1a7236eae9d17c57485e1250bb33747d22175a4e29b79dd",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 0 fail\n 23 expect() calls\nRan 5 tests across 1 file. [5.50s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/install-opencode.test.ts --timeout 30000",
+              "durationMs": 3573,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "install",
+              "ok": true,
+              "outputSha256": "c0ce4c44162ca78c00f8f5dd3d09afb1dc5c107db12b3241da01533bd2decd17",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 25 expect() calls\nRan 6 tests across 1 file. [3.56s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/review-copy-opencode.test.ts --timeout 30000",
+              "durationMs": 2515,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review-copy",
+              "ok": true,
+              "outputSha256": "aa54358bcd0ae513fe642efdfb75d3e2b2066ec0a5290d520183229639044baf",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 0 fail\n 21 expect() calls\nRan 1 test across 1 file. [2.50s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/agents.test.ts packages/ariadne/tests/cli/review-copy.test.ts --timeout 30000",
+              "durationMs": 79256,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "067891affb78f26cbd789bd95d7c48c0b5e4fe8ac84aecdb61c433f6c517fafd",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 53 pass\n 0 fail\n 289 expect() calls\nRan 53 tests across 2 files. [79.24s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/install-surface.test.ts packages/ariadne/tests/services/install-planner.test.ts --timeout 30000",
+              "durationMs": 6592,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "install-unchanged",
+              "ok": true,
+              "outputSha256": "cce327db976aa9ff8695bce80db2c8f408216fb13d9d5999cf1d5dfcbf14212a",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 41 pass\n 0 fail\n 123 expect() calls\nRan 41 tests across 2 files. [6.58s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1100,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "49bebd390f01d120614b7d989db1047a3eec5bfdff944bf9d3d58c1cab75c5e5",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1090.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 129,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "925c368160d6312893f9c26daf575c71f61edd7c718726828d885c4a274e19b1",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,329 files across 7 projects [231.01ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 272,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "cebffb33b2402fcc72472c97f7be4056500e7589fdc3c4e744604d2900dc6d59",
+              "outputTail": "Checked 425 files in 197ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 96,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "2987e268696638e9516ed21b7b5752113bdc75bad1c53372e4861494075c7dfa",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1086 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "10 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-opencode.test.ts": "635ae7a080b7560db666e6a8c97d2582dd0fd1d91c18a0d87a7c37826957df05",
+        "packages/ariadne/tests/cli/install-opencode.test.ts": "c44e37f54b5e63cde3a93e7c9a6a3520822a2797438d78d8ac0601e6ab4bcfd3",
+        "packages/ariadne/tests/cli/review-copy-opencode.test.ts": "a894fadcdfe010498ac735828c69e4d4306e332f375eae890bc6fd8323b66650",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849"
+      },
+      "treeHash": "d798befce1462b3854c062bec445d2b3d729d976"
+    },
+    {
+      "at": "2026-12-11T15:03:12.415Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 33999,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "f9d355ca2862baa1edf530242cca6a223333f9b70d8236720d87db95fc987e6d",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/agents/presets.ts\",\"line\":100,\"summary\":\"The guard in presetEntry always names the subject `--role <role>`. If routingEdit/entryFor ever reached it during `ari install`, the message would cite a `--role both` flag that the user never passed, and it would surface as a failed row with exit 1, not exit 2. The new checkRouting rule in planner.ts makes this path unreachable from the CLI, and the design records it as an accepted risk.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/install/planner.ts\",\"line\":284,\"summary\":\"The task-only refusal sits after the `state.configInvalid` early return, so an invalid config skips it. That matches how checkRouting already treats the unknown-agent check. A later failure in routingEdit then fails closed with exit 1 and writes nothing.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/cli/install-opencode.test.ts\",\"line\":76,\"summary\":\"The hand-written reviewer test covers a configured opencode entry with roles [task, review]. No test covers an install where opencode is both the task agent and the review agent through a hand-written entry. The planner logic accepts that case, because it only checks for the review role.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info packages/ariadne/src/services/agents/presets.ts:100: The guard in presetEntry always names the subject `--role <role>`. If routingEdit/entryFor ever reached it during `ari install`, the message would cite a `--role both` flag that the user never passed, and it would surface as a failed row with exit 1, not exit 2. The new checkRouting rule in planner.ts makes this path unreachable from the CLI, and the design records it as an accepted risk.",
+            "info packages/ariadne/src/services/install/planner.ts:284: The task-only refusal sits after the `state.configInvalid` early return, so an invalid config skips it. That matches how checkRouting already treats the unknown-agent check. A later failure in routingEdit then fails closed with exit 1 and writes nothing.",
+            "info packages/ariadne/tests/cli/install-opencode.test.ts:76: The hand-written reviewer test covers a configured opencode entry with roles [task, review]. No test covers an install where opencode is both the task agent and the review agent through a hand-written entry. The planner logic accepts that case, because it only checks for the review role."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/agents-opencode.test.ts --timeout 30000",
+              "durationMs": 4705,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "preset",
+              "ok": true,
+              "outputSha256": "2e1449ca04d602f11333afa4be1752b818a509730c458afa569abcffd7816c0f",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 0 fail\n 23 expect() calls\nRan 5 tests across 1 file. [4.70s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/install-opencode.test.ts --timeout 30000",
+              "durationMs": 2788,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "install",
+              "ok": true,
+              "outputSha256": "a4b28414a3bfc550f725a971697a995fb6683364c105731d2405c7b213c4ad25",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 25 expect() calls\nRan 6 tests across 1 file. [2.78s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/review-copy-opencode.test.ts --timeout 30000",
+              "durationMs": 1786,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review-copy",
+              "ok": true,
+              "outputSha256": "c45472655e06d1781b0b64095ea9ef9e81e31fc0cf3792ef986c23f2ed05d534",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 0 fail\n 21 expect() calls\nRan 1 test across 1 file. [1.78s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/agents.test.ts packages/ariadne/tests/cli/review-copy.test.ts --timeout 30000",
+              "durationMs": 74448,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "e5062f0cb4c0d6a93c17daf8cf64fdce61ee483983057159f13297e12ad5cae0",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 53 pass\n 0 fail\n 289 expect() calls\nRan 53 tests across 2 files. [74.44s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/install-surface.test.ts packages/ariadne/tests/services/install-planner.test.ts --timeout 30000",
+              "durationMs": 6813,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "install-unchanged",
+              "ok": true,
+              "outputSha256": "a581f94026d2ca143e516ff10960a960a52453c589c857fb51b6185ca8ece1da",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 41 pass\n 0 fail\n 123 expect() calls\nRan 41 tests across 2 files. [6.80s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1142,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "2ace0fb3b0811aa8c8e9522b7ec61bd9bdfebe73baf59f57e21394127e0c3e60",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1131.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 125,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "3f4eb8763e3c0926065fd3051b2f124a59388753373089b71638c5c67b09ad93",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,329 files across 7 projects [218.13ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 270,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "c64902e76508c2ca9b6c716ae6db9a71d64a74d157cb9720a6bb16ccf05bdf8e",
+              "outputTail": "Checked 425 files in 191ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 102,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "2987e268696638e9516ed21b7b5752113bdc75bad1c53372e4861494075c7dfa",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1086 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "10 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-opencode.test.ts": "635ae7a080b7560db666e6a8c97d2582dd0fd1d91c18a0d87a7c37826957df05",
+        "packages/ariadne/tests/cli/install-opencode.test.ts": "c44e37f54b5e63cde3a93e7c9a6a3520822a2797438d78d8ac0601e6ab4bcfd3",
+        "packages/ariadne/tests/cli/review-copy-opencode.test.ts": "a894fadcdfe010498ac735828c69e4d4306e332f375eae890bc6fd8323b66650",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849"
+      },
+      "treeHash": "d798befce1462b3854c062bec445d2b3d729d976"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-11T14:39:57.651Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-11T14:40:19.867Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-11T14:41:23.189Z",
+      "by": null,
+      "detail": "0f647552c21ec8824be097eaad9000ae8a34ca6a",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-11T14:43:22.075Z",
+      "by": null,
+      "detail": "attempt 1 of 3: review",
+      "stage": "design",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-11T14:48:00.938Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-11T15:01:05.070Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-11T15:03:12.415Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "offer-the-opencode-preset-for-tasks-only",
+  "journalStats": {
+    "check": 1,
+    "done": 4,
+    "failedAttempts": 1,
+    "foldedDigest": 192523352303125,
+    "shell": 18
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/tests/cli/agents.test.ts": "5cddbeb5e81937f10a495f4e4977111b9a1b3eba52496c65b8434f0ab50f2b37",
+    "packages/ariadne/tests/cli/install-surface.test.ts": "560b2f722518e5985dc630713fcb5cd2bc8449aa652dce1e1c4fed7a25487ab1",
+    "packages/ariadne/tests/cli/review-copy.test.ts": "cf86a2fb5bb4aa9213b142ec81330c6a149006e4afb869d0a000360889c36614",
+    "packages/ariadne/tests/services/install-planner.test.ts": "2b1d7672a7e50288c20472ec69d6edebae15b7d24ff95c73d295b3f1c419f064"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/agents-opencode.test.ts": "635ae7a080b7560db666e6a8c97d2582dd0fd1d91c18a0d87a7c37826957df05",
+    "packages/ariadne/tests/cli/install-opencode.test.ts": "c44e37f54b5e63cde3a93e7c9a6a3520822a2797438d78d8ac0601e6ab4bcfd3",
+    "packages/ariadne/tests/cli/review-copy-opencode.test.ts": "a894fadcdfe010498ac735828c69e4d4306e332f375eae890bc6fd8323b66650",
+    "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849"
+  },
+  "status": "done"
+}
