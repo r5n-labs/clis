@@ -1,3 +1,4 @@
+import type { Priority } from "./priority";
 import type { ReviewArgus } from "./review-argus";
 import type { UsageParserName } from "./usage-parsers";
 
@@ -18,6 +19,8 @@ export type Contract = {
   checks: CheckSpec[];
   invariants: string[];
   budget: { attempts: number };
+  priority?: Priority;
+  labels?: string[];
   body: string;
 };
 

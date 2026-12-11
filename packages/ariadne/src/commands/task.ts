@@ -1,6 +1,15 @@
 import { args, positionals, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import { answerCommand, startCommand } from "../domain/commands";
+import {
+  DEFAULT_PRIORITY,
+  isPriority,
+  labelProblems,
+  labelsOf,
+  PRIORITIES,
+  type Priority,
+  priorityOf,
+} from "../domain/priority";
 import type { ScaffoldedDesign } from "../services/design-scaffold";
 import {
   blockDocument,
@@ -11,6 +20,7 @@ import {
   startDraftDocument,
   TASK_STATUSES,
   type TaskList,
+  type TaskRow,
 } from "../services/documents";
 import { splitGlobList } from "../services/knowledge";
 import { readConfig } from "../services/store";
@@ -20,8 +30,10 @@ import { commaList, projectRoot } from "./shared";
 type TaskMode = "new" | "ready" | "start" | "block";
 type TaskFlags = {
   block?: string;
+  label?: string;
   new?: string;
   pack?: string;
+  priority?: string;
   ready?: boolean;
   scope?: string;
   start?: boolean;
@@ -40,13 +52,27 @@ const MODE_FORMS: Readonly<Record<TaskMode, string>> = {
   ready: "ari task <id> --ready",
   start: "ari task <id> --start",
 };
-const LIST_FORM = "ari task [--status <list>]";
+const LIST_FORM = "ari task [--status <list>] [--label <list>]";
+const NEW_ONLY_FLAGS = [
+  ["pack", "--pack"],
+  ["scope", "--scope"],
+  ["priority", "--priority"],
+] as const satisfies readonly (readonly [keyof TaskFlags, string])[];
 
 export const task = defineCommand({
   args: args({
     block: { description: "Block the task with this question for a person", type: "string" },
+    label: {
+      description:
+        "With --new: labels, comma-separated; without an id or a mode: list only tasks with one of these labels",
+      type: "string",
+    },
     new: { description: "Create a task contract from this title", type: "string" },
     pack: { description: "With --new: the methodology pack (default: config.pack)", type: "string" },
+    priority: {
+      description: `With --new: the priority (${PRIORITIES.join(", ")}; default ${DEFAULT_PRIORITY})`,
+      type: "string",
+    },
     ready: { default: false, description: "Validate the draft contract and mark the task ready", type: "boolean" },
     scope: { description: "With --new: scope globs, comma-separated", type: "string" },
     start: {
@@ -63,8 +89,10 @@ export const task = defineCommand({
   examples: [
     "ari task",
     "ari task --status ready,active --json",
+    "ari task --label ticket:tracker:ABC-123",
     "ari task add-profile-inheritance",
     'ari task --new "Add profile inheritance" --pack tdd --scope "src/profiles/**"',
+    'ari task --new "Fix the login redirect" --priority high --label ticket:tracker:ABC-123',
     "ari task add-profile-inheritance --start",
     'ari task add-profile-inheritance --block "Should child profiles inherit secrets?"',
   ],
@@ -81,14 +109,20 @@ export const task = defineCommand({
         ctx.output.result(await showTask(root, id), renderShow);
         return;
       }
-      ctx.output.result(await listDocument(root, parseStatuses(commaList(flags.status))), renderList);
+      const labels = flags.label === undefined ? {} : { labels: parseLabels(flags.label) };
+      ctx.output.result(
+        await listDocument(root, { statuses: parseStatuses(commaList(flags.status)), ...labels }),
+        renderList,
+      );
       return;
     }
     const target = id ?? "";
     switch (mode) {
       case "new": {
         const result = await newTaskDocument(root, {
+          ...(flags.label === undefined ? {} : { labels: parseLabels(flags.label) }),
           pack: flags.pack,
+          ...(flags.priority === undefined ? {} : { priority: parsePriority(flags.priority) }),
           scope: flags.scope === undefined ? [] : splitGlobList(flags.scope),
           title: flags.new ?? "",
         });
@@ -138,7 +172,13 @@ function taskMode(flags: TaskFlags, id: string | undefined): TaskMode | null {
   if (flags.status !== undefined && (mode !== undefined || id !== undefined)) {
     throw new UsageError("--status filters the list of tasks", `Run '${LIST_FORM}' without an id or a mode`);
   }
-  const extra = flags.pack !== undefined ? "--pack" : flags.scope !== undefined ? "--scope" : null;
+  if (flags.label !== undefined && (id !== undefined || (mode !== undefined && mode !== "new"))) {
+    throw new UsageError(
+      "--label goes with --new or filters the list of tasks",
+      `Run 'ari task --new <title> --label <list>' or '${LIST_FORM}' without an id`,
+    );
+  }
+  const extra = NEW_ONLY_FLAGS.find(([key]) => flags[key] !== undefined)?.[1] ?? null;
   if (extra !== null && mode !== "new") {
     throw new UsageError(`${extra} applies only with --new`, `Run 'ari task --new <title> ${extra} <value>'`);
   }
@@ -171,6 +211,19 @@ function requireText(value: string | undefined, mode: TaskMode): void {
   throw new UsageError(`${MODE_FLAGS[mode]} needs a non-empty text`, `Run '${MODE_FORMS[mode]}'`);
 }
 
+function parsePriority(value: string): Priority {
+  if (isPriority(value)) return value;
+  throw new UsageError(`Unknown priority "${value}"`, `Choose from ${PRIORITIES.join(", ")}`);
+}
+
+function parseLabels(value: string): string[] {
+  const labels = commaList(value);
+  if (labels.length === 0) throw new UsageError("--label needs at least one label", "Pass --label <label>[,<label>]");
+  const problems = labelProblems(labels);
+  if (problems.length === 0) return labels;
+  throw new UsageError(`--label is invalid: ${problems.join("; ")}`, "Pass distinct labels without whitespace");
+}
+
 function commitHint(id: string, branch: string): string {
   return `'ari run --all' runs only committed tasks: commit .ari/tasks/${id}.md and .ari/tasks/${id}.json on this branch (merge ${branch} into it first if it holds work you have not merged), and the next run carries them onto ${branch}`;
 }
@@ -181,9 +234,17 @@ function renderDesign({ created, path }: ScaffoldedDesign): string {
 
 function renderList(listing: TaskList): string {
   if (listing.tasks.length === 0 && listing.invalid.length === 0) return 'No tasks yet. Run ari task --new "<title>"';
-  const rows = listing.tasks.map((item) => `${item.id}  ${item.status}  ${item.pack}  ${item.title}`);
+  const rows = listing.tasks.map((item) => `${item.id}  ${item.status}  ${item.pack}  ${item.title}${rowMarks(item)}`);
   const broken = listing.invalid.map((item) => `${item.id}  unreadable  ${item.problem}`);
   return [...rows, ...broken].join("\n");
+}
+
+function rowMarks(row: TaskRow): string {
+  const marks = [
+    ...(priorityOf(row) === DEFAULT_PRIORITY ? [] : [`priority ${priorityOf(row)}`]),
+    ...(labelsOf(row).length === 0 ? [] : [`labels ${labelsOf(row).join(", ")}`]),
+  ];
+  return marks.length === 0 ? "" : `  [${marks.join("; ")}]`;
 }
 
 function renderShow(view: TaskView): string {
@@ -191,12 +252,16 @@ function renderShow(view: TaskView): string {
   const stage = view.stage === null ? [] : [`Stage: ${view.stage}${view.active ? " (active here)" : ""}`];
   const instruction = view.instruction === null ? [] : [`Instruction: ${view.instruction}`];
   const question = record.question === null ? [] : [`Question: ${record.question}`];
+  const priority = priorityOf(contract) === DEFAULT_PRIORITY ? [] : [`Priority: ${priorityOf(contract)}`];
+  const labels = labelsOf(contract).length === 0 ? [] : [`Labels: ${labelsOf(contract).join(", ")}`];
   return [
     `${contract.id}: ${contract.title}`,
     `Status: ${record.status}  Pack: ${contract.pack}  Attempts: ${record.attempts}/${contract.budget.attempts}`,
     ...stage,
     ...instruction,
     ...question,
+    ...priority,
+    ...labels,
     `Scope: ${contract.scope.join(", ") || "none"}`,
     ...contract.criteria.map((criterion) => `${criterion.id}: ${criterion.text} [${criterion.checks.join(", ")}]`),
     ...contract.checks.map((check) => `check ${check.name} (expect ${check.expect}): ${check.run}`),

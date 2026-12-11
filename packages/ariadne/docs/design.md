@@ -78,6 +78,8 @@ Profiles may declare `extends`. Merge the parent environment before the child.
 | `scope` | Required, non-empty list of globs; the files the task may change. A glob matches files, so one with a trailing slash or an empty segment (`src/`, `src//a.ts`) is refused: use `src/**` |
 | `lock` | Globs that must stay byte-identical from `start` onwards; each must match at least one file that git tracks or would track (escape `[ ] { } * ?` with a backslash) |
 | `depends` | Task ids that must be `done` before `start` |
+| `priority` | Optional: `critical`, `high`, `normal` or `low`; a contract without it counts as `normal`. It orders the ready tasks (see the lifecycle below) |
+| `labels` | Optional list of labels that group tasks for `ari task --label`, such as `ticket:<system>:<id>`; each is non-empty, holds no whitespace and no comma, is at most 100 characters long and appears once, and a contract lists at most 20 |
 | `criteria` | Required for every pack except `spike`; each has a unique `id`, `text`, and at least one existing check name |
 | `checks` | Map of name to `{ run, expect, timeout }`; `expect` is `pass` (default), `fail` or `regression`; `timeout` in seconds defaults to `config.checkTimeoutSeconds`, and a value beyond the timer limit (about 24.8 days) means no practical limit |
 | `invariants` | Commands that must exit 0 at every implementation gate |
@@ -86,6 +88,8 @@ Profiles may declare `extends`. Merge the parent environment before the child.
 The front matter and project packs may not define a key twice in one mapping, in block or flow style and whatever quotes or escapes spell it: YAML keeps the last value, which hides the first one from a reviewer. Keys with a tag or an anchor, aliases and collections as keys, and the explicit `? key` form are refused for the same reason. Text that only looks like keys, such as a block scalar or a multi-line string, is left alone.
 
 Paths under `.ari/` are always outside every scope check, and every check runs with the repository root as its working directory through `sh -c`.
+
+`priority` and `labels` stay absent from the parsed contract when the front matter omits them, so a contract without them parses, hashes and orders exactly as before; every reader defaults them through `priorityOf` (`normal`) and `labelsOf` (none) in `domain/priority.ts`. The parser checks only the priority's value and that `labels` is a list of strings, so one bad label never makes a task unreadable, and `contractProblems` reports the content: a repeated, empty or over-long label, whitespace or a comma in one, and more than 20. Both keys belong in the contract before start, because the contract is frozen with them: a later change is a contract change that a person accepts, and a done task can never gain a label. They are not in the gates hash or the trust subject. Because the front matter's key list is strict, an older ari refuses a contract that uses either key, and `ari verify` parses every contract. A repository whose contracts use them therefore needs this ari everywhere a contract is read, in CI and in the global `ari` that the git hooks run, and once a done task carries either key there is no way back.
 
 ## Lifecycle
 
@@ -132,12 +136,12 @@ The waiting state is derived, never stored as a status: a task waits while it is
 1. An active task in this worktree: its current stage instruction and the commands to run (`ari check`, `ari done`), or, when its stage waits for a person, the `wait` action with no command.
 2. A blocked task in this worktree: show its question and `ari approve <id> --answer "<answer>"` for a person.
 3. Otherwise the first active or blocked task that no worktree holds and whose pack still has its stage: `ari task <id> --start` to adopt it.
-4. Otherwise the first `ready` task whose contract can start, whose dependencies are done and that no other worktree holds, ordered by dependency depth then id: `ari task <id> --start`.
+4. Otherwise the first `ready` task whose contract can start, whose dependencies are done and that no other worktree holds, ordered by effective priority, then dependency depth, then id: `ari task <id> --start`. A task's effective priority is the highest of its own and that of every `ready` or `draft` task that depends on it, directly or through other `ready` or `draft` tasks, so a `low` prerequisite of `critical` work goes first. It comes from a reverse walk over the dependency graph with a visited set for each start, so a cycle ends the walk; active, blocked and done tasks pass nothing on, because a task starts only when all its dependencies are done, and unknown or unreadable tasks are ignored. `ari run --all` orders its fresh ready tasks the same way, after the leases, from the branch's tip, where an uncommitted draft is absent.
 5. Otherwise the first problem by task id, as a `fix` action: a contract or record that cannot be read; an active or blocked task that no worktree holds and whose pack no longer has its stage; or a `ready` task whose dependencies form a cycle or name an unknown task, or whose contract can no longer start, for example because a `lock` glob matches no file any more.
-6. Otherwise the first `draft` task: `ari task <id> --start` after completing its contract; starting marks it ready first.
+6. Otherwise the first `draft` task by effective priority, then id: `ari task <id> --start` after completing its contract; starting marks it ready first.
 7. Otherwise: `ari task --new "<title>"`.
 
-Steps 1 and 2 read only this worktree's task, so a broken contract elsewhere never hides them, and `ari task` reports unreadable tasks beside the valid ones instead of failing.
+Step 3 keeps id order whatever the priorities: adopting is recovery. Steps 1 and 2 read only this worktree's task, so a broken contract elsewhere never hides them, and `ari task` reports unreadable tasks beside the valid ones instead of failing.
 
 ## Gates
 
@@ -516,7 +520,7 @@ Adapters only exist for agents whose hook protocol is documented; others use the
 
 ### The session brief
 
-A session often starts where no task is active: a fresh clone, a finished task, a new worktree. Printing nothing there leaves the agent to guess which work exists and which rules hold, so `session-start` prints a short brief: the tasks that can be worked on, the latest snapshot of an active task and the project's `constraint` and `decision` entries that have no scope (the ones that bind every task). Everything is read from the task records, the knowledge store and the snapshot ledger; nothing is generated, so the brief is the same for the same files.
+A session often starts where no task is active: a fresh clone, a finished task, a new worktree. Printing nothing there leaves the agent to guess which work exists and which rules hold, so `session-start` prints a short brief: the tasks that can be worked on (active ones by id, then ready ones in the order of step 4 of `ari next`, which applies dependency depth even where no task declares a priority), the latest snapshot of an active task and the project's `constraint` and `decision` entries that have no scope (the ones that bind every task). Everything is read from the task records, the knowledge store and the snapshot ledger; nothing is generated, so the brief is the same for the same files.
 
 It is bounded on purpose. `context.briefBytes` (default 2000) caps it, whole lines are kept in a fixed priority (tasks, then the snapshot line, then the rules by id) and what does not fit is counted in a closing line instead of being cut in the middle. The brief is advice for the first minute: `ari next`, `ari context` and `ari memory --snapshots <id>` give the detail, and the gates decide as always. It does a bounded amount of work, too: it reads the task records and knowledge entries once and at most the newest 40 snapshot entries, so it ends far inside the 20 seconds that a hook has. It adds no way to write anything, and it fails open like the other events that do not decide: an unreadable part is left out with a warning on stderr. `hooks.brief` turns it off, and the session start then holds only the fixed parts.
 

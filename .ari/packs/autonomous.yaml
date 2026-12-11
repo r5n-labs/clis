@@ -1,0 +1,28 @@
+name: autonomous
+description: A design, the work and a review, all judged by gates and the review agent; a person answers only the questions that a reviewer or an agent escalates
+stages:
+  - name: design
+    instruction: Write .ari/designs/{id}.md and fill every section. The review agent judges the design against the contract; a person is asked only when the reviewer escalates. Do not change code in this stage.
+    gates:
+      - kind: artifact
+        path: ".ari/designs/{id}.md"
+        sections: [Problem, Context, Options, Decision, Acceptance criteria, Scope, Risks and open questions]
+        traceable: true
+      - { kind: review }
+      - { kind: scope }
+  - name: implement
+    instruction: Implement the design inside the scope until every check and invariant passes.
+    gates:
+      - { kind: criteria }
+      - { kind: checks, select: all, expect: pass }
+      - { kind: invariants }
+      - { kind: scope }
+      - { kind: locked }
+  - name: review
+    instruction: The review agent reviews the whole change; fix what it fails and run ari done again.
+    gates:
+      - { kind: review }
+      - { kind: checks, select: all, expect: pass }
+      - { kind: invariants }
+      - { kind: scope }
+      - { kind: locked }

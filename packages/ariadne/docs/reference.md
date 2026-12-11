@@ -23,7 +23,7 @@ Every command runs inside a git working tree and finds the repository root itsel
 
 In JSON mode a failure before the result is written as `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }`. Commands that exit 1 because of failing gates (`check`, `done`, `scope`, `run`, `verify`) write their normal result first.
 
-Parsing is strict: unknown options, repeated options and options placed before the command name are usage errors. Options take `--name value` or `--name=value`. List options (`--status` of `task`, `--agent` of `install` and `uninstall`, and `--scope` of `task` and `note`) are comma-separated; `--scope` splits only at commas outside braces and brackets, so `src/{a,b}/**,docs/**` is two globs.
+Parsing is strict: unknown options, repeated options and options placed before the command name are usage errors. Options take `--name value` or `--name=value`. List options (`--status` and `--label` of `task`, `--agent` of `install` and `uninstall`, and `--scope` of `task` and `note`) are comma-separated; `--scope` splits only at commas outside braces and brackets, so `src/{a,b}/**,docs/**` is two globs.
 
 ### Retired commands
 
@@ -283,11 +283,11 @@ Exits 0 when no check failed, also with warnings, and 1 when one did.
 
 ## Tasks
 
-### `ari task [<id>] [--new <title> | --ready | --start | --block <question>] [--pack <name>] [--scope <globs>] [--status <list>]` (JSON)
+### `ari task [<id>] [--new <title> | --ready | --start | --block <question>] [--pack <name>] [--scope <globs>] [--priority <level>] [--label <list>] [--status <list>]` (JSON)
 
-One command for the tasks. Bare `ari task` lists them, `ari task <id>` shows one, and at most one mode flag does the rest: `--new` takes a title and no id, and `--ready`, `--start` and `--block` need an id. `--pack` and `--scope` go with `--new` only, and `--status` filters the list, so it takes no id and no mode. Every other combination, and an empty `--new` or `--block` text, is a usage error (exit 2) whose hint shows the right form. A task id never collides with a mode, because modes are flags.
+One command for the tasks. Bare `ari task` lists them, `ari task <id>` shows one, and at most one mode flag does the rest: `--new` takes a title and no id, and `--ready`, `--start` and `--block` need an id. `--pack`, `--scope` and `--priority` go with `--new` only, `--status` filters the list, so it takes no id and no mode, and `--label` sets the labels with `--new` and otherwise filters the list, so it takes no id and no other mode. Every other combination, and an empty `--new` or `--block` text, is a usage error (exit 2) whose hint shows the right form. A task id never collides with a mode, because modes are flags.
 
-`ari task --new <title> [--pack <name>] [--scope <globs>]` creates `.ari/tasks/<id>.md` from a template, with an id slugged from the title and numbered when a task, or a record whose contract is missing, already has it. `--scope` fills the contract's scope and keeps a brace glob whole: `src/{a,b}/**,docs/**` is two globs.
+`ari task --new <title> [--pack <name>] [--scope <globs>] [--priority <level>] [--label <list>]` creates `.ari/tasks/<id>.md` from a template, with an id slugged from the title and numbered when a task, or a record whose contract is missing, already has it. `--scope` fills the contract's scope and keeps a brace glob whole: `src/{a,b}/**,docs/**` is two globs. `--priority` (`critical`, `high`, `normal` or `low`) and `--label` (comma-separated labels) write the contract's `priority` and `labels`; without them the contract has neither key. An unknown priority, an empty label list and labels that the contract would refuse (see [priority and labels](#priority-and-labels)) are usage errors. The document below stays the same with or without them.
 
 ```json
 { "contractPath": ".ari/tasks/add-the-feature.md", "id": "add-the-feature", "pack": "basic", "status": "draft", "title": "Add the feature" }
@@ -299,10 +299,10 @@ When the chosen pack has an `artifact` gate with `sections` (the `feature` pack,
 { "contractPath": ".ari/tasks/add-the-feature.md", "designs": [{ "created": true, "path": ".ari/designs/add-the-feature.md" }], "id": "add-the-feature", "pack": "feature", "status": "draft", "title": "Add the feature" }
 ```
 
-`ari task [--status <list>]` lists tasks sorted by id, and contracts or records that cannot be read. `--status` keeps only `draft`, `ready`, `active`, `blocked` or `done` tasks.
+`ari task [--status <list>] [--label <list>]` lists tasks sorted by id, and contracts or records that cannot be read. `--status` keeps only `draft`, `ready`, `active`, `blocked` or `done` tasks. `--label` keeps only tasks that carry at least one of the listed labels, compared exactly and case-sensitively; it combines with `--status`, and both keep the contracts or records that cannot be read. A row adds `priority` and `labels` only when the contract declares them, so a repository that never uses them prints the same rows as before; the text rows end in `[priority <level>; labels <list>]`, leaving out a `normal` priority and an empty label list.
 
 ```json
-{ "tasks": [{ "id": "…", "pack": "basic", "status": "ready", "title": "…" }], "invalid": [{ "id": "…", "problem": "…", "hint": "…" }] }
+{ "tasks": [{ "id": "…", "pack": "basic", "status": "ready", "title": "…" }, { "id": "…", "labels": ["ticket:tracker:ABC-123"], "pack": "basic", "priority": "high", "status": "ready", "title": "…" }], "invalid": [{ "id": "…", "problem": "…", "hint": "…" }] }
 ```
 
 `ari task <id>` shows one task:
@@ -311,7 +311,25 @@ When the chosen pack has an `artifact` gate with `sections` (the `feature` pack,
 { "task": { "contract": { "…": "…" }, "record": { "…": "…" } }, "stage": "implement", "instruction": "…", "active": true }
 ```
 
-`stage` and `instruction` are `null` unless the task is active or blocked; `active` says whether this worktree holds it.
+`stage` and `instruction` are `null` unless the task is active or blocked; `active` says whether this worktree holds it. The contract holds `priority` and `labels` only when it declares them; the text view adds a `Priority:` line unless the priority is `normal`, and a `Labels:` line when the task has labels.
+
+#### Priority and labels
+
+A contract may declare two optional keys:
+
+```yaml
+priority: high
+labels: [ticket:tracker:ABC-123, epic:login]
+```
+
+- `priority` is `critical`, `high`, `normal` or `low`; a contract without it counts as `normal`.
+- `labels` is a list of labels that group tasks for `ari task --label`. A label is not empty, holds no whitespace and no comma (the CLI separates lists with commas), is at most 100 characters long and appears once; a contract lists at most 20. The parser checks only that `labels` is a list of strings, so a bad label never makes a task unreadable: `ari task <id> --ready`, `ari next` and `ari run --all` report it as a contract problem. The convention for a ticket in a team tracker is `ticket:<system>:<id>`.
+
+Both keys belong in the contract before `ari task <id> --start`, because the contract is frozen then: changing them afterwards is a contract change that a person accepts with `ari approve <id> --contract --reason <text>`, and a done contract never changes, so a done task cannot be labelled after the fact. Neither key is part of the gates hash or the trust subject.
+
+The order of fresh ready tasks, in `ari next` and in `ari run --all`, is the effective priority, then the dependency depth, then the id. A task's effective priority is the highest of its own and that of every `ready` or `draft` task that depends on it, directly or through other `ready` or `draft` tasks, so a `low` prerequisite of a `critical` task goes first. Active, blocked and done tasks pass nothing on, and unknown or unreadable tasks are ignored. `ari next` reads the worktree, so its drafts count; `ari run --all` reads the branch's tip, where an uncommitted draft is absent. Adopting an active or blocked task that no worktree holds keeps id order, and the first draft that `ari next` offers is the one with the highest effective priority, then the lowest id. In the queue, leases keep their place before the fresh tasks.
+
+A repository whose contracts use either key needs this version of ari everywhere a contract is read: in CI, which runs `ari verify` over every contract, and in the global `ari` that the git hooks run. An older ari refuses the unknown key. Upgrade every copy first: once a done task carries either key there is no way back, because its contract cannot change.
 
 `ari task <id> --ready` validates a draft's contract, its pack and its dependencies, and marks it ready: `{ "id", "status" }`.
 
@@ -721,7 +739,7 @@ So `ari run --task <id>` in the worktree takes over a task that a dead run left,
 | diverged, and every task done at its tip is done at `HEAD` (a squash merge) | keeps the old tip as `refs/ari/backup/<run>` and moves it to `HEAD` | false |
 | diverged otherwise | uses it as it is | true |
 
-4. Read the contracts, records, packs and configuration at the branch's tip from git objects; the launch checkout's records never decide what runs. Then pick, in this order: leases that recovery marked, waiting or blocked leases that a person's action lets go on, leases in `integration`, ready tasks whose dependencies are done at the tip (by dependency depth, then id; a task with contract problems is `skipped`), and last the `unavailable` leases.
+4. Read the contracts, records, packs and configuration at the branch's tip from git objects; the launch checkout's records never decide what runs. Then pick, in this order: leases that recovery marked, waiting or blocked leases that a person's action lets go on, leases in `integration`, ready tasks whose dependencies are done at the tip (by effective priority, then dependency depth, then id, as [priority and labels](#priority-and-labels) describes; a task with contract problems is `skipped`), and last the `unavailable` leases.
 5. A new task gets its lease, `git worktree add -b ari/task/<id> <location>/<id> <tip>`, the carried files, trust carried from the launch checkout when it trusted exactly those commands, `run.setup`, and `ari task <id> --start` there. Its agent runs with `ARI_RUN=<run>`, and the run ledger records each of its processes and their output.
 6. After `done`, ari checks that the worktree is still on `ari/task/<id>`, runs `git add --all` and `git commit` with your hooks (never `--no-verify`), subject the contract's title and body `Ariadne task <id> (<pack>), run <run>.`, rebases the task's own commits with `git rebase --onto <tip> <fork>`, re-runs `ari verify --base <tip>` in the worktree when it rebased or the committed tree differs from the checked one outside `.ari/`, and moves the branch with a compare-and-swap. Then `git worktree remove` (never `--force`), the task branch, its trust record and its lease go.
 7. Repeat until nothing can be picked, write the final report and remove `lock.json`.
@@ -1231,7 +1249,7 @@ The parts are built independently, and the answer is never empty where ari is in
 When a session starts and this worktree holds no active task, `session-start` prints a brief instead of nothing, in the agent's own format (the table above). It is plain text and is built from files alone: no model, no network and no process. In this order:
 
 1. A status line: `No task is active in this worktree. Run 'ari next' for the next action.`; `No task is active in this worktree and none is ready to start. Run 'ari next'.` when tasks exist but none can start; or, for a repository without tasks, only `No Ariadne tasks yet. Create one with 'ari task --new "<title>"'.`
-2. `Tasks:` the tasks that can be worked on, `- <id>: <title> (<pack>, <status>)`: active ones first (also one that no worktree holds), then ready ones whose `depends` are all done, each group by id.
+2. `Tasks:` the tasks that can be worked on, `- <id>: <title> (<pack>, <status>)`: active ones first (also one that no worktree holds) by id, then ready ones whose `depends` are all done, in the order that `ari next` starts them: effective priority, then dependency depth, then id. This order applies even in a repository that never declares a priority, where it is dependency depth, then id.
 3. One line naming the latest snapshot of an active task (`Latest snapshot of an active task: <id> of "<task>" (<reason or trigger>); 'ari memory --snapshots <id>' prints what it saved.`), left out when there is none; to find it the hook reads at most the newest 40 snapshot entries.
 4. `Constraints and decisions:` the active `constraint` and `decision` knowledge entries that have no `scope`, ranked by id, one line each.
 
