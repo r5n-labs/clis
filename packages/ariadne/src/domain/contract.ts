@@ -1,6 +1,7 @@
-import { joinFrontMatter, normaliseLineEndings, splitFrontMatter, yamlString } from "./front-matter";
+import { joinFrontMatter, normaliseLineEndings, splitFrontMatter, yamlList, yamlString } from "./front-matter";
 import { fileGlobProblem } from "./glob";
 import { sha256Hex } from "./hash";
+import { labelProblems, PRIORITIES, type Priority } from "./priority";
 import type { AriConfig, CheckExpectation, CheckSelection, CheckSpec, Contract, Criterion, Gate, Pack } from "./types";
 import {
   childPath,
@@ -30,11 +31,24 @@ const SELECTION_NEEDS: Record<CheckSelection, string> = {
   "expect:pass": "check with expect: pass",
   "expect:regression": "check with expect: regression",
 };
-const CONTRACT_KEYS = ["title", "pack", "scope", "lock", "depends", "criteria", "checks", "invariants", "budget"];
+const CONTRACT_KEYS = [
+  "title",
+  "pack",
+  "priority",
+  "labels",
+  "scope",
+  "lock",
+  "depends",
+  "criteria",
+  "checks",
+  "invariants",
+  "budget",
+];
 const TEMPLATE_CRITERION_ID = "AC-1";
 const TEMPLATE_BODY = "Describe the change, its constraints and how a reviewer can verify it.";
 
 type ContractDefaults = Pick<AriConfig, "pack" | "checkTimeoutSeconds">;
+export type TemplateExtras = { priority?: Priority; labels?: readonly string[] };
 
 export function parseContract(id: string, text: string, config: ContractDefaults): Contract {
   return withValidation(`contract "${id}"`, `Fix the front matter of .ari/tasks/${id}.md`, () =>
@@ -46,7 +60,7 @@ export function hashContract(text: string): string {
   return sha256Hex(normaliseLineEndings(text));
 }
 
-export function contractTemplate(title: string, pack: string): string {
+export function contractTemplate(title: string, pack: string, extras: TemplateExtras = {}): string {
   const criteria =
     pack === CRITERIA_EXEMPT_PACK
       ? ["criteria: []"]
@@ -54,6 +68,8 @@ export function contractTemplate(title: string, pack: string): string {
   const fields = [
     `title: ${yamlString(title)}`,
     `pack: ${yamlString(pack)}`,
+    ...(extras.priority === undefined ? [] : [`priority: ${yamlString(extras.priority)}`]),
+    ...(extras.labels === undefined ? [] : [`labels: ${yamlList(extras.labels)}`]),
     "scope: []",
     "lock: []",
     "depends: []",
@@ -75,6 +91,7 @@ export function contractProblems(contract: Contract, packs: readonly Pack[]): st
     ...globProblems("scope", contract.scope, true),
     ...globProblems("lock", contract.lock, false),
     ...dependencyProblems(contract),
+    ...labelProblems(contract.labels ?? []),
     ...criteria,
     ...checkProblems(contract),
     ...invariantProblems(contract),
@@ -115,6 +132,8 @@ export function criteriaProblems(contract: Contract): string[] {
 function readContract(id: string, text: string, config: ContractDefaults): Contract {
   const { body, data } = splitFrontMatter(text);
   const raw = readObject(data, "front matter", CONTRACT_KEYS);
+  const priority = readOptionalYaml(raw.priority, undefined, (field) => readEnum(PRIORITIES, field, "priority"));
+  const labels = readOptionalYaml(raw.labels, undefined, (field) => readStringList(field, "labels"));
   return {
     body: body.trim(),
     budget: readOptionalYaml(raw.budget, { attempts: DEFAULT_ATTEMPT_BUDGET }, readBudget),
@@ -123,8 +142,10 @@ function readContract(id: string, text: string, config: ContractDefaults): Contr
     depends: readOptionalYaml(raw.depends, [], (field) => readStringList(field, "depends")),
     id,
     invariants: readOptionalYaml(raw.invariants, [], (field) => readStringList(field, "invariants")),
+    ...(labels === undefined ? {} : { labels }),
     lock: readOptionalYaml(raw.lock, [], (field) => readStringList(field, "lock")),
     pack: readOptionalYaml(raw.pack, config.pack, (field) => readString(field, "pack")),
+    ...(priority === undefined ? {} : { priority }),
     scope: readRequired(raw.scope, "scope", readStringList),
     title: readRequired(raw.title, "title", readString),
   };

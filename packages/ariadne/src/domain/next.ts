@@ -5,6 +5,7 @@ import { contractProblems } from "./contract";
 import { cycleProblem, cycleThrough } from "./dependencies";
 import { isWaiting, waitingInstruction } from "./outcomes";
 import { stageInstruction } from "./packs";
+import { effectivePriorities, priorityRank } from "./priority";
 import type { ActivePointer, NextAction, Pack, Stage, Task, TaskStatus } from "./types";
 
 export type InvalidTask = { id: string; problem: string; hint: string };
@@ -52,7 +53,7 @@ export function nextAction(input: NextInput): NextAction {
   const problem = firstProblem(tasks, free, input, broken);
   if (problem) return fixAction(problem);
 
-  const draft = tasks.find((task) => task.record.status === "draft");
+  const draft = firstDraft(tasks);
   if (draft) return readyAction(draft);
 
   return {
@@ -210,6 +211,21 @@ function firstProblem(
   )[0];
 }
 
+function firstDraft(tasks: readonly Task[]): Task | undefined {
+  const rank = effectiveRank(tasks);
+  return tasks
+    .filter((task) => task.record.status === "draft")
+    .sort(
+      (left, right) =>
+        rank(left.contract.id) - rank(right.contract.id) || compareStrings(left.contract.id, right.contract.id),
+    )[0];
+}
+
+function effectiveRank(tasks: readonly Task[]): (id: string) => number {
+  const effective = effectivePriorities(tasks);
+  return (id) => priorityRank(effective(id));
+}
+
 export function startableTasks(tasks: readonly Task[], candidates: readonly Task[]): Task[] {
   const byId = new Map(tasks.map((task) => [task.contract.id, task]));
   const depths = new Map<string, number>();
@@ -227,11 +243,13 @@ export function startableTasks(tasks: readonly Task[], candidates: readonly Task
 
   const dependenciesDone = (task: Task): boolean =>
     task.contract.depends.every((dependency) => byId.get(dependency)?.record.status === "done");
+  const rank = effectiveRank(tasks);
 
   return candidates
     .filter((task) => task.record.status === "ready" && dependenciesDone(task))
     .sort(
       (left, right) =>
+        rank(left.contract.id) - rank(right.contract.id) ||
         (depths.get(left.contract.id) ?? 0) - (depths.get(right.contract.id) ?? 0) ||
         compareStrings(left.contract.id, right.contract.id),
     );

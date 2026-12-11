@@ -67,13 +67,15 @@ ari task add-profile-inheritance --start
 | Step | Command | What happens |
 | --- | --- | --- |
 | Ask what to do | `ari next` | Prints exactly one next action, from the records alone |
-| See the tasks | `ari task` | Lists the tasks; `ari task <id>` shows one |
+| See the tasks | `ari task` | Lists the tasks; `ari task <id>` shows one, and `--label <list>` keeps the tasks with one of those labels |
 | Work | | Change only files inside the task's `scope` |
 | Check | `ari check` | Evaluates the current stage's gates without recording an attempt |
 | Finish the stage | `ari done` | Records evidence and advances, or prints every failing gate with its output and exits 1 |
 | Ask a person | `ari task <id> --block <question>` | A person answers with `ari approve <id> --answer <text>` |
 | Remember | `ari note "<text>"` | Adds a task note; `--global` adds project knowledge |
 | Reload context | `ari context` | Prints the task's context pack within a token budget |
+
+A contract may declare `priority` (`critical`, `high`, `normal` or `low`) and `labels` (such as `ticket:<system>:<id>`) before the task starts, or `ari task --new` can write them with `--priority` and `--label`. Ready tasks start by effective priority, then dependency depth, then id, and a prerequisite inherits the priority of the ready or draft work that waits on it. Every copy of ari that reads such a contract, in CI and in the git hooks, must be this version or newer; see [priority and labels](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#priority-and-labels).
 
 After a failed `ari done` the task keeps its attempt; when the attempt budget (3 by default) is spent, the task is blocked for a person. Only work that failed a gate spends an attempt: `ari done` reports `waiting` when the stage only lacks a person's approval, records the result and spends nothing, and `unavailable` when a review agent gave no verdict, which records nothing at all; run it again later. A changed contract, pack or gate configuration needs a person to accept it with `ari approve <id> --contract --reason <text>`. `ari approve <id>` records a person's approval for stages that need one; it holds for the working tree the person approved, so a later change needs a new approval, whether a person, an agent or a check makes it.
 

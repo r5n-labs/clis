@@ -1,5 +1,6 @@
 import { errorMessage } from "@r5n/cli-core";
 import { compareStrings } from "../../domain/compare";
+import { startableTasks } from "../../domain/next";
 import { code, entryMarks, isImported } from "../../domain/quote";
 import { utf8ByteLength } from "../../domain/tokens";
 import type { KnowledgeEntry, Task } from "../../domain/types";
@@ -28,7 +29,6 @@ const HEADINGS: Readonly<Record<Part, string | null>> = {
   snapshot: null,
   tasks: "Tasks:",
 };
-const STATUS_ORDER: Readonly<Record<string, number>> = { active: 0, ready: 1 };
 const NO_TASKS = "No Ariadne tasks yet. Create one with 'ari task --new \"<title>\"'.";
 const UNREADABLE = "Ariadne could not list the tasks of this repository. Run 'ari next' to see why.";
 const NONE_LISTED = "No task is active in this worktree and none is ready to start. Run 'ari next'.";
@@ -74,15 +74,8 @@ function attempt<T>(warnings: string[], what: string, read: () => T, fallback: T
 }
 
 function startable(tasks: readonly Task[], active: readonly Task[]): Task[] {
-  const done = new Set(tasks.filter((task) => task.record.status === "done").map((task) => task.contract.id));
-  const ready = tasks.filter(
-    (task) => task.record.status === "ready" && task.contract.depends.every((id) => done.has(id)),
-  );
-  return [...active, ...ready].sort(
-    (left, right) =>
-      (STATUS_ORDER[left.record.status] ?? 0) - (STATUS_ORDER[right.record.status] ?? 0) ||
-      compareStrings(left.contract.id, right.contract.id),
-  );
+  const activeById = [...active].sort((left, right) => compareStrings(left.contract.id, right.contract.id));
+  return [...activeById, ...startableTasks(tasks, tasks)];
 }
 
 function taskLine({ contract, record }: Task): string {

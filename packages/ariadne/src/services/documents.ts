@@ -2,6 +2,7 @@ import { Exit, errorMessage, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core
 import { startCommand } from "../domain/commands";
 import { KNOWLEDGE_KINDS } from "../domain/knowledge";
 import type { InvalidTask } from "../domain/next";
+import type { Priority } from "../domain/priority";
 import type { GateResult, KnowledgeEntry, KnowledgeKind, Task, TaskStatus } from "../domain/types";
 import { TASK_STATUSES } from "../domain/types";
 import { buildContext, type ContextPack } from "./context";
@@ -17,7 +18,9 @@ import { addNote, blockTask, checkActive, createTask, listTasks, readyTask, star
 export { TASK_STATUSES };
 export type Reported<T> = { data: T; failed: boolean; warnings?: string[] };
 export type TaskSummary = { id: string; title: string; pack: string; status: string };
-export type TaskList = { tasks: TaskSummary[]; invalid: InvalidTask[] };
+export type TaskRow = TaskSummary & { priority?: Priority; labels?: string[] };
+export type TaskList = { tasks: TaskRow[]; invalid: InvalidTask[] };
+export type TaskListFilter = { statuses: readonly TaskStatus[]; labels?: readonly string[] };
 export type NewTaskDocument = TaskSummary & { contractPath: string; designs?: ScaffoldedDesign[] };
 export type ReadyDocument = { id: string; status: TaskStatus };
 export type StartDocument = { base: string | null; id: string; instruction: string; stage: string };
@@ -39,7 +42,13 @@ export type NoteDocument =
   | { target: "knowledge"; entry: KnowledgeEntry }
   | { target: "local"; entry: KnowledgeEntry };
 export type NoteInput = { text: string; global: boolean; local?: boolean; kind?: string; scope?: readonly string[] };
-export type NewTaskInput = { title: string; pack?: string; scope: readonly string[] };
+export type NewTaskInput = {
+  title: string;
+  pack?: string;
+  scope: readonly string[];
+  priority?: Priority;
+  labels?: readonly string[];
+};
 
 const DEFAULT_KIND: KnowledgeKind = "fact";
 
@@ -47,13 +56,31 @@ function taskSummary(task: Task): TaskSummary {
   return { id: task.contract.id, pack: task.contract.pack, status: task.record.status, title: task.contract.title };
 }
 
-export async function listDocument(root: string, statuses: readonly TaskStatus[]): Promise<TaskList> {
-  const listing = await listTasks(root, statuses.length === 0 ? {} : { statuses });
-  return { invalid: listing.invalid, tasks: listing.tasks.map(taskSummary) };
+function taskRow(task: Task): TaskRow {
+  const { labels, priority } = task.contract;
+  return {
+    ...taskSummary(task),
+    ...(priority === undefined ? {} : { priority }),
+    ...(labels === undefined ? {} : { labels }),
+  };
+}
+
+export async function listDocument(root: string, filter: TaskListFilter): Promise<TaskList> {
+  const { labels, statuses } = filter;
+  const listing = await listTasks(root, {
+    ...(statuses.length === 0 ? {} : { statuses }),
+    ...(labels === undefined ? {} : { labels }),
+  });
+  return { invalid: listing.invalid, tasks: listing.tasks.map(taskRow) };
 }
 
 export async function newTaskDocument(root: string, input: NewTaskInput): Promise<NewTaskDocument> {
-  const created = await createTask(root, input.title, { pack: input.pack, scope: input.scope });
+  const created = await createTask(root, input.title, {
+    labels: input.labels,
+    pack: input.pack,
+    priority: input.priority,
+    scope: input.scope,
+  });
   const designs = created.designs.length === 0 ? {} : { designs: created.designs };
   return { contractPath: created.contractPath, ...designs, ...taskSummary(created.task) };
 }

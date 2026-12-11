@@ -2,7 +2,13 @@ import { rmSync } from "node:fs";
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { acceptCommand, answerCommand, blockCommand, startCommand } from "../domain/commands";
 import { compareStrings } from "../domain/compare";
-import { contractProblems, contractTemplate, hashContract, parseContract } from "../domain/contract";
+import {
+  contractProblems,
+  contractTemplate,
+  hashContract,
+  parseContract,
+  type TemplateExtras,
+} from "../domain/contract";
 import { cycleProblem, cycleThrough } from "../domain/dependencies";
 import { yamlList } from "../domain/front-matter";
 import { fileGlobProblem, matchesAny } from "../domain/glob";
@@ -11,6 +17,7 @@ import { stableStringify } from "../domain/json";
 import { type InvalidTask, nextAction } from "../domain/next";
 import { classifyStage, escalationOf, REVIEWER_ASKS, RUN_NOTE_AUTHOR, type StageClass } from "../domain/outcomes";
 import { availablePacks, gatesHash, resolvePack, stageInstruction } from "../domain/packs";
+import { hasAnyLabel } from "../domain/priority";
 import {
   amend,
   approve,
@@ -75,10 +82,10 @@ import { claimsElsewhere, doneOnBranch, TASK_HELD_ELSEWHERE } from "./worktrees"
 
 export type WorkflowOptions = { clock?: Clock; ledger?: Ledger | null };
 export type CompletionOptions = WorkflowOptions & { task?: string; successOnly?: boolean };
-export type CreateOptions = WorkflowOptions & { pack?: string; scope?: readonly string[] };
+export type CreateOptions = WorkflowOptions & TemplateExtras & { pack?: string; scope?: readonly string[] };
 export type AmendOptions = WorkflowOptions & { onto?: string };
 export type NoteOptions = WorkflowOptions & { task?: string; byRun?: boolean };
-export type TaskFilter = { statuses?: readonly TaskStatus[] };
+export type TaskFilter = { statuses?: readonly TaskStatus[]; labels?: readonly string[] };
 
 export type CreatedTask = { id: string; contractPath: string; task: Task; designs: ScaffoldedDesign[] };
 export type StageInstruction = { stage: string; instruction: string };
@@ -140,7 +147,8 @@ export async function createTask(root: string, title: string, options: CreateOpt
     );
   }
   const id = uniqueId(slug, takenTaskIds(root));
-  const text = withScope(contractTemplate(name, pack.name), scope);
+  const extras = { labels: options.labels, priority: options.priority };
+  const text = withScope(contractTemplate(name, pack.name, extras), scope);
   const record = newRecord(id, clockOf(options)());
   createTaskFiles(root, workspace.state, record, text);
   const designs = scaffoldDesigns(root, pack, id, name);
@@ -432,9 +440,14 @@ export async function next(root: string): Promise<NextAction> {
 export async function listTasks(root: string, filter: TaskFilter = {}): Promise<TaskListing> {
   const workspace = await openWorkspace(root);
   const listing = storedTasks(root, workspace.config);
-  const { statuses } = filter;
-  if (statuses === undefined) return listing;
-  return { invalid: listing.invalid, tasks: listing.tasks.filter((task) => statuses.includes(task.record.status)) };
+  const { labels, statuses } = filter;
+  if (statuses === undefined && labels === undefined) return listing;
+  const kept = listing.tasks.filter(
+    (task) =>
+      (statuses === undefined || statuses.includes(task.record.status)) &&
+      (labels === undefined || hasAnyLabel(task.contract, labels)),
+  );
+  return { invalid: listing.invalid, tasks: kept };
 }
 
 export async function showTask(root: string, id: string): Promise<TaskView> {

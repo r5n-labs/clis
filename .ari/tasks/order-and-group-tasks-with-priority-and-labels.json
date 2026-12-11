@@ -1,0 +1,574 @@
+{
+  "approvals": [],
+  "attempts": 1,
+  "base": "6bb0e03a1e51403034d5835f8adbf493e3a42a53",
+  "contractHash": "d06543aea01555650c4019d522f45514dc3d61a09d094b9e6f3df6966c03663e",
+  "evidence": [
+    {
+      "at": "2026-12-11T09:09:28.231Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/order-and-group-tasks-with-priority-and-labels.md has 10821 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 43465,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "cbaafc4f7aad8a73eee7df6a5dce6fa74aae235a7df41b37fea6bd0f0739fc76",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\".ari/config.json\",\"line\":null,\"summary\":\"This branch also adds the claude agent, routing.default and review.agent/model, and the new .ari/packs/autonomous.yaml pack. Neither is in the contract's scope. The design says both are a person's decision, recorded in the task's history and not part of this design, so I judged only the design.\"},{\"severity\":\"info\",\"file\":\".ari/designs/order-and-group-tasks-with-priority-and-labels.md\",\"line\":null,\"summary\":\"The design's claims match the code. startableTasks (domain/next.ts:213) is the one sort that ari next step 4 and run-queue/candidates.ts freshTasks share. The adopt step (next.ts:43) and draft step (next.ts:55) use id order. brief.ts startable() sorts by status, then id, and ignores depth. CONTRACT_KEYS is a strict list, so an older ari rejects the new keys. taskSummary feeds both the list rows and the --new document. workflow.test.ts:76 pins the row { id, pack, status, title }. So 'the run queue inherits the order through startableTasks' holds, and the queue code can stay out of scope.\"},{\"severity\":\"info\",\"file\":\".ari/designs/order-and-group-tasks-with-priority-and-labels.md\",\"line\":null,\"summary\":\"Two things for the implement stage. First, workflow.test.ts pins a list row but is outside both scope and lock. The design keeps list rows unchanged when the keys are absent and promises a full package test run, recorded in a task note, before ari done. That promise should be kept. Second, the single-task JSON view returns the whole contract, so priority and labels appear there on their own once Contract carries them. The text view in commands/task.ts renderShow still needs an explicit line for them.\"},{\"severity\":\"info\",\"file\":\".ari/designs/order-and-group-tasks-with-priority-and-labels.md\",\"line\":null,\"summary\":\"The queue computes effective priority from tip.tasks, so uncommitted drafts do not count there, while ari next counts drafts in the worktree. The design records this difference and puts it in the reference, so the two orders can differ on purpose. AC-2 is still met, because it covers ready or draft dependents that each reader can see.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info .ari/config.json: This branch also adds the claude agent, routing.default and review.agent/model, and the new .ari/packs/autonomous.yaml pack. Neither is in the contract's scope. The design says both are a person's decision, recorded in the task's history and not part of this design, so I judged only the design.",
+            "info .ari/designs/order-and-group-tasks-with-priority-and-labels.md: The design's claims match the code. startableTasks (domain/next.ts:213) is the one sort that ari next step 4 and run-queue/candidates.ts freshTasks share. The adopt step (next.ts:43) and draft step (next.ts:55) use id order. brief.ts startable() sorts by status, then id, and ignores depth. CONTRACT_KEYS is a strict list, so an older ari rejects the new keys. taskSummary feeds both the list rows and the --new document. workflow.test.ts:76 pins the row { id, pack, status, title }. So 'the run queue inherits the order through startableTasks' holds, and the queue code can stay out of scope.",
+            "info .ari/designs/order-and-group-tasks-with-priority-and-labels.md: Two things for the implement stage. First, workflow.test.ts pins a list row but is outside both scope and lock. The design keeps list rows unchanged when the keys are absent and promises a full package test run, recorded in a task note, before ari done. That promise should be kept. Second, the single-task JSON view returns the whole contract, so priority and labels appear there on their own once Contract carries them. The text view in commands/task.ts renderShow still needs an explicit line for them.",
+            "info .ari/designs/order-and-group-tasks-with-priority-and-labels.md: The queue computes effective priority from tip.tasks, so uncommitted drafts do not count there, while ari next counts drafts in the worktree. The design records this difference and puts it in the reference, so the two orders can differ on purpose. AC-2 is still met, because it covers ready or draft dependents that each reader can see."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "eb97fcbd4e4e1bd37c7aac89a5fb68bad97f9760"
+    },
+    {
+      "at": "2026-12-11T10:45:43.300Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/domain/priority.test.ts packages/ariadne/tests/domain/next-priority.test.ts --timeout 30000",
+              "durationMs": 46,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "priority-domain",
+              "ok": true,
+              "outputSha256": "a96443b0a21e12e07fd61bfcff18e9d833f68a91e024c32bd4c58a40dd7e059a",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 15 pass\n 0 fail\n 40 expect() calls\nRan 15 tests across 2 files. [37.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/domain/next.test.ts --timeout 30000",
+              "durationMs": 39,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "next-unchanged",
+              "ok": true,
+              "outputSha256": "f627479ce3b40ac9e5d563fd51327b052532209e9f0f578ae9e996851e642429",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 15 pass\n 0 fail\n 26 expect() calls\nRan 15 tests across 1 file. [30.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/domain/contract.test.ts --timeout 30000",
+              "durationMs": 39,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "contract-unchanged",
+              "ok": true,
+              "outputSha256": "f4b878f6dd257658a35d5230d70b47c841c123f0cfc364d39efc15f377802436",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 56 pass\n 0 fail\n 87 expect() calls\nRan 56 tests across 1 file. [30.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/task.test.ts --timeout 30000",
+              "durationMs": 5577,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "task-unchanged",
+              "ok": true,
+              "outputSha256": "87555d343ba6e7fabc826ab217a1095b4d976f2fba8ae319bd06190344fa1793",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 20 pass\n 0 fail\n 71 expect() calls\nRan 20 tests across 1 file. [5.57s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/mcp-parity.test.ts packages/ariadne/tests/cli/design.test.ts --timeout 30000",
+              "durationMs": 20000,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "documents-unchanged",
+              "ok": true,
+              "outputSha256": "c66e112d231597c1dea3ea4fabff55ae25e776b19700d4f30ee20e1323a8b550",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 19 pass\n 0 fail\n 182 expect() calls\nRan 19 tests across 2 files. [19.99s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-priority.test.ts --timeout 30000",
+              "durationMs": 9980,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "priority-run",
+              "ok": true,
+              "outputSha256": "a56033b2f43ac93eedba1e8988149da89af6a54ead51e5fafc62de4486ede1df",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 0 fail\n 7 expect() calls\nRan 2 tests across 1 file. [9.97s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-queue.test.ts --timeout 30000",
+              "durationMs": 19321,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "queue-unchanged",
+              "ok": true,
+              "outputSha256": "d20c979b1e867d41b2289a1f650bc20045148f1bfedecb7dc5626e950a378b6f",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 53 expect() calls\nRan 6 tests across 1 file. [19.31s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/task-priority.test.ts --timeout 30000",
+              "durationMs": 5535,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "priority-cli",
+              "ok": true,
+              "outputSha256": "80ca6eb9a75680f38406c067362525e667b3db9658aa45e75eefacb5f630f247",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 8 pass\n 0 fail\n 37 expect() calls\nRan 8 tests across 1 file. [5.52s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/brief-priority.test.ts --timeout 30000",
+              "durationMs": 1087,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "priority-brief",
+              "ok": true,
+              "outputSha256": "b1eb56cb6cf4d023e3dd03146b73f74b50fd93d732ef54891d33300c721b0208",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 0 fail\n 2 expect() calls\nRan 1 test across 1 file. [1076.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1072,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "3316458e6b4c83af7a3b17d761f4b84b4f826df7c4065e83b1eb015e842c78db",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1061.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "10 of 10 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 123,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "85b507452d77060b081069871ea7cb6be195f20ad2e107f2f85f200f3eb08fa0",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,332 files across 7 projects [215.11ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 256,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "281733b08081b88c079e21798e61a49ec15013632d84e68237caa92758d80c85",
+              "outputTail": "Checked 428 files in 180ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 97,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "c42cf21a5891a3c59fc96478240b798787a5c7090fbb1346d567adb6da7f3e5e",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1082 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "17 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "6 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-priority.test.ts": "73962a4fd3aa257e8c3c7abf95d00357c866244f0e10a2b6ac526d8750fe1811",
+        "packages/ariadne/tests/cli/task-priority.test.ts": "ac4876d5cb0b46073504ebb7d4e7b7c13624886d53b6d4b0e06ba5fc9d561b35",
+        "packages/ariadne/tests/domain/next-priority.test.ts": "66d87575a6149128714fefa042fc887fbadc3f4943c3f090194bec9d301f734c",
+        "packages/ariadne/tests/domain/priority.test.ts": "0ce48e0e657528343acafd102cd6c34018350401758da5334916c94fff3c1053",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/hooks/brief-priority.test.ts": "505efe8bc94953049e87f91e082086a9db1ce22935bfefbe69af2eb112c9eefe"
+      },
+      "treeHash": "5fa0a5412b561c62dd1ffe5d818e40c4941ebee0"
+    },
+    {
+      "at": "2026-12-11T10:47:36.698Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 47495,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "778bfd47ea29b827ceeaf5f1853a2980848ddc2a67875b37d97fbaa0bb53048c",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/commands/task.ts\",\"line\":224,\"summary\":\"The usage-error hint for an invalid --label says 'Pass distinct labels without whitespace'. It does not mention the 100-character limit or the 20-label limit, so a user who goes over either limit gets a hint that does not describe their mistake. The message itself does list the problems.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/hooks/brief.ts\",\"line\":78,\"summary\":\"The brief now orders ready tasks with startableTasks(tasks, tasks). This deliberately changes the order to dependency depth, then id, even in repositories with no priorities. The design and reference document this change. As before, the brief still does not leave out tasks that another worktree holds.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/domain/priority.ts\",\"line\":55,\"summary\":\"effectivePriorities builds its dependents map only from ready and draft tasks. It walks that map with a visited set for each start and caches the result for each id. So it is safe with cycles, ignores unknown ids, and active, blocked and done tasks pass nothing on, as AC-2 requires. Unreadable tasks never reach the task list, so they are excluded as well.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/documents.ts\",\"line\":59,\"summary\":\"taskRow adds priority and labels only when the contract declares them. taskSummary and NewTaskDocument are unchanged, so pinned list rows and the --new document stay byte-identical for contracts that use neither key. listDocument's only caller, commands/task.ts, was updated for the new filter signature.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/commands/task.ts:224: The usage-error hint for an invalid --label says 'Pass distinct labels without whitespace'. It does not mention the 100-character limit or the 20-label limit, so a user who goes over either limit gets a hint that does not describe their mistake. The message itself does list the problems.",
+            "info packages/ariadne/src/services/hooks/brief.ts:78: The brief now orders ready tasks with startableTasks(tasks, tasks). This deliberately changes the order to dependency depth, then id, even in repositories with no priorities. The design and reference document this change. As before, the brief still does not leave out tasks that another worktree holds.",
+            "info packages/ariadne/src/domain/priority.ts:55: effectivePriorities builds its dependents map only from ready and draft tasks. It walks that map with a visited set for each start and caches the result for each id. So it is safe with cycles, ignores unknown ids, and active, blocked and done tasks pass nothing on, as AC-2 requires. Unreadable tasks never reach the task list, so they are excluded as well.",
+            "info packages/ariadne/src/services/documents.ts:59: taskRow adds priority and labels only when the contract declares them. taskSummary and NewTaskDocument are unchanged, so pinned list rows and the --new document stay byte-identical for contracts that use neither key. listDocument's only caller, commands/task.ts, was updated for the new filter signature."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/domain/priority.test.ts packages/ariadne/tests/domain/next-priority.test.ts --timeout 30000",
+              "durationMs": 48,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "priority-domain",
+              "ok": true,
+              "outputSha256": "df9586f4ef5bb6bebcab5d408c98c358aa9f498c0e9195dad4e80ce2cc18153e",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 15 pass\n 0 fail\n 40 expect() calls\nRan 15 tests across 2 files. [39.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/domain/next.test.ts --timeout 30000",
+              "durationMs": 40,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "next-unchanged",
+              "ok": true,
+              "outputSha256": "151a026f3eeccff88d234569bd2b320832327e13fc441dd123762e79a9e9f867",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 15 pass\n 0 fail\n 26 expect() calls\nRan 15 tests across 1 file. [31.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/domain/contract.test.ts --timeout 30000",
+              "durationMs": 40,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "contract-unchanged",
+              "ok": true,
+              "outputSha256": "f4b878f6dd257658a35d5230d70b47c841c123f0cfc364d39efc15f377802436",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 56 pass\n 0 fail\n 87 expect() calls\nRan 56 tests across 1 file. [30.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/task.test.ts --timeout 30000",
+              "durationMs": 5572,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "task-unchanged",
+              "ok": true,
+              "outputSha256": "e124fda250193fc72afeb6956844a5e23ad280627cdce38b2b3478f475b0de0c",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 20 pass\n 0 fail\n 71 expect() calls\nRan 20 tests across 1 file. [5.56s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/mcp-parity.test.ts packages/ariadne/tests/cli/design.test.ts --timeout 30000",
+              "durationMs": 17649,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "documents-unchanged",
+              "ok": true,
+              "outputSha256": "cde0f52173699cf05ab0050adde5c0529f149db0d499003212c5b83ce9df0342",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 19 pass\n 0 fail\n 182 expect() calls\nRan 19 tests across 2 files. [17.64s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-priority.test.ts --timeout 30000",
+              "durationMs": 9604,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "priority-run",
+              "ok": true,
+              "outputSha256": "3f3dc868531dfb265e15685c0d9e465ffefa36784213f0a4cabe137cd7c0e867",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 0 fail\n 7 expect() calls\nRan 2 tests across 1 file. [9.60s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-queue.test.ts --timeout 30000",
+              "durationMs": 19200,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "queue-unchanged",
+              "ok": true,
+              "outputSha256": "cf304fb202fb099b99cf457f22deeae212bc8567998ebe7bc68f2e024fc08eab",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 53 expect() calls\nRan 6 tests across 1 file. [19.19s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/task-priority.test.ts --timeout 30000",
+              "durationMs": 5511,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "priority-cli",
+              "ok": true,
+              "outputSha256": "fd3ca1d9039f51fd9128c54f1bc69a2947a7ab8a672e2e30c4c8e20cc7b8628c",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 8 pass\n 0 fail\n 37 expect() calls\nRan 8 tests across 1 file. [5.50s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/brief-priority.test.ts --timeout 30000",
+              "durationMs": 1143,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "priority-brief",
+              "ok": true,
+              "outputSha256": "c556d92987cf6c0670754f6f02c00ec0aac87add372628f25f4ddb3f0f33ba81",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 0 fail\n 2 expect() calls\nRan 1 test across 1 file. [1132.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1069,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "3f547238906f104d7b813f6ed3fbd23f101fb1114daa4ed1d20a7368f6328338",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1059.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "10 of 10 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 122,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "71c1f3ca3d9a4eabaf652564060e4ea03d771a03ef3b9125f8e1d71043b10438",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,332 files across 7 projects [210.02ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 260,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "2e8a2b9a82db35ace76def09b71169f9311f26da8a5432dee3c460d5ca59bf64",
+              "outputTail": "Checked 428 files in 183ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 96,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "c42cf21a5891a3c59fc96478240b798787a5c7090fbb1346d567adb6da7f3e5e",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1082 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "17 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "6 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-priority.test.ts": "73962a4fd3aa257e8c3c7abf95d00357c866244f0e10a2b6ac526d8750fe1811",
+        "packages/ariadne/tests/cli/task-priority.test.ts": "ac4876d5cb0b46073504ebb7d4e7b7c13624886d53b6d4b0e06ba5fc9d561b35",
+        "packages/ariadne/tests/domain/next-priority.test.ts": "66d87575a6149128714fefa042fc887fbadc3f4943c3f090194bec9d301f734c",
+        "packages/ariadne/tests/domain/priority.test.ts": "0ce48e0e657528343acafd102cd6c34018350401758da5334916c94fff3c1053",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/hooks/brief-priority.test.ts": "505efe8bc94953049e87f91e082086a9db1ce22935bfefbe69af2eb112c9eefe"
+      },
+      "treeHash": "5fa0a5412b561c62dd1ffe5d818e40c4941ebee0"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-11T08:11:11.257Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-11T08:16:02.976Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-11T08:26:11.564Z",
+      "by": null,
+      "detail": "6bb0e03a1e51403034d5835f8adbf493e3a42a53",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-11T09:05:57.082Z",
+      "by": null,
+      "detail": "Switch to the autonomous pack: the design is judged by the review agent instead of a person's approval; review.agent claude (opus) added (contract d06543aea01555650c4019d522f45514dc3d61a09d094b9e6f3df6966c03663e, gates 8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122, locks b37b06c7e02be51fa89c9af7e1824b216ab2954f1d90cbe455789457ae1f8298, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)",
+      "stage": null,
+      "type": "amended"
+    },
+    {
+      "at": "2026-12-11T09:07:00.951Z",
+      "by": null,
+      "detail": "attempt 1 of 3: review",
+      "stage": "design",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-11T09:09:28.231Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-11T10:45:43.300Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-11T10:47:36.698Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "order-and-group-tasks-with-priority-and-labels",
+  "journalStats": {
+    "check": 3,
+    "context": 1,
+    "done": 5,
+    "failedAttempts": 1,
+    "foldedDigest": 110536357998064
+  },
+  "knowledgeUsed": [
+    "a-merged-release-commit-whose-publish",
+    "a-test-that-fails-once-on",
+    "ariadne-s-editjson-and-cli-core",
+    "atlas-is-released-code-a-profile",
+    "before-merging-a-release-pr-check",
+    "commits-and-pull-requests-carry-no",
+    "hydra-2-keeps-persistent-runner-profiles",
+    "mutation-checks-of-git-or-release",
+    "no-source-or-test-file-may",
+    "publish-a-release-that-is-waiting",
+    "r5n-cli-core-testing-is-test",
+    "sisyphus-releases-a-package-for-any",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "the-design-gate-checks-structure-only",
+    "the-sisyphus-release-pr-is-opened",
+    "when-a-piece-of-work-is"
+  ],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/tests/cli/design.test.ts": "57c587a83e0aedc9e1505a4cce6b54f7c09fcb0dbb6bf7f3d3cbdaed98979e4e",
+    "packages/ariadne/tests/cli/mcp-parity.test.ts": "912e5ddb7eededbebf40c80e7c5d1a38a514d8169ed0b9a51dfb742fbc145e0e",
+    "packages/ariadne/tests/cli/run-queue.test.ts": "19101be7f1945c356ab2d2ef40dc06accbd0e2cae6b86c95bcb4125ce1967fd7",
+    "packages/ariadne/tests/cli/task.test.ts": "86d01aa6cf0ccd3187fe9aaac4394af7f6c6a7b43aed44dd2a10e952d186051e",
+    "packages/ariadne/tests/domain/contract.test.ts": "faac7c4e2a1301b84331a50ac0e73b8394e2ad3988f46ddee420216090e73657",
+    "packages/ariadne/tests/domain/next.test.ts": "223191da8f19185f0866672ce2e1dd63d02d591ef60931ae26f7848f29238f83"
+  },
+  "notes": [
+    {
+      "at": "2026-12-11T10:43:35.006Z",
+      "promoted": false,
+      "text": "Full package suite (bun test --parallel packages/ariadne/tests --timeout 30000): 2016 of 2020 pass, workflow.test.ts included. The 4 failures were 30 s timeouts and a SIGTERM exit-code race in interrupt.test.ts, run-integration.test.ts and run-people.test.ts, under a load average of about 69 from sibling worktrees; those three files then passed alone (12 of 12)."
+    }
+  ],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/run-priority.test.ts": "73962a4fd3aa257e8c3c7abf95d00357c866244f0e10a2b6ac526d8750fe1811",
+    "packages/ariadne/tests/cli/task-priority.test.ts": "ac4876d5cb0b46073504ebb7d4e7b7c13624886d53b6d4b0e06ba5fc9d561b35",
+    "packages/ariadne/tests/domain/next-priority.test.ts": "66d87575a6149128714fefa042fc887fbadc3f4943c3f090194bec9d301f734c",
+    "packages/ariadne/tests/domain/priority.test.ts": "0ce48e0e657528343acafd102cd6c34018350401758da5334916c94fff3c1053",
+    "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+    "packages/ariadne/tests/hooks/brief-priority.test.ts": "505efe8bc94953049e87f91e082086a9db1ce22935bfefbe69af2eb112c9eefe"
+  },
+  "status": "done"
+}
