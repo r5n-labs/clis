@@ -33,7 +33,16 @@ type Copy = {
 
 const NORMALISATION_FORM = "NFC";
 const CLAUDE_DIRECTORY = ".claude";
-const AGENT_CONFIG_NAMES = foldedSet([".agents", CLAUDE_DIRECTORY, ".codex", ".gemini", ".mcp.json"]);
+const AGENT_CONFIG_NAMES = foldedSet([
+  ".agents",
+  CLAUDE_DIRECTORY,
+  ".codex",
+  ".gemini",
+  ".mcp.json",
+  ".opencode",
+  "opencode.json",
+  "opencode.jsonc",
+]);
 const ENVIRONMENT_NAME = ".env";
 const INSTRUCTION_NAMES = foldedSet(["AGENTS.md", "AGENTS.override.md", "CLAUDE.local.md", "CLAUDE.md", "GEMINI.md"]);
 const LAUNCHER_NAMES = foldedSet([

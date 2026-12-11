@@ -50,6 +50,14 @@ export const AGENT_PRESETS: readonly AgentPreset[] = [
     name: "gemini",
     reviewCommand: ["gemini", "--approval-mode", "plan", "-p", PROMPT_PLACEHOLDER],
   },
+  {
+    binary: "opencode",
+    command: ["opencode", "run", "--standalone", "--agent", "build", PROMPT_PLACEHOLDER],
+    label: "OpenCode",
+    modelFlag: MODEL_FLAG,
+    name: "opencode",
+    reviewCommand: ["opencode", "run", "--standalone", "--agent", "plan", PROMPT_PLACEHOLDER],
+  },
 ];
 
 export function requirePreset(name: string): AgentPreset {

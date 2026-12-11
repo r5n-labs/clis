@@ -1,4 +1,5 @@
 import { Exit, UsageError } from "@r5n/cli-core";
+import { AGENT_PRESETS } from "../agents/presets";
 import type { RoutingChoice } from "../agents/routing-setup";
 import { hiddenFix, hiddenText } from "../doctor/instructions";
 import type { InstallScope } from "../integrations/scope";
@@ -47,7 +48,7 @@ const AGENTS_FILE = "AGENTS.md";
 const CLAUDE_HOOKS_FILE = ".claude/settings.json";
 export const HOOK_READERS: readonly InstallAgent[] = ["cursor", "copilot"];
 const CLAUDE_AGENT: InstallAgent = "claude";
-const PRESET_NAMES = ["claude", "codex", "gemini"];
+const PRESET_NAMES = AGENT_PRESETS.map((preset) => preset.name);
 const ID_SEPARATOR = ":";
 const PROJECT: InstallScope = "project";
 
