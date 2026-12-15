@@ -10,7 +10,18 @@ const DESCRIPTIONS: Readonly<Record<PrivacyFlagName, string>> = {
   token: "a token or secret",
 };
 const OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
-const INTERNAL_SUFFIXES = ["internal", "local", "lan", "localdomain", "home\\.arpa", "corp", "intranet", "ts\\.net"];
+export const INTERNAL_HOST_SUFFIXES: readonly string[] = [
+  "internal",
+  "local",
+  "lan",
+  "localdomain",
+  "home.arpa",
+  "corp",
+  "intranet",
+  "ts.net",
+];
+export const EMAIL_PATTERN = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
+const INTERNAL_SUFFIXES = INTERNAL_HOST_SUFFIXES.map((suffix) => suffix.replaceAll(".", "\\."));
 const TOKEN_PREFIXES = [
   "ghp_",
   "gho_",
@@ -26,7 +37,7 @@ const TOKEN_PREFIXES = [
 ];
 const SECRET_KEYWORDS = ["token", "secret", "password", "passwd", "api_key", "apikey"];
 const PATTERNS: Readonly<Record<Exclude<PrivacyFlagName, "ip-address">, readonly RegExp[]>> = {
-  email: [/(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/],
+  email: [EMAIL_PATTERN],
   "home-path": [
     /\/(?:Users|home)\/[^/\s]+\//,
     /[A-Za-z]:\\Users\\[^\\\s]+\\/,
@@ -48,7 +59,7 @@ const PATTERNS: Readonly<Record<Exclude<PrivacyFlagName, "ip-address">, readonly
     new RegExp(`(?:${SECRET_KEYWORDS.join("|")})[ \\t]*[=:][ \\t]*\\S{8,}`, "i"),
   ],
 };
-const IPV4 = new RegExp(`(?<![\\d.])(?:${OCTET}\\.){3}${OCTET}(?!\\d|\\.\\d)`);
+export const IPV4_PATTERN = new RegExp(`(?<![\\d.])(?:${OCTET}\\.){3}${OCTET}(?!\\d|\\.\\d)`);
 const HEX_AND_COLONS = /(?<![0-9A-Fa-f:])[0-9A-Fa-f:]+(?![0-9A-Fa-f:])/g;
 const DOUBLE_COLON = "::";
 const IPV6_FULL_COLONS = 7;
@@ -68,14 +79,20 @@ export function describeFlag(flag: PrivacyFlagName): string {
 }
 
 function lineHas(flag: PrivacyFlagName, line: string): boolean {
-  if (flag === "ip-address") return IPV4.test(line) || hasIpv6(line);
+  if (flag === "ip-address") return IPV4_PATTERN.test(line) || hasIpv6(line);
   return PATTERNS[flag].some((pattern) => pattern.test(line));
 }
 
 function hasIpv6(line: string): boolean {
-  return [...line.matchAll(HEX_AND_COLONS)].some(([run]) => {
-    const colons = run.split(":").length - 1;
-    const shaped = run.includes(DOUBLE_COLON) || colons === IPV6_FULL_COLONS;
-    return shaped && HEX_GROUP.test(run) && DECIMAL_DIGIT.test(run);
-  });
+  return ipv6Runs(line).length > 0;
+}
+
+export function ipv6Runs(text: string): string[] {
+  return [...text.matchAll(HEX_AND_COLONS)]
+    .map(([run]) => run)
+    .filter((run) => {
+      const colons = run.split(":").length - 1;
+      const shaped = run.includes(DOUBLE_COLON) || colons === IPV6_FULL_COLONS;
+      return shaped && HEX_GROUP.test(run) && DECIMAL_DIGIT.test(run);
+    });
 }

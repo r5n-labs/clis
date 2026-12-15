@@ -19,6 +19,7 @@ import {
 import { isPersonalType, type ScannedFile } from "../claude-memory/scan";
 import { type EntryDraft, readDraft } from "../knowledge";
 import { activeTextBytes } from "../local-knowledge";
+import { entryTexts, keptCopyMessages, keptIndex, type LocalTier, localCopyMessages } from "../privacy-guard";
 import { isIgnored, worktreeRoots } from "../repo";
 import { readSha256 } from "./ledger-schema";
 
@@ -29,7 +30,7 @@ export type ProposalFacts = {
   directory: string;
   files: readonly ScannedFile[];
   committed: readonly KnowledgeEntry[];
-  local: readonly KnowledgeEntry[];
+  tier: LocalTier;
   maxBytes: number;
 };
 
@@ -136,7 +137,14 @@ export function proposalProblems(proposal: ImportProposal, facts: ProposalFacts)
     unknown(sha256, `rejected[${index}]`);
   });
   const seen = new Map<string, number>();
-  const active = [...facts.committed, ...facts.local].filter((entry) => entry.status === "active");
+  const local = facts.tier.entries;
+  const active = [...facts.committed, ...local].filter((entry) => entry.status === "active");
+  const kept = keptIndex(
+    proposal.entries
+      .filter((entry) => entry.local)
+      .map((entry) => ({ id: `entries[${entry.position}]`, text: entry.text })),
+    facts.tier,
+  );
   proposal.entries.forEach((entry) => {
     const where = `entries[${entry.position}]`;
     entry.from.forEach((sha256, item) => {
@@ -153,18 +161,22 @@ export function proposalProblems(proposal: ImportProposal, facts: ProposalFacts)
           : `${where} repeats the active entry ${twin.id}`,
       );
     }
+    if (!entry.local) {
+      const texts = entryTexts(entry, where, `${where}.scope`);
+      problems.push(...localCopyMessages(texts, facts.tier), ...keptCopyMessages(texts, kept));
+    }
     const earlier = seen.get(normalised);
     if (earlier !== undefined) problems.push(`${where} repeats entries[${earlier}]`);
     else seen.set(normalised, entry.position);
   });
   const adding = proposal.entries.filter((entry) => entry.local).map((entry) => utf8ByteLength(entry.text));
-  const after = activeTextBytes(facts.local) + adding.reduce((sum, bytes) => sum + bytes, 0);
+  const after = activeTextBytes(local) + adding.reduce((sum, bytes) => sum + bytes, 0);
   if (adding.length > 0 && after > facts.maxBytes) {
     problems.push(
       `the local entries would take the active local knowledge to ${after} bytes, over knowledge.maxBytes (${facts.maxBytes})`,
     );
   }
-  return problems;
+  return [...new Set(problems)];
 }
 
 function committedProblems(

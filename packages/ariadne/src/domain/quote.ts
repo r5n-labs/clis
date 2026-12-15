@@ -10,7 +10,7 @@ const BACKTICK_RUNS = /`+/g;
 const TRAILING_NEWLINES = /\n+$/;
 const CONTINUATION = /\n/g;
 const ITEM_INDENT = "\n  ";
-const LOCAL_ID_TEXT = /local:[0-9a-f]{12}(?:-\d+)?/g;
+const LOCAL_ID_TEXT = /local:[0-9a-f]{12}(?:-\d+)?/gi;
 const IMPORTED_SOURCE = /^[a-z][a-z0-9-]*-memory:[0-9a-f]{64}$/;
 
 export function code(text: string): string {

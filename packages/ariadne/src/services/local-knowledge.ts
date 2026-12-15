@@ -2,9 +2,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exit, writeFileAtomically } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
+import { normaliseLineEndings } from "../domain/front-matter";
 import { sha256Hex } from "../domain/hash";
 import { uniqueId } from "../domain/ids";
-import { normaliseText, parseEntry, serialiseEntry } from "../domain/knowledge";
+import { parseEntry, serialiseEntry } from "../domain/knowledge";
 import { isLocalId, LOCAL_ID_PREFIX } from "../domain/quote";
 import { utf8ByteLength } from "../domain/tokens";
 import type { KnowledgeEntry } from "../domain/types";
@@ -20,6 +21,11 @@ const IMPORT_LOCK = "import.lock";
 const ENTRY_EXTENSION = ".md";
 const ID_HEX_LENGTH = 12;
 const FILE_PATTERN = /^[0-9a-f]{12}(?:-\d+)?\.md$/;
+const FRONT_MATTER_DELIMITER = "---";
+const LINE_BREAK = "\n";
+
+export type UnreadableLocal = { id: string; path: string; problem: string; text: string };
+export type LocalReading = { entries: KnowledgeEntry[]; unreadable: UnreadableLocal[] };
 
 export const LOCAL_BUDGET_HINT = "Archive local entries with 'ari memory <id> --archive'";
 
@@ -57,6 +63,28 @@ export function localIds(local: string): string[] {
 
 export function listLocalKnowledge(local: string): KnowledgeEntry[] {
   return localIds(local).map((id) => readLocalFile(local, id));
+}
+
+export function readLocalKnowledgeLeniently(local: string): LocalReading {
+  const reading: LocalReading = { entries: [], unreadable: [] };
+  for (const id of localIds(local)) {
+    const path = localPath(local, id);
+    const text = readFileSync(path, "utf8");
+    try {
+      reading.entries.push(parseEntry(id, text, localFixHint(path)));
+    } catch (error) {
+      if (!(error instanceof Exit)) throw error;
+      reading.unreadable.push({ id, path, problem: error.message, text: bodyOf(text) });
+    }
+  }
+  return reading;
+}
+
+function bodyOf(text: string): string {
+  const lines = normaliseLineEndings(text).split(LINE_BREAK);
+  if (lines[0]?.trimEnd() !== FRONT_MATTER_DELIMITER) return text;
+  const end = lines.findIndex((line, index) => index > 0 && line.trimEnd() === FRONT_MATTER_DELIMITER);
+  return end < 0 ? text : lines.slice(end + 1).join(LINE_BREAK);
 }
 
 export function readLocalEntry(local: string, id: string): KnowledgeEntry | null {
@@ -121,19 +149,5 @@ export function requireLocalBudget(
   throw new Exit(
     `The local knowledge would hold ${after} bytes of active text, over knowledge.maxBytes (${maxBytes})`,
     LOCAL_BUDGET_HINT,
-  );
-}
-
-export function localTwin(entries: readonly KnowledgeEntry[], text: string): KnowledgeEntry | null {
-  const normalised = normaliseText(text);
-  return entries.find((entry) => entry.status === "active" && normaliseText(entry.text) === normalised) ?? null;
-}
-
-export function requireNoLocalTwin(local: string, text: string, where: string): void {
-  const twin = localTwin(listLocalKnowledge(local), text);
-  if (twin === null) return;
-  throw new Exit(
-    `${where} repeats the local entry ${twin.id}; local entries stay in this clone`,
-    "Keep it in local knowledge, or write a text that holds no private fact",
   );
 }

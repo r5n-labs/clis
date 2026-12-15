@@ -150,15 +150,19 @@ export const task = defineCommand({
             `Task "${started}" is active at stage ${stage}\n${instruction}\nThen: ari check, ari done`,
         );
         return;
-      case "block":
-        ctx.output.result(
-          await blockDocument(root, target, flags.block ?? ""),
-          ({ id: blocked }) => `Task "${blocked}" is blocked; a person answers with '${answerCommand(blocked)}'`,
-        );
+      case "block": {
+        const blocked = await blockDocument(root, target, flags.block ?? "");
+        if (!ctx.json && blocked.withheld !== undefined) process.stderr.write(`${withheldWarning(blocked.withheld)}\n`);
+        ctx.output.result(blocked, ({ id }) => `Task "${id}" is blocked; a person answers with '${answerCommand(id)}'`);
         return;
+      }
     }
   },
 });
+
+function withheldWarning(withheld: readonly string[]): string {
+  return `warning: the question held local knowledge (${withheld.join("; ")}), so ari recorded <local text> or <local id> in its place`;
+}
 
 function taskMode(flags: TaskFlags, id: string | undefined): TaskMode | null {
   const modes = (Object.keys(MODE_FLAGS) as TaskMode[]).filter((mode) => modeGiven(flags, mode));

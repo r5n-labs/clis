@@ -4,7 +4,8 @@ import { markNotesPromoted } from "../domain/record";
 import type { AriConfig, KnowledgeEntry, KnowledgeKind } from "../domain/types";
 import { type Clock, systemClock } from "./clock";
 import { allocateId, archived, dateOf, type EntryDraft, type EntryOrigin, entryFrom } from "./knowledge";
-import { listLocalKnowledge, localDirectory } from "./local-knowledge";
+import { localDirectory, withLocalLock } from "./local-knowledge";
+import { committedTexts, exemptionRevision, heldLocalTier, type LocalTier, readLocalTier } from "./privacy-guard";
 import {
   type Creation,
   commitRetirements,
@@ -16,7 +17,7 @@ import {
 } from "./sleep-changes";
 import { carryOutLogged, withSleepLock, writeLedger } from "./sleep-ledger";
 import type { PromotedNotes } from "./sleep-ledger-types";
-import { localTwinProblems, PROPOSAL_HINT, type Proposal, proposalProblems, readProposalFile } from "./sleep-proposal";
+import { localCopyProblems, PROPOSAL_HINT, type Proposal, proposalProblems, readProposalFile } from "./sleep-proposal";
 import { type RehearsalProblem, rehearsalMessage, rehearse } from "./sleep-rehearsal";
 import { doneTasks } from "./sleep-usage";
 import {
@@ -49,26 +50,29 @@ export async function applyProposal(root: string, file: string, options: ApplyOp
   const state = await stateDirectory(root);
   const at = (options.clock ?? systemClock)();
   const force = options.force === true;
-  const local = listLocalKnowledge(await localDirectory(root));
+  const local = await localDirectory(root);
+  const committed = await committedTexts(root, await exemptionRevision(root));
   return withSleepLock(state, () => {
-    const { entries, proposal, sha256 } = check(root, file, config, force, local);
-    const { entry, plan } = withKnowledgeIdsLock(state, () => {
-      const plan = planned(root, proposal, entries, at);
-      const entry = writeLedger(state, at, {
-        archived: plannedRetirements(root, plan.retirements),
-        created: plannedCreations(plan.creations),
-        forced: force,
-        kind: "apply",
-        promoted: promotedNotes(proposal),
-        proposal: { sha256 },
-        pruned: [],
-        reason: proposal.reason,
-      });
-      carryOutLogged(entry, () => {
-        for (const { entry: created } of plan.creations) writeKnowledgeEntry(root, created);
-      });
-      return { entry, plan };
-    });
+    const { entry, plan, proposal } = withKnowledgeIdsLock(state, () =>
+      withLocalLock(local, () => {
+        const { entries, proposal, sha256 } = check(root, file, config, force, heldLocalTier(local, committed));
+        const plan = planned(root, proposal, entries, at);
+        const entry = writeLedger(state, at, {
+          archived: plannedRetirements(root, plan.retirements),
+          created: plannedCreations(plan.creations),
+          forced: force,
+          kind: "apply",
+          promoted: promotedNotes(proposal),
+          proposal: { sha256 },
+          pruned: [],
+          reason: proposal.reason,
+        });
+        carryOutLogged(entry, () => {
+          for (const { entry: created } of plan.creations) writeKnowledgeEntry(root, created);
+        });
+        return { entry, plan, proposal };
+      }),
+    );
     carryOutLogged(entry, () => {
       commitRetirements(root, plan.retirements);
       for (const { notes, task } of proposal.promotions) {
@@ -86,8 +90,7 @@ export async function previewProposal(
 ): Promise<ProposalPreview> {
   const config = readConfig(root);
   const at = (options.clock ?? systemClock)();
-  const local = listLocalKnowledge(await localDirectory(root));
-  const { entries, proposal } = check(root, file, config, options.force === true, local);
+  const { entries, proposal } = check(root, file, config, options.force === true, await readLocalTier(root));
   const plan = planned(root, proposal, entries, at);
   return { ...viewOf(plan, proposal), changes: entryChanges(root, plan.retirements, plan.creations), dryRun: true };
 }
@@ -99,18 +102,12 @@ function planned(root: string, proposal: Proposal, entries: ReadonlyMap<string, 
   );
 }
 
-function check(
-  root: string,
-  file: string,
-  config: AriConfig,
-  force: boolean,
-  local: readonly KnowledgeEntry[],
-): Checked {
+function check(root: string, file: string, config: AriConfig, force: boolean, tier: LocalTier): Checked {
   const { proposal, sha256 } = readProposalFile(file, config);
   const entries = new Map(listKnowledge(root).map((entry) => [entry.id, entry]));
   const { tasks } = storedTasks(root, config);
   const records = new Map(tasks.map((task) => [task.contract.id, task.record]));
-  const problems = [...proposalProblems(proposal, entries, records, force), ...localTwinProblems(proposal, local)];
+  const problems = [...proposalProblems(proposal, entries, records, force), ...localCopyProblems(proposal, tier)];
   if (problems.length > 0) {
     const list = problems.map((problem) => `  - ${problem}`).join("\n");
     throw new Exit(`The sleep proposal has ${problems.length} problem(s):\n${list}`, PROPOSAL_HINT);

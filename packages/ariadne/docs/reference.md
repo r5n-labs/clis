@@ -287,7 +287,7 @@ Exits 0 when no check failed, also with warnings, and 1 when one did.
 
 One command for the tasks. Bare `ari task` lists them, `ari task <id>` shows one, and at most one mode flag does the rest: `--new` takes a title and no id, and `--ready`, `--start` and `--block` need an id. `--pack`, `--scope` and `--priority` go with `--new` only, `--status` filters the list, so it takes no id and no mode, and `--label` sets the labels with `--new` and otherwise filters the list, so it takes no id and no other mode. Every other combination, and an empty `--new` or `--block` text, is a usage error (exit 2) whose hint shows the right form. A task id never collides with a mode, because modes are flags.
 
-`ari task --new <title> [--pack <name>] [--scope <globs>] [--priority <level>] [--label <list>]` creates `.ari/tasks/<id>.md` from a template, with an id slugged from the title and numbered when a task, or a record whose contract is missing, already has it. `--scope` fills the contract's scope and keeps a brace glob whole: `src/{a,b}/**,docs/**` is two globs. `--priority` (`critical`, `high`, `normal` or `low`) and `--label` (comma-separated labels) write the contract's `priority` and `labels`; without them the contract has neither key. An unknown priority, an empty label list and labels that the contract would refuse (see [priority and labels](#priority-and-labels)) are usage errors. The document below stays the same with or without them.
+`ari task --new <title> [--pack <name>] [--scope <globs>] [--priority <level>] [--label <list>]` creates `.ari/tasks/<id>.md` from a template, with an id slugged from the title and numbered when a task, or a record whose contract is missing, already has it. `--scope` fills the contract's scope and keeps a brace glob whole: `src/{a,b}/**,docs/**` is two globs. `--priority` (`critical`, `high`, `normal` or `low`) and `--label` (comma-separated labels) write the contract's `priority` and `labels`; without them the contract has neither key. An unknown priority, an empty label list and labels that the contract would refuse (see [priority and labels](#priority-and-labels)) are usage errors. A title, label or scope glob that repeats [local knowledge](#copies-of-local-knowledge) is refused with `LocalCopyRefused` before an id is picked, and `--ready` and `--start` list a contract that repeats it among the contract's problems. The document below stays the same with or without them.
 
 ```json
 { "contractPath": ".ari/tasks/add-the-feature.md", "id": "add-the-feature", "pack": "basic", "status": "draft", "title": "Add the feature" }
@@ -339,7 +339,7 @@ A repository whose contracts use either key needs this version of ari everywhere
 { "base": "<commit>", "id": "…", "instruction": "…", "stage": "implement" }
 ```
 
-`ari task <id> --block <question>` blocks an active task with a question for a person: `{ "id", "question", "status": "blocked" }`. A person answers with `ari approve <id> --answer <text>` (see below).
+`ari task <id> --block <question>` blocks an active task with a question for a person: `{ "id", "question", "status": "blocked" }`, plus `withheld` when the question held [local knowledge](#copies-of-local-knowledge), which is recorded as `<local text>` and `<local id>`. A person answers with `ari approve <id> --answer <text>` (see below).
 
 ### `ari next` (JSON)
 
@@ -395,9 +395,9 @@ The command for every decision that only a person makes. Agent hooks refuse it i
 
 `ari approve <id>` records a person's approval of the current stage, signed with git `user.name` (exit 1 when it is unset): `{ "by", "id", "stage" }`, plus `"snapshot"` with the id of the [snapshot](#snapshots) that was saved of the plan, when one was written. It holds for the working tree and the stage's artifacts at that moment, so a later change needs a new approval, also one that a check of the same stage makes; it is refused while the contract or the gates differ from the frozen ones.
 
-`ari approve <id> --answer <text>` answers a blocked task, records the answer as a task note and a `decision` knowledge entry, and resets the attempts: `{ "id", "knowledgeId", "status": "active" }`. The note is marked promoted, because the entry already holds it, so the sleep pass does not offer it again. When the record cannot be written, for example because another answer came first, the entry is removed and nothing changes.
+`ari approve <id> --answer <text>` answers a blocked task, records the answer as a task note and a `decision` knowledge entry, and resets the attempts: `{ "id", "knowledgeId", "status": "active" }`. The note is marked promoted, because the entry already holds it, so the sleep pass does not offer it again. When the record cannot be written, for example because another answer came first, the entry is removed and nothing changes. An answer that repeats [local knowledge](#copies-of-local-knowledge) is refused with `LocalCopyRefused` before anything is written.
 
-`ari approve <id> --contract --reason <text> [--onto <ref>]` accepts a changed contract or changed gates: it re-freezes their hashes, the lock hashes and the current stage's test hashes, and withdraws the stage's approvals. Once stages have passed, another pack must start with the same stages. `--onto` moves the base after a rebase or merge.
+`ari approve <id> --contract --reason <text> [--onto <ref>]` accepts a changed contract or changed gates: it re-freezes their hashes, the lock hashes and the current stage's test hashes, and withdraws the stage's approvals. Once stages have passed, another pack must start with the same stages. `--onto` moves the base after a rebase or merge. A reason that repeats [local knowledge](#copies-of-local-knowledge) is refused with `LocalCopyRefused`, and a contract that repeats it is listed among the contract's problems, at any status.
 
 ```json
 { "base": "<commit>", "id": "…", "reason": "…", "status": "active" }
@@ -418,7 +418,7 @@ Checks that changed files lie inside the active task's scope; it is the `pre-com
 | Command | Result |
 | --- | --- |
 | `ari context [id] [--budget <tokens>]` | The context pack: `{ task, budget, estimatedTokens, sha256, knowledge, sections, omitted, text }`; text mode prints `text` with control and format characters escaped |
-| `ari note <text...> [--global] [--kind <kind>] [--scope <globs>]` | A task note, or with `--global` a knowledge entry of kind `fact` (default), `decision`, `constraint`, `pattern` or `gotcha` |
+| `ari note <text...> [--global] [--kind <kind>] [--scope <globs>]` | A task note, or with `--global` a knowledge entry of kind `fact` (default), `decision`, `constraint`, `pattern` or `gotcha`; a text or scope that repeats [local knowledge](#copies-of-local-knowledge) is refused with `LocalCopyRefused` |
 | `ari note --local <text...> [--kind <kind>] [--scope <globs>]` | A [local knowledge](#local-knowledge) entry that is never committed: `{ target: "local", entry }` |
 | `ari memory [--all] [--kind <kinds>] [--task <id>] [--path <globs>] [--tier <tier>]` | Active knowledge entries: `{ entries }`; `--all` adds archived ones, and the [filters](#filters) keep only some |
 | `ari memory <id>` | One entry and how many done tasks used it: `{ entry, uses }` |
@@ -511,7 +511,7 @@ The browser writes only through archive and unarchive, the same functions as `ar
 | Option | Effect |
 | --- | --- |
 | none | The deterministic pass: prunes the journals of done tasks, archives duplicates, decayed entries and entries over the byte budget, and reports the candidates for an agent's judgement |
-| `--apply <file>` | Applies a proposal of `merges`, `promotions`, `archive` and an optional `reason`. Refused, with the entries and tasks named and nothing written, when it retires an entry that one of the last `knowledge.rehearsalTasks` done tasks used and that nothing active replaces |
+| `--apply <file>` | Applies a proposal of `merges`, `promotions`, `archive` and an optional `reason`. Refused, with the entries and tasks named and nothing written, when it retires an entry that one of the last `knowledge.rehearsalTasks` done tasks used and that nothing active replaces, or when an entry's text or scope repeats [local knowledge](#copies-of-local-knowledge) |
 | `--force` | With `--apply`: also retire `constraint` and `decision` entries, and entries that recent tasks used |
 | `--dry-run` | With any mode: run every check, print what would change with a diff of each entry, and write nothing, not even the ledger |
 | `--if-due` | Run the pass only when sleep is due (a done task still has a journal, the active knowledge exceeds `knowledge.maxBytes`, or candidates wait); otherwise say that nothing is due and exit 0 |
@@ -1390,9 +1390,42 @@ A committed `.claude/settings.json` switches auto memory off for everyone who op
 - `ari memory` lists committed entries by id, then local ones; `--search` ranks both tiers together; `ari memory <id>`, `--archive` and `--unarchive` take a local id. An unreadable local file fails them with the hint `Fix or delete <path>; local entries are not in git`.
 - Every text output that shows a local entry marks it with `(local: never copy into a committed file)`: after the id in the context pack and the brief, after the kind and status in the list and search summaries, and on the first line of `ari memory <id>`. JSON documents keep their keys; the id carries the tier.
 - The sleep pass never reads the local tier: local entries are not deduplicated, do not decay and do not count toward `knowledge size`. A sleep proposal that names a `local:` id names an unknown entry.
-- A sleep proposal entry, an import entry with `"local": false`, `ari note --global` and a task note are refused when their normalised text equals an active local entry's: `<where> repeats the local entry <id>; local entries stay in this clone`.
-- The design gate of a pack whose artifact has sections fails a design that names a local id (`<path> cites the local entry <id>; local entries stay in this clone, so cite committed entries only`) or holds the normalised text of an active local entry of at least 24 characters (`<path> repeats the text of the local entry <id>; local entries stay in this clone`). `ari check` and `ari done` print the id; the failed attempt that `ari done` records in the task record shows `<local id>` in its place.
 - The context pack's journal event keeps only committed ids, so `knowledgeUsed` in a task record never names a local entry.
+
+#### Copies of local knowledge
+
+A text echoes a local entry, active or archived, when, after folding (NFKC, then every default-ignorable code point removed) and reading it as lower-case runs of letters and digits:
+
+| Kind | Rule |
+| --- | --- |
+| text | the entry's words, spanning at least 24 characters, appear in a row; a text whose words equal an entry's, at any length, is an exact copy and counts too |
+| words | 8 of the entry's words in a row, spanning at least 40 characters, appear in a row |
+| token | a distinctive token of the entry appears at token boundaries (a full stop before it is a boundary, so `api.<host>` and `ops@<host>` hold `<host>`): an e-mail address; an IP address other than loopback and `0.0.0.0`; a URL with a path, port or user on a host that is not loopback or reserved, and, when it has a path or port, the same address without its scheme, user, query, fragment, trailing `/` or a leading `www.`; a host followed by a path; a host name under `.internal`, `.local`, `.lan`, `.localdomain`, `.home.arpa`, `.corp`, `.intranet` or `.ts.net`, or of three or more labels with a digit, a hyphen or a public suffix; 16 or more hex digits with a digit and a letter; 20 or more base64-like characters mixing upper case, lower case and digits, without `=` padding, and each part of such a run between `/`, `_`, `-` and `+` that meets the same rule (a key-like token needs only no letter or digit beside it) |
+
+File names, member chains such as `task.record.status`, a chain whose first part is a code receiver (`this`, `self`, `super`, `window`, `document`, `globalThis`, `navigator`, `ctx`, `context`, `config`, `cfg`, `settings`, `options`, `opts`, `props`, `state`, `req`, `res`, `request`, `response`, `process`, `module`, `exports`, `env`, `user`, `err` or `error`) unless it follows `//` or `@` or ends in an internal suffix other than `.local` (so `config.corp.internal` and `config.internal` are host names, while `env.local` and `this.state.local` are not), a dotted name followed by a path with no letter on an unlisted suffix (`items.length/2`), two-label public hosts such as `npmjs.com`, hosts under `example.com`, `example.net`, `example.org` and the `.example`, `.test`, `.invalid` and `.localhost` names are not tokens, and a scheme and host alone count as the host. A `local:` id in any letter case cites an entry, and so do the 12 hex digits of an existing entry's id with no hex digit beside them. A `text` or `words` run that a committed knowledge entry or the root `AGENTS.md` or `CLAUDE.md` also holds is exempt; tokens and ids never are. Writes and gates read those files at the task's base (for a write, the active task's base, or HEAD when no task is active), never counting a checked file's own committed version, so a copy committed during the task exempts nothing.
+
+A local entry file that cannot be parsed still counts: its body is checked as that entry's text, and the first read in a process writes `warning: <problem>; ari still keeps its text out of committed files. Fix or delete <path>; local entries are not in git` on stderr. `ari task <id> --block`, `ari done` and the other checks go on; `ari memory`, `ari note --local` and `ari memory --import --apply` still fail on it.
+
+These writes refuse an echo with exit 1, the tag `LocalCopyRefused` and nothing written: a task note (`The note`), `ari note --global` (`The entry`, `The scope`), the answer of `--answer` and its decision entry (`The answer`), the reason of `--contract` (`The reason`) and `ari task --new` before it picks an id (`The title`, `The label`, `The scope`). The first problem is the message: ids first, then entries by id.
+
+- `<where> cites the local entry <id>; local entries stay in this clone, so cite committed entries only`
+- `<where> repeats the local entry <id>; local entries stay in this clone` (a `text` echo)
+- `<where> repeats words of the local entry <id>; local entries stay in this clone`
+- `<where> repeats a host name from the local entry <id>; local entries stay in this clone`, or `an e-mail address`, `an IP address`, `a URL`, `a long key-like string`
+
+The hint is `Read the local entry with 'ari memory <id>' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'`. An id that no entry has gives `<where> cites the local id <id>; local ids stay in this clone` and the hint `Leave the local id out, or keep the text in local knowledge with 'ari note --local'`.
+
+The same messages appear as problems in a list:
+
+- `ari task <id> --ready`, `--start` and an accepted contract change, at any status, list `the contract …` among the contract's problems.
+- `ari memory --sleep --apply` lists `merges[<i>].entry …`, `promotions[<i>].entry …` and `….scope …` among the proposal's problems, also with `--dry-run`.
+- `ari memory --import --apply` lists them for each entry with `"local": false`, and `entries[<i>] repeats entries[<j>], which this proposal keeps local; local entries stay in this clone` for an echo of an entry the same proposal keeps local, also with `--dry-run`.
+- The design gate of a pack whose artifact has sections or is traceable lists `<path> cites …` and `<path> repeats the text of …` and the other kinds for its design.
+- Every stage, after its gates, checks the `.ari/designs/*.md`, `.ari/knowledge/*.md` and `.ari/tasks/*.md` files and the root `AGENTS.md` and `CLAUDE.md` changed since the base (apart from a design that the stage's design gate checks) and adds their problems to the scope gate, else the artifact gate, else the first gate, which fails with `; 1 changed .ari or instruction file holds local text` or `; <n> changed .ari or instruction files hold local text` after its summary. For a file that existed at the base it reports only what the change added: an id the base version already cited, and an echo whose every match (the same kind of echo of the same entry with the same words) the base version already held, are left out, so an unrelated edit to `AGENTS.md`, or ari archiving a committed entry, does not fail the stage over text committed before the task. The check reads every file it needs at the base in one `git ls-tree` and one `git cat-file --batch`, however many files changed.
+
+`ari task <id> --block` is never refused. It records the question with `<local text>` in place of each echo and `<local id>` in place of each id, adds `withheld` (for example `["the local id <id>", "a host name from the local entry <id>"]`) to its JSON, and in text mode writes `warning: the question held local knowledge (<what>), so ari recorded <local text> or <local id> in its place` on stderr. The questions that ari composes, a reviewer's escalated question, and the summaries, details and check output tails of a failed attempt and of stage evidence are redacted the same way before they are written, outside the record lock; commands, exit codes, hashes and timings are kept, and `ari check` and `ari done` print the unredacted gates.
+
+The guard reads the tier under `locks/local.lock`, and `ari note --global`, the decision entry of `--answer`, sleep apply and import apply hold it until their entries are written. Locks nest as import, sleep, record, knowledge ids, local. Archiving an entry keeps it in the check; deleting its file under `knowledge/` ends it. A local id is the unsalted hash of its text, so an id is as private as the text.
 
 ## Importing Claude Code's auto memory
 
@@ -1498,7 +1531,7 @@ Write the proposal outside the repository, for example in `$TMPDIR`:
 }
 ```
 
-The keys are a closed list. `source` is required and must be `claude`; `entries` and `rejected` are optional, but one must be non-empty. An entry has `kind`, an optional `scope`, `text`, a required `local` and a non-empty `from` of file hashes. `--apply` reads the directory again and collects every problem before it writes anything: a bad key, kind, glob or text, or a text over `knowledge.maxEntryBytes`; a proposal file inside a worktree of this repository that git does not ignore; a hash that no current file has, or one both in `from` and in `rejected`; a committed entry whose text the privacy scan flags, or whose every file has `type: user`; a text that repeats an active entry of either tier or another entry of the proposal; and local entries past `knowledge.maxBytes`. Problems exit 1 with `The import proposal has <n> problem(s):`, one line each, and the hint `Fix the proposal file, then run 'ari memory --import --apply <file>' again`.
+The keys are a closed list. `source` is required and must be `claude`; `entries` and `rejected` are optional, but one must be non-empty. An entry has `kind`, an optional `scope`, `text`, a required `local` and a non-empty `from` of file hashes. `--apply` reads the directory again and collects every problem before it writes anything: a bad key, kind, glob or text, or a text over `knowledge.maxEntryBytes`; a proposal file inside a worktree of this repository that git does not ignore; a hash that no current file has, or one both in `from` and in `rejected`; a committed entry whose text the privacy scan flags, or whose every file has `type: user`; a text that repeats an active entry of either tier or another entry of the proposal; a committed entry whose text or scope echoes or cites a local entry, active or archived, or echoes an entry that the proposal keeps local (see [Copies of local knowledge](#copies-of-local-knowledge)); and local entries past `knowledge.maxBytes`. Problems exit 1 with `The import proposal has <n> problem(s):`, one line each, and the hint `Fix the proposal file, then run 'ari memory --import --apply <file>' again`.
 
 ### The import ledger
 

@@ -15,11 +15,11 @@ import {
   localIdFor,
   readLocalEntry,
   requireLocalBudget,
-  requireNoLocalTwin,
   rewriteLocalEntry,
   withLocalLock,
   writeLocalEntry,
 } from "./local-knowledge";
+import { type EntryGuard, entryTexts, withNoLocalCopy } from "./privacy-guard";
 import { runGit } from "./repo";
 import {
   knowledgeIds,
@@ -43,7 +43,7 @@ export type KnowledgeSearch = { query: string; matches: KnowledgeMatch[] };
 export type KnowledgeView = { entry: KnowledgeEntry; uses: number };
 export type ListOptions = { all?: boolean; filter?: EntryFilter; files?: readonly string[] };
 export type ArchiveOptions = { force?: boolean };
-export type AddOptions = { clock?: Clock; sources?: readonly string[] };
+export type AddOptions = { clock?: Clock; sources?: readonly string[]; guard?: EntryGuard };
 
 const PROTECTED_KINDS: readonly KnowledgeKind[] = ["constraint", "decision"];
 const KNOWLEDGE_ID_WORDS = 6;
@@ -102,19 +102,22 @@ export function createEntry(
   state: string,
   draft: EntryDraft,
   origin: Omit<EntryOrigin, "id">,
+  guard: EntryGuard = (write) => write(),
 ): KnowledgeEntry {
-  return withKnowledgeIdsLock(state, () => {
-    const taken = new Set(knowledgeIds(root));
-    for (;;) {
-      const entry = entryFrom(draft, { ...origin, id: allocateId(draft, taken) });
-      try {
-        writeKnowledgeEntry(root, entry);
-        return entry;
-      } catch (error) {
-        if (!knowledgeIds(root).includes(entry.id)) throw error;
+  return withKnowledgeIdsLock(state, () =>
+    guard(() => {
+      const taken = new Set(knowledgeIds(root));
+      for (;;) {
+        const entry = entryFrom(draft, { ...origin, id: allocateId(draft, taken) });
+        try {
+          writeKnowledgeEntry(root, entry);
+          return entry;
+        } catch (error) {
+          if (!knowledgeIds(root).includes(entry.id)) throw error;
+        }
       }
-    }
-  });
+    }),
+  );
 }
 
 export function archived(entry: KnowledgeEntry, supersededBy: string | null): KnowledgeEntry {
@@ -179,7 +182,7 @@ export function addKnowledge(root: string, state: string, input: EntryDraft, opt
   );
   const created = dateOf((options.clock ?? systemClock)());
   const origin = { created, sources: [...(options.sources ?? [])], supersedes: [] };
-  return createEntry(root, state, draft, origin);
+  return createEntry(root, state, draft, origin, options.guard);
 }
 
 export async function addGlobalNote(
@@ -189,8 +192,8 @@ export async function addGlobalNote(
 ): Promise<KnowledgeEntry> {
   readConfig(root);
   const state = await stateDirectory(root);
-  requireNoLocalTwin(await localDirectory(root), input.text, "The entry");
-  return addKnowledge(root, state, input, { ...options, sources: activeSources(root, state) });
+  const guard = await withNoLocalCopy(root, entryTexts(input, "The entry", "The scope"));
+  return addKnowledge(root, state, input, { ...options, guard, sources: activeSources(root, state) });
 }
 
 export async function addLocalNote(root: string, input: EntryDraft, options: AddOptions = {}): Promise<KnowledgeEntry> {

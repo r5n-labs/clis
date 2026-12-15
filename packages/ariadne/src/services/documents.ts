@@ -8,7 +8,7 @@ import { TASK_STATUSES } from "../domain/types";
 import { buildContext, type ContextPack } from "./context";
 import type { ScaffoldedDesign } from "./design-scaffold";
 import { addGlobalNote, addLocalNote, isKnowledgeKind } from "./knowledge";
-import { localDirectory, requireNoLocalTwin } from "./local-knowledge";
+import { requireNoLocalCopy } from "./privacy-guard";
 import { ledgerFromEnvironment } from "./run-ledger/ledger";
 import { type FinishedStage, finishStage } from "./run-loop";
 import { insideRun } from "./run-marker";
@@ -24,7 +24,7 @@ export type TaskListFilter = { statuses: readonly TaskStatus[]; labels?: readonl
 export type NewTaskDocument = TaskSummary & { contractPath: string; designs?: ScaffoldedDesign[] };
 export type ReadyDocument = { id: string; status: TaskStatus };
 export type StartDocument = { base: string | null; id: string; instruction: string; stage: string };
-export type BlockDocument = { id: string; question: string | null; status: TaskStatus };
+export type BlockDocument = { id: string; question: string | null; status: TaskStatus; withheld?: string[] };
 export type CheckDocument = {
   contractChanged: boolean;
   gates: GateResult[];
@@ -114,7 +114,8 @@ export async function startDraftDocument(root: string, id: string): Promise<Star
 
 export async function blockDocument(root: string, id: string, reason: string): Promise<BlockDocument> {
   const task = await blockTask(root, id, reason);
-  return { id: task.contract.id, question: task.record.question, status: task.record.status };
+  const withheld = task.withheld.length === 0 ? {} : { withheld: task.withheld };
+  return { id: task.contract.id, question: task.record.question, status: task.record.status, ...withheld };
 }
 
 export async function checkDocument(root: string): Promise<Reported<CheckDocument>> {
@@ -168,7 +169,7 @@ export async function noteDocument(root: string, input: NoteInput): Promise<Note
   if (local) return { entry: await addLocalNote(root, draft), target: "local" };
   if (global) return { entry: await addGlobalNote(root, draft), target: "knowledge" };
   readConfig(root);
-  requireNoLocalTwin(await localDirectory(root), text, "The note");
+  await requireNoLocalCopy(root, [{ text, where: "The note" }]);
   const task = await addNote(root, text, { byRun: insideRun() });
   const index = task.record.notes.length - 1;
   const added = task.record.notes[index];
