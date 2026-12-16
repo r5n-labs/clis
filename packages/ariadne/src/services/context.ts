@@ -1,12 +1,14 @@
 import { Exit } from "@r5n/cli-core";
 import { rankBm25 } from "../domain/bm25";
 import { compareStrings } from "../domain/compare";
+import { contentTerms } from "../domain/content-terms";
 import { scopesOverlap } from "../domain/entry-filter";
 import { matchesAny } from "../domain/glob";
 import { sha256Hex } from "../domain/hash";
 import { stableStringify } from "../domain/json";
 import { resolvePack, stageInstruction } from "../domain/packs";
 import { code, entryMarks, fenced, indent, isImported, isLocalId } from "../domain/quote";
+import { type ScopeRank, scopeSpecificity } from "../domain/scope-overlap";
 import { estimateTokens, utf8ByteLength } from "../domain/tokens";
 import type { FailedAttempt, JournalEvent, KnowledgeEntry, Note, Task } from "../domain/types";
 import { type Clock, systemClock } from "./clock";
@@ -34,7 +36,7 @@ export type ContextSection = {
   estimatedTokens: number;
   text: string;
 };
-export type ContextOmission = { section: ContextSectionName; count: number };
+export type ContextOmission = { section: ContextSectionName; count: number; ids?: string[] };
 export type ContextPack = {
   task: string;
   budget: number;
@@ -56,6 +58,10 @@ export type ContextOptions = {
 type Candidate = { section: ContextSectionName; text: string; knowledgeId: string | null };
 type ContractText = { fields: string; body: string };
 type OpenSection = { name: ContextSectionName; items: string[]; knowledge: string[] };
+type FilledSections = { sections: OpenSection[]; omitted: Candidate[] };
+type Layout = { fixed: readonly string[]; omitted: ContextOmission[]; sections: readonly OpenSection[]; text: string };
+type RankedRule = { entry: KnowledgeEntry; rank: ScopeRank; score: number };
+type ScoredEntry = { entry: KnowledgeEntry; score: number };
 
 const BYTES_PER_TOKEN = 4;
 const SECTION_SEPARATOR = "\n\n";
@@ -75,6 +81,10 @@ const SECTIONS: Readonly<Record<ContextSectionName, { title: string; unit: strin
 };
 const OMISSIBLE: readonly ContextSectionName[] = ["failure", "rules", "notes", "knowledge", "journal"];
 const FINAL_Y = /y$/;
+const OMITTED_RULE_IDS_SHOWN = 10;
+const MINIMAL_LEAD = "Omitted because the task and contract fill the budget";
+const READ_OMITTED_RULE = "read one with 'ari memory <id>'";
+const QUERY_SEPARATOR = " ";
 
 export async function buildContext(root: string, options: ContextOptions = {}): Promise<ContextPack> {
   const config = readConfig(root);
@@ -87,11 +97,13 @@ export async function buildContext(root: string, options: ContextOptions = {}): 
   const files = (await repositoryFiles(root)).filter((path) => matchesAny(path, task.contract.scope));
   const header = headerSection(root, task);
   const contract = contractSection(task);
+  const rules = relevantRules(task, entries, files);
+  const query = taskQuery(task);
   const candidates = [
     ...failureCandidates(task.record.lastFailure, options.commandOutput !== false),
-    ...ruleCandidates(task, entries, files),
+    ...ruleCandidates(task, rules, query),
     ...noteCandidates(task.record.notes),
-    ...knowledgeCandidates(task, entries, files),
+    ...knowledgeCandidates(task, entries, rules, files, query),
     ...journalCandidates(journalTail(state, id, config.context.journalTail)),
   ];
   const pack = assemble(id, budget, header, contract, candidates);
@@ -118,26 +130,40 @@ function assemble(
   candidates: readonly Candidate[],
 ): ContextPack {
   const limit = budget * BYTES_PER_TOKEN;
-  const whole = [header, joinBody(contract.fields, contract.body)];
-  const everything = fillSections(candidates, utf8ByteLength(whole.join(SECTION_SEPARATOR)), Number.POSITIVE_INFINITY);
-  const fits = utf8ByteLength(render(whole, everything.sections, null)) <= limit;
-  const reserve = utf8ByteLength(`${SECTION_SEPARATOR}${footer(budget, countBySection(candidates))}`);
-  const fixed = fits ? whole : [header, shortenedContract(id, header, contract, limit - reserve)];
-  const fixedText = fixed.join(SECTION_SEPARATOR);
-  const filled = fits ? everything : fillSections(candidates, utf8ByteLength(fixedText) + reserve, limit);
-  const omitted = countBySection(filled.omitted);
-  const text = render(fixed, filled.sections, omitted.length === 0 ? null : footer(budget, omitted));
-  const sections: ContextSection[] = [
-    sectionView("task", fixed[0] ?? "", 1),
-    sectionView("contract", fixed[1] ?? "", 1),
-    ...filled.sections.map((section) => sectionView(section.name, sectionText(section), section.items.length)),
-  ];
+  const full = [header, joinBody(contract.fields, contract.body)];
+  const everything = fillSections(candidates, utf8ByteLength(full.join(SECTION_SEPARATOR)), Number.POSITIVE_INFINITY);
+  const whole = layout(full, everything, null);
+  const wholeBytes = utf8ByteLength(whole.text);
+  if (wholeBytes <= limit) return packOf(id, budget, whole);
+  const reserve = footerReserve(budget, candidates);
+  const fixed = [header, shortenedContract(id, header, contract, limit - reserve)];
+  const fixedBytes = utf8ByteLength(fixed.join(SECTION_SEPARATOR));
+  const minimal = fixedBytes + reserve > limit;
+  const cut = layout(
+    fixed,
+    fillSections(candidates, fixedBytes + reserve, limit),
+    minimal ? MINIMAL_LEAD : budgetLead(budget),
+  );
+  return packOf(id, budget, minimal && wholeBytes <= utf8ByteLength(cut.text) ? whole : cut);
+}
+
+function layout(fixed: readonly string[], filled: FilledSections, lead: string | null): Layout {
+  const omitted = omissions(filled.omitted);
+  const note = lead === null || omitted.length === 0 ? null : footer(lead, omitted);
+  return { fixed, omitted, sections: filled.sections, text: render(fixed, filled.sections, note) };
+}
+
+function packOf(id: string, budget: number, { fixed, omitted, sections, text }: Layout): ContextPack {
   return {
     budget,
     estimatedTokens: estimateTokens(text),
-    knowledge: filled.sections.flatMap((section) => section.knowledge),
+    knowledge: sections.flatMap((section) => section.knowledge),
     omitted,
-    sections,
+    sections: [
+      sectionView("task", fixed[0] ?? "", 1),
+      sectionView("contract", fixed[1] ?? "", 1),
+      ...sections.map((section) => sectionView(section.name, sectionText(section), section.items.length)),
+    ],
     sha256: sha256Hex(text),
     task: id,
     text,
@@ -148,6 +174,7 @@ function shortenedContract(id: string, header: string, { body, fields }: Contrac
   const whole = joinBody(fields, body);
   if (utf8ByteLength([header, whole].join(SECTION_SEPARATOR)) <= limit) return whole;
   const note = `_The contract body is shortened to fit the budget; read ${contractFile(id)}._`;
+  if (utf8ByteLength(whole) <= utf8ByteLength(joinBody(fields, note))) return whole;
   let room =
     limit - utf8ByteLength([header, joinBody(fields, note)].join(SECTION_SEPARATOR)) - SECTION_SEPARATOR.length;
   const kept: string[] = [];
@@ -165,7 +192,7 @@ function joinBody(fields: string, body: string): string {
   return body.length === 0 ? fields : `${fields}${SECTION_SEPARATOR}${body}`;
 }
 
-function fillSections(candidates: readonly Candidate[], startBytes: number, limit: number) {
+function fillSections(candidates: readonly Candidate[], startBytes: number, limit: number): FilledSections {
   const sections: OpenSection[] = [];
   const omitted: Candidate[] = [];
   let bytes = startBytes;
@@ -204,19 +231,47 @@ function sectionView(name: ContextSectionName, text: string, items: number): Con
   return { estimatedTokens: estimateTokens(text), items, name, text, title: SECTIONS[name].title };
 }
 
-function countBySection(candidates: readonly Candidate[]): ContextOmission[] {
-  return OMISSIBLE.flatMap((section) => {
-    const count = candidates.filter((candidate) => candidate.section === section).length;
-    return count === 0 ? [] : [{ count, section }];
+function omissions(candidates: readonly Candidate[]): ContextOmission[] {
+  return OMISSIBLE.flatMap((section): ContextOmission[] => {
+    const left = candidates.filter((candidate) => candidate.section === section);
+    if (left.length === 0) return [];
+    if (section !== "rules") return [{ count: left.length, section }];
+    const ids = left.flatMap((candidate) => (candidate.knowledgeId === null ? [] : [candidate.knowledgeId]));
+    return [{ count: left.length, ids, section }];
   });
 }
 
-function footer(budget: number, omitted: readonly ContextOmission[]): string {
-  const parts = omitted.map(({ count, section }) => {
+function footerReserve(budget: number, candidates: readonly Candidate[]): number {
+  const worst = omissions(candidates).map((omission) =>
+    omission.ids === undefined ? omission : { ...omission, ids: longestIds(omission.ids) },
+  );
+  const longest = Math.max(...[budgetLead(budget), MINIMAL_LEAD].map((lead) => utf8ByteLength(footer(lead, worst))));
+  return utf8ByteLength(SECTION_SEPARATOR) + longest;
+}
+
+function longestIds(ids: readonly string[]): string[] {
+  return [...ids]
+    .sort((left, right) => utf8ByteLength(code(right)) - utf8ByteLength(code(left)))
+    .slice(0, OMITTED_RULE_IDS_SHOWN);
+}
+
+function budgetLead(budget: number): string {
+  return `Omitted to fit the budget of ${budget} tokens`;
+}
+
+function footer(lead: string, omitted: readonly ContextOmission[]): string {
+  const parts = omitted.map(({ count, ids, section }) => {
     const { unit } = SECTIONS[section];
-    return `${count} ${count === 1 ? unit : `${unit.replace(FINAL_Y, "ie")}s`}`;
+    const counted = `${count} ${count === 1 ? unit : `${unit.replace(FINAL_Y, "ie")}s`}`;
+    return ids === undefined ? counted : `${counted} (${omittedIds(ids, count)}; ${READ_OMITTED_RULE})`;
   });
-  return `_Omitted to fit the budget of ${budget} tokens: ${parts.join(", ")}._`;
+  return `_${lead}: ${parts.join(", ")}._`;
+}
+
+function omittedIds(ids: readonly string[], count: number): string {
+  const shown = ids.slice(0, OMITTED_RULE_IDS_SHOWN);
+  const rest = count - shown.length;
+  return `${shown.map(code).join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
 }
 
 function headerSection(root: string, task: Task): string {
@@ -276,10 +331,38 @@ function failureCandidates(failure: FailedAttempt | null, commandOutput: boolean
   return [{ knowledgeId: null, section: "failure", text }];
 }
 
-function ruleCandidates(task: Task, entries: readonly KnowledgeEntry[], files: readonly string[]): Candidate[] {
-  return relevantRules(task, entries, files)
-    .sort((left, right) => (PROTECTED_ORDER[left.kind] ?? 0) - (PROTECTED_ORDER[right.kind] ?? 0))
-    .map((entry) => knowledgeCandidate("rules", entry));
+function taskQuery({ contract }: Task): string {
+  const text = [contract.title, contract.body, ...contract.criteria.map((criterion) => criterion.text)].join("\n");
+  return contentTerms(text).join(QUERY_SEPARATOR);
+}
+
+function scored(query: string, entries: readonly KnowledgeEntry[]): ScoredEntry[] {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const ranked = rankBm25(
+    query,
+    entries.map((entry) => ({ id: entry.id, text: entry.text })),
+  );
+  return ranked.flatMap(({ id, score }) => {
+    const entry = byId.get(id);
+    return entry === undefined ? [] : [{ entry, score }];
+  });
+}
+
+function ruleCandidates(task: Task, rules: readonly KnowledgeEntry[], query: string): Candidate[] {
+  return scored(query, rules)
+    .map(({ entry, score }) => ({ entry, rank: scopeSpecificity(entry.scope, task.contract.scope), score }))
+    .sort(compareRules)
+    .map(({ entry }) => knowledgeCandidate("rules", entry));
+}
+
+function compareRules(left: RankedRule, right: RankedRule): number {
+  return (
+    left.rank.tier - right.rank.tier ||
+    (PROTECTED_ORDER[left.entry.kind] ?? 0) - (PROTECTED_ORDER[right.entry.kind] ?? 0) ||
+    right.rank.prefix - left.rank.prefix ||
+    right.score - left.score ||
+    compareStrings(left.entry.id, right.entry.id)
+  );
 }
 
 function relevantRules(task: Task, entries: readonly KnowledgeEntry[], files: readonly string[]): KnowledgeEntry[] {
@@ -293,20 +376,21 @@ function noteCandidates(notes: readonly Note[]): Candidate[] {
     .map(({ note }) => ({ knowledgeId: null, section: "notes", text: `- ${note.at}: ${indent(note.text)}` }));
 }
 
-function knowledgeCandidates(task: Task, entries: readonly KnowledgeEntry[], files: readonly string[]): Candidate[] {
-  const rules = new Set(relevantRules(task, entries, files).map((entry) => entry.id));
-  const others = entries.filter((entry) => !rules.has(entry.id));
-  const byId = new Map(others.map((entry) => [entry.id, entry]));
-  const { contract } = task;
-  const query = [contract.title, contract.body, ...contract.criteria.map((criterion) => criterion.text)].join("\n");
-  const ranked = rankBm25(
+function knowledgeCandidates(
+  task: Task,
+  entries: readonly KnowledgeEntry[],
+  rules: readonly KnowledgeEntry[],
+  files: readonly string[],
+  query: string,
+): Candidate[] {
+  const ruleIds = new Set(rules.map((entry) => entry.id));
+  const ranked = scored(
     query,
-    others.map((entry) => ({ id: entry.id, text: entry.text })),
-  );
-  return ranked.flatMap(({ id }) => {
-    const entry = byId.get(id);
-    return entry === undefined ? [] : [knowledgeCandidate("knowledge", entry)];
-  });
+    entries.filter((entry) => !ruleIds.has(entry.id)),
+  ).map((item) => ({ ...item, near: scopesOverlap(item.entry.scope, task.contract.scope, files) }));
+  const near = ranked.filter((item) => item.near);
+  const far = ranked.filter((item) => !item.near && item.score > 0);
+  return [...near, ...far].map(({ entry }) => knowledgeCandidate("knowledge", entry));
 }
 
 function knowledgeCandidate(section: ContextSectionName, entry: KnowledgeEntry): Candidate {

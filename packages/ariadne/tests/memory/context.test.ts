@@ -49,13 +49,7 @@ describe("ari context", () => {
       "journal",
     ]);
     expect(data.knowledge.slice(0, 3)).toEqual(["rule-in", "global-decision", "greeting-fact"]);
-    expect([...data.knowledge].sort()).toEqual([
-      "global-decision",
-      "greeting-fact",
-      "rule-in",
-      "rule-out",
-      "unrelated",
-    ]);
+    expect([...data.knowledge].sort()).toEqual(["global-decision", "greeting-fact", "rule-in", "unrelated"]);
     expect(data.omitted).toEqual([]);
     expect(data.sha256).toBe(createHash("sha256").update(data.text).digest("hex"));
     expect(data.estimatedTokens).toBe(utf8Tokens(data.text));
