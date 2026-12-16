@@ -8,6 +8,7 @@ import { matchesAny } from "../domain/glob";
 import { sha256Hex } from "../domain/hash";
 import { normaliseText } from "../domain/knowledge";
 import { reviewSummary } from "../domain/outcomes";
+import { reviewLimit, reviewLimitDetail } from "../domain/review-limit";
 import type {
   Approval,
   AriConfig,
@@ -347,12 +348,14 @@ function agentReview(context: GateContext): Promise<GateResult> {
 }
 
 async function commandReview(command: string, context: GateContext): Promise<GateResult> {
-  const spec = { name: "review", run: command, timeoutSeconds: context.config.checkTimeoutSeconds };
+  const limit = reviewLimit(context.config, null);
+  const spec = { name: "review", run: command, timeoutSeconds: limit.seconds };
   const trust = { config: context.config, root: context.root };
   const evidence = await runConfigSpecs(trust, REVIEW_COMMAND_ACTION, [spec], "pass", context.root);
   const failing = failingChecks(evidence);
   const summary = failing.length === 0 ? "the review command passed" : "the review command failed";
-  return gateResult("review", failing.length === 0, summary, failing, evidence);
+  const details = evidence.some((check) => check.timedOut) ? [...failing, reviewLimitDetail(limit)] : failing;
+  return gateResult("review", failing.length === 0, summary, details, evidence);
 }
 
 async function commandGate(run: string, context: GateContext): Promise<GateResult> {

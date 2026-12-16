@@ -381,7 +381,7 @@ function readRegression(value: unknown): AriConfig["regression"] {
 }
 
 function readReview(value: unknown): AriConfig["review"] {
-  const raw = readObject(value, "review", ["command", "agent", "model", "argus"]);
+  const raw = readObject(value, "review", ["command", "agent", "model", "argus", "timeoutSeconds"]);
   const command = fieldsOf(raw, "review", DEFAULT_CONFIG.review)("command", readNullableString);
   if (command !== null && command.trim().length === 0) {
     throw new ValidationError("review.command must be a command or null");
@@ -395,10 +395,13 @@ function readReview(value: unknown): AriConfig["review"] {
   }
   if (model !== null && agent === null) throw new ValidationError("review.model needs review.agent");
   const argus = raw.argus === undefined ? null : readReviewArgus(raw.argus);
+  const timeoutSeconds =
+    raw.timeoutSeconds === undefined ? null : readPositiveNumber(raw.timeoutSeconds, "review.timeoutSeconds");
   return {
     command,
     ...(agent === null ? {} : { agent }),
     ...(model === null ? {} : { model }),
     ...(argus === null ? {} : { argus }),
+    ...(timeoutSeconds === null ? {} : { timeoutSeconds }),
   };
 }

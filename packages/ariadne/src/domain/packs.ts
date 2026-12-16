@@ -242,9 +242,10 @@ export function gatesHash(
   config: Pick<AriConfig, "agents" | "regression" | "review" | "testGlobs">,
 ): string {
   const { agents, regression, review, testGlobs } = config;
+  const { timeoutSeconds: _, ...judged } = review;
   const stages = pack.stages.map(({ gates, name }) => ({ gates, name }));
   const reviewer = review.agent === undefined ? {} : { reviewer: agents[review.agent] ?? null };
-  return sha256Hex(stableStringify({ regression, review, stages, testGlobs, ...reviewer }));
+  return sha256Hex(stableStringify({ regression, review: judged, stages, testGlobs, ...reviewer }));
 }
 
 export function stageInstruction(stage: Stage, taskId: string): string {

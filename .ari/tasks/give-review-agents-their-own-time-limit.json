@@ -1,10 +1,419 @@
 {
   "approvals": [],
   "attempts": 0,
-  "base": null,
-  "contractHash": null,
-  "evidence": [],
-  "gatesHash": null,
+  "base": "f51222202768661c3089de8ff4ce703a5ea9777a",
+  "contractHash": "52e051b87bb7c89cd2949cb6c65003f2f83ea92cad81bc0836ef93002527b346",
+  "evidence": [
+    {
+      "at": "2026-12-16T21:12:33.538Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/give-review-agents-their-own-time-limit.md has 22554 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 37820,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "b209473c2e92678cb3a63d11d2946c29b779b1f625210d720a363a249f7f79c6",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\".ari/designs/give-review-agents-their-own-time-limit.md\",\"line\":23,\"summary\":\"The updated Context section is accurate at base f5122220. evaluateStage sends approval and review gates through reviewedGate, reviewerOf picks agentReview or commandReview, and commandReview builds its spec with context.config.checkTimeoutSeconds (services/gates.ts:283-356). classifiedReview uses agent.config.timeoutSeconds ?? config.checkTimeoutSeconds and pins the problem 'the review agent did not finish within <n> seconds' (services/review/run.ts:132,175).\"},{\"severity\":\"info\",\"file\":\".ari/designs/give-review-agents-their-own-time-limit.md\",\"line\":161,\"summary\":\"The combined AC-1 case can be built. Every gate in evaluateStage runs whatever an earlier gate decided, so one report shows all three gates. A contract check takes checkTimeoutSeconds when the contract is parsed (contract.ts:140,184), so changing checkTimeoutSeconds after the start applies on the next check. contractHash covers the contract text only, so changing the limit does not break the frozen contract. commandGate keeps checkTimeoutSeconds (gates.ts:359).\"},{\"severity\":\"info\",\"file\":\".ari/designs/give-review-agents-their-own-time-limit.md\",\"line\":127,\"summary\":\"The trust claim holds. trust/subject.ts pins only review.command and review.argus from review, so review.timeoutSeconds stays outside the trust digest without changing that file. The gatesHash exemption keeps the 0.10 bytes when the key is absent, so the pinned hashes in the locked packs.test.ts are unaffected.\"},{\"severity\":\"info\",\"file\":\".ari/designs/give-review-agents-their-own-time-limit.md\",\"line\":214,\"summary\":\"The open question on whether a timed-out review.command should become unavailable is out of scope. AC-3 requires 0.10 behaviour for it, so the design correctly defers the change to a person instead of escalating.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info .ari/designs/give-review-agents-their-own-time-limit.md:23: The updated Context section is accurate at base f5122220. evaluateStage sends approval and review gates through reviewedGate, reviewerOf picks agentReview or commandReview, and commandReview builds its spec with context.config.checkTimeoutSeconds (services/gates.ts:283-356). classifiedReview uses agent.config.timeoutSeconds ?? config.checkTimeoutSeconds and pins the problem 'the review agent did not finish within <n> seconds' (services/review/run.ts:132,175).",
+            "info .ari/designs/give-review-agents-their-own-time-limit.md:161: The combined AC-1 case can be built. Every gate in evaluateStage runs whatever an earlier gate decided, so one report shows all three gates. A contract check takes checkTimeoutSeconds when the contract is parsed (contract.ts:140,184), so changing checkTimeoutSeconds after the start applies on the next check. contractHash covers the contract text only, so changing the limit does not break the frozen contract. commandGate keeps checkTimeoutSeconds (gates.ts:359).",
+            "info .ari/designs/give-review-agents-their-own-time-limit.md:127: The trust claim holds. trust/subject.ts pins only review.command and review.argus from review, so review.timeoutSeconds stays outside the trust digest without changing that file. The gatesHash exemption keeps the 0.10 bytes when the key is absent, so the pinned hashes in the locked packs.test.ts are unaffected.",
+            "info .ari/designs/give-review-agents-their-own-time-limit.md:214: The open question on whether a timed-out review.command should become unavailable is out of scope. AC-3 requires 0.10 behaviour for it, so the design correctly defers the change to a person instead of escalating."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "db456441e1d255862342b8e063da90dc1bf48c111e431eedd7d9f818c4690511",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "718d3d00b104d6af8dd7817b41114aa8a4156f1ac45e75f08e987ef1265bf7d1",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+        "packages/ariadne/tests/helpers/run-queue.ts": "e19ef08ec3b8868f1566606e37c6dfe68c4d4026a3e66744106f3371fbdaf201",
+        "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal.ts": "383d3366c22c0a7ef8ac8b8dfc4f0e6d42b1695dadb02bfa16e747d0fd6a24a4",
+        "packages/ariadne/tests/helpers/workers.ts": "440d19396c9176e32c28b091a4dcbe63a64ed17240560681c7e2423beb3b8038"
+      },
+      "treeHash": "f43cd2abe286873488ed54730dfa3be57484334b"
+    },
+    {
+      "at": "2026-12-16T21:35:03.494Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/domain/review-limit.test.ts --timeout 30000",
+              "durationMs": 36,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "limit-unit",
+              "ok": true,
+              "outputSha256": "143f92fb2af01f76595b4ed6a710a010f709b7a2b7f8022dc7c1d93000ac0ad0",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 22 pass\n 0 fail\n 50 expect() calls\nRan 22 tests across 1 file. [28.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/review-limit.test.ts --timeout 30000",
+              "durationMs": 26999,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "limit-cli",
+              "ok": true,
+              "outputSha256": "b18e6ebf29ae60fd64fdc9b792249c259181e8f8986297fdc600c34fe57088ec",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 62 expect() calls\nRan 11 tests across 1 file. [26.99s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/review.test.ts packages/ariadne/tests/cli/frozen-gates.test.ts packages/ariadne/tests/cli/review-argus.test.ts packages/ariadne/tests/cli/run-silent.test.ts --timeout 30000",
+              "durationMs": 178575,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review-unchanged",
+              "ok": true,
+              "outputSha256": "e02012ad12185e75e520b6444975bf0dd258d1041177347528063f6f8a97b3bb",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 68 pass\n 0 fail\n 319 expect() calls\nRan 68 tests across 4 files. [178.57s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/domain/packs.test.ts packages/ariadne/tests/domain/config.test.ts packages/ariadne/tests/services/trust.test.ts --timeout 30000",
+              "durationMs": 2230,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hash-unchanged",
+              "ok": true,
+              "outputSha256": "1f42cf3689525cee19aacadb8276d266c38eebf208e1ff94ae226cc329636c9f",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 190 pass\n 0 fail\n 325 expect() calls\nRan 190 tests across 3 files. [2.22s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 969,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "39deaa968abf2aaeacf32cecf56b695bb38a359a1b95654592c848bf5ad95a8e",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [961.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 116,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ba33bf0aa57cd54f99899c02af5056116b7b62be85e2196b2678e31b7e1779b0",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,365 files across 7 projects [203.98ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 245,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "17ecc07be2ab884cc1d2d2b1cc5f54b43c82fa6aaa1c74aee8ff6e56a26781d6",
+              "outputTail": "Checked 461 files in 180ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 91,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "c57a65e34d49d967aec365cf1aa049feef784860242388a1580b75256ecfa88a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1119 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "11 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "8 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/review-limit.test.ts": "e9d63a3b57f3cf2928762c6371239afd458b93ab5866ea54bf366cc79367a671",
+        "packages/ariadne/tests/domain/review-limit.test.ts": "6c865127ae7952c39e072d188840d316df2f2b2641ba5f0a7428f689cd4d3edf",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "db456441e1d255862342b8e063da90dc1bf48c111e431eedd7d9f818c4690511",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "718d3d00b104d6af8dd7817b41114aa8a4156f1ac45e75f08e987ef1265bf7d1",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+        "packages/ariadne/tests/helpers/run-queue.ts": "e19ef08ec3b8868f1566606e37c6dfe68c4d4026a3e66744106f3371fbdaf201",
+        "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal.ts": "383d3366c22c0a7ef8ac8b8dfc4f0e6d42b1695dadb02bfa16e747d0fd6a24a4",
+        "packages/ariadne/tests/helpers/workers.ts": "440d19396c9176e32c28b091a4dcbe63a64ed17240560681c7e2423beb3b8038"
+      },
+      "treeHash": "c32e58fcc38a6047e8c54b33d018c0b18f702f81"
+    },
+    {
+      "at": "2026-12-16T22:23:45.861Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 33484,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "4e64aa86878d14207a5bc90446df2c8c562b045f363b95f1fe53a9437cfc2e99",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"packages/ariadne/src/domain/review-limit.ts\",\"line\":12,\"summary\":\"reviewLimit applies the contract's order: review.timeoutSeconds first, then agents.<name>.timeoutSeconds (review agents only), then the larger of 1800 and checkTimeoutSeconds. Each result names the key it came from. classifiedReview (services/review/run.ts) and commandReview (services/gates.ts) both use it. Contract checks, command gates, regression.setup, run.setup, argus and run turns still read checkTimeoutSeconds, argus's own timeoutSeconds or run.turnTimeoutSeconds unchanged.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/domain/packs.ts\",\"line\":245,\"summary\":\"gatesHash drops timeoutSeconds from review before hashing, so a configuration without the key hashes exactly as in 0.10. services/trust/subject.ts takes only review.command and review.argus, so the trust digest is also unaffected. The unit tests pin both, including the three 0.10 hashes, and check that the reviewer's own agents.<name>.timeoutSeconds is still covered.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/domain/config.ts\",\"line\":398,\"summary\":\"readReview accepts timeoutSeconds through readPositiveNumber, which rejects non-finite values and values ≤ 0 with 'review.timeoutSeconds must be a positive number'. The key appears in the parsed configuration only when it is set. routingEdit in services/agents/routing-setup.ts spreads the existing review object, so ari install and ari agents keep the key.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/cli/review-limit.test.ts\",\"line\":null,\"summary\":\"Every helper the test imports exists in tests/helpers, and the test adds no helper changes. The CLI cases cover AC-1 to AC-4: a check and a command gate time out in the same ari check where the review passes; review.timeoutSeconds beats the agent's limit; a review agent that times out reports unavailable with both problems and spends no attempt; a timed-out review.command still spends an attempt and gets the limit line; and a trusted, started task accepts the new key. The documentation read-back tests cover the paragraphs AC-5 names. Every changed file is inside the contract's scope.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info packages/ariadne/src/domain/review-limit.ts:12: reviewLimit applies the contract's order: review.timeoutSeconds first, then agents.<name>.timeoutSeconds (review agents only), then the larger of 1800 and checkTimeoutSeconds. Each result names the key it came from. classifiedReview (services/review/run.ts) and commandReview (services/gates.ts) both use it. Contract checks, command gates, regression.setup, run.setup, argus and run turns still read checkTimeoutSeconds, argus's own timeoutSeconds or run.turnTimeoutSeconds unchanged.",
+            "info packages/ariadne/src/domain/packs.ts:245: gatesHash drops timeoutSeconds from review before hashing, so a configuration without the key hashes exactly as in 0.10. services/trust/subject.ts takes only review.command and review.argus, so the trust digest is also unaffected. The unit tests pin both, including the three 0.10 hashes, and check that the reviewer's own agents.<name>.timeoutSeconds is still covered.",
+            "info packages/ariadne/src/domain/config.ts:398: readReview accepts timeoutSeconds through readPositiveNumber, which rejects non-finite values and values ≤ 0 with 'review.timeoutSeconds must be a positive number'. The key appears in the parsed configuration only when it is set. routingEdit in services/agents/routing-setup.ts spreads the existing review object, so ari install and ari agents keep the key.",
+            "info packages/ariadne/tests/cli/review-limit.test.ts: Every helper the test imports exists in tests/helpers, and the test adds no helper changes. The CLI cases cover AC-1 to AC-4: a check and a command gate time out in the same ari check where the review passes; review.timeoutSeconds beats the agent's limit; a review agent that times out reports unavailable with both problems and spends no attempt; a timed-out review.command still spends an attempt and gets the limit line; and a trusted, started task accepts the new key. The documentation read-back tests cover the paragraphs AC-5 names. Every changed file is inside the contract's scope."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/domain/review-limit.test.ts --timeout 30000",
+              "durationMs": 42,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "limit-unit",
+              "ok": true,
+              "outputSha256": "c7bea3cbfea071a819bfa7f1bf9625a591b96eb57956de67e776c6f6096f6f06",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 22 pass\n 0 fail\n 50 expect() calls\nRan 22 tests across 1 file. [33.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/review-limit.test.ts --timeout 30000",
+              "durationMs": 38560,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "limit-cli",
+              "ok": true,
+              "outputSha256": "fd3c33088bd1f259b240a0539edf109a81e446004bfd55c3e7dd4ede6b8a6e24",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 13 pass\n 0 fail\n 73 expect() calls\nRan 13 tests across 1 file. [38.55s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/review.test.ts packages/ariadne/tests/cli/frozen-gates.test.ts packages/ariadne/tests/cli/review-argus.test.ts packages/ariadne/tests/cli/run-silent.test.ts --timeout 30000",
+              "durationMs": 158511,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review-unchanged",
+              "ok": true,
+              "outputSha256": "3fa8f83d65b0e08086784a4b8f47eb41efb4d3b64228b47be13a59e0515ab186",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 68 pass\n 0 fail\n 319 expect() calls\nRan 68 tests across 4 files. [158.50s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/domain/packs.test.ts packages/ariadne/tests/domain/config.test.ts packages/ariadne/tests/services/trust.test.ts --timeout 30000",
+              "durationMs": 4865,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hash-unchanged",
+              "ok": true,
+              "outputSha256": "776f05af262f0a259dd1dcc2bf864b453d7113219969047536bb77e06c299dd5",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 190 pass\n 0 fail\n 325 expect() calls\nRan 190 tests across 3 files. [4.85s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 2007,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "8ca69a530d941c30208a8de7174e833c732c06175f023d2dd314e9619bb14d21",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1.99s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 228,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "96faae2a7a73b6751a72852312fb3aeab2dd2a56b9f877e095145b93df0ce833",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,365 files across 7 projects [403.63ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 489,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "d5f66a92a54e974a1d1384e2db4d45a74fda76b59ddd23cd9fcf47872e5a72ef",
+              "outputTail": "Checked 461 files in 362ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 178,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "c57a65e34d49d967aec365cf1aa049feef784860242388a1580b75256ecfa88a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1119 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "11 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "8 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/review-limit.test.ts": "a1d2e261cfd3d52035610a7a97929bc152f6ba83ebe7aecd66fefcff41b41914",
+        "packages/ariadne/tests/domain/review-limit.test.ts": "6c865127ae7952c39e072d188840d316df2f2b2641ba5f0a7428f689cd4d3edf",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "db456441e1d255862342b8e063da90dc1bf48c111e431eedd7d9f818c4690511",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "718d3d00b104d6af8dd7817b41114aa8a4156f1ac45e75f08e987ef1265bf7d1",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+        "packages/ariadne/tests/helpers/run-queue.ts": "e19ef08ec3b8868f1566606e37c6dfe68c4d4026a3e66744106f3371fbdaf201",
+        "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal.ts": "383d3366c22c0a7ef8ac8b8dfc4f0e6d42b1695dadb02bfa16e747d0fd6a24a4",
+        "packages/ariadne/tests/helpers/workers.ts": "440d19396c9176e32c28b091a4dcbe63a64ed17240560681c7e2423beb3b8038"
+      },
+      "treeHash": "9756a19210391d60eee133ba8fafd22e647c0ee4"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
   "history": [
     {
       "at": "2026-12-16T14:04:57.839Z",
@@ -12,16 +421,98 @@
       "detail": null,
       "stage": null,
       "type": "created"
+    },
+    {
+      "at": "2026-12-16T21:07:44.055Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-16T21:07:44.069Z",
+      "by": null,
+      "detail": "f51222202768661c3089de8ff4ce703a5ea9777a",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-16T21:12:33.538Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-16T21:35:03.494Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-16T22:23:45.861Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
     }
   ],
   "id": "give-review-agents-their-own-time-limit",
-  "journalStats": null,
+  "journalStats": {
+    "check": 6,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 149691508430708
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
-  "lockHashes": {},
-  "notes": [],
+  "lockHashes": {
+    "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+    "packages/ariadne/tests/cli/frozen-gates.test.ts": "6662dbf8521f449a9f5af8f48bc62ef10f88ec845d389bb57cbe8fa5b9158c76",
+    "packages/ariadne/tests/cli/review-argus.test.ts": "4d8dae73b73ae25957ee4f0de822562115dfa43fd74f0f8331f071681f7b68b7",
+    "packages/ariadne/tests/cli/review.test.ts": "baffca0bb7b9d1a6f61156fb1a4d08630ce94c2dce6842bb3088fd7dad62115f",
+    "packages/ariadne/tests/cli/run-silent.test.ts": "a484648da232b3c8561ca3fa46fdac57ef0145c23c38a437ce7798cbd5fb0b67",
+    "packages/ariadne/tests/domain/config.test.ts": "da606f88b80b5f0316e64aafceef6b0529b394224769cb79130888c2abad1406",
+    "packages/ariadne/tests/domain/packs.test.ts": "a71e5ebc4afd6b09c6c0eddf74b7b6d956048944cf33b84cb69944d19a7fe850",
+    "packages/ariadne/tests/services/trust.test.ts": "9da74e299e7fbb93437eaecc151f64fa1f57ab6ba4d26b0087c4e68ef420df26"
+  },
+  "notes": [
+    {
+      "at": "2026-12-16T21:35:12.343Z",
+      "promoted": false,
+      "text": "A timed-out review agent lists three problems: the timeout line, the review limit line, then 'the review agent printed nothing' from the verdict parser, so tests pin the first two with slice(0, 2)."
+    }
+  ],
   "question": null,
-  "stage": 0,
-  "stageTestHashes": {},
-  "status": "draft"
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/review-limit.test.ts": "a1d2e261cfd3d52035610a7a97929bc152f6ba83ebe7aecd66fefcff41b41914",
+    "packages/ariadne/tests/domain/review-limit.test.ts": "6c865127ae7952c39e072d188840d316df2f2b2641ba5f0a7428f689cd4d3edf",
+    "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+    "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+    "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+    "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+    "packages/ariadne/tests/helpers/cli.ts": "db456441e1d255862342b8e063da90dc1bf48c111e431eedd7d9f818c4690511",
+    "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+    "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+    "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+    "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+    "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+    "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+    "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+    "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+    "packages/ariadne/tests/helpers/pty.ts": "718d3d00b104d6af8dd7817b41114aa8a4156f1ac45e75f08e987ef1265bf7d1",
+    "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+    "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+    "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+    "packages/ariadne/tests/helpers/run-queue.ts": "e19ef08ec3b8868f1566606e37c6dfe68c4d4026a3e66744106f3371fbdaf201",
+    "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+    "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+    "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+    "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+    "packages/ariadne/tests/helpers/terminal.ts": "383d3366c22c0a7ef8ac8b8dfc4f0e6d42b1695dadb02bfa16e747d0fd6a24a4",
+    "packages/ariadne/tests/helpers/workers.ts": "440d19396c9176e32c28b091a4dcbe63a64ed17240560681c7e2423beb3b8038"
+  },
+  "status": "done"
 }

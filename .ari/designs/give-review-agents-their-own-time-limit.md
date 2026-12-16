@@ -2,7 +2,7 @@
 
 ## Problem
 
-A review borrows the limit of a check. `classifiedReview` in `services/review/run.ts` runs the review agent with `agent.config.timeoutSeconds ?? config.checkTimeoutSeconds`. `reviewGate` in `services/gates.ts` runs `review.command` with `checkTimeoutSeconds`. `checkTimeoutSeconds` defaults to 300 (`DEFAULT_CHECK_TIMEOUT_SECONDS`). A model review takes longer than that, and how much longer depends on the criteria, because the reviewer reads the code they name.
+A review borrows the limit of a check. `classifiedReview` in `services/review/run.ts` runs the review agent with `agent.config.timeoutSeconds ?? config.checkTimeoutSeconds`. `commandReview` in `services/gates.ts` runs `review.command` with `checkTimeoutSeconds`. `checkTimeoutSeconds` defaults to 300 (`DEFAULT_CHECK_TIMEOUT_SECONDS`). A model review takes longer than that, and how much longer depends on the criteria, because the reviewer reads the code they name.
 
 The evidence:
 
@@ -20,7 +20,12 @@ A review that times out gives no verdict and is classed `unavailable`. It spends
 What exists and must be respected:
 
 - `domain/config.ts`. `readReview` reads `review` through `readObject(value, "review", ["command", "agent", "model", "argus"])` and adds `agent`, `model` and `argus` only when set. `readObject` refuses an unknown key with "`review has unknown key "<key>"; expected …`", so an older ari rejects any new key. Agent `timeoutSeconds` and `review.argus.timeoutSeconds` use `readPositiveNumber` ("`<path> must be a positive number`").
-- The active task `harden-model-names-the-review-copy-and-the` changes `readReview` (`review.model` through `readModelName`). In `services/gates.ts` it also routes the review and approval gates through a new `reviewedGate`. This task depends on it and builds on the code as that task leaves it.
+- The task `harden-model-names-the-review-copy-and-the` is done (commit `f5122220`, this task's base), and this task builds on the code as it left it:
+  - `readReview` reads `review.model` through `readModelName`;
+  - in `services/gates.ts`, `evaluateStage` sends the `approval` and `review` gates through `reviewedGate(kind, context, last)`. It hashes the tree before and after the reviewer and once more at the end of the stage;
+  - `reviewerOf(context)` picks the reviewer: `agentReview` (which calls `agentReviewGate`) when `review.agent` is set, else `commandReview(command, context)` when `review.command` is set;
+  - `commandReview` builds the spec `{ name: "review", run: command, timeoutSeconds: context.config.checkTimeoutSeconds }`, runs it through `runConfigSpecs` and gives the details `failingChecks(evidence)`. A timed-out check reads "`review should pass but timed out after <ms> ms`".
+- This repository's own `.ari/config.json` already raised `checkTimeoutSeconds` from 300 to 1800 (commit `c1a1495a`), the 0.10 workaround: every review and every contract check now waits up to half an hour.
 - `domain/types.ts`: `review: { command: string | null; agent?: string; model?: string; argus?: ReviewArgus }`.
 - `domain/packs.ts` `gatesHash(pack, config)` hashes `stableStringify({ regression, review, stages, testGlobs, ...reviewer })`. `reviewer` is `agents[review.agent]` when a review agent is set. Records freeze this hash at `--start`, and `ari check` and `ari done` refuse a mismatch until a person accepts it. `tests/domain/packs.test.ts` pins three 0.10 hashes: `58665809…` for `{}`, `a139206a…` for `review.command`, and `af00a647…` for a codex review agent.
 - `services/trust/subject.ts` pins explicit keys only: every `agents` entry, `review.command`, `review.argus`, `regression.setup`, `run.setup`, `run.notify` and command gates. A new `review` key does not enter the trust digest unless added there.
@@ -101,9 +106,10 @@ The text holds no command that only people run, and it names the one key that is
 - `services/review/run.ts` `classifiedReview` computes `const limit = reviewLimit(config, agent)` and passes `limit.seconds` as `timeoutSeconds`. On a timeout `runProblems` holds the pinned problem `the review agent did not finish within ${limit.seconds} seconds`, followed by `reviewLimitDetail(limit)`.
   - The gate (`agentReviewGate`) and `ari review` both go through this function.
   - The review stays `unavailable`, `ari done` spends no attempt, and `ari review --json` lists both problems.
-- `services/gates.ts`: the review-command path computes `const limit = reviewLimit(context.config, null)`. That path is `reviewGate` today, or wherever the harden task leaves the `review.command` spec. It runs `review.command` with `limit.seconds`.
-  - When an evidence entry has `timedOut`, the gate's details are the failing checks followed by `reviewLimitDetail(limit)`.
+- `services/gates.ts`: `commandReview(command, context)` computes `const limit = reviewLimit(context.config, null)` and builds its spec with `timeoutSeconds: limit.seconds`.
+  - When an evidence entry has `timedOut`, the gate's details are the failing checks followed by `reviewLimitDetail(limit)`; otherwise they are the failing checks alone, as in 0.10.
   - The summary stays "the review command failed", a `verdict` failure that spends an attempt, as in 0.10.
+  - `reviewedGate`, `reviewerOf`, the tree rechecks and `commandGate` do not change.
 - Unchanged:
   - contract checks and invariants, command gates, `run.setup` and `regression.setup` (`checkTimeoutSeconds`);
   - argus (`review.argus.timeoutSeconds ?? checkTimeoutSeconds`);
@@ -132,8 +138,10 @@ The text holds no command that only people run, and it names the one key that is
   - step 3 of "Review agents" names the review limit and its order;
   - the run configuration paragraph, which today warns that "`timeoutSeconds` on the agent that `review.agent` names would change the frozen gates of every started task and the trust digest", adds that a slow review raises `review.timeoutSeconds` instead, which is outside the gates hash and the trust digest;
   - the `review` configuration paragraph lists the key.
+- The trust paragraphs of both docs ("What the record pins", "What is pinned") name `checkTimeoutSeconds`, `review.timeoutSeconds` and `run.turnTimeoutSeconds` among the settings outside the trust record, never a class of timeouts, because the record pins `review.argus.timeoutSeconds` and `run.notify.timeoutSeconds` with the rest of their objects.
 - `README.md`:
-  - the run advice (line 248) says to raise `review.timeoutSeconds` for slow reviews;
+  - the review agent paragraph, the run advice (line 248) and "Tuning ari to a repository" give the whole order: `review.timeoutSeconds`, else the review agent's own `agents.<name>.timeoutSeconds`, else the larger of 1800 and `checkTimeoutSeconds`;
+  - the run advice says to raise `review.timeoutSeconds` for slow reviews, and keeps saying that the reviewer's agent key limits the review whenever `review.timeoutSeconds` is not set;
   - "Tuning ari to a repository" says after `checkTimeoutSeconds` that reviews have their own limit;
   - both say that an older ari rejects a configuration with `review.timeoutSeconds` (`review has unknown key`), so every copy of ari that reads the repository, CI included, must be upgraded first.
 
@@ -151,7 +159,13 @@ The text holds no command that only people run, and it names the one key that is
 `tests/cli/review-limit.test.ts` (CLI, with `perTestRepo(() => seededRepo(...))`, `reviewedTask`, `reviewerBehaviour`, `editConfig` and `record`):
 
 - `checkTimeoutSeconds: 1` and a reviewer that runs `sleep 2` and then prints a pass verdict: the review gate of `ari check --json` passes, and `ari review --agent critic --json` reports `ok: true, timedOut: false`.
-- A task started through `reviewedTask` with the contract check `sleep 2` (its `check` option), then `checkTimeoutSeconds: 1` and `review.timeoutSeconds: 30`, and the same sleeping reviewer: in one `ari check --json` the checks gate fails because the check timed out (its evidence has `timedOut: true`), while the review gate passes. Every gate runs whatever an earlier gate decided, so both show in the same report. This pins that checks keep `checkTimeoutSeconds` while reviews take the new limit.
+- One `ari check --json` shows that checks and command gates keep `checkTimeoutSeconds` while the review takes the new limit:
+  - set-up: a project pack `limited` with the gates `checks`, a `command` gate `sleep 2`, `review` and `scope`; the stand-in reviewer `critic` (`standInReviewer`, reading `reviewerBehaviour`'s script); a task started with the contract check `sleep 2`; then `checkTimeoutSeconds: 1` and `review.timeoutSeconds: 30`, and a reviewer that sleeps 2 seconds before its pass verdict;
+  - the checks gate fails because the check timed out (its evidence has `timedOut: true`), the command gate fails the same way, and the review gate passes;
+  - every gate runs whatever an earlier gate decided, so all three show in the same report.
+- `run.setup`, `regression.setup`, argus and `ari run` turns keep their code unchanged. The locked `tests/cli/review-argus.test.ts` (argus's own limit) and `tests/cli/run-silent.test.ts` (an agent's limit over `run.turnTimeoutSeconds`) keep passing. Two cases pin the fallbacks that no locked suite runs, each with `checkTimeoutSeconds: 1` and `review.timeoutSeconds: 30`:
+  - `review.argus` without its own `timeoutSeconds` and a fake argus that sleeps 3 seconds: `ari review --json` passes with the warning `argus did not finish within 1 seconds`;
+  - `run.setup: [["sleep", "3"]]`: `ari run --all --json` skips the task with `run.setup[0] (sleep 3) did not finish within 1 seconds`.
 - `review.timeoutSeconds: 1` and `sleep 5`:
   - `ari done --json` gives `{ attempts: 0, outcome: "unavailable" }`, and the record's `attempts` is unchanged;
   - the review gate's summary is `the review agent critic gave no verdict`;
@@ -173,7 +187,7 @@ The locked suites keep their exact assertions, in particular:
 
 ## Acceptance criteria
 
-- AC-1: `review.timeoutSeconds` is an optional positive number, absent unless set. `reviewLimit` applies `review.timeoutSeconds`, then the review agent's `agents.<name>.timeoutSeconds`, then the larger of 1800 and `checkTimeoutSeconds` (`review.command` skips the agent step), with the key each came from. Checks, command gates, `run.setup`, argus and `run.turnTimeoutSeconds` keep their limits; a CLI case shows a contract check timing out under `checkTimeoutSeconds` while the review in the same `ari check` passes.
+- AC-1: `review.timeoutSeconds` is an optional positive number, absent unless set. `reviewLimit` applies `review.timeoutSeconds`, then the review agent's `agents.<name>.timeoutSeconds`, then the larger of 1800 and `checkTimeoutSeconds` (`review.command` skips the agent step), with the key each came from. Checks, command gates, `run.setup`, argus and `run.turnTimeoutSeconds` keep their limits; a CLI case shows a contract check and a command gate timing out under `checkTimeoutSeconds` while the review in the same `ari check` passes.
 - AC-2: With `checkTimeoutSeconds` 1, a reviewer that takes 2 seconds passes the gate and `ari review`, and so does `review.command "sleep 2"`. `review.timeoutSeconds` 30 beats an agent `timeoutSeconds` of 1.
 - AC-3: A review agent past its limit gives no verdict: the summary says so, the details hold the pinned timeout problem and the limit line naming its key and asking a person to raise `review.timeoutSeconds`, `ari done` spends no attempt, and `ari review --json` lists both. A `review.command` past its limit fails as in 0.10, with the limit line.
 - AC-4: `gatesHash` leaves `review.timeoutSeconds` out, so the 0.10 hashes are unchanged. Adding, changing or removing the key changes neither the gates hash nor the trust digest, and a started, trusted task accepts it. The reviewer's own agent key stays covered as in 0.10.
@@ -184,7 +198,7 @@ The locked suites keep their exact assertions, in particular:
 Changes:
 
 - `packages/ariadne/src/domain/review-limit.ts` (new), `config.ts` (`readReview`), `types.ts` (the `review` type) and `packs.ts` (`gatesHash`);
-- `src/services/review/run.ts` (`classifiedReview`) and `src/services/gates.ts` (the review-command spec and details);
+- `src/services/review/run.ts` (`classifiedReview`) and `src/services/gates.ts` (`commandReview`: the spec's limit and the details);
 - `tests/domain/review-limit.test.ts` and `tests/cli/review-limit.test.ts`, plus `tests/helpers/**` only if a helper needs a new option;
 - `docs/reference.md`, `docs/design.md` and `README.md`.
 
@@ -199,4 +213,6 @@ Left alone:
 - **An older ari rejects the key** ("review has unknown key"). A repository that sets it breaks a pinned older `ari verify` in CI. The README note says to upgrade every copy first. The key is optional and never written by `ari install`, so nothing changes until a person adds it.
 - **Longer default waits.** A hung reviewer now holds a stage for up to 30 minutes instead of 5 before it reports `unavailable`. That is the trade the evidence asks for. A person can lower `review.timeoutSeconds` without touching frozen gates.
 - **A limit outside the hash.** A person can shorten the limit of a started task's review without approval. That changes only how long ari waits, never what passes, so it is safe in the same way that `run.turnTimeoutSeconds` is.
+- **A turn still bounds the reviews inside it.** When a task agent runs `ari done` itself during an `ari run` turn, its reviewer runs inside that turn, and the turn's limit (the agent's `timeoutSeconds`, else `run.turnTimeoutSeconds`, default 3600) still stops it. The settle that ari runs after the turn starts the reviewer outside any turn, with the review limit. The default 1800 fits inside the default turn, so nothing changes there.
+- **This repository's own workaround.** `.ari/config.json` here holds `checkTimeoutSeconds: 1800`. After the upgrade a person may lower it again, because reviews no longer need it. This task does not change `.ari/config.json`, which only people edit.
 - **Open question: should a timed-out `review.command` become `unavailable`, as a timed-out agent is?** This design keeps 0.10's class (a verdict failure that spends an attempt), because the command is the repository's own script and its timeout is like a failed check. Changing the class would touch `domain/outcomes.ts` and its locked tests, so it is left as a follow-up for a person to decide.
