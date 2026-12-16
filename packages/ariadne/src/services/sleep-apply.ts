@@ -17,7 +17,13 @@ import {
 } from "./sleep-changes";
 import { carryOutLogged, withSleepLock, writeLedger } from "./sleep-ledger";
 import type { PromotedNotes } from "./sleep-ledger-types";
-import { localCopyProblems, PROPOSAL_HINT, type Proposal, proposalProblems, readProposalFile } from "./sleep-proposal";
+import {
+  committedTextProblems,
+  PROPOSAL_HINT,
+  type Proposal,
+  proposalProblems,
+  readProposalFile,
+} from "./sleep-proposal";
 import { type RehearsalProblem, rehearsalMessage, rehearse } from "./sleep-rehearsal";
 import { doneTasks } from "./sleep-usage";
 import {
@@ -107,7 +113,7 @@ function check(root: string, file: string, config: AriConfig, force: boolean, ti
   const entries = new Map(listKnowledge(root).map((entry) => [entry.id, entry]));
   const { tasks } = storedTasks(root, config);
   const records = new Map(tasks.map((task) => [task.contract.id, task.record]));
-  const problems = [...proposalProblems(proposal, entries, records, force), ...localCopyProblems(proposal, tier)];
+  const problems = [...proposalProblems(proposal, entries, records, force), ...committedTextProblems(proposal, tier)];
   if (problems.length > 0) {
     const list = problems.map((problem) => `  - ${problem}`).join("\n");
     throw new Exit(`The sleep proposal has ${problems.length} problem(s):\n${list}`, PROPOSAL_HINT);

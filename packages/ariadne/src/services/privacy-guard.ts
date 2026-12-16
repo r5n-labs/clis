@@ -15,8 +15,9 @@ import {
   uniqueBy,
   uniqueIds,
 } from "../domain/local-echo";
+import { describeFlag, type PrivacyFlag, redactPrivate, scanPrivacy } from "../domain/privacy";
 import { withoutLocalIds } from "../domain/quote";
-import type { Redact } from "../domain/record";
+import { type Redact, withPrivateRedaction } from "../domain/record";
 import type { KnowledgeEntry } from "../domain/types";
 import {
   listLocalKnowledge,
@@ -39,12 +40,18 @@ export type LocalTier = {
 };
 export type Withheld = { text: string; withheld: string[] };
 export type EntryGuard = <T>(write: () => T) => T;
-export type AriFileProblems = { files: number; problems: string[] };
+export type AriFileProblems = { local: number; private: number; problems: string[] };
 
 type LocalCopy = { message: string; hint: string; withheld: string };
 type CopyStyle = "write" | "file";
 
 const LOCAL_COPY_REFUSED = "LocalCopyRefused";
+export const PRIVATE_DATA_REFUSED = "PrivateDataRefused";
+export const PRIVATE_HINT =
+  "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari";
+const COMMITTED = "it would be committed";
+const COMMIT_MODE = "commit";
+const DESCRIPTION_JOINER = " and ";
 const HEAD_REVISION = "HEAD";
 const STAYS = "local entries stay in this clone";
 const INSTRUCTION_FILES: readonly string[] = ["AGENTS.md", "CLAUDE.md"];
@@ -128,15 +135,35 @@ export function entryTexts(
   return [{ text: draft.text, where }, ...draft.scope.map((glob) => ({ text: glob, where: scopeWhere }))];
 }
 
-export async function requireNoLocalCopy(
+export function privateDataProblems(texts: readonly Committable[], style: CopyStyle = "write"): string[] {
+  const problems = texts.flatMap(({ text, where }) =>
+    style === "file" ? flaggedLines(where, text, null) : flaggedText(where, scanPrivacy(text, COMMIT_MODE)),
+  );
+  return [...new Set(problems)];
+}
+
+export function committableMessages(texts: readonly Committable[], tier: LocalTier): string[] {
+  const messages = texts.flatMap((text) => {
+    const copies = localCopyMessages([text], tier);
+    return copies.length > 0 ? copies : privateDataProblems([text]);
+  });
+  return [...new Set(messages)];
+}
+
+export function committableFileMessages(path: string, text: string, tier: LocalTier): string[] {
+  const copies = fileCopyMessages(path, text, tier);
+  return copies.length > 0 ? copies : privateDataProblems([{ text, where: path }], "file");
+}
+
+export async function requireCommittable(
   root: string,
   texts: readonly Committable[],
   revision?: string,
 ): Promise<void> {
-  refuseLocalCopies(texts, await readLocalTier(root, revision));
+  refuseUncommittable(texts, await readLocalTier(root, revision));
 }
 
-export async function withNoLocalCopy(
+export async function withCommittable(
   root: string,
   texts: readonly Committable[],
   revision?: string,
@@ -145,21 +172,21 @@ export async function withNoLocalCopy(
   const committed = await committedTexts(root, revision ?? (await exemptionRevision(root)));
   return (write) =>
     withLocalLock(local, () => {
-      refuseLocalCopies(texts, heldLocalTier(local, committed));
+      refuseUncommittable(texts, heldLocalTier(local, committed));
       return write();
     });
 }
 
-export async function localRedaction(root: string, revision?: string): Promise<Redact> {
-  const tier = await readLocalTier(root, revision);
-  if (tier.sources.length === 0) return withoutLocalIds;
-  return (text) => withoutLocalIds(redactFound(findLocal(text, tier.index)));
+export async function committedRedaction(root: string, revision?: string): Promise<Redact> {
+  return withPrivateRedaction(await localRedaction(root, revision));
 }
 
 export function withheldText(text: string, tier: LocalTier): Withheld {
   const found = findLocal(text, tier.index);
   const withheld = copiesFound("", found, tier, "write").map((copy) => copy.withheld);
-  return { text: withoutLocalIds(redactFound(found)), withheld: [...new Set(withheld)] };
+  const local = withoutLocalIds(redactFound(found));
+  const kinds = scanPrivacy(local, COMMIT_MODE).map(({ flag }) => describeFlag(flag));
+  return { text: redactPrivate(local), withheld: [...new Set([...withheld, ...kinds])] };
 }
 
 export async function changedAriFileProblems(
@@ -169,19 +196,58 @@ export async function changedAriFileProblems(
   except: readonly string[],
 ): Promise<AriFileProblems> {
   const checked = changed.filter((path) => checkedFile(path) && !except.includes(path) && existsSync(join(root, path)));
-  if (checked.length === 0) return { files: 0, problems: [] };
+  if (checked.length === 0) return { local: 0, private: 0, problems: [] };
   const local = await localDirectory(root);
   const tiered = existsSync(local);
   const files = await filesAt(root, base, tiered ? [KNOWLEDGE_DIRECTORY, ...INSTRUCTION_FILES, ...checked] : checked);
   const tier = tiered ? localTierWith(local, committedOf(files)) : tierOf([], [], NO_COMMITTED);
-  const found = checked.map((path) =>
-    addedCopyMessages(path, readFileSync(join(root, path), "utf8"), files.get(path) ?? null, tier),
-  );
-  return { files: found.filter((problems) => problems.length > 0).length, problems: found.flat() };
+  const found = checked.map((path) => {
+    const text = readFileSync(join(root, path), "utf8");
+    const before = files.get(path) ?? null;
+    const local = addedCopyMessages(path, text, before, tier);
+    return { local, private: local.length > 0 ? [] : flaggedLines(path, text, before) };
+  });
+  return {
+    local: found.filter((file) => file.local.length > 0).length,
+    private: found.filter((file) => file.private.length > 0).length,
+    problems: found.flatMap((file) => [...file.local, ...file.private]),
+  };
 }
 
 export function fileCopyMessages(path: string, text: string, tier: LocalTier): string[] {
   return localCopies([{ text, where: path }], tier, "file").map((copy) => copy.message);
+}
+
+async function localRedaction(root: string, revision?: string): Promise<Redact> {
+  const tier = await readLocalTier(root, revision);
+  if (tier.sources.length === 0) return withoutLocalIds;
+  return (text) => withoutLocalIds(redactFound(findLocal(text, tier.index)));
+}
+
+function flaggedText(where: string, flags: readonly PrivacyFlag[]): string[] {
+  if (flags.length === 0) return [];
+  const described = flags.map(({ flag, line }) => `${describeFlag(flag)} (line ${line})`);
+  return [`${where} holds ${described.join(DESCRIPTION_JOINER)}; ${COMMITTED}`];
+}
+
+function flaggedLines(path: string, text: string, before: string | null): string[] {
+  const held = new Set(before === null ? [] : before.split(LINE_END));
+  const lines = text.split(LINE_END);
+  const byLine = new Map<number, string[]>();
+  for (const { flag, line } of scanPrivacy(text, COMMIT_MODE)) {
+    if (held.has(lines[line - 1] ?? "")) continue;
+    byLine.set(line, [...(byLine.get(line) ?? []), describeFlag(flag)]);
+  }
+  return [...byLine].map(
+    ([line, described]) => `${path} holds ${described.join(DESCRIPTION_JOINER)} (line ${line}); ${COMMITTED}`,
+  );
+}
+
+function refuseUncommittable(texts: readonly Committable[], tier: LocalTier): void {
+  refuseLocalCopies(texts, tier);
+  const first = privateDataProblems(texts)[0];
+  if (first === undefined) return;
+  throw new Exit(first, PRIVATE_HINT, FAILURE_EXIT_CODE, { tag: PRIVATE_DATA_REFUSED });
 }
 
 function addedCopyMessages(path: string, text: string, before: string | null, tier: LocalTier): string[] {

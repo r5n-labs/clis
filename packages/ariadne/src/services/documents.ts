@@ -8,7 +8,7 @@ import { TASK_STATUSES } from "../domain/types";
 import { buildContext, type ContextPack } from "./context";
 import type { ScaffoldedDesign } from "./design-scaffold";
 import { addGlobalNote, addLocalNote, isKnowledgeKind } from "./knowledge";
-import { requireNoLocalCopy } from "./privacy-guard";
+import { requireCommittable } from "./privacy-guard";
 import { ledgerFromEnvironment } from "./run-ledger/ledger";
 import { type FinishedStage, finishStage } from "./run-loop";
 import { insideRun } from "./run-marker";
@@ -169,7 +169,7 @@ export async function noteDocument(root: string, input: NoteInput): Promise<Note
   if (local) return { entry: await addLocalNote(root, draft), target: "local" };
   if (global) return { entry: await addGlobalNote(root, draft), target: "knowledge" };
   readConfig(root);
-  await requireNoLocalCopy(root, [{ text, where: "The note" }]);
+  await requireCommittable(root, [{ text, where: "The note" }]);
   const task = await addNote(root, text, { byRun: insideRun() });
   const index = task.record.notes.length - 1;
   const added = task.record.notes[index];

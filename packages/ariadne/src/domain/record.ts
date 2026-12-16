@@ -3,6 +3,7 @@ import { answerCommand, blockCommand, startCommand } from "./commands";
 import { compareStrings } from "./compare";
 import { sha256Hex } from "./hash";
 import { stableStringify } from "./json";
+import { redactPrivate } from "./privacy";
 import { withoutLocalIds } from "./quote";
 import type {
   ApprovedStage,
@@ -95,6 +96,10 @@ export function start(record: TaskRecord, base: string, frozen: FrozenHashes, at
 }
 
 export type Redact = (text: string) => string;
+
+export function withPrivateRedaction(redact: Redact): Redact {
+  return (text) => redactPrivate(redact(text));
+}
 
 export function recordStageSuccess(
   record: TaskRecord,

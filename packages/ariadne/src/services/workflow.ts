@@ -54,12 +54,15 @@ import { journalBatches } from "./journal";
 import { createEntry, dateOf } from "./knowledge";
 import {
   type Committable,
+  committedRedaction,
   localCopyMessages,
-  localRedaction,
+  PRIVATE_DATA_REFUSED,
+  PRIVATE_HINT,
+  privateDataProblems,
   readLocalTier,
-  requireNoLocalCopy,
+  requireCommittable,
+  withCommittable,
   withheldText,
-  withNoLocalCopy,
 } from "./privacy-guard";
 import { withLockWhile } from "./record-lock";
 import { changedFilesSince, fileHashes, headCommit, hiddenFiles, mergeBase, resolveCommit, treeHash } from "./repo";
@@ -125,6 +128,7 @@ export type TaskView = { task: Task; stage: string | null; instruction: string |
 
 type Workspace = { root: string; config: AriConfig; packs: Pack[]; projectPacks: Pack[]; state: string };
 type OccupyingStatus = Extract<TaskStatus, "active" | "blocked">;
+type ContractProblem = string | { private: string };
 
 export const FROZEN_GATES_CHANGED = "FrozenGatesChanged";
 export const TASK_DONE_ON_BRANCH = "TaskDoneOnBranch";
@@ -157,7 +161,7 @@ export async function createTask(root: string, title: string, options: CreateOpt
       "Pass globs relative to the root",
     );
   }
-  await requireNoLocalCopy(root, [
+  await requireCommittable(root, [
     { text: name, where: "The title" },
     ...(options.labels ?? []).map((label) => ({ text: label, where: "The label" })),
     ...scope.map((glob) => ({ text: glob, where: "The scope" })),
@@ -254,7 +258,7 @@ export async function completeStage(root: string, options: CompletionOptions = {
   const started = clock();
   const tree = await treeHash(root, [RECORD_GLOB]);
   const gates = await evaluateStage({ config: workspace.config, ledger: options.ledger ?? null, pack, root, task });
-  const redact = await localRedaction(root, task.record.base ?? undefined);
+  const redact = await committedRedaction(root, task.record.base ?? undefined);
   const recorded = committedText(gates, redact);
   const at = clock();
   const outcome = classifyStage(gates);
@@ -330,7 +334,7 @@ export async function amendTask(root: string, id: string, reason: string, option
   const { contract, record } = task;
   const started = isOccupying(record.status);
   const exemptAt = record.base ?? undefined;
-  await requireNoLocalCopy(root, [{ text: reason, where: "The reason" }], exemptAt);
+  await requireCommittable(root, [{ text: reason, where: "The reason" }], exemptAt);
   if (options.onto !== undefined && !started) {
     throw new Exit(
       `Task "${id}" is ${record.status}; only an active or blocked task has a base to move`,
@@ -395,7 +399,7 @@ export async function resolveTask(
   const text = answer.trim();
   const answered: Committable[] = [{ text, where: "The answer" }];
   const exemptAt = task.record.base ?? undefined;
-  await requireNoLocalCopy(root, answered, exemptAt);
+  await requireCommittable(root, answered, exemptAt);
   const limit = workspace.config.knowledge.maxEntryBytes;
   const size = utf8ByteLength(text);
   if (size > limit) {
@@ -407,7 +411,7 @@ export async function resolveTask(
   const draft = { kind: "decision" as const, scope: task.contract.scope, text };
   const origin = { created: dateOf(at), sources: [id], supersedes: [] };
   const created: { id: string | null } = { id: null };
-  const guard = await withNoLocalCopy(root, answered, exemptAt);
+  const guard = await withCommittable(root, answered, exemptAt);
   try {
     const record = updateRecord(root, workspace.state, id, (fresh) => {
       const resolved = resolve(fresh, answer, at);
@@ -519,14 +523,24 @@ function withScope(template: string, scope: readonly string[]): string {
   return template.replace(TEMPLATE_SCOPE_LINE, () => `\nscope: ${yamlList(scope)}\n`);
 }
 
-async function contractCopies(root: string, contractText: string, revision?: string): Promise<string[]> {
-  return localCopyMessages([{ text: contractText, where: "the contract" }], await readLocalTier(root, revision));
+async function contractCopies(root: string, contractText: string, revision?: string): Promise<ContractProblem[]> {
+  const texts = [{ text: contractText, where: "the contract" }];
+  const copies = localCopyMessages(texts, await readLocalTier(root, revision));
+  if (copies.length > 0) return copies;
+  return privateDataProblems(texts).map((problem) => ({ private: problem }));
 }
 
-function requireNoProblems(id: string, problems: readonly string[], hint: string): void {
+function requireNoProblems(id: string, problems: readonly ContractProblem[], hint: string): void {
   if (problems.length === 0) return;
-  const list = problems.map((problem) => `  - ${problem}`).join("\n");
-  throw new Exit(`The contract of "${id}" has ${problems.length} problem(s):\n${list}`, hint);
+  const list = problems.map((problem) => `  - ${problemText(problem)}`).join("\n");
+  const message = `The contract of "${id}" has ${problems.length} problem(s):\n${list}`;
+  const privateData = problems.some((problem) => typeof problem === "object");
+  if (!privateData) throw new Exit(message, hint);
+  throw new Exit(message, `${PRIVATE_HINT}. ${hint}`, FAILURE_EXIT_CODE, { tag: PRIVATE_DATA_REFUSED });
+}
+
+function problemText(problem: ContractProblem): string {
+  return typeof problem === "string" ? problem : problem.private;
 }
 
 function isOccupying(status: TaskStatus): status is OccupyingStatus {

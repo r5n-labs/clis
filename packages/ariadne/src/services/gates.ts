@@ -28,7 +28,7 @@ import {
   type StageExpectation,
 } from "./evidence";
 import { targetAt } from "./paths";
-import { changedAriFileProblems, fileCopyMessages, type LocalTier, readLocalTier } from "./privacy-guard";
+import { changedAriFileProblems, committableFileMessages, type LocalTier, readLocalTier } from "./privacy-guard";
 import { evaluateRegression } from "./regression";
 import { changedFilesSince, fileHashes, treeHash } from "./repo";
 import { agentReviewGate } from "./review/run";
@@ -76,14 +76,22 @@ async function withAriFileProblems(results: GateResult[], context: GateContext):
   const index = carrier ?? 0;
   const carried = results[index];
   if (carried === undefined) return results;
-  const files = `${found.files} changed .ari or instruction ${plural(found.files, "file holds", "files hold")} local text`;
+  const held = [heldText(found.local, "local text"), heldText(found.private, "private data")].filter(
+    (text) => text !== null,
+  );
   const failed = {
     ...carried,
     details: [...carried.details, ...found.problems],
     ok: false,
-    summary: `${carried.summary}; ${files}`,
+    summary: `${carried.summary}; ${held.join("; ")}`,
   };
   return results.map((result, position) => (position === index ? failed : result));
+}
+
+function heldText(files: number, what: string): string | null {
+  return files === 0
+    ? null
+    : `${files} changed .ari or instruction ${plural(files, "file holds", "files hold")} ${what}`;
 }
 
 function isStructured(gate: ArtifactGate): boolean {
@@ -251,7 +259,7 @@ function artifactGate(gate: ArtifactGate, context: GateContext, tier: LocalTier 
     requirements: { sections: gate.sections ?? [], traceable: gate.traceable === true },
     text,
   });
-  const found = [...report.problems, ...fileCopyMessages(relative, text, tier)];
+  const found = [...report.problems, ...committableFileMessages(relative, text, tier)];
   const problems = short === null ? found : [short, ...found];
   if (problems.length > 0) {
     return gateResult(

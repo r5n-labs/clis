@@ -1,5 +1,5 @@
 import { compareStrings } from "./compare";
-import { EMAIL_PATTERN, INTERNAL_HOST_SUFFIXES, IPV4_PATTERN, ipv6Runs } from "./privacy";
+import { EMAIL_PATTERN, INTERNAL_HOST_SUFFIXES, IPV4_PATTERN, ipv6Runs } from "./privacy-rules";
 import { HIDDEN_LOCAL_ID, LOCAL_ID_PREFIX } from "./quote";
 import type { KnowledgeEntry } from "./types";
 

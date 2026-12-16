@@ -3,7 +3,7 @@ import { isAbsolute, relative, sep } from "node:path";
 import { Exit, errorMessage } from "@r5n/cli-core";
 import { sha256Hex } from "../../domain/hash";
 import { normaliseText } from "../../domain/knowledge";
-import { describeFlag, scanPrivacy } from "../../domain/privacy";
+import { describeFlag, foldedLine, type PrivacyFlag, scanPrivacy } from "../../domain/privacy";
 import { isLocalId } from "../../domain/quote";
 import { utf8ByteLength } from "../../domain/tokens";
 import type { KnowledgeEntry } from "../../domain/types";
@@ -42,6 +42,8 @@ const SOURCE = "claude";
 const GIT_ENTRY = ".git";
 const PARENT = "..";
 const NOTHING_TO_APPLY = "the proposal has no entries and rejects no file, so there is nothing to apply";
+const FLAG_JOINER = " and ";
+const MAKE_LOCAL = 'set "local": true or rewrite it';
 
 export function readImportProposalFile(path: string, maxEntryBytes: number): ReadImportProposal {
   if (!existsSync(path)) throw new Exit(`The proposal file ${path} does not exist`, IMPORT_PROPOSAL_HINT);
@@ -185,16 +187,25 @@ function committedProblems(
   current: ReadonlyMap<string, ScannedFile>,
 ): string[] {
   const problems: string[] = [];
-  const flags = scanPrivacy(entry.text);
+  const flags = scanPrivacy(foldedLine(entry.text));
   if (flags.length > 0) {
-    const found = flags.map(({ flag, line }) => `${describeFlag(flag)} (line ${line})`).join(" and ");
-    problems.push(`${where} would be committed, but its text holds ${found}; set "local": true or rewrite it`);
+    const found = flags.map(({ flag, line }) => `${describeFlag(flag)} (line ${line})`).join(FLAG_JOINER);
+    problems.push(`${where} would be committed, but its text holds ${found}; ${MAKE_LOCAL}`);
   }
+  entry.scope.forEach((glob, index) => {
+    const found = describedKinds(scanPrivacy(glob, "commit"));
+    if (found.length > 0)
+      problems.push(`${where}.scope[${index}] would be committed, but it holds ${found}; ${MAKE_LOCAL}`);
+  });
   const files = entry.from.map((sha256) => current.get(sha256));
   if (files.length > 0 && files.every((file) => file !== undefined && isPersonalType(file))) {
     problems.push(`${where} would commit a fact from a personal memory file; set "local": true`);
   }
   return problems;
+}
+
+function describedKinds(flags: readonly PrivacyFlag[]): string {
+  return [...new Set(flags.map(({ flag }) => describeFlag(flag)))].join(FLAG_JOINER);
 }
 
 export async function proposalPathProblem(root: string, file: string): Promise<string | null> {

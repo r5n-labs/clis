@@ -19,7 +19,7 @@ import {
   withLocalLock,
   writeLocalEntry,
 } from "./local-knowledge";
-import { type EntryGuard, entryTexts, withNoLocalCopy } from "./privacy-guard";
+import { type EntryGuard, entryTexts, withCommittable } from "./privacy-guard";
 import { runGit } from "./repo";
 import {
   knowledgeIds,
@@ -192,7 +192,7 @@ export async function addGlobalNote(
 ): Promise<KnowledgeEntry> {
   readConfig(root);
   const state = await stateDirectory(root);
-  const guard = await withNoLocalCopy(root, entryTexts(input, "The entry", "The scope"));
+  const guard = await withCommittable(root, entryTexts(input, "The entry", "The scope"));
   return addKnowledge(root, state, input, { ...options, guard, sources: activeSources(root, state) });
 }
 

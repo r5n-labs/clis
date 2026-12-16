@@ -10,6 +10,7 @@ import {
   type Priority,
   priorityOf,
 } from "../domain/priority";
+import { isFlagDescription } from "../domain/privacy";
 import type { ScaffoldedDesign } from "../services/design-scaffold";
 import {
   blockDocument,
@@ -152,7 +153,7 @@ export const task = defineCommand({
         return;
       case "block": {
         const blocked = await blockDocument(root, target, flags.block ?? "");
-        if (!ctx.json && blocked.withheld !== undefined) process.stderr.write(`${withheldWarning(blocked.withheld)}\n`);
+        if (!ctx.json) process.stderr.write(withheldWarnings(blocked.withheld ?? []));
         ctx.output.result(blocked, ({ id }) => `Task "${id}" is blocked; a person answers with '${answerCommand(id)}'`);
         return;
       }
@@ -160,8 +161,18 @@ export const task = defineCommand({
   },
 });
 
-function withheldWarning(withheld: readonly string[]): string {
-  return `warning: the question held local knowledge (${withheld.join("; ")}), so ari recorded <local text> or <local id> in its place`;
+function withheldWarnings(withheld: readonly string[]): string {
+  const kinds = withheld.filter(isFlagDescription);
+  const local = withheld.filter((item) => !isFlagDescription(item));
+  const warnings = [
+    local.length === 0
+      ? null
+      : `warning: the question held local knowledge (${local.join("; ")}), so ari recorded <local text> or <local id> in its place`,
+    kinds.length === 0
+      ? null
+      : `warning: the question held private data (${kinds.join("; ")}), so ari recorded <redacted KIND> or ~ in its place`,
+  ];
+  return warnings.flatMap((warning) => (warning === null ? [] : [`${warning}\n`])).join("");
 }
 
 function taskMode(flags: TaskFlags, id: string | undefined): TaskMode | null {

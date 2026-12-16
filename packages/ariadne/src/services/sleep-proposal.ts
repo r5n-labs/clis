@@ -14,7 +14,7 @@ import {
   withValidation,
 } from "../domain/validate";
 import { type EntryDraft, isProtected, readDraft } from "./knowledge";
-import { entryTexts, type LocalTier, localCopyMessages } from "./privacy-guard";
+import { committableMessages, entryTexts, type LocalTier } from "./privacy-guard";
 
 export type Proposal = {
   merges: ProposedMerge[];
@@ -100,13 +100,13 @@ export function proposalProblems(
   return problems;
 }
 
-export function localCopyProblems(proposal: Proposal, tier: LocalTier): string[] {
+export function committedTextProblems(proposal: Proposal, tier: LocalTier): string[] {
   const drafts = [
     ...proposal.merges.map((merge, index) => ({ entry: merge.entry, where: `merges[${index}].entry` })),
     ...proposal.promotions.map((promotion, index) => ({ entry: promotion.entry, where: `promotions[${index}].entry` })),
   ];
   const texts = drafts.flatMap(({ entry, where }) => entryTexts(entry, where, `${where}.scope`));
-  return localCopyMessages(texts, tier);
+  return committableMessages(texts, tier);
 }
 
 function readProposal(value: unknown, limit: number): Proposal {
