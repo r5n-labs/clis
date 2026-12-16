@@ -13,7 +13,7 @@ import {
   type UnknownRecord,
   withValidation,
 } from "../domain/validate";
-import { type EntryDraft, isProtected, readDraft } from "./knowledge";
+import { type EntryDraft, isProtected, protectedBytes, protectedDraftBytes, readDraft } from "./knowledge";
 import { committableMessages, entryTexts, type LocalTier } from "./privacy-guard";
 
 export type Proposal = {
@@ -107,6 +107,22 @@ export function committedTextProblems(proposal: Proposal, tier: LocalTier): stri
   ];
   const texts = drafts.flatMap(({ entry, where }) => entryTexts(entry, where, `${where}.scope`));
   return committableMessages(texts, tier);
+}
+
+export function budgetProblems(
+  proposal: Proposal,
+  entries: ReadonlyMap<string, KnowledgeEntry>,
+  maxBytes: number,
+): string[] {
+  const current = [...entries.values()];
+  const retired = new Set([...proposal.merges.flatMap((merge) => merge.replace), ...proposal.archive]);
+  const created = [...proposal.merges, ...proposal.promotions].map(({ entry }) => entry);
+  const before = protectedBytes(current);
+  const after = protectedBytes(current.filter((entry) => !retired.has(entry.id))) + protectedDraftBytes(created);
+  if (after <= before || after <= maxBytes) return [];
+  return [
+    `the proposal would take the active constraints and decisions to ${after} bytes, over knowledge.maxBytes (${maxBytes})`,
+  ];
 }
 
 function readProposal(value: unknown, limit: number): Proposal {

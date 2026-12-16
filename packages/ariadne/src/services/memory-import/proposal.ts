@@ -17,7 +17,7 @@ import {
   ValidationError,
 } from "../../domain/validate";
 import { isPersonalType, type ScannedFile } from "../claude-memory/scan";
-import { type EntryDraft, readDraft } from "../knowledge";
+import { type EntryDraft, protectedBytes, protectedDraftBytes, readDraft } from "../knowledge";
 import { activeTextBytes } from "../local-knowledge";
 import { entryTexts, keptCopyMessages, keptIndex, type LocalTier, localCopyMessages } from "../privacy-guard";
 import { isIgnored, worktreeRoots } from "../repo";
@@ -178,7 +178,17 @@ export function proposalProblems(proposal: ImportProposal, facts: ProposalFacts)
       `the local entries would take the active local knowledge to ${after} bytes, over knowledge.maxBytes (${facts.maxBytes})`,
     );
   }
+  problems.push(...committedBudgetProblems(proposal, facts));
   return [...new Set(problems)];
+}
+
+function committedBudgetProblems(proposal: ImportProposal, facts: ProposalFacts): string[] {
+  const adding = protectedDraftBytes(proposal.entries.filter((entry) => !entry.local));
+  const after = protectedBytes(facts.committed) + adding;
+  if (adding === 0 || after <= facts.maxBytes) return [];
+  return [
+    `the proposal would take the committed constraints and decisions to ${after} bytes, over knowledge.maxBytes (${facts.maxBytes})`,
+  ];
 }
 
 function committedProblems(

@@ -415,7 +415,7 @@ export async function resolveTask(
   try {
     const record = updateRecord(root, workspace.state, id, (fresh) => {
       const resolved = resolve(fresh, answer, at);
-      created.id = createEntry(root, workspace.state, draft, origin, guard).id;
+      created.id = createEntry(root, workspace.state, draft, origin, { budget: null, guard }).id;
       return resolved;
     });
     return { knowledgeId: created.id ?? "", task: { contract: task.contract, record } };

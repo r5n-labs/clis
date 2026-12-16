@@ -18,6 +18,7 @@ import {
 import { carryOutLogged, withSleepLock, writeLedger } from "./sleep-ledger";
 import type { PromotedNotes } from "./sleep-ledger-types";
 import {
+  budgetProblems,
   committedTextProblems,
   PROPOSAL_HINT,
   type Proposal,
@@ -113,7 +114,11 @@ function check(root: string, file: string, config: AriConfig, force: boolean, ti
   const entries = new Map(listKnowledge(root).map((entry) => [entry.id, entry]));
   const { tasks } = storedTasks(root, config);
   const records = new Map(tasks.map((task) => [task.contract.id, task.record]));
-  const problems = [...proposalProblems(proposal, entries, records, force), ...committedTextProblems(proposal, tier)];
+  const problems = [
+    ...proposalProblems(proposal, entries, records, force),
+    ...committedTextProblems(proposal, tier),
+    ...budgetProblems(proposal, entries, config.knowledge.maxBytes),
+  ];
   if (problems.length > 0) {
     const list = problems.map((problem) => `  - ${problem}`).join("\n");
     throw new Exit(`The sleep proposal has ${problems.length} problem(s):\n${list}`, PROPOSAL_HINT);

@@ -110,7 +110,7 @@ export const memory = defineCommand({
     search: { default: false, description: "Rank the knowledge entries against the words with BM25", type: "boolean" },
     sleep: {
       default: false,
-      description: "Consolidate memory: prune journals, archive duplicates, decay and enforce the budget",
+      description: "Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget",
       type: "boolean",
     },
     snapshot: { default: false, description: "Save the plan and context pack of a task", type: "boolean" },

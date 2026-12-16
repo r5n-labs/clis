@@ -1,11 +1,13 @@
 import { compareStrings } from "../domain/compare";
+import { sameScope } from "../domain/entry-differences";
+import { normaliseText } from "../domain/knowledge";
 import { withJournalStats, withKnowledgeUsed } from "../domain/record";
 import { utf8ByteLength } from "../domain/tokens";
 import type { AriConfig, JournalEvent, KnowledgeEntry, KnowledgeKind, Task, TaskRecord } from "../domain/types";
 import { type Clock, systemClock } from "./clock";
 import { journalBatches, journalTail } from "./journal";
-import { archived, dateOf, isProtected, repositoryFiles } from "./knowledge";
-import { candidatesOf, type SleepCandidates, textSimilarity } from "./sleep-candidates";
+import { archived, dateOf, isProtected, protectedBytes, repositoryFiles } from "./knowledge";
+import { candidatesOf, type SleepCandidates } from "./sleep-candidates";
 import {
   commitRetirements,
   type EntryChange,
@@ -34,6 +36,7 @@ export type SleepReport = {
   archived: ArchivedEntry[];
   activeBytes: number;
   maxBytes: number;
+  protectedBytes?: number;
   candidates: SleepCandidates;
   ledger: string;
 };
@@ -41,6 +44,7 @@ export type SleepPreview = Omit<SleepReport, "ledger"> & { dryRun: true; changes
 export type FactsOptions = { candidates?: boolean };
 
 type Pass = Omit<SleepReport, "ledger"> & { retirements: Retirement[] };
+type Budgeted = { archived: ArchivedEntry[]; protectedBytes: number | null };
 
 const DECAYING_KINDS: readonly KnowledgeKind[] = ["fact", "pattern", "gotcha"];
 
@@ -108,11 +112,10 @@ function runPass(root: string, state: string, config: AriConfig, files: readonly
   const { tasks: listed } = storedTasks(root, config);
   const { pruned, tasks } = consolidateJournals(state, listed);
   const entries = new Map(listKnowledge(root).map((entry) => [entry.id, entry]));
-  const archivedEntries = [
-    ...deduplicate(entries, config),
-    ...decay(entries, tasks, config),
-    ...enforceBudget(entries, tasks, config),
-  ];
+  const duplicates = deduplicate(entries);
+  const decayed = decay(entries, tasks, config);
+  const budget = enforceBudget(entries, tasks, config);
+  const archivedEntries = [...duplicates, ...decayed, ...budget.archived];
   const retirements = archivedEntries.flatMap(({ id, reason }) => {
     const after = entries.get(id);
     return after === undefined ? [] : [{ after, reason }];
@@ -124,6 +127,7 @@ function runPass(root: string, state: string, config: AriConfig, files: readonly
     candidates: candidatesOf(active, tasks, files, config),
     maxBytes: config.knowledge.maxBytes,
     pruned,
+    ...(budget.protectedBytes === null ? {} : { protectedBytes: budget.protectedBytes }),
     retirements,
   };
 }
@@ -170,18 +174,13 @@ function byAge(left: KnowledgeEntry, right: KnowledgeEntry): number {
   return compareStrings(left.created, right.created) || compareStrings(left.id, right.id);
 }
 
-function deduplicate(entries: Map<string, KnowledgeEntry>, config: AriConfig): ArchivedEntry[] {
+function deduplicate(entries: Map<string, KnowledgeEntry>): ArchivedEntry[] {
   const kept: KnowledgeEntry[] = [];
   const result: ArchivedEntry[] = [];
   for (const entry of activeEntries(entries)
     .filter((candidate) => !isProtected(candidate))
     .sort(byAge)) {
-    const original = kept.find(
-      (candidate) =>
-        candidate.kind === entry.kind &&
-        textSimilarity(candidate.text, entry.text, config.knowledge.duplicateSimilarity) >=
-          config.knowledge.duplicateSimilarity,
-    );
+    const original = kept.find((candidate) => isExactDuplicate(candidate, entry));
     if (original === undefined) {
       kept.push(entry);
       continue;
@@ -190,6 +189,14 @@ function deduplicate(entries: Map<string, KnowledgeEntry>, config: AriConfig): A
     result.push({ id: entry.id, reason: "duplicate", supersededBy: original.id });
   }
   return result;
+}
+
+function isExactDuplicate(original: KnowledgeEntry, entry: KnowledgeEntry): boolean {
+  return (
+    original.kind === entry.kind &&
+    normaliseText(original.text) === normaliseText(entry.text) &&
+    sameScope(original.scope, entry.scope)
+  );
 }
 
 function decay(entries: Map<string, KnowledgeEntry>, tasks: readonly Task[], config: AriConfig): ArchivedEntry[] {
@@ -205,11 +212,9 @@ function decay(entries: Map<string, KnowledgeEntry>, tasks: readonly Task[], con
   });
 }
 
-function enforceBudget(
-  entries: Map<string, KnowledgeEntry>,
-  tasks: readonly Task[],
-  config: AriConfig,
-): ArchivedEntry[] {
+function enforceBudget(entries: Map<string, KnowledgeEntry>, tasks: readonly Task[], config: AriConfig): Budgeted {
+  const held = protectedBytes(activeEntries(entries));
+  if (held > config.knowledge.maxBytes) return { archived: [], protectedBytes: held };
   const uses = new Map<string, number>();
   for (const id of doneTasks(tasks).flatMap((task) => creditedUses(task, entries))) {
     uses.set(id, (uses.get(id) ?? 0) + 1);
@@ -225,5 +230,5 @@ function enforceBudget(
     bytes -= utf8ByteLength(entry.text);
     result.push({ id: entry.id, reason: "budget", supersededBy: null });
   }
-  return result;
+  return { archived: result, protectedBytes: null };
 }
