@@ -21,6 +21,7 @@ import {
 } from "./local-knowledge";
 import { type EntryGuard, entryTexts, withCommittable } from "./privacy-guard";
 import { runGit } from "./repo";
+import { withSleepLock } from "./sleep-ledger";
 import {
   knowledgeIds,
   knowledgePath,
@@ -286,20 +287,24 @@ export function showKnowledge(root: string, local: string, id: string, tasks: re
   return { entry: requireAnyEntry(root, local, id), uses: usageCounts(tasks).get(id) ?? 0 };
 }
 
-export function archiveKnowledge(
+export async function archiveKnowledge(
   root: string,
   local: string,
   id: string,
   options: ArchiveOptions = {},
-): KnowledgeEntry {
-  if (!isLocalId(id)) {
+): Promise<KnowledgeEntry> {
+  if (isLocalId(id)) {
+    return withLocalLock(local, () => {
+      const result = archivedEntry(requireAnyEntry(root, local, id), options);
+      rewriteLocalEntry(local, result);
+      return result;
+    });
+  }
+  readConfig(root);
+  const state = await stateDirectory(root);
+  return withSleepLock(state, () => {
     const result = archivedEntry(requireEntry(root, id), options);
     rewriteEntry(root, result);
-    return result;
-  }
-  return withLocalLock(local, () => {
-    const result = archivedEntry(requireAnyEntry(root, local, id), options);
-    rewriteLocalEntry(local, result);
     return result;
   });
 }

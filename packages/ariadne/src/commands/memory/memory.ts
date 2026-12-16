@@ -13,7 +13,13 @@ import { localDirectory } from "../../services/local-knowledge";
 import { applyImport, previewImport } from "../../services/memory-import/apply";
 import { importCandidates, importContext } from "../../services/memory-import/candidates";
 import { previewImportUndo, undoImport } from "../../services/memory-import/undo";
-import { previewSleep, readSleepFacts, sleep as sleepPass } from "../../services/sleep";
+import {
+  previewSleep,
+  readSleepFacts,
+  type SleepPreview,
+  type SleepReport,
+  sleep as sleepPass,
+} from "../../services/sleep";
 import { applyProposal, previewProposal } from "../../services/sleep-apply";
 import { sleepDue } from "../../services/sleep-due";
 import { previewUndo, restoreKnowledge, undoSleep } from "../../services/sleep-undo";
@@ -204,7 +210,7 @@ async function runRequest(output: Output, root: string, request: MemoryRequest):
       return;
     case "archive":
       output.result(
-        archiveKnowledge(root, await localDirectory(root), request.id, { force: request.force }),
+        await archiveKnowledge(root, await localDirectory(root), request.id, { force: request.force }),
         renderArchived,
       );
       return;
@@ -235,13 +241,13 @@ async function runRequest(output: Output, root: string, request: MemoryRequest):
 async function runSleep(output: Output, root: string, options: SleepRequest, ledger?: string): Promise<void> {
   const { apply, dryRun, force, ifDue, undo } = options;
   if (undo) {
-    output.result(dryRun ? await previewUndo(root, ledger) : await undoSleep(root, ledger), renderUndone);
+    output.result(dryRun ? await previewUndo(root, ledger) : warned(await undoSleep(root, ledger)), renderUndone);
     return;
   }
   if (apply !== undefined) {
     const file = resolve(process.cwd(), apply);
     output.result(
-      dryRun ? await previewProposal(root, file, { force }) : await applyProposal(root, file, { force }),
+      dryRun ? await previewProposal(root, file, { force }) : warned(await applyProposal(root, file, { force })),
       renderApplied,
     );
     return;
@@ -253,6 +259,11 @@ async function runSleep(output: Output, root: string, options: SleepRequest, led
     return;
   }
   output.result(await consolidate(root, dryRun), renderReport);
+}
+
+function warned<T extends { warnings?: string[] }>(result: T): T {
+  for (const warning of result.warnings ?? []) process.stderr.write(`${warning}\n`);
+  return result;
 }
 
 async function runImport(output: Output, root: string, request: ImportRequest): Promise<void> {
@@ -279,6 +290,6 @@ async function runImport(output: Output, root: string, request: ImportRequest): 
   }
 }
 
-function consolidate(root: string, dryRun: boolean): ReturnType<typeof previewSleep> | ReturnType<typeof sleepPass> {
-  return dryRun ? previewSleep(root) : sleepPass(root);
+async function consolidate(root: string, dryRun: boolean): Promise<SleepReport | SleepPreview> {
+  return dryRun ? previewSleep(root) : warned(await sleepPass(root));
 }

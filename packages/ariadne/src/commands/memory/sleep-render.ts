@@ -10,6 +10,7 @@ export type DueResult = { due: SleepDue; sleep: SleepReport | SleepPreview | nul
 
 const NONE = "none";
 const DRY_RUN_NOTICE = "Dry run: nothing was written";
+const NO_LEDGER_ENTRY = "none, nothing changed";
 
 export function renderReport(report: SleepReport | SleepPreview): string {
   return escapeHidden(reportText(report));
@@ -34,7 +35,7 @@ function reportText(report: SleepReport | SleepPreview): string {
     ...notes.map((item) => `  promote? ${item.task} note ${item.note}: ${item.text.split("\n")[0] ?? ""}`),
     ...decisions.map((pair) => `  reconcile? ${pair.ids.join(" and ")}`),
     ...("changes" in report ? renderChanges(report.changes) : []),
-    ...("ledger" in report ? [`Ledger entry: ${report.ledger}`] : []),
+    ...("ledger" in report ? [`Ledger entry: ${report.ledger ?? NO_LEDGER_ENTRY}`] : []),
   ].join("\n");
 }
 

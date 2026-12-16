@@ -15,7 +15,7 @@ import {
   plannedRetirements,
   type Retirement,
 } from "./sleep-changes";
-import { carryOutLogged, withSleepLock, writeLedger } from "./sleep-ledger";
+import { carryOutLogged, pruneLedger, withSleepLock, withWarnings, writeLedger } from "./sleep-ledger";
 import type { PromotedNotes } from "./sleep-ledger-types";
 import {
   budgetProblems,
@@ -44,8 +44,9 @@ export type AppliedProposal = {
   archived: { id: string; supersededBy: string | null }[];
   promoted: PromotedNotes[];
   ledger: string;
+  warnings?: string[];
 };
-export type ProposalPreview = Omit<AppliedProposal, "ledger"> & { dryRun: true; changes: EntryChange[] };
+export type ProposalPreview = Omit<AppliedProposal, "ledger" | "warnings"> & { dryRun: true; changes: EntryChange[] };
 export type ApplyOptions = { force?: boolean; clock?: Clock };
 
 type Checked = { proposal: Proposal; sha256: string; entries: Map<string, KnowledgeEntry> };
@@ -86,7 +87,7 @@ export async function applyProposal(root: string, file: string, options: ApplyOp
         updateRecord(root, state, task, (fresh) => markNotesPromoted(fresh, notes));
       }
     });
-    return { ...viewOf(plan, proposal), ledger: entry.id };
+    return withWarnings<AppliedProposal>({ ...viewOf(plan, proposal), ledger: entry.id }, pruneLedger(state, entry.id));
   });
 }
 
@@ -167,7 +168,7 @@ function promotedNotes(proposal: Proposal): PromotedNotes[] {
   return proposal.promotions.map((promotion) => ({ notes: [...promotion.notes], task: promotion.task }));
 }
 
-function viewOf(plan: Plan, proposal: Proposal): Omit<AppliedProposal, "ledger"> {
+function viewOf(plan: Plan, proposal: Proposal): Omit<AppliedProposal, "ledger" | "warnings"> {
   return {
     archived: plan.retirements.map(({ after }) => ({ id: after.id, supersededBy: after.supersededBy })),
     created: plan.creations.map(({ entry, origin }) => ({ id: entry.id, kind: entry.kind, origin })),

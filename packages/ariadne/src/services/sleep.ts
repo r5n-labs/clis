@@ -16,7 +16,7 @@ import {
   type Retirement,
 } from "./sleep-changes";
 import { type SleepFacts, sleepDue } from "./sleep-due";
-import { carryOutLogged, withSleepLock, writeLedger } from "./sleep-ledger";
+import { carryOutLogged, pruneLedger, withSleepLock, withWarnings, writeLedger } from "./sleep-ledger";
 import type { ArchiveReason, PrunedJournal } from "./sleep-ledger-types";
 import { creditedUses, doneTasks } from "./sleep-usage";
 import {
@@ -38,23 +38,24 @@ export type SleepReport = {
   maxBytes: number;
   protectedBytes?: number;
   candidates: SleepCandidates;
-  ledger: string;
+  ledger: string | null;
+  warnings?: string[];
 };
-export type SleepPreview = Omit<SleepReport, "ledger"> & { dryRun: true; changes: EntryChange[] };
+export type SleepPreview = Omit<SleepReport, "ledger" | "warnings"> & { dryRun: true; changes: EntryChange[] };
 export type FactsOptions = { candidates?: boolean };
 
-type Pass = Omit<SleepReport, "ledger"> & { retirements: Retirement[] };
+type Pass = Omit<SleepReport, "ledger" | "warnings"> & { retirements: Retirement[] };
 type Budgeted = { archived: ArchivedEntry[]; protectedBytes: number | null };
 
 const DECAYING_KINDS: readonly KnowledgeKind[] = ["fact", "pattern", "gotcha"];
 
 export async function sleep(root: string, options: SleepOptions = {}): Promise<SleepReport> {
   const config = readConfig(root);
-  const state = await stateDirectory(root);
-  const files = await repositoryFiles(root);
+  const [state, files] = await Promise.all([stateDirectory(root), repositoryFiles(root)]);
   const at = (options.clock ?? systemClock)();
   return withSleepLock(state, () => {
     const { retirements, ...report } = runPass(root, state, config, files);
+    if (report.pruned.length === 0 && report.archived.length === 0) return { ...report, ledger: null };
     const entry = writeLedger(state, at, {
       archived: plannedRetirements(root, retirements),
       created: [],
@@ -69,7 +70,7 @@ export async function sleep(root: string, options: SleepOptions = {}): Promise<S
       for (const { task } of report.pruned) pruneJournal(root, state, task);
       commitRetirements(root, retirements);
     });
-    return { ...report, ledger: entry.id };
+    return withWarnings<SleepReport>({ ...report, ledger: entry.id }, pruneLedger(state, entry.id));
   });
 }
 
