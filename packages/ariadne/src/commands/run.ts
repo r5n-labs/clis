@@ -16,7 +16,7 @@ import { newestReport } from "../services/run-queue/report";
 import type { RunQueueReport } from "../services/run-queue/report-schema";
 import { runWatch } from "../services/run-watch/watch";
 import { renderQueue, renderRun, renderWatch } from "./run-render";
-import { optionalText, projectRoot, requireOutsideRun } from "./shared";
+import { modelOption, optionalText, projectRoot, requireOutsideRun } from "./shared";
 
 type RunFlags = {
   all: boolean;
@@ -93,7 +93,7 @@ export const run = defineCommand({
     }
     requireOutsideRun("ari run");
     const agent = optionalText(flags.agent, "--agent");
-    const model = optionalText(flags.model, "--model");
+    const model = modelOption(flags.model, "--model");
     const root = await projectRoot();
     if (mode === "watch") {
       const options = { agent, clock: systemClock, intervalSeconds: flags.interval, model, workers: flags.workers };

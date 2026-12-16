@@ -19,6 +19,7 @@ scope:
   - packages/ariadne/tests/cli/model-names.test.ts
   - packages/ariadne/tests/cli/review-copy-launchers.test.ts
   - packages/ariadne/tests/cli/review-recheck.test.ts
+  - packages/ariadne/tests/cli/trust.test.ts
   - packages/ariadne/tests/helpers/**
   - packages/ariadne/docs/reference.md
   - packages/ariadne/docs/design.md
@@ -36,7 +37,7 @@ lock:
 depends: []
 criteria:
   - id: "AC-1"
-    text: "A model name must start with a letter or digit, hold only letters, digits and . _ - : / @ + = [ ], and be at most 200 characters; .ari/config.json that names another model in a routing string (for example 'claude:--dangerously-skip-permissions'), a routing object, agents.<name>.model or review.model fails to parse with a configuration error naming the path and the rule, so no command or hook reads it"
+    text: "A model name must start with a letter or digit, hold only letters, digits and . _ - : / @ + = [ ] #, and be at most 200 characters; .ari/config.json that names another model in a routing string (for example 'claude:--dangerously-skip-permissions'), a routing object, agents.<name>.model or review.model fails to parse with a configuration error naming the path and the rule, so no command or hook reads it"
     checks: [model-unit, model-cli]
   - id: "AC-2"
     text: "ari run --model, ari review --model, ari agents add --model and ari install --task-model or --review-model with such a name exit 2 with a usage error naming the flag, the interactive install asks again with the rule when a typed model breaks it, and agentArgv refuses a model that breaks the rule with Exit tag AgentModelInvalid before any process starts, so neither the modelFlag pair nor a {model} placeholder can turn a model into an option of the agent CLI"
@@ -56,7 +57,7 @@ checks:
     expect: pass
     timeout: 300
   model-cli:
-    run: bun test packages/ariadne/tests/cli/model-names.test.ts packages/ariadne/tests/cli/routing.test.ts packages/ariadne/tests/cli/agents.test.ts packages/ariadne/tests/cli/install.test.ts --timeout 30000
+    run: bun test packages/ariadne/tests/cli/model-names.test.ts packages/ariadne/tests/cli/routing.test.ts packages/ariadne/tests/cli/agents.test.ts packages/ariadne/tests/cli/install.test.ts packages/ariadne/tests/cli/trust.test.ts --timeout 30000
     expect: pass
     timeout: 900
   install-model:
