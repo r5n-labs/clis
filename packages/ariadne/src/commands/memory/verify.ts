@@ -65,7 +65,7 @@ function renderVerify(report: VerifyReport): string {
           ...gate.details.map((detail) => `    ${detail}`),
         ]);
       const problems = task.problems.map((problem) => `  ${problem}`);
-      const empty = task.ok && task.gates.length === 0 ? " (no evidence to reproduce yet)" : "";
+      const empty = task.ok && task.gates.length === 0 ? " (nothing to reproduce)" : "";
       return [`${task.ok ? "ok" : "FAILED"} ${task.task}${stage}${empty}`, ...problems, ...mismatches];
     })
     .join("\n");

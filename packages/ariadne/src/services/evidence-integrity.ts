@@ -1,6 +1,4 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { hashContract, selectChecks } from "../domain/contract";
+import { selectChecks } from "../domain/contract";
 import type {
   CheckEvidence,
   CheckSpec,
@@ -15,16 +13,18 @@ import type {
 } from "../domain/types";
 import { plural } from "./evidence";
 import type { GateReference } from "./finished-gates";
-import { contractFile } from "./store";
+
+export type CheckKind = "checks" | "invariants";
 
 type CommandLine = { name: string; command: string; expect: string };
 
 const REPRODUCIBLE: readonly GateKind[] = ["checks", "invariants", "scope", "locked"];
+const CHECK_KINDS: readonly CheckKind[] = ["checks", "invariants"];
 
-export function evidenceProblems(root: string, task: Task, { exact, pack }: GateReference): string[] {
+export function evidenceProblems(task: Task, { exact, pack }: GateReference): string[] {
   if (pack === null) return [`the pack "${task.contract.pack}" is not a built-in or project pack`];
   const done = task.record.status === "done";
-  const frozen = done ? [...contractHashProblems(root, task), ...gatesHashProblems(task)] : [];
+  const frozen = done ? gatesHashProblems(task) : [];
   const failing = task.record.evidence.flatMap(failingGateProblems);
   if (!exact) return [...frozen, ...coverageProblems(task, pack), ...failing];
   const commands = done ? finalCommandProblems(task, pack) : [];
@@ -32,13 +32,35 @@ export function evidenceProblems(root: string, task: Task, { exact, pack }: Gate
 }
 
 export function reproducibleGates(task: Task, { exact }: GateReference): GateResult[] {
-  const { evidence } = task.record;
-  if (exact) return evidence.at(-1)?.gates ?? [];
-  return REPRODUCIBLE.flatMap((kind) => {
-    const recorded = gatesOf(task, kind);
-    const last = recorded.at(-1);
-    return last === undefined ? [] : [{ ...last, checks: passingChecks(recorded) }];
-  });
+  const listed = exact
+    ? (task.record.evidence.at(-1)?.gates ?? [])
+    : REPRODUCIBLE.flatMap((kind) => lastGate(task, kind));
+  const kinds = new Set(listed.map((gate) => gate.gate));
+  const earlier = CHECK_KINDS.filter((kind) => !kinds.has(kind)).flatMap((kind) => lastGate(task, kind));
+  return [...listed, ...earlier].map((gate) =>
+    isCheckKind(gate.gate) ? { ...gate, checks: checksToRerun(task, gate.gate) } : gate,
+  );
+}
+
+function lastGate(task: Task, kind: GateKind): GateResult[] {
+  return gatesOf(task, kind).slice(-1);
+}
+
+export function isCheckKind(kind: GateKind): kind is CheckKind {
+  return CHECK_KINDS.some((candidate) => candidate === kind);
+}
+
+function checksToRerun(task: Task, kind: CheckKind): CheckEvidence[] {
+  const recorded = gatesOf(task, kind).flatMap((gate) => gate.checks);
+  const last = [...new Map(recorded.map((check) => [check.name, check])).values()];
+  if (task.record.status !== "done") return last.filter((check) => check.expect === "pass");
+  const final = new Set(finalGatesOf(task, kind).flatMap((gate) => gate.checks.map((check) => check.name)));
+  const expectedToPass = new Set(recorded.filter((check) => check.expect === "pass").map((check) => check.name));
+  return last.filter((check) => final.has(check.name) || expectedToPass.has(check.name));
+}
+
+function finalGatesOf(task: Task, kind: GateKind): GateResult[] {
+  return (task.record.evidence.at(-1)?.gates ?? []).filter((gate) => gate.gate === kind);
 }
 
 function coverageProblems(task: Task, pack: Pack): string[] {
@@ -114,14 +136,6 @@ function failingGateProblems(entry: StageEvidence): string[] {
   return entry.gates
     .filter((gate) => !gate.ok || gate.checks.some((check) => !check.ok))
     .map((gate) => `the evidence of stage "${entry.stage}" records a failing ${gate.gate} gate`);
-}
-
-function contractHashProblems(root: string, task: Task): string[] {
-  const frozen = task.record.contractHash;
-  if (frozen === null) return ["the record has no frozen contract hash"];
-  const text = readFileSync(join(root, contractFile(task.contract.id)), "utf8");
-  if (hashContract(text) === frozen) return [];
-  return ["the contract changed after the start or the last accepted change froze it; a done contract must not change"];
 }
 
 function finalCommandProblems(task: Task, pack: Pack): string[] {

@@ -14,8 +14,11 @@ export type ChangesInput = {
   root: string;
   record: TaskRecord;
   commits: TaskCommits | null;
+  started: string | null;
+  head: string;
   target: string | null;
   otherFinishes: readonly string[];
+  workingTree: boolean;
 };
 
 export type TaskChanges = { files: string[]; problem: string | null };
@@ -25,10 +28,7 @@ export async function taskChanges(input: ChangesInput): Promise<TaskChanges> {
   const { base } = record;
   if (base === null) return unknown("the record has no base commit");
   const present = await hasCommit(root, base);
-  if (commits === null) {
-    if (!present) return missing(base);
-    return known(await changedFilesSince(root, await integratedBase(root, base, target, "HEAD")));
-  }
+  if (commits === null) return unfinishedChanges(input, base, present);
   const { finished, started } = commits;
   const reachable = present && (await isAncestor(root, base, finished));
   const branch = target === null ? null : await commonAncestor(root, target, finished);
@@ -37,6 +37,15 @@ export async function taskChanges(input: ChangesInput): Promise<TaskChanges> {
     ? await nearest(root, await integratedBase(root, base, target, finished), input.otherFinishes, started)
     : await nearest(root, branch, input.otherFinishes, finished);
   return known(await changedFilesBetween(root, from, finished));
+}
+
+async function unfinishedChanges(input: ChangesInput, base: string, present: boolean): Promise<TaskChanges> {
+  const { head, root, started, target } = input;
+  const reachable = present && (await isAncestor(root, base, head));
+  const before = reachable || started === null ? null : await parentOf(root, started);
+  if (before === null && !present) return missing(base);
+  const from = before ?? (await integratedBase(root, base, target, head));
+  return known(input.workingTree ? await changedFilesSince(root, from) : await changedFilesBetween(root, from, head));
 }
 
 async function integratedBase(root: string, base: string, target: string | null, tip: string): Promise<string> {

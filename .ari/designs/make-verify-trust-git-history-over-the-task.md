@@ -4,231 +4,132 @@
 <!--
 What is wrong or missing, for whom, and what happens today.
 -->
-`ari verify` is meant to be the check that CI can trust. Today it takes everything it compares against from two files that an agent can rewrite: `.ari/tasks/<id>.json` and `.ari/tasks/<id>.md`. So an agent that can edit files and run git defeats it in every mode:
+`ari verify` is meant to be the check that CI can trust, but it takes everything it compares against from `.ari/tasks/<id>.json` and `.ari/tasks/<id>.md`, which an agent can rewrite:
 
-- **Rewrite after the finish.** After `ari done` and a commit, the agent rewrites the contract (check `run: true`, scope `**`), sets `contractHash` in the record to the hash of the new text, swaps the recorded check commands, deletes `src/done.txt` and changes a file outside the old scope. `ari verify --base <ref>`, `--all` and plain `ari verify` all exit 0:
-  - `contractHashProblems` compares the contract with `record.contractHash`, which the agent wrote;
-  - `rerun` takes the command from the rewritten contract;
-  - `locked` compares HEAD with `record.lockHashes`, which the agent can also rewrite.
-- **Delete a done task.** `orphanProblem` returns null when both files are gone, so a done task whose record and contract were deleted, and whose locked file was then changed, disappears from every mode.
-- **Unfinished tasks.** An active task with no evidence is reported `ok` with no gates, even when a committed or an uncommitted change lies outside its scope.
-- **Local mode.** Plain `ari verify`, which the pre-push hook runs, looks only at the active task and at uncommitted changes, so it never sees what was committed and is about to be pushed.
+- **Rewrite after the finish.** The agent rewrites the contract (`run: true`, scope `**`), re-hashes `contractHash`, swaps the recorded commands, deletes `src/done.txt` and commits. Every mode exits 0: `contractHashProblems` compares with the rewritten `record.contractHash`, `rerun` takes the rewritten command, and `locked` compares with `record.lockHashes`, which the agent can also rewrite.
+- **Delete a done task.** `orphanProblem` returns null when both files are gone, so the task and its locks disappear from every mode; deleting the whole `.ari/` passes too, because `verify` returns an empty report without it.
+- **Unfinished tasks.** An active task with no evidence is `ok` with no gates, even with a change outside its scope.
+- **Local mode.** Plain `ari verify` (the pre-push hook) sees only the active task and uncommitted changes, never the commits about to be pushed.
 
-Who is hurt: every repository that treats `ari verify --base <ref>` as a required CI check, because the check passes forged work.
+Every repository that runs `ari verify --base <ref>` as a required CI check passes forged work.
 
 ## Context
 <!--
 What already exists that this design has to respect.
 List the committed knowledge entries you consulted by id, one per line: - <id>: why it matters (find them with ari memory --search <words>). Never cite a local: entry or copy its text; designs are committed.
 -->
-**Verify today** (`services/verify.ts`, 252 lines):
-- `verify(root, mode)` with `VerifyMode` `base | all | local`.
-- `selectedIds` picks the tasks:
-  - `base` uses a two-dot `git diff base HEAD` over the task files;
-  - `all` takes every done record;
-  - `local` takes the active task and done tasks with uncommitted changes.
-- `verifyTask` returns early with "the task is done but has no stage evidence" for a done record without evidence, then adds `evidenceProblems` (`services/evidence-integrity.ts`) and reproduces checks, invariants, scope and locked from `reproducibleGates`.
-- The gate reference comes from `currentGates` (exact, HEAD's pack) in `base` and `local`, and from `finishedGates` in `all` (`services/finished-gates.ts`).
+No earlier task of this branch changed the code; it is as at the task's base.
 
-**History helpers:**
-- `taskCommits` (`services/task-history.ts`) finds the start commit (the first commit whose record has a `base`) and the finishing commit, today the first one that carries the final evidence's `at`, `stage` and `treeHash`. It recognises one incarnation of a task by `history[0].at`.
-- `taskChanges` (`services/task-changes.ts`) computes the window of a task across squash and rebase merges. When the base commit is not in the clone it falls back to the parent of the start commit, and in a shallow clone it reports "the base commit <base> is not in this clone; fetch the full history".
+The diff since the task's base also shows `.ari/config.json` raising `checkTimeoutSeconds` from 300 to 1800. That is not this task's change: a person made it in its own commit (`3985cdf8`, "chore: give ari checks and review agents 30 minutes") after this task started, because the review agent needs longer than 300 seconds to judge this design. This task does not depend on that value and leaves `.ari/config.json` alone.
 
-**Records:**
-- `domain/record.ts` `amend` re-freezes `contractHash`, `gatesHash`, `lockHashes` and `stageTestHashes`, and may move `base`. It writes them into an `amended` history event whose detail reads `reason (contract X, gates Y, locks <digest>, tests <digest>[, base a -> b])`. `digest` is sha256 of `stableStringify`, and is private today.
-- `recordStageSuccess` replaces `stageTestHashes` at every passed stage with the test files in scope at that moment, so `stageTestHashes` changes without an amendment whenever a stage adds a test file.
-- Done records still change in exactly three fields:
-  - `addNote` and the sleep pass's `markNotesPromoted`/`unmarkNotesPromoted` change `notes`;
-  - `withJournalStats` changes `journalStats`;
-  - `withKnowledgeUsed` changes `knowledgeUsed`.
+- **`services/verify.ts`** (252 lines): `verify(root, mode)` returns an empty report when `.ari/` is missing. `selectedIds`: `base` diffs `base..HEAD` over the task files and takes a changed record, or a changed contract whose record is done (or unreadable); `all` takes every done record; `local` takes the active task and done tasks with uncommitted changes (a deleted record's status is read at `HEAD`). `verifyTask` returns early with "the task is done but has no stage evidence", then adds `evidenceProblems` and reproduces checks, invariants, scope and locked. The reference pack is `currentGates` (HEAD's, exact) in `base`/`local` and `finishedGates` in `all`, which compares `record.gatesHash` with today's gates and those of the finishing commit.
+- **`services/task-history.ts`:** `taskCommits` (used only by verify) finds the start commit (first record with a `base`) and the finishing commit (first carrying the final evidence's `at`, `stage`, `treeHash`), matching an incarnation by `history[0].at`. `fileAt`, `statusAt`, `hasCommit`, `parentOf`, `isAncestor`, `commonAncestor`, `commitsBetween` and `isShallow` exist; `fileAt`/`statusAt` are also used by `hooks/scope.ts` and the run queue.
+- **`services/task-changes.ts`:** `taskChanges` computes the scope window across squash and rebase merges; without a finishing commit it uses `changedFilesSince` (includes the working tree); a missing base falls back to the start commit's parent, and a shallow clone reports "the base commit <base> is not in this clone; fetch the full history".
+- **Records (`domain/record.ts`):** `amend` re-freezes `contractHash`, `gatesHash`, `lockHashes`, `stageTestHashes` and may move `base`, writing `reason (contract X, gates Y, locks <digest>, tests <digest>[, base a -> b])` (releases before the gates hash wrote no `gates Y`); `digest` is private. `recordStageSuccess` re-freezes `stageTestHashes` at every passed stage. Done records change only in `notes` (`addNote`, `markNotesPromoted`, `unmarkNotesPromoted`), `journalStats` and `knowledgeUsed`. `parseRecord` fills older records' defaults.
+- **Hashes:** `startTask` freezes `lockHashes` with `fileHashes` on the working tree, which `core.autocrlf`, `eol` attributes, LFS, filters and sparse checkouts can make differ from the blob. `requireCleanTree` refuses a start with dirty paths outside `.ari`.
+- **History shapes:** the base of `offer-the-opencode-preset-for-tasks-only` (`0f647552`) is on no ref after a squash merge, and squash `f270b347` starts and finishes two tasks.
+- **The run queue** commits a task once, rebases it onto the integration branch and calls `verify(worktree, { kind: "base", ref: old })`.
+- **Pinned callers:** `tests/cli/verify.test.ts` (exact problem texts, `{[id]: []}` after squash, rebase and moved-base merges, the shallow-clone detail, the pack that gained a gate, the tdd `scope`-only gate list, and the coverage problem when the gates hash is made unknown); `tests/memory/verify.test.ts` (gate list `[checks, invariants, scope, locked]`, `changed src/app.txt`, the exact no-evidence text output, notes-only verdicts); `tests/cli/memory.test.ts` (report keys); `workflow.test.ts` (empty report before `.ari/` existed); `uninstall.test.ts` (kept `what` texts).
 
-**Hashes and checkouts:**
-- `startTask` freezes `lockHashes` with `fileHashes(root, contract.lock)`, which reads the working tree. The working tree can differ from the blob in git: `core.autocrlf` and `text eol=` attributes, Git LFS pointers, filter drivers and sparse checkouts all change what `fileHashes` sees, and a CI checkout may convert differently from the developer's.
-- `fileHashes` hashes a symlink as `SYMLINK_HASH_PREFIX + sha256(target)` and skips paths reached through a link.
-
-**History shapes in this repository.** A task's base can be missing from a fresh clone: the base of `offer-the-opencode-preset-for-tasks-only` (`0f647552`) is on no ref, because its branch was squash-merged. The squash commit `f270b347` starts and finishes two tasks, so each task's window is the whole squash and each fails the other's files when scopes are checked one task at a time.
-
-**The run queue** rebases a finished task onto the integration branch (`git rebase --onto <old> <fork>`) and then calls `verify(worktree, { kind: "base", ref: old })` in-process. After the rebase, every commit of the task carries whatever configuration other tasks gave the integration branch.
-
-**Callers that pin behaviour:**
-- `tests/cli/verify.test.ts`:
-  - exact problem texts, including "a done contract must not change", "has a record but no contract" and "but the contract asks for works";
-  - `{[id]: []}` for problems plus gate details after squash and rebase merges, a rebase over another task's finish, and a moved base;
-  - the shallow-clone detail as the only gate detail;
-  - "--all keeps a task that finished before its pack gained a gate; --base does not accept it";
-  - the tdd task whose only gate is `scope`.
-- `tests/memory/verify.test.ts`:
-  - the `--all` gate list `[checks, invariants, scope, locked]`;
-  - `changed src/app.txt` when a locked file changed after the finish;
-  - the exact text output `FAILED <id>\n  the task is done but has no stage evidence\n` for a done record without evidence;
-  - only verdicts for the task whose notes were promoted.
-- `tests/cli/memory.test.ts` pins the verify JSON keys to `failed, mode, ref, tasks`.
-
-**Knowledge entries consulted:**
-- ari-covers-the-run-loop-task: git stays the source of truth and authority must not move out of git and CI; this design derives the authority from git history rather than from a database or a service.
-- no-source-or-test-file-may: verify grows past what one file should hold, so it becomes a directory of modules, and the new tests are split by theme.
-- mutation-checks-of-git-or-release: the tests build throwaway repositories, and the unpushed-range test uses a local bare repository, never a network remote.
-- a-test-that-fails-once-on: the tests must not depend on timing; they compare git state and messages only, and the shared command results are pinned by a counter file, not by time.
+Knowledge entries consulted:
+- ari-covers-the-run-loop-task: authority stays in git and CI, so it is derived from history, not a service.
+- no-source-or-test-file-may: verify is split into modules and the tests by theme.
+- mutation-checks-of-git-or-release: tests use throwaway repositories and a local bare remote.
+- a-test-that-fails-once-on: tests compare git state and messages, and pin shared runs with a counter file, never time.
 
 ## Options
 <!--
 Two or more ways to solve the problem, each with what it costs.
 -->
-1. **Harden the record only:** stricter hashing, or a checksum of the whole record.
-   - **Cost:** nothing stops an agent that recomputes the checksum. It does not help with deleted records. Rejected.
-2. **Derive the authority from git history.** Read the record and contract at the fork (or at the start commit), take the finishing commit from git, compare the locked blobs in git, and read the deletions from the log.
-   - **Cost:** more git calls per selected task, mostly one `git log` and a few `git show` per task. Also a split of `verify.ts` into modules, and rules for clones and squashes that do not hold the task's own history.
-   - **Strength:** it catches every case above without any secret. What it cannot catch, a forged decision by a person, is left to signed decisions, which a later task adds.
-3. **Make CI recompute everything and ignore the record entirely.**
-   - **Cost:** approvals, review verdicts and expect-fail stages cannot be recomputed, so the record is still needed for them. The next task covers recomputing more gates and listing what stays on trust.
+1. **Harden the record** (stricter hashing or a checksum): an agent recomputes it, and deletions stay invisible. Rejected.
+2. **Derive the authority from git history:** the record and contract at the fork or start commit, the finishing commit from git, locked blobs from git, deletions from the log. Costs a few git calls per task and a split of `verify.ts`; catches every case above without a secret. Forged human decisions are left to the signing task.
+3. **Recompute everything and ignore the record:** approvals, review verdicts and expect-fail stages cannot be recomputed, so the record is still needed; the next task recomputes more gates and lists what stays on trust.
 
 ## Decision
 <!--
 The option you chose, and why it beats the others.
 -->
-Option 2. `services/verify.ts` becomes the directory `services/verify/`; imports of `services/verify` keep working through `index.ts`.
+Option 2.
 
-### Modules
-- `index.ts`: `verify(root, mode)` and the exported types `VerifyMode`, `VerifyReport`, `TaskVerification` and `GateVerification`, unchanged in shape.
-- `selection.ts`: picks the tasks.
-- `record-history.ts`: `recordVersions(root, id, range)` returns `{ commit, record }` for every commit in a range that touched `.ari/tasks/<id>.json`, oldest first, where `record` is the parsed record or `null`. Then:
-  - `incarnation(versions, created)` keeps only the versions whose `history[0].at` matches;
-  - `startOf` returns the first version with a `base`;
-  - `finishOf` returns the first version whose `status` is `done`.
-  `taskCommits` stays as a thin wrapper and uses `finishOf`, so the finishing commit no longer depends on evidence fields that a later rewrite can change.
-- `authority.ts`: `authorityOf(task, context)` and `continuityProblems(authority, head)`.
-- `reproduce.ts`: re-running checks and invariants with the shared results, `scope` and `locked`, moved from `verify.ts`.
-- `locks.ts`: the lock references.
-- `deleted.ts`: deleted and reopened done tasks.
-- `local.ts`: the unpushed range of local mode.
+### Layout
+`services/verify.ts` keeps `verify` and the exported types, unchanged in shape, so every import keeps working. New modules in `services/verify/`: `selection.ts` (fork, range, selected ids, start positions), `record-history.ts`, `authority.ts`, `reproduce.ts` (re-runs, shared results), `checkout.ts` (the checkout guard), `scope.ts`, `locks.ts`, `deleted.ts` and `local.ts`, with `context.ts` holding the window and context types they share. The contract hash check moves from `evidence-integrity.ts` into `authority.ts`, which compares with the frozen hash; `evidenceProblems` keeps the pack and command checks and the done task's gates hash, and `reproducibleGates` adds the check kinds that only an earlier stage ran. `taskCommits` leaves `task-history.ts` (keeping it would make an import cycle with `record-history.ts`); `TaskCommits` stays for `task-changes.ts`. `repo.ts` gains `treeBlobs(root, commit, globs)` (`git ls-tree -r -z --full-tree`, `{ path: oid }`, gitlinks skipped; built from `treeEntries`, the whole listing that `locks.ts` caches per commit, and `matchingBlobs`) and `unpushedBoundary(root)` (null without a remote-tracking ref or with nothing unpushed; otherwise the `-` lines of `git rev-list --boundary HEAD --not --remotes`, empty when the unpushed commits share no history with any remote-tracking ref). `treeBlobs` gives a file its blob id and a symbolic link `symlink <oid>`, so, like `fileHashes`, it compares content and link targets and ignores a mode-only change. `domain/record.ts` exports `frozenDigest` (the current `digest`) and `amendedValues(event)`, which parses an `amended` detail anchored at its end into `{ contractHash, gatesHash, locksDigest, base: { from, to } | null }`, or null; `gatesHash` is the named hash, null for the `gates null` that `amend` writes for a record without one, and undefined when the detail has no `gates` part (releases before the gates hash).
 
-`services/repo.ts` gains:
-- `mergeBaseOf(root, left, right)`;
-- `unpushedRange(root)`: `git rev-list --boundary HEAD --not --remotes`, which returns the unpushed commits and their boundary commits, or null when the repository has no remote-tracking ref;
-- `treeBlobs(root, commit, globs)`: `git ls-tree -r -z --full-tree <commit>` filtered by the globs, as `{ path: "<mode> <object id>" }`; gitlinks are skipped;
-- `hasCommit` moves here from `task-history.ts` if needed.
+`recordVersions(root, id, head)` lists `{ commit, record }` for every commit of `git log --full-history --topo-order --reverse --format=%H <head> -- <record>`, parsed with `parseRecord` (skipped when missing or invalid); `--full-history` keeps the side of a merge that kept the other parent's record (`-s ours`), so the reopened-task rule sees a done version there, and `--topo-order` makes "first" mean first in the graph. Membership of the range comes from `git rev-list <fork>..<head>` (all in `--all`). `incarnation` filters by `history[0].at`, `startOf` is the first with a `base`, `finishOf` the first whose status is `done`.
 
-`domain/record.ts` exports `frozenDigest(hashes)` (the current `digest`) and `amendedValues(event)`, which parses an `amended` detail into `{ contractHash, gatesHash, locksDigest, testsDigest, base: { from, to } | null }`, or null when it does not parse.
+**Decide, then run.** `verify` resolves `HEAD` once (`headCommit`) and every git call of the run names that commit (the window carries it as `head`). It reads the listing with each contract's text (`readTask`), the packs and the configuration, then plans every selected task: continuity, evidence problems, scope and locked outcomes, unfinished findings and the deleted and reopened done tasks are all computed before any command runs. A planned gate holds either a computed outcome or a deferred re-run; only after every plan is made does verify settle the deferred re-runs, in order. So a check of one task in the change cannot write a deleted record or a weakened contract back, or commit to move `HEAD`, before verify reads them. `context.ts` also caches the tree listing of a commit, so `HEAD`'s tree is listed once per run.
 
-### The range and the authority
-**The range in `--base <ref>`:**
-- `target = resolveCommit(ref)` and `fork = mergeBaseOf(target, HEAD)`.
-- When there is no merge base and the repository is shallow, verify fails with `Exit` tag `VerifyHistoryMissing`: "this shallow clone does not reach the merge base of <ref> and HEAD", hint "Fetch the full history (fetch-depth: 0 with actions/checkout), then run 'ari verify --base <ref>' again". In a complete history it fails with `VerifyNoCommonHistory`: "<ref> and HEAD share no history".
-- The selection diff is `git diff --name-only --no-renames -z fork HEAD -- .ari/tasks/*.json .ari/tasks/*.md`, so work that landed on `<ref>` after the fork is not attributed to this branch.
+**One checkout, guarded (`checkout.ts`).** The commands still share one checkout, so a command of a task new in the change could otherwise change what a frozen check sees (a script that creates the file that a frozen `test -f` check needs, once its own record is done at `HEAD`). Two rules keep that out:
+- **Order:** the plans settle by the position of their authority commit in `git rev-list --topo-order --reverse` over the range (the history of `HEAD` in `--all`), the fork first and plans without an authority last; the report keeps its order. The checks of a task that was active, blocked or done at the fork run before any command that only a new task names, and an older task's before a newer task's.
+- **Guard:** before the first command that really runs (a shared result runs nothing), verify notes the checkout's state: `HEAD` with its symbolic name, `ls-files --stage`, `config --list --show-origin`, the ignore rules (the content of `info/exclude`, of the global excludes file that `core.excludesFile` or the XDG default names, and of every untracked `.gitignore`, listed with `ls-files --others` and no exclude options so that one that ignores itself still counts) and `treeHash` of the tracked and untracked files that git does not ignore. After each command it takes the state again; a difference fails that check with "<check> changed the checkout (<parts and up to three paths>); verify ran no command after it", and no command runs after it: each check still to run fails with "<check> did not run because <check> of <task> changed the checkout". Shared results produced before the change still serve, because they ran in the noted state; a task that reuses the result of a command that changed the checkout gets the same failure.
+- **Residual:** files that git ignores, files outside the checkout, refs other than `HEAD` (the run queue's workers commit on their own branches while the supervisor verifies another task's worktree, so comparing every ref would fail honest runs), programs on `PATH` and processes that escape the runner's process group are not compared. The order keeps a command that only a newer task names from reaching an older task's checks through them; older tasks' commands are not kept apart from each other. A checkout per task would close that but lacks the ignored dependencies that checks need; `SECURITY.md`, `docs/reference.md` and `docs/design.md` say so.
 
-**The authority record A of a selected task.** Let H be the record at HEAD (in local mode, the working tree):
-- **Fork.** When the record at `fork` belongs to the same incarnation and its status is `active`, `blocked` or `done`, A is that record and the authority commit is `fork`.
-- **Start commit.** Otherwise A is the first version in `fork..HEAD` whose `base` is not null (the start commit), and the authority commit is that commit.
-- **`--all`.** The range is the whole history of HEAD, so A is the record at the start commit.
-- **Local mode without an unpushed range.** A is the record at HEAD when it is committed, and none otherwise.
-- **Not started.** When no version has a base (draft or ready), there is no authority, and only today's checks apply.
+### Fork, range and selection
+- **`--base <ref>`:** `fork = commonAncestor(resolveCommit(ref), HEAD)`, range `fork..HEAD`. No merge base: `Exit` tag `VerifyHistoryMissing` in a shallow clone ("this shallow clone does not reach the merge base of <ref> and HEAD", hint "Fetch the full history (fetch-depth: 0 with actions/checkout), then run 'ari verify --base <ref>' again"), else `VerifyNoCommonHistory` ("<ref> and HEAD share no history"). Every existing test passes an ancestor of `HEAD`, where the fork is the ref, as today.
+- **`--all`:** no fork; the range is the history of `HEAD`.
+- **Local:** with boundary commits, the fork is the boundary (`git merge-base --octopus` of several), range `fork..HEAD`; with unpushed commits but no boundary, no fork and the whole history of `HEAD` as the range; with nothing unpushed or no remote-tracking ref, the fork is `HEAD` and the range empty. `ref` stays null.
+- **Selection:** in `--base` and the unpushed range, `git diff --name-only --no-renames -z fork HEAD` over the task files picks changed records, and changed contracts whose record at `HEAD` is active, blocked, done or unreadable (today: done only, so an unaccepted contract change of an unfinished task went unchecked). `--all` keeps every done record. Local mode keeps today's selection, widened to ids whose uncommitted record is missing or not done while it was done at `HEAD` (today's filter reads the working tree, so it drops a reopened record), and adds the unpushed range's (with no boundary: every task file at `HEAD`). The deletion log adds deleted done records in every mode with a range.
+- **Without `.ari/`:** `--base`, `--all` and the unpushed range still run the deletion rules; local mode without a range returns the empty report as today.
+- `taskChanges` gets `target` = the resolved ref (`--base`), the fork (unpushed range), or null.
+- H, the record checked, is the one in the working tree, as today.
 
-**The finishing commit F** is `finishOf` over the same versions: the first commit (of the range, or of the history in `--all`) whose record of this incarnation is `done`. A rewrite that changes the final evidence's `at` or `treeHash` therefore cannot move F. The scope window, the "done records stay done" rule and, in a later task, the coverage of commits all use this F.
+### The authority
+- **A:** the record at the fork when it is active, blocked or done there, of any incarnation, so a replaced record fails the history rule (in local mode without a range, the committed record at `HEAD`); otherwise the first version of H's incarnation in the range with a `base` (the start commit in `--all`). None when never started in a commit of the range: today's rules apply to H alone.
+- **F:** `finishOf` over the incarnation's versions in the history of `HEAD`. It is the first done commit of the range when the task was not done at the fork (of the history in `--all`), and before the fork otherwise. Rewriting the final evidence's `at` or `treeHash` cannot move it.
+- **Frozen values:** A's `base`, `contractHash`, `gatesHash`, `lockHashes`; after amendments (the parseable `amended` events beyond `A.history`, read from H for an unfinished task and from the record at the fork or at F for a done one, because `amend` refuses a done record; a later forged amendment is caught by the done-record rule and never chooses the contract), the newest amendment's contract hash, locks digest, the gates hash of the newest amendment that names one (A's when none does, so an amendment in the format without a gates part never lifts the gates comparison), and the `to` of the newest base move. An unparseable amendment is ignored, so its change is not accepted.
+- **Continuity problems:**
+  - "the record rewrote history that <short A> already held" when `H.history` does not start with `A.history`;
+  - per frozen field: "the record changed <field> after <short A> without an accepted change", or with amendments "the record's <field> differs from its newest accepted change" (`frozenDigest` for locks); `stageTestHashes` is not compared (the next task attests `tests-unchanged`);
+  - "the contract at <short> does not match the hash that its record froze" when the contract at the authority commit (missing counts) hashes neither to `A.contractHash` nor to the contract hash of a parseable amendment after A (a start commit may already hold the contract that a person accepts later; any other contract there fails, amendments or not);
+  - the working tree's contract against the frozen hash, not `H.contractHash`: done, the existing "the contract changed after the start or the last accepted change froze it; a done contract must not change"; unfinished, "the contract changed after the start and no accepted change froze it; a person accepts it with 'ari approve <id> --contract --reason <text>'";
+  - "the record changed after the task finished in <short F>: <fields>; a done record changes only in notes, journalStats and knowledgeUsed" when H differs, outside those three fields, from the record at the fork (done there) or at F.
+- A done record without evidence keeps exactly today's single problem. Short commits are 12 hex digits.
 
-**The authoritative frozen values.** Without an amendment after A, they are A's `base`, `contractHash`, `gatesHash` and `lockHashes`. With amendments, they are what the newest `amended` event added after A names in its detail.
+### The contract and the reproduced task
+The working tree's contract is authoritative when it hashes to the frozen hash; otherwise the contract at the authority commit is (when that is missing or cannot be parsed, the working tree's contract without its checks and invariants, so no command runs and the problem already fails the task; HEAD's without an authority). Verify reproduces the task made of that contract and H with the authoritative `base` and `lockHashes`; `evidenceProblems` reads it, and `contractHashProblems` takes HEAD's contract hash and the frozen hash.
 
-**Continuity problems.** Each is a new line in `problems`:
-- `H.history` must start with `A.history`, compared field by field: "the record rewrote history that <short A commit> already held".
-- **Frozen fields.** For each of `base`, `contractHash`, `gatesHash` and `lockHashes`:
-  - without amendments, H must equal A: "the record changed <field> after <short A commit> without an accepted change";
-  - with amendments, H must equal what the newest amendment's detail names, comparing `frozenDigest` for locks: "the record's <field> differs from its newest accepted change".
-  - `stageTestHashes` is not compared: every passed stage re-freezes it. What it protects, the `tests-unchanged` gate, is listed as attested by the next task.
-- **The authority's own contract.** `hashContract(contract at the authority commit)` must equal `A.contractHash`: "the contract at <short> does not match the hash that its record froze".
-- **The contract at HEAD.** `hashContract(contract at HEAD)` must equal the authoritative frozen contract hash, not `H.contractHash`, so a record re-hashed to a rewritten contract still fails:
-  - for a done task, the existing message: "the contract changed after the start or the last accepted change froze it; a done contract must not change";
-  - for an unfinished task: "the contract changed after the start and no accepted change froze it; a person accepts it with 'ari approve <id> --contract --reason <text>'".
-  The frozen-field line for `contractHash` is added as well when H's hash also differs.
-- **Done records stay done.** When the task was done at the fork, or reached done at F, H must equal the record at the fork (or at F) after removing `notes`, `journalStats` and `knowledgeUsed`: "the record changed after the task finished in <short F>: <comma-separated top-level fields>; a done record changes only in notes, journalStats and knowledgeUsed".
-- **A done record without evidence** keeps today's single problem, "the task is done but has no stage evidence", and nothing else, because the memory test pins its exact text output.
+### Gates, re-runs and shared results
+- The gates hash is never recomputed from a tree (a rebase gives every commit other tasks' configuration); the frozen-field rule pins it. Because it hashes the pack and the gate configuration, any commit whose pack and configuration hash to H's `gatesHash` (equal to the frozen one, or the task already fails) holds exactly the frozen gates, wherever the commit is.
+- **Reference in `--base` and local mode:** `currentGates` (today's, exact) as before, so a pack that gained a gate in the range still fails a task that finished before it. When today's gates do not hash to the frozen hash, the evidence is also compared with the frozen gates: the first of the authority commit's, the start commit's and the finishing commit's pack and configuration that hash to it (exact); otherwise non-exact coverage against the authority commit's pack (skipped when no such commit can be read or holds the pack, as for a task whose start is not committed yet). Its problems are added to today's, without repeating one. A branch that drops the checks gate from a project pack and swaps the gates hash only while it runs `ari done` therefore fails.
+- **Reference in `--all`:** `finishedGates` with the candidates today, authority commit, start commit and finishing commit; exact on the first that hashes to H's `gatesHash`, otherwise non-exact against the authority commit's pack (today's when no commit's gates can be read), so the pinned pack and unknown-hash tests keep their results.
+- **Checks:** per kind (`checks`, `invariants`), for a done task every check of the final stage's gates of that kind with the expectation it recorded (an `expect: fail` final stage that proves something stays gone is re-checked, as on develop), and every check an earlier stage recorded with `expect: pass`, with the expectation and outcome of the last stage that ran it; for unfinished tasks only those whose last expectation is `pass`. The command is the authoritative contract's (by name, `invariants[<n>]` by position); a missing name is skipped, as today.
+- **Gate list:** today's order (final evidence's gates for an exact reference, one per kind otherwise); a `checks` or `invariants` kind that only an earlier stage ran is appended.
+- **Shared results:** within one `verify` call a command with the same text, expectation and timeout runs once in the root; later tasks reuse its outcome under their own check name. A command that has not run yet when the guard below records a change does not run at all.
 
-**Gates.** The gates hash is not recomputed from any tree. After the run queue's rebase, or a rebase onto upstream work, every commit of a task carries other tasks' configuration, so a hash computed from F or HEAD would fail honest tasks, and the hash adds no protection on its own: a pack or configuration changed in the branch is visible as a configuration change, and the evidence is still compared with the structure of the reference pack. So:
-- the frozen-field rule above pins `gatesHash` to the authority or an accepted amendment;
-- the reference pack stays `currentGates` (HEAD's pack, exact) in `--base` and local mode, and `finishedGates` in `--all`, so the locked test whose pack gained a gate after the finish keeps failing in `--base` and passing in `--all`.
+### Locked (`locks.ts`)
+- `--base`/`--all`, base in the clone, no amendment: `treeBlobs(A.base)` against `treeBlobs(HEAD)`; no filter or conversion runs, and rewritten `lockHashes` cannot hide a changed blob.
+- After an amendment: the working tree against the amendment's lock hashes (H's, digest-checked above).
+- Local mode: the working tree against A's (or the amendment's) lock hashes.
+- Base not in the clone: the working tree against A's lock hashes (attested by the next task). No authority: H's, as today.
+- Details keep `changed`/`added`/`deleted <path>`.
 
-### The authoritative contract and the re-runs
-**Which contract to re-run from.** When the contract at HEAD hashes to the authoritative frozen hash, it is authoritative. Otherwise the contract at the authority commit is used, so a contract rewritten to `run: true` never decides the result.
+### Scope (`scope.ts`)
+- Done tasks: `taskChanges` with the start commit, F, the authoritative base and today's `otherFinishes`, so every pinned squash, rebase and moved-base window is unchanged.
+- Unfinished tasks: from the authoritative (or integrated) base to `HEAD` in `--base`/`--all`, to the working tree in local mode (`taskChanges` gains the choice). When the base is not in the clone or not an ancestor of `HEAD` (a rebase of a branch whose task started after earlier work of the branch), the window starts at the parent of the incarnation's start commit, as a done task's does; only without such a commit does the missing base fail with the fetch hint.
+- **Squash of several tasks:** when a task's start commit and F are one commit S, the records S changed (`git diff-tree -r --no-commit-id --name-only --no-renames -z --root S`) that are done at S and not started at S's first parent belong to tasks that also started and finished in S; the task's paths are checked against the union of its scope and their contracts' scopes at S, so they need not all be selected.
 
-**Checks.** `reproduce.ts` re-runs:
-- every check that a passed stage recorded with `expect: pass`, with the expectation of the last stage that ran it;
-- for an unfinished task, only checks whose last expectation is `pass`, as today.
+### Notes-only, unfinished, deleted
+- **Notes only:** a task done at the fork whose working-tree contract hashes to the frozen hash and whose H differs from the fork's record only in `notes`, `journalStats`, `knowledgeUsed` gets the continuity checks only: no gates, no command, the final evidence's stage. In local mode without a range the fork is `HEAD`. `--all` still re-runs everything.
+- **Unfinished (active or blocked in H):** scope and, when the authoritative contract locks files, locked are always computed; they are reported as gates when the last evidence holds them, otherwise their findings ("outside the scope: <path>", "changed <path>") become problems. The tdd red stage keeps its `scope`-only gate list.
+- **Deletion log:** `git log -m --full-history --reverse --diff-filter=D --no-renames --name-only -z` (no merge is pruned, so a merge that drops a record held by one parent shows) with commit and parents over the range (`fork..HEAD`, or the history in `--all`); a version that was done at a parent of the deleting commit counts once per id and incarnation at its oldest commit, unless H is that incarnation and done (a record deleted and recreated under the same id fails; one restored as it was does not). Problem: "the record of done task <id> was deleted in <short commit>; a done task stays in .ari/tasks".
+- **Reopened or replaced:** each incarnation done at the fork or in a version of the range that is not H's incarnation with status done fails, unless already reported: "task <id> was done at <short commit> but is <status> now; a done task is final", naming its F, with H's status, `replaced` when H is another incarnation, or `deleted` when the working tree lacks the record (local mode covers a deletion or reopening in the working tree this way). `--all` reads no history of records that are not done at `HEAD`, so a record reopened in place is caught by `--base` and pre-push on the change that reopened it.
+- **No command for a lost done task:** a task that gets either problem keeps its scope and locked gates but loses its checks and invariants gates, so none of its commands runs. It already fails, and a forger who rewrites the record's first event (`history[0].at`) to make it look like a new incarnation would otherwise get that incarnation's start commit as the authority and its forged contract's commands run.
+- **Reporting:** the problem joins the task's existing entry (a readable record, or "has a contract but no record"); otherwise a new entry with `stage: null` and no gates, whose status is that of the working tree's record when it can be read (a recreated task that the mode does not select) and `invalid` otherwise. An unreadable record keeps its single problem; `orphanProblem` keeps "has a record but no contract".
+- **Uninstall:** the `.ari/` kept item keeps its pinned `what`; its `how` adds that deleting `.ari/tasks` makes `ari verify --all` (and `--base` over that change) report every done task it held.
 
-**Shared results.** Within one call of `verify`, a command with the same `run` text, expectation and timeout runs once in the root; every later task that names it reuses the `CheckEvidence`. The gate details stay what each task would have reported. On a branch of several tasks, `bun check` or a shared test suite then runs once rather than once per task.
+### Local mode, callers and documentation
+- **Unpushed range:** local mode adds the `--base` selection and rules over `fork..HEAD` to its own. A first push without an upstream is covered; a branch rebased onto newer upstream work does not re-check it, because the upstream's remote-tracking ref holds it. Several boundaries (a merge of remote work) verify from their common ancestor, which widens the run but never weakens it. Without remote-tracking refs it selects what it does today.
+- **Run queue:** unchanged call; after the rebase `fork = old`, and its single task commit is both the start commit and F.
+- **Rendering:** no new field; an `ok` entry without gates now also means a notes-only task, so the suffix " (no evidence to reproduce yet)" becomes " (nothing to reproduce)".
+- **Docs:** `docs/reference.md` (verify rows, a "What verify trusts" subsection, the uninstall kept list) and `docs/design.md` "Verification" describe the fork, the authority record, F, the contract, the gates and lock references, the fields that may change after the finish, deleted and reopened tasks, the missing-base and squash rules, shared results, the unpushed range, what stays on trust and the cost. The README's CI row gains a sentence (full history stays required). `SECURITY.md` lists what stays on trust: unsigned approvals, answers and accepted changes; review verdicts; expect-fail checks that only earlier stages ran; lock hashes of a record whose base is not in the clone; the scope of a multi-task squash commit, which a task added in the same commit widens; and that commands share one checkout, with what the guard compares and what it does not. `packages/ariadne/AGENTS.md` names the verify modules.
 
-**Locked** (`locks.ts`). The reference depends on what git can provide:
-- **`--base` and `--all`, base in the clone, no accepted amendment:** `treeBlobs(A.base, lock)` against `treeBlobs(HEAD, lock)`. Both sides are git objects, so no filter, LFS smudge or line-ending conversion runs, and a sparse checkout does not matter. A rewritten `lockHashes` in the record cannot hide a changed blob.
-- **After an accepted amendment:** the working tree with `fileHashes` against the lock hashes that the newest amendment froze, which `amend` took from the working tree too. Amendments stay on trust until a later task signs them.
-- **Local mode:** the working tree against the lock hashes of the authority record or of the newest amendment.
-- **Base not in the clone:** HEAD's working tree against the authority record's lock hashes, as today but with A in place of H. The next task lists this as attested.
-
-The details keep the format `changed <path>` / `added <path>` / `deleted <path>`, so `changed src/app.txt` in the memory test is unchanged.
-
-**Scope of a commit that finishes several tasks.** When a task's window is a single commit that is also the start and finishing commit of other tasks (a squash merge of several tasks), its paths are checked against the union of those tasks' authoritative scopes. The tasks are found from the records that commit changed, so they need not all be selected. A path outside the union is reported for each of them.
-
-### Done tasks with notes only
-When a task was done at the fork, its contract is unchanged, and its record changed in the range only in `notes`, `journalStats` and `knowledgeUsed`, verify runs the continuity checks only: the entry is `ok` with no gates, and none of its commands runs. A sleep pass that promotes notes on many old tasks then costs nothing, and a check that a later task renamed cannot fail an old task in an unrelated pull request. `ari verify --all` still re-runs everything.
-
-### Deleted or reopened done tasks (`deleted.ts`)
-- **`--base`:** the selection adds:
-  - ids whose record was done at `fork` and is missing at HEAD (`deleted`) or no longer done (`reopened`);
-  - every record deleted in a commit of `fork..HEAD` whose last version before the deletion was done, from `git log --diff-filter=D --no-renames --name-only -z --format=%x00%H fork..HEAD -- .ari/tasks/*.json`.
-- **`--all`:** the same log over the whole history of HEAD. A deleted done incarnation counts unless HEAD holds the same incarnation (`history[0].at`) with status `done`, so a record deleted and recreated under the same id still fails.
-- **Local:** a record done at HEAD that is deleted, or not done, in the working tree.
-- **Problems:**
-  - "the record of done task <id> was deleted in <short commit>; a done task stays in .ari/tasks";
-  - "task <id> was done at <short commit> but is <status> now; a done task is final".
-- **Reporting:** the entry uses `status: "invalid"` and `stage: null`, like an unreadable record today, and joins the task's existing entry when there is one. An unreadable record keeps its single entry and today's problem. `orphanProblem` keeps "has a record but no contract".
-- **Uninstall:** the kept item for `.ari/` in `services/uninstall/kept.ts` says that once ari is installed again, `ari verify --all` reports the done tasks that the deleted directory held; `docs/reference.md` says the same under verify and uninstall.
-
-### Unfinished tasks and local mode
-**Unfinished tasks.** Every selected task whose status at HEAD is `active` or `blocked` gets:
-- its scope recomputed with `taskChanges` (from the base, or the integrated base, to HEAD, plus the working tree in local mode);
-- its locked files compared with the reference above, when the contract locks any.
-
-When the last evidence holds those gates, they are reported as gates as today. Otherwise each finding becomes a problem in the same wording ("outside the scope: <path>", "changed <path>"). The tdd test keeps exactly one gate, `scope`.
-
-**Local mode** (`local.ts`). `unpushedRange(root)` decides:
-- **Remote-tracking refs exist:** the unpushed commits are `git rev-list HEAD --not --remotes`. The fork is their boundary commit, or `git merge-base --octopus` of the boundary commits when there are several (a branch that merged remote work). Local mode adds the `--base` selection and rules over `fork..HEAD` to its own selection, and applies the working-tree rules above to the active task and to done tasks with uncommitted changes. The first push of a new branch, which has no upstream yet, is covered, and a branch rebased onto newer upstream work does not re-check that work, because the remote-tracking ref of the upstream holds it.
-- **No remote-tracking ref, or none that shares history with HEAD** (every existing test): the selection is today's.
-- **The report:** `ref` stays null and `mode` stays `local`.
-
-### Callers and documentation
-**The run queue.** It keeps calling `verify(worktree, { kind: "base", ref: old })`. The worktree's HEAD is the task rebased onto `old`, so `fork = old`, and no tree-derived gates hash can fail it.
-
-**Documentation:**
-- `docs/reference.md` (the verify rows, a new subsection "What verify trusts", and the uninstall kept list) and `docs/design.md` "Verification" describe all of the above, including the cost: `--base` and the pre-push hook re-run the commands of every task changed in the range, once per distinct command.
-- The README's CI row gains one sentence and the note that CI needs the full history (`fetch-depth: 0`).
-- `SECURITY.md` lists what remains on trust:
-  - approvals, answers and accepted changes, until signed;
-  - review verdicts;
-  - expect-fail checks of earlier stages;
-  - the lock hashes of a record whose base is not in the clone.
-- `packages/ariadne/AGENTS.md` names `services/verify/` and its modules in the services list.
-
-**Tests.** Every new test sets `ARI_TRUST_CONFIG=1` through the existing helpers and builds its fixture with `perTestRepo`/`seededRepo`. They assert report fields with `toMatchObject` or mapped fields and never `toEqual` on a whole task entry or on the report's key list, because later tasks add fields and keys.
-- `tests/cli/verify-forgery.test.ts`:
-  - the rewritten contract and record (case A), with the final evidence's `at` and `treeHash` changed too, under `--base <before>`, `--base <finish>` and `--all`;
-  - a rewritten `lockHashes` with a changed locked file;
-  - a moved `base` without an amendment;
-  - rewritten history;
-  - an accepted amendment that passes.
-- `tests/cli/verify-deleted.test.ts`:
-  - case G (lock `config/prod.json`, delete both files, change the locked file) under `--base <finish>`, `--base <before>` and `--all`;
-  - a done record deleted and recreated under the same id;
-  - a reopened record;
-  - a deletion in the working tree.
-- `tests/cli/verify-unfinished.test.ts`: an active task with no evidence and a committed or an uncommitted out-of-scope file; an active task with a changed locked file.
-- `tests/cli/verify-unpushed.test.ts`, with a local bare repository as `origin`:
-  - case A committed after the push of the finish, run as plain `ari verify`;
-  - the first push of a branch that has no upstream;
-  - a branch rebased onto newer `origin/main` with an old upstream, whose new upstream commits are not re-checked.
-- `tests/cli/verify-shapes.test.ts`:
-  - a `git clone --single-branch` after a rebase and after a squash, with a lock list: `--all` passes, and a later change to the locked file fails;
-  - two tasks squashed into one commit: `--base` and `--all` pass, and a file outside both scopes fails both;
-  - a later commit that changes `review.model` and `testGlobs` after a task finished in the range;
-  - a tdd task whose start, red stage and finish are separate commits and whose red stage adds a test file;
-  - a locked file under `* text eol=crlf`;
-  - a done task whose notes were promoted in the range: `ok`, no gates, and a check that appends to a counter file outside the repository never runs;
-  - two tasks naming the same check: the counter file gets one line.
+### Tests
+All through the existing helpers (`ARI_TRUST_CONFIG=1`, `perTestRepo`/`seededRepo`), shared code in `tests/helpers/verify.ts`, asserting mapped fields or `toMatchObject`, never whole entries or key lists:
+- `verify-forgery.test.ts` (AC-1, AC-2, AC-3, AC-10): case A with `at` and `treeHash` changed under `--base <before>`, `--base <finish>`, `--all`, with a marker proving `true` never ran; rewritten `lockHashes` with a changed locked file (`--base`, `--all`, local); a moved base, rewritten history and a contract changed at the start commit; an accepted amendment that passes; a start commit holding a contract that neither the record nor the later accepted change froze; the locked file and the `lockHashes` field compared with the newest accepted change; a project pack stripped of its checks gate after the start (`--base`, `--all`, local); an earlier task's check that writes a weakened contract back, and one that commits to move `HEAD`; a newer task's check that creates the file a frozen check needs once its own record is done (the frozen check runs first and fails, the newer one fails with "changed the checkout", in `--base` and `--all`); an older task's check that creates that file plainly, behind a self-ignoring `.gitignore`, in `info/exclude`, behind another `core.excludesFile` or in a commit (it fails with what changed, and the later check fails with "did not run"); a check that writes only ignored files and passes; an `expect: fail` final stage; `VerifyHistoryMissing` (shallow clone of two branches) and `VerifyNoCommonHistory` (orphan branch); a check named by two tasks writing one counter line; the AC-10 sentences in both docs.
+- `verify-deleted.test.ts` (AC-4): case G under `--base <finish>`, `--base <before>`, `--all`; a record deleted and recreated; a deleted `.ari/`; a deletion made only by a merge; a renamed record; a later task's check that writes the deleted record back; a reopened record; a record whose first event was rewritten to claim a new task under the same id, whose forged command never runs (counter file); a merge with `-s ours` that kept the side where the task was active; deletion and reopening in the working tree; the uninstall hint and its docs sentence.
+- `verify-unfinished.test.ts` (AC-5): no evidence with a committed and with an uncommitted out-of-scope file; a changed locked file; the " (nothing to reproduce)" text suffix; a rebased task whose base is missing (`--single-branch` clone) or not an ancestor of `HEAD`.
+- `verify-unpushed.test.ts` (AC-1, AC-6), local bare `origin`: case A after pushing the finish, in a clone; a first push without upstream; a rebase onto newer `origin/main` that does not re-run upstream checks (counter file); two boundaries after merging a pushed branch.
+- `verify-shapes.test.ts` (AC-7, AC-8): `--single-branch` clones after a rebase and a squash with locks; two squashed tasks pass and a path outside both fails; a later `review.model`/`testGlobs` change; a tdd task with separate start, red and finish commits; `text eol=crlf` in a fresh clone; notes-only under `--base` and local with a counter that never grows.
+- Unit tests for `treeBlobs` (`tests/services/repo.test.ts`) and `amendedValues`/`frozenDigest` (`tests/domain/record.test.ts`).
 
 ## Acceptance criteria
 <!--
@@ -250,42 +151,21 @@ The ids must be exactly the ids of the contract's criteria.
 <!--
 The files and areas the change touches and what it leaves alone; keep it inside the contract's scope.
 -->
-**Touches:**
-- `services/verify.ts`, which moves into `services/verify/`:
-  - `index.ts`, `selection.ts`, `record-history.ts`, `authority.ts`, `reproduce.ts`, `locks.ts`, `deleted.ts` and `local.ts`.
-- `services/evidence-integrity.ts`: `contractHashProblems` takes the authority.
-- `services/finished-gates.ts` and `services/task-history.ts`: `taskCommits` becomes a wrapper over `record-history.ts`.
-- `services/task-changes.ts`: it exports the window start for reuse and takes the union of scopes for a commit that finishes several tasks.
-- `services/repo.ts`: `mergeBaseOf`, `unpushedRange` and `treeBlobs`.
-- `domain/record.ts`: `frozenDigest` and `amendedValues`.
-- `services/uninstall/kept.ts`: the hint for `.ari/`.
-- `services/run-queue/integrate.ts`: only if a type moves.
-- `commands/memory/verify.ts`: rendering of the new problems needs no new field.
-- New tests:
-  - `tests/cli/verify-forgery.test.ts`, `verify-deleted.test.ts`, `verify-unfinished.test.ts`, `verify-unpushed.test.ts` and `verify-shapes.test.ts`;
-  - unit tests for `treeBlobs` and `amendedValues` in `tests/services/repo.test.ts` and `tests/domain/record.test.ts`;
-  - shared helpers in `tests/helpers/`.
-- Documentation: `docs/reference.md`, `docs/design.md`, `README.md`, `packages/ariadne/AGENTS.md` and `SECURITY.md`.
+**Touches:** `services/verify.ts` and the new `services/verify/` modules; `services/evidence-integrity.ts` (the contract hash check moves to `verify/authority.ts`, and the earlier-stage checks join the re-run); `services/task-history.ts` (`taskCommits` moves out); `services/task-changes.ts` (window end for unfinished tasks); `services/repo.ts` (`treeBlobs`, `unpushedBoundary`); `domain/record.ts` (`frozenDigest`, `amendedValues`); `services/uninstall/kept.ts` (the `.ari/` hint); `commands/memory/verify.ts` (the suffix); `services/finished-gates.ts` and `services/run-queue/integrate.ts` only if a type moves; the five new `tests/cli/verify-*.test.ts`, `tests/helpers/verify.ts` and the unit tests in `tests/services/repo.test.ts` and `tests/domain/record.test.ts`; `docs/reference.md`, `docs/design.md`, `README.md`, `packages/ariadne/AGENTS.md`, `SECURITY.md`.
 
-**Leaves alone:**
-- the JSON shape of the report;
-- `ari done` and the gates;
-- the record schema;
-- recomputing artifact, regression, criteria and command gates, and the list of attested gates (the next task);
-- coverage of commits outside any task (a later task);
-- signatures (a later task).
-
-`tests/cli/verify.test.ts`, `tests/memory/verify.test.ts` and the two run-queue integration tests are locked.
+**Leaves alone:** the report's JSON shape, `ari done` and the gates, the record schema, `hooks/scope.ts`; recomputing artifact, regression, criteria and command gates and listing attested gates (next task); commit coverage and the `.ari` scope exemption (later task); signatures (later task). The four locked test files stay unchanged.
 
 ## Risks and open questions
 <!--
 What could go wrong and what you could not settle; write None if nothing.
 -->
-- **Agent-written contracts:** a contract that an agent wrote before the start is still the contract. Verify proves that the work matches it, not that it is a good contract; the design review and the pull request review judge that.
-- **Lock globs under `.ari`:** a lock glob that matches an uncommitted file under `.ari` at the start (the only dirty paths that `requireCleanTree` allows) is reported as `added <path>` in `--base`, because the base tree does not hold it. The hint says to commit it before starting.
-- **Missing bases:** in a clone that lacks a task's base, the locks are compared with the lock hashes of the authority record, which in a squash commit is the record that the squash itself carries. That squash was verified with `--base` while the branch existed, so `--all` on the squashed history is an audit, and the next task lists the case as attested.
-- **Cost:** each selected task adds one `git log` over its record and a few `git show` calls. `--all` adds one deletion log over the whole history. Commands run once per distinct command per verify run.
-- **Pre-push now does real work:** a branch with unpushed commits makes the pre-push hook re-run the commands of every task those commits changed, which is slower but is what CI will do anyway. Stale remote-tracking refs only widen the range.
-- **Locks stay forever:** as today, `--all` fails a done task whose locked file a later task changed. This design keeps that rule, which the memory test pins.
-- **Accepted amendments stay on trust:** an agent can forge an `amended` event with matching hashes until decisions are signed. The design names this in `SECURITY.md`, and the signing task closes it.
-- **Grandfathered history:** a done record that a previous version of ari let change in other fields (none known; the history of this repository has none) would now fail `--all`. The message names the fields, so a person can see why.
+- **Agent-written contracts:** a contract written before the start is still the contract; verify proves the work matches it, and the design and pull request reviews judge the contract.
+- **Lock globs under `.ari`:** an uncommitted `.ari` file matched at the start (the only dirty paths a start allows) shows as `added <path>` in `--base`; the docs say to commit it first.
+- **Missing bases:** without the base, locks compare with A's hashes, which in a squash commit the squash itself carries; `--all` there is an audit of history that `--base` already checked, and the next task attests it.
+- **Cost:** per selected task one `git log`, one `git rev-list` and a few `git show`; per run one deletion log and, with two or more planned tasks, one `git rev-list --topo-order`; each distinct command runs once, with a state of the checkout (a working-tree hash and five small git calls) before the first and after each.
+- **Checks that write files:** a check that leaves a tracked or an unignored file changed now fails verify, also where `ari done` passed it; the message names the paths, and the docs say that build output belongs in ignored paths.
+- **Pre-push does real work:** unpushed commits make it re-run the commands of their tasks, as CI will; stale remote-tracking refs only widen the range. A push of history that shares no commit with any remote-tracking ref (a new repository pushed to an empty remote, or a push to an unrelated one) re-runs every task in that history once, the cost of `--all`.
+- **Stricter `--base`:** a pull request with an unaccepted contract change of an active task, a deleted done task or a deleted `.ari/` now fails; the uninstall hint warns before `rm -r .ari`.
+- **Locks stay forever:** `--all` still fails a done task whose locked file a later task changed, as the memory test pins.
+- **Accepted amendments stay on trust** until the signing task; `SECURITY.md` says so.
+- **Grandfathered history:** a done record that an older ari changed in other fields would fail `--all` (none known here); the message names the fields.

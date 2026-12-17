@@ -41,6 +41,14 @@ const HIDDEN_TAG = /^(?:[a-z]|S) /;
 const SKIPPED_TAG = /^s/i;
 const TAG_LENGTH = 2;
 const SYMLINK_HASH_PREFIX = "symlink:";
+const SYMLINK_BLOB_PREFIX = "symlink ";
+const SYMLINK_MODE = "120000";
+const GITLINK_MODE = "160000";
+const TREE_ENTRY = /^(\d{6}) (\w+) ([0-9a-f]+)\t([\s\S]*)$/;
+const REMOTES_NAMESPACE = "refs/remotes";
+const BOUNDARY_MARK = "-";
+const HEAD_REVISION = "HEAD";
+const LINE_BREAK = "\n";
 const REVEAL_FLAGS = ["--no-assume-unchanged", "--no-skip-worktree"];
 const WORKTREE_FIELD = "worktree ";
 const BARE_FIELD = "bare";
@@ -192,6 +200,42 @@ export async function treeHash(
     const written = await run(root, ["write-tree"], { env });
     return written.stdout.trim();
   });
+}
+
+export async function treeBlobs(
+  root: string,
+  commit: string,
+  globs: readonly string[],
+): Promise<Record<string, string>> {
+  if (globs.length === 0) return {};
+  return matchingBlobs(await treeEntries(root, commit), globs);
+}
+
+export async function treeEntries(root: string, commit: string): Promise<Record<string, string>> {
+  const listed = await runGit(root, ["ls-tree", "-r", "-z", "--full-tree", commit]);
+  const blobs: Record<string, string> = {};
+  for (const line of splitNul(listed.stdout)) {
+    const [mode, , object, path] = TREE_ENTRY.exec(line)?.slice(1) ?? [];
+    if (mode === undefined || object === undefined || path === undefined || mode === GITLINK_MODE) continue;
+    blobs[path] = mode === SYMLINK_MODE ? `${SYMLINK_BLOB_PREFIX}${object}` : object;
+  }
+  return blobs;
+}
+
+export function matchingBlobs(entries: Record<string, string>, globs: readonly string[]): Record<string, string> {
+  return Object.fromEntries(Object.entries(entries).filter(([path]) => matchesAny(path, globs)));
+}
+
+export async function unpushedBoundary(root: string, head = HEAD_REVISION): Promise<string[] | null> {
+  const remotes = await runGit(root, ["for-each-ref", "--count=1", "--format=%(refname)", REMOTES_NAMESPACE]);
+  if (remotes.stdout.trim().length === 0) return null;
+  const listed = await runGit(root, ["rev-list", "--boundary", head, "--not", "--remotes"]);
+  const lines = listed.stdout.split(LINE_BREAK).filter((line) => line.length > 0);
+  if (lines.every((line) => line.startsWith(BOUNDARY_MARK))) return null;
+  const boundary = lines
+    .filter((line) => line.startsWith(BOUNDARY_MARK))
+    .map((line) => line.slice(BOUNDARY_MARK.length));
+  return [...new Set(boundary)];
 }
 
 export async function fileHashes(root: string, globs: readonly string[]): Promise<Record<string, string>> {

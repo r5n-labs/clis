@@ -50,6 +50,18 @@ The record does not cover:
 
 Agent hooks and the shell hook are early feedback, not a security boundary; `ari done`, `ari verify`, the git hooks and CI decide. [The design notes](packages/ariadne/docs/design.md#security) list what the shell hook does not analyse.
 
+An agent can rewrite the task records and contracts under `.ari/tasks/` as easily as any other file, so `ari verify --base <ref>` in CI takes its authority from git history: the contract and frozen hashes of the commit that started each task, the pack and configuration that its frozen gates hash names, the commit that finished it, the locked files' blobs in git and the deleted records in the log. A record or contract rewritten after that fails, and a command that only a rewritten record or contract names never runs. Run it on a checkout with the full history. What `ari verify` takes on trust from the record:
+
+- approvals, answers and accepted contract changes, which carry no signature;
+- review verdicts, and the evidence of approval, artifact, regression, tests-unchanged and command gates;
+- the outcome of checks that only an earlier stage ran and that it expected to fail;
+- the lock hashes of a task whose base commit is not in the clone, such as a `--single-branch` clone after a rebase;
+- the scope of a squash commit that starts and finishes several tasks, which is the union of their scopes, so a task added in the same commit widens it; that task is verified from its own contract in that commit.
+
+Verify reads every record, contract, pack and locked file that it judges, and resolves `HEAD` to a commit, before it runs the first command, so a check of one task cannot write a deleted record back or move `HEAD` to change another task's verdict. The commands share one checkout and run one after another, in the order the tasks started. After each command verify compares `HEAD`, the index, the git configuration, the ignore rules, the tracked files and the untracked files that git does not ignore with their state before the first command; when a command changed them, its check fails and verify runs no further command, so every check that has not run fails too. A command can still change what a later command sees through what verify does not compare: files that git ignores, such as installed dependencies, files outside the checkout, refs other than `HEAD`, programs on `PATH`, and processes that it leaves running. Running the tasks that started earlier first keeps a command that only a newer task names from reaching an older task's checks that way, but not the older tasks' commands from reaching each other.
+
+[What verify trusts](packages/ariadne/docs/reference.md#what-verify-trusts) has the rules.
+
 Ariadne no longer starts an MCP server or writes skills. To name the leftovers of ari 0.7, `ari doctor`, `ari install` and bare `ari` read the files that 0.7 wrote, and `ari doctor` and `ari install` also read Claude Code's state file (`~/.claude.json`, and `.claude.json` in `$CLAUDE_CONFIG_DIR`) for a server that was added there by hand. ari never writes that file; `ari uninstall --mcp --skills` removes only what 0.7 wrote itself.
 
 ## What leaves the machine

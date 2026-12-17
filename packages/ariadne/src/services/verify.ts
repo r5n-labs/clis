@@ -1,32 +1,23 @@
 import { existsSync } from "node:fs";
-import { basename, extname, join } from "node:path";
+import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { compareStrings } from "../domain/compare";
-import { matchesAny } from "../domain/glob";
+import { parseConfig } from "../domain/config";
 import { availablePacks } from "../domain/packs";
-import type { AriConfig, CheckEvidence, Contract, GateKind, GateResult, Pack, Task } from "../domain/types";
-import { describeCheck, runSpecs } from "./evidence";
+import type { AriConfig, GateKind, GateResult, Task, TaskStatus } from "../domain/types";
 import { evidenceProblems, reproducibleGates } from "./evidence-integrity";
-import { currentGates, finishedGates } from "./finished-gates";
-import { hashDifferences } from "./gates";
-import { changedFilesSince, fileHashes, headCommit, resolveCommit, runGit } from "./repo";
-import {
-  ARI_DIRECTORY,
-  CONTRACT_GLOB,
-  isTaskId,
-  listProjectPacks,
-  outsideAri,
-  RECORD_GLOB,
-  readActive,
-  readConfig,
-  readRecord,
-  recordFile,
-  recordIds,
-  stateDirectory,
-  listTasks as storedTasks,
-} from "./store";
-import { taskChanges } from "./task-changes";
-import { statusAt, type TaskCommits, taskCommits } from "./task-history";
+import { currentGates, finishedGates, type GateReference, matchesFrozenGates } from "./finished-gates";
+import { headCommit } from "./repo";
+import { ARI_DIRECTORY, listProjectPacks, readConfig, readTask, recordFile, taskIds } from "./store";
+import { hasCommit } from "./task-history";
+import { continuityProblems, isNotesOnly, type TaskHistory, taskHistory } from "./verify/authority";
+import { checkoutGuard } from "./verify/checkout";
+import { DONE, type GateOutcome, type VerifyContext, type VerifyWindow } from "./verify/context";
+import { lostDoneTasks } from "./verify/deleted";
+import { localIds, localWindow } from "./verify/local";
+import { lockedOutcome } from "./verify/locks";
+import { type PlannedGate, plannedGate, reproducedTask, runsNoCommand } from "./verify/reproduce";
+import { scopeOutcome } from "./verify/scope";
+import { allWindow, baseWindow, changedTaskIds, doneIds, HEAD, startPositions } from "./verify/selection";
 
 export type VerifyMode = { kind: "base"; ref: string } | { kind: "all" } | { kind: "local" };
 export type GateVerification = { gate: GateKind; recorded: boolean; current: boolean; ok: boolean; details: string[] };
@@ -45,89 +36,119 @@ export type VerifyReport = {
   failed: string[];
 };
 
-type Verifier = {
-  root: string;
-  config: AriConfig;
-  packs: Pack[];
-  mode: VerifyMode["kind"];
-  target: string | null;
-  commits: ReadonlyMap<string, TaskCommits | null>;
-};
-type GateOutcome = { current: boolean; details: string[] };
+type Summary = { task: string; status: string };
+type Snapshot = { task: Task; contractText: string };
+type Listing = { tasks: Map<string, Snapshot>; invalid: Map<string, string> };
+type Plan = { summary: Summary; stage: string | null; problems: string[]; gates: PlannedGate[]; start: string | null };
 
-const NUL = "\0";
-const HEAD = "HEAD";
-const DONE = "done";
-const TASK_FILES = [RECORD_GLOB, CONTRACT_GLOB];
 const INVALID_STATUS = "invalid";
-const INVARIANT_NAME = /^invariants\[(\d+)\]$/;
+const NO_EVIDENCE = "the task is done but has no stage evidence";
+const UNFINISHED: ReadonlySet<TaskStatus> = new Set(["active", "blocked"]);
 
 export async function verify(root: string, mode: VerifyMode): Promise<VerifyReport> {
   const ref = mode.kind === "base" ? mode.ref : null;
-  if (!existsSync(join(root, ARI_DIRECTORY))) return { failed: [], mode: mode.kind, ref, tasks: [] };
-  const config = readConfig(root);
-  await headCommit(root);
-  const listing = storedTasks(root, config);
-  const packs = availablePacks(listProjectPacks(root));
-  const target = mode.kind === "base" ? await resolveCommit(root, mode.ref) : null;
-  const byId = new Map(listing.tasks.map((task) => [task.contract.id, task]));
-  const invalid = new Map(listing.invalid.map((task) => [task.id, task]));
-  const ids = await selectedIds(root, mode, target, byId);
-  const commits = new Map<string, TaskCommits | null>();
+  const empty: VerifyReport = { failed: [], mode: mode.kind, ref, tasks: [] };
+  const initialised = existsSync(join(root, ARI_DIRECTORY));
+  if (!initialised && !(await hasCommit(root, HEAD))) return empty;
+  const config = initialised ? readConfig(root) : parseConfig({});
+  const window = await windowOf(root, mode, await headCommit(root));
+  if (!initialised && !window.ranged) return empty;
+  const listing: Listing = initialised ? listingOf(root, config) : { invalid: new Map(), tasks: new Map() };
+  const packs = initialised ? availablePacks(listProjectPacks(root)) : [];
+  const context: VerifyContext = {
+    checkout: checkoutGuard(),
+    config,
+    packs,
+    results: new Map(),
+    root,
+    trees: new Map(),
+    window,
+  };
+  const byId = new Map([...listing.tasks].map(([id, snapshot]) => [id, snapshot.task]));
+  const ids = initialised ? await selectedIds(root, window, byId) : [];
+  const histories = new Map<string, TaskHistory>();
   for (const id of ids) {
     const task = byId.get(id);
-    if (task !== undefined) commits.set(id, await taskCommits(root, task.record));
+    if (task !== undefined) histories.set(id, await taskHistory(root, window, task.record));
   }
-  const verifier: Verifier = { commits, config, mode: mode.kind, packs, root, target };
 
-  const tasks: TaskVerification[] = [];
+  const plans = new Map<string, Plan>();
   for (const id of ids) {
-    const task = byId.get(id);
-    if (task !== undefined) {
-      tasks.push(await verifyTask(verifier, task));
+    const snapshot = listing.tasks.get(id);
+    const history = histories.get(id);
+    if (snapshot !== undefined && history !== undefined) {
+      plans.set(id, await planTask(context, snapshot, history, otherFinishes(histories, id)));
       continue;
     }
-    const problem = invalid.get(id)?.problem ?? orphanProblem(root, id);
-    if (problem === null) continue;
-    tasks.push({ gates: [], ok: false, problems: [problem], stage: null, status: INVALID_STATUS, task: id });
+    const problem = listing.invalid.get(id) ?? orphanProblem(root, id);
+    if (problem !== null) plans.set(id, invalidPlan(id, [problem], INVALID_STATUS));
   }
+  for (const [id, problems] of await lostDoneTasks(context, ids, histories)) {
+    const known = plans.get(id);
+    plans.set(
+      id,
+      known === undefined
+        ? invalidPlan(id, problems, byId.get(id)?.record.status ?? INVALID_STATUS)
+        : { ...known, gates: known.gates.filter(runsNoCommand), problems: [...known.problems, ...problems] },
+    );
+  }
+
+  const tasks = await settleInOrder(context, plans);
   return { failed: tasks.filter((task) => !task.ok).map((task) => task.task), mode: mode.kind, ref, tasks };
 }
 
-async function selectedIds(
-  root: string,
-  mode: VerifyMode,
-  target: string | null,
-  readable: ReadonlyMap<string, Task>,
-): Promise<string[]> {
-  const base = target ?? HEAD;
-  const isDone = async (id: string): Promise<boolean> =>
-    (readable.get(id)?.record.status ?? (await recordedStatus(root, id, base))) === DONE;
+async function settleInOrder(context: VerifyContext, plans: ReadonlyMap<string, Plan>): Promise<TaskVerification[]> {
+  const running = [...plans.values()].filter((plan) => plan.gates.length > 0);
+  const positions = running.length > 1 ? await startPositions(context.root, context.window) : new Map<string, number>();
+  const position = ({ start }: Plan): number =>
+    (start === null ? undefined : positions.get(start)) ?? Number.MAX_SAFE_INTEGER;
+  const settled = new Map<Plan, TaskVerification>();
+  for (const plan of [...plans.values()].sort((left, right) => position(left) - position(right))) {
+    settled.set(plan, await settle(plan));
+  }
+  return [...plans.values()].flatMap((plan) => settled.get(plan) ?? []);
+}
+
+async function windowOf(root: string, mode: VerifyMode, head: string): Promise<VerifyWindow> {
   switch (mode.kind) {
     case "all":
-      return filterAsync(recordIds(root), isDone);
-    case "base": {
-      const args = ["diff", "--name-only", "--no-renames", "-z", base, HEAD, "--", ...TASK_FILES];
-      const changed = (await runGit(root, args)).stdout.split(NUL);
-      const records = new Set(idsOf(changed, RECORD_GLOB));
-      return filterAsync(idsOf(changed, ...TASK_FILES), async (id) => records.has(id) || isDone(id));
-    }
-    case "local": {
-      const active = readActive(await stateDirectory(root))?.task;
-      const changed = await filterAsync(idsOf(await changedFilesSince(root, HEAD), ...TASK_FILES), isDone);
-      return [...new Set([...(active === undefined ? [] : [active]), ...changed])];
-    }
+      return allWindow(head);
+    case "base":
+      return baseWindow(root, mode.ref, head);
+    case "local":
+      return localWindow(root, head);
   }
 }
 
-async function recordedStatus(root: string, id: string, base: string): Promise<unknown> {
-  if (!existsSync(join(root, recordFile(id)))) return statusAt(root, base, id);
-  try {
-    return readRecord(root, id).status;
-  } catch (error) {
-    if (error instanceof Exit) return DONE;
-    throw error;
+function listingOf(root: string, config: AriConfig): Listing {
+  const listing: Listing = { invalid: new Map(), tasks: new Map() };
+  for (const id of taskIds(root)) {
+    try {
+      const { contractText, task } = readTask(root, id, config);
+      listing.tasks.set(id, { contractText, task });
+    } catch (error) {
+      if (!(error instanceof Exit)) throw error;
+      listing.invalid.set(id, error.message);
+    }
   }
+  return listing;
+}
+
+async function selectedIds(root: string, window: VerifyWindow, readable: ReadonlyMap<string, Task>): Promise<string[]> {
+  switch (window.mode) {
+    case "all":
+      return doneIds(root, window.head, readable);
+    case "base":
+      return changedTaskIds(root, window, readable);
+    case "local":
+      return localIds(root, window, readable);
+  }
+}
+
+function otherFinishes(histories: ReadonlyMap<string, TaskHistory>, id: string): string[] {
+  return [...histories].flatMap(([other, history]) =>
+    other === id || history.commits === null ? [] : [history.commits.finished],
+  );
 }
 
 function orphanProblem(root: string, id: string): string | null {
@@ -135,118 +156,76 @@ function orphanProblem(root: string, id: string): string | null {
   return existsSync(join(root, file)) ? `${file} has a record but no contract` : null;
 }
 
-function idsOf(paths: readonly string[], ...globs: string[]): string[] {
-  const ids = paths.filter((path) => matchesAny(path, globs)).map((path) => basename(path, extname(path)));
-  return [...new Set(ids)].filter(isTaskId).sort(compareStrings);
+function invalidPlan(id: string, problems: string[], status: string): Plan {
+  return { gates: [], problems, stage: null, start: null, summary: { status, task: id } };
 }
 
-async function filterAsync(ids: readonly string[], keep: (id: string) => Promise<boolean>): Promise<string[]> {
-  const kept: string[] = [];
-  for (const id of ids) if (await keep(id)) kept.push(id);
-  return kept;
-}
-
-async function verifyTask(verifier: Verifier, task: Task): Promise<TaskVerification> {
-  const { record } = task;
+async function planTask(
+  context: VerifyContext,
+  { contractText, task }: Snapshot,
+  history: TaskHistory,
+  finishes: readonly string[],
+): Promise<Plan> {
+  const { contract, record } = task;
+  const summary: Summary = { status: record.status, task: contract.id };
+  const start = history.authority?.commit ?? null;
   const evidence = record.evidence.at(-1);
-  const summary = { status: record.status, task: task.contract.id };
-  if (evidence === undefined) {
-    const problems = record.status === DONE ? ["the task is done but has no stage evidence"] : [];
-    return { ...summary, gates: [], ok: problems.length === 0, problems, stage: null };
+  const done = record.status === DONE;
+  if (evidence === undefined && done) return { gates: [], problems: [NO_EVIDENCE], stage: null, start, summary };
+  const continuity = await continuityProblems(context, history, record, contractText);
+  const stage = evidence?.stage ?? null;
+  if (isNotesOnly(context.window, history, record, contractText)) {
+    return { gates: [], problems: continuity, stage, start, summary };
   }
-  const { root } = verifier;
-  const reference =
-    verifier.mode === "all"
-      ? await finishedGates(root, task, verifier, commitsOf(verifier, task)?.finished ?? null)
-      : currentGates(verifier, task);
-  const problems = evidenceProblems(root, task, reference);
-  const gates: GateVerification[] = [];
-  for (const gate of reproducibleGates(task, reference)) {
-    const outcome = await reproduce(verifier, task, gate);
-    if (outcome === null) continue;
-    const ok = outcome.current === gate.ok && outcome.details.length === 0;
-    gates.push({ current: outcome.current, details: outcome.details, gate: gate.gate, ok, recorded: gate.ok });
+  const reproduced = await reproducedTask(context, history, task, contractText);
+  const [primary, ...frozen] = evidence === undefined ? [] : await referencesOf(context, history, reproduced);
+  const found = primary === undefined ? [] : evidenceProblems(reproduced, primary);
+  const againstFrozen = frozen
+    .flatMap((reference) => evidenceProblems(reproduced, reference))
+    .filter((problem) => !found.includes(problem));
+  const gates: PlannedGate[] = [];
+  for (const gate of primary === undefined ? [] : reproducibleGates(reproduced, primary)) {
+    const planned = await plannedGate(context, history, reproduced, gate, finishes);
+    if (planned !== null) gates.push(planned);
   }
-  const ok = problems.length === 0 && gates.every((gate) => gate.ok);
-  return { ...summary, gates, ok, problems, stage: evidence.stage };
+  const unfinished = UNFINISHED.has(record.status)
+    ? await unfinishedFindings(context, history, reproduced, gates, finishes)
+    : [];
+  return { gates, problems: [...continuity, ...found, ...againstFrozen, ...unfinished], stage, start, summary };
 }
 
-function commitsOf(verifier: Verifier, task: Task): TaskCommits | null {
-  return verifier.commits.get(task.contract.id) ?? null;
+async function referencesOf(context: VerifyContext, history: TaskHistory, task: Task): Promise<GateReference[]> {
+  const { root, window } = context;
+  const commits = [history.authority?.commit ?? null, history.started?.commit ?? null, history.finish?.commit ?? null];
+  if (window.mode === "all") return [await finishedGates(root, task, context, commits)];
+  const current = currentGates(context, task);
+  if (current.pack === null || task.record.gatesHash === null || matchesFrozenGates(context, task)) return [current];
+  const frozen = await finishedGates(root, task, null, commits);
+  return frozen.pack === null ? [current] : [current, frozen];
 }
 
-async function reproduce(verifier: Verifier, task: Task, recorded: GateResult): Promise<GateOutcome | null> {
-  switch (recorded.gate) {
-    case "checks":
-    case "invariants": {
-      const checks = reproducibleChecks(task, recorded.checks);
-      return checks.length === 0 ? null : rerun(verifier, task, recorded.gate, checks);
-    }
-    case "locked":
-      return locked(verifier, task);
-    case "scope":
-      return scope(verifier, task);
-    default:
-      return null;
-  }
-}
-
-function reproducibleChecks(task: Task, checks: readonly CheckEvidence[]): CheckEvidence[] {
-  if (task.record.status === "done") return [...checks];
-  return checks.filter((check) => check.expect === "pass");
-}
-
-async function rerun(
-  verifier: Verifier,
+async function unfinishedFindings(
+  context: VerifyContext,
+  history: TaskHistory,
   task: Task,
-  kind: "checks" | "invariants",
-  recorded: readonly CheckEvidence[],
-): Promise<GateOutcome> {
-  const details: string[] = [];
-  let current = true;
-  for (const check of recorded) {
-    const run = contractCommand(task.contract, kind, check.name);
-    if (run === null) continue;
-    const spec = { name: check.name, run, timeoutSeconds: timeoutOf(verifier, task, check.name) };
-    const [now] = await runSpecs([spec], check.expect, verifier.root);
-    if (now === undefined) continue;
-    current &&= now.ok;
-    if (now.ok === check.ok) continue;
-    details.push(now.ok ? `${check.name} now meets its expectation (${check.expect})` : describeCheck(now));
-  }
-  return { current, details };
+  gates: readonly PlannedGate[],
+  finishes: readonly string[],
+): Promise<string[]> {
+  const shown = new Set(gates.map((gate) => gate.recorded.gate));
+  const scope = shown.has("scope") ? [] : (await scopeOutcome(context, history, task, finishes)).details;
+  const locks =
+    shown.has("locked") || task.contract.lock.length === 0 ? [] : (await lockedOutcome(context, history, task)).details;
+  return [...scope, ...locks];
 }
 
-function contractCommand(contract: Contract, kind: "checks" | "invariants", name: string): string | null {
-  if (kind === "checks") return contract.checks.find((check) => check.name === name)?.run ?? null;
-  const index = INVARIANT_NAME.exec(name)?.[1];
-  return index === undefined ? null : (contract.invariants[Number(index)] ?? null);
+async function settle(plan: Plan): Promise<TaskVerification> {
+  const gates: GateVerification[] = [];
+  for (const gate of plan.gates) gates.push(verification(gate.recorded, await gate.settle()));
+  const ok = plan.problems.length === 0 && gates.every((gate) => gate.ok);
+  return { ...plan.summary, gates, ok, problems: plan.problems, stage: plan.stage };
 }
 
-function timeoutOf(verifier: Verifier, task: Task, name: string): number {
-  const check = task.contract.checks.find((candidate) => candidate.name === name);
-  return check?.timeoutSeconds ?? verifier.config.checkTimeoutSeconds;
-}
-
-async function locked(verifier: Verifier, task: Task): Promise<GateOutcome> {
-  const current = await fileHashes(verifier.root, task.contract.lock);
-  const differences = hashDifferences(task.record.lockHashes, current);
-  return { current: differences.length === 0, details: differences };
-}
-
-async function scope(verifier: Verifier, task: Task): Promise<GateOutcome> {
-  const { commits, root, target } = verifier;
-  const otherFinishes = [...commits].flatMap(([id, found]) =>
-    found === null || id === task.contract.id ? [] : [found.finished],
-  );
-  const changes = await taskChanges({
-    commits: commitsOf(verifier, task),
-    otherFinishes,
-    record: task.record,
-    root,
-    target,
-  });
-  if (changes.problem !== null) return { current: false, details: [changes.problem] };
-  const outside = outsideAri(changes.files).filter((path) => !matchesAny(path, task.contract.scope));
-  return { current: outside.length === 0, details: outside.map((path) => `outside the scope: ${path}`) };
+function verification(recorded: GateResult, outcome: GateOutcome): GateVerification {
+  const ok = outcome.current === recorded.ok && outcome.details.length === 0;
+  return { current: outcome.current, details: outcome.details, gate: recorded.gate, ok, recorded: recorded.ok };
 }

@@ -12,17 +12,27 @@ export function currentGates({ packs }: Gates, task: Task): GateReference {
   return { exact: true, pack: packNamed(packs, task.contract.pack) };
 }
 
+export function matchesFrozenGates(gates: Gates, task: Task): boolean {
+  const frozen = task.record.gatesHash;
+  return frozen !== null && hashOf(gates, task) === frozen;
+}
+
 export async function finishedGates(
   root: string,
   task: Task,
-  today: Gates,
-  finished: string | null,
+  today: Gates | null,
+  commits: readonly (string | null)[],
 ): Promise<GateReference> {
-  const { gatesHash: frozen } = task.record;
-  const then = finished === null ? null : await gatesAt(root, finished, task.contract.pack);
-  const known = [today, then].find((gates) => gates !== null && hashOf(gates, task) === frozen);
-  if (known) return currentGates(known, task);
-  return { exact: false, pack: packNamed((then ?? today).packs, task.contract.pack) };
+  const stored: Gates[] = [];
+  for (const commit of new Set(commits)) {
+    const gates = commit === null ? null : await gatesAt(root, commit, task.contract.pack);
+    if (gates !== null) stored.push(gates);
+  }
+  const candidates = today === null ? stored : [today, ...stored];
+  const known = candidates.find((gates) => matchesFrozenGates(gates, task));
+  if (known !== undefined) return currentGates(known, task);
+  const fallback = stored[0] ?? today;
+  return { exact: false, pack: fallback === null ? null : packNamed(fallback.packs, task.contract.pack) };
 }
 
 async function gatesAt(root: string, commit: string, name: string): Promise<Gates | null> {

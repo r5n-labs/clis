@@ -1,10 +1,522 @@
 {
   "approvals": [],
   "attempts": 0,
-  "base": null,
-  "contractHash": null,
-  "evidence": [],
-  "gatesHash": null,
+  "base": "52a164b1deac1496e2eeb1556aec6e99dccf397b",
+  "contractHash": "aad472358f36d3253fc0da1022a1983a70af294a4c9aa1128edc8d6855454fe7",
+  "evidence": [
+    {
+      "at": "2026-12-16T19:17:33.292Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/make-verify-trust-git-history-over-the-task.md has 31540 bytes, 7 required sections filled, 10 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 84991,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "f49346d7f49f806e7427f12c1a8a932994e9e1755c143bd2c2a86ab515befbb0",
+              "outputTail": "```json\n{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/make-verify-trust-git-history-over-the-task.md\",\"line\":null,\"summary\":\"For a done task, the checks that verify re-runs are listed from H, the working-tree record, which the agent can rewrite. If a forger renames a check in the evidence to a name the authoritative contract lacks, that check is skipped rather than re-run. The task still fails through the done-record rule and evidenceProblems, so AC-1 holds. Taking the check list from the record at the fork or at F would let the re-run itself rest on git rather than on the record.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/make-verify-trust-git-history-over-the-task.md\",\"line\":null,\"summary\":\"Local mode now also selects ids whose uncommitted record is missing, or no longer done, while it was done at HEAD. This applies even when the repository has no remote-tracking refs, where AC-6 says local mode selects what it selects today. AC-4 requires this widening, so the conflict is only in wording, but the docs should say that the deletion and reopening rules are the one exception to 'today's selection'.\"},{\"severity\":\"info\",\"file\":\".ari/designs/make-verify-trust-git-history-over-the-task.md\",\"line\":null,\"summary\":\"Without remote-tracking refs, plain ari verify uses the committed record at HEAD as its authority. A forged contract or lockHashes that is already committed therefore passes local mode until --base, --all or a remote ref covers it. This is consistent with AC-6, and the 'What verify trusts' section should say so explicitly.\"},{\"severity\":\"info\",\"file\":\".ari/config.json\",\"line\":28,\"summary\":\"The change to checkTimeoutSeconds (300 to 1800) is outside the task's scope. The design explains that a person made it in commit 3985cdf8, and packed-refs shows that commit as the tip of fix/ariadne-enforcement, so this task does not own it.\"}]}\n```",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/make-verify-trust-git-history-over-the-task.md: For a done task, the checks that verify re-runs are listed from H, the working-tree record, which the agent can rewrite. If a forger renames a check in the evidence to a name the authoritative contract lacks, that check is skipped rather than re-run. The task still fails through the done-record rule and evidenceProblems, so AC-1 holds. Taking the check list from the record at the fork or at F would let the re-run itself rest on git rather than on the record.",
+            "minor .ari/designs/make-verify-trust-git-history-over-the-task.md: Local mode now also selects ids whose uncommitted record is missing, or no longer done, while it was done at HEAD. This applies even when the repository has no remote-tracking refs, where AC-6 says local mode selects what it selects today. AC-4 requires this widening, so the conflict is only in wording, but the docs should say that the deletion and reopening rules are the one exception to 'today's selection'.",
+            "info .ari/designs/make-verify-trust-git-history-over-the-task.md: Without remote-tracking refs, plain ari verify uses the committed record at HEAD as its authority. A forged contract or lockHashes that is already committed therefore passes local mode until --base, --all or a remote ref covers it. This is consistent with AC-6, and the 'What verify trusts' section should say so explicitly.",
+            "info .ari/config.json:28: The change to checkTimeoutSeconds (300 to 1800) is outside the task's scope. The design explains that a person made it in commit 3985cdf8, and packed-refs shows that commit as the tip of fix/ariadne-enforcement, so this task does not own it."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/domain/record.test.ts": "27561401a25feb9c923887dcd50156681bf783b264b12cf8e3b06bf6b835448e",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "db456441e1d255862342b8e063da90dc1bf48c111e431eedd7d9f818c4690511",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "c1c60e48561714f5de4c2bd26fe55cecd09a536dc1e78bd5449a21954ca2d4e9",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+        "packages/ariadne/tests/helpers/run-queue.ts": "e19ef08ec3b8868f1566606e37c6dfe68c4d4026a3e66744106f3371fbdaf201",
+        "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal.ts": "383d3366c22c0a7ef8ac8b8dfc4f0e6d42b1695dadb02bfa16e747d0fd6a24a4",
+        "packages/ariadne/tests/helpers/workers.ts": "440d19396c9176e32c28b091a4dcbe63a64ed17240560681c7e2423beb3b8038",
+        "packages/ariadne/tests/services/repo.test.ts": "042c517bbec006e6352231eb6fac3765e53beae8eaebe88a732e243c06ab2a13"
+      },
+      "treeHash": "9a069d2018fc44a961245867b26212b71e1612f4"
+    },
+    {
+      "at": "2026-12-16T22:20:10.223Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "10 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-forgery.test.ts --timeout 30000",
+              "durationMs": 40647,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-forgery",
+              "ok": true,
+              "outputSha256": "2a7c4467e97a1b4f0517239c6c4c59e81cc6b50a900bfb463dcc60fbb68b3341",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 14 pass\n 0 fail\n 74 expect() calls\nRan 14 tests across 1 file. [40.62s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-deleted.test.ts --timeout 30000",
+              "durationMs": 19224,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-deleted",
+              "ok": true,
+              "outputSha256": "07912f18a8eac218a9d90cce7d89f856d9d1994099d6c055f1ab00b4486cb43d",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 7 pass\n 0 fail\n 31 expect() calls\nRan 7 tests across 1 file. [19.20s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-unfinished.test.ts --timeout 30000",
+              "durationMs": 11852,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-unfinished",
+              "ok": true,
+              "outputSha256": "2520d9785a247d3aab9a3935bf87fb0dd83eac6dd425231e14838d620d1bce3f",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 0 fail\n 15 expect() calls\nRan 5 tests across 1 file. [11.84s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-unpushed.test.ts --timeout 30000",
+              "durationMs": 14614,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-unpushed",
+              "ok": true,
+              "outputSha256": "3575fcf9974f825a8af4ad8c6139c0969b08c6889dda50211daad5aecd0e3478",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 4 pass\n 0 fail\n 12 expect() calls\nRan 4 tests across 1 file. [14.59s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-shapes.test.ts --timeout 30000",
+              "durationMs": 30700,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-shapes",
+              "ok": true,
+              "outputSha256": "d22907fc12505114e34d0a907586b8131e6e70f953f7debab154ffc111e4d8a6",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 7 pass\n 0 fail\n 19 expect() calls\nRan 7 tests across 1 file. [30.68s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify.test.ts packages/ariadne/tests/memory/verify.test.ts --timeout 30000",
+              "durationMs": 64424,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-unchanged",
+              "ok": true,
+              "outputSha256": "6d1f14af0b140b11f3f71c5964bb79f9781c83ce9224a357e65938d3c1f02b55",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 31 pass\n 0 fail\n 117 expect() calls\nRan 31 tests across 2 files. [64.41s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-integration.test.ts packages/ariadne/tests/cli/workers-integration.test.ts --timeout 30000",
+              "durationMs": 48975,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "queue-unchanged",
+              "ok": true,
+              "outputSha256": "b470e4da9f4ed3113f33adf6df67b57765f41d36df0f1697d7a1ffa7f7499bd3",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 60 expect() calls\nRan 6 tests across 2 files. [48.96s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/design.test.ts packages/ariadne/tests/cli/trust.test.ts packages/ariadne/tests/cli/workflow.test.ts packages/ariadne/tests/cli/memory.test.ts packages/ariadne/tests/cli/review.test.ts packages/ariadne/tests/cli/frozen-gates.test.ts packages/ariadne/tests/cli/uninstall.test.ts packages/ariadne/tests/services/repo.test.ts packages/ariadne/tests/domain/record.test.ts --timeout 30000",
+              "durationMs": 144640,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-callers",
+              "ok": true,
+              "outputSha256": "8a7e639f22dea05f892caff6697262f29bf5807f801f972bc052a0eb813dc39e",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 188 pass\n 0 fail\n 721 expect() calls\nRan 188 tests across 9 files. [144.62s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1251,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "4795a768b485a29bd453ff23f8e836b52e704660a865345bfc450fe8efb946d1",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1240.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "9 of 9 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 143,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "70ae2d98827d6bfd2f2b0864617a3b2d1847499df7e2d19498005dc188129dac",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,371 files across 7 projects [259.78ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 354,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "31afcc61106c1ed97f589c7f5cdbc82bc5a7cf957622887fe3f8d55dd9afdda8",
+              "outputTail": "Checked 467 files in 272ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 129,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "81619933af2c6091d16b1a89269893c52f205fdd7da3ff2f5ccb3b86fa36f663",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1113 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "30 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/verify-deleted.test.ts": "36209183853b7a277dffd45d9f9a4994f748b60d9b47d1be972a22880cbaabe3",
+        "packages/ariadne/tests/cli/verify-forgery.test.ts": "f1686e703a5cc675fdca57d8c46420a5f1f19f09842f61a08fab86dc2eb1e80d",
+        "packages/ariadne/tests/cli/verify-shapes.test.ts": "e48d1ce02b3f78bf10e27a37475d21cb01c78f751136a19bb592660399ee584a",
+        "packages/ariadne/tests/cli/verify-unfinished.test.ts": "6325b84e3c67297aa148e982bd11ef87280b950822870ca95336e292531b73ee",
+        "packages/ariadne/tests/cli/verify-unpushed.test.ts": "5e0ced5e2a6a4eaca0b3b3d5ee1c8bd8de86a8059090ea41336102948a422d41",
+        "packages/ariadne/tests/domain/record.test.ts": "d1bb0468dd11d51eb634c3db12157d30acf075d2f09231ac80daf02cd1ed56ba",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "db456441e1d255862342b8e063da90dc1bf48c111e431eedd7d9f818c4690511",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "c1c60e48561714f5de4c2bd26fe55cecd09a536dc1e78bd5449a21954ca2d4e9",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+        "packages/ariadne/tests/helpers/run-queue.ts": "e19ef08ec3b8868f1566606e37c6dfe68c4d4026a3e66744106f3371fbdaf201",
+        "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal.ts": "383d3366c22c0a7ef8ac8b8dfc4f0e6d42b1695dadb02bfa16e747d0fd6a24a4",
+        "packages/ariadne/tests/helpers/verify.ts": "f1febbc8753541595a73ae053597524536989610e76fac95c59ca21b53dacda1",
+        "packages/ariadne/tests/helpers/workers.ts": "440d19396c9176e32c28b091a4dcbe63a64ed17240560681c7e2423beb3b8038",
+        "packages/ariadne/tests/services/repo.test.ts": "ec8dc544a48fed363bee197d18f8bd161ee6b1fda3c2bfdc467f448b62161a6a"
+      },
+      "treeHash": "88eea889c3250174b3a21d221f857d8b9a015d6b"
+    },
+    {
+      "at": "2026-12-17T11:36:18.599Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 146917,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "f37a867f63f30916ba427e72ba28581f62b7d211ef0ce58e578b380fa652f199",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\".ari/config.json\",\"line\":28,\"summary\":\"The diff raises checkTimeoutSeconds from 300 to 1800, and that file is outside the contract's scope. The design says a person made this change in its own commit after the task started and that the task does not depend on it. I could not confirm that commit in this copy, but scope checks exempt paths under .ari.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/verify/authority.ts\",\"line\":53,\"summary\":\"The finish commit F is the first done version over the whole history of HEAD, not only the range. Take a task that was done, reopened before the fork and then finished again in the range: its F points to the old pre-fork finish, and finishedIncarnations does not report the earlier reopen. This is an edge case and does not weaken the forgery cases the contract names.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/verify/authority.ts\",\"line\":74,\"summary\":\"Notes-only tasks also skip the locked and scope gates, not just the commands. In local mode, an uncommitted change to a locked file made together with a note on a done task is no longer reported. Before this change, local mode compared the locked hashes for such a task. AC-8 requires the no-gates result, so this is expected, but the docs could say that pre-push no longer re-checks those locks.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/verify/local.ts\",\"line\":35,\"summary\":\"When a branch merges pushed work, the fork is the merge base of the boundary commits. So pre-push re-verifies tasks that are already pushed, such as the merged 'other' task in verify-unpushed.test.ts. AC-6 and the design say this, and it widens the run without weakening it.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/verify/checkout.ts\",\"line\":51,\"summary\":\"After every command, the checkout guard hashes the tracked files and the untracked files that git does not ignore. A check that leaves unignored output now fails verify even where ari done passed it. The design accepted this, and README, reference.md, design.md and SECURITY.md document it. It still changes behaviour for existing users.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info .ari/config.json:28: The diff raises checkTimeoutSeconds from 300 to 1800, and that file is outside the contract's scope. The design says a person made this change in its own commit after the task started and that the task does not depend on it. I could not confirm that commit in this copy, but scope checks exempt paths under .ari.",
+            "minor packages/ariadne/src/services/verify/authority.ts:53: The finish commit F is the first done version over the whole history of HEAD, not only the range. Take a task that was done, reopened before the fork and then finished again in the range: its F points to the old pre-fork finish, and finishedIncarnations does not report the earlier reopen. This is an edge case and does not weaken the forgery cases the contract names.",
+            "minor packages/ariadne/src/services/verify/authority.ts:74: Notes-only tasks also skip the locked and scope gates, not just the commands. In local mode, an uncommitted change to a locked file made together with a note on a done task is no longer reported. Before this change, local mode compared the locked hashes for such a task. AC-8 requires the no-gates result, so this is expected, but the docs could say that pre-push no longer re-checks those locks.",
+            "info packages/ariadne/src/services/verify/local.ts:35: When a branch merges pushed work, the fork is the merge base of the boundary commits. So pre-push re-verifies tasks that are already pushed, such as the merged 'other' task in verify-unpushed.test.ts. AC-6 and the design say this, and it widens the run without weakening it.",
+            "info packages/ariadne/src/services/verify/checkout.ts:51: After every command, the checkout guard hashes the tracked files and the untracked files that git does not ignore. A check that leaves unignored output now fails verify even where ari done passed it. The design accepted this, and README, reference.md, design.md and SECURITY.md document it. It still changes behaviour for existing users."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-forgery.test.ts --timeout 30000",
+              "durationMs": 60200,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-forgery",
+              "ok": true,
+              "outputSha256": "a82749a53d4e677aa07b0203a75262d51d1ba61493967fd0142d0fca3d0cffa7",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 29 pass\n 0 fail\n 141 expect() calls\nRan 29 tests across 1 file. [60.19s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-deleted.test.ts --timeout 30000",
+              "durationMs": 18788,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-deleted",
+              "ok": true,
+              "outputSha256": "194dd862ebb5a97dfa87f9364d56ee6876bfa2ef5060a4d7bca1e2694ae57768",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 12 pass\n 0 fail\n 55 expect() calls\nRan 12 tests across 1 file. [18.78s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-unfinished.test.ts --timeout 30000",
+              "durationMs": 7052,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-unfinished",
+              "ok": true,
+              "outputSha256": "887107b79240846a91ced7a7d9aa09c968a37856931b1042282ca48203c5ee4d",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 19 expect() calls\nRan 6 tests across 1 file. [7.04s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-unpushed.test.ts --timeout 30000",
+              "durationMs": 10680,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-unpushed",
+              "ok": true,
+              "outputSha256": "772e066bf001233d2431b1e8506b9f366dfa688d217db5613a52e61cad79c1d9",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 0 fail\n 15 expect() calls\nRan 5 tests across 1 file. [10.67s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-shapes.test.ts --timeout 30000",
+              "durationMs": 16099,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-shapes",
+              "ok": true,
+              "outputSha256": "3b4292bd4230133c573aee6e615a4ef0459b24e1f0f79c359a99653de2a2cc2e",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 7 pass\n 0 fail\n 19 expect() calls\nRan 7 tests across 1 file. [16.09s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify.test.ts packages/ariadne/tests/memory/verify.test.ts --timeout 30000",
+              "durationMs": 53858,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-unchanged",
+              "ok": true,
+              "outputSha256": "32409c9d9134cde1e3a202f23cfad8f78a32f4a030c0dbbed71f4c27eb103cd9",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 31 pass\n 0 fail\n 117 expect() calls\nRan 31 tests across 2 files. [53.85s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-integration.test.ts packages/ariadne/tests/cli/workers-integration.test.ts --timeout 30000",
+              "durationMs": 33715,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "queue-unchanged",
+              "ok": true,
+              "outputSha256": "a5c526581179a12b4240a5787ee2ca35be1cce538856bd7d3674ef343662e746",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 60 expect() calls\nRan 6 tests across 2 files. [33.71s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/design.test.ts packages/ariadne/tests/cli/trust.test.ts packages/ariadne/tests/cli/workflow.test.ts packages/ariadne/tests/cli/memory.test.ts packages/ariadne/tests/cli/review.test.ts packages/ariadne/tests/cli/frozen-gates.test.ts packages/ariadne/tests/cli/uninstall.test.ts packages/ariadne/tests/services/repo.test.ts packages/ariadne/tests/domain/record.test.ts --timeout 30000",
+              "durationMs": 130513,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-callers",
+              "ok": true,
+              "outputSha256": "69a0b6c0779aa4c0f70bdb2e4c1f79661288a9188dbd216575abae6540c112b8",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 188 pass\n 0 fail\n 721 expect() calls\nRan 188 tests across 9 files. [130.50s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1145,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "6e0bf50d6458962e27ed0918288962374b71229b88a8843963a1ccf9a5aba5eb",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1134.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "9 of 9 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 131,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "4e544f62b3dc1a2d34e98f33a8f64f0f8f9b714ff576f41d8b477fc901444017",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,372 files across 7 projects [224.02ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 284,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "bb0e53cabbdcbd9c9e86ede0cf160bd85fb9bada5b37e5bae194e790ba96e8ec",
+              "outputTail": "Checked 468 files in 202ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 89,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "81619933af2c6091d16b1a89269893c52f205fdd7da3ff2f5ccb3b86fa36f663",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1113 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "32 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/verify-deleted.test.ts": "02692c1964ee0bad6f6a9d8da4ba0e20e70793b03c70e6478a16ebfeac2116fc",
+        "packages/ariadne/tests/cli/verify-forgery.test.ts": "c6e1256753bc01604b3eec087bf09a471833b7ad7f1f160d6a5cf807a3a523a9",
+        "packages/ariadne/tests/cli/verify-shapes.test.ts": "e48d1ce02b3f78bf10e27a37475d21cb01c78f751136a19bb592660399ee584a",
+        "packages/ariadne/tests/cli/verify-unfinished.test.ts": "ae407027efeff4d1dc29a8ada7821a38c552b797f6c99b464a84df7445ec9b0b",
+        "packages/ariadne/tests/cli/verify-unpushed.test.ts": "061c487f1dc6fdd5d2efe1e5cf6900b051a454695a63f60b478d2113e2db0bad",
+        "packages/ariadne/tests/domain/record.test.ts": "d1bb0468dd11d51eb634c3db12157d30acf075d2f09231ac80daf02cd1ed56ba",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "db456441e1d255862342b8e063da90dc1bf48c111e431eedd7d9f818c4690511",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "c1c60e48561714f5de4c2bd26fe55cecd09a536dc1e78bd5449a21954ca2d4e9",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+        "packages/ariadne/tests/helpers/run-queue.ts": "e19ef08ec3b8868f1566606e37c6dfe68c4d4026a3e66744106f3371fbdaf201",
+        "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal.ts": "383d3366c22c0a7ef8ac8b8dfc4f0e6d42b1695dadb02bfa16e747d0fd6a24a4",
+        "packages/ariadne/tests/helpers/verify.ts": "af6e0765bc48503ee03b1501a3e61bb486b5063a0afec332287749e86bab0805",
+        "packages/ariadne/tests/helpers/workers.ts": "440d19396c9176e32c28b091a4dcbe63a64ed17240560681c7e2423beb3b8038",
+        "packages/ariadne/tests/services/repo.test.ts": "ec8dc544a48fed363bee197d18f8bd161ee6b1fda3c2bfdc467f448b62161a6a"
+      },
+      "treeHash": "15f218666f9f642ef3f4cd61cd7d802d954da867"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
   "history": [
     {
       "at": "2026-12-15T12:46:56.510Z",
@@ -12,16 +524,111 @@
       "detail": null,
       "stage": null,
       "type": "created"
+    },
+    {
+      "at": "2026-12-15T13:56:33.402Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-15T13:56:33.417Z",
+      "by": null,
+      "detail": "52a164b1deac1496e2eeb1556aec6e99dccf397b",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-16T19:17:33.292Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-16T22:20:10.223Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-17T11:36:18.599Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
     }
   ],
   "id": "make-verify-trust-git-history-over-the-task",
-  "journalStats": null,
+  "journalStats": {
+    "check": 15,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 277092853035504,
+    "shell": 1
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
-  "lockHashes": {},
-  "notes": [],
+  "lockHashes": {
+    "packages/ariadne/tests/cli/run-integration.test.ts": "54a7fe8e0177f108c66c9374ff7abd9a0a525f08f99c89169b9ed0df11410288",
+    "packages/ariadne/tests/cli/verify.test.ts": "bb2d13f5f2602d76ad2481d94e82abd6f5919e9b9a023fd4c173dadfc00ad5e6",
+    "packages/ariadne/tests/cli/workers-integration.test.ts": "25589fcfafdc32ff346c32948243330e6606021832c0bbe63767101810b1c3da",
+    "packages/ariadne/tests/memory/verify.test.ts": "79882e3fabdb8dcab52c065fb2228b9aa56a44f92b581b75184f0b74120d093b"
+  },
+  "notes": [
+    {
+      "at": "2026-12-15T18:15:02.533Z",
+      "promoted": false,
+      "text": "The design review of this task needs about 400 s from the opus review agent (a direct run with the same prompt passed after 404 s with minor findings), but the gate stops it at 300 s (agents.claude.timeoutSeconds unset, checkTimeoutSeconds 300). Designs of 46, 31 and 21 KB all timed out, so the design's length is not the lever; the contract's ten detailed criteria make the reviewer read about 15 source and test files."
+    },
+    {
+      "at": "2026-12-16T22:05:22.753Z",
+      "promoted": false,
+      "text": "Tests that need an out-of-scope file in a finishing commit must write it after 'ari done' and before the commit: 'ari done' runs the scope gate and refuses it."
+    },
+    {
+      "at": "2026-12-16T22:05:22.823Z",
+      "promoted": false,
+      "text": "A test config that sets review.model must first add an agent with roles [review] and set review.agent; review.model alone fails validation."
+    }
+  ],
   "question": null,
-  "stage": 0,
-  "stageTestHashes": {},
-  "status": "draft"
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/verify-deleted.test.ts": "02692c1964ee0bad6f6a9d8da4ba0e20e70793b03c70e6478a16ebfeac2116fc",
+    "packages/ariadne/tests/cli/verify-forgery.test.ts": "c6e1256753bc01604b3eec087bf09a471833b7ad7f1f160d6a5cf807a3a523a9",
+    "packages/ariadne/tests/cli/verify-shapes.test.ts": "e48d1ce02b3f78bf10e27a37475d21cb01c78f751136a19bb592660399ee584a",
+    "packages/ariadne/tests/cli/verify-unfinished.test.ts": "ae407027efeff4d1dc29a8ada7821a38c552b797f6c99b464a84df7445ec9b0b",
+    "packages/ariadne/tests/cli/verify-unpushed.test.ts": "061c487f1dc6fdd5d2efe1e5cf6900b051a454695a63f60b478d2113e2db0bad",
+    "packages/ariadne/tests/domain/record.test.ts": "d1bb0468dd11d51eb634c3db12157d30acf075d2f09231ac80daf02cd1ed56ba",
+    "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+    "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+    "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+    "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+    "packages/ariadne/tests/helpers/cli.ts": "db456441e1d255862342b8e063da90dc1bf48c111e431eedd7d9f818c4690511",
+    "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+    "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+    "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+    "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+    "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+    "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+    "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+    "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+    "packages/ariadne/tests/helpers/pty.ts": "c1c60e48561714f5de4c2bd26fe55cecd09a536dc1e78bd5449a21954ca2d4e9",
+    "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+    "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+    "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+    "packages/ariadne/tests/helpers/run-queue.ts": "e19ef08ec3b8868f1566606e37c6dfe68c4d4026a3e66744106f3371fbdaf201",
+    "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+    "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+    "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+    "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+    "packages/ariadne/tests/helpers/terminal.ts": "383d3366c22c0a7ef8ac8b8dfc4f0e6d42b1695dadb02bfa16e747d0fd6a24a4",
+    "packages/ariadne/tests/helpers/verify.ts": "af6e0765bc48503ee03b1501a3e61bb486b5063a0afec332287749e86bab0805",
+    "packages/ariadne/tests/helpers/workers.ts": "440d19396c9176e32c28b091a4dcbe63a64ed17240560681c7e2423beb3b8038",
+    "packages/ariadne/tests/services/repo.test.ts": "ec8dc544a48fed363bee197d18f8bd161ee6b1fda3c2bfdc467f448b62161a6a"
+  },
+  "status": "done"
 }

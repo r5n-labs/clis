@@ -6,8 +6,10 @@ import type { Amendment } from "../../src/domain/record";
 import {
   addNote,
   amend,
+  amendedValues,
   approve,
   block,
+  frozenDigest,
   markReady,
   newRecord,
   recordFailure,
@@ -20,6 +22,7 @@ import type {
   ApprovedStage,
   FailedAttempt,
   GateResult,
+  HistoryEvent,
   StageEvidence,
   TaskRecord,
   TaskStatus,
@@ -304,6 +307,54 @@ describe("amend", () => {
 
   test("requires a reason", () => {
     expect(exitFrom(() => amend(active(), amendment({ reason: "  " }), AT)).hint).toBe("Pass --reason <text>");
+  });
+});
+
+describe("amendedValues", () => {
+  const LOCKS_DIGEST = sha256Hex(stableStringify(LOCKS));
+
+  function amendedEvent(change: Partial<Amendment> = {}): HistoryEvent {
+    const event = amend(
+      active(),
+      amendment({ lockHashes: LOCKS, reason: "Scope (grew), again", ...change }),
+      LATER,
+    ).history.at(-1);
+    if (event === undefined) throw new Error("amend recorded no event");
+    return event;
+  }
+
+  test("reads the hashes that amend wrote, with a moved base", () => {
+    const moved = "b".repeat(40);
+
+    expect(amendedValues(amendedEvent())).toEqual({
+      base: null,
+      contractHash: CONTRACT_HASH,
+      gatesHash: GATES_HASH,
+      locksDigest: LOCKS_DIGEST,
+    });
+    expect(amendedValues(amendedEvent({ base: moved }))?.base).toEqual({ from: BASE, to: moved });
+    expect(frozenDigest(LOCKS)).toBe(LOCKS_DIGEST);
+  });
+
+  test("tells a record without a gates hash from a release that wrote none", () => {
+    const tests = sha256Hex(stableStringify(TESTS));
+    const older = `Why (contract ${CONTRACT_HASH}, locks ${LOCKS_DIGEST}, tests ${tests})`;
+
+    expect(amendedValues(amendedEvent({ gatesHash: null }))?.gatesHash).toBeNull();
+    expect(amendedValues({ at: LATER, by: null, detail: older, stage: null, type: "amended" })).toEqual({
+      base: null,
+      contractHash: CONTRACT_HASH,
+      gatesHash: undefined,
+      locksDigest: LOCKS_DIGEST,
+    });
+  });
+
+  test("reads nothing from another event or a detail that it cannot parse", () => {
+    const event = amendedEvent();
+
+    expect(amendedValues({ ...event, type: "started" })).toBeNull();
+    expect(amendedValues({ ...event, detail: "Why (contract nothing)" })).toBeNull();
+    expect(amendedValues({ ...event, detail: null })).toBeNull();
   });
 });
 

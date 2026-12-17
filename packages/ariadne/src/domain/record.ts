@@ -24,6 +24,16 @@ const DIGEST_HEX_DIGITS = 12;
 const HEX_RADIX = 16;
 const NO_MARKER = -1;
 const LINE_BREAK = "\n";
+const NULL_TEXT = "null";
+const AMENDED_DETAIL =
+  / \(contract ([0-9a-f]{64}), (?:gates ([0-9a-f]{64}|null), )?locks ([0-9a-f]{64}), tests [0-9a-f]{64}(?:, base ([0-9a-f]+|null) -> ([0-9a-f]+))?\)$/;
+
+export type AmendedValues = {
+  contractHash: string;
+  gatesHash: string | null | undefined;
+  locksDigest: string;
+  base: { from: string | null; to: string } | null;
+};
 
 export type FrozenHashes = {
   contractHash: string;
@@ -157,7 +167,7 @@ export function amend(record: TaskRecord, amendment: Amendment, at: string): Tas
   const moved = amendment.base !== null && amendment.base !== record.base;
   if (moved) requireStatus(record, ["active", "blocked"], "move the base of");
   const base = moved ? amendment.base : record.base;
-  const digests = `gates ${amendment.gatesHash}, locks ${digest(amendment.lockHashes)}, tests ${digest(amendment.stageTestHashes)}`;
+  const digests = `gates ${amendment.gatesHash}, locks ${frozenDigest(amendment.lockHashes)}, tests ${frozenDigest(amendment.stageTestHashes)}`;
   const rebased = moved ? `, base ${record.base} -> ${base}` : "";
   const detail = `${why} (contract ${amendment.contractHash}, ${digests}${rebased})`;
   return {
@@ -273,8 +283,17 @@ function frozenCopy({ contractHash, gatesHash, lockHashes, stageTestHashes }: Fr
   return { contractHash, gatesHash, lockHashes: { ...lockHashes }, stageTestHashes: { ...stageTestHashes } };
 }
 
-function digest(hashes: Record<string, string>): string {
+export function frozenDigest(hashes: Record<string, string>): string {
   return sha256Hex(stableStringify(hashes));
+}
+
+export function amendedValues(event: HistoryEvent): AmendedValues | null {
+  if (event.type !== "amended" || event.detail === null) return null;
+  const [contractHash, gates, locksDigest, from, to] = AMENDED_DETAIL.exec(event.detail)?.slice(1) ?? [];
+  if (contractHash === undefined || locksDigest === undefined) return null;
+  const gatesHash = gates === undefined ? undefined : gates === NULL_TEXT ? null : gates;
+  const base = to === undefined ? null : { from: from === NULL_TEXT || from === undefined ? null : from, to };
+  return { base, contractHash, gatesHash, locksDigest };
 }
 
 function requireStatus(record: TaskRecord, allowed: readonly TaskStatus[], action: string): void {

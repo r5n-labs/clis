@@ -1,0 +1,43 @@
+import type { Task } from "../../domain/types";
+import { changedFilesSince, runGit, unpushedBoundary } from "../repo";
+import { readActive, stateDirectory } from "../store";
+import { statusAt } from "../task-history";
+import { DONE, type VerifyWindow } from "./context";
+import { changedTaskIds, currentStatus, emptyWindow, idsOf, rangeCommits, TASK_FILES } from "./selection";
+
+const SUCCESS = 0;
+const NO_MERGE_BASE = 1;
+
+export async function localWindow(root: string, head: string): Promise<VerifyWindow> {
+  const boundary = await unpushedBoundary(root, head);
+  if (boundary === null) return emptyWindow("local", head);
+  const fork = await forkOf(root, boundary);
+  const commits = fork === null ? null : await rangeCommits(root, fork, head);
+  return { commits, fork, head, mode: "local", ranged: true, target: fork };
+}
+
+export async function localIds(
+  root: string,
+  window: VerifyWindow,
+  readable: ReadonlyMap<string, Task>,
+): Promise<string[]> {
+  const { head } = window;
+  const active = readActive(await stateDirectory(root))?.task;
+  const uncommitted: string[] = [];
+  for (const id of idsOf(await changedFilesSince(root, head), ...TASK_FILES)) {
+    const now = await currentStatus(root, id, head, readable);
+    if (now === DONE || (await statusAt(root, head, id)) === DONE) uncommitted.push(id);
+  }
+  const unpushed = window.ranged ? await changedTaskIds(root, window, readable) : [];
+  return [...new Set([...(active === undefined ? [] : [active]), ...uncommitted, ...unpushed])];
+}
+
+async function forkOf(root: string, boundary: readonly string[]): Promise<string | null> {
+  const [first] = boundary;
+  if (first === undefined) return null;
+  if (boundary.length === 1) return first;
+  const args = ["merge-base", "--octopus", ...boundary];
+  const result = await runGit(root, args, { allowedExitCodes: [SUCCESS, NO_MERGE_BASE] });
+  const fork = result.stdout.trim();
+  return result.exitCode === SUCCESS && fork.length > 0 ? fork : null;
+}
