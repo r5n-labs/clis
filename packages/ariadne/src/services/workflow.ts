@@ -11,7 +11,7 @@ import {
 } from "../domain/contract";
 import { cycleProblem, cycleThrough } from "../domain/dependencies";
 import { yamlList } from "../domain/front-matter";
-import { fileGlobProblem, matchesAny } from "../domain/glob";
+import { matchesAny, shownGlob, writtenFileGlobProblem, writtenGlobProblem } from "../domain/glob";
 import { slugify, uniqueId } from "../domain/ids";
 import { stableStringify } from "../domain/json";
 import { type InvalidTask, nextAction } from "../domain/next";
@@ -132,6 +132,7 @@ type ContractProblem = string | { private: string };
 
 export const FROZEN_GATES_CHANGED = "FrozenGatesChanged";
 export const TASK_DONE_ON_BRANCH = "TaskDoneOnBranch";
+export const UNWRITABLE_SCOPE = "UnwritableScope";
 
 const TASK_ID_WORDS = 8;
 const SUCCESS_ONLY_CLASSES: readonly StageClass[] = ["passed", "waiting", "escalated"];
@@ -154,10 +155,10 @@ export async function createTask(root: string, title: string, options: CreateOpt
   }
   const pack = resolvePack(options.pack ?? workspace.config.pack, workspace.projectPacks);
   const scope = [...(options.scope ?? [])];
-  const invalid = scope.find((glob) => fileGlobProblem(glob) !== null);
+  const invalid = scope.find((glob) => writtenFileGlobProblem(glob) !== null);
   if (invalid !== undefined) {
     throw new Exit(
-      `Scope glob ${JSON.stringify(invalid)} ${fileGlobProblem(invalid)}`,
+      `Scope glob ${shownGlob(invalid)} ${writtenFileGlobProblem(invalid)}`,
       "Pass globs relative to the root",
     );
   }
@@ -396,6 +397,7 @@ export async function resolveTask(
   const { task } = readTask(root, id, workspace.config);
   const at = clockOf(options)();
   resolve(task.record, answer, at);
+  requireWritableScope(id, task.contract.scope);
   const text = answer.trim();
   const answered: Committable[] = [{ text, where: "The answer" }];
   const exemptAt = task.record.base ?? undefined;
@@ -423,6 +425,17 @@ export async function resolveTask(
     if (created.id !== null) rmSync(knowledgePath(root, created.id), { force: true });
     throw error;
   }
+}
+
+function requireWritableScope(id: string, scope: readonly string[]): void {
+  const unwritable = scope.find((glob) => writtenGlobProblem(glob) !== null);
+  if (unwritable === undefined) return;
+  throw new Exit(
+    `The answer becomes a decision entry with the scope of task "${id}", whose glob ${shownGlob(unwritable)} ${writtenGlobProblem(unwritable)}`,
+    `Fix the glob in ${contractFile(id)}, run '${acceptCommand(id)}', then answer again`,
+    FAILURE_EXIT_CODE,
+    { tag: UNWRITABLE_SCOPE },
+  );
 }
 
 export async function approveStage(root: string, id: string, by: string, options: WorkflowOptions = {}): Promise<Task> {

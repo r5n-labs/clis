@@ -7,7 +7,7 @@ import { KNOWLEDGE_KINDS, parseEntry, serialiseEntry } from "../domain/knowledge
 import { isLocalId } from "../domain/quote";
 import { utf8ByteLength } from "../domain/tokens";
 import type { KnowledgeEntry, KnowledgeKind, Task } from "../domain/types";
-import { readEnum, readGlobList, readNonEmptyString, ValidationError, withValidation } from "../domain/validate";
+import { readEnum, readNonEmptyString, readWrittenGlobList, ValidationError, withValidation } from "../domain/validate";
 import { type Clock, systemClock } from "./clock";
 import {
   listLocalKnowledge,
@@ -76,7 +76,7 @@ export function readDraft(
   }
   return {
     kind: readEnum(KNOWLEDGE_KINDS, value.kind, `${path}.kind`),
-    scope: readGlobList(value.scope, `${path}.scope`),
+    scope: readWrittenGlobList(value.scope, `${path}.scope`),
     text,
   };
 }

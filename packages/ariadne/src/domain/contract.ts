@@ -1,5 +1,5 @@
 import { joinFrontMatter, normaliseLineEndings, splitFrontMatter, yamlList, yamlString } from "./front-matter";
-import { fileGlobProblem } from "./glob";
+import { shownGlob, writtenFileGlobProblem } from "./glob";
 import { sha256Hex } from "./hash";
 import { labelProblems, PRIORITIES, type Priority } from "./priority";
 import type { AriConfig, CheckExpectation, CheckSelection, CheckSpec, Contract, Criterion, Gate, Pack } from "./types";
@@ -217,8 +217,8 @@ function selectionOf(gate: Gate): CheckSelection[] {
 function globProblems(field: string, globs: readonly string[], requireOne: boolean): string[] {
   const empty = requireOne && globs.length === 0 ? [`${field} must list at least one glob`] : [];
   const invalid = globs.flatMap((glob) => {
-    const problem = fileGlobProblem(glob);
-    return problem === null ? [] : [`${field} glob ${JSON.stringify(glob)} ${problem}`];
+    const problem = writtenFileGlobProblem(glob);
+    return problem === null ? [] : [`${field} glob ${shownGlob(glob)} ${problem}`];
   });
   return [...empty, ...invalid];
 }

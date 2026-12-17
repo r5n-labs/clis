@@ -1,10 +1,26 @@
+import { hasLineBreakOrControl } from "./quote";
+import { escapeHidden } from "./visible-text";
+
 const compiled = new Map<string, Bun.Glob>();
 
 const PARENT_SEGMENT = "..";
 const ESCAPE = "\\";
+const UNWRITABLE_PROBLEM = "holds a line break or control character";
 
 export function matchesAny(path: string, globs: readonly string[]): boolean {
   return globs.some((glob) => compile(glob).match(path));
+}
+
+export function shownGlob(glob: string): string {
+  return escapeHidden(JSON.stringify(glob));
+}
+
+export function writtenGlobProblem(glob: string): string | null {
+  return hasLineBreakOrControl(glob) ? UNWRITABLE_PROBLEM : globProblem(glob);
+}
+
+export function writtenFileGlobProblem(glob: string): string | null {
+  return hasLineBreakOrControl(glob) ? UNWRITABLE_PROBLEM : fileGlobProblem(glob);
 }
 
 export function globProblem(glob: string): string | null {

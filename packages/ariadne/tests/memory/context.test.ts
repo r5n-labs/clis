@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ContextPack } from "../../src/services/context";
+import { type ContextPack, STORED_TEXT_PREAMBLE } from "../../src/services/context";
 import { stateDirectory } from "../../src/services/store";
 import { completeStage } from "../../src/services/workflow";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
@@ -111,11 +111,10 @@ describe("ari context", () => {
 
     const { sections } = ariJson<ContextPack>(repo, "context", "--budget", "100000").data;
 
-    const tail = sections
-      .find((section) => section.name === "journal")
-      ?.text.split("\n")
-      .slice(2);
-    expect(tail?.map((line) => [/step (\d+)/.exec(line)?.[1], line.includes(command)])).toEqual(
+    const shown = sections.find((section) => section.name === "journal")?.text.split("\n") ?? [];
+    expect(shown.slice(0, 4)).toEqual(["## Journal tail", "", STORED_TEXT_PREAMBLE, ""]);
+    const tail = shown.slice(4);
+    expect(tail.map((line) => [/step (\d+)/.exec(line)?.[1], line.includes(command)])).toEqual(
       Array.from({ length: 20 }, (_, index) => [`${40 + index}`, true]),
     );
   });
