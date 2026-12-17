@@ -35,7 +35,7 @@ criteria:
     checks: [approve-terminal, approve-unchanged]
   - id: "AC-4"
     text: "No environment variable, flag or configuration key skips the terminal check or the confirmation; the test helpers run the approve calls of the existing suites in the four modes through a test-only entry under tests/helpers that marks stdin and stdout as terminals and types the task id (or revoke) on stdin, and every existing suite that calls ari approve stays green with unchanged stdout"
-    checks: [approve-terminal, approve-unchanged, approve-reviews, approve-runs, approve-memory]
+    checks: [approve-terminal, approve-unchanged, approve-reviews, approve-runs, approve-memory, approve-verify]
   - id: "AC-5"
     text: "docs/reference.md, docs/design.md, the README and SECURITY.md say that ari approve records a decision or forgets trust only from a terminal after the person types the task id or revoke, that this is a speed bump against agents and scripts rather than authentication, and that signed decisions are what CI can trust; packages/ariadne/AGENTS.md and the root AGENTS.md name this confirmation as the one prompt that deliberately has no flag, with the root file staying under 150 lines; the command drift test passes"
     checks: [approve-terminal, drift]
@@ -57,9 +57,13 @@ checks:
     expect: pass
     timeout: 1800
   approve-memory:
-    run: bun test packages/ariadne/tests/hooks/waiting.test.ts packages/ariadne/tests/hooks/projects.test.ts packages/ariadne/tests/hooks/memory-events.test.ts packages/ariadne/tests/snapshots/auto.test.ts packages/ariadne/tests/snapshots/restore.test.ts packages/ariadne/tests/snapshots/save.test.ts packages/ariadne/tests/cli/memory-browser-tasks.test.ts packages/ariadne/tests/cli/memory-browser-actions.test.ts packages/ariadne/tests/cli/memory-notes.test.ts packages/ariadne/tests/cli/memory-filters.test.ts --timeout 30000
+    run: bun test packages/ariadne/tests/hooks/waiting.test.ts packages/ariadne/tests/hooks/projects.test.ts packages/ariadne/tests/hooks/memory-events.test.ts packages/ariadne/tests/snapshots/auto.test.ts packages/ariadne/tests/snapshots/restore.test.ts packages/ariadne/tests/snapshots/save.test.ts packages/ariadne/tests/cli/memory-browser-tasks.test.ts packages/ariadne/tests/cli/memory-browser-actions.test.ts packages/ariadne/tests/cli/memory-notes.test.ts packages/ariadne/tests/cli/memory-filters.test.ts packages/ariadne/tests/cli/memory-browser-terminal.test.ts --timeout 30000
     expect: pass
     timeout: 900
+  approve-verify:
+    run: bun test packages/ariadne/tests/cli/verify-forgery.test.ts packages/ariadne/tests/cli/verify-people.test.ts packages/ariadne/tests/cli/verify-recompute.test.ts --timeout 30000
+    expect: pass
+    timeout: 1200
   drift:
     run: bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000
     expect: pass
