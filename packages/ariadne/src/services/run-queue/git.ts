@@ -1,9 +1,11 @@
+import { resolve } from "node:path";
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { absolutePathEnvironment } from "../absolute-path";
 import { DETACHED_GIT_ENVIRONMENT } from "../git-environment";
 import { onInterrupt } from "../interrupts";
 import { signalGroup } from "../process-group";
 import { FATAL, type GitOutput, gitErrors, runGit, SUCCESS } from "../repo";
+import { STATE_DIRECTORY } from "../store";
 
 export type LimitedOutput = { exitCode: number; started: boolean; timedOut: boolean; tail: string };
 
@@ -36,6 +38,15 @@ export function gitFailure(cwd: string, args: readonly string[], error: unknown)
     FAILURE_EXIT_CODE,
     { cause: error, tag: RUN_GIT_FAILED },
   );
+}
+
+export async function taskStateDirectory(worktree: string): Promise<string> {
+  const result = await taskGit(worktree, ["rev-parse", "--git-path", STATE_DIRECTORY]);
+  return resolve(worktree, result.stdout.trim());
+}
+
+export async function taskHead(worktree: string): Promise<string> {
+  return (await taskGit(worktree, ["rev-parse", "--verify", "HEAD^{commit}"])).stdout.trim();
 }
 
 export async function revision(cwd: string, ref: string): Promise<string | null> {

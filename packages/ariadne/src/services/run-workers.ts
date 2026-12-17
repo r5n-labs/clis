@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { type Footprint, tasksConflict } from "../domain/run-overlap";
 import { isInterrupted } from "./interrupts";
 import {
@@ -5,14 +6,18 @@ import {
   adoptLease,
   adoptLive,
   endedAdoptions,
+  integratedEntry,
   recoverLeftovers,
   settleRecovered,
 } from "./run-queue/adoption";
+import { branchRef } from "./run-queue/branch";
 import { type Candidate, candidates, currentTip, worktreeFootprint } from "./run-queue/candidates";
 import { entryOf, type Queue, record, settleRun, stageOf, startRunning, workerFailure } from "./run-queue/drive";
+import { revision } from "./run-queue/git";
 import { readLease } from "./run-queue/lease";
-import type { Lease } from "./run-queue/lease-schema";
+import type { Lease, LeaseState } from "./run-queue/lease-schema";
 import { ownLease, sameOwner } from "./run-queue/recovery";
+import type { ReportTask } from "./run-queue/report-schema";
 import {
   readWorkerResult,
   type StartedWorker,
@@ -27,6 +32,7 @@ type Running = StartedWorker & { id: string; footprint: Footprint };
 type PoolEvent = { kind: "exit"; worker: Running } | { kind: "poll" };
 
 const PREFIX = "ari run:";
+const CRASHED_STATES: readonly LeaseState[] = ["running", "creating"];
 
 export function workerPool(queue: Queue): WorkerPool {
   const running = new Map<string, Running>();
@@ -155,11 +161,22 @@ async function settleChild(queue: Queue, lease: Lease, worker: Running, result: 
 
 async function crashed(queue: Queue, lease: Lease, worker: Running): Promise<void> {
   const id = lease.task;
-  await settleRecovered(queue, lease);
+  const recovered = await settleRecovered(queue, lease);
+  if (recovered.kind === "cleanup") return record(queue, integratedEntry(queue, lease));
+  const current = readLease(queue.paths, id);
+  if (current !== null && !CRASHED_STATES.includes(current.state)) {
+    return record(queue, { ...entryOf(queue, current, null), stage: await stageOf(current.worktree, id) });
+  }
   const code = worker.child.signalCode ?? String(worker.child.exitCode);
   const reason = `the worker for ${id} exited ${code} without a result; see ${worker.files.log}`;
-  const current = readLease(queue.paths, id) ?? lease;
-  record(queue, { ...entryOf(queue, current, null), action: null, outcome: "skipped", reason });
+  const entry = current === null ? await removedEntry(queue, lease) : entryOf(queue, current, null);
+  record(queue, { ...entry, action: null, outcome: "skipped", reason });
+}
+
+async function removedEntry(queue: Queue, lease: Lease): Promise<ReportTask> {
+  const branch = (await revision(queue.root, branchRef(lease.branch))) === null ? null : lease.branch;
+  const worktree = existsSync(lease.worktree) ? lease.worktree : null;
+  return { ...entryOf(queue, lease, null), branch, worktree };
 }
 
 function announce(queue: Queue, id: string): void {

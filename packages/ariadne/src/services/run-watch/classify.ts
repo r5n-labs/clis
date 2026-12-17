@@ -1,4 +1,4 @@
-import type { RecoveredKind, RunQueueReport } from "../run-queue/report-schema";
+import type { RecoveredKind, RunQueueReport, TaskOutcome } from "../run-queue/report-schema";
 import type { PassError, PassResult } from "./pass";
 
 export type PassVerdict =
@@ -18,6 +18,7 @@ export const RETRIED_TAGS: readonly string[] = [
 ];
 
 const SETTLING_RECOVERIES: readonly RecoveredKind[] = ["turn-settled", "committed"];
+const IDLE_OUTCOMES: readonly TaskOutcome[] = ["unavailable", "skipped"];
 
 export function classifyPass(result: PassResult): PassVerdict {
   if (result.kind === "none") {
@@ -40,7 +41,7 @@ export function classifyPass(result: PassResult): PassVerdict {
 
 export function didWork(report: RunQueueReport): boolean {
   const worked = report.tasks.some(
-    (task) => task.outcome === "integrated" || (task.turnCount > 0 && task.outcome !== "unavailable"),
+    (task) => task.outcome === "integrated" || (task.turnCount > 0 && !IDLE_OUTCOMES.includes(task.outcome)),
   );
   return worked || report.recovered.some((entry) => SETTLING_RECOVERIES.includes(entry.kind));
 }

@@ -4,187 +4,69 @@
 <!--
 What is wrong or missing, for whom, and what happens today.
 -->
-`ari run --all` promises that one failing task stops only that task and that the next run resumes what the last one left. A lease that ends `skipped` breaks that promise. Nothing ever moves it on again:
+`ari run --all` promises that one failing task stops only that task and that the next run resumes it. A lease that ends `skipped` is a dead end: no candidate branch picks it, `freshTasks` drops leased tasks, recovery's `classify` keeps its state, first reason and `null` action, and `kept` is rebuilt per run, so from the second run nothing points at its worktree. Reproductions: **skipped-trap** (a turn breaks `.ari/config.json`; a person restores it; runs 2 to 4 stay `skipped`) and **setup-dirty** (`run.setup` writes `junk.txt`; the person fixes `run.setup`; runs 2 to 4 stay `skipped`, `kept: []`).
 
-- `run-queue/candidates.ts` `candidates` picks marks, then `waiting` and `blocked` leases through `goesOn`, then `integration`, fresh and `unavailable` ones. No branch picks a `skipped` lease, and `freshTasks` drops every task that has a lease.
-- `run-queue/recovery.ts` `classify` ends with `return { kind: "left", state: lease.state }`, so recovery keeps `skipped` for ever, with the first run's reason and a `null` action.
-- `kept` is rebuilt per run, so from the second run nothing points at the worktree.
-
-Four paths write `skipped` into a lease:
-- `drive.ts` `loopFailure` (any `Exit` out of `runAgent`);
-- `drive.ts` `workerFailure` (a worker's error document);
-- `drive.ts` `discard` when `git worktree remove` refuses (a failed `run.copy` carry, `run.setup` or `startTask`);
-- `recovery.ts` `recoverLease` (an `Exit` while recovering) and `removeCreating` (a refused removal).
-
-The reproductions show it:
-- **skipped-trap.** A turn writes `{` into `.ari/config.json`. A person runs `git checkout -- .ari/config.json` in the worktree. Runs 2 to 4 still report `skipped`.
-- **setup-dirty.** `run.setup` writes `junk.txt`. The person fixes and commits `run.setup`. Runs 2 to 4 report `skipped`, with `action: null` and `kept: []`.
-
-The same family has four more holes:
-- **F5, a stale blocked action.** A person answers a block and widens the contract in the worktree. Recovery keeps the lease `blocked` with the old `ari approve q --answer` action, and `goesOn` returns `null` because the frozen inputs changed. The task never resumes, and the report asks for an answer that was already given. The command that works is `ari approve q --contract --reason "<text>"`.
-- **F6, a worker that dies after its agent blocked.** `run-workers.ts` `crashed` calls `settleRecovered`, which correctly leaves the lease `blocked` with the answer action. It then records `skipped` with `action: null` over that outcome.
-- **A crash between `startTask` and `startRunning`.** It leaves a `creating` lease with an active record. `removeCreating` is refused on the changed record, and the lease falls into the `skipped` dead end.
-- **A flaky re-verification.** `integrateTask` re-verifies a rebased task and records step `verify` with a reason that says "fix it there and commit". `integrationDue` retries a `verify` step only when the tip or the task branch moves. When the check passes on reproduction there is nothing to commit, so the lease has no working person action.
-
-One more problem comes from orphaned workers. `run-handshake.ts` `holdLease` returns `unattended: true` only to a worker. An `ari run` that takes over a leased worktree whose run is gone, such as a worker whose supervisor died before the handshake, gets no `unattended`. `run-loop.ts` `runAgent` then runs the sleep pass after `done`. Its knowledge and record changes land in the worktree, and the integration commit's `git add --all` takes them in with the task's work.
+Related holes: an answered block with a widened contract stays `blocked` with the stale `--answer` action; a worker that dies after its agent blocked is reported `skipped` over the `blocked` outcome recovery just wrote; a crash between `startTask` and `startRunning` leaves a `creating` lease that `removeCreating` cannot remove; a re-verification that fails once has no working retry because nothing moves the task branch; and an `ari run` that takes over a leased worktree runs the sleep pass, whose edits land in the task's integration commit.
 
 ## Context
 <!--
 What already exists that this design has to respect.
 List the committed knowledge entries you consulted by id, one per line: - <id>: why it matters (find them with ari memory --search <words>). Never cite a local: entry or copy its text; designs are committed.
 -->
-**Lease states and how they move today.**
-- `goesOn(lease)` resumes a `waiting` or `blocked` lease once its record is `ready` and trusted, `done`, or `active` and not waiting, with unchanged frozen inputs and a trusted configuration. The waiting loop does not consult `queue.picked`, so a lease that a person approves or answers during a long run is resumed in that run.
-- `driveLease` claims the lease, then branches on the record: `ready` → `prepareAndRun`, `done` → `integrateLease`, anything else → `queue.loop`.
-- `startRunning` patches `running` and records it.
-- `unavailable` already has a retry bound. `unavailable()` counts `unavailableRuns` and, at `UNAVAILABLE_RUNS_BEFORE_BLOCK = 2`, calls `blockTask` with a question and settles `blocked`. That is the model for a bounded retry.
+- `candidates.ts` `goesOn` resumes `waiting` and `blocked` leases through `showTask`, which reads the worktree's configuration, contract and record, then checks frozen inputs and `trustReady`; the waiting loop ignores `queue.picked`, so a lease a person lets go on mid-run resumes in that run.
+- `drive.ts`: `driveLease` branches on the record (`ready` → `prepareAndRun`, `done` → `integrateLease`, else `queue.loop`); `startNew` creates the worktree and calls `prepareAndRun` (`runSetup`, `startTask`); `unavailable()` counts `unavailableRuns` and blocks at 2, the model for a bounded retry; `personAction` builds the queue's actions, while `adoption.ts` `recoveryContext` hard-codes its own.
+- Four writers serialise a lease: `lease.ts` `store`, `hooks.ts` `claimLease`, `recovery.ts` `ownLease`, `run-handshake.ts` `store`.
+- Recovery runs for every lease at run start and for `leftover` and kept leases on every pass.
+- `integrateTask` re-verifies only when it rebased or the tree differs from the evidence tree outside `.ari/`; a failure leaves step `verify`, which `integrationDue` retries only when the tip or the task branch moves.
+- `unattended` in `runAgent` switches off `pruneRunFiles` and the sleep pass; `holdLease` sets it for workers only.
+- Package rules: leases and lock files carry ownership; no `withLock` across an `await`; task worktrees are never removed with `--force`; git calls in task worktrees go through `taskGit`.
 
-**Lease writers.** Four places serialise a whole lease with `stableStringify`: `lease.ts` `store` (used by `writeLease` and `updateLease`), `hooks.ts` `claimLease`, `recovery.ts` `ownLease` and `run-handshake.ts` `store`.
-
-**Recovery and person actions.**
-- Recovery runs for every lease at the start of a run (`queue.ts` `work` → `adoption.ts` `recoverOne`), and again for `leftover` and kept leases on every pass (`recoverLeftovers`). It skips tasks already in `queue.picked`.
-- `recoveryContext` hard-codes `ari approve <id> --answer "<answer>"` and `ari approve <id>` as actions.
-- `drive.ts` `personAction(lease, state, waitsFor)` is the builder the queue uses. It covers `approval`, `contract` and `config`.
-- `classify` decides an `interrupted` mark only for `lease.state === "running"` with no agent.
-
-**Integration.** `integrateLease` patches step `commit`, then `integrateTask` rebases when needed and calls `verify(task.worktree, { kind: "base", ref: old })` only when the task was rebased or its tree differs from the last evidence tree outside `.ari/`. A failure there writes step `verify`.
-
-**Ownership and cleanup rules.** These come from `packages/ariadne/AGENTS.md`:
-- A lease or lock file with a pid and a start token is the only ownership that outlives a crash.
-- A task's record lock comes before a run lock file, and no `withLock` spans an `await`.
-- Task worktrees are never removed with `--force`.
-- Every git call in a task worktree goes through `taskGit`.
-
-**Takeover.** `holdLease` gives a worker `{ unattended: true }`, which turns off `pruneRunFiles` and the sleep pass in `runAgent`. A takeover gets no `unattended`.
-
-**Watch.** `run-watch/classify.ts` `didWork` counts an integrated task, or a task with turns that did not end `unavailable`. After a pass that did work, the watch compares against the signature taken before the pass, so a lease file rewritten by the pass starts the next pass.
-
-**Reports.** `RECOVERED_KINDS` in `report-schema.ts` is a closed list. Report version 1 reads an added kind, because reports are only parsed by the same or a newer ari.
-
-**Committed knowledge consulted:**
-- `ari-covers-the-run-loop-task`: the run loop must keep git as the source of truth and add no daemon or database. Resuming works from lease files and worktrees only.
-- `when-a-piece-of-work-is`: check that a worktree is clean before deleting it. That is why ari never forces a removal, and why the setup clean-up removes only files that setup itself produced.
-- `no-source-or-test-file-may`: `drive.ts` is at 495 lines, so the new helpers go into `run-queue/actions.ts`, `run-queue/worktree.ts` and the recovery module, and the tests split across files.
-- `a-test-that-fails-once-on`: the worker tests wait on files rather than on time, so a crash test is not a race.
-- `spend-agents-last-run-bun-check`: each regression test is a converted reproduction that fails on `develop`.
+Committed knowledge consulted:
+- ari-covers-the-run-loop-task: git stays the source of truth, no daemon or database; resuming works from lease files and worktrees.
+- when-a-piece-of-work-is: check a worktree is clean before deleting it; ari never forces a removal and deletes only what setup produced.
+- no-source-or-test-file-may: `drive.ts` is near 500 lines, so new helpers go into new or smaller modules and tests split across files.
+- a-test-that-fails-once-on: worker tests wait on files, never on time.
+- spend-agents-last-run-bun-check: each regression test is a converted reproduction that fails on the base commit.
 
 ## Options
 <!--
 Two or more ways to solve the problem, each with what it costs.
 -->
-**A. Make `skipped` a person-only state.** Keep the lease `skipped`. Give it an `action` (for example `ari run --all --retry <id>`), and let a person clear it.
-- Cost: a new flag and command surface, drift-test churn, and a person in the loop for causes that are already fixed.
-- It still leaves setup-dirty a dead end, because the kept worktree holds `junk.txt` and git will not remove it without `--force`.
+- **A. A person-only `skipped`** with a retry command: new command surface, a person for causes already fixed, and setup-dirty stays stuck because git will not remove a dirty worktree without `--force`.
+- **B. Resume `skipped` leases automatically, bounded like `unavailable`, and clean up only setup's own files:** one optional lease key and small changes in candidates, recovery and drive; no new command.
+- **C. Drop the lease on a skip:** loses the worktree and paid work, and cannot remove a dirty worktree.
 
-**B. Resume `skipped` leases automatically, bounded like `unavailable`, and clean up only setup's own files.**
-- Pick `skipped` leases through the same `goesOn` test as `waiting` and `blocked`, once per run.
-- Block the task with a question after 2 skipped loop runs in a row.
-- Restart a skipped lease that never ran its agent by removing its clean worktree.
-- Restore exactly the files that `run.setup` changed in a worktree ari has just created.
-- Cost: one optional lease key and a few dozen lines in candidates, recovery and drive. It adds no command and needs no person for fixed causes.
-
-**C. Drop the lease when a task is skipped, so that `freshTasks` starts it again.**
-- It loses the worktree and the agent's work for every skip after the loop started, and it re-runs paid turns.
-- It cannot remove a worktree that git refuses to remove without `--force`.
-
-For the stale actions and the crash outcome, the choice is between patching each call site (`recoveryContext`, `crashed`) or routing them all through one action builder and one "record the lease as it is" path. The second costs one small module and removes the duplicate strings.
-
-For the takeover there are two ways:
-- Pass `unattended: true` to every `ari run` that holds a queue lease: a one-line change in `holdLease`.
-- Teach `runAgent` to detect a leased worktree: a second detector of the same fact.
-
-For the failed re-verification there are three ways:
-- Retry a `verify` step once in every later run. It re-runs checks on every run, also for a check that fails for good.
-- Name `git commit --allow-empty` in the reason. It adds an empty commit to the integration branch, and an unchanged tree may skip the re-verification.
-- Name `git commit --amend --no-edit` in the reason, and re-verify a lease that was left at step `verify` whatever its tree. It adds no commit and costs one boolean.
+For the re-verification: retry `verify` on every run (re-runs checks that fail for good), name `git commit --allow-empty` (adds a commit to the branch), or name `git commit --amend --no-edit` and re-verify a lease left at step `verify` whatever its tree (no new commit, one boolean).
 
 ## Decision
 <!--
 The option you chose, and why it beats the others.
 -->
-I choose **B**, with one action builder, one lease serialiser and lease-faithful crash reporting. It keeps the documented promise ("stops only that task", "the next run resumes it") without adding a command. It also bounds paid retries the same way `unavailable` already does.
+**B**, with one action builder, one lease serialiser and crash reports that follow the lease; and the amend for the re-verification.
 
-### Picking skipped leases
-In `run-queue/candidates.ts`:
-- The waiting loop iterates over `["waiting", "blocked", "skipped"]`. A `skipped` lease in `queue.picked` is passed over, so it is tried at most once per run. `waiting` and `blocked` leases keep today's rule: one that a person lets go on during the run is resumed in that run.
-- `goesOn` also requires `readConfig(lease.worktree)` to succeed. `trustReady` skips that read when `ARI_TRUST_CONFIG` is set, and a broken configuration must not count as fixed.
+**Picking.** The waiting loop covers `waiting`, `blocked` and `skipped` through the same `goesOn`. A `skipped` lease already in `queue.picked` is passed over, so it is tried at most once per run; `waiting` and `blocked` keep the in-run resumption.
 
-A skipped lease whose record is `active` resumes through `driveLease` → `queue.loop`. One whose record is `done` goes to `integrateLease`.
+**Bound.** The lease gains an optional `skippedRuns`, read as 0 when absent. `lease.ts` `storeLease` becomes the only serialiser and omits the key while it is 0, so a never-skipped lease stays readable by ari 0.10. `loopFailure` and `workerFailure` end in `skipLoop`: it increments the count; at 2 it blocks the task with `Task "<id>" was skipped in <n> runs in a row (<cause>). Fix the cause in <worktree> and answer, and 'ari run --all' tries it again.` and settles `blocked` with the answer action; otherwise it records `skipped` with the reason `<cause>; fix it in <worktree>, and the next 'ari run --all' resumes the task`. The block must work when the cause is the worktree's own unreadable configuration or contract, which `blockTask` reads, so `skipLoop` applies the record transition `block` through `updateRecord` under the worktree's record lock, which reads only the record. Any `Exit` from that step leaves the lease `skipped`, keeping its count: a record that cannot be read or written, and a record that is no longer `active` (the turn ran its own `ari done` or `ari task --block` before it broke the file), which `block` refuses; recovery settles such a task from its record once the file is repaired. Recovery then keeps a `blocked` lease `blocked`, with its question and answer action, while a recovery error (such as that unreadable configuration) only lists its worktree in `kept` with `<cause>; fix it in <worktree>, then answer there with 'ari approve <id> --answer "<answer>"', and the next 'ari run --all' resumes the task`, because the repair alone does not resume a blocked task. A recovery error of any other lease writes the skipped reason. Every other end of the loop (done, waiting, blocked, and unavailable, also when the agent could not start) resets the count.
 
-### Bounding retries: `skippedRuns`
-- `lease-schema.ts` gains an optional key `skippedRuns`, read with `readOptional(raw.skippedRuns, 0, …)`.
-- `lease.ts` exports `storeLease(paths, lease)`, the only function that serialises a lease. It leaves `skippedRuns` out while it is 0. `writeLease`, `updateLease`, `hooks.ts` `claimLease`, `recovery.ts` `ownLease` and `run-handshake.ts` `store` all call it, so no writer can add `skippedRuns: 0`.
-- Leases written by ari 0.10 read unchanged, and a lease that was never skipped stays readable by ari 0.10.
+**Unreadable worktree after a worker error.** `workerFailure` asks `frozenInputsChanged` before it skips, and that read throws an `Exit` when the turn broke the worktree's `.ari/config.json`, which today escapes `childExited` and fails the run with the lease left `running`. `workerFailure` therefore treats an `Exit` from that read as a skip: it goes on to `skipLoop` with the worker's error as the cause, so the `--workers` skipped-trap ends `skipped` and resumes like the sequential one. Only this read is guarded here; the general per-task error boundary around task starts and worker settles belongs to the later task `keep-the-run-going-when-one-task-breaks`.
 
-In `drive.ts`, `loopFailure` and `workerFailure` end in a new `skipLoop(queue, id, reason)`:
-1. `runs = lease.skippedRuns + 1`.
-2. If `runs >= SKIPPED_RUNS_BEFORE_BLOCK` (2), it calls `blockTask(worktree, id, question)` with the question `Task "<id>" was skipped in <runs> runs in a row (<reason>). Answer once the cause is fixed, and 'ari run --all' tries it again.` It then settles `blocked` with the answer action.
-3. If `blockTask` throws an `Exit` (for example, the configuration still does not read), the lease stays `skipped` with the count.
-4. Otherwise it patches `{ state: "skipped", reason, action: null, skippedRuns: runs }` and records.
+**Setup clean-up.** `startNew` snapshots `git status --porcelain` right before setup, through the same status parser as `changedPaths` (`worktree.ts` `statusEntries`). When setup fails or leaves changes, `restoreSetupOutput` handles only entries new since the snapshot: it deletes untracked files and symbolic links (never through a linked directory), restores unstaged tracked changes with `:(literal)` pathspecs (also under a directory that setup deleted, which git recreates; an ancestor that exists and is not a directory is refused), leaves directories (a nested repository), staged, renamed and earlier entries alone, and never throws. Then `discard` removes the worktree without `--force`, so the task is reported `skipped` with no lease and starts afresh on the next run. A clean-up problem or a refused removal keeps the lease `skipped`, clears its action (a lease that waited for trust reaches setup with `ari approve --config` still set) and lists the worktree in `kept`. Worktrees from earlier runs are never cleaned.
 
-Every reason that ari writes into a skipped lease (`skipLoop`, the recovery error) ends with `; fix it in <worktree>, and the next 'ari run --all' resumes the task`, so the report names where a person acts even without an `action`.
+**Restart and keep.** A task counts as never started in its worktree when its record there, read with `readRecord` alone, reads `ready`, or when that record cannot be read (missing or invalid, as in a half-finished or truncated checkout) while no active-task pointer of that worktree names it. `readRecord` reads no configuration, so a turn that finished the task (its own `ari done` clears the pointer) and then broke `.ari/config.json` still reads `done` and counts as started; a pointer that cannot be read counts as started too. Recovery removes, without `--force`, the worktree of a `skipped` lease whose task never started there and whose `HEAD` is its fork; on success it deletes the task branch while it holds nothing beyond the integration branch, drops the lease, reports recovered kind `restarted`, and the task starts afresh in the same run. Every refused removal (this one, `removeCreating`, `discard`) keeps the lease `skipped` with its cause and lists the worktree in `kept` with `<git's message>; it holds changes in <paths>; keep what you need, then remove the worktree with 'git worktree remove --force <wt>' in <root>, then run 'ari run --all' again` (at most 10 paths). One refusal is worded differently: when the record reads `ready` while the worktree's pointer names the task (a person reset `.ari/` after the task started, and the active record was never committed), the removal is still tried, since a clean worktree loses nothing, but a refusal means the agent's work is there, so the lease's reason and its `kept` entry become `the record of task "<id>" in <wt> reads ready although the task started there, and the worktree holds changes in <paths>; to keep that work, commit it on ari/task/<id> there, and the next 'ari run --all' starts the task again on that commit`, without git's message and its `--force`. After the commit `HEAD` is past the fork, so the task counts as started, recovery leaves it `skipped`, `goesOn` reads `ready`, and the task starts again on that commit. When `git worktree list --porcelain` shows the worktree locked (a killed `git worktree add` leaves the lock `initializing`), the command is `git worktree unlock <wt>` followed by `git worktree remove --force <wt>`, because one `--force` does not remove a locked worktree. Listing the paths and the lock never throws: when git fails there, the entry carries git's message and the plain command alone, and the lock test resolves only the worktrees that git lists as locked, falling back to the plain path when one cannot be resolved. Recovery runs at every run start, and a refused `creating` lease becomes a `skipped` lease that this rule meets again, so the entry returns with its paths and command on every run. A record that reads `ready` decides whether the removal is tried, whatever the pointer says, because a removal is never forced; the pointer decides only while the record cannot be read, and for a `ready` record it chooses the wording of a refusal. A task that did start (its record reads `active`, `blocked` or `done`, or it cannot be read while the pointer names it) is never removed here: an unreadable record of a started task stays a recovery error whose reason says to fix it in the worktree.
 
-`settleState` resets `skippedRuns` to 0, like `unavailableRuns`.
+**Creating leases.** Recovery reads the record of a `creating` lease first: `ready` or unreadable is removed as before; `active`, `blocked` or `done` is rewritten to `running` and recovered as written, so the task resumes and is integrated in the same run.
 
-### setup clean-up
-In `run-queue/worktree.ts`:
-- `changedEntries(worktree)` parses `git status --porcelain -z --untracked-files=all` through `taskGit` into `{ path, untracked, unstaged }`. `untracked` is `??`; `unstaged` means an index column of `' '` with a worktree column of `M`, `D` or `T`.
-- `changedPaths` stays for its callers.
-- `restoreSetupOutput(worktree, before)` takes the entries absent from `before` and returns `{ restored: boolean; problem: string | null }`. It never throws:
-  - an untracked entry is `lstat`ed; a regular file or a symbolic link is deleted with `rmSync(join(worktree, path))`, which never follows a link; a directory entry (git lists an untracked nested repository as `nested/`) is left alone;
-  - an unstaged tracked change is restored with `taskGit(worktree, ["checkout", "--quiet", "--", ...paths])`;
-  - anything staged, renamed or present before setup is left alone;
-  - any file-system error or `Exit` becomes `problem`, and the remaining entries are left alone.
+**Actions.** A new `run-queue/actions.ts` holds `personAction` and the reason texts; recovery uses it instead of hard-coded strings. When recovery moves a lease into another state without a reason of its own (a record that waits for approval), it clears the old reason, so a lease that was `skipped` does not report `waiting` with its stale "fix it" text. Recovery's fall-through for an `active`, not waiting record, whatever the lease's state, moves the lease to `waiting` with the contract action when the frozen inputs changed, or with `ari approve --config` when trust is missing; otherwise the state stays and `goesOn` decides. A lease that recovery marks (`settle`, `interrupted`, `gone`) returns before that fall-through on purpose: the queue drives it in the same run, and `startRunning` or `runAgent` settles it as `waiting` with the same actions. Only a crashed worker's mark is not driven again in its run (the task was picked), so its contract or configuration action appears in the next run's recovery.
 
-`drive.ts` `prepareAndRun` takes `before = await changedEntries(worktree)` right before `runSetup`. When setup returns a problem, it calls `restoreSetupOutput` and then `discard`, which removes the worktree without `--force` and records a bare `skipped`. When git refuses (an entry was left alone), `discard` keeps the lease `skipped` and the worktree in `kept` with the reason described under "Restarting and keeping" below.
+**Worker crash.** `crashed` reports the lease as recovery left it: `blocked`, `waiting`, `integration` and the others with their reason and action, `integrated` when recovery cleaned the task up, and the crash reason with the worker log only while the lease is still `running` or `creating`; when recovery removed the lease because the worktree is gone, the entry keeps the crash reason but names no worktree, and names the task branch only while it exists. `settleRecovered` returns its recovery, so `crashed` and the end of an adoption report `integrated` only for this recovery's clean-up, through one entry builder. Recovery cleans a task up only when the worktree's `HEAD` is not the fork, is on the integration branch, and holds the task's record `done` there, so an agent that resets its branch behind the fork is never reported `integrated`. A clean-up that git refuses keeps the lease at `integration` with step `null` and the reason `integrated, but <refusal>`, as `integrateLease` does, and lists the worktree in `kept` with its paths and command, so the lease never stays `running`.
 
-What setup produced is the only thing touched. It comes from ari's own configured command, in a worktree ari created moments earlier, before any agent ran.
+**Takeover.** `holdLease` gives a takeover `unattended: true`, so it neither prunes run files nor runs the sleep pass.
 
-### Restarting and keeping skipped leases at recovery
-`recovery.ts` `classify` gains a branch after the `done` check. It applies when `record.status === "ready"`, `lease.state === "skipped"` and `head === lease.fork`:
-1. Call `removeWorktree` (no `--force`).
-2. If removed: call `deleteTaskBranch`, `removeLease`, and push `{ kind: "restarted", detail: "removed the unused worktree <wt> of the skipped task so that it starts again from <branch>" }`. Return `stop`. `freshTasks` then starts the task in the same run.
-3. If refused: write the lease `skipped` with its old reason, and call `keep(context, wt, "<git's message>; it holds changes in <paths>; remove them, or remove the worktree with 'git worktree remove --force <wt>' in <root>, then run 'ari run --all' again")`.
+**Re-verification.** `integrateTask` re-verifies when the lease was at step `verify` when the integration began, when it rebased, when the record's `base` (where the agent's checks passed) is not the tip that the task is placed on, or when the tree differs from the evidence tree outside `.ari/`. The `base` test needs no state that a crash, a refused commit or a killed check can lose: `integrateLease` overwrites the step with `commit` before it commits, but once ari has rebased a task its record's `base` stays behind the tip until the task is integrated, so every retry verifies again, whatever its tree, and integrates only when the checks pass. The failure reason ends with `; if they pass when you reproduce them, retry with 'git commit --amend --no-edit' in <worktree>`; the amend moves the task branch, so the next run takes the lease up.
 
-`removeCreating` and `discard` use the same kept reason when they are refused. `RECOVERED_KINDS` gains `restarted`. Because recovery runs for every lease at the start of every run, the kept entry is back on every run until a person acts.
+**Watch.** `didWork` counts a `skipped` task as no work, like `unavailable`.
 
-### Creating leases with a started record
-`recoverLease` reads the record before `removeCreating`, using `showTask`; an `Exit` reads as unreadable.
-- `ready` or unreadable: removal as today.
-- `active`, `blocked` or `done`: `write(context, lease, { state: "running" })`, then `recoverWorktree(context, { ...lease, state: "running" })`. `classify` sees the lease as written, turns it into an `interrupted` mark (agent `null`, lease `running`), and the queue resumes it in the same run.
-
-### One action builder
-- A new module `run-queue/actions.ts` holds `personAction`, `contractReason(id)` and `trustReason(branch, worktree)`, moved from `drive.ts`.
-- `trustReady` moves to `run-queue/worktree.ts`, and `run-watch/signature.ts` imports it from there.
-- `RecoveryContext` loses `actions`. `left()` takes `waitsFor` and calls `personAction`.
-
-`classify`'s final fall-through for a record that is `active` and not waiting, whatever the lease's state, becomes:
-1. If `frozenInputsChanged` → `left(..., "waiting", contractReason(id), "contract")`.
-2. Else if `!trustReady(worktree)` → `left(..., "waiting", trustReason(...), "config")`.
-3. Else keep the lease's state with `agent: null`, as today. `goesOn` then resumes it.
-
-### Worker crash
-`run-workers.ts` `crashed` keeps `settleRecovered`, then reads the lease:
-- If it is gone and recovery pushed `cleaned-up`, it records `integrated`, as `endAdoption` does.
-- If its state is `waiting`, `blocked`, `integration`, `leftover`, `unavailable` or `skipped`, it records `entryOf(lease)` with its stage.
-- Only `running` or `creating` keep today's `skipped` entry, with `the worker for <id> exited <code> without a result; see <log>`.
-
-### Takeover
-`run-handshake.ts` `holdLease` returns `unattended: true` for a takeover too, so `runAgent` neither prunes run files nor sleeps. Run files are the queue's to prune, and the worktree's changes become the task's commit.
-
-### Retry after a failed re-verification
-- `integrate.ts`: `TaskRef` gains `reverify: boolean`. `integrateTask` verifies when `placed.rebased || task.reverify || treeDiffers(...)`.
-- `drive.ts` `integrateLease` sets `reverify = lease.step === "verify"` from the lease it was given, before it patches step `commit`.
-- The `verify` failure reason ends with `; if the checks pass when you reproduce them, run 'git commit --amend --no-edit' in <worktree>, and the next 'ari run --all' verifies and integrates the task again`. The amend moves `refs/heads/ari/task/<id>`, so `integrationDue` takes the lease up, and `reverify` makes sure the checks run again even when the tree differs from the evidence tree only in `.ari/`.
-
-### Watch
-`run-watch/classify.ts` `didWork` excludes `skipped` as it excludes `unavailable`. A pass that only re-tried a skipped lease compares against the signature taken after it, so it cannot loop. A fix a person makes in the worktree changes the signature (config, contract and record digests) and starts the next pass.
-
-### Docs
-- `docs/reference.md`: a "How a lease moves on" table that gives every state and what moves it on. It also covers `skippedRuns`, the run-state lease keys, the `restarted` kind, the setup clean-up and the retry after a failed re-verification. "What a person does" gains three `skipped` rows (a kept worktree with its paths and command, an unreadable worktree file to fix in the worktree, the block after `skippedRuns` with its answer), and its re-verification row names the amend.
-- `docs/design.md`: the crash table and the Unattended runs section.
-- `README.md`: "a failing command skips only that task; the next run starts it afresh", the worker-crash sentence, and the `integration` row of its table.
-- `tests/cli/run-resume-docs.test.ts` asserts these texts, in the style of `run-notify.test.ts`'s documentation block.
+**Docs.** The reference gains a table of how each lease state moves on and rows in "What a person does" for a kept worktree, an unreadable worktree file and the block after `skippedRuns`, and describes every behaviour above; the design notes and README follow, and `packages/ariadne/AGENTS.md` names the one lease serialiser.
 
 ## Acceptance criteria
 <!--
@@ -204,77 +86,34 @@ The ids must be exactly the ids of the contract's criteria.
 <!--
 The files and areas the change touches and what it leaves alone; keep it inside the contract's scope.
 -->
-**Source.**
-- `run-queue/candidates.ts`: skipped leases in the waiting loop, the `picked` guard for skipped leases only, the configuration read in `goesOn`.
-- `run-queue/drive.ts`: `prepareAndRun` snapshot and clean-up, `skipLoop`, the `skippedRuns` reset in `settleState`, `reverify` in `integrateLease`; actions move out.
-- `run-queue/actions.ts` (new).
-- `run-queue/recovery.ts`: creating-record check with the rewritten lease, ready restart, fall-through waits, kept reasons; `RecoveryContext` loses `actions`; `ownLease` uses `storeLease`.
-- `run-queue/adoption.ts`: the context without `actions`.
-- `run-queue/worktree.ts`: `changedEntries`, `restoreSetupOutput`, `trustReady`.
-- `run-queue/integrate.ts`: `reverify` and the amend in the `verify` reason.
-- `run-queue/lease-schema.ts`: `skippedRuns`.
-- `run-queue/lease.ts`: `storeLease`.
-- `run-queue/hooks.ts`: `claimLease` uses `storeLease`.
-- `run-queue/report-schema.ts`: `restarted`.
-- `run-workers.ts`: `crashed`.
-- `run-handshake.ts`: `unattended` on takeover; `store` uses `storeLease`.
-- `run-loop.ts`: only if the takeover needs it, for no behaviour change beyond `unattended`.
-- `run-watch/classify.ts`: `didWork`.
-- `run-watch/signature.ts`: only the import path of `trustReady`.
+**Source** (`packages/ariadne/src/services/`): `run-queue/` (candidates, drive, the new actions module, a new setup clean-up module, recovery, adoption, worktree, integrate, lease and its schema, hooks, report schema), `run-workers.ts`, `run-handshake.ts`, `run-watch/classify.ts`, and `run-watch/signature.ts` for an import path. `run-loop.ts` needs no change.
 
-**Tests (new).**
-- `tests/cli/run-resume.test.ts`:
-  - the skipped-trap conversion;
-  - a lease skipped after an embedded repository without a commit (`git init -q nested` in the worktree), which makes `git add --all` in `treeHash` fail: the first run is `skipped` with a reason naming the worktree, the second is `blocked` with the question and the answer action, and after a person removes `nested/` and answers, the third run integrates it;
-  - a lease file of a task that was never skipped has no `skippedRuns` key;
-  - a `creating` lease rewritten over an active record, which resumes and is integrated in the same run;
-  - one try per run for a skipped lease (the agent log shows one turn per run).
-- `tests/cli/run-resume-setup.test.ts`:
-  - the setup-dirty conversion (no lease and no worktree after run 1; integrated in run 2);
-  - a setup that modifies a tracked file and fails, which is restored and removed;
-  - a setup that runs `git init -q nested`: the run finishes, the other task is integrated, `nested/` is still there, and the worktree is kept with the paths and the `git worktree remove --force` command;
-  - a skipped lease over a ready record with a clean worktree, which is `restarted` and integrated in the same run;
-  - a refused one, which is kept on two runs in a row with the paths and the `git worktree remove --force` command.
-- `tests/cli/run-resume-waits.test.ts`:
-  - the blocked-contract conversion through the contract approval to `integrated`;
-  - an active lease whose configuration lost its trust (`ARI_TRUST_CONFIG` unset, trust record removed), which recovers to `waiting` with `ari approve --config`.
-- `tests/cli/run-resume-verify.test.ts`: a check that counts its runs in a file outside the repository and fails only on the run after the done gate, so it fails in the re-verification after another task moved the tip. The first run leaves `integration` at step `verify` with the amend command in the reason. After `git commit --amend --no-edit` in the worktree the next run integrates the task. A check that keeps failing stays at step `verify` after the amend.
-- `tests/cli/workers-resume.test.ts`:
-  - the worker-crash-blocked conversion (`blocked`, answer action, the question as reason);
-  - a takeover in a leased worktree after a design approval, which leaves the sleep ledger of `stateDirectory(worktree)` without a new entry, while a control `ari run` in a plain checkout adds one;
-  - with `--workers 2`, a design that waits and that the test approves with `ari approve <id>` while another task's agent is held on a marker file is resumed and integrated in the same run, as on `develop` (the `picked` guard covers skipped leases only).
-- `tests/services/run-watch-work.test.ts`: `didWork` with skipped tasks that have turns.
-- `tests/cli/run-resume-docs.test.ts`: the documentation texts of AC-8.
-- Helpers in `tests/helpers/**` as needed.
+**Tests (new)**: the converted reproductions, each of which fails on the base commit, and pins of the new rules (some of them, such as the never-skipped lease and the in-run answer, pass on the base commit too and guard behaviour that must stay):
+- `tests/cli/run-resume.test.ts`: skipped-trap, integrated by the run after the repair; a variant whose resumed turn breaks the file again, which blocks the task with the question and the answer action although the configuration cannot be read; a run while the file is still broken keeps it `blocked` and lists the worktree in `kept` with the answer command; and the task is integrated after the person restores the file and answers; a person who restores the whole `.ari/` of such a worktree gets a reason that says to commit the work, never `--force`, and the task is integrated after the commit; an `unavailable` run (the agent could not start) between two skipped runs resets the count, so the third run ends `skipped`, not `blocked`; a turn that runs its own `ari done` and then breaks `.ari/config.json` keeps its worktree, whose kept reason never offers `--force` while the file is broken, and is integrated after a person restores it; a turn that leaves `git init -q nested` (`skipped` with the worktree in the reason; the next run blocks it with the question and answer action without starting a turn, because the tree hash taken before a turn already fails on the embedded repository; integrated after a person removes it and answers, with two turns in all); a blocked task that a person answers while another task's turn runs is resumed and integrated in that same run, although it was picked before; a never-skipped lease without `skippedRuns`; a `creating` lease over an active record, integrated in the same run.
+- `tests/cli/run-resume-setup.test.ts`: setup-dirty; a failing setup that changed a tracked file; a focused test of `restoreSetupOutput` (what it deletes, restores, also under a deleted directory, and leaves); a focused test of `keepRefused` while a locked worktree of the repository cannot be read; an integrated task whose clean-up git refuses, kept with its paths and command and the lease reason `integrated, but`; `git init -q nested` in one task's setup (run finished, other task integrated, worktree kept with paths and command on two runs); a `creating` lease over that dirty worktree kept with its paths and command on two runs (with `git worktree unlock` first while the worktree is locked), then `restarted` and integrated in the same run once a person removes the directory and the lock.
+- `tests/cli/run-resume-waits.test.ts`: blocked-contract through the contract approval to integrated; lost trust recovering to `waiting` with `ari approve --config`.
+- `tests/cli/run-resume-verify.test.ts`: a check failing once in the re-verification, integrated after the amend; one that keeps failing stays at step `verify` after the amend, with the tip moved by a task that changed only `.ari/`, so that only the step and `base` tests make it run. The tests amend with their own `GIT_COMMITTER_DATE` and assert that `HEAD` moved, so an amend in the same second as ari's rebase cannot keep the commit id.
+- `tests/cli/workers-resume.test.ts`: with `--workers 2`, the skipped-trap (a worker that returns the error of its broken configuration ends `skipped` with the worktree in its reason, the run's other work goes on, and the task is integrated after a person restores the file) and a worker whose turn leaves `git init -q nested` (`skipped`, then in the next run `blocked` with the question and the answer action); worker-crash-blocked; a worker killed after its agent's own `ari done` left the design waiting for approval (`waiting` with `ari approve <id>`); a worker killed after its agent reset the worktree onto a commit behind its fork, which recovery must not take for an integrated task (`skipped` with the recovery error and the worktree, never `integrated`); a worker killed after its worktree was removed (`skipped` with the crash reason, `worktree` `null` and the branch that still exists); a takeover leaves the worktree's sleep ledger empty while a control run writes one.
+- `tests/services/run-watch-work.test.ts`: `didWork` with skipped tasks.
+- `tests/cli/run-resume-docs.test.ts`: the AC-8 texts.
 
-**Docs.** `docs/reference.md`, `docs/design.md`, `README.md`, and `packages/ariadne/AGENTS.md` if the run-queue rules gain a line (one lease serialiser).
+**Docs**: `docs/reference.md`, `docs/design.md`, `README.md`, `packages/ariadne/AGENTS.md`.
 
-**Left alone.**
-- The notification rules (`run-notify/**`).
-- Run errors that must still fail the run.
-- The `--watch` loop timing.
-- Lock and worktree-removal mechanics. Those belong to the later tasks of this area.
+**Left alone**: notifications, run errors that must still fail the run, `--watch` timing, and worktree-removal mechanics beyond the kept reason; later tasks of this area own them. In particular `queue.ts` `listings` still reads every leased worktree's configuration without a guard, so a run that ends while a skipped lease's `.ari/config.json` is invalid still ends `failed` after recording that task `skipped`; the later task `keep-the-run-going-when-one-task-breaks` owns that read (its contract names it) together with the per-task error boundary. The skipped-trap tests therefore assert only the task's outcome and reason in the run that breaks the file, and the next run, after the person restores it, ends `finished` with the task integrated.
 
 ## Risks and open questions
 <!--
 What could go wrong and what you could not settle; write None if nothing.
 -->
-**Retry cost.**
-- **Risk:** resuming a skipped lease re-runs paid agent turns when the cause persists.
-- **Mitigation:** one try per run, a `goesOn` gate on readable configuration and trust, `didWork` excluding skipped (no self-triggered watch passes), and a block after 2 runs.
-
-**Deleting setup output.**
-- **Risk:** deleting files is close to a forced removal.
-- **Mitigation:**
-  - Only file and symbolic-link entries absent before `run.setup` and created while it ran, in a worktree created in the same process, before any agent turn, are deleted.
-  - Directory entries, staged or renamed changes are left alone, and so the removal is refused and the worktree is kept for a person.
-  - The clean-up never throws, so a surprise in it keeps the worktree instead of failing the run.
-  - Recovery never deletes files.
-
-**The amend.** A person's `git commit --amend --no-edit` rewrites the task's own commit on its own branch, which nothing else references; the integration branch is untouched until the checks pass.
-
-**Downgrade.** A lease that carries `skippedRuns` is unreadable to ari 0.10. Its hint says to delete it, and the README notes that every copy of ari reading the run directory must be upgraded together.
-
-**Resume lead.** A `creating` lease recovered as `running` resumes with the "interrupted" lead, although no turn ran. The prompt asks the agent to review changes that are not there, which is harmless.
-
-**Open question for the owner.** None for this task. Whether git-resolved states (`integration`, `leftover`, kept worktrees) and `skipped` should also carry an `action` instead of naming the command in `reason` is a documented rule that this task keeps.
+- **Retry cost.** Resuming re-runs paid turns while a cause persists; bounded by one try per run, the `goesOn` read and trust gate, `didWork` excluding `skipped`, and the block after 2 runs. Under `--watch` a follow-up pass after other work also retries, so the block can come sooner; it names the cause.
+- **Deleting setup output.** Only files and links that appeared during setup in a worktree the same `startNew` created, before any agent turn, are deleted; anything else makes git refuse the removal and the worktree is kept. Recovery deletes nothing itself.
+- **A setup that always fails** creates and removes a worktree each run, without an agent turn, until a person fixes it.
+- **Skipped work under `--watch`.** Counting `skipped` as no work also covers a worker that crashed while its lease stays `running`: the watch no longer starts a follow-up pass for it by itself, and `skipped` has no timed retry like `unavailable`, so such a task waits until the watched state changes or another pass runs. The reference's watch table says so.
+- **Kept worktrees under `--watch`.** The signature ignores untracked files, so removing only the named files starts no pass by itself; the kept reason says to run `ari run --all`.
+- **The amend** rewrites only the task's own commit; the integration branch moves only after the checks pass.
+- **Extra re-verifications.** The `base` test also re-verifies a retry whose earlier re-verification passed but whose swap failed, and a task whose conflict a person resolved by hand; both cost one more run of the checks and never skip one.
+- **Never started.** Only a `ready` record, or an unreadable record with no pointer naming the task, lets recovery try a removal. A finished task whose record then stopped parsing (its pointer is gone) would be tried too; a removal is never forced, so even that guess loses nothing: git refuses a worktree with uncommitted work, and the kept entry lists those paths and says to keep what you need before it names the forced command.
+- **Reset record.** A started task whose record a person reset to `ready` starts again from its first stage after the person commits the work, because the active record (its stage, evidence and frozen hashes) was never committed and cannot be restored.
+- **Downgrade.** A lease with `skippedRuns` is unreadable to ari 0.10, whose hint says to delete it; the README says to upgrade every copy of ari together.
+- **Resume lead.** A recovered `creating` lease resumes with the interrupted lead although no turn ran, which is harmless.
+- **Open question:** none.

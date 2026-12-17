@@ -10,11 +10,12 @@ import { worktreeRoots } from "../repo";
 import { NO_TOTALS } from "../run-ledger/totals";
 import { readActive, stateDirectory } from "../store";
 import { frozenInputsChanged, showTask } from "../workflow";
+import { trustReady } from "./actions";
 import { branchRef, movedBranch } from "./branch";
-import { driveLease, type Queue, record, startNew, trustReady } from "./drive";
+import { driveLease, type Queue, record, startNew } from "./drive";
 import { revision } from "./git";
 import { listLeases } from "./lease";
-import type { Lease } from "./lease-schema";
+import type { Lease, LeaseState } from "./lease-schema";
 import { canonical } from "./paths";
 import { readTip, type TipState } from "./tip";
 
@@ -22,6 +23,7 @@ export type Candidate = { id: string; slot: boolean; footprint: () => Promise<Fo
 
 const DONE = "done";
 const READY = "ready";
+const RESUMED_STATES: readonly LeaseState[] = ["waiting", "blocked", "skipped"];
 const UNREADABLE: Footprint = { lock: [], scope: ["**"] };
 const NO_FOOTPRINT = async (): Promise<Footprint> => UNREADABLE;
 
@@ -53,7 +55,8 @@ export async function candidates(queue: Queue, tip: TipState, busy: ReadonlySet<
     };
     list.push({ footprint: footprint(lease), id, slot: mark !== "commit", start });
   }
-  for (const lease of leases.filter((candidate) => ["waiting", "blocked"].includes(candidate.state))) {
+  for (const lease of leases.filter((candidate) => RESUMED_STATES.includes(candidate.state))) {
+    if (lease.state === "skipped" && queue.picked.has(lease.task)) continue;
     const status = await goesOn(lease);
     if (status === null) continue;
     const start = () => driveLease(queue, lease, null);

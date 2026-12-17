@@ -19,14 +19,14 @@ export type Removal = { removed: boolean; reason: string | null };
 
 export const RUN_COPY_MAX_FILES = 1000;
 export const RUN_COPY_MAX_BYTES = 64 * 1024 * 1024;
+export const STATUS_PATH_OFFSET = 3;
 
 const GLOB_CHARACTERS = /[*?[{]/;
 const GIT_ENTRY = ".git";
 const ENV_FILE = ".env";
 const ENV_PREFIX = ".env.";
 const NUL = "\0";
-const STATUS_PATH_OFFSET = 3;
-const RENAME_STATUS = "R";
+const TWO_PATH_STATUS = /^[RC]/;
 const NOT_IGNORED = 1;
 
 export function taskBranch(id: string): string {
@@ -107,15 +107,19 @@ export async function runSetup(context: WorktreeContext, worktree: string): Prom
 }
 
 export async function changedPaths(worktree: string): Promise<string[]> {
+  return (await statusEntries(worktree)).map((entry) => entry.slice(STATUS_PATH_OFFSET));
+}
+
+export async function statusEntries(worktree: string): Promise<string[]> {
   const status = await taskGit(worktree, ["status", "--porcelain", "-z", "--untracked-files=all"]);
   const fields = splitNul(status.stdout);
-  const paths: string[] = [];
+  const entries: string[] = [];
   for (let index = 0; index < fields.length; index++) {
     const field = fields[index] ?? "";
-    paths.push(field.slice(STATUS_PATH_OFFSET));
-    if (field.startsWith(RENAME_STATUS)) index++;
+    entries.push(field);
+    if (TWO_PATH_STATUS.test(field)) index++;
   }
-  return paths;
+  return entries;
 }
 
 export async function removeWorktree(root: string, worktree: string): Promise<Removal> {

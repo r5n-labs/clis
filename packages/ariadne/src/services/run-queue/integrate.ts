@@ -16,7 +16,7 @@ export type Integration = WorktreeContext & {
   known: { tip: string };
   mark: (id: string, fields: Partial<Pick<Lease, "step" | "fork">>) => void;
 };
-export type TaskRef = { id: string; worktree: string; fork: string; title: string; pack: string };
+export type TaskRef = { id: string; worktree: string; fork: string; title: string; pack: string; reverify: boolean };
 export type StepFailure = { failed: true; step: LeaseStep; reason: string; ends: Exit | null };
 export type Committed = { failed: false; commit: string };
 export type Integrated = { failed: false; tip: string; commit: string; fork: string; changed: boolean };
@@ -65,7 +65,8 @@ export async function integrateTask(context: Integration, task: TaskRef): Promis
   if ("failed" in placed) return placed;
   const record = readRecord(task.worktree, task.id);
   const tree = record.evidence.at(-1)?.treeHash ?? null;
-  if (placed.rebased || (await treeDiffers(task.worktree, tree))) {
+  const moved = task.reverify || placed.rebased || record.base !== old;
+  if (moved || (await treeDiffers(task.worktree, tree))) {
     const report = await verify(task.worktree, { kind: "base", ref: old });
     const failing = report.tasks.filter((entry) => !entry.ok);
     if (failing.length > 0) {
@@ -77,7 +78,7 @@ export async function integrateTask(context: Integration, task: TaskRef): Promis
       ]);
       return failure(
         "verify",
-        `the checks failed again on the combined tree of ${context.branch}: ${details.join("; ")}; reproduce it with 'ari verify --base ${old}' in ${task.worktree}, fix it there and commit, then run 'ari run --all' again`,
+        `the checks failed again on the combined tree of ${context.branch}: ${details.join("; ")}; reproduce it with 'ari verify --base ${old}' in ${task.worktree}, fix it there and commit, then run 'ari run --all' again; if they pass when you reproduce them, retry with 'git commit --amend --no-edit' in ${task.worktree}`,
       );
     }
   }

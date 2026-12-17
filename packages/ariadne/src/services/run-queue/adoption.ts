@@ -8,6 +8,7 @@ import { listLeases, readLease } from "./lease";
 import type { Lease } from "./lease-schema";
 import { workerFiles } from "./paths";
 import { ownLease, type Recovery, type RecoveryContext, recoverLease, sameOwner } from "./recovery";
+import type { ReportTask } from "./report-schema";
 
 export const ADOPTED_POLL_MS = 500;
 
@@ -15,10 +16,6 @@ const NOTHING_BUSY: ReadonlySet<string> = new Set();
 
 export function recoveryContext(queue: Queue): RecoveryContext {
   return {
-    actions: (current, state) =>
-      state === "blocked"
-        ? { command: `ari approve ${current.task} --answer "<answer>"`, cwd: current.worktree }
-        : { command: `ari approve ${current.task}`, cwd: current.worktree },
     branch: queue.branch,
     clock: queue.options.clock,
     config: queue.config,
@@ -42,22 +39,25 @@ export async function recoverOne(queue: Queue, lease: Lease): Promise<void> {
   await settleRecovered(queue, owned.lease);
 }
 
-export async function settleRecovered(queue: Queue, lease: Lease): Promise<void> {
+export async function settleRecovered(queue: Queue, lease: Lease): Promise<Recovery> {
   const recovered = await recoverLease(recoveryContext(queue), lease);
   if (recovered.kind === "mark") queue.marks.set(lease.task, recovered.mark);
   if (recovered.kind === "cleanup") await cleanUpIntegrated(queue, lease);
   if (queue.notify.enabled) await announceRecovered(queue, lease, recovered);
   saveReport(queue);
+  return recovered;
+}
+
+export function integratedEntry(queue: Queue, before: Lease): ReportTask {
+  const after = readLease(queue.paths, before.task);
+  const entry = entryOf(queue, after ?? before, null);
+  const worktree = after === null ? null : before.worktree;
+  return { ...entry, action: null, design: null, outcome: "integrated", reason: null, worktree };
 }
 
 async function announceRecovered(queue: Queue, before: Lease, recovered: Recovery): Promise<void> {
+  if (recovered.kind === "cleanup") return queue.notify.taskEntered(integratedEntry(queue, before));
   const after = readLease(queue.paths, before.task);
-  if (recovered.kind === "cleanup") {
-    const worktree = after === null ? null : before.worktree;
-    const entry = entryOf(queue, after ?? before, null);
-    queue.notify.taskEntered({ ...entry, action: null, design: null, outcome: "integrated", reason: null, worktree });
-    return;
-  }
   if (after === null || after.state === before.state) return;
   queue.notify.taskEntered({ ...entryOf(queue, after, null), stage: await stageOf(after.worktree, after.task) });
 }
@@ -111,16 +111,10 @@ async function endAdoption(queue: Queue, id: string, owner: Adopted): Promise<vo
   );
   if (owned.kind === "gone") return;
   if (owned.kind === "adopted") return adopt(queue, owned.lease, false);
-  await settleRecovered(queue, owned.lease);
+  const recovered = await settleRecovered(queue, owned.lease);
+  if (recovered.kind === "cleanup") return record(queue, integratedEntry(queue, owned.lease));
   const after = readLease(queue.paths, id);
-  const entry = queue.report.tasks.find((task) => task.id === id);
   if (after !== null) record(queue, { ...entryOf(queue, after, null), stage: await stageOf(after.worktree, id) });
-  else if (entry !== undefined && cleanedUp(queue, id))
-    record(queue, { ...entry, action: null, outcome: "integrated", reason: null });
-}
-
-function cleanedUp(queue: Queue, id: string): boolean {
-  return queue.report.recovered.some((entry) => entry.id === id && entry.kind === "cleaned-up");
 }
 
 function leftReport(queue: Queue, lease: Lease): boolean {

@@ -18,11 +18,11 @@ import { applyStartRule, branchRef, requireUsableBranch, unusable } from "./bran
 import { candidates, currentTip } from "./candidates";
 import { entryOf, type Queue, type QueueOptions, runLoop, saveReport, stageOf } from "./drive";
 import { git, reasonOf, revision } from "./git";
+import { keep } from "./kept";
 import { listLeases, readLease, updateLease } from "./lease";
 import { ensureExcluded, insideLocation, requireUsableLocation, resolveLocation } from "./location";
 import { RUN_IN_TASK_WORKTREE, refuseLiveLock, releaseRunLock, takeRunLock } from "./lock";
 import { canonical, type RunPaths, reportPath, runPaths } from "./paths";
-import { keep } from "./recovery";
 import { pruneReports } from "./report";
 import type { RunQueueReport } from "./report-schema";
 import { readTip } from "./tip";

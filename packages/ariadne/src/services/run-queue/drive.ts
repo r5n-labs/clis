@@ -1,27 +1,37 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { acceptCommand, answerCommand } from "../../domain/commands";
+import { block } from "../../domain/record";
 import type { AriConfig, Task } from "../../domain/types";
 import type { Clock } from "../clock";
 import type { ProcessIdentity } from "../process-identity";
 import { type LedgerTotals, NO_TOTALS, taskTotals } from "../run-ledger/totals";
 import { type AgentOutput, type RunReport, type RunResume, runAgent } from "../run-loop";
 import type { Notifier } from "../run-notify/notifier";
-import { readConfig } from "../store";
-import { needsTrust, trustedByEnvironment, trustStatus } from "../trust/status";
+import { updateRecord } from "../store";
 import { blockTask, FROZEN_GATES_CHANGED, frozenInputsChanged, showTask, startTask } from "../workflow";
-import { deleteRef, RUN_GIT_FAILED, reasonOf, revision } from "./git";
+import {
+  contractReason,
+  personAction,
+  SKIPPED_RUNS_BEFORE_BLOCK,
+  skippedQuestion,
+  skippedReason,
+  trustReady,
+  untrustedReason,
+  type WaitsFor,
+} from "./actions";
+import { deleteRef, RUN_GIT_FAILED, reasonOf, revision, taskStateDirectory } from "./git";
 import { claimLease, leaseHooks } from "./hooks";
 import { cleanUp, commitTask, type Integration, integrateTask, type StepFailure } from "./integrate";
+import { keep, keepRefused } from "./kept";
 import { readLease, removeLease, updateLease, writeLease } from "./lease";
-import { LEASE_VERSION, type Lease, type LeaseState, type PersonAction } from "./lease-schema";
+import { LEASE_VERSION, type Lease, type LeaseState } from "./lease-schema";
 import type { Location } from "./location";
 import type { RunPaths } from "./paths";
 import type { Mark, Owner } from "./recovery";
-import { keep } from "./recovery";
 import { upsertTask, writeReport } from "./report";
 import type { ReportTask, RunQueueReport, TaskOutcome, WorkerEntry } from "./report-schema";
+import { restoreSetupOutput, type SetupSnapshot, setupSnapshot } from "./setup-cleanup";
 import {
   addWorktree,
   carryFiles,
@@ -99,19 +109,6 @@ export function saveReport(queue: Queue): void {
   writeReport(queue.paths, queue.report);
 }
 
-export function personAction(
-  lease: Lease,
-  state: LeaseState,
-  waitsFor: "approval" | "contract" | "config",
-): PersonAction | null {
-  const cwd = lease.worktree;
-  if (state === "blocked") return { command: answerCommand(lease.task, '"<answer>"'), cwd };
-  if (state !== "waiting") return null;
-  if (waitsFor === "config") return { command: "ari approve --config", cwd };
-  if (waitsFor === "contract") return { command: acceptCommand(lease.task).replace("<text>", '"<text>"'), cwd };
-  return { command: `ari approve ${lease.task}`, cwd };
-}
-
 export async function startNew(queue: Queue, task: Task): Promise<void> {
   const id = task.contract.id;
   const context = worktreeContext(queue);
@@ -131,9 +128,9 @@ export async function startNew(queue: Queue, task: Task): Promise<void> {
     return skip(reasonOf(error));
   }
   const carried = await carryInto(context, worktree);
-  if (carried.problem !== null) return discard(queue, lease, carried.problem);
+  if (carried.problem !== null) return discard(queue, lease, carried.problem, null);
   if (carried.trust === "waiting") return waitForTrust(queue, lease);
-  await prepareAndRun(queue, lease);
+  await prepareAndRun(queue, lease, true);
 }
 
 export async function driveLease(queue: Queue, lease: Lease, mark: Mark | null): Promise<void> {
@@ -150,20 +147,10 @@ export async function driveLease(queue: Queue, lease: Lease, mark: Mark | null):
   const { record } = (await showTask(lease.worktree, lease.task)).task;
   if (record.status === "ready") {
     if (!trustReady(lease.worktree)) return waitForTrust(queue, claimed);
-    return prepareAndRun(queue, claimed);
+    return prepareAndRun(queue, claimed, false);
   }
   if (record.status === "done") return integrateLease(queue, claimed);
   return queue.loop(queue, claimed, undefined);
-}
-
-export function trustReady(worktree: string): boolean {
-  if (trustedByEnvironment()) return true;
-  try {
-    return !needsTrust(trustStatus(worktree, readConfig(worktree)));
-  } catch (error) {
-    if (error instanceof Exit) return false;
-    throw error;
-  }
 }
 
 export function entryOf(queue: Queue, lease: Lease, changed: boolean | null): ReportTask {
@@ -216,15 +203,16 @@ export function patch(queue: Queue, id: string, fields: Partial<Lease>): Lease {
   return updated;
 }
 
-async function prepareAndRun(queue: Queue, lease: Lease): Promise<void> {
+async function prepareAndRun(queue: Queue, lease: Lease, created: boolean): Promise<void> {
   const context = worktreeContext(queue);
+  const before = created ? await setupSnapshot(lease.worktree) : null;
   try {
     const setup = await runSetup(context, lease.worktree);
-    if (setup !== null) return discard(queue, lease, setup);
+    if (setup !== null) return discard(queue, lease, setup, before);
     await startTask(lease.worktree, lease.task, { clock: queue.options.clock });
   } catch (error) {
     if (!(error instanceof Exit)) throw error;
-    return discard(queue, lease, reasonOf(error));
+    return discard(queue, lease, reasonOf(error), before);
   }
   await queue.loop(queue, lease, undefined);
 }
@@ -282,7 +270,7 @@ export async function settleRun(queue: Queue, lease: Lease, result: RunEnding): 
   const id = lease.task;
   switch (result.outcome) {
     case "done":
-      patch(queue, id, { unavailableRuns: 0 });
+      patch(queue, id, { skippedRuns: 0, unavailableRuns: 0 });
       return integrateLease(queue, readLease(queue.paths, id) ?? lease);
     case "blocked":
       return settleState(queue, id, "blocked", result.reason, "approval");
@@ -299,10 +287,17 @@ export async function settleRun(queue: Queue, lease: Lease, result: RunEnding): 
 export async function workerFailure(queue: Queue, lease: Lease, error: Exit): Promise<void> {
   if (error._tag === CONFIG_NOT_TRUSTED || error._tag === AGENT_START_FAILED)
     return loopFailure(queue, lease.task, error);
-  if (await frozenInputsChanged(lease.worktree, lease.task))
-    return settleState(queue, lease.task, "waiting", reasonOf(error), "contract");
-  const skipped = patch(queue, lease.task, { action: null, reason: reasonOf(error), state: "skipped" });
-  record(queue, entryOf(queue, skipped, null));
+  if (await inputsChanged(lease)) return settleState(queue, lease.task, "waiting", reasonOf(error), "contract");
+  return skipLoop(queue, lease.task, reasonOf(error));
+}
+
+async function inputsChanged(lease: Lease): Promise<boolean> {
+  try {
+    return await frozenInputsChanged(lease.worktree, lease.task);
+  } catch (error) {
+    if (error instanceof Exit) return false;
+    throw error;
+  }
 }
 
 async function loopFailure(queue: Queue, id: string, error: Exit): Promise<void> {
@@ -310,14 +305,37 @@ async function loopFailure(queue: Queue, id: string, error: Exit): Promise<void>
   if (error._tag === FROZEN_GATES_CHANGED) return settleState(queue, id, "waiting", reasonOf(error), "contract");
   if (error._tag === AGENT_START_FAILED) {
     const reason = reasonOf(error);
-    patch(queue, id, { action: null, reason, state: "unavailable" });
+    patch(queue, id, { action: null, reason, skippedRuns: 0, state: "unavailable" });
     record(queue, entryOf(queue, readLease(queue.paths, id) as Lease, null));
     queue.stopped = true;
     queue.report.reason = reason;
     return;
   }
-  const skipped = patch(queue, id, { action: null, reason: reasonOf(error), state: "skipped" });
-  record(queue, entryOf(queue, skipped, null));
+  return skipLoop(queue, id, reasonOf(error));
+}
+
+async function skipLoop(queue: Queue, id: string, cause: string): Promise<void> {
+  const lease = readLease(queue.paths, id) as Lease;
+  const runs = lease.skippedRuns + 1;
+  if (runs >= SKIPPED_RUNS_BEFORE_BLOCK) {
+    const question = skippedQuestion(id, runs, cause, lease.worktree);
+    if (await blockRecord(queue, lease, question)) return settleState(queue, id, "blocked", question, "approval");
+  }
+  const reason = skippedReason(cause, lease.worktree);
+  const skipped = patch(queue, id, { action: null, reason, skippedRuns: runs, state: "skipped" });
+  record(queue, { ...entryOf(queue, skipped, null), stage: await stageOf(lease.worktree, id) });
+}
+
+async function blockRecord(queue: Queue, lease: Lease, question: string): Promise<boolean> {
+  try {
+    const state = await taskStateDirectory(lease.worktree);
+    const at = queue.options.clock();
+    updateRecord(lease.worktree, state, lease.task, (current) => block(current, question, at));
+    return true;
+  } catch (error) {
+    if (error instanceof Exit) return false;
+    throw error;
+  }
 }
 
 async function unavailable(queue: Queue, id: string, cause: string): Promise<void> {
@@ -331,7 +349,13 @@ async function unavailable(queue: Queue, id: string, cause: string): Promise<voi
     patch(queue, id, { unavailableRuns: 0 });
     return settleState(queue, id, "blocked", question, "approval");
   }
-  const updated = patch(queue, id, { action: null, reason: cause, state: "unavailable", unavailableRuns: runs });
+  const updated = patch(queue, id, {
+    action: null,
+    reason: cause,
+    skippedRuns: 0,
+    state: "unavailable",
+    unavailableRuns: runs,
+  });
   record(queue, { ...entryOf(queue, updated, null), stage: await stageOf(lease.worktree, id) });
   if (!widespread) return;
   queue.stopped = true;
@@ -343,16 +367,16 @@ async function settleState(
   id: string,
   state: LeaseState,
   reason: string | null,
-  waitsFor: "approval" | "contract" | "config",
+  waitsFor: WaitsFor,
 ): Promise<void> {
   const lease = readLease(queue.paths, id) as Lease;
   const action = personAction(lease, state, waitsFor);
-  const updated = patch(queue, id, { action, reason, state, unavailableRuns: 0 });
+  const updated = patch(queue, id, { action, reason, skippedRuns: 0, state, unavailableRuns: 0 });
   record(queue, { ...entryOf(queue, updated, null), stage: await stageOf(lease.worktree, id) });
 }
 
 async function waitForTrust(queue: Queue, lease: Lease): Promise<void> {
-  const reason = `the configuration on ${queue.branch} runs commands that nobody trusted for ${lease.worktree}`;
+  const reason = untrustedReason(queue.branch, lease.worktree);
   const action = personAction(lease, "waiting", "config");
   const updated = patch(queue, lease.task, { action, reason, state: "waiting" });
   record(queue, entryOf(queue, updated, null));
@@ -362,7 +386,8 @@ async function integrateLease(queue: Queue, lease: Lease): Promise<void> {
   const id = lease.task;
   const context = integration(queue);
   const { contract } = (await showTask(lease.worktree, id)).task;
-  const ref = { fork: lease.fork, id, pack: contract.pack, title: contract.title, worktree: lease.worktree };
+  const reverify = lease.step === "verify";
+  const ref = { fork: lease.fork, id, pack: contract.pack, reverify, title: contract.title, worktree: lease.worktree };
   patch(queue, id, { action: null, reason: null, state: "integration", step: "commit" });
   const committed = await gitFailureAsStep(queue, id, () => commitTask(context, ref));
   if (committed.failed) return integrationFailure(queue, id, committed);
@@ -378,8 +403,7 @@ async function integrateLease(queue: Queue, lease: Lease): Promise<void> {
     reason: null,
   };
   if (cleaned.kept !== null) {
-    keep(queue.report, lease.worktree, cleaned.kept);
-    patch(queue, id, { reason: `integrated, but ${cleaned.kept}` });
+    await keepIntegrated(queue, lease, cleaned.kept);
     return record(queue, entry);
   }
   removeLease(queue.paths, id);
@@ -388,11 +412,14 @@ async function integrateLease(queue: Queue, lease: Lease): Promise<void> {
 
 export async function cleanUpIntegrated(queue: Queue, lease: Lease): Promise<void> {
   const cleaned = await cleanUp(integration(queue), lease.task, lease.worktree);
-  if (cleaned.kept !== null) {
-    keep(queue.report, lease.worktree, cleaned.kept);
-    return;
-  }
+  if (cleaned.kept !== null) return keepIntegrated(queue, lease, cleaned.kept);
   removeLease(queue.paths, lease.task);
+}
+
+async function keepIntegrated(queue: Queue, lease: Lease, refusal: string): Promise<void> {
+  const reason = `integrated, but ${refusal}`;
+  patch(queue, lease.task, { action: null, agent: null, reason, state: "integration", step: null });
+  await keepRefused({ kept: queue.report.kept, root: queue.root }, lease.worktree, refusal);
 }
 
 async function gitFailureAsStep<T>(queue: Queue, id: string, step: () => Promise<T | StepFailure>) {
@@ -432,17 +459,19 @@ async function integrationFailure(queue: Queue, id: string, failure: StepFailure
   queue.ended = failure.ends;
 }
 
-async function discard(queue: Queue, lease: Lease, reason: string): Promise<void> {
+async function discard(queue: Queue, lease: Lease, reason: string, before: SetupSnapshot | null): Promise<void> {
+  const problem = before === null ? null : await restoreSetupOutput(lease.worktree, before);
+  const cause = problem === null ? reason : `${reason}; ${problem}`;
   const removal = await removeWorktree(queue.root, lease.worktree);
   if (!removal.removed) {
-    const kept = patch(queue, lease.task, { reason, state: "skipped" });
-    keep(queue.report, lease.worktree, removal.reason ?? "git worktree remove refused");
+    const kept = patch(queue, lease.task, { action: null, reason: cause, state: "skipped" });
+    await keepRefused({ kept: queue.report.kept, root: queue.root }, lease.worktree, removal.reason);
     return record(queue, entryOf(queue, kept, null));
   }
   const ref = `refs/heads/${taskBranch(lease.task)}`;
   if ((await revision(queue.root, ref)) === lease.fork) await deleteRef(queue.root, ref, lease.fork);
   removeLease(queue.paths, lease.task);
-  record(queue, bare(lease.task, "skipped", reason));
+  record(queue, bare(lease.task, "skipped", cause));
 }
 
 function freshLease(queue: Queue, id: string, worktree: string): Lease {
@@ -455,6 +484,7 @@ function freshLease(queue: Queue, id: string, worktree: string): Lease {
     pid: queue.me.pid,
     reason: null,
     run: queue.run,
+    skippedRuns: 0,
     start: queue.me.start,
     state: "creating",
     step: null,
@@ -488,8 +518,4 @@ function designOf(lease: Lease): string | null {
   if (lease.action === null || lease.action.command !== `ari approve ${lease.task}`) return null;
   const design = `${DESIGN_DIRECTORY}/${lease.task}.md`;
   return existsSync(join(lease.worktree, design)) ? design : null;
-}
-
-function contractReason(id: string): string {
-  return `The contract or gates of ${id} changed after they were frozen`;
 }
