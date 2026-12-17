@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hashContract } from "../../src/domain/contract";
 import type { StageEvidence, TaskRecord } from "../../src/domain/types";
@@ -10,6 +10,7 @@ import { type ContractFields, contractText } from "./tasks";
 export type Verified = { exitCode: number; report: VerifyReport };
 export type FailedVerify = { exitCode: number; error: { _tag: string; message: string; hint: string } };
 export type FinishedTask = { id: string; finish: string };
+export type IgnoredSubmodule = { path: string; stageMove: () => Promise<void> };
 
 export const CHECK = "test -f src/done.txt";
 export const DONE_FILE = "src/done.txt";
@@ -164,6 +165,25 @@ export async function configureCommitter(repo: TestRepo, root: string): Promise<
   await repo.gitIn(root, "config", "user.name", "Ari Tester");
   await repo.gitIn(root, "config", "user.email", "ari@example.test");
   await repo.gitIn(root, "config", "commit.gpgsign", "false");
+}
+
+export async function ignoredSubmodule(repo: TestRepo, path = "lib"): Promise<IgnoredSubmodule> {
+  const library = join(repo.parent, "library");
+  mkdirSync(library);
+  await repo.gitIn(library, "init", "--quiet");
+  await configureCommitter(repo, library);
+  await commitAllIn(repo, library, "one");
+  await repo.git("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", library, path);
+  await repo.git("config", "--file", ".gitmodules", `submodule.${path}.ignore`, "all");
+  const checkout = join(repo.root, path);
+  return {
+    path,
+    stageMove: async () => {
+      await configureCommitter(repo, checkout);
+      const moved = await commitAllIn(repo, checkout, "move");
+      await repo.git("update-index", "--cacheinfo", `160000,${moved},${path}`);
+    },
+  };
 }
 
 export async function commitAllIn(repo: TestRepo, root: string, message: string): Promise<string> {

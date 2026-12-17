@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { parsePack } from "../../src/domain/packs";
 import { newRecord } from "../../src/domain/record";
+import {
+  designArtifacts,
+  isAriConfigPath,
+  isAriStatePath,
+  scopedPaths,
+  strayAriPaths,
+} from "../../src/services/ari-paths";
 import { contractFile, listProjectPacks, recordFile, stateDirectory, writeRecord } from "../../src/services/store";
 import { createTask, listTasks, next } from "../../src/services/workflow";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
@@ -14,6 +22,23 @@ const HOTFIX_PACK = [
   "  - name: fix",
   "    instruction: Fix {id}.",
   "    gates:",
+  "      - { kind: scope }",
+  "",
+].join("\n");
+const DRAWN_PACK = [
+  "name: drawn",
+  "description: A drawing, a design and the work",
+  "stages:",
+  "  - name: draw",
+  "    instruction: Draw {id}.",
+  "    gates:",
+  '      - { kind: artifact, path: ".ari/designs/{id}.svg", minBytes: 1 }',
+  '      - { kind: artifact, path: ".ari/designs/{id}.md", minBytes: 1 }',
+  "  - name: build",
+  "    instruction: Build {id}.",
+  "    gates:",
+  '      - { kind: artifact, path: "docs/{id}.md", minBytes: 1 }',
+  '      - { kind: artifact, path: ".ari/designs/{id}.svg", minBytes: 2 }',
   "      - { kind: scope }",
   "",
 ].join("\n");
@@ -142,5 +167,56 @@ describe("store", () => {
 
     repo.write(".ari/packs/urgent.yaml", HOTFIX_PACK);
     expect(() => listProjectPacks(repo.root)).toThrow('.ari/packs/urgent.yaml declares the pack "hotfix"');
+  });
+});
+
+describe("the paths under .ari", () => {
+  const ARTIFACT = ".ari/designs/drawn-task.svg";
+
+  test.each([
+    [".ari/tasks/drawn-task.json", true],
+    [".ari/tasks/drawn-task.md", true],
+    [".ari/tasks/.hidden.json", false],
+    [".ari/tasks/Not-An-Id.md", false],
+    [".ari/tasks/nested/drawn-task.json", false],
+    [".ari/designs/drawn-task.md", true],
+    [".ari/designs/notes/plan.md", true],
+    [".ari/designs/sneaky.test.ts", false],
+    [ARTIFACT, true],
+    [".ari/designs/other-task.svg", false],
+    [".ari/knowledge/a-note.md", true],
+    [".ari/knowledge/archive/a-note.md", false],
+    [".ari/config.json", false],
+    [".ari/sneaky.test.ts", false],
+    ["src/app.ts", false],
+  ])("%s is ari's state: %p", (path, state) => {
+    expect(isAriStatePath(path, [ARTIFACT])).toBe(state);
+  });
+
+  test.each([
+    [".ari/config.json", true],
+    [".ari/packs/weak.yaml", true],
+    [".ari/allowed_signers", true],
+    [".ari/packs/nested/weak.yaml", false],
+    [".ari/packs/weak.yml", false],
+    [".ari/config.json.orig", false],
+    [".ari/tasks/drawn-task.json", false],
+  ])("%s is ari's configuration: %p", (path, config) => {
+    expect(isAriConfigPath(path)).toBe(config);
+  });
+
+  test("keeps every path for the scope that is neither, and names the strays under .ari", () => {
+    const paths = [".ari/config.json", ".ari/notes.txt", ARTIFACT, ".ari/designs/x.test.ts", "src/app.ts"];
+
+    expect(scopedPaths(paths, [ARTIFACT])).toEqual([".ari/notes.txt", ".ari/designs/x.test.ts", "src/app.ts"]);
+    expect(scopedPaths(paths, [])).toEqual([".ari/notes.txt", ARTIFACT, ".ari/designs/x.test.ts", "src/app.ts"]);
+    expect(strayAriPaths(paths, [ARTIFACT])).toEqual([".ari/notes.txt", ".ari/designs/x.test.ts"]);
+  });
+
+  test("takes the artifacts a pack declares under .ari/designs for one task", () => {
+    const pack = parsePack(DRAWN_PACK, ".ari/packs/drawn.yaml");
+
+    expect(designArtifacts(pack, "drawn-task")).toEqual([ARTIFACT, ".ari/designs/drawn-task.md"]);
+    expect(designArtifacts(null, "drawn-task")).toEqual([]);
   });
 });

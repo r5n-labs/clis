@@ -46,6 +46,7 @@ import type {
   TaskRecord,
   TaskStatus,
 } from "../domain/types";
+import { designArtifacts, strayAriPaths } from "./ari-paths";
 import { type Clock, systemClock } from "./clock";
 import { type ScaffoldedDesign, scaffoldDesigns } from "./design-scaffold";
 import { currentStage, evaluateStage, reviewedState, scopedTestHashes } from "./gates";
@@ -191,7 +192,7 @@ export async function startTask(root: string, id: string, options: WorkflowOptio
   begin(task.record);
   requireNoProblems(id, contractProblems(contract, workspace.packs), `Fix ${contractFile(id)}, then start it again`);
   requireDependenciesDone(workspace, contract);
-  await requireCleanTree(root, id);
+  await requireCleanTree(root, id, designArtifacts(packOf(workspace, contract), id));
   requireLockCoverage(contract, lockHashes);
   return claimed(workspace, id, () => {
     const record = updateRecord(root, workspace.state, id, begin);
@@ -548,20 +549,34 @@ async function requireUnclaimed(workspace: Workspace, id: string): Promise<void>
   );
 }
 
-async function requireCleanTree(root: string, id: string): Promise<void> {
-  const dirty = outsideAri(await changedFilesSince(root, "HEAD"));
-  if (dirty.length === 0) return;
-  const unlisted = dirty.length - DIRTY_PATHS_SHOWN;
-  const more = unlisted > 0 ? ` and ${unlisted} more` : "";
-  const hidden = (await hiddenFiles(root)).filter((path) => dirty.includes(path));
-  const reveal =
-    hidden.length === 0
-      ? ""
-      : `; git hides ${hidden.slice(0, DIRTY_PATHS_SHOWN).join(", ")} until you run 'git update-index --no-skip-worktree <path>' or 'git update-index --no-assume-unchanged <path>', so keep local settings in an ignored file instead`;
+async function requireCleanTree(root: string, id: string, artifacts: readonly string[]): Promise<void> {
+  const changed = await changedFilesSince(root, "HEAD");
+  const dirty = outsideAri(changed);
+  if (dirty.length > 0) {
+    const hidden = (await hiddenFiles(root)).filter((path) => dirty.includes(path));
+    const reveal =
+      hidden.length === 0
+        ? ""
+        : `; git hides ${hidden.slice(0, DIRTY_PATHS_SHOWN).join(", ")} until you run 'git update-index --no-skip-worktree <path>' or 'git update-index --no-assume-unchanged <path>', so keep local settings in an ignored file instead`;
+    throw new Exit(
+      `Task "${id}" cannot start with uncommitted changes outside .ari: ${shownPaths(dirty)}`,
+      `Commit, stash or ignore them, then run '${startCommand(id)}'; the scope gate counts every change since the start commit${reveal}`,
+    );
+  }
+  const strays = strayAriPaths(changed, artifacts);
+  if (strays.length === 0) return;
   throw new Exit(
-    `Task "${id}" cannot start with uncommitted changes outside .ari: ${dirty.slice(0, DIRTY_PATHS_SHOWN).join(", ")}${more}`,
-    `Commit, stash or ignore them, then run '${startCommand(id)}'; the scope gate counts every change since the start commit${reveal}`,
+    `Task "${id}" cannot start with uncommitted files under .ari that are neither ari's state nor its configuration: ${shownPaths(strays)}`,
+    `Commit, move or delete them, then run '${startCommand(id)}'; the scope gate checks them like any other file`,
+    FAILURE_EXIT_CODE,
+    { tag: "TaskStrayAriFiles" },
   );
+}
+
+function shownPaths(paths: readonly string[]): string {
+  const unlisted = paths.length - DIRTY_PATHS_SHOWN;
+  const more = unlisted > 0 ? ` and ${unlisted} more` : "";
+  return `${paths.slice(0, DIRTY_PATHS_SHOWN).join(", ")}${more}`;
 }
 
 function requireStageContinuity(task: Task, pack: Pack): void {

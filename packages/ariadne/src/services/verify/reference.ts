@@ -1,5 +1,6 @@
 import { gatesHash } from "../../domain/packs";
 import type { AriConfig, Pack, Stage, Task } from "../../domain/types";
+import { designArtifacts } from "../ari-paths";
 import { type Gates, gatesAt, packNamed } from "../finished-gates";
 import { hasCommit } from "../task-history";
 import type { TaskHistory } from "./authority";
@@ -44,6 +45,11 @@ export function gatesOf(context: VerifyContext, commit: string, name: string): P
   const known = context.gates.get(key) ?? storedGates(context.root, commit, name);
   context.gates.set(key, known);
   return known;
+}
+
+export async function artifactsAt(context: VerifyContext, commit: string, pack: string, id: string): Promise<string[]> {
+  const gates = await gatesOf(context, commit, pack);
+  return designArtifacts(gates === null ? null : packNamed(gates.packs, pack), id);
 }
 
 export function chosenPair(references: References): ReferencePair | null {

@@ -2,7 +2,7 @@ import { args, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
 import { escapeHidden } from "../../domain/visible-text";
 import { DEFAULT_REPLAY_SINCE, type ReplayReport, replay } from "../../services/replay";
-import { type VerifyMode, type VerifyReport, verify as verifyTasks } from "../../services/verify";
+import { shortCommit, type VerifyMode, type VerifyReport, verify as verifyTasks } from "../../services/verify";
 import { projectRoot } from "../shared";
 
 const REPLAY_FORM = "ari verify --replay [--since <ref>]";
@@ -52,28 +52,42 @@ export const verify = defineCommand({
       base !== undefined ? { kind: "base", ref: base } : all ? { kind: "all" } : { kind: "local" };
     const report = await verifyTasks(await projectRoot(), mode);
     ctx.output.result(report, renderVerify);
-    return report.failed.length === 0 ? undefined : FAILURE_EXIT_CODE;
+    return report.failed.length === 0 && report.uncovered.length === 0 ? undefined : FAILURE_EXIT_CODE;
   },
 });
 
 function renderVerify(report: VerifyReport): string {
-  if (report.tasks.length === 0) return "No task to verify";
-  return report.tasks
-    .flatMap((task) => {
-      const stage = task.stage === null ? "" : ` (${task.stage})`;
-      const mismatches = task.gates
-        .filter((gate) => !gate.ok)
-        .flatMap((gate) => [
-          `  ${gate.gate}: recorded ${verdict(gate.recorded)}, now ${verdict(gate.current)}`,
-          ...gate.details.map((detail) => `    ${detail}`),
-        ]);
-      const problems = task.problems.map((problem) => `  ${problem}`);
-      const attested = task.attested.map(({ gate, reason, stage }) => `  attested: ${gate} (${stage}): ${reason}`);
-      const empty = task.ok && task.gates.length === 0 ? " (nothing to reproduce)" : "";
-      return [`${task.ok ? "ok" : "FAILED"} ${task.task}${stage}${empty}`, ...problems, ...mismatches, ...attested];
-    })
-    .map(oneLine)
-    .join("\n");
+  const { configChanges, tasks, uncovered } = report;
+  if (tasks.length === 0 && configChanges.length === 0 && uncovered.length === 0) return "No task to verify";
+  const policy = report.ref === null ? "the fork of the unpushed commits" : report.ref;
+  const lines = [
+    ...taskLines(report),
+    ...configChanges.flatMap(({ details, path }) => [
+      `configuration changed: ${path}`,
+      ...details.map((detail) => `  ${detail}`),
+    ]),
+    ...uncovered.map(
+      ({ commit, path }) =>
+        `uncovered ${shortCommit(commit)} ${path}: no task's scope and window covers it (requireTask is true at ${policy})`,
+    ),
+  ];
+  return lines.map(oneLine).join("\n");
+}
+
+function taskLines(report: VerifyReport): string[] {
+  return report.tasks.flatMap((task) => {
+    const stage = task.stage === null ? "" : ` (${task.stage})`;
+    const mismatches = task.gates
+      .filter((gate) => !gate.ok)
+      .flatMap((gate) => [
+        `  ${gate.gate}: recorded ${verdict(gate.recorded)}, now ${verdict(gate.current)}`,
+        ...gate.details.map((detail) => `    ${detail}`),
+      ]);
+    const problems = task.problems.map((problem) => `  ${problem}`);
+    const attested = task.attested.map(({ gate, reason, stage }) => `  attested: ${gate} (${stage}): ${reason}`);
+    const empty = task.ok && task.gates.length === 0 ? " (nothing to reproduce)" : "";
+    return [`${task.ok ? "ok" : "FAILED"} ${task.task}${stage}${empty}`, ...problems, ...mismatches, ...attested];
+  });
 }
 
 function oneLine(text: string): string {

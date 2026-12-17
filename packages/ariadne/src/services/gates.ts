@@ -17,6 +17,7 @@ import type {
   Stage,
   Task,
 } from "../domain/types";
+import { designArtifacts, scopedPaths } from "./ari-paths";
 import { type ArtifactGate, artifactFile, artifactResult, localEntriesOf, workingArtifact } from "./artifact-gate";
 import {
   type CommandSpec,
@@ -32,7 +33,7 @@ import { evaluateRegression } from "./regression";
 import { changedFilesSince, fileHashes, treeHash } from "./repo";
 import { agentReviewGate } from "./review/run";
 import type { Ledger } from "./run-ledger/ledger";
-import { isAriPath, outsideAri } from "./store";
+import { isAriPath } from "./store";
 
 export { type ArtifactGate, artifactFile } from "./artifact-gate";
 export type StageInput = { root: string; task: Task; pack: Pack; config: AriConfig; ledger?: Ledger | null };
@@ -165,7 +166,7 @@ async function invariantsGate(context: GateContext): Promise<GateResult> {
 }
 
 async function scopeGate(context: GateContext): Promise<GateResult> {
-  const changed = outsideAri(await context.changedFiles());
+  const changed = scopedPaths(await context.changedFiles(), designArtifacts(context.pack, context.task.contract.id));
   const outside = changed.filter((path) => !matchesAny(path, context.task.contract.scope));
   const summary =
     outside.length === 0

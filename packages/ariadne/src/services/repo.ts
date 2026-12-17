@@ -26,7 +26,8 @@ const NO_MERGE_BASE = 1;
 const NOT_IGNORED = 1;
 const CURRENT_DIRECTORY = ".";
 const GIT_DIRECTORY_NAME = ".git";
-const DIFF_NAMES = ["diff", "--name-only", "--no-renames", "--ignore-submodules=untracked", "-z"];
+export const MOVED_SUBMODULES = "--ignore-submodules=untracked";
+const DIFF_NAMES = ["diff", "--name-only", "--no-renames", MOVED_SUBMODULES, "-z"];
 const GIT = [
   "git",
   "--no-optional-locks",

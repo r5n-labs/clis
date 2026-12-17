@@ -1,4 +1,4 @@
-import type { AriConfig, CheckEvidence, GateKind, Pack } from "../../domain/types";
+import type { AriConfig, CheckEvidence, GateKind, Pack, TaskStatus } from "../../domain/types";
 import type { Gates } from "../finished-gates";
 import type { CheckoutGuard } from "./checkout";
 
@@ -19,6 +19,8 @@ export type VerifyWindow = {
   commits: ReadonlySet<string> | null;
 };
 
+export type RangedWindow = VerifyWindow & { fork: string; target: string };
+
 export type VerifyContext = {
   root: string;
   config: AriConfig;
@@ -33,7 +35,12 @@ export type VerifyContext = {
 export type GateOutcome = { current: boolean; details: string[]; attested?: string };
 
 export const DONE = "done";
+export const UNFINISHED: ReadonlySet<TaskStatus> = new Set(["active", "blocked"]);
 
 export function inRange(window: VerifyWindow, commit: string): boolean {
   return window.commits === null || window.commits.has(commit);
+}
+
+export function hasRange(window: VerifyWindow): window is RangedWindow {
+  return window.mode !== "all" && window.ranged && window.fork !== null && window.target !== null;
 }

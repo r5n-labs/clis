@@ -106,7 +106,7 @@ async function changedTaskFiles(root: string, fork: string, head: string): Promi
   return splitNul((await runGit(root, args)).stdout);
 }
 
-async function taskFilesAt(root: string, commit: string): Promise<string[]> {
+export async function taskFilesAt(root: string, commit: string): Promise<string[]> {
   return splitNul((await runGit(root, ["ls-tree", "-r", "-z", "--name-only", commit, "--", TASKS_DIRECTORY])).stdout);
 }
 

@@ -8,7 +8,7 @@ import { checkoutChange, checkoutState, type Disturbance } from "./checkout";
 import type { GateOutcome, SharedRun, VerifyContext } from "./context";
 import { lockedOutcome } from "./locks";
 import { contractAt } from "./record-history";
-import { scopeOutcome } from "./scope";
+import { type ScopeBasis, scopeOutcome } from "./scope";
 
 export type PlannedGate = {
   recorded: GateResult;
@@ -43,7 +43,7 @@ export async function plannedGate(
   history: TaskHistory,
   task: Task,
   recorded: GateResult,
-  otherFinishes: readonly string[],
+  basis: ScopeBasis,
 ): Promise<PlannedGate | null> {
   switch (recorded.gate) {
     case "checks":
@@ -56,7 +56,7 @@ export async function plannedGate(
     case "locked":
       return settledGate(recorded, await lockedOutcome(context, history, task));
     case "scope":
-      return settledGate(recorded, await scopeOutcome(context, history, task, otherFinishes));
+      return settledGate(recorded, await scopeOutcome(context, history, task, basis));
     default:
       return null;
   }

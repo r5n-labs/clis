@@ -1,9 +1,10 @@
 import { Exit } from "@r5n/cli-core";
-import { FATAL } from "../repo";
+import { isAriStatePath } from "../ari-paths";
+import { FATAL, MOVED_SUBMODULES } from "../repo";
 import { readRecord } from "../store";
 import { statusAt } from "../task-history";
 import { removeTrustRecord } from "../trust/record";
-import { verify } from "../verify";
+import { COVERAGE_REFUSALS, shortCommit, type VerifyReport, verify } from "../verify";
 import { branchRef, checkedOutIn, moveBranch, movedBranch, unusable } from "./branch";
 import { ancestor, lastLines, reasonOf, revision, runLimited, taskGit } from "./git";
 import type { Lease, LeaseStep } from "./lease-schema";
@@ -27,6 +28,7 @@ const CONFLICT = 1;
 const NUL = "\0";
 const DONE = "done";
 const ARI_PREFIX = ".ari/";
+const TREE_DIFF = ["diff", "--name-only", "--no-renames", MOVED_SUBMODULES, "-z"];
 
 export async function commitTask(context: Integration, task: TaskRef): Promise<Committed | StepFailure> {
   const away = await leftBranch(task, context.branch);
@@ -52,6 +54,43 @@ export async function commitTask(context: Integration, task: TaskRef): Promise<C
   return { commit: await revisionOrFail(task.worktree, "HEAD"), failed: false };
 }
 
+function verifyFailures(report: VerifyReport): string[] {
+  const failing = report.tasks.filter((entry) => !entry.ok);
+  return [
+    ...failing.flatMap((entry) => [
+      ...entry.problems,
+      ...entry.gates
+        .filter((gate) => !gate.ok)
+        .flatMap((gate) => gate.details.map((detail) => `${gate.gate}: ${detail}`)),
+    ]),
+    ...report.uncovered.map(({ commit, path }) => `uncovered: ${shortCommit(commit)} ${path}`),
+  ];
+}
+
+async function verifyAgain(context: Integration, task: TaskRef, old: string): Promise<StepFailure | null> {
+  const report = await combinedReport(task.worktree, old);
+  if (report instanceof Exit) {
+    return failure(
+      "verify",
+      `verify cannot judge the combined tree of ${context.branch}: ${reasonOf(report)}; reproduce it with 'ari verify --base ${old}' in ${task.worktree}, fix it there and commit, then run 'ari run --all' again`,
+    );
+  }
+  if (report.failed.length === 0 && report.uncovered.length === 0) return null;
+  return failure(
+    "verify",
+    `the checks failed again on the combined tree of ${context.branch}: ${verifyFailures(report).join("; ")}; reproduce it with 'ari verify --base ${old}' in ${task.worktree}, fix it there and commit, then run 'ari run --all' again`,
+  );
+}
+
+async function combinedReport(worktree: string, old: string): Promise<VerifyReport | Exit> {
+  try {
+    return await verify(worktree, { kind: "base", ref: old });
+  } catch (error) {
+    if (error instanceof Exit && COVERAGE_REFUSALS.has(error._tag)) return error;
+    throw error;
+  }
+}
+
 export async function integrateTask(context: Integration, task: TaskRef): Promise<Integrated | StepFailure> {
   const away = await leftBranch(task, context.branch);
   if (away !== null) return away;
@@ -66,20 +105,8 @@ export async function integrateTask(context: Integration, task: TaskRef): Promis
   const record = readRecord(task.worktree, task.id);
   const tree = record.evidence.at(-1)?.treeHash ?? null;
   if (placed.rebased || (await treeDiffers(task.worktree, tree))) {
-    const report = await verify(task.worktree, { kind: "base", ref: old });
-    const failing = report.tasks.filter((entry) => !entry.ok);
-    if (failing.length > 0) {
-      const details = failing.flatMap((entry) => [
-        ...entry.problems,
-        ...entry.gates
-          .filter((gate) => !gate.ok)
-          .flatMap((gate) => gate.details.map((detail) => `${gate.gate}: ${detail}`)),
-      ]);
-      return failure(
-        "verify",
-        `the checks failed again on the combined tree of ${context.branch}: ${details.join("; ")}; reproduce it with 'ari verify --base ${old}' in ${task.worktree}, fix it there and commit, then run 'ari run --all' again`,
-      );
-    }
+    const failed = await verifyAgain(context, task, old);
+    if (failed !== null) return failed;
   }
   const holder = await checkedOutIn(context.root, context.branch);
   if (holder !== null) {
@@ -114,7 +141,7 @@ export async function cleanUp(context: Integration, id: string, worktree: string
 }
 
 export async function changedOutsideAri(cwd: string, from: string, to: string): Promise<boolean> {
-  const diff = await taskGit(cwd, ["diff", "--name-only", "--no-renames", "-z", from, to, "--"]);
+  const diff = await taskGit(cwd, [...TREE_DIFF, from, to, "--"]);
   return diff.stdout.split(NUL).some((path) => path.length > 0 && !path.startsWith(ARI_PREFIX));
 }
 
@@ -159,8 +186,8 @@ async function treeDiffers(worktree: string, tree: string | null): Promise<boole
   if (tree === null) return true;
   const exists = await taskGit(worktree, ["cat-file", "-e", `${tree}^{tree}`], [SUCCESS, CONFLICT, FATAL]);
   if (exists.exitCode !== SUCCESS) return true;
-  const diff = await taskGit(worktree, ["diff", "--name-only", "--no-renames", "-z", tree, "HEAD^{tree}", "--"]);
-  return diff.stdout.split(NUL).some((path) => path.length > 0 && !path.startsWith(ARI_PREFIX));
+  const diff = await taskGit(worktree, [...TREE_DIFF, tree, "HEAD^{tree}", "--"]);
+  return diff.stdout.split(NUL).some((path) => path.length > 0 && !isAriStatePath(path, []));
 }
 
 async function leftBranch(task: TaskRef, integrationBranch: string): Promise<StepFailure | null> {

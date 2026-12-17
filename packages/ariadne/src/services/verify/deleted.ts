@@ -1,17 +1,13 @@
 import type { TaskRecord } from "../../domain/types";
-import { runGit } from "../repo";
 import { RECORD_GLOB } from "../store";
 import type { TaskHistory } from "./authority";
+import { deletedPaths } from "./commit-paths";
 import { DONE, inRange, type VerifyContext } from "./context";
 import { incarnationOf, type RecordVersion, recordAt, recordVersions, shortCommit } from "./record-history";
 import { idsOf, type WorkingRecord, workingRecord } from "./selection";
 
 type Deletion = { commit: string; parents: string[]; ids: string[] };
 
-const COMMIT_MARK = "\u0001";
-const NUL = "\0";
-const SPACE = " ";
-const LINE_BREAK = /^\n/;
 const DELETED_STATUS = "deleted";
 const REPLACED_STATUS = "replaced";
 
@@ -70,20 +66,16 @@ export async function lostDoneTasks(
 async function deletions(context: VerifyContext): Promise<Deletion[]> {
   const { fork, head } = context.window;
   const range = fork === null ? head : `${fork}..${head}`;
-  const args = ["log", "-m", "--full-history", "--reverse", "--diff-filter=D", "--no-renames", "--name-only", "-z"];
-  const log = await runGit(context.root, [...args, `--format=${COMMIT_MARK}%H %P`, range, "--", RECORD_GLOB]);
-  return log.stdout
-    .split(COMMIT_MARK)
-    .filter((chunk) => chunk.length > 0)
-    .flatMap((chunk) => {
-      const [header = "", ...paths] = chunk.split(NUL).map((part) => part.replace(LINE_BREAK, ""));
-      const [commit, ...parents] = header.split(SPACE).filter((part) => part.length > 0);
-      const ids = idsOf(
-        paths.filter((path) => path.length > 0),
-        RECORD_GLOB,
-      );
-      return commit === undefined || ids.length === 0 ? [] : [{ commit, ids, parents }];
-    });
+  const deleted = new Map<string, { parents: string[]; paths: string[] }>();
+  for (const { commit, parents, path } of await deletedPaths(context.root, range, RECORD_GLOB)) {
+    const known = deleted.get(commit) ?? { parents, paths: [] };
+    known.paths.push(path);
+    deleted.set(commit, known);
+  }
+  return [...deleted].flatMap(([commit, { parents, paths }]) => {
+    const ids = idsOf(paths, RECORD_GLOB);
+    return ids.length === 0 ? [] : [{ commit, ids, parents }];
+  });
 }
 
 function finishedIncarnations(

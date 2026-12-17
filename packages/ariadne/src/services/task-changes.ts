@@ -22,30 +22,45 @@ export type ChangesInput = {
 };
 
 export type TaskChanges = { files: string[]; problem: string | null };
+export type TaskWindow = { from: string; to: string; within: string | null; workingTree: boolean };
+export type WindowResult = { window: TaskWindow; problem: null } | { window: null; problem: string };
 
 export async function taskChanges(input: ChangesInput): Promise<TaskChanges> {
+  const result = await taskWindow(input);
+  if (result.window === null) return { files: [], problem: result.problem };
+  return { files: await windowFiles(input.root, result.window), problem: null };
+}
+
+export async function taskWindow(input: ChangesInput): Promise<WindowResult> {
   const { commits, record, root, target } = input;
   const { base } = record;
   if (base === null) return unknown("the record has no base commit");
   const present = await hasCommit(root, base);
-  if (commits === null) return unfinishedChanges(input, base, present);
+  if (commits === null) return unfinishedWindow(input, base, present);
   const { finished, started } = commits;
   const reachable = present && (await isAncestor(root, base, finished));
   const branch = target === null ? null : await commonAncestor(root, target, finished);
-  if (branch === null || branch === finished) return mergedChanges(input, commits, reachable ? base : null);
+  if (branch === null || branch === finished) return mergedWindow(input, commits, reachable ? base : null);
   const from = reachable
     ? await nearest(root, await integratedBase(root, base, target, finished), input.otherFinishes, started)
     : await nearest(root, branch, input.otherFinishes, finished);
-  return known(await changedFilesBetween(root, from, finished));
+  return known({ from, to: finished, within: null, workingTree: false });
 }
 
-async function unfinishedChanges(input: ChangesInput, base: string, present: boolean): Promise<TaskChanges> {
+async function windowFiles(root: string, { from, to, within, workingTree }: TaskWindow): Promise<string[]> {
+  const files = workingTree ? await changedFilesSince(root, from) : await changedFilesBetween(root, from, to);
+  if (within === null) return files;
+  const own = await changedFilesBetween(root, within, to);
+  return files.filter((path) => own.includes(path));
+}
+
+async function unfinishedWindow(input: ChangesInput, base: string, present: boolean): Promise<WindowResult> {
   const { head, root, started, target } = input;
   const reachable = present && (await isAncestor(root, base, head));
   const before = reachable || started === null ? null : await parentOf(root, started);
   if (before === null && !present) return missing(base);
   const from = before ?? (await integratedBase(root, base, target, head));
-  return known(input.workingTree ? await changedFilesSince(root, from) : await changedFilesBetween(root, from, head));
+  return known({ from, to: head, within: null, workingTree: input.workingTree });
 }
 
 async function integratedBase(root: string, base: string, target: string | null, tip: string): Promise<string> {
@@ -63,25 +78,25 @@ async function nearest(root: string, branch: string, finishes: readonly string[]
   return best.commit;
 }
 
-async function mergedChanges(input: ChangesInput, commits: TaskCommits, base: string | null): Promise<TaskChanges> {
+async function mergedWindow(input: ChangesInput, commits: TaskCommits, base: string | null): Promise<WindowResult> {
   const { record, root } = input;
   const { finished, started } = commits;
   if (base === null && (await isShallow(root))) return missing(record.base);
   const before = await parentOf(root, started);
-  const own = before === null ? null : await changedFilesBetween(root, before, finished);
-  if (base === null) return own === null ? missing(record.base) : known(own);
-  const sinceBase = await changedFilesBetween(root, base, finished);
-  return known(own === null ? sinceBase : sinceBase.filter((path) => own.includes(path)));
+  if (base !== null) return known({ from: base, to: finished, within: before, workingTree: false });
+  return before === null
+    ? missing(record.base)
+    : known({ from: before, to: finished, within: null, workingTree: false });
 }
 
-function known(files: string[]): TaskChanges {
-  return { files, problem: null };
+function known(window: TaskWindow): WindowResult {
+  return { problem: null, window };
 }
 
-function unknown(problem: string): TaskChanges {
-  return { files: [], problem };
+function unknown(problem: string): WindowResult {
+  return { problem, window: null };
 }
 
-function missing(base: string | null): TaskChanges {
+function missing(base: string | null): WindowResult {
   return unknown(`the base commit ${base} is not in this clone; fetch the full history`);
 }
