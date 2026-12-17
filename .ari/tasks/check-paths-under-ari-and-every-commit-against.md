@@ -8,6 +8,7 @@ scope:
   - packages/ariadne/src/services/workflow.ts
   - packages/ariadne/src/services/hooks/scope.ts
   - packages/ariadne/src/services/verify/**
+  - packages/ariadne/src/services/verify.ts
   - packages/ariadne/src/services/task-changes.ts
   - packages/ariadne/src/services/task-history.ts
   - packages/ariadne/src/services/repo.ts

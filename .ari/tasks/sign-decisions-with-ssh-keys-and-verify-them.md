@@ -10,6 +10,7 @@ scope:
   - packages/ariadne/src/services/gates.ts
   - packages/ariadne/src/services/record-schema.ts
   - packages/ariadne/src/services/verify/**
+  - packages/ariadne/src/services/verify.ts
   - packages/ariadne/src/domain/config.ts
   - packages/ariadne/src/domain/record.ts
   - packages/ariadne/src/domain/types.ts

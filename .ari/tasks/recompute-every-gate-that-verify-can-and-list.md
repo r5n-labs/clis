@@ -3,6 +3,7 @@ title: "Recompute every gate that verify can and list the rest"
 pack: "autonomous"
 scope:
   - packages/ariadne/src/services/verify/**
+  - packages/ariadne/src/services/verify.ts
   - packages/ariadne/src/services/evidence-integrity.ts
   - packages/ariadne/src/services/finished-gates.ts
   - packages/ariadne/src/services/gates.ts
