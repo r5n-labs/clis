@@ -46,6 +46,8 @@ const PROMPT = (root: string): string => `Trust these commands in ${root}?`;
 const HIDDEN_CHARACTER = /(?![\t\n])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 const HIDING = "echo a\r\u001b[2K\u202eb";
 const HIDING_SHOWN = "echo a\\u000d\\u001b[2K\\u202eb";
+const MODEL_RULE =
+  "it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters";
 
 const repo = perTestRepo(() => createRepo({ initialise: false }));
 let marker: string;
@@ -415,7 +417,7 @@ describe("the characters of the commands that a person reads", () => {
   test("ari approve --config shows the model that reaches each agent command", async () => {
     configure({
       agents: {
-        appended: { command: ["tool", "{prompt}"], model: "a\u202eb", modelFlag: "--settings" },
+        appended: { command: ["tool", "{prompt}"], model: "a.b", modelFlag: "--settings" },
         optional: { command: ["tool", "{prompt}"], modelFlag: "--model" },
         placed: { command: ["tool", "--m={model}", "{prompt}"], model: "large", modelFlag: "--unused" },
         plain: { command: ["tool", "{prompt}"] },
@@ -427,9 +429,7 @@ describe("the characters of the commands that a person reads", () => {
 
     const shown = (name: string, command: string, model: string[]): string =>
       [`agents.${name}.command: ${command}`, ...model, "  environment:"].join("\n");
-    expect(stdout).toContain(
-      shown("appended", "tool {prompt}", ['  model: appends --settings "a\\u202eb" by default']),
-    );
+    expect(stdout).toContain(shown("appended", "tool {prompt}", ["  model: appends --settings a.b by default"]));
     expect(stdout).toContain(
       shown("optional", "tool {prompt}", ["  model: appends --model {model} when a model is named"]),
     );
@@ -441,6 +441,22 @@ describe("the characters of the commands that a person reads", () => {
       shown("routed", "tool {model} {prompt}", ["  model: fills {model} when a model is named"]),
     );
     expect(stdout).not.toMatch(HIDDEN_CHARACTER);
+  });
+
+  test("ari approve --config refuses a model with a hidden character, naming the key and the rule", async () => {
+    configure({
+      agents: { appended: { command: ["tool", "{prompt}"], model: "a\u{202e}b", modelFlag: "--settings" } },
+    });
+
+    const text = await ari(repo, ["approve", "--config"], UNTRUSTED);
+    const error = await failure(["approve", "--config"]);
+
+    const message = `Invalid config: agents.appended.model must be a model name: ${MODEL_RULE}`;
+    expect(text.exitCode).toBe(1);
+    expect(text.stderr).toContain(message);
+    expect(error.message).toBe(message);
+    for (const output of [text.stdout, text.stderr]) expect(output).not.toMatch(HIDDEN_CHARACTER);
+    expect(records()).toEqual([]);
   });
 
   test.each([["approve --config"], ["run"]])("the prompt of ari %s escapes them too", async (command) => {

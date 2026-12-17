@@ -10,7 +10,7 @@ export type WriteTarget = { kind: "directory" | "file" | "removed"; path: string
 type ProjectWrite = Pick<WriteTarget, "kind"> & { file: string };
 
 const AGENT_WRITABLE_ARI = [`${ARI_DIRECTORY}/tasks/*.md`, `${ARI_DIRECTORY}/designs/**`];
-const ANY_FILE = "x";
+export const ANY_FILE = "x";
 const ANY_DEPTH = /\*\*.*/;
 const GIT_ENTRY = ".git";
 const PROTECTED_GIT = [
@@ -77,10 +77,12 @@ async function projectProblems(project: Project, writes: readonly ProjectWrite[]
   return [...removals, ...written.filter(({ name }) => !ignored.has(name)).map(({ reason }) => reason)];
 }
 
+export function isProtectedState(file: string): boolean {
+  return isAriPath(file) && !matchesAny(file, AGENT_WRITABLE_ARI);
+}
+
 function protectedProblem(project: Project, file: string): string | null {
-  if (isAriPath(file) && !matchesAny(file, AGENT_WRITABLE_ARI)) {
-    return `${file} is written only by ari; use ari commands instead of editing it`;
-  }
+  if (isProtectedState(file)) return `${file} is written only by ari; use ari commands instead of editing it`;
   const task = project.workspace?.task ?? null;
   if (task === null) return null;
   const locked = Object.hasOwn(task.record.lockHashes, file) || matchesAny(file, task.contract.lock);
