@@ -6,7 +6,7 @@ export const DOWN = "\u001b[B";
 export const ESCAPE = "\u001b";
 export const CTRL_D = "\u0004";
 
-export type PtyStep = { prompt: string; keys: readonly string[] };
+export type PtyStep = { prompt: string; keys: readonly string[]; plain?: true };
 export type PtyRun = { exitCode: number; transcript: string };
 
 const COLUMNS = 80;
@@ -34,9 +34,10 @@ export async function inPty(repo: TestRepo, argv: readonly string[], steps: read
     terminal,
   });
   try {
-    for (const { keys, prompt } of steps) {
+    for (const { keys, plain, prompt } of steps) {
       const deadline = Date.now() + PROMPT_TIMEOUT_MS;
-      while (!Bun.stripANSI(pending).includes(`◆  ${prompt}`)) {
+      const shown = plain === true ? prompt : `◆  ${prompt}`;
+      while (!Bun.stripANSI(pending).includes(shown)) {
         if (Date.now() > deadline) throw new Error(`Missing prompt '${prompt}': ${Bun.stripANSI(transcript)}`);
         await Bun.sleep(POLL_INTERVAL_MS);
       }

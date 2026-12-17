@@ -1,57 +1,48 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { CLI_ENTRY, cliEnv } from "./cli";
+import { CLI_ENTRY, cliEnv, TERMINAL_ENTRY } from "./cli";
 import type { TestRepo } from "./git-repo";
 
 export type Shown = { kind: string; message: string; initial: unknown };
 export type TerminalSession = { exitCode: number; stdout: string; stderr: string; shown: Shown[] };
 export type Answer = string | boolean | readonly string[];
 export type TerminalResult = { exitCode: number; stdout: string; stderr: string };
-export type TerminalProcess = { child: Bun.Subprocess<"pipe", "pipe", "pipe">; finished: Promise<TerminalResult> };
 
 export const CANCEL = "<cancel>";
 export const INITIAL = "<initial>";
 
 const PACKAGE_ROOT = resolve(import.meta.dir, "../..");
 const PROMPTS_PATH = Bun.resolveSync("@clack/prompts", PACKAGE_ROOT);
-const FAKE_TERMINAL = `
-  Object.defineProperty(process.stdin, "isTTY", { value: true });
-  Object.defineProperty(process.stdout, "isTTY", { value: true });
-`;
+const IN_TERMINAL = `await import(${JSON.stringify(TERMINAL_ENTRY)});`;
 
 export function spawnInTerminal(
   repo: TestRepo,
   argv: readonly string[],
   env: Record<string, string> = {},
   cwd: string = repo.root,
-): TerminalProcess {
-  const source = `
-    ${FAKE_TERMINAL}
-    process.argv = [process.execPath, "ari", ...${JSON.stringify(argv)}];
-    await import(${JSON.stringify(CLI_ENTRY)});
-  `;
-  const child = Bun.spawn([process.execPath, "--eval", source], {
+): Bun.Subprocess<"pipe", "pipe", "pipe"> {
+  return Bun.spawn([process.execPath, TERMINAL_ENTRY, ...argv], {
     cwd,
     env: { ...cliEnv(repo), ...env },
     stderr: "pipe",
     stdin: "pipe",
     stdout: "pipe",
   });
-  const finished = Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]).then(([stdout, stderr, exitCode]) => ({ exitCode, stderr, stdout }));
-  return { child, finished };
 }
 
-export function runInTerminal(
+export async function runInTerminal(
   repo: TestRepo,
   argv: readonly string[],
   env: Record<string, string> = {},
   cwd: string = repo.root,
 ): Promise<TerminalResult> {
-  return spawnInTerminal(repo, argv, env, cwd).finished;
+  const child = spawnInTerminal(repo, argv, env, cwd);
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  return { exitCode, stderr, stdout };
 }
 
 export async function inTerminal(
@@ -82,10 +73,9 @@ export async function inTerminal(
       select: answer("select"),
       text: answer("text"),
     }));
-    ${FAKE_TERMINAL}
     process.on("exit", () => writeFileSync(${JSON.stringify(shownFile)}, JSON.stringify(shown)));
     process.argv = [process.execPath, "ari", ...${JSON.stringify(argv)}];
-    await import(${JSON.stringify(CLI_ENTRY)});
+    ${IN_TERMINAL}
   `;
   const child = Bun.spawn([process.execPath, "--eval", source], {
     cwd: repo.root,
@@ -155,10 +145,9 @@ export async function inTerminalSteps(
       select: answer("select"),
       text: answer("text"),
     }));
-    ${FAKE_TERMINAL}
     process.on("exit", save);
     process.argv = [process.execPath, "ari", ...${JSON.stringify(argv)}];
-    await import(${JSON.stringify(CLI_ENTRY)});
+    ${IN_TERMINAL}
   `;
   const child = Bun.spawn([process.execPath, "--eval", source], {
     cwd: options.cwd ?? repo.root,

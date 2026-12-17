@@ -393,6 +393,24 @@ A `waiting` or `unavailable` result has the same keys as a `failed` one and exit
 
 The command for every decision that only a person makes. Agent hooks refuse it in every mode. `--config` takes no id and every other mode needs one; `--answer` and `--contract` conflict; `--contract` needs `--reason`, and `--reason` and `--onto` need `--contract`; `--yes` and `--revoke` need `--config` and conflict with each other. Any other combination is a usage error (exit 2) whose hint shows the right form.
 
+**A person types the decision.** `ari approve <id>`, `--answer`, `--contract` and `--config --revoke` record a decision, or forget the trust record, only from a terminal and only after the person types the task id, or `revoke`:
+
+1. Unless stdin and stdout are both terminals, they fail with exit 1 and the tag `ApproveNeedsTerminal` (`'ari approve' records a person's decision and needs a terminal: stdin and stdout must both be terminals`) before they read the task or change anything. Only `InsideRun` and the usage errors come first, so an agent that runs `env -u ARI_RUN ari approve <id>` in a script meets this refusal.
+2. The task modes read the task and refuse a decision that its status rules out, with the message of that rule, such as `Cannot approve task "<id>": it is ready, not active`.
+3. They write to stderr what is about to be decided, then `Type the task id to confirm: ` (`Type revoke to confirm: ` for a revoke):
+   - `ari approve <id>`: `Approve stage <stage> of "<id>" as <git user.name>.`;
+   - `--answer`: `Answer the question of "<id>": <question>` and `with: <answer>`;
+   - `--contract`: `Accept the changed contract of "<id>": <reason>`, and with `--onto <ref>` the line `and move its base to the merge base of HEAD and <ref>`;
+   - `--config --revoke`: `Forget the trust record of <root>.`.
+
+   Control, format and line or paragraph separator characters appear as `\uXXXX` escapes, and the further lines of a multi-line text are indented by four spaces.
+4. They record the decision only when the line read from stdin is exactly the task id, or `revoke`. Any other text, an empty line or the end of input fails with exit 1 and the tag `ApproveNotConfirmed` (`The typed text is not "<id>", so nothing was recorded`, or `The input ended before "<id>" was typed, so nothing was recorded`; `so the trust record was kept` for a revoke).
+5. The task modes read the record again: when its status, its stage or its question changed while the prompt waited (an `ari done` that advanced the stage, say), they fail with exit 1 and the tag `ApproveTaskChanged` (`Task "<id>" changed while the confirmation waited (it is now at another stage), so nothing was recorded`). The same refusal names what the decision would hold when it changed in that time: the contract text in every mode (`its contract changed`); for an approval the stage's artifacts and the working tree outside `.ari/tasks/` and `.ari/knowledge/` (`an artifact of its stage changed`, `the working tree changed`); for an accepted contract its gates, its locked files, the test files in its scope and, with `--onto`, the merge base it moves to (`its gates changed`, `a locked file changed`, `a test file in its scope changed`, `the commit its base would move to changed`). The summary shows none of these files, so review them before running the command: the decision holds them as they were when it started.
+
+What only the recording itself checks, such as a contract or gates that differ from the frozen ones, the contract problems of an accepted change, `--onto` for a task that is not active or blocked and the size of an answer, fails after the confirmation, and nothing is recorded then either. With `--json` the summary and the prompt stay on stderr, and stdout holds only the document. No flag, environment variable or configuration key skips the terminal or the typed word; it is the one prompt of ari without a flag, because a flag would undo it. `ari approve --config` and `--config --yes` need no terminal and ask nothing of this kind.
+
+The confirmation is a speed bump against agents and scripts, not authentication: a process that fakes a terminal, such as one that `script` or a pseudo-terminal library starts, gets past it. What CI can trust is a decision signed with a key that the agent cannot use; this version signs no decision, so `ari verify` lists each approval as attested (`the approval is not signed`).
+
 `ari approve <id>` records a person's approval of the current stage, signed with git `user.name` (exit 1 when it is unset): `{ "by", "id", "stage" }`, plus `"snapshot"` with the id of the [snapshot](#snapshots) that was saved of the plan, when one was written. It holds for the working tree and the stage's artifacts at that moment, so a later change needs a new approval, also one that a check of the same stage makes; it is refused while the contract or the gates differ from the frozen ones.
 
 `ari approve <id> --answer <text>` answers a blocked task, records the answer as a task note and a `decision` knowledge entry, and resets the attempts: `{ "id", "knowledgeId", "status": "active" }`. The note is marked promoted, because the entry already holds it, so the sleep pass does not offer it again. When the record cannot be written, for example because another answer came first, the entry is removed and nothing changes.
@@ -403,7 +421,7 @@ The command for every decision that only a person makes. Agent hooks refuse it i
 { "base": "<commit>", "id": "…", "reason": "…", "status": "active" }
 ```
 
-`ari approve --config [--yes | --revoke]` shows, grants or revokes the [trust](#trust) in the commands that `.ari/` starts.
+`ari approve --config [--yes | --revoke]` shows, grants or revokes the [trust](#trust) in the commands that `.ari/` starts; a revoke needs a terminal and the typed word `revoke`, as above.
 
 ### `ari scope [--staged]` (JSON)
 
@@ -741,7 +759,7 @@ This run is unattended: no person reads this session or answers questions in it.
 - When the stage's work is complete, stop. Ariadne then runs 'ari done' and sends you any failures.
 ```
 
-A run takes an id from the time it starts and sets `ARI_RUN=<id>` in every task agent's environment, whichever way `env` or `inheritEnv` built it; review agents never get it. While `ARI_RUN` is non-empty, `ari approve` in every mode, `ari memory --restore`, `ari uninstall` and `ari run` refuse with exit 1 and the tag `InsideRun` before they read or change anything, a note records `"by": "run"`, and session start prints the unattended rules.
+A run takes an id from the time it starts and sets `ARI_RUN=<id>` in every task agent's environment, whichever way `env` or `inheritEnv` built it; review agents never get it. While `ARI_RUN` is non-empty, `ari approve` in every mode, `ari memory --restore`, `ari uninstall` and `ari run` refuse with exit 1 and the tag `InsideRun` before they read or change anything, a note records `"by": "run"`, and session start prints the unattended rules. An agent that unsets the variable still meets the terminal rule of `ari approve`: without a terminal on stdin and stdout it fails with `ApproveNeedsTerminal`, and on one it waits for the typed task id.
 
 #### Run configuration
 
@@ -1249,7 +1267,7 @@ ari agents add gemini --role review
 
 ### `ari approve --config [--yes | --revoke]` (JSON)
 
-Shows the commands that ari would run for this repository and whether you trust them. In a terminal, an untrusted configuration is followed by the question "Trust these commands?", whose default is no. `--yes` trusts without asking, which is also how you trust from a script after reading the commands yourself. The record pins exactly the commands that were shown: when a project pack changed between showing and the answer (a `git pull` in another terminal, say), nothing is trusted and the command fails with `TrustedCommandsChanged`, as the prompt before `ari run` or `ari done` does. `--revoke` forgets the record of this repository before it reads anything from `.ari/`, so it works when `.ari/` is missing or its configuration cannot be read, and prints `{ "action": "revoked" | "none", "environment", "root" }`; it cannot be combined with `--yes`.
+Shows the commands that ari would run for this repository and whether you trust them. In a terminal, an untrusted configuration is followed by the question "Trust these commands?", whose default is no. `--yes` trusts without asking, which is also how you trust from a script after reading the commands yourself. The record pins exactly the commands that were shown: when a project pack changed between showing and the answer (a `git pull` in another terminal, say), nothing is trusted and the command fails with `TrustedCommandsChanged`, as the prompt before `ari run` or `ari done` does. `--revoke` needs a terminal on stdin and stdout, writes `Forget the trust record of <root>.` and `Type revoke to confirm: ` to stderr, and forgets the record of this repository only when the person types exactly `revoke` (otherwise exit 1 with `ApproveNeedsTerminal` or `ApproveNotConfirmed`, and the record stays; see [`ari approve`](#ari-approve-id---answer-text----contract---reason-text---onto-ref----config---yes----revoke-json)). It reads nothing from `.ari/` before it forgets the record, so it works when `.ari/` is missing or its configuration cannot be read, and prints `{ "action": "revoked" | "none", "environment", "root" }`; it cannot be combined with `--yes`.
 
 ```json
 {
