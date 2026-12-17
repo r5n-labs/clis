@@ -115,6 +115,13 @@ export async function isIgnored(worktree: string, path: string): Promise<boolean
   return result.exitCode === SUCCESS;
 }
 
+export async function ignoredByRules(root: string, path: string): Promise<boolean> {
+  const result = await runGit(root, ["check-ignore", "--quiet", "--no-index", "--", path], {
+    allowedExitCodes: [SUCCESS, NOT_IGNORED],
+  });
+  return result.exitCode === SUCCESS;
+}
+
 export async function headCommit(root: string): Promise<string> {
   const result = await runGit(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], {
     allowedExitCodes: [SUCCESS, VERIFY_MISSING],

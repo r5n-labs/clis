@@ -1,24 +1,33 @@
 import type { Task } from "../../domain/types";
 import { hashDifferences } from "../gates";
 import { fileHashes, matchingBlobs, treeEntries } from "../repo";
-import { hasCommit } from "../task-history";
 import type { TaskHistory } from "./authority";
 import type { GateOutcome, VerifyContext } from "./context";
+import { shortCommit } from "./record-history";
+
+type BlobBase = { commit: string | null; attested: string | null };
+
+const NO_BLOB_BASE: BlobBase = { attested: null, commit: null };
 
 export async function lockedOutcome(context: VerifyContext, history: TaskHistory, task: Task): Promise<GateOutcome> {
   const globs = task.contract.lock;
-  const base = await blobBase(context, history);
+  const base = blobBase(context, history);
   const differences =
-    base === null
+    base.commit === null
       ? hashDifferences(task.record.lockHashes, await fileHashes(context.root, globs))
-      : hashDifferences(await blobsAt(context, base, globs), await blobsAt(context, context.window.head, globs));
-  return { current: differences.length === 0, details: differences };
+      : hashDifferences(await blobsAt(context, base.commit, globs), await blobsAt(context, context.window.head, globs));
+  const outcome = { current: differences.length === 0, details: differences };
+  return base.attested === null || globs.length === 0 ? outcome : { ...outcome, attested: base.attested };
 }
 
-async function blobBase(context: VerifyContext, history: TaskHistory): Promise<string | null> {
-  const { base, amended } = history.frozen;
-  if (context.window.mode === "local" || history.authority === null || amended || base === null) return null;
-  return (await hasCommit(context.root, base)) ? base : null;
+function blobBase(context: VerifyContext, history: TaskHistory): BlobBase {
+  const { authority, base, frozen } = history;
+  if (context.window.mode === "local" || authority === null || frozen.amended || frozen.base === null) {
+    return NO_BLOB_BASE;
+  }
+  if (base.missing === null) return { attested: base.older, commit: base.commit };
+  const compared = base.standIn ?? `the lock hashes of the record at ${shortCommit(authority.commit)}`;
+  return { attested: `${base.missing}; the locked files are compared with ${compared}`, commit: base.commit };
 }
 
 async function blobsAt(

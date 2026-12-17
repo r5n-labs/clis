@@ -26,6 +26,13 @@ export function reviewSummaryKind(summary: string): ReviewSummaryKind | null {
   return REVIEW_SUMMARY_KINDS.find((kind) => summary.endsWith(` ${REVIEW_SUMMARY_TAILS[kind]}`)) ?? null;
 }
 
+export function reviewSummaryAgent(summary: string): string | null {
+  const tail = ` ${REVIEW_SUMMARY_TAILS.passed}`;
+  if (!summary.startsWith(REVIEW_SUMMARY_HEAD) || !summary.endsWith(tail)) return null;
+  const agent = summary.slice(REVIEW_SUMMARY_HEAD.length, -tail.length);
+  return agent.length === 0 ? null : agent;
+}
+
 export function questionDetail(question: string): string {
   return `${QUESTION_PREFIX}${question}`;
 }

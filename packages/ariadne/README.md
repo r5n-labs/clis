@@ -182,7 +182,7 @@ Claude Code reads `AGENTS.md` only when no `CLAUDE.md`, `.claude/CLAUDE.md` or `
 | Instructions | every agent that reads `AGENTS.md` | `ari install` (a bare run writes the block) |
 | Self-description | every agent with a shell | `ari --help --json` |
 | Git hooks | every agent and person | `ari install --git-hooks` (`pre-commit` runs `ari scope --staged`, `pre-push` runs `ari verify`) |
-| CI | everything merged | `ari verify --base <ref>` as a required check, on a checkout with the full history; it checks the commits since the merge base of `<ref>` and `HEAD` against what git says each task froze, so a rewritten record or contract fails; a check that it re-runs must leave the checkout as it found it, apart from files that git ignores |
+| CI | everything merged | `ari verify --base <ref>` as a required check, on a checkout with the full history; it checks the commits since the merge base of `<ref>` and `HEAD` against what git says each task froze, so a rewritten record or contract fails; it recomputes designs, criteria and regression gates, and with `ARI_TRUST_CONFIG=1` also the command gates of project packs and `regression.setup`, fails a person's gate without an approval in the record, and lists per task what it attests (approvals, review verdicts, untrusted gates); a check that it re-runs must leave the checkout as it found it, apart from files that git ignores |
 | Agent hooks | Claude Code, Codex CLI, Gemini CLI; Cursor and GitHub Copilot CLI in part | `ari install --agent <name> --hooks` |
 | Headless runs | agents with a non-interactive mode | `ari agents add <preset>`, then `ari run`, with `routing` choosing the agent per stage |
 | Review agents | agents with a read-only mode | `ari review`, and `review.agent` for the `review` gate |

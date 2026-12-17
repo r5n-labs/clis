@@ -3,22 +3,38 @@ import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { parseConfig } from "../domain/config";
 import { availablePacks } from "../domain/packs";
-import type { AriConfig, GateKind, GateResult, Task, TaskStatus } from "../domain/types";
+import type { AriConfig, GateKind, GateResult, Task, TaskRecord, TaskStatus } from "../domain/types";
 import { evidenceProblems, reproducibleGates } from "./evidence-integrity";
-import { currentGates, finishedGates, type GateReference, matchesFrozenGates } from "./finished-gates";
+import {
+  currentGates,
+  finishedGates,
+  type GateReference,
+  type GatesLoader,
+  matchesFrozenGates,
+} from "./finished-gates";
 import { headCommit } from "./repo";
 import { ARI_DIRECTORY, listProjectPacks, readConfig, readTask, recordFile, taskIds } from "./store";
 import { hasCommit } from "./task-history";
 import { continuityProblems, isNotesOnly, type TaskHistory, taskHistory } from "./verify/authority";
 import { checkoutGuard } from "./verify/checkout";
-import { DONE, type GateOutcome, type VerifyContext, type VerifyWindow } from "./verify/context";
+import {
+  type AttestedGate,
+  DONE,
+  type Findings,
+  type GateOutcome,
+  type VerifyContext,
+  type VerifyWindow,
+} from "./verify/context";
 import { lostDoneTasks } from "./verify/deleted";
 import { localIds, localWindow } from "./verify/local";
 import { lockedOutcome } from "./verify/locks";
+import { recomputeTask } from "./verify/recompute";
+import { chosenPair, gatesOf, type References, referenceGates } from "./verify/reference";
 import { type PlannedGate, plannedGate, reproducedTask, runsNoCommand } from "./verify/reproduce";
 import { scopeOutcome } from "./verify/scope";
 import { allWindow, baseWindow, changedTaskIds, doneIds, HEAD, startPositions } from "./verify/selection";
 
+export type { AttestedGate } from "./verify/context";
 export type VerifyMode = { kind: "base"; ref: string } | { kind: "all" } | { kind: "local" };
 export type GateVerification = { gate: GateKind; recorded: boolean; current: boolean; ok: boolean; details: string[] };
 export type TaskVerification = {
@@ -28,6 +44,7 @@ export type TaskVerification = {
   ok: boolean;
   gates: GateVerification[];
   problems: string[];
+  attested: AttestedGate[];
 };
 export type VerifyReport = {
   mode: VerifyMode["kind"];
@@ -39,11 +56,19 @@ export type VerifyReport = {
 type Summary = { task: string; status: string };
 type Snapshot = { task: Task; contractText: string };
 type Listing = { tasks: Map<string, Snapshot>; invalid: Map<string, string> };
-type Plan = { summary: Summary; stage: string | null; problems: string[]; gates: PlannedGate[]; start: string | null };
+type Plan = {
+  summary: Summary;
+  stage: string | null;
+  problems: string[];
+  gates: PlannedGate[];
+  start: string | null;
+  attested: AttestedGate[];
+};
 
 const INVALID_STATUS = "invalid";
 const NO_EVIDENCE = "the task is done but has no stage evidence";
 const UNFINISHED: ReadonlySet<TaskStatus> = new Set(["active", "blocked"]);
+const NO_FINDINGS: Findings = { attested: [], problems: [] };
 
 export async function verify(root: string, mode: VerifyMode): Promise<VerifyReport> {
   const ref = mode.kind === "base" ? mode.ref : null;
@@ -58,6 +83,7 @@ export async function verify(root: string, mode: VerifyMode): Promise<VerifyRepo
   const context: VerifyContext = {
     checkout: checkoutGuard(),
     config,
+    gates: new Map(),
     packs,
     results: new Map(),
     root,
@@ -157,7 +183,7 @@ function orphanProblem(root: string, id: string): string | null {
 }
 
 function invalidPlan(id: string, problems: string[], status: string): Plan {
-  return { gates: [], problems, stage: null, start: null, summary: { status, task: id } };
+  return { attested: [], gates: [], problems, stage: null, start: null, summary: { status, task: id } };
 }
 
 async function planTask(
@@ -171,36 +197,68 @@ async function planTask(
   const start = history.authority?.commit ?? null;
   const evidence = record.evidence.at(-1);
   const done = record.status === DONE;
-  if (evidence === undefined && done) return { gates: [], problems: [NO_EVIDENCE], stage: null, start, summary };
+  if (evidence === undefined && done) {
+    return { attested: [], gates: [], problems: [NO_EVIDENCE], stage: null, start, summary };
+  }
   const continuity = await continuityProblems(context, history, record, contractText);
   const stage = evidence?.stage ?? null;
   if (isNotesOnly(context.window, history, record, contractText)) {
-    return { gates: [], problems: continuity, stage, start, summary };
+    return { attested: [], gates: [], problems: continuity, stage, start, summary };
   }
   const reproduced = await reproducedTask(context, history, task, contractText);
-  const [primary, ...frozen] = evidence === undefined ? [] : await referencesOf(context, history, reproduced);
+  const references = await referenceGates(context, history, reproduced);
+  const [primary, ...frozen] =
+    evidence === undefined
+      ? []
+      : [...(await referencesOf(context, history, reproduced)), ...exactReference(references)];
   const found = primary === undefined ? [] : evidenceProblems(reproduced, primary);
-  const againstFrozen = frozen
-    .flatMap((reference) => evidenceProblems(reproduced, reference))
-    .filter((problem) => !found.includes(problem));
+  const againstFrozen = [...new Set(frozen.flatMap((reference) => evidenceProblems(reproduced, reference)))].filter(
+    (problem) => !found.includes(problem),
+  );
   const gates: PlannedGate[] = [];
   for (const gate of primary === undefined ? [] : reproducibleGates(reproduced, primary)) {
     const planned = await plannedGate(context, history, reproduced, gate, finishes);
     if (planned !== null) gates.push(planned);
   }
   const unfinished = UNFINISHED.has(record.status)
-    ? await unfinishedFindings(context, history, reproduced, gates, finishes)
-    : [];
-  return { gates, problems: [...continuity, ...found, ...againstFrozen, ...unfinished], stage, start, summary };
+    ? await unfinishedFindings(context, history, reproduced, gates, finishes, currentStageName(references, record))
+    : NO_FINDINGS;
+  const recomputed = await recomputeTask({ context, history, otherFinishes: finishes, references, task: reproduced });
+  const judged = gates.flatMap(({ attested, recorded }) =>
+    attested === undefined
+      ? []
+      : [{ gate: recorded.gate, reason: attested, stage: judgedStage(record, recorded.gate) }],
+  );
+  return {
+    attested: [...recomputed.attested, ...judged, ...unfinished.attested],
+    gates: [...gates, ...recomputed.gates],
+    problems: [...continuity, ...found, ...againstFrozen, ...unfinished.problems, ...recomputed.problems],
+    stage,
+    start,
+    summary,
+  };
+}
+
+function judgedStage(record: TaskRecord, kind: GateKind): string {
+  const entry = record.evidence.findLast((candidate) => candidate.gates.some((gate) => gate.gate === kind));
+  return entry?.stage ?? record.evidence.at(-1)?.stage ?? "";
+}
+
+function currentStageName(references: References, record: TaskRecord): string {
+  return chosenPair(references)?.pack.stages[record.stage]?.name ?? record.evidence.at(-1)?.stage ?? "";
+}
+
+function exactReference({ exact }: References): GateReference[] {
+  return exact === null ? [] : [{ exact: true, pack: exact.pack }];
 }
 
 async function referencesOf(context: VerifyContext, history: TaskHistory, task: Task): Promise<GateReference[]> {
-  const { root, window } = context;
   const commits = [history.authority?.commit ?? null, history.started?.commit ?? null, history.finish?.commit ?? null];
-  if (window.mode === "all") return [await finishedGates(root, task, context, commits)];
+  const load: GatesLoader = (commit) => gatesOf(context, commit, task.contract.pack);
+  if (context.window.mode === "all") return [await finishedGates(task, context, commits, load)];
   const current = currentGates(context, task);
   if (current.pack === null || task.record.gatesHash === null || matchesFrozenGates(context, task)) return [current];
-  const frozen = await finishedGates(root, task, null, commits);
+  const frozen = await finishedGates(task, null, commits, load);
   return frozen.pack === null ? [current] : [current, frozen];
 }
 
@@ -210,19 +268,29 @@ async function unfinishedFindings(
   task: Task,
   gates: readonly PlannedGate[],
   finishes: readonly string[],
-): Promise<string[]> {
+  stage: string,
+): Promise<Findings> {
   const shown = new Set(gates.map((gate) => gate.recorded.gate));
-  const scope = shown.has("scope") ? [] : (await scopeOutcome(context, history, task, finishes)).details;
+  const scope = shown.has("scope") ? null : await scopeOutcome(context, history, task, finishes);
   const locks =
-    shown.has("locked") || task.contract.lock.length === 0 ? [] : (await lockedOutcome(context, history, task)).details;
-  return [...scope, ...locks];
+    shown.has("locked") || task.contract.lock.length === 0 ? null : await lockedOutcome(context, history, task);
+  const judged: [GateKind, GateOutcome | null][] = [
+    ["scope", scope],
+    ["locked", locks],
+  ];
+  return {
+    attested: judged.flatMap(([gate, outcome]) =>
+      outcome?.attested === undefined ? [] : [{ gate, reason: outcome.attested, stage }],
+    ),
+    problems: judged.flatMap(([, outcome]) => outcome?.details ?? []),
+  };
 }
 
 async function settle(plan: Plan): Promise<TaskVerification> {
   const gates: GateVerification[] = [];
   for (const gate of plan.gates) gates.push(verification(gate.recorded, await gate.settle()));
   const ok = plan.problems.length === 0 && gates.every((gate) => gate.ok);
-  return { ...plan.summary, gates, ok, problems: plan.problems, stage: plan.stage };
+  return { ...plan.summary, attested: plan.attested, gates, ok, problems: plan.problems, stage: plan.stage };
 }
 
 function verification(recorded: GateResult, outcome: GateOutcome): GateVerification {

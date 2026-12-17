@@ -5,6 +5,7 @@ import { stableStringify } from "../../domain/json";
 import { type AmendedValues, amendedValues, frozenDigest } from "../../domain/record";
 import type { TaskRecord } from "../../domain/types";
 import type { TaskCommits } from "../task-history";
+import { type ProvenBase, provenBase } from "./base";
 import { DONE, inRange, type VerifyContext, type VerifyWindow } from "./context";
 import {
   contractAt,
@@ -35,6 +36,7 @@ export type TaskHistory = {
   settled: Authority | null;
   commits: TaskCommits | null;
   frozen: Frozen;
+  base: ProvenBase;
 };
 
 type FrozenField = "base" | "contractHash" | "gatesHash" | "lockHashes";
@@ -57,8 +59,23 @@ export async function taskHistory(root: string, window: VerifyWindow, record: Ta
     done && finish !== null && started !== null ? { finished: finish.commit, started: started.commit } : null;
   const settled = done ? settledRecord(window, forkRecord, record, finish) : null;
   const source = done && settled !== null ? settled.record : record;
-  const frozen = frozenValues(record, authority, amendmentsOf(authority, source));
-  return { authority, commits, finish, forkRecord, frozen, settled, started, versions };
+  const amendments = amendmentsOf(authority, source);
+  const frozen = frozenValues(record, authority, amendments);
+  const written = authority !== null && (authority.commit !== window.fork || amendments.some(movesBase));
+  const base = await provenBase({
+    amended: frozen.amended,
+    fork: window.ranged ? window.fork : null,
+    head: window.head,
+    recorded: frozen.base,
+    root,
+    started,
+    written,
+  });
+  return { authority, base, commits, finish, forkRecord, frozen, settled, started, versions };
+}
+
+function movesBase(amendment: AmendedValues): boolean {
+  return amendment.base !== null;
 }
 
 export async function continuityProblems(

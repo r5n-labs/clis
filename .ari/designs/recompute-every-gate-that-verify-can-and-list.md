@@ -4,160 +4,142 @@
 <!--
 What is wrong or missing, for whom, and what happens today.
 -->
-`reproducibleGates` (`services/evidence-integrity.ts`) lets verify reproduce only four gate kinds: `checks`, `invariants`, `scope` and `locked`. Every other recorded gate is taken from the record as it stands:
+After the history task, `ari verify` re-runs checks and invariants and recomputes scope and locked files, but every other recorded gate is taken from the record as it stands: `artifact` (the design), `criteria`, `regression`, `command` gates of a project pack, `tests-unchanged`, `approval` and `review`. `planTask` in `services/verify.ts` plans only what `reproducibleGates` lists, and `plannedGate` in `services/verify/reproduce.ts` returns null for every other kind.
 
-- an `artifact` gate (the design);
-- `criteria`;
-- `regression`;
-- `command` gates of a project pack;
-- `tests-unchanged`;
-- the `approval` gate;
-- a `review` gate, passed by an agent, a command or a person.
-
-An agent can therefore hand-write a done record of an `sdlc` task with an empty `approvals` list and evidence that claims a passed design approval and a passed review. That record passes every mode of `ari verify`, even though no person approved anything and no design file exists. Telling a person's review from a machine's by the evidence does not help either: `gateClass` calls a review gate a person's only when it has no check entries, so a forged review gate with one fake entry and the summary "the review command passed" looks like a verdict. A reader of the report also cannot tell which of the gates verify proved and which it believed.
+An agent can therefore hand-write a done record of an `sdlc` task with an empty `approvals` list and evidence that claims a passed design approval and a passed review. Reproduction case B does exactly that on this branch: no design file, no approval, and `ari verify --base <ref>`, `--all` and plain `ari verify` on the uncommitted record all exit 0 with `failed: []`. Telling a person's review from a machine's by the evidence does not help either: `gateClass` (`domain/outcomes.ts`) calls a review gate a person's only when it has no check entries, so a forged review gate with one fake entry and the summary "the review command passed" looks like a machine's verdict. A reader of the report also cannot tell which gates verify proved and which it believed.
 
 ## Context
 <!--
 What already exists that this design has to respect.
 List the committed knowledge entries you consulted by id, one per line: - <id>: why it matters (find them with ari memory --search <words>). Never cite a local: entry or copy its text; designs are committed.
 -->
-**The history task.** It moves verify to `services/verify/` and gives each selected task:
-- an authority record and an authoritative contract;
-- a finishing commit F, the first commit whose record is done;
-- a gate reference (HEAD's pack in `--base` and local mode, `finishedGates` in `--all`).
-Checks, invariants, scope and locked are recomputed in `services/verify/reproduce.ts` and `locks.ts`. A task that was done at the fork and changed only in notes gets no gates. In a clone without the base commit, the locks are compared with the authority record's hashes, and a commit that finishes several tasks is checked against the union of their scopes. This task builds on those modules.
+**The history task (commit `dfadf281`).** `services/verify.ts` assembles verify from `services/verify/`:
+- `authority.ts` gives each task a `TaskHistory`: the authority record and commit, the start, the finishing version (`finish`, the first commit whose record of the incarnation is done), and the frozen values (`frozen.base`, `frozen.contractHash`, `frozen.gatesHash`, `frozen.lockHashes`, `frozen.amended`). `continuityProblems` and `isNotesOnly` (a task done at the fork whose record changed only in `notes`, `journalStats` and `knowledgeUsed`: no gates, no commands).
+- `reproduce.ts`: `reproducedTask` returns the authoritative contract (the working tree's when it hashes to the frozen hash, else the authority commit's) and a record with the frozen base and lock hashes. `plannedGate` plans checks and invariants (re-run through `sharedRun`, keyed by command, expectation and timeout, guarded by `checkout.ts`), `locked` (`locks.ts`, git blobs, falling back to the frozen lock hashes when the base is not in the clone) and `scope` (`scope.ts`, `taskChanges` plus `companionScopes` for a commit that starts and finishes several tasks). `PlannedGate` is `{ recorded, settle }`, and `runsNoCommand` drops command-running gates of a deleted or reopened task.
+- **Decide, then run:** every verdict that needs no command is computed before the first command; commands run per task in start order through `settleInOrder`, and the checkout is compared after each.
+- `finished-gates.ts`: `gatesAt(root, commit, pack)` (private) reads the pack and configuration of a commit; `finishedGates` and `currentGates` give the `GateReference` (`{ pack, exact }`) that `evidenceProblems` compares the record's structure with.
+- In local mode without remote-tracking refs the window is empty: the fork is `HEAD`, so a committed record is notes-only; an uncommitted done record of an active task is selected with `HEAD` as its authority and no finishing commit.
 
-**Gates and how they evaluate today** (`services/gates.ts`):
-- `artifactGate` reads the file from the working tree, then calls the pure `designReport` (`domain/design.ts`) with the contract's criteria, and adds `localProblems` for local knowledge entries.
-- `criteriaGate` is the pure `criteriaProblems(contract)`.
-- `evaluateRegression` (`services/regression.ts`) runs the regression checks in a base worktree (`withBaseWorktree`), with the window's test files copied in, after `regression.setup`, which goes through `runConfigSpecs` and so through the trust guard. It then runs them on the working tree.
-- `commandGate` runs a pack command through `runConfigSpecs`.
-- `reviewGate` decides from the configuration: `review.agent` runs the review agent (summary `the review agent <name> ...`, one check entry); otherwise `review.command` runs that command (check name `review`, summary `the review command passed`); with neither, the gate is `approvalGate`, a person's approval.
-- `approvalGate` and the people fallback of `reviewGate` accept any approval of the stage whose state matches.
+**Gates as `ari done` evaluates them** (`services/gates.ts`):
+- `artifactGate` reads the working-tree file and calls the pure `designReport` (`domain/design.ts`) with the contract's criteria, plus `localProblems` for local knowledge entries. A missing file gives the summary `<path> does not exist` and, only for a gate with sections, a detail. `artifactFile` and `ArtifactGate` are also imported by `design-scaffold.ts` and `snapshots/artifacts.ts`, which this task cannot change.
+- `criteriaGate` is the pure `criteriaProblems(contract)`; `parseContract` does not apply it, so a committed contract can fail it.
+- `evaluateRegression` (`services/regression.ts`) copies the window's test files into a base worktree, runs `regression.setup` there through `runConfigSpecs`, runs the regression checks there expecting failure and in the root expecting success.
+- `commandGate` runs a pack command through `runConfigSpecs` (check name `command`).
+- `reviewGate`: with `review.agent` the agent's verdict (summary `the review agent <name> passed the change`, one check `review:<name>`); else with `review.command` that command (check `review`, summary `the review command passed`); with neither, `approvalGate`, a person's approval.
+- `approvalGate` accepts an approval of the stage whose tree state matches.
 
-**Who decided a gate.** `domain/outcomes.ts` `gateClass` classifies a recorded gate by its evidence: `approval`, and `review` with no checks, are a person's. That is right for `ari done`, which wrote the evidence itself, but not for verify, which must not let the evidence decide how it is judged.
+**Approvals.** `domain/record.ts` `approve` appends `{ artifactHashes, at, by, stage, treeHash }` to `approvals` and an `approved` history event `{ at, by, stage }` with the same `at`; every release since the first wrote that event with each approval, so records of ari 0.10 and older hold it. `amend` drops approvals only of the current, unpassed stage.
 
-**Approvals in the record.** `domain/record.ts` `approve` appends `{ artifactHashes, at, by, stage, treeHash }` to `approvals` and an `approved` history event `{ at, by, stage }` with the same `at`.
+**Trust.** `requireTrustedConfig` (`services/trust/guard.ts`) prompts on a terminal. `trustedByEnvironment`, `trustStatus` and `needsTrust` (`status.ts`) decide without prompting. The trust subject hashes the given configuration's commands with the working tree's project pack command gates, and `trustStatus(...).commands` lists each command. Every process that a pack or the configuration defines starts through `runAgentProcess`, `runTrustedProcess` or `runConfigSpecs`.
 
-**Trust.** `services/trust/guard.ts` `requireTrustedConfig` prompts on a terminal. `trustedByEnvironment`, `trustStatus` and `needsTrust` (`services/trust/status.ts`) tell without prompting. `packages/ariadne/AGENTS.md` requires every process that a pack defines to start through `runAgentProcess`, `runTrustedProcess` or `runConfigSpecs`; only contract checks go through `runSpecs`.
-
-**Ignore rules.** `git check-ignore --no-index` reads the working tree's `.gitignore` files, which the branch under test controls.
-
-**Pinned behaviour:**
-- `tests/memory/verify.test.ts` pins the `--all` gate list of a basic task as `[checks, invariants, scope, locked]`.
-- `tests/cli/trust.test.ts` verifies `--all` without trust for a pack that only runs contract checks.
-- `tests/cli/design.test.ts` verifies an `sdlc` task with `problems: []`.
-- In some fixtures designs are ignored by git (`.gitignore` holding `.ari/designs/`), committed before the task.
+**Pinned behaviour.** `tests/memory/verify.test.ts` pins the `--all` gate list of a basic task as `[checks, invariants, scope, locked]` and the text of a done task without evidence; `tests/cli/memory.test.ts` pins the report's top-level keys; `tests/cli/trust.test.ts` verifies `--all` untrusted for a pack that only runs contract checks; `tests/cli/design.test.ts` verifies a finished `feature` task with real approvals; `tests/cli/review.test.ts` runs plain `ari verify` after a review agent passed.
 
 **Knowledge entries consulted:**
-- the-design-gate-checks-structure-only: the artifact gate checks structure only, so recomputing it in CI proves that the design exists and is shaped right, not that it is good; the attested list says so for the approval.
+- the-design-gate-checks-structure-only: recomputing the artifact gate proves that the design exists and is shaped right, not that it is good, so the approval stays in the attested list.
 - ari-covers-the-run-loop-task: authority stays in git and CI, so what cannot be recomputed is listed rather than fetched from elsewhere.
-- no-source-or-test-file-may: the artifact evaluation moves to its own module rather than growing `gates.ts`, and the tests are three files by theme.
+- no-source-or-test-file-may: the new logic goes into new modules under `services/verify/` and the tests into three files by theme.
+- a-contract-scope-glob-such-as: the report type lives in `services/verify.ts` beside the folder; the contract lists both.
 
 ## Options
 <!--
 Two or more ways to solve the problem, each with what it costs.
 -->
-1. **Recompute only what is deterministic:** artifact, criteria, regression and command gates. Decide from the reference configuration which reviews were a person's, check that every people gate is backed by an approval and an approved event, and list everything else as attested.
-   - **Cost:** a base worktree per regression gate, and command gates that may be slow or need trust in CI.
-2. **Recompute everything, including review agents and commands.**
-   - **Cost:** a review verdict is a judgement by a model or a script. Running it again in CI gives a different answer, needs credentials, and is not a recomputation of the recorded fact.
-3. **Fail every record that holds a gate verify cannot recompute.**
+1. **Recompute what is deterministic, decide people gates from the configuration, list the rest.** Artifact, criteria, regression and command gates are recomputed; whether a review was a person's comes from the reference configuration; every people gate must be backed by an approval and its event; everything else is listed as attested.
+   - **Cost:** a base worktree per regression gate, command gates that may be slow or need trust and credentials in CI, and a new report field.
+2. **Recompute everything, including review agents and review commands.**
+   - **Cost:** a review verdict is a model's or a script's judgement; running it again in CI needs credentials, can answer differently and is not a recomputation of the recorded fact.
+3. **Fail every record that holds a gate that verify cannot recompute.**
    - **Cost:** every task with a review or an approval would fail, which makes verify useless.
 
 ## Decision
 <!--
 The option you chose, and why it beats the others.
 -->
-Option 1.
+Option 1: it closes case B with what git can prove and says plainly what it cannot.
 
 ### Modules
-- `services/artifact-gate.ts` takes `artifactGate` out of `gates.ts`. It exposes `artifactResult({ gate, contract, path, text, size, local })`, which works on text already read. `gates.ts` keeps calling it with the working-tree file, as today.
-- `services/verify/recompute.ts` holds `recomputeGates(context, task)`. For each stage that the record passed, it walks the stage's gates in the reference pair: the pack and configuration whose gates hash equals the authoritative frozen one (defined with `people.ts` below), or, when none matches, the history task's gate reference, which now also carries its `config` and the commit it was read at. A command gate or a `regression` block that a later commit changed is therefore recomputed as the task ran it:
-  - **`artifact`:** reads the file with `fileAt(root, F, path)`. An unfinished task in `--base` reads it at HEAD, and local mode reads the working tree.
-    - When the file is missing and `git check-ignore -q --no-index <path>` reports it ignored, verify looks at the `.gitignore` files on the path from the root to the file. When none of them changed in the range (`git diff --name-only fork HEAD` in `--base` and the unpushed range, the uncommitted changes in local mode, nothing in `--all`), the gate is attested: `<path> is ignored by git at <short commit>`. Otherwise the gate fails with `<path> is ignored only through <gitignore path>, which changed in this range`, so a branch cannot hide a missing design by ignoring it.
-    - Otherwise `artifactResult` runs on the text (or on "does not exist") and is reported as an `artifact` gate. Local entries are checked only in local mode.
-  - **`criteria`:** `criteriaProblems(authoritative contract)`. Each problem becomes `the record passed the criteria gate, but the contract fails it: <problem>`. It is not a gate entry, so the pinned gate lists stay as they are.
-  - **`regression`:** `evaluateRegression` with:
-    - `base` = the authority's base;
-    - `changedFiles` = the files of the task's window from `taskChanges`;
-    - the reference `config`.
-
-    When the base commit is not in the clone, the gate is attested: `the base commit <short> is not in this clone`. When `regression.setup` is not empty and the configuration is not trusted, the gate is attested with the trust reason.
-  - **`command`:** each command gate is re-run through `runConfigSpecs` with the reference config, after `isTrusted` said yes, so the guard never prompts, and is reported as a `command` gate. A command whose first words are `ari review` or `ariadne review` is attested as a review verdict instead, because re-running it would run a model again. Without trust, the gate is attested.
-  - **`tests-unchanged`:** always attested. The test files at the start of a later stage are not in git.
-  - **`review` and `approval`:** never recomputed. See the next section.
-- A task that was done at the fork and changed only in notes (the history task's continuity-only case) gets no recompute and no attested entries.
-- `services/verify/people.ts` holds `peopleProblems(task, reference)`. It decides from the reference configuration, never from the recorded checks.
-  - **The reference configuration** is the configuration under which the task's gates ran. It is the first of the (pack, configuration) pairs at the task's base commit, the authority commit, the finishing commit and HEAD whose `gatesHash` equals the authoritative frozen gates hash from the history task. The base commit comes first because the run queue and rebases put other tasks' configuration into every later commit of the task; the frozen hash identifies the right one. When no pair matches (the base is missing and the configuration changed), a passed review gate counts as a machine's only when its evidence matches the reviewer of one of those configurations, and as a person's otherwise.
-  - **A person's review:** when the reference config has neither `review.agent` nor `review.command`, every passed `review` gate is a person's, whatever checks or summary it records.
-  - **A machine's review:** when a reviewer is configured, the recorded gate must match it: for `review.command`, a check named `review` whose command is that command; for `review.agent`, the summary `the review agent <name> ...` with the configured name. Otherwise the problem is `the evidence of stage "<stage>" records a review by <recorded>, but the configuration at <short commit> reviews with <configured>`, where `<recorded>` is the recorded check's command or the agent named in the summary.
-  - **Approvals.** For every passed `approval` gate, and every passed person's review, without an approval of that stage in `record.approvals`:
-    - `the evidence of stage "<stage>" records a passed approval gate, but the record holds no approval of that stage`;
-    - for a review gate: `the evidence of stage "<stage>" records a review that a person approved, but the record holds no approval of that stage`.
-  - For every approval without an `approved` history event of the same `stage`, `at` and `by`, the problem is `the approval of stage "<stage>" by <by> at <at> has no approved event in the history`.
-  - It runs in every mode, for every selected task.
+- **`services/artifact-gate.ts`** takes the artifact evaluation out of `gates.ts`: `ArtifactGate`, `artifactResult(gate, contract, file, local)` on a file already read (`{ path, text, size }`, or missing), `localEntriesOf(root)` and `localProblems`. `gates.ts` keeps `artifactFile`, re-exports the `ArtifactGate` type for its importers, and calls `artifactResult` with the working-tree file, so `ari done` behaves as today.
+- **`services/verify/reference.ts`**, `referenceGates(context, history, task)`: the (pack, configuration) pairs at the frozen base commit, the authority commit, the finishing commit and `HEAD`, in that order, skipping commits that are not in the clone or do not hold the pack. In local mode the working tree's pair (`context.packs`, `context.config`) follows, named by the `HEAD` commit, because local mode judges uncommitted work. `exact` is the first pair whose `gatesHash` equals `history.frozen.gatesHash`; the base commit comes first because the run queue and rebases put other tasks' configuration into later commits, and the frozen hash picks the pair the task ran under. `finished-gates.ts` exports `gatesAt` for it.
+- **`services/verify/people.ts`**, `peopleFindings(task, references)`, never reads how the gate was classified from the evidence:
+  - **Reviewer.** With an exact pair, its configuration decides. With `review.agent` (which `reviewGate` prefers), a passed `review` gate must carry the summary `the review agent <name> passed the change` with the configured name (`reviewSummaryAgent`, new in `domain/outcomes.ts`); with `review.command`, a check named `review` whose command is that command. Otherwise the problem is `the evidence of stage "<stage>" records a review by <recorded>, but the configuration at <short commit> reviews with <configured>`, where both sides read `the review agent "<name>"`, `the review command "<command>"` (the recorded side: the agent in the summary, else the first check's command) or `a person`. With neither key every passed `review` gate is a person's, whatever checks or summary it records.
+  - Without an exact pair (the base is gone and the configuration changed), a passed review counts as a machine's when its evidence matches the reviewer of any listed pair, and as a person's otherwise.
+  - **Approvals.** For every passed `approval` gate and every passed person's review without an approval of that stage in the record: `the evidence of stage "<stage>" records a passed approval gate, but the record holds no approval of that stage`, or for a review `the evidence of stage "<stage>" records a review that a person approved, but the record holds no approval of that stage`. For every approval without an `approved` event of the same `stage`, `at` and `by`: `the approval of stage "<stage>" by <by> at <at> has no approved event in the history`.
+- **`services/verify/recompute.ts`**, `recomputeTask(...)`: walks every evidence entry (each is a passed stage) and each passed gate in it. The gate's definition comes from the same-named stage of the exact pair's pack, or, without one, of the first listed pair, matched by position among the stage's gates of the same kind. A recorded artifact or command gate without a definition fails: `the <kind> gate of stage "<stage>" cannot be recomputed: <the pack "<pack>" at <short commit> has no such gate | no commit that verify reads holds the pack "<pack>">`.
+  - **`artifact`** (decided before any command runs): the file at the finishing commit (`fileAt`); at `HEAD` for an unfinished task or a done one without a finishing commit; in the working tree in local mode. `artifactResult` runs with the gate's `minBytes`, `sections` and `traceable` and the authoritative contract's criteria, plus local entries in local mode only. It is reported as an `artifact` gate whose details are the summary and the details when it fails, so a missing design reads `.ari/designs/<id>.md does not exist`.
+    - A missing file that `git check-ignore -q --no-index` (new `ignoredByRules` in `repo.ts`) reports ignored is checked against the `.gitignore` files from the root down to its directory. When none of them is among the changed files of the range (`changedFilesSince(root, fork)` in `--base` and in local mode with unpushed commits, which covers the uncommitted changes too; `changedFilesSince(root, HEAD)` in `--all` and in local mode otherwise), the gate is attested: `<path> is ignored by git at <short HEAD>`, since the rules are read from the checkout. Otherwise it fails with `<path> is ignored only through <gitignore path>, which changed in this range`, one detail per changed file, so a branch cannot hide a missing design by ignoring it.
+  - **`criteria`:** each `criteriaProblems(authoritative contract)` entry becomes the problem `the record passed the criteria gate, but the contract fails it: <problem>`, once per task. It adds no gate entry, so pinned gate lists stay.
+  - **`regression`:** attested with `the base commit <short> is not in this clone` when the frozen base is missing; attested as untrusted when `regression.setup` is not empty and `isTrusted` says no; otherwise a command-running gate that calls `evaluateRegression({ base: frozen base, changedFiles: the task's window from taskChanges, config: the reference configuration, contract: the authoritative contract, root })` under the checkout guard (state noted before, compared after; a change fails the gate and stops later commands; a disturbance before it fails it as `regression did not run because ...`). It is not shared between tasks.
+  - **`command`:** a command whose first words are `ari review` or `ariadne review` is attested as a review verdict, because running it again would ask a model again. Otherwise, when `isTrusted` says yes for the reference configuration and this command, it runs through `sharedRun` with a runner that calls `runConfigSpecs({ root, config: reference }, ...)`, check name `command`, timeout `checkTimeoutSeconds` of the reference configuration; it is reported as a `command` gate. Without trust it is attested.
+  - **`tests-unchanged`:** always attested; the test files at the start of a later stage are not in git.
+  - **`checks`:** each check that a passed stage expected to fail and that verify does not re-run (every stage of an unfinished task, every stage but the last of a done one) is attested.
+  - **`approval` and `review`:** `people.ts`.
+- **`reproduce.ts`:** `PlannedGate` gains `runs` (true for checks, invariants, regression and command gates), and `runsNoCommand` reads it, so a deleted or reopened task still runs none of them. `sharedRun` takes the runner (`runSpecs` or the trusted `runConfigSpecs`) and puts its kind into the shared key, so a contract check and a command gate with the same command text never fill in each other's result; `guardedRun` becomes reusable for the regression run.
+- **`locks.ts`** and **`scope.ts`** return the attested reason of their weaker comparison: the lock hashes used when the base commit is missing, and the union of scopes of a commit that finishes several tasks. `scope.ts` exports the window's changed files for the regression gate.
+- **`services/verify.ts`**: `planTask` adds the recomputed gates after the reproduced ones, the recomputed and people problems after the existing problems, and the attested list. The notes-only case returns before any of it, so it gets no gates and no attested entries.
 
 ### Trust
-`services/trust/guard.ts` exports `isTrusted({ root, config })`:
-
-```ts
-trustedByEnvironment() || !needsTrust(trustStatus(root, config))
-```
-
-It never prompts, so verify never prompts. A task whose gates only run contract checks never asks for trust.
+`services/trust/guard.ts` exports `isTrusted({ root, config }, commands)`: true under `ARI_TRUST_CONFIG=1`; otherwise only when `trustStatus(root, config)` does not need trust and lists each command. It never prompts, so verify never prompts, and `runConfigSpecs` behind it then passes without a prompt. Verify calls it while planning, before the first command, so whether a gate runs or is attested is decided with every other verdict that needs no command. Requiring the command to be listed matters because the reference pack may come from a commit whose command gate today's trusted configuration does not hold. A task whose gates run only contract checks never asks for trust.
 
 ### The attested list
-`TaskVerification` gains `attested: AttestedGate[]` with `AttestedGate = { gate: GateKind; stage: string; reason: string }`. The reasons are fixed strings:
+`TaskVerification` gains `attested: AttestedGate[]`, `AttestedGate = { gate: GateKind; stage: string; reason: string }` (type in `verify/context.ts`, re-exported by `verify.ts`); every task entry carries it, empty when nothing is taken on trust. The stage is the evidence entry's; for the locked and scope gates it is the stage whose gate verify judged (the last evidence entry, or the stage the task is at when it has none). The reasons:
 
-- the verdict of a review agent, or of a command gate that starts `ari review`: `the verdict of the review agent "<name>" is not recomputed`;
-- a review command: `the verdict of the review command is not recomputed`;
-- a people gate: `approved by <by> at <at>; the approval is not signed`, one entry per approval of that stage;
+- review agent: `the verdict of the review agent "<name>" is not recomputed`;
+- review command, or a command gate that starts `ari review`: `the verdict of the review command "<command>" is not recomputed`;
+- a person's approval or review: `approved by <by> at <at>; the approval is not signed`, one entry per approval of that stage;
 - `tests-unchanged`: `the test files at the start of stage "<stage>" are not in git`;
-- a check that an earlier stage expected to fail: `<check> was expected to fail in stage "<stage>"; HEAD is past that stage`;
+- a check expected to fail (gate `checks`): `<check> was expected to fail in stage "<stage>"; HEAD is past that stage`;
 - an ignored artifact: `<path> is ignored by git at <short commit>`;
-- untrusted command or regression setup: `the configuration is not trusted here; set ARI_TRUST_CONFIG=1 in CI to recompute it`;
+- an untrusted command gate or regression setup: `the configuration is not trusted here; set ARI_TRUST_CONFIG=1 in CI to recompute it`;
 - a regression gate without its base: `the base commit <short> is not in this clone`;
 - locks without their base (gate `locked`): `the base commit <short> is not in this clone; the locked files are compared with the lock hashes of the record at <short commit>`;
-- a commit that finishes several tasks (gate `scope`): `<short commit> starts and finishes <n> tasks; its paths are checked against the union of their scopes`.
+- a commit that starts and finishes several tasks (gate `scope`): `<short commit> starts and finishes <n> tasks; its paths are checked against the union of their scopes`.
 
-`renderVerify` prints one `  attested: <gate> (<stage>): <reason>` line per entry, after the task's problems. The top-level keys of the report do not change in this task.
+`renderVerify` prints one `  attested: <gate> (<stage>): <reason>` line per entry after the task's problems and failing gates, through `escapeHidden`, because names and commands come from the record. The report's top-level keys do not change.
 
 ### When it runs
-- **Done tasks:** recompute runs in every mode, except for the continuity-only case.
-- **Unfinished tasks:** recompute runs for their passed stages in `--base` and in the unpushed range of local mode.
-- **`peopleProblems`:** runs in every mode.
+In every mode, for every selected task that has evidence, done or unfinished, except the notes-only case; a deleted or reopened task keeps its people and artifact findings but runs no command. `ok` is false when a recomputed gate fails or a recomputed or people problem is added; attested entries never change `ok`.
 
-`ok` is false when a recomputed gate fails or `peopleProblems` adds a problem. Attested entries never change `ok`.
+### Refinements after the first review
+- **A base that git proves** (`services/verify/base.ts`, kept on `TaskHistory` as `base`): the record writes its own base, so the frozen base counts only when it is in the clone and an ancestor of the start commit (of `HEAD` after an accepted change, which may move it). Otherwise (rebase, squash, `--single-branch` clone, a made-up or side-branch base) the regression gate runs against the parent of the start commit and the locked gate compares that commit's blobs with `HEAD`; the reason (`the base commit <short> is not in this clone`, or `... is not an ancestor of <short>`) is attested, as AC-4 and AC-6 ask, and only without a start commit in the history does the regression gate stay attested alone or the locked gate fall back to the record's lock hashes. `referenceGates` lists the proven commit instead of the recorded base, so a side-branch commit can no longer supply the reviewer.
+- **No exact pair:** the reviewer comes from the configuration at the fork (protected by `<ref>`), or any listed pair under `--all`, which has no fork; the fallback pair is the authority commit's, as in `finishedGates`. `omitted.ts` requires, per stage a done task passed (an unfinished task's evidence stages), as many passed `criteria`, `artifact`, `approval`, `review`, `regression`, `command` and `tests-unchanged` gates as every listed pack defines there, so a made-up gates hash under `--all` cannot drop them.
+- **Accepted contract change after a stage** (replaced after the second review, see below).
+- **Review commands:** a command gate runs `ari review` also after `env` and `NAME=value` words, through `bun`, `bunx` or `npx` (with `run`, `x` or `exec` and options) or by a path ending in `ari` or `ariadne`; each still "starts with" a review call, so verify never asks a model again for one.
+- **Text output:** every line goes through `escapeHidden` and has its line breaks escaped as `\u000a`, so a name from the record cannot start a report line.
+- **One read per commit:** `VerifyContext.gates` memoises each commit's pack and configuration; `finishedGates` takes a loader, so the structure comparison and the recomputation read each commit once. The two resolvers read different commits (the second review's correction), so they need not agree; see below.
+- **Kept as the contract states, and documented:** the design is read at the finishing commit (AC-2), so a design committed only after the done record fails; any change to a `.gitignore` on an ignored design's path fails the artifact gate (AC-2); every recorded command gate is re-run on `HEAD` (AC-5), so a condition that holds only before the work belongs in a check with `expect: fail`. Changing any of them needs a contract change.
+- **Local mode range:** the ignore-rule range in plain `ari verify` is `fork..HEAD` with the uncommitted changes when unpushed commits exist, wider than AC-2's "the uncommitted changes in local mode"; it fails closed and is a deliberate divergence.
 
-### Documentation and tests
-**Documentation:**
-- `docs/reference.md`, in the verify section, gets a table: gate kind, recomputed or attested, mode, reason. It says that a CI with `ARI_TRUST_CONFIG=1` re-runs command gates, which may start processes that need credentials.
-- `docs/design.md` "Verification" gets the same rule in prose.
-- `SECURITY.md` says that approvals stay forgeable until signing is required.
-- `packages/ariadne/AGENTS.md`: the rule on pack processes names verify's re-run of command gates through `runConfigSpecs`.
+### Refinements after the second review
+- **A base that the range wrote** (`base.ts`): for a task whose authority commit is in the range, or whose base an accepted change in the range moved, the agent wrote the base, so it counts only when the fork is also its ancestor (`--base` and plain `ari verify`; `--all` has no fork). A base older than the fork is replaced by the parent of the start commit, or by the fork when that parent is older (a moved base of a task that started before the fork), and attested as `the base commit <short> does not descend from <short fork>, the fork of this range`; `referenceGates` lists the stand-in, so such a base can neither match the frozen gates hash nor name the reviewer. A task whose authority is the fork keeps the base its record held there, because `<ref>` protects it. A base that the range wrote and that counts but is a proper ancestor of the start commit's parent is attested on the regression and locked gates as `the base commit <short> is older than <short parent>, the parent of the start commit`, which the documents already promised. `ProvenBase` gains `standIn` (how the stand-in is named in the regression detail and the locks' reason) and `older`.
+- **The two resolvers:** `referencesOf` (the structure comparison) reads today's gates and the authority, start and finishing commits; `referenceGates` reads the base, authority, start, finishing and `HEAD` commits. When only the second finds the frozen gates hash (for example at the base, because the start commit also changed the configuration), the omitted-gate check does not run and the first fell back to a coverage check, so a record could leave out a gate of the pack it ran under under `--all`. `planTask` now adds the exact pair of `referenceGates` to the structure comparison, deduplicating the problems, and `referenceGates` also lists the start commit.
+- **Accepted contract change after a stage** (`verify/stage-contract.ts`): only accepted changes count: events after the last `started` event that `amendedValues` parses, the parser that freezes their values. A bare `amended` event, or one whose detail does not parse, changes nothing. When one follows the stage's evidence, the contract hash in force when the stage passed is that of the newest accepted change before it, or the one that the first committed record of the started task without a change froze; the same hash as the frozen one changes nothing. Verify reads the contract with that hash from git (every version of the contract file reachable from `HEAD`) and traces the design against its criteria; when no committed record shows the start, the newest version before the commit that holds the change, whose hash neither the frozen contract nor a later change has, stands in. The gate passes when the design traces that contract, attested as `the contract changed after stage "<stage>" passed (accepted at <at>); <path> is traced against the criteria of <contract path> at <short commit>`; otherwise the frozen criteria stand, and when git holds no earlier contract the gate also says `the record accepts a contract change at <at>, after stage "<stage>" passed, but git holds no earlier contract of the task to trace <path> against`. So no event can switch the rule off, and a change that kept the criteria excuses nothing. A task that started, changed its contract and finished before its first commit now fails until its design traces the current criteria.
+- **Tests:** the side-branch and old-configuration bases (people suite), a base older than the fork and one older than the parent of the start commit (regression suite), a record that leaves out the design approval when only the base commit holds the frozen gates (`--all`, people suite), and in the recompute suite a design traced against the contract the committed start froze, one whose earlier contract git never held, one after an accepted change that kept the criteria, and one with a bare `amended` event.
 
-**Tests.** They assert with `toMatchObject` or mapped fields, never `toEqual` on whole entries or on the report's keys, because later tasks add keys.
-- `tests/cli/verify-people.test.ts`:
-  - case B (a hand-written done `sdlc` record with no approvals and no design) under `--base`, `--all` and local;
-  - the same record whose review gate carries a fake check entry named `review` and the summary `the review command passed`;
-  - a review gate whose recorded command differs from the configured `review.command`;
-  - a `review.command` changed by a later commit of the range, after the task finished under the old one: the task still passes, because its base commit's configuration matches the frozen hash;
-  - an approval without its event;
-  - a real approval that passes.
-- `tests/cli/verify-recompute.test.ts`:
-  - an artifact that is too short at the finishing commit;
-  - a missing section;
-  - an ignored design (attested) with the ignore rule committed before the task;
-  - an ignore rule added in the range (fails);
-  - a broken criteria binding;
-  - a command gate that now fails, with trust and without;
-  - a command gate that starts `ari review` (attested);
-  - the attested list and its text lines.
-- `tests/cli/verify-regression.test.ts`:
-  - a regression check whose test file also passes on the base;
-  - an untrusted `regression.setup`;
-  - a `--single-branch` clone without the base commit (attested).
+### Documentation
+- `docs/reference.md`, "What verify trusts": a table of gate kinds (recomputed or attested, in which modes, the reasons), the trust rule for command and regression gates (a trust record covers only the commands of today's configuration and project packs, so a command gate that only an older reference pack holds is attested on a trusted machine and re-runs only under `ARI_TRUST_CONFIG=1`), and that a CI with `ARI_TRUST_CONFIG=1` re-runs command gates, which may start processes that need credentials; the trust section's "never blocks" line says verify attests what it may not run.
+- `docs/design.md`, "Verification": the same rules in prose; "What verify takes on trust" becomes the attested list.
+- `SECURITY.md`: what verify still takes on trust (approvals until signing is required, review verdicts, a reviewer configured by a commit inside the range, tests-unchanged, expected failures of earlier stages, ignored artifacts, untrusted gates, missing bases, squash scopes) and that a trusted CI re-runs command gates.
+- `README.md`: the CI row says that verify recomputes designs, regression and command gates and lists what it attests.
+- `packages/ariadne/AGENTS.md`: the rule on pack processes names verify's re-run of command gates and regression setup through `runConfigSpecs` after `isTrusted`; the verify module list gains `reference.ts`, `recompute.ts` and `people.ts`.
+
+### Tests
+They assert with `toMatchObject` or mapped fields, never `toEqual` on whole entries or the report's keys. They are written first and fail on the current code.
+- **`tests/cli/verify-people.test.ts`** (AC-1, AC-6):
+  - case B under `--base <ref before the task>`, `--all` and plain `ari verify` on the uncommitted record: exit 1, both approval problems and a failing artifact gate naming the missing design;
+  - the same record whose review gate carries a check named `review` and the summary `the review command passed`: the review problem stays;
+  - a configured `review.command` and a forged review gate with another command: the reviewer problem;
+  - a `review.command` changed by a later commit of the range, after the task finished under the old one: passes, because the base commit's configuration matches the frozen hash;
+  - an approval without its event: the event problem;
+  - a real `sdlc` task with `ari approve`: passes, with one `approved by` entry per approval and the text line.
+- **`tests/cli/verify-recompute.test.ts`** (AC-2, AC-3, AC-5, AC-6, AC-8):
+  - a design too short at the finishing commit, and one missing a section;
+  - an ignored design with the rule committed before the range (attested) and with the rule added in the range (fails);
+  - a forged contract whose criterion names an unknown check;
+  - a command gate that now fails, with trust (fails) and without (attested, no prompt, the command not run); a command gate `ari review ...` (attested);
+  - the attested list in JSON and its text lines; the docs name the recomputed and attested gates.
+- **`tests/cli/verify-regression.test.ts`** (AC-4): a regression check whose test file also passes on the base; an untrusted `regression.setup` (attested, setup not run); a `--single-branch` clone without the base commit (attested).
+- The existing, history, run-queue and caller suites (AC-7) run unchanged; the notes-only test of the history suites keeps its `gates: []`, and the people suite adds its `attested: []`.
+- After the first review: a side-branch base and a made-up gates hash with a reviewer configured in the range (the review stays a person's), people and design gates left out under an unknown gates hash (`--all` fails), a line break in an approver's name (no new report line), and a notes-only `sdlc` task (`attested: []`) in the people suite; a design whole at the finishing commit and deleted later (passes), one added only after it (fails), a design traced before an accepted contract change (passes, attested) and a review command behind `env`, `bun` and a path (attested) in the recompute suite; a made-up base (the regression and locked gates fail) and the `--single-branch` clone (recomputed against the start commit's parent, attested) in the regression suite.
 
 ## Acceptance criteria
 <!--
@@ -178,21 +160,23 @@ The ids must be exactly the ids of the contract's criteria.
 The files and areas the change touches and what it leaves alone; keep it inside the contract's scope.
 -->
 **Touches:**
-- `services/verify/`: new `recompute.ts` and `people.ts`, plus the wiring in `index.ts`, `reproduce.ts` and `locks.ts`;
-- `services/evidence-integrity.ts` and `services/finished-gates.ts`: the reference carries its config and commit;
-- `services/gates.ts` and a new `services/artifact-gate.ts`;
-- `services/regression.ts`, `services/base-worktree.ts` and `services/evidence.ts`, only as needed to call them from verify;
-- `services/repo.ts`: the ignore check and the `.gitignore` changes of the range;
-- `services/trust/guard.ts` and `status.ts`: `isTrusted`;
-- `domain/outcomes.ts`: reused, possibly exported helpers;
+- `services/verify.ts` and `services/verify/`: new `reference.ts`, `recompute.ts`, `people.ts`, `base.ts`, `omitted.ts` and `stage-contract.ts`, changes in `authority.ts`, `context.ts`, `reproduce.ts`, `locks.ts` and `scope.ts`;
+- `services/finished-gates.ts`: `gatesAt` exported;
+- `services/gates.ts` and the new `services/artifact-gate.ts`;
+- `services/repo.ts`: `ignoredByRules`;
+- `services/trust/guard.ts`: `isTrusted`;
+- `domain/outcomes.ts`: `reviewSummaryAgent`;
 - `commands/memory/verify.ts`: the attested lines;
-- the three new test files and shared helpers;
-- the reference, the design document, the README, `packages/ariadne/AGENTS.md` and `SECURITY.md`.
+- the three new test files and `tests/helpers/` (a helper that forges an evidence entry);
+- `docs/reference.md`, `docs/design.md`, `README.md`, `packages/ariadne/AGENTS.md` and `SECURITY.md`.
+
+`regression.ts`, `base-worktree.ts`, `evidence.ts`, `evidence-integrity.ts` and `trust/status.ts` are in the contract's scope but are used as they are unless an implementation detail needs a small export.
 
 **Leaves alone:**
-- signatures (a later task);
-- coverage of commits outside tasks;
-- the gates as `ari done` evaluates them, except that the artifact evaluation moves to its own module.
+- signatures of decisions and their verification (the signing task);
+- coverage of commits outside every task's window and paths under `.ari/` (the scope task);
+- the gates as `ari done` evaluates them, except that the artifact evaluation moves to its own module;
+- `design-scaffold.ts` and `snapshots/artifacts.ts`, which keep importing `artifactFile` and `ArtifactGate` from `gates.ts`.
 
 The existing verify suites, the history task's suites and the run-queue integration tests are locked.
 
@@ -200,7 +184,12 @@ The existing verify suites, the history task's suites and the run-queue integrat
 <!--
 What could go wrong and what you could not settle; write None if nothing.
 -->
-- **Command gates in CI:** a trusted CI re-runs every command gate of a project pack, which may need credentials or network access that CI lacks; the gate then fails there. The reference says so. Command gates that start `ari review` are attested, so CI never calls a model for them.
-- **Ignored designs:** a design ignored by a rule that was already on `<ref>` stays attested, because the people who protect `<ref>` chose that rule. Per-clone excludes (`.git/info/exclude`, `core.excludesFile`) are empty in a fresh CI clone.
-- **Base worktrees:** recomputing regression gates under `--all` creates one per task that has one. This is slow on large histories, but `--all` is an audit, not the CI check.
-- **Approvals are still forgeable:** the people check proves that an approval entry exists, not that a person made it. Signing closes that, and until then the attested entry says "the approval is not signed".
+- **Command gates in CI:** a trusted CI re-runs every command gate of a project pack, which may need credentials or network access that CI lacks; the gate then fails there. The reference says so. Command gates that start `ari review` are attested, so verify never calls a model.
+- **A reference from inside the range:** the exact pair can be a commit of the branch under review, so a branch can commit a configuration with a weaker reviewer, start a task under it and revert it later. Verify follows the frozen gates hash as the history task does; the change stays in the branch's history, and signed decisions (a later task) protect the approvals that a person's review needs.
+- **Ignored designs:** a design ignored by a rule that was already at the fork stays attested, because the people who protect `<ref>` chose that rule; per-clone excludes (`.git/info/exclude`, `core.excludesFile`) are empty in a fresh CI clone. In `--all` the rules are `HEAD`'s, so the reason names `HEAD`.
+- **Base worktrees:** every regression gate creates one, in the pre-push hook too, which makes a push with a bugfix task slower; `--all` creates one per such task.
+- **Which test files:** `evaluateRegression` copies the window's test files from the checkout (`HEAD` in CI), not from the finishing commit, just as the checks themselves re-run on `HEAD`. A later commit of the range that weakens a regression test is therefore judged with the weakened file, which fails the gate when the check then passes on the base; a test file that a later commit improved is judged as improved.
+- **The working tree in local mode:** the working tree's pair goes beyond the four commits that AC-1 names, and only in local mode, so an uncommitted configuration edit can decide whose review it was in the pre-push hook. It comes last, so a committed pair with the frozen gates hash always wins, and CI's `--base` never reads it.
+- **An older ancestor as the base:** a base that the range wrote counts when it descends from the fork, even when it is older than the commit before the start (work committed before the record that started the task), so a regression check is judged against a commit of the branch under review; the entry is attested. A base older than the fork no longer counts in `--base` and plain `ari verify`. Under `--all`, which has no fork, any ancestor of the start commit counts and is attested when it is older than the start commit's parent.
+- **The contract in force when a stage passed:** when no committed record shows the start, verify picks the newest earlier version of the contract in git, which the branch wrote; a forged accepted change could pair with it, until accepted contract changes are signed (the signing task).
+- **Approvals are still forgeable:** the people check proves that an approval entry and its event exist, not that a person made them; until signing is required the attested entry says "the approval is not signed". It does not compare an approval's `treeHash` or `artifactHashes` with the finished state as `approvalGate` does, because the working tree that a person approved is not in git; the signing task makes the approval itself verifiable.

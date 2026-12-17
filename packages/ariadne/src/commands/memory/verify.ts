@@ -1,10 +1,13 @@
 import { args, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
+import { escapeHidden } from "../../domain/visible-text";
 import { DEFAULT_REPLAY_SINCE, type ReplayReport, replay } from "../../services/replay";
 import { type VerifyMode, type VerifyReport, verify as verifyTasks } from "../../services/verify";
 import { projectRoot } from "../shared";
 
 const REPLAY_FORM = "ari verify --replay [--since <ref>]";
+const LINE_BREAKS = /\n/g;
+const ESCAPED_LINE_BREAK = "\\u000a";
 
 export const verify = defineCommand({
   name: "verify",
@@ -65,10 +68,16 @@ function renderVerify(report: VerifyReport): string {
           ...gate.details.map((detail) => `    ${detail}`),
         ]);
       const problems = task.problems.map((problem) => `  ${problem}`);
+      const attested = task.attested.map(({ gate, reason, stage }) => `  attested: ${gate} (${stage}): ${reason}`);
       const empty = task.ok && task.gates.length === 0 ? " (nothing to reproduce)" : "";
-      return [`${task.ok ? "ok" : "FAILED"} ${task.task}${stage}${empty}`, ...problems, ...mismatches];
+      return [`${task.ok ? "ok" : "FAILED"} ${task.task}${stage}${empty}`, ...problems, ...mismatches, ...attested];
     })
+    .map(oneLine)
     .join("\n");
+}
+
+function oneLine(text: string): string {
+  return escapeHidden(text).replace(LINE_BREAKS, ESCAPED_LINE_BREAK);
 }
 
 function renderReplay(report: ReplayReport): string {

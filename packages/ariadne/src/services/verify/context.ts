@@ -1,5 +1,10 @@
-import type { AriConfig, CheckEvidence, Pack } from "../../domain/types";
+import type { AriConfig, CheckEvidence, GateKind, Pack } from "../../domain/types";
+import type { Gates } from "../finished-gates";
 import type { CheckoutGuard } from "./checkout";
+
+export type AttestedGate = { gate: GateKind; stage: string; reason: string };
+
+export type Findings = { problems: string[]; attested: AttestedGate[] };
 
 export type VerifyModeKind = "base" | "all" | "local";
 
@@ -21,10 +26,11 @@ export type VerifyContext = {
   window: VerifyWindow;
   results: Map<string, Promise<SharedRun>>;
   trees: Map<string, Promise<Record<string, string>>>;
+  gates: Map<string, Promise<Gates | null>>;
   checkout: CheckoutGuard;
 };
 
-export type GateOutcome = { current: boolean; details: string[] };
+export type GateOutcome = { current: boolean; details: string[]; attested?: string };
 
 export const DONE = "done";
 
