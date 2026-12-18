@@ -37,6 +37,7 @@ import { chosenPair, gatesOf, type References, referenceGates } from "./verify/r
 import { type PlannedGate, plannedGate, reproducedTask, runsNoCommand } from "./verify/reproduce";
 import { type ScopeBasis, scopeOutcome } from "./verify/scope";
 import { allWindow, baseWindow, changedTaskIds, doneIds, HEAD, startPositions } from "./verify/selection";
+import { decisionReview, signingSource } from "./verify/signatures";
 
 export type { ConfigChange } from "./verify/config-changes";
 export type { AttestedGate } from "./verify/context";
@@ -88,6 +89,7 @@ export async function verify(root: string, mode: VerifyMode): Promise<VerifyRepo
   if (!initialised && !window.ranged) return empty;
   const listing: Listing = initialised ? listingOf(root, config) : { invalid: new Map(), tasks: new Map() };
   const packs = initialised ? availablePacks(listProjectPacks(root)) : [];
+  const signing = await signingSource(root, window, coverageLabel(mode));
   const context: VerifyContext = {
     checkout: checkoutGuard(),
     config,
@@ -95,6 +97,7 @@ export async function verify(root: string, mode: VerifyMode): Promise<VerifyRepo
     packs,
     results: new Map(),
     root,
+    signing,
     trees: new Map(),
     window,
   };
@@ -242,10 +245,19 @@ async function planTask(
     const planned = await plannedGate(context, history, reproduced, gate, basis);
     if (planned !== null) gates.push(planned);
   }
+  const current = currentStageName(references, record);
   const unfinished = UNFINISHED.has(record.status)
-    ? await unfinishedFindings(context, history, reproduced, gates, basis, currentStageName(references, record))
+    ? await unfinishedFindings(context, history, reproduced, gates, basis, current)
     : NO_FINDINGS;
-  const recomputed = await recomputeTask({ context, history, otherFinishes: finishes, references, task: reproduced });
+  const decisions = await decisionReview(context.signing, history, record, current);
+  const recomputed = await recomputeTask({
+    context,
+    decisions,
+    history,
+    otherFinishes: finishes,
+    references,
+    task: reproduced,
+  });
   const judged = gates.flatMap(({ attested, recorded }) =>
     attested === undefined
       ? []

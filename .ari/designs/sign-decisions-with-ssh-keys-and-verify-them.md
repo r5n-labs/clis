@@ -10,11 +10,9 @@ A person's decisions live in the task record (`.ari/tasks/<id>.json`), which any
 - an answer is a `resolved` event plus a promoted note;
 - an accepted contract change is an `amended` event and new frozen hashes.
 
-I reproduced both attacks:
-- **A forged approval.** An agent called `reviewedState` to compute the current tree hash and pushed `{ treeHash, artifactHashes, stage, at, by }` into `approvals`. `ari done` advanced the stage.
-- **A forged command.** After the verify tasks, CI can prove that an approval entry exists, but not that a person made it.
+After the three verify tasks, CI recomputes every gate it can and checks that each approval has its `approved` event, but it still cannot tell whether a person made a decision. I reproduced the attack (case E of the review): an agent called `reviewedState` to compute the current tree hash, pushed `{ treeHash, artifactHashes, stage, at, by }` into `approvals`, and `ari done` advanced the `sdlc` design stage. Committed, the same record passes `ari verify --base`, which attests the approval as `the approval is not signed`.
 
-The terminal check of the previous task slows an agent down, but it does not stop an agent that fakes a terminal. A signature alone is not enough either: unless it binds the decision's place in the history, an agent can re-attach a genuine signature to an approval that a contract change withdrew, or to a repeated answer.
+The typed confirmation of the previous task (`commands/approve-confirm.ts`) slows an agent down but does not stop one that fakes a terminal. A signature alone is not enough either: unless it binds the decision's place in the history, an agent can re-attach a genuine signature to an approval that a contract change withdrew, or to a repeated answer.
 
 ## Context
 <!--
@@ -22,44 +20,40 @@ What already exists that this design has to respect.
 List the committed knowledge entries you consulted by id, one per line: - <id>: why it matters (find them with ari memory --search <words>). Never cite a local: entry or copy its text; designs are committed.
 -->
 **The owner's decisions:**
-- Decisions are signed with SSH keys, as git signs commits.
-- `ari verify` checks them against an allowed signers file read from the base ref.
+- Decisions are signed with SSH keys, as git signs commits, and `ari verify` checks them against an allowed signers file read from the base ref.
 - Signing covers stage approvals, answers and accepted contracts, but not `--config`.
-- It is turned on with `decisions.signing: "required" | "off"`, default off with a doctor warning; unsigned or invalid decisions fail `ari done` locally and `ari verify` in CI. The doctor and install parts are the next task.
+- It is turned on with `decisions.signing: "required" | "off"`, default off; unsigned or invalid decisions fail `ari done` locally and `ari verify` in CI. The doctor warning and `ari install` are the next task (`report-and-set-up-decision-signing-in-doctor`), which reuses this task's `services/decisions/` and the namespace `ari-decision`.
 
-**OpenSSH (10.x here):**
+**OpenSSH (10.5 here; checked in a scratch directory):**
 - `ssh-keygen -Y sign -n <namespace> -f <key> <file>` writes `<file>.sig`. `-f` may name a private key, or a public key whose private half is in ssh-agent.
-- `ssh-keygen -Y verify -f <allowed_signers> -I <principal> -n <namespace> -s <sig> [-Overify-time=<YYYYMMDDHHMMSS>Z]` reads the message on stdin and exits 0 when it verifies. Without the `Z` suffix the time is read in the local time zone.
-- The allowed signers format is `<principals> [namespaces="..."] [valid-after=..] [valid-before=..] <keytype> <base64>`. Validity windows and `verify-time` need OpenSSH 8.8 or later, as git's documentation states.
-- Git signs the same way:
-  - `gpg.format=ssh`;
-  - `user.signingkey` is a key path, or a `key::<public key>` literal;
-  - `gpg.ssh.program` optionally replaces `ssh-keygen` for signing, for example a password manager's signer. `git config --show-scope` tells where a value comes from.
+- `ssh-keygen -Y verify -f <allowed_signers> -I <principal> -n <namespace> -s <sig> [-Overify-time=<YYYYMMDDHHMMSS>Z]` reads the message on stdin and exits 0 when it verifies, 255 otherwise. A wrong principal, namespace or key, an expired `valid-before` and a missing file all fail; with `-Overify-time` before `valid-before` an expired key verifies. Without the `Z` suffix the time is read in the local time zone, and OpenSSH reads the suffix only from 9.1: 8.8 to 9.0 refuse it as an invalid `verify-time`.
+- The allowed signers format is `<principals> [options] <keytype> <base64> [comment]`; principals are comma-separated patterns with `*`, `?` and `!`; the options include `namespaces="..."`, `valid-after` and `valid-before`. Validity windows and `verify-time` need OpenSSH 8.8 or later.
+- Git signs the same way: `gpg.format=ssh`; `user.signingkey` is a key path or a `key::<public key>` literal; `gpg.ssh.program` optionally replaces `ssh-keygen`. `git config --show-scope --get <key>` prints `<scope>\t<value>`, with the scopes `system`, `global`, `local`, `worktree` and `command`.
 
-**The record and the decisions in ari:**
-- `services/record-schema.ts` holds closed key lists (`RECORD_KEYS`, approval keys `artifactHashes, at, by, stage, treeHash`), and `domain/config.ts` holds `ROOT_KEYS`. An older ari rejects any new key, so ari 0.10 will reject both the new config key and the new record key.
-- `services/workflow.ts`: `approveStage` (reviewedState, then `approve`), `resolveTask` and `amendTask` take the time from a clock and write under the task's lock.
-- `amend` withdraws the approvals of the current stage but leaves their `approved` events in the history, and `resolve` appends a `resolved` event after the latest `blocked` one. A budget exhaustion always blocks with the same question, `attempt budget exhausted`.
-- The previous task makes `ari approve` ask on a terminal before calling them.
-- `services/absolute-path.ts` `absolutePathEnvironment` restricts program lookup to absolute PATH entries.
-
-**The earlier verify tasks:**
-- The history task gives each selected task the record at the fork and the record versions of the range, so the decisions that the fork's record did not hold are known whatever the commits look like. Its unpushed range of local mode has its own fork commit.
-- The recompute task lists people gates in `attested` with `the approval is not signed`, and decides which review gates were a person's from the reference configuration.
-- The paths task classifies `.ari/allowed_signers` as a configuration path, exempt from scopes and listed in `configChanges` as `{ path, details }`, and defines `VerifyRefConfigInvalid`.
+**The code as it is now:**
+- `services/record-schema.ts` holds closed key lists (`RECORD_KEYS`; approval keys `artifactHashes, at, by, stage, treeHash`), and `domain/config.ts` holds `ROOT_KEYS`. ari 0.10 rejects any new key, so it will reject both the new config key and the new record key.
+- `services/workflow.ts`: `approveStage` (`reviewedState`, then `approve`), `resolveTask` and `amendTask` take the time from a clock and write under the task's record lock through `updateRecord`. `amend` withdraws the current stage's approvals but leaves their `approved` events, and its event detail ends in `(contract <h>, gates <h>, locks <h>, tests <h>[, base <a> -> <b>])`, which `amendedValues` in `domain/record.ts` parses (without the tests digest and the reason today). `resolve` appends a `resolved` event after the latest `blocked` one; a budget exhaustion always blocks with the question `attempt budget exhausted`.
+- `commands/approve.ts` calls `confirmTaskDecision` (`commands/approve-confirm.ts`) before each service: it refuses without a terminal, prints a summary on stderr, waits for the typed id and reads the record again after the prompt.
+- `services/gates.ts` `approvalGate` counts an approval whose tree and artifact hashes equal the current state; the people fallback of `reviewGate` calls it, and `domain/outcomes.ts` classifies a failing approval gate without checks as `people`, so the stage waits and spends no attempt.
+- `ari verify` (`services/verify.ts` and `services/verify/`): `taskHistory` gives each selected task the record at the fork (`forkRecord`); `recompute.ts` calls `people.ts`, which decides from the reference configuration whether a review gate was a person's and attests each approval as `approved by <by> at <at>; the approval is not signed`; `coverage.ts` reads the configuration at `<ref>` (or the unpushed range's fork) and fails with `VerifyRefConfigInvalid` when it does not parse; `config-changes.ts` already lists `.ari/allowed_signers` as `{ path, details: [] }`, and `commands/memory/verify.ts` already prints each detail under its path. `services/ari-paths.ts` already classifies `.ari/allowed_signers` as configuration.
+- `services/absolute-path.ts` `absolutePathEnvironment` keeps only the absolute `PATH` entries.
 
 **Knowledge entries consulted:**
-- ari-covers-the-run-loop-task: authority stays in git and CI. Signatures and the allowed signers file are files in git, and verification needs only `ssh-keygen`, with no service.
+- ari-covers-the-run-loop-task: authority stays in git and CI; signatures and the allowed signers file are files in git, and verification needs only `ssh-keygen`.
 - the-design-gate-checks-structure-only: a design approval is what carries weight, so it is the first decision to sign.
 - commits-and-pull-requests-carry-no: the signer is the person; ari adds no attribution of its own.
-- no-source-or-test-file-may: signing lives in its own `services/decisions/` modules, and the replay tests get a file of their own.
+- no-source-or-test-file-may: signing lives in its own `services/decisions/` modules, and the tests are split over four files.
+- the-typed-confirmation-in-commands-approve: the read before the prompt uses only what the recording service reads; the signing setup reads only git config and the record's base, which the service reads too.
+- the-decision-services-approvestage-resolvetask-amendtask: the services read the task when they are called; signing must keep the re-read after the prompt and add its own check after the signature.
+- tests-reach-the-typed-confirmation-of: the tests sign through `ari()`, which types the id at the terminal entry.
+- verify-forgery-test-ts-pins-the: `SECURITY.md` keeps the phrases "`ari verify` takes on trust" and "files that git ignores".
 
 ## Options
 <!--
 Two or more ways to solve the problem, each with what it costs.
 -->
 1. **SSH signatures through `ssh-keygen -Y`**, with an allowed signers file in the repository that CI reads from `<ref>`.
-   - **Cost:** people must set up git SSH signing, and the record and configuration gain keys that ari 0.10 rejects.
+   - **Cost:** people must set up git SSH signing, CI needs OpenSSH 8.8 or later, and the record and configuration gain keys that ari 0.10 rejects.
    - **In favour:** no new dependency, the same trust model as signed commits, and hardware keys (`sk-`) give real presence.
 2. **Require signed commits for record changes instead.**
    - **Cost:** the run queue and workers commit on the person's behalf, a squash merge drops the signatures, and a commit signature does not say which decision it covers.
@@ -70,142 +64,87 @@ Two or more ways to solve the problem, each with what it costs.
 <!--
 The option you chose, and why it beats the others.
 -->
-Option 1.
+Option 1: it keeps authority in git, adds no dependency and works the way people already sign commits.
 
 ### Configuration and record
-**Configuration:**
-- `decisions: { signing: "off" | "required" }` is optional. It is absent from the parsed configuration unless set, and absent means off.
-- `ROOT_KEYS` gains `decisions`.
-- It stays out of the gates hash and the trust subject.
-
-**The record.** `signatures` is optional, sorted by `at` and absent unless non-empty. Each entry is `SignatureEntry = { kind: "stage" | "answer" | "contract"; at: string; signer: string; payload: string; signature: string }`:
-- `payload` is the exact text that was signed;
-- `signature` is the armored `-----BEGIN SSH SIGNATURE-----` block;
-- `RECORD_KEYS` gains `signatures`.
+- `domain/config.ts`: `ROOT_KEYS` gains `decisions`; `readDecisions` accepts only `{ "signing": "off" | "required" }`. A value that is not an object, an unknown key or another value fails with a message that names `decisions.signing`. The key is absent from the parsed configuration unless set; absent means off. `gatesHash` and the trust subject read named fields only, so both stay unchanged.
+- `domain/types.ts`: `AriConfig.decisions?: { signing: SigningPolicy }`, `SignatureEntry = { kind: "stage" | "answer" | "contract"; at: string; signer: string; payload: string; signature: string }`, and `TaskRecord.signatures?: SignatureEntry[]`.
+- `services/record-schema.ts`: `RECORD_KEYS` gains `signatures`, read with the closed key list of an entry. An empty list reads as absent, so the key is written only when a signed decision was recorded. `payload` is the exact signed text and `signature` the armoured `-----BEGIN SSH SIGNATURE-----` block.
+- `services/ari-paths.ts` exports `ALLOWED_SIGNERS_PATH = ".ari/allowed_signers"`, which the configuration globs and `services/decisions/` share.
 
 ### The payload
-`services/decisions/payload.ts` defines `decisionPayload(...)`, which returns `stableStringify` of:
-- `v: 1`;
-- `kind`;
-- `task`: the id;
-- `created`: `history[0].at`;
-- `index`: the position that the decision's own event (`approved`, `resolved` or `amended`) takes in `history`;
-- `at`: the time of the event;
-- `signer`: `user.email`;
-- `by`: the approver's `user.name`, or null;
+`services/decisions/payload.ts` builds the payload of the record's newest history event (the decision just applied) and serialises it with `stableLine` (sorted keys, compact JSON, final line break):
+- `v: 1`, `kind`, `task` (the id), `created` (`history[0].at`, which tells incarnations apart), `index` (the position of the decision's own `approved`, `resolved` or `amended` event in `history`), `at` (that event's time), `signer` (`user.email`), `by` (the event's `by`: `user.name` for an approval, null otherwise);
 - `base`, `contractHash` and `gatesHash` of the record after the decision;
-- for a stage: `stage`, `treeHash` and `artifactHashes`;
-- for an answer: `blockedAt`, the time of the latest `blocked` event, `questionSha256`, the sha256 of its detail, and `answerSha256`;
-- for a contract: `reasonSha256`, `locksDigest` and `testsDigest` (`frozenDigest`), and `previousBase`.
+- a stage: `stage`, `treeHash` and `artifactHashes` of the approval;
+- an answer: `blockedAt` (the time of the latest `blocked` event before it), `questionSha256` (sha256 of that event's detail) and `answerSha256` (sha256 of the `resolved` event's detail, the trimmed answer);
+- a contract: `reasonSha256`, `locksDigest`, `testsDigest`, and `previousBase`, `previousContractHash` and `previousGatesHash`, the values of the record before the decision, which the services pass to the payload builder. `domain/record.ts` gains `amendedText(event)`, which returns `reason` (the detail before its hash suffix) and `testsDigest` from the same pattern; `amendedValues` and its callers in `verify/authority.ts` and `verify/stage-contract.ts` stay as they are.
 
-**What a signature backs.** An entry backs exactly one decision: the event at `history[payload.index]`, whose type, `at`, `by` and stage match the payload; `entry.kind`, `entry.at` and `entry.signer` must equal the payload's. No entry backs two decisions. `matchProblems(entry, event, record)` returns the fields that differ:
-- **stage and answer:** the event's own fields, `index`, and for an answer the `blocked` event just before it (`blockedAt` and the question digest). `base`, `contractHash` and `gatesHash` are matched only by the local gate, against the current record; in CI they stay for audit, because a later accepted change in the same commit legitimately moves them.
-- **contract:** the `amended` event's detail, parsed by the history task's `amendedValues` (the reason, the contract, gates, locks and tests hashes and the base move).
+**What a signature backs.** An entry backs exactly the event at `history[payload.index]`, so one entry can never back two decisions, and the same signature cannot be moved to a repeated event. `matchProblems(entry, record, approval?)` parses the payload (closed key lists through `domain/validate.ts`) and returns the names of the fields that differ:
+- every kind: `v`, `task`, `created`, the event's type, `at` and `by`, and the entry's own `kind`, `at` and `signer` against the payload's;
+- a stage: the event's `stage`, and the approval's `treeHash` and `artifactHashes` when an approval is checked;
+- an answer: `answerSha256`, and `blockedAt` and `questionSha256` against the latest `blocked` event before the index;
+- a contract: `reasonSha256`, `contractHash`, `gatesHash`, `locksDigest` and `testsDigest` against the `amended` detail, `previousBase` and `base` when the detail records a base move, and `previousContractHash` and `previousGatesHash` against the detail of the `amended` event before it unless the task's first `started` event lies between them (`startIndex`, so a `started` event that an agent appends later hides nothing).
+
+`base`, `contractHash` and `gatesHash` of every decision, a contract decision's included (its values are those after the change), are compared with the values in force after its event (`matchProblems(..., { inForce })`). `judgedDecisions` (`services/decisions/backing.ts`) walks the history backwards, for CI and for `ari done` alike: a decision that no later `amended` event follows is compared with the current record, and one that an `amended` event follows with the `previousBase`, `previousContractHash` and `previousGatesHash` of the next validly signed contract decision; when that decision has no valid entry, the comparison is skipped and the contract decision is itself the problem. Crossing the task's first `started` event stops the comparison, because the start froze the contract, gates and base again, so a change accepted while the task was a draft or ready is compared only with its own detail; a `started` event that an agent appends later stops nothing. The approval gate passes the current record's values, because it counts only approvals after the last `amended` event. So a later accepted change in the same commit moves them legitimately, while a contract that the agent weakens after a person's last signed approval or accepted contract change fails even when the whole task lands in one commit.
 
 ### Git and signing
-**Reading git** (`services/decisions/git-signing.ts`):
-- `signingSetup(root)` reads `gpg.format`, `user.signingkey`, `user.email` and `gpg.ssh.program`, with `git config --show-scope`.
-- It returns `{ program, programScope, keyFile, principal, publicKey, fingerprint }`, or a reason:
-  - `gpg.format is not ssh`;
-  - `user.signingkey is not set`;
-  - `user.email is not set`;
-  - `the key file <path> does not exist`;
-  - `gpg.ssh.program is set in this repository's own git config (<scope>); set it in your global git config`: a program that a process in the repository can plant must not see the person's key or touch.
-- A `key::` literal is written to a file in a private temporary directory (mode 0700, file mode 0600) and passed as `-f`, as git does.
-- The public key comes from the literal, from a `.pub` path, or from `<path>.pub` next to a private key. The fingerprint is `SHA256:` and the unpadded base64 of the sha256 of the key blob, computed in-process.
+**Reading git** (`services/decisions/git-signing.ts`, over a new `gitConfigEntry(root, key)` in `services/repo.ts` that runs `git config --show-scope --get`). `signingSetup(root)` returns `{ program, principal, keyFile, literal, publicKey, keyType, fingerprint }` or a reason:
+- `gpg.format is not ssh`, `user.signingkey is not set`, `user.email is not set`;
+- `the key file <path> does not exist`, or `the public key <path>.pub does not exist; ari shows its fingerprint before it signs` (a `~/` path is expanded, a relative one is resolved from the root);
+- `gpg.ssh.program is set in the <scope> git config; set it only in your global or system git config`, for every scope but `global` and `system`, so the `local`, `worktree` and `command` scopes (`git -c`, `GIT_CONFIG_PARAMETERS`) are all refused, and the reference says so: a program that a process in the repository can plant must never see the person's key.
+- `program` is that `gpg.ssh.program`, or `ssh-keygen`; a bare name is looked up only through the absolute `PATH` entries, and a program that is not found is a reason too.
+- The public key comes from the `key::` literal, from a `.pub` path, or from `<path>.pub`. The fingerprint is `SHA256:` and the unpadded base64 of the sha256 of the key blob, computed in-process.
 
-**Signing** (`services/decisions/sign.ts`). `signDecision(setup, payload)`:
-1. Writes the payload to `<tmp>/decision`.
-2. Runs `<program> -Y sign -n ari-decision -f <keyFile> <tmp>/decision` with `absolutePathEnvironment`. Stdin and stderr are inherited, so a passphrase or a touch prompt reaches the person; stdout is captured, so `--json` keeps only its document on stdout.
-3. Reads `<tmp>/decision.sig`.
+**Signing** (`services/decisions/sign.ts`). `signDecision(setup, payload)` makes a private temporary directory (`mkdtemp`, mode 0700), writes the payload to `decision` (and a `key::` literal to `key.pub`, mode 0600, passed as `-f` as git does), runs `<program> -Y sign -n ari-decision -f <key> <dir>/decision` with the absolute `PATH`, inherits stdin, copies stderr through to the person (a passphrase or touch prompt reaches them) while keeping it for the error, discards stdout so `--json` keeps only its document, reads `decision.sig` and removes the directory. A non-zero exit or a missing `.sig` fails with `DecisionSigningFailed` (`<program> could not sign the decision: <stderr>`).
 
-`program` is `gpg.ssh.program` when set in the global or system configuration, and `ssh-keygen` otherwise.
+**Checking** (`services/decisions/verify-signature.ts`). `verifySignature({ allowedSigners, entry, at })` writes the signers text and the signature to a private temporary directory and runs `ssh-keygen -Y verify -f <signers> -I <signer> -n ari-decision -s <sig>` with the payload on stdin, adding `-Overify-time=<YYYYMMDDHHMMSS>` only when `at` is given. The time is UTC and `ssh-keygen` runs with `TZ=UTC`, so OpenSSH 8.8 to 9.0, which refuse the `Z` suffix, read it as UTC too, and the dates of `valid-after` and `valid-before` are read in UTC as well. It always runs `ssh-keygen` found through the absolute `PATH` entries, never `gpg.ssh.program`. It returns `{ ok, reason }`, the reason being the non-empty stderr lines. Missing allowed signers return `{ ok: false, reason: ".ari/allowed_signers does not exist at <where>" }` without a process. A missing `ssh-keygen` throws `Exit` with tag `DecisionVerifierUnavailable` (`ssh-keygen is not on an absolute PATH entry, so ari cannot check signed decisions`, hint `Install OpenSSH 8.8 or later`); a time that does not parse fails the entry. Neither is ever a skip.
 
-**Checking** (`services/decisions/verify-signature.ts`). `verifySignature({ allowedSigners, entry, at })`:
-1. Writes the allowed signers text and the signature to private temporary files.
-2. Runs `ssh-keygen -Y verify -f <signers> -I <signer> -n ari-decision -s <sig>` with the payload on stdin, adding `-Overify-time=<YYYYMMDDHHMMSS>Z` only when `at` is given. It always uses `ssh-keygen` through absolute PATH entries, never `gpg.ssh.program`.
-3. Returns `{ ok, reason }`. The reason is the first line of stderr.
-
-A missing `ssh-keygen` throws `Exit` with tag `DecisionVerifierUnavailable`: `ssh-keygen is not on an absolute PATH entry, so ari cannot check signed decisions`, hint `Install OpenSSH 8.8 or later`. An `ssh-keygen` that rejects an option fails the decision with its stderr; neither case is ever a skip.
-
-`services/decisions/allowed-signers.ts` holds `ALLOWED_SIGNERS_PATH = ".ari/allowed_signers"`, `readAllowedSigners(root | commit)` and `signerChanges(before, after)` for the configuration report.
+**The allowed signers** (`services/decisions/allowed-signers.ts`): reading the file from the working tree or from a commit, a line parser (quoted principals and options, key type, base64 key), `listsPrincipal(text, signer)` with OpenSSH's pattern rules, and `signerChanges(before, after)`, which compares the lines that are neither blank nor comments and returns `added <principals> <key type> SHA256:<fingerprint>` or `removed ...` per changed line, followed by ` with <options>` when the line has options, so a revocation shows its `valid-before` (a line it cannot read is shown as `added an unreadable line: <text>`).
 
 ### Recording a decision
-`approveStage`, `resolveTask` and `amendTask` take an optional `sign: (payload: string) => Promise<SignatureEntry>`:
-1. They compute the new record outside the lock: state, time, index and frozen hashes.
-2. They build the payload and await `sign`.
-3. They write the decision and its entry under the task's lock, after checking that the record did not change while the person signed; otherwise: `task "<id>" changed while the decision was signed; run the command again`.
+**The local policy** (`services/decisions/policy.ts`): signing is required when `decisions.signing` is `required` in the working tree or in the configuration at the task's base commit (read with `fileAt(record.base)`; a missing commit or a configuration there that does not parse counts as off), whichever is stricter. The allowed signers are the base commit's when the base requires signing, and the working tree's otherwise. The policy carries a label for messages (`the base commit <short>` or `the working tree`).
 
-**The policy for recording and for `ari done`** is required when `decisions.signing` is `required` in the working tree or in the configuration at the task's base commit (`fileAt(record.base)`), whichever is stricter. The allowed signers are the base commit's when the base requires signing, and the working tree's otherwise. When the base commit is missing, the working tree decides.
+**`ari approve`.** `commands/approve.ts` asks `decisionSigner(root, id)` (`services/decisions/recording.ts`) for a signer before the confirmation. With signing off it returns null and nothing changes. With signing required it fails with `DecisionSigningUnavailable` (`decisions.signing is required by <label>, but git cannot sign with SSH here: <reason>`) when the setup has a reason; otherwise `confirmTaskDecision` adds the line `Sign it with <program> and the key <key type> SHA256:<fingerprint> as <principal>.` to the summary. The signer's `sign(payload)` signs, then verifies the new signature at once with `ssh-keygen` against the policy's allowed signers, and fails with `DecisionSignerNotAllowed` (`your signing key SHA256:<fingerprint> is not listed for <principal> in .ari/allowed_signers of <label>: <reason>`) before anything is written.
 
-When the policy is required, `commands/approve.ts` passes `sign`. Before the terminal confirmation it fails with `DecisionSigningUnavailable` and the setup reason when git is not set up; the confirmation summary adds `signing with <program> and <fingerprint> as <principal>`. The `sign` function:
-- signs, and wraps a failure as `DecisionSigningFailed` (`<program> could not sign the decision: <stderr>`);
-- verifies the new signature at once with `ssh-keygen` against the allowed signers, and fails with `DecisionSignerNotAllowed` (`your signing key is not listed for <email> in .ari/allowed_signers`) before anything is written.
+**The services.** `approveStage`, `resolveTask` and `amendTask` take an optional `signer`, and read the local policy themselves: when it requires signing and no signer was passed, they fail with `DecisionSigningUnavailable` before they record anything, so the command's refusal before the prompt stays a subset of the service's and no future caller can record an unsigned decision where signing is required. Each applies the decision outside the lock (status checks, time, index and frozen hashes, as today), builds the payload from that record and awaits the signature. Under the record lock it applies the decision to the fresh record again with the same time and inputs, rebuilds the payload and appends the entry only when the payload is byte for byte the signed one; otherwise it fails with `ApproveTaskChanged` (`task "<id>" changed while the decision was signed, so nothing was recorded`). The confirmation's own re-read after the prompt stays. A failed or refused signing records nothing, the answer's knowledge entry included. `domain/record.ts` gains `withSignature`, which appends an entry and keeps the list sorted by `at`.
 
 ### The local gate and ari done
-When the policy is required:
-- `approvalGate` (`services/gates.ts`) counts only an approval whose signatures entry verifies against the allowed signers, backs this approval and no other decision, and whose payload names this approval's event index, lies after the task's last `amended` event and matches the record's current `base`, `contractHash` and `gatesHash`. When none does, the summary is `stage <stage> has no approval with a valid signature; a person runs 'ari approve <id>' with a key that .ari/allowed_signers lists`. The people fallback of `reviewGate` is the same gate.
-- `completeStage` fails with a named problem, `the <kind> decision at <at> carries no valid signature, but decisions.signing is required`, for every `resolved` or `amended` event since the start whose signature does not verify or match. A task cannot unblock itself or re-freeze its own contract.
+With the local policy required (`services/decisions/local-check.ts`):
+- `approvalGate` (`services/gates.ts`, and so the people fallback of `reviewGate`) counts only an approval that has an entry whose payload names an `approved` event matching the approval, with no field differing, an index after the task's last `amended` event, `base`, `contractHash` and `gatesHash` equal to the record's current values, and a signature that verifies at the current time against the policy's allowed signers. When no approval of the stage counts, whether the stage has unsigned approvals or none at all, the summary is `stage <stage> has no approval with a valid signature; a person runs 'ari approve <id>' with a key that .ari/allowed_signers lists`, a people gate, so the stage waits and no attempt is spent; with signing off the summaries stay as they are. A counted approval must still match the current tree and artifacts, as today. The policy is read once per evaluation. A missing `ssh-keygen` throws `DecisionVerifierUnavailable` from the gate as it does in verify, so `ari check` and `ari done` fail without recording anything or spending an attempt, and the check is never skipped.
+- `completeStage` checks, right after the frozen gates, every `resolved` and `amended` event after the task's first `started` event (a record holds one, so a `started` event that an agent appends hides nothing) (a contract change accepted while the task was a draft or ready is checked by CI only, which treats every decision of a task that was not active at the fork as new; the reference says so and a test pins it): each needs an entry backing its index that matches, names the values in force after it (the same backward walk as CI, so the newest accepted change must still name the record's current base, `contractHash` and `gatesHash`) and verifies. Otherwise it fails with `DecisionUnsigned` (`the <kind> decision of "<id>" at <at> carries no valid signature, but decisions.signing is required by <label>: <reason>`, hint to restore the record from git and have a person decide again), before any gate runs; nothing is recorded and no attempt is spent. A task cannot unblock itself or re-freeze its own contract.
+- `requireUnchangedGateInputs` also compares `signatures`.
 
-An approval that a contract change withdrew and that an agent appends again names an index before the `amended` event, so it does not count. An answer appended again after a second block names the wrong index and `blockedAt`. The local gate is early feedback: the policy and the signers in the working tree are files the agent can edit, and CI, which reads them from `<ref>`, is the boundary.
+An approval that a contract change withdrew and that an agent appends again names an index before the `amended` event, so it does not count. An answer appended again after a second block has no entry for its own index, and a copied entry names the first index. The local gate is early feedback: the working tree's policy and signers are files the agent can edit, and CI, which reads them from `<ref>`, is the boundary.
 
 ### Verification in CI
-`services/verify/signatures.ts` holds `decisionProblems(context, task)`.
+`services/verify/ref-config.ts` reads the configuration at a commit and fails with `VerifyRefConfigInvalid`; `coverage.ts` and the new `services/verify/signatures.ts` share it. `signatures.ts` holds the run's signing source, read once: under `--base` the configuration and `.ari/allowed_signers` of `<ref>` (labelled `<ref>`); for the unpushed range of plain `ari verify` those of its fork commit (labelled with its short id); under `--all`, or plain `ari verify` without such a range, nothing is required and the allowed signers are `HEAD`'s. `planTask` asks `decisionReview(context, history, task)` for each task it recomputes (a done task whose record changed only in notes has no new decision) and passes it to `recomputeTask` and `people.ts`.
 
-**`--base <ref>`:**
-- The policy is `decisions.signing` from `<ref>`'s configuration, and the signers are `<ref>`'s `.ari/allowed_signers`. A configuration at `<ref>` that does not parse fails with `VerifyRefConfigInvalid`.
-- **The new decisions** are those of H that the record at the fork does not hold, compared by event index and fields: every `approved`, `resolved` and `amended` event after the fork record's history, and every approval missing from the fork record's `approvals`. When the task was not active, blocked or done at the fork, every decision of the incarnation is new. A record committed inside the range is never the baseline, so a forged approval committed with the start, or a whole task in one commit (a squash, the run queue's commit), is checked in full.
-- Each new decision needs a signatures entry that backs only it, verifies at the current time (no `-Overify-time`, so a key whose `valid-before` has passed cannot sign by backdating), and whose payload matches the event as above.
-- **Stages passed in the range.** For every stage whose `advanced` or `done` event is new and whose people gate passed (as the recompute task decides from the reference configuration), some signed approval of that stage must lie after the last `amended` event before that `advanced` or `done` event.
-- **The problems:**
-  - `the <kind> decision of "<id>" at <at> (stage <stage>) carries no signature, but decisions.signing is required at <ref>`;
-  - `... carries a signature that does not verify against .ari/allowed_signers at <ref>: <reason>`;
-  - `... does not match the signed payload: <fields>`;
-  - `stage <stage> of "<id>" passed without a signed approval made after its last accepted change`.
-- A missing allowed signers file at `<ref>` while signing is required makes every new decision fail with the reason `.ari/allowed_signers does not exist at <ref>`.
+**Which decisions are new.** The baseline is the record at the fork when it is the same incarnation and active, blocked or done there; otherwise there is none and every decision of the record is new. New are the `approved`, `resolved` and `amended` events at an index at or past the baseline's history length, and the approvals that the baseline's `approvals` does not hold. A record committed inside the range is never the baseline, so a forged approval committed with the start, or a whole task in one commit (a squash, the run queue's commit), is checked in full.
 
-**`--all`:** every entry is verified against HEAD's allowed signers with `-Overify-time=<at>Z`. None is required. A signer for whom HEAD's file has no line at all is listed as attested (`signed by <signer>, whom .ari/allowed_signers at HEAD no longer lists`), so removing a departed person does not fail old tasks; any other failure is a problem.
+**When `<ref>` (or the fork) requires signing:**
+- each new event needs an entry backing its index that matches it and verifies against `<ref>`'s allowed signers at the current time (no `-Overify-time`, so a key whose `valid-before` has passed cannot sign by backdating); each new approval needs such an entry that also matches its tree and artifact hashes;
+- each new approval must also lie after every `amended` event that withdrew it: an `amended` event later in the history while the task was at the approval's stage (the stage in force at an event is the one after as many `advanced` events as precede it, named by the evidence or, for the current stage, by the pack). This is the local gate's rule applied in CI whether or not the stage has passed, so an approval that a contract change withdrew and that is appended again fails `--base` although its old signature still verifies and the stage still waits;
+- for every stage whose `advanced` or `done` event is new and whose people gate passed (`people.ts` decides, as today, whether a review was a person's), some `approved` event of that stage after the last `amended` event before the stage finished needs a valid entry; an approval that the baseline already held is checked at its own time;
+- the problems, each once: `the <kind> decision of "<id>" at <at>[ (stage <stage>)] carries no signature, but decisions.signing is required at <label>`, `... carries a signature that does not verify against .ari/allowed_signers at <label>: <reason>`, `... does not match the signed payload: <fields>`, `... was withdrawn by the contract change accepted at <at>; it counts only when a person approves the stage again`, and `stage <stage> of "<id>" passed without a signed approval made after its last accepted change`.
 
-**The unpushed range of local mode:** the `--base` rules, with the policy and the allowed signers of the range's fork commit, which matches what CI will do with that commit as `<ref>`.
+**`--all`:** every entry is verified against `HEAD`'s allowed signers with `-Overify-time=<at>` in UTC, and none is required. An entry whose signer no line of `HEAD`'s file lists is attested rather than failed; any other mismatch or failure is a problem, a signature by a key that the file does not list for a signer it still lists included, so a forger's key never passes as a revoked one. Revoking or rotating a key with `valid-before` keeps its decisions checkable, deleting its line while the person stays listed fails them, and removing the person attests them. An answer or contract decision is attested as `{ gate: "decision", stage, reason: "the <kind> decision at <at> is signed by <signer>, whom .ari/allowed_signers at HEAD no longer lists" }` (the stage the task was in at that event); `AttestedGate.gate` widens to `GateKind | "decision"`.
 
-**The attested reasons** become `approved by <by> at <at>; signed by <signer>` for a verified entry, and stay `approved by <by> at <at>; the approval is not signed` otherwise.
+**Signatures in every mode.** A signature that a record holds is checked whenever verify reasons about it, even when nothing is required, so a CI that verifies signed records needs `ssh-keygen`. When `<ref>` (or the unpushed range's fork) does not require signing, a held signature that does not verify is never a problem, only the `the approval is not signed` attestation: a pull request that turns signing on adds `.ari/allowed_signers` and `decisions.signing` together and may already sign its decisions against the working tree's file, which `<ref>` does not have yet. The attested reason of a person's gate becomes `approved by <by> at <at>; signed by <signer>` for a verified entry (new decisions at the current time, older ones at their own time), `approved by <by> at <at>; signed by <signer>, whom .ari/allowed_signers at HEAD no longer lists` under `--all` for an unlisted signer, and stays `approved by <by> at <at>; the approval is not signed` otherwise.
 
-**Changes to the signers.** For `.ari/allowed_signers` in `configChanges`, `details` holds one line per signer line that the range added or removed: `added <principal> <key type> SHA256:<fingerprint>` or `removed ...`. The text output prints them under the path, so a pull request that adds a key shows whose key it is.
+**Changes to the signers.** `config-changes.ts` fills `details` of `.ari/allowed_signers` with `signerChanges` of the file at the fork and at `HEAD`; the text output already prints them under the path, so a pull request that adds a key shows whose key it is and one that revokes a key shows the `valid-before` it added.
+
+**A done record keeps its keys.** `verify/authority.ts` compares the union of the keys of a done record at the fork, or at its finishing commit, and at `HEAD`, so a branch that deletes the optional `signatures` key from a task that the fork held done fails `the record changed after the task finished`.
 
 ### Documentation and tests
-**Documentation.** The reference has a "Signed decisions" section; `docs/design.md` gets Security and Verification; the README gets the people-only paragraph and CI; `SECURITY.md` covers:
-- the payload, its index binding, the namespace and the file format;
-- where the local gate and CI read the policy and the signers, and that the local gate is early feedback while CI is the boundary;
-- the error tags;
-- revocation: set `valid-before` on a line rather than deleting it, and rotate keys by adding a line;
-- OpenSSH 8.8 or later;
-- turning signing on between tasks, because a task's earlier decisions are unsigned;
-- the upgrade rule: ari 0.10 rejects `decisions` and `signatures`, so upgrade every copy of ari, in CI, on people's machines and in run queues, before turning signing on;
-- the presence warning: a key in an agent that does not confirm each use can be used by any process of the same user. Prefer an `sk-` key or `ssh-add -c`.
+**Documentation.** The reference gains a "Signed decisions" section and updates `ari approve`, `ari done` and "What verify trusts"; `docs/design.md` updates its security and verification sections; the README updates the people-only paragraph and the CI row; `SECURITY.md` covers the payload and its index binding, the namespace `ari-decision`, the file format, where the local gate and CI read the policy and the signers (the local gate is early feedback, CI is the boundary), the error tags, revocation by `valid-before` rather than deleting a line and rotation by adding one, OpenSSH 8.8 or later, turning signing on between tasks (a task's earlier decisions are unsigned), the upgrade rule (ari 0.10 rejects `decisions` and `signatures`, so every copy of ari in CI, on people's machines and in run queues is upgraded first), and the presence warning (a key in an agent that does not confirm each use, or an unencrypted key file, can be used by any process of the same user; prefer an `sk-` key or `ssh-add -c`). `packages/ariadne/AGENTS.md` names `services/decisions/` and its rule that verification never runs `gpg.ssh.program`.
 
-`packages/ariadne/AGENTS.md` names `services/decisions/` and its rule that verification never runs `gpg.ssh.program`.
-
-**Tests.** The keys are made in the fixture with `ssh-keygen -t ed25519 -N "" -q -f <tmp>/key`, with repo-local `gpg.format ssh`, `user.signingkey <tmp>/key` and `user.email`. `SSH_AUTH_SOCK` is removed from the child environment, and there is no network. Approvals go through the terminal entry of the previous task.
-- `tests/cli/decisions-sign.test.ts`:
-  - the three modes sign;
-  - unset `gpg.format`, a missing key, a repository-local `gpg.ssh.program` and an unlisted key each fail and record nothing;
-  - signing off writes no `signatures` key;
-  - `key::` literals.
-- `tests/cli/decisions-gate.test.ts`: case E (a self-computed approval) stays waiting; a signed approval passes; an unsigned `resolved` event fails `ari done`; signing required only at the base commit still applies.
-- `tests/cli/decisions-verify.test.ts`:
-  - an unsigned approval, a forged signature (signed by an unlisted key) and a payload swapped between tasks fail `--base`;
-  - an allowed signers file changed in the branch does not help, and its `configChanges` details name the added key;
-  - decisions present at the fork pass;
-  - `--all`, including a signer removed from HEAD's file (attested);
-  - the unpushed range;
-  - a missing `ssh-keygen` on the absolute PATH;
-  - the attested reason.
-- `tests/cli/decisions-replay.test.ts`:
-  - an approval withdrawn by `--contract` and appended again;
-  - an answer replayed after a second budget exhaustion;
-  - a signed design approval followed by an accepted contract change in one commit (passes `--base` and `--all`);
-  - a forged approval committed with the start, and a whole done task in one commit, with signing required at `<ref>`.
-- `tests/services/decisions.test.ts`: the payload's canonical form, `matchProblems`, parsing the git setup and its scopes, fingerprints, and `signerChanges`.
+**Tests.** Keys are made in the fixture with `ssh-keygen -t ed25519 -N "" -q -f <parent>/<name>`, with repo-local `gpg.format ssh`, `user.signingkey` and the fixture's `user.email`; `SSH_AUTH_SOCK` points at a missing socket except in the ssh-agent test, which starts its own agent. Approvals go through the terminal entry. A shared helper `tests/helpers/signing.ts` makes keys, lists signers and turns signing on.
+- `tests/cli/decisions-sign.test.ts`: the three modes sign and the signatures verify; the summary names the program and fingerprint; a missing `gpg.format`, key file and public key, a repository-local `gpg.ssh.program`, an unlisted key and a failing program each fail with their tag and record nothing; a global `gpg.ssh.program` is used; a `key::` literal signs through ssh-agent; signing off writes no `signatures` key; a base commit that requires signing applies though the working tree turned it off; the documentation phrases.
+- `tests/cli/decisions-gate.test.ts`: case E stays waiting with the new summary, and so does a self-made approval of a review stage that a person reviews; a signed approval passes; a forged `resolved` event fails `ari done` with `DecisionUnsigned`, also behind an appended `started` event, with the hint that names the answer command, and a forged `amended` event with the one that names the contract command and, when only the working tree requires signing, the label `the working tree`; a signed answer with `ssh-keygen` only on a relative `PATH` entry fails `ari done` with `DecisionVerifierUnavailable` and records nothing; an approval signed by a key that only the branch's file lists still counts locally (early feedback).
+- `tests/cli/decisions-verify.test.ts`: an unsigned approval, a signature by an unlisted key and a payload swapped between tasks fail `--base`; adding the forger's key to the branch's file does not help and `configChanges` names it; decisions held at the fork pass; signed tasks pass `--base` with the new attested reason; `--all` with a signer removed from `HEAD`'s file (attested), with a listed signer whose signature fails (a problem) and with a forger's key under a listed signer (a problem), against `--base` where `<ref>` does not require signing (no problem); `--all` through an `ssh-keygen` that, like OpenSSH 8.9, refuses a `Z` suffix and needs `TZ=UTC`; a branch that deletes `signatures` from a task that the fork held done fails `--base`; an unsigned contract change accepted before the start passes `ari done` and fails `--base`; the unpushed range; a missing `ssh-keygen` (a relative `PATH` entry holds a fake one) fails with `DecisionVerifierUnavailable`; a configuration at `<ref>` that does not parse fails with `VerifyRefConfigInvalid`.
+- `tests/cli/decisions-replay.test.ts`: an approval withdrawn by `--contract` and appended again, in a stage that still waits and in one whose pass is forged, fails `ari done` and `--base`; an answer replayed after a second budget exhaustion; a signed design approval and an accepted contract change in one commit (passes `--base` and `--all`); a contract weakened after every signed approval, and one swapped before a person accepted a later change, each committed in one commit (fail `--base` on `contractHash`); a spec-driven contract weakened after a signed contract acceptance and the finishing `ari done`, committed with the whole task (fails `--base` and `--all` on the contract decision's `contractHash`); an sdlc contract weakened between a signed acceptance and the next stage's `ari done` (fails `ari done` with `DecisionUnsigned` and `--base`); a contract change accepted while the task was ready and edited again before the start (passes `--base` and `--all`); a forged approval committed with the start, and a whole done task in one commit.
+- `tests/services/decisions.test.ts`: the payload's canonical form, `matchProblems` with the values in force (for a contract decision too) and the previous values of a contract decision, `judgedDecisions` handing each decision the values in force after it and none across the first start, past a `started` event that an agent appended, the git setup and its scopes, fingerprints against `ssh-keygen -l`, the line parser and principal patterns, and `signerChanges`; `tests/domain/config.test.ts` and `tests/domain/record.test.ts` pin `decisions.signing`, the `signatures` schema and `amendedValues`.
 
 ## Acceptance criteria
 <!--
@@ -226,32 +165,32 @@ The ids must be exactly the ids of the contract's criteria.
 The files and areas the change touches and what it leaves alone; keep it inside the contract's scope.
 -->
 **Touches:**
-- a new `services/decisions/`: `payload.ts`, `git-signing.ts`, `sign.ts`, `verify-signature.ts` and `allowed-signers.ts`;
-- `services/absolute-path.ts` and `services/repo.ts`: git config reads with scopes;
-- `services/ari-paths.ts`: the path constant;
-- `services/workflow.ts` (the `sign` option and the decision checks of `completeStage`), `services/gates.ts` (the approval gate) and `services/record-schema.ts`;
-- `services/verify/`: a new `signatures.ts`, the attested reasons and the details of `configChanges`;
+- a new `services/decisions/`: `payload.ts`, `git-signing.ts`, `sign.ts`, `verify-signature.ts`, `allowed-signers.ts`, `policy.ts`, `recording.ts` and `local-check.ts`;
+- `services/repo.ts` (`gitConfigEntry`), `services/absolute-path.ts` (looking a program up through the absolute entries) and `services/ari-paths.ts` (the path constant);
+- `services/workflow.ts` (the signer option and the decision check of `completeStage`), `services/gates.ts` (the approval gate) and `services/record-schema.ts`;
+- `services/verify/`: new `signatures.ts` and `ref-config.ts`, and changes to `coverage.ts`, `config-changes.ts`, `context.ts`, `recompute.ts`, `people.ts` and `authority.ts` (a removed key counts as a change of a done record); `services/verify.ts` wires the review in;
 - `domain/config.ts`, `domain/record.ts` and `domain/types.ts`;
-- `commands/approve.ts` and `commands/approve-confirm.ts`;
-- `commands/memory/verify.ts`;
-- the new tests and helpers;
+- `commands/approve.ts` and `commands/approve-confirm.ts` (the signer and the summary line), and `commands/memory/verify.ts` (an attested decision without a stage);
+- the new tests and `tests/helpers/signing.ts`, and new cases in `tests/domain/config.test.ts` and `tests/domain/record.test.ts`;
 - the reference, the design document, the README, `packages/ariadne/AGENTS.md` and `SECURITY.md`.
 
 **Leaves alone:**
 - `--config` trust;
 - `ari doctor` and `ari install` (the next task);
-- commit signing;
-- key generation, which ari never does.
+- commit signing, and key generation, which ari never does;
+- `domain/outcomes.ts`: a forged approval still makes `ari next` say continue, and `ari done` then reports the stage waiting again without spending an attempt.
 
-The approve, verify and run-queue suites of the earlier tasks are locked, and `tests/services/trust.test.ts` proves that the trust subject is unchanged.
+The approve, verify and run-queue suites of the earlier tasks are locked and must pass unchanged, because nothing changes while signing is off; `tests/services/trust.test.ts` proves that the trust subject is unchanged.
 
 ## Risks and open questions
 <!--
 What could go wrong and what you could not settle; write None if nothing.
 -->
-- **Keys without presence:** a key held in an ssh-agent without confirmation, or an unencrypted key file, can be used by any process of the same user, an agent included. Signing then proves only that the decision came from that user account. The documentation and the doctor warning say so; only an `sk-` key or a confirming agent proves presence.
-- **A planted signer program:** ari refuses a `gpg.ssh.program` from the repository's own git config, and shows the program and fingerprint before the person touches the key. A program planted in the global git config by a process running as the person could still ask for a second touch; the doctor task shows where the program comes from.
-- **Upgrade order:** a repository that turns signing on while some machine still runs ari 0.10 breaks that machine's `ari` on every record that carries a signature. The upgrade note is the only mitigation, because ari 0.10's closed key lists cannot be changed after the fact.
-- **The namespace:** `ari-decision` is a plain name. A namespace in a domain the project controls (for example `ari-decision@<project domain>`) would be more unique, but this design keeps it short and fixed. The owner may want to choose another before release, because it cannot change later without re-signing.
-- **Freshness of approvals:** a signed approval binds the tree hash that the person approved, but CI cannot map that tree to commits after a rebase or a squash. That an approval was still fresh at `ari done` stays attested; CI checks only that it came after the last accepted change of its stage.
-- **Who controls the allowed signers:** `<ref>`'s allowed signers file is only as trustworthy as the review of changes to it. The paths task recommends CODEOWNERS for it, and `configChanges` names every added key.
+- **Keys without presence:** a key held in an ssh-agent without confirmation, or an unencrypted key file, can be used by any process of the same user, an agent included. Signing then proves only that the decision came from that user account. The documentation says so (and the next task's doctor check); only an `sk-` key or a confirming agent proves presence.
+- **A planted signer program:** ari refuses a `gpg.ssh.program` from any scope but the global and system git config, and shows the program and fingerprint before the person touches the key. A program planted in the global git config by a process running as the person, or a global config that includes a file inside the repository through `include` or `includeIf` (git reports the global scope for it), could still ask for a second touch; the next task's doctor check shows where the program comes from, and the reference warns about such includes.
+- **Upgrade order:** a repository that turns signing on while some machine still runs ari 0.10 breaks that machine's `ari` on every record that carries a signature, because ari 0.10's closed key lists cannot be changed after the fact. The upgrade note is the only mitigation.
+- **Turning signing on mid-task:** the local policy takes the stricter of the base commit and the working tree, so a task whose earlier answers were unsigned fails `ari done` once the working tree requires signing; the documentation says to turn it on between tasks.
+- **The namespace:** `ari-decision` is a plain name. A namespace in a domain the project controls would be more unique, but this design keeps it short and fixed; it cannot change later without re-signing.
+- **Freshness of approvals:** a signed approval binds the tree hash that the person approved, but CI cannot map that tree to commits after a rebase or a squash. That an approval was still fresh at `ari done` stays attested; CI checks that it came after the last accepted change of its stage.
+- **Who controls the allowed signers:** `<ref>`'s file is only as trustworthy as the review of changes to it. CODEOWNERS on it is recommended, and `configChanges` names every added key.
+- **CI needs OpenSSH:** verify checks every signature a record holds, so a CI image without `ssh-keygen` fails with `DecisionVerifierUnavailable` once a record is signed, even where signing is off at `<ref>`; this is deliberate, because a skipped check would read as a pass.

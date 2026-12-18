@@ -1,6 +1,7 @@
 import {
   type Approval,
   type CheckEvidence,
+  DECISION_KINDS,
   type FailedAttempt,
   type GateKind,
   type GateResult,
@@ -10,6 +11,7 @@ import {
   type JournalEvent,
   NOTE_AUTHORS,
   type Note,
+  type SignatureEntry,
   type StageEvidence,
   TASK_STATUSES,
   type TaskRecord,
@@ -62,7 +64,9 @@ const RECORD_KEYS = [
   "stage",
   "stageTestHashes",
   "status",
+  "signatures",
 ];
+const SIGNATURE_KEYS = ["at", "kind", "payload", "signature", "signer"];
 const CHECK_EVIDENCE_KEYS = [
   "command",
   "durationMs",
@@ -113,6 +117,24 @@ function readRecord(value: unknown): TaskRecord {
     stage: readNonNegativeInteger(raw.stage, "stage"),
     stageTestHashes: readHashes(raw.stageTestHashes, "stageTestHashes"),
     status: readEnum(TASK_STATUSES, raw.status, "status"),
+    ...readSignatures(raw.signatures),
+  };
+}
+
+function readSignatures(value: unknown): Pick<TaskRecord, "signatures"> {
+  if (value === undefined) return {};
+  const signatures = readList(value, "signatures", readSignature);
+  return signatures.length === 0 ? {} : { signatures };
+}
+
+function readSignature(value: unknown, path: string): SignatureEntry {
+  const raw = readObject(value, path, SIGNATURE_KEYS);
+  return {
+    at: readString(raw.at, childPath(path, "at")),
+    kind: readEnum(DECISION_KINDS, raw.kind, childPath(path, "kind")),
+    payload: readString(raw.payload, childPath(path, "payload")),
+    signature: readString(raw.signature, childPath(path, "signature")),
+    signer: readString(raw.signer, childPath(path, "signer")),
   };
 }
 

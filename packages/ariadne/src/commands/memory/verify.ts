@@ -84,7 +84,9 @@ function taskLines(report: VerifyReport): string[] {
         ...gate.details.map((detail) => `    ${detail}`),
       ]);
     const problems = task.problems.map((problem) => `  ${problem}`);
-    const attested = task.attested.map(({ gate, reason, stage }) => `  attested: ${gate} (${stage}): ${reason}`);
+    const attested = task.attested.map(
+      ({ gate, reason, stage }) => `  attested: ${gate}${stage.length === 0 ? "" : ` (${stage})`}: ${reason}`,
+    );
     const empty = task.ok && task.gates.length === 0 ? " (nothing to reproduce)" : "";
     return [`${task.ok ? "ok" : "FAILED"} ${task.task}${stage}${empty}`, ...problems, ...mismatches, ...attested];
   });

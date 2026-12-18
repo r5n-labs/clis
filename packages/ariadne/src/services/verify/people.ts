@@ -1,25 +1,22 @@
 import { reviewSummaryAgent } from "../../domain/outcomes";
-import type { AriConfig, GateResult, TaskRecord } from "../../domain/types";
+import type { AriConfig, GateResult, StageEvidence, TaskRecord } from "../../domain/types";
 import type { Findings } from "./context";
 import { shortCommit } from "./record-history";
 import type { References } from "./reference";
+import type { DecisionReview } from "./signatures";
 
 export type Reviewer = { kind: "agent"; name: string } | { kind: "command"; command: string } | { kind: "person" };
+export type PeopleInput = { findings: Findings; record: TaskRecord; references: References; review: DecisionReview };
 
 type PersonGate = Extract<GateResult["gate"], "approval" | "review">;
+type Passed = Pick<StageEvidence, "stage" | "at">;
 
 const REVIEW_CHECK = "review";
 const PERSON: Reviewer = { kind: "person" };
 
-export function peopleGateFindings(
-  findings: Findings,
-  record: TaskRecord,
-  stage: string,
-  gate: GateResult,
-  references: References,
-): void {
-  if (gate.gate === "approval") personFindings(findings, record, stage, "approval");
-  if (gate.gate === "review") reviewFindings(findings, record, stage, gate, references);
+export function peopleGateFindings(input: PeopleInput, passed: Passed, gate: GateResult): void {
+  if (gate.gate === "approval") personFindings(input, passed, "approval");
+  if (gate.gate === "review") reviewFindings(input, passed, gate);
 }
 
 export function eventProblems(record: TaskRecord): string[] {
@@ -47,17 +44,13 @@ export function commandReviewer(command: string): Reviewer {
   return { command, kind: "command" };
 }
 
-function reviewFindings(
-  findings: Findings,
-  record: TaskRecord,
-  stage: string,
-  gate: GateResult,
-  references: References,
-): void {
+function reviewFindings(input: PeopleInput, passed: Passed, gate: GateResult): void {
+  const { findings, references } = input;
+  const { stage } = passed;
   const { exact } = references;
   const machine = exact === null ? matchingReviewer(gate, references) : reviewerOf(exact.config);
   if (machine.kind === "person") {
-    personFindings(findings, record, stage, "review");
+    personFindings(input, passed, "review");
     return;
   }
   if (exact !== null && !matches(gate, machine)) {
@@ -69,7 +62,9 @@ function reviewFindings(
   findings.attested.push({ gate: "review", reason: reviewVerdict(machine), stage });
 }
 
-function personFindings(findings: Findings, record: TaskRecord, stage: string, gate: PersonGate): void {
+function personFindings({ findings, record, review }: PeopleInput, passed: Passed, gate: PersonGate): void {
+  const { stage } = passed;
+  review.personGate(stage, passed.at);
   const approvals = record.approvals.filter((approval) => approval.stage === stage);
   if (approvals.length === 0) {
     const claim = gate === "approval" ? "a passed approval gate" : "a review that a person approved";
@@ -78,9 +73,7 @@ function personFindings(findings: Findings, record: TaskRecord, stage: string, g
     );
     return;
   }
-  for (const { at, by } of approvals) {
-    findings.attested.push({ gate, reason: `approved by ${by} at ${at}; the approval is not signed`, stage });
-  }
+  for (const approval of approvals) findings.attested.push({ gate, reason: review.approvalReason(approval), stage });
 }
 
 function reviewerOf(config: AriConfig): Reviewer {

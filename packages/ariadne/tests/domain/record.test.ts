@@ -6,6 +6,7 @@ import type { Amendment } from "../../src/domain/record";
 import {
   addNote,
   amend,
+  amendedText,
   amendedValues,
   approve,
   block,
@@ -17,16 +18,19 @@ import {
   recordWaiting,
   resolve,
   start,
+  withSignature,
 } from "../../src/domain/record";
 import type {
   ApprovedStage,
   FailedAttempt,
   GateResult,
   HistoryEvent,
+  SignatureEntry,
   StageEvidence,
   TaskRecord,
   TaskStatus,
 } from "../../src/domain/types";
+import { parseRecord } from "../../src/services/record-schema";
 import { exitFrom } from "../helpers/errors";
 
 const AT = "2026-11-29T10:00:00.000Z";
@@ -355,6 +359,58 @@ describe("amendedValues", () => {
     expect(amendedValues({ ...event, type: "started" })).toBeNull();
     expect(amendedValues({ ...event, detail: "Why (contract nothing)" })).toBeNull();
     expect(amendedValues({ ...event, detail: null })).toBeNull();
+  });
+
+  test("reads the reason and the tests digest that a signed contract decision covers", () => {
+    const event = amendedEvent({ base: "b".repeat(40) });
+
+    expect(amendedText(event)).toEqual({
+      reason: "Scope (grew), again",
+      testsDigest: sha256Hex(stableStringify(TESTS)),
+    });
+    expect(amendedText({ ...event, type: "started" })).toBeNull();
+    expect(amendedText({ ...event, detail: "Why" })).toBeNull();
+  });
+});
+
+describe("signatures", () => {
+  const ENTRY: SignatureEntry = {
+    at: LATER,
+    kind: "stage",
+    payload: "{}\n",
+    signature: "sig",
+    signer: "a@example.test",
+  };
+
+  function stored(record: TaskRecord): Record<string, unknown> {
+    return JSON.parse(stableStringify(record)) as Record<string, unknown>;
+  }
+
+  test("appends an entry and keeps the list in the order of time", () => {
+    const earlier = { ...ENTRY, at: AT, kind: "answer" as const };
+    const signed = withSignature(withSignature(active(), ENTRY), earlier);
+
+    expect(signed.signatures).toEqual([earlier, ENTRY]);
+    expect("signatures" in active()).toBe(false);
+  });
+
+  test("reads a record with signatures, and a record without them or with an empty list as before", () => {
+    const record = active();
+
+    expect(parseRecord("task", stored(withSignature(record, ENTRY))).signatures).toEqual([ENTRY]);
+    expect("signatures" in parseRecord("task", stored(record))).toBe(false);
+    expect("signatures" in parseRecord("task", { ...stored(record), signatures: [] })).toBe(false);
+    expect(stableStringify(parseRecord("task", stored(record)))).toBe(stableStringify(record));
+  });
+
+  test.each([
+    [{ ...ENTRY, kind: "config" }, "signatures[0].kind must be one of stage, answer, contract"],
+    [{ ...ENTRY, key: "x" }, 'signatures[0] has unknown key "key"'],
+    [{ ...ENTRY, payload: 1 }, "signatures[0].payload must be a string"],
+  ])("rejects the entry %j", (entry, message) => {
+    expect(exitFrom(() => parseRecord("task", { ...stored(active()), signatures: [entry] })).message).toContain(
+      message,
+    );
   });
 });
 

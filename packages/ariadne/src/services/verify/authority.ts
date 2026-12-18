@@ -213,7 +213,7 @@ function settledProblems(history: TaskHistory, record: TaskRecord): string[] {
 function changedFields(record: TaskRecord, reference: TaskRecord): string[] {
   const now: Record<string, unknown> = record;
   const then: Record<string, unknown> = reference;
-  return Object.keys(now)
+  return [...new Set([...Object.keys(now), ...Object.keys(then)])]
     .filter((field) => !MUTABLE_FIELDS.has(field))
     .sort(compareStrings)
     .filter((field) => stableStringify(now[field]) !== stableStringify(then[field]));

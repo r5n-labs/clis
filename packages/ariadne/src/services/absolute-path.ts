@@ -10,3 +10,9 @@ export function absolutePathEnvironment(environment: PathEnvironment = process.e
 export function withAbsolutePath(environment: PathEnvironment): PathEnvironment {
   return { ...environment, ...absolutePathEnvironment(environment) };
 }
+
+export function absoluteProgram(program: string, environment: PathEnvironment = process.env): string | null {
+  if (isAbsolute(program)) return Bun.which(program);
+  const path = absolutePathEnvironment(environment).PATH ?? "";
+  return path.length === 0 ? null : Bun.which(program, { PATH: path });
+}

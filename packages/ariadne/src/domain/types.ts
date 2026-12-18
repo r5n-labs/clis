@@ -99,6 +99,14 @@ export type Approval = ReviewedState & { stage: string; at: string; by: string }
 
 export type ApprovedStage = Omit<Approval, "at">;
 
+export const DECISION_KINDS = ["stage", "answer", "contract"] as const;
+export type DecisionKind = (typeof DECISION_KINDS)[number];
+
+export type SignatureEntry = { kind: DecisionKind; at: string; signer: string; payload: string; signature: string };
+
+export const SIGNING_POLICIES = ["off", "required"] as const;
+export type SigningPolicy = (typeof SIGNING_POLICIES)[number];
+
 export const NOTE_AUTHORS = ["run"] as const;
 export type NoteAuthor = (typeof NOTE_AUTHORS)[number];
 
@@ -122,6 +130,7 @@ export type TaskRecord = {
   journalStats: Record<string, number> | null;
   question: string | null;
   history: HistoryEvent[];
+  signatures?: SignatureEntry[];
 };
 
 export type Task = { contract: Contract; record: TaskRecord };
@@ -195,6 +204,7 @@ export type AriConfig = {
   run: RunSettings;
   agents: Record<string, AgentConfig>;
   routing: { default: AgentRef | null; stages: Record<string, AgentRef>; review: AgentRef | null };
+  decisions?: { signing: SigningPolicy };
 };
 
 export const JOURNAL_EVENT_TYPES = [

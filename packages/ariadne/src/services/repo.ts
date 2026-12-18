@@ -14,6 +14,7 @@ import { indexDirectoryPrefix } from "./temporary";
 export type GitOutput = { exitCode: number; stdout: string; stderr: string };
 
 export type GitOptions = { env?: GitEnvironment; allowedExitCodes?: readonly number[]; stdin?: string };
+export type GitConfigEntry = { scope: string; value: string };
 export type GitRunner = (cwd: string, args: readonly string[], options?: GitOptions) => Promise<GitOutput>;
 
 const NUL = "\0";
@@ -55,6 +56,9 @@ const WORKTREE_FIELD = "worktree ";
 const BARE_FIELD = "bare";
 const PRUNABLE_FIELD = "prunable";
 const ERROR_PREFIX = /^(?:error|fatal): /;
+const TRAILING_LINE_BREAK = /\r?\n$/;
+const SCOPE_SEPARATOR = "\t";
+const NOT_FOUND = -1;
 const STOP_SIGNAL = "SIGKILL";
 const runningGit = new Set<Bun.Subprocess>();
 let gitStopped = false;
@@ -137,6 +141,15 @@ export async function gitUserName(root: string): Promise<string | null> {
   const result = await runGit(root, ["config", "user.name"], { allowedExitCodes: [SUCCESS, CONFIG_UNSET] });
   const name = result.stdout.trim();
   return result.exitCode === SUCCESS && name.length > 0 ? name : null;
+}
+
+export async function gitConfigEntry(root: string, key: string): Promise<GitConfigEntry | null> {
+  const args = ["config", "--show-scope", "--get", key];
+  const result = await runGit(root, args, { allowedExitCodes: [SUCCESS, CONFIG_UNSET] });
+  const line = result.stdout.replace(TRAILING_LINE_BREAK, "");
+  const separator = line.indexOf(SCOPE_SEPARATOR);
+  if (result.exitCode !== SUCCESS || separator === NOT_FOUND) return null;
+  return { scope: line.slice(0, separator), value: line.slice(separator + 1) };
 }
 
 export async function changedFilesSince(root: string, base: string): Promise<string[]> {

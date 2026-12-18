@@ -8,7 +8,7 @@ import {
 } from "./agents-config";
 import { deepFreeze } from "./freeze";
 import { readReviewArgus } from "./review-argus";
-import type { AriConfig, RunNotify, RunSettings } from "./types";
+import { type AriConfig, type RunNotify, type RunSettings, SIGNING_POLICIES } from "./types";
 import { USAGE_PARSERS, type UsageParserName } from "./usage-parsers";
 import {
   childPath,
@@ -95,7 +95,9 @@ const ROOT_KEYS = [
   "run",
   "agents",
   "routing",
+  "decisions",
 ];
+const DECISIONS_KEYS = ["signing"];
 const RUN_KEYS = [
   "turnTimeoutSeconds",
   "retries",
@@ -204,6 +206,7 @@ function readConfig(value: unknown): AriConfig {
     run: readOptional(raw.run, structuredClone(RUN_DEFAULTS) as RunSettings, readRun),
     snapshots: field("snapshots", readSnapshotSettings),
     testGlobs: field("testGlobs", readFileGlobList),
+    ...(raw.decisions === undefined ? {} : { decisions: readDecisions(raw.decisions) }),
   };
   checkAgentReferences(config);
   checkUsageAgents(config);
@@ -366,6 +369,17 @@ export function branchNameProblem(name: string): string | null {
       (component) => component.length === 0 || component.startsWith(".") || component.endsWith(LOCK_SUFFIX),
     );
   return invalid ? "is not a valid branch name ('git check-ref-format --branch' refuses it)" : null;
+}
+
+function readDecisions(value: unknown): NonNullable<AriConfig["decisions"]> {
+  const isObject = typeof value === "object" && value !== null && !Array.isArray(value);
+  const keys = isObject ? Object.keys(value) : [];
+  if (!isObject || keys.some((key) => !DECISIONS_KEYS.includes(key))) {
+    throw new ValidationError(
+      `decisions must be an object that holds only decisions.signing, one of ${SIGNING_POLICIES.join(", ")}`,
+    );
+  }
+  return { signing: readEnum(SIGNING_POLICIES, (value as UnknownRecord).signing, "decisions.signing") };
 }
 
 function readRegression(value: unknown): AriConfig["regression"] {

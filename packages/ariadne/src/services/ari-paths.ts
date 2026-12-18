@@ -8,7 +8,8 @@ export const DESIGNS_PREFIX = ".ari/designs/";
 export const ARI_TASK_GLOBS: readonly string[] = [RECORD_GLOB, CONTRACT_GLOB];
 export const ARI_DOCUMENT_GLOBS: readonly string[] = [".ari/designs/**/*.md", ".ari/knowledge/*.md"];
 export const ARI_STATE_GLOBS: readonly string[] = [...ARI_TASK_GLOBS, ...ARI_DOCUMENT_GLOBS];
-export const ARI_CONFIG_GLOBS: readonly string[] = [CONFIG_PATH, ".ari/packs/*.yaml", ".ari/allowed_signers"];
+export const ALLOWED_SIGNERS_PATH = ".ari/allowed_signers";
+export const ARI_CONFIG_GLOBS: readonly string[] = [CONFIG_PATH, ".ari/packs/*.yaml", ALLOWED_SIGNERS_PATH];
 
 export function isAriStatePath(path: string, artifacts: readonly string[]): boolean {
   if (path.startsWith(DESIGNS_PREFIX) && artifacts.includes(path)) return true;

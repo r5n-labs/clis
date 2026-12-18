@@ -1,8 +1,9 @@
 import type { AriConfig, CheckEvidence, GateKind, Pack, TaskStatus } from "../../domain/types";
 import type { Gates } from "../finished-gates";
 import type { CheckoutGuard } from "./checkout";
+import type { SigningSource } from "./signatures";
 
-export type AttestedGate = { gate: GateKind; stage: string; reason: string };
+export type AttestedGate = { gate: GateKind | "decision"; stage: string; reason: string };
 
 export type Findings = { problems: string[]; attested: AttestedGate[] };
 
@@ -30,6 +31,7 @@ export type VerifyContext = {
   trees: Map<string, Promise<Record<string, string>>>;
   gates: Map<string, Promise<Gates | null>>;
   checkout: CheckoutGuard;
+  signing: SigningSource;
 };
 
 export type GateOutcome = { current: boolean; details: string[]; attested?: string };

@@ -1,14 +1,13 @@
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { compareStrings } from "../../domain/compare";
-import { parseConfig } from "../../domain/config";
 import { hashContract } from "../../domain/contract";
 import { matchesAny } from "../../domain/glob";
 import type { Contract, TaskRecord } from "../../domain/types";
 import { isAriConfigPath, isAriStatePath } from "../ari-paths";
 import { runGit } from "../repo";
-import { CONFIG_PATH, RECORD_GLOB } from "../store";
+import { RECORD_GLOB } from "../store";
 import { type TaskWindow, taskWindow } from "../task-changes";
-import { fileAt, isAncestor, type TaskCommits } from "../task-history";
+import { isAncestor, type TaskCommits } from "../task-history";
 import { type TaskHistory, taskHistory } from "./authority";
 import {
   type CommitPath,
@@ -22,6 +21,7 @@ import {
 } from "./commit-paths";
 import { DONE, hasRange, inRange, type RangedWindow, UNFINISHED, type VerifyContext } from "./context";
 import { contractAt, type RecordVersion, recordAt, sameIncarnation, shortCommit } from "./record-history";
+import { REF_CONFIG_INVALID, type RefPolicy, refConfig } from "./ref-config";
 import { artifactsAt } from "./reference";
 import { idsOf, startPositions, taskFilesAt } from "./selection";
 
@@ -29,7 +29,7 @@ export type UncoveredChange = CommitPath;
 export type CoverageLabel = { command: string; ref: string | null };
 export type Coverage = { uncovered: UncoveredChange[]; tasks: string[] };
 
-type Policy = { command: string; label: string };
+type Policy = RefPolicy;
 type Candidate = { commits: TaskCommits | null; history: TaskHistory; record: TaskRecord };
 type Cover = { id: string; commits: ReadonlySet<string>; scope: readonly string[]; artifacts: readonly string[] };
 
@@ -38,7 +38,6 @@ const NUL = "\0";
 const WRITTEN_RECORDS_ARGS = ["log", "-m", "--full-history", "--no-renames", "--format=", "--name-only", "-z"];
 const MERGE_PARENTS = 2;
 const NO_COVERAGE: Coverage = { tasks: [], uncovered: [] };
-const REF_CONFIG_INVALID = "VerifyRefConfigInvalid";
 const OCTOPUS_MERGE = "VerifyOctopusMerge";
 const GIT_TOO_OLD = "VerifyGitTooOld";
 
@@ -68,20 +67,8 @@ export async function coverage(
   return { tasks: [...new Set(unseen)].sort(compareStrings), uncovered: await ordered(context, uncovered) };
 }
 
-async function requiresTask(root: string, target: string, { command, label }: Policy): Promise<boolean> {
-  const text = await fileAt(root, target, CONFIG_PATH);
-  if (text === null) return false;
-  try {
-    return parseConfig(JSON.parse(text)).requireTask;
-  } catch (error) {
-    if (!(error instanceof Exit) && !(error instanceof SyntaxError)) throw error;
-    throw new Exit(
-      `the configuration at ${label} cannot be read: ${error.message}`,
-      `Fix ${CONFIG_PATH} at ${label}, or pass a ref whose configuration parses, then run '${command}' again`,
-      FAILURE_EXIT_CODE,
-      { cause: error, tag: REF_CONFIG_INVALID },
-    );
-  }
+async function requiresTask(root: string, target: string, policy: Policy): Promise<boolean> {
+  return (await refConfig(root, target, policy))?.requireTask ?? false;
 }
 
 async function mergeChanges(root: string, revisions: readonly string[], policy: Policy): Promise<UncoveredChange[]> {

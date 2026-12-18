@@ -1,5 +1,6 @@
 import { args, Exit, FAILURE_EXIT_CODE, type Output, positionals, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
+import { decisionSigner } from "../services/decisions/recording";
 import { gitUserName } from "../services/repo";
 import { snapshotAutomatically } from "../services/snapshots/save";
 import { trustKey } from "../services/trust/record";
@@ -99,8 +100,9 @@ export const approve = defineCommand({
       }
       case "answer": {
         const answer = flags.answer ?? "";
-        await confirmTaskDecision(root, { answer, id: target, kind: "answer" });
-        const resolved = await resolveTask(root, target, answer);
+        const decision = { answer, id: target, kind: "answer" as const };
+        const signer = await confirmTaskDecision(root, decision, () => decisionSigner(root, target));
+        const resolved = await resolveTask(root, target, answer, { signer });
         const { contract, record } = resolved.task;
         const result = { id: contract.id, knowledgeId: resolved.knowledgeId, status: record.status };
         ctx.output.result(
@@ -111,8 +113,9 @@ export const approve = defineCommand({
       }
       case "contract": {
         const reason = flags.reason ?? "";
-        await confirmTaskDecision(root, { id: target, kind: "contract", onto: flags.onto, reason });
-        const amended = await amendTask(root, target, reason, { onto: flags.onto });
+        const decision = { id: target, kind: "contract" as const, onto: flags.onto, reason };
+        const signer = await confirmTaskDecision(root, decision, () => decisionSigner(root, target));
+        const amended = await amendTask(root, target, reason, { onto: flags.onto, signer });
         const result = { base: amended.record.base, id: amended.contract.id, reason, status: amended.record.status };
         ctx.output.result(result, ({ id: accepted }) => `Accepted the changed contract of "${accepted}"`);
         return undefined;
@@ -132,8 +135,8 @@ function requireTerminalFor(mode: ApproveMode, flags: ApproveFlags): void {
 async function approveCurrentStage(output: Output, root: string, id: string): Promise<void> {
   const by = await gitUserName(root);
   if (by === null) throw new Exit("git user.name is not set", "Run 'git config user.name \"<your name>\"'");
-  await confirmTaskDecision(root, { by, id, kind: "stage" });
-  const task = await approveStage(root, id, by);
+  const signer = await confirmTaskDecision(root, { by, id, kind: "stage" }, () => decisionSigner(root, id));
+  const task = await approveStage(root, id, by, { signer });
   const approval = task.record.approvals.at(-1);
   const saved = await snapshotAutomatically(root, task.contract.id, "approve");
   if (saved.warning !== null) process.stderr.write(`${saved.warning}\n`);

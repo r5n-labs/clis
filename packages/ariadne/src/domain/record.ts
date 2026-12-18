@@ -11,6 +11,7 @@ import type {
   HistoryType,
   JournalEvent,
   NoteAuthor,
+  SignatureEntry,
   StageEvidence,
   TaskRecord,
   TaskStatus,
@@ -25,8 +26,9 @@ const HEX_RADIX = 16;
 const NO_MARKER = -1;
 const LINE_BREAK = "\n";
 const NULL_TEXT = "null";
+const TESTS_GROUP = 4;
 const AMENDED_DETAIL =
-  / \(contract ([0-9a-f]{64}), (?:gates ([0-9a-f]{64}|null), )?locks ([0-9a-f]{64}), tests [0-9a-f]{64}(?:, base ([0-9a-f]+|null) -> ([0-9a-f]+))?\)$/;
+  / \(contract ([0-9a-f]{64}), (?:gates ([0-9a-f]{64}|null), )?locks ([0-9a-f]{64}), tests ([0-9a-f]{64})(?:, base ([0-9a-f]+|null) -> ([0-9a-f]+))?\)$/;
 
 export type AmendedValues = {
   contractHash: string;
@@ -34,6 +36,8 @@ export type AmendedValues = {
   locksDigest: string;
   base: { from: string | null; to: string } | null;
 };
+
+export type AmendedText = { reason: string; testsDigest: string };
 
 export type FrozenHashes = {
   contractHash: string;
@@ -289,11 +293,24 @@ export function frozenDigest(hashes: Record<string, string>): string {
 
 export function amendedValues(event: HistoryEvent): AmendedValues | null {
   if (event.type !== "amended" || event.detail === null) return null;
-  const [contractHash, gates, locksDigest, from, to] = AMENDED_DETAIL.exec(event.detail)?.slice(1) ?? [];
+  const [contractHash, gates, locksDigest, , from, to] = AMENDED_DETAIL.exec(event.detail)?.slice(1) ?? [];
   if (contractHash === undefined || locksDigest === undefined) return null;
   const gatesHash = gates === undefined ? undefined : gates === NULL_TEXT ? null : gates;
   const base = to === undefined ? null : { from: from === NULL_TEXT || from === undefined ? null : from, to };
   return { base, contractHash, gatesHash, locksDigest };
+}
+
+export function amendedText(event: HistoryEvent): AmendedText | null {
+  if (event.type !== "amended" || event.detail === null) return null;
+  const match = AMENDED_DETAIL.exec(event.detail);
+  const testsDigest = match?.[TESTS_GROUP];
+  if (match === null || testsDigest === undefined) return null;
+  return { reason: event.detail.slice(0, match.index), testsDigest };
+}
+
+export function withSignature(record: TaskRecord, entry: SignatureEntry): TaskRecord {
+  const signatures = [...(record.signatures ?? []), entry].sort((left, right) => compareStrings(left.at, right.at));
+  return { ...record, signatures };
 }
 
 function requireStatus(record: TaskRecord, allowed: readonly TaskStatus[], action: string): void {

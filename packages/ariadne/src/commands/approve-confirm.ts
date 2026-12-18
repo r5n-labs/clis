@@ -6,6 +6,7 @@ import { availablePacks, gatesHash, resolvePack } from "../domain/packs";
 import { amend, approve, type FrozenHashes, resolve } from "../domain/record";
 import type { AriConfig, Stage, TaskRecord } from "../domain/types";
 import { escapeHidden } from "../domain/visible-text";
+import type { DecisionSigner } from "../services/decisions/recording";
 import { currentStage, reviewedState, scopedTestHashes } from "../services/gates";
 import { fileHashes, mergeBase, resolveCommit } from "../services/repo";
 import { listProjectPacks, readConfig, readTask, type StoredTask } from "../services/store";
@@ -48,15 +49,21 @@ export function requireDecisionTerminal(form: string, word: string): void {
   );
 }
 
-export async function confirmTaskDecision(root: string, decision: PendingDecision): Promise<void> {
+export async function confirmTaskDecision(
+  root: string,
+  decision: PendingDecision,
+  prepareSigner: () => Promise<DecisionSigner | null>,
+): Promise<DecisionSigner | null> {
   const before = readDecisionTask(root, decision);
   requireAcceptable(decision, before);
+  const signer = await prepareSigner();
   const frozen = await frozenState(root, decision, before);
-  const lines = summary(decision, before);
+  const lines = [...summary(decision, before), ...(signer === null ? [] : [signer.summary])];
   await confirmTyped({ expected: decision.id, kept: NOTHING_RECORDED, lines, word: TASK_ID_WORD });
   const after = readDecisionTask(root, decision);
   requireUnchanged(decision.id, basisChange(before.task.record, after.task.record));
   requireUnchanged(decision.id, frozenChange(frozen, await frozenState(root, decision, after)));
+  return signer;
 }
 
 export async function confirmRevoke(root: string): Promise<void> {

@@ -32,6 +32,7 @@ import {
   sharedRun,
 } from "./reproduce";
 import { windowChanges } from "./scope";
+import type { DecisionReview } from "./signatures";
 import { contractWhenPassed } from "./stage-contract";
 
 export type Recomputed = Findings & { gates: PlannedGate[] };
@@ -41,6 +42,7 @@ export type RecomputeInput = {
   task: Task;
   references: References;
   otherFinishes: readonly string[];
+  decisions: DecisionReview;
 };
 
 type Walk = RecomputeInput & { result: Recomputed; rangeFiles: Promise<ReadonlySet<string>> | null };
@@ -76,13 +78,16 @@ export async function recomputeTask(input: RecomputeInput): Promise<Recomputed> 
       await recomputeGate(walk, entry, gate, position, final);
     }
   }
-  const { references, result, task } = walk;
+  const { decisions, references, result, task } = walk;
   const contract = criteria ? criteriaProblems(task.contract) : [];
+  const signed = decisions.findings();
   result.problems.push(
     ...contract.map((problem) => `the record passed the criteria gate, but the contract fails it: ${problem}`),
     ...eventProblems(task.record),
     ...omittedGateProblems(task, references),
+    ...signed.problems,
   );
+  result.attested.push(...signed.attested);
   return result;
 }
 
@@ -93,11 +98,11 @@ async function recomputeGate(
   position: number,
   final: boolean,
 ): Promise<void> {
-  const { references, result, task } = walk;
+  const { decisions, references, result, task } = walk;
   switch (gate.gate) {
     case "approval":
     case "review":
-      peopleGateFindings(result, task.record, entry.stage, gate, references);
+      peopleGateFindings({ findings: result, record: task.record, references, review: decisions }, entry, gate);
       return;
     case "artifact":
       await artifactGate(walk, entry, gate, position);

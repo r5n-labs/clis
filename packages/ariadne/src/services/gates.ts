@@ -17,8 +17,9 @@ import type {
   Stage,
   Task,
 } from "../domain/types";
-import { designArtifacts, scopedPaths } from "./ari-paths";
+import { ALLOWED_SIGNERS_PATH, designArtifacts, scopedPaths } from "./ari-paths";
 import { type ArtifactGate, artifactFile, artifactResult, localEntriesOf, workingArtifact } from "./artifact-gate";
+import { countedApprovals } from "./decisions/local-check";
 import {
   type CommandSpec,
   failingChecks,
@@ -229,8 +230,15 @@ function sameState(left: ReviewedState, right: ReviewedState): boolean {
 
 async function approvalGate(kind: ReviewKind, context: GateContext): Promise<GateResult> {
   const stage = context.stage.name;
-  const approve = `a human runs 'ari approve ${context.task.contract.id}'`;
-  const approvals = context.task.record.approvals.filter((approval) => approval.stage === stage);
+  const { contract, record } = context.task;
+  const approve = `a human runs 'ari approve ${contract.id}'`;
+  const recorded = record.approvals.filter((approval) => approval.stage === stage);
+  const signed = await countedApprovals({ config: context.config, record, root: context.root }, recorded);
+  if (signed?.length === 0) {
+    const listed = `a person runs 'ari approve ${contract.id}' with a key that ${ALLOWED_SIGNERS_PATH} lists`;
+    return gateResult(kind, false, `stage ${stage} has no approval with a valid signature; ${listed}`);
+  }
+  const approvals = signed ?? recorded;
   if (approvals.length === 0) return gateResult(kind, false, `stage ${stage} has no approval; ${approve}`);
   const state = await currentState(context);
   const current = approvals.filter((approval) => sameState(approval, state));
