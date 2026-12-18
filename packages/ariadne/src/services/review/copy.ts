@@ -15,10 +15,11 @@ import { importedPaths } from "../../domain/instruction-imports";
 import { entryAt } from "../paths";
 import { type GitRunner, splitNul } from "../repo";
 import { REPOSITORY } from "./copy-git";
+import { type ChangeSide, changedManifests, isLauncher, isPresent, isRegularFile } from "./copy-launchers";
 
 export const WITHHELD_SUFFIX = ".ari-withheld";
 
-type Change = { path: string; inSnapshot: boolean; regularAtBase: boolean };
+type Change = { path: string; base: ChangeSide; snapshot: ChangeSide };
 type Staged = { mode: string; oid: string; path: string };
 type Rename = { from: string; to: string };
 type Copy = {
@@ -26,6 +27,7 @@ type Copy = {
   directory: string;
   base: string;
   changes: ReadonlyMap<string, readonly Change[]>;
+  manifests: ReadonlySet<string>;
   atBase: Set<string>;
   renames: Rename[];
   staged: readonly Staged[];
@@ -45,23 +47,12 @@ const AGENT_CONFIG_NAMES = foldedSet([
 ]);
 const ENVIRONMENT_NAME = ".env";
 const INSTRUCTION_NAMES = foldedSet(["AGENTS.md", "AGENTS.override.md", "CLAUDE.local.md", "CLAUDE.md", "GEMINI.md"]);
-const LAUNCHER_NAMES = foldedSet([
-  ".mise.toml",
-  ".npmrc",
-  ".tool-versions",
-  ".yarnrc",
-  ".yarnrc.yml",
-  "bunfig.toml",
-  "mise.toml",
-]);
 const CLAUDE_DIRECTORY_INSTRUCTIONS = foldedSet(["AGENTS.md", "CLAUDE.md"]);
 const CLAUDE_RULES_DIRECTORY = "rules";
 const RULE_EXTENSION = ".md";
 const ATTRIBUTES_FILE = ".gitattributes";
 const NAME_TOO_LONG = "ENAMETOOLONG";
 const RAW_FIELDS_PER_CHANGE = 2;
-const REGULAR_MODE_PREFIX = "100";
-const ABSENT_MODE = "000000";
 const NUL = "\0";
 
 export function requireCopyOutside(root: string): void {
@@ -84,32 +75,34 @@ export async function withholdAgentConfig(
 ): Promise<void> {
   const changes = await changesBetween(git, directory, base, snapshot);
   const staged = await stagedFiles(git, directory);
+  const folded = changes.map((change) => ({ ...change, folded: foldName(change.path) }));
   const copy: Copy = {
     atBase: new Set(),
     base,
     changes: Map.groupBy(changes, ({ path }) => foldName(path)),
     directory,
     git,
+    manifests: await changedManifests(git, directory, folded),
     renames: [],
     staged,
   };
   withholdWithin(copy, "", false);
-  const touched = changes.filter((change) => change.regularAtBase).map(({ path }) => path);
+  const touched = changes.filter((change) => isRegularFile(change.base)).map(({ path }) => path);
   const moved = movedFiles(copy).filter(({ path }) => !copy.changes.has(foldName(path)));
-  await restore(copy, [...touched, ...moved.map(({ path }) => path)].filter(isKeptAtBasePath));
+  const kept = [...touched, ...moved.map(({ path }) => path)].filter((path) => isKeptAtBasePath(copy, path));
+  await restore(copy, kept);
   await withholdImported(copy);
   await keepStoredContent(copy);
   await git(directory, ["add", "--all", "--force", "--sparse", "--", "."]);
 }
 
 async function changesBetween(git: GitRunner, directory: string, base: string, snapshot: string): Promise<Change[]> {
-  const raw = await git(directory, ["diff", "--raw", "-z", "--no-renames", base, snapshot, "--"]);
+  const raw = await git(directory, ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", base, snapshot, "--"]);
   const fields = splitNul(raw.stdout);
   return fields.flatMap((field, index) => {
     if (index % RAW_FIELDS_PER_CHANGE !== 0) return [];
-    const [baseMode = "", mode = ""] = field.slice(1).split(" ");
-    const regularAtBase = baseMode.startsWith(REGULAR_MODE_PREFIX);
-    return [{ inSnapshot: mode !== ABSENT_MODE, path: fields[index + 1] ?? "", regularAtBase }];
+    const [baseMode = "", mode = "", baseOid = "", oid = ""] = field.slice(1).split(" ");
+    return [{ base: { mode: baseMode, oid: baseOid }, path: fields[index + 1] ?? "", snapshot: { mode, oid } }];
   });
 }
 
@@ -132,7 +125,7 @@ function withholdWithin(copy: Copy, parent: string, configured: boolean): void {
     const config = AGENT_CONFIG_NAMES.has(foldName(entry.name));
     if (entry.isDirectory()) withholdWithin(copy, path, configured || config);
     const untrusted = configured || entry.isSymbolicLink() || copy.changes.has(foldName(path));
-    if (config || (isKeptAtBase(entry.name) && untrusted)) withhold(copy, path);
+    if (config || (isKeptAtBase(copy, path, entry) && untrusted)) withhold(copy, path);
   }
 }
 
@@ -140,9 +133,8 @@ function isInstructionName(entry: Dirent): boolean {
   return INSTRUCTION_NAMES.has(foldName(entry.name));
 }
 
-function isKeptAtBase(name: string): boolean {
-  const folded = foldName(name);
-  return INSTRUCTION_NAMES.has(folded) || LAUNCHER_NAMES.has(folded);
+function isKeptAtBase(copy: Copy, path: string, entry: Dirent): boolean {
+  return isInstructionName(entry) || isLauncher(foldName(path), entry.isSymbolicLink(), copy.manifests);
 }
 
 function isLeftOut(name: string): boolean {
@@ -246,10 +238,10 @@ async function holdAtBase(copy: Copy, target: string): Promise<void> {
   if (link !== undefined) withhold(copy, link);
   if (copy.atBase.has(foldName(target))) return;
   const changes = copy.changes.get(foldName(target)) ?? [];
-  for (const { inSnapshot, path } of changes) {
-    if (inSnapshot && entryAt(join(copy.directory, path)) !== null) withhold(copy, path);
+  for (const { path, snapshot } of changes) {
+    if (isPresent(snapshot) && entryAt(join(copy.directory, path)) !== null) withhold(copy, path);
   }
-  const restorable = changes.filter((change) => change.regularAtBase && isImportable(change.path));
+  const restorable = changes.filter((change) => isRegularFile(change.base) && isImportable(change.path));
   const paths = restorable.map(({ path }) => path);
   await restore(copy, paths);
 }
@@ -274,7 +266,7 @@ function movedFiles(copy: Copy): (Staged & { to: string })[] {
           : path,
       file.path,
     );
-    const regular = to !== file.path && file.mode.startsWith(REGULAR_MODE_PREFIX);
+    const regular = to !== file.path && isRegularFile(file);
     return regular && entryAt(join(copy.directory, to))?.isFile() ? [{ ...file, to }] : [];
   });
 }
@@ -291,14 +283,14 @@ function isInstructionPath(path: string): boolean {
   return within[0] === CLAUDE_RULES_DIRECTORY && name.endsWith(RULE_EXTENSION);
 }
 
-function isLauncherPath(path: string): boolean {
-  const parents = path.split("/").map(foldName);
-  const name = parents.pop() ?? "";
-  return LAUNCHER_NAMES.has(name) && !parents.some((parent) => AGENT_CONFIG_NAMES.has(parent) || isLeftOut(parent));
+function isLauncherPath(copy: Copy, path: string): boolean {
+  const parents = path.split("/").map(foldName).slice(0, -1);
+  const configures = parents.some((parent) => AGENT_CONFIG_NAMES.has(parent) || isLeftOut(parent));
+  return !configures && isLauncher(foldName(path), false, copy.manifests);
 }
 
-function isKeptAtBasePath(path: string): boolean {
-  return isInstructionPath(path) || isLauncherPath(path);
+function isKeptAtBasePath(copy: Copy, path: string): boolean {
+  return isInstructionPath(path) || isLauncherPath(copy, path);
 }
 
 function isImportable(path: string): boolean {

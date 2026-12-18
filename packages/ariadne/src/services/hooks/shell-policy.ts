@@ -1,8 +1,18 @@
 import { resolve } from "node:path";
-import { ARI_DIRECTORY } from "../store";
-import { canonicalPath, inside, type Project, type ProjectFinder } from "./projects";
-import { baseName, everyCommand, gitCall, type ShellCommand, shellCommands } from "./shell-words";
-import { type ShellStep, shellSteps, simpleWords } from "./shell-writes";
+import { insideRun } from "../run-marker";
+import type { ProjectFinder } from "./projects";
+import { mentionOf, mentionReason } from "./shell-mentions";
+import {
+  baseName,
+  everyCommand,
+  gitCall,
+  INTERPRETER,
+  SHELL,
+  SHELL_CODE,
+  type ShellCommand,
+  shellCommands,
+} from "./shell-words";
+import { runnerOf, type ShellStep, shellSteps, simpleWords } from "./shell-writes";
 import type { HookDecision } from "./types";
 import { writeProblems } from "./write-policy";
 
@@ -14,7 +24,6 @@ const UNINSTALL_REASON =
   "'ari uninstall' and 'ari hooks uninstall' remove the hooks that guard this repository; ask a person to run them";
 const COMMIT_REASON =
   "'git commit --no-verify' skips ari's pre-commit scope check; commit without --no-verify, -n or core.hooksPath, and fix what the check reports";
-const ADVICE = "run it as a plain command with literal paths, or ask a person to run it";
 const ARI_WORD = /(?:^|\/)(?:ari|ariadne)(?:@[^/]*)?$/;
 const APPROVE = "approve";
 const MEMORY = "memory";
@@ -34,7 +43,6 @@ const HOOKS_PATH = /^core\.hookspath$/i;
 const HOOKS_PATH_SETTING = /^(?:--config-env=)?core\.hookspath=|^GIT_CONFIG_KEY_\d+=core\.hookspath$/i;
 const CONFIG_UNSET = /^(?:--)?unset/;
 const SKIPS_HOOKS = /^(?:--no-veri(?:f|fy)?|-[^-\smFcCtSu]*n\S*)$/;
-const STATE_MENTION = /(?<![\w-])\.ari(?![\w.-])/;
 const WORD_BREAK = /[\s'"`;&|()<>=,]+/;
 const ACTIONS: readonly [RegExp, RegExp | null][] = [
   [/^(?:cp|dd|eval|ln|mkdir|mv|rm|rmdir|tee|touch|truncate|xargs)$/, null],
@@ -42,13 +50,11 @@ const ACTIONS: readonly [RegExp, RegExp | null][] = [
   [/^git$/, /^(?:checkout|restore)$/],
   [/^sed$/, /^(?:-[a-zA-Z]*i|--in-place)/],
 ];
-const SHELL = /^(?:ba|da|fi|k|z)?sh$/;
-const SHELL_CODE = /^-[a-z]*c$/;
-const INTERPRETER = /^(?:bun|deno|node|perl|php|python|ruby)[\d.]*$/;
-const INTERPRETER_CODE = /^(?:-[a-zA-Z]*[ceEip]|--eval|--print)$/;
+const INTERPRETER_CODE = /^(?:-[a-zA-Z]*[ceEipr]|--eval|--print)$/;
 
 export async function shellDecision(projects: ProjectFinder, command: string, cwd: string): Promise<HookDecision> {
-  const { directory, steps } = shellSteps(shellCommands(command), cwd);
+  const commands = shellCommands(command);
+  const { directory, steps } = shellSteps(commands, cwd);
   const home = [...new Set([...(await projects.governing(cwd)), ...(await projects.governing(directory))])];
   const forbidden = forbiddenReason(everyCommand(command));
   if (forbidden !== null && (home.length > 0 || (await namesProject(projects, command, cwd)))) {
@@ -61,12 +67,9 @@ export async function shellDecision(projects: ProjectFinder, command: string, cw
   if (problems.length > 0) return { kind: "deny", reason: [...new Set(problems)].join("; ") };
   const writer = steps.filter(({ resolved }) => !resolved).flatMap((step) => unresolvedWriter(step) ?? [])[0];
   const guarded = home.filter(({ fault, workspace }) => fault !== null || workspace?.task != null);
-  const mention = writer === undefined ? null : mentioned(guarded, command, [cwd, directory]);
-  if (mention === null) return { kind: "allow" };
-  return {
-    kind: "ask",
-    reason: `the command mentions ${mention}, which ari protects, and ari does not resolve what its '${writer}' writes; ${ADVICE}`,
-  };
+  const found = await mentionOf(projects, commands, { cwd, directory, guarded, writer: writer ?? null });
+  if (found === null) return { kind: "allow" };
+  return { kind: insideRun() ? "deny" : "ask", reason: mentionReason(found.mention, found.writer) };
 }
 
 function forbiddenReason(commands: readonly ShellCommand[]): string | null {
@@ -125,7 +128,7 @@ function setsHooksPath(args: readonly string[]): boolean {
 }
 
 function unresolvedWriter({ command, hiddenOutput }: ShellStep): string | null {
-  const [program] = simpleWords(command);
+  const program = runnerOf(command)?.name ?? simpleWords(command)[0];
   const words = command.words.flatMap((word) => word.split(WORD_BREAK)).filter((word) => word.length > 0);
   const writer = words.map(baseName).find((name, index) => mayWrite(name, program, words, index + 1));
   return writer ?? (hiddenOutput ? ">" : null);
@@ -143,19 +146,4 @@ function mayWrite(name: string, program: string | undefined, words: readonly str
   return shell
     ? rest.some((word) => SHELL_CODE.test(word))
     : rest.slice(0, operand === -1 ? rest.length : operand).some((word) => INTERPRETER_CODE.test(word));
-}
-
-function mentioned(projects: readonly Project[], command: string, bases: readonly string[]): string | null {
-  if (projects.length > 0 && STATE_MENTION.test(command)) return ARI_DIRECTORY;
-  const words = new Set(command.split(WORD_BREAK));
-  for (const { root, workspace } of projects) {
-    const locked = Object.keys(workspace?.task?.record.lockHashes ?? {});
-    const names = new Set(locked.map(baseName));
-    for (const word of [...words].filter((candidate) => names.has(baseName(candidate)))) {
-      const files = [root, ...bases].map((base) => inside(root, canonicalPath(resolve(base, word))));
-      const file = files.find((candidate) => candidate !== null && locked.includes(candidate));
-      if (file !== undefined) return file;
-    }
-  }
-  return null;
 }

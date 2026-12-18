@@ -7,6 +7,7 @@ import {
   readRouting,
 } from "./agents-config";
 import { deepFreeze } from "./freeze";
+import { readModelName } from "./model-name";
 import { readReviewArgus } from "./review-argus";
 import type { AriConfig, RunNotify, RunSettings } from "./types";
 import { USAGE_PARSERS, type UsageParserName } from "./usage-parsers";
@@ -380,24 +381,27 @@ function readRegression(value: unknown): AriConfig["regression"] {
 }
 
 function readReview(value: unknown): AriConfig["review"] {
-  const raw = readObject(value, "review", ["command", "agent", "model", "argus"]);
+  const raw = readObject(value, "review", ["command", "agent", "model", "argus", "timeoutSeconds"]);
   const command = fieldsOf(raw, "review", DEFAULT_CONFIG.review)("command", readNullableString);
   if (command !== null && command.trim().length === 0) {
     throw new ValidationError("review.command must be a command or null");
   }
   const agent = readOptional(raw.agent, null, (field) => (field === null ? null : readName(field, "review.agent")));
   const model = readOptional(raw.model, null, (field) =>
-    field === null ? null : readNonEmptyString(field, "review.model"),
+    field === null ? null : readModelName(field, "review.model"),
   );
   if (command !== null && agent !== null) {
     throw new ValidationError("review.command and review.agent are alternatives; set only one of them");
   }
   if (model !== null && agent === null) throw new ValidationError("review.model needs review.agent");
   const argus = raw.argus === undefined ? null : readReviewArgus(raw.argus);
+  const timeoutSeconds =
+    raw.timeoutSeconds === undefined ? null : readPositiveNumber(raw.timeoutSeconds, "review.timeoutSeconds");
   return {
     command,
     ...(agent === null ? {} : { agent }),
     ...(model === null ? {} : { model }),
     ...(argus === null ? {} : { argus }),
+    ...(timeoutSeconds === null ? {} : { timeoutSeconds }),
   };
 }

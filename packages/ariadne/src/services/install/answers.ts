@@ -1,4 +1,5 @@
 import { UsageError } from "@r5n/cli-core";
+import { isModelName, MODEL_NAME_HINT, modelNameProblem } from "../../domain/model-name";
 import type { RoutingChoice } from "../agents/routing-setup";
 import {
   AGENT_KINDS,
@@ -121,8 +122,8 @@ export function parseAgents(value: string, command: "install" | "uninstall"): In
 function routingFlags(flags: InstallFlags): RoutingChoice | undefined {
   const task = text(flags.taskAgent, "--task-agent");
   const review = text(flags.reviewAgent, "--review-agent");
-  const taskModel = text(flags.taskModel, "--task-model");
-  const reviewModel = text(flags.reviewModel, "--review-model");
+  const taskModel = modelText(flags.taskModel, "--task-model");
+  const reviewModel = modelText(flags.reviewModel, "--review-model");
   if (task === undefined && review === undefined) {
     const stray = taskModel !== undefined ? "--task-model" : reviewModel !== undefined ? "--review-model" : null;
     if (stray === null) return undefined;
@@ -140,4 +141,10 @@ function text(value: string | undefined, flag: string): string | undefined {
   const trimmed = value.trim();
   if (trimmed.length > 0) return trimmed;
   throw new UsageError(`${flag} must not be empty`, `Leave ${flag} out, or give it a value`);
+}
+
+function modelText(value: string | undefined, flag: string): string | undefined {
+  const model = text(value, flag);
+  if (model === undefined || isModelName(model)) return model;
+  throw new UsageError(modelNameProblem(flag), MODEL_NAME_HINT);
 }

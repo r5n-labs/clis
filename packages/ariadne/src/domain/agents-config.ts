@@ -1,3 +1,4 @@
+import { readModelName } from "./model-name";
 import type { AgentConfig, AgentRef, AgentRole, AriConfig } from "./types";
 import {
   childPath,
@@ -44,7 +45,7 @@ function readAgent(value: unknown, path: string): AgentConfig {
   if (raw.reviewCommand !== undefined) {
     agent.reviewCommand = readCommand(raw.reviewCommand, childPath(path, "reviewCommand"));
   }
-  if (raw.model !== undefined) agent.model = readNonEmptyString(raw.model, childPath(path, "model"));
+  if (raw.model !== undefined) agent.model = readModelName(raw.model, childPath(path, "model"));
   if (raw.modelFlag !== undefined) agent.modelFlag = readFlag(raw.modelFlag, childPath(path, "modelFlag"));
   if (raw.env !== undefined) agent.env = readEnvNames(raw.env, childPath(path, "env"));
   if (raw.inheritEnv !== undefined) agent.inheritEnv = readBoolean(raw.inheritEnv, childPath(path, "inheritEnv"));
@@ -73,7 +74,7 @@ export function readAgentRef(value: unknown, path: string): AgentRef | null {
   if (typeof value === "string") return parseAgentRef(value, path);
   const raw = readObject(value, path, REF_KEYS);
   const agent = readName(raw.agent, childPath(path, "agent"));
-  const model = readOptional(raw.model, null, (field) => readNonEmptyString(field, childPath(path, "model")));
+  const model = readOptional(raw.model, null, (field) => readModelName(field, childPath(path, "model")));
   return { agent, model };
 }
 
@@ -87,7 +88,7 @@ function parseAgentRef(text: string, path: string): AgentRef {
   const separator = text.indexOf(MODEL_SEPARATOR);
   if (separator === -1) return { agent: readName(text, path), model: null };
   const agent = readName(text.slice(0, separator), `${path} (agent)`);
-  const model = readNonEmptyString(text.slice(separator + 1), `${path} (model)`);
+  const model = readModelName(text.slice(separator + 1), `${path} (model)`);
   return { agent, model };
 }
 
