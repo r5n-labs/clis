@@ -179,7 +179,7 @@ export type AriConfig = {
   checkTimeoutSeconds: number;
   testGlobs: string[];
   regression: { setup: string[] };
-  review: { command: string | null; agent?: string; model?: string; argus?: ReviewArgus };
+  review: { command: string | null; agent?: string; model?: string; argus?: ReviewArgus; timeoutSeconds?: number };
   context: { budget: number; journalTail: number; briefBytes: number };
   hooks: { brief: boolean };
   knowledge: {

@@ -1,6 +1,7 @@
 export const SESSION_RULES = [
   "Rules:",
   "- Change only files inside the active task's scope.",
+  "- Read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change files with your editor tool: the shell hook stops a command that can write and names ari's own files under .ari/.",
   "- Run 'ari check' before 'ari done', and fix what it reports.",
   "- Never run 'ari approve' or 'ari memory --restore': people run them.",
   `- When you are stuck, run 'ari task <id> --block "<question>"' and stop.`,

@@ -10,7 +10,7 @@ import {
 } from "../services/agents/manage";
 import { AGENT_PRESETS, PRESET_ROLES, requirePresetRole } from "../services/agents/presets";
 import { carryTrust } from "../services/trust/carry";
-import { optionalText, projectRoot } from "./shared";
+import { modelOption, optionalText, projectRoot } from "./shared";
 
 const PRESET_NAMES = AGENT_PRESETS.map((preset) => preset.name).join(", ");
 
@@ -43,7 +43,7 @@ const add = defineCommand({
     const root = await projectRoot();
     const change = await carryTrust(root, () =>
       addAgent(root, {
-        model: optionalText(ctx.args.model, "--model"),
+        model: modelOption(ctx.args.model, "--model"),
         name: optionalText(ctx.args.name, "--name"),
         preset: ctx.positionals.preset,
         role: requirePresetRole(ctx.args.role),

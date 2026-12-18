@@ -1,4 +1,5 @@
 import { Cancel, color, confirm, log, multiselect, note, select, text } from "@r5n/cli-core";
+import { isModelName, modelNameProblem } from "../domain/model-name";
 import type { AgentRef } from "../domain/types";
 import type { RoutingChoice } from "../services/agents/routing-setup";
 import { explicitTargets, type FlagAnswers, needsSetup } from "../services/install/answers";
@@ -167,9 +168,19 @@ async function pickAgent(
 }
 
 async function modelStep(message: string, current: string | null): Promise<string | null> {
-  const answer = await text({ initialValue: current ?? "", message, placeholder: MODEL_PLACEHOLDER });
+  const answer = await text({
+    initialValue: current ?? "",
+    message,
+    placeholder: MODEL_PLACEHOLDER,
+    validate: typedModelProblem,
+  });
   const model = (answer ?? "").trim();
   return model.length === 0 ? null : model;
+}
+
+function typedModelProblem(value: string | undefined): string | undefined {
+  const model = (value ?? "").trim();
+  return model.length === 0 || isModelName(model) ? undefined : modelNameProblem("The model");
 }
 
 function sameAgent(ref: AgentRef | null, agent: string): string | null {

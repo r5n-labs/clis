@@ -1,6 +1,8 @@
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { agentRoles, MODEL_PLACEHOLDER, PROMPT_PLACEHOLDER } from "../domain/agents-config";
+import { isModelName, MODEL_NAME_HINT, MODEL_NAME_RULE } from "../domain/model-name";
 import type { AgentConfig, AgentRef, AgentRole, AriConfig } from "../domain/types";
+import { escapeHidden } from "../domain/visible-text";
 import { DETACHED_GIT_ENVIRONMENT } from "./git-environment";
 import { haltIfInterrupted, onInterrupt } from "./interrupts";
 import { groupAlive, signalGroup } from "./process-group";
@@ -117,6 +119,14 @@ export function selectAgent(config: AriConfig, request: AgentRequest): AgentInvo
 
 export function agentArgv(invocation: AgentInvocation, prompt: string): string[] {
   const { config, model, name, role } = invocation;
+  if (model !== null && !isModelName(model)) {
+    throw new Exit(
+      `The model "${escapeHidden(model)}" of agent "${name}" is not a model name`,
+      `${MODEL_NAME_HINT}; ${MODEL_NAME_RULE}`,
+      FAILURE_EXIT_CODE,
+      { tag: "AgentModelInvalid" },
+    );
+  }
   const key = role === "review" && config.reviewCommand !== undefined ? "reviewCommand" : "command";
   const command = config[key] ?? config.command;
   const path = `agents.${name}.${key}`;

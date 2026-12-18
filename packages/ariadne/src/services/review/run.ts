@@ -5,6 +5,7 @@ import { PROMPT_PLACEHOLDER } from "../../domain/agents-config";
 import { startCommand } from "../../domain/commands";
 import { sha256Hex } from "../../domain/hash";
 import { questionDetail, type ReviewSummaryKind, reviewSummary } from "../../domain/outcomes";
+import { reviewLimit, reviewLimitDetail } from "../../domain/review-limit";
 import type { AriConfig, CheckEvidence, GateResult, Task } from "../../domain/types";
 import { type PathEnvironment, withAbsolutePath } from "../absolute-path";
 import { type AgentInvocation, agentArgv, agentEnvironment, runAgentProcess, selectAgent } from "../agent-process";
@@ -129,7 +130,7 @@ async function classifiedReview(
     diff,
     stage: target.stage,
   });
-  const timeoutSeconds = agent.config.timeoutSeconds ?? config.checkTimeoutSeconds;
+  const limit = reviewLimit(config, agent);
   const settings = await copySettings(root);
   const git = copyGit(settings);
   const started = performance.now();
@@ -144,7 +145,7 @@ async function classifiedReview(
           cwd: directory,
           environment: reviewEnvironment(agent),
           stdout: "capture",
-          timeoutSeconds,
+          timeoutSeconds: limit.seconds,
           trust: { config, root },
           ...(target.ledger === undefined || target.ledger === null
             ? {}
@@ -172,7 +173,9 @@ async function classifiedReview(
   const parsed = parseVerdict(ran.stdout, offered.size === 0 ? [] : [ANSWERS_KEY]);
   const blocking = parsed.verdict === null ? [] : blockingFindings(parsed.verdict);
   const runProblems = [
-    ...(ran.timedOut ? [`the review agent did not finish within ${timeoutSeconds} seconds`] : []),
+    ...(ran.timedOut
+      ? [`the review agent did not finish within ${limit.seconds} seconds`, reviewLimitDetail(limit)]
+      : []),
     ...(!ran.timedOut && ran.exitCode !== 0 ? [`the review agent exited with ${ran.exitCode}`] : []),
     ...(ran.overflowed ? ["the review agent printed more than 1 MiB"] : []),
     ...(reviewed.copyChanged ? ["the review agent changed files in its copy of the repository"] : []),

@@ -3,7 +3,7 @@ import { defineCommand } from "../define-command";
 import { argusLines } from "../services/review/argus-evidence";
 import { type ReviewReport, reviewTask } from "../services/review/command";
 import { describeFinding } from "../services/review/verdict";
-import { optionalText, projectRoot } from "./shared";
+import { modelOption, optionalText, projectRoot } from "./shared";
 
 export const review = defineCommand({
   args: args({
@@ -39,7 +39,7 @@ export const review = defineCommand({
       agent: optionalText(ctx.args.agent, "--agent"),
       argus: ctx.args.argus,
       argusVerdicts: ctx.args.argusVerdicts,
-      model: optionalText(ctx.args.model, "--model"),
+      model: modelOption(ctx.args.model, "--model"),
       notify: (message) => log.info(message),
       task: optionalText(ctx.args.task, "--task"),
     });
