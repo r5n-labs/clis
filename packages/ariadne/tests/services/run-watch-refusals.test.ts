@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Exit } from "@r5n/cli-core";
 import { RETRIED_TAGS } from "../../src/services/run-watch/classify";
-import { FAILED_PASSES_LIMIT, TRYING_AGAIN, watchLoop } from "../../src/services/run-watch/loop";
+import { TRYING_AGAIN, watchLoop } from "../../src/services/run-watch/loop";
 import { readPassResult } from "../../src/services/run-watch/pass";
 import { ari } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
@@ -68,29 +68,35 @@ describe("the refusals that the watch retries", () => {
     expect(fake.lines.filter((line) => line.startsWith("watch pass "))).toHaveLength(5);
   });
 
-  test("retries a failed report and ends after three in a row with the last cause", async () => {
-    const fake = fakeWatch([failedReport(), NO_REPORT, failedReport("git failed")], { waits: 5 });
+  test("keeps retrying a failed report with a growing delay", async () => {
+    const fake = fakeWatch([failedReport(), NO_REPORT, failedReport("git failed"), reportPass()], { waits: 8 });
 
-    const result = await watchLoop(fake.deps);
+    await expect(watchLoop(fake.deps)).rejects.toBe(STOPPED);
 
-    expect(fake.starts).toHaveLength(FAILED_PASSES_LIMIT);
-    expect(result.watch.reason).toBe("3 passes in a row failed; the last: the pass ended failed: git failed");
-    expect(result.watch.passes).toHaveLength(2);
-    expect(result.report?.state).toBe("failed");
-    expect(fake.lines.filter((line) => line.endsWith("trying again in 60s"))).toHaveLength(2);
+    expect(fake.starts).toHaveLength(4);
+    expect(fake.lines.filter((line) => line.includes("; trying again in "))).toEqual([
+      "the pass ended failed: the branch moved during the pass; trying again in 60s",
+      "the pass exited with code 137 without a report; trying again in 120s",
+      "the pass ended failed: git failed; trying again in 240s",
+    ]);
+    expect(fake.lines).toContain(`watch pass 4 (${TRYING_AGAIN})`);
   });
 
   test("starts the count again after a pass that ran", async () => {
-    const fake = fakeWatch([failedReport(), failedReport(), reportPass(), failedReport(), failedReport()], {
+    const fake = fakeWatch([failedReport(), failedReport(), reportPass(), failedReport()], {
       onWait: (count) => {
         if (count === 3) fake.setSignature("new work");
+        if (count === 4) fake.setSignature("more work");
       },
       waits: 4,
     });
 
     await expect(watchLoop(fake.deps)).rejects.toBe(STOPPED);
 
-    expect(fake.starts).toHaveLength(5);
+    expect(fake.starts).toHaveLength(4);
+    expect(
+      fake.lines.filter((line) => line.includes("; trying again in ")).map((line) => line.split(" ").at(-1)),
+    ).toEqual(["60s", "120s", "60s"]);
   });
 
   test("ends with exit 1 and the queue's reason when the queue stopped", async () => {

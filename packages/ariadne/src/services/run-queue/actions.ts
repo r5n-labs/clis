@@ -3,6 +3,7 @@ import { acceptCommand, answerCommand } from "../../domain/commands";
 import { readConfig } from "../store";
 import { needsTrust, trustedByEnvironment, trustStatus } from "../trust/status";
 import type { Lease, LeaseState, PersonAction } from "./lease-schema";
+import { isFileError } from "./task-view";
 
 export type WaitsFor = "approval" | "contract" | "config";
 export type Held = { paths: readonly string[] | null; locked: boolean };
@@ -31,7 +32,7 @@ export function trustReady(worktree: string): boolean {
   try {
     return !needsTrust(trustStatus(worktree, readConfig(worktree)));
   } catch (error) {
-    if (error instanceof Exit) return false;
+    if (error instanceof Exit || isFileError(error)) return false;
     throw error;
   }
 }
@@ -55,6 +56,10 @@ export function skippedQuestion(id: string, runs: number, cause: string, worktre
 export function blockedKeptReason(cause: string, lease: Pick<Lease, "task" | "worktree">): string {
   const answer = answerCommand(lease.task, '"<answer>"');
   return `${cause}; fix it in ${lease.worktree}, then answer there with '${answer}', and the next 'ari run --all' resumes the task`;
+}
+
+export function recoveryReason(lease: Pick<Lease, "state" | "task" | "worktree">, cause: string): string {
+  return lease.state === "blocked" ? blockedKeptReason(cause, lease) : skippedReason(cause, lease.worktree);
 }
 
 export function resetReason(lease: Pick<Lease, "task" | "branch" | "worktree">, paths: readonly string[]): string {

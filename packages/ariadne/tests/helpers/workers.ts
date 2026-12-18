@@ -112,8 +112,8 @@ export async function finished(run: WorkersRun): Promise<{ exitCode: number; std
   return { exitCode: await run.child.exited, stderr, stdout };
 }
 
-export async function waitFor(condition: () => boolean, what: string): Promise<void> {
-  for (let poll = 0; poll < POLLS; poll++) {
+export async function waitFor(condition: () => boolean, what: string, polls = POLLS): Promise<void> {
+  for (let poll = 0; poll < polls; poll++) {
     if (condition()) return;
     await Bun.sleep(POLL_MS);
   }

@@ -1,9 +1,15 @@
 import { existsSync } from "node:fs";
+import { Exit } from "@r5n/cli-core";
+import { haltIfInterrupted } from "../interrupts";
 import { ownerAlive } from "../process-identity";
 import { interruptedLog } from "../run-ledger/totals";
 import { readWorkerResult } from "../run-worker-process";
+import { recoveryReason } from "./actions";
+import { withinTask } from "./boundary";
 import { dropKept, keptWorktree } from "./candidates";
 import { type Adopted, cleanUpIntegrated, entryOf, type Queue, record, saveReport, stageOf } from "./drive";
+import { reasonOf } from "./git";
+import { keep } from "./kept";
 import { listLeases, readLease } from "./lease";
 import type { Lease } from "./lease-schema";
 import { workerFiles } from "./paths";
@@ -29,6 +35,18 @@ export function recoveryContext(queue: Queue): RecoveryContext {
 }
 
 export async function recoverOne(queue: Queue, lease: Lease): Promise<void> {
+  try {
+    await recoverOwned(queue, lease);
+  } catch (error) {
+    if (!(error instanceof Exit)) throw error;
+    await haltIfInterrupted();
+    queue.picked.add(lease.task);
+    keep(queue.report, lease.worktree, recoveryReason(lease, reasonOf(error)));
+    saveReport(queue);
+  }
+}
+
+async function recoverOwned(queue: Queue, lease: Lease): Promise<void> {
   const owned = ownLease(queue.paths, lease.task, queue.me, queue.options.clock);
   if (owned.kind === "gone") return;
   if (owned.kind === "adopted") return adopt(queue, owned.lease, true);
@@ -42,10 +60,19 @@ export async function recoverOne(queue: Queue, lease: Lease): Promise<void> {
 export async function settleRecovered(queue: Queue, lease: Lease): Promise<Recovery> {
   const recovered = await recoverLease(recoveryContext(queue), lease);
   if (recovered.kind === "mark") queue.marks.set(lease.task, recovered.mark);
-  if (recovered.kind === "cleanup") await cleanUpIntegrated(queue, lease);
+  if (recovered.kind === "cleanup") await cleanUpOrKeep(queue, lease);
   if (queue.notify.enabled) await announceRecovered(queue, lease, recovered);
   saveReport(queue);
   return recovered;
+}
+
+async function cleanUpOrKeep(queue: Queue, lease: Lease): Promise<void> {
+  try {
+    await cleanUpIntegrated(queue, lease);
+  } catch (error) {
+    if (!(error instanceof Exit)) throw error;
+    keep(queue.report, lease.worktree, `integrated, but ${reasonOf(error)}`);
+  }
 }
 
 export function integratedEntry(queue: Queue, before: Lease): ReportTask {
@@ -74,7 +101,7 @@ export async function endedAdoptions(queue: Queue): Promise<boolean> {
   for (const [id, owner] of [...queue.adopted]) {
     if (ownerAlive(owner)) continue;
     ended = true;
-    await endAdoption(queue, id, owner);
+    await withinTask(queue, id, () => endAdoption(queue, id, owner));
   }
   return ended;
 }

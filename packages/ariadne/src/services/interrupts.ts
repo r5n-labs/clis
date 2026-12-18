@@ -11,8 +11,13 @@ const HANDLERS: Record<HandledSignal, () => void> = {
   SIGTERM: () => interrupted("SIGTERM"),
 };
 
+const SIGNAL_GRACE_MS = 2000;
+
+export const SIGNALLED_EXIT_CODES: readonly number[] = Object.values(SIGNAL_EXIT_CODES);
+
 const cleanups: Cleanup[] = [];
 const state = { interrupted: false };
+const handled = Promise.withResolvers<void>();
 
 export function onInterrupt(cleanup: Cleanup): () => void {
   if (cleanups.length === 0) for (const signal of SIGNALS) process.on(signal, HANDLERS[signal]);
@@ -29,9 +34,22 @@ export function isInterrupted(): boolean {
   return state.interrupted;
 }
 
+export async function haltIfInterrupted(): Promise<void> {
+  if (state.interrupted) await new Promise<never>(() => undefined);
+}
+
+export async function haltIfSignalled(exitCode: number | null): Promise<void> {
+  const signalled = exitCode !== null && SIGNALLED_EXIT_CODES.includes(exitCode);
+  if (signalled && !state.interrupted && cleanups.length > 0) {
+    await Promise.race([handled.promise, Bun.sleep(SIGNAL_GRACE_MS)]);
+  }
+  await haltIfInterrupted();
+}
+
 function interrupted(signal: HandledSignal): void {
   if (state.interrupted) return;
   state.interrupted = true;
+  handled.resolve();
   const exitCode = SIGNAL_EXIT_CODES[signal];
   const pending = cleanups.toReversed().flatMap((cleanup) => runCleanup(cleanup) ?? []);
   if (pending.length === 0) process.exit(exitCode);

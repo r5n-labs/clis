@@ -4,12 +4,13 @@ import { Exit } from "@r5n/cli-core";
 import { block } from "../../domain/record";
 import type { AriConfig, Task } from "../../domain/types";
 import type { Clock } from "../clock";
+import { haltIfInterrupted } from "../interrupts";
 import type { ProcessIdentity } from "../process-identity";
 import { type LedgerTotals, NO_TOTALS, taskTotals } from "../run-ledger/totals";
 import { type AgentOutput, type RunReport, type RunResume, runAgent } from "../run-loop";
 import type { Notifier } from "../run-notify/notifier";
 import { updateRecord } from "../store";
-import { blockTask, FROZEN_GATES_CHANGED, frozenInputsChanged, showTask, startTask } from "../workflow";
+import { blockTask, FROZEN_GATES_CHANGED, startTask } from "../workflow";
 import {
   contractReason,
   personAction,
@@ -32,6 +33,7 @@ import type { Mark, Owner } from "./recovery";
 import { upsertTask, writeReport } from "./report";
 import type { ReportTask, RunQueueReport, TaskOutcome, WorkerEntry } from "./report-schema";
 import { restoreSetupOutput, type SetupSnapshot, setupSnapshot } from "./setup-cleanup";
+import { inTaskWorktree, taskInputsChanged, taskView } from "./task-view";
 import {
   addWorktree,
   carryFiles,
@@ -144,7 +146,7 @@ export async function driveLease(queue: Queue, lease: Lease, mark: Mark | null):
   }
   if (mark === "commit" || lease.state === "integration") return integrateLease(queue, claimed);
   if (mark !== null) return queue.loop(queue, claimed, mark);
-  const { record } = (await showTask(lease.worktree, lease.task)).task;
+  const { record } = (await taskView(lease.worktree, lease.task)).task;
   if (record.status === "ready") {
     if (!trustReady(lease.worktree)) return waitForTrust(queue, claimed);
     return prepareAndRun(queue, claimed, false);
@@ -184,7 +186,7 @@ function refreshTotals(queue: Queue, id: string): void {
 
 export async function stageOf(worktree: string, id: string): Promise<string | null> {
   try {
-    return (await showTask(worktree, id)).stage;
+    return (await taskView(worktree, id)).stage;
   } catch (error) {
     if (error instanceof Exit) return null;
     throw error;
@@ -209,7 +211,9 @@ async function prepareAndRun(queue: Queue, lease: Lease, created: boolean): Prom
   try {
     const setup = await runSetup(context, lease.worktree);
     if (setup !== null) return discard(queue, lease, setup, before);
-    await startTask(lease.worktree, lease.task, { clock: queue.options.clock });
+    await inTaskWorktree(lease.worktree, lease.task, `starting task "${lease.task}"`, () =>
+      startTask(lease.worktree, lease.task, { clock: queue.options.clock }),
+    );
   } catch (error) {
     if (!(error instanceof Exit)) throw error;
     return discard(queue, lease, reasonOf(error), before);
@@ -222,7 +226,7 @@ export async function startRunning(queue: Queue, lease: Lease, fields: Partial<L
   queue.drivers.delete(id);
   const running = patch(queue, id, { action: null, reason: null, state: "running", step: null, ...fields });
   record(queue, { ...entryOf(queue, running, null), stage: await stageOf(lease.worktree, id) });
-  if (!(await frozenInputsChanged(lease.worktree, id))) return true;
+  if (!(await taskInputsChanged(lease.worktree, id))) return true;
   await settleState(queue, id, "waiting", contractReason(id), "contract");
   return false;
 }
@@ -238,23 +242,25 @@ export async function runLoop(queue: Queue, lease: Lease, resume: RunResume | un
   const hooks = leaseHooks(queue.paths, id, queue.options.clock);
   let result: RunReport;
   try {
-    result = await runAgent(lease.worktree, {
-      agent: queue.options.agent,
-      clock: queue.options.clock,
-      hooks: {
-        ...hooks,
-        onSettled: () => {
-          hooks.onSettled?.();
-          refreshTotals(queue, id);
+    result = await inTaskWorktree(lease.worktree, id, `the agent loop of task "${id}"`, () =>
+      runAgent(lease.worktree, {
+        agent: queue.options.agent,
+        clock: queue.options.clock,
+        hooks: {
+          ...hooks,
+          onSettled: () => {
+            hooks.onSettled?.();
+            refreshTotals(queue, id);
+          },
         },
-      },
-      model: queue.options.model,
-      output: queue.options.output,
-      resume,
-      runId: queue.run,
-      task: id,
-      unattended: true,
-    });
+        model: queue.options.model,
+        output: queue.options.output,
+        resume,
+        runId: queue.run,
+        task: id,
+        unattended: true,
+      }),
+    );
   } catch (error) {
     patch(queue, id, { agent: null });
     queue.current = null;
@@ -285,6 +291,7 @@ export async function settleRun(queue: Queue, lease: Lease, result: RunEnding): 
 }
 
 export async function workerFailure(queue: Queue, lease: Lease, error: Exit): Promise<void> {
+  await haltIfInterrupted();
   if (error._tag === CONFIG_NOT_TRUSTED || error._tag === AGENT_START_FAILED)
     return loopFailure(queue, lease.task, error);
   if (await inputsChanged(lease)) return settleState(queue, lease.task, "waiting", reasonOf(error), "contract");
@@ -293,7 +300,7 @@ export async function workerFailure(queue: Queue, lease: Lease, error: Exit): Pr
 
 async function inputsChanged(lease: Lease): Promise<boolean> {
   try {
-    return await frozenInputsChanged(lease.worktree, lease.task);
+    return await taskInputsChanged(lease.worktree, lease.task);
   } catch (error) {
     if (error instanceof Exit) return false;
     throw error;
@@ -301,6 +308,7 @@ async function inputsChanged(lease: Lease): Promise<boolean> {
 }
 
 async function loopFailure(queue: Queue, id: string, error: Exit): Promise<void> {
+  await haltIfInterrupted();
   if (error._tag === CONFIG_NOT_TRUSTED) return settleState(queue, id, "waiting", reasonOf(error), "config");
   if (error._tag === FROZEN_GATES_CHANGED) return settleState(queue, id, "waiting", reasonOf(error), "contract");
   if (error._tag === AGENT_START_FAILED) {
@@ -315,6 +323,7 @@ async function loopFailure(queue: Queue, id: string, error: Exit): Promise<void>
 }
 
 async function skipLoop(queue: Queue, id: string, cause: string): Promise<void> {
+  await haltIfInterrupted();
   const lease = readLease(queue.paths, id) as Lease;
   const runs = lease.skippedRuns + 1;
   if (runs >= SKIPPED_RUNS_BEFORE_BLOCK) {
@@ -339,13 +348,16 @@ async function blockRecord(queue: Queue, lease: Lease, question: string): Promis
 }
 
 async function unavailable(queue: Queue, id: string, cause: string): Promise<void> {
+  await haltIfInterrupted();
   const lease = readLease(queue.paths, id) as Lease;
   const runs = lease.unavailableRuns + 1;
   queue.unavailable.set(id, cause);
   const widespread = queue.unavailable.size >= UNAVAILABLE_TASKS_BEFORE_STOP;
   if (!widespread && runs >= UNAVAILABLE_RUNS_BEFORE_BLOCK) {
     const question = `Task "${id}" ended unavailable in ${runs} runs in a row (${cause}). Answer once the cause is fixed, and 'ari run --all' tries it again.`;
-    await blockTask(lease.worktree, id, question, { clock: queue.options.clock });
+    await inTaskWorktree(lease.worktree, id, `blocking task "${id}"`, () =>
+      blockTask(lease.worktree, id, question, { clock: queue.options.clock }),
+    );
     patch(queue, id, { unavailableRuns: 0 });
     return settleState(queue, id, "blocked", question, "approval");
   }
@@ -385,7 +397,7 @@ async function waitForTrust(queue: Queue, lease: Lease): Promise<void> {
 async function integrateLease(queue: Queue, lease: Lease): Promise<void> {
   const id = lease.task;
   const context = integration(queue);
-  const { contract } = (await showTask(lease.worktree, id)).task;
+  const { contract } = (await taskView(lease.worktree, id)).task;
   const reverify = lease.step === "verify";
   const ref = { fork: lease.fork, id, pack: contract.pack, reverify, title: contract.title, worktree: lease.worktree };
   patch(queue, id, { action: null, reason: null, state: "integration", step: "commit" });
@@ -428,7 +440,7 @@ async function gitFailureAsStep<T>(queue: Queue, id: string, step: () => Promise
   } catch (error) {
     if (!(error instanceof Exit) || error._tag !== RUN_GIT_FAILED) throw error;
     const current = readLease(queue.paths, id)?.step ?? "commit";
-    const failure: StepFailure = { ends: null, failed: true, reason: reasonOf(error), step: current };
+    const failure: StepFailure = { ends: null, failed: true, reason: reasonOf(error), retry: true, step: current };
     return failure;
   }
 }
@@ -445,6 +457,7 @@ async function carryInto(context: WorktreeContext, worktree: string) {
 }
 
 async function integrationFailure(queue: Queue, id: string, failure: StepFailure): Promise<void> {
+  await haltIfInterrupted();
   const head = await revision(readLease(queue.paths, id)?.worktree ?? queue.root, "HEAD");
   const updated = patch(queue, id, {
     action: null,
@@ -452,7 +465,7 @@ async function integrationFailure(queue: Queue, id: string, failure: StepFailure
     reason: failure.reason,
     state: "integration",
     step: failure.step,
-    tip: queue.known.tip,
+    tip: failure.retry ? null : queue.known.tip,
   });
   record(queue, entryOf(queue, updated, null));
   if (failure.ends === null) return;
@@ -460,6 +473,7 @@ async function integrationFailure(queue: Queue, id: string, failure: StepFailure
 }
 
 async function discard(queue: Queue, lease: Lease, reason: string, before: SetupSnapshot | null): Promise<void> {
+  await haltIfInterrupted();
   const problem = before === null ? null : await restoreSetupOutput(lease.worktree, before);
   const cause = problem === null ? reason : `${reason}; ${problem}`;
   const removal = await removeWorktree(queue.root, lease.worktree);
@@ -497,7 +511,7 @@ function freshLease(queue: Queue, id: string, worktree: string): Lease {
   };
 }
 
-function bare(id: string, outcome: TaskOutcome, reason: string | null): ReportTask {
+export function bare(id: string, outcome: TaskOutcome, reason: string | null): ReportTask {
   return {
     ...NO_TOTALS,
     action: null,

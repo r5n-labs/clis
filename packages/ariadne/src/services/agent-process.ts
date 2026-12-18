@@ -2,7 +2,7 @@ import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { agentRoles, MODEL_PLACEHOLDER, PROMPT_PLACEHOLDER } from "../domain/agents-config";
 import type { AgentConfig, AgentRef, AgentRole, AriConfig } from "../domain/types";
 import { DETACHED_GIT_ENVIRONMENT } from "./git-environment";
-import { isInterrupted, onInterrupt } from "./interrupts";
+import { haltIfInterrupted, onInterrupt } from "./interrupts";
 import { groupAlive, signalGroup } from "./process-group";
 import { type GroupIdentity, startToken } from "./process-identity";
 import { OUTPUT_DRAIN_MS, type ProcessRecorder, type StdoutRoute, startFailed, startPump } from "./run-ledger/output";
@@ -266,7 +266,7 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
   const exitCode = await child.exited;
   const durationMs = Math.round(performance.now() - started);
   clearTimeout(timer);
-  if (isInterrupted()) await new Promise<never>(() => undefined);
+  await haltIfInterrupted();
   if (options.reapGroup && gentle) await stop();
   if (options.reapGroup && !gentle) signalGroup(child.pid, "SIGKILL");
   release();

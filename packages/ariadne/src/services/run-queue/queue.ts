@@ -1,9 +1,9 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
-import type { AriConfig } from "../../domain/types";
+import type { AriConfig, Task } from "../../domain/types";
 import { selectAgent } from "../agent-process";
-import { onInterrupt } from "../interrupts";
+import { haltIfInterrupted, onInterrupt } from "../interrupts";
 import { nextTimestampId } from "../ledger-files";
 import { currentProcess, stopProvenGroup } from "../process-identity";
 import { SUCCESS } from "../repo";
@@ -14,6 +14,7 @@ import { runPool, workerPool } from "../run-workers";
 import { listTasks, readConfig } from "../store";
 import { requireTrustedConfig } from "../trust/guard";
 import { adoptLive, awaitAdopted, recoverLeftovers, recoverOne } from "./adoption";
+import { withinTask } from "./boundary";
 import { applyStartRule, branchRef, requireUsableBranch, unusable } from "./branch";
 import { candidates, currentTip } from "./candidates";
 import { entryOf, type Queue, type QueueOptions, runLoop, saveReport, stageOf } from "./drive";
@@ -25,6 +26,7 @@ import { RUN_IN_TASK_WORKTREE, refuseLiveLock, releaseRunLock, takeRunLock } fro
 import { canonical, type RunPaths, reportPath, runPaths } from "./paths";
 import { pruneReports } from "./report";
 import type { RunQueueReport } from "./report-schema";
+import { readInTaskWorktree } from "./task-view";
 import { readTip } from "./tip";
 
 export type { QueueOptions } from "./drive";
@@ -104,6 +106,7 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
     pruneRunFiles(paths, run);
     await work(queue, head, pool);
   } catch (error) {
+    await haltIfInterrupted();
     await pool?.stop();
     const ended = asExit(error);
     queue.ended = ended;
@@ -205,12 +208,13 @@ async function work(queue: Queue, head: string, pool: ReturnType<typeof workerPo
     }
     const [next] = await candidates(queue, tip, NOTHING_BUSY);
     if (next === undefined) return;
-    await next.start();
+    await withinTask(queue, next.id, next.start);
     await queue.notify.flush();
   }
 }
 
 async function finish(queue: Queue): Promise<void> {
+  await haltIfInterrupted();
   const { report } = queue;
   try {
     await listings(queue);
@@ -247,8 +251,7 @@ async function listings(queue: Queue): Promise<void> {
   report.drafts = drafts.map((id) => ({ id, worktree: null }));
   for (const lease of listLeases(queue.paths)) {
     if (!existsSync(lease.worktree)) continue;
-    const local = listTasks(lease.worktree, readConfig(lease.worktree)).tasks;
-    for (const task of local) {
+    for (const task of listedDrafts(queue, lease.worktree, lease.task)) {
       const id = task.contract.id;
       if (task.record.status === DRAFT && !drafts.includes(id)) report.drafts.push({ id, worktree: lease.worktree });
     }
@@ -259,6 +262,17 @@ async function listings(queue: Queue): Promise<void> {
     .map((task) => task.contract.id)
     .filter((id) => !statusAtTip.has(id) || statusAtTip.get(id) === DRAFT);
   foreignDirectories(queue);
+}
+
+function listedDrafts(queue: Queue, worktree: string, id: string): Task[] {
+  try {
+    const operation = `listing the tasks of ${worktree}`;
+    return readInTaskWorktree(worktree, id, operation, () => listTasks(worktree, readConfig(worktree)).tasks);
+  } catch (error) {
+    if (!(error instanceof Exit)) throw error;
+    queue.report.warnings.push(`the drafts of the task worktree ${worktree} are left out: ${reasonOf(error)}`);
+    return [];
+  }
 }
 
 function foreignDirectories(queue: Queue): void {

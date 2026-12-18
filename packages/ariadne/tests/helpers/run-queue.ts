@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { stableStringify } from "../../src/domain/json";
 import { type AriResult, ari, ariJson, cliEnv } from "./cli";
 import type { TestRepo } from "./git-repo";
@@ -47,9 +47,13 @@ export type QueueAgent = { log: string; turns: () => AgentTurnLog[]; prompts: ()
 export type AgentTurnLog = { cwd: string; run: string };
 export type GitShim = { directory: string; log: string; calls: () => GitCall[] };
 export type GitCall = { cwd: string; args: string };
+export type ShimAnswer = { args: string; cwd: string; exitCode: number; when?: string };
+export type ShimHold = { args: string; cwd: string; marker: string; flag: string };
 
 const EXECUTABLE_MODE = 0o755;
 const TURN_SEPARATOR = "\t";
+const HOLD_POLL_SECONDS = 0.1;
+const LOCK_HOLDER_SECONDS = 600;
 
 export const WORKTREES = ".ari-worktrees";
 
@@ -126,7 +130,10 @@ export function queueAgent(repo: TestRepo, script: string, options: { name?: str
 
 export const WRITE_OWN_FILE = 'mkdir -p "$id" && echo done > "$id/file.txt"';
 
-export function gitShim(repo: TestRepo, options: { killOn?: string } = {}): GitShim {
+export function gitShim(
+  repo: TestRepo,
+  options: { killOn?: string; answer?: ShimAnswer; hold?: ShimHold } = {},
+): GitShim {
   const directory = join(repo.parent, "git-shim");
   const log = join(repo.parent, "git-calls.log");
   const marker = join(repo.parent, "git-shim-killed");
@@ -136,9 +143,11 @@ export function gitShim(repo: TestRepo, options: { killOn?: string } = {}): GitS
     options.killOn === undefined
       ? ""
       : `case "$*" in ${options.killOn}) if [ ! -e '${marker}' ]; then : > '${marker}'; kill -9 $PPID; exit 1; fi ;; esac\n`;
+  const answer = options.answer === undefined ? "" : answerLine(options.answer);
+  const hold = options.hold === undefined ? "" : holdLine(options.hold, real);
   writeFileSync(
     join(directory, "git"),
-    `#!/bin/sh\nprintf '%s\\t%s\\n' "$PWD" "$*" >> '${log}'\n${kill}exec '${real}' "$@"\n`,
+    `#!/bin/sh\nprintf '%s\\t%s\\n' "$PWD" "$*" >> '${log}'\n${kill}${answer}${hold}exec '${real}' "$@"\n`,
   );
   chmodSync(join(directory, "git"), EXECUTABLE_MODE);
   return {
@@ -155,6 +164,28 @@ export function gitShim(repo: TestRepo, options: { killOn?: string } = {}): GitS
     directory,
     log,
   };
+}
+
+function answerLine({ args, cwd, exitCode, when }: ShimAnswer): string {
+  const armed = when === undefined ? "" : `[ -e '${when}' ] && `;
+  return `if ${armed}[ "$PWD" = '${cwd}' ]; then case "$*" in *'${args}'*) exit ${exitCode} ;; esac; fi\n`;
+}
+
+function holdLine({ args, cwd, flag, marker }: ShimHold, real: string): string {
+  const held = `'${real}' "$@"; code=$?; : > '${marker}'; while [ -e '${flag}' ]; do sleep ${HOLD_POLL_SECONDS}; done; exit $code`;
+  return `if [ "$PWD" = '${cwd}' ]; then case "$*" in *'${args}'*) ${held} ;; esac; fi\n`;
+}
+
+export function holdLeaseLock(repo: TestRepo, id: string): Bun.Subprocess {
+  const holder = Bun.spawn(["sleep", String(LOCK_HOLDER_SECONDS)], {
+    stderr: "ignore",
+    stdin: "ignore",
+    stdout: "ignore",
+  });
+  const path = join(runDirectory(repo), "locks", "tasks", `${id}.lock`);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, String(holder.pid));
+  return holder;
 }
 
 export function shimmedEnv(repo: TestRepo, shim: GitShim, extra: Record<string, string> = {}): Record<string, string> {

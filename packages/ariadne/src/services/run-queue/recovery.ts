@@ -6,17 +6,7 @@ import type { Clock } from "../clock";
 import { groupState, ownerAlive, type ProcessIdentity, stopProvenGroup } from "../process-identity";
 import { gitPath } from "../repo";
 import { readActive, readRecord } from "../store";
-import { statusAt } from "../task-history";
-import { frozenInputsChanged, showTask } from "../workflow";
-import {
-  blockedKeptReason,
-  contractReason,
-  personAction,
-  skippedReason,
-  trustReady,
-  untrustedReason,
-  type WaitsFor,
-} from "./actions";
+import { contractReason, personAction, recoveryReason, trustReady, untrustedReason, type WaitsFor } from "./actions";
 import { branchRef } from "./branch";
 import { ancestor, reasonOf, revision, taskGit, taskHead, taskStateDirectory } from "./git";
 import { keep, keepRefused } from "./kept";
@@ -24,6 +14,7 @@ import { readLease, removeLease, storeLease, updateLease, withLeaseLock } from "
 import type { Lease, LeaseState } from "./lease-schema";
 import type { RunPaths } from "./paths";
 import type { Kept, Recovered } from "./report-schema";
+import { committedStatus, isFileError, readInTaskWorktree, taskInputsChanged, taskView } from "./task-view";
 import { deleteTaskBranch, removeWorktree, type WorktreeContext } from "./worktree";
 
 export type Mark = "commit" | "settle" | "interrupted" | "gone";
@@ -75,6 +66,27 @@ export function ownLease(
 }
 
 export async function recoverLease(context: RecoveryContext, lease: Lease): Promise<Recovery> {
+  try {
+    return await recoverPresent(context, lease);
+  } catch (error) {
+    if (!(error instanceof Exit)) throw error;
+    return keptAfterError(context, lease, error);
+  }
+}
+
+async function releasedAgent(context: RecoveryContext, lease: Lease): Promise<Partial<Lease>> {
+  const { agent, task: id } = lease;
+  if (agent === null) return {};
+  const state = groupState(agent);
+  if (state === "members") return {};
+  if (state === "ours") {
+    await stopProvenGroup(agent);
+    context.recovered.push({ detail: `stopped the agent group ${agent.pgid}`, id, kind: "agent-stopped" });
+  }
+  return { agent: null };
+}
+
+async function recoverPresent(context: RecoveryContext, lease: Lease): Promise<Recovery> {
   if (!existsSync(lease.worktree)) {
     removeLease(context.paths, lease.task);
     return { kind: "stop" };
@@ -82,25 +94,16 @@ export async function recoverLease(context: RecoveryContext, lease: Lease): Prom
   if (lease.state === "creating") return recoverCreating(context, lease);
   const start = lease.state === "skipped" ? await startOf(lease) : "started";
   if (start !== "started") return restart(context, lease, start === "reset");
-  return recoverStarted(context, lease);
+  return recoverWorktree(context, lease);
 }
 
-async function recoverStarted(context: RecoveryContext, lease: Lease): Promise<Recovery> {
-  try {
-    return await recoverWorktree(context, lease);
-  } catch (error) {
-    if (!(error instanceof Exit)) throw error;
-    const cause = reasonOf(error);
-    if (lease.state === "blocked") {
-      write(context, lease, { agent: null });
-      keep(context, lease.worktree, blockedKeptReason(cause, lease));
-      return { kind: "stop" };
-    }
-    const reason = skippedReason(cause, lease.worktree);
-    write(context, lease, { action: null, agent: null, reason, state: "skipped" });
-    keep(context, lease.worktree, reason);
-    return { kind: "stop" };
-  }
+async function keptAfterError(context: RecoveryContext, lease: Lease, error: Exit): Promise<Recovery> {
+  const reason = recoveryReason(lease, reasonOf(error));
+  const agent = await releasedAgent(context, lease);
+  const skipped: Partial<Lease> = { ...agent, action: null, reason, state: "skipped" };
+  writeIfPossible(context, lease, lease.state === "blocked" ? agent : skipped);
+  keep(context, lease.worktree, reason);
+  return { kind: "stop" };
 }
 
 async function recoverWorktree(context: RecoveryContext, lease: Lease): Promise<Recovery> {
@@ -123,7 +126,7 @@ async function recoverCreating(context: RecoveryContext, lease: Lease): Promise<
   const status = recordStatus(lease);
   if (status === null || status === READY) return removeCreating(context, lease);
   write(context, lease, { state: "running" });
-  return recoverStarted(context, { ...lease, state: "running" });
+  return recoverWorktree(context, { ...lease, state: "running" });
 }
 
 async function removeCreating(context: RecoveryContext, lease: Lease): Promise<Recovery> {
@@ -178,14 +181,16 @@ async function pointerNames(lease: Lease): Promise<boolean | null> {
   try {
     return readActive(await taskStateDirectory(lease.worktree))?.task === lease.task;
   } catch (error) {
-    if (error instanceof Exit) return null;
+    if (error instanceof Exit || isFileError(error)) return null;
     throw error;
   }
 }
 
 function recordStatus(lease: Lease): TaskStatus | null {
   try {
-    return readRecord(lease.worktree, lease.task).status;
+    const operation = `reading the record of task "${lease.task}"`;
+    return readInTaskWorktree(lease.worktree, lease.task, operation, () => readRecord(lease.worktree, lease.task))
+      .status;
   } catch (error) {
     if (error instanceof Exit) return null;
     throw error;
@@ -227,11 +232,11 @@ async function classify(context: RecoveryContext, lease: Lease, fate: AgentFate)
     write(context, lease, { agent: null });
     return { kind: "cleanup" };
   }
-  const view = await showTask(lease.worktree, id);
+  const view = await taskView(lease.worktree, id);
   const { record } = view.task;
   if (record.status === DONE) {
     write(context, lease, { agent: null });
-    const committed = head !== null && (await statusAt(lease.worktree, head, id)) === DONE;
+    const committed = head !== null && (await committedStatus(lease.worktree, head, id)) === DONE;
     if (committed) {
       write(context, lease, { state: "integration" });
       return { kind: "left", state: "integration" };
@@ -254,7 +259,7 @@ async function classify(context: RecoveryContext, lease: Lease, fate: AgentFate)
   if (record.status === "active" && fate === "gone") return { kind: "mark", mark: "gone" };
   write(context, lease, { agent: null });
   if (record.status !== "active") return { kind: "left", state: lease.state };
-  if (await frozenInputsChanged(lease.worktree, id)) {
+  if (await taskInputsChanged(lease.worktree, id)) {
     return left(context, lease, "waiting", contractReason(id), "contract");
   }
   if (!trustReady(lease.worktree)) {
@@ -266,7 +271,7 @@ async function classify(context: RecoveryContext, lease: Lease, fate: AgentFate)
 async function integratedAt(context: RecoveryContext, lease: Lease, head: string): Promise<boolean> {
   const tip = await revision(context.root, branchRef(context.branch));
   if (tip === null || head === lease.fork || !(await ancestor(context.root, head, tip))) return false;
-  return (await statusAt(lease.worktree, head, lease.task)) === DONE;
+  return (await committedStatus(lease.worktree, head, lease.task)) === DONE;
 }
 
 function left(
@@ -283,10 +288,20 @@ function left(
 }
 
 async function rebaseInProgress(worktree: string): Promise<boolean> {
-  for (const name of REBASE_DIRECTORIES) if (existsSync(await gitPath(worktree, name))) return true;
+  for (const name of REBASE_DIRECTORIES) {
+    if (existsSync(await gitPath(worktree, name, (cwd, args) => taskGit(cwd, args)))) return true;
+  }
   return false;
 }
 
 function write(context: RecoveryContext, lease: Lease, fields: Partial<Lease>): void {
   updateLease(context.paths, lease.task, (current) => ({ ...current, ...fields, updated: context.clock() }));
+}
+
+function writeIfPossible(context: RecoveryContext, lease: Lease, fields: Partial<Lease>): void {
+  try {
+    write(context, lease, fields);
+  } catch (error) {
+    if (!(error instanceof Exit)) throw error;
+  }
 }

@@ -25,14 +25,16 @@ type WatchState = {
   notice: string | null;
   baseline: string | null;
   unavailableAt: number | null;
+  retryAt: number | null;
   idle: boolean;
 };
 
 const UNAVAILABLE_RETRY_MINUTES = 15;
 const MS_PER_MINUTE = 60_000;
+const BACKOFF_BASE = 2;
 
 export const UNAVAILABLE_RETRY_MS = UNAVAILABLE_RETRY_MINUTES * MS_PER_MINUTE;
-export const FAILED_PASSES_LIMIT = 3;
+export const WATCH_BACKOFF_CAP_SECONDS = 3600;
 export const FIRST_PASS = "first pass";
 export const STATE_CHANGED = "the watched state changed";
 export const UNAVAILABLE_DUE = "unavailable tasks are due a retry";
@@ -50,6 +52,7 @@ export async function watchLoop(deps: WatchDeps): Promise<WatchResult> {
     notice: null,
     passes: [],
     report: null,
+    retryAt: null,
     unavailableAt: null,
   };
   let pending: string | null = FIRST_PASS;
@@ -69,7 +72,7 @@ export async function watchLoop(deps: WatchDeps): Promise<WatchResult> {
     if (cause === null) {
       if (!state.idle) deps.log(`watching; next check in ${settings.intervalSeconds}s`);
       state.idle = true;
-      await deps.wait(interval);
+      await deps.wait(idleStep(state, deps, interval));
       continue;
     }
     pending = null;
@@ -80,7 +83,7 @@ export async function watchLoop(deps: WatchDeps): Promise<WatchResult> {
     const verdict = classifyPass(await deps.startPass().result);
     const ended = await settle(state, deps, verdict, { before, seconds: settings.intervalSeconds });
     if (ended !== null) return { report: state.report, watch: { ...ended, startedAt } };
-    if (verdict.kind === "failed" || verdict.kind === "retry") {
+    if (verdict.kind === "retry") {
       await deps.wait(interval);
       pending = TRYING_AGAIN;
     }
@@ -105,14 +108,16 @@ async function settle(
   if (verdict.kind === "failed") {
     record(state, verdict.report);
     state.failed += 1;
-    if (state.failed >= FAILED_PASSES_LIMIT)
-      return end(`${FAILED_PASSES_LIMIT} passes in a row failed; the last: ${verdict.cause}`);
-    notify(state, deps, `${verdict.cause}; trying again in ${seconds}s`);
+    const delay = Math.min(seconds * BACKOFF_BASE ** (state.failed - 1), WATCH_BACKOFF_CAP_SECONDS);
+    notify(state, deps, `${verdict.cause}; trying again in ${delay}s`);
+    state.retryAt = Date.parse(deps.clock()) + delay * MS_PER_SECOND;
+    state.baseline = await deps.signature(diverged(state));
     return null;
   }
   const { report } = verdict;
   record(state, report);
   state.failed = 0;
+  state.retryAt = null;
   state.notice = null;
   for (const line of summary(state.count, report)) deps.log(line);
   if (verdict.kind === "stopped") return end(`the queue stopped: ${verdict.reason}`);
@@ -123,8 +128,15 @@ async function settle(
 
 async function nextCause(state: WatchState, deps: WatchDeps): Promise<string | null> {
   if ((await deps.signature(diverged(state))) !== state.baseline) return STATE_CHANGED;
+  const now = Date.parse(deps.clock());
+  if (state.retryAt !== null && now >= state.retryAt) return TRYING_AGAIN;
   if (state.unavailableAt === null) return null;
-  return Date.parse(deps.clock()) - state.unavailableAt >= UNAVAILABLE_RETRY_MS ? UNAVAILABLE_DUE : null;
+  return now - state.unavailableAt >= UNAVAILABLE_RETRY_MS ? UNAVAILABLE_DUE : null;
+}
+
+function idleStep(state: WatchState, deps: WatchDeps, interval: number): number {
+  if (state.retryAt === null) return interval;
+  return Math.min(interval, state.retryAt - Date.parse(deps.clock()));
 }
 
 function record(state: WatchState, report: RunQueueReport | null): void {

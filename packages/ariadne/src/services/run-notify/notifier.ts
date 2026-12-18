@@ -1,5 +1,6 @@
 import type { AriConfig, RunNotify } from "../../domain/types";
 import type { Clock } from "../clock";
+import { isInterrupted } from "../interrupts";
 import type { RunPaths } from "../run-queue/paths";
 import type { ReportTask, RunQueueReport, TaskOutcome } from "../run-queue/report-schema";
 import { announced, earlierOutcomes, type NotifyEvent, runEvent, taskEvent } from "./events";
@@ -46,6 +47,7 @@ function configuredNotifier(context: NotifierContext, notify: RunNotify): Notifi
     enabled: true,
     flush: async () => {
       for (let next = pending.shift(); next !== undefined; next = pending.shift()) {
+        if (isInterrupted()) return;
         const failure = await sendEvent(send, next.event, next.heading);
         if (failure !== null && !failures.has(failure.cause)) failures.set(failure.cause, failure.warning);
       }

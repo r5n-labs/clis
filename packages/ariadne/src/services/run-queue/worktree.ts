@@ -3,10 +3,9 @@ import { dirname, join, relative, sep } from "node:path";
 import { TASK_BRANCH_PREFIX } from "../../domain/config";
 import { matchesAny } from "../../domain/glob";
 import type { AriConfig } from "../../domain/types";
-import { DETACHED_GIT_ENVIRONMENT } from "../git-environment";
 import { HOOK_ADAPTERS } from "../hooks/adapters";
 import { agentHooksInstalled } from "../hooks/install";
-import { FATAL, runGit, SUCCESS, splitNul } from "../repo";
+import { FATAL, SUCCESS, splitNul } from "../repo";
 import { outsideAri, readConfig } from "../store";
 import { removeTrustRecord, writeTrustRecord } from "../trust/record";
 import { needsTrust, trustedByEnvironment, trustStatus } from "../trust/status";
@@ -28,6 +27,24 @@ const ENV_PREFIX = ".env.";
 const NUL = "\0";
 const TWO_PATH_STATUS = /^[RC]/;
 const NOT_IGNORED = 1;
+const WORKTREE_FIELD = "worktree ";
+const BARE_FIELD = "bare";
+const PRUNABLE_FIELD = "prunable";
+
+export async function listedWorktrees(root: string): Promise<string[]> {
+  const listed = await git(root, ["worktree", "list", "--porcelain", "-z"]);
+  const roots: string[] = [];
+  let current: string | null = null;
+  for (const line of [...listed.stdout.split(NUL), ""]) {
+    if (line.startsWith(WORKTREE_FIELD)) current = line.slice(WORKTREE_FIELD.length);
+    else if (line === BARE_FIELD || line.startsWith(PRUNABLE_FIELD)) current = null;
+    else if (line === "" && current !== null) {
+      roots.push(current);
+      current = null;
+    }
+  }
+  return roots;
+}
 
 export function taskBranch(id: string): string {
   return `${TASK_BRANCH_PREFIX}${id}`;
@@ -127,7 +144,7 @@ export async function removeWorktree(root: string, worktree: string): Promise<Re
     await taskGit(root, ["worktree", "prune"]);
     return { reason: null, removed: true };
   }
-  const result = await git(root, ["worktree", "remove", worktree], [SUCCESS, NOT_IGNORED, FATAL]);
+  const result = await taskGit(root, ["worktree", "remove", worktree], [SUCCESS, NOT_IGNORED, FATAL]);
   if (result.exitCode === SUCCESS) return { reason: null, removed: true };
   return { reason: lastLines(result.stderr || result.stdout, 1), removed: false };
 }
@@ -185,11 +202,8 @@ function literalPrefix(glob: string): string {
 
 async function ignoredPaths(root: string, paths: readonly string[]): Promise<Set<string>> {
   if (paths.length === 0) return new Set();
-  const result = await runGit(root, ["check-ignore", "-z", "--stdin"], {
-    allowedExitCodes: [SUCCESS, NOT_IGNORED],
-    env: DETACHED_GIT_ENVIRONMENT,
-    stdin: `${paths.join(NUL)}${NUL}`,
-  });
+  const stdin = `${paths.join(NUL)}${NUL}`;
+  const result = await taskGit(root, ["check-ignore", "-z", "--stdin"], [SUCCESS, NOT_IGNORED], stdin);
   return new Set(splitNul(result.stdout));
 }
 
