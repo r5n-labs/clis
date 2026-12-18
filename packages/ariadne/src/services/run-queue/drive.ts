@@ -6,6 +6,7 @@ import { block } from "../../domain/record";
 import type { AriConfig, Task } from "../../domain/types";
 import type { Clock } from "../clock";
 import { haltIfInterrupted } from "../interrupts";
+import { committedRedaction } from "../privacy-guard";
 import type { ProcessIdentity } from "../process-identity";
 import { type LedgerTotals, NO_TOTALS, taskTotals } from "../run-ledger/totals";
 import { type AgentOutput, type RunReport, type RunResume, runAgent } from "../run-loop";
@@ -351,8 +352,13 @@ async function skipLoop(queue: Queue, id: string, cause: string): Promise<void> 
 async function blockRecord(queue: Queue, lease: Lease, question: string): Promise<boolean> {
   try {
     const state = await taskStateDirectory(lease.worktree);
+    const redact = await inTaskWorktree(lease.worktree, lease.task, `blocking task "${lease.task}"`, () =>
+      committedRedaction(lease.worktree),
+    );
     const at = queue.options.clock();
-    updateRecord(lease.worktree, state, lease.task, (current) => block(current, question, at, RUN_BLOCK_AUTHOR));
+    updateRecord(lease.worktree, state, lease.task, (current) =>
+      block(current, question, at, RUN_BLOCK_AUTHOR, redact),
+    );
     return true;
   } catch (error) {
     if (error instanceof Exit) return false;
