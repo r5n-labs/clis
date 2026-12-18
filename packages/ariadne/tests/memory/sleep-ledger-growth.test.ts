@@ -9,15 +9,18 @@ import { ari as runAri } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { AT, clock } from "../helpers/tasks";
 import {
+  activeTask,
   addEntries,
   ari,
   ariJson,
+  basicTask,
   configure,
   doneTask,
   entry,
   ledgerIds,
   rejected,
   seedProposalFixture,
+  statuses,
   writeProposal,
 } from "./helpers";
 
@@ -235,6 +238,25 @@ describe("the retention of the sleep ledger", () => {
     expect(existsSync(stuck)).toBe(true);
     expect(existsSync(join(await stateDirectory(repo.root), "journal", `${task}.jsonl`))).toBe(false);
     expect(ledgerIds(repo)).toHaveLength(SLEEP_LEDGER_KEEP + 1);
+  });
+
+  test("ari done prints a deletion that the sleep pass after the task could not make", async () => {
+    const stuck = await stuckOldestOf(SLEEP_LEDGER_KEEP + 1);
+    addEntries(
+      repo,
+      entry({ created: "2026-01-01", id: "build-a", text: "The build uses Bun 1.4." }),
+      entry({ created: "2026-02-01", id: "build-b", text: "THE BUILD uses  Bun 1.4." }),
+    );
+    const id = await activeTask(repo, basicTask("Ship it"));
+    repo.write("src/done.txt", "done\n");
+
+    const text = ari(repo, "done");
+    expect(text.exitCode).toBe(0);
+    expect(text.stderr).toContain(DELETE_WARNING);
+    expect(text.stderr).toContain(`${oldId(0)}.json`);
+    expect(existsSync(stuck)).toBe(true);
+    expect(statuses(repo)).toContainEqual(["build-b", "archived", "build-a"]);
+    expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`)).status).toBe("done");
   });
 
   test("an old entry that cannot be deleted is a warning, never a failure", async () => {
