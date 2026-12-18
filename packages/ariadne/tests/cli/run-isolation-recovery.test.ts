@@ -52,7 +52,7 @@ const POLL_SECONDS = 0.1;
 const BLOCK_A = "ari task a --block 'later'";
 const LOCK_MESSAGE = 'Another ari process is still changing the run lease of task "a"';
 const ANSWER = 'ari approve a --answer "<answer>"';
-const NOT_A_REPOSITORY = "not a git repository";
+const GIT_CANNOT_OPEN = /not a git repository|does not point to a valid repository/;
 const UNEXPECTED_EXIT = 2;
 
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }));
@@ -216,7 +216,7 @@ describe("a task worktree that cannot be read", () => {
       expect(second.report.state).toBe("finished");
       const reason = keptReason(second.report, worktree);
       expect(reason).toStartWith(`git rev-parse failed in ${worktree}: `);
-      expect(reason).toContain(NOT_A_REPOSITORY);
+      expect(reason).toMatch(GIT_CANNOT_OPEN);
       expect(reason).toContain(ANSWER);
       expect(readLeaseFile(repo, "a").state).toBe("blocked");
       expect(taskOf(second.report, "b").outcome).toBe("integrated");
@@ -235,7 +235,7 @@ describe("a task worktree that cannot be read", () => {
       expect(result.report.state).toBe("finished");
       const a = taskOf(result.report, "a");
       expect(a.outcome).toBe("skipped");
-      expect(a.reason).toContain(NOT_A_REPOSITORY);
+      expect(a.reason).toMatch(GIT_CANNOT_OPEN);
       expect(a.reason).toContain(worktreeOf(repo, "a"));
       expect(taskOf(result.report, "b").outcome).toBe("integrated");
     },
