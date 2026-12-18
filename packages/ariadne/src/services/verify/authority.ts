@@ -5,7 +5,7 @@ import { stableStringify } from "../../domain/json";
 import { type AmendedValues, amendedValues, frozenDigest } from "../../domain/record";
 import type { TaskRecord } from "../../domain/types";
 import type { TaskCommits } from "../task-history";
-import { type ProvenBase, provenBase } from "./base";
+import { type BaseRange, type ProvenBase, provenBase } from "./base";
 import { DONE, inRange, type VerifyContext, type VerifyWindow } from "./context";
 import {
   contractAt,
@@ -64,14 +64,19 @@ export async function taskHistory(root: string, window: VerifyWindow, record: Ta
   const written = authority !== null && (authority.commit !== window.fork || amendments.some(movesBase));
   const base = await provenBase({
     amended: frozen.amended,
-    fork: window.ranged ? window.fork : null,
     head: window.head,
+    range: baseRange(window),
     recorded: frozen.base,
     root,
     started,
     written,
   });
   return { authority, base, commits, finish, forkRecord, frozen, settled, started, versions };
+}
+
+function baseRange(window: VerifyWindow): BaseRange | null {
+  const { commits, fork, ranged, target } = window;
+  return !ranged || fork === null ? null : { commits, fork, target: target ?? fork };
 }
 
 function movesBase(amendment: AmendedValues): boolean {
