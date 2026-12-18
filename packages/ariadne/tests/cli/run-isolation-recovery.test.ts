@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { inTaskWorktree, TASK_UNREADABLE } from "../../src/services/run-queue/task-view";
 import { spawnAri } from "../helpers/cli";
@@ -321,6 +321,19 @@ describe("a file error while ari works on one task", () => {
     await expect(work(worktree, ledger)).rejects.toBe(ledger);
     await expect(work(worktree, elsewhere)).rejects.toBe(elsewhere);
     await expect(work(worktree, programming)).rejects.toBe(programming);
+  });
+
+  test("leaves an error that is not a file error as it was while a file of the task cannot be read", async () => {
+    const worktree = await linkedWorktrees();
+    rmSync(join(worktree, CONFIG), { force: true });
+    mkdirSync(join(worktree, CONFIG));
+    const programming = new TypeError("a programming error");
+
+    await expect(work(worktree, programming)).rejects.toBe(programming);
+    await expect(work(worktree, fileError("EISDIR"))).rejects.toMatchObject({
+      _tag: TASK_UNREADABLE,
+      message: expect.stringContaining(`${OPERATION} cannot read ${CONFIG} in ${worktree}`),
+    });
   });
 });
 

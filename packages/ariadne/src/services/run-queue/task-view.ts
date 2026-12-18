@@ -29,8 +29,9 @@ export async function inTaskWorktree<T>(
   } catch (error) {
     if (error instanceof Exit) throw error;
     const state = await gitOpens(worktree, operation, error);
+    if (!isFileError(error)) throw error;
     const named = unreadableFile(worktree, operation, error, taskFiles(worktree, id));
-    if (named !== null || !isFileError(error)) throw named ?? error;
+    if (named !== null) throw named;
     throw (await taskFileFailure(worktree, operation, error, state)) ?? error;
   }
 }
