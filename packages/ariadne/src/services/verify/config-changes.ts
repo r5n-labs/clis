@@ -3,12 +3,10 @@ import { ALLOWED_SIGNERS_PATH, isAriConfigPath } from "../ari-paths";
 import { signerChanges, signersAt } from "../decisions/allowed-signers";
 import { runGit, splitNul } from "../repo";
 import { ARI_DIRECTORY } from "../store";
-import { commitPaths, mergesOf, rangeRevisions, remergePaths, remergeSupport } from "./commit-paths";
+import { commitPaths, MERGE_PARENTS, mergesOf, rangeRevisions, remergePaths, remergeSupport } from "./commit-paths";
 import { hasRange, type RangedWindow, type VerifyWindow } from "./context";
 
 export type ConfigChange = { path: string; details: string[] };
-
-const MERGE_PARENTS = 2;
 
 export async function configChanges(root: string, window: VerifyWindow): Promise<ConfigChange[]> {
   if (!hasRange(window)) return [];

@@ -34,6 +34,7 @@ const VERSION_PATTERN = /(\d+)\.(\d+)/;
 const VERSION_PREFIX = "git version ";
 
 export const REMERGE_GIT = `${REMERGE_MAJOR}.${REMERGE_MINOR}`;
+export const MERGE_PARENTS = 2;
 
 export function rangeRevisions(window: RangedWindow): string[] {
   return window.mode === "local" ? [window.head, "--not", "--remotes"] : [`${window.fork}..${window.head}`];

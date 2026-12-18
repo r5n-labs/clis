@@ -12,6 +12,7 @@ import { type TaskHistory, taskHistory } from "./authority";
 import {
   type CommitPath,
   commitPaths,
+  MERGE_PARENTS,
   type Merge,
   mergesOf,
   REMERGE_GIT,
@@ -36,7 +37,6 @@ type Cover = { id: string; commits: ReadonlySet<string>; scope: readonly string[
 const LINE_BREAK = "\n";
 const NUL = "\0";
 const WRITTEN_RECORDS_ARGS = ["log", "-m", "--full-history", "--no-renames", "--format=", "--name-only", "-z"];
-const MERGE_PARENTS = 2;
 const NO_COVERAGE: Coverage = { tasks: [], uncovered: [] };
 const OCTOPUS_MERGE = "VerifyOctopusMerge";
 const GIT_TOO_OLD = "VerifyGitTooOld";
