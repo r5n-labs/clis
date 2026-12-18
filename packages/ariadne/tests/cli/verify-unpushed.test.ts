@@ -79,13 +79,14 @@ describe("ari verify without --base or --all", () => {
     expect(counterLines(counter)).toBe(ran);
   });
 
-  test("verifies from the merge base of the boundaries when it merged pushed work", async () => {
+  test("verifies from the merge base of the boundaries when a pushed branch merged other pushed work", async () => {
     await withOrigin(repo);
     await repo.git("checkout", "--quiet", "-b", "other");
     const other = await finishedTask(repo, docsTask(), { "docs/done.md": "done\n" });
     await repo.git("push", "--quiet", "origin", "other");
     await repo.git("checkout", "--quiet", "-b", "feature", "main");
     const { id } = await finishedTask(repo, sourceTask(), undefined, { "docs/outside.md": "outside the scope\n" });
+    await repo.git("push", "--quiet", "origin", "feature");
     await repo.git("merge", "--quiet", "--no-edit", "origin/other");
 
     const { exitCode, report } = await verifyIn(repo, []);

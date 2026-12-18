@@ -418,7 +418,7 @@ describe("plain ari verify over the unpushed commits", () => {
     expect(changesOf(report, sneaked)).toEqual([SNEAKED]);
     expect(changesOf(report, planted)).toEqual([...plantedNames(finish), "docs/planted.md"]);
     expect(text.stdout).toContain(
-      `uncovered ${short(sneaked)} ${SNEAKED}: no task's scope and window covers it (requireTask is true at the fork of the unpushed commits)`,
+      `uncovered ${short(sneaked)} ${SNEAKED}: no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)`,
     );
   });
 
