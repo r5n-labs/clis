@@ -6,7 +6,7 @@ import { criteriaProblems, selectChecks } from "../domain/contract";
 import { designReport } from "../domain/design";
 import { matchesAny } from "../domain/glob";
 import { sha256Hex } from "../domain/hash";
-import { reviewSummary } from "../domain/outcomes";
+import { type AriFileHeld, ariFilesHeld, reviewSummary } from "../domain/outcomes";
 import { reviewLimit, reviewLimitDetail } from "../domain/review-limit";
 import type {
   Approval,
@@ -52,6 +52,7 @@ type Reviewer = { action: string; changed: (review: GateResult) => GateResult; r
 const TASK_ID_PLACEHOLDER = "{id}";
 const OUTSIDE_APPROVAL = [".ari/tasks/**", ".ari/knowledge/**"];
 const PRIVACY_GATES: readonly Gate["kind"][] = ["scope", "artifact"];
+const REVIEW_KINDS: readonly Gate["kind"][] = ["approval", "review"];
 const CHANGED_DURING_REVIEW = "the working tree changed while the review ran";
 const CHANGED_AFTER_REVIEW = "the working tree changed while the gates after the review ran";
 const REVIEW_COMMAND_ACTION = "run review.command";
@@ -86,10 +87,7 @@ async function withAriFileProblems(results: GateResult[], context: GateContext):
   );
   const found = await changedAriFileProblems(root, requireBase(task), await context.changedFiles(), except);
   if (found.problems.length === 0) return results;
-  const carrier = PRIVACY_GATES.map((kind) => results.findIndex((result) => result.gate === kind)).find(
-    (index) => index >= 0,
-  );
-  const index = carrier ?? 0;
+  const index = carrierOf(results);
   const carried = results[index];
   if (carried === undefined) return results;
   const held = [heldText(found.local, "local text"), heldText(found.private, "private data")].filter(
@@ -104,10 +102,16 @@ async function withAriFileProblems(results: GateResult[], context: GateContext):
   return results.map((result, position) => (position === index ? failed : result));
 }
 
-function heldText(files: number, what: string): string | null {
-  return files === 0
-    ? null
-    : `${files} changed .ari or instruction ${plural(files, "file holds", "files hold")} ${what}`;
+function carrierOf(results: readonly GateResult[]): number {
+  const named = PRIVACY_GATES.map((kind) => results.findIndex((result) => result.gate === kind)).find(
+    (index) => index >= 0,
+  );
+  const verdict = results.findIndex((result) => !REVIEW_KINDS.includes(result.gate));
+  return named ?? Math.max(verdict, 0);
+}
+
+function heldText(files: number, held: AriFileHeld): string | null {
+  return files === 0 ? null : ariFilesHeld(files, held);
 }
 
 function isStructured(gate: ArtifactGate): boolean {
@@ -292,7 +296,7 @@ export function artifactFile(path: string, id: string): string {
 }
 
 function isReview(gate: Gate): gate is ReviewGate {
-  return gate.kind === "approval" || gate.kind === "review";
+  return REVIEW_KINDS.includes(gate.kind);
 }
 
 async function reviewedGate(kind: ReviewKind, context: GateContext, last: boolean): Promise<Reviewed> {

@@ -25,6 +25,7 @@ type TaskRecord = {
 };
 type Failure = { error: { message: string } };
 type Blocked = { question: string | null; status: string };
+type Done = { outcome: string; gates: GateResult[] };
 
 const PRIVATE = "The staging database answers on db7.corp.internal port 6432";
 const GATEWAY = "The VPN gateway for staging answers on gate.example.corp.";
@@ -67,6 +68,13 @@ function recordOf(id: string): TaskRecord {
 
 function hostCopy(where: string, id: string): string {
   return `${where} repeats a host name from the local entry ${id}; ${STAYS}`;
+}
+
+function signoffPack(gates: readonly string[]): string {
+  const stage = ["  - name: build", "    instruction: Build it, then ask a person to sign off.", "    gates:"];
+  return ["name: signoff", "description: Build it, then a person signs off", "stages:", ...stage, ...gates, ""].join(
+    "\n",
+  );
 }
 
 describe("proposals", () => {
@@ -291,6 +299,42 @@ describe("changed .ari files in every stage", () => {
     expect(first?.ok).toBe(false);
     expect(first?.details).toContain(hostCopy(".ari/designs/other-task.md", local));
     expect(first?.summary).toEndWith("; 1 changed .ari or instruction file holds local text");
+  });
+
+  test("a stage of approval gates fails on the problems as a verdict, before and after the approval", async () => {
+    repo.write(".ari/packs/signoff.yaml", signoffPack(["      - { kind: approval }"]));
+    await repo.commitAll("pack");
+    const id = await startedTask(repo, { ...TASK, pack: "signoff", title: "Sign off a change" });
+    const local = await localNote(PRIVATE);
+    repo.write(`.ari/designs/${id}.md`, "# Notes\n\nThe tests read from db7.corp.internal now.\n");
+
+    const waiting = await ariJson<Done>(repo, ["done"]);
+    expect(waiting.outcome).toBe("failed");
+    expect(waiting.gates[0]?.details).toEqual([hostCopy(`.ari/designs/${id}.md`, local)]);
+    expect((await ari(repo, ["next"])).stdout).not.toContain("waits for a person");
+
+    await expectOk(repo, ["approve", id]);
+    const approved = await ariJson<Done>(repo, ["done"]);
+    expect(approved.outcome).toBe("failed");
+    expect(approved.gates[0]?.summary).toEndWith("; 1 changed .ari or instruction file holds local text");
+
+    repo.write(`.ari/designs/${id}.md`, "# Notes\n\nThe tests read from the staging database now.\n");
+    const fixed = await ariJson<Done>(repo, ["done"]);
+    expect(fixed.outcome).toBe("waiting");
+    expect(fixed.gates[0]?.details).toEqual([]);
+  });
+
+  test("a stage that opens with an approval carries the problems on its first other gate", async () => {
+    repo.write(".ari/packs/signoff.yaml", signoffPack(["      - { kind: approval }", "      - { kind: criteria }"]));
+    await repo.commitAll("pack");
+    await startedTask(repo, { ...TASK, pack: "signoff", title: "Sign off a change" });
+    const local = await localNote(PRIVATE);
+    repo.write(".ari/designs/other-task.md", "# Other\n\nIt moved to db7.corp.internal.\n");
+
+    const [approval, criteria] = await gates();
+    expect(approval?.details).not.toContain(hostCopy(".ari/designs/other-task.md", local));
+    expect(criteria?.ok).toBe(false);
+    expect(criteria?.details).toContain(hostCopy(".ari/designs/other-task.md", local));
   });
 
   test("AGENTS.md and knowledge committed during the task are checked and exempt nothing until the task is done", async () => {
