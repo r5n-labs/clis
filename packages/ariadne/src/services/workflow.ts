@@ -416,13 +416,7 @@ export async function resolveTask(
   const exemptAt = task.record.base ?? undefined;
   await requireCommittable(root, answered, exemptAt);
   const limit = workspace.config.knowledge.maxEntryBytes;
-  const size = utf8ByteLength(text);
-  if (!byRun && size > limit) {
-    throw new Exit(
-      `The answer is ${size} bytes, but a knowledge entry holds at most ${limit}`,
-      "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json",
-    );
-  }
+  if (!byRun) requireEntryRoom(text, limit);
   const draft = { kind: "decision" as const, scope: task.contract.scope, text };
   const origin = { created: dateOf(at), sources: [id], supersedes: [] };
   const created: { id: string | null } = { id: null };
@@ -431,6 +425,8 @@ export async function resolveTask(
     const record = updateRecord(root, workspace.state, id, (fresh) => {
       const resolved = resolve(fresh, answer, at);
       if (blockedByRun(fresh)) return guard(() => resolved);
+      requireWritableScope(id, draft.scope);
+      requireEntryRoom(text, limit);
       created.id = createEntry(root, workspace.state, draft, origin, { budget: null, guard }).id;
       return resolved;
     });
@@ -439,6 +435,15 @@ export async function resolveTask(
     if (created.id !== null) rmSync(knowledgePath(root, created.id), { force: true });
     throw error;
   }
+}
+
+function requireEntryRoom(text: string, limit: number): void {
+  const size = utf8ByteLength(text);
+  if (size <= limit) return;
+  throw new Exit(
+    `The answer is ${size} bytes, but a knowledge entry holds at most ${limit}`,
+    "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json",
+  );
 }
 
 function requireWritableScope(id: string, scope: readonly string[]): void {
