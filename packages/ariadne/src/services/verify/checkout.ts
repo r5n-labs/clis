@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { compareStrings } from "../../domain/compare";
 import { sha256Hex } from "../../domain/hash";
 import { plural } from "../evidence";
@@ -24,6 +24,9 @@ const MISSING = 1;
 const NO_EXCLUDES: readonly string[] = [];
 const EXCLUDE_FILE = "info/exclude";
 const UNTRACKED_IGNORE_FILES = ":(glob)**/.gitignore";
+const EXCLUDE_STANDARD: readonly string[] = ["--exclude-standard"];
+const NONE_IGNORED = 1;
+const CURRENT_DIRECTORY = ".";
 const GLOBAL_IGNORE_FILE = ["git", "ignore"];
 const SHOWN_PATHS = 3;
 const ABSENT_FILE = "absent";
@@ -64,12 +67,28 @@ export async function checkoutChange(root: string, start: CheckoutState): Promis
 }
 
 async function ignoreRules(root: string): Promise<string> {
-  const listed = await runGit(root, ["ls-files", "--others", "-z", "--", UNTRACKED_IGNORE_FILES]);
-  const untracked = splitNul(listed.stdout)
-    .sort(compareStrings)
-    .map((path) => join(root, path));
+  const untracked = (await untrackedIgnoreFiles(root)).sort(compareStrings).map((path) => join(root, path));
   const sources = [await gitPath(root, EXCLUDE_FILE), await globalIgnoreFile(root), ...untracked];
   return sha256Hex(sources.map((path) => `${path}${SEPARATOR}${contentHash(path)}`).join(SEPARATOR));
+}
+
+async function untrackedIgnoreFiles(root: string): Promise<string[]> {
+  const listed = async (flags: readonly string[]): Promise<string[]> =>
+    splitNul((await runGit(root, ["ls-files", "--others", ...flags, "-z", "--", UNTRACKED_IGNORE_FILES])).stdout);
+  const visible = await listed(EXCLUDE_STANDARD);
+  const ignored = await listed(["--ignored", ...EXCLUDE_STANDARD]);
+  return [...visible, ...(await outsideIgnoredDirectories(root, ignored))];
+}
+
+async function outsideIgnoredDirectories(root: string, files: readonly string[]): Promise<string[]> {
+  const directories = [...new Set(files.map((path) => dirname(path)).filter((path) => path !== CURRENT_DIRECTORY))];
+  if (directories.length === 0) return [...files];
+  const checked = await runGit(root, ["check-ignore", "-z", "--stdin"], {
+    allowedExitCodes: [SUCCESS, NONE_IGNORED],
+    stdin: directories.join(SEPARATOR),
+  });
+  const ignored = new Set(checked.exitCode === SUCCESS ? splitNul(checked.stdout) : []);
+  return files.filter((path) => !ignored.has(dirname(path)));
 }
 
 async function globalIgnoreFile(root: string): Promise<string> {
