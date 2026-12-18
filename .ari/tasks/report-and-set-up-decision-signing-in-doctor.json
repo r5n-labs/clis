@@ -1,10 +1,466 @@
 {
   "approvals": [],
   "attempts": 0,
-  "base": null,
-  "contractHash": null,
-  "evidence": [],
-  "gatesHash": null,
+  "base": "b80d80ffa24e7c56f4469828fbb4f04fa936d98d",
+  "contractHash": "fc458c6000c67b1c27f55706be59615c95cf5b9352120c02a35c576bf375fb1e",
+  "evidence": [
+    {
+      "at": "2026-12-18T11:18:37.499Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/report-and-set-up-decision-signing-in-doctor.md has 26668 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 28905,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "6b0d90949aed3db8049c74f198964da822b9f044eea099ce19b99e342a656e49",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/report-and-set-up-decision-signing-in-doctor.md\",\"line\":108,\"summary\":\"AC-2 says install appends the signer line 'when no line holds that principal and key'. The design appends whenever `listsKey` fails, and `listsKey` also requires the `ari-decision` namespace. So install also appends a line when the principal and key are already listed only under another namespace. This choice is sound, because doctor would otherwise warn for ever. It is still wider than the criterion's wording, so the test should pin it on purpose and the reference should document it.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/report-and-set-up-decision-signing-in-doctor.md\",\"line\":101,\"summary\":\"AC-2 says '--signing' given alone 'plans only that target'. In a repository that is not set up, the design also plans `.ari/config.json` and the `AGENTS.md` block, as `--git-hooks` does through `needsSetup`. That follows the existing layer semantics and is needed because the signing edit edits the configuration. Still, the criterion read literally holds only in a set-up repository, so the reference should state this case explicitly.\"},{\"severity\":\"info\",\"file\":\".ari/designs/report-and-set-up-decision-signing-in-doctor.md\",\"line\":113,\"summary\":\"The design adds a 'decision signing' case to the self-check. Doctor reuses the install self-check, and the healthy-repository test in doctor.test.ts pins the list of check names. The implementation should confirm that the new self-check case adds no unexpected row to doctor in repositories without a signing target.\"},{\"severity\":\"info\",\"file\":\".ari/designs/report-and-set-up-decision-signing-in-doctor.md\",\"line\":92,\"summary\":\"Passing doctor's text details and hints through `escapeHidden`, while the JSON keeps the raw text, follows the package rule for untrusted text. It is correctly placed in `commands/doctor-render.ts`, which is in scope.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/report-and-set-up-decision-signing-in-doctor.md:108: AC-2 says install appends the signer line 'when no line holds that principal and key'. The design appends whenever `listsKey` fails, and `listsKey` also requires the `ari-decision` namespace. So install also appends a line when the principal and key are already listed only under another namespace. This choice is sound, because doctor would otherwise warn for ever. It is still wider than the criterion's wording, so the test should pin it on purpose and the reference should document it.",
+            "minor .ari/designs/report-and-set-up-decision-signing-in-doctor.md:101: AC-2 says '--signing' given alone 'plans only that target'. In a repository that is not set up, the design also plans `.ari/config.json` and the `AGENTS.md` block, as `--git-hooks` does through `needsSetup`. That follows the existing layer semantics and is needed because the signing edit edits the configuration. Still, the criterion read literally holds only in a set-up repository, so the reference should state this case explicitly.",
+            "info .ari/designs/report-and-set-up-decision-signing-in-doctor.md:113: The design adds a 'decision signing' case to the self-check. Doctor reuses the install self-check, and the healthy-repository test in doctor.test.ts pins the list of check names. The implementation should confirm that the new self-check case adds no unexpected row to doctor in repositories without a signing target.",
+            "info .ari/designs/report-and-set-up-decision-signing-in-doctor.md:92: Passing doctor's text details and hints through `escapeHidden`, while the JSON keeps the raw text, follows the package rule for untrusted text. It is correctly placed in `commands/doctor-render.ts`, which is in scope."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/doctor.test.ts": "d9f71ebe87b10a0fcfd10fb2b66cc9c4e208317ad79adbe9b5fa1bc4c0889bda",
+        "packages/ariadne/tests/cli/local-knowledge.test.ts": "ab3b4c06a997bc245d75090bda8b757748985742384de5f38f221e04b58c9bba",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/approve-prompt.ts": "5e2ac20ecdc1061709bea6d36f3dae49b351e28ceff0cfe9b74451674952d8a8",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "25b532b2bd42dcb0dd7f217d2fc296da121bb124eeb87bf91fe0cf9be8d6b28f",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "d1615f7c2158022fe9d7d5ffa6893b0139fba03f07f0294547ff528334141fc2",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+        "packages/ariadne/tests/helpers/run-queue.ts": "e19ef08ec3b8868f1566606e37c6dfe68c4d4026a3e66744106f3371fbdaf201",
+        "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+        "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal-entry.ts": "791f18c16462d5e3242eb9716c622ffb900305de250e98bde8695a9ca83b8d81",
+        "packages/ariadne/tests/helpers/terminal.ts": "ba4411b66b466ebc384f892d1d20bac1adbc18ea4307954c095d0f7ec0c0ef7f",
+        "packages/ariadne/tests/helpers/verify-forge.ts": "b91189b0dfbe7981193f94c7c52108ef1d54ed36b7b991a5f71c3d1f18d0f67f",
+        "packages/ariadne/tests/helpers/verify.ts": "7372d697d3995b2f62cd2185ddf0f779b99222b0b294e4acd5010b343b3da34f",
+        "packages/ariadne/tests/helpers/workers.ts": "440d19396c9176e32c28b091a4dcbe63a64ed17240560681c7e2423beb3b8038",
+        "packages/ariadne/tests/hooks/people-only.test.ts": "cf3aea249e386dfc1ac2b07f9cebbf5b8263c270d897d1afbcbebf02a32a3acc"
+      },
+      "treeHash": "e0b57939b5dc742ec42e8018306be5e00ef1dfcf"
+    },
+    {
+      "at": "2026-12-18T13:44:08.795Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/doctor-signing.test.ts --timeout 30000",
+              "durationMs": 7230,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "doctor-signing",
+              "ok": true,
+              "outputSha256": "6cb7885d06688fc9100715e022969f81639c24a3c7ef7c38bb32258c9d161cd0",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 10 pass\n 0 fail\n 34 expect() calls\nRan 10 tests across 1 file. [7.22s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/install-signing.test.ts --timeout 30000",
+              "durationMs": 8996,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "install-signing",
+              "ok": true,
+              "outputSha256": "c96ce597647d0180ec3d602626121ff70742a82d258bd48285262a37cccf8451",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 14 pass\n 0 fail\n 75 expect() calls\nRan 14 tests across 1 file. [8.99s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/people-only.test.ts packages/ariadne/tests/hooks/shell.test.ts --timeout 30000",
+              "durationMs": 9395,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hooks-people",
+              "ok": true,
+              "outputSha256": "4491eeb12192e6a30383c47325db6764020a79a6ad3452d5f2e9a256ba5a8a04",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 316 pass\n 0 fail\n 333 expect() calls\nRan 316 tests across 2 files. [9.38s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/doctor.test.ts packages/ariadne/tests/cli/doctor-run.test.ts packages/ariadne/tests/cli/import-hint.test.ts packages/ariadne/tests/cli/agents-block.test.ts packages/ariadne/tests/cli/legacy-integrations.test.ts packages/ariadne/tests/cli/import-apply.test.ts packages/ariadne/tests/cli/local-knowledge.test.ts packages/ariadne/tests/cli/uninstall.test.ts packages/ariadne/tests/cli/run-outcomes-surface.test.ts packages/ariadne/tests/cli/run-watch-usage.test.ts --timeout 30000",
+              "durationMs": 106290,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "doctor-unchanged",
+              "ok": true,
+              "outputSha256": "213da0d01b1ee9260c7c0afe7ab15edd98956a0210e7ca298fcc401668f6b277",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 146 pass\n 0 fail\n 951 expect() calls\nRan 146 tests across 10 files. [106.28s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/install.test.ts packages/ariadne/tests/cli/install-interactive.test.ts packages/ariadne/tests/cli/install-check.test.ts packages/ariadne/tests/cli/install-setup.test.ts packages/ariadne/tests/cli/install-surface.test.ts packages/ariadne/tests/cli/install-summary.test.ts packages/ariadne/tests/cli/install-paths.test.ts packages/ariadne/tests/cli/install-opencode.test.ts packages/ariadne/tests/services/install-planner.test.ts packages/ariadne/tests/services/install-apply.test.ts packages/ariadne/tests/cli/decisions-sign.test.ts packages/ariadne/tests/cli/decisions-gate.test.ts packages/ariadne/tests/cli/decisions-verify.test.ts packages/ariadne/tests/cli/decisions-replay.test.ts --timeout 30000",
+              "durationMs": 111728,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "install-unchanged",
+              "ok": true,
+              "outputSha256": "6d42fb01f01ac1f80324103cf9d8085607c547cd896960160d6cc4523efc2d96",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 168 pass\n 0 fail\n 7984 expect() calls\nRan 168 tests across 14 files. [111.72s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1174,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "b3f7b36b25abb7e4b575448251f0c1c9e4113eb2a3fb69d151ec8fc41f417ac5",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1164.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 141,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "c987ac77f40157aac99e5239215b4897ae0af45a3a104d69969412fa9d5b6ba9",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,415 files across 7 projects [232.34ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 318,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "6a1667458867d9c0f86c3033445ea45e2da31fba02eb219451dbd1404e482ca7",
+              "outputTail": "Checked 511 files in 237ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 102,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6be444788ed434f01781c89b2c1f70ce2bcc55ed38d72b7005099d73e46b6d2a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1168 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "28 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "12 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/doctor-signing.test.ts": "c90d2160674034a9db0d5aa5cb1daec688b9971ff04fb487263dc6d5803db282",
+        "packages/ariadne/tests/cli/doctor.test.ts": "ddb3a8992f5d16ffe9fbcd070c3758f21b6e735959202774ede7d1ce0426960c",
+        "packages/ariadne/tests/cli/install-signing.test.ts": "ef1a3eb0acc6b60a2d60e378be42811b2eb2e15f75f7e06cd90e251a82963f8f",
+        "packages/ariadne/tests/cli/local-knowledge.test.ts": "40a51b6300adc6c2335322d53547aa2fcd7a802b0ca137a12a235ce8b9203d0f",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/approve-prompt.ts": "5e2ac20ecdc1061709bea6d36f3dae49b351e28ceff0cfe9b74451674952d8a8",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "25b532b2bd42dcb0dd7f217d2fc296da121bb124eeb87bf91fe0cf9be8d6b28f",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "d1615f7c2158022fe9d7d5ffa6893b0139fba03f07f0294547ff528334141fc2",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+        "packages/ariadne/tests/helpers/run-queue.ts": "e19ef08ec3b8868f1566606e37c6dfe68c4d4026a3e66744106f3371fbdaf201",
+        "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+        "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal-entry.ts": "791f18c16462d5e3242eb9716c622ffb900305de250e98bde8695a9ca83b8d81",
+        "packages/ariadne/tests/helpers/terminal.ts": "ba4411b66b466ebc384f892d1d20bac1adbc18ea4307954c095d0f7ec0c0ef7f",
+        "packages/ariadne/tests/helpers/verify-forge.ts": "b91189b0dfbe7981193f94c7c52108ef1d54ed36b7b991a5f71c3d1f18d0f67f",
+        "packages/ariadne/tests/helpers/verify.ts": "7372d697d3995b2f62cd2185ddf0f779b99222b0b294e4acd5010b343b3da34f",
+        "packages/ariadne/tests/helpers/workers.ts": "440d19396c9176e32c28b091a4dcbe63a64ed17240560681c7e2423beb3b8038",
+        "packages/ariadne/tests/hooks/people-only.test.ts": "9113e9f3202db3f8323ab1c98373832bef22e02437f959b36d2c624768915ff5"
+      },
+      "treeHash": "1a57e63842d03d56724da529c647a594e9e47437"
+    },
+    {
+      "at": "2026-12-18T15:27:45.101Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 71410,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "6cbf126a6ad08ec0813b7fdce15b7e937121f1280c4fa0e8ba8fbcf97ffac501",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/install/signing.ts\",\"line\":82,\"summary\":\"The install self-check for the .ari/allowed_signers row uses listsPrincipal, which only asks whether some readable line names the principal. It does not check that the line holds the key just written, in the ari-decision namespace and valid now (keyListing). A file where an older key is listed for the same email would still pass the 'decision signing' self-check. The doctor check does the stricter keyListing test, so this is a gap in the post-install check only, not in the contract.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/commands/install.ts\",\"line\":108,\"summary\":\"The order of the --signing guards is: ARI_RUN refusal (InsideRun), then --yes as a usage error (exit 2, even with --dry-run or --check), then the terminal requirement (InstallSigningNeedsTerminal, which also covers --json at a terminal). All three run before detectInstallState, so nothing is read or written before a refusal. This is stricter than AC-2's wording. The design records this deliberately and the tests pin it.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/install/apply.ts\",\"line\":134,\"summary\":\"The signing target re-runs signingEdit on the real files when applying. It writes .ari/allowed_signers before .ari/config.json through writeSettings, which skips writing a file whose bytes are unchanged. A failure between the two writes therefore cannot leave signing required without a signer, and a second run writes nothing.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/doctor/signing.ts\",\"line\":24,\"summary\":\"AC-1 is met: the check comes right after 'trust' in configured() and in both skipped lists. It fails only on repository problems, in this order: missing file, unreadable line, ssh-keygen on no absolute PATH entry. Git-setup problems, a missing key or a key limited by dates are warnings. A key that is not an sk- key gets the exact presence warning, and the pass names the principal, key type, fingerprint, program and its git config scope. The check runs no subprocess beyond git config reads and writes nothing.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/hooks/shell-policy.ts\",\"line\":98,\"summary\":\"The hook denies 'ari install' or 'ariadne install' whenever --signing or --signing=<value> appears anywhere after the binary, using the same runsAriWithFlag matcher that --restore now shares. Other install forms are still allowed, which meets AC-4.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/install/signing.ts:82: The install self-check for the .ari/allowed_signers row uses listsPrincipal, which only asks whether some readable line names the principal. It does not check that the line holds the key just written, in the ari-decision namespace and valid now (keyListing). A file where an older key is listed for the same email would still pass the 'decision signing' self-check. The doctor check does the stricter keyListing test, so this is a gap in the post-install check only, not in the contract.",
+            "info packages/ariadne/src/commands/install.ts:108: The order of the --signing guards is: ARI_RUN refusal (InsideRun), then --yes as a usage error (exit 2, even with --dry-run or --check), then the terminal requirement (InstallSigningNeedsTerminal, which also covers --json at a terminal). All three run before detectInstallState, so nothing is read or written before a refusal. This is stricter than AC-2's wording. The design records this deliberately and the tests pin it.",
+            "info packages/ariadne/src/services/install/apply.ts:134: The signing target re-runs signingEdit on the real files when applying. It writes .ari/allowed_signers before .ari/config.json through writeSettings, which skips writing a file whose bytes are unchanged. A failure between the two writes therefore cannot leave signing required without a signer, and a second run writes nothing.",
+            "info packages/ariadne/src/services/doctor/signing.ts:24: AC-1 is met: the check comes right after 'trust' in configured() and in both skipped lists. It fails only on repository problems, in this order: missing file, unreadable line, ssh-keygen on no absolute PATH entry. Git-setup problems, a missing key or a key limited by dates are warnings. A key that is not an sk- key gets the exact presence warning, and the pass names the principal, key type, fingerprint, program and its git config scope. The check runs no subprocess beyond git config reads and writes nothing.",
+            "info packages/ariadne/src/services/hooks/shell-policy.ts:98: The hook denies 'ari install' or 'ariadne install' whenever --signing or --signing=<value> appears anywhere after the binary, using the same runsAriWithFlag matcher that --restore now shares. Other install forms are still allowed, which meets AC-4."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/doctor-signing.test.ts --timeout 30000",
+              "durationMs": 19323,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "doctor-signing",
+              "ok": true,
+              "outputSha256": "5544751edb91cc7d128eb5cffe371a15155480947e3f198e6869ae95dd29db0f",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 31 pass\n 0 fail\n 77 expect() calls\nRan 31 tests across 1 file. [19.32s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/install-signing.test.ts --timeout 30000",
+              "durationMs": 17761,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "install-signing",
+              "ok": true,
+              "outputSha256": "404b4070ad560de83b614e17cf8726dc32edb8dd6e2413d70e64c69ecb5bcc3c",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 31 pass\n 0 fail\n 128 expect() calls\nRan 31 tests across 1 file. [17.75s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/people-only.test.ts packages/ariadne/tests/hooks/shell.test.ts --timeout 30000",
+              "durationMs": 9273,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hooks-people",
+              "ok": true,
+              "outputSha256": "6ed7d8abb8039445662b4b9a2e6a7ab170c056fcb43dc4dcf7a1f8a71a400aea",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 317 pass\n 0 fail\n 334 expect() calls\nRan 317 tests across 2 files. [9.26s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/doctor.test.ts packages/ariadne/tests/cli/doctor-run.test.ts packages/ariadne/tests/cli/import-hint.test.ts packages/ariadne/tests/cli/agents-block.test.ts packages/ariadne/tests/cli/legacy-integrations.test.ts packages/ariadne/tests/cli/import-apply.test.ts packages/ariadne/tests/cli/local-knowledge.test.ts packages/ariadne/tests/cli/uninstall.test.ts packages/ariadne/tests/cli/run-outcomes-surface.test.ts packages/ariadne/tests/cli/run-watch-usage.test.ts --timeout 30000",
+              "durationMs": 101678,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "doctor-unchanged",
+              "ok": true,
+              "outputSha256": "c57cb4a44b878ef187552ed8f72add88a65ad017de3a06652d33a61d5cf97e72",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 146 pass\n 0 fail\n 951 expect() calls\nRan 146 tests across 10 files. [101.67s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/install.test.ts packages/ariadne/tests/cli/install-interactive.test.ts packages/ariadne/tests/cli/install-check.test.ts packages/ariadne/tests/cli/install-setup.test.ts packages/ariadne/tests/cli/install-surface.test.ts packages/ariadne/tests/cli/install-summary.test.ts packages/ariadne/tests/cli/install-paths.test.ts packages/ariadne/tests/cli/install-opencode.test.ts packages/ariadne/tests/services/install-planner.test.ts packages/ariadne/tests/services/install-apply.test.ts packages/ariadne/tests/cli/decisions-sign.test.ts packages/ariadne/tests/cli/decisions-gate.test.ts packages/ariadne/tests/cli/decisions-verify.test.ts packages/ariadne/tests/cli/decisions-replay.test.ts --timeout 30000",
+              "durationMs": 121170,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "install-unchanged",
+              "ok": true,
+              "outputSha256": "23c6914a60f6b2ad656284c8fcfbbf8f3eaa442401cd77e8eb6c8c7e461960d0",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 168 pass\n 0 fail\n 7984 expect() calls\nRan 168 tests across 14 files. [121.16s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1392,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "6474e5878621d94ba1a53594d0299d57f5c2d3d30e7030d9a2aa65c56734a372",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1378.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 208,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "2839ab9f83f4e8672cb3fbe98ec486aa033a0fbcac26c686cc128dfb0e5acf9b",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,415 files across 7 projects [415.75ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 398,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "7043cf65b113e4d671a1a93724e99403408ec3a827fc095bc6e0a65108135090",
+              "outputTail": "Checked 511 files in 305ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 123,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6be444788ed434f01781c89b2c1f70ce2bcc55ed38d72b7005099d73e46b6d2a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1168 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "30 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "12 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/doctor-signing.test.ts": "d56ebe62a1f887d5f88493ae4b84d1a76e76c8ae4fcc684212ba7ad08130b75b",
+        "packages/ariadne/tests/cli/doctor.test.ts": "ddb3a8992f5d16ffe9fbcd070c3758f21b6e735959202774ede7d1ce0426960c",
+        "packages/ariadne/tests/cli/install-signing.test.ts": "924d00547ddc5815958d8e4001789caba5821047ee1ae00d6e835dfe2d795306",
+        "packages/ariadne/tests/cli/local-knowledge.test.ts": "40a51b6300adc6c2335322d53547aa2fcd7a802b0ca137a12a235ce8b9203d0f",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/approve-prompt.ts": "5e2ac20ecdc1061709bea6d36f3dae49b351e28ceff0cfe9b74451674952d8a8",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "25b532b2bd42dcb0dd7f217d2fc296da121bb124eeb87bf91fe0cf9be8d6b28f",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "d1615f7c2158022fe9d7d5ffa6893b0139fba03f07f0294547ff528334141fc2",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+        "packages/ariadne/tests/helpers/run-queue.ts": "e19ef08ec3b8868f1566606e37c6dfe68c4d4026a3e66744106f3371fbdaf201",
+        "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+        "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal-entry.ts": "791f18c16462d5e3242eb9716c622ffb900305de250e98bde8695a9ca83b8d81",
+        "packages/ariadne/tests/helpers/terminal.ts": "ba4411b66b466ebc384f892d1d20bac1adbc18ea4307954c095d0f7ec0c0ef7f",
+        "packages/ariadne/tests/helpers/verify-forge.ts": "b91189b0dfbe7981193f94c7c52108ef1d54ed36b7b991a5f71c3d1f18d0f67f",
+        "packages/ariadne/tests/helpers/verify.ts": "7372d697d3995b2f62cd2185ddf0f779b99222b0b294e4acd5010b343b3da34f",
+        "packages/ariadne/tests/helpers/workers.ts": "440d19396c9176e32c28b091a4dcbe63a64ed17240560681c7e2423beb3b8038",
+        "packages/ariadne/tests/hooks/people-only.test.ts": "613dd13dea26c42e9f5748bc98ff091325c6900854c67300de179345d8c4fdbd"
+      },
+      "treeHash": "9dbcced747a1551dc58b7f01a7bcb2f141236e5b"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
   "history": [
     {
       "at": "2026-12-15T12:47:07.031Z",
@@ -12,16 +468,110 @@
       "detail": null,
       "stage": null,
       "type": "created"
+    },
+    {
+      "at": "2026-12-18T11:14:23.433Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-18T11:14:23.450Z",
+      "by": null,
+      "detail": "b80d80ffa24e7c56f4469828fbb4f04fa936d98d",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-18T11:18:37.499Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-18T13:44:08.795Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-18T15:27:45.101Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
     }
   ],
   "id": "report-and-set-up-decision-signing-in-doctor",
-  "journalStats": null,
+  "journalStats": {
+    "check": 9,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 155171391374878
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
-  "lockHashes": {},
-  "notes": [],
+  "lockHashes": {
+    "packages/ariadne/tests/cli/decisions-gate.test.ts": "c4b94b87c5ffbec659287416c14fe68bca8d70d4c6faec5aa496be88da6f705e",
+    "packages/ariadne/tests/cli/decisions-replay.test.ts": "8bf94fb577fccceb2fb323f094e5ebc3333cd7f8da7551fd2a20539cfc0e3894",
+    "packages/ariadne/tests/cli/decisions-sign.test.ts": "6af076e2148d7f6386f8a2a3c56f234ccc3a98aa6f29e007475d7998aacf0fc4",
+    "packages/ariadne/tests/cli/decisions-verify.test.ts": "d71f9f48803356f5251ef1ad2e9f3727e3aff41e17ef12b6d6b48c8a088bc045",
+    "packages/ariadne/tests/cli/install-check.test.ts": "91a23595f9e2e09d677418d5f9c528127894b40370d2bb3e8da8e67e02b993ae",
+    "packages/ariadne/tests/cli/install-interactive.test.ts": "978d3d468d8cee7bb48223586f73924a85cf1ac09d1940343528389462f6b376",
+    "packages/ariadne/tests/cli/install-setup.test.ts": "d86a84d8b22270169eb98b7d24145cda404fec8fb77bb6cad12a50f61579a428",
+    "packages/ariadne/tests/cli/install-summary.test.ts": "61170c3c19ea07c8f89031f9a9ea96bc3cf4b92443c405f8ed2547e92a86504b",
+    "packages/ariadne/tests/cli/install-surface.test.ts": "560b2f722518e5985dc630713fcb5cd2bc8449aa652dce1e1c4fed7a25487ab1",
+    "packages/ariadne/tests/cli/install.test.ts": "6a0c2a3ce834be78affdd848800dbc94772d45c103ec6fbb9a28a70ac051735d",
+    "packages/ariadne/tests/services/install-apply.test.ts": "786479e393ac7d5cf522c434cfe7285ef52c35b14e1f3b0b44e06819e55a1a0c",
+    "packages/ariadne/tests/services/install-planner.test.ts": "2b1d7672a7e50288c20472ec69d6edebae15b7d24ff95c73d295b3f1c419f064"
+  },
+  "notes": [
+    {
+      "at": "2026-12-18T13:44:33.556Z",
+      "promoted": false,
+      "text": "ari install --signing applies only when ctx.interactive is true (both streams terminals and no --json) and after the guided install's own confirmation; the shell hook denies it wherever --signing stands among the words after the binary, and doctor's decision signing check never starts ssh-keygen."
+    }
+  ],
   "question": null,
-  "stage": 0,
-  "stageTestHashes": {},
-  "status": "draft"
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/doctor-signing.test.ts": "d56ebe62a1f887d5f88493ae4b84d1a76e76c8ae4fcc684212ba7ad08130b75b",
+    "packages/ariadne/tests/cli/doctor.test.ts": "ddb3a8992f5d16ffe9fbcd070c3758f21b6e735959202774ede7d1ce0426960c",
+    "packages/ariadne/tests/cli/install-signing.test.ts": "924d00547ddc5815958d8e4001789caba5821047ee1ae00d6e835dfe2d795306",
+    "packages/ariadne/tests/cli/local-knowledge.test.ts": "40a51b6300adc6c2335322d53547aa2fcd7a802b0ca137a12a235ce8b9203d0f",
+    "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+    "packages/ariadne/tests/helpers/approve-prompt.ts": "5e2ac20ecdc1061709bea6d36f3dae49b351e28ceff0cfe9b74451674952d8a8",
+    "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+    "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+    "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+    "packages/ariadne/tests/helpers/cli.ts": "25b532b2bd42dcb0dd7f217d2fc296da121bb124eeb87bf91fe0cf9be8d6b28f",
+    "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+    "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+    "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+    "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+    "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+    "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+    "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+    "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+    "packages/ariadne/tests/helpers/pty.ts": "d1615f7c2158022fe9d7d5ffa6893b0139fba03f07f0294547ff528334141fc2",
+    "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+    "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+    "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+    "packages/ariadne/tests/helpers/run-queue.ts": "e19ef08ec3b8868f1566606e37c6dfe68c4d4026a3e66744106f3371fbdaf201",
+    "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+    "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+    "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+    "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+    "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+    "packages/ariadne/tests/helpers/terminal-entry.ts": "791f18c16462d5e3242eb9716c622ffb900305de250e98bde8695a9ca83b8d81",
+    "packages/ariadne/tests/helpers/terminal.ts": "ba4411b66b466ebc384f892d1d20bac1adbc18ea4307954c095d0f7ec0c0ef7f",
+    "packages/ariadne/tests/helpers/verify-forge.ts": "b91189b0dfbe7981193f94c7c52108ef1d54ed36b7b991a5f71c3d1f18d0f67f",
+    "packages/ariadne/tests/helpers/verify.ts": "7372d697d3995b2f62cd2185ddf0f779b99222b0b294e4acd5010b343b3da34f",
+    "packages/ariadne/tests/helpers/workers.ts": "440d19396c9176e32c28b091a4dcbe63a64ed17240560681c7e2423beb3b8038",
+    "packages/ariadne/tests/hooks/people-only.test.ts": "613dd13dea26c42e9f5748bc98ff091325c6900854c67300de179345d8c4fdbd"
+  },
+  "status": "done"
 }

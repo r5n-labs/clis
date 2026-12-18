@@ -295,6 +295,7 @@ describe("ari doctor and the local tier", () => {
     const report = JSON.parse((await ari(repo, ["doctor", "--json"])).stdout) as Doctor;
     expect(report.skipped.map((skip) => skip.name)).toEqual([
       "trust",
+      "decision signing",
       "agent binaries",
       "tasks",
       "sleep",

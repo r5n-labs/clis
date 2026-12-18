@@ -3,12 +3,12 @@ export type PublicKey = { keyType: string; key: string };
 const KEY_TYPE =
   /^(?:ssh-[a-z0-9-]+|ecdsa-sha2-[a-z0-9-]+|sk-[a-z0-9-]+@openssh\.com|[a-z0-9-]+-cert-v01@openssh\.com)$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
-const WORDS = /\s+/;
+const FIELDS = /[ \t]+/;
 const PADDING = /=+$/;
 const FINGERPRINT_PREFIX = "SHA256:";
 
 export function parsePublicKey(text: string): PublicKey | null {
-  const [keyType, key] = text.trim().split(WORDS);
+  const [keyType, key] = text.split(FIELDS);
   if (keyType === undefined || key === undefined) return null;
   return KEY_TYPE.test(keyType) && BASE64.test(key) ? { key, keyType } : null;
 }

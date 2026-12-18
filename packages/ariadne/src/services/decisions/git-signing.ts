@@ -7,8 +7,10 @@ import { keyFingerprint, parsePublicKey } from "./public-key";
 
 export type SigningSetup = {
   program: string;
+  programScope: string | null;
   principal: string;
   keyFile: string;
+  keyScope: string;
   literal: boolean;
   publicKey: string;
   keyType: string;
@@ -28,8 +30,9 @@ const TRUSTED_SCOPES: ReadonlySet<string> = new Set(["global", "system"]);
 export async function signingSetup(root: string): Promise<SetupResult> {
   const format = await gitConfigEntry(root, "gpg.format");
   if (format?.value.trim() !== SSH_FORMAT) return refused("gpg.format is not ssh");
-  const configured = (await gitConfigEntry(root, "user.signingkey"))?.value.trim() ?? "";
-  if (configured.length === 0) return refused("user.signingkey is not set");
+  const signingKeyEntry = await gitConfigEntry(root, "user.signingkey");
+  const configured = signingKeyEntry?.value.trim() ?? "";
+  if (signingKeyEntry === null || configured.length === 0) return refused("user.signingkey is not set");
   const principal = (await gitConfigEntry(root, "user.email"))?.value.trim() ?? "";
   if (principal.length === 0) return refused("user.email is not set");
   const chosen = await gitConfigEntry(root, "gpg.ssh.program");
@@ -38,16 +41,19 @@ export async function signingSetup(root: string): Promise<SetupResult> {
       `gpg.ssh.program is set in the ${chosen.scope} git config; set it only in your global or system git config`,
     );
   }
-  const name = chosen?.value.trim() || DEFAULT_PROGRAM;
+  const named = chosen?.value.trim() ?? "";
+  const name = named || DEFAULT_PROGRAM;
+  const programScope = named.length === 0 ? null : (chosen?.scope ?? null);
   const program = absoluteProgram(expandedHome(name));
   if (program === null) return refused(`the signing program ${name} is not on an absolute PATH entry`);
   const key = signingKey(root, configured);
   if ("reason" in key) return refused(key.reason);
-  const parsed = parsePublicKey(key.publicKey);
+  const parsed = parsePublicKey(key.publicKey.trim());
   if (parsed === null) return refused("user.signingkey does not lead to an SSH public key");
   const publicKey = `${parsed.keyType} ${parsed.key}`;
   const fingerprint = keyFingerprint(publicKey);
-  const setup = { ...key, fingerprint, keyType: parsed.keyType, principal, program, publicKey };
+  const keyScope = signingKeyEntry.scope;
+  const setup = { ...key, fingerprint, keyScope, keyType: parsed.keyType, principal, program, programScope, publicKey };
   return { reason: null, setup };
 }
 

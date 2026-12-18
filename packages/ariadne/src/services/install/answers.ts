@@ -21,6 +21,7 @@ export type InstallFlags = {
   reviewAgent?: string;
   taskModel?: string;
   reviewModel?: string;
+  signing?: boolean;
 };
 
 export type TargetKindFlag = AgentKind | "git";
@@ -30,6 +31,7 @@ export type FlagAnswers = {
   agents: InstallAgent[] | undefined;
   kinds: ReadonlySet<TargetKindFlag> | undefined;
   routing: RoutingChoice | undefined;
+  signing: boolean | undefined;
 };
 
 const KIND_FLAGS = "--hooks or --git-hooks";
@@ -48,11 +50,32 @@ export function flagAnswers(flags: InstallFlags): FlagAnswers {
     kinds: kindFlags(flags),
     pack: text(flags.pack, "--pack"),
     routing: routingFlags(flags),
+    signing: flags.signing,
   };
 }
 
 export function hasChoices(fixed: FlagAnswers): boolean {
-  return Object.values(fixed).some((value) => value !== undefined);
+  const { signing, ...layers } = fixed;
+  return signing === true || Object.values(layers).some((value) => value !== undefined);
+}
+
+export function signingOnly(fixed: FlagAnswers): boolean {
+  return fixed.signing === true && !hasLayers(fixed);
+}
+
+export function signingOnlyAnswers(state: InstallState, fixed: FlagAnswers): InstallAnswers {
+  return {
+    agents: [],
+    init: needsSetup(state, fixed),
+    pack: fixed.pack ?? null,
+    recommended: false,
+    routing: null,
+    targets: [],
+  };
+}
+
+function hasLayers(fixed: FlagAnswers): boolean {
+  return fixed.agents !== undefined || fixed.kinds !== undefined || fixed.routing !== undefined;
 }
 
 export function explicitTargets(agents: readonly InstallAgent[], kinds: ReadonlySet<TargetKindFlag>): string[] {
@@ -68,7 +91,8 @@ export function needsSetup(state: InstallState, fixed: Pick<FlagAnswers, "pack">
 }
 
 export function unattendedAnswers(state: InstallState, fixed: FlagAnswers, yes: boolean): InstallAnswers {
-  const layers = fixed.agents !== undefined || fixed.kinds !== undefined || fixed.routing !== undefined;
+  if (signingOnly(fixed)) return signingOnlyAnswers(state, fixed);
+  const layers = hasLayers(fixed);
   if (!layers && !yes) {
     return { agents: [], init: true, pack: fixed.pack ?? null, recommended: false, routing: null, targets: [] };
   }

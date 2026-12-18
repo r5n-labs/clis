@@ -1,7 +1,15 @@
 import { Cancel, color, confirm, log, multiselect, note, select, text } from "@r5n/cli-core";
 import type { AgentRef } from "../domain/types";
 import type { RoutingChoice } from "../services/agents/routing-setup";
-import { explicitTargets, type FlagAnswers, needsSetup } from "../services/install/answers";
+import { workingSigners } from "../services/decisions/allowed-signers";
+import { type SetupResult, signingSetup } from "../services/decisions/git-signing";
+import {
+  explicitTargets,
+  type FlagAnswers,
+  needsSetup,
+  signingOnly,
+  signingOnlyAnswers,
+} from "../services/install/answers";
 import {
   AGENT_KINDS,
   AGENTS_MD_TARGET,
@@ -18,7 +26,9 @@ import {
   type TargetOption,
   targetOptions,
 } from "../services/install/planner";
+import { SIGNING_QUESTION, signingOffer, usableSigning } from "../services/install/signing";
 import type { InstallAgent, InstallAnswers, InstallState } from "../services/install/types";
+import { insideRun } from "../services/run-marker";
 import { fitLine, versionOf, warningText } from "./install-render";
 
 const DEFAULT_PACK = "basic";
@@ -27,13 +37,25 @@ const MODEL_PLACEHOLDER = "CLI default";
 const CANDIDATE_NAME_WIDTH = 10;
 
 export async function promptAnswers(state: InstallState, fixed: FlagAnswers): Promise<InstallAnswers> {
+  if (signingOnly(fixed)) return signingOnlyAnswers(state, fixed);
   const { init, pack } = await setupStep(state, fixed);
   const agents = fixed.agents ?? (await agentsStep(state));
   showWarnings(state, { agents, init, targets: [] }, ["agent-not-found", "legacy-integrations", "agents-md-skipped"]);
   const targets =
     fixed.kinds === undefined ? await targetsStep(state, agents, init) : explicitTargets(agents, fixed.kinds);
   const routing = fixed.routing ?? (await routingStep(state, agents, state.initialised || init));
-  return { agents, init, pack, recommended: false, routing, targets };
+  const signing = fixed.signing === undefined ? await signingStep(state, state.initialised || init) : undefined;
+  const answers: InstallAnswers = { agents, init, pack, recommended: false, routing, targets };
+  return signing === undefined ? answers : { ...answers, signing };
+}
+
+async function signingStep(state: InstallState, ready: boolean): Promise<SetupResult | undefined> {
+  if (!ready || state.configInvalid || state.signingRequired === true || insideRun()) return undefined;
+  const result = await signingSetup(state.root);
+  const setup = usableSigning(result, workingSigners(state.root));
+  if (setup === null) return undefined;
+  log.info(color.dim(signingOffer(setup)));
+  return (await confirm({ initialValue: false, message: SIGNING_QUESTION })) ? result : undefined;
 }
 
 async function setupStep(state: InstallState, fixed: FlagAnswers): Promise<{ init: boolean; pack: string | null }> {

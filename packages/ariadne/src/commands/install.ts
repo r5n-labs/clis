@@ -5,6 +5,7 @@ import {
   cancel,
   color,
   confirm,
+  Exit,
   FAILURE_EXIT_CODE,
   intro,
   log,
@@ -14,12 +15,14 @@ import {
   UsageError,
 } from "@r5n/cli-core";
 import { type AriadneState, defineCommand } from "../define-command";
+import { signingSetup } from "../services/decisions/git-signing";
 import { flagAnswers, hasChoices, type InstallFlags, unattendedAnswers } from "../services/install/answers";
 import { type ExecutionEvents, executePlan } from "../services/install/apply";
 import { CHANGED_ACTIONS, INSTALL_AGENT_NAMES, planInstall } from "../services/install/planner";
 import { integrationReport } from "../services/install/report";
 import { resumeCommands } from "../services/install/resume";
 import { selfCheck } from "../services/install/self-check";
+import { SIGNING_COMMAND } from "../services/install/signing";
 import { detectInstallState } from "../services/install/state";
 import type { InstallAnswers, InstallCheck, InstallPlan, InstallState, TargetReport } from "../services/install/types";
 import { pendingImport } from "../services/memory-import/candidates";
@@ -40,7 +43,7 @@ import {
   undoLines,
   warningText,
 } from "./install-render";
-import { projectRoot } from "./shared";
+import { projectRoot, requireOutsideRun } from "./shared";
 
 const NOTE_FORMAT = { format: (line: string) => line };
 
@@ -56,6 +59,11 @@ const installArgs = args({
   pack: { description: "Default methodology pack for new tasks, written to .ari/config.json", type: "string" },
   reviewAgent: { description: "Agent for the review gate and 'ari review' (with --task-agent)", type: "string" },
   reviewModel: { description: "Model for the review agent (default: the agent CLI's own)", type: "string" },
+  signing: {
+    description:
+      "Require signed decisions: set decisions.signing to required and list your SSH signing key in .ari/allowed_signers",
+    type: "boolean",
+  },
   taskAgent: { description: "Agent that 'ari run' gives tasks to (with --review-agent)", type: "string" },
   taskModel: { description: "Model for the task agent (default: the agent CLI's own)", type: "string" },
   yes: {
@@ -76,6 +84,7 @@ export const install = defineCommand({
     "ari install --agent claude --hooks",
     "ari install --git-hooks",
     "ari install --agent claude,codex --yes --check",
+    "ari install --signing",
     "ari install --dry-run --json",
     "ari install --agent claude,codex --hooks --task-agent claude --review-agent codex --review-model gpt-5.5",
   ],
@@ -96,6 +105,10 @@ async function runInstall(ctx: InstallContext): Promise<number> {
   const dryRun = ctx.args.dryRun === true || check;
   const visual = ctx.interactive;
   const asking = visual && !yes;
+  if (fixed.signing === true) {
+    requireOutsideRun(SIGNING_COMMAND);
+    requireSigningConfirmation({ dryRun, visual, yes });
+  }
   const version = ctx.cli.version ?? "";
   if (visual) intro(`${color.bold("ari install")}  ${color.dim(`Ariadne ${version}`)}`);
   const state = visual
@@ -106,9 +119,10 @@ async function runInstall(ctx: InstallContext): Promise<number> {
     const current = await upToDate(state, root);
     if (current !== null) return finish(ctx, state, current, { check, dryRun, upToDate: true, visual });
   }
-  const answers = await withCancel(visual, () =>
+  const chosen = await withCancel(visual, () =>
     asking ? promptAnswers(state, fixed) : unattendedAnswers(state, fixed, yes),
   );
+  const answers = fixed.signing === true ? { ...chosen, signing: await signingSetup(root) } : chosen;
   const plan = planInstall(state, answers);
   const preview = await executePlan(root, plan, "preview");
   if (visual) showPlan(state, plan, preview.rows, !asking);
@@ -127,6 +141,22 @@ async function runInstall(ctx: InstallContext): Promise<number> {
   const applied = await carryTrust(root, () => executePlan(root, plan, "apply", visual ? progress(state) : {}));
   const checks = applied.failed ? [] : await checked(visual, root, applied.rows);
   return finish(ctx, state, { checks, plan, rows: applied.rows }, { check, dryRun, upToDate: false, visual });
+}
+
+function requireSigningConfirmation({ dryRun, visual, yes }: { dryRun: boolean; visual: boolean; yes: boolean }): void {
+  if (yes) {
+    throw new UsageError(
+      "--signing needs your confirmation; drop --yes",
+      "Run 'ari install --signing' in a terminal and confirm the plan, or add --dry-run to see it",
+    );
+  }
+  if (dryRun || visual) return;
+  throw new Exit(
+    "'ari install --signing' lists a signing key that CI trusts, so it writes only after a person confirms the plan in a terminal: stdin and stdout must both be terminals, without --json",
+    "A person runs 'ari install --signing' in a terminal; add --dry-run to see the plan without writing",
+    FAILURE_EXIT_CODE,
+    { tag: "InstallSigningNeedsTerminal" },
+  );
 }
 
 async function previewChecks(

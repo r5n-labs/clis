@@ -1,3 +1,4 @@
+import { escapeHidden } from "../../domain/visible-text";
 import type { InstallCheck } from "../install/types";
 
 export type DoctorStatus = "ok" | "warn" | "fail";
@@ -12,6 +13,9 @@ export type DoctorReport = {
   checks: DoctorCheck[];
   skipped: DoctorSkip[];
 };
+
+const LINE_CHARACTERS = /[\t\n]/g;
+const LINE_ESCAPES: Readonly<Record<string, string>> = { "\t": "\\u0009", "\n": "\\u000a" };
 
 export function pass(name: string, detail: string): DoctorCheck {
   return { detail, hint: null, name, status: "ok" };
@@ -31,6 +35,10 @@ export function countChecks(checks: readonly DoctorCheck[]): DoctorCounts {
     ok: checks.filter((check) => check.status === "ok").length,
     warn: checks.filter((check) => check.status === "warn").length,
   };
+}
+
+export function visibleLine(text: string): string {
+  return escapeHidden(text).replace(LINE_CHARACTERS, (character) => LINE_ESCAPES[character] ?? character);
 }
 
 export function quote(text: string): string {

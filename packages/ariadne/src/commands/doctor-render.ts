@@ -1,5 +1,5 @@
 import { color } from "@r5n/cli-core";
-import type { DoctorCheck, DoctorReport, DoctorStatus } from "../services/doctor/result";
+import { type DoctorCheck, type DoctorReport, type DoctorStatus, visibleLine } from "../services/doctor/result";
 
 const NAME_WIDTH = 26;
 const STATUS_WIDTH = 6;
@@ -9,8 +9,8 @@ const LABELS: Readonly<Record<DoctorStatus, string>> = { fail: "FAIL", ok: "ok",
 
 export function renderChecks(checks: readonly DoctorCheck[]): string[] {
   return checks.flatMap((check) => {
-    const head = `${paint(check.status, pad(LABELS[check.status], STATUS_WIDTH))}${pad(check.name, NAME_WIDTH)}${check.detail}`;
-    return check.hint === null || check.status === "ok" ? [head] : [head, `${INDENT}fix: ${check.hint}`];
+    const head = `${paint(check.status, pad(LABELS[check.status], STATUS_WIDTH))}${pad(check.name, NAME_WIDTH)}${visibleLine(check.detail)}`;
+    return check.hint === null || check.status === "ok" ? [head] : [head, `${INDENT}fix: ${visibleLine(check.hint)}`];
   });
 }
 

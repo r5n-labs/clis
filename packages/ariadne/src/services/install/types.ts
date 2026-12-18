@@ -1,12 +1,13 @@
 import type { AgentRef } from "../../domain/types";
 import type { RoutingChoice } from "../agents/routing-setup";
+import type { SetupResult } from "../decisions/git-signing";
 import type { InstallScope } from "../integrations/scope";
 import type { ClaudeStateServer } from "../legacy/claude-state";
 import type { LegacyFindings } from "../legacy/detect";
 
 export type InstallAgent = "claude" | "codex" | "gemini" | "cursor" | "copilot";
 export type AgentKind = "hooks";
-export type TargetKind = AgentKind | "config" | "git" | "routing" | "memory";
+export type TargetKind = AgentKind | "config" | "git" | "routing" | "memory" | "signing";
 export type TargetStatus = "current" | "outdated" | "missing";
 export type TargetAction = "created" | "updated" | "unchanged" | "skipped" | "failed" | "pending";
 export type Problem = { message: string; hint: string };
@@ -50,6 +51,7 @@ export type InstallState = {
   hookManager: { name: string; hint: string; lines: readonly string[]; runsAri: boolean } | null;
   configured: readonly ConfiguredAgent[];
   routing: { task: AgentRef | null; review: AgentRef | null; reviewCommand: string | null };
+  signingRequired?: boolean;
 };
 
 export type InstallAnswers = {
@@ -59,6 +61,7 @@ export type InstallAnswers = {
   targets: readonly string[];
   recommended: boolean;
   routing: RoutingChoice | null;
+  signing?: SetupResult;
 };
 
 export type PlannedTarget = {
@@ -86,6 +89,7 @@ export type InstallPlan = {
   targets: readonly PlannedTarget[];
   routing: RoutingChoice | null;
   warnings: readonly InstallWarning[];
+  signing?: SetupResult;
 };
 
 export type TargetReport = {
