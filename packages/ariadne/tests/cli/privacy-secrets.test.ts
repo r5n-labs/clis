@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { blockTask } from "../../src/services/workflow";
 import {
@@ -427,6 +427,26 @@ describe("gates", () => {
       ok: false,
       summary: "1 changed file inside the scope; 4 changed .ari or instruction files hold private data",
     } as GateResult);
+  });
+
+  test("a structured design that is a symbolic link fails the stage over the home path its link text commits", async () => {
+    const id = await featureTask();
+    const notes = join(repo.parent, "home", "alice", "notes");
+    const target = join(notes, "design.md");
+    mkdirSync(notes, { recursive: true });
+    writeFileSync(target, designText("Add the thing", { "Acceptance criteria": FEATURE_CRITERIA }));
+    const design = join(repo.root, ".ari", "designs", `${id}.md`);
+    rmSync(design, { force: true });
+    symlinkSync(target, design);
+
+    const found = await gates();
+
+    expect(found.find((gate) => gate.gate === "artifact")).toMatchObject({ ok: true });
+    expect(found.find((gate) => gate.gate === "scope")).toMatchObject({
+      details: [holds(`.ari/designs/${id}.md`, "a home directory path (line 1)")],
+      ok: false,
+      summary: "0 changed files inside the scope; 1 changed .ari or instruction file holds private data",
+    });
   });
 
   test("an edit to a file that held flagged text at the base reports only the flagged lines it adds", async () => {

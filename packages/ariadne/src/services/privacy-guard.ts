@@ -199,7 +199,7 @@ export async function changedAriFileProblems(
   except: readonly string[],
 ): Promise<AriFileProblems> {
   const checked = changed.flatMap((path) => {
-    const text = checkedFile(path) && !except.includes(path) ? committedText(join(root, path)) : null;
+    const text = checkedFile(path) ? committedText(join(root, path), except.includes(path)) : null;
     return text === null ? [] : [{ path, text }];
   });
   if (checked.length === 0) return { local: 0, private: 0, problems: [] };
@@ -370,10 +370,10 @@ function checkedFile(path: string): boolean {
   return INSTRUCTION_FILES.includes(path) || matchesAny(path, CHECKED_ARI);
 }
 
-function committedText(path: string): string | null {
+function committedText(path: string, linkOnly: boolean): string | null {
   const stats = lstatSync(path, { throwIfNoEntry: false });
   if (stats?.isSymbolicLink() === true) return readlinkSync(path, "utf8");
-  return stats?.isFile() === true ? readFileSync(path, "utf8") : null;
+  return stats?.isFile() === true && !linkOnly ? readFileSync(path, "utf8") : null;
 }
 
 function exemptionSource(path: string): boolean {
