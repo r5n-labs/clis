@@ -35,4 +35,8 @@ describe("uniqueId", () => {
     expect(uniqueId("fix-login", ["fix-login"])).toBe("fix-login-2");
     expect(uniqueId("fix-login", new Set(["fix-login", "fix-login-2", "fix-login-4"]))).toBe("fix-login-3");
   });
+
+  test.each(["agents", "claude", "gemini"])("never names a design or knowledge file %s.md", (base) => {
+    expect(uniqueId(base, [])).toBe(`${base}-2`);
+  });
 });

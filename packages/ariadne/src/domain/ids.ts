@@ -39,9 +39,11 @@ function capLength(slug: string): string {
   return boundary > 0 ? slug.slice(0, boundary) : slug.slice(0, MAX_SLUG_LENGTH);
 }
 
+export const INSTRUCTION_IDS: ReadonlySet<string> = new Set(["agents", "claude", "gemini"]);
+
 export function uniqueId(base: string, existing: Iterable<string>): string {
   if (base.length === 0) throw new Error("uniqueId needs a non-empty base");
-  const taken = new Set(existing);
+  const taken = new Set([...existing, ...INSTRUCTION_IDS]);
   if (!taken.has(base)) return base;
   let suffix = FIRST_SUFFIX;
   while (taken.has(`${base}-${suffix}`)) suffix++;
