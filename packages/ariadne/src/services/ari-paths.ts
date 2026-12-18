@@ -1,22 +1,23 @@
-import { basename, extname } from "node:path";
+import { basename } from "node:path";
 import { matchesAny } from "../domain/glob";
 import { INSTRUCTION_IDS } from "../domain/ids";
 import type { Pack } from "../domain/types";
 import { artifactFile } from "./artifact-gate";
-import { CONFIG_PATH, CONTRACT_GLOB, isAriPath, isTaskId, RECORD_GLOB } from "./store";
+import { CONFIG_PATH, isAriPath, isTaskId, RECORD_EXTENSION, RECORD_GLOB } from "./store";
 
 export const DESIGNS_PREFIX = ".ari/designs/";
-export const ARI_TASK_GLOBS: readonly string[] = [RECORD_GLOB, CONTRACT_GLOB];
 export const ALLOWED_SIGNERS_PATH = ".ari/allowed_signers";
 export const ARI_CONFIG_GLOBS: readonly string[] = [CONFIG_PATH, ".ari/packs/*.yaml", ALLOWED_SIGNERS_PATH];
 
+const TASKS_PREFIX = ".ari/tasks/";
 const KNOWLEDGE_PREFIX = ".ari/knowledge/";
+const STATE_DOCUMENT_DIRECTORIES: readonly string[] = [TASKS_PREFIX, DESIGNS_PREFIX, KNOWLEDGE_PREFIX];
 const DOCUMENT_EXTENSION = ".md";
 
 export function isAriStatePath(path: string, artifacts: readonly string[]): boolean {
   if (path.startsWith(DESIGNS_PREFIX) && artifacts.includes(path)) return true;
-  if (matchesAny(path, ARI_TASK_GLOBS)) return isTaskId(basename(path, extname(path)));
-  return isStateDocument(path, DESIGNS_PREFIX) || isStateDocument(path, KNOWLEDGE_PREFIX);
+  if (matchesAny(path, [RECORD_GLOB])) return isTaskId(basename(path, RECORD_EXTENSION));
+  return STATE_DOCUMENT_DIRECTORIES.some((directory) => isStateDocument(path, directory));
 }
 
 export function isAriConfigPath(path: string): boolean {
