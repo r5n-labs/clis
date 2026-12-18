@@ -366,6 +366,16 @@ describe("ari install --signing outside a terminal", () => {
     expect(await clean()).toBe("");
   });
 
+  test("refuses inside an unattended run before it reads the flags or looks for a repository", async () => {
+    const outside = await ari(repo, ["install", SIGNING, "--dry-run", "--json"], { cwd: repo.parent, env: IN_RUN });
+    const badModel = await install([SIGNING, "--dry-run", "--task-model", "gpt 5 mini", "--json"], { env: IN_RUN });
+
+    for (const result of [outside, badModel]) {
+      expect(result.exitCode).toBe(1);
+      expect((JSON.parse(result.stdout) as Failure).error._tag).toBe("InsideRun");
+    }
+  });
+
   test("refuses, naming the git settings, when git cannot sign with SSH or user.email is a pattern", async () => {
     await setUp();
     const unset = await installJson([SIGNING, "--dry-run"]);

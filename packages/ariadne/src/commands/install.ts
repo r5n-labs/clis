@@ -76,7 +76,7 @@ const installArgs = args({
 export const install = defineCommand({
   args: installArgs,
   description:
-    "Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks and agent routing, in one guided step",
+    "Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, agent routing and decision signing, in one guided step",
   examples: [
     "ari install",
     "ari install --pack tdd",
@@ -98,6 +98,7 @@ export const install = defineCommand({
 type InstallContext = CommandContext<AriadneState, typeof installArgs>;
 
 async function runInstall(ctx: InstallContext): Promise<number> {
+  if (ctx.args.signing === true) requireOutsideRun(SIGNING_COMMAND);
   const root = await projectRoot();
   const fixed = flagAnswers(ctx.args);
   const yes = ctx.args.yes === true;
@@ -105,10 +106,7 @@ async function runInstall(ctx: InstallContext): Promise<number> {
   const dryRun = ctx.args.dryRun === true || check;
   const visual = ctx.interactive;
   const asking = visual && !yes;
-  if (fixed.signing === true) {
-    requireOutsideRun(SIGNING_COMMAND);
-    requireSigningConfirmation({ dryRun, visual, yes });
-  }
+  if (fixed.signing === true) requireSigningConfirmation({ dryRun, visual, yes });
   const version = ctx.cli.version ?? "";
   if (visual) intro(`${color.bold("ari install")}  ${color.dim(`Ariadne ${version}`)}`);
   const state = visual
