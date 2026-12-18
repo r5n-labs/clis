@@ -21,7 +21,7 @@ import {
 } from "./commit-paths";
 import { DONE, hasRange, inRange, type RangedWindow, UNFINISHED, type VerifyContext } from "./context";
 import { contractAt, type RecordVersion, recordAt, sameIncarnation, shortCommit } from "./record-history";
-import { REF_CONFIG_INVALID, type RefPolicy, refConfig } from "./ref-config";
+import { policyLabel, REF_CONFIG_INVALID, type RefPolicy, rangePolicy } from "./ref-config";
 import { artifactsAt } from "./reference";
 import { idsOf, startPositions, taskFilesAt } from "./selection";
 
@@ -50,8 +50,8 @@ export async function coverage(
 ): Promise<Coverage> {
   const { root, window } = context;
   if (!hasRange(window)) return NO_COVERAGE;
-  const policy = { command: label.command, label: label.ref ?? shortCommit(window.fork) };
-  if (!(await requiresTask(root, window.target, policy))) return NO_COVERAGE;
+  const policy = { command: label.command, label: policyLabel(window.policy, label.ref) };
+  if (!(await rangePolicy(root, window.policy, label)).requireTask) return NO_COVERAGE;
   const revisions = rangeRevisions(window);
   const merged = await mergeChanges(root, revisions, policy);
   const changes = [...(await commitPaths(root, revisions, "skip")), ...merged].filter(
@@ -65,10 +65,6 @@ export async function coverage(
     covering.some(({ id }) => selected.has(id)) ? [] : covering.map(({ id }) => id),
   );
   return { tasks: [...new Set(unseen)].sort(compareStrings), uncovered: await ordered(context, uncovered) };
-}
-
-async function requiresTask(root: string, target: string, policy: Policy): Promise<boolean> {
-  return (await refConfig(root, target, policy))?.requireTask ?? false;
 }
 
 async function mergeChanges(root: string, revisions: readonly string[], policy: Policy): Promise<UncoveredChange[]> {

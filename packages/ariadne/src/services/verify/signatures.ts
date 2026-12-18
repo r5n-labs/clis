@@ -13,13 +13,12 @@ import {
   type Verifier,
 } from "../decisions/backing";
 import { DECISION_EVENTS, payloadIndex } from "../decisions/payload";
-import { requiresSigning } from "../decisions/policy";
 import { verifySignature } from "../decisions/verify-signature";
 import type { TaskHistory } from "./authority";
 import { type AttestedGate, type Findings, hasRange, type VerifyWindow } from "./context";
 import type { CoverageLabel } from "./coverage";
-import { sameIncarnation, shortCommit } from "./record-history";
-import { refConfig } from "./ref-config";
+import { sameIncarnation } from "./record-history";
+import { rangePolicy, rangeSigners } from "./ref-config";
 import { isOccupying } from "./selection";
 
 export type SigningSource = { required: boolean; label: string; signers: string | null; timed: boolean };
@@ -55,10 +54,9 @@ export async function signingSource(root: string, window: VerifyWindow, label: C
   if (!hasRange(window)) {
     return { label: HEAD_LABEL, required: false, signers: await signersAt(root, window.head), timed: true };
   }
-  const where = label.ref ?? shortCommit(window.fork);
-  const config = await refConfig(root, window.target, { command: label.command, label: where });
-  const signers = await signersAt(root, window.target);
-  return { label: where, required: requiresSigning(config), signers, timed: false };
+  const policy = await rangePolicy(root, window.policy, label);
+  const signers = await rangeSigners(root, window.policy);
+  return { label: policy.label, required: policy.signing, signers, timed: false };
 }
 
 export async function decisionReview(

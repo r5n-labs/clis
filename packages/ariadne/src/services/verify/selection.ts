@@ -26,11 +26,12 @@ export async function baseWindow(root: string, ref: string, head: string): Promi
   const target = await resolveCommit(root, ref);
   const fork = await commonAncestor(root, target, head);
   if (fork === null) return missingFork(root, ref);
-  return { commits: await rangeCommits(root, fork, head), fork, head, mode: "base", ranged: true, target };
+  const commits = await rangeCommits(root, fork, head);
+  return { commits, fork, head, mode: "base", policy: [target], ranged: true, target };
 }
 
 export function allWindow(head: string): VerifyWindow {
-  return { commits: null, fork: null, head, mode: "all", ranged: true, target: null };
+  return { commits: null, fork: null, head, mode: "all", policy: [], ranged: true, target: null };
 }
 
 export async function rangeCommits(root: string, fork: string, head: string): Promise<ReadonlySet<string>> {
@@ -98,7 +99,7 @@ export function idsOf(paths: readonly string[], ...globs: string[]): string[] {
 }
 
 export function emptyWindow(mode: VerifyModeKind, head: string): VerifyWindow {
-  return { commits: new Set(), fork: head, head, mode, ranged: false, target: null };
+  return { commits: new Set(), fork: head, head, mode, policy: [], ranged: false, target: null };
 }
 
 async function changedTaskFiles(root: string, fork: string, head: string): Promise<string[]> {

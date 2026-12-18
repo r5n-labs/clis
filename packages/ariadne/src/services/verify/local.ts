@@ -7,13 +7,22 @@ import { changedTaskIds, currentStatus, emptyWindow, idsOf, rangeCommits, TASK_F
 
 const SUCCESS = 0;
 const NO_MERGE_BASE = 1;
+const LINE_BREAK = "\n";
 
 export async function localWindow(root: string, head: string): Promise<VerifyWindow> {
   const boundary = await unpushedBoundary(root, head);
   if (boundary === null) return emptyWindow("local", head);
-  const fork = await forkOf(root, boundary);
+  const newest = await newestOf(root, boundary);
+  const fork = await forkOf(root, newest);
   const commits = fork === null ? null : await rangeCommits(root, fork, head);
-  return { commits, fork, head, mode: "local", ranged: true, target: fork };
+  return { commits, fork, head, mode: "local", policy: newest, ranged: true, target: fork };
+}
+
+async function newestOf(root: string, boundary: readonly string[]): Promise<string[]> {
+  if (boundary.length < 2) return [...boundary];
+  const listed = await runGit(root, ["merge-base", "--independent", ...boundary]);
+  const newest = new Set(listed.stdout.split(LINE_BREAK).filter((line) => line.length > 0));
+  return boundary.filter((commit) => newest.has(commit));
 }
 
 export async function localIds(

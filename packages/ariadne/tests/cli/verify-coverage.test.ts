@@ -381,6 +381,31 @@ describe("ari verify --base when <ref> requires a task", () => {
     expect(error._tag).toBe("VerifyRefConfigInvalid");
     expect(error.message).toContain("the configuration at main cannot be read: ");
   });
+
+  test("reads only requireTask and decisions at <ref>, so a key that this ari rejects there does not block", async () => {
+    editConfig(repo, (config) => {
+      config.requireTask = true;
+      config.agents = { local: { command: ["local-agent", "{prompt}"], model: "gpt 5 mini", modelFlag: "--model" } };
+    });
+    await repo.commitAll("a configuration that an older ari accepted");
+    await withOrigin(repo);
+    await repo.git("checkout", "--quiet", "-b", "feature");
+    editConfig(repo, (config) => {
+      config.agents = { local: { command: ["local-agent", "{prompt}"], model: "gpt-5-mini", modelFlag: "--model" } };
+    });
+    await repo.commitAll("fix the model name");
+    const sneaked = await sneak();
+
+    for (const argv of [["--base", "main"], []]) {
+      const { exitCode, report } = await verifyIn(repo, argv);
+
+      expect(
+        report.uncovered.map(({ commit, path }) => [commit, path]),
+        argv.join(" "),
+      ).toEqual([[sneaked, SNEAKED]]);
+      expect(exitCode, argv.join(" ")).toBe(1);
+    }
+  });
 });
 
 describe("the policy comes from <ref>", () => {
@@ -418,7 +443,7 @@ describe("plain ari verify over the unpushed commits", () => {
     expect(changesOf(report, sneaked)).toEqual([SNEAKED]);
     expect(changesOf(report, planted)).toEqual([...plantedNames(finish), "docs/planted.md"]);
     expect(text.stdout).toContain(
-      `uncovered ${short(sneaked)} ${SNEAKED}: no task's scope and window covers it (requireTask is true at the fork of the unpushed commits)`,
+      `uncovered ${short(sneaked)} ${SNEAKED}: no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)`,
     );
   });
 
@@ -480,6 +505,25 @@ describe("plain ari verify over the unpushed commits", () => {
     const { report } = await verifyIn(repo, []);
 
     expect(configPaths(report)).toEqual([CONFIG]);
+  });
+
+  test("reads requireTask at the pushed upstream that the branch merged, as --base does", async () => {
+    await requireTask();
+    await withOrigin(repo);
+    await repo.git("checkout", "--quiet", "-b", "feature");
+    await sneak();
+    await repo.git("checkout", "--quiet", "main");
+    await requireTask(false);
+    await repo.git("push", "--quiet", "origin", "main");
+    await repo.git("checkout", "--quiet", "feature");
+    await repo.git("merge", "--quiet", "--no-edit", "origin/main");
+
+    for (const argv of [["--base", "origin/main"], []]) {
+      const { exitCode, report } = await verifyIn(repo, argv);
+
+      expect(report.uncovered, argv.join(" ")).toEqual([]);
+      expect(exitCode, argv.join(" ")).toBe(0);
+    }
   });
 
   test("reads requireTask at the fork, not in an unpushed commit", async () => {

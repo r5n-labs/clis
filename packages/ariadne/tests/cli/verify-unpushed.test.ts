@@ -79,13 +79,35 @@ describe("ari verify without --base or --all", () => {
     expect(counterLines(counter)).toBe(ran);
   });
 
-  test("verifies from the merge base of the boundaries when it merged pushed work", async () => {
+  test("does not re-check the pushed work that a branch merged", async () => {
+    await withOrigin(repo);
+    const counter = join(repo.parent, "counter");
+    await repo.git("checkout", "--quiet", "-b", "other");
+    await finishedTask(repo, docsTask({ checks: { works: { run: countingCheck(counter, "true") } } }), {
+      "docs/done.md": "done\n",
+    });
+    await repo.git("push", "--quiet", "origin", "other");
+    await repo.git("checkout", "--quiet", "-b", "feature", "main");
+    const { id } = await finishedTask(repo, sourceTask(), undefined, { "docs/outside.md": "outside the scope\n" });
+    await repo.git("merge", "--quiet", "--no-edit", "origin/other");
+    const ran = counterLines(counter);
+
+    const { exitCode, report } = await verifyIn(repo, []);
+
+    expect(exitCode).toBe(1);
+    expect(report.tasks.map((task) => [task.task, task.ok])).toEqual([[id, false]]);
+    expect(findingsOf(entryOf(report, id))).toEqual(["outside the scope: docs/outside.md"]);
+    expect(counterLines(counter)).toBe(ran);
+  });
+
+  test("verifies from the merge base when the pushed commits under the unpushed ones have no newest", async () => {
     await withOrigin(repo);
     await repo.git("checkout", "--quiet", "-b", "other");
     const other = await finishedTask(repo, docsTask(), { "docs/done.md": "done\n" });
     await repo.git("push", "--quiet", "origin", "other");
     await repo.git("checkout", "--quiet", "-b", "feature", "main");
     const { id } = await finishedTask(repo, sourceTask(), undefined, { "docs/outside.md": "outside the scope\n" });
+    await repo.git("push", "--quiet", "origin", "feature");
     await repo.git("merge", "--quiet", "--no-edit", "origin/other");
 
     const { exitCode, report } = await verifyIn(repo, []);

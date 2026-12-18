@@ -28,6 +28,7 @@ import {
   readPositiveNumber,
   readRatio,
   readString,
+  requireRecord,
   type UnknownRecord,
   ValidationError,
   withValidation,
@@ -134,6 +135,7 @@ const KNOWLEDGE_KEYS = [
 ];
 
 export type DefaultConfig = Omit<AriConfig, "run">;
+export type VerifyPolicy = Pick<AriConfig, "requireTask" | "decisions">;
 
 export const RUN_DEFAULTS: RunSettings = deepFreeze({
   branch: DEFAULT_RUN_BRANCH,
@@ -177,6 +179,18 @@ export const DEFAULT_CONFIG: DefaultConfig = deepFreeze({
 
 export function parseConfig(value: unknown): AriConfig {
   return structuredClone(withValidation("config", CONFIG_HINT, () => readConfig(value)));
+}
+
+export function parseVerifyPolicy(value: unknown): VerifyPolicy {
+  return withValidation("config", CONFIG_HINT, () => {
+    const raw = requireRecord(value, "config");
+    return {
+      requireTask: readOptional(raw.requireTask, DEFAULT_CONFIG.requireTask, (field) =>
+        readBoolean(field, "requireTask"),
+      ),
+      ...(raw.decisions === undefined ? {} : { decisions: readDecisions(raw.decisions) }),
+    };
+  });
 }
 
 export function configProblem(value: unknown): string | null {

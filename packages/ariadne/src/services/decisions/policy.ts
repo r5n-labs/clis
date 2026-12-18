@@ -19,7 +19,7 @@ export async function decisionPolicy(root: string, config: AriConfig, record: Ta
   return { label: WORKING_TREE, required: requiresSigning(config), signers: workingSigners(root) };
 }
 
-export function requiresSigning(config: AriConfig | null): boolean {
+export function requiresSigning(config: Pick<AriConfig, "decisions"> | null): boolean {
   return config?.decisions?.signing === "required";
 }
 

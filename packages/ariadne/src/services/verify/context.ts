@@ -18,6 +18,7 @@ export type VerifyWindow = {
   ranged: boolean;
   target: string | null;
   commits: ReadonlySet<string> | null;
+  policy: readonly string[];
 };
 
 export type RangedWindow = VerifyWindow & { fork: string; target: string };

@@ -12,11 +12,13 @@ const ESCAPED_LINE_BREAK = "\\u000a";
 export const verify = defineCommand({
   name: "verify",
   tier: "advanced",
-  description: "Re-evaluate the reproducible gates of done tasks, or replay their checks with --replay",
+  description:
+    "Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay",
   args: args({
-    all: { default: false, description: "Verify every done task", type: "boolean" },
+    all: { default: false, description: "Verify every done task over the whole history of HEAD", type: "boolean" },
     base: {
-      description: "Verify tasks whose record changed between this reference and HEAD (CI mode)",
+      description:
+        "CI mode: verify the commits from the merge base of this reference and HEAD to HEAD, under the policy at this reference",
       type: "string",
     },
     replay: {
@@ -59,7 +61,7 @@ export const verify = defineCommand({
 function renderVerify(report: VerifyReport): string {
   const { configChanges, tasks, uncovered } = report;
   if (tasks.length === 0 && configChanges.length === 0 && uncovered.length === 0) return "No task to verify";
-  const policy = report.ref === null ? "the fork of the unpushed commits" : report.ref;
+  const policy = report.ref === null ? "the pushed commits that the unpushed ones build on" : report.ref;
   const lines = [
     ...taskLines(report),
     ...configChanges.flatMap(({ details, path }) => [
