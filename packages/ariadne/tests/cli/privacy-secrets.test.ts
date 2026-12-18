@@ -213,6 +213,38 @@ describe("every committed write refuses flagged text", () => {
     expect(recordOf(draft.id).status).toBe("draft");
   });
 
+  test("a contract whose checks set development credentials starts, and one that sets a key-like value does not", async () => {
+    const checks = {
+      db: { run: "PGPASSWORD=postgres true" },
+      jwt: { run: "JWT_SECRET=dev-secret-1 true" },
+      unit: { run: "API_TOKEN=test-token-123 true" },
+    };
+    const id = await startedTask(repo, {
+      ...TASK,
+      checks,
+      criteria: [{ checks: ["db", "jwt", "unit"], id: "AC-1", text: "Works" }],
+      title: "Query the test database",
+    });
+    expect(recordOf(id).status).toBe("active");
+    await expectOk(repo, ["check"]);
+
+    const draft = await ariJson<{ id: string; contractPath: string }>(repo, ["task", "--new", "Query the real one"]);
+    const keyed = { unit: { run: "API_TOKEN=test-9f8a7b6c5d4e3f2a1b true" } };
+    repo.write(
+      draft.contractPath,
+      contractText({ ...TASK, checks: keyed, criteria: [{ checks: ["unit"], id: "AC-1", text: "Works" }] }),
+    );
+    await repo.commitAll("draft");
+    const line =
+      repo
+        .read(draft.contractPath)
+        .split("\n")
+        .findIndex((text) => text.includes("API_TOKEN=")) + 1;
+    expect((await refused(["task", draft.id, "--ready"])).message).toBe(
+      `The contract of "${draft.id}" has 1 problem(s):\n  - ${holds("the contract", `a token or secret (line ${line})`)}`,
+    );
+  });
+
   test("approve --contract refuses an accepted change whose contract holds a private address, with the listing", async () => {
     const id = await startedTask(repo, TASK);
     const path = `.ari/tasks/${id}.md`;

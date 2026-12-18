@@ -22,6 +22,8 @@ const PLACEHOLDER_WORDS: ReadonlySet<string> = new Set([
   "secret",
   "token",
 ]);
+const DEVELOPMENT_VALUE = /^(?:test|dev|dummy|fake|mock|sample|demo|local)(?:[-_](?:[a-z]+|\d{1,4}))+$/;
+const PUBLIC_DEFAULTS: ReadonlySet<string> = new Set(["postgres", "minioadmin"]);
 const REFERENCE_PREFIX = /^(?:process\.env|env\.|secrets\.|vars\.|os\.environ)/;
 const YOUR_PLACEHOLDER = /^your[_-]/i;
 const MEMBER_PATH = /^[A-Za-z_$]+(?:\??\.[A-Za-z_$]+)+$/;
@@ -150,6 +152,7 @@ export function isPlaceholder(value: string): boolean {
     PLACEHOLDER_START.test(value) ||
     MASKED.test(value) ||
     PLACEHOLDER_WORDS.has(value.toLowerCase()) ||
+    isDevelopmentValue(value) ||
     REFERENCE_PREFIX.test(value) ||
     YOUR_PLACEHOLDER.test(value) ||
     MEMBER_PATH.test(value) ||
@@ -178,6 +181,7 @@ export function isStatedValue(value: string): boolean {
     LETTER.test(value) &&
     DIGIT.test(value) &&
     !VERSION.test(value) &&
+    !isDevelopmentValue(value) &&
     !isDescriptive(value)
   );
 }
@@ -241,6 +245,10 @@ function isDescriptive(value: string): boolean {
 
 function isCodeName(piece: string): boolean {
   return ALGORITHMS.has(piece) || VERSION_CODE.test(piece);
+}
+
+function isDevelopmentValue(value: string): boolean {
+  return DEVELOPMENT_VALUE.test(value) || PUBLIC_DEFAULTS.has(value);
 }
 
 function isPathOrPlainUrl(value: string): boolean {
