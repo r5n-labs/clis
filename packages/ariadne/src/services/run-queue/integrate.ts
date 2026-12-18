@@ -44,11 +44,11 @@ const DONE = "done";
 const ARI_PREFIX = ".ari/";
 const TREE_DIFF = ["diff", "--name-only", "--no-renames", MOVED_SUBMODULES, "-z"];
 const REFUSAL_REMEDIES: Record<CoverageRefusal, (context: Integration, task: TaskRef) => string> = {
-  [GIT_TOO_OLD]: () => `install git ${REMERGE_GIT} or later`,
+  [GIT_TOO_OLD]: () => `Install git ${REMERGE_GIT} or later`,
   [OCTOPUS_MERGE]: (_context, task) =>
-    `merge the branches one at a time on ${taskBranch(task.id)} in ${task.worktree} instead`,
+    `Merge the branches one at a time on ${taskBranch(task.id)} in ${task.worktree} instead`,
   [REF_CONFIG_INVALID]: (context, task) =>
-    `fix ${CONFIG_PATH} on ${context.branch} itself, because no commit on ${taskBranch(task.id)} changes the configuration at the tip of ${context.branch}`,
+    `Fix ${CONFIG_PATH} on ${context.branch} itself, because no commit on ${taskBranch(task.id)} changes the configuration at the tip of ${context.branch}`,
 };
 
 export async function commitTask(context: Integration, task: TaskRef): Promise<Committed | StepFailure> {
@@ -99,7 +99,7 @@ async function verifyAgain(
     const remedy = REFUSAL_REMEDIES[combined.refusal](context, task);
     return failure(
       "verify",
-      `verify cannot judge the combined tree of ${context.branch}: ${combined.message}; ${remedy}, then run 'ari run --all' again`,
+      `verify cannot judge the combined tree of ${context.branch}: ${combined.message}; ${remedy}; reproduce it with 'ari verify --base ${old}' in ${task.worktree}, then run 'ari run --all' again`,
     );
   }
   const { report, requireTask } = combined;
