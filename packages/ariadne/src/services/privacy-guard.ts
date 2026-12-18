@@ -46,7 +46,9 @@ export type AriFileProblems = { local: number; private: number; problems: string
 type LocalCopy = { message: string; hint: string; withheld: string };
 type CopyStyle = "write" | "file";
 
-const LOCAL_COPY_REFUSED = "LocalCopyRefused";
+export const LOCAL_COPY_REFUSED = "LocalCopyRefused";
+export const LOCAL_COPIES_HINT =
+  "Read each local entry that a problem names with 'ari memory <id>' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'";
 export const PRIVATE_DATA_REFUSED = "PrivateDataRefused";
 export const PRIVATE_HINT =
   "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari";

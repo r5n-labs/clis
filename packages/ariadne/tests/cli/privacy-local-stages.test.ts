@@ -23,7 +23,7 @@ type TaskRecord = {
   history: { type: string }[];
   lastFailure: { gates: RecordedGate[] } | null;
 };
-type Failure = { error: { message: string } };
+type Failure = { error: { _tag: string; message: string; hint: string } };
 type Blocked = { question: string | null; status: string };
 type Done = { outcome: string; gates: GateResult[] };
 
@@ -53,9 +53,20 @@ async function localNote(text: string): Promise<string> {
 }
 
 async function failureOf(args: readonly string[]): Promise<string> {
+  return (await refusalOf(args)).message;
+}
+
+async function refusalOf(args: readonly string[]): Promise<Failure["error"]> {
   const result = await ari(repo, [...args, "--json"]);
   expect(result.exitCode, `${args.join(" ")}: ${result.stderr}`).toBe(1);
-  return (JSON.parse(result.stdout) as Failure).error.message;
+  return (JSON.parse(result.stdout) as Failure).error;
+}
+
+async function contractRefusal(args: readonly string[]): Promise<string> {
+  const error = await refusalOf(args);
+  expect(error._tag).toBe("LocalCopyRefused");
+  expect(error.hint).toStartWith("Read each local entry that a problem names with 'ari memory <id>'");
+  return error.message;
 }
 
 async function gates(): Promise<GateResult[]> {
@@ -436,7 +447,7 @@ describe("changed .ari files in every stage", () => {
 });
 
 describe("contract text", () => {
-  test("--ready, --start and approve --contract refuse a contract that holds a local host", async () => {
+  test("--ready, --start and approve --contract refuse a contract that holds a local host with LocalCopyRefused", async () => {
     const local = await localNote(PRIVATE);
     const problem = hostCopy("the contract", local);
     const withHost = (title: string): string =>
@@ -448,7 +459,9 @@ describe("contract text", () => {
     const draft = await ariJson<{ id: string; contractPath: string }>(repo, ["task", "--new", "Reach the database"]);
     repo.write(draft.contractPath, withHost("Reach the database"));
     await repo.commitAll("draft");
-    for (const mode of ["--ready", "--start"]) expect(await failureOf(["task", draft.id, mode])).toContain(problem);
+    for (const mode of ["--ready", "--start"]) {
+      expect(await contractRefusal(["task", draft.id, mode])).toContain(problem);
+    }
     expect(recordOf(draft.id).status).toBe("draft");
 
     const ready = await ariJson<{ id: string; contractPath: string }>(repo, ["task", "--new", "Prepare the database"]);
@@ -456,13 +469,15 @@ describe("contract text", () => {
     await repo.commitAll("ready");
     await expectOk(repo, ["task", ready.id, "--ready"]);
     repo.write(ready.contractPath, withHost("Prepare the database"));
-    expect(await failureOf(["task", ready.id, "--start"])).toContain(problem);
+    expect(await contractRefusal(["task", ready.id, "--start"])).toContain(problem);
     expect(recordOf(ready.id).status).toBe("ready");
     repo.write(ready.contractPath, contractText({ ...TASK, title: "Prepare the database" }));
 
     const started = await startedTask(repo, { ...TASK, title: "Use the database" });
     repo.write(`.ari/tasks/${started}.md`, withHost("Use the database"));
-    expect(await failureOf(["approve", started, "--contract", "--reason", "Widen the checks"])).toContain(problem);
+    expect(await contractRefusal(["approve", started, "--contract", "--reason", "Widen the checks"])).toContain(
+      problem,
+    );
     expect(recordOf(started).history.map((event) => event.type)).not.toContain("amended");
   });
 });

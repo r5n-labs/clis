@@ -55,6 +55,8 @@ import { createEntry, dateOf } from "./knowledge";
 import {
   type Committable,
   committedRedaction,
+  LOCAL_COPIES_HINT,
+  LOCAL_COPY_REFUSED,
   localCopyMessages,
   PRIVATE_DATA_REFUSED,
   PRIVATE_HINT,
@@ -128,7 +130,7 @@ export type TaskView = { task: Task; stage: string | null; instruction: string |
 
 type Workspace = { root: string; config: AriConfig; packs: Pack[]; projectPacks: Pack[]; state: string };
 type OccupyingStatus = Extract<TaskStatus, "active" | "blocked">;
-type ContractProblem = string | { private: string };
+type ContractProblem = string | { private: string } | { local: string };
 
 export const FROZEN_GATES_CHANGED = "FrozenGatesChanged";
 export const TASK_DONE_ON_BRANCH = "TaskDoneOnBranch";
@@ -539,7 +541,7 @@ function withScope(template: string, scope: readonly string[]): string {
 async function contractCopies(root: string, contractText: string, revision?: string): Promise<ContractProblem[]> {
   const texts = [{ text: contractText, where: "the contract" }];
   const copies = localCopyMessages(texts, await readLocalTier(root, revision));
-  if (copies.length > 0) return copies;
+  if (copies.length > 0) return copies.map((copy) => ({ local: copy }));
   return privateDataProblems(texts).map((problem) => ({ private: problem }));
 }
 
@@ -547,13 +549,18 @@ function requireNoProblems(id: string, problems: readonly ContractProblem[], hin
   if (problems.length === 0) return;
   const list = problems.map((problem) => `  - ${problemText(problem)}`).join("\n");
   const message = `The contract of "${id}" has ${problems.length} problem(s):\n${list}`;
-  const privateData = problems.some((problem) => typeof problem === "object");
-  if (!privateData) throw new Exit(message, hint);
-  throw new Exit(message, `${PRIVATE_HINT}. ${hint}`, FAILURE_EXIT_CODE, { tag: PRIVATE_DATA_REFUSED });
+  if (problems.some((problem) => typeof problem === "object" && "local" in problem)) {
+    throw new Exit(message, `${LOCAL_COPIES_HINT}. ${hint}`, FAILURE_EXIT_CODE, { tag: LOCAL_COPY_REFUSED });
+  }
+  if (problems.some((problem) => typeof problem === "object")) {
+    throw new Exit(message, `${PRIVATE_HINT}. ${hint}`, FAILURE_EXIT_CODE, { tag: PRIVATE_DATA_REFUSED });
+  }
+  throw new Exit(message, hint);
 }
 
 function problemText(problem: ContractProblem): string {
-  return typeof problem === "string" ? problem : problem.private;
+  if (typeof problem === "string") return problem;
+  return "local" in problem ? problem.local : problem.private;
 }
 
 function isOccupying(status: TaskStatus): status is OccupyingStatus {
