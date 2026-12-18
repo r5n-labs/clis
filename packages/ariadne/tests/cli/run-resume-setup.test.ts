@@ -6,6 +6,7 @@ import type { Kept } from "../../src/services/run-queue/report-schema";
 import { restoreSetupOutput, setupSnapshot } from "../../src/services/run-queue/setup-cleanup";
 import { ari } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
+import { UNTRUSTED } from "../helpers/review";
 import { editConfig } from "../helpers/run";
 import {
   basicContract,
@@ -129,6 +130,41 @@ describe("a run.setup that fails or leaves changes in a new worktree", () => {
 
       expect(second.exitCode).toBe(0);
       expect(taskOf(second.report, "k").outcome).toBe("integrated");
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  test(
+    "cleans up and removes a worktree that waited for trust when its first setup fails, so the task starts afresh",
+    async () => {
+      const fixed = marker("setup-fixed");
+      await withSetup([["sh", "-c", `[ -e '${fixed}' ] || { echo junk > setup-junk.txt; exit 3; }`]]);
+      expect((await ari(repo, ["approve", "--config", "--yes"], { env: UNTRUSTED })).exitCode).toBe(0);
+      await repo.git("switch", "--quiet", "-c", "other");
+      queueAgent(repo, `${WRITE_OWN_FILE}; true`);
+      await readyTasks(repo, [basicContract("b")]);
+      const ahead = (await repo.git("rev-parse", "HEAD")).trim();
+      await repo.git("switch", "--quiet", "main");
+      await repo.git("update-ref", "refs/heads/ari/integration", ahead);
+      const worktree = worktreeOf(repo, "b");
+      const waitsForTrust = { action: { command: "ari approve --config", cwd: worktree }, outcome: "waiting" };
+      expect(taskOf((await runAll(repo, { env: UNTRUSTED })).report, "b")).toMatchObject(waitsForTrust);
+      expect((await ari(repo, ["approve", "--config", "--yes"], { cwd: worktree, env: UNTRUSTED })).exitCode).toBe(0);
+
+      const second = await runAll(repo, { env: UNTRUSTED });
+
+      const skipped = taskOf(second.report, "b");
+      expect(skipped.outcome).toBe("skipped");
+      expect(skipped.reason).toContain("exited with 3");
+      expect(existsSync(worktree)).toBe(false);
+      expect(leaseFiles(repo)).toEqual([]);
+      expect(second.report.kept).toEqual([]);
+      writeFileSync(fixed, "");
+
+      const third = await runAll(repo, { env: UNTRUSTED });
+
+      expect(taskOf(third.report, "b")).toMatchObject(waitsForTrust);
+      expect(existsSync(join(worktree, "setup-junk.txt"))).toBe(false);
     },
     RUN_TIMEOUT_MS,
   );

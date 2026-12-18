@@ -132,7 +132,7 @@ export async function startNew(queue: Queue, task: Task): Promise<void> {
   const carried = await carryInto(context, worktree);
   if (carried.problem !== null) return discard(queue, lease, carried.problem, null);
   if (carried.trust === "waiting") return waitForTrust(queue, lease);
-  await prepareAndRun(queue, lease, true);
+  await prepareAndRun(queue, lease);
 }
 
 export async function driveLease(queue: Queue, lease: Lease, mark: Mark | null): Promise<void> {
@@ -149,7 +149,7 @@ export async function driveLease(queue: Queue, lease: Lease, mark: Mark | null):
   const { record } = (await taskView(lease.worktree, lease.task)).task;
   if (record.status === "ready") {
     if (!trustReady(lease.worktree)) return waitForTrust(queue, claimed);
-    return prepareAndRun(queue, claimed, false);
+    return prepareAndRun(queue, claimed);
   }
   if (record.status === "done") return integrateLease(queue, claimed);
   return queue.loop(queue, claimed, undefined);
@@ -214,9 +214,9 @@ export function patch(queue: Queue, id: string, fields: Partial<Lease>): Lease {
   return updated;
 }
 
-async function prepareAndRun(queue: Queue, lease: Lease, created: boolean): Promise<void> {
+async function prepareAndRun(queue: Queue, lease: Lease): Promise<void> {
   const context = worktreeContext(queue);
-  const before = created ? await setupSnapshot(lease.worktree) : null;
+  const before = await setupSnapshot(lease.worktree);
   try {
     const setup = await runSetup(context, lease.worktree);
     if (setup !== null) return discard(queue, lease, setup, before);
