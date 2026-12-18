@@ -2,13 +2,13 @@ import { Exit } from "@r5n/cli-core";
 import { isAriStatePath } from "../ari-paths";
 import { FATAL, MOVED_SUBMODULES } from "../repo";
 import { readRecord } from "../store";
-import { statusAt } from "../task-history";
 import { removeTrustRecord } from "../trust/record";
 import { COVERAGE_REFUSALS, shortCommit, type VerifyReport, verify } from "../verify";
 import { branchRef, checkedOutIn, moveBranch, movedBranch, unusable } from "./branch";
 import { ancestor, lastLines, reasonOf, revision, runLimited, taskGit } from "./git";
 import type { Lease, LeaseStep } from "./lease-schema";
 import type { RunPaths } from "./paths";
+import { committedStatus, inTaskWorktree, readInTaskWorktree } from "./task-view";
 import { changedPaths, deleteTaskBranch, removeWorktree, taskBranch, type WorktreeContext } from "./worktree";
 
 export type Integration = WorktreeContext & {
@@ -17,8 +17,8 @@ export type Integration = WorktreeContext & {
   known: { tip: string };
   mark: (id: string, fields: Partial<Pick<Lease, "step" | "fork">>) => void;
 };
-export type TaskRef = { id: string; worktree: string; fork: string; title: string; pack: string };
-export type StepFailure = { failed: true; step: LeaseStep; reason: string; ends: Exit | null };
+export type TaskRef = { id: string; worktree: string; fork: string; title: string; pack: string; reverify: boolean };
+export type StepFailure = { failed: true; step: LeaseStep; reason: string; ends: Exit | null; retry: boolean };
 export type Committed = { failed: false; commit: string };
 export type Integrated = { failed: false; tip: string; commit: string; fork: string; changed: boolean };
 export type Cleanup = { kept: string | null };
@@ -34,7 +34,7 @@ export async function commitTask(context: Integration, task: TaskRef): Promise<C
   const away = await leftBranch(task, context.branch);
   if (away !== null) return away;
   const head = await revisionOrFail(task.worktree, "HEAD");
-  const committed = (await statusAt(task.worktree, head, task.id)) === DONE;
+  const committed = (await committedStatus(task.worktree, head, task.id)) === DONE;
   if (committed && (await changedPaths(task.worktree)).length === 0) return { commit: head, failed: false };
   try {
     await taskGit(task.worktree, ["add", "--all"]);
@@ -68,7 +68,7 @@ function verifyFailures(report: VerifyReport): string[] {
 }
 
 async function verifyAgain(context: Integration, task: TaskRef, old: string): Promise<StepFailure | null> {
-  const report = await combinedReport(task.worktree, old);
+  const report = await combinedReport(task, old);
   if (report instanceof Exit) {
     return failure(
       "verify",
@@ -78,13 +78,15 @@ async function verifyAgain(context: Integration, task: TaskRef, old: string): Pr
   if (report.failed.length === 0 && report.uncovered.length === 0) return null;
   return failure(
     "verify",
-    `the checks failed again on the combined tree of ${context.branch}: ${verifyFailures(report).join("; ")}; reproduce it with 'ari verify --base ${old}' in ${task.worktree}, fix it there and commit, then run 'ari run --all' again`,
+    `the checks failed again on the combined tree of ${context.branch}: ${verifyFailures(report).join("; ")}; reproduce it with 'ari verify --base ${old}' in ${task.worktree}, fix it there and commit, then run 'ari run --all' again; if they pass when you reproduce them, retry with 'git commit --amend --no-edit' in ${task.worktree}`,
   );
 }
 
-async function combinedReport(worktree: string, old: string): Promise<VerifyReport | Exit> {
+async function combinedReport(task: TaskRef, old: string): Promise<VerifyReport | Exit> {
   try {
-    return await verify(worktree, { kind: "base", ref: old });
+    return await inTaskWorktree(task.worktree, task.id, `verifying task "${task.id}"`, () =>
+      verify(task.worktree, { kind: "base", ref: old }),
+    );
   } catch (error) {
     if (error instanceof Exit && COVERAGE_REFUSALS.has(error._tag)) return error;
     throw error;
@@ -102,9 +104,12 @@ export async function integrateTask(context: Integration, task: TaskRef): Promis
   const head = await revisionOrFail(task.worktree, "HEAD");
   const placed = await placeOnTip(context, task, old, head);
   if ("failed" in placed) return placed;
-  const record = readRecord(task.worktree, task.id);
+  const record = readInTaskWorktree(task.worktree, task.id, `reading the record of task "${task.id}"`, () =>
+    readRecord(task.worktree, task.id),
+  );
   const tree = record.evidence.at(-1)?.treeHash ?? null;
-  if (placed.rebased || (await treeDiffers(task.worktree, tree))) {
+  const moved = task.reverify || placed.rebased || record.base !== old;
+  if (moved || (await treeDiffers(task.worktree, tree))) {
     const failed = await verifyAgain(context, task, old);
     if (failed !== null) return failed;
   }
@@ -133,9 +138,14 @@ export async function integrateTask(context: Integration, task: TaskRef): Promis
 }
 
 export async function cleanUp(context: Integration, id: string, worktree: string): Promise<Cleanup> {
-  const removal = await removeWorktree(context.root, worktree);
-  if (!removal.removed) return { kept: removal.reason ?? "git worktree remove refused" };
-  await deleteTaskBranch(context, id);
+  try {
+    const removal = await removeWorktree(context.root, worktree);
+    if (!removal.removed) return { kept: removal.reason };
+    await deleteTaskBranch(context, id);
+  } catch (error) {
+    if (!(error instanceof Exit)) throw error;
+    return { kept: reasonOf(error) };
+  }
   removeTrustRecord(worktree);
   return { kept: null };
 }
@@ -214,5 +224,5 @@ async function revisionOrFail(cwd: string, ref: string): Promise<string> {
 }
 
 function failure(step: LeaseStep, reason: string): StepFailure {
-  return { ends: null, failed: true, reason, step };
+  return { ends: null, failed: true, reason, retry: false, step };
 }

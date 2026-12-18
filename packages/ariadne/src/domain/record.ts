@@ -3,6 +3,7 @@ import { answerCommand, blockCommand, startCommand } from "./commands";
 import { compareStrings } from "./compare";
 import { sha256Hex } from "./hash";
 import { stableStringify } from "./json";
+import { RUN_BLOCK_AUTHOR } from "./outcomes";
 import { withoutLocalIds } from "./quote";
 import type {
   ApprovedStage,
@@ -198,6 +199,10 @@ export function block(record: TaskRecord, reason: string, at: string, by: string
   };
 }
 
+export function blockedByRun(record: TaskRecord): boolean {
+  return record.history.findLast((event) => event.type === "blocked")?.by === RUN_BLOCK_AUTHOR;
+}
+
 export function resolve(record: TaskRecord, answer: string, at: string): TaskRecord {
   requireStatus(record, ["blocked"], "resolve");
   const text = requireText(answer, "Resolving a task needs an answer", "Pass --answer <text>");
@@ -205,7 +210,7 @@ export function resolve(record: TaskRecord, answer: string, at: string): TaskRec
     ...record,
     attempts: 0,
     history: [...record.history, historyEvent("resolved", at, { detail: text })],
-    notes: [...record.notes, { at, promoted: true, text }],
+    notes: [...record.notes, { at, promoted: !blockedByRun(record), text }],
     question: null,
     status: "active",
   };

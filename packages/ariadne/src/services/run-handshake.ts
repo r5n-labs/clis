@@ -1,5 +1,4 @@
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
-import { stableStringify } from "../domain/json";
 import type { Clock } from "./clock";
 import { nextTimestampId } from "./ledger-files";
 import {
@@ -12,12 +11,11 @@ import {
 } from "./process-identity";
 import type { LoopHooks, RunResume } from "./run-loop";
 import { leaseHooks, leaseOfWorktree } from "./run-queue/hooks";
-import { readLease, updateLease, withLeaseLock } from "./run-queue/lease";
+import { readLease, storeLease, updateLease, withLeaseLock } from "./run-queue/lease";
 import type { Lease, LeaseAgent } from "./run-queue/lease-schema";
 import { RUN_IN_PROGRESS, RUN_IN_TASK_WORKTREE, type RunLock, readRunLock } from "./run-queue/lock";
-import { leasePath, type RunPaths, runPaths } from "./run-queue/paths";
+import { type RunPaths, runPaths } from "./run-queue/paths";
 import { sameOwner } from "./run-queue/recovery";
-import { writeAtomically } from "./store";
 
 export type LeaseHold = { task?: string; runId?: string; hooks?: LoopHooks; resume?: RunResume; unattended?: boolean };
 
@@ -46,7 +44,7 @@ export async function holdLease(root: string, requested: string | undefined, clo
   }
   const resume = await takeoverResume(decision.slot, decision.state);
   updateLease(paths, id, (lease) => (sameOwner(lease, me) ? { ...lease, agent: null, updated: clock() } : lease));
-  return { hooks, ...(resume === undefined ? {} : { resume }), runId: decision.run, task: id };
+  return { hooks, ...(resume === undefined ? {} : { resume }), runId: decision.run, task: id, unattended: true };
 }
 
 export function resumeFromSlot(lease: Pick<Lease, "agent" | "state">): RunResume | undefined {
@@ -60,7 +58,7 @@ function decide(paths: RunPaths, id: string, me: ProcessIdentity, clock: Clock):
   const lock = parentLock(paths, lease);
   if (lock !== null) {
     const resume = lease.run === lock.run ? undefined : resumeFromSlot(lease);
-    store(paths, { ...lease, agent: null, pid: me.pid, run: lock.run, start: me.start, updated: clock() });
+    storeLease(paths, { ...lease, agent: null, pid: me.pid, run: lock.run, start: me.start, updated: clock() });
     return { kind: "worker", resume, run: lock.run };
   }
   if (!sameOwner(lease, me) && ownerAlive({ pid: lease.pid, start: lease.start })) {
@@ -81,7 +79,7 @@ function decide(paths: RunPaths, id: string, me: ProcessIdentity, clock: Clock):
     );
   }
   const run = nextTimestampId(clock(), () => false);
-  store(paths, { ...lease, pid: me.pid, run, start: me.start, updated: clock() });
+  storeLease(paths, { ...lease, pid: me.pid, run, start: me.start, updated: clock() });
   return { kind: "takeover", run, slot, state: lease.state };
 }
 
@@ -109,8 +107,4 @@ async function takeoverResume(slot: LeaseAgent | null, state: Lease["state"]): P
     case "members":
       return "gone";
   }
-}
-
-function store(paths: RunPaths, lease: Lease): void {
-  writeAtomically(leasePath(paths, lease.task), stableStringify(lease));
 }

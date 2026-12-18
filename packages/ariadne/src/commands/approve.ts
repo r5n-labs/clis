@@ -105,9 +105,10 @@ export const approve = defineCommand({
         const resolved = await resolveTask(root, target, answer, { signer });
         const { contract, record } = resolved.task;
         const result = { id: contract.id, knowledgeId: resolved.knowledgeId, status: record.status };
-        ctx.output.result(
-          result,
-          ({ id: answered, knowledgeId }) => `Task "${answered}" is active again; decision ${knowledgeId} recorded`,
+        ctx.output.result(result, ({ id: answered, knowledgeId }) =>
+          knowledgeId === null
+            ? `Task "${answered}" is active again; the answer to the run's own question is a task note`
+            : `Task "${answered}" is active again; decision ${knowledgeId} recorded`,
         );
         return undefined;
       }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { TaskRecord } from "../../src/domain/types";
 import { ariJson, startedTask } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { editConfig, NO_RETRIES } from "../helpers/run";
@@ -22,6 +23,12 @@ import {
 } from "../helpers/run-queue";
 
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }));
+
+function knowledgeHolding(worktree: string, text: string): string[] {
+  const directory = join(worktree, ".ari", "knowledge");
+  if (!existsSync(directory)) return [];
+  return readdirSync(directory).filter((name) => readFileSync(join(directory, name), "utf8").includes(text));
+}
 
 describe("ari run --all", () => {
   test("runs every ready task in dependency order in its own worktree and integrates each in turn", async () => {
@@ -110,6 +117,19 @@ describe("tasks whose agent gives no result", () => {
     expect(blocked.reason).toContain("unavailable in 2 runs in a row");
     expect(blocked.reason).toContain(`logs/${second.report.run}/a-1.log`);
     expect(blocked.action).toEqual({ command: 'ari approve a --answer "<answer>"', cwd: worktreeOf(repo, "a") });
+
+    const worktree = worktreeOf(repo, "a");
+    const answered = await ariJson<{ knowledgeId: string | null; status: string }>(
+      repo,
+      ["approve", "a", "--answer", "The agent answers again"],
+      { cwd: worktree },
+    );
+
+    expect(answered).toMatchObject({ knowledgeId: null, status: "active" });
+    expect(knowledgeHolding(worktree, "The agent answers again")).toEqual([]);
+    const record = JSON.parse(readFileSync(join(worktree, ".ari", "tasks", "a.json"), "utf8")) as TaskRecord;
+    expect(record.history.findLast((event) => event.type === "blocked")?.by).toBe("ari run");
+    expect(record.notes.at(-1)).toMatchObject({ promoted: false, text: "The agent answers again" });
   });
 
   test("stops the queue when two tasks end unavailable in one run", async () => {

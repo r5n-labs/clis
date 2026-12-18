@@ -1,30 +1,32 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
-import type { AriConfig } from "../../domain/types";
+import type { AriConfig, Task } from "../../domain/types";
 import { selectAgent } from "../agent-process";
-import { onInterrupt } from "../interrupts";
+import { haltIfInterrupted, onInterrupt } from "../interrupts";
 import { nextTimestampId } from "../ledger-files";
 import { currentProcess, stopProvenGroup } from "../process-identity";
 import { SUCCESS } from "../repo";
 import { pruneRunFiles } from "../run-ledger/retention";
 import { plannedRoutes } from "../run-loop";
-import { runNotifier } from "../run-notify/notifier";
+import { runNotifier, SILENT_NOTIFIER } from "../run-notify/notifier";
 import { runPool, workerPool } from "../run-workers";
 import { listTasks, readConfig } from "../store";
 import { requireTrustedConfig } from "../trust/guard";
 import { adoptLive, awaitAdopted, recoverLeftovers, recoverOne } from "./adoption";
+import { withinTask } from "./boundary";
 import { applyStartRule, branchRef, requireUsableBranch, unusable } from "./branch";
 import { candidates, currentTip } from "./candidates";
 import { entryOf, type Queue, type QueueOptions, runLoop, saveReport, stageOf } from "./drive";
 import { git, reasonOf, revision } from "./git";
+import { keep } from "./kept";
 import { listLeases, readLease, updateLease } from "./lease";
 import { ensureExcluded, insideLocation, requireUsableLocation, resolveLocation } from "./location";
 import { RUN_IN_TASK_WORKTREE, refuseLiveLock, releaseRunLock, takeRunLock } from "./lock";
 import { canonical, type RunPaths, reportPath, runPaths } from "./paths";
-import { keep } from "./recovery";
 import { pruneReports } from "./report";
 import type { RunQueueReport } from "./report-schema";
+import { readInTaskWorktree } from "./task-view";
 import { readTip } from "./tip";
 
 export type { QueueOptions } from "./drive";
@@ -39,6 +41,7 @@ const DONE = "done";
 const READY = "ready";
 const DRAFT = "draft";
 const NOTHING_BUSY: ReadonlySet<string> = new Set();
+const NOTHING_DONE: ReadonlySet<string> = new Set();
 
 export async function runQueue(launch: string, options: QueueOptions): Promise<RunQueueReport> {
   const root = canonical(launch);
@@ -67,7 +70,7 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
     location,
     marks: new Map(),
     me,
-    notify: runNotifier({ clock: options.clock, config, paths, report, root }),
+    notify: SILENT_NOTIFIER,
     options,
     paths,
     picked: new Set(),
@@ -89,6 +92,7 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
     await interrupted(queue);
   });
   try {
+    queue.notify = runNotifier({ clock: options.clock, config, paths, report, root });
     if (taken.tookOver !== null) {
       const old = taken.tookOver;
       queue.report.recovered.push({
@@ -104,6 +108,7 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
     pruneRunFiles(paths, run);
     await work(queue, head, pool);
   } catch (error) {
+    await haltIfInterrupted();
     await pool?.stop();
     const ended = asExit(error);
     queue.ended = ended;
@@ -111,12 +116,11 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
     if (current !== null) {
       updateLease(paths, current, (lease) => ({ ...lease, reason: reasonOf(ended), state: "unavailable" }));
     }
-  } finally {
-    release();
   }
   try {
     await finish(queue);
   } finally {
+    release();
     releaseRunLock(paths, run);
   }
   return queue.report;
@@ -198,42 +202,50 @@ async function work(queue: Queue, head: string, pool: ReturnType<typeof workerPo
     const tip = await currentTip(queue);
     if (tip === null) return;
     await recoverLeftovers(queue, NOTHING_BUSY);
-    adoptLive(queue);
+    await adoptLive(queue);
     if (queue.adopted.size > 0) {
       await awaitAdopted(queue);
       continue;
     }
     const [next] = await candidates(queue, tip, NOTHING_BUSY);
     if (next === undefined) return;
-    await next.start();
+    await withinTask(queue, next.id, next.start);
     await queue.notify.flush();
   }
 }
 
 async function finish(queue: Queue): Promise<void> {
+  await haltIfInterrupted();
   const { report } = queue;
-  try {
-    await listings(queue);
-  } catch (error) {
-    queue.ended ??= asExit(error);
-  }
+  const done = await doneAfterListings(queue);
+  await haltIfInterrupted();
   report.state = queue.ended === null ? "finished" : "failed";
   if (queue.ended !== null) report.reason = reasonOf(queue.ended);
   report.endedAt = queue.options.clock();
-  queue.notify.runEnded();
+  queue.notify.runEnded(done);
   await queue.notify.flush();
+  await haltIfInterrupted();
   report.warnings.push(...queue.notify.warnings());
   saveReport(queue);
 }
 
-async function listings(queue: Queue): Promise<void> {
+async function doneAfterListings(queue: Queue): Promise<ReadonlySet<string>> {
+  try {
+    return await listings(queue);
+  } catch (error) {
+    queue.ended ??= asExit(error);
+    return NOTHING_DONE;
+  }
+}
+
+async function listings(queue: Queue): Promise<ReadonlySet<string>> {
   const { report } = queue;
   for (const lease of listLeases(queue.paths)) {
     if (report.tasks.some((task) => task.id === lease.task)) continue;
     report.tasks.push({ ...entryOf(queue, lease, null), stage: await stageOf(lease.worktree, lease.task) });
   }
   const tipCommit = await revision(queue.root, branchRef(queue.branch));
-  if (tipCommit === null) return;
+  if (tipCommit === null) return NOTHING_DONE;
   const tip = await readTip(queue.root, tipCommit);
   const statusAtTip = new Map(tip.tasks.map((task) => [task.contract.id, task.record.status]));
   const leased = new Set(listLeases(queue.paths).map((lease) => lease.task));
@@ -247,8 +259,7 @@ async function listings(queue: Queue): Promise<void> {
   report.drafts = drafts.map((id) => ({ id, worktree: null }));
   for (const lease of listLeases(queue.paths)) {
     if (!existsSync(lease.worktree)) continue;
-    const local = listTasks(lease.worktree, readConfig(lease.worktree)).tasks;
-    for (const task of local) {
+    for (const task of listedDrafts(queue, lease.worktree, lease.task)) {
       const id = task.contract.id;
       if (task.record.status === DRAFT && !drafts.includes(id)) report.drafts.push({ id, worktree: lease.worktree });
     }
@@ -259,6 +270,18 @@ async function listings(queue: Queue): Promise<void> {
     .map((task) => task.contract.id)
     .filter((id) => !statusAtTip.has(id) || statusAtTip.get(id) === DRAFT);
   foreignDirectories(queue);
+  return new Set(tip.tasks.filter((task) => task.record.status === DONE).map((task) => task.contract.id));
+}
+
+function listedDrafts(queue: Queue, worktree: string, id: string): Task[] {
+  try {
+    const operation = `listing the tasks of ${worktree}`;
+    return readInTaskWorktree(worktree, id, operation, () => listTasks(worktree, readConfig(worktree)).tasks);
+  } catch (error) {
+    if (!(error instanceof Exit)) throw error;
+    queue.report.warnings.push(`the drafts of the task worktree ${worktree} are left out: ${reasonOf(error)}`);
+    return [];
+  }
 }
 
 function foreignDirectories(queue: Queue): void {
@@ -285,6 +308,7 @@ async function interrupted(queue: Queue): Promise<void> {
   const id = queue.current;
   const agent = id === null ? null : (readLease(queue.paths, id)?.agent ?? null);
   if (agent !== null) await stopProvenGroup(agent);
+  queue.notify.interrupted();
   queue.report.state = "interrupted";
   queue.report.endedAt = queue.options.clock();
   saveReport(queue);

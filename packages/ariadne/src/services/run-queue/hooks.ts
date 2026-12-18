@@ -1,11 +1,9 @@
-import { stableStringify } from "../../domain/json";
 import type { Clock } from "../clock";
 import { groupState, ownerAlive, type ProcessIdentity } from "../process-identity";
 import type { LoopHooks } from "../run-loop";
-import { writeAtomically } from "../store";
-import { readableLeases, readLease, updateLease, withLeaseLock } from "./lease";
+import { readableLeases, readLease, storeLease, updateLease, withLeaseLock } from "./lease";
 import type { Lease } from "./lease-schema";
-import { canonical, leasePath, type RunPaths } from "./paths";
+import { canonical, type RunPaths } from "./paths";
 
 export function leaseHooks(paths: RunPaths, id: string, clock: Clock): LoopHooks {
   return {
@@ -47,8 +45,6 @@ export function claimLease(
     const lease = readLease(paths, id);
     if (lease === null || drivenElsewhere(lease, me)) return null;
     if (lease.agent !== null && ["ours", "members"].includes(groupState(lease.agent))) return null;
-    const claimed: Lease = { ...lease, pid: me.pid, run: run ?? lease.run, start: me.start, updated: clock() };
-    writeAtomically(leasePath(paths, id), stableStringify(claimed));
-    return claimed;
+    return storeLease(paths, { ...lease, pid: me.pid, run: run ?? lease.run, start: me.start, updated: clock() });
   });
 }

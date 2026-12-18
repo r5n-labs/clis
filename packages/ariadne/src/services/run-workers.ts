@@ -1,18 +1,24 @@
+import { existsSync } from "node:fs";
 import { type Footprint, tasksConflict } from "../domain/run-overlap";
-import { isInterrupted } from "./interrupts";
+import { haltIfInterrupted, haltIfSignalled } from "./interrupts";
 import {
   ADOPTED_POLL_MS,
   adoptLease,
   adoptLive,
   endedAdoptions,
+  integratedEntry,
   recoverLeftovers,
   settleRecovered,
 } from "./run-queue/adoption";
+import { withinTask } from "./run-queue/boundary";
+import { branchRef } from "./run-queue/branch";
 import { type Candidate, candidates, currentTip, worktreeFootprint } from "./run-queue/candidates";
-import { entryOf, type Queue, record, settleRun, stageOf, startRunning, workerFailure } from "./run-queue/drive";
+import { entryOf, type Queue, recordWithStage, settleRun, startRunning, workerFailure } from "./run-queue/drive";
+import { revision } from "./run-queue/git";
 import { readLease } from "./run-queue/lease";
-import type { Lease } from "./run-queue/lease-schema";
+import type { Lease, LeaseState } from "./run-queue/lease-schema";
 import { ownLease, sameOwner } from "./run-queue/recovery";
+import type { ReportTask } from "./run-queue/report-schema";
 import {
   readWorkerResult,
   type StartedWorker,
@@ -27,6 +33,7 @@ type Running = StartedWorker & { id: string; footprint: Footprint };
 type PoolEvent = { kind: "exit"; worker: Running } | { kind: "poll" };
 
 const PREFIX = "ari run:";
+const CRASHED_STATES: readonly LeaseState[] = ["running", "creating"];
 
 export function workerPool(queue: Queue): WorkerPool {
   const running = new Map<string, Running>();
@@ -41,12 +48,12 @@ export function workerPool(queue: Queue): WorkerPool {
 
 export async function runPool(queue: Queue, pool: WorkerPool): Promise<void> {
   for (;;) {
-    await halted();
+    await haltIfInterrupted();
     if (!stopping(queue)) await refill(queue, pool);
     if (pool.running.size === 0 && (queue.adopted.size === 0 || stopping(queue))) return;
     await queue.notify.flush();
     const event = await nextEvent(queue, pool);
-    await halted();
+    await haltIfSignalled(event.kind === "exit" ? await event.worker.child.exited : null);
     if (event.kind === "exit") await childExited(queue, pool, event.worker);
     else await endedAdoptions(queue);
   }
@@ -56,10 +63,6 @@ function stopping(queue: Queue): boolean {
   return queue.stopped || queue.ended !== null;
 }
 
-async function halted(): Promise<void> {
-  if (isInterrupted()) await new Promise<never>(() => undefined);
-}
-
 async function refill(queue: Queue, pool: WorkerPool): Promise<void> {
   for (;;) {
     if (stopping(queue)) return;
@@ -67,9 +70,9 @@ async function refill(queue: Queue, pool: WorkerPool): Promise<void> {
     if (tip === null) return;
     const busy = new Set(pool.running.keys());
     await recoverLeftovers(queue, busy);
-    adoptLive(queue, busy);
+    await adoptLive(queue, busy);
     if (!(await startOne(queue, pool, await candidates(queue, tip, busy)))) return;
-    await halted();
+    await haltIfInterrupted();
   }
 }
 
@@ -79,7 +82,7 @@ async function startOne(queue: Queue, pool: WorkerPool, list: readonly Candidate
   const passed: Footprint[] = [];
   for (const candidate of list) {
     if (!candidate.slot) {
-      await candidate.start();
+      await withinTask(queue, candidate.id, candidate.start);
       announce(queue, candidate.id);
       await queue.notify.flush();
       return true;
@@ -90,7 +93,7 @@ async function startOne(queue: Queue, pool: WorkerPool, list: readonly Candidate
       passed.push(footprint);
       continue;
     }
-    await candidate.start();
+    await withinTask(queue, candidate.id, candidate.start);
     if (!pool.running.has(candidate.id)) announce(queue, candidate.id);
     await queue.notify.flush();
     return true;
@@ -107,7 +110,7 @@ async function startChild(queue: Queue, pool: WorkerPool, lease: Lease): Promise
   const id = lease.task;
   if (!(await startRunning(queue, lease, {}))) return;
   const footprint = await worktreeFootprint(lease.worktree, id);
-  if (isInterrupted()) return halted();
+  await haltIfInterrupted();
   const { agent, model } = queue.options;
   const started = startWorker(queue.paths, queue.run, id, lease.worktree, {
     ...(agent === undefined ? {} : { agent }),
@@ -116,7 +119,7 @@ async function startChild(queue: Queue, pool: WorkerPool, lease: Lease): Promise
   pool.running.set(id, { ...started, footprint, id });
   queue.worker.set(id, { ...started.files, exitCode: null });
   const current = readLease(queue.paths, id) ?? lease;
-  record(queue, { ...entryOf(queue, current, null), stage: await stageOf(lease.worktree, id) });
+  await recordWithStage(queue, entryOf(queue, current, null));
   process.stderr.write(`${PREFIX} ${id} started in ${lease.worktree}; its output is in ${started.files.log}\n`);
 }
 
@@ -133,13 +136,17 @@ async function childExited(queue: Queue, pool: WorkerPool, worker: Running): Pro
   pool.running.delete(id);
   queue.worker.set(id, { ...worker.files, exitCode: worker.child.exitCode });
   const result = readWorkerResult(worker.files.result);
-  const owned = ownLease(queue.paths, id, queue.me, queue.options.clock, (lease) =>
+  await withinTask(queue, id, () => takeBack(queue, worker, result));
+  announce(queue, id);
+}
+
+async function takeBack(queue: Queue, worker: Running, result: WorkerResult): Promise<void> {
+  const owned = ownLease(queue.paths, worker.id, queue.me, queue.options.clock, (lease) =>
     result.kind === "report" && (sameOwner(lease, worker) || sameOwner(lease, queue.me)) ? { agent: null } : {},
   );
   if (owned.kind === "gone") return;
   if (owned.kind === "adopted") return adoptLease(queue, owned.lease);
   await settleChild(queue, owned.lease, worker, result);
-  announce(queue, id);
 }
 
 async function settleChild(queue: Queue, lease: Lease, worker: Running, result: WorkerResult): Promise<void> {
@@ -155,11 +162,22 @@ async function settleChild(queue: Queue, lease: Lease, worker: Running, result: 
 
 async function crashed(queue: Queue, lease: Lease, worker: Running): Promise<void> {
   const id = lease.task;
-  await settleRecovered(queue, lease);
+  const recovered = await settleRecovered(queue, lease);
+  if (recovered.kind === "cleanup") return recordWithStage(queue, integratedEntry(queue, lease));
+  const current = readLease(queue.paths, id);
+  if (current !== null && !CRASHED_STATES.includes(current.state)) {
+    return recordWithStage(queue, entryOf(queue, current, null));
+  }
   const code = worker.child.signalCode ?? String(worker.child.exitCode);
   const reason = `the worker for ${id} exited ${code} without a result; see ${worker.files.log}`;
-  const current = readLease(queue.paths, id) ?? lease;
-  record(queue, { ...entryOf(queue, current, null), action: null, outcome: "skipped", reason });
+  const entry = current === null ? await removedEntry(queue, lease) : entryOf(queue, current, null);
+  await recordWithStage(queue, { ...entry, action: null, outcome: "skipped", reason });
+}
+
+async function removedEntry(queue: Queue, lease: Lease): Promise<ReportTask> {
+  const branch = (await revision(queue.root, branchRef(lease.branch))) === null ? null : lease.branch;
+  const worktree = existsSync(lease.worktree) ? lease.worktree : null;
+  return { ...entryOf(queue, lease, null), branch, worktree };
 }
 
 function announce(queue: Queue, id: string): void {
