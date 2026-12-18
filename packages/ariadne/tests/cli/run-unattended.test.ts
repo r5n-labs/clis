@@ -27,6 +27,7 @@ const UNATTENDED_RULES = [
   "Rules:",
   "- This run is unattended: no person reads this session or answers questions in it.",
   "- Work only on the active task, inside its scope. Under .ari/, edit only the task's design, and its contract only when the stage asks for it.",
+  "- Read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change files with your editor tool: the shell hook stops a command that can write and names ari's own files under .ari/.",
   "- When the stage's work is complete, stop: ari runs 'ari done' itself and sends you any failures.",
   `- When you need a person, run 'ari task <id> --block "<question>"' and stop.`,
   "- Never run 'ari approve', 'ari memory --restore' or 'ari uninstall'; they refuse during this run.",

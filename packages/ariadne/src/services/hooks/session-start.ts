@@ -19,10 +19,13 @@ const LINE_SEPARATOR = "\n";
 const COMMAND_SEPARATOR = ", ";
 const GIT_ENTRY = ".git";
 const DONE_COMMAND = "ari done";
+const STATE_RULE =
+  "- Read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change files with your editor tool: the shell hook stops a command that can write and names ari's own files under .ari/.";
 
 export const SESSION_RULES: readonly string[] = [
   "Rules:",
   "- Change only files inside the active task's scope.",
+  STATE_RULE,
   "- Run 'ari check' before 'ari done', and fix what it reports.",
   "- Never run 'ari approve' or 'ari memory --restore': people run them.",
   `- When you are stuck, run 'ari task <id> --block "<question>"' and stop.`,
@@ -40,6 +43,7 @@ export const UNATTENDED_SESSION_RULES: readonly string[] = [
   "Rules:",
   "- This run is unattended: no person reads this session or answers questions in it.",
   "- Work only on the active task, inside its scope. Under .ari/, edit only the task's design, and its contract only when the stage asks for it.",
+  STATE_RULE,
   "- When the stage's work is complete, stop: ari runs 'ari done' itself and sends you any failures.",
   `- When you need a person, run 'ari task <id> --block "<question>"' and stop.`,
   "- Never run 'ari approve', 'ari memory --restore' or 'ari uninstall'; they refuse during this run.",

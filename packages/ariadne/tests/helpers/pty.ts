@@ -6,7 +6,7 @@ export const DOWN = "\u001b[B";
 export const ESCAPE = "\u001b";
 export const CTRL_D = "\u0004";
 
-export type PtyStep = { prompt: string; keys: readonly string[]; plain?: true };
+export type PtyStep = ({ prompt: string } | { shown: string }) & { keys: readonly string[]; act?: () => void };
 export type PtyRun = { exitCode: number; transcript: string };
 
 const COLUMNS = 80;
@@ -16,7 +16,12 @@ const POLL_INTERVAL_MS = 10;
 const KEY_DELAY_MS = 40;
 const EXIT_TIMEOUT_MS = 10_000;
 
-export async function inPty(repo: TestRepo, argv: readonly string[], steps: readonly PtyStep[]): Promise<PtyRun> {
+export async function inPty(
+  repo: TestRepo,
+  argv: readonly string[],
+  steps: readonly PtyStep[],
+  env: Record<string, string> = {},
+): Promise<PtyRun> {
   let pending = "";
   let transcript = "";
   const terminal = new Bun.Terminal({
@@ -30,19 +35,20 @@ export async function inPty(repo: TestRepo, argv: readonly string[], steps: read
   });
   const child = Bun.spawn([process.execPath, CLI_ENTRY, ...argv], {
     cwd: repo.root,
-    env: { ...cliEnv(repo), TERM: "xterm-256color" },
+    env: { ...cliEnv(repo), TERM: "xterm-256color", ...env },
     terminal,
   });
   try {
-    for (const { keys, plain, prompt } of steps) {
+    for (const step of steps) {
+      const awaited = "prompt" in step ? `◆  ${step.prompt}` : step.shown;
       const deadline = Date.now() + PROMPT_TIMEOUT_MS;
-      const shown = plain === true ? prompt : `◆  ${prompt}`;
-      while (!Bun.stripANSI(pending).includes(shown)) {
-        if (Date.now() > deadline) throw new Error(`Missing prompt '${prompt}': ${Bun.stripANSI(transcript)}`);
+      while (!Bun.stripANSI(pending).includes(awaited)) {
+        if (Date.now() > deadline) throw new Error(`Missing '${awaited}': ${Bun.stripANSI(transcript)}`);
         await Bun.sleep(POLL_INTERVAL_MS);
       }
       pending = "";
-      for (const key of keys) {
+      step.act?.();
+      for (const key of step.keys) {
         terminal.write(key);
         await Bun.sleep(KEY_DELAY_MS);
       }

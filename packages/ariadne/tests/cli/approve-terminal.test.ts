@@ -230,7 +230,7 @@ describe("ari approve on a terminal", () => {
   test("approves the stage that it names once the person types the task id", async () => {
     const id = await designStage();
 
-    const run = await inPty(repo, ["approve", id], [{ keys: [id, ENTER], plain: true, prompt: TASK_PROMPT }]);
+    const run = await inPty(repo, ["approve", id], [{ keys: [id, ENTER], shown: TASK_PROMPT }]);
 
     expect(run.exitCode).toBe(0);
     expect(run.transcript).toContain(`Approve stage design of "${id}" as Ari Tester.`);
@@ -246,7 +246,7 @@ describe("ari approve on a terminal", () => {
     const id = await designStage();
     const before = state(id);
 
-    const run = await inPty(repo, ["approve", id], [{ keys, plain: true, prompt: TASK_PROMPT }]);
+    const run = await inPty(repo, ["approve", id], [{ keys, shown: TASK_PROMPT }]);
 
     expect(run.exitCode).toBe(1);
     expect(run.transcript).toContain(`${message} "${id}"`);
@@ -262,7 +262,7 @@ describe("ari approve on a terminal", () => {
     const answered = await inPty(
       repo,
       ["approve", blocked, "--answer", "Red"],
-      [{ keys: [blocked, ENTER], plain: true, prompt: TASK_PROMPT }],
+      [{ keys: [blocked, ENTER], shown: TASK_PROMPT }],
     );
 
     expect(answered.exitCode).toBe(0);
@@ -277,7 +277,7 @@ describe("ari approve on a terminal", () => {
     const accepted = await inPty(
       repo,
       ["approve", blocked, "--contract", "--reason", REASON, "--onto", "main"],
-      [{ keys: [blocked, ENTER], plain: true, prompt: TASK_PROMPT }],
+      [{ keys: [blocked, ENTER], shown: TASK_PROMPT }],
     );
 
     expect(accepted.exitCode).toBe(0);
@@ -293,7 +293,7 @@ describe("ari approve on a terminal", () => {
     const kept = await inPty(
       repo,
       ["approve", "--config", "--revoke"],
-      [{ keys: ["yes", ENTER], plain: true, prompt: REVOKE_PROMPT }],
+      [{ keys: ["yes", ENTER], shown: REVOKE_PROMPT }],
     );
     expect(kept.exitCode).toBe(1);
     expect(kept.transcript).toContain(`Forget the trust record of ${repo.root}.`);
@@ -303,7 +303,7 @@ describe("ari approve on a terminal", () => {
     const revoked = await inPty(
       repo,
       ["approve", "--config", "--revoke"],
-      [{ keys: ["revoke", ENTER], plain: true, prompt: REVOKE_PROMPT }],
+      [{ keys: ["revoke", ENTER], shown: REVOKE_PROMPT }],
     );
     expect(revoked.exitCode).toBe(0);
     expect(revoked.transcript).toContain(`Revoked the trust record of ${repo.root}`);
