@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
+import { matchesAny } from "../domain/glob";
 import {
   addedFindings,
   type EchoToken,
@@ -28,7 +29,7 @@ import {
   withLocalLock,
 } from "./local-knowledge";
 import { FATAL, readBlobs, runGit, SUCCESS, splitNul } from "./repo";
-import { readActive, readRecord, stateDirectory } from "./store";
+import { AGENT_WRITABLE_ARI, readActive, readRecord, stateDirectory } from "./store";
 
 export type Committable = { text: string; where: string };
 export type CommittedTexts = { paths: readonly string[]; texts: readonly string[] };
@@ -56,7 +57,7 @@ const HEAD_REVISION = "HEAD";
 const STAYS = "local entries stay in this clone";
 const INSTRUCTION_FILES: readonly string[] = ["AGENTS.md", "CLAUDE.md"];
 const KNOWLEDGE_DIRECTORY = ".ari/knowledge/";
-const CHECKED_DIRECTORIES: readonly string[] = [".ari/designs/", KNOWLEDGE_DIRECTORY, ".ari/tasks/"];
+const CHECKED_ARI: readonly string[] = [...AGENT_WRITABLE_ARI, `${KNOWLEDGE_DIRECTORY}**`];
 const MARKDOWN = ".md";
 const PATH_SEPARATOR = "/";
 const LINE_END = "\n";
@@ -195,14 +196,17 @@ export async function changedAriFileProblems(
   changed: readonly string[],
   except: readonly string[],
 ): Promise<AriFileProblems> {
-  const checked = changed.filter((path) => checkedFile(path) && !except.includes(path) && existsSync(join(root, path)));
+  const checked = changed.flatMap((path) => {
+    const text = checkedFile(path) && !except.includes(path) ? committedText(join(root, path)) : null;
+    return text === null ? [] : [{ path, text }];
+  });
   if (checked.length === 0) return { local: 0, private: 0, problems: [] };
+  const paths = checked.map(({ path }) => path);
   const local = await localDirectory(root);
   const tiered = existsSync(local);
-  const files = await filesAt(root, base, tiered ? [KNOWLEDGE_DIRECTORY, ...INSTRUCTION_FILES, ...checked] : checked);
+  const files = await filesAt(root, base, tiered ? [KNOWLEDGE_DIRECTORY, ...INSTRUCTION_FILES, ...paths] : paths);
   const tier = tiered ? localTierWith(local, committedOf(files)) : tierOf([], [], NO_COMMITTED);
-  const found = checked.map((path) => {
-    const text = readFileSync(join(root, path), "utf8");
+  const found = checked.map(({ path, text }) => {
     const before = files.get(path) ?? null;
     const local = addedCopyMessages(path, text, before, tier);
     return { local, private: local.length > 0 ? [] : flaggedLines(path, text, before) };
@@ -361,7 +365,13 @@ function readHint(id: string): string {
 }
 
 function checkedFile(path: string): boolean {
-  return INSTRUCTION_FILES.includes(path) || CHECKED_DIRECTORIES.some((directory) => isDirectChild(path, directory));
+  return INSTRUCTION_FILES.includes(path) || matchesAny(path, CHECKED_ARI);
+}
+
+function committedText(path: string): string | null {
+  const stats = lstatSync(path, { throwIfNoEntry: false });
+  if (stats?.isSymbolicLink() === true) return readlinkSync(path, "utf8");
+  return stats?.isFile() === true ? readFileSync(path, "utf8") : null;
 }
 
 function exemptionSource(path: string): boolean {

@@ -277,6 +277,23 @@ describe("changed .ari files in every stage", () => {
     expect(repo.read(`.ari/tasks/${id}.json`)).not.toContain("local:");
   });
 
+  test("a nested design file or one that is not Markdown that repeats a local entry fails ari done", async () => {
+    const local = await localNote(PRIVATE);
+    const id = await startedTask(repo, { ...TASK, title: "Change the app" });
+    repo.write("src/app.txt", "v2\n");
+    repo.write(`.ari/designs/${id}.md`, "# Design\n\nNothing private here.\n");
+    repo.write(`.ari/designs/${id}/appendix.md`, `# Appendix\n\n${PRIVATE}.\n`);
+    repo.write(`.ari/designs/${id}/notes.txt`, "Reach it on db7.corp.internal.\n");
+
+    const done = await ariJson<Done>(repo, ["done"]);
+    expect(done.outcome).toBe("failed");
+    expect(done.gates.find((gate) => gate.gate === "scope")?.details).toEqual([
+      `.ari/designs/${id}/appendix.md repeats the text of the local entry ${local}; ${STAYS}`,
+      hostCopy(`.ari/designs/${id}/notes.txt`, local),
+    ]);
+    expect(recordOf(id).status).toBe("active");
+  });
+
   test("a stage without a scope gate carries the problems on its artifact gate", async () => {
     const id = await startedTask(repo, { ...TASK, pack: "sdlc", title: "Design the work" });
     const local = await localNote(PRIVATE);

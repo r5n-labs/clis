@@ -2,14 +2,13 @@ import { basename, dirname, join } from "node:path";
 import { acceptCommand } from "../../domain/commands";
 import { matchesAny } from "../../domain/glob";
 import { FATAL, runGit, SUCCESS, splitNul } from "../repo";
-import { ARI_DIRECTORY, isAriPath } from "../store";
+import { AGENT_WRITABLE_ARI, ARI_DIRECTORY, isAriPath } from "../store";
 import { canonicalPath, inside, linkAt, type Project, type ProjectFinder } from "./projects";
 
 export type WriteTarget = { kind: "directory" | "file" | "removed"; path: string };
 
 type ProjectWrite = Pick<WriteTarget, "kind"> & { file: string };
 
-const AGENT_WRITABLE_ARI = [`${ARI_DIRECTORY}/tasks/*.md`, `${ARI_DIRECTORY}/designs/**`];
 export const ANY_FILE = "x";
 const ANY_DEPTH = /\*\*.*/;
 const GIT_ENTRY = ".git";

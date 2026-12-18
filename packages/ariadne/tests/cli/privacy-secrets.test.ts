@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { blockTask } from "../../src/services/workflow";
 import {
@@ -371,6 +371,29 @@ describe("gates", () => {
       gate: "scope",
       ok: false,
       summary: "0 changed files inside the scope; 1 changed .ari or instruction file holds private data",
+    } as GateResult);
+  });
+
+  test("a nested design file, a design that is not Markdown and a linked one fail the scope gate", async () => {
+    const id = await startedTask(repo, TASK);
+    repo.write("src/app.txt", "v2\n");
+    repo.write(`.ari/designs/${id}/notes.md`, `# Notes\n\nCI uses token=${GITHUB_TOKEN}.\n`);
+    repo.write(`.ari/designs/${id}.txt`, "Ask someone@acme-corp.io first.\n");
+    repo.write(`.ari/designs/${id}/deep/plan.MD`, "The box answers on 10.20.30.40.\n");
+    symlinkSync("/Users/alice/notes/plan.md", join(repo.root, ".ari", "designs", `${id}-link`));
+
+    const scope = (await gates()).find((gate) => gate.gate === "scope");
+    expect(scope).toEqual({
+      checks: [],
+      details: [
+        holds(`.ari/designs/${id}-link`, "a home directory path (line 1)"),
+        holds(`.ari/designs/${id}.txt`, "an e-mail address (line 1)"),
+        holds(`.ari/designs/${id}/deep/plan.MD`, "an IP address (line 1)"),
+        holds(`.ari/designs/${id}/notes.md`, "a token or secret (line 3)"),
+      ],
+      gate: "scope",
+      ok: false,
+      summary: "1 changed file inside the scope; 4 changed .ari or instruction files hold private data",
     } as GateResult);
   });
 

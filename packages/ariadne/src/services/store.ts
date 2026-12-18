@@ -25,6 +25,7 @@ export type TaskListing = { tasks: Task[]; invalid: InvalidTask[] };
 export const ARI_DIRECTORY = ".ari";
 export const RECORD_GLOB = ".ari/tasks/*.json";
 export const CONTRACT_GLOB = ".ari/tasks/*.md";
+export const AGENT_WRITABLE_ARI: readonly string[] = [CONTRACT_GLOB, `${ARI_DIRECTORY}/designs/**`];
 export const CONFIG_PATH = ".ari/config.json";
 export const CONTEXT_IDS_KEY = "ids";
 
