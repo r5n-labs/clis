@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Delivery } from "../../src/services/run-notify/deliver";
 import type { RunQueueReport } from "../../src/services/run-queue/report-schema";
 import type { WatchDeps } from "../../src/services/run-watch/loop";
 import type { PassResult } from "../../src/services/run-watch/pass";
@@ -23,6 +24,9 @@ export type FakeWatch = {
   now: () => number;
   setSignature: (value: string) => void;
   setProblem: (problem: string | null) => void;
+  deliveries: number[];
+  setNotificationsDue: (due: () => boolean) => void;
+  setDeliver: (deliver: () => Delivery | null) => void;
 };
 export type ScriptedPass = PassResult | (() => PassResult);
 
@@ -94,9 +98,16 @@ export function fakeWatch(
   const divergedReads: boolean[] = [];
   const budget = options.waits ?? passes.length + 2;
   const queue = [...passes];
+  const deliveries: number[] = [];
+  const notifications = { deliver: (): Delivery | null => ({ delivered: 0, failures: [] }), due: (): boolean => false };
   const deps: WatchDeps = {
     clock: () => new Date(clock.ms).toISOString(),
+    deliver: async () => {
+      deliveries.push(clock.ms);
+      return notifications.deliver();
+    },
     log: (line) => lines.push(line),
+    notificationsDue: () => notifications.due(),
     settings: () => ({ intervalSeconds: options.intervalSeconds ?? DEFAULT_INTERVAL_SECONDS, problem: state.problem }),
     signature: async (diverged) => {
       state.reads += 1;
@@ -118,11 +129,18 @@ export function fakeWatch(
     },
   };
   return {
+    deliveries,
     deps,
     divergedReads,
     lines,
     now: () => clock.ms,
     reads: () => state.reads,
+    setDeliver: (deliver) => {
+      notifications.deliver = deliver;
+    },
+    setNotificationsDue: (due) => {
+      notifications.due = due;
+    },
     setProblem: (problem) => {
       state.problem = problem;
     },

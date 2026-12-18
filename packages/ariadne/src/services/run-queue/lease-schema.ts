@@ -5,6 +5,7 @@ import {
   readNonNegativeInteger,
   readNullableString,
   readObject,
+  readOptional,
   readPositiveInteger,
   readString,
   ValidationError,
@@ -46,7 +47,10 @@ export type Lease = {
   step: LeaseStep | null;
   updated: string;
   unavailableRuns: number;
+  skippedRuns: number;
 };
+
+export const NO_SKIPPED_RUNS = 0;
 
 const LEASE_KEYS = [
   "version",
@@ -66,6 +70,7 @@ const LEASE_KEYS = [
   "step",
   "updated",
   "unavailableRuns",
+  "skippedRuns",
 ];
 const AGENT_KEYS = ["pid", "pgid", "start", "since", "exited"];
 const ACTION_KEYS = ["cwd", "command"];
@@ -91,6 +96,7 @@ function readLease(value: unknown): Lease {
     pid: readPositiveInteger(raw.pid, "pid"),
     reason: readNullableString(raw.reason, "reason"),
     run: readString(raw.run, "run"),
+    skippedRuns: readOptional(raw.skippedRuns, NO_SKIPPED_RUNS, (runs) => readNonNegativeInteger(runs, "skippedRuns")),
     start: readNullableString(raw.start, "start"),
     state: readEnum(LEASE_STATES, raw.state, "state"),
     step: raw.step === null ? null : readEnum(LEASE_STEPS, raw.step, "step"),

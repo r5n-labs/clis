@@ -50,7 +50,7 @@ async function divergedTaskBranch(id: string): Promise<void> {
 }
 
 describe("ari run --all with run.notify", () => {
-  test("announces a waiting design with the person's action and an integrated task before the next turn, then the run's end, and only the end when nothing changed", async () => {
+  test("announces a waiting design with the person's action, an integrated task before the next turn and a skipped task, then the run's end, and only the end when nothing changed", async () => {
     queueAgent(
       repo,
       [
@@ -72,7 +72,11 @@ describe("ari run --all with run.notify", () => {
     expect(first.exitCode).toBe(1);
     expect(taskOf(first.report, "s").outcome).toBe("skipped");
     const events = notifyEvents(repo);
-    expect(taskEvents(events)).toEqual([notified(taskOf(first.report, "d")), notified(taskOf(first.report, "e"))]);
+    expect(taskEvents(events)).toEqual([
+      notified(taskOf(first.report, "d")),
+      notified(taskOf(first.report, "e")),
+      notified(taskOf(first.report, "s")),
+    ]);
     expect(taskEvents(events)[0]).toMatchObject({
       action: { command: "ari approve d", cwd: worktreeOf(repo, "d") },
       design: ".ari/designs/d.md",
@@ -83,9 +87,10 @@ describe("ari run --all with run.notify", () => {
     for (const event of events) {
       expect(event).toMatchObject({ branch: "ari/integration", root: repo.root, run: first.report.run, version: 1 });
     }
-    expect(events.map((event) => event.kind)).toEqual(["task", "task", "run"]);
+    expect(taskEvents(events)[2]).toMatchObject({ action: null, outcome: "skipped", stage: null, worktree: null });
+    expect(events.map((event) => event.kind)).toEqual(["task", "task", "task", "run"]);
     expect(events[0]?.summary).toBeNull();
-    expect(events[2]).toMatchObject({
+    expect(events[3]).toMatchObject({
       summary: {
         outcomes: { ...noOutcomes(), integrated: 1, skipped: 1, waiting: 1 },
         reason: null,

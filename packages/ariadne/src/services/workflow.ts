@@ -15,13 +15,21 @@ import { matchesAny, shownGlob, writtenFileGlobProblem, writtenGlobProblem } fro
 import { slugify, uniqueId } from "../domain/ids";
 import { stableStringify } from "../domain/json";
 import { type InvalidTask, nextAction } from "../domain/next";
-import { classifyStage, escalationOf, REVIEWER_ASKS, RUN_NOTE_AUTHOR, type StageClass } from "../domain/outcomes";
+import {
+  classifyStage,
+  escalationOf,
+  REVIEWER_ASKS,
+  RUN_BLOCK_AUTHOR,
+  RUN_NOTE_AUTHOR,
+  type StageClass,
+} from "../domain/outcomes";
 import { availablePacks, gatesHash, resolvePack, stageInstruction } from "../domain/packs";
 import { hasAnyLabel } from "../domain/priority";
 import {
   amend,
   approve,
   block,
+  blockedByRun,
   committedText,
   markReady,
   newRecord,
@@ -100,6 +108,7 @@ export type CompletionOptions = WorkflowOptions & { task?: string; successOnly?:
 export type CreateOptions = WorkflowOptions & TemplateExtras & { pack?: string; scope?: readonly string[] };
 export type AmendOptions = WorkflowOptions & { onto?: string };
 export type NoteOptions = WorkflowOptions & { task?: string; byRun?: boolean };
+export type BlockOptions = WorkflowOptions & { byRun?: boolean };
 export type TaskFilter = { statuses?: readonly TaskStatus[]; labels?: readonly string[] };
 
 export type CreatedTask = { id: string; contractPath: string; task: Task; designs: ScaffoldedDesign[] };
@@ -124,7 +133,7 @@ export type StageCompletion = {
   budget: number;
   recorded: boolean;
 };
-export type ResolvedTask = { task: Task; knowledgeId: string };
+export type ResolvedTask = { task: Task; knowledgeId: string | null };
 export type BlockedTask = Task & { withheld: string[] };
 export type TaskView = { task: Task; stage: string | null; instruction: string | null; active: boolean };
 
@@ -377,15 +386,16 @@ export async function blockTask(
   root: string,
   id: string,
   reason: string,
-  options: WorkflowOptions = {},
+  options: BlockOptions = {},
 ): Promise<BlockedTask> {
   const workspace = await openWorkspace(root);
   const { task } = readTask(root, id, workspace.config);
   const at = clockOf(options)();
-  block(task.record, reason, at);
+  const by = options.byRun === true ? RUN_BLOCK_AUTHOR : null;
+  block(task.record, reason, at, by);
   const tier = await readLocalTier(root, task.record.base ?? undefined);
   const { text, withheld } = withheldText(reason, tier);
-  const record = updateRecord(root, workspace.state, id, (fresh) => block(fresh, text, at));
+  const record = updateRecord(root, workspace.state, id, (fresh) => block(fresh, text, at, by));
   return { contract: task.contract, record, withheld };
 }
 
@@ -399,14 +409,15 @@ export async function resolveTask(
   const { task } = readTask(root, id, workspace.config);
   const at = clockOf(options)();
   resolve(task.record, answer, at);
-  requireWritableScope(id, task.contract.scope);
+  const byRun = blockedByRun(task.record);
+  if (!byRun) requireWritableScope(id, task.contract.scope);
   const text = answer.trim();
   const answered: Committable[] = [{ text, where: "The answer" }];
   const exemptAt = task.record.base ?? undefined;
   await requireCommittable(root, answered, exemptAt);
   const limit = workspace.config.knowledge.maxEntryBytes;
   const size = utf8ByteLength(text);
-  if (size > limit) {
+  if (!byRun && size > limit) {
     throw new Exit(
       `The answer is ${size} bytes, but a knowledge entry holds at most ${limit}`,
       "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json",
@@ -419,10 +430,11 @@ export async function resolveTask(
   try {
     const record = updateRecord(root, workspace.state, id, (fresh) => {
       const resolved = resolve(fresh, answer, at);
+      if (blockedByRun(fresh)) return guard(() => resolved);
       created.id = createEntry(root, workspace.state, draft, origin, { budget: null, guard }).id;
       return resolved;
     });
-    return { knowledgeId: created.id ?? "", task: { contract: task.contract, record } };
+    return { knowledgeId: created.id, task: { contract: task.contract, record } };
   } catch (error) {
     if (created.id !== null) rmSync(knowledgePath(root, created.id), { force: true });
     throw error;

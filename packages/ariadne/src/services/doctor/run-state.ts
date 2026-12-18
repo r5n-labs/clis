@@ -1,5 +1,4 @@
 import { existsSync, readdirSync } from "node:fs";
-import { hostname } from "node:os";
 import { basename, join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import type { AriConfig } from "../../domain/types";
@@ -9,7 +8,7 @@ import { git } from "../run-queue/git";
 import { leaseIds, readLease } from "../run-queue/lease";
 import type { Lease } from "../run-queue/lease-schema";
 import { resolveLocation } from "../run-queue/location";
-import { readRunLock } from "../run-queue/lock";
+import { ownedHere, readRunLock } from "../run-queue/lock";
 import { canonical, leasePath, type RunPaths, runPaths } from "../run-queue/paths";
 import { type DoctorCheck, pass, warn } from "./result";
 
@@ -52,7 +51,7 @@ function lockCheck(paths: RunPaths): DoctorCheck {
   if (lock === null) return warn(LOCK, `${paths.lock} cannot be read`, hint);
   const current = lock.value;
   if (current === null) return pass(LOCK, "no run holds the run lock");
-  if (current.host !== hostname()) {
+  if (!ownedHere(current)) {
     return warn(
       LOCK,
       `${paths.lock} names run ${current.run} on host ${current.host}`,
@@ -76,7 +75,7 @@ function leasesCheck(paths: RunPaths, leases: readonly LeaseReading[]): DoctorCh
   return warn(
     LEASES,
     problems.join("; "),
-    "The next 'ari run --all' drops leases whose worktree is gone; delete an unreadable lease if no ari run is running",
+    "The next 'ari run --all' removes the registration and the lease of a worktree that is gone, but keeps both while the directory that held it is missing or its administrative directory holds submodule repositories; delete an unreadable lease if no ari run is running",
   );
 }
 
