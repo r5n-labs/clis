@@ -7,11 +7,13 @@ import { isFileError } from "./task-view";
 
 export type WaitsFor = "approval" | "contract" | "config";
 export type Held = { paths: readonly string[] | null; locked: boolean };
+export type Listed = { path: string; locked: boolean; modules: string | null };
 
 export const SKIPPED_RUNS_BEFORE_BLOCK = 2;
 
 const LISTED_PATHS = 10;
 const RUN_AGAIN = "then run 'ari run --all' again";
+const REMOUNT = "the location is on a volume that is not mounted, mount it again";
 
 export function personAction(
   lease: Pick<Lease, "task" | "worktree">,
@@ -67,13 +69,62 @@ export function resetReason(lease: Pick<Lease, "task" | "branch" | "worktree">, 
 }
 
 export function keptReason(refusal: string, held: Held, worktree: string, root: string): string {
-  const removal = held.locked
-    ? `'git worktree unlock ${worktree}' and then 'git worktree remove --force ${worktree}'`
-    : `'git worktree remove --force ${worktree}'`;
-  const command = `remove the worktree with ${removal} in ${root}, ${RUN_AGAIN}`;
+  const command = `remove the worktree with ${registrationCommand(worktree, held.locked, true)} in ${root}, ${RUN_AGAIN}`;
   if (held.paths === null) return `${refusal}; ari could not list its changes; keep what you need, then ${command}`;
   if (held.paths.length === 0) return `${refusal}; ${command}`;
   return `${refusal}; it holds changes in ${listed(held.paths)}; keep what you need, then ${command}`;
+}
+
+export function registrationCommand(worktree: string, locked: boolean, force = false): string {
+  const remove = `'git worktree remove ${force ? "--force " : ""}${worktree}'`;
+  return locked ? `'git worktree unlock ${worktree}' and then ${remove}` : remove;
+}
+
+export function missingLocationReason(location: string, registration: Listed, root: string): string {
+  const removal = `remove the registration with ${registrationCommand(registration.path, registration.locked)} in ${root}, ${RUN_AGAIN}`;
+  return `the worktree location ${location} is missing, so ari keeps the registration of ${registration.path}; if ${REMOUNT}; if it was deleted, or you no longer need the work in it, ${afterModules([registration], removal)}`;
+}
+
+export function registrationReason(refusal: string, worktree: string, locked: boolean, root: string): string {
+  return `${refusal}; remove the registration with ${registrationCommand(worktree, locked)} in ${root}, ${RUN_AGAIN}`;
+}
+
+export function modulesInspection(modules: string): string {
+  return `git --git-dir=${modules}/<name> --work-tree=. log --oneline HEAD --not --remotes`;
+}
+
+export function leftModulesReason(worktree: string, modules: string, locked: boolean, root: string): string {
+  return `the worktree directory ${worktree} is gone, but git keeps the submodules that were initialised there in ${modules}, which may hold commits that exist nowhere else; check each with '${modulesInspection(modules)}', keep what you need, then remove the registration with ${registrationCommand(worktree, locked)} in ${root}, ${RUN_AGAIN}`;
+}
+
+export function hiddenLocationMessage(location: string, worktrees: readonly string[]): string {
+  const named = worktrees.length === 1 ? "the worktree" : "the worktrees";
+  return `the worktree location ${location} is missing while git still lists ${named} ${worktrees.join(", ")} in it`;
+}
+
+export function hiddenLocationHint(registrations: readonly Listed[], root: string): string {
+  const each = registrations.length === 1 ? "the registration" : "each registration";
+  const commands = registrations.map((entry) => registrationCommand(entry.path, entry.locked)).join(", ");
+  return `If ${REMOUNT}; if it was deleted, ${afterModules(registrations, `remove ${each} with ${commands} in ${root}, ${RUN_AGAIN}`)}`;
+}
+
+function afterModules(registrations: readonly Listed[], removal: string): string {
+  const warnings = registrations.flatMap(({ modules, path }) =>
+    modules === null ? [] : [modulesWarning(path, modules)],
+  );
+  return warnings.length === 0 ? removal : `${warnings.join("; ")}, keep what you need, then ${removal}`;
+}
+
+function modulesWarning(worktree: string, modules: string): string {
+  return `note that removing the registration of ${worktree} also deletes ${modules}, where git keeps the submodules that were initialised there, which may hold commits that exist nowhere else; check each with '${modulesInspection(modules)}'`;
+}
+
+export function submoduleRefusal(refusal: string, worktree: string, locked: boolean): string {
+  const inspect = `git -C ${worktree} submodule foreach 'git status --short; git log --oneline HEAD --not --remotes'`;
+  const cause = locked
+    ? `${refusal}; its submodules were initialised too`
+    : `git keeps a worktree whose submodules were initialised (${refusal})`;
+  return `${cause}; check their state and the commits that exist only there with "${inspect}"`;
 }
 
 function listed(paths: readonly string[]): string {

@@ -87,14 +87,23 @@ async function releasedAgent(context: RecoveryContext, lease: Lease): Promise<Pa
 }
 
 async function recoverPresent(context: RecoveryContext, lease: Lease): Promise<Recovery> {
-  if (!existsSync(lease.worktree)) {
-    removeLease(context.paths, lease.task);
-    return { kind: "stop" };
-  }
+  if (!existsSync(lease.worktree)) return recoverMissing(context, lease);
   if (lease.state === "creating") return recoverCreating(context, lease);
   const start = lease.state === "skipped" ? await startOf(lease) : "started";
   if (start !== "started") return restart(context, lease, start === "reset");
   return recoverWorktree(context, lease);
+}
+
+async function recoverMissing(context: RecoveryContext, lease: Lease): Promise<Recovery> {
+  if ((await agentFate(context, lease)) === null) return { kind: "stop" };
+  const removal = await removeWorktree(context.root, lease.worktree);
+  if (removal.removed) {
+    removeLease(context.paths, lease.task);
+    return { kind: "stop" };
+  }
+  write(context, lease, { action: null, agent: null, reason: removal.reason, state: "skipped" });
+  keep(context, lease.worktree, removal.reason);
+  return { kind: "stop" };
 }
 
 async function keptAfterError(context: RecoveryContext, lease: Lease, error: Exit): Promise<Recovery> {

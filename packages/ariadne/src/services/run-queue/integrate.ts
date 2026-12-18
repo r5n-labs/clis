@@ -113,7 +113,7 @@ export async function integrateTask(context: Integration, task: TaskRef): Promis
 export async function cleanUp(context: Integration, id: string, worktree: string): Promise<Cleanup> {
   try {
     const removal = await removeWorktree(context.root, worktree);
-    if (!removal.removed) return { kept: removal.reason ?? "git worktree remove refused" };
+    if (!removal.removed) return { kept: removal.reason };
     await deleteTaskBranch(context, id);
   } catch (error) {
     if (!(error instanceof Exit)) throw error;

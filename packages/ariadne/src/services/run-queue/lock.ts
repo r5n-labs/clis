@@ -5,12 +5,14 @@ import { stableStringify } from "../../domain/json";
 import {
   readNullableString,
   readObject,
+  readOptional,
   readPositiveInteger,
   readString,
   ValidationError,
   withValidation,
 } from "../../domain/validate";
 import { ownerAlive } from "../process-identity";
+import { processSpace } from "../process-space";
 import { withLock } from "../record-lock";
 import { writeAtomically, writeExclusively } from "../store";
 import { stateHint } from "./lease-schema";
@@ -21,20 +23,23 @@ export type RunLock = {
   run: string;
   pid: number;
   host: string;
+  processSpace: string | null;
   start: string | null;
   root: string;
   branch: string;
   startedAt: string;
 };
 export type TakenLock = { lock: RunLock; tookOver: RunLock | null };
+export type LockPlace = Pick<RunLock, "host" | "processSpace">;
 
 export const RUN_IN_PROGRESS = "RunInProgress";
 export const RUN_IN_TASK_WORKTREE = "RunInTaskWorktree";
 
 const LOCK_VERSION = 1;
-const LOCK_KEYS = ["version", "run", "pid", "host", "start", "root", "branch", "startedAt"];
+const LOCK_KEYS = ["version", "run", "pid", "host", "processSpace", "start", "root", "branch", "startedAt"];
 const NOT_FOUND = "ENOENT";
 const TAKE_OVER_LOCK = "lock";
+const PROCESS_SPACE_DIGEST = /^[0-9a-f]{64}$/;
 
 export function readRunLock(paths: RunPaths): RunLock | null {
   let text: string;
@@ -53,6 +58,7 @@ export function readRunLock(paths: RunPaths): RunLock | null {
       branch: readString(raw.branch, "branch"),
       host: readString(raw.host, "host"),
       pid: readPositiveInteger(raw.pid, "pid"),
+      processSpace: readOptional(raw.processSpace, null, readProcessSpace),
       root: readString(raw.root, "root"),
       run: readString(raw.run, "run"),
       start: readNullableString(raw.start, "start"),
@@ -67,8 +73,13 @@ export function refuseLiveLock(paths: RunPaths): void {
   if (current !== null && lockLives(current)) throw inProgress(paths, current);
 }
 
-export function takeRunLock(paths: RunPaths, fields: Omit<RunLock, "version" | "host">): TakenLock {
-  const lock: RunLock = { ...fields, host: hostname(), version: LOCK_VERSION };
+export function ownedHere(lock: LockPlace, here: LockPlace = currentPlace()): boolean {
+  if (lock.processSpace !== null && lock.processSpace === here.processSpace) return true;
+  return lock.host === here.host;
+}
+
+export function takeRunLock(paths: RunPaths, fields: Omit<RunLock, "version" | keyof LockPlace>): TakenLock {
+  const lock: RunLock = { ...fields, ...currentPlace(), version: LOCK_VERSION };
   const text = stableStringify(lock);
   if (publishExclusively(paths, text)) return { lock, tookOver: null };
   return withLock(runLockPath(paths, TAKE_OVER_LOCK), "the run lock", () => {
@@ -102,12 +113,24 @@ export function releaseRunLock(paths: RunPaths, run: string): void {
   }
 }
 
+function currentPlace(): LockPlace {
+  return { host: hostname(), processSpace: processSpace() };
+}
+
+function readProcessSpace(value: unknown): string | null {
+  const space = readNullableString(value, "processSpace");
+  if (space !== null && !PROCESS_SPACE_DIGEST.test(space)) {
+    throw new ValidationError("processSpace must be null or a sha256 digest of 64 lowercase hex digits");
+  }
+  return space;
+}
+
 function lockLives(lock: RunLock): boolean {
-  return lock.host !== hostname() || ownerAlive({ pid: lock.pid, start: lock.start });
+  return !ownedHere(lock) || ownerAlive({ pid: lock.pid, start: lock.start });
 }
 
 function inProgress(paths: RunPaths, lock: RunLock): Exit {
-  if (lock.host !== hostname()) {
+  if (!ownedHere(lock)) {
     return new Exit(
       `Another ari run (pid ${lock.pid}, started ${lock.startedAt}) is running tasks from ${lock.root} on host ${lock.host}`,
       `If no ari run is running on ${lock.host}, delete ${paths.lock}`,

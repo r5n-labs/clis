@@ -1,10 +1,450 @@
 {
   "approvals": [],
   "attempts": 0,
-  "base": null,
-  "contractHash": null,
-  "evidence": [],
-  "gatesHash": null,
+  "base": "6d37d0e5f48e97ff22480f22ddc21ada8c1850f0",
+  "contractHash": "5fc3911313a692ef035ea7ae62a3ed6a9199498b6c5c30af61268338e65a9b55",
+  "evidence": [
+    {
+      "at": "2026-12-18T12:03:01.238Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/clean-up-only-the-run-s-own-worktrees.md has 30331 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 57392,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "9ead04a2358518599d8482205a765243b26b38c5c8e5cceabb404871c59e1b40",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\".ari/designs/clean-up-only-the-run-s-own-worktrees.md\",\"line\":null,\"summary\":\"The design covers every criterion. AC-1: it removes the `prune` call, removes a missing worktree with `git worktree remove <wt>` only when `git worktree list --porcelain -z` names it, removes nothing if no registration names it, and removes nothing while `dirname(worktree)` is missing. This matches the code: `worktreePath` is `join(location.path, id)` and `location.path` is already resolved by `realPathOf`. AC-2: `processSpace` is a hash, and `ownedHere` uses it only as positive proof, so a missing value or a 0.10 lock falls back to the host-name rule. Doctor's `lockCheck` uses the same rule. AC-3: it finds the `modules` directory through `taskGit rev-parse --git-path modules`, and the inspection command is quoted exactly as AC-3 requires. AC-4: it lists every documentation target and the new docs test. Every source, test and doc file it touches is inside the contract's scope (`run-queue/**` covers `location.ts`, `actions.ts`, `kept.ts`, `drive.ts` and `recovery.ts`).\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/run-queue/addWorktree\",\"line\":null,\"summary\":\"Path in the 'file' field is a placeholder; see summary. The new guard in `run-queue/worktree.ts` `addWorktree` (`RunWorktreesLocation` when the location is missing and git still lists a worktree inside it) closes a real gap. Without it, a fresh start while the volume is away would recreate the location on the root file system, and the next run would remove a kept lease's registration. This rule goes beyond the literal AC-1, but it is what keeps AC-1's missing-location promise true on every run.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/run-queue/drive.ts\",\"line\":187,\"summary\":\"`stageOf` already catches `Exit` and returns `null`, so the planned change for a missing worktree is mostly an early `existsSync` return that saves a git call. It is harmless either way.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/cli/run-recovery.test.ts\",\"line\":378,\"summary\":\"Locked tests stay compatible: `writeLockFile` writes no `processSpace`, so the 'build-host-elsewhere' refusal and the dead `hostname()` takeover still follow the host-name fallback. No locked test asserts the doctor `run leases` hint text or a `worktree prune` call, so the design's text changes do not touch locked tests.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/clean-up-only-the-run-s-own-worktrees.md\",\"line\":null,\"summary\":\"The design does not say whether `registeredWorktrees` replaces `listedWorktrees`, which calls `git` rather than `taskGit`, or sits beside it with a different git wrapper. The implementation should keep a single parser of `git worktree list --porcelain -z`, so that two parsers do not drift apart over prunable or locked entries.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info .ari/designs/clean-up-only-the-run-s-own-worktrees.md: The design covers every criterion. AC-1: it removes the `prune` call, removes a missing worktree with `git worktree remove <wt>` only when `git worktree list --porcelain -z` names it, removes nothing if no registration names it, and removes nothing while `dirname(worktree)` is missing. This matches the code: `worktreePath` is `join(location.path, id)` and `location.path` is already resolved by `realPathOf`. AC-2: `processSpace` is a hash, and `ownedHere` uses it only as positive proof, so a missing value or a 0.10 lock falls back to the host-name rule. Doctor's `lockCheck` uses the same rule. AC-3: it finds the `modules` directory through `taskGit rev-parse --git-path modules`, and the inspection command is quoted exactly as AC-3 requires. AC-4: it lists every documentation target and the new docs test. Every source, test and doc file it touches is inside the contract's scope (`run-queue/**` covers `location.ts`, `actions.ts`, `kept.ts`, `drive.ts` and `recovery.ts`).",
+            "info packages/ariadne/src/services/run-queue/addWorktree: Path in the 'file' field is a placeholder; see summary. The new guard in `run-queue/worktree.ts` `addWorktree` (`RunWorktreesLocation` when the location is missing and git still lists a worktree inside it) closes a real gap. Without it, a fresh start while the volume is away would recreate the location on the root file system, and the next run would remove a kept lease's registration. This rule goes beyond the literal AC-1, but it is what keeps AC-1's missing-location promise true on every run.",
+            "info packages/ariadne/src/services/run-queue/drive.ts:187: `stageOf` already catches `Exit` and returns `null`, so the planned change for a missing worktree is mostly an early `existsSync` return that saves a git call. It is harmless either way.",
+            "info packages/ariadne/tests/cli/run-recovery.test.ts:378: Locked tests stay compatible: `writeLockFile` writes no `processSpace`, so the 'build-host-elsewhere' refusal and the dead `hostname()` takeover still follow the host-name fallback. No locked test asserts the doctor `run leases` hint text or a `worktree prune` call, so the design's text changes do not touch locked tests.",
+            "minor .ari/designs/clean-up-only-the-run-s-own-worktrees.md: The design does not say whether `registeredWorktrees` replaces `listedWorktrees`, which calls `git` rather than `taskGit`, or sits beside it with a different git wrapper. The implementation should keep a single parser of `git worktree list --porcelain -z`, so that two parsers do not drift apart over prunable or locked entries."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "db456441e1d255862342b8e063da90dc1bf48c111e431eedd7d9f818c4690511",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/interrupt-fixture.ts": "108d7c5c31ad95ba8e171df41df601f35797491526e07ac178d4712ffb8b9f64",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "c1c60e48561714f5de4c2bd26fe55cecd09a536dc1e78bd5449a21954ca2d4e9",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+        "packages/ariadne/tests/helpers/run-queue.ts": "8be88fc3bc57e7950bc76be677cce294f541eb38e5b7b96ab4afec30024e4070",
+        "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal.ts": "383d3366c22c0a7ef8ac8b8dfc4f0e6d42b1695dadb02bfa16e747d0fd6a24a4",
+        "packages/ariadne/tests/helpers/workers.ts": "463dc9062aaab3e696d105bdad9d6a31127845e6e23a22860f9be029158c0fc1"
+      },
+      "treeHash": "1ca953956c3243cba5aaea09277a10b0fbe21dbe"
+    },
+    {
+      "at": "2026-12-18T12:27:12.757Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-worktree-cleanup.test.ts --timeout 30000",
+              "durationMs": 10466,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "worktree-cleanup",
+              "ok": true,
+              "outputSha256": "1d422ef440e10aaaf184615e995bdbf62dc64055c8b13e2fdf7e4a12df60212e",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 3 pass\n 0 fail\n 35 expect() calls\nRan 3 tests across 1 file. [10.46s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/run-lock.test.ts packages/ariadne/tests/cli/run-lock-space.test.ts --timeout 30000",
+              "durationMs": 1726,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "run-lock",
+              "ok": true,
+              "outputSha256": "f05b5f0d7aa940a5a7af36b83accb6d50fdbec37b27650fd130803b1b9f2adf5",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 19 pass\n 0 fail\n 29 expect() calls\nRan 19 tests across 2 files. [1.72s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-worktree-submodules.test.ts --timeout 30000",
+              "durationMs": 3350,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "submodules",
+              "ok": true,
+              "outputSha256": "034ddee7617c16d1f20c1d76c749229d4c623c411ae01d7a253e2f2f3bcc61f6",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 0 fail\n 14 expect() calls\nRan 1 test across 1 file. [3.34s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-resume.test.ts packages/ariadne/tests/cli/run-resume-setup.test.ts packages/ariadne/tests/cli/run-resume-waits.test.ts packages/ariadne/tests/cli/run-resume-verify.test.ts packages/ariadne/tests/cli/workers-resume.test.ts packages/ariadne/tests/cli/run-isolation.test.ts packages/ariadne/tests/cli/run-isolation-recovery.test.ts packages/ariadne/tests/cli/run-interrupt.test.ts packages/ariadne/tests/cli/run-resume-docs.test.ts packages/ariadne/tests/cli/run-isolation-docs.test.ts --timeout 30000",
+              "durationMs": 215150,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "earlier",
+              "ok": true,
+              "outputSha256": "c1e824132ca820f8614e1bb166401aa1007b81c287f606b6e9d7957dbebc2c08",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 69 pass\n 0 fail\n 439 expect() calls\nRan 69 tests across 10 files. [215.14s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-recovery.test.ts packages/ariadne/tests/cli/doctor-run.test.ts packages/ariadne/tests/cli/doctor.test.ts packages/ariadne/tests/cli/run-queue.test.ts packages/ariadne/tests/cli/run-integration.test.ts packages/ariadne/tests/cli/run-worktrees.test.ts packages/ariadne/tests/cli/workers-crash.test.ts --timeout 30000",
+              "durationMs": 162504,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "28b6cb5ae8529171e85129aca291c0a614f404a2286ed60542c3dc32d8c08045",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 99 pass\n 0 fail\n 507 expect() calls\nRan 99 tests across 7 files. [162.49s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-cleanup-docs.test.ts packages/ariadne/tests/cli/run-docs.test.ts packages/ariadne/tests/cli/run-ledger-docs.test.ts packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1274,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "c082e2710b54dafb560945a62655965d74b96726b850e21d140f53da24e71e9c",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 22 pass\n 0 fail\n 151 expect() calls\nRan 22 tests across 4 files. [1262.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 169,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "3ce01a46e9aa04b4999591cbfda69931af813fb473fb744ac18c6853c10dec7d",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,384 files across 7 projects [324.67ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 321,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "f6f3507a4a287d102539b4d7b658876fe02d1c814bbe923dfdd963fb099df6b8",
+              "outputTail": "Checked 480 files in 239ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 105,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "f6dc02663c0779ce8ac3f2feba3c7dfeee227e73f2034c7a33a9dc35baf35747",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1134 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "21 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "9 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-cleanup-docs.test.ts": "704baf235416bd18b578b96f28fc4af34bdf237bf5531ab96f6a1e4ada155926",
+        "packages/ariadne/tests/cli/run-lock-space.test.ts": "1157bb223cd228f309f235a9e9782e963d55379aa588cdb64495891d097f6fe6",
+        "packages/ariadne/tests/cli/run-worktree-cleanup.test.ts": "ece0fff29b946c5d1de7f3eed062ee0d91e02d637338b6f38828581a6e7798f7",
+        "packages/ariadne/tests/cli/run-worktree-submodules.test.ts": "94e4c9558ea66a8a79a5e351a1d945695ff0d83237ffd46459ce59f82bfc9d06",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "db456441e1d255862342b8e063da90dc1bf48c111e431eedd7d9f818c4690511",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/interrupt-fixture.ts": "108d7c5c31ad95ba8e171df41df601f35797491526e07ac178d4712ffb8b9f64",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "c1c60e48561714f5de4c2bd26fe55cecd09a536dc1e78bd5449a21954ca2d4e9",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+        "packages/ariadne/tests/helpers/run-queue.ts": "8be88fc3bc57e7950bc76be677cce294f541eb38e5b7b96ab4afec30024e4070",
+        "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal.ts": "383d3366c22c0a7ef8ac8b8dfc4f0e6d42b1695dadb02bfa16e747d0fd6a24a4",
+        "packages/ariadne/tests/helpers/workers.ts": "463dc9062aaab3e696d105bdad9d6a31127845e6e23a22860f9be029158c0fc1",
+        "packages/ariadne/tests/services/run-lock.test.ts": "472e8f6c836c366692c26ece8ba23ad7cb53e025bba092e27b59dfaf94ffa2cb"
+      },
+      "treeHash": "d4e295e4c13e283ecef494d76038d4eb4186f058"
+    },
+    {
+      "at": "2026-12-18T13:58:04.459Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 65366,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "cb8ccb8c0b877dd9f05e8931578d77205d9f879c5215e17eb314e2b7d686813c",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/run-queue/registrations.ts\",\"line\":64,\"summary\":\"Whether the location is missing is judged from dirname(lease.worktree), the directory the worktree was created in, not from the configured context.location.path. This stays correct after a change to run.worktrees and matches AC-1. On Linux an unmounted mount point stays behind as an empty directory, so the location still looks present; reference.md documents this limit and the docs test pins that sentence.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/run-queue/registrations.ts\",\"line\":62,\"summary\":\"removeRegistration lists the administrative directories (git rev-parse --git-path worktrees, readdir and the gitdir files) before it checks the location, for every missing worktree that git still lists. This costs a little on each recovery but is needed so the modules warning also covers a deleted location. A read failure becomes a RunTaskUnreadable Exit, which the recovery guard catches, so the run carries on.\"},{\"severity\":\"info\",\"file\":null,\"line\":null,\"summary\":\"AC-3 says that no git call of ari passes --force to git worktree remove. The run-queue paths meet this: registrationCommand adds --force only to text shown to a person, and the submodule test checks that no logged removal uses --force or -f. ari's own temporary base worktree in base-worktree.ts still removes itself with --force. That predates this change and is outside its scope, and the docs now limit the claim to task worktrees.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info packages/ariadne/src/services/run-queue/registrations.ts:64: Whether the location is missing is judged from dirname(lease.worktree), the directory the worktree was created in, not from the configured context.location.path. This stays correct after a change to run.worktrees and matches AC-1. On Linux an unmounted mount point stays behind as an empty directory, so the location still looks present; reference.md documents this limit and the docs test pins that sentence.",
+            "info packages/ariadne/src/services/run-queue/registrations.ts:62: removeRegistration lists the administrative directories (git rev-parse --git-path worktrees, readdir and the gitdir files) before it checks the location, for every missing worktree that git still lists. This costs a little on each recovery but is needed so the modules warning also covers a deleted location. A read failure becomes a RunTaskUnreadable Exit, which the recovery guard catches, so the run carries on.",
+            "info: AC-3 says that no git call of ari passes --force to git worktree remove. The run-queue paths meet this: registrationCommand adds --force only to text shown to a person, and the submodule test checks that no logged removal uses --force or -f. ari's own temporary base worktree in base-worktree.ts still removes itself with --force. That predates this change and is outside its scope, and the docs now limit the claim to task worktrees."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-worktree-cleanup.test.ts --timeout 30000",
+              "durationMs": 16390,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "worktree-cleanup",
+              "ok": true,
+              "outputSha256": "17746ada5f96772cf46e2c35b3032dc4268c7fa211826b7a1d472173cb8e43fe",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 59 expect() calls\nRan 6 tests across 1 file. [16.38s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/run-lock.test.ts packages/ariadne/tests/cli/run-lock-space.test.ts --timeout 30000",
+              "durationMs": 1605,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "run-lock",
+              "ok": true,
+              "outputSha256": "9dfa3194fb161d6d818431fe4ff57c33bd88628c41937eb44ca459d3a0a1cd36",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 19 pass\n 0 fail\n 29 expect() calls\nRan 19 tests across 2 files. [1.60s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-worktree-submodules.test.ts --timeout 30000",
+              "durationMs": 9613,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "submodules",
+              "ok": true,
+              "outputSha256": "4786b9ca5f9a290846c5c5b58c11d25d1045eb044efaa50e254ebfdf017edca9",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 4 pass\n 0 fail\n 41 expect() calls\nRan 4 tests across 1 file. [9.60s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-resume.test.ts packages/ariadne/tests/cli/run-resume-setup.test.ts packages/ariadne/tests/cli/run-resume-waits.test.ts packages/ariadne/tests/cli/run-resume-verify.test.ts packages/ariadne/tests/cli/workers-resume.test.ts packages/ariadne/tests/cli/run-isolation.test.ts packages/ariadne/tests/cli/run-isolation-recovery.test.ts packages/ariadne/tests/cli/run-interrupt.test.ts packages/ariadne/tests/cli/run-resume-docs.test.ts packages/ariadne/tests/cli/run-isolation-docs.test.ts --timeout 30000",
+              "durationMs": 187834,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "earlier",
+              "ok": true,
+              "outputSha256": "11a74f9e2cd0598ebdfcbca6d2e1d2d8c4f9dfaa1b85273dd8cd743142dfdda6",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 69 pass\n 0 fail\n 439 expect() calls\nRan 69 tests across 10 files. [187.82s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-recovery.test.ts packages/ariadne/tests/cli/doctor-run.test.ts packages/ariadne/tests/cli/doctor.test.ts packages/ariadne/tests/cli/run-queue.test.ts packages/ariadne/tests/cli/run-integration.test.ts packages/ariadne/tests/cli/run-worktrees.test.ts packages/ariadne/tests/cli/workers-crash.test.ts --timeout 30000",
+              "durationMs": 165215,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "928d73a0031a8b5cfeded7f63edc3929adb20a3fb95962fb663c68295582b7a7",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 99 pass\n 0 fail\n 507 expect() calls\nRan 99 tests across 7 files. [165.21s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-cleanup-docs.test.ts packages/ariadne/tests/cli/run-docs.test.ts packages/ariadne/tests/cli/run-ledger-docs.test.ts packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1173,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "a741b65d85c68bdae64dd849adc6ae03b0c5664dd4fdc055053b7ae3addee86e",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 22 pass\n 0 fail\n 174 expect() calls\nRan 22 tests across 4 files. [1162.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 146,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "d9808d0e40721851abae609af5263529f16f772ac896ad5435acdbbc243f7600",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,384 files across 7 projects [254.60ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 296,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "ae4c6cd9c37da9588629c5499a0c6a579afe14c6231cf35b92ac6a37216c895a",
+              "outputTail": "Checked 480 files in 216ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 92,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "f6dc02663c0779ce8ac3f2feba3c7dfeee227e73f2034c7a33a9dc35baf35747",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1134 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "22 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "9 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-cleanup-docs.test.ts": "45c87d489ea5e16c9a75bb31502aa81bbf0b566505bee10a9c8d475f6fc93ca1",
+        "packages/ariadne/tests/cli/run-lock-space.test.ts": "1157bb223cd228f309f235a9e9782e963d55379aa588cdb64495891d097f6fe6",
+        "packages/ariadne/tests/cli/run-worktree-cleanup.test.ts": "4c31ec035cda95ee362fd305b844cfa6f5d42eefd580daf15a8e65048822da78",
+        "packages/ariadne/tests/cli/run-worktree-submodules.test.ts": "0b5f90b91041ac24b08bc6a209f31b2280b5b62c36d92e330e755e4e17974917",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "db456441e1d255862342b8e063da90dc1bf48c111e431eedd7d9f818c4690511",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/interrupt-fixture.ts": "108d7c5c31ad95ba8e171df41df601f35797491526e07ac178d4712ffb8b9f64",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "c1c60e48561714f5de4c2bd26fe55cecd09a536dc1e78bd5449a21954ca2d4e9",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+        "packages/ariadne/tests/helpers/run-queue.ts": "8be88fc3bc57e7950bc76be677cce294f541eb38e5b7b96ab4afec30024e4070",
+        "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal.ts": "383d3366c22c0a7ef8ac8b8dfc4f0e6d42b1695dadb02bfa16e747d0fd6a24a4",
+        "packages/ariadne/tests/helpers/workers.ts": "463dc9062aaab3e696d105bdad9d6a31127845e6e23a22860f9be029158c0fc1",
+        "packages/ariadne/tests/services/run-lock.test.ts": "472e8f6c836c366692c26ece8ba23ad7cb53e025bba092e27b59dfaf94ffa2cb"
+      },
+      "treeHash": "75bfe36bafe955c41e85551062b22f165fe4422e"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
   "history": [
     {
       "at": "2026-12-15T12:28:30.655Z",
@@ -12,16 +452,97 @@
       "detail": null,
       "stage": null,
       "type": "created"
+    },
+    {
+      "at": "2026-12-18T11:55:23.723Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-18T11:55:23.739Z",
+      "by": null,
+      "detail": "6d37d0e5f48e97ff22480f22ddc21ada8c1850f0",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-18T12:03:01.238Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-18T12:27:12.757Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-18T13:58:04.459Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
     }
   ],
   "id": "clean-up-only-the-run-s-own-worktrees",
-  "journalStats": null,
+  "journalStats": {
+    "check": 7,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 4985926366885
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
-  "lockHashes": {},
+  "lockHashes": {
+    "packages/ariadne/tests/cli/doctor-run.test.ts": "54b65925427a2f2a8079a1ed3a8a7fa8cb1ac7c07e2fa7a80e76909ab361ef9b",
+    "packages/ariadne/tests/cli/doctor.test.ts": "d9f71ebe87b10a0fcfd10fb2b66cc9c4e208317ad79adbe9b5fa1bc4c0889bda",
+    "packages/ariadne/tests/cli/run-docs.test.ts": "a58ee6e11f47c9ffc325797f4bf16b409cc966b3ed6155d9214f2da9aad01335",
+    "packages/ariadne/tests/cli/run-integration.test.ts": "54a7fe8e0177f108c66c9374ff7abd9a0a525f08f99c89169b9ed0df11410288",
+    "packages/ariadne/tests/cli/run-ledger-docs.test.ts": "4150781ab78d072cdbf09805abf46c8ddbe751e19ac0593fc26e2683a5904ff6",
+    "packages/ariadne/tests/cli/run-queue.test.ts": "19101be7f1945c356ab2d2ef40dc06accbd0e2cae6b86c95bcb4125ce1967fd7",
+    "packages/ariadne/tests/cli/run-recovery.test.ts": "b633bef20cf295d963e9dfbc29e67dc02f5f89025a25333b26bcc8da107c9cfc",
+    "packages/ariadne/tests/cli/run-worktrees.test.ts": "a77ba646aff987c12e7baccb1c05418b1ffcf8208c0fba64e5ec26d450a087b1",
+    "packages/ariadne/tests/cli/workers-crash.test.ts": "7dd2c2b74783e2575858a4b50a01d434d61fbdbb2cfe02e03414e5e1efaefa75"
+  },
   "notes": [],
   "question": null,
-  "stage": 0,
-  "stageTestHashes": {},
-  "status": "draft"
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/run-cleanup-docs.test.ts": "45c87d489ea5e16c9a75bb31502aa81bbf0b566505bee10a9c8d475f6fc93ca1",
+    "packages/ariadne/tests/cli/run-lock-space.test.ts": "1157bb223cd228f309f235a9e9782e963d55379aa588cdb64495891d097f6fe6",
+    "packages/ariadne/tests/cli/run-worktree-cleanup.test.ts": "4c31ec035cda95ee362fd305b844cfa6f5d42eefd580daf15a8e65048822da78",
+    "packages/ariadne/tests/cli/run-worktree-submodules.test.ts": "0b5f90b91041ac24b08bc6a209f31b2280b5b62c36d92e330e755e4e17974917",
+    "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+    "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+    "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+    "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+    "packages/ariadne/tests/helpers/cli.ts": "db456441e1d255862342b8e063da90dc1bf48c111e431eedd7d9f818c4690511",
+    "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+    "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+    "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+    "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+    "packages/ariadne/tests/helpers/interrupt-fixture.ts": "108d7c5c31ad95ba8e171df41df601f35797491526e07ac178d4712ffb8b9f64",
+    "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+    "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+    "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+    "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+    "packages/ariadne/tests/helpers/pty.ts": "c1c60e48561714f5de4c2bd26fe55cecd09a536dc1e78bd5449a21954ca2d4e9",
+    "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+    "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+    "packages/ariadne/tests/helpers/run-notify.ts": "bb35a8d1085dff997f2ca137eccee8578b59cd7ad8ec792873e3992b721689fd",
+    "packages/ariadne/tests/helpers/run-queue.ts": "8be88fc3bc57e7950bc76be677cce294f541eb38e5b7b96ab4afec30024e4070",
+    "packages/ariadne/tests/helpers/run-watch.ts": "ab0a457b7bc79f5a62e70435450b0e9346a50d13b1a7944f382ff06eed4b9d4f",
+    "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+    "packages/ariadne/tests/helpers/session-text.ts": "3b1adf10f06bb6e08a62b188f1b08f4ced40bb37ec526f16885579ec642cf27e",
+    "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+    "packages/ariadne/tests/helpers/terminal.ts": "383d3366c22c0a7ef8ac8b8dfc4f0e6d42b1695dadb02bfa16e747d0fd6a24a4",
+    "packages/ariadne/tests/helpers/workers.ts": "463dc9062aaab3e696d105bdad9d6a31127845e6e23a22860f9be029158c0fc1",
+    "packages/ariadne/tests/services/run-lock.test.ts": "472e8f6c836c366692c26ece8ba23ad7cb53e025bba092e27b59dfaf94ffa2cb"
+  },
+  "status": "done"
 }

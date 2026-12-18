@@ -185,6 +185,7 @@ function refreshTotals(queue: Queue, id: string): void {
 }
 
 export async function stageOf(worktree: string, id: string): Promise<string | null> {
+  if (!existsSync(worktree)) return null;
   try {
     return (await taskView(worktree, id)).stage;
   } catch (error) {

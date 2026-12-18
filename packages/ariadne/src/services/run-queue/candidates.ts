@@ -15,9 +15,9 @@ import { revision, taskStateDirectory } from "./git";
 import { listLeases } from "./lease";
 import type { Lease, LeaseState } from "./lease-schema";
 import { canonical } from "./paths";
+import { listedWorktrees } from "./registrations";
 import { isFileError, taskInputsChanged, taskView } from "./task-view";
 import { readTip, type TipState } from "./tip";
-import { listedWorktrees } from "./worktree";
 
 export type Candidate = { id: string; slot: boolean; footprint: () => Promise<Footprint>; start: () => Promise<void> };
 

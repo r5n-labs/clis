@@ -1,20 +1,22 @@
 import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
+import { Exit } from "@r5n/cli-core";
 import { TASK_BRANCH_PREFIX } from "../../domain/config";
 import { matchesAny } from "../../domain/glob";
 import type { AriConfig } from "../../domain/types";
 import { HOOK_ADAPTERS } from "../hooks/adapters";
 import { agentHooksInstalled } from "../hooks/install";
-import { FATAL, SUCCESS, splitNul } from "../repo";
+import { FATAL, gitPath, SUCCESS, splitNul } from "../repo";
 import { outsideAri, readConfig } from "../store";
 import { removeTrustRecord, writeTrustRecord } from "../trust/record";
 import { needsTrust, trustedByEnvironment, trustStatus } from "../trust/status";
-import { ancestor, deleteRef, git, lastLines, revision, runLimited, taskGit } from "./git";
-import type { Location } from "./location";
+import { submoduleRefusal } from "./actions";
+import { ancestor, deleteRef, lastLines, revision, runLimited, taskGit } from "./git";
+import { createLocation, type Location } from "./location";
+import { type Removal, registrationLocked, removeRegistration, requireVisibleLocation } from "./registrations";
 
 export type WorktreeContext = { root: string; config: AriConfig; branch: string; location: Location };
 export type CreatedWorktree = { path: string; branch: string; createdBranch: boolean };
-export type Removal = { removed: boolean; reason: string | null };
 
 export const RUN_COPY_MAX_FILES = 1000;
 export const RUN_COPY_MAX_BYTES = 64 * 1024 * 1024;
@@ -27,24 +29,7 @@ const ENV_PREFIX = ".env.";
 const NUL = "\0";
 const TWO_PATH_STATUS = /^[RC]/;
 const NOT_IGNORED = 1;
-const WORKTREE_FIELD = "worktree ";
-const BARE_FIELD = "bare";
-const PRUNABLE_FIELD = "prunable";
-
-export async function listedWorktrees(root: string): Promise<string[]> {
-  const listed = await git(root, ["worktree", "list", "--porcelain", "-z"]);
-  const roots: string[] = [];
-  let current: string | null = null;
-  for (const line of [...listed.stdout.split(NUL), ""]) {
-    if (line.startsWith(WORKTREE_FIELD)) current = line.slice(WORKTREE_FIELD.length);
-    else if (line === BARE_FIELD || line.startsWith(PRUNABLE_FIELD)) current = null;
-    else if (line === "" && current !== null) {
-      roots.push(current);
-      current = null;
-    }
-  }
-  return roots;
-}
+const MODULES_DIRECTORY = "modules";
 
 export function taskBranch(id: string): string {
   return `${TASK_BRANCH_PREFIX}${id}`;
@@ -67,7 +52,8 @@ export async function existingTaskBranch(context: WorktreeContext, id: string, t
 
 export async function addWorktree(context: WorktreeContext, id: string, tip: string): Promise<CreatedWorktree> {
   const path = worktreePath(context, id);
-  mkdirSync(context.location.path, { recursive: true });
+  await requireVisibleLocation(context.root, context.location.path);
+  createLocation(context.location.path);
   await taskGit(context.root, ["worktree", "add", "--quiet", "-b", taskBranch(id), path, tip]);
   return { branch: taskBranch(id), createdBranch: true, path };
 }
@@ -140,13 +126,21 @@ export async function statusEntries(worktree: string): Promise<string[]> {
 }
 
 export async function removeWorktree(root: string, worktree: string): Promise<Removal> {
-  if (!existsSync(worktree)) {
-    await taskGit(root, ["worktree", "prune"]);
-    return { reason: null, removed: true };
-  }
+  if (!existsSync(worktree)) return removeRegistration(root, worktree);
   const result = await taskGit(root, ["worktree", "remove", worktree], [SUCCESS, NOT_IGNORED, FATAL]);
-  if (result.exitCode === SUCCESS) return { reason: null, removed: true };
-  return { reason: lastLines(result.stderr || result.stdout, 1), removed: false };
+  if (result.exitCode === SUCCESS) return { removed: true };
+  const refusal = lastLines(result.stderr || result.stdout, 1);
+  if (!(await holdsSubmodules(worktree))) return { reason: refusal, removed: false };
+  return { reason: submoduleRefusal(refusal, worktree, await registrationLocked(root, worktree)), removed: false };
+}
+
+async function holdsSubmodules(worktree: string): Promise<boolean> {
+  try {
+    return existsSync(await gitPath(worktree, MODULES_DIRECTORY, (cwd, args) => taskGit(cwd, args)));
+  } catch (error) {
+    if (error instanceof Exit) return false;
+    throw error;
+  }
 }
 
 export async function deleteTaskBranch(context: WorktreeContext, id: string): Promise<void> {
