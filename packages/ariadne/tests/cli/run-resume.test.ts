@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { TaskRecord } from "../../src/domain/types";
 import { ari, spawnAri } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { editConfig, NO_RETRIES } from "../helpers/run";
@@ -58,6 +59,14 @@ function firstTurns(count: number, action: string): string {
 
 function answerAction(id: string): { command: string; cwd: string } {
   return { command: `ari approve ${id} --answer "<answer>"`, cwd: worktreeOf(repo, id) };
+}
+
+async function integratedKnowledgeHolding(text: string): Promise<string[]> {
+  const listed = await repo.git("ls-tree", "--name-only", "ari/integration", ".ari/knowledge/");
+  const files = listed.split("\n").filter((line) => line.length > 0);
+  const holding: string[] = [];
+  for (const file of files) if ((await repo.git("show", `ari/integration:${file}`)).includes(text)) holding.push(file);
+  return holding;
 }
 
 async function restoreConfig(id: string): Promise<void> {
@@ -158,7 +167,7 @@ describe("a skipped lease", () => {
   );
 
   test(
-    "skips a task whose turn left an embedded repository, blocks it in the next run, and integrates it after a person removes it and answers",
+    "skips a task whose turn left an embedded repository, blocks it in the next run, and integrates it after a person removes it and answers, keeping the answer out of the project's decisions",
     async () => {
       const cleaned = marker("cleaned");
       const agent = await oneTask(`if [ ! -e '${cleaned}' ]; then git init -q nested; exit 0; fi; ${WRITE_OWN_FILE}`);
@@ -177,12 +186,18 @@ describe("a skipped lease", () => {
       expect(agent.turns()).toHaveLength(1);
       rmSync(join(worktree, "nested"), { force: true, recursive: true });
       writeFileSync(cleaned, "");
-      expect((await ari(repo, ["approve", "k", "--answer", "Removed it"], { cwd: worktree })).exitCode).toBe(0);
+      const answered = await ari(repo, ["approve", "k", "--answer", "Removed it"], { cwd: worktree });
+      expect(answered.exitCode).toBe(0);
+      expect(answered.stdout).toContain("the answer to the run's own question is a task note");
 
       const third = await runAll(repo);
 
       expect(taskOf(third.report, "k").outcome).toBe("integrated");
       expect(agent.turns()).toHaveLength(2);
+      expect(await integratedKnowledgeHolding("Removed it")).toEqual([]);
+      const record = JSON.parse(await repo.git("show", "ari/integration:.ari/tasks/k.json")) as TaskRecord;
+      expect(record.history.findLast((event) => event.type === "blocked")?.by).toBe("ari run");
+      expect(record.notes).toContainEqual(expect.objectContaining({ promoted: false, text: "Removed it" }));
     },
     RUN_TIMEOUT_MS,
   );

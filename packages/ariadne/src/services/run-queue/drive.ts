@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { RUN_BLOCK_AUTHOR } from "../../domain/outcomes";
 import { block } from "../../domain/record";
 import type { AriConfig, Task } from "../../domain/types";
 import type { Clock } from "../clock";
@@ -351,7 +352,7 @@ async function blockRecord(queue: Queue, lease: Lease, question: string): Promis
   try {
     const state = await taskStateDirectory(lease.worktree);
     const at = queue.options.clock();
-    updateRecord(lease.worktree, state, lease.task, (current) => block(current, question, at));
+    updateRecord(lease.worktree, state, lease.task, (current) => block(current, question, at, RUN_BLOCK_AUTHOR));
     return true;
   } catch (error) {
     if (error instanceof Exit) return false;
@@ -368,7 +369,7 @@ async function unavailable(queue: Queue, id: string, cause: string): Promise<voi
   if (!widespread && runs >= UNAVAILABLE_RUNS_BEFORE_BLOCK) {
     const question = `Task "${id}" ended unavailable in ${runs} runs in a row (${cause}). Answer once the cause is fixed, and 'ari run --all' tries it again.`;
     await inTaskWorktree(lease.worktree, id, `blocking task "${id}"`, () =>
-      blockTask(lease.worktree, id, question, { clock: queue.options.clock }),
+      blockTask(lease.worktree, id, question, { byRun: true, clock: queue.options.clock }),
     );
     patch(queue, id, { unavailableRuns: 0 });
     return settleState(queue, id, "blocked", question, "approval");
