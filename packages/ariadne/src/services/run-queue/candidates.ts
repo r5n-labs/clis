@@ -6,22 +6,24 @@ import { isWaiting } from "../../domain/outcomes";
 import { availablePacks } from "../../domain/packs";
 import type { Footprint } from "../../domain/run-overlap";
 import type { Task, TaskStatus } from "../../domain/types";
-import { worktreeRoots } from "../repo";
 import { NO_TOTALS } from "../run-ledger/totals";
-import { readActive, stateDirectory } from "../store";
-import { frozenInputsChanged, showTask } from "../workflow";
+import { readActive } from "../store";
+import { trustReady } from "./actions";
 import { branchRef, movedBranch } from "./branch";
-import { driveLease, type Queue, record, startNew, trustReady } from "./drive";
-import { revision } from "./git";
+import { driveLease, type Queue, record, startNew } from "./drive";
+import { revision, taskStateDirectory } from "./git";
 import { listLeases } from "./lease";
-import type { Lease } from "./lease-schema";
+import type { Lease, LeaseState } from "./lease-schema";
 import { canonical } from "./paths";
+import { listedWorktrees } from "./registrations";
+import { isFileError, taskInputsChanged, taskView } from "./task-view";
 import { readTip, type TipState } from "./tip";
 
 export type Candidate = { id: string; slot: boolean; footprint: () => Promise<Footprint>; start: () => Promise<void> };
 
 const DONE = "done";
 const READY = "ready";
+const RESUMED_STATES: readonly LeaseState[] = ["waiting", "blocked", "skipped"];
 const UNREADABLE: Footprint = { lock: [], scope: ["**"] };
 const NO_FOOTPRINT = async (): Promise<Footprint> => UNREADABLE;
 
@@ -53,7 +55,8 @@ export async function candidates(queue: Queue, tip: TipState, busy: ReadonlySet<
     };
     list.push({ footprint: footprint(lease), id, slot: mark !== "commit", start });
   }
-  for (const lease of leases.filter((candidate) => ["waiting", "blocked"].includes(candidate.state))) {
+  for (const lease of leases.filter((candidate) => RESUMED_STATES.includes(candidate.state))) {
+    if (lease.state === "skipped" && queue.picked.has(lease.task)) continue;
     const status = await goesOn(lease);
     if (status === null) continue;
     const start = () => driveLease(queue, lease, null);
@@ -82,7 +85,7 @@ export function dropKept(queue: Queue, worktree: string): void {
 
 export async function worktreeFootprint(worktree: string, id: string): Promise<Footprint> {
   try {
-    return (await showTask(worktree, id)).task.contract;
+    return (await taskView(worktree, id)).task.contract;
   } catch (error) {
     if (error instanceof Exit) return UNREADABLE;
     throw error;
@@ -97,12 +100,12 @@ async function footprintOf(tip: TipState, id: string, worktree: string): Promise
 async function goesOn(lease: Lease): Promise<TaskStatus | null> {
   if (!existsSync(lease.worktree)) return null;
   try {
-    const view = await showTask(lease.worktree, lease.task);
+    const view = await taskView(lease.worktree, lease.task);
     const { record: current } = view.task;
     if (current.status === READY) return trustReady(lease.worktree) ? READY : null;
     if (current.status === DONE) return DONE;
     if (current.status !== "active" || isWaiting(current, view.stage ?? "")) return null;
-    if (await frozenInputsChanged(lease.worktree, lease.task)) return null;
+    if (await taskInputsChanged(lease.worktree, lease.task)) return null;
     return trustReady(lease.worktree) ? current.status : null;
   } catch (error) {
     if (error instanceof Exit) return null;
@@ -112,9 +115,14 @@ async function goesOn(lease: Lease): Promise<TaskStatus | null> {
 
 async function integrationDue(queue: Queue, lease: Lease): Promise<boolean> {
   if (lease.step !== "verify") return true;
-  const tip = await revision(queue.root, branchRef(queue.branch));
-  const head = await revision(lease.worktree, `refs/heads/${lease.branch}`);
-  return tip !== lease.tip || head !== lease.commit;
+  try {
+    const tip = await revision(queue.root, branchRef(queue.branch));
+    const head = await revision(lease.worktree, `refs/heads/${lease.branch}`);
+    return tip !== lease.tip || head !== lease.commit;
+  } catch (error) {
+    if (error instanceof Exit) return true;
+    throw error;
+  }
 }
 
 async function freshTasks(queue: Queue, tip: TipState): Promise<Candidate[]> {
@@ -158,12 +166,12 @@ function skipInvalid(queue: Queue, task: Task, problems: readonly string[]): voi
 
 async function pointedTasks(root: string): Promise<Set<string>> {
   const pointed = new Set<string>();
-  for (const worktree of await worktreeRoots(root)) {
+  for (const worktree of await listedWorktrees(root)) {
     try {
-      const pointer = readActive(await stateDirectory(worktree));
+      const pointer = readActive(await taskStateDirectory(worktree));
       if (pointer !== null) pointed.add(pointer.task);
     } catch (error) {
-      if (!(error instanceof Exit)) throw error;
+      if (!(error instanceof Exit) && !isFileError(error)) throw error;
     }
   }
   return pointed;

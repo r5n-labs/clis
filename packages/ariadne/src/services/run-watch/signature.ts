@@ -4,8 +4,8 @@ import { Exit, errorCode } from "@r5n/cli-core";
 import { compareStrings } from "../../domain/compare";
 import { sha256Hex } from "../../domain/hash";
 import { SUCCESS } from "../repo";
+import { trustReady } from "../run-queue/actions";
 import { branchRef } from "../run-queue/branch";
-import { trustReady } from "../run-queue/drive";
 import { git, revision } from "../run-queue/git";
 import { leaseIds, readLease } from "../run-queue/lease";
 import { JSON_EXTENSION, leasePath, type RunPaths } from "../run-queue/paths";
@@ -14,6 +14,7 @@ import { ACTIVE_FILE, ARI_DIRECTORY, CONFIG_PATH, STATE_DIRECTORY, TASKS_DIRECTO
 export type SignatureInputs = { root: string; paths: RunPaths; branch: string; diverged: boolean };
 
 export const MISSING = "missing";
+export const UNREADABLE = "unreadable";
 
 const NO_MERGE_BASE = 1;
 const LINKED_WORKTREES = "worktrees";
@@ -46,14 +47,23 @@ async function leaseLines(root: string, paths: RunPaths, id: string): Promise<st
   const tasks = join(worktree, ARI_DIRECTORY, TASKS_DIRECTORY);
   return [
     ...lines,
-    `worktree ${id} head ${(await revision(worktree, "HEAD")) ?? MISSING}`,
-    `worktree ${id} branch ${(await revision(root, `refs/heads/${branch}`)) ?? MISSING}`,
+    `worktree ${id} head ${await queried(() => revision(worktree, "HEAD"))}`,
+    `worktree ${id} branch ${await queried(() => revision(root, `refs/heads/${branch}`))}`,
     `worktree ${id} config ${fileDigest(join(worktree, CONFIG_PATH))}`,
     `worktree ${id} packs ${directoryDigest(join(worktree, PACKS_PATH))}`,
     `worktree ${id} contract ${fileDigest(join(tasks, `${id}${CONTRACT_EXTENSION}`))}`,
     `worktree ${id} record ${fileDigest(join(tasks, `${id}${JSON_EXTENSION}`))}`,
     `worktree ${id} trusted ${trustReady(worktree)}`,
   ];
+}
+
+async function queried(query: () => Promise<string | null>): Promise<string> {
+  try {
+    return (await query()) ?? MISSING;
+  } catch (error) {
+    if (error instanceof Exit) return UNREADABLE;
+    throw error;
+  }
 }
 
 function readableLease(paths: RunPaths, id: string): { branch: string; worktree: string } | null {
@@ -83,15 +93,23 @@ function fileDigest(path: string): string {
   try {
     return sha256Hex(readFileSync(path));
   } catch (error) {
-    if (NOT_FOUND.includes(errorCode(error) ?? "")) return MISSING;
-    throw error;
+    return unreadableAs(error, NOT_FOUND.includes(errorCode(error) ?? "") ? MISSING : UNREADABLE);
   }
 }
 
 function directoryDigest(path: string): string {
   if (!existsSync(path)) return MISSING;
-  const files = walk(path, "");
-  return sha256Hex(JSON.stringify(files.map((name) => [name, fileDigest(join(path, name))])));
+  try {
+    const files = walk(path, "");
+    return sha256Hex(JSON.stringify(files.map((name) => [name, fileDigest(join(path, name))])));
+  } catch (error) {
+    return unreadableAs(error, UNREADABLE);
+  }
+}
+
+function unreadableAs(error: unknown, value: string): string {
+  if (errorCode(error) === undefined) throw error;
+  return value;
 }
 
 function walk(root: string, prefix: string): string[] {

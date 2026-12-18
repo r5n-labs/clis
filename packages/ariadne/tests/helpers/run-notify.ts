@@ -24,6 +24,36 @@ export type NotifyEvent = {
   summary: NotifySummary | null;
 };
 export type NotifySettings = { command: string[]; env?: string[]; timeoutSeconds?: number };
+export type OutboxKey = {
+  outcome: string;
+  stage?: string | null;
+  reason?: string | null;
+  action?: { cwd: string; command: string } | null;
+};
+export type OutboxEntryFile = {
+  event: NotifyEvent;
+  attempts: number;
+  lastAttempt: string | null;
+  lastRun: string | null;
+};
+export type OutboxFile = { version: number; delivered: Record<string, OutboxKey>; pending: OutboxEntryFile[] };
+
+export function outboxPath(repo: TestRepo): string {
+  return join(runDirectory(repo), "notify.json");
+}
+
+export function readOutboxFile(repo: TestRepo): OutboxFile | null {
+  const path = outboxPath(repo);
+  return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as OutboxFile) : null;
+}
+
+export function failingNotifier(repo: TestRepo, flag: string): string[] {
+  return ["sh", "-c", `if [ -e '${flag}' ]; then cat > /dev/null; exit 1; fi; cat >> '${eventsFile(repo)}'`];
+}
+
+export function eventSummary(events: readonly NotifyEvent[]): (string | null)[][] {
+  return events.map((event) => [event.kind, event.run, event.task?.id ?? null, event.task?.outcome ?? null]);
+}
 
 export function eventsFile(repo: TestRepo): string {
   return join(repo.parent, "notify-events.log");

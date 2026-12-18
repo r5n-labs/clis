@@ -1,6 +1,6 @@
 import type { CommandOutcome } from "../domain/types";
 import { DETACHED_GIT_ENVIRONMENT } from "./git-environment";
-import { onInterrupt } from "./interrupts";
+import { haltIfInterrupted, onInterrupt } from "./interrupts";
 import { signalGroup } from "./process-group";
 
 export type RunOptions = { cwd: string; timeoutSeconds: number };
@@ -34,7 +34,9 @@ export async function runCommand(command: string, options: RunOptions): Promise<
   });
   const release = onInterrupt(() => killGroup(child.pid));
   try {
-    return await outcomeOf(child, command, options, started);
+    const outcome = await outcomeOf(child, command, options, started);
+    await haltIfInterrupted();
+    return outcome;
   } finally {
     release();
   }

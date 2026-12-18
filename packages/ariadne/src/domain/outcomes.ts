@@ -5,6 +5,7 @@ export type GateClass = "people" | "unavailable" | "escalate" | "verdict";
 export type ReviewSummaryKind = "passed" | "failed" | "escalated" | "unavailable";
 
 export const RUN_NOTE_AUTHOR: NoteAuthor = "run";
+export const RUN_BLOCK_AUTHOR = "ari run";
 export const REVIEWER_ASKS = "The reviewer asks: ";
 
 const REVIEW_SUMMARY_HEAD = "the review agent ";

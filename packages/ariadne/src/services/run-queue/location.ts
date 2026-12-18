@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
@@ -8,6 +8,7 @@ import { SUCCESS, worktreeRoots } from "../repo";
 import { ARI_DIRECTORY } from "../store";
 import { git } from "./git";
 import { canonical, type RunPaths, runLockPath } from "./paths";
+import { isFileError } from "./task-view";
 
 export type Location = { path: string; relative: string | null; isDefault: boolean };
 
@@ -21,6 +22,9 @@ const NOT_IGNORED = 1;
 const LINE_BREAK = "\n";
 const LOCATION_HINT =
   "Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees";
+const UNMADE_HINT =
+  "Restore the directory that holds it (mount its volume again), or set run.worktrees in .ari/config.json to a directory that ari can create, then run 'ari run --all' again";
+const MAX_LINK_HOPS = 40;
 
 export function resolveLocation(paths: RunPaths, setting: string): Location {
   const home = process.env.HOME === undefined || process.env.HOME === "" ? homedir() : process.env.HOME;
@@ -86,9 +90,44 @@ function within(parent: string, path: string): boolean {
   return path === parent || path.startsWith(`${parent}${sep}`);
 }
 
-function realPathOf(path: string): string {
+export function realPathOf(path: string): string {
   const absolute = resolve(path);
   if (existsSync(absolute)) return realpathSync(absolute);
   const parent = dirname(absolute);
   return parent === absolute ? absolute : join(realPathOf(parent), basename(absolute));
+}
+
+export function linkedPathOf(path: string): string {
+  return followedPath(path, 0);
+}
+
+export function createLocation(location: string): void {
+  try {
+    mkdirSync(location, { recursive: true });
+  } catch (error) {
+    if (!isFileError(error)) throw error;
+    throw new Exit(
+      `the worktree location ${location} cannot be created: ${error.message}`,
+      UNMADE_HINT,
+      FAILURE_EXIT_CODE,
+      { cause: error, tag: RUN_WORKTREES_LOCATION },
+    );
+  }
+}
+
+function followedPath(path: string, hops: number): string {
+  const absolute = resolve(path);
+  if (existsSync(absolute)) return realpathSync(absolute);
+  const target = hops < MAX_LINK_HOPS ? linkTarget(absolute) : null;
+  if (target !== null) return followedPath(resolve(dirname(absolute), target), hops + 1);
+  const parent = dirname(absolute);
+  return parent === absolute ? absolute : join(followedPath(parent, hops), basename(absolute));
+}
+
+function linkTarget(path: string): string | null {
+  try {
+    return lstatSync(path).isSymbolicLink() ? readlinkSync(path) : null;
+  } catch {
+    return null;
+  }
 }

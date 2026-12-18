@@ -8,7 +8,7 @@ import type { TrustContext } from "../trust/guard";
 import { needsTrust, trustedByEnvironment, trustStatus } from "../trust/status";
 import type { NotifyEvent } from "./events";
 
-export type NotifyFailureCause = "trust" | "start" | "exit" | "timeout" | "error";
+export type NotifyFailureCause = "trust" | "start" | "exit" | "timeout" | "error" | "lock" | "queue";
 export type NotifyFailure = { cause: NotifyFailureCause; warning: string };
 export type SendContext = { config: AriConfig; notify: RunNotify; root: string; paths: RunPaths; run: string };
 

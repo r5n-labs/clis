@@ -38,6 +38,7 @@ export const RECOVERED_KINDS = [
   "rebase-aborted",
   "cleaned-up",
   "adopted",
+  "restarted",
 ] as const;
 
 export type ReportState = (typeof REPORT_STATES)[number];
