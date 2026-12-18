@@ -41,8 +41,15 @@ import { decisionReview, signingSource } from "./verify/signatures";
 
 export type { ConfigChange } from "./verify/config-changes";
 export type { AttestedGate } from "./verify/context";
-export { COVERAGE_REFUSALS, type UncoveredChange } from "./verify/coverage";
+export {
+  type CoverageRefusal,
+  GIT_TOO_OLD,
+  isCoverageRefusal,
+  OCTOPUS_MERGE,
+  type UncoveredChange,
+} from "./verify/coverage";
 export { shortCommit } from "./verify/record-history";
+export { REF_CONFIG_INVALID, rangePolicy } from "./verify/ref-config";
 export type VerifyMode = { kind: "base"; ref: string } | { kind: "all" } | { kind: "local" };
 export type GateVerification = { gate: GateKind; recorded: boolean; current: boolean; ok: boolean; details: string[] };
 export type TaskVerification = {

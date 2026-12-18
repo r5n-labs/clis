@@ -1,9 +1,20 @@
 import { Exit } from "@r5n/cli-core";
 import { isAriStatePath } from "../ari-paths";
 import { FATAL, MOVED_SUBMODULES } from "../repo";
-import { readRecord } from "../store";
+import { CONFIG_PATH, readRecord } from "../store";
 import { removeTrustRecord } from "../trust/record";
-import { COVERAGE_REFUSALS, shortCommit, type VerifyReport, verify } from "../verify";
+import {
+  type CoverageRefusal,
+  GIT_TOO_OLD,
+  isCoverageRefusal,
+  OCTOPUS_MERGE,
+  REF_CONFIG_INVALID,
+  rangePolicy,
+  shortCommit,
+  type VerifyReport,
+  verify,
+} from "../verify";
+import { REMERGE_GIT } from "../verify/commit-paths";
 import { branchRef, checkedOutIn, moveBranch, movedBranch, unusable } from "./branch";
 import { ancestor, lastLines, reasonOf, revision, runLimited, taskGit } from "./git";
 import type { Lease, LeaseStep } from "./lease-schema";
@@ -23,12 +34,22 @@ export type Committed = { failed: false; commit: string };
 export type Integrated = { failed: false; tip: string; commit: string; fork: string; changed: boolean };
 export type Cleanup = { kept: string | null };
 
+type Combined = { report: VerifyReport; requireTask: boolean };
+type Refused = { refusal: CoverageRefusal; message: string };
+
 const SUCCESS = 0;
 const CONFLICT = 1;
 const NUL = "\0";
 const DONE = "done";
 const ARI_PREFIX = ".ari/";
 const TREE_DIFF = ["diff", "--name-only", "--no-renames", MOVED_SUBMODULES, "-z"];
+const REFUSAL_REMEDIES: Record<CoverageRefusal, (context: Integration, task: TaskRef) => string> = {
+  [GIT_TOO_OLD]: () => `install git ${REMERGE_GIT} or later`,
+  [OCTOPUS_MERGE]: (_context, task) =>
+    `merge the branches one at a time on ${taskBranch(task.id)} in ${task.worktree} instead`,
+  [REF_CONFIG_INVALID]: (context, task) =>
+    `fix ${CONFIG_PATH} on ${context.branch} itself, because no commit on ${taskBranch(task.id)} changes the configuration at the tip of ${context.branch}`,
+};
 
 export async function commitTask(context: Integration, task: TaskRef): Promise<Committed | StepFailure> {
   const away = await leftBranch(task, context.branch);
@@ -67,28 +88,40 @@ function verifyFailures(report: VerifyReport): string[] {
   ];
 }
 
-async function verifyAgain(context: Integration, task: TaskRef, old: string): Promise<StepFailure | null> {
-  const report = await combinedReport(task, old);
-  if (report instanceof Exit) {
+async function verifyAgain(
+  context: Integration,
+  task: TaskRef,
+  old: string,
+  head: string,
+): Promise<StepFailure | null> {
+  const combined = await combinedReport(task, old);
+  if ("refusal" in combined) {
+    const remedy = REFUSAL_REMEDIES[combined.refusal](context, task);
     return failure(
       "verify",
-      `verify cannot judge the combined tree of ${context.branch}: ${reasonOf(report)}; reproduce it with 'ari verify --base ${old}' in ${task.worktree}, fix it there and commit, then run 'ari run --all' again`,
+      `verify cannot judge the combined tree of ${context.branch}: ${combined.message}; ${remedy}, then run 'ari run --all' again`,
     );
   }
+  const { report, requireTask } = combined;
   if (report.failed.length === 0 && report.uncovered.length === 0) return null;
+  const fix = requireTask
+    ? `fix it there and fold the fix into the task's own commit, because requireTask counts a later commit as uncovered: stage it, then run 'git reset --soft ${old}' and 'git commit -C ${head}' there`
+    : "fix it there and commit";
   return failure(
     "verify",
-    `the checks failed again on the combined tree of ${context.branch}: ${verifyFailures(report).join("; ")}; reproduce it with 'ari verify --base ${old}' in ${task.worktree}, fix it there and commit, then run 'ari run --all' again; if they pass when you reproduce them, retry with 'git commit --amend --no-edit' in ${task.worktree}`,
+    `the checks failed again on the combined tree of ${context.branch}: ${verifyFailures(report).join("; ")}; reproduce it with 'ari verify --base ${old}' in ${task.worktree}, ${fix}, then run 'ari run --all' again; if they pass when you reproduce them, retry with 'git commit --amend --no-edit' in ${task.worktree}`,
   );
 }
 
-async function combinedReport(task: TaskRef, old: string): Promise<VerifyReport | Exit> {
+async function combinedReport(task: TaskRef, old: string): Promise<Combined | Refused> {
   try {
-    return await inTaskWorktree(task.worktree, task.id, `verifying task "${task.id}"`, () =>
-      verify(task.worktree, { kind: "base", ref: old }),
-    );
+    return await inTaskWorktree(task.worktree, task.id, `verifying task "${task.id}"`, async () => {
+      const report = await verify(task.worktree, { kind: "base", ref: old });
+      const policy = await rangePolicy(task.worktree, [old], { command: `ari verify --base ${old}`, ref: null });
+      return { report, requireTask: policy.requireTask };
+    });
   } catch (error) {
-    if (error instanceof Exit && COVERAGE_REFUSALS.has(error._tag)) return error;
+    if (error instanceof Exit && isCoverageRefusal(error._tag)) return { message: error.message, refusal: error._tag };
     throw error;
   }
 }
@@ -110,7 +143,7 @@ export async function integrateTask(context: Integration, task: TaskRef): Promis
   const tree = record.evidence.at(-1)?.treeHash ?? null;
   const moved = task.reverify || placed.rebased || record.base !== old;
   if (moved || (await treeDiffers(task.worktree, tree))) {
-    const failed = await verifyAgain(context, task, old);
+    const failed = await verifyAgain(context, task, old, placed.head);
     if (failed !== null) return failed;
   }
   const holder = await checkedOutIn(context.root, context.branch);

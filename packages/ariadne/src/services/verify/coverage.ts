@@ -38,10 +38,20 @@ const LINE_BREAK = "\n";
 const NUL = "\0";
 const WRITTEN_RECORDS_ARGS = ["log", "-m", "--full-history", "--no-renames", "--format=", "--name-only", "-z"];
 const NO_COVERAGE: Coverage = { tasks: [], uncovered: [] };
-const OCTOPUS_MERGE = "VerifyOctopusMerge";
-const GIT_TOO_OLD = "VerifyGitTooOld";
+export const OCTOPUS_MERGE = "VerifyOctopusMerge";
+export const GIT_TOO_OLD = "VerifyGitTooOld";
 
-export const COVERAGE_REFUSALS: ReadonlySet<string> = new Set([REF_CONFIG_INVALID, OCTOPUS_MERGE, GIT_TOO_OLD]);
+export type CoverageRefusal = typeof REF_CONFIG_INVALID | typeof OCTOPUS_MERGE | typeof GIT_TOO_OLD;
+
+const COVERAGE_REFUSALS: ReadonlySet<string> = new Set<CoverageRefusal>([
+  REF_CONFIG_INVALID,
+  OCTOPUS_MERGE,
+  GIT_TOO_OLD,
+]);
+
+export function isCoverageRefusal(tag: string): tag is CoverageRefusal {
+  return COVERAGE_REFUSALS.has(tag);
+}
 
 export async function coverage(
   context: VerifyContext,
