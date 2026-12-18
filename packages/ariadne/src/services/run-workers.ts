@@ -13,7 +13,7 @@ import {
 import { withinTask } from "./run-queue/boundary";
 import { branchRef } from "./run-queue/branch";
 import { type Candidate, candidates, currentTip, worktreeFootprint } from "./run-queue/candidates";
-import { entryOf, type Queue, record, settleRun, stageOf, startRunning, workerFailure } from "./run-queue/drive";
+import { entryOf, type Queue, recordWithStage, settleRun, startRunning, workerFailure } from "./run-queue/drive";
 import { revision } from "./run-queue/git";
 import { readLease } from "./run-queue/lease";
 import type { Lease, LeaseState } from "./run-queue/lease-schema";
@@ -70,7 +70,7 @@ async function refill(queue: Queue, pool: WorkerPool): Promise<void> {
     if (tip === null) return;
     const busy = new Set(pool.running.keys());
     await recoverLeftovers(queue, busy);
-    adoptLive(queue, busy);
+    await adoptLive(queue, busy);
     if (!(await startOne(queue, pool, await candidates(queue, tip, busy)))) return;
     await haltIfInterrupted();
   }
@@ -119,7 +119,7 @@ async function startChild(queue: Queue, pool: WorkerPool, lease: Lease): Promise
   pool.running.set(id, { ...started, footprint, id });
   queue.worker.set(id, { ...started.files, exitCode: null });
   const current = readLease(queue.paths, id) ?? lease;
-  record(queue, { ...entryOf(queue, current, null), stage: await stageOf(lease.worktree, id) });
+  await recordWithStage(queue, entryOf(queue, current, null));
   process.stderr.write(`${PREFIX} ${id} started in ${lease.worktree}; its output is in ${started.files.log}\n`);
 }
 
@@ -163,15 +163,15 @@ async function settleChild(queue: Queue, lease: Lease, worker: Running, result: 
 async function crashed(queue: Queue, lease: Lease, worker: Running): Promise<void> {
   const id = lease.task;
   const recovered = await settleRecovered(queue, lease);
-  if (recovered.kind === "cleanup") return record(queue, integratedEntry(queue, lease));
+  if (recovered.kind === "cleanup") return recordWithStage(queue, integratedEntry(queue, lease));
   const current = readLease(queue.paths, id);
   if (current !== null && !CRASHED_STATES.includes(current.state)) {
-    return record(queue, { ...entryOf(queue, current, null), stage: await stageOf(current.worktree, id) });
+    return recordWithStage(queue, entryOf(queue, current, null));
   }
   const code = worker.child.signalCode ?? String(worker.child.exitCode);
   const reason = `the worker for ${id} exited ${code} without a result; see ${worker.files.log}`;
   const entry = current === null ? await removedEntry(queue, lease) : entryOf(queue, current, null);
-  record(queue, { ...entry, action: null, outcome: "skipped", reason });
+  await recordWithStage(queue, { ...entry, action: null, outcome: "skipped", reason });
 }
 
 async function removedEntry(queue: Queue, lease: Lease): Promise<ReportTask> {

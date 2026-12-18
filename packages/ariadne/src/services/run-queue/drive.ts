@@ -200,6 +200,14 @@ export function record(queue: Queue, entry: ReportTask): void {
   saveReport(queue);
 }
 
+export async function withStage(entry: ReportTask): Promise<ReportTask> {
+  return { ...entry, stage: entry.worktree === null ? null : await stageOf(entry.worktree, entry.id) };
+}
+
+export async function recordWithStage(queue: Queue, entry: ReportTask): Promise<void> {
+  record(queue, await withStage(entry));
+}
+
 export function patch(queue: Queue, id: string, fields: Partial<Lease>): Lease {
   const updated = updateLease(queue.paths, id, (lease) => ({ ...lease, ...fields, updated: queue.options.clock() }));
   if (updated === null) throw new Exit(`The run lease of task "${id}" disappeared`, "Run 'ari run --all' again");
@@ -226,10 +234,13 @@ export async function startRunning(queue: Queue, lease: Lease, fields: Partial<L
   const id = lease.task;
   queue.drivers.delete(id);
   const running = patch(queue, id, { action: null, reason: null, state: "running", step: null, ...fields });
-  record(queue, { ...entryOf(queue, running, null), stage: await stageOf(lease.worktree, id) });
-  if (!(await taskInputsChanged(lease.worktree, id))) return true;
-  await settleState(queue, id, "waiting", contractReason(id), "contract");
-  return false;
+  await recordWithStage(queue, entryOf(queue, running, null));
+  if (await taskInputsChanged(lease.worktree, id)) {
+    await settleState(queue, id, "waiting", contractReason(id), "contract");
+    return false;
+  }
+  queue.notify.taskStarted(id);
+  return true;
 }
 
 export async function runLoop(queue: Queue, lease: Lease, resume: RunResume | undefined): Promise<void> {
@@ -314,8 +325,8 @@ async function loopFailure(queue: Queue, id: string, error: Exit): Promise<void>
   if (error._tag === FROZEN_GATES_CHANGED) return settleState(queue, id, "waiting", reasonOf(error), "contract");
   if (error._tag === AGENT_START_FAILED) {
     const reason = reasonOf(error);
-    patch(queue, id, { action: null, reason, skippedRuns: 0, state: "unavailable" });
-    record(queue, entryOf(queue, readLease(queue.paths, id) as Lease, null));
+    const updated = patch(queue, id, { action: null, reason, skippedRuns: 0, state: "unavailable" });
+    await recordWithStage(queue, entryOf(queue, updated, null));
     queue.stopped = true;
     queue.report.reason = reason;
     return;
@@ -333,7 +344,7 @@ async function skipLoop(queue: Queue, id: string, cause: string): Promise<void> 
   }
   const reason = skippedReason(cause, lease.worktree);
   const skipped = patch(queue, id, { action: null, reason, skippedRuns: runs, state: "skipped" });
-  record(queue, { ...entryOf(queue, skipped, null), stage: await stageOf(lease.worktree, id) });
+  await recordWithStage(queue, entryOf(queue, skipped, null));
 }
 
 async function blockRecord(queue: Queue, lease: Lease, question: string): Promise<boolean> {
@@ -369,7 +380,7 @@ async function unavailable(queue: Queue, id: string, cause: string): Promise<voi
     state: "unavailable",
     unavailableRuns: runs,
   });
-  record(queue, { ...entryOf(queue, updated, null), stage: await stageOf(lease.worktree, id) });
+  await recordWithStage(queue, entryOf(queue, updated, null));
   if (!widespread) return;
   queue.stopped = true;
   queue.report.reason = `Two tasks ended unavailable in this run, so the cause is likely not task-specific: ${[...queue.unavailable].map(([task, reason]) => `${task}: ${reason}`).join("; ")}`;
@@ -385,14 +396,14 @@ async function settleState(
   const lease = readLease(queue.paths, id) as Lease;
   const action = personAction(lease, state, waitsFor);
   const updated = patch(queue, id, { action, reason, skippedRuns: 0, state, unavailableRuns: 0 });
-  record(queue, { ...entryOf(queue, updated, null), stage: await stageOf(lease.worktree, id) });
+  await recordWithStage(queue, entryOf(queue, updated, null));
 }
 
 async function waitForTrust(queue: Queue, lease: Lease): Promise<void> {
   const reason = untrustedReason(queue.branch, lease.worktree);
   const action = personAction(lease, "waiting", "config");
   const updated = patch(queue, lease.task, { action, reason, state: "waiting" });
-  record(queue, entryOf(queue, updated, null));
+  await recordWithStage(queue, entryOf(queue, updated, null));
 }
 
 async function integrateLease(queue: Queue, lease: Lease): Promise<void> {
@@ -417,10 +428,10 @@ async function integrateLease(queue: Queue, lease: Lease): Promise<void> {
   };
   if (cleaned.kept !== null) {
     await keepIntegrated(queue, lease, cleaned.kept);
-    return record(queue, entry);
+    return recordWithStage(queue, entry);
   }
   removeLease(queue.paths, id);
-  record(queue, { ...entry, worktree: null });
+  await recordWithStage(queue, { ...entry, worktree: null });
 }
 
 export async function cleanUpIntegrated(queue: Queue, lease: Lease): Promise<void> {
@@ -468,7 +479,7 @@ async function integrationFailure(queue: Queue, id: string, failure: StepFailure
     step: failure.step,
     tip: failure.retry ? null : queue.known.tip,
   });
-  record(queue, entryOf(queue, updated, null));
+  await recordWithStage(queue, entryOf(queue, updated, null));
   if (failure.ends === null) return;
   queue.ended = failure.ends;
 }
@@ -481,7 +492,7 @@ async function discard(queue: Queue, lease: Lease, reason: string, before: Setup
   if (!removal.removed) {
     const kept = patch(queue, lease.task, { action: null, reason: cause, state: "skipped" });
     await keepRefused({ kept: queue.report.kept, root: queue.root }, lease.worktree, removal.reason);
-    return record(queue, entryOf(queue, kept, null));
+    return recordWithStage(queue, entryOf(queue, kept, null));
   }
   const ref = `refs/heads/${taskBranch(lease.task)}`;
   if ((await revision(queue.root, ref)) === lease.fork) await deleteRef(queue.root, ref, lease.fork);

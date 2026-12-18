@@ -95,6 +95,11 @@ export function takeRunLock(paths: RunPaths, fields: Omit<RunLock, "version" | k
   });
 }
 
+export function takeFreeRunLock(paths: RunPaths, fields: Omit<RunLock, "version" | keyof LockPlace>): boolean {
+  const lock: RunLock = { ...fields, ...currentPlace(), version: LOCK_VERSION };
+  return publishExclusively(paths, stableStringify(lock));
+}
+
 function publishExclusively(paths: RunPaths, text: string): boolean {
   try {
     writeExclusively(paths.lock, text, () => new LockExists());

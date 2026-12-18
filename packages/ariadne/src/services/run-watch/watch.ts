@@ -1,7 +1,10 @@
 import { Exit } from "@r5n/cli-core";
 import { DEFAULT_RUN_BRANCH, RUN_DEFAULTS } from "../../domain/config";
+import type { AriConfig } from "../../domain/types";
 import type { Clock } from "../clock";
 import { isInterrupted, onInterrupt } from "../interrupts";
+import { deliverQueued } from "../run-notify/deliver";
+import { notificationsDue } from "../run-notify/outbox";
 import { reasonOf } from "../run-queue/git";
 import { canonical, runPaths } from "../run-queue/paths";
 import { readConfig } from "../store";
@@ -11,7 +14,7 @@ import { watchSignature } from "./signature";
 
 export type WatchOptions = PassOptions & { clock: Clock; intervalSeconds?: number };
 
-type Known = { branch: string; intervalSeconds: number };
+type Known = { branch: string; intervalSeconds: number; config: AriConfig | null };
 
 const LINE_PREFIX = "ari run: ";
 const NEVER: Promise<never> = new Promise(() => undefined);
@@ -19,14 +22,16 @@ const NEVER: Promise<never> = new Promise(() => undefined);
 export async function runWatch(launch: string, options: WatchOptions): Promise<WatchResult> {
   const root = canonical(launch);
   const paths = await runPaths(root);
-  const known: Known = { branch: DEFAULT_RUN_BRANCH, intervalSeconds: RUN_DEFAULTS.watchIntervalSeconds };
+  const known: Known = { branch: DEFAULT_RUN_BRANCH, config: null, intervalSeconds: RUN_DEFAULTS.watchIntervalSeconds };
   const active: { pass: Pass | null } = { pass: null };
   const release = onInterrupt(() => active.pass?.stop());
-  const { agent, model, workers } = options;
+  const { agent, clock, model, workers } = options;
   try {
     return await watchLoop({
-      clock: options.clock,
+      clock,
+      deliver: async () => (known.config === null ? null : deliverQueued({ clock, config: known.config, paths, root })),
       log: (line) => process.stderr.write(`${LINE_PREFIX}${line}\n`),
+      notificationsDue: () => known.config?.run.notify !== undefined && notificationsDue(paths, Date.parse(clock())),
       settings: () => settingsOf(root, options.intervalSeconds, known),
       signature: (diverged) => watchSignature({ branch: known.branch, diverged, paths, root }),
       startPass: () => {
@@ -53,9 +58,11 @@ function settingsOf(root: string, flag: number | undefined, known: Known): Watch
     const config = readConfig(root);
     known.branch = config.run.branch;
     known.intervalSeconds = config.run.watchIntervalSeconds;
+    known.config = config;
     return { intervalSeconds: flag ?? known.intervalSeconds, problem: null };
   } catch (error) {
     if (!(error instanceof Exit)) throw error;
+    known.config = null;
     return { intervalSeconds: flag ?? known.intervalSeconds, problem: reasonOf(error) };
   }
 }

@@ -1,5 +1,6 @@
 import { Exit } from "@r5n/cli-core";
 import type { Clock } from "../clock";
+import type { Delivery } from "../run-notify/deliver";
 import { tasksWaitingForPeople } from "../run-queue/report";
 import type { RunQueueReport } from "../run-queue/report-schema";
 import { classifyPass, didWork, leftUnavailable, type PassVerdict } from "./classify";
@@ -13,6 +14,8 @@ export type WatchDeps = {
   signature: (diverged: boolean) => Promise<string>;
   startPass: () => Pass;
   log: (line: string) => void;
+  notificationsDue: () => boolean;
+  deliver: () => Promise<Delivery | null>;
 };
 export type WatchSummary = { passes: string[]; startedAt: string; endedAt: string; reason: string };
 export type WatchResult = { watch: WatchSummary; report: RunQueueReport | null };
@@ -27,6 +30,7 @@ type WatchState = {
   unavailableAt: number | null;
   retryAt: number | null;
   idle: boolean;
+  undelivered: Set<string>;
 };
 
 const UNAVAILABLE_RETRY_MINUTES = 15;
@@ -54,6 +58,7 @@ export async function watchLoop(deps: WatchDeps): Promise<WatchResult> {
     report: null,
     retryAt: null,
     unavailableAt: null,
+    undelivered: new Set(),
   };
   let pending: string | null = FIRST_PASS;
   for (;;) {
@@ -70,6 +75,7 @@ export async function watchLoop(deps: WatchDeps): Promise<WatchResult> {
     }
     const cause = pending ?? (await nextCause(state, deps));
     if (cause === null) {
+      await deliverDue(state, deps);
       if (!state.idle) deps.log(`watching; next check in ${settings.intervalSeconds}s`);
       state.idle = true;
       await deps.wait(idleStep(state, deps, interval));
@@ -132,6 +138,22 @@ async function nextCause(state: WatchState, deps: WatchDeps): Promise<string | n
   if (state.retryAt !== null && now >= state.retryAt) return TRYING_AGAIN;
   if (state.unavailableAt === null) return null;
   return now - state.unavailableAt >= UNAVAILABLE_RETRY_MS ? UNAVAILABLE_DUE : null;
+}
+
+async function deliverDue(state: WatchState, deps: WatchDeps): Promise<void> {
+  if (!deps.notificationsDue()) return;
+  const delivery = await deps.deliver();
+  if (delivery === null) return;
+  if (delivery.delivered > 0) deps.log(`delivered ${delivery.delivered} queued notification(s)`);
+  if (delivery.failures.length === 0) {
+    state.undelivered.clear();
+    return;
+  }
+  for (const { cause, warning } of delivery.failures) {
+    if (state.undelivered.has(cause)) continue;
+    state.undelivered.add(cause);
+    deps.log(`a queued notification was not delivered: ${warning}`);
+  }
 }
 
 function idleStep(state: WatchState, deps: WatchDeps, interval: number): number {

@@ -1,7 +1,7 @@
 import { Exit } from "@r5n/cli-core";
 import { haltIfInterrupted } from "../interrupts";
 import { skippedReason } from "./actions";
-import { bare, entryOf, patch, type Queue, record, stageOf } from "./drive";
+import { bare, entryOf, patch, type Queue, record, recordWithStage } from "./drive";
 import { reasonOf } from "./git";
 import { readLease } from "./lease";
 import type { Lease } from "./lease-schema";
@@ -22,7 +22,7 @@ async function skipAfterError(queue: Queue, id: string, error: Exit): Promise<vo
   const cause = reasonOf(error);
   const skipped = skippedLease(queue, id, cause);
   if (skipped === null) return record(queue, bare(id, "skipped", cause));
-  record(queue, { ...entryOf(queue, skipped, null), stage: await stageOf(skipped.worktree, id) });
+  await recordWithStage(queue, entryOf(queue, skipped, null));
 }
 
 function skippedLease(queue: Queue, id: string, cause: string): Lease | null {

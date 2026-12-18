@@ -9,7 +9,7 @@ import { currentProcess, stopProvenGroup } from "../process-identity";
 import { SUCCESS } from "../repo";
 import { pruneRunFiles } from "../run-ledger/retention";
 import { plannedRoutes } from "../run-loop";
-import { runNotifier } from "../run-notify/notifier";
+import { runNotifier, SILENT_NOTIFIER } from "../run-notify/notifier";
 import { runPool, workerPool } from "../run-workers";
 import { listTasks, readConfig } from "../store";
 import { requireTrustedConfig } from "../trust/guard";
@@ -41,6 +41,7 @@ const DONE = "done";
 const READY = "ready";
 const DRAFT = "draft";
 const NOTHING_BUSY: ReadonlySet<string> = new Set();
+const NOTHING_DONE: ReadonlySet<string> = new Set();
 
 export async function runQueue(launch: string, options: QueueOptions): Promise<RunQueueReport> {
   const root = canonical(launch);
@@ -69,7 +70,7 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
     location,
     marks: new Map(),
     me,
-    notify: runNotifier({ clock: options.clock, config, paths, report, root }),
+    notify: SILENT_NOTIFIER,
     options,
     paths,
     picked: new Set(),
@@ -91,6 +92,7 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
     await interrupted(queue);
   });
   try {
+    queue.notify = runNotifier({ clock: options.clock, config, paths, report, root });
     if (taken.tookOver !== null) {
       const old = taken.tookOver;
       queue.report.recovered.push({
@@ -114,12 +116,11 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
     if (current !== null) {
       updateLease(paths, current, (lease) => ({ ...lease, reason: reasonOf(ended), state: "unavailable" }));
     }
-  } finally {
-    release();
   }
   try {
     await finish(queue);
   } finally {
+    release();
     releaseRunLock(paths, run);
   }
   return queue.report;
@@ -201,7 +202,7 @@ async function work(queue: Queue, head: string, pool: ReturnType<typeof workerPo
     const tip = await currentTip(queue);
     if (tip === null) return;
     await recoverLeftovers(queue, NOTHING_BUSY);
-    adoptLive(queue);
+    await adoptLive(queue);
     if (queue.adopted.size > 0) {
       await awaitAdopted(queue);
       continue;
@@ -216,28 +217,35 @@ async function work(queue: Queue, head: string, pool: ReturnType<typeof workerPo
 async function finish(queue: Queue): Promise<void> {
   await haltIfInterrupted();
   const { report } = queue;
-  try {
-    await listings(queue);
-  } catch (error) {
-    queue.ended ??= asExit(error);
-  }
+  const done = await doneAfterListings(queue);
+  await haltIfInterrupted();
   report.state = queue.ended === null ? "finished" : "failed";
   if (queue.ended !== null) report.reason = reasonOf(queue.ended);
   report.endedAt = queue.options.clock();
-  queue.notify.runEnded();
+  queue.notify.runEnded(done);
   await queue.notify.flush();
+  await haltIfInterrupted();
   report.warnings.push(...queue.notify.warnings());
   saveReport(queue);
 }
 
-async function listings(queue: Queue): Promise<void> {
+async function doneAfterListings(queue: Queue): Promise<ReadonlySet<string>> {
+  try {
+    return await listings(queue);
+  } catch (error) {
+    queue.ended ??= asExit(error);
+    return NOTHING_DONE;
+  }
+}
+
+async function listings(queue: Queue): Promise<ReadonlySet<string>> {
   const { report } = queue;
   for (const lease of listLeases(queue.paths)) {
     if (report.tasks.some((task) => task.id === lease.task)) continue;
     report.tasks.push({ ...entryOf(queue, lease, null), stage: await stageOf(lease.worktree, lease.task) });
   }
   const tipCommit = await revision(queue.root, branchRef(queue.branch));
-  if (tipCommit === null) return;
+  if (tipCommit === null) return NOTHING_DONE;
   const tip = await readTip(queue.root, tipCommit);
   const statusAtTip = new Map(tip.tasks.map((task) => [task.contract.id, task.record.status]));
   const leased = new Set(listLeases(queue.paths).map((lease) => lease.task));
@@ -262,6 +270,7 @@ async function listings(queue: Queue): Promise<void> {
     .map((task) => task.contract.id)
     .filter((id) => !statusAtTip.has(id) || statusAtTip.get(id) === DRAFT);
   foreignDirectories(queue);
+  return new Set(tip.tasks.filter((task) => task.record.status === DONE).map((task) => task.contract.id));
 }
 
 function listedDrafts(queue: Queue, worktree: string, id: string): Task[] {
@@ -299,6 +308,7 @@ async function interrupted(queue: Queue): Promise<void> {
   const id = queue.current;
   const agent = id === null ? null : (readLease(queue.paths, id)?.agent ?? null);
   if (agent !== null) await stopProvenGroup(agent);
+  queue.notify.interrupted();
   queue.report.state = "interrupted";
   queue.report.endedAt = queue.options.clock();
   saveReport(queue);

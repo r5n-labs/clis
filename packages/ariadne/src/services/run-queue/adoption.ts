@@ -7,7 +7,7 @@ import { readWorkerResult } from "../run-worker-process";
 import { recoveryReason } from "./actions";
 import { withinTask } from "./boundary";
 import { dropKept, keptWorktree } from "./candidates";
-import { type Adopted, cleanUpIntegrated, entryOf, type Queue, record, saveReport, stageOf } from "./drive";
+import { type Adopted, cleanUpIntegrated, entryOf, type Queue, recordWithStage, saveReport, withStage } from "./drive";
 import { reasonOf } from "./git";
 import { keep } from "./kept";
 import { listLeases, readLease } from "./lease";
@@ -83,16 +83,16 @@ export function integratedEntry(queue: Queue, before: Lease): ReportTask {
 }
 
 async function announceRecovered(queue: Queue, before: Lease, recovered: Recovery): Promise<void> {
-  if (recovered.kind === "cleanup") return queue.notify.taskEntered(integratedEntry(queue, before));
+  if (recovered.kind === "cleanup") return queue.notify.taskEntered(await withStage(integratedEntry(queue, before)));
   const after = readLease(queue.paths, before.task);
-  if (after === null || after.state === before.state) return;
-  queue.notify.taskEntered({ ...entryOf(queue, after, null), stage: await stageOf(after.worktree, after.task) });
+  if (after === null) return;
+  queue.notify.taskEntered(await withStage(entryOf(queue, after, null)));
 }
 
-export function adoptLive(queue: Queue, busy: ReadonlySet<string> = NOTHING_BUSY): void {
+export async function adoptLive(queue: Queue, busy: ReadonlySet<string> = NOTHING_BUSY): Promise<void> {
   for (const lease of listLeases(queue.paths)) {
     if (queue.adopted.has(lease.task) || busy.has(lease.task) || sameOwner(lease, queue.me)) continue;
-    if (ownerAlive({ pid: lease.pid, start: lease.start })) adopt(queue, lease, true);
+    if (ownerAlive({ pid: lease.pid, start: lease.start })) await adopt(queue, lease, true);
   }
 }
 
@@ -110,11 +110,11 @@ export async function awaitAdopted(queue: Queue): Promise<void> {
   while (!(await endedAdoptions(queue))) await Bun.sleep(ADOPTED_POLL_MS);
 }
 
-export function adoptLease(queue: Queue, lease: Lease): void {
-  adopt(queue, lease, true);
+export async function adoptLease(queue: Queue, lease: Lease): Promise<void> {
+  await adopt(queue, lease, true);
 }
 
-function adopt(queue: Queue, lease: Lease, announce: boolean): void {
+async function adopt(queue: Queue, lease: Lease, announce: boolean): Promise<void> {
   const id = lease.task;
   queue.adopted.set(id, { pid: lease.pid, run: lease.run, start: lease.start });
   queue.drivers.set(id, lease.run);
@@ -128,7 +128,7 @@ function adopt(queue: Queue, lease: Lease, announce: boolean): void {
       kind: "adopted",
     });
   }
-  record(queue, entryOf(queue, lease, null));
+  await recordWithStage(queue, entryOf(queue, lease, null));
 }
 
 async function endAdoption(queue: Queue, id: string, owner: Adopted): Promise<void> {
@@ -139,9 +139,9 @@ async function endAdoption(queue: Queue, id: string, owner: Adopted): Promise<vo
   if (owned.kind === "gone") return;
   if (owned.kind === "adopted") return adopt(queue, owned.lease, false);
   const recovered = await settleRecovered(queue, owned.lease);
-  if (recovered.kind === "cleanup") return record(queue, integratedEntry(queue, owned.lease));
+  if (recovered.kind === "cleanup") return recordWithStage(queue, integratedEntry(queue, owned.lease));
   const after = readLease(queue.paths, id);
-  if (after !== null) record(queue, { ...entryOf(queue, after, null), stage: await stageOf(after.worktree, id) });
+  if (after !== null) await recordWithStage(queue, entryOf(queue, after, null));
 }
 
 function leftReport(queue: Queue, lease: Lease): boolean {
