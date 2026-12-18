@@ -4,7 +4,7 @@ import { utf8ByteLength } from "../domain/tokens";
 import type { AriConfig, JournalEvent, KnowledgeEntry, KnowledgeKind, Task, TaskRecord } from "../domain/types";
 import { type Clock, systemClock } from "./clock";
 import { journalBatches, journalTail } from "./journal";
-import { archived, dateOf, isProtected, repositoryFiles } from "./knowledge";
+import { archived, dateOf, isChangeable, isProtected, repositoryFiles } from "./knowledge";
 import { candidatesOf, type SleepCandidates, textSimilarity } from "./sleep-candidates";
 import {
   commitRetirements,
@@ -81,7 +81,7 @@ export async function readSleepFacts(root: string, options: FactsOptions = {}): 
   const config = readConfig(root);
   const state = await stateDirectory(root);
   const { tasks } = storedTasks(root, config);
-  const active = activeEntries(new Map(listKnowledge(root).map((entry) => [entry.id, entry])));
+  const active = activeEntries(changeableEntries(root));
   const candidates =
     options.candidates === false
       ? { clusters: [], decisions: [], notes: [] }
@@ -107,7 +107,7 @@ export async function sleepWhenPending(root: string): Promise<SleepReport | null
 function runPass(root: string, state: string, config: AriConfig, files: readonly string[]): Pass {
   const { tasks: listed } = storedTasks(root, config);
   const { pruned, tasks } = consolidateJournals(state, listed);
-  const entries = new Map(listKnowledge(root).map((entry) => [entry.id, entry]));
+  const entries = changeableEntries(root);
   const archivedEntries = [
     ...deduplicate(entries, config),
     ...decay(entries, tasks, config),
@@ -156,6 +156,14 @@ function foldJournal(record: TaskRecord, state: string, id: string): { record: T
 
 function consolidated(record: TaskRecord, journal: readonly JournalEvent[]): TaskRecord {
   return withJournalStats(withKnowledgeUsed(record, contextIds(journal)), journal);
+}
+
+function changeableEntries(root: string): Map<string, KnowledgeEntry> {
+  return new Map(
+    listKnowledge(root)
+      .filter(isChangeable)
+      .map((entry) => [entry.id, entry]),
+  );
 }
 
 function activeEntries(entries: ReadonlyMap<string, KnowledgeEntry>): KnowledgeEntry[] {

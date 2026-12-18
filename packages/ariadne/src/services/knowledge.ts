@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { rankBm25 } from "../domain/bm25";
 import { type EntryFilter, filterEntries, NO_FILTER } from "../domain/entry-filter";
-import { slugify, uniqueId } from "../domain/ids";
+import { INSTRUCTION_IDS, slugify, uniqueId } from "../domain/ids";
 import { KNOWLEDGE_KINDS, parseEntry, serialiseEntry } from "../domain/knowledge";
 import { isLocalId } from "../domain/quote";
 import { utf8ByteLength } from "../domain/tokens";
@@ -46,6 +46,8 @@ export type ArchiveOptions = { force?: boolean };
 export type AddOptions = { clock?: Clock; sources?: readonly string[] };
 
 const PROTECTED_KINDS: readonly KnowledgeKind[] = ["constraint", "decision"];
+const KNOWLEDGE_DIRECTORY = ".ari/knowledge/";
+const INSTRUCTION_NAMED = "KnowledgeInstructionName";
 const KNOWLEDGE_ID_WORDS = 6;
 const ISO_DATE_LENGTH = 10;
 
@@ -130,7 +132,23 @@ export function dateOf(at: string): string {
 }
 
 export function rewriteEntry(root: string, entry: KnowledgeEntry): void {
+  requireChangeable(entry.id);
   writeAtomically(knowledgePath(root, entry.id), serialiseEntry(entry));
+}
+
+export function isChangeable(entry: KnowledgeEntry): boolean {
+  return !INSTRUCTION_IDS.has(entry.id);
+}
+
+export function requireChangeable(id: string): void {
+  if (!INSTRUCTION_IDS.has(id)) return;
+  const file = `${KNOWLEDGE_DIRECTORY}${id}.md`;
+  throw new Exit(
+    `Knowledge entry "${id}" lives in ${file}, a name that agent CLIs load as instructions, so ari leaves the file as it is`,
+    `Rename it to change it: 'git mv ${file} ${KNOWLEDGE_DIRECTORY}<new-id>.md', outside a task or in one whose scope lists ${file}`,
+    FAILURE_EXIT_CODE,
+    { tag: INSTRUCTION_NAMED },
+  );
 }
 
 function usageCounts(tasks: readonly Task[]): Map<string, number> {
