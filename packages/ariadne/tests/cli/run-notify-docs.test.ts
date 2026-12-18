@@ -66,6 +66,9 @@ describe("the documentation of the notification queue", () => {
       expect(notifications).toContain(`\`${field}\``);
     }
     expect(notifications).not.toContain("`skipped` is never announced");
+    expect(notifications).toContain(
+      "`lastRun` (the run whose send last failed, or `null` when it was never attempted or the watch's delivery made the last attempt)",
+    );
   });
 
   test("the reference lists notify.json among the run state files and describes the watch's own delivery under lock.json", () => {
@@ -162,5 +165,8 @@ describe("the documentation of the notification queue", () => {
     expect(readme).toContain("Every event is delivered at least once");
     expect(readme).toContain("`.git/ari/run/notify.json`");
     expect(readme).not.toContain("the watch holds no lock and no lease");
+    expect(readme).toContain(
+      "never twice for a task whose outcome, stage, reason and action stay as they were, unless its agent loop ran again in between and it was not `unavailable`",
+    );
   });
 });

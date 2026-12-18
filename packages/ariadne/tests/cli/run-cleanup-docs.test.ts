@@ -129,7 +129,7 @@ describe("the documentation of a run that cleans up only its own worktrees and l
       "A `run.setup` that initialises submodules (`git submodule update --init`) leaves each integrated task's worktree for a person to remove",
     );
     expect(README).toContain(
-      "ari 0.10 cannot read such a lock, so upgrade every copy of ari that reads the clone's run directory together",
+      "a lease of a task that was skipped records `skippedRuns`, and a run report can list the recovered kind `restarted`; ari 0.10 cannot read such a lock, lease or report, so upgrade every copy of ari that reads the clone's run directory together",
     );
     expect(README).toContain("the next run removes only that worktree's registration, never with `git worktree prune`");
     expect(README).toContain("which ari never passes to a task worktree");
@@ -142,6 +142,10 @@ describe("the documentation of a run that cleans up only its own worktrees and l
     );
     expect(README).toContain("check them first with the `git --git-dir=… --work-tree=. log …` command it names");
     expect(AGENTS).toContain("`process-space.ts`");
+    expect(AGENTS).toContain(
+      "which counts the lock as this machine's when both values are present and equal, whatever the host names; a different or missing value never outweighs a different host name",
+    );
+    expect(AGENTS).not.toContain("which only proves a shared process table and never outweighs a different host name");
     expect(AGENTS).toContain("never `git worktree prune`");
     expect(SECURITY).toContain(
       "records `processSpace`, a sha256 of a fixed prefix with the kernel's boot id and the pid namespace, never the raw values",

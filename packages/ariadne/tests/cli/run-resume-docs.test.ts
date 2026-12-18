@@ -77,7 +77,7 @@ describe("the documentation of a stranded lease", () => {
 
   test("every page says that a failed re-verification waits for a commit or a move of the branch", () => {
     expect(section(REFERENCE, "#### How a lease moves on")).toContain(
-      "at step `verify`, which waits until the integration branch or the task branch moves",
+      "after a failed re-verification (step `verify`), which waits until the integration branch or the task branch moves; a git failure at any step is retried in the next run",
     );
     expect(DESIGN).toContain(
       "A re-verification that failed waits at step `verify` until the integration branch or the task branch moves",
@@ -92,7 +92,12 @@ describe("the documentation of a stranded lease", () => {
     expect(DESIGN).toContain("(`recovered` kind `restarted`)");
     expect(DESIGN).toContain("no sleep pass after `done` and no pruning of run files");
     expect(DESIGN).toContain(AMEND);
-    expect(README).toContain("after 2 skipped runs in a row it is `blocked`");
+    expect(README).toContain("after its agent loop is skipped in 2 runs in a row it is `blocked`");
+    expect(README).toContain("the task stays `skipped` in every run without blocking");
+    expect(DESIGN).toContain("A recovery error also leaves the lease `skipped`");
+    expect(DESIGN).not.toContain("a worker's error, a recovery error)");
+    expect(section(REFERENCE, "#### The queue")).toContain("but it never counts toward `skippedRuns`");
+    expect(section(REFERENCE, "#### The queue")).not.toContain("or a recovery error) keeps its worktree");
     expect(README).toContain("removes the worktree without `--force`, so the task starts afresh");
     expect(README).toContain(AMEND);
     expect(README).toContain("only a task whose lease is still running is `skipped`");
