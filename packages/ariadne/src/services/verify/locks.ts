@@ -2,6 +2,7 @@ import type { Task } from "../../domain/types";
 import { hashDifferences } from "../gates";
 import { fileHashes, matchingBlobs, treeEntries } from "../repo";
 import type { TaskHistory } from "./authority";
+import { commitPaths } from "./commit-paths";
 import type { GateOutcome, VerifyContext } from "./context";
 import { shortCommit } from "./record-history";
 
@@ -15,9 +16,29 @@ export async function lockedOutcome(context: VerifyContext, history: TaskHistory
   const differences =
     base.commit === null
       ? hashDifferences(task.record.lockHashes, await fileHashes(context.root, globs))
-      : hashDifferences(await blobsAt(context, base.commit, globs), await blobsAt(context, context.window.head, globs));
+      : await blobDifferences(context, base.commit, globs);
   const outcome = { current: differences.length === 0, details: differences };
   return base.attested === null || globs.length === 0 ? outcome : { ...outcome, attested: base.attested };
+}
+
+async function blobDifferences(context: VerifyContext, base: string, globs: readonly string[]): Promise<string[]> {
+  const { head, mode, target } = context.window;
+  const before = await blobsAt(context, base, globs);
+  const after = await blobsAt(context, head, globs);
+  if (mode !== "base" || target === null) return hashDifferences(before, after);
+  const upstream = await blobsAt(context, target, globs);
+  const paths = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  const taken = paths.filter((path) => before[path] !== after[path] && after[path] === upstream[path]);
+  if (taken.length === 0) return hashDifferences(before, after);
+  const touched = new Set(
+    (await commitPaths(context.root, [head, "--not", base, target], "skip")).map(({ path }) => path),
+  );
+  const fromRef = new Set(taken.filter((path) => !touched.has(path)));
+  return hashDifferences(withoutPaths(before, fromRef), withoutPaths(after, fromRef));
+}
+
+function withoutPaths(blobs: Record<string, string>, paths: ReadonlySet<string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(blobs).filter(([path]) => !paths.has(path)));
 }
 
 function blobBase(context: VerifyContext, history: TaskHistory): BlobBase {

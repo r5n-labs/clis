@@ -10,16 +10,12 @@ import { type ContractFields, regressionProbe } from "../helpers/tasks";
 import {
   cloneOf,
   counterLines,
-  DONE_FILE,
-  docsTask,
   entryOf,
-  finishedTask,
   LOCKED_FILE,
   recordPath,
   rewriteRecord,
   SEED,
   short,
-  sourceTask,
   TAMPERED,
   type Verified,
   verifyIn,
@@ -238,60 +234,5 @@ describe("ari verify recomputes the regression gate of a done bugfix task", () =
       details: [`changed ${LOCKED_FILE}`],
       ok: false,
     });
-  });
-});
-
-describe("ari verify --base on a branch that merged <ref>", () => {
-  const SHARED = "src/shared.test.ts";
-
-  async function stackedTasks(): Promise<void> {
-    await repo.git("checkout", "--quiet", "-b", "feature");
-    await finishedTask(repo, sourceTask(), { [DONE_FILE]: "done\n", [SHARED]: "export {};\n" });
-  }
-
-  async function mergeMain(): Promise<void> {
-    await repo.git("checkout", "--quiet", "main");
-    repo.write("docs/upstream.md", "upstream work\n");
-    await repo.commitAll("upstream work");
-    await repo.git("checkout", "--quiet", "feature");
-    await repo.git("merge", "--quiet", "--no-edit", "main");
-  }
-
-  test("keeps the locks of a later task on a file that an earlier task of the branch added", async () => {
-    await stackedTasks();
-    const later = await finishedTask(repo, docsTask({ lock: [SHARED] }), { "docs/done.md": "done\n" });
-    await mergeMain();
-
-    const { exitCode, report } = await verifyIn(repo, ["--base", "main"]);
-
-    expect(report.failed).toEqual([]);
-    expect(entryOf(report, later.id).gates.find((gate) => gate.gate === "locked")).toMatchObject({ ok: true });
-    expect(exitCode).toBe(0);
-  });
-
-  test("compares the locked files with the parent of the start commit when that is a commit of the range", async () => {
-    await stackedTasks();
-    const id = await startedTask(repo, docsTask({ lock: [SHARED] }));
-    repo.write("docs/done.md", "done\n");
-    await expectOk(repo, ["done"]);
-    rewriteRecord(repo.root, id, (record) => {
-      record.base = MADE_UP_BASE;
-    });
-    await repo.commitAll(`finish ${id}`);
-    const parent = await repo.git("rev-parse", "HEAD~1");
-    await mergeMain();
-
-    const { exitCode, report } = await verifyIn(repo, ["--base", "main"]);
-    const missing = `the base commit ${short(MADE_UP_BASE)} is not in this clone`;
-
-    expect(report.failed).toEqual([]);
-    expect(entryOf(report, id).attested).toContainEqual(
-      attested(
-        "locked",
-        "implement",
-        `${missing}; the locked files are compared with ${short(parent)}, the parent of the start commit`,
-      ),
-    );
-    expect(exitCode).toBe(0);
   });
 });

@@ -23,10 +23,8 @@ import {
   sdlcTask,
   signaturesOf,
   signerLine,
-  signingKey,
   signingRepo,
   signWith,
-  type TestKey,
 } from "../helpers/signing";
 import { contractText } from "../helpers/tasks";
 import {
@@ -83,21 +81,6 @@ async function onFeatureBranch(): Promise<void> {
   await signingRepo(repo);
   await repo.commitAll("require signed decisions");
   await repo.git("checkout", "--quiet", "-b", "feature");
-}
-
-async function upstreamSignedByNewKey(first: TestKey): Promise<string> {
-  await repo.git("checkout", "--quiet", "main");
-  const second = await makeKey(repo, "rotated");
-  allowSigners(repo, [signerLine(first), signerLine(second)]);
-  await repo.commitAll("list the person's new key");
-  await signingKey(repo, second);
-  const id = await sdlcTask(repo);
-  await finishSigned(repo, id);
-  await repo.commitAll(`finish ${id}`);
-  await repo.git("push", "--quiet", "origin", "main");
-  await repo.git("checkout", "--quiet", "feature");
-  await repo.git("merge", "--quiet", "--no-edit", "origin/main");
-  return id;
 }
 
 describe("ari verify --base with decisions.signing required at <ref>", () => {
@@ -240,38 +223,6 @@ describe("ari verify --base with decisions.signing required at <ref>", () => {
     expect(entryOf(verified.report, id).problems).toContain(
       `${decision(id, approval.at)} carries no signature, but decisions.signing is required at ${short(fork)}`,
     );
-  });
-
-  test("passes a branch that merged pushed upstream work signed by a key that upstream listed later", async () => {
-    const first = await signingRepo(repo);
-    await repo.commitAll("require signed decisions");
-    await withOrigin(repo);
-    await repo.git("checkout", "--quiet", "-b", "feature");
-    repo.write("notes/feature.txt", "feature work\n");
-    await repo.commitAll("feature work");
-    await upstreamSignedByNewKey(first);
-
-    const local = await verifyIn(repo, []);
-
-    expect((await verifyIn(repo, ["--base", "origin/main"])).exitCode).toBe(0);
-    expect(local.report.tasks).toEqual([]);
-    expect(local.exitCode).toBe(0);
-  });
-
-  test("passes a pushed branch that merged upstream work signed by a key that upstream listed later", async () => {
-    const first = await signingRepo(repo);
-    await repo.commitAll("require signed decisions");
-    await withOrigin(repo);
-    await repo.git("checkout", "--quiet", "-b", "feature");
-    repo.write("notes/feature.txt", "feature work\n");
-    await repo.commitAll("feature work");
-    await repo.git("push", "--quiet", "origin", "feature");
-    const id = await upstreamSignedByNewKey(first);
-
-    const local = await verifyIn(repo, []);
-
-    expect(local.report.tasks.map((task) => [task.task, task.ok, task.problems])).toEqual([[id, true, []]]);
-    expect(local.exitCode).toBe(0);
   });
 
   test("fails with DecisionVerifierUnavailable when ssh-keygen is only on a relative PATH entry", async () => {

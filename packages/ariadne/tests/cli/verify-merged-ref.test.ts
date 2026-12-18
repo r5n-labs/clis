@@ -1,0 +1,130 @@
+import { describe, expect, test } from "bun:test";
+import { expectOk, startedTask } from "../helpers/cli";
+import { perTestRepo, seededRepo } from "../helpers/git-repo";
+import {
+  DONE_FILE,
+  docsTask,
+  entryOf,
+  finishedTask,
+  LOCKED_FILE,
+  rewriteRecord,
+  SEED,
+  short,
+  sourceTask,
+  TAMPERED,
+  verifyIn,
+} from "../helpers/verify";
+import { attested } from "../helpers/verify-forge";
+
+const SHARED = "src/shared.test.ts";
+const MADE_UP_BASE = "1234567890abcdef1234567890abcdef12345678";
+const UPSTREAM_LOCK = '{"upstream":true}\n';
+
+const repo = perTestRepo(() => seededRepo(SEED));
+
+async function onFeature(): Promise<void> {
+  await repo.git("checkout", "--quiet", "-b", "feature");
+}
+
+async function earlierTask(): Promise<void> {
+  await finishedTask(repo, sourceTask(), { [DONE_FILE]: "done\n", [SHARED]: "export {};\n" });
+}
+
+async function moveMain(files: Record<string, string> = { "docs/upstream.md": "upstream work\n" }): Promise<void> {
+  await repo.git("checkout", "--quiet", "main");
+  for (const [path, text] of Object.entries(files)) repo.write(path, text);
+  await repo.commitAll("upstream work");
+  await repo.git("checkout", "--quiet", "feature");
+}
+
+async function mergeMain(): Promise<void> {
+  await repo.git("merge", "--quiet", "--no-edit", "main");
+}
+
+function lockedGate(report: Awaited<ReturnType<typeof verifyIn>>["report"], id: string) {
+  return entryOf(report, id).gates.find((gate) => gate.gate === "locked");
+}
+
+describe("ari verify --base on a branch that merged <ref>", () => {
+  test("keeps the locks of a later task on a file that an earlier task of the branch added", async () => {
+    await onFeature();
+    await earlierTask();
+    const later = await finishedTask(repo, docsTask({ lock: [SHARED] }), { "docs/done.md": "done\n" });
+    await moveMain();
+    await mergeMain();
+
+    const { exitCode, report } = await verifyIn(repo, ["--base", "main"]);
+
+    expect(report.failed).toEqual([]);
+    expect(lockedGate(report, later.id)).toMatchObject({ ok: true });
+    expect(exitCode).toBe(0);
+  });
+
+  test("compares the locked files with the parent of the start commit when that is a commit of the range", async () => {
+    await onFeature();
+    await earlierTask();
+    const id = await startedTask(repo, docsTask({ lock: [SHARED] }));
+    repo.write("docs/done.md", "done\n");
+    await expectOk(repo, ["done"]);
+    rewriteRecord(repo.root, id, (record) => {
+      record.base = MADE_UP_BASE;
+    });
+    await repo.commitAll(`finish ${id}`);
+    const parent = await repo.git("rev-parse", "HEAD~1");
+    await moveMain();
+    await mergeMain();
+
+    const { exitCode, report } = await verifyIn(repo, ["--base", "main"]);
+    const missing = `the base commit ${short(MADE_UP_BASE)} is not in this clone`;
+
+    expect(report.failed).toEqual([]);
+    expect(entryOf(report, id).attested).toContainEqual(
+      attested(
+        "locked",
+        "implement",
+        `${missing}; the locked files are compared with ${short(parent)}, the parent of the start commit`,
+      ),
+    );
+    expect(exitCode).toBe(0);
+  });
+
+  test("does not count a change to a locked file that the branch took from <ref> by a merge", async () => {
+    await onFeature();
+    const { id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
+    await moveMain({ [LOCKED_FILE]: UPSTREAM_LOCK });
+    await mergeMain();
+
+    const { exitCode, report } = await verifyIn(repo, ["--base", "main"]);
+
+    expect(lockedGate(report, id)).toMatchObject({ details: [], ok: true });
+    expect(exitCode).toBe(0);
+  });
+
+  test("counts a locked file that a commit of the branch changed, also when <ref> holds the same content", async () => {
+    await onFeature();
+    const { id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
+    repo.write(LOCKED_FILE, UPSTREAM_LOCK);
+    await repo.commitAll("change the locked file on the branch");
+    await moveMain({ [LOCKED_FILE]: UPSTREAM_LOCK });
+    await mergeMain();
+
+    const { exitCode, report } = await verifyIn(repo, ["--base", "main"]);
+
+    expect(lockedGate(report, id)).toMatchObject({ details: [`changed ${LOCKED_FILE}`], ok: false });
+    expect(exitCode).toBe(1);
+  });
+
+  test("counts a locked file that the branch changed after merging <ref>", async () => {
+    await onFeature();
+    const { id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
+    await moveMain({ [LOCKED_FILE]: UPSTREAM_LOCK });
+    await mergeMain();
+    repo.write(LOCKED_FILE, TAMPERED);
+    await repo.commitAll("weaken the locked file");
+
+    const { exitCode, report } = await verifyIn(repo, ["--base", "main"]);
+
+    expect(lockedGate(report, id)).toMatchObject({ details: [`changed ${LOCKED_FILE}`], ok: false });
+    expect(exitCode).toBe(1);
+  });
+});
