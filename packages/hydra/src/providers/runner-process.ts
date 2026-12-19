@@ -4,10 +4,22 @@ import { existsSync } from "node:fs";
 import { unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Exit, errorCode, errorMessage } from "@r5n/cli-core";
-import { awaitRunnerExit, type HostProcess, PID_FILE, pidFileState, processSnapshot, runsJob } from "./processes";
+import {
+  awaitRunnerExit,
+  type HostProcess,
+  ownedRunnerGroups,
+  PID_FILE,
+  pidFileState,
+  processSnapshot,
+  readPid,
+  runsJob,
+} from "./processes";
 import { RUNNER_FILE } from "./runner-file";
+import { withRunnerLock } from "./runner-lock";
 
-export type StartResult = "running" | "started";
+export type StartResult = "running" | "started" | "unwanted";
+
+export type StartOptions = { wanted?: (id: string) => boolean };
 
 export type StopResult = "not-running" | "stale-pid" | "stopped";
 
@@ -66,32 +78,44 @@ export function notProvisioned(id: string, directory: string, problem: Provision
   });
 }
 
-export async function startRunnerProcess(id: string, directory: string): Promise<StartResult> {
+export async function startRunnerProcess(
+  id: string,
+  directory: string,
+  wanted: () => boolean = () => true,
+): Promise<StartResult> {
   const problem = provisioningProblem(directory);
   if (problem) throw notProvisioned(id, directory, problem, "start");
 
-  const state = await pidFileState(directory, await processSnapshot());
-  if (state.kind === "alive") return "running";
-  if (state.kind !== "absent") await removePidFile(directory);
+  return withRunnerLock(id, directory, async () => {
+    if (!wanted()) return "unwanted";
+    const processes = await processSnapshot();
+    const state = await pidFileState(directory, processes);
+    if (state.kind === "alive") return "running";
+    const groups = ownedRunnerGroups(directory, processes);
+    if (groups.length > 0) {
+      await adoptRunner(id, directory, groups, processes);
+      return "running";
+    }
+    if (state.kind !== "absent") await removePidFile(directory, state.pid);
 
-  const pid = await spawnRunner(id, directory);
-  await writeFile(join(directory, PID_FILE), String(pid));
-  return "started";
+    const pid = await spawnRunner(id, directory);
+    await writeFile(join(directory, PID_FILE), String(pid));
+    return "started";
+  });
 }
 
 export async function stopRunnerProcess(id: string, directory: string): Promise<StopResult> {
-  const state = await pidFileState(directory, await processSnapshot());
-  if (state.kind === "absent") return "not-running";
-  if (state.kind !== "alive") {
-    await removePidFile(directory);
-    return state.kind === "recycled" ? "stale-pid" : "not-running";
-  }
+  if (!existsSync(directory)) return "not-running";
+  const signalled = await withRunnerLock(id, directory, () => signalRunnerGroups(id, directory));
+  if (signalled.kind === "idle") return signalled.outcome;
 
-  signalRunner(id, state.pid);
-  if ((await awaitRunnerExit(directory, state.pid)) === "stopped") return "stopped";
+  if ((await awaitRunnerExit(directory, signalled.tracked)) === "stopped") {
+    await withRunnerLock(id, directory, () => removePidFile(directory, signalled.recorded));
+    return "stopped";
+  }
   throw new Exit(
     `Runner ${id} is still shutting down`,
-    `Hydra sent SIGTERM to pid ${state.pid} and its process group, which cancels a running job; check it with hydra status and retry`,
+    `Hydra sent SIGTERM to process group ${signalled.groups.join(", ")}, which cancels a running job; check it with hydra status and retry`,
     undefined,
     { tag: "RunnerStillStopping" },
   );
@@ -144,6 +168,46 @@ function signalRunner(id: string, pid: number): void {
   }
 }
 
-async function removePidFile(directory: string): Promise<void> {
+type Signalled =
+  | { kind: "idle"; outcome: StopResult }
+  | { groups: number[]; kind: "signalled"; recorded?: number; tracked?: number };
+
+async function signalRunnerGroups(id: string, directory: string): Promise<Signalled> {
+  const processes = await processSnapshot();
+  const state = await pidFileState(directory, processes);
+  const tracked = state.kind === "alive" ? state.pid : undefined;
+  const recorded = state.kind === "absent" ? undefined : state.pid;
+  const groups = [
+    ...new Set([...(tracked === undefined ? [] : [tracked]), ...ownedRunnerGroups(directory, processes)]),
+  ];
+  if (groups.length === 0) {
+    await removePidFile(directory, recorded);
+    return { kind: "idle", outcome: state.kind === "recycled" ? "stale-pid" : "not-running" };
+  }
+  for (const group of groups) signalRunner(id, group);
+  return { groups, kind: "signalled", recorded, tracked };
+}
+
+async function adoptRunner(
+  id: string,
+  directory: string,
+  groups: readonly number[],
+  processes: readonly HostProcess[],
+): Promise<void> {
+  const [group] = groups;
+  if (groups.length === 1 && group !== undefined && processes.some((process) => process.pid === group)) {
+    await writeFile(join(directory, PID_FILE), String(group));
+    return;
+  }
+  throw new Exit(
+    `Runner ${id} has Runner processes that Hydra does not track (process group ${groups.join(", ")})`,
+    `Stop them with hydra stop <profile> ${id}, then start the runner again`,
+    undefined,
+    { tag: "RunnerUntracked" },
+  );
+}
+
+async function removePidFile(directory: string, expected: number | undefined): Promise<void> {
+  if (expected === undefined || (await readPid(directory)) !== expected) return;
   await unlink(join(directory, PID_FILE)).catch(() => undefined);
 }

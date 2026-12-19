@@ -3,7 +3,7 @@ import { args, color, log, note, positionals, spinner, UsageError } from "@r5n/c
 import { consented } from "../../consent";
 import { defineCommand, type HydraContext } from "../../define-command";
 import { createProvider } from "../../providers";
-import { assertRecordedDirectory, dropRunnerRecords } from "../../runner-records";
+import { assertRecordedDirectory, dropRunnerRecords, setDesiredState } from "../../runner-records";
 import type { Profile } from "../../types";
 import { requireProfiles, resolveProfile } from "../../utils";
 
@@ -148,6 +148,7 @@ async function removeProfile(ctx: ProfileContext, profileName: string): Promise<
   for (const entry of own) {
     s.start(`Stopping and removing ${entry.id}...`);
     try {
+      await setDesiredState(ctx.config, profileName, [entry.id], "stopped");
       await provider.remove([entry]);
     } catch (error) {
       s.stop(`${color.red("✗")} ${entry.id}`);
