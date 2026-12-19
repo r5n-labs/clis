@@ -65,28 +65,15 @@ export async function restoreSnapshot(root: string, id: string, options: Restore
   const notRestored = entry.artifacts
     .filter(({ path }) => !isRestorablePath(path))
     .map(({ path }) => ({ path, reason: OUTSIDE_DESIGNS }));
-  const plan = planWrites(root, designs);
   const dryRun = options.dryRun === true;
-  const { estimatedTokens, knowledge, sha256, text } = entry.context;
-  const rows = plan.write.map(({ artifact, before }) => ({
-    before: before?.sha256 ?? null,
-    path: artifact.path,
-    sha256: artifact.file.sha256,
-  }));
-  const report: RestoreReport = {
-    context: { estimatedTokens, knowledge, sha256, text },
-    dryRun,
-    ledger: null,
-    notRestored,
-    notice: plan.write.length === 0 ? null : approvalNotice(entry.task),
-    snapshot: id,
-    task: entry.task,
-    unchanged: plan.unchanged,
-    written: rows,
-  };
-  if (dryRun || plan.write.length === 0) return report;
+  const planned = planWrites(root, designs);
+  const report = reportOf(entry, notRestored, planned, dryRun);
+  if (dryRun || planned.write.length === 0) return report;
   const at = (options.clock ?? systemClock)();
   return withSnapshotLock(state, () => {
+    const plan = planWrites(root, designs);
+    const current = reportOf(entry, notRestored, plan, dryRun);
+    if (plan.write.length === 0) return current;
     for (const { artifact } of plan.write) {
       writeAtomically(join(root, artifact.path), snapshotBytes(artifact.file));
     }
@@ -105,8 +92,32 @@ export async function restoreSnapshot(root: string, id: string, options: Restore
       })),
     });
     removeSnapshots(state, pruned);
-    return { ...report, ledger: logged.id };
+    return { ...current, ledger: logged.id };
   });
+}
+
+function reportOf(
+  entry: SaveEntry,
+  notRestored: RestoreReport["notRestored"],
+  plan: Plan,
+  dryRun: boolean,
+): RestoreReport {
+  const { estimatedTokens, knowledge, sha256, text } = entry.context;
+  return {
+    context: { estimatedTokens, knowledge, sha256, text },
+    dryRun,
+    ledger: null,
+    notRestored,
+    notice: plan.write.length === 0 ? null : approvalNotice(entry.task),
+    snapshot: entry.id,
+    task: entry.task,
+    unchanged: plan.unchanged,
+    written: plan.write.map(({ artifact, before }) => ({
+      before: before?.sha256 ?? null,
+      path: artifact.path,
+      sha256: artifact.file.sha256,
+    })),
+  };
 }
 
 function requireRestorable(entry: SaveEntry, status: string, contractHash: string): void {

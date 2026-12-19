@@ -1,6 +1,6 @@
 import { Exit } from "@r5n/cli-core";
 import { array, boolean, enums, nullable, number, string, unknown } from "banditypes";
-import { fileGlobProblem, globProblem } from "./glob";
+import { fileGlobProblem, globProblem, writtenGlobProblem } from "./glob";
 
 export class ValidationError extends Error {
   readonly _tag = "ValidationError";
@@ -130,6 +130,10 @@ export function readStringList(value: unknown, path: string): string[] {
 
 export function readGlobList(value: unknown, path: string): string[] {
   return readList(value, path, (item, itemPath) => readGlob(item, itemPath, globProblem));
+}
+
+export function readWrittenGlobList(value: unknown, path: string): string[] {
+  return readList(value, path, (item, itemPath) => readGlob(item, itemPath, writtenGlobProblem));
 }
 
 export function readFileGlobList(value: unknown, path: string): string[] {

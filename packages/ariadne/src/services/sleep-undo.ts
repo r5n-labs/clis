@@ -12,10 +12,13 @@ import {
   digestOf,
   hashOfFile,
   isWorkEntry,
+  pruneLedger,
   readLedger,
+  SLEEP_LEDGER_KEEP,
   snapshotBytes,
   undoneBy,
   withSleepLock,
+  withWarnings,
   writeLedger,
 } from "./sleep-ledger";
 import type {
@@ -29,6 +32,7 @@ import type {
 import {
   ARI_DIRECTORY,
   knowledgePath,
+  readConfig,
   readRecord,
   recordIds,
   stateDirectory,
@@ -43,8 +47,9 @@ export type UndoReport = {
   unpromoted: PromotedNotes[];
   journalsNotRestored: string[];
   ledger: string;
+  warnings?: string[];
 };
-export type UndoPreview = Omit<UndoReport, "ledger"> & { dryRun: true };
+export type UndoPreview = Omit<UndoReport, "ledger" | "warnings"> & { dryRun: true };
 export type UndoOptions = { clock?: Clock };
 
 type UndoPlan = {
@@ -55,7 +60,7 @@ type UndoPlan = {
 };
 
 const KNOWLEDGE_DIRECTORY = "knowledge";
-const HISTORY_HINT = "Every 'ari memory --sleep' pass and '--apply' writes an entry under <git-path>/ari/sleep/";
+const HISTORY_HINT = `Every 'ari memory --sleep' pass that changed something and every '--apply' writes an entry under <git-path>/ari/sleep/, which keeps the newest ${SLEEP_LEDGER_KEEP}`;
 
 export async function undoSleep(root: string, id: string | undefined, options: UndoOptions = {}): Promise<UndoReport> {
   const state = await stateDirectory(root);
@@ -75,7 +80,7 @@ export async function undoSleep(root: string, id: string | undefined, options: U
       undoes: plan.target.id,
       unpromoted: view.unpromoted,
     });
-    return { ...view, ledger: entry.id };
+    return withWarnings<UndoReport>({ ...view, ledger: entry.id }, pruneLedger(state, entry.id));
   });
 }
 
@@ -96,9 +101,10 @@ export async function restoreKnowledge(root: string, local: string, id: string):
       return restored;
     });
   }
-  const entry = requireArchived(requireEntry(root, id));
+  readConfig(root);
   const state = await stateDirectory(root);
   return withSleepLock(state, () => {
+    const entry = requireArchived(requireEntry(root, id));
     const path = knowledgePath(root, id);
     const current = digestOf(path);
     const ledger = readLedger(state);
@@ -187,7 +193,7 @@ function reopenable(root: string, promoted: readonly PromotedNotes[]): PromotedN
   });
 }
 
-function viewOf(plan: UndoPlan): Omit<UndoReport, "ledger"> {
+function viewOf(plan: UndoPlan): Omit<UndoReport, "ledger" | "warnings"> {
   return {
     journalsNotRestored: plan.target.pruned.map((journal) => journal.task),
     removed: plan.remove.map(({ id, sha256 }) => ({ id, sha256 })),

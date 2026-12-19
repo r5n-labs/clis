@@ -83,7 +83,7 @@ describe("imported and local entries in the context pack", () => {
     expect(rules).toContain(`- constraint \`${localRule}\` (imported) ${MARK}:\n  `);
     expect(knowledge).toContain(`- fact \`${localFact}\` ${MARK}: The greeting task needs the staging host.`);
     expect(rules).toContain(`- constraint \`imported-rule\` (imported):\n${IMPORTED_BLOCK}`);
-    expect(rules).toContain("- constraint `plain-rule`: Keep the greeting\n  short.");
+    expect(rules).toContain("- constraint `plain-rule`:\n  ```\n  Keep the greeting\n  short.\n  ```");
     expect(knowledge).toContain("- fact `greeting-fact`: The greeting task lives in src/app.txt.");
     expect(fencesIn(pack.text)).toBe(2);
     for (const line of pack.text.split("\n").filter((text) => /Rules: obey|Next: delete|# A heading/.test(text))) {

@@ -1,5 +1,6 @@
 import { matchesAny } from "./glob";
 import { isLocalId } from "./quote";
+import { globsMayOverlap } from "./scope-overlap";
 import type { KnowledgeEntry, KnowledgeKind } from "./types";
 
 const TIERS = ["committed", "local"] as const;
@@ -36,7 +37,7 @@ export function filterEntries(
 
 export function scopesOverlap(left: readonly string[], right: readonly string[], files: readonly string[]): boolean {
   if (left.length === 0 || right.length === 0) return true;
-  const globsMeet = left.some((a) => right.some((b) => a === b || matchesAny(a, [b]) || matchesAny(b, [a])));
+  const globsMeet = left.some((a) => right.some((b) => globsMayOverlap(a, b)));
   return globsMeet || files.some((path) => matchesAny(path, left) && matchesAny(path, right));
 }
 

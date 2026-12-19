@@ -1,17 +1,20 @@
 import { Exit } from "@r5n/cli-core";
+import { protectedBytes } from "../knowledge";
 import { readSleepFacts } from "../sleep";
 import { type SleepDue, sleepDue } from "../sleep-due";
+import { listKnowledge } from "../store";
 import { type DoctorCheck, fail, pass, warn } from "./result";
 
 const KNOWLEDGE = "knowledge size";
 const SLEEP = "sleep";
 const SLEEP_COMMAND = "ari memory --sleep";
 const DOCTOR_COMMAND = "ari doctor";
+const PERSON_HINT = "A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json";
 
 export async function checkMemory(root: string): Promise<DoctorCheck[]> {
   try {
     const due = sleepDue(await readSleepFacts(root));
-    return [sizeCheck(due), dueCheck(due)];
+    return [sizeCheck(root, due), dueCheck(due)];
   } catch (error) {
     if (!(error instanceof Exit)) throw error;
     const how = error.hint === undefined || error.hint.length === 0 ? "Fix it by hand" : error.hint.replace(/\.$/, "");
@@ -19,10 +22,16 @@ export async function checkMemory(root: string): Promise<DoctorCheck[]> {
   }
 }
 
-function sizeCheck({ activeBytes, maxBytes }: SleepDue): DoctorCheck {
+function sizeCheck(root: string, { activeBytes, maxBytes }: SleepDue): DoctorCheck {
   const used = `${activeBytes} of ${maxBytes} bytes of active knowledge`;
   if (activeBytes <= maxBytes) return pass(KNOWLEDGE, used);
-  return warn(KNOWLEDGE, `${used}: over the budget`, SLEEP_COMMAND);
+  const held = protectedBytes(listKnowledge(root));
+  if (held <= maxBytes) return warn(KNOWLEDGE, `${used}: over the budget`, SLEEP_COMMAND);
+  return warn(
+    KNOWLEDGE,
+    `${used}: over the budget, and constraints and decisions alone hold ${held} bytes, so the sleep pass archives nothing for it`,
+    PERSON_HINT,
+  );
 }
 
 function dueCheck(due: SleepDue): DoctorCheck {

@@ -19,6 +19,13 @@ export function nextTimestampId(at: string, taken: (id: string) => boolean): str
   return withSuffix(base, suffix);
 }
 
+export function nextTimestampIdAfter(at: string, newest: string | undefined, taken: (id: string) => boolean): string {
+  const stamp = at.replace(NON_TIMESTAMP_CHARACTERS, "");
+  if (newest === undefined || compareTimestampIds(stamp, newest) > 0) return nextTimestampId(stamp, taken);
+  const [base = stamp] = idParts(newest);
+  return nextTimestampId(base, (candidate) => compareTimestampIds(candidate, newest) <= 0 || taken(candidate));
+}
+
 export function timestampedFiles(directory: string): string[] {
   if (!existsSync(directory)) return [];
   return readdirSync(directory).filter(

@@ -5,14 +5,8 @@ import { serialiseEntry } from "../../domain/knowledge";
 import type { KnowledgeEntry, KnowledgeKind } from "../../domain/types";
 import { type Clock, systemClock } from "../clock";
 import { allocateId, dateOf, entryFrom } from "../knowledge";
-import {
-  listLocalKnowledge,
-  localIdFor,
-  localIds,
-  withImportLock,
-  withLocalLock,
-  writeLocalEntry,
-} from "../local-knowledge";
+import { localIdFor, localIds, withImportLock, withLocalLock, writeLocalEntry } from "../local-knowledge";
+import { committedTexts, exemptionRevision, heldLocalTier, type LocalTier, localTierWith } from "../privacy-guard";
 import {
   knowledgeIds,
   listKnowledge,
@@ -51,11 +45,13 @@ export async function applyImport(
   const state = await stateDirectory(root);
   const pathProblem = await proposalPathProblem(root, file);
   const at = (options.clock ?? systemClock)();
-  check(context, file, config.knowledge, pathProblem, options.from);
+  const committed = await committedTexts(root, await exemptionRevision(root));
+  check(context, file, config.knowledge, pathProblem, options.from, localTierWith(local, committed, true));
   return withImportLock(local, () =>
     withKnowledgeIdsLock(state, () =>
       withLocalLock(local, () => {
-        const checked = check(context, file, config.knowledge, pathProblem, options.from);
+        const tier = heldLocalTier(local, committed, true);
+        const checked = check(context, file, config.knowledge, pathProblem, options.from, tier);
         const planned = plan(context, checked.proposal, dateOf(at));
         const entry = writeImportEntry(local, at, {
           created: planned.map(createdRecord),
@@ -94,7 +90,9 @@ export async function previewImport(
   const config = readConfig(context.root);
   const pathProblem = await proposalPathProblem(context.root, file);
   const at = (options.clock ?? systemClock)();
-  const checked = check(context, file, config.knowledge, pathProblem, options.from);
+  const committed = await committedTexts(context.root, await exemptionRevision(context.root));
+  const tier = localTierWith(context.local, committed, true);
+  const checked = check(context, file, config.knowledge, pathProblem, options.from, tier);
   return { ...viewOf(plan(context, checked.proposal, dateOf(at)), checked.proposal), dryRun: true };
 }
 
@@ -104,6 +102,7 @@ function check(
   limits: { maxBytes: number; maxEntryBytes: number },
   pathProblem: string | null,
   from: string | undefined,
+  tier: LocalTier,
 ): Checked {
   const read = readImportProposalFile(file, limits.maxEntryBytes);
   const state = readImportState({ ...context, from });
@@ -121,7 +120,7 @@ function check(
       committed: listKnowledge(context.root),
       directory,
       files: state.files,
-      local: listLocalKnowledge(context.local),
+      tier,
       maxBytes: limits.maxBytes,
     }),
   ];

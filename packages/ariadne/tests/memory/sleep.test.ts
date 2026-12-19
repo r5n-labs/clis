@@ -276,16 +276,28 @@ describe("the sleep pass after the last stage", () => {
 });
 
 describe("ari memory --sleep", () => {
-  test("reports the pass as JSON and rejects --force without --apply", () => {
+  test("reports the pass as JSON and rejects --force without --apply", async () => {
     const { data, exitCode } = ariJson<SleepReport>(repo, "memory", "--sleep");
     expect(exitCode).toBe(0);
     expect(data).toEqual({
       activeBytes: 0,
       archived: [],
       candidates: { clusters: [], decisions: [], notes: [] },
-      ledger: expect.stringMatching(LEDGER_ID),
+      ledger: null,
       maxBytes: 60000,
       pruned: [],
+    });
+    const id = await doneTask(repo, "Ship it", "src/done.txt");
+    await recordContextIds(repo, id, ["late-entry"]);
+    const pruning = ariJson<SleepReport>(repo, "memory", "--sleep");
+    expect(pruning.exitCode).toBe(0);
+    expect(pruning.data).toEqual({
+      activeBytes: 0,
+      archived: [],
+      candidates: { clusters: [], decisions: [], notes: [] },
+      ledger: expect.stringMatching(LEDGER_ID),
+      maxBytes: 60000,
+      pruned: [{ events: 1, task: id }],
     });
 
     expect(ari(repo, "memory", "--sleep", "--force").exitCode).toBe(2);

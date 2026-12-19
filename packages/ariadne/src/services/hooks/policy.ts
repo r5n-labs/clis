@@ -7,7 +7,7 @@ import { resolvePack } from "../../domain/packs";
 import type { JournalEvent } from "../../domain/types";
 import { treeHash } from "../repo";
 import { insideRun } from "../run-marker";
-import { sleep, sleepWhenPending } from "../sleep";
+import { sleepWhenPending } from "../sleep";
 import { snapshotAutomatically } from "../snapshots/save";
 import { appendJournal, listProjectPacks, RECORD_GLOB } from "../store";
 import type { ActiveWorkspace } from "./active";
@@ -20,6 +20,7 @@ import { editProblem } from "./write-policy";
 
 type StopMarker = { task: string; tree: string };
 type OpenedProject = { project: Project | null; fault: string | null };
+type HookSleepFailure = { when: string; hint: string };
 
 const STOP_MARKER_FILE = "stop.json";
 const JOURNAL_COMMAND_LIMIT = 500;
@@ -33,6 +34,14 @@ const UNDECIDED: HookOutcome = {
   },
   expired: true,
   warning: "ari hook ran out of time",
+};
+const SLEEP_AT_STOP: HookSleepFailure = {
+  hint: "Run 'ari memory --sleep' to see the failure, or set knowledge.sleepOnStop to false",
+  when: "at stop",
+};
+const SLEEP_BEFORE_COMPACTION: HookSleepFailure = {
+  hint: "Run 'ari memory --sleep' to see the failure",
+  when: "before compaction",
 };
 const stopMarkerSchema = object({ task: string(), tree: string() });
 
@@ -128,14 +137,16 @@ async function decide(input: HookInput, workspace: ActiveWorkspace, warnings: st
       return ALLOW;
     case "stop": {
       const decision = await stopDecision(workspace, warnings);
-      if (decision.kind === "allow" && workspace.config.knowledge.sleepOnStop) await sleepAtStop(workspace.root);
+      if (decision.kind === "allow" && workspace.config.knowledge.sleepOnStop) {
+        await sleepFromHook(workspace.root, warnings, SLEEP_AT_STOP);
+      }
       return decision;
     }
     case "pre-compact": {
       const snapshot = await snapshotBeforeCompaction(workspace);
       if (snapshot !== null) warnings.push(snapshot);
       journal(workspace, { detail: {}, type: "compact" });
-      await sleepBeforeCompaction(workspace.root);
+      await sleepFromHook(workspace.root, warnings, SLEEP_BEFORE_COMPACTION);
       return ALLOW;
     }
     case "session-start":
@@ -187,25 +198,12 @@ async function snapshotBeforeCompaction(workspace: ActiveWorkspace): Promise<str
   return snapshot.warning;
 }
 
-async function sleepAtStop(root: string): Promise<void> {
+async function sleepFromHook(root: string, warnings: string[], failure: HookSleepFailure): Promise<void> {
+  if (insideRun()) return;
   try {
-    await sleepWhenPending(root);
+    warnings.push(...((await sleepWhenPending(root))?.warnings ?? []));
   } catch (error) {
-    throw new Exit(
-      `the sleep pass at stop failed (${errorMessage(error)})`,
-      "Run 'ari memory --sleep' to see the failure, or set knowledge.sleepOnStop to false",
-    );
-  }
-}
-
-async function sleepBeforeCompaction(root: string): Promise<void> {
-  try {
-    await sleep(root);
-  } catch (error) {
-    throw new Exit(
-      `the sleep pass before compaction failed (${errorMessage(error)})`,
-      "Run 'ari memory --sleep' to see the failure",
-    );
+    throw new Exit(`the sleep pass ${failure.when} failed (${errorMessage(error)})`, failure.hint);
   }
 }
 

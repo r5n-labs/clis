@@ -3,12 +3,20 @@ import type { Approval, GateResult, Note, NoteAuthor, TaskRecord } from "./types
 export type StageClass = "passed" | "failed" | "escalated" | "waiting" | "unavailable";
 export type GateClass = "people" | "unavailable" | "escalate" | "verdict";
 export type ReviewSummaryKind = "passed" | "failed" | "escalated" | "unavailable";
+export type AriFileHeld = "local text" | "private data";
 
 export const RUN_NOTE_AUTHOR: NoteAuthor = "run";
 export const RUN_BLOCK_AUTHOR = "ari run";
 export const REVIEWER_ASKS = "The reviewer asks: ";
 
 const REVIEW_SUMMARY_HEAD = "the review agent ";
+const ARI_FILES_HEAD = "changed .ari or instruction";
+const ARI_FILE_ONE = "file holds";
+const ARI_FILES_MANY = "files hold";
+const ARI_FILES_HELD: readonly AriFileHeld[] = ["local text", "private data"];
+const ARI_FILES_SUMMARY = new RegExp(
+  `; \\d+ ${ARI_FILES_HEAD.replaceAll(".", "\\.")} (?:${ARI_FILE_ONE}|${ARI_FILES_MANY}) (?:${ARI_FILES_HELD.join("|")})$`,
+);
 const QUESTION_PREFIX = "question: ";
 const REVIEW_SUMMARY_TAILS: Record<ReviewSummaryKind, string> = {
   escalated: "asks a person to decide",
@@ -39,7 +47,12 @@ export function escalationQuestion(gate: GateResult): string | null {
   return question.length === 0 ? null : question;
 }
 
+export function ariFilesHeld(files: number, held: AriFileHeld): string {
+  return `${files} ${ARI_FILES_HEAD} ${files === 1 ? ARI_FILE_ONE : ARI_FILES_MANY} ${held}`;
+}
+
 export function gateClass(gate: GateResult): GateClass {
+  if (ARI_FILES_SUMMARY.test(gate.summary)) return "verdict";
   if (gate.gate === "approval") return "people";
   if (gate.gate !== "review") return "verdict";
   if (gate.checks.length === 0) return "people";

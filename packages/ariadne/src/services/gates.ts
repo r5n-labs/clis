@@ -6,8 +6,7 @@ import { criteriaProblems, selectChecks } from "../domain/contract";
 import { designReport } from "../domain/design";
 import { matchesAny } from "../domain/glob";
 import { sha256Hex } from "../domain/hash";
-import { normaliseText } from "../domain/knowledge";
-import { reviewSummary } from "../domain/outcomes";
+import { type AriFileHeld, ariFilesHeld, reviewSummary } from "../domain/outcomes";
 import { reviewLimit, reviewLimitDetail } from "../domain/review-limit";
 import type {
   Approval,
@@ -16,7 +15,6 @@ import type {
   Contract,
   Gate,
   GateResult,
-  KnowledgeEntry,
   Pack,
   ReviewedState,
   Stage,
@@ -31,8 +29,8 @@ import {
   runSpecs,
   type StageExpectation,
 } from "./evidence";
-import { listLocalKnowledge, localDirectory } from "./local-knowledge";
 import { targetAt } from "./paths";
+import { changedAriFileProblems, committableFileMessages, type LocalTier, readLocalTier } from "./privacy-guard";
 import { evaluateRegression } from "./regression";
 import { changedFilesSince, fileHashes, treeHash } from "./repo";
 import { agentReviewGate } from "./review/run";
@@ -53,8 +51,8 @@ type Reviewer = { action: string; changed: (review: GateResult) => GateResult; r
 
 const TASK_ID_PLACEHOLDER = "{id}";
 const OUTSIDE_APPROVAL = [".ari/tasks/**", ".ari/knowledge/**"];
-export const LOCAL_ECHO_MIN_CHARS = 24;
-const REGEXP_SPECIALS = /[.*+?^${}()|[\]\\]/g;
+const PRIVACY_GATES: readonly Gate["kind"][] = ["scope", "artifact"];
+const REVIEW_KINDS: readonly Gate["kind"][] = ["approval", "review"];
 const CHANGED_DURING_REVIEW = "the working tree changed while the review ran";
 const CHANGED_AFTER_REVIEW = "the working tree changed while the gates after the review ran";
 const REVIEW_COMMAND_ACTION = "run review.command";
@@ -75,10 +73,49 @@ export async function evaluateStage(input: StageInput): Promise<GateResult[]> {
     results.push(reviewed.result);
     if (reviewed.recheck !== null) rechecks.push({ index, recheck: reviewed.recheck });
   }
-  if (rechecks.length === 0) return results;
-  const final = await currentState(context);
-  for (const { index, recheck } of rechecks) results[index] = recheck(final);
-  return results;
+  if (rechecks.length > 0) {
+    const final = await currentState(context);
+    for (const { index, recheck } of rechecks) results[index] = recheck(final);
+  }
+  return withAriFileProblems(results, context);
+}
+
+async function withAriFileProblems(results: GateResult[], context: GateContext): Promise<GateResult[]> {
+  const { root, stage, task } = context;
+  const except = stage.gates.flatMap((gate) =>
+    gate.kind === "artifact" && isStructured(gate) ? [artifactFile(gate.path, task.contract.id)] : [],
+  );
+  const found = await changedAriFileProblems(root, requireBase(task), await context.changedFiles(), except);
+  if (found.problems.length === 0) return results;
+  const index = carrierOf(results);
+  const carried = results[index];
+  if (carried === undefined) return results;
+  const held = [heldText(found.local, "local text"), heldText(found.private, "private data")].filter(
+    (text) => text !== null,
+  );
+  const failed = {
+    ...carried,
+    details: [...carried.details, ...found.problems],
+    ok: false,
+    summary: `${carried.summary}; ${held.join("; ")}`,
+  };
+  return results.map((result, position) => (position === index ? failed : result));
+}
+
+function carrierOf(results: readonly GateResult[]): number {
+  const named = PRIVACY_GATES.map((kind) => results.findIndex((result) => result.gate === kind)).find(
+    (index) => index >= 0,
+  );
+  const verdict = results.findIndex((result) => !REVIEW_KINDS.includes(result.gate));
+  return named ?? Math.max(verdict, 0);
+}
+
+function heldText(files: number, held: AriFileHeld): string | null {
+  return files === 0 ? null : ariFilesHeld(files, held);
+}
+
+function isStructured(gate: ArtifactGate): boolean {
+  return gate.sections !== undefined || gate.traceable === true;
 }
 
 export function currentStage(task: Task, pack: Pack): Stage {
@@ -144,7 +181,11 @@ async function evaluateGate(gate: OtherGate, context: GateContext): Promise<Gate
         root: context.root,
       });
     case "artifact":
-      return artifactGate(gate, context, gate.sections === undefined ? [] : await localEntriesOf(context.root));
+      return artifactGate(
+        gate,
+        context,
+        isStructured(gate) ? await readLocalTier(context.root, requireBase(context.task)) : null,
+      );
     case "command":
       return commandGate(gate.run, context);
   }
@@ -213,34 +254,11 @@ async function testsUnchangedGate(context: GateContext): Promise<GateResult> {
   return gateResult("tests-unchanged", differences.length === 0, summary, differences);
 }
 
-async function localEntriesOf(root: string): Promise<KnowledgeEntry[]> {
-  return listLocalKnowledge(await localDirectory(root));
-}
-
-function localProblems(path: string, text: string, local: readonly KnowledgeEntry[]): string[] {
-  const normalised = normaliseText(text);
-  return local.flatMap((entry) => {
-    const cited = new RegExp(`${escapeRegExp(entry.id)}(?![0-9a-f]|-\\d)`).test(text);
-    if (cited)
-      return [
-        `${path} cites the local entry ${entry.id}; local entries stay in this clone, so cite committed entries only`,
-      ];
-    const echo = normaliseText(entry.text);
-    const repeats = entry.status === "active" && echo.length >= LOCAL_ECHO_MIN_CHARS && normalised.includes(echo);
-    return repeats ? [`${path} repeats the text of the local entry ${entry.id}; local entries stay in this clone`] : [];
-  });
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(REGEXP_SPECIALS, "\\$&");
-}
-
-function artifactGate(gate: ArtifactGate, context: GateContext, local: readonly KnowledgeEntry[]): GateResult {
+function artifactGate(gate: ArtifactGate, context: GateContext, tier: LocalTier | null): GateResult {
   const { contract } = context.task;
   const relative = artifactFile(gate.path, contract.id);
   const file = join(context.root, relative);
   const stats = targetAt(file);
-  const structured = gate.sections !== undefined || gate.traceable === true;
   if (!stats?.isFile()) {
     const sections =
       gate.sections === undefined ? [] : [`Write ${relative} with the sections: ${gate.sections.join(", ")}`];
@@ -248,7 +266,7 @@ function artifactGate(gate: ArtifactGate, context: GateContext, local: readonly 
   }
   const size = `${relative} has ${stats.size} bytes`;
   const short = stats.size < gate.minBytes ? `${size}; it needs at least ${gate.minBytes}` : null;
-  if (!structured) return gateResult("artifact", short === null, short ?? size);
+  if (tier === null) return gateResult("artifact", short === null, short ?? size);
   const text = readFileSync(file, "utf8");
   const report = designReport({
     contractPath: contractFile(contract.id),
@@ -257,7 +275,7 @@ function artifactGate(gate: ArtifactGate, context: GateContext, local: readonly 
     requirements: { sections: gate.sections ?? [], traceable: gate.traceable === true },
     text,
   });
-  const found = [...report.problems, ...localProblems(relative, text, local)];
+  const found = [...report.problems, ...committableFileMessages(relative, text, tier)];
   const problems = short === null ? found : [short, ...found];
   if (problems.length > 0) {
     return gateResult(
@@ -278,7 +296,7 @@ export function artifactFile(path: string, id: string): string {
 }
 
 function isReview(gate: Gate): gate is ReviewGate {
-  return gate.kind === "approval" || gate.kind === "review";
+  return REVIEW_KINDS.includes(gate.kind);
 }
 
 async function reviewedGate(kind: ReviewKind, context: GateContext, last: boolean): Promise<Reviewed> {

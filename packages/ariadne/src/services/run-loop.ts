@@ -113,7 +113,9 @@ export async function finishStage(root: string, options: FinishOptions = {}): Pr
   const consolidated = sleeps ? await sleepAfterDone(root, id) : NO_SLEEP;
   const saved =
     completion.outcome === "advanced" ? await snapshotAutomatically(root, id, "stage", options) : NO_SNAPSHOT;
-  const warnings = [consolidated.warning, saved.warning].filter((warning) => warning !== null);
+  const warnings = [consolidated.warning, ...(consolidated.report?.warnings ?? []), saved.warning].filter(
+    (warning) => warning !== null,
+  );
   return { ...completion, sleep: consolidated.report, snapshot: saved.id, warnings };
 }
 

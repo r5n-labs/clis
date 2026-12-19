@@ -1,6 +1,7 @@
 import { escapeHidden } from "../../domain/visible-text";
 import type { SleepPreview, SleepReport } from "../../services/sleep";
 import type { AppliedProposal, ProposalPreview } from "../../services/sleep-apply";
+import type { MergeCluster } from "../../services/sleep-candidates";
 import type { EntryChange } from "../../services/sleep-changes";
 import type { SleepDue } from "../../services/sleep-due";
 import type { UndoPreview, UndoReport } from "../../services/sleep-undo";
@@ -9,6 +10,7 @@ export type DueResult = { due: SleepDue; sleep: SleepReport | SleepPreview | nul
 
 const NONE = "none";
 const DRY_RUN_NOTICE = "Dry run: nothing was written";
+const NO_LEDGER_ENTRY = "none, nothing changed";
 
 export function renderReport(report: SleepReport | SleepPreview): string {
   return escapeHidden(reportText(report));
@@ -25,13 +27,24 @@ function reportText(report: SleepReport | SleepPreview): string {
     `Archived entries: ${archived.length === 0 ? NONE : ""}`.trimEnd(),
     ...archived,
     `Active knowledge: ${report.activeBytes} of ${report.maxBytes} bytes`,
+    ...(report.protectedBytes === undefined ? [] : [protectedLine(report.protectedBytes, report.maxBytes)]),
     `Candidates: ${clusters.length} merge clusters, ${notes.length} unpromoted notes, ${decisions.length} overlapping decision pairs`,
-    ...clusters.map((cluster) => `  merge? ${cluster.ids.join(", ")} (similarity ${cluster.similarity})`),
+    ...clusters.map(
+      (cluster) => `  merge? ${cluster.ids.join(", ")} (similarity ${cluster.similarity}${differed(cluster)})`,
+    ),
     ...notes.map((item) => `  promote? ${item.task} note ${item.note}: ${item.text.split("\n")[0] ?? ""}`),
     ...decisions.map((pair) => `  reconcile? ${pair.ids.join(" and ")}`),
     ...("changes" in report ? renderChanges(report.changes) : []),
-    ...("ledger" in report ? [`Ledger entry: ${report.ledger}`] : []),
+    ...("ledger" in report ? [`Ledger entry: ${report.ledger ?? NO_LEDGER_ENTRY}`] : []),
   ].join("\n");
+}
+
+function protectedLine(held: number, maxBytes: number): string {
+  return `Constraints and decisions alone hold ${held} bytes, over knowledge.maxBytes (${maxBytes}), so the pass archived nothing for the budget; a person archives a constraint or decision, or raises knowledge.maxBytes`;
+}
+
+function differed(cluster: MergeCluster): string {
+  return cluster.differences === undefined ? "" : `; differs in ${cluster.differences.join(", ")}`;
 }
 
 export function renderApplied(applied: AppliedProposal | ProposalPreview): string {

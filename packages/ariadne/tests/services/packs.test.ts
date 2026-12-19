@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import type { GateKind, GateResult } from "../../src/domain/types";
@@ -11,6 +11,7 @@ import { type CheckFields, type ContractFields, clock, contractText, readyContra
 
 const GREETING_TEST = "grep -q hello src/greeting.txt\n";
 const CRITERIA = [{ checks: ["probe"], id: "AC-1", text: "The behaviour is proven by its check" }];
+const EXECUTABLE_MODE = 0o755;
 
 const repo = perTestRepo(() => createRepo());
 
@@ -30,6 +31,13 @@ async function startBugfix(title: string, run: string, extra: Partial<ContractFi
     ...extra,
   });
   return startTask(repo.root, id, { clock });
+}
+
+function bunOutsideHome(): string {
+  const shim = join(repo.parent, "bun");
+  writeFileSync(shim, `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} "$@"\n`);
+  chmodSync(shim, EXECUTABLE_MODE);
+  return shim;
 }
 
 function sha256(text: string): string {
@@ -214,7 +222,7 @@ describe("bugfix pack", () => {
   });
 
   test("the base run cannot resolve modules from the working tree", async () => {
-    const bun = JSON.stringify(process.execPath);
+    const bun = JSON.stringify(bunOutsideHome());
     repo.write(".gitignore", "node_modules\n");
     repo.write("lib/index.js", "module.exports = { fixed: false };\n");
     await repo.commitAll("base");

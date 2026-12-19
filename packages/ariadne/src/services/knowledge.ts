@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Exit } from "@r5n/cli-core";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { rankBm25 } from "../domain/bm25";
 import { type EntryFilter, filterEntries, NO_FILTER } from "../domain/entry-filter";
 import { slugify, uniqueId } from "../domain/ids";
@@ -7,7 +7,7 @@ import { KNOWLEDGE_KINDS, parseEntry, serialiseEntry } from "../domain/knowledge
 import { isLocalId } from "../domain/quote";
 import { utf8ByteLength } from "../domain/tokens";
 import type { KnowledgeEntry, KnowledgeKind, Task } from "../domain/types";
-import { readEnum, readGlobList, readNonEmptyString, ValidationError, withValidation } from "../domain/validate";
+import { readEnum, readNonEmptyString, readWrittenGlobList, ValidationError, withValidation } from "../domain/validate";
 import { type Clock, systemClock } from "./clock";
 import {
   listLocalKnowledge,
@@ -15,12 +15,13 @@ import {
   localIdFor,
   readLocalEntry,
   requireLocalBudget,
-  requireNoLocalTwin,
   rewriteLocalEntry,
   withLocalLock,
   writeLocalEntry,
 } from "./local-knowledge";
+import { type EntryGuard, entryTexts, withCommittable } from "./privacy-guard";
 import { runGit } from "./repo";
+import { withSleepLock } from "./sleep-ledger";
 import {
   knowledgeIds,
   knowledgePath,
@@ -43,9 +44,17 @@ export type KnowledgeSearch = { query: string; matches: KnowledgeMatch[] };
 export type KnowledgeView = { entry: KnowledgeEntry; uses: number };
 export type ListOptions = { all?: boolean; filter?: EntryFilter; files?: readonly string[] };
 export type ArchiveOptions = { force?: boolean };
-export type AddOptions = { clock?: Clock; sources?: readonly string[] };
+export type AddOptions = { clock?: Clock; sources?: readonly string[]; guard?: EntryGuard };
+export type KnowledgeBudget = { maxBytes: number; hint: string };
+export type CreateOptions = { guard?: EntryGuard; budget: KnowledgeBudget | null };
 
+const KNOWLEDGE_OVER_BUDGET = "KnowledgeOverBudget";
 const PROTECTED_KINDS: readonly KnowledgeKind[] = ["constraint", "decision"];
+const TASK_NOTE_HINT =
+  "Keep the rule as a task note with 'ari note \"<text>\"' so a later sleep proposal can promote it, and ask a person to archive a constraint or decision or to raise knowledge.maxBytes in .ari/config.json";
+const NO_TASK_HINT =
+  "No task is active, so ask a person to archive a constraint or decision or to raise knowledge.maxBytes in .ari/config.json; inside a task, keep the rule as a task note with 'ari note \"<text>\"' so a later sleep proposal can promote it";
+const UNGUARDED: EntryGuard = (write) => write();
 const KNOWLEDGE_ID_WORDS = 6;
 const ISO_DATE_LENGTH = 10;
 
@@ -67,7 +76,7 @@ export function readDraft(
   }
   return {
     kind: readEnum(KNOWLEDGE_KINDS, value.kind, `${path}.kind`),
-    scope: readGlobList(value.scope, `${path}.scope`),
+    scope: readWrittenGlobList(value.scope, `${path}.scope`),
     text,
   };
 }
@@ -102,27 +111,56 @@ export function createEntry(
   state: string,
   draft: EntryDraft,
   origin: Omit<EntryOrigin, "id">,
+  options: CreateOptions,
 ): KnowledgeEntry {
-  return withKnowledgeIdsLock(state, () => {
-    const taken = new Set(knowledgeIds(root));
-    for (;;) {
-      const entry = entryFrom(draft, { ...origin, id: allocateId(draft, taken) });
-      try {
-        writeKnowledgeEntry(root, entry);
-        return entry;
-      } catch (error) {
-        if (!knowledgeIds(root).includes(entry.id)) throw error;
+  const guard = options.guard ?? UNGUARDED;
+  return withKnowledgeIdsLock(state, () =>
+    guard(() => {
+      requireProtectedRoom(root, draft, options.budget);
+      const taken = new Set(knowledgeIds(root));
+      for (;;) {
+        const entry = entryFrom(draft, { ...origin, id: allocateId(draft, taken) });
+        try {
+          writeKnowledgeEntry(root, entry);
+          return entry;
+        } catch (error) {
+          if (!knowledgeIds(root).includes(entry.id)) throw error;
+        }
       }
-    }
-  });
+    }),
+  );
 }
 
 export function archived(entry: KnowledgeEntry, supersededBy: string | null): KnowledgeEntry {
   return { ...entry, status: "archived", supersededBy };
 }
 
-export function isProtected(entry: KnowledgeEntry): boolean {
+export function isProtected(entry: Pick<KnowledgeEntry, "kind">): boolean {
   return PROTECTED_KINDS.includes(entry.kind);
+}
+
+export function protectedBytes(entries: readonly KnowledgeEntry[]): number {
+  return protectedDraftBytes(entries.filter((entry) => entry.status === "active"));
+}
+
+export function protectedDraftBytes(drafts: readonly EntryDraft[]): number {
+  return drafts.filter(isProtected).reduce((sum, draft) => sum + utf8ByteLength(draft.text), 0);
+}
+
+function requireProtectedRoom(root: string, draft: EntryDraft, budget: KnowledgeBudget | null): void {
+  if (budget === null || !isProtected(draft)) return;
+  const total = protectedBytes(listKnowledge(root)) + protectedDraftBytes([draft]);
+  if (total <= budget.maxBytes) return;
+  throw new Exit(
+    `Constraints and decisions would hold ${total} bytes of active text, over knowledge.maxBytes (${budget.maxBytes})`,
+    budget.hint,
+    FAILURE_EXIT_CODE,
+    { tag: KNOWLEDGE_OVER_BUDGET },
+  );
+}
+
+function budgetFor(maxBytes: number, sources: readonly string[]): KnowledgeBudget {
+  return { hint: sources.length > 0 ? TASK_NOTE_HINT : NO_TASK_HINT, maxBytes };
 }
 
 export function dateOf(at: string): string {
@@ -179,7 +217,8 @@ export function addKnowledge(root: string, state: string, input: EntryDraft, opt
   );
   const created = dateOf((options.clock ?? systemClock)());
   const origin = { created, sources: [...(options.sources ?? [])], supersedes: [] };
-  return createEntry(root, state, draft, origin);
+  const budget = budgetFor(config.knowledge.maxBytes, origin.sources);
+  return createEntry(root, state, draft, origin, { budget, guard: options.guard });
 }
 
 export async function addGlobalNote(
@@ -189,8 +228,8 @@ export async function addGlobalNote(
 ): Promise<KnowledgeEntry> {
   readConfig(root);
   const state = await stateDirectory(root);
-  requireNoLocalTwin(await localDirectory(root), input.text, "The entry");
-  return addKnowledge(root, state, input, { ...options, sources: activeSources(root, state) });
+  const guard = await withCommittable(root, entryTexts(input, "The entry", "The scope"));
+  return addKnowledge(root, state, input, { ...options, guard, sources: activeSources(root, state) });
 }
 
 export async function addLocalNote(root: string, input: EntryDraft, options: AddOptions = {}): Promise<KnowledgeEntry> {
@@ -248,20 +287,24 @@ export function showKnowledge(root: string, local: string, id: string, tasks: re
   return { entry: requireAnyEntry(root, local, id), uses: usageCounts(tasks).get(id) ?? 0 };
 }
 
-export function archiveKnowledge(
+export async function archiveKnowledge(
   root: string,
   local: string,
   id: string,
   options: ArchiveOptions = {},
-): KnowledgeEntry {
-  if (!isLocalId(id)) {
+): Promise<KnowledgeEntry> {
+  if (isLocalId(id)) {
+    return withLocalLock(local, () => {
+      const result = archivedEntry(requireAnyEntry(root, local, id), options);
+      rewriteLocalEntry(local, result);
+      return result;
+    });
+  }
+  readConfig(root);
+  const state = await stateDirectory(root);
+  return withSleepLock(state, () => {
     const result = archivedEntry(requireEntry(root, id), options);
     rewriteEntry(root, result);
-    return result;
-  }
-  return withLocalLock(local, () => {
-    const result = archivedEntry(requireAnyEntry(root, local, id), options);
-    rewriteLocalEntry(local, result);
     return result;
   });
 }

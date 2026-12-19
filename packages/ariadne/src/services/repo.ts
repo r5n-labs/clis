@@ -17,6 +17,10 @@ export type GitOptions = { env?: GitEnvironment; allowedExitCodes?: readonly num
 export type GitRunner = (cwd: string, args: readonly string[], options?: GitOptions) => Promise<GitOutput>;
 
 const NUL = "\0";
+const LINE_BREAK = "\n";
+const NEWLINE_BYTE = 0x0a;
+const MISSING_OBJECT = "missing";
+const FIELD_SEPARATOR = " ";
 export const SUCCESS = 0;
 const NOT_A_REPOSITORY = 128;
 export const FATAL = 128;
@@ -288,6 +292,37 @@ function spawnGit(argv: string[], cwd: string, options: GitOptions) {
   } catch (cause) {
     throw new Error(`Could not run ${argv.join(" ")} in ${cwd}`, { cause });
   }
+}
+
+export async function readBlobs(cwd: string, objects: readonly string[]): Promise<string[]> {
+  if (objects.length === 0) return [];
+  const argv = [...GIT, "cat-file", "--batch"];
+  const child = spawnGit(argv, cwd, { stdin: `${objects.join(LINE_BREAK)}${LINE_BREAK}` });
+  const [bytes, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).bytes(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  if (exitCode !== SUCCESS) {
+    throw new Error(
+      `git cat-file --batch failed in ${cwd} with exit code ${exitCode}: ${stderr.trim() || "no output"}`,
+    );
+  }
+  const decoder = new TextDecoder();
+  const texts: string[] = [];
+  let offset = 0;
+  for (const object of objects) {
+    const end = bytes.indexOf(NEWLINE_BYTE, offset);
+    const [, type, size] = decoder.decode(bytes.subarray(offset, end < 0 ? bytes.length : end)).split(FIELD_SEPARATOR);
+    if (end < 0 || type === MISSING_OBJECT || size === undefined) {
+      throw new Error(`git cat-file --batch could not read ${object} in ${cwd}`);
+    }
+    const start = end + 1;
+    const length = Number(size);
+    texts.push(decoder.decode(bytes.subarray(start, start + length)));
+    offset = start + length + 1;
+  }
+  return texts;
 }
 
 export function splitNul(output: string): string[] {

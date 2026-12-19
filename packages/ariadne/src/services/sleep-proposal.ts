@@ -13,8 +13,8 @@ import {
   type UnknownRecord,
   withValidation,
 } from "../domain/validate";
-import { type EntryDraft, isProtected, readDraft } from "./knowledge";
-import { localTwin } from "./local-knowledge";
+import { type EntryDraft, isProtected, protectedBytes, protectedDraftBytes, readDraft } from "./knowledge";
+import { committableMessages, entryTexts, type LocalTier } from "./privacy-guard";
 
 export type Proposal = {
   merges: ProposedMerge[];
@@ -100,15 +100,29 @@ export function proposalProblems(
   return problems;
 }
 
-export function localTwinProblems(proposal: Proposal, local: readonly KnowledgeEntry[]): string[] {
+export function committedTextProblems(proposal: Proposal, tier: LocalTier): string[] {
   const drafts = [
     ...proposal.merges.map((merge, index) => ({ entry: merge.entry, where: `merges[${index}].entry` })),
     ...proposal.promotions.map((promotion, index) => ({ entry: promotion.entry, where: `promotions[${index}].entry` })),
   ];
-  return drafts.flatMap(({ entry, where }) => {
-    const twin = localTwin(local, entry.text);
-    return twin === null ? [] : [`${where} repeats the local entry ${twin.id}; local entries stay in this clone`];
-  });
+  const texts = drafts.flatMap(({ entry, where }) => entryTexts(entry, where, `${where}.scope`));
+  return committableMessages(texts, tier);
+}
+
+export function budgetProblems(
+  proposal: Proposal,
+  entries: ReadonlyMap<string, KnowledgeEntry>,
+  maxBytes: number,
+): string[] {
+  const current = [...entries.values()];
+  const retired = new Set([...proposal.merges.flatMap((merge) => merge.replace), ...proposal.archive]);
+  const created = [...proposal.merges, ...proposal.promotions].map(({ entry }) => entry);
+  const before = protectedBytes(current);
+  const after = protectedBytes(current.filter((entry) => !retired.has(entry.id))) + protectedDraftBytes(created);
+  if (after <= before || after <= maxBytes) return [];
+  return [
+    `the proposal would take the active constraints and decisions to ${after} bytes, over knowledge.maxBytes (${maxBytes})`,
+  ];
 }
 
 function readProposal(value: unknown, limit: number): Proposal {

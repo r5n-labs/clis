@@ -4,10 +4,12 @@ import { compareStrings } from "./compare";
 import { sha256Hex } from "./hash";
 import { stableStringify } from "./json";
 import { RUN_BLOCK_AUTHOR } from "./outcomes";
+import { redactPrivate } from "./privacy";
 import { withoutLocalIds } from "./quote";
 import type {
   ApprovedStage,
   FailedAttempt,
+  GateResult,
   HistoryEvent,
   HistoryType,
   JournalEvent,
@@ -94,11 +96,18 @@ export function start(record: TaskRecord, base: string, frozen: FrozenHashes, at
   };
 }
 
+export type Redact = (text: string) => string;
+
+export function withPrivateRedaction(redact: Redact): Redact {
+  return (text) => redactPrivate(redact(text));
+}
+
 export function recordStageSuccess(
   record: TaskRecord,
   evidence: StageEvidence,
   stageCount: number,
   nextStageTestHashes: Record<string, string>,
+  redact: Redact = withoutLocalIds,
 ): TaskRecord {
   requireStatus(record, ["active"], "record a passed stage for");
   if (!Number.isInteger(stageCount) || record.stage >= stageCount) {
@@ -108,7 +117,7 @@ export function recordStageSuccess(
   const event = historyEvent(finished ? "done" : "advanced", evidence.at, { stage: evidence.stage });
   return {
     ...record,
-    evidence: [...record.evidence, evidence],
+    evidence: [...record.evidence, { ...evidence, gates: committedText(evidence.gates, redact) }],
     history: [...record.history, event],
     lastFailure: null,
     stage: finished ? record.stage : record.stage + 1,
@@ -117,7 +126,12 @@ export function recordStageSuccess(
   };
 }
 
-export function recordFailure(record: TaskRecord, attempt: FailedAttempt, budget: number): TaskRecord {
+export function recordFailure(
+  record: TaskRecord,
+  attempt: FailedAttempt,
+  budget: number,
+  redact: Redact = withoutLocalIds,
+): TaskRecord {
   requireStatus(record, ["active"], "record a failed attempt for");
   if (!Number.isInteger(budget) || budget <= 0) throw new Error(`Attempt budget must be a positive integer: ${budget}`);
   const attempts = record.attempts + 1;
@@ -132,24 +146,32 @@ export function recordFailure(record: TaskRecord, attempt: FailedAttempt, budget
     ...record,
     attempts,
     history: exhausted ? [...record.history, failed, blocked] : [...record.history, failed],
-    lastFailure: withoutLocalIdsIn(attempt),
+    lastFailure: committedAttempt(attempt, redact),
     question: exhausted ? BUDGET_EXHAUSTED : record.question,
     status: exhausted ? "blocked" : "active",
   };
 }
 
-export function recordWaiting(record: TaskRecord, attempt: FailedAttempt): TaskRecord {
+export function recordWaiting(
+  record: TaskRecord,
+  attempt: FailedAttempt,
+  redact: Redact = withoutLocalIds,
+): TaskRecord {
   requireStatus(record, ["active"], "record a waiting stage for");
-  return { ...record, lastFailure: withoutLocalIdsIn(attempt) };
+  return { ...record, lastFailure: committedAttempt(attempt, redact) };
 }
 
-function withoutLocalIdsIn(attempt: FailedAttempt): FailedAttempt {
-  const gates = attempt.gates.map((gate) => ({
+function committedAttempt(attempt: FailedAttempt, redact: Redact): FailedAttempt {
+  return { ...attempt, gates: committedText(attempt.gates, redact) };
+}
+
+export function committedText(gates: readonly GateResult[], redact: Redact): GateResult[] {
+  return gates.map((gate) => ({
     ...gate,
-    details: gate.details.map(withoutLocalIds),
-    summary: withoutLocalIds(gate.summary),
+    checks: gate.checks.map((check) => ({ ...check, outputTail: redact(check.outputTail) })),
+    details: gate.details.map(redact),
+    summary: redact(gate.summary),
   }));
-  return { ...attempt, gates };
 }
 
 export function amend(record: TaskRecord, amendment: Amendment, at: string): TaskRecord {
@@ -170,12 +192,16 @@ export function amend(record: TaskRecord, amendment: Amendment, at: string): Tas
   };
 }
 
-export function block(record: TaskRecord, reason: string, at: string, by: string | null = null): TaskRecord {
+export function block(
+  record: TaskRecord,
+  reason: string,
+  at: string,
+  by: string | null = null,
+  redact: Redact = withoutLocalIds,
+): TaskRecord {
   requireStatus(record, ["active"], "block");
-  const question = requireText(
-    reason,
-    "Blocking a task needs a question for a person",
-    `Run '${blockCommand(record.id)}'`,
+  const question = redact(
+    requireText(reason, "Blocking a task needs a question for a person", `Run '${blockCommand(record.id)}'`),
   );
   return {
     ...record,
