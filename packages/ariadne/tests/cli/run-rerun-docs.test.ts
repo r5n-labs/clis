@@ -137,8 +137,11 @@ describe("the documentation of vanished turns and of runs that die while they dr
     expect(README).toContain("a settled turn starts the count again, and so does a Ctrl-C");
     expect(README).toContain("3 in a row without a settled turn block the task the same way");
     expect(README).toContain(
-      "records `interrupted` until the next run takes the task up again, and `interruptedRuns` while such runs follow each other without a settled turn; ari 0.10 cannot read such a lease either",
+      "records `interrupted` until the next run takes the task up again, and `interruptedRuns` while such runs follow each other without a settled turn; ari 0.11 and earlier cannot read such a lease either",
     );
+    expect(DESIGN).toContain("and ari 0.11 one that was never interrupted");
+    expect(REFERENCE).toContain("and ari 0.11 only while it holds `interrupted` or `interruptedRuns`");
+    expect(AGENTS).toContain("and ari 0.11 one that was never interrupted");
     expect(README).toContain("without counting the stopped run toward the 2 runs in a row");
     expect(AGENTS).toContain(
       "leaves `skippedRuns` out while it is 0, `interrupted` out while it is false and `interruptedRuns` out while it is 0",
