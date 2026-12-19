@@ -43,6 +43,17 @@ export function removeManagedFile(target: RemovableFile, view: FileView, forget:
   return removed;
 }
 
+export function removeManagedLink(target: RemovableFile, held: boolean, view: FileView, forget: boolean): Removed {
+  const { base, file, receipts } = target;
+  const removed = carryOut(base, file, held ? DELETE_FILE : NO_REMOVAL, view);
+  if (forget) writeReceipt(receipts.directory, file, null, receipts.store);
+  return removed;
+}
+
+export function forgetManagedFile({ file, receipts }: Pick<RemovableFile, "file" | "receipts">): void {
+  writeReceipt(receipts.directory, file, null, receipts.store);
+}
+
 export function managedState(target: Pick<RemovableFile, "base" | "file" | "managed">): boolean {
   return target.managed(settingsText(target.base, target.file));
 }

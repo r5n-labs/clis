@@ -410,3 +410,66 @@ describe("install flags", () => {
     expect(error.message).toContain(message);
   });
 });
+
+describe("install planner: untracked hooks files and run.setup", () => {
+  function markUntracked(state: InstallState, ...ids: string[]): void {
+    for (const target of state.targets) if (ids.includes(target.id)) Object.assign(target, { untracked: true });
+  }
+
+  function untrackedFiles(state: InstallState, given: InstallAnswers): string[] {
+    return installWarnings(state, given)
+      .filter((warning) => warning.code === "hooks-untracked")
+      .map((warning) => warning.message.split(" ")[0] ?? "");
+  }
+
+  test("warns for each untracked hooks file that the install plans, with the file to commit or its directory to ignore", () => {
+    const state = makeState({ status: { "hooks:codex": "current" } });
+    markUntracked(state, "hooks:claude", "hooks:codex", "hooks:copilot");
+
+    expect(installWarnings(state, answers(state)).find((warning) => warning.code === "hooks-untracked")).toEqual({
+      code: "hooks-untracked",
+      drop: [],
+      fix: "Commit .claude/settings.json, or add .claude/ to .gitignore",
+      message:
+        ".claude/settings.json is untracked and not ignored by git, so formatters and linters that walk the repository will read it",
+    });
+    expect(untrackedFiles(state, answers(state))).toEqual([".claude/settings.json", ".codex/hooks.json"]);
+    expect(untrackedFiles(state, answers(state, { agents: ["claude"] }))).toEqual([".claude/settings.json"]);
+    expect(untrackedFiles(state, answers(state, { recommended: false, targets: ["git"] }))).toEqual([]);
+    expect(
+      untrackedFiles(state, answers(state, { agents: ["copilot"], recommended: false, targets: ["hooks:copilot"] })),
+    ).toEqual([".github/hooks/ari.json"]);
+  });
+
+  test("--run-setup parses one command, plans the configuration row and warns while it changes run.setup", () => {
+    const state = makeState();
+    const given = unattendedAnswers(state, flagAnswers({ runSetup: "bun install --frozen-lockfile" }), false);
+
+    expect(given).toMatchObject({ init: true, runSetup: ["bun", "install", "--frozen-lockfile"], targets: [] });
+    const plan = planInstall(state, answers(state, { init: false, runSetup: ["bun", "install"], targets: [] }));
+    expect(plan.runSetup).toEqual(["bun", "install"]);
+    expect(plan.targets.map((target) => target.id)).toEqual(["config"]);
+    expect(plan.warnings.find((warning) => warning.code === "run-setup-untrusted")).toEqual({
+      code: "run-setup-untrusted",
+      drop: [],
+      fix: "A person reviews it with 'ari approve --config' and trusts it with 'ari approve --config --yes'",
+      message:
+        'run.setup will start ["bun","install"] in every new run worktree, and ari runs it only once a person trusts it',
+    });
+
+    const kept = { ...state, runSetup: [["bun", "install"]] };
+    expect(codes(kept, answers(kept, { runSetup: ["bun", "install"] }))).not.toContain("run-setup-untrusted");
+    expect(codes(state, answers(state))).not.toContain("run-setup-untrusted");
+  });
+
+  test("an empty --run-setup or one that needs a shell is a usage error before anything is planned", () => {
+    for (const [runSetup, message] of [
+      ["  ", "--run-setup needs a command"],
+      ["bun install && bun test", "--run-setup holds '&&', which needs a shell"],
+    ] as const) {
+      const error = exitFrom(() => flagAnswers({ runSetup }));
+      expect(error).toBeInstanceOf(UsageError);
+      expect(error.message).toBe(message);
+    }
+  });
+});

@@ -1,4 +1,5 @@
-import { dirname } from "node:path";
+import { readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { errorMessage } from "@r5n/cli-core";
 import { planGitHookRemoval, uninstallGitHooks } from "../hooks/git";
 import { removeAgentHooks, uninstallAgentHooks } from "../hooks/install";
@@ -8,12 +9,26 @@ import { recordedKeys } from "../hooks/settings-keys";
 import type { HookAdapter } from "../hooks/types";
 import { hintOf } from "../install/apply";
 import type { InstallAgent } from "../install/types";
-import { diskView, type FileView, overlayView } from "../integrations/file-view";
-import { type RemovableFile, removeManagedFile } from "../integrations/managed-file";
+import { diskView, type FileView, linkSafeView, overlayView } from "../integrations/file-view";
+import {
+  forgetManagedFile,
+  managedState,
+  type RemovableFile,
+  removeManagedFile,
+  removeManagedLink,
+} from "../integrations/managed-file";
 import type { Removed } from "../integrations/removal";
 import { displayPath, type InstallScope, type ScopeBase } from "../integrations/scope";
 import { legacyMcpFile, legacyMcpTarget } from "../legacy/mcp";
-import { legacySkillFiles, legacySkillTarget, removeEmptyDirectories } from "../legacy/skills";
+import {
+  legacySkillFiles,
+  legacySkillTarget,
+  removeEmptyDirectories,
+  SKILL_FILE,
+  type SkillPlace,
+  skillPlace,
+} from "../legacy/skills";
+import { entryAt } from "../paths";
 import { stateDirectory } from "../store";
 import { fileOf, type UninstallBases } from "./plan";
 import type { UninstallAction, UninstallPlan, UninstallRow, UninstallTarget } from "./types";
@@ -25,8 +40,20 @@ const ORIGINAL_DETAIL = "as it was before the install, byte for byte";
 const ENTRIES_DETAIL = "only ari's entries: the file changed after the install, so your edits stay";
 const KEY_YOURS = "ari did not write this value, so it stays";
 const KEY_CHANGED = "the value changed after the install, so it stays";
+const DIRECTORY_KEPT = "the directory stays: it holds other files or is reached through a link";
+const SKILL_BEHIND_LINK =
+  "it is reached through a link into another agent's skills or out of the scope, so ari leaves it";
+const NOTHING_REMOVED: Removed = { action: "unchanged", restored: null };
 
-type Context = { root: string | null; bases: UninstallBases; mode: UninstallMode; preview: FileView };
+type SkillFile = { file: RemovableFile; place: SkillPlace; link: boolean; held: boolean };
+type SkillSurvey = { files: readonly SkillFile[] } | { error: unknown };
+type Context = {
+  root: string | null;
+  bases: UninstallBases;
+  mode: UninstallMode;
+  preview: FileView;
+  skills: ReadonlyMap<UninstallTarget, SkillSurvey>;
+};
 type HookRemoval = { adapter: HookAdapter; state: string; root: string; before: string | null; keys: string[] };
 
 export async function executeUninstall(
@@ -35,7 +62,12 @@ export async function executeUninstall(
   bases: UninstallBases,
   mode: UninstallMode,
 ): Promise<UninstallRow[]> {
-  const context: Context = { bases, mode, preview: overlayView(), root };
+  const skills = new Map(
+    plan.targets
+      .filter((target) => target.kind === "skill" && target.skip === null)
+      .map((target) => [target, surveySkills(bases, target)] as const),
+  );
+  const context: Context = { bases, mode, preview: overlayView(), root, skills };
   const rows: UninstallRow[] = [];
   for (const target of plan.targets) {
     if (target.skip !== null) {
@@ -45,11 +77,29 @@ export async function executeUninstall(
     try {
       rows.push(...(await removeTarget(context, target)));
     } catch (error) {
-      const failed = row(target, "failed", { hint: hintOf(error, RETRY_HINT), reason: errorMessage(error) });
-      rows.push({ ...failed, file: targetFile(target) });
+      rows.push(failedRow(target, error));
     }
   }
-  return rows;
+  return mode === "apply" ? [...rows, ...forgetVanishedSkills(skills)] : rows;
+}
+
+function failedRow(target: UninstallTarget, error: unknown): UninstallRow {
+  const failed = row(target, "failed", { hint: hintOf(error, RETRY_HINT), reason: errorMessage(error) });
+  return { ...failed, file: targetFile(target) };
+}
+
+function forgetVanishedSkills(skills: ReadonlyMap<UninstallTarget, SkillSurvey>): UninstallRow[] {
+  return [...skills].flatMap(([target, survey]) => {
+    if ("error" in survey) return [];
+    try {
+      for (const skill of survey.files) {
+        if (behindLink(skill) && !managedState(skill.file)) forgetManagedFile(skill.file);
+      }
+      return [];
+    } catch (error) {
+      return [failedRow(target, error)];
+    }
+  });
 }
 
 async function removeTarget(context: Context, target: UninstallTarget): Promise<UninstallRow[]> {
@@ -57,10 +107,80 @@ async function removeTarget(context: Context, target: UninstallTarget): Promise<
   const agent = required(target.agent);
   const view = context.mode === "preview" ? context.preview : overlayView();
   if (target.kind === "hooks") return hookRows(context, target, agent, view);
-  const files = legacyFiles(target, agent, scopeOf(context, target.scope));
+  if (target.kind === "skill") return skillRows(context, target, agent, view);
+  const files = legacyMcpFiles(agent, scopeOf(context.bases, target.scope));
   const removed = combineRemoved(files.map((file) => removeManagedFile(file, view, false)));
-  if (context.mode === "apply") removeLegacy(target, files);
+  if (context.mode === "apply") removeLegacy(files);
   return [fileRow(target, removed, filePath(target.kind, agent, target.scope))];
+}
+
+function surveySkills(bases: UninstallBases, target: UninstallTarget): SkillSurvey {
+  try {
+    const agent = required(target.agent);
+    const skills = legacySkillTarget(agent);
+    const files = skills === undefined ? [] : legacySkillFiles(skills, scopeOf(bases, target.scope));
+    return {
+      files: files.map((file) => ({
+        file,
+        held: managedState(file),
+        link: entryAt(join(file.base, file.file))?.isSymbolicLink() === true,
+        place: skillPlace(file, agent),
+      })),
+    };
+  } catch (error) {
+    return { error };
+  }
+}
+
+function skillRows(context: Context, target: UninstallTarget, agent: InstallAgent, view: FileView): UninstallRow[] {
+  const survey = context.skills.get(target);
+  if (survey === undefined) throw new Error(`The skills of ${agent} were not surveyed before the uninstall`);
+  if ("error" in survey) throw survey.error;
+  const rows = survey.files.flatMap((skill) => {
+    if (behindLink(skill)) return [skippedSkill(target, skill.file)];
+    const removed = removeSkill(skill, view, false);
+    return removed.action === "unchanged" ? [] : [skillRow(target, removed, skill)];
+  });
+  if (context.mode === "apply") applySkills(survey.files);
+  if (rows.length > 0) return rows;
+  return [fileRow(target, NOTHING_REMOVED, filePath("skill", agent, target.scope))];
+}
+
+function applySkills(files: readonly SkillFile[]): void {
+  for (const skill of files) {
+    if (behindLink(skill)) continue;
+    const removed = removeSkill(skill, linkSafeView, true);
+    if (removed.action === "removed" && skill.place === "in-place") {
+      removeEmptyDirectories(skill.file.base, dirname(skill.file.file));
+    }
+  }
+}
+
+function behindLink(skill: SkillFile): boolean {
+  return skill.place === "foreign" && skill.held;
+}
+
+function removeSkill({ file, held, link }: SkillFile, view: FileView, forget: boolean): Removed {
+  return link ? removeManagedLink(file, held, view, forget) : removeManagedFile(file, view, forget);
+}
+
+function skillRow(target: UninstallTarget, removed: Removed, skill: SkillFile): UninstallRow {
+  const directory = dirname(skill.file.file);
+  const gone =
+    removed.action === "removed" && skill.place === "in-place" && !holdsOtherFiles(skill.file.base, directory);
+  const shown = fileRow(target, removed, displayPath(target.scope, gone ? directory : skill.file.file));
+  return gone || removed.action !== "removed" ? shown : { ...shown, detail: DIRECTORY_KEPT };
+}
+
+function skippedSkill(target: UninstallTarget, file: RemovableFile): UninstallRow {
+  return {
+    ...row(target, "skipped", { reason: SKILL_BEHIND_LINK }),
+    file: displayPath(target.scope, dirname(file.file)),
+  };
+}
+
+function holdsOtherFiles(base: string, directory: string): boolean {
+  return readdirSync(join(base, directory)).some((name) => name !== SKILL_FILE);
 }
 
 async function hookRows(
@@ -104,21 +224,14 @@ function keysIn(file: string, text: string | null): Set<string> {
   }
 }
 
-function legacyFiles(target: UninstallTarget, agent: InstallAgent, base: ScopeBase): RemovableFile[] {
-  if (target.kind === "mcp") {
-    const mcp = legacyMcpTarget(agent);
-    const file = mcp === undefined ? null : legacyMcpFile(mcp, base);
-    return file === null ? [] : [file];
-  }
-  const skills = legacySkillTarget(agent);
-  return skills === undefined ? [] : legacySkillFiles(skills, base);
+function legacyMcpFiles(agent: InstallAgent, base: ScopeBase): RemovableFile[] {
+  const mcp = legacyMcpTarget(agent);
+  const file = mcp === undefined ? null : legacyMcpFile(mcp, base);
+  return file === null ? [] : [file];
 }
 
-function removeLegacy(target: UninstallTarget, files: readonly RemovableFile[]): void {
-  for (const file of files) {
-    const removed = removeManagedFile(file, diskView, true);
-    if (target.kind === "skill" && removed.action === "removed") removeEmptyDirectories(file.base, dirname(file.file));
-  }
+function removeLegacy(files: readonly RemovableFile[]): void {
+  for (const file of files) removeManagedFile(file, diskView, true);
 }
 
 function combineRemoved(parts: readonly Removed[]): Removed {
@@ -178,8 +291,8 @@ function row(
   };
 }
 
-function scopeOf(context: Context, scope: InstallScope): ScopeBase {
-  const base = context.bases[scope];
+function scopeOf(bases: UninstallBases, scope: InstallScope): ScopeBase {
+  const base = bases[scope];
   if (base !== undefined) return base;
   throw new Error(`The ${scope} scope is not part of this uninstall`);
 }

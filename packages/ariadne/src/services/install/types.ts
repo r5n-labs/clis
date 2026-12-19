@@ -33,6 +33,7 @@ export type TargetState = {
   status: TargetStatus;
   problem: Problem | null;
   settingsPending?: boolean;
+  untracked?: boolean;
 };
 
 export type ConfiguredAgent = { name: string; roles: readonly string[]; model: string | null };
@@ -52,6 +53,7 @@ export type InstallState = {
   configured: readonly ConfiguredAgent[];
   routing: { task: AgentRef | null; review: AgentRef | null; reviewCommand: string | null };
   signingRequired?: boolean;
+  runSetup?: readonly (readonly string[])[];
 };
 
 export type InstallAnswers = {
@@ -62,6 +64,7 @@ export type InstallAnswers = {
   recommended: boolean;
   routing: RoutingChoice | null;
   signing?: SetupResult;
+  runSetup?: readonly string[];
 };
 
 export type PlannedTarget = {
@@ -78,7 +81,9 @@ export type WarningCode =
   | "agents-md-skipped"
   | "git-hooks-managed"
   | "hooks-twice"
+  | "hooks-untracked"
   | "legacy-integrations"
+  | "run-setup-untrusted"
   | "target-blocked";
 
 export type InstallWarning = { code: WarningCode; message: string; fix: string; drop: readonly string[] };
@@ -90,6 +95,7 @@ export type InstallPlan = {
   routing: RoutingChoice | null;
   warnings: readonly InstallWarning[];
   signing?: SetupResult;
+  runSetup?: readonly string[];
 };
 
 export type TargetReport = {
