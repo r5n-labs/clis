@@ -145,6 +145,12 @@ export function protectedBytes(entries: readonly KnowledgeEntry[]): number {
   return protectedDraftBytes(entries.filter((entry) => entry.status === "active"));
 }
 
+export function keptBytes(entries: readonly KnowledgeEntry[]): number {
+  return entries
+    .filter((entry) => entry.status === "active" && (isProtected(entry) || !isChangeable(entry)))
+    .reduce((sum, entry) => sum + utf8ByteLength(entry.text), 0);
+}
+
 export function protectedDraftBytes(drafts: readonly EntryDraft[]): number {
   return drafts.filter(isProtected).reduce((sum, draft) => sum + utf8ByteLength(draft.text), 0);
 }
