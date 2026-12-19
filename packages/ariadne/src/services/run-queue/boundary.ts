@@ -16,6 +16,15 @@ export async function withinTask(queue: Queue, id: string, step: () => Promise<v
   }
 }
 
+export async function startWithinTask(queue: Queue, id: string, start: () => Promise<void>): Promise<void> {
+  queue.driving.add(id);
+  try {
+    await withinTask(queue, id, start);
+  } finally {
+    queue.driving.delete(id);
+  }
+}
+
 async function skipAfterError(queue: Queue, id: string, error: Exit): Promise<void> {
   queue.picked.add(id);
   if (queue.current === id) queue.current = null;

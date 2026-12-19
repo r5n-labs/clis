@@ -10,15 +10,16 @@ import { SUCCESS } from "../repo";
 import { pruneRunFiles } from "../run-ledger/retention";
 import { plannedRoutes } from "../run-loop";
 import { runNotifier, SILENT_NOTIFIER } from "../run-notify/notifier";
-import { runPool, workerPool } from "../run-workers";
+import { runPool, type WorkerPool, workerPool } from "../run-workers";
 import { listTasks, readConfig } from "../store";
 import { requireTrustedConfig } from "../trust/guard";
 import { adoptLive, awaitAdopted, recoverLeftovers, recoverOne } from "./adoption";
-import { withinTask } from "./boundary";
+import { startWithinTask } from "./boundary";
 import { applyStartRule, branchRef, requireUsableBranch, unusable } from "./branch";
 import { candidates, currentTip } from "./candidates";
 import { entryOf, type Queue, type QueueOptions, runLoop, saveReport, stageOf } from "./drive";
 import { git, reasonOf, revision } from "./git";
+import { markInterrupted } from "./hooks";
 import { keep } from "./kept";
 import { listLeases, readLease, updateLease } from "./lease";
 import { ensureExcluded, insideLocation, requireUsableLocation, resolveLocation } from "./location";
@@ -74,6 +75,7 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
     options,
     paths,
     picked: new Set(),
+    driving: new Set(),
     interrupted: new Map(),
     report,
     root,
@@ -88,8 +90,9 @@ export async function runQueue(launch: string, options: QueueOptions): Promise<R
   };
   const pool = workers > 1 ? workerPool(queue) : null;
   const release = onInterrupt(async () => {
+    const driven = drivenTasks(queue, pool);
     await pool?.stop();
-    await interrupted(queue);
+    await interrupted(queue, driven);
   });
   try {
     queue.notify = runNotifier({ clock: options.clock, config, paths, report, root });
@@ -209,7 +212,7 @@ async function work(queue: Queue, head: string, pool: ReturnType<typeof workerPo
     }
     const [next] = await candidates(queue, tip, NOTHING_BUSY);
     if (next === undefined) return;
-    await withinTask(queue, next.id, next.start);
+    await startWithinTask(queue, next.id, next.start);
     await queue.notify.flush();
   }
 }
@@ -304,15 +307,22 @@ async function warnings(root: string, paths: RunPaths, config: AriConfig): Promi
   ];
 }
 
-async function interrupted(queue: Queue): Promise<void> {
+async function interrupted(queue: Queue, driven: ReadonlySet<string>): Promise<void> {
   const id = queue.current;
   const agent = id === null ? null : (readLease(queue.paths, id)?.agent ?? null);
+  for (const task of driven) markInterrupted(queue.paths, task, queue.options.clock);
   if (agent !== null) await stopProvenGroup(agent);
   queue.notify.interrupted();
   queue.report.state = "interrupted";
   queue.report.endedAt = queue.options.clock();
   saveReport(queue);
   releaseRunLock(queue.paths, queue.run);
+}
+
+function drivenTasks(queue: Queue, pool: WorkerPool | null): ReadonlySet<string> {
+  const current = queue.current === null ? [] : [queue.current];
+  const children = pool === null ? [] : [...pool.running.keys()];
+  return new Set([...current, ...queue.driving, ...children]);
 }
 
 function emptyReport(run: string, root: string, branch: string, at: string): RunQueueReport {

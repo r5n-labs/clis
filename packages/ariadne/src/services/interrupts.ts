@@ -59,14 +59,14 @@ function interrupted(signal: HandledSignal): void {
 function runCleanup(cleanup: Cleanup): Promise<void> | null {
   try {
     const pending = cleanup();
-    return pending instanceof Promise ? pending.catch(reportFailure) : null;
+    return pending instanceof Promise ? pending.catch(reportCleanupFailure) : null;
   } catch (error) {
-    reportFailure(error);
+    reportCleanupFailure(error);
     return null;
   }
 }
 
-function reportFailure(error: unknown): void {
+export function reportCleanupFailure(error: unknown): void {
   const reason = error instanceof Error ? error.message : String(error);
   process.stderr.write(`ari could not clean up after an interrupt: ${reason}\n`);
 }

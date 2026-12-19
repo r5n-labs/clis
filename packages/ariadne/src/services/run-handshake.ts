@@ -12,7 +12,7 @@ import {
 import type { LoopHooks, RunResume } from "./run-loop";
 import { leaseHooks, leaseOfWorktree } from "./run-queue/hooks";
 import { readLease, storeLease, updateLease, withLeaseLock } from "./run-queue/lease";
-import type { Lease, LeaseAgent } from "./run-queue/lease-schema";
+import { type Lease, type LeaseAgent, NOT_INTERRUPTED } from "./run-queue/lease-schema";
 import { RUN_IN_PROGRESS, RUN_IN_TASK_WORKTREE, type RunLock, readRunLock } from "./run-queue/lock";
 import { type RunPaths, runPaths } from "./run-queue/paths";
 import { sameOwner } from "./run-queue/recovery";
@@ -58,7 +58,8 @@ function decide(paths: RunPaths, id: string, me: ProcessIdentity, clock: Clock):
   const lock = parentLock(paths, lease);
   if (lock !== null) {
     const resume = lease.run === lock.run ? undefined : resumeFromSlot(lease);
-    storeLease(paths, { ...lease, agent: null, pid: me.pid, run: lock.run, start: me.start, updated: clock() });
+    const owned = { agent: null, interrupted: NOT_INTERRUPTED, pid: me.pid, run: lock.run, start: me.start };
+    storeLease(paths, { ...lease, ...owned, updated: clock() });
     return { kind: "worker", resume, run: lock.run };
   }
   if (!sameOwner(lease, me) && ownerAlive({ pid: lease.pid, start: lease.start })) {
@@ -79,7 +80,7 @@ function decide(paths: RunPaths, id: string, me: ProcessIdentity, clock: Clock):
     );
   }
   const run = nextTimestampId(clock(), () => false);
-  storeLease(paths, { ...lease, pid: me.pid, run, start: me.start, updated: clock() });
+  storeLease(paths, { ...lease, interrupted: NOT_INTERRUPTED, pid: me.pid, run, start: me.start, updated: clock() });
   return { kind: "takeover", run, slot, state: lease.state };
 }
 

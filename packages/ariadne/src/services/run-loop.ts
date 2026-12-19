@@ -11,6 +11,7 @@ import { resolvePack } from "../domain/packs";
 import type { AgentRef, AriConfig, Stage, TaskRecord } from "../domain/types";
 import { type AgentInvocation, selectAgent } from "./agent-process";
 import { type Clock, systemClock } from "./clock";
+import { onInterrupt } from "./interrupts";
 import { nextTimestampId } from "./ledger-files";
 import { treeHash } from "./repo";
 import { type Ledger, recordSettled, runLedger } from "./run-ledger/ledger";
@@ -46,7 +47,7 @@ import {
 
 export type { AgentOutput, AgentTurn, StageSettle } from "./run-turn";
 export type RunResume = "interrupted" | "settle" | "gone";
-export type LoopHooks = TurnHooks & { onSettled?: () => void };
+export type LoopHooks = TurnHooks & { onSettled?: (settled: boolean) => void; onInterrupt?: () => void };
 export type RunOptions = {
   agent?: string;
   model?: string;
@@ -81,6 +82,7 @@ type RunnableTask = { id: string; claim: boolean };
 type SleepAfterDone = { report: SleepReport | null; warning: string | null };
 type Pending = { lead: PromptLead; resettle: string | null };
 type Progress = { ending: RunEnding | null; pending: Pending };
+type Release = () => void;
 type Session = {
   root: string;
   id: string;
@@ -105,6 +107,12 @@ const NO_SLEEP = { report: null, warning: null };
 const NO_SNAPSHOT = { id: null, warning: null };
 const FRESH: Pending = { lead: { kind: "none" }, resettle: null };
 const INTERRUPTED: Pending = { lead: { kind: "interrupted" }, resettle: null };
+const RESUMED: Record<RunResume, Pending> = {
+  gone: INTERRUPTED,
+  interrupted: INTERRUPTED,
+  settle: { lead: { kind: "none" }, resettle: "resume" },
+};
+const NOTHING_TO_RELEASE: Release = () => undefined;
 
 export async function finishStage(root: string, options: FinishOptions = {}): Promise<FinishedStage> {
   const completion = await completeStage(root, options);
@@ -131,6 +139,16 @@ async function sleepAfterDone(root: string, id: string): Promise<SleepAfterDone>
 }
 
 export async function runAgent(root: string, options: RunOptions): Promise<RunReport> {
+  const stopped = options.hooks?.onInterrupt;
+  const release = stopped === undefined ? NOTHING_TO_RELEASE : onInterrupt(stopped);
+  try {
+    return await driveTask(root, options);
+  } finally {
+    release();
+  }
+}
+
+async function driveTask(root: string, options: RunOptions): Promise<RunReport> {
   const config = readConfig(root);
   const clock = options.clock ?? systemClock;
   const choose = (stage: string): AgentInvocation =>
@@ -159,9 +177,7 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
     task: id,
     turns,
   });
-  const resumed = await resumedProgress(session, options.resume, settles);
-  if (resumed.ending !== null) return report(resumed.ending);
-  let pending = resumed.pending;
+  let pending = options.resume === undefined ? FRESH : RESUMED[options.resume];
   for (;;) {
     const view = await showTask(root, id);
     const { record } = view.task;
@@ -205,7 +221,7 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
       stage: result.turn.stage,
       turn: ledger.turn,
     });
-    options.hooks?.onSettled?.();
+    options.hooks?.onSettled?.(result.turn.settled);
     turns.push(result.turn);
     if (result.frozen) return report(contractEnding(id));
     const progress =
@@ -217,33 +233,6 @@ export async function runAgent(root: string, options: RunOptions): Promise<RunRe
         : await settledProgress(session, result.attempt);
     if (progress.ending !== null) return report(progress.ending);
     pending = progress.pending;
-  }
-}
-
-async function resumedProgress(
-  session: Session,
-  resume: RunResume | undefined,
-  settles: StageSettle[],
-): Promise<Progress> {
-  switch (resume) {
-    case undefined:
-      return { ending: null, pending: FRESH };
-    case "interrupted":
-      return { ending: null, pending: INTERRUPTED };
-    case "settle":
-      return { ending: null, pending: { lead: { kind: "none" }, resettle: "resume" } };
-    case "gone": {
-      const view = await showTask(session.root, session.id);
-      if (view.task.record.status !== "active") return { ending: null, pending: FRESH };
-      session.ledger.turn = null;
-      const reviews = session.ledger.reviews.length;
-      const settled = await settleOrFrozen(session.settle, { successOnly: true });
-      if ("frozen" in settled) return { ending: contractEnding(session.id), pending: FRESH };
-      if (!settled.recorded) return { ending: null, pending: INTERRUPTED };
-      settles.push(settleEntry(view.stage ?? "", settled.attempt, session.clock(), 0));
-      await recordSettle(session, noTurnSettle(view.stage ?? "", settled.attempt, reviews));
-      return settledProgress(session, settled.attempt);
-    }
   }
 }
 

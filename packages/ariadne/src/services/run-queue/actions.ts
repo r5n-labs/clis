@@ -10,6 +10,10 @@ export type Held = { paths: readonly string[] | null; locked: boolean };
 export type Listed = { path: string; locked: boolean; modules: string | null };
 
 export const SKIPPED_RUNS_BEFORE_BLOCK = 2;
+export const INTERRUPTED_RUNS_BEFORE_BLOCK = 3;
+export const DRIVER_ENDED_CAUSE = "the process that drove the task ended before it recorded an outcome";
+export const DRIVER_STOPPED_CAUSE =
+  "a signal that ari handles stopped the process that drove the task before it recorded an outcome";
 
 const LISTED_PATHS = 10;
 const RUN_AGAIN = "then run 'ari run --all' again";

@@ -1,9 +1,17 @@
+import { Exit } from "@r5n/cli-core";
 import type { Clock } from "../clock";
+import { reportCleanupFailure } from "../interrupts";
 import { groupState, ownerAlive, type ProcessIdentity } from "../process-identity";
 import type { LoopHooks } from "../run-loop";
+import { reasonOf } from "./git";
 import { readableLeases, readLease, storeLease, updateLease, withLeaseLock } from "./lease";
-import type { Lease } from "./lease-schema";
+import { type Lease, NO_INTERRUPTED_RUNS, NO_SKIPPED_RUNS } from "./lease-schema";
 import { canonical, type RunPaths } from "./paths";
+
+export const UNCOUNTED: Pick<Lease, "interruptedRuns" | "skippedRuns"> = {
+  interruptedRuns: NO_INTERRUPTED_RUNS,
+  skippedRuns: NO_SKIPPED_RUNS,
+};
 
 export function leaseHooks(paths: RunPaths, id: string, clock: Clock): LoopHooks {
   return {
@@ -14,14 +22,29 @@ export function leaseHooks(paths: RunPaths, id: string, clock: Clock): LoopHooks
         updated: clock(),
       }));
     },
-    onSettled: () => {
-      updateLease(paths, id, (lease) => ({ ...lease, agent: null, updated: clock() }));
+    onInterrupt: () => markInterrupted(paths, id, clock),
+    onSettled: (settled) => {
+      updateLease(paths, id, (lease) => ({ ...lease, ...(settled ? UNCOUNTED : {}), agent: null, updated: clock() }));
     },
     onSpawn: (group) => {
       const agent = { exited: false, pgid: group.pgid, pid: group.pid, since: clock(), start: group.start };
       updateLease(paths, id, (lease) => ({ ...lease, agent, updated: clock() }));
     },
   };
+}
+
+export function markInterrupted(paths: RunPaths, id: string, clock: Clock): void {
+  try {
+    updateLease(paths, id, (lease) => ({
+      ...lease,
+      interrupted: true,
+      skippedRuns: NO_SKIPPED_RUNS,
+      updated: clock(),
+    }));
+  } catch (error) {
+    if (!(error instanceof Exit)) throw error;
+    reportCleanupFailure(`recording the interrupt in the run lease of task "${id}" failed: ${reasonOf(error)}`);
+  }
 }
 
 export function leaseOfWorktree(paths: RunPaths, root: string): Lease | null {

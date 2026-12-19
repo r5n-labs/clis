@@ -8,6 +8,7 @@ import {
   basicContract,
   type QueueAgent,
   type QueueReport,
+  readLeaseFile,
   readyTasks,
   runAll,
   runDirectory,
@@ -56,7 +57,7 @@ async function waitingAgents(): Promise<QueueAgent> {
       "started",
       'case "$1" in',
       `  *"was interrupted before ari checked it"*) : > "${file("$id.resumed")}"; write_own; ended ;;`,
-      `  *) sleep ${BACKGROUND_SECONDS} & echo $! > "${file("$id.background")}"; echo $$ > "${file("$id.leader")}"; await_file "${file("never")}" ;;`,
+      `  *) write_own; sleep ${BACKGROUND_SECONDS} & echo $! > "${file("$id.background")}"; echo $$ > "${file("$id.leader")}"; await_file "${file("never")}" ;;`,
       "esac",
     ].join("\n"),
   );
@@ -162,6 +163,7 @@ describe("ari run --all --workers 2 interrupted", () => {
         }
         expect(existsSync(join(runDirectory(repo), "lock.json"))).toBe(false);
         expect(newestReport(repo)?.state).toBe("interrupted");
+        for (const id of TASKS) expect(readLeaseFile(repo, id)).toMatchObject({ interrupted: true, state: "running" });
         const earlier = Object.fromEntries(TASKS.map((id) => [id, promptsOf(agent, id).length]));
 
         const next = await runAll(repo, { args: ["--workers", "2"] });
@@ -171,7 +173,9 @@ describe("ari run --all --workers 2 interrupted", () => {
         for (const id of TASKS) {
           expect(taskOf(report, id).outcome).toBe("integrated");
           expect(promptsOf(agent, id)[earlier[id] ?? 0]).toContain(INTERRUPTED_LINE);
+          expect(promptsOf(agent, id)).toHaveLength((earlier[id] ?? 0) + 1);
         }
+        expect(report.recovered.filter((entry) => entry.kind === "agent-gone")).toEqual([]);
       },
       RUN_TIMEOUT_MS,
     );
