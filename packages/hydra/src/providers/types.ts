@@ -1,6 +1,6 @@
 import type { RunnerEntry } from "../types";
 import type { JobHookSync } from "./job-hooks";
-import type { StartResult, StopResult } from "./runner-process";
+import type { StartOptions, StartResult, StopResult } from "./runner-process";
 
 export const UNKNOWN_RUNNER_NAME = "unknown";
 
@@ -26,7 +26,7 @@ export interface RunnerProvider {
   download(): Promise<DownloadResult>;
   create(ids: string[]): Promise<RunnerInfo[]>;
   remove(entries: readonly RunnerEntry[]): Promise<void>;
-  start(ids: string[]): Promise<StartResult[]>;
+  start(ids: string[], options?: StartOptions): Promise<StartResult[]>;
   stop(ids: string[]): Promise<StopResult[]>;
   busy(id: string): Promise<boolean>;
   registered(id: string): boolean;

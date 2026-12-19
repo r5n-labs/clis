@@ -1,0 +1,182 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "bd2645db6d26b2ab16adafed2e64d8d74fdef1b5",
+  "contractHash": "64a99d00ec6e89b6af26c6f02c7efa3a5fd827e0286a43e42eada706b941086f",
+  "evidence": [
+    {
+      "at": "2026-12-19T17:15:55.931Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/hydra/tests/runner-races.test.ts --timeout 90000",
+              "durationMs": 45294,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "races",
+              "ok": true,
+              "outputSha256": "b0a1fe786b6e04949b7abd728287b1c0bd1d45e4aaa00508c9cbc0143f4db80c",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 20 pass\n 0 fail\n 74 expect() calls\nRan 20 tests across 1 file. [45.28s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/supervisor-tick.test.ts --timeout 30000",
+              "durationMs": 58,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "tick",
+              "ok": true,
+              "outputSha256": "1c12b9e710b2f5880695b17ddb927947cc6874fb420937983eafd132d64c9e3b",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 13 pass\n 0 fail\n 42 expect() calls\nRan 13 tests across 1 file. [49.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/supervise.test.ts --timeout 60000",
+              "durationMs": 6174,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "supervise",
+              "ok": true,
+              "outputSha256": "3955e8d1e04b4e39b1e76972b38f79749382fe84242b4fc4e2edb47551cfc3a2",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 8 pass\n 0 fail\n 20 expect() calls\nRan 8 tests across 1 file. [6.17s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/runner-processes.test.ts packages/hydra/tests/start-stop-regressions.test.ts packages/hydra/tests/runner-lifecycle.test.ts packages/hydra/tests/runner-safety.test.ts packages/hydra/tests/update-rolling.test.ts packages/hydra/tests/profile-command.test.ts packages/hydra/tests/docs-links.test.ts --timeout 60000",
+              "durationMs": 51542,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "c7db36f8b1bcb02f53aa23d607d03764ece74eb717880df940c9cc0bd64d1953",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 92 pass\n 0 fail\n 497 expect() calls\nRan 92 tests across 7 files. [51.53s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 131,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "6816ca80ea73756df2377a9e59f92dda0ad849f9b570fc7db7fb12f79266d957",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,500 files across 7 projects [219.30ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/hydra",
+              "durationMs": 213,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "d000b46a3a998f8106ee851d18586bbe296fd2c5001ee21b95e70fa726bb343b",
+              "outputTail": "Checked 129 files in 141ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 107,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "33ecb3b4cc35465f65836a9ae5f5c6944b6a259573cbc9d01e2b553906c1d433",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1257 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/hydra/tests/runner-processes.test.ts": "428e269630f3cc4cb6f1813decea6d951959264ba104ae7ba22d49a60472f948",
+        "packages/hydra/tests/runner-races.test.ts": "0c65fc387fede86ca7d380b079c17bdde5dcfff224cf8f2ee2a49c29ba8a1c81"
+      },
+      "treeHash": "b5775f025a1f72f78ec9037698e477a7f322d064"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-19T16:55:03.608Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-19T17:12:17.501Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-19T17:12:23.210Z",
+      "by": null,
+      "detail": "bd2645db6d26b2ab16adafed2e64d8d74fdef1b5",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-19T17:15:55.931Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "address-review-stop-runners-for-good-and-never",
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 194670503350901
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {
+    "packages/hydra/tests/runner-processes.test.ts": "428e269630f3cc4cb6f1813decea6d951959264ba104ae7ba22d49a60472f948",
+    "packages/hydra/tests/runner-races.test.ts": "0c65fc387fede86ca7d380b079c17bdde5dcfff224cf8f2ee2a49c29ba8a1c81"
+  },
+  "status": "done"
+}

@@ -11,7 +11,7 @@ import {
   staleRegistrations,
 } from "../reconcile";
 import type { HydraConfig, RunnerEntry } from "../types";
-import { type ProviderFactory, runnerKey } from "./tick";
+import { type ProviderFactory, recordedRunning, runnerKey } from "./tick";
 
 export const OFFLINE_AFTER_MS = 10 * 60_000;
 
@@ -119,8 +119,12 @@ async function recover(
       return false;
     }
     await provider.stop([entry.id]);
-    await provider.start([entry.id]);
+    const [outcome] = await provider.start([entry.id], { wanted: recordedRunning(deps.config, entry.profile) });
     deps.offlineSince.delete(key);
+    if (outcome === "unwanted") {
+      deps.emit(`${key}: ${detail}; it was stopped meanwhile, so it is left stopped`);
+      return false;
+    }
     deps.emit(`${key}: ${detail}; restarted it`);
     return true;
   } catch (error) {
