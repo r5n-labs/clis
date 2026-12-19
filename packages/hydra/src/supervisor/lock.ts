@@ -2,7 +2,13 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { PID_FILE, pidFileState, processSnapshot } from "../providers/processes";
-import { breakAbandoned, createExclusive, readText, removeIfContent } from "../providers/runner-lock";
+import {
+  abandonedHolder,
+  breakStaleLock,
+  createExclusive,
+  removeIfContent,
+  type StaleRule,
+} from "../providers/runner-lock";
 
 const SUPERVISOR_DIR = "supervisor";
 const PRIVATE_DIR = 0o700;
@@ -14,11 +20,10 @@ export async function acquireSupervisorLock(home: string): Promise<() => Promise
   await mkdir(directory, { mode: PRIVATE_DIR, recursive: true });
   const path = join(directory, PID_FILE);
   const own = String(process.pid);
+  const stale = supervisorStale(own);
   for (let attempt = 0; attempt < LOCK_ATTEMPTS; attempt++) {
     if (attempt > 0) await Bun.sleep(LOCK_RETRY_MS);
     if (await createExclusive(path, own)) return async () => void (await removeIfContent(path, own));
-    const held = await readText(path);
-    if (held === undefined) continue;
     const state = await pidFileState(directory, await processSnapshot());
     if (state.kind === "alive" && state.pid !== process.pid) {
       throw new Exit(
@@ -28,7 +33,7 @@ export async function acquireSupervisorLock(home: string): Promise<() => Promise
         { tag: "SupervisorRunning" },
       );
     }
-    await breakAbandoned(path, held);
+    await breakStaleLock(path, stale);
   }
   throw new Exit(
     `Cannot take the supervisor's pid file ${path}`,
@@ -36,6 +41,11 @@ export async function acquireSupervisorLock(home: string): Promise<() => Promise
     undefined,
     { tag: "SupervisorLockContended" },
   );
+}
+
+function supervisorStale(own: string): StaleRule {
+  const abandoned = abandonedHolder();
+  return async (holder) => holder.content.trim() === own || (await abandoned(holder));
 }
 
 export function supervisorDirectory(home: string): string {

@@ -10,14 +10,14 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { attempt } from "@r5n/cli-core";
-import { createExclusive, withRunnerLock } from "../src/providers/runner-lock";
+import { createExclusive } from "../src/providers/runner-lock";
 import type { HydraConfig } from "../src/types";
+import { crashedBreaker } from "./helpers/breaker";
 import { CLI_PATH } from "./helpers/cli";
 import {
   addDownload,
@@ -41,8 +41,6 @@ const BOOT_SECONDS = 3;
 const BOOTING_RUN = `#!/bin/sh\nsleep ${BOOT_SECONDS}\nexec /bin/sh "$PWD/bin/Runner.Listener"\n`;
 const MS_PER_SECOND = 1_000;
 const SUPERVISORS = 8;
-const LOCKED_TEST_TIMEOUT_MS = 40_000;
-const FUTURE_SECONDS = 4_000_000_000;
 const PS_LINE = /^\s*(\d+)\s+(\d+)\s+(.*)$/;
 const RACE_TEST_TIMEOUT_MS = 90_000;
 const WAIT_MS = 20_000;
@@ -52,8 +50,6 @@ const SETTLE_MS = 500;
 const RUNNER_IDS = ["runner-1", "runner-2", "runner-3", "runner-4"];
 const QUIET = ["--check-interval", "0", "--reconcile-interval", "0"];
 const CONTENDERS = 20;
-const LOCK_CONTENDERS = 8;
-const HOLD_MS = 5;
 
 type Listener = { pgid: number; pid: number };
 
@@ -392,63 +388,6 @@ describe("a stop whose runner gets a new .pid while it exits", () => {
   });
 });
 
-describe("the runner lock", () => {
-  test("lets one holder in at a time, also when every contender finds an abandoned lock", async () => {
-    const root = mkdtempSync(join(tmpdir(), "hydra-lock-"));
-    scratch.push(root);
-    writeFileSync(join(root, ".hydra.lock"), `${await exitedPid()}\nabandoned\n`);
-    const inside = { most: 0, now: 0, runs: 0 };
-
-    await Promise.all(
-      Array.from({ length: LOCK_CONTENDERS }, () =>
-        withRunnerLock("runner-1", root, async () => {
-          inside.now++;
-          inside.runs++;
-          inside.most = Math.max(inside.most, inside.now);
-          await Bun.sleep(HOLD_MS);
-          inside.now--;
-        }),
-      ),
-    );
-
-    expect(inside).toEqual({ most: 1, now: 0, runs: LOCK_CONTENDERS });
-    expect(readdirSync(root)).toEqual([]);
-  });
-
-  test("breaks the guard of a breaker that has exited instead of waiting for the guard to age", async () => {
-    const root = mkdtempSync(join(tmpdir(), "hydra-lock-"));
-    scratch.push(root);
-    const lock = join(root, ".hydra.lock");
-    writeFileSync(lock, `${await exitedPid()}\nabandoned\n`);
-    writeFileSync(`${lock}.break`, `${await exitedPid()}\nbreaker\n`);
-    utimesSync(`${lock}.break`, FUTURE_SECONDS, FUTURE_SECONDS);
-
-    const held = await withRunnerLock("runner-1", root, async () => readdirSync(root));
-
-    expect(held).toEqual([".hydra.lock"]);
-    expect(readdirSync(root)).toEqual([]);
-  });
-
-  test(
-    "gives up with RunnerLocked while a live breaker keeps the guard of an abandoned lock",
-    async () => {
-      const root = mkdtempSync(join(tmpdir(), "hydra-lock-"));
-      scratch.push(root);
-      const lock = join(root, ".hydra.lock");
-      const abandoned = `${await exitedPid()}\nabandoned\n`;
-      writeFileSync(lock, abandoned);
-      writeFileSync(`${lock}.break`, `${process.pid}\nbreaker\n`);
-      utimesSync(`${lock}.break`, FUTURE_SECONDS, FUTURE_SECONDS);
-
-      const failure = await withRunnerLock("runner-1", root, async () => "held").catch((error: unknown) => error);
-
-      expect(failure).toMatchObject({ _tag: "RunnerLocked" });
-      expect(readFileSync(lock, "utf8")).toBe(abandoned);
-    },
-    LOCKED_TEST_TIMEOUT_MS,
-  );
-});
-
 describe("two starts at once", () => {
   test("launch one listener, because each holds the runner's lock from reading .pid to writing it", async () => {
     const f = fixture();
@@ -552,7 +491,8 @@ describe("the supervisor's pid file", () => {
     const path = join(f.root, ".hydra/supervisor/.pid");
     mkdirSync(join(f.root, ".hydra/supervisor"));
     writeFileSync(path, String(await exitedPid()));
-    writeFileSync(`${path}.break`, `${await exitedPid()}\n`);
+    await crashedBreaker("supervisor", join(f.root, ".hydra"));
+    expect(readdirSync(join(f.root, ".hydra/supervisor"))).toHaveLength(2);
 
     const result = await run(f, ["supervise", "--once", ...QUIET]);
 

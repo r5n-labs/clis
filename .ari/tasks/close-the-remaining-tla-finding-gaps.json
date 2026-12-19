@@ -1,0 +1,56 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "c557f3d637b9ba11554d4bdefb13d9505670d465",
+  "contractHash": "896f8709a0d92d03c41607fbd92a1218cd6556d4335d214a34d9490eecddc1b3",
+  "evidence": [],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-19T21:22:34.576Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-19T21:24:58.718Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-19T21:24:58.793Z",
+      "by": null,
+      "detail": "c557f3d637b9ba11554d4bdefb13d9505670d465",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-19T21:40:58.349Z",
+      "by": null,
+      "detail": "The design review agent cannot start because nobody has trusted the commands in .ari on this machine. Can a person review and trust the .ari configuration in this worktree (ari's config approval command), so ari done can run the design and review gates? The runner-lock fix, its regression test and docs are already committed for the reviewer to judge.",
+      "stage": null,
+      "type": "blocked"
+    }
+  ],
+  "id": "close-the-remaining-tla-finding-gaps",
+  "journalStats": null,
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [
+    {
+      "at": "2026-12-19T21:41:04.160Z",
+      "promoted": false,
+      "text": "hydra's runner lock and supervisor pid file break abandoned files with breakStaleLock (runner-lock.ts): guards are named <lock>.break-<key>-<n>, keyed by inode, mtime and content; tests reach a dead or live breaker through tests/fixtures/stalled-breaker.ts instead of planting guard files by name"
+    }
+  ],
+  "question": "The design review agent cannot start because nobody has trusted the commands in .ari on this machine. Can a person review and trust the .ari configuration in this worktree (ari's config approval command), so ari done can run the design and review gates? The runner-lock fix, its regression test and docs are already committed for the reviewer to judge.",
+  "stage": 0,
+  "stageTestHashes": {
+    "packages/hydra/tests/runner-races.test.ts": "0c65fc387fede86ca7d380b079c17bdde5dcfff224cf8f2ee2a49c29ba8a1c81"
+  },
+  "status": "blocked"
+}

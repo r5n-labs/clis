@@ -1,15 +1,24 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { link, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { attemptAsync, Exit, hasErrorCode } from "@r5n/cli-core";
 import { pidAnswers, processSnapshot, startedAfter, validPid } from "./processes";
 
+export type LockHolder = { readonly content: string; readonly modifiedMs: number };
+
+export type StaleRule = (holder: LockHolder) => Promise<boolean>;
+
+type LockFile = LockHolder & { readonly inode: bigint; readonly key: string; readonly modifiedNs: bigint };
+
+type Guard = { readonly path: string; readonly token: string };
+
 export const RUNNER_LOCK_FILE = ".hydra.lock";
 
-const BREAK_SUFFIX = ".break";
+const GUARD_INFIX = ".break-";
+const KEY_LENGTH = 16;
+const NANOSECONDS_PER_MILLISECOND = 1_000_000n;
 const LOCK_TIMEOUT_MS = 15_000;
 const LOCK_POLL_MS = 50;
-const ABANDONED_BREAK_MS = 10_000;
 const HOLDER_LINE = 0;
 
 export async function createExclusive(path: string, content: string): Promise<boolean> {
@@ -26,28 +35,39 @@ export async function createExclusive(path: string, content: string): Promise<bo
   }
 }
 
-export async function readText(path: string): Promise<string | undefined> {
-  return attemptAsync(() => readFile(path, "utf-8"));
-}
-
 export async function removeIfContent(path: string, expected: string): Promise<boolean> {
-  if ((await readText(path)) !== expected) return false;
+  if ((await attemptAsync(() => readFile(path, "utf-8"))) !== expected) return false;
   await removeFile(path);
   return true;
 }
 
-export async function breakAbandoned(path: string, abandoned: string): Promise<boolean> {
-  const guard = `${path}${BREAK_SUFFIX}`;
-  if (!(await createExclusive(guard, holderToken()))) {
-    await breakAbandonedGuard(guard);
+export async function breakStaleLock(path: string, isStale: StaleRule): Promise<boolean> {
+  const judged = await inspect(path);
+  if (judged === undefined || !(await isStale(judged))) return false;
+  const passed: LockFile[] = [];
+  const guard = await takeGuard(path, judged.key, passed);
+  if (guard === undefined) return false;
+  const current = await inspect(path);
+  const unchanged = current !== undefined && sameFile(current, judged);
+  if (unchanged && !(await isStale(current))) {
+    await removeIfContent(guard.path, guard.token);
     return false;
   }
-  try {
-    await removeIfContent(path, abandoned);
-    return true;
-  } finally {
-    await removeFile(guard);
-  }
+  if (unchanged) await removeFile(path);
+  await removeIfContent(guard.path, guard.token);
+  for (const [generation, dead] of passed.entries()) await removeIfSame(guardPath(path, judged.key, generation), dead);
+  return true;
+}
+
+export function abandonedHolder(): StaleRule {
+  const recycled = new Map<string, boolean>();
+  return async ({ content, modifiedMs }) => {
+    const holder = validPid(Number(content.split("\n")[HOLDER_LINE]));
+    if (holder === undefined || !pidAnswers(holder)) return true;
+    const known = `${modifiedMs}\n${content}`;
+    if (!recycled.has(known)) recycled.set(known, await startedAfterWrite(holder, modifiedMs));
+    return recycled.get(known) === true;
+  };
 }
 
 export async function withRunnerLock<T>(id: string, directory: string, run: () => Promise<T>): Promise<T> {
@@ -63,11 +83,10 @@ async function acquireRunnerLock(id: string, directory: string): Promise<() => P
   const path = join(directory, RUNNER_LOCK_FILE);
   const token = holderToken();
   const deadline = Date.now() + LOCK_TIMEOUT_MS;
-  const recycled = new Map<string, boolean>();
+  const abandoned = abandonedHolder();
   while (true) {
     if (await createExclusive(path, token)) return async () => void (await removeIfContent(path, token));
-    const held = await readText(path);
-    if (held !== undefined && (await abandoned(path, held, recycled)) && (await breakAbandoned(path, held))) continue;
+    if (await breakStaleLock(path, abandoned)) continue;
     if (Date.now() >= deadline) {
       throw new Exit(
         `Another Hydra process holds the lock of runner ${id} (${path})`,
@@ -80,34 +99,53 @@ async function acquireRunnerLock(id: string, directory: string): Promise<() => P
   }
 }
 
-async function breakAbandonedGuard(guard: string): Promise<void> {
-  const held = await readText(guard);
-  if (held === undefined) return;
-  const written = await attemptAsync(async () => (await stat(guard)).mtimeMs);
-  const expired = written !== undefined && Date.now() - written > ABANDONED_BREAK_MS;
-  const holder = holderPid(held);
-  if (expired || holder === undefined || !pidAnswers(holder)) await removeIfContent(guard, held);
+async function takeGuard(path: string, key: string, passed: LockFile[]): Promise<Guard | undefined> {
+  const abandoned = abandonedHolder();
+  const token = holderToken();
+  for (let generation = 0; ; generation++) {
+    const guard = guardPath(path, key, generation);
+    if (await createExclusive(guard, token)) return { path: guard, token };
+    const holder = await inspect(guard);
+    if (holder === undefined || !(await abandoned(holder))) return undefined;
+    passed.push(holder);
+  }
+}
+
+function guardPath(path: string, key: string, generation: number): string {
+  return `${path}${GUARD_INFIX}${key}-${generation}`;
+}
+
+async function inspect(path: string): Promise<LockFile | undefined> {
+  const before = await attemptAsync(() => stat(path, { bigint: true }));
+  if (before === undefined) return undefined;
+  const content = await attemptAsync(() => readFile(path, "utf-8"));
+  const after = await attemptAsync(() => stat(path, { bigint: true }));
+  if (content === undefined || after === undefined) return undefined;
+  if (before.ino !== after.ino || before.mtimeNs !== after.mtimeNs) return undefined;
+  const key = createHash("sha256")
+    .update(`${after.ino}:${after.mtimeNs}:${content}`)
+    .digest("hex")
+    .slice(0, KEY_LENGTH);
+  const modifiedMs = Number(after.mtimeNs / NANOSECONDS_PER_MILLISECOND);
+  return { content, inode: after.ino, key, modifiedMs, modifiedNs: after.mtimeNs };
+}
+
+function sameFile(left: LockFile, right: LockFile): boolean {
+  return left.inode === right.inode && left.modifiedNs === right.modifiedNs && left.content === right.content;
+}
+
+async function removeIfSame(path: string, expected: LockFile): Promise<void> {
+  const current = await inspect(path);
+  if (current !== undefined && sameFile(current, expected)) await removeFile(path);
 }
 
 function holderToken(): string {
   return `${process.pid}\n${randomUUID()}\n`;
 }
 
-function holderPid(held: string): number | undefined {
-  return validPid(Number(held.split("\n")[HOLDER_LINE]));
-}
-
-async function abandoned(path: string, held: string, recycled: Map<string, boolean>): Promise<boolean> {
-  const holder = holderPid(held);
-  if (holder === undefined || !pidAnswers(holder)) return true;
-  if (!recycled.has(held)) recycled.set(held, await startedAfterLock(path, holder));
-  return recycled.get(held) === true;
-}
-
-async function startedAfterLock(path: string, holder: number): Promise<boolean> {
-  const written = await attemptAsync(async () => (await stat(path)).mtimeMs);
+async function startedAfterWrite(holder: number, writtenMs: number): Promise<boolean> {
   const process = (await processSnapshot()).find((candidate) => candidate.pid === holder);
-  return written !== undefined && process !== undefined && startedAfter(process, written);
+  return process !== undefined && startedAfter(process, writtenMs);
 }
 
 async function removeFile(path: string): Promise<void> {
