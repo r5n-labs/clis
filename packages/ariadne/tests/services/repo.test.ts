@@ -242,7 +242,19 @@ describe("treeBlobs", () => {
   test("skips a submodule entry", async () => {
     const inner = join(repo.parent, "inner");
     await repo.gitIn(repo.parent, "init", "--quiet", inner);
-    await repo.gitIn(inner, "commit", "--quiet", "--allow-empty", "--message", "inner");
+    await repo.gitIn(
+      inner,
+      "-c",
+      "user.name=Ari Tester",
+      "-c",
+      "user.email=ari@example.test",
+      "commit",
+      "--quiet",
+      "--no-gpg-sign",
+      "--allow-empty",
+      "--message",
+      "inner",
+    );
     const head = await repo.gitIn(inner, "rev-parse", "HEAD");
     await repo.git("update-index", "--add", "--cacheinfo", `160000,${head},vendor/inner`);
     repo.write("vendor/readme.md", "vendored\n");
