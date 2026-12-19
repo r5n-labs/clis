@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { parsePack } from "../../src/domain/packs";
+import { parsePack, resolvePack } from "../../src/domain/packs";
 import { newRecord } from "../../src/domain/record";
 import {
   designArtifacts,
@@ -223,6 +223,15 @@ describe("the paths under .ari", () => {
     expect(scopedPaths(paths, [ARTIFACT])).toEqual([".ari/notes.txt", ".ari/designs/x.test.ts", "src/app.ts"]);
     expect(scopedPaths(paths, [])).toEqual([".ari/notes.txt", ARTIFACT, ".ari/designs/x.test.ts", "src/app.ts"]);
     expect(strayAriPaths(paths, [ARTIFACT])).toEqual([".ari/notes.txt", ".ari/designs/x.test.ts"]);
+  });
+
+  test("keeps as state only for itself the design that the pack of a task named claude declares", () => {
+    const artifacts = designArtifacts(resolvePack("sdlc", []), "claude");
+    const paths = [".ari/designs/claude.md", ".ari/tasks/claude.md", ".ari/designs/gemini.md"];
+
+    expect(artifacts).toEqual([".ari/designs/claude.md"]);
+    expect(scopedPaths(paths, artifacts)).toEqual([".ari/tasks/claude.md", ".ari/designs/gemini.md"]);
+    expect(scopedPaths(paths, [])).toEqual(paths);
   });
 
   test("takes the artifacts a pack declares under .ari/designs for one task", () => {
