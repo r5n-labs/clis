@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "ari verify takes its authority from git history rather than the task record: it proves each task's base, recomputes every gate git can prove (designs, criteria, regression and trusted command gates, people's approvals against the configuration in force) and lists what it takes on trust; it checks paths under .ari that are neither ari's state nor its configuration and, with requireTask, every commit outside a task. A person confirms each decision at a terminal by typing the task id, and decisions can be signed with SSH keys (ari install --signing, reported by ari doctor) that CI verifies. Raises the ariadne bundle budget to 800 KB.",
+      "hash": "be9eb6a",
+      "message": "make verify trust git history and sign people's decisions (#190)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "feat(ariadne): make verify trust git history and sign people's decisions (#190)",
+      "type": "feat"
+    }
+  ],
+  "id": "0001-6113c8a2",
+  "message": "Features",
+  "minor": [
+    "@r5n/ariadne"
+  ]
+}
