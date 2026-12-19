@@ -299,6 +299,8 @@ describe("changed .ari files in every stage", () => {
     const done = await ariJson<Done>(repo, ["done"]);
     expect(done.outcome).toBe("failed");
     expect(done.gates.find((gate) => gate.gate === "scope")?.details).toEqual([
+      `.ari/designs/${id}/appendix.md`,
+      `.ari/designs/${id}/notes.txt`,
       `.ari/designs/${id}/appendix.md repeats the text of the local entry ${local}; ${STAYS}`,
       hostCopy(`.ari/designs/${id}/notes.txt`, local),
     ]);
