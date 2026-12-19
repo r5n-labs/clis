@@ -1,0 +1,42 @@
+{
+  "commits": [
+    {
+      "body": "The guard on committed memory refuses near copies of local knowledge and secrets and personal data on every committed write, including contract checks with real-looking credentials; the sleep pass archives only exact duplicates, holds the knowledge budget, writes a ledger only when it changes something, prunes it, skips unattended runs and keeps journals, ledgers and snapshots private; the context pack surfaces rules scoped to the paths a task will create, keeps the task's own rules under a small budget, quotes stored text so it cannot forge sections, and splits long failures. A run's own block question is redacted, and the gates check every file an agent may write under .ari, including links. Raises the ariadne bundle budget to 700 KB.",
+      "hash": "926d189",
+      "message": "keep memory private, faithful and relevant (#191)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): keep memory private, faithful and relevant (#191)",
+      "type": "fix"
+    },
+    {
+      "body": "A skipped run lease resumes once its cause is fixed and blocks with a question after 2 skipped runs; a failing or dirty run.setup is undone, also in a worktree that waited for trust; one broken task worktree, held lock or integration error skips only that task, and --watch backs off instead of ending; ari removes only its own worktree registrations, never runs git worktree prune, and takes over its own dead lock after a host rename; run.notify keys events on outcome, stage, reason and action and retries failed sends from a persistent outbox. Answers to the run's own blocks stay task notes. Raises the ariadne bundle budget to 680 KB.",
+      "hash": "7e3c72c",
+      "message": "resume stranded leases and keep unattended runs going (#189)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): resume stranded leases and keep unattended runs going (#189)",
+      "type": "fix"
+    },
+    {
+      "body": "Model names follow one rule (a letter or digit first, then letters, digits and . _ - : / @ + = [ ] #, at most 200 characters) in the configuration, every --model flag, the install and agentArgv, so a name can no longer become an agent flag. The review copy keeps every known launcher file at the task's base, and the review recheck hashes the tree before and after each review or approval gate and after the stage's last gate. Reviews get their own limit, review.timeoutSeconds, defaulting to the larger of 1800 seconds and checkTimeoutSeconds, outside the gates hash and the trust record. The before-shell hook resolves the names a command uses and asks only when a write can reach ari's protected state or a locked file, and denies instead of asking inside an unattended run. Raises the ariadne bundle budget to 640 KB and this repository's checkTimeoutSeconds to 1800.",
+      "hash": "a2023a7",
+      "message": "harden model names, review limits and the shell hook (#187)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): harden model names, review limits and the shell hook (#187)",
+      "type": "fix"
+    }
+  ],
+  "id": "0002-ead191bf",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}
