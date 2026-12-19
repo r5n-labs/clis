@@ -1,5 +1,52 @@
 # Changelog
 
+## 2026-12-19 - @r5n/ariadne@0.11.0
+
+**Packages**
+- ✨ `@r5n/ariadne` 0.10.0 → 0.11.0
+
+### 🪨 Features
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`be9eb6a`](https://github.com/r5n-labs/clis/commit/be9eb6a) feat(ariadne): make verify trust git history and sign people's decisions (#190)
+  <details>
+  <summary>Details</summary>
+
+  ari verify takes its authority from git history rather than the task record: it proves each task's base, recomputes every gate git can prove (designs, criteria, regression and trusted command gates, people's approvals against the configuration in force) and lists what it takes on trust; it checks paths under .ari that are neither ari's state nor its configuration and, with requireTask, every commit outside a task. A person confirms each decision at a terminal by typing the task id, and decisions can be signed with SSH keys (ari install --signing, reported by ari doctor) that CI verifies. Raises the ariadne bundle budget to 800 KB.
+  </details>
+
+</details>
+
+### 🪨 Bug fixes
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (3)</summary>
+
+- [`926d189`](https://github.com/r5n-labs/clis/commit/926d189) fix(ariadne): keep memory private, faithful and relevant (#191)
+  <details>
+  <summary>Details</summary>
+
+  The guard on committed memory refuses near copies of local knowledge and secrets and personal data on every committed write, including contract checks with real-looking credentials; the sleep pass archives only exact duplicates, holds the knowledge budget, writes a ledger only when it changes something, prunes it, skips unattended runs and keeps journals, ledgers and snapshots private; the context pack surfaces rules scoped to the paths a task will create, keeps the task's own rules under a small budget, quotes stored text so it cannot forge sections, and splits long failures. A run's own block question is redacted, and the gates check every file an agent may write under .ari, including links. Raises the ariadne bundle budget to 700 KB.
+  </details>
+- [`7e3c72c`](https://github.com/r5n-labs/clis/commit/7e3c72c) fix(ariadne): resume stranded leases and keep unattended runs going (#189)
+  <details>
+  <summary>Details</summary>
+
+  A skipped run lease resumes once its cause is fixed and blocks with a question after 2 skipped runs; a failing or dirty run.setup is undone, also in a worktree that waited for trust; one broken task worktree, held lock or integration error skips only that task, and --watch backs off instead of ending; ari removes only its own worktree registrations, never runs git worktree prune, and takes over its own dead lock after a host rename; run.notify keys events on outcome, stage, reason and action and retries failed sends from a persistent outbox. Answers to the run's own blocks stay task notes. Raises the ariadne bundle budget to 680 KB.
+  </details>
+- [`a2023a7`](https://github.com/r5n-labs/clis/commit/a2023a7) fix(ariadne): harden model names, review limits and the shell hook (#187)
+  <details>
+  <summary>Details</summary>
+
+  Model names follow one rule (a letter or digit first, then letters, digits and . _ - : / @ + = [ ] #, at most 200 characters) in the configuration, every --model flag, the install and agentArgv, so a name can no longer become an agent flag. The review copy keeps every known launcher file at the task's base, and the review recheck hashes the tree before and after each review or approval gate and after the stage's last gate. Reviews get their own limit, review.timeoutSeconds, defaulting to the larger of 1800 seconds and checkTimeoutSeconds, outside the gates hash and the trust record. The before-shell hook resolves the names a command uses and asks only when a write can reach ari's protected state or a locked file, and denies instead of asking inside an unattended run. Raises the ariadne bundle budget to 640 KB and this repository's checkTimeoutSeconds to 1800.
+  </details>
+
+</details>
+
 ## 2026-12-11 - @r5n/ariadne@0.10.0
 
 **Packages**
