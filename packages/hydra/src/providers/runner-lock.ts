@@ -36,15 +36,15 @@ export async function removeIfContent(path: string, expected: string): Promise<b
   return true;
 }
 
-export async function breakAbandoned(path: string, abandoned: string): Promise<void> {
+export async function breakAbandoned(path: string, abandoned: string): Promise<boolean> {
   const guard = `${path}${BREAK_SUFFIX}`;
-  if (!(await createExclusive(guard, `${process.pid}\n`))) {
-    const written = await attemptAsync(async () => (await stat(guard)).mtimeMs);
-    if (written !== undefined && Date.now() - written > ABANDONED_BREAK_MS) await removeFile(guard);
-    return;
+  if (!(await createExclusive(guard, holderToken()))) {
+    await breakAbandonedGuard(guard);
+    return false;
   }
   try {
     await removeIfContent(path, abandoned);
+    return true;
   } finally {
     await removeFile(guard);
   }
@@ -61,16 +61,13 @@ export async function withRunnerLock<T>(id: string, directory: string, run: () =
 
 async function acquireRunnerLock(id: string, directory: string): Promise<() => Promise<void>> {
   const path = join(directory, RUNNER_LOCK_FILE);
-  const token = `${process.pid}\n${randomUUID()}\n`;
+  const token = holderToken();
   const deadline = Date.now() + LOCK_TIMEOUT_MS;
   const recycled = new Map<string, boolean>();
   while (true) {
     if (await createExclusive(path, token)) return async () => void (await removeIfContent(path, token));
     const held = await readText(path);
-    if (held !== undefined && (await abandoned(path, held, recycled))) {
-      await breakAbandoned(path, held);
-      continue;
-    }
+    if (held !== undefined && (await abandoned(path, held, recycled)) && (await breakAbandoned(path, held))) continue;
     if (Date.now() >= deadline) {
       throw new Exit(
         `Another Hydra process holds the lock of runner ${id} (${path})`,
@@ -83,8 +80,25 @@ async function acquireRunnerLock(id: string, directory: string): Promise<() => P
   }
 }
 
+async function breakAbandonedGuard(guard: string): Promise<void> {
+  const held = await readText(guard);
+  if (held === undefined) return;
+  const written = await attemptAsync(async () => (await stat(guard)).mtimeMs);
+  const expired = written !== undefined && Date.now() - written > ABANDONED_BREAK_MS;
+  const holder = holderPid(held);
+  if (expired || holder === undefined || !pidAnswers(holder)) await removeIfContent(guard, held);
+}
+
+function holderToken(): string {
+  return `${process.pid}\n${randomUUID()}\n`;
+}
+
+function holderPid(held: string): number | undefined {
+  return validPid(Number(held.split("\n")[HOLDER_LINE]));
+}
+
 async function abandoned(path: string, held: string, recycled: Map<string, boolean>): Promise<boolean> {
-  const holder = validPid(Number(held.split("\n")[HOLDER_LINE]));
+  const holder = holderPid(held);
   if (holder === undefined || !pidAnswers(holder)) return true;
   if (!recycled.has(held)) recycled.set(held, await startedAfterLock(path, holder));
   return recycled.get(held) === true;

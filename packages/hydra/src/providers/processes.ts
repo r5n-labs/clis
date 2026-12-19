@@ -1,6 +1,6 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { attempt, attemptAsync, Exit, errorCode } from "@r5n/cli-core";
 
 export type HostProcess = { command: string; elapsedSeconds?: number; pgid: number; pid: number };
@@ -17,6 +17,7 @@ export type StopOutcome = "stopped" | "timeout";
 
 export const PID_FILE = ".pid";
 export const STOP_TIMEOUT_MS = 30_000;
+export const RUN_SCRIPT = "run.sh";
 
 const FIRST_PROCESS_ID = 1;
 const STOP_POLL_MS = 200;
@@ -121,7 +122,12 @@ export function runsJob(directory: string, processes: readonly HostProcess[]): b
 }
 
 export function ownedRunnerGroups(directory: string, processes: readonly HostProcess[]): number[] {
-  return [...new Set(ownedRunnerProcesses(directory, processes).map((process) => process.pgid))];
+  const owned = [...ownedRunnerProcesses(directory, processes), ...runnerLaunchers(directory, processes)];
+  return [...new Set(owned.map((process) => process.pgid))];
+}
+
+export function runnerLauncher(directory: string): string {
+  return join(resolve(directory), RUN_SCRIPT);
 }
 
 export async function awaitRunnerExit(
@@ -131,7 +137,11 @@ export async function awaitRunnerExit(
 ): Promise<StopOutcome> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (runnerProcessState(directory, pid, await processSnapshot()).kind === "stopped") return "stopped";
+    const processes = await processSnapshot();
+    const exited =
+      runnerProcessState(directory, pid, processes).kind === "stopped" &&
+      runnerLaunchers(directory, processes).length === 0;
+    if (exited) return "stopped";
     await Bun.sleep(STOP_POLL_MS);
   }
   return "timeout";
@@ -143,6 +153,11 @@ function ownedRunnerProcesses(directory: string, processes: readonly HostProcess
     const role = process.command.match(pattern)?.[1];
     return role ? [{ ...process, role }] : [];
   });
+}
+
+function runnerLaunchers(directory: string, processes: readonly HostProcess[]): HostProcess[] {
+  const pattern = new RegExp(`(?:^|\\s)(?:${directoryPrefixes(directory)})/${escaped(RUN_SCRIPT)}(?:\\s|$)`);
+  return processes.filter((process) => pattern.test(process.command));
 }
 
 async function pidFileWrittenAt(directory: string): Promise<number | undefined> {
@@ -159,10 +174,17 @@ function elapsedSeconds(text: string): number | undefined {
 }
 
 function runnerBinaryPattern(directory: string): RegExp {
-  const prefixes = [...new Set([directory, physicalPath(directory)])].map((path) =>
-    path.replace(REGEX_SPECIAL, "\\$&"),
+  return new RegExp(
+    `(?:^|\\s)(?:${directoryPrefixes(directory)})/bin(?:\\.[^/\\s]+)?/Runner\\.(Listener|Worker)(?:\\s|$)`,
   );
-  return new RegExp(`(?:^|\\s)(?:${prefixes.join("|")})/bin(?:\\.[^/\\s]+)?/Runner\\.(Listener|Worker)(?:\\s|$)`);
+}
+
+function directoryPrefixes(directory: string): string {
+  return [...new Set([directory, resolve(directory), physicalPath(directory)])].map(escaped).join("|");
+}
+
+function escaped(text: string): string {
+  return text.replace(REGEX_SPECIAL, "\\$&");
 }
 
 function physicalPath(directory: string): string {

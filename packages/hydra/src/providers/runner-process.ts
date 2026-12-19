@@ -11,7 +11,9 @@ import {
   PID_FILE,
   pidFileState,
   processSnapshot,
+  RUN_SCRIPT,
   readPid,
+  runnerLauncher,
   runsJob,
 } from "./processes";
 import { RUNNER_FILE } from "./runner-file";
@@ -25,7 +27,6 @@ export type StopResult = "not-running" | "stale-pid" | "stopped";
 
 export type ProvisioningProblem = "incomplete" | "missing-directory" | "unregistered";
 
-const RUN_SCRIPT = "run.sh";
 const RUNNER_ENV_KEYS: ReadonlySet<string> = new Set([
   "HOME",
   "HTTPS_PROXY",
@@ -132,7 +133,7 @@ export function runnerBusy(directory: string, processes: readonly HostProcess[])
 
 async function spawnRunner(id: string, directory: string): Promise<number> {
   try {
-    const child = spawn("bash", [`./${RUN_SCRIPT}`], {
+    const child = spawn("bash", [runnerLauncher(directory)], {
       cwd: resolve(directory),
       detached: true,
       env: runnerEnvironment(process.env),
@@ -150,8 +151,8 @@ async function spawnRunner(id: string, directory: string): Promise<number> {
   }
 }
 
-function signalRunner(id: string, pid: number): void {
-  for (const target of [-pid, pid]) {
+function signalRunner(id: string, pid: number, targets: readonly number[]): void {
+  for (const target of targets) {
     try {
       process.kill(target, "SIGTERM");
       return;
@@ -184,7 +185,7 @@ async function signalRunnerGroups(id: string, directory: string): Promise<Signal
     await removePidFile(directory, recorded);
     return { kind: "idle", outcome: state.kind === "recycled" ? "stale-pid" : "not-running" };
   }
-  for (const group of groups) signalRunner(id, group);
+  for (const group of groups) signalRunner(id, group, group === tracked ? [-group, group] : [-group]);
   return { groups, kind: "signalled", recorded, tracked };
 }
 

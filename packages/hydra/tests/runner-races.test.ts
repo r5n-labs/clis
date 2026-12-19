@@ -1,6 +1,18 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { attempt } from "@r5n/cli-core";
@@ -25,6 +37,12 @@ const SLOW_EXIT_LISTENER = "#!/bin/sh\ntrap 'sleep 1.5; exit 0' TERM\nwhile true
 const TERMINATING_LISTENER =
   "#!/bin/sh\ntrap 'touch terminating; sleep 1.5; exit 0' TERM\nwhile true; do sleep 0.1; done\n";
 const SLOW_PS = '#!/bin/sh\nsleep 0.5\nexec /bin/ps "$@"\n';
+const BOOT_SECONDS = 3;
+const BOOTING_RUN = `#!/bin/sh\nsleep ${BOOT_SECONDS}\nexec /bin/sh "$PWD/bin/Runner.Listener"\n`;
+const MS_PER_SECOND = 1_000;
+const SUPERVISORS = 8;
+const LOCKED_TEST_TIMEOUT_MS = 40_000;
+const FUTURE_SECONDS = 4_000_000_000;
 const PS_LINE = /^\s*(\d+)\s+(\d+)\s+(.*)$/;
 const RACE_TEST_TIMEOUT_MS = 90_000;
 const WAIT_MS = 20_000;
@@ -47,6 +65,7 @@ const scratch: string[] = [];
 afterEach(async () => {
   for (const child of supervisors.splice(0)) child.kill("SIGKILL");
   for (const directory of directories.splice(0)) {
+    for (const listener of await launchers(directory)) attempt(() => process.kill(-listener.pgid, "SIGKILL"));
     for (const listener of await listeners(directory)) attempt(() => process.kill(-listener.pgid, "SIGKILL"));
   }
   for (const child of children.splice(0)) child.kill("SIGKILL");
@@ -64,10 +83,18 @@ function runner(f: Fleet, id: string, listener = LISTENER): string {
 }
 
 async function listeners(directory: string): Promise<Listener[]> {
+  return processesOf(directory, "bin/Runner.Listener");
+}
+
+async function launchers(directory: string): Promise<Listener[]> {
+  return processesOf(directory, "run.sh");
+}
+
+async function processesOf(directory: string, program: string): Promise<Listener[]> {
   const out = await Bun.$`/bin/ps -A -o pid= -o pgid= -o command=`.quiet().text();
   return out.split("\n").flatMap((line) => {
     const match = line.match(PS_LINE);
-    if (!match || !(match[3] as string).includes(`${directory}/bin/Runner.Listener`)) return [];
+    if (!match || !(match[3] as string).includes(`${directory}/${program}`)) return [];
     return [{ pgid: Number(match[2]), pid: Number(match[1]) }];
   });
 }
@@ -95,6 +122,35 @@ async function exitedPid(): Promise<number> {
   const gone = spawn("true", [], { stdio: "ignore" });
   await new Promise((resolve) => gone.once("exit", resolve));
   return gone.pid as number;
+}
+
+function gatedPs(gate: string, arrivals: string, released: string): string {
+  return [
+    "#!/bin/sh",
+    'listing=$(/bin/ps "$@")',
+    `if [ ! -e "${released}" ]; then`,
+    `  touch "${arrivals}/$$"`,
+    `  cat "${gate}" > /dev/null`,
+    "fi",
+    'printf "%s\\n" "$listing"',
+    "",
+  ].join("\n");
+}
+
+function openGate(gate: string): void {
+  attempt(() => closeSync(openSync(gate, constants.O_WRONLY | constants.O_NONBLOCK)));
+}
+
+function vanishedGroupPs(directory: string, group: number, listed: string): string {
+  return [
+    "#!/bin/sh",
+    '/bin/ps "$@"',
+    `if [ ! -e "${listed}" ]; then`,
+    `  touch "${listed}"`,
+    `  echo "${group} ${group} 00:05 ${directory}/bin/Runner.Listener run"`,
+    "fi",
+    "",
+  ].join("\n");
 }
 
 function pidOf(directory: string): number | undefined {
@@ -234,6 +290,64 @@ describe("a listener Hydra does not track", () => {
   });
 });
 
+describe("a runner whose run.sh has not started its listener yet", () => {
+  test("is adopted by a start that finds no .pid, instead of launching a second run.sh", async () => {
+    const f = fixture();
+    addDownload(f.root);
+    const directory = runner(f, "runner-1");
+    script(join(directory, "run.sh"), BOOTING_RUN);
+    expect((await run(f, ["start", "default", "runner-1"])).exitCode).toBe(SUCCESS);
+    const launcher = pidOf(directory);
+    rmSync(join(directory, ".pid"));
+
+    const result = await run(f, ["start", "default", "runner-1", "--json"]);
+    await until("the listener", async () => (await listeners(directory)).length > 0);
+    await Bun.sleep(SETTLE_MS);
+
+    const found = await listeners(directory);
+    expect(result.exitCode).toBe(SUCCESS);
+    expect(JSON.parse(result.stdout)).toMatchObject({ running: ["runner-1"], started: [] });
+    expect(found).toHaveLength(1);
+    expect(found[0]?.pgid).toBe(launcher as number);
+    expect(pidOf(directory)).toBe(launcher as number);
+  });
+
+  test("is stopped by a stop that finds no .pid, instead of being reported not running", async () => {
+    const f = fixture();
+    addDownload(f.root);
+    const directory = runner(f, "runner-1");
+    script(join(directory, "run.sh"), BOOTING_RUN);
+    expect((await run(f, ["start", "default", "runner-1"])).exitCode).toBe(SUCCESS);
+    rmSync(join(directory, ".pid"));
+
+    const result = await run(f, ["stop", "default", "runner-1", "--json"]);
+    await Bun.sleep(BOOT_SECONDS * MS_PER_SECOND + SETTLE_MS);
+
+    expect(result.exitCode).toBe(SUCCESS);
+    expect(JSON.parse(result.stdout)).toMatchObject({ notRunning: [], stopped: ["runner-1"] });
+    expect(await launchers(directory)).toEqual([]);
+    expect(await listeners(directory)).toEqual([]);
+  });
+});
+
+describe("a listener process group that is gone by the time stop signals it", () => {
+  test("is not signalled as a single process, which may be an unrelated one by then", async () => {
+    const f = fixture();
+    addDownload(f.root);
+    const directory = runner(f, "runner-1");
+    const bystander = spawn("sleep", ["30"], { stdio: "ignore" });
+    children.push(bystander);
+    script(join(f.bin, "ps"), vanishedGroupPs(directory, bystander.pid as number, join(f.root, "listed")));
+
+    const result = await run(f, ["stop", "default", "runner-1", "--json"]);
+    await Bun.sleep(SETTLE_MS);
+
+    expect(result.exitCode).toBe(SUCCESS);
+    expect(JSON.parse(result.stdout).stopped).toEqual(["runner-1"]);
+    expect({ code: bystander.exitCode, signal: bystander.signalCode }).toEqual({ code: null, signal: null });
+  });
+});
+
 describe("an orphaned listener whose run.sh has exited", () => {
   test("makes start refuse instead of launching a second listener, and stop stops it", async () => {
     const f = fixture();
@@ -300,6 +414,39 @@ describe("the runner lock", () => {
     expect(inside).toEqual({ most: 1, now: 0, runs: LOCK_CONTENDERS });
     expect(readdirSync(root)).toEqual([]);
   });
+
+  test("breaks the guard of a breaker that has exited instead of waiting for the guard to age", async () => {
+    const root = mkdtempSync(join(tmpdir(), "hydra-lock-"));
+    scratch.push(root);
+    const lock = join(root, ".hydra.lock");
+    writeFileSync(lock, `${await exitedPid()}\nabandoned\n`);
+    writeFileSync(`${lock}.break`, `${await exitedPid()}\nbreaker\n`);
+    utimesSync(`${lock}.break`, FUTURE_SECONDS, FUTURE_SECONDS);
+
+    const held = await withRunnerLock("runner-1", root, async () => readdirSync(root));
+
+    expect(held).toEqual([".hydra.lock"]);
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  test(
+    "gives up with RunnerLocked while a live breaker keeps the guard of an abandoned lock",
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), "hydra-lock-"));
+      scratch.push(root);
+      const lock = join(root, ".hydra.lock");
+      const abandoned = `${await exitedPid()}\nabandoned\n`;
+      writeFileSync(lock, abandoned);
+      writeFileSync(`${lock}.break`, `${process.pid}\nbreaker\n`);
+      utimesSync(`${lock}.break`, FUTURE_SECONDS, FUTURE_SECONDS);
+
+      const failure = await withRunnerLock("runner-1", root, async () => "held").catch((error: unknown) => error);
+
+      expect(failure).toMatchObject({ _tag: "RunnerLocked" });
+      expect(readFileSync(lock, "utf8")).toBe(abandoned);
+    },
+    LOCKED_TEST_TIMEOUT_MS,
+  );
 });
 
 describe("two starts at once", () => {
@@ -325,22 +472,45 @@ describe("two starts at once", () => {
 });
 
 describe("the supervisor's pid file", () => {
-  test("two supervisors started at once: exactly one keeps running", async () => {
-    const f = fixture();
-    addDownload(f.root);
-    script(join(f.bin, "ps"), SLOW_PS);
+  test(
+    "supervisors that list the host's processes at the same moment: exactly one keeps running",
+    async () => {
+      const f = fixture();
+      addDownload(f.root);
+      const [gate, arrivals, released] = ["gate", "arrivals", "released"].map((name) => join(f.root, name)) as [
+        string,
+        string,
+        string,
+      ];
+      mkdirSync(arrivals);
+      await Bun.$`mkfifo ${gate}`;
+      script(join(f.bin, "ps"), gatedPs(gate, arrivals, released));
 
-    const first = supervisor(f);
-    const second = supervisor(f);
-    const exited = await Promise.race([first.exited, second.exited]);
-    await Bun.sleep(SETTLE_MS * 2);
+      const started = Array.from({ length: SUPERVISORS }, () => supervisor(f));
+      await until("the supervisors to list processes", async () => readdirSync(arrivals).length >= SUPERVISORS - 1);
+      writeFileSync(released, "");
+      openGate(gate);
+      const pulse = setInterval(() => openGate(gate), POLL_MS);
+      try {
+        await until(
+          "all but one supervisor to exit",
+          async () => started.filter((child) => child.exitCode === null).length <= 1,
+        );
+      } finally {
+        clearInterval(pulse);
+      }
+      await Bun.sleep(SETTLE_MS * 2);
 
-    const running = [first, second].filter((child) => child.exitCode === null);
-    const pid = Number(readFileSync(join(f.root, ".hydra/supervisor/.pid"), "utf8"));
-    expect(exited).toBe(FAILURE);
-    expect(running).toHaveLength(1);
-    expect(pid).toBe(running[0]?.pid as number);
-  });
+      const running = started.filter((child) => child.exitCode === null);
+      const pid = Number(readFileSync(join(f.root, ".hydra/supervisor/.pid"), "utf8"));
+      expect(running).toHaveLength(1);
+      expect(started.flatMap((child) => (child.exitCode === null ? [] : [child.exitCode]))).toEqual(
+        Array.from({ length: SUPERVISORS - 1 }, () => FAILURE),
+      );
+      expect(pid).toBe(running[0]?.pid as number);
+    },
+    RACE_TEST_TIMEOUT_MS,
+  );
 
   test("is created by exactly one of many callers at once, with nothing left beside it", async () => {
     const root = mkdtempSync(join(tmpdir(), "hydra-lock-"));
@@ -374,6 +544,20 @@ describe("the supervisor's pid file", () => {
     expect(await child.exited).toBe(SUCCESS);
 
     expect(readFileSync(path, "utf8")).toBe(String(other.pid));
+  });
+
+  test("a break guard left by a supervisor that died while replacing the file does not keep the next one out", async () => {
+    const f = fixture();
+    addDownload(f.root);
+    const path = join(f.root, ".hydra/supervisor/.pid");
+    mkdirSync(join(f.root, ".hydra/supervisor"));
+    writeFileSync(path, String(await exitedPid()));
+    writeFileSync(`${path}.break`, `${await exitedPid()}\n`);
+
+    const result = await run(f, ["supervise", "--once", ...QUIET]);
+
+    expect(result.exitCode).toBe(SUCCESS);
+    expect(readdirSync(join(f.root, ".hydra/supervisor"))).toEqual([]);
   });
 
   test("a pid file naming a process that has exited is replaced", async () => {
