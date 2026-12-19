@@ -1,9 +1,11 @@
 import { basename, dirname, join } from "node:path";
 import { acceptCommand } from "../../domain/commands";
 import { matchesAny } from "../../domain/glob";
+import { holdsAriState, scopedPaths } from "../ari-paths";
 import { FATAL, runGit, SUCCESS, splitNul } from "../repo";
 import { AGENT_WRITABLE_ARI, ARI_DIRECTORY, isAriPath } from "../store";
 import { canonicalPath, inside, linkAt, type Project, type ProjectFinder } from "./projects";
+import { artifactsOf } from "./scope";
 
 export type WriteTarget = { kind: "directory" | "file" | "removed"; path: string };
 
@@ -90,7 +92,7 @@ function protectedProblem(project: Project, file: string): string | null {
 
 function fileProblem(project: Project, file: string, covers = matchesAny): string | null {
   const guarded = protectedProblem(project, file);
-  if (guarded !== null || isAriPath(file)) return guarded;
+  if (guarded !== null || isUnscopedState(project, file)) return guarded;
   const fault = project.fault ?? project.workspace?.drift ?? null;
   if (fault !== null) return `ari cannot check ${file}: ${fault}`;
   const task = project.workspace?.task ?? null;
@@ -99,8 +101,20 @@ function fileProblem(project: Project, file: string, covers = matchesAny): strin
   return `${file} is outside the scope of task "${id}" (${scope.join(", ")}); ask a person to change the scope and accept the change ('${acceptCommand(id)}')`;
 }
 
+function isUnscopedState(project: Project, file: string): boolean {
+  return isAriPath(file) && scopedPaths([file], taskArtifacts(project)).length === 0;
+}
+
+function taskArtifacts({ root, workspace }: Project): string[] {
+  const task = workspace?.task ?? null;
+  return task === null ? [] : artifactsOf(root, task.contract);
+}
+
 function directoryProblem(project: Project, directory: string): string | null {
-  return fileProblem(project, `${directory}/${ANY_FILE}`) === null ? null : fileProblem(project, directory, reaches);
+  const probe = `${directory}/${ANY_FILE}`;
+  if (fileProblem(project, probe) === null) return null;
+  const opensState = protectedProblem(project, probe) === null && holdsAriState(directory, taskArtifacts(project));
+  return opensState ? null : fileProblem(project, directory, reaches);
 }
 
 function reaches(directory: string, scope: readonly string[]): boolean {

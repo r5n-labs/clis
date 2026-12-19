@@ -74,7 +74,7 @@ async function finishingCommit(
   return { checked: files, ok: reason === null, outside, reason, staged: true, task: id };
 }
 
-function artifactsOf(root: string, contract: Contract): string[] {
+export function artifactsOf(root: string, contract: Contract): string[] {
   try {
     return designArtifacts(resolvePack(contract.pack, listProjectPacks(root)), contract.id);
   } catch (error) {

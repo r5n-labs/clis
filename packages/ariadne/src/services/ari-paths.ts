@@ -28,6 +28,11 @@ export function scopedPaths(paths: readonly string[], artifacts: readonly string
   return paths.filter((path) => !isAriStatePath(path, artifacts) && !isAriConfigPath(path));
 }
 
+export function holdsAriState(directory: string, artifacts: readonly string[]): boolean {
+  const prefix = `${directory}/`;
+  return [...STATE_DOCUMENT_DIRECTORIES, ...artifacts].some((path) => path.startsWith(prefix));
+}
+
 export function strayAriPaths(paths: readonly string[], artifacts: readonly string[]): string[] {
   return scopedPaths(paths, artifacts).filter(isAriPath);
 }
