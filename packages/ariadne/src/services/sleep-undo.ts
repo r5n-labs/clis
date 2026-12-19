@@ -4,7 +4,7 @@ import { isLocalId } from "../domain/quote";
 import { unmarkNotesPromoted } from "../domain/record";
 import type { KnowledgeEntry } from "../domain/types";
 import { type Clock, systemClock } from "./clock";
-import { requireAnyEntry, requireEntry, rewriteEntry } from "./knowledge";
+import { requireAnyEntry, requireChangeable, requireEntry, rewriteEntry } from "./knowledge";
 import { isTimestampId } from "./ledger-files";
 import { rewriteLocalEntry, withLocalLock } from "./local-knowledge";
 import {
@@ -105,6 +105,7 @@ export async function restoreKnowledge(root: string, local: string, id: string):
   const state = await stateDirectory(root);
   return withSleepLock(state, () => {
     const entry = requireArchived(requireEntry(root, id));
+    requireChangeable(id);
     const path = knowledgePath(root, id);
     const current = digestOf(path);
     const ledger = readLedger(state);

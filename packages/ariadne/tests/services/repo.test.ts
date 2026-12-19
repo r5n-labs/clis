@@ -12,7 +12,15 @@ import {
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { withBaseWorktree } from "../../src/services/base-worktree";
-import { changedFilesBetween, changedFilesSince, fileHashes, repositoryRoot, treeHash } from "../../src/services/repo";
+import {
+  changedFilesBetween,
+  changedFilesSince,
+  fileHashes,
+  repositoryRoot,
+  treeBlobs,
+  treeHash,
+  unpushedBoundary,
+} from "../../src/services/repo";
 import { RECORD_GLOB } from "../../src/services/store";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
 
@@ -210,6 +218,79 @@ describe("fileHashes", () => {
     const written = await fileHashes(repo.root, ["app.snap"]);
 
     expect(written["app.snap"]).not.toBe(linked["app.snap"]);
+  });
+});
+
+describe("treeBlobs", () => {
+  test("lists the blobs of the matching paths of a commit, tells links apart and ignores the file mode", async () => {
+    repo.write("config/app.json", "{}\n");
+    repo.write("config/other.txt", "x\n");
+    repo.write("src/app.ts", "code\n");
+    symlinkSync("app.json", join(repo.root, "config", "link.json"));
+    const commit = await repo.commitAll("base");
+    chmodSync(join(repo.root, "config/app.json"), EXECUTABLE_MODE);
+    const changedMode = await repo.commitAll("make it executable");
+    const blob = await repo.git("rev-parse", `${commit}:config/app.json`);
+    const link = await repo.git("rev-parse", `${commit}:config/link.json`);
+
+    const blobs = await treeBlobs(repo.root, commit, ["config/*.json"]);
+
+    expect(blobs).toEqual({ "config/app.json": blob, "config/link.json": `symlink ${link}` });
+    expect(await treeBlobs(repo.root, changedMode, ["config/*.json"])).toEqual(blobs);
+  });
+
+  test("skips a submodule entry", async () => {
+    const inner = join(repo.parent, "inner");
+    await repo.gitIn(repo.parent, "init", "--quiet", inner);
+    await repo.gitIn(
+      inner,
+      "-c",
+      "user.name=Ari Tester",
+      "-c",
+      "user.email=ari@example.test",
+      "commit",
+      "--quiet",
+      "--no-gpg-sign",
+      "--allow-empty",
+      "--message",
+      "inner",
+    );
+    const head = await repo.gitIn(inner, "rev-parse", "HEAD");
+    await repo.git("update-index", "--add", "--cacheinfo", `160000,${head},vendor/inner`);
+    repo.write("vendor/readme.md", "vendored\n");
+    const commit = await repo.commitAll("vendor a submodule");
+
+    expect(Object.keys(await treeBlobs(repo.root, commit, ["vendor/**"]))).toEqual(["vendor/readme.md"]);
+  });
+});
+
+describe("unpushedBoundary", () => {
+  test("is null without a remote-tracking ref and with nothing to push", async () => {
+    repo.write("a.txt", "a\n");
+    await repo.commitAll("base");
+    expect(await unpushedBoundary(repo.root)).toBeNull();
+    const origin = join(repo.parent, "origin.git");
+    await repo.gitIn(repo.parent, "init", "--quiet", "--bare", origin);
+    await repo.git("remote", "add", "origin", origin);
+    await repo.git("push", "--quiet", "origin", "HEAD:refs/heads/main");
+
+    expect(await unpushedBoundary(repo.root)).toBeNull();
+  });
+
+  test("names the commits that the unpushed ones grow from, or none when they share no history", async () => {
+    repo.write("a.txt", "a\n");
+    const pushed = await repo.commitAll("base");
+    const origin = join(repo.parent, "origin.git");
+    await repo.gitIn(repo.parent, "init", "--quiet", "--bare", origin);
+    await repo.git("remote", "add", "origin", origin);
+    await repo.git("push", "--quiet", "origin", "HEAD:refs/heads/main");
+    repo.write("b.txt", "b\n");
+    await repo.commitAll("unpushed");
+
+    expect(await unpushedBoundary(repo.root)).toEqual([pushed]);
+    await repo.git("checkout", "--quiet", "--orphan", "unrelated");
+    await repo.commitAll("unrelated");
+    expect(await unpushedBoundary(repo.root)).toEqual([]);
   });
 });
 

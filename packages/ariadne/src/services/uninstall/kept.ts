@@ -3,7 +3,7 @@ import type { Kept } from "./types";
 
 const PROJECT_KEPT: readonly Kept[] = [
   {
-    how: "Delete the directory yourself: rm -r .ari",
+    how: "Delete the directory yourself: rm -r .ari; deleting .ari/tasks makes 'ari verify --all' report every done task that it held, and 'ari verify --base' the ones that the deleting commit dropped",
     what: ".ari/: tasks, knowledge, configuration and routing, packs",
   },
   { how: "Delete the lines from <!-- ari:begin --> to <!-- ari:end --> by hand", what: "The AGENTS.md block" },

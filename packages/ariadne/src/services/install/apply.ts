@@ -1,6 +1,7 @@
 import { Exit, errorMessage } from "@r5n/cli-core";
 import { type RoutingChoice, routingEdit } from "../agents/routing-setup";
 import { AGENTS_FILE, agentsBlockText, configText, initialiseConfig, upsertAgentsBlock } from "../agents-md";
+import { ALLOWED_SIGNERS_PATH } from "../ari-paths";
 import { installGitHooks, planGitHooks } from "../hooks/git";
 import { installAgentHooks, planHookFile } from "../hooks/install";
 import { hookAdapter } from "../hooks/registry";
@@ -10,6 +11,7 @@ import { type FileView, overlayView } from "../integrations/file-view";
 import { CONFIG_PATH, stateDirectory } from "../store";
 import { undoCommand } from "./commands";
 import { AGENTS_MD_TARGET, CONFIG_TARGET, INSTALLED_ACTIONS } from "./planner";
+import { signingEdit } from "./signing";
 import type { InstallAgent, InstallPlan, PlannedTarget, TargetAction, TargetReport } from "./types";
 
 export type ExecutionMode = "preview" | "apply";
@@ -66,6 +68,8 @@ async function runTarget(context: Context, target: PlannedTarget): Promise<Targe
       return gitHooks(context, target);
     case "routing":
       return routing(context, target);
+    case "signing":
+      return signing(context, target);
     case "config":
     case "memory":
       throw new Error(`ari has no ${target.kind} target "${target.id}"`);
@@ -123,6 +127,22 @@ function routing({ mode, plan, root, view }: Context, target: PlannedTarget): Ta
     ...report(target, actionOf(change.action), null),
     agent: change.agent,
     detail: change.detail,
+    key: change.key,
+  }));
+}
+
+function signing({ mode, plan, root, view }: Context, target: PlannedTarget): TargetReport[] {
+  if (plan.signing === undefined) return [];
+  const read = (file: string): string | null => (mode === "apply" ? settingsText(root, file) : view.read(root, file));
+  const edit = signingEdit(plan.signing, read(CONFIG_PATH), read(ALLOWED_SIGNERS_PATH));
+  for (const { file, next } of edit.writes) {
+    if (mode === "apply") writeSettings(root, file, next);
+    else view.write(root, file, next);
+  }
+  return edit.changes.map((change) => ({
+    ...report(target, actionOf(change.action), null),
+    detail: change.detail,
+    file: change.file,
     key: change.key,
   }));
 }

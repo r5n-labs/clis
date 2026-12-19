@@ -1,9 +1,18 @@
 import { args, Exit, FAILURE_EXIT_CODE, type Output, positionals, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
+import { decisionSigner } from "../services/decisions/recording";
 import { gitUserName } from "../services/repo";
 import { snapshotAutomatically } from "../services/snapshots/save";
+import { trustKey } from "../services/trust/record";
 import { amendTask, approveStage, resolveTask } from "../services/workflow";
 import { requireHeldHere } from "../services/worktrees";
+import {
+  confirmRevoke,
+  confirmTaskDecision,
+  REVOKE_WORD,
+  requireDecisionTerminal,
+  TASK_ID_WORD,
+} from "./approve-confirm";
 import { projectRoot, requireOutsideRun } from "./shared";
 import { renderRevoke, revokeTrust, showOrGrantTrust } from "./trust-mode";
 
@@ -22,6 +31,13 @@ const STAGE_FORM = "ari approve <id>";
 const ANSWER_FORM = "ari approve <id> --answer <text>";
 const CONTRACT_FORM = "ari approve <id> --contract --reason <text> [--onto <ref>]";
 const CONFIG_FORM = "ari approve --config [--yes | --revoke]";
+const REVOKE_FORM = "ari approve --config --revoke";
+const DECISION_FORMS: Record<ApproveMode, string> = {
+  answer: ANSWER_FORM,
+  config: REVOKE_FORM,
+  contract: CONTRACT_FORM,
+  stage: STAGE_FORM,
+};
 
 export const approve = defineCommand({
   args: args({
@@ -67,12 +83,14 @@ export const approve = defineCommand({
     const flags: ApproveFlags = ctx.args;
     const { id } = ctx.positionals;
     const mode = approveMode(flags, id);
+    requireTerminalFor(mode, flags);
     const root = await projectRoot();
     const target = id ?? "";
     if (mode !== "config") await requireHeldHere(root, target);
     switch (mode) {
       case "config": {
         if (flags.revoke) {
+          await confirmRevoke(trustKey(root));
           ctx.output.result(revokeTrust(root), renderRevoke);
           return undefined;
         }
@@ -81,7 +99,10 @@ export const approve = defineCommand({
         return shown.failed ? FAILURE_EXIT_CODE : undefined;
       }
       case "answer": {
-        const resolved = await resolveTask(root, target, flags.answer ?? "");
+        const answer = flags.answer ?? "";
+        const decision = { answer, id: target, kind: "answer" as const };
+        const signer = await confirmTaskDecision(root, decision, () => decisionSigner(root, target));
+        const resolved = await resolveTask(root, target, answer, { signer });
         const { contract, record } = resolved.task;
         const result = { id: contract.id, knowledgeId: resolved.knowledgeId, status: record.status };
         ctx.output.result(result, ({ id: answered, knowledgeId }) =>
@@ -93,7 +114,9 @@ export const approve = defineCommand({
       }
       case "contract": {
         const reason = flags.reason ?? "";
-        const amended = await amendTask(root, target, reason, { onto: flags.onto });
+        const decision = { id: target, kind: "contract" as const, onto: flags.onto, reason };
+        const signer = await confirmTaskDecision(root, decision, () => decisionSigner(root, target));
+        const amended = await amendTask(root, target, reason, { onto: flags.onto, signer });
         const result = { base: amended.record.base, id: amended.contract.id, reason, status: amended.record.status };
         ctx.output.result(result, ({ id: accepted }) => `Accepted the changed contract of "${accepted}"`);
         return undefined;
@@ -105,10 +128,16 @@ export const approve = defineCommand({
   },
 });
 
+function requireTerminalFor(mode: ApproveMode, flags: ApproveFlags): void {
+  if (mode === "config" && !flags.revoke) return;
+  requireDecisionTerminal(DECISION_FORMS[mode], mode === "config" ? REVOKE_WORD : TASK_ID_WORD);
+}
+
 async function approveCurrentStage(output: Output, root: string, id: string): Promise<void> {
   const by = await gitUserName(root);
   if (by === null) throw new Exit("git user.name is not set", "Run 'git config user.name \"<your name>\"'");
-  const task = await approveStage(root, id, by);
+  const signer = await confirmTaskDecision(root, { by, id, kind: "stage" }, () => decisionSigner(root, id));
+  const task = await approveStage(root, id, by, { signer });
   const approval = task.record.approvals.at(-1);
   const saved = await snapshotAutomatically(root, task.contract.id, "approve");
   if (saved.warning !== null) process.stderr.write(`${saved.warning}\n`);

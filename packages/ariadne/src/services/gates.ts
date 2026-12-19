@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
 import { criteriaProblems, selectChecks } from "../domain/contract";
-import { designReport } from "../domain/design";
 import { matchesAny } from "../domain/glob";
 import { sha256Hex } from "../domain/hash";
 import { type AriFileHeld, ariFilesHeld, reviewSummary } from "../domain/outcomes";
@@ -20,6 +19,9 @@ import type {
   Stage,
   Task,
 } from "../domain/types";
+import { ALLOWED_SIGNERS_PATH, designArtifacts, scopedPaths } from "./ari-paths";
+import { type ArtifactGate, artifactFile, artifactResult, isStructured, workingArtifact } from "./artifact-gate";
+import { countedApprovals } from "./decisions/local-check";
 import {
   type CommandSpec,
   failingChecks,
@@ -30,15 +32,15 @@ import {
   type StageExpectation,
 } from "./evidence";
 import { targetAt } from "./paths";
-import { changedAriFileProblems, committableFileMessages, type LocalTier, readLocalTier } from "./privacy-guard";
+import { changedAriFileProblems, readLocalTier } from "./privacy-guard";
 import { evaluateRegression } from "./regression";
 import { changedFilesSince, fileHashes, treeHash } from "./repo";
 import { agentReviewGate } from "./review/run";
 import type { Ledger } from "./run-ledger/ledger";
-import { contractFile, isAriPath, outsideAri } from "./store";
+import { isAriPath } from "./store";
 import { requireTrustedConfig } from "./trust/guard";
 
-export type ArtifactGate = Extract<Gate, { kind: "artifact" }>;
+export { type ArtifactGate, artifactFile } from "./artifact-gate";
 export type StageInput = { root: string; task: Task; pack: Pack; config: AriConfig; ledger?: Ledger | null };
 
 type GateContext = StageInput & { stage: Stage; changedFiles: () => Promise<string[]> };
@@ -48,8 +50,8 @@ type OtherGate = Exclude<Gate, ReviewGate>;
 type Recheck = (final: ReviewedState) => GateResult;
 type Reviewed = { result: GateResult; recheck: Recheck | null };
 type Reviewer = { action: string; changed: (review: GateResult) => GateResult; run: () => Promise<GateResult> };
+type StageApprovals = { recorded: readonly Approval[]; signed: readonly Approval[] | null };
 
-const TASK_ID_PLACEHOLDER = "{id}";
 const OUTSIDE_APPROVAL = [".ari/tasks/**", ".ari/knowledge/**"];
 const PRIVACY_GATES: readonly Gate["kind"][] = ["scope", "artifact"];
 const REVIEW_KINDS: readonly Gate["kind"][] = ["approval", "review"];
@@ -112,10 +114,6 @@ function carrierOf(results: readonly GateResult[]): number {
 
 function heldText(files: number, held: AriFileHeld): string | null {
   return files === 0 ? null : ariFilesHeld(files, held);
-}
-
-function isStructured(gate: ArtifactGate): boolean {
-  return gate.sections !== undefined || gate.traceable === true;
 }
 
 export function currentStage(task: Task, pack: Pack): Stage {
@@ -181,11 +179,7 @@ async function evaluateGate(gate: OtherGate, context: GateContext): Promise<Gate
         root: context.root,
       });
     case "artifact":
-      return artifactGate(
-        gate,
-        context,
-        isStructured(gate) ? await readLocalTier(context.root, requireBase(context.task)) : null,
-      );
+      return artifactGate(gate, context);
     case "command":
       return commandGate(gate.run, context);
   }
@@ -223,7 +217,7 @@ async function invariantsGate(context: GateContext): Promise<GateResult> {
 }
 
 async function scopeGate(context: GateContext): Promise<GateResult> {
-  const changed = outsideAri(await context.changedFiles());
+  const changed = scopedPaths(await context.changedFiles(), designArtifacts(context.pack, context.task.contract.id));
   const outside = changed.filter((path) => !matchesAny(path, context.task.contract.scope));
   const summary =
     outside.length === 0
@@ -254,45 +248,11 @@ async function testsUnchangedGate(context: GateContext): Promise<GateResult> {
   return gateResult("tests-unchanged", differences.length === 0, summary, differences);
 }
 
-function artifactGate(gate: ArtifactGate, context: GateContext, tier: LocalTier | null): GateResult {
+async function artifactGate(gate: ArtifactGate, context: GateContext): Promise<GateResult> {
   const { contract } = context.task;
-  const relative = artifactFile(gate.path, contract.id);
-  const file = join(context.root, relative);
-  const stats = targetAt(file);
-  if (!stats?.isFile()) {
-    const sections =
-      gate.sections === undefined ? [] : [`Write ${relative} with the sections: ${gate.sections.join(", ")}`];
-    return gateResult("artifact", false, `${relative} does not exist`, sections);
-  }
-  const size = `${relative} has ${stats.size} bytes`;
-  const short = stats.size < gate.minBytes ? `${size}; it needs at least ${gate.minBytes}` : null;
-  if (tier === null) return gateResult("artifact", short === null, short ?? size);
-  const text = readFileSync(file, "utf8");
-  const report = designReport({
-    contractPath: contractFile(contract.id),
-    criteria: contract.criteria.map((criterion) => criterion.id),
-    path: relative,
-    requirements: { sections: gate.sections ?? [], traceable: gate.traceable === true },
-    text,
-  });
-  const found = [...report.problems, ...committableFileMessages(relative, text, tier)];
-  const problems = short === null ? found : [short, ...found];
-  if (problems.length > 0) {
-    return gateResult(
-      "artifact",
-      false,
-      `${relative} has ${problems.length} ${plural(problems.length, "problem", "problems")}`,
-      problems,
-    );
-  }
-  const filled = `${report.filled} required ${plural(report.filled, "section", "sections")} filled`;
-  const traced =
-    gate.traceable === true ? `, ${report.traced} ${plural(report.traced, "criterion", "criteria")} traced` : "";
-  return gateResult("artifact", true, `${size}, ${filled}${traced}`);
-}
-
-export function artifactFile(path: string, id: string): string {
-  return path.replaceAll(TASK_ID_PLACEHOLDER, id);
+  const path = artifactFile(gate.path, contract.id);
+  const tier = isStructured(gate) ? await readLocalTier(context.root, requireBase(context.task)) : null;
+  return artifactResult({ contract, file: workingArtifact(context.root, path), gate, path, tier });
 }
 
 function isReview(gate: Gate): gate is ReviewGate {
@@ -332,9 +292,12 @@ function reviewerOf(context: GateContext): Reviewer | null {
 }
 
 async function approvalGate(kind: ReviewKind, context: GateContext, last: boolean): Promise<Reviewed> {
-  const result = approvalResult(kind, context, await currentState(context));
-  const recheck = result.ok && !last ? (final: ReviewedState) => approvalResult(kind, context, final) : null;
-  return { recheck, result };
+  const { record } = context.task;
+  const recorded = record.approvals.filter((approval) => approval.stage === context.stage.name);
+  const signed = await countedApprovals({ config: context.config, record, root: context.root }, recorded);
+  const judge = (state: ReviewedState): GateResult => approvalResult(kind, context, { recorded, signed }, state);
+  const result = judge(await currentState(context));
+  return { recheck: result.ok && !last ? judge : null, result };
 }
 
 function currentState(context: GateContext): Promise<ReviewedState> {
@@ -345,10 +308,21 @@ function sameState(left: ReviewedState, right: ReviewedState): boolean {
   return left.treeHash === right.treeHash && hashDifferences(left.artifactHashes, right.artifactHashes).length === 0;
 }
 
-function approvalResult(kind: ReviewKind, context: GateContext, state: ReviewedState): GateResult {
+function approvalResult(
+  kind: ReviewKind,
+  context: GateContext,
+  stageApprovals: StageApprovals,
+  state: ReviewedState,
+): GateResult {
   const stage = context.stage.name;
-  const approve = `a human runs 'ari approve ${context.task.contract.id}'`;
-  const approvals = context.task.record.approvals.filter((approval) => approval.stage === stage);
+  const { id } = context.task.contract;
+  const approve = `a human runs 'ari approve ${id}'`;
+  const { recorded, signed } = stageApprovals;
+  if (signed?.length === 0) {
+    const listed = `a person runs 'ari approve ${id}' with a key that ${ALLOWED_SIGNERS_PATH} lists`;
+    return gateResult(kind, false, `stage ${stage} has no approval with a valid signature; ${listed}`);
+  }
+  const approvals = signed ?? recorded;
   if (approvals.length === 0) return gateResult(kind, false, `stage ${stage} has no approval; ${approve}`);
   const current = approvals.filter((approval) => sameState(approval, state));
   if (current.length > 0) return gateResult(kind, true, `stage ${stage} approved by ${approvers(current)}`);

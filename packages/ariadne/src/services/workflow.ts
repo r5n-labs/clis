@@ -55,7 +55,10 @@ import type {
   TaskRecord,
   TaskStatus,
 } from "../domain/types";
+import { designArtifacts, strayAriPaths } from "./ari-paths";
 import { type Clock, systemClock } from "./clock";
+import { requireSignedDecisions } from "./decisions/local-check";
+import { type DecisionSigner, sealDecision, signedDecision } from "./decisions/recording";
 import { type ScaffoldedDesign, scaffoldDesigns } from "./design-scaffold";
 import { currentStage, evaluateStage, reviewedState, scopedTestHashes } from "./gates";
 import { journalBatches } from "./journal";
@@ -106,7 +109,8 @@ import { claimsElsewhere, doneOnBranch, TASK_HELD_ELSEWHERE } from "./worktrees"
 export type WorkflowOptions = { clock?: Clock; ledger?: Ledger | null };
 export type CompletionOptions = WorkflowOptions & { task?: string; successOnly?: boolean };
 export type CreateOptions = WorkflowOptions & TemplateExtras & { pack?: string; scope?: readonly string[] };
-export type AmendOptions = WorkflowOptions & { onto?: string };
+export type DecisionOptions = WorkflowOptions & { signer?: DecisionSigner | null };
+export type AmendOptions = DecisionOptions & { onto?: string };
 export type NoteOptions = WorkflowOptions & { task?: string; byRun?: boolean };
 export type BlockOptions = WorkflowOptions & { byRun?: boolean };
 export type TaskFilter = { statuses?: readonly TaskStatus[]; labels?: readonly string[] };
@@ -225,7 +229,7 @@ export async function startTask(root: string, id: string, options: WorkflowOptio
   const problems = [...contractProblems(contract, workspace.packs), ...(await contractCopies(root, contractText))];
   requireNoProblems(id, problems, `Fix ${contractFile(id)}, then start it again`);
   requireDependenciesDone(workspace, contract);
-  await requireCleanTree(root, id);
+  await requireCleanTree(root, id, designArtifacts(packOf(workspace, contract), id));
   requireLockCoverage(contract, lockHashes);
   return claimed(workspace, id, () => {
     const record = updateRecord(root, workspace.state, id, begin);
@@ -264,6 +268,7 @@ export async function completeStage(root: string, options: CompletionOptions = {
   const { task } = stored;
   const { contract } = task;
   requireFrozenGates(workspace, stored);
+  await requireSignedDecisions({ config: workspace.config, record: task.record, root });
   const pack = packOf(workspace, contract);
   const stage = currentStage(task, pack);
   const clock = clockOf(options);
@@ -378,8 +383,11 @@ export async function amendTask(root: string, id: string, reason: string, option
     stageTestHashes,
   };
   const at = clockOf(options)();
-  amend(record, amendment, at);
-  return { contract, record: updateRecord(root, workspace.state, id, (fresh) => amend(fresh, amendment, at)) };
+  const apply = (current: TaskRecord): TaskRecord => amend(current, amendment, at);
+  const signing = { apply, config: workspace.config, kind: "contract" as const, record, root };
+  const signed = await signedDecision({ ...signing, signer: options.signer });
+  const amended = updateRecord(root, workspace.state, id, (fresh) => sealDecision(fresh, signed, signing));
+  return { contract, record: amended };
 }
 
 export async function blockTask(
@@ -403,7 +411,7 @@ export async function resolveTask(
   root: string,
   id: string,
   answer: string,
-  options: WorkflowOptions = {},
+  options: DecisionOptions = {},
 ): Promise<ResolvedTask> {
   const workspace = await openWorkspace(root);
   const { task } = readTask(root, id, workspace.config);
@@ -421,9 +429,12 @@ export async function resolveTask(
   const origin = { created: dateOf(at), sources: [id], supersedes: [] };
   const created: { id: string | null } = { id: null };
   const guard = await withCommittable(root, answered, exemptAt);
+  const apply = (record: TaskRecord): TaskRecord => resolve(record, answer, at);
+  const signing = { apply, config: workspace.config, kind: "answer" as const, record: task.record, root };
+  const signed = await signedDecision({ ...signing, signer: options.signer });
   try {
     const record = updateRecord(root, workspace.state, id, (fresh) => {
-      const resolved = resolve(fresh, answer, at);
+      const resolved = sealDecision(fresh, signed, signing);
       if (blockedByRun(fresh)) return guard(() => resolved);
       requireWritableScope(id, draft.scope);
       requireEntryRoom(text, limit);
@@ -457,7 +468,7 @@ function requireWritableScope(id: string, scope: readonly string[]): void {
   );
 }
 
-export async function approveStage(root: string, id: string, by: string, options: WorkflowOptions = {}): Promise<Task> {
+export async function approveStage(root: string, id: string, by: string, options: DecisionOptions = {}): Promise<Task> {
   const workspace = await openWorkspace(root);
   const stored = readTask(root, id, workspace.config);
   const { contract, record: current } = stored.task;
@@ -466,9 +477,12 @@ export async function approveStage(root: string, id: string, by: string, options
   const stage = currentStage(stored.task, pack);
   const reviewed = await reviewedState(root, stage, id);
   const at = clockOf(options)();
+  const apply = (record: TaskRecord): TaskRecord => approve(record, { ...reviewed, by, stage: stage.name }, at);
+  const signing = { apply, config: workspace.config, kind: "stage" as const, record: current, root };
+  const signed = await signedDecision({ ...signing, signer: options.signer });
   const record = updateRecord(root, workspace.state, id, (fresh) => {
     requireSameStage(current, fresh);
-    return approve(fresh, { ...reviewed, by, stage: stage.name }, at);
+    return sealDecision(fresh, signed, signing);
   });
   return { contract, record };
 }
@@ -633,20 +647,34 @@ async function requireUnclaimed(workspace: Workspace, id: string): Promise<void>
   );
 }
 
-async function requireCleanTree(root: string, id: string): Promise<void> {
-  const dirty = outsideAri(await changedFilesSince(root, "HEAD"));
-  if (dirty.length === 0) return;
-  const unlisted = dirty.length - DIRTY_PATHS_SHOWN;
-  const more = unlisted > 0 ? ` and ${unlisted} more` : "";
-  const hidden = (await hiddenFiles(root)).filter((path) => dirty.includes(path));
-  const reveal =
-    hidden.length === 0
-      ? ""
-      : `; git hides ${hidden.slice(0, DIRTY_PATHS_SHOWN).join(", ")} until you run 'git update-index --no-skip-worktree <path>' or 'git update-index --no-assume-unchanged <path>', so keep local settings in an ignored file instead`;
+async function requireCleanTree(root: string, id: string, artifacts: readonly string[]): Promise<void> {
+  const changed = await changedFilesSince(root, "HEAD");
+  const dirty = outsideAri(changed);
+  if (dirty.length > 0) {
+    const hidden = (await hiddenFiles(root)).filter((path) => dirty.includes(path));
+    const reveal =
+      hidden.length === 0
+        ? ""
+        : `; git hides ${hidden.slice(0, DIRTY_PATHS_SHOWN).join(", ")} until you run 'git update-index --no-skip-worktree <path>' or 'git update-index --no-assume-unchanged <path>', so keep local settings in an ignored file instead`;
+    throw new Exit(
+      `Task "${id}" cannot start with uncommitted changes outside .ari: ${shownPaths(dirty)}`,
+      `Commit, stash or ignore them, then run '${startCommand(id)}'; the scope gate counts every change since the start commit${reveal}`,
+    );
+  }
+  const strays = strayAriPaths(changed, artifacts);
+  if (strays.length === 0) return;
   throw new Exit(
-    `Task "${id}" cannot start with uncommitted changes outside .ari: ${dirty.slice(0, DIRTY_PATHS_SHOWN).join(", ")}${more}`,
-    `Commit, stash or ignore them, then run '${startCommand(id)}'; the scope gate counts every change since the start commit${reveal}`,
+    `Task "${id}" cannot start with uncommitted files under .ari that are neither ari's state nor its configuration: ${shownPaths(strays)}`,
+    `Commit, move or delete them, then run '${startCommand(id)}'; the scope gate checks them like any other file`,
+    FAILURE_EXIT_CODE,
+    { tag: "TaskStrayAriFiles" },
   );
+}
+
+function shownPaths(paths: readonly string[]): string {
+  const unlisted = paths.length - DIRTY_PATHS_SHOWN;
+  const more = unlisted > 0 ? ` and ${unlisted} more` : "";
+  return `${paths.slice(0, DIRTY_PATHS_SHOWN).join(", ")}${more}`;
 }
 
 function requireStageContinuity(task: Task, pack: Pack): void {
@@ -785,9 +813,11 @@ function requireUnchangedGateInputs(evaluated: TaskRecord, fresh: TaskRecord): v
 }
 
 function gateInputs(record: TaskRecord): Partial<TaskRecord> & { stages: number } {
-  const { approvals, attempts, base, contractHash, gatesHash, lockHashes, stage, stageTestHashes, status } = record;
+  const { approvals, attempts, base, contractHash, gatesHash, lockHashes, signatures, stage, stageTestHashes } = record;
+  const { status } = record;
   const stages = record.evidence.length;
-  return { approvals, attempts, base, contractHash, gatesHash, lockHashes, stage, stageTestHashes, stages, status };
+  const frozen = { approvals, attempts, base, contractHash, gatesHash, lockHashes, signatures, stage, stageTestHashes };
+  return { ...frozen, stages, status };
 }
 
 function usedKnowledge(existing: readonly string[], journal: readonly JournalEvent[]): string[] {

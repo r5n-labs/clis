@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { rankBm25 } from "../domain/bm25";
 import { type EntryFilter, filterEntries, NO_FILTER } from "../domain/entry-filter";
-import { slugify, uniqueId } from "../domain/ids";
+import { INSTRUCTION_IDS, slugify, uniqueId } from "../domain/ids";
 import { KNOWLEDGE_KINDS, parseEntry, serialiseEntry } from "../domain/knowledge";
 import { isLocalId } from "../domain/quote";
 import { utf8ByteLength } from "../domain/tokens";
@@ -50,6 +50,8 @@ export type CreateOptions = { guard?: EntryGuard; budget: KnowledgeBudget | null
 
 const KNOWLEDGE_OVER_BUDGET = "KnowledgeOverBudget";
 const PROTECTED_KINDS: readonly KnowledgeKind[] = ["constraint", "decision"];
+const KNOWLEDGE_DIRECTORY = ".ari/knowledge/";
+const INSTRUCTION_NAMED = "KnowledgeInstructionName";
 const TASK_NOTE_HINT =
   "Keep the rule as a task note with 'ari note \"<text>\"' so a later sleep proposal can promote it, and ask a person to archive a constraint or decision or to raise knowledge.maxBytes in .ari/config.json";
 const NO_TASK_HINT =
@@ -143,6 +145,12 @@ export function protectedBytes(entries: readonly KnowledgeEntry[]): number {
   return protectedDraftBytes(entries.filter((entry) => entry.status === "active"));
 }
 
+export function keptBytes(entries: readonly KnowledgeEntry[]): number {
+  return entries
+    .filter((entry) => entry.status === "active" && (isProtected(entry) || !isChangeable(entry)))
+    .reduce((sum, entry) => sum + utf8ByteLength(entry.text), 0);
+}
+
 export function protectedDraftBytes(drafts: readonly EntryDraft[]): number {
   return drafts.filter(isProtected).reduce((sum, draft) => sum + utf8ByteLength(draft.text), 0);
 }
@@ -168,7 +176,23 @@ export function dateOf(at: string): string {
 }
 
 export function rewriteEntry(root: string, entry: KnowledgeEntry): void {
+  requireChangeable(entry.id);
   writeAtomically(knowledgePath(root, entry.id), serialiseEntry(entry));
+}
+
+export function isChangeable(entry: KnowledgeEntry): boolean {
+  return !INSTRUCTION_IDS.has(entry.id);
+}
+
+export function requireChangeable(id: string): void {
+  if (!INSTRUCTION_IDS.has(id)) return;
+  const file = `${KNOWLEDGE_DIRECTORY}${id}.md`;
+  throw new Exit(
+    `Knowledge entry "${id}" lives in ${file}, a name that agent CLIs load as instructions, so ari leaves the file as it is`,
+    `Rename it to change it: 'git mv ${file} ${KNOWLEDGE_DIRECTORY}<new-id>.md', outside a task or in one whose scope lists ${file}`,
+    FAILURE_EXIT_CODE,
+    { tag: INSTRUCTION_NAMED },
+  );
 }
 
 function usageCounts(tasks: readonly Task[]): Map<string, number> {

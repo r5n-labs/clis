@@ -101,17 +101,18 @@ function age(path: string): void {
 }
 
 describe("ari doctor in a healthy repository", () => {
-  test("passes every check, names them all and exits 0", async () => {
+  test("passes every check but the unsigned decisions, names them all and exits 0", async () => {
     await setUp();
     const { report, result } = await doctor();
 
     expect(result.exitCode).toBe(0);
-    expect(report).toMatchObject({ ok: true, root: repo.root, summary: { fail: 0, warn: 0 }, version });
+    expect(report).toMatchObject({ ok: true, root: repo.root, summary: { fail: 0, warn: 1 }, version });
     expect(report.checks.map((check) => check.name)).toEqual([
       "ari on PATH",
       "git on PATH",
       "configuration",
       "trust",
+      "decision signing",
       "AGENTS.md block",
       "claude hooks",
       "codex hooks",
@@ -127,7 +128,18 @@ describe("ari doctor in a healthy repository", () => {
       "temporary files",
     ]);
     for (const check of report.checks) expect(Object.keys(check).sort()).toEqual(["detail", "hint", "name", "status"]);
-    expect(report.checks.every((check) => check.status === "ok" && check.hint === null)).toBe(true);
+    const signing = report.checks.filter((check) => check.name === "decision signing");
+    expect(signing).toEqual([
+      {
+        detail:
+          "decisions.signing is off: an agent that edits .ari/tasks can forge approvals, answers and accepted contracts",
+        hint: "ari install --signing",
+        name: "decision signing",
+        status: "warn",
+      },
+    ]);
+    const others = report.checks.filter((check) => check.name !== "decision signing");
+    expect(others.every((check) => check.status === "ok" && check.hint === null)).toBe(true);
     expect(found(report, "ari on PATH").detail).toContain(`Ariadne ${version}`);
   });
 
@@ -172,6 +184,7 @@ describe("ari doctor outside a repository", () => {
     expect(report.skipped.map((skip) => skip.name)).toEqual([
       "configuration",
       "trust",
+      "decision signing",
       "project integrations",
       "git hooks",
       "agent binaries",
@@ -193,6 +206,7 @@ describe("ari doctor reports", () => {
     expect(found(report, "configuration")).toMatchObject({ hint: "ari install", status: "fail" });
     expect(report.skipped.map((skip) => skip.name)).toEqual([
       "trust",
+      "decision signing",
       "agent binaries",
       "tasks",
       "sleep",

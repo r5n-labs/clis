@@ -20,6 +20,8 @@ const APPROVE_REASON =
   "'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; ask a person to run it, and pass text that contains these words in a file, as in 'git commit -F <file>'";
 const RESTORE_REASON =
   "'ari memory --restore' writes a snapshot's designs back over what a person may have approved; ask a person to run it";
+const SIGNING_REASON =
+  "'ari install --signing' chooses whose signatures CI trusts; ask a person to run it, and pass text that contains these words in a file, as in 'git commit -F <file>'";
 const UNINSTALL_REASON =
   "'ari uninstall' and 'ari hooks uninstall' remove the hooks that guard this repository; ask a person to run them";
 const COMMIT_REASON =
@@ -28,6 +30,8 @@ const ARI_WORD = /(?:^|\/)(?:ari|ariadne)(?:@[^/]*)?$/;
 const APPROVE = "approve";
 const MEMORY = "memory";
 const RESTORE_FLAG = "--restore";
+const INSTALL = "install";
+const SIGNING_FLAG = "--signing";
 const UNINSTALL = "uninstall";
 const HOOKS = "hooks";
 const LEGACY_PEOPLE_ONLY: readonly (readonly [string, string?])[] = [
@@ -75,6 +79,7 @@ export async function shellDecision(projects: ProjectFinder, command: string, cw
 function forbiddenReason(commands: readonly ShellCommand[]): string | null {
   if (commands.some((command) => runsAri(command, APPROVE))) return APPROVE_REASON;
   if (commands.some(restoresSnapshot)) return RESTORE_REASON;
+  if (commands.some(setsUpSigning)) return SIGNING_REASON;
   const legacy = LEGACY_PEOPLE_ONLY.find(([subcommand, action]) =>
     commands.some((command) => runsAri(command, subcommand, action)),
   );
@@ -89,12 +94,20 @@ function legacyReason(path: string): string {
   return `'ari ${path}' is a decision that only a person makes in older ari versions; ask a person to run it`;
 }
 
-function restoresSnapshot({ words }: ShellCommand): boolean {
+function restoresSnapshot(command: ShellCommand): boolean {
+  return runsAriWithFlag(command, MEMORY, RESTORE_FLAG);
+}
+
+function setsUpSigning(command: ShellCommand): boolean {
+  return runsAriWithFlag(command, INSTALL, SIGNING_FLAG);
+}
+
+function runsAriWithFlag({ words }: ShellCommand, subcommand: string, flag: string): boolean {
   return words.some((word, index) => {
     if (!ARI_WORD.test(word)) return false;
     const rest = words.slice(index + 1);
-    if (rest.find((candidate) => !candidate.startsWith("-")) !== MEMORY) return false;
-    return rest.some((candidate) => candidate === RESTORE_FLAG || candidate.startsWith(`${RESTORE_FLAG}=`));
+    if (rest.find((candidate) => !candidate.startsWith("-")) !== subcommand) return false;
+    return rest.some((candidate) => candidate === flag || candidate.startsWith(`${flag}=`));
   });
 }
 

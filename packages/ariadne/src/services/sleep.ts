@@ -6,7 +6,7 @@ import { utf8ByteLength } from "../domain/tokens";
 import type { AriConfig, JournalEvent, KnowledgeEntry, KnowledgeKind, Task, TaskRecord } from "../domain/types";
 import { type Clock, systemClock } from "./clock";
 import { journalBatches, journalTail } from "./journal";
-import { archived, dateOf, isProtected, protectedBytes, repositoryFiles } from "./knowledge";
+import { archived, dateOf, isChangeable, isProtected, keptBytes, protectedBytes, repositoryFiles } from "./knowledge";
 import { candidatesOf, type SleepCandidates } from "./sleep-candidates";
 import {
   commitRetirements,
@@ -86,11 +86,11 @@ export async function readSleepFacts(root: string, options: FactsOptions = {}): 
   const config = readConfig(root);
   const state = await stateDirectory(root);
   const { tasks } = storedTasks(root, config);
-  const active = activeEntries(new Map(listKnowledge(root).map((entry) => [entry.id, entry])));
+  const active = activeEntries(knowledgeEntries(root));
   const candidates =
     options.candidates === false
       ? { clusters: [], decisions: [], notes: [] }
-      : candidatesOf(active, tasks, await repositoryFiles(root), config);
+      : candidatesOf(active.filter(isChangeable), tasks, await repositoryFiles(root), config);
   return {
     activeBytes: totalBytes(active),
     clusters: candidates.clusters.length,
@@ -112,7 +112,7 @@ export async function sleepWhenPending(root: string): Promise<SleepReport | null
 function runPass(root: string, state: string, config: AriConfig, files: readonly string[]): Pass {
   const { tasks: listed } = storedTasks(root, config);
   const { pruned, tasks } = consolidateJournals(state, listed);
-  const entries = new Map(listKnowledge(root).map((entry) => [entry.id, entry]));
+  const entries = knowledgeEntries(root);
   const duplicates = deduplicate(entries);
   const decayed = decay(entries, tasks, config);
   const budget = enforceBudget(entries, tasks, config);
@@ -125,7 +125,7 @@ function runPass(root: string, state: string, config: AriConfig, files: readonly
   return {
     activeBytes: totalBytes(active),
     archived: archivedEntries,
-    candidates: candidatesOf(active, tasks, files, config),
+    candidates: candidatesOf(active.filter(isChangeable), tasks, files, config),
     maxBytes: config.knowledge.maxBytes,
     pruned,
     ...(budget.protectedBytes === null ? {} : { protectedBytes: budget.protectedBytes }),
@@ -163,8 +163,16 @@ function consolidated(record: TaskRecord, journal: readonly JournalEvent[]): Tas
   return withJournalStats(withKnowledgeUsed(record, contextIds(journal)), journal);
 }
 
+function knowledgeEntries(root: string): Map<string, KnowledgeEntry> {
+  return new Map(listKnowledge(root).map((entry) => [entry.id, entry]));
+}
+
 function activeEntries(entries: ReadonlyMap<string, KnowledgeEntry>): KnowledgeEntry[] {
   return [...entries.values()].filter((entry) => entry.status === "active").sort((a, b) => compareStrings(a.id, b.id));
+}
+
+function retirable(entries: ReadonlyMap<string, KnowledgeEntry>): KnowledgeEntry[] {
+  return activeEntries(entries).filter(isChangeable);
 }
 
 function totalBytes(entries: readonly KnowledgeEntry[]): number {
@@ -178,7 +186,7 @@ function byAge(left: KnowledgeEntry, right: KnowledgeEntry): number {
 function deduplicate(entries: Map<string, KnowledgeEntry>): ArchivedEntry[] {
   const kept: KnowledgeEntry[] = [];
   const result: ArchivedEntry[] = [];
-  for (const entry of activeEntries(entries)
+  for (const entry of retirable(entries)
     .filter((candidate) => !isProtected(candidate))
     .sort(byAge)) {
     const original = kept.find((candidate) => isExactDuplicate(candidate, entry));
@@ -205,7 +213,7 @@ function decay(entries: Map<string, KnowledgeEntry>, tasks: readonly Task[], con
   if (window.length < config.knowledge.decayAfterTasks) return [];
   const used = new Set(window.flatMap((task) => creditedUses(task, entries)));
   const oldest = window.map((task) => dateOf(task.record.history[0]?.at ?? "")).sort(compareStrings)[0] ?? "";
-  return activeEntries(entries).flatMap((entry) => {
+  return retirable(entries).flatMap((entry) => {
     if (!DECAYING_KINDS.includes(entry.kind) || used.has(entry.id)) return [];
     if (compareStrings(entry.created, oldest) >= 0) return [];
     entries.set(entry.id, archived(entry, null));
@@ -214,17 +222,19 @@ function decay(entries: Map<string, KnowledgeEntry>, tasks: readonly Task[], con
 }
 
 function enforceBudget(entries: Map<string, KnowledgeEntry>, tasks: readonly Task[], config: AriConfig): Budgeted {
-  const held = protectedBytes(activeEntries(entries));
+  const active = activeEntries(entries);
+  const held = protectedBytes(active);
   if (held > config.knowledge.maxBytes) return { archived: [], protectedBytes: held };
+  if (keptBytes(active) > config.knowledge.maxBytes) return { archived: [], protectedBytes: null };
   const uses = new Map<string, number>();
   for (const id of doneTasks(tasks).flatMap((task) => creditedUses(task, entries))) {
     uses.set(id, (uses.get(id) ?? 0) + 1);
   }
-  const eligible = activeEntries(entries)
+  const eligible = retirable(entries)
     .filter((entry) => !isProtected(entry))
     .sort((left, right) => (uses.get(left.id) ?? 0) - (uses.get(right.id) ?? 0) || byAge(left, right));
   const result: ArchivedEntry[] = [];
-  let bytes = totalBytes(activeEntries(entries));
+  let bytes = totalBytes(active);
   for (const entry of eligible) {
     if (bytes <= config.knowledge.maxBytes) break;
     entries.set(entry.id, archived(entry, null));

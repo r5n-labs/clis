@@ -1,10 +1,12 @@
 import { Exit, UsageError } from "@r5n/cli-core";
 import { AGENT_PRESETS, isTaskOnlyPreset, taskOnlyPresetError } from "../agents/presets";
 import type { RoutingChoice } from "../agents/routing-setup";
+import { ALLOWED_SIGNERS_PATH } from "../ari-paths";
 import { hiddenFix, hiddenText } from "../doctor/instructions";
 import type { InstallScope } from "../integrations/scope";
 import { claudeStateFixes } from "../legacy/claude-state";
 import { legacyUninstallCommand } from "../legacy/detect";
+import { SIGNING_TARGET } from "./signing";
 import type {
   AgentInfo,
   AgentKind,
@@ -147,12 +149,16 @@ export function planInstall(state: InstallState, answers: InstallAnswers): Insta
     return [planned(option.id, option.agent, option.kind, option.scope, option.file, skip)];
   });
   const routing = answers.routing === null ? [] : [planned("routing", null, "routing", "project", CONFIG_FILE, null)];
+  const { signing } = answers;
+  const signed =
+    signing === undefined ? [] : [planned(SIGNING_TARGET, null, "signing", "project", ALLOWED_SIGNERS_PATH, null)];
   return {
     init: initialising,
     pack: answers.pack,
     routing: answers.routing,
-    targets: [...config, ...chosen, ...routing],
+    targets: [...config, ...chosen, ...routing, ...signed],
     warnings: installWarnings(state, { ...answers, targets: answers.targets.filter((id) => !dropped.has(id)) }),
+    ...(signing === undefined ? {} : { signing }),
   };
 }
 

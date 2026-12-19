@@ -8,6 +8,7 @@ import type { AriConfig } from "../../domain/types";
 import { detectBinary } from "../agents/detect";
 import { AGENT_PRESETS } from "../agents/presets";
 import { AGENTS_FILE, agentsBlockText, BLOCK_BEGIN } from "../agents-md";
+import { requiresSigning } from "../decisions/policy";
 import { hiddenInstructions } from "../doctor/instructions";
 import { HOOK_ADAPTERS } from "../hooks/adapters";
 import { gitHookManager, gitHooksDirectory, gitHooksInstalled, planGitHooks } from "../hooks/git";
@@ -81,6 +82,7 @@ export async function detectInstallState(root: string, known?: AriConfig | null)
       reviewCommand: config?.review.command ?? null,
       task: config?.routing.default ?? null,
     },
+    signingRequired: requiresSigning(config),
     targets,
   };
 }

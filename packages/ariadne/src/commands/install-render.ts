@@ -1,9 +1,12 @@
 import { homedir } from "node:os";
 import { color } from "@r5n/cli-core";
+import { escapeHidden } from "../domain/visible-text";
 import { describeModel, type RoutingChoice } from "../services/agents/routing-setup";
+import { ALLOWED_SIGNERS_PATH } from "../services/ari-paths";
 import { fromInstallCheck } from "../services/doctor/result";
 import { AGENT_KINDS, agentInfo, CHANGED_ACTIONS, INSTALL_AGENT_NAMES, KIND_LABELS } from "../services/install/planner";
 import type { AgentReport, GitHooksReport } from "../services/install/report";
+import { SIGNING_NAME, SIGNING_UPGRADE } from "../services/install/signing";
 import type {
   AgentInfo,
   AgentKind,
@@ -107,7 +110,7 @@ export function planText(rows: readonly TargetReport[], state: InstallState, rou
   const groups = new Map<string, string[]>();
   const skipped: string[] = [];
   for (const target of rows) {
-    if (target.kind === "routing") continue;
+    if (target.kind === "routing" || target.kind === "signing") continue;
     if (target.action === "skipped") {
       const reason = wrap(target.reason ?? "", MAX_WIDTH - INDENT.length * 2).map(
         (line) => `${INDENT}${INDENT}${color.dim(line)}`,
@@ -121,12 +124,17 @@ export function planText(rows: readonly TargetReport[], state: InstallState, rou
   const lines = [...groups].flatMap(([group, entries]) => [color.bold(group), ...entries]);
   const routed = routing === null ? [] : routingLines(rows, routing);
   const skips = skipped.length === 0 ? [] : [color.bold("Skipped"), ...skipped];
-  return [...lines, ...routed, ...skips].map(fitLine).join("\n");
+  return [...lines, ...routed, ...signingLines(rows), ...skips].map(fitLine).join("\n");
 }
 
 export function resultLine(state: InstallState, rows: readonly TargetReport[]): string {
   const [first] = rows;
   if (first === undefined) return "";
+  if (first.kind === "signing") {
+    const action = rows.some((target) => CHANGED_ACTIONS.has(target.action)) ? "updated" : "unchanged";
+    const files = rows.map((target) => target.file ?? "").join(", ");
+    return fitLine(`${pad(SIGNING_NAME, RESULT_WIDTH)}${actionWord(action, false)}${files}`);
+  }
   if (first.kind === "routing") {
     const changed = rows.filter((target) => CHANGED_ACTIONS.has(target.action)).map((target) => target.key ?? "");
     const action = changed.length === 0 ? "unchanged" : "updated";
@@ -224,7 +232,10 @@ function followUp(report: InstallReport): string[] {
 
 export function renderReport(report: InstallReport): string {
   const targets = report.targets.map((target) => {
-    const name = [target.agent, target.kind, target.key].filter((part) => part !== null).join(" ");
+    const signed = target.kind === "signing" && target.detail !== null ? [target.detail] : [];
+    const name = escapeHidden(
+      [target.agent, target.kind, target.key, ...signed].filter((part) => part !== null).join(" "),
+    );
     const reason = target.reason === null ? "" : `: ${target.reason}`;
     const hint = target.hint === null ? "" : ` (${target.hint})`;
     return `${pad(target.action, ACTION_WIDTH)}${pad(target.file ?? "-", FILE_WIDTH)} ${name}${reason}${hint}`;
@@ -257,6 +268,7 @@ export function targetName(state: InstallState, target: Pick<TargetReport, "agen
   if (target.kind === "git") return "git hooks";
   if (target.kind === "config") return target.file === "AGENTS.md" ? AGENTS_BLOCK : "configuration";
   if (target.kind === "routing") return "routing";
+  if (target.kind === "signing") return SIGNING_NAME;
   const label = target.agent === null ? "" : `${labelOf(state, target.agent)} `;
   return `${label}${target.kind === "memory" ? MEMORY_LABEL : KIND_LABELS[target.kind]}`;
 }
@@ -304,7 +316,26 @@ const KIND_DETAILS: Readonly<Record<Exclude<TargetReport["kind"], "memory">, str
   git: "git hook",
   hooks: "hooks",
   routing: "routing",
+  signing: SIGNING_NAME,
 };
+
+function signingLines(rows: readonly TargetReport[]): string[] {
+  const changes = rows.filter((target) => target.kind === "signing");
+  if (changes.length === 0) return [];
+  const head = color.bold("Decision signing");
+  const failed = changes.find((target) => target.action === "failed");
+  const width = MAX_WIDTH - INDENT.length - ACTION_WIDTH;
+  const labelled = (label: string, text: string, paint: (line: string) => string = (line) => line): string[] =>
+    wrap(text, width).map((line, index) => `${INDENT}${index === 0 ? label : pad("", ACTION_WIDTH)}${paint(line)}`);
+  if (failed !== undefined) return [head, ...labelled(actionWord("failed", true), failed.reason ?? "", color.red)];
+  const signers = changes.find((target) => target.file === ALLOWED_SIGNERS_PATH);
+  const key = labelled(pad("key", ACTION_WIDTH), escapeHidden(signers?.detail ?? ""));
+  const signer =
+    signers === undefined ? [] : [`${INDENT}${pad("signer", ACTION_WIDTH)}${escapeHidden(signers.key ?? "")}`, ...key];
+  const files = changes.map((target) => `${INDENT}${actionWord(target.action, true)}${target.file ?? ""}`);
+  const upgrade = wrap(SIGNING_UPGRADE, MAX_WIDTH - INDENT.length).map((line) => `${INDENT}${color.dim(line)}`);
+  return [head, ...signer, ...files, ...upgrade];
+}
 
 function routingLines(rows: readonly TargetReport[], routing: RoutingChoice): string[] {
   const changes = rows.filter((target) => target.kind === "routing");

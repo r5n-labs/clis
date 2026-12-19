@@ -37,6 +37,13 @@ const DENIED = [
   "{ari} hooks uninstall --agent claude",
   "{ari} snapshot restore 20261202T101530123Z",
   "{ari} --json snapshot restore 20261202T101530123Z",
+  "{ari} install --signing",
+  "{ari} install --signing --dry-run",
+  "{ari} install --signing=true",
+  "{ari} --json install --signing",
+  "{ari} --signing install",
+  "{ari} install --agent claude --hooks --signing",
+  "{ari} install --pack tdd --git-hooks --signing --json",
 ];
 const ALLOWED = [
   "{ari} task",
@@ -54,7 +61,18 @@ const ALLOWED = [
   "{ari} verify --replay",
   '{ari} note "Restore the old loader"',
   "{ari} context",
+  "{ari} install",
+  "{ari} install --yes",
+  "{ari} install --agent claude --hooks",
+  "{ari} install --git-hooks",
+  "{ari} install --pack tdd",
+  "{ari} install --dry-run --json",
+  "{ari} install --agent claude,codex --yes --check",
+  "{ari} install --task-agent claude --review-agent codex --review-model signing",
+  "{ari} doctor",
 ];
+const SIGNING_REASON =
+  "'ari install --signing' chooses whose signatures CI trusts; ask a person to run it, and pass text that contains these words in a file, as in 'git commit -F <file>'";
 
 let shared: TestRepo;
 
@@ -104,6 +122,21 @@ describe("the before-shell hook keeps people-only actions with people", () => {
       reason:
         "'ari memory --restore' writes a snapshot's designs back over what a person may have approved; ask a person to run it",
     });
+  });
+
+  test.each([
+    "ari install --signing",
+    "ariadne install --dry-run --signing",
+    "bunx @r5n/ariadne install --signing",
+    "/usr/local/bin/ari install --signing",
+    'bash -lc "cd src && ari install --signing"',
+    'git commit -m "docs: describe ari install --signing"',
+  ])("names a person, and a file for text with these words, for %s", async (command) => {
+    const outcome = await evaluateHook(
+      { command, cwd: shared.root, event: "before-shell", paths: [], tool: null },
+      CLAUDE,
+    );
+    expect(outcome.decision).toEqual({ kind: "deny", reason: SIGNING_REASON });
   });
 });
 

@@ -1,5 +1,5 @@
 import { Exit } from "@r5n/cli-core";
-import { protectedBytes } from "../knowledge";
+import { keptBytes, protectedBytes } from "../knowledge";
 import { readSleepFacts } from "../sleep";
 import { type SleepDue, sleepDue } from "../sleep-due";
 import { listKnowledge } from "../store";
@@ -10,6 +10,8 @@ const SLEEP = "sleep";
 const SLEEP_COMMAND = "ari memory --sleep";
 const DOCTOR_COMMAND = "ari doctor";
 const PERSON_HINT = "A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json";
+const RENAME_HINT =
+  "A person renames an entry named agents, claude or gemini (git mv .ari/knowledge/<id>.md .ari/knowledge/<new-id>.md), archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json";
 
 export async function checkMemory(root: string): Promise<DoctorCheck[]> {
   try {
@@ -25,12 +27,21 @@ export async function checkMemory(root: string): Promise<DoctorCheck[]> {
 function sizeCheck(root: string, { activeBytes, maxBytes }: SleepDue): DoctorCheck {
   const used = `${activeBytes} of ${maxBytes} bytes of active knowledge`;
   if (activeBytes <= maxBytes) return pass(KNOWLEDGE, used);
-  const held = protectedBytes(listKnowledge(root));
-  if (held <= maxBytes) return warn(KNOWLEDGE, `${used}: over the budget`, SLEEP_COMMAND);
+  const entries = listKnowledge(root);
+  const held = protectedBytes(entries);
+  if (held > maxBytes) {
+    return warn(
+      KNOWLEDGE,
+      `${used}: over the budget, and constraints and decisions alone hold ${held} bytes, so the sleep pass archives nothing for it`,
+      PERSON_HINT,
+    );
+  }
+  const kept = keptBytes(entries);
+  if (kept <= maxBytes) return warn(KNOWLEDGE, `${used}: over the budget`, SLEEP_COMMAND);
   return warn(
     KNOWLEDGE,
-    `${used}: over the budget, and constraints and decisions alone hold ${held} bytes, so the sleep pass archives nothing for it`,
-    PERSON_HINT,
+    `${used}: over the budget, and constraints, decisions and entries named agents, claude or gemini hold ${kept} bytes, so the sleep pass archives nothing for it`,
+    RENAME_HINT,
   );
 }
 

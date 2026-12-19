@@ -14,6 +14,7 @@ import { indexDirectoryPrefix } from "./temporary";
 export type GitOutput = { exitCode: number; stdout: string; stderr: string };
 
 export type GitOptions = { env?: GitEnvironment; allowedExitCodes?: readonly number[]; stdin?: string };
+export type GitConfigEntry = { scope: string; value: string };
 export type GitRunner = (cwd: string, args: readonly string[], options?: GitOptions) => Promise<GitOutput>;
 
 const NUL = "\0";
@@ -30,7 +31,8 @@ const NO_MERGE_BASE = 1;
 const NOT_IGNORED = 1;
 const CURRENT_DIRECTORY = ".";
 const GIT_DIRECTORY_NAME = ".git";
-const DIFF_NAMES = ["diff", "--name-only", "--no-renames", "--ignore-submodules=untracked", "-z"];
+export const MOVED_SUBMODULES = "--ignore-submodules=untracked";
+const DIFF_NAMES = ["diff", "--name-only", "--no-renames", MOVED_SUBMODULES, "-z"];
 const GIT = [
   "git",
   "--no-optional-locks",
@@ -45,11 +47,21 @@ const HIDDEN_TAG = /^(?:[a-z]|S) /;
 const SKIPPED_TAG = /^s/i;
 const TAG_LENGTH = 2;
 const SYMLINK_HASH_PREFIX = "symlink:";
+const SYMLINK_BLOB_PREFIX = "symlink ";
+const SYMLINK_MODE = "120000";
+const GITLINK_MODE = "160000";
+const TREE_ENTRY = /^(\d{6}) (\w+) ([0-9a-f]+)\t([\s\S]*)$/;
+const REMOTES_NAMESPACE = "refs/remotes";
+const BOUNDARY_MARK = "-";
+const HEAD_REVISION = "HEAD";
 const REVEAL_FLAGS = ["--no-assume-unchanged", "--no-skip-worktree"];
 const WORKTREE_FIELD = "worktree ";
 const BARE_FIELD = "bare";
 const PRUNABLE_FIELD = "prunable";
 const ERROR_PREFIX = /^(?:error|fatal): /;
+const TRAILING_LINE_BREAK = /\r?\n$/;
+const SCOPE_SEPARATOR = "\t";
+const NOT_FOUND = -1;
 const STOP_SIGNAL = "SIGKILL";
 const runningGit = new Set<Bun.Subprocess>();
 let gitStopped = false;
@@ -111,6 +123,13 @@ export async function isIgnored(worktree: string, path: string): Promise<boolean
   return result.exitCode === SUCCESS;
 }
 
+export async function ignoredByRules(root: string, path: string): Promise<boolean> {
+  const result = await runGit(root, ["check-ignore", "--quiet", "--no-index", "--", path], {
+    allowedExitCodes: [SUCCESS, NOT_IGNORED],
+  });
+  return result.exitCode === SUCCESS;
+}
+
 export async function headCommit(root: string): Promise<string> {
   const result = await runGit(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], {
     allowedExitCodes: [SUCCESS, VERIFY_MISSING],
@@ -125,6 +144,15 @@ export async function gitUserName(root: string): Promise<string | null> {
   const result = await runGit(root, ["config", "user.name"], { allowedExitCodes: [SUCCESS, CONFIG_UNSET] });
   const name = result.stdout.trim();
   return result.exitCode === SUCCESS && name.length > 0 ? name : null;
+}
+
+export async function gitConfigEntry(root: string, key: string): Promise<GitConfigEntry | null> {
+  const args = ["config", "--show-scope", "--get", key];
+  const result = await runGit(root, args, { allowedExitCodes: [SUCCESS, CONFIG_UNSET] });
+  const line = result.stdout.replace(TRAILING_LINE_BREAK, "");
+  const separator = line.indexOf(SCOPE_SEPARATOR);
+  if (result.exitCode !== SUCCESS || separator === NOT_FOUND) return null;
+  return { scope: line.slice(0, separator), value: line.slice(separator + 1) };
 }
 
 export async function changedFilesSince(root: string, base: string): Promise<string[]> {
@@ -196,6 +224,42 @@ export async function treeHash(
     const written = await run(root, ["write-tree"], { env });
     return written.stdout.trim();
   });
+}
+
+export async function treeBlobs(
+  root: string,
+  commit: string,
+  globs: readonly string[],
+): Promise<Record<string, string>> {
+  if (globs.length === 0) return {};
+  return matchingBlobs(await treeEntries(root, commit), globs);
+}
+
+export async function treeEntries(root: string, commit: string): Promise<Record<string, string>> {
+  const listed = await runGit(root, ["ls-tree", "-r", "-z", "--full-tree", commit]);
+  const blobs: Record<string, string> = {};
+  for (const line of splitNul(listed.stdout)) {
+    const [mode, , object, path] = TREE_ENTRY.exec(line)?.slice(1) ?? [];
+    if (mode === undefined || object === undefined || path === undefined || mode === GITLINK_MODE) continue;
+    blobs[path] = mode === SYMLINK_MODE ? `${SYMLINK_BLOB_PREFIX}${object}` : object;
+  }
+  return blobs;
+}
+
+export function matchingBlobs(entries: Record<string, string>, globs: readonly string[]): Record<string, string> {
+  return Object.fromEntries(Object.entries(entries).filter(([path]) => matchesAny(path, globs)));
+}
+
+export async function unpushedBoundary(root: string, head = HEAD_REVISION): Promise<string[] | null> {
+  const remotes = await runGit(root, ["for-each-ref", "--count=1", "--format=%(refname)", REMOTES_NAMESPACE]);
+  if (remotes.stdout.trim().length === 0) return null;
+  const listed = await runGit(root, ["rev-list", "--boundary", head, "--not", "--remotes"]);
+  const lines = listed.stdout.split(LINE_BREAK).filter((line) => line.length > 0);
+  if (lines.every((line) => line.startsWith(BOUNDARY_MARK))) return null;
+  const boundary = lines
+    .filter((line) => line.startsWith(BOUNDARY_MARK))
+    .map((line) => line.slice(BOUNDARY_MARK.length));
+  return [...new Set(boundary)];
 }
 
 export async function fileHashes(root: string, globs: readonly string[]): Promise<Record<string, string>> {

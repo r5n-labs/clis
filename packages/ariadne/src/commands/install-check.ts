@@ -35,12 +35,13 @@ function rerunCommand(flags: InstallFlags): string {
     ["--task-model", flags.taskModel],
     ["--review-agent", flags.reviewAgent],
     ["--review-model", flags.reviewModel],
+    ["--signing", flags.signing],
   ];
   const given = options.flatMap(([name, value]) => {
     if (value === undefined || value === false) return [];
     return value === true ? [name] : [`${name} ${shellWord(value)}`];
   });
-  return ["ari install", ...given, "--yes"].join(" ");
+  return ["ari install", ...given, ...(flags.signing === true ? [] : ["--yes"])].join(" ");
 }
 
 function shellWord(value: string): string {

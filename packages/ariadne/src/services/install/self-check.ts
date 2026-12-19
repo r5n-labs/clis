@@ -7,6 +7,7 @@ import { settingsText } from "../hooks/settings-file";
 import { CONFIG_PATH, readConfig } from "../store";
 import { installCommand } from "./commands";
 import { INSTALLED_ACTIONS } from "./planner";
+import { SIGNING_NAME, signingDescription, signingProblem } from "./signing";
 import type { InstallCheck, TargetReport } from "./types";
 
 const AGENT_KINDS: ReadonlySet<string> = new Set(["hooks", "git"]);
@@ -67,6 +68,8 @@ export function checkName(row: Pick<TargetReport, "agent" | "kind" | "file">): s
       return row.file === AGENTS_FILE ? "AGENTS.md block" : "configuration";
     case "routing":
       return "configuration";
+    case "signing":
+      return SIGNING_NAME;
   }
 }
 
@@ -87,6 +90,8 @@ async function contains(root: string, row: TargetReport): Promise<string | null>
     case "routing":
       readConfig(root);
       return null;
+    case "signing":
+      return signingProblem(root, row);
   }
 }
 
@@ -100,6 +105,8 @@ function describe(row: TargetReport, file: string): string {
     case "config":
     case "routing":
       return row.file === AGENTS_FILE ? "the AGENTS.md block is in place" : `${CONFIG_PATH} is valid`;
+    case "signing":
+      return signingDescription(row);
   }
 }
 

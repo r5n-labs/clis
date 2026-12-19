@@ -418,6 +418,10 @@ describe("gates", () => {
     expect(scope).toEqual({
       checks: [],
       details: [
+        `.ari/designs/${id}-link`,
+        `.ari/designs/${id}.txt`,
+        `.ari/designs/${id}/deep/plan.MD`,
+        `.ari/designs/${id}/notes.md`,
         holds(`.ari/designs/${id}-link`, "a home directory path (line 1)"),
         holds(`.ari/designs/${id}.txt`, "an e-mail address (line 1)"),
         holds(`.ari/designs/${id}/deep/plan.MD`, "an IP address (line 1)"),
@@ -425,7 +429,7 @@ describe("gates", () => {
       ],
       gate: "scope",
       ok: false,
-      summary: "1 changed file inside the scope; 4 changed .ari or instruction files hold private data",
+      summary: "4 of 5 changed files outside the scope; 4 changed .ari or instruction files hold private data",
     } as GateResult);
   });
 

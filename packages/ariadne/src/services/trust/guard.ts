@@ -29,6 +29,14 @@ export async function requireTrustedConfig({ config, root }: TrustContext, actio
   );
 }
 
+export function isTrusted({ config, root }: TrustContext, commands: readonly string[]): boolean {
+  if (trustedByEnvironment()) return true;
+  const status = trustStatus(root, config);
+  if (needsTrust(status)) return false;
+  const listed = new Set(status.commands.map((trusted) => trusted.command));
+  return commands.every((command) => listed.has(command));
+}
+
 export function commandLines(commands: readonly TrustedCommand[]): string[] {
   return commands
     .flatMap(({ command, environment, model, source }) => [

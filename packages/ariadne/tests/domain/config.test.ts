@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Exit } from "@r5n/cli-core";
 import { DEFAULT_CONFIG, parseConfig } from "../../src/domain/config";
+import { availablePacks, gatesHash } from "../../src/domain/packs";
+import { trustSubject } from "../../src/services/trust/subject";
 import { exitFrom } from "../helpers/errors";
 
 const DESIGN_DEFAULTS = {
@@ -404,5 +406,40 @@ describe("parseConfig", () => {
 
   test("points the user at the config file", () => {
     expect(exitFrom(() => parseConfig({ pack: 1 })).hint).toContain(".ari/config.json");
+  });
+});
+
+describe("decisions.signing", () => {
+  const SIGNING_ERROR = "decisions.signing";
+
+  test("reads off and required, and leaves the key out when it is not set", () => {
+    expect(parseConfig({ decisions: { signing: "required" } }).decisions).toEqual({ signing: "required" });
+    expect(parseConfig({ decisions: { signing: "off" } }).decisions).toEqual({ signing: "off" });
+    expect("decisions" in parseConfig({})).toBe(false);
+    expect(parseConfig({ pack: "sdlc" })).toEqual({ ...DESIGN_DEFAULTS, pack: "sdlc", run: RUN_DEFAULTS });
+  });
+
+  test("keeps the gates hash and the trust subject of a configuration that turns signing on", () => {
+    const pack = availablePacks([]).find((candidate) => candidate.name === "sdlc");
+    if (pack === undefined) throw new Error("the sdlc pack is not built in");
+    const plain = parseConfig({ pack: "sdlc", review: { command: "true" } });
+    const signed = parseConfig({ decisions: { signing: "required" }, pack: "sdlc", review: { command: "true" } });
+
+    expect(gatesHash(pack, signed)).toBe(gatesHash(pack, plain));
+    expect(trustSubject("/repo", signed)).toEqual(trustSubject("/repo", plain));
+  });
+
+  test.each([
+    ["a value that is not an object", "required"],
+    ["a list", ["required"]],
+    ["null", null],
+    ["an unknown key", { signing: "required", keys: "ssh" }],
+    ["another policy", { signing: "optional" }],
+    ["a missing policy", {}],
+  ])("rejects %s with a message that names decisions.signing", (_label, decisions) => {
+    const error = exitFrom(() => parseConfig({ decisions }));
+
+    expect(error.message).toStartWith("Invalid config: ");
+    expect(error.message).toContain(SIGNING_ERROR);
   });
 });

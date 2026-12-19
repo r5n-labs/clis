@@ -13,7 +13,14 @@ import {
   type UnknownRecord,
   withValidation,
 } from "../domain/validate";
-import { type EntryDraft, isProtected, protectedBytes, protectedDraftBytes, readDraft } from "./knowledge";
+import {
+  type EntryDraft,
+  isChangeable,
+  isProtected,
+  protectedBytes,
+  protectedDraftBytes,
+  readDraft,
+} from "./knowledge";
 import { committableMessages, entryTexts, type LocalTier } from "./privacy-guard";
 
 export type Proposal = {
@@ -62,7 +69,9 @@ export function proposalProblems(
     const entry = entries.get(id);
     const previous = claimed.get(id);
     if (entry === undefined) problems.push(`${where} names the unknown entry "${id}"`);
-    else if (entry.status !== "active") problems.push(`${where} names the archived entry "${id}"`);
+    else if (!isChangeable(entry)) {
+      problems.push(`${where} names "${id}", whose file agent CLIs load as instructions; ari leaves it as it is`);
+    } else if (entry.status !== "active") problems.push(`${where} names the archived entry "${id}"`);
     else if (isProtected(entry) && !force) {
       problems.push(`${where} retires the ${entry.kind} "${id}"; pass --force to retire ${entry.kind} entries`);
     }

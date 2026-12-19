@@ -155,8 +155,9 @@ describe("ari verify --replay", () => {
       "since",
       "tasks",
     ]);
-    expect(await keys(["verify"])).toEqual(["failed", "mode", "ref", "tasks"]);
-    expect(await keys(["verify", "--all"])).toEqual(["failed", "mode", "ref", "tasks"]);
+    const verifyKeys = ["configChanges", "failed", "mode", "ref", "tasks", "uncovered"];
+    expect(await keys(["verify"])).toEqual(verifyKeys);
+    expect(await keys(["verify", "--all"])).toEqual(verifyKeys);
   });
 });
 

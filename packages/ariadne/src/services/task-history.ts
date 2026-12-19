@@ -1,33 +1,15 @@
-import type { StageEvidence, TaskRecord } from "../domain/types";
 import { runGit } from "./repo";
 import { recordFile } from "./store";
 
 export type TaskCommits = { started: string; finished: string };
 
-type StoredRecord = { base: unknown; created: unknown; evidence: Record<string, unknown> | null; status: unknown };
-
 const SUCCESS = 0;
 const NO = 1;
 const FATAL = 128;
-const LINE_BREAK = "\n";
-
-export async function taskCommits(root: string, record: TaskRecord): Promise<TaskCommits | null> {
-  const evidence = record.evidence.at(-1);
-  if (record.status !== "done" || evidence === undefined) return null;
-  const file = recordFile(record.id);
-  const log = await runGit(root, ["log", "--reverse", "--format=%H", "HEAD", "--", file]);
-  let started: string | null = null;
-  for (const commit of log.stdout.split(LINE_BREAK).filter((line) => line.length > 0)) {
-    const stored = storedRecord(await fileAt(root, commit, file));
-    if (stored === null || stored.created !== record.history[0]?.at) continue;
-    if (stored.base !== null) started ??= commit;
-    if (carriesEvidence(stored, evidence)) return { finished: commit, started: started ?? commit };
-  }
-  return null;
-}
 
 export async function statusAt(root: string, commit: string, id: string): Promise<unknown> {
-  return storedRecord(await fileAt(root, commit, recordFile(id)))?.status ?? null;
+  const record = parsed(await fileAt(root, commit, recordFile(id)));
+  return isObject(record) ? (record.status ?? null) : null;
 }
 
 export async function fileAt(root: string, commit: string, path: string): Promise<string | null> {
@@ -65,24 +47,6 @@ async function commitOf(root: string, revision: string): Promise<string | null> 
   const args = ["rev-parse", "--verify", "--quiet", "--end-of-options", `${revision}^{commit}`];
   const result = await runGit(root, args, { allowedExitCodes: [SUCCESS, NO] });
   return result.exitCode === SUCCESS ? result.stdout.trim() : null;
-}
-
-function storedRecord(text: string | null): StoredRecord | null {
-  const record = parsed(text);
-  if (!isObject(record)) return null;
-  const evidence = Array.isArray(record.evidence) ? record.evidence.at(-1) : null;
-  const created = Array.isArray(record.history) ? record.history[0] : null;
-  return {
-    base: record.base ?? null,
-    created: isObject(created) ? created.at : null,
-    evidence: isObject(evidence) ? evidence : null,
-    status: record.status,
-  };
-}
-
-function carriesEvidence(stored: StoredRecord, { at, stage, treeHash }: StageEvidence): boolean {
-  const last = stored.evidence;
-  return last !== null && last.at === at && last.stage === stage && last.treeHash === treeHash;
 }
 
 function parsed(text: string | null): unknown {

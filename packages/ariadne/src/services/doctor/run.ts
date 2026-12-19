@@ -19,6 +19,7 @@ import { checkLocalKnowledge, checkMemoryImport } from "./memory-import";
 import { checkReceipts } from "./receipts";
 import { countChecks, type DoctorCheck, type DoctorReport, type DoctorSkip, fail, pass, warn } from "./result";
 import { runStateChecks } from "./run-state";
+import { checkSigning } from "./signing";
 import { checkSnapshots } from "./snapshots";
 import { checkTasks } from "./tasks";
 
@@ -36,6 +37,7 @@ const NO_GIT = "git is not on PATH";
 const REPOSITORY_ONLY = [
   "configuration",
   "trust",
+  "decision signing",
   "project integrations",
   "git hooks",
   "agent binaries",
@@ -45,7 +47,15 @@ const REPOSITORY_ONLY = [
   "knowledge size",
   "snapshots",
 ] as const;
-const NEEDS_CONFIGURATION = ["trust", "agent binaries", "tasks", "sleep", "knowledge size", "snapshots"] as const;
+const NEEDS_CONFIGURATION = [
+  "trust",
+  "decision signing",
+  "agent binaries",
+  "tasks",
+  "sleep",
+  "knowledge size",
+  "snapshots",
+] as const;
 
 export async function runDoctor({ cwd, environment = process.env, version }: DoctorOptions): Promise<DoctorReport> {
   const git = Bun.which("git");
@@ -111,7 +121,9 @@ async function configured(
   config: AriConfig,
   environment: NodeJS.ProcessEnv,
 ): Promise<{ first: DoctorCheck[]; last: DoctorCheck[] }> {
-  const first = await attempt("trust", () => [checkTrust(root, config)]);
+  const trust = await attempt("trust", () => [checkTrust(root, config)]);
+  const signing = await attempt("decision signing", async () => [await checkSigning(root, config)]);
+  const first = [...trust, ...signing];
   const agents = await attempt("agent binaries", () => checkAgentBinaries(config));
   const tasks = await attempt("tasks", () => checkTasks(root, config));
   const memory = await attempt("sleep", async () => [
