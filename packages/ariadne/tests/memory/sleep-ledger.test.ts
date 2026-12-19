@@ -66,7 +66,11 @@ describe("the sleep ledger", () => {
   });
 
   test("two entries written at the same instant get different ids and keep their order", async () => {
+    const task = await doneTask(repo, "Ship it", "src/done.txt");
+    const state = await stateDirectory(repo.root);
+    appendJournal(state, { at: AT, detail: { path: "src/app.txt" }, task, type: "edit" });
     const first = await sleep(repo.root, { clock });
+    appendJournal(state, { at: AT, detail: { path: "src/app.txt" }, task, type: "edit" });
     const second = await sleep(repo.root, { clock });
 
     expect([first.ledger, second.ledger]).toEqual([FIRST_ID, `${FIRST_ID}-2`]);

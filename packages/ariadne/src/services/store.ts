@@ -1,15 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  appendFileSync,
-  existsSync,
-  linkSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { Exit, errorCode, writeFileAtomically } from "@r5n/cli-core";
 import { compareStrings } from "../domain/compare";
@@ -22,9 +12,12 @@ import { parsePack } from "../domain/packs";
 import { isUntouched } from "../domain/record";
 import type { ActivePointer, AriConfig, JournalEvent, KnowledgeEntry, Pack, Task, TaskRecord } from "../domain/types";
 import { readObject, readString, withValidation } from "../domain/validate";
+import { appendPrivately, PRIVATE_DIRECTORY_MODE, restrictDirectory } from "./private-files";
 import { withLock, withRecordLock } from "./record-lock";
 import { parseRecord } from "./record-schema";
 import { commonGitPath, gitPath } from "./repo";
+
+export { PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE } from "./private-files";
 
 export type StoredTask = { task: Task; contractText: string };
 export type TaskListing = { tasks: Task[]; invalid: InvalidTask[] };
@@ -32,6 +25,7 @@ export type TaskListing = { tasks: Task[]; invalid: InvalidTask[] };
 export const ARI_DIRECTORY = ".ari";
 export const RECORD_GLOB = ".ari/tasks/*.json";
 export const CONTRACT_GLOB = ".ari/tasks/*.md";
+export const AGENT_WRITABLE_ARI: readonly string[] = [CONTRACT_GLOB, `${ARI_DIRECTORY}/designs/**`];
 export const CONFIG_PATH = ".ari/config.json";
 export const CONTEXT_IDS_KEY = "ids";
 
@@ -59,8 +53,6 @@ const LOCK_EXTENSION = ".lock";
 const CLAIM_LOCK_FILE = "tasks.claim.lock";
 const KNOWLEDGE_IDS_LOCK_FILE = "knowledge.ids.lock";
 const KNOWLEDGE_IDS_SUBJECT = "the knowledge entry ids";
-export const PRIVATE_DIRECTORY_MODE = 0o700;
-export const PRIVATE_FILE_MODE = 0o600;
 
 export function isAriPath(path: string): boolean {
   return path === ARI_DIRECTORY || path.startsWith(ARI_PREFIX);
@@ -240,9 +232,9 @@ export function clearActive(state: string): void {
 
 export function appendJournal(state: string, event: JournalEvent): void {
   const path = journalPath(state, event.task);
-  mkdirSync(dirname(path), { recursive: true });
+  restrictDirectory(dirname(path));
   const line = JSON.stringify(JSON.parse(stableStringify(event)));
-  appendFileSync(path, `${line}${LINE_BREAK}`);
+  appendPrivately(path, `${line}${LINE_BREAK}`);
 }
 
 export function removeJournal(state: string, id: string): void {

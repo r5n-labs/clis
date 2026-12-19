@@ -1,10 +1,11 @@
 import { compareStrings } from "../domain/compare";
+import { type EntryDifference, entryDifferences } from "../domain/entry-differences";
 import { scopesOverlap } from "../domain/entry-filter";
 import { normaliseText } from "../domain/knowledge";
 import { similarity } from "../domain/similarity";
 import type { AriConfig, KnowledgeEntry, Task } from "../domain/types";
 
-export type MergeCluster = { ids: string[]; similarity: number };
+export type MergeCluster = { ids: string[]; similarity: number; differences?: EntryDifference[] };
 export type NoteCandidate = { task: string; note: number; at: string; text: string };
 export type DecisionOverlap = { ids: [string, string] };
 export type SleepCandidates = { clusters: MergeCluster[]; notes: NoteCandidate[]; decisions: DecisionOverlap[] };
@@ -20,7 +21,7 @@ export function candidatesOf(
   return { clusters: clusters(active, config), decisions: decisionOverlaps(active, files), notes: notes(tasks) };
 }
 
-export function textSimilarity(left: string, right: string, floor: number): number {
+function textSimilarity(left: string, right: string, floor: number): number {
   const a = normaliseText(left);
   const b = normaliseText(right);
   const longest = Math.max(a.length, b.length);
@@ -49,10 +50,20 @@ function clusters(active: readonly KnowledgeEntry[], config: AriConfig): MergeCl
     const rootId = find(entry.id);
     groups.set(rootId, [...(groups.get(rootId) ?? []), entry.id]);
   }
+  const byId = new Map(active.map((entry) => [entry.id, entry]));
   return [...groups.entries()]
     .filter(([, ids]) => ids.length > 1)
-    .map(([rootId, ids]) => ({ ids, similarity: round(best.get(rootId) ?? 0) }))
+    .map(([rootId, ids]) => clusterOf(ids, best.get(rootId) ?? 0, byId))
     .sort((left, right) => compareStrings(left.ids[0] ?? "", right.ids[0] ?? ""));
+}
+
+function clusterOf(ids: string[], score: number, byId: ReadonlyMap<string, KnowledgeEntry>): MergeCluster {
+  const members = ids.flatMap((id) => {
+    const entry = byId.get(id);
+    return entry === undefined ? [] : [entry];
+  });
+  const differences = entryDifferences(members);
+  return { ids, similarity: round(score), ...(differences.length > 0 ? { differences } : {}) };
 }
 
 function notes(tasks: readonly Task[]): NoteCandidate[] {

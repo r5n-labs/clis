@@ -1,5 +1,7 @@
+import { fencedBlock, itemStart, itemText, NESTED_MARGIN, oneLine } from "../domain/quote";
 import type { GateResult, Note } from "../domain/types";
 import { buildContext } from "./context";
+import { detailLine, summaryLine } from "./context-failure";
 import { type StageCompletion, showTask } from "./workflow";
 
 export type StageAttempt = Pick<StageCompletion, "attempts" | "budget" | "gates" | "outcome" | "stage"> & {
@@ -17,7 +19,7 @@ export const INTERRUPTED_LINE =
 
 const DETAIL_LINES_SHOWN = 20;
 const SECTION_BREAK = "\n\n";
-const NOTE_INDENT = "\n  ";
+const NOTE_LEAD = "note";
 
 export function unattendedBlock(id: string): string {
   return [
@@ -52,7 +54,7 @@ function leadText(lead: PromptLead): string | null {
     case "notes":
       return [
         "## Notes since the stage waited",
-        ...lead.notes.map((note) => `- ${note.text.split("\n").join(NOTE_INDENT)}`),
+        ...lead.notes.map((note) => `-${itemText(note.text, NOTE_LEAD)}`),
       ].join("\n");
   }
 }
@@ -63,7 +65,9 @@ function failureReport(failure: StageAttempt): string {
 }
 
 function gateLines(gate: GateResult): string[] {
-  const details = gate.details.slice(0, DETAIL_LINES_SHOWN).map((detail) => `  - ${detail}`);
-  const tails = gate.checks.filter((check) => !check.ok).map((check) => `  ${check.name} output:\n${check.outputTail}`);
-  return [`- ${gate.gate}: ${gate.summary}`, ...details, ...tails];
+  const details = gate.details.slice(0, DETAIL_LINES_SHOWN).map(detailLine);
+  const tails = gate.checks
+    .filter((check) => !check.ok && check.outputTail.length > 0)
+    .map((check) => `  - ${itemStart(oneLine(check.name))} output:${fencedBlock(check.outputTail, NESTED_MARGIN)}`);
+  return [summaryLine(gate), ...details, ...tails];
 }

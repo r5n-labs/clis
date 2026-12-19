@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { stableStringify } from "../../domain/json";
@@ -9,6 +9,7 @@ import {
   nextTimestampId,
   timestampedFiles,
 } from "../ledger-files";
+import { PRIVATE_FILE_MODE, restrictDirectory } from "../private-files";
 import { withLock } from "../record-lock";
 import { writeExclusively } from "../store";
 import { parseSnapshotEntry } from "./schema";
@@ -34,13 +35,14 @@ export function withSnapshotLock<T>(state: string, use: () => T): T {
 }
 
 export function writeSnapshotEntry(state: string, at: string, body: SnapshotBody): SnapshotEntry {
-  mkdirSync(snapshotDirectory(state), { recursive: true });
+  restrictDirectory(snapshotDirectory(state));
   const id = nextTimestampId(at, (candidate) => existsSync(entryPath(state, candidate)));
   const entry: SnapshotEntry = { ...body, at, id, version: SNAPSHOT_VERSION };
   writeExclusively(
     entryPath(state, id),
     stableStringify(entry),
     () => new Error(`The snapshot entry ${id} already exists`),
+    PRIVATE_FILE_MODE,
   );
   return entry;
 }

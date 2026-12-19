@@ -3,7 +3,7 @@ import { isAbsolute, relative, sep } from "node:path";
 import { Exit, errorMessage } from "@r5n/cli-core";
 import { sha256Hex } from "../../domain/hash";
 import { normaliseText } from "../../domain/knowledge";
-import { describeFlag, scanPrivacy } from "../../domain/privacy";
+import { describeFlag, foldedLine, type PrivacyFlag, scanPrivacy } from "../../domain/privacy";
 import { isLocalId } from "../../domain/quote";
 import { utf8ByteLength } from "../../domain/tokens";
 import type { KnowledgeEntry } from "../../domain/types";
@@ -17,8 +17,9 @@ import {
   ValidationError,
 } from "../../domain/validate";
 import { isPersonalType, type ScannedFile } from "../claude-memory/scan";
-import { type EntryDraft, readDraft } from "../knowledge";
+import { type EntryDraft, protectedBytes, protectedDraftBytes, readDraft } from "../knowledge";
 import { activeTextBytes } from "../local-knowledge";
+import { entryTexts, keptCopyMessages, keptIndex, type LocalTier, localCopyMessages } from "../privacy-guard";
 import { isIgnored, worktreeRoots } from "../repo";
 import { readSha256 } from "./ledger-schema";
 
@@ -29,7 +30,7 @@ export type ProposalFacts = {
   directory: string;
   files: readonly ScannedFile[];
   committed: readonly KnowledgeEntry[];
-  local: readonly KnowledgeEntry[];
+  tier: LocalTier;
   maxBytes: number;
 };
 
@@ -41,6 +42,8 @@ const SOURCE = "claude";
 const GIT_ENTRY = ".git";
 const PARENT = "..";
 const NOTHING_TO_APPLY = "the proposal has no entries and rejects no file, so there is nothing to apply";
+const FLAG_JOINER = " and ";
+const MAKE_LOCAL = 'set "local": true or rewrite it';
 
 export function readImportProposalFile(path: string, maxEntryBytes: number): ReadImportProposal {
   if (!existsSync(path)) throw new Exit(`The proposal file ${path} does not exist`, IMPORT_PROPOSAL_HINT);
@@ -136,7 +139,14 @@ export function proposalProblems(proposal: ImportProposal, facts: ProposalFacts)
     unknown(sha256, `rejected[${index}]`);
   });
   const seen = new Map<string, number>();
-  const active = [...facts.committed, ...facts.local].filter((entry) => entry.status === "active");
+  const local = facts.tier.entries;
+  const active = [...facts.committed, ...local].filter((entry) => entry.status === "active");
+  const kept = keptIndex(
+    proposal.entries
+      .filter((entry) => entry.local)
+      .map((entry) => ({ id: `entries[${entry.position}]`, text: entry.text })),
+    facts.tier,
+  );
   proposal.entries.forEach((entry) => {
     const where = `entries[${entry.position}]`;
     entry.from.forEach((sha256, item) => {
@@ -153,18 +163,32 @@ export function proposalProblems(proposal: ImportProposal, facts: ProposalFacts)
           : `${where} repeats the active entry ${twin.id}`,
       );
     }
+    if (!entry.local) {
+      const texts = entryTexts(entry, where, `${where}.scope`);
+      problems.push(...localCopyMessages(texts, facts.tier), ...keptCopyMessages(texts, kept));
+    }
     const earlier = seen.get(normalised);
     if (earlier !== undefined) problems.push(`${where} repeats entries[${earlier}]`);
     else seen.set(normalised, entry.position);
   });
   const adding = proposal.entries.filter((entry) => entry.local).map((entry) => utf8ByteLength(entry.text));
-  const after = activeTextBytes(facts.local) + adding.reduce((sum, bytes) => sum + bytes, 0);
+  const after = activeTextBytes(local) + adding.reduce((sum, bytes) => sum + bytes, 0);
   if (adding.length > 0 && after > facts.maxBytes) {
     problems.push(
       `the local entries would take the active local knowledge to ${after} bytes, over knowledge.maxBytes (${facts.maxBytes})`,
     );
   }
-  return problems;
+  problems.push(...committedBudgetProblems(proposal, facts));
+  return [...new Set(problems)];
+}
+
+function committedBudgetProblems(proposal: ImportProposal, facts: ProposalFacts): string[] {
+  const adding = protectedDraftBytes(proposal.entries.filter((entry) => !entry.local));
+  const after = protectedBytes(facts.committed) + adding;
+  if (adding === 0 || after <= facts.maxBytes) return [];
+  return [
+    `the proposal would take the committed constraints and decisions to ${after} bytes, over knowledge.maxBytes (${facts.maxBytes})`,
+  ];
 }
 
 function committedProblems(
@@ -173,16 +197,25 @@ function committedProblems(
   current: ReadonlyMap<string, ScannedFile>,
 ): string[] {
   const problems: string[] = [];
-  const flags = scanPrivacy(entry.text);
+  const flags = scanPrivacy(foldedLine(entry.text));
   if (flags.length > 0) {
-    const found = flags.map(({ flag, line }) => `${describeFlag(flag)} (line ${line})`).join(" and ");
-    problems.push(`${where} would be committed, but its text holds ${found}; set "local": true or rewrite it`);
+    const found = flags.map(({ flag, line }) => `${describeFlag(flag)} (line ${line})`).join(FLAG_JOINER);
+    problems.push(`${where} would be committed, but its text holds ${found}; ${MAKE_LOCAL}`);
   }
+  entry.scope.forEach((glob, index) => {
+    const found = describedKinds(scanPrivacy(glob, "commit"));
+    if (found.length > 0)
+      problems.push(`${where}.scope[${index}] would be committed, but it holds ${found}; ${MAKE_LOCAL}`);
+  });
   const files = entry.from.map((sha256) => current.get(sha256));
   if (files.length > 0 && files.every((file) => file !== undefined && isPersonalType(file))) {
     problems.push(`${where} would commit a fact from a personal memory file; set "local": true`);
   }
   return problems;
+}
+
+function describedKinds(flags: readonly PrivacyFlag[]): string {
+  return [...new Set(flags.map(({ flag }) => describeFlag(flag)))].join(FLAG_JOINER);
 }
 
 export async function proposalPathProblem(root: string, file: string): Promise<string | null> {

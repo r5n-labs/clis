@@ -1,14 +1,23 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { BUDGET_EXHAUSTED } from "../../src/domain/record";
+import { hashContract } from "../../src/domain/contract";
+import { BUDGET_EXHAUSTED, block, resolve } from "../../src/domain/record";
 import type { GateKind, GateResult } from "../../src/domain/types";
 import { addKnowledge } from "../../src/services/knowledge";
-import { appendJournal, CONTEXT_IDS_KEY, contractFile, listKnowledge, stateDirectory } from "../../src/services/store";
+import {
+  appendJournal,
+  CONTEXT_IDS_KEY,
+  contractFile,
+  listKnowledge,
+  stateDirectory,
+  updateRecord,
+} from "../../src/services/store";
 import {
   addNote,
   amendTask,
   approveStage,
+  blockTask,
   type CompletionOutcome,
   checkActive,
   completeStage,
@@ -21,6 +30,7 @@ import {
   startTask,
 } from "../../src/services/workflow";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
+import { editConfig } from "../helpers/run";
 import { AT, type ContractFields, clock, contractText, readyContract } from "../helpers/tasks";
 
 const TREE_HASH = /^[0-9a-f]{40}$/;
@@ -163,6 +173,61 @@ describe("basic pack", () => {
     ]);
     expect(resolved.knowledgeId).toBe("use-the-retry-helper-from-src");
     expect(await next(repo.root)).toMatchObject({ action: "continue", task: id });
+  });
+});
+
+describe("an answer whose run block a person replaced before the record lock", () => {
+  const RUN_QUESTION = "Which cache should the task use?";
+  const PERSON_QUESTION = "Which cache should the next stage use?";
+  const ENTRY_LIMIT = 40;
+  const UNWRITABLE_GLOB = "docs/\u{2028}x/**";
+
+  async function runBlockedTask(): Promise<{ id: string; reblock: () => string }> {
+    const id = await readyContract(repo, basicFields());
+    await startTask(repo.root, id, { clock });
+    await blockTask(repo.root, id, RUN_QUESTION, { byRun: true, clock });
+    const state = await stateDirectory(repo.root);
+    const reblock = (): string => {
+      updateRecord(repo.root, state, id, (record) =>
+        block(resolve(record, "Use the shared cache", AT), PERSON_QUESTION, AT),
+      );
+      return AT;
+    };
+    return { id, reblock };
+  }
+
+  async function expectStillBlocked(id: string): Promise<void> {
+    expect((await showTask(repo.root, id)).task.record).toMatchObject({ question: PERSON_QUESTION, status: "blocked" });
+    expect(listKnowledge(repo.root)).toEqual([]);
+  }
+
+  test("is held to knowledge.maxEntryBytes once it becomes a decision entry", async () => {
+    editConfig(repo, (config) => {
+      config.knowledge = { maxEntryBytes: ENTRY_LIMIT };
+    });
+    const { id, reblock } = await runBlockedTask();
+    const answer = "Use the shared cache and keep every entry small";
+
+    await expect(resolveTask(repo.root, id, answer, { clock: reblock })).rejects.toThrow(
+      `The answer is ${answer.length} bytes, but a knowledge entry holds at most ${ENTRY_LIMIT}`,
+    );
+    await expectStillBlocked(id);
+  });
+
+  test("is refused with UnwritableScope once it becomes a decision entry", async () => {
+    const { id, reblock } = await runBlockedTask();
+    const accepted = contractText(basicFields({ scope: ["src/**", UNWRITABLE_GLOB] }));
+    repo.write(contractFile(id), accepted);
+    updateRecord(repo.root, await stateDirectory(repo.root), id, (record) => ({
+      ...record,
+      contractHash: hashContract(accepted),
+    }));
+
+    await expect(resolveTask(repo.root, id, "Use the shared cache", { clock: reblock })).rejects.toMatchObject({
+      message: expect.stringContaining(`The answer becomes a decision entry with the scope of task "${id}"`),
+      _tag: "UnwritableScope",
+    });
+    await expectStillBlocked(id);
   });
 });
 

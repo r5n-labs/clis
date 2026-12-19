@@ -166,8 +166,11 @@ describe("ari memory --notes", () => {
 
     const context = (await expectOk(repo, ["context", tasks.done])).stdout;
     expect(withoutRaw(context)).toBe(true);
-    expect(context).toContain(`${ESCAPES.esc}[2Kwiped ${ESCAPES.cr}over ${ESCAPES.rlo}`);
+    expect(context).toContain(`: Done ${ESCAPES.esc}[2Kwiped \\rover ${ESCAPES.rlo}reversed\n`);
+    expect(context).toContain(`:\n  \`\`\`\n  First ${ESCAPES.esc}[2Kwiped \n  over ${ESCAPES.rlo}reversed\n  \`\`\``);
     const pack = await ariJson<{ text: string }>(repo, ["context", tasks.done]);
-    expect(pack.text).toContain(`${ESC}[2Kwiped ${CR}over ${RLO}`);
+    expect(pack.text).toContain(`: Done ${ESCAPES.esc}[2Kwiped \\rover ${RLO}reversed\n`);
+    expect(pack.text).toContain(`:\n  \`\`\`\n  First ${ESC}[2Kwiped \n  over ${RLO}reversed\n  \`\`\``);
+    expect(pack.text).not.toContain(CR);
   });
 });

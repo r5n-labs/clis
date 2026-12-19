@@ -150,14 +150,17 @@ describe("sleep --undo", () => {
   });
 
   test("defaults to the latest entry that changed knowledge and refuses entries it cannot or need not undo", async () => {
-    const { ledger } = await applyFixture();
-    const empty = await sleep(repo.root, { clock });
+    const { ledger, task } = await applyFixture();
+    appendJournal(await stateDirectory(repo.root), { at: AT, detail: { path: "src/app.txt" }, task, type: "edit" });
+    const pruning = await sleep(repo.root, { clock });
+    expect(pruning.pruned).toEqual([{ events: 1, task }]);
+    const empty = pruning.ledger ?? "";
 
     const undone = await undoSleep(repo.root, undefined, { clock });
 
     expect(undone.undoes).toBe(ledger);
-    const nothing = await refused(() => undoSleep(repo.root, empty.ledger));
-    expect(nothing.message).toBe(`Sleep entry ${empty.ledger} changed no knowledge entry, so there is nothing to undo`);
+    const nothing = await refused(() => undoSleep(repo.root, empty));
+    expect(nothing.message).toBe(`Sleep entry ${empty} changed no knowledge entry, so there is nothing to undo`);
     expect(nothing.hint).toBe("Journals that sleep pruned cannot be restored");
     expect((await refused(() => undoSleep(repo.root, ledger))).message).toBe(
       `Sleep entry ${ledger} was already undone by ${undone.ledger}`,

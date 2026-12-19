@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { Exit, errorMessage, FAILURE_EXIT_CODE } from "@r5n/cli-core";
+import { Exit, errorCode, errorMessage, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { sha256Hex } from "../domain/hash";
 import { stableStringify } from "../domain/json";
-import { compareTimestampIds, ENTRY_EXTENSION, nextTimestampId, timestampedFiles } from "./ledger-files";
+import { compareTimestampIds, ENTRY_EXTENSION, nextTimestampIdAfter, timestampedFiles } from "./ledger-files";
+import { PRIVATE_FILE_MODE, restrictDirectory } from "./private-files";
 import { withLock } from "./record-lock";
 import { parseLedgerEntry } from "./sleep-ledger-schema";
 import {
@@ -15,11 +16,14 @@ import {
 } from "./sleep-ledger-types";
 import { writeExclusively } from "./store";
 
+export const SLEEP_LEDGER_KEEP = 200;
+
 const LEDGER_DIRECTORY = "sleep";
 const LOCK_FILE = join("locks", "sleep.ledger.lock");
 const LOCK_SUBJECT = "the sleep ledger";
 const LEDGER_HINT = "Restore the file from a backup, or delete it to drop that entry from the sleep history";
 const RERUN_HINT = "Run the command again; the journals that were pruned stay pruned";
+const NOT_FOUND = "ENOENT";
 
 function ledgerDirectory(state: string): string {
   return join(state, LEDGER_DIRECTORY);
@@ -35,15 +39,41 @@ export function isWorkEntry(entry: LedgerEntry): entry is LedgerWorkEntry {
 
 export function writeLedger(state: string, at: string, body: LedgerBody): LedgerEntry {
   const directory = ledgerDirectory(state);
-  mkdirSync(directory, { recursive: true });
-  const id = nextTimestampId(at, (candidate) => existsSync(ledgerPath(state, candidate)));
+  restrictDirectory(directory);
+  const newest = ledgerIds(directory).at(-1);
+  const id = nextTimestampIdAfter(at, newest, (candidate) => existsSync(ledgerPath(state, candidate)));
   const entry: LedgerEntry = { ...body, at, id, version: LEDGER_VERSION };
   writeExclusively(
     ledgerPath(state, id),
     stableStringify(entry),
     () => new Error(`The sleep ledger entry ${id} already exists`),
+    PRIVATE_FILE_MODE,
   );
   return entry;
+}
+
+export function pruneLedger(state: string, keep: string): string[] {
+  const directory = ledgerDirectory(state);
+  let ids: string[];
+  try {
+    ids = ledgerIds(directory);
+  } catch (error) {
+    return [`ari could not list the sleep ledger ${directory} to remove its oldest entries (${errorMessage(error)})`];
+  }
+  const surplus = ids.filter((id) => id !== keep).slice(0, Math.max(0, ids.length - SLEEP_LEDGER_KEEP));
+  return surplus.flatMap((id) => {
+    const path = ledgerPath(state, id);
+    try {
+      rmSync(path, { force: true });
+      return [];
+    } catch (error) {
+      return [`ari could not delete the old sleep ledger entry ${path} (${errorMessage(error)})`];
+    }
+  });
+}
+
+export function withWarnings<T extends { warnings?: string[] }>(result: T, warnings: readonly string[]): T {
+  return warnings.length === 0 ? result : { ...result, warnings: [...warnings] };
 }
 
 export function changesKnowledge(entry: LedgerWorkEntry): boolean {
@@ -69,7 +99,7 @@ export function carryOutLogged(entry: LedgerEntry, work: () => void): void {
 export function readLedger(state: string): LedgerEntry[] {
   const directory = ledgerDirectory(state);
   return timestampedFiles(directory)
-    .map((name) => readEntryFile(join(directory, name), name))
+    .flatMap((name) => readEntryFile(join(directory, name), name) ?? [])
     .sort((left, right) => compareTimestampIds(left.id, right.id));
 }
 
@@ -108,11 +138,18 @@ function ledgerPath(state: string, id: string): string {
   return join(ledgerDirectory(state), `${id}${ENTRY_EXTENSION}`);
 }
 
-function readEntryFile(path: string, name: string): LedgerEntry {
+function ledgerIds(directory: string): string[] {
+  return timestampedFiles(directory)
+    .map((name) => name.slice(0, -ENTRY_EXTENSION.length))
+    .sort(compareTimestampIds);
+}
+
+function readEntryFile(path: string, name: string): LedgerEntry | null {
   let value: unknown;
   try {
     value = JSON.parse(readFileSync(path, "utf8"));
   } catch (error) {
+    if (errorCode(error) === NOT_FOUND) return null;
     const reason = error instanceof Error ? error.message : String(error);
     throw new Exit(`The sleep ledger entry ${path} is not valid JSON (${reason})`, LEDGER_HINT);
   }

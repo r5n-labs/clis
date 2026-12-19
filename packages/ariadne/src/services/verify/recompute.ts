@@ -6,11 +6,12 @@ import {
   type ArtifactInput,
   artifactFile,
   artifactResult,
-  localEntriesOf,
+  isStructured,
   textArtifact,
   workingArtifact,
 } from "../artifact-gate";
 import { type CommandSpec, describeCheck } from "../evidence";
+import { readLocalTier } from "../privacy-guard";
 import { evaluateRegression } from "../regression";
 import { changedFilesSince, ignoredByRules } from "../repo";
 import { contractFile } from "../store";
@@ -144,9 +145,11 @@ async function artifactGate(walk: Walk, entry: StageEvidence, recorded: GateResu
     result.gates.push(settledGate(recorded, { current: false, details }));
     return;
   }
-  const local =
-    context.window.mode === "local" && located.gate.sections !== undefined ? await localEntriesOf(context.root) : [];
-  const input: ArtifactInput = { contract: task.contract, file, gate: located.gate, local, path };
+  const tier =
+    context.window.mode === "local" && isStructured(located.gate)
+      ? await readLocalTier(context.root, walk.history.base.commit ?? undefined)
+      : null;
+  const input: ArtifactInput = { contract: task.contract, file, gate: located.gate, path, tier };
   const traced = artifactResult(input);
   const outcome =
     traced.ok || located.gate.traceable !== true ? traced : await tracedWhenPassed(walk, entry, input, traced);

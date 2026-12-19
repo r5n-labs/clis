@@ -11,7 +11,7 @@ import {
 } from "../domain/contract";
 import { cycleProblem, cycleThrough } from "../domain/dependencies";
 import { yamlList } from "../domain/front-matter";
-import { fileGlobProblem, matchesAny } from "../domain/glob";
+import { matchesAny, shownGlob, writtenFileGlobProblem, writtenGlobProblem } from "../domain/glob";
 import { slugify, uniqueId } from "../domain/ids";
 import { stableStringify } from "../domain/json";
 import { type InvalidTask, nextAction } from "../domain/next";
@@ -30,6 +30,7 @@ import {
   approve,
   block,
   blockedByRun,
+  committedText,
   markReady,
   newRecord,
   addNote as noteOn,
@@ -62,6 +63,20 @@ import { type ScaffoldedDesign, scaffoldDesigns } from "./design-scaffold";
 import { currentStage, evaluateStage, reviewedState, scopedTestHashes } from "./gates";
 import { journalBatches } from "./journal";
 import { createEntry, dateOf } from "./knowledge";
+import {
+  type Committable,
+  committedRedaction,
+  LOCAL_COPIES_HINT,
+  LOCAL_COPY_REFUSED,
+  localCopyMessages,
+  PRIVATE_DATA_REFUSED,
+  PRIVATE_HINT,
+  privateDataProblems,
+  readLocalTier,
+  requireCommittable,
+  withCommittable,
+  withheldText,
+} from "./privacy-guard";
 import { withLockWhile } from "./record-lock";
 import { changedFilesSince, fileHashes, headCommit, hiddenFiles, mergeBase, resolveCommit, treeHash } from "./repo";
 import type { Ledger } from "./run-ledger/ledger";
@@ -123,13 +138,16 @@ export type StageCompletion = {
   recorded: boolean;
 };
 export type ResolvedTask = { task: Task; knowledgeId: string | null };
+export type BlockedTask = Task & { withheld: string[] };
 export type TaskView = { task: Task; stage: string | null; instruction: string | null; active: boolean };
 
 type Workspace = { root: string; config: AriConfig; packs: Pack[]; projectPacks: Pack[]; state: string };
 type OccupyingStatus = Extract<TaskStatus, "active" | "blocked">;
+type ContractProblem = string | { private: string } | { local: string };
 
 export const FROZEN_GATES_CHANGED = "FrozenGatesChanged";
 export const TASK_DONE_ON_BRANCH = "TaskDoneOnBranch";
+export const UNWRITABLE_SCOPE = "UnwritableScope";
 
 const TASK_ID_WORDS = 8;
 const SUCCESS_ONLY_CLASSES: readonly StageClass[] = ["passed", "waiting", "escalated"];
@@ -152,13 +170,18 @@ export async function createTask(root: string, title: string, options: CreateOpt
   }
   const pack = resolvePack(options.pack ?? workspace.config.pack, workspace.projectPacks);
   const scope = [...(options.scope ?? [])];
-  const invalid = scope.find((glob) => fileGlobProblem(glob) !== null);
+  const invalid = scope.find((glob) => writtenFileGlobProblem(glob) !== null);
   if (invalid !== undefined) {
     throw new Exit(
-      `Scope glob ${JSON.stringify(invalid)} ${fileGlobProblem(invalid)}`,
+      `Scope glob ${shownGlob(invalid)} ${writtenFileGlobProblem(invalid)}`,
       "Pass globs relative to the root",
     );
   }
+  await requireCommittable(root, [
+    { text: name, where: "The title" },
+    ...(options.labels ?? []).map((label) => ({ text: label, where: "The label" })),
+    ...scope.map((glob) => ({ text: glob, where: "The scope" })),
+  ]);
   const id = uniqueId(slug, takenTaskIds(root));
   const extras = { labels: options.labels, priority: options.priority };
   const text = withScope(contractTemplate(name, pack.name, extras), scope);
@@ -171,13 +194,14 @@ export async function createTask(root: string, title: string, options: CreateOpt
 
 export async function readyTask(root: string, id: string, options: WorkflowOptions = {}): Promise<Task> {
   const workspace = await openWorkspace(root);
-  const { task } = readTask(root, id, workspace.config);
+  const { contractText, task } = readTask(root, id, workspace.config);
   const at = clockOf(options)();
   markReady(task.record, at);
   const problems = [
     ...contractProblems(task.contract, workspace.packs),
     ...unknownDependencies(task.contract, root),
     ...cycleProblems(workspace, task.contract),
+    ...(await contractCopies(root, contractText)),
   ];
   requireNoProblems(id, problems, `Fix ${contractFile(id)}, then run 'ari task ${id} --ready'`);
   const record = updateRecord(root, workspace.state, id, (fresh) => markReady(fresh, at));
@@ -202,7 +226,8 @@ export async function startTask(root: string, id: string, options: WorkflowOptio
   };
   const begin = (record: TaskRecord): TaskRecord => start(record, base, frozen, at);
   begin(task.record);
-  requireNoProblems(id, contractProblems(contract, workspace.packs), `Fix ${contractFile(id)}, then start it again`);
+  const problems = [...contractProblems(contract, workspace.packs), ...(await contractCopies(root, contractText))];
+  requireNoProblems(id, problems, `Fix ${contractFile(id)}, then start it again`);
   requireDependenciesDone(workspace, contract);
   await requireCleanTree(root, id, designArtifacts(packOf(workspace, contract), id));
   requireLockCoverage(contract, lockHashes);
@@ -250,6 +275,8 @@ export async function completeStage(root: string, options: CompletionOptions = {
   const started = clock();
   const tree = await treeHash(root, [RECORD_GLOB]);
   const gates = await evaluateStage({ config: workspace.config, ledger: options.ledger ?? null, pack, root, task });
+  const redact = await committedRedaction(root, task.record.base ?? undefined);
+  const recorded = committedText(gates, redact);
   const at = clock();
   const outcome = classifyStage(gates);
   appendJournal(workspace.state, gateEvent("done", task, stage, gates, at, { outcome, tree }));
@@ -279,20 +306,20 @@ export async function completeStage(root: string, options: CompletionOptions = {
       return { ...unrecorded, outcome: "unavailable" };
     case "failed": {
       const record = settle((current) =>
-        recordFailure(current, { at, gates, stage: stage.name, treeHash: tree }, budget),
+        recordFailure(current, { at, gates: recorded, stage: stage.name, treeHash: tree }, budget),
       );
       return settled(record, record.status === "blocked" ? "blocked" : "failed");
     }
     case "escalated": {
       const escalation = escalationOf(gates);
-      const question = `${REVIEWER_ASKS}${escalation?.question ?? ""}`;
+      const question = redact(`${REVIEWER_ASKS}${escalation?.question ?? ""}`);
       return settled(
         settle((current) => block(current, question, at, escalation?.by ?? null)),
         "blocked",
       );
     }
     case "waiting": {
-      const waiting = { at: started, gates, stage: stage.name, treeHash: tree };
+      const waiting = { at: started, gates: recorded, stage: stage.name, treeHash: tree };
       return settled(
         settle((current) => recordWaiting(current, waiting)),
         "waiting",
@@ -303,7 +330,7 @@ export async function completeStage(root: string, options: CompletionOptions = {
   }
 
   const testHashes = await scopedTestHashes(root, workspace.config, contract);
-  const evidence = { at, gates, stage: stage.name, testHashes, treeHash: tree };
+  const evidence = { at, gates: recorded, stage: stage.name, testHashes, treeHash: tree };
   const record = settle((current) => {
     const passed = recordStageSuccess(current, evidence, pack.stages.length, testHashes);
     return passed.status === "done" ? withJournalStats(passed, journal) : passed;
@@ -323,6 +350,8 @@ export async function amendTask(root: string, id: string, reason: string, option
   const { contractText, task } = readTask(root, id, workspace.config);
   const { contract, record } = task;
   const started = isOccupying(record.status);
+  const exemptAt = record.base ?? undefined;
+  await requireCommittable(root, [{ text: reason, where: "The reason" }], exemptAt);
   if (options.onto !== undefined && !started) {
     throw new Exit(
       `Task "${id}" is ${record.status}; only an active or blocked task has a base to move`,
@@ -331,10 +360,11 @@ export async function amendTask(root: string, id: string, reason: string, option
   }
   const lockHashes = await fileHashes(root, contract.lock);
   const reviewed = record.status !== "draft" && record.status !== "done";
-  if (reviewed) {
-    const problems = [...contractProblems(contract, workspace.packs), ...cycleProblems(workspace, contract)];
-    requireNoProblems(id, problems, `Fix ${contractFile(id)}, then run '${acceptCommand(id)}' again`);
-  }
+  const copies = await contractCopies(root, contractText, exemptAt);
+  const problems = reviewed
+    ? [...contractProblems(contract, workspace.packs), ...cycleProblems(workspace, contract), ...copies]
+    : copies;
+  requireNoProblems(id, problems, `Fix ${contractFile(id)}, then run '${acceptCommand(id)}' again`);
   if (started) requireStageContinuity(task, packOf(workspace, contract));
   const stage = reviewed ? currentStage(task, packOf(workspace, contract)).name : null;
   if (started) requireLockCoverage(contract, lockHashes);
@@ -360,13 +390,21 @@ export async function amendTask(root: string, id: string, reason: string, option
   return { contract, record: amended };
 }
 
-export async function blockTask(root: string, id: string, reason: string, options: BlockOptions = {}): Promise<Task> {
+export async function blockTask(
+  root: string,
+  id: string,
+  reason: string,
+  options: BlockOptions = {},
+): Promise<BlockedTask> {
   const workspace = await openWorkspace(root);
   const { task } = readTask(root, id, workspace.config);
   const at = clockOf(options)();
   const by = options.byRun === true ? RUN_BLOCK_AUTHOR : null;
-  const record = updateRecord(root, workspace.state, id, (fresh) => block(fresh, reason, at, by));
-  return { contract: task.contract, record };
+  block(task.record, reason, at, by);
+  const tier = await readLocalTier(root, task.record.base ?? undefined);
+  const { text, withheld } = withheldText(reason, tier);
+  const record = updateRecord(root, workspace.state, id, (fresh) => block(fresh, text, at, by));
+  return { contract: task.contract, record, withheld };
 }
 
 export async function resolveTask(
@@ -379,26 +417,28 @@ export async function resolveTask(
   const { task } = readTask(root, id, workspace.config);
   const at = clockOf(options)();
   resolve(task.record, answer, at);
+  const byRun = blockedByRun(task.record);
+  if (!byRun) requireWritableScope(id, task.contract.scope);
   const text = answer.trim();
+  const answered: Committable[] = [{ text, where: "The answer" }];
+  const exemptAt = task.record.base ?? undefined;
+  await requireCommittable(root, answered, exemptAt);
   const limit = workspace.config.knowledge.maxEntryBytes;
-  const size = utf8ByteLength(text);
-  if (!blockedByRun(task.record) && size > limit) {
-    throw new Exit(
-      `The answer is ${size} bytes, but a knowledge entry holds at most ${limit}`,
-      "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json",
-    );
-  }
+  if (!byRun) requireEntryRoom(text, limit);
   const draft = { kind: "decision" as const, scope: task.contract.scope, text };
   const origin = { created: dateOf(at), sources: [id], supersedes: [] };
   const created: { id: string | null } = { id: null };
+  const guard = await withCommittable(root, answered, exemptAt);
   const apply = (record: TaskRecord): TaskRecord => resolve(record, answer, at);
   const signing = { apply, config: workspace.config, kind: "answer" as const, record: task.record, root };
   const signed = await signedDecision({ ...signing, signer: options.signer });
   try {
     const record = updateRecord(root, workspace.state, id, (fresh) => {
       const resolved = sealDecision(fresh, signed, signing);
-      if (blockedByRun(fresh)) return resolved;
-      created.id = createEntry(root, workspace.state, draft, origin).id;
+      if (blockedByRun(fresh)) return guard(() => resolved);
+      requireWritableScope(id, draft.scope);
+      requireEntryRoom(text, limit);
+      created.id = createEntry(root, workspace.state, draft, origin, { budget: null, guard }).id;
       return resolved;
     });
     return { knowledgeId: created.id, task: { contract: task.contract, record } };
@@ -406,6 +446,26 @@ export async function resolveTask(
     if (created.id !== null) rmSync(knowledgePath(root, created.id), { force: true });
     throw error;
   }
+}
+
+function requireEntryRoom(text: string, limit: number): void {
+  const size = utf8ByteLength(text);
+  if (size <= limit) return;
+  throw new Exit(
+    `The answer is ${size} bytes, but a knowledge entry holds at most ${limit}`,
+    "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json",
+  );
+}
+
+function requireWritableScope(id: string, scope: readonly string[]): void {
+  const unwritable = scope.find((glob) => writtenGlobProblem(glob) !== null);
+  if (unwritable === undefined) return;
+  throw new Exit(
+    `The answer becomes a decision entry with the scope of task "${id}", whose glob ${shownGlob(unwritable)} ${writtenGlobProblem(unwritable)}`,
+    `Fix the glob in ${contractFile(id)}, run '${acceptCommand(id)}', then answer again`,
+    FAILURE_EXIT_CODE,
+    { tag: UNWRITABLE_SCOPE },
+  );
 }
 
 export async function approveStage(root: string, id: string, by: string, options: DecisionOptions = {}): Promise<Task> {
@@ -509,10 +569,29 @@ function withScope(template: string, scope: readonly string[]): string {
   return template.replace(TEMPLATE_SCOPE_LINE, () => `\nscope: ${yamlList(scope)}\n`);
 }
 
-function requireNoProblems(id: string, problems: readonly string[], hint: string): void {
+async function contractCopies(root: string, contractText: string, revision?: string): Promise<ContractProblem[]> {
+  const texts = [{ text: contractText, where: "the contract" }];
+  const copies = localCopyMessages(texts, await readLocalTier(root, revision));
+  if (copies.length > 0) return copies.map((copy) => ({ local: copy }));
+  return privateDataProblems(texts).map((problem) => ({ private: problem }));
+}
+
+function requireNoProblems(id: string, problems: readonly ContractProblem[], hint: string): void {
   if (problems.length === 0) return;
-  const list = problems.map((problem) => `  - ${problem}`).join("\n");
-  throw new Exit(`The contract of "${id}" has ${problems.length} problem(s):\n${list}`, hint);
+  const list = problems.map((problem) => `  - ${problemText(problem)}`).join("\n");
+  const message = `The contract of "${id}" has ${problems.length} problem(s):\n${list}`;
+  if (problems.some((problem) => typeof problem === "object" && "local" in problem)) {
+    throw new Exit(message, `${LOCAL_COPIES_HINT}. ${hint}`, FAILURE_EXIT_CODE, { tag: LOCAL_COPY_REFUSED });
+  }
+  if (problems.some((problem) => typeof problem === "object")) {
+    throw new Exit(message, `${PRIVATE_HINT}. ${hint}`, FAILURE_EXIT_CODE, { tag: PRIVATE_DATA_REFUSED });
+  }
+  throw new Exit(message, hint);
+}
+
+function problemText(problem: ContractProblem): string {
+  if (typeof problem === "string") return problem;
+  return "local" in problem ? problem.local : problem.private;
 }
 
 function isOccupying(status: TaskStatus): status is OccupyingStatus {

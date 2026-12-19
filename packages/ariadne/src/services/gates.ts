@@ -5,7 +5,7 @@ import { compareStrings } from "../domain/compare";
 import { criteriaProblems, selectChecks } from "../domain/contract";
 import { matchesAny } from "../domain/glob";
 import { sha256Hex } from "../domain/hash";
-import { reviewSummary } from "../domain/outcomes";
+import { type AriFileHeld, ariFilesHeld, reviewSummary } from "../domain/outcomes";
 import { reviewLimit, reviewLimitDetail } from "../domain/review-limit";
 import type {
   Approval,
@@ -20,7 +20,7 @@ import type {
   Task,
 } from "../domain/types";
 import { ALLOWED_SIGNERS_PATH, designArtifacts, scopedPaths } from "./ari-paths";
-import { type ArtifactGate, artifactFile, artifactResult, localEntriesOf, workingArtifact } from "./artifact-gate";
+import { type ArtifactGate, artifactFile, artifactResult, isStructured, workingArtifact } from "./artifact-gate";
 import { countedApprovals } from "./decisions/local-check";
 import {
   type CommandSpec,
@@ -32,6 +32,7 @@ import {
   type StageExpectation,
 } from "./evidence";
 import { targetAt } from "./paths";
+import { changedAriFileProblems, readLocalTier } from "./privacy-guard";
 import { evaluateRegression } from "./regression";
 import { changedFilesSince, fileHashes, treeHash } from "./repo";
 import { agentReviewGate } from "./review/run";
@@ -52,6 +53,8 @@ type Reviewer = { action: string; changed: (review: GateResult) => GateResult; r
 type StageApprovals = { recorded: readonly Approval[]; signed: readonly Approval[] | null };
 
 const OUTSIDE_APPROVAL = [".ari/tasks/**", ".ari/knowledge/**"];
+const PRIVACY_GATES: readonly Gate["kind"][] = ["scope", "artifact"];
+const REVIEW_KINDS: readonly Gate["kind"][] = ["approval", "review"];
 const CHANGED_DURING_REVIEW = "the working tree changed while the review ran";
 const CHANGED_AFTER_REVIEW = "the working tree changed while the gates after the review ran";
 const REVIEW_COMMAND_ACTION = "run review.command";
@@ -72,10 +75,45 @@ export async function evaluateStage(input: StageInput): Promise<GateResult[]> {
     results.push(reviewed.result);
     if (reviewed.recheck !== null) rechecks.push({ index, recheck: reviewed.recheck });
   }
-  if (rechecks.length === 0) return results;
-  const final = await currentState(context);
-  for (const { index, recheck } of rechecks) results[index] = recheck(final);
-  return results;
+  if (rechecks.length > 0) {
+    const final = await currentState(context);
+    for (const { index, recheck } of rechecks) results[index] = recheck(final);
+  }
+  return withAriFileProblems(results, context);
+}
+
+async function withAriFileProblems(results: GateResult[], context: GateContext): Promise<GateResult[]> {
+  const { root, stage, task } = context;
+  const except = stage.gates.flatMap((gate) =>
+    gate.kind === "artifact" && isStructured(gate) ? [artifactFile(gate.path, task.contract.id)] : [],
+  );
+  const found = await changedAriFileProblems(root, requireBase(task), await context.changedFiles(), except);
+  if (found.problems.length === 0) return results;
+  const index = carrierOf(results);
+  const carried = results[index];
+  if (carried === undefined) return results;
+  const held = [heldText(found.local, "local text"), heldText(found.private, "private data")].filter(
+    (text) => text !== null,
+  );
+  const failed = {
+    ...carried,
+    details: [...carried.details, ...found.problems],
+    ok: false,
+    summary: `${carried.summary}; ${held.join("; ")}`,
+  };
+  return results.map((result, position) => (position === index ? failed : result));
+}
+
+function carrierOf(results: readonly GateResult[]): number {
+  const named = PRIVACY_GATES.map((kind) => results.findIndex((result) => result.gate === kind)).find(
+    (index) => index >= 0,
+  );
+  const verdict = results.findIndex((result) => !REVIEW_KINDS.includes(result.gate));
+  return named ?? Math.max(verdict, 0);
+}
+
+function heldText(files: number, held: AriFileHeld): string | null {
+  return files === 0 ? null : ariFilesHeld(files, held);
 }
 
 export function currentStage(task: Task, pack: Pack): Stage {
@@ -213,12 +251,12 @@ async function testsUnchangedGate(context: GateContext): Promise<GateResult> {
 async function artifactGate(gate: ArtifactGate, context: GateContext): Promise<GateResult> {
   const { contract } = context.task;
   const path = artifactFile(gate.path, contract.id);
-  const local = gate.sections === undefined ? [] : await localEntriesOf(context.root);
-  return artifactResult({ contract, file: workingArtifact(context.root, path), gate, local, path });
+  const tier = isStructured(gate) ? await readLocalTier(context.root, requireBase(context.task)) : null;
+  return artifactResult({ contract, file: workingArtifact(context.root, path), gate, path, tier });
 }
 
 function isReview(gate: Gate): gate is ReviewGate {
-  return gate.kind === "approval" || gate.kind === "review";
+  return REVIEW_KINDS.includes(gate.kind);
 }
 
 async function reviewedGate(kind: ReviewKind, context: GateContext, last: boolean): Promise<Reviewed> {
