@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { INTERRUPTED_LINE } from "../../src/services/run-prompt";
 import {
   DRIVER_ENDED_CAUSE,
   DRIVER_STOPPED_CAUSE,
@@ -25,7 +26,10 @@ const DONE_BY_PERSON = "`ari done` in the worktree, and the next run commits it 
 const NO_ATTEMPT =
   "turn that timed out or exited non-zero without changing the tree spends no attempt when its run dies before it settles";
 const COUNTED =
-  "a worker or a takeover that ends while it drives a task, other than through a Ctrl-C, SIGTERM or SIGHUP that ari handles, counts toward the 2 runs in a row";
+  "a worker or a takeover that ends while it drives a task, other than through a Ctrl-C, SIGTERM or SIGHUP that ari handles, counts towards the 2 runs in a row";
+const UNDEFINED_TERM = "the interrupted line";
+const AMERICAN_TOWARD = /\btoward `(?:skippedRuns|interruptedRuns)`|\btoward the \d (?:stopped )?runs in a row/g;
+const LOCKED_WORDING = ["does not count toward `skippedRuns`", "but it never counts toward `skippedRuns`"];
 const PGID_PLACEHOLDER = "<pgid>";
 
 function section(text: string, heading: string): string {
@@ -60,7 +64,7 @@ describe("the documentation of vanished turns and of runs that die while they dr
     expect(moves).toContain("also when its checks already pass on that tree");
     expect(rowsOf(moves, "`running`, whose process ended")).toHaveLength(1);
     expect(rowsOf(moves, "`running`, whose process ended")[0]).toContain(
-      "when a Ctrl-C, SIGTERM or SIGHUP that ari handled stopped that process, toward `interruptedRuns`, and the third in a row blocks it",
+      "when a Ctrl-C, SIGTERM or SIGHUP that ari handled stopped that process, towards `interruptedRuns`, and the third in a row blocks it",
     );
     expect(rowsOf(moves, "`leftover`")[0]).toContain("the resume counts like that of a `running` lease");
     const unattended = section(REFERENCE, "### Unattended runs");
@@ -74,7 +78,13 @@ describe("the documentation of vanished turns and of runs that die while they dr
     expect(unattended).toContain(
       "after a stopped or vanished turn its first prompt holds the interrupted line and no attempt is spent, also when the checks already pass on the tree that turn left",
     );
-    expect(unattended).toContain("The takeover itself never counts toward `skippedRuns`");
+    expect(unattended).toContain("The takeover itself never counts towards `skippedRuns`");
+    expect(unattended).toContain(
+      `The interrupted line follows the stage's instruction in the agent's prompt and reads \`${INTERRUPTED_LINE}\``,
+    );
+    expect(unattended.indexOf(INTERRUPTED_LINE)).toBeLessThan(
+      unattended.indexOf("after a stopped or vanished turn its first prompt holds the interrupted line"),
+    );
     const queue = section(REFERENCE, "#### The queue");
     expect(queue).toContain(skippedQuestion("<id>", SKIPPED_RUNS_BEFORE_BLOCK, DRIVER_ENDED_CAUSE, "<worktree>"));
     expect(queue).toContain(skippedQuestion("<id>", INTERRUPTED_RUNS_BEFORE_BLOCK, DRIVER_STOPPED_CAUSE, "<worktree>"));
@@ -107,9 +117,9 @@ describe("the documentation of vanished turns and of runs that die while they dr
       "the supervisor marks the lease of every task whose child was still running when the signal arrived, or whose child it was still starting",
     );
     expect(workers).toContain(
-      "A task whose child had already exited earlier in the run, such as one whose worker crashed, is not marked, so the next run still counts that crash toward `skippedRuns`",
+      "A task whose child had already exited earlier in the run, such as one whose worker crashed, is not marked, so the next run still counts that crash towards `skippedRuns`",
     );
-    expect(rowsOf(workers, "a child dies (SIGKILL, a crash)")[0]).toContain("counts the crash toward `skippedRuns`");
+    expect(rowsOf(workers, "a child dies (SIGKILL, a crash)")[0]).toContain("counts the crash towards `skippedRuns`");
     const person = section(REFERENCE, "#### What a person does");
     const blocked = rowsOf(person, "`blocked`");
     expect(
@@ -139,10 +149,29 @@ describe("the documentation of vanished turns and of runs that die while they dr
     expect(README).toContain(
       "records `interrupted` until the next run takes the task up again, and `interruptedRuns` while such runs follow each other without a settled turn; ari 0.11 and earlier cannot read such a lease either",
     );
-    expect(DESIGN).toContain("and ari 0.11 one that was never interrupted");
-    expect(REFERENCE).toContain("and ari 0.11 only while it holds `interrupted` or `interruptedRuns`");
-    expect(AGENTS).toContain("and ari 0.11 one that was never interrupted");
-    expect(README).toContain("without counting the stopped run toward the 2 runs in a row");
+    expect(DESIGN).toContain(
+      "so ari 0.10 reads a lease only while it holds none of the three, and ari 0.11 only while it holds neither `interrupted` nor `interruptedRuns`",
+    );
+    expect(DESIGN).toContain("A lease can hold `skippedRuns` although its loop never ended `skipped`");
+    expect(REFERENCE).toContain(
+      "so ari 0.10 rejects a lease only while it holds one of these, and ari 0.11 only while it holds `interrupted` or `interruptedRuns`",
+    );
+    expect(AGENTS).toContain(
+      "so ari 0.10 reads a lease only while it holds none of the three and ari 0.11 only while it holds neither `interrupted` nor `interruptedRuns`",
+    );
+    expect(README).toContain("A lease also records `skippedRuns` when a run that drove its task died");
+    for (const text of [DESIGN, REFERENCE, AGENTS]) {
+      expect(text).not.toContain("never skipped or interrupted");
+      expect(text).not.toContain("still reads a lease that was never skipped");
+    }
+    expect(README).toContain("without counting the stopped run towards the 2 runs in a row");
+    expect(README).toContain(
+      "gets one more turn, whose prompt says that the previous turn was interrupted and that its changes are still in the worktree",
+    );
+    expect(README).not.toContain(UNDEFINED_TERM);
+    expect(DESIGN).toContain(
+      "gets one turn with the interrupted line, which tells the agent that the previous turn was interrupted before ari checked it",
+    );
     expect(AGENTS).toContain(
       "leaves `skippedRuns` out while it is 0, `interrupted` out while it is false and `interruptedRuns` out while it is 0",
     );
@@ -153,4 +182,12 @@ describe("the documentation of vanished turns and of runs that die while they dr
     expect(DESIGN).toContain("never for one whose child had already crashed");
     expect(AGENTS).toContain("only for a turn that gets a full settle");
   });
+
+  test.each([...PAGES, ["package guide", AGENTS] as const])(
+    "the %s counts runs towards a bound in British English",
+    (_, text) => {
+      const unlocked = LOCKED_WORDING.reduce((rest, phrase) => rest.replaceAll(phrase, ""), text);
+      expect(unlocked.match(AMERICAN_TOWARD) ?? []).toEqual([]);
+    },
+  );
 });

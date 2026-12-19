@@ -1,10 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseSetupCommand } from "../../src/services/install/setup";
 import { NOTE_INPUT_MAX_BYTES } from "../../src/services/note-input";
+import { exitFrom } from "../helpers/errors";
 
 const PACKAGE = join(import.meta.dir, "..", "..");
 const SPACES = /\s+/g;
+const ASSIGNMENT_WORD = "FOO=1";
+const LINE_BREAK_REFUSAL = exitFrom(() => parseSetupCommand("bun\ninstall")).message;
+const ASSIGNMENT_REFUSAL = exitFrom(() => parseSetupCommand(`${ASSIGNMENT_WORD} bun install`)).message.replace(
+  ASSIGNMENT_WORD,
+  "<word>",
+);
 const UNTRACKED_MESSAGE =
   "<file> is untracked and not ignored by git, so formatters and linters that walk the repository will read it";
 const UNTRUSTED_MESSAGE =
@@ -18,6 +26,10 @@ function read(path: string): string {
 
 function missing(text: string, phrases: readonly string[]): string[] {
   return phrases.filter((phrase) => !text.includes(phrase));
+}
+
+function present(text: string, phrases: readonly string[]): string[] {
+  return phrases.filter((phrase) => text.includes(phrase));
 }
 
 describe("the documentation of note sources, --run-setup, untracked hooks files and skills per directory", () => {
@@ -40,8 +52,12 @@ describe("the documentation of note sources, --run-setup, untracked hooks files 
         "It reports each ari 0.7 skill on a row of its own and removes a skill only where it sits",
         "a `SKILL.md` that is a link loses only the link",
         "except when `ari install --run-setup` changes `run.setup`",
+        "a glob, a `~` that starts a word or a leading `NAME=value`",
+        "every ari command that starts a command from the configuration, not only `ari run` but also `ari review` and an `ari check` or `ari done` whose stage runs the review gate or a command gate, refuses with `ConfigNotTrusted`",
+        "`regression.setup`, `run.setup`, `run.notify` and `command` gates.",
       ]),
     ).toEqual([]);
+    expect(present(read("README.md"), ["a leading `~`", "no run starts any of its commands"])).toEqual([]);
   });
 
   test("the reference describes every source, error, limit, refusal, warning and row", () => {
@@ -58,7 +74,9 @@ describe("the documentation of note sources, --run-setup, untracked hooks files 
         "(`<source> holds the control character U+XXXX, which a note cannot hold`)",
         "(`<source> holds no note text`)",
         "The text then meets every check that argument text meets, through the same guard",
-        "`--run-setup holds '<text>', which needs a shell`",
+        "a `~` or `#` that starts a word (`--run-setup holds '<text>', which needs a shell`)",
+        `an unquoted line break (\`${LINE_BREAK_REFUSAL}\`)`,
+        `an unquoted \`NAME=value\` (\`${ASSIGNMENT_REFUSAL}\`)`,
         "(`--run-setup needs a command`)",
         "(`--run-setup has an empty argument`)",
         "in place of the whole list, keeping every other key",
@@ -99,8 +117,10 @@ describe("the documentation of note sources, --run-setup, untracked hooks files 
         "`ari install --run-setup` and `ari run` itself refuse with `InsideRun`",
         "It removes a skill only where the skill sits, and reports each skill on a row of its own",
         "uninstall surveys every skill",
+        "`run.setup` and `run.notify` start commands, so they are part of the trust digest",
       ]),
     ).toEqual([]);
+    expect(present(read("docs/design.md"), ["It only tunes `ari run`, so it is outside"])).toEqual([]);
   });
 
   test("the package guide names the modules and their rules", () => {
@@ -108,7 +128,7 @@ describe("the documentation of note sources, --run-setup, untracked hooks files 
       missing(read("AGENTS.md"), [
         "`note-input.ts` (the readers of `ari note --file` and `--stdin`",
         "`NoteFileUnreadable` and `NoteTextInvalid`",
-        "never a check of its own",
+        "meets every guard of it, never a privacy or local-copy guard of its own",
         "`setup.ts`, the splitter of `--run-setup`",
         "refuses with `InsideRun` while `ARI_RUN` is set and never carries trust",
         "the planner warns `hooks-untracked`",
@@ -118,5 +138,6 @@ describe("the documentation of note sources, --run-setup, untracked hooks files 
         "with the kept-directory detail, from a survey of every skill taken before any target runs",
       ]),
     ).toEqual([]);
+    expect(present(read("AGENTS.md"), ["never a check of its own"])).toEqual([]);
   });
 });
