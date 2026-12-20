@@ -1,0 +1,394 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+  "contractHash": "fb79e467d66aaaa14bdab2e312ec1f8f94160392a800622efea2c81598bd34f0",
+  "evidence": [
+    {
+      "at": "2026-12-20T14:02:37.316Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/replace-a-stale-argus-lock-without-taking-a.md has 12036 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 88804,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "9a81c14416648ccdfa1844f8f4fb0668669765fafccbe75f1b0464871028eb67",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/replace-a-stale-argus-lock-without-taking-a.md\",\"line\":null,\"summary\":\"When `retireStale` cannot link a displaced live file back because the name is taken (EEXIST), the design deletes that file and prints nothing. Two runs then hold the cache, and nobody is told. In the residual window this concerns the live lock itself. The design accepts that window, but the run could at least name both owners on stderr before it refuses with \\\"locked\\\".\"},{\"severity\":\"minor\",\"file\":\".ari/designs/replace-a-stale-argus-lock-without-taking-a.md\",\"line\":null,\"summary\":\"`releaseOwned` checks `holdsLock` and then unlinks the file. Meanwhile, a run that judged an older dead reclaim file can rename this run's live reclaim file away and later link it back. The holder's release then finds ENOENT, which is ignored, and a reclaim file naming a pid that has exited stays behind. The next run's dead-owner check removes it, so it heals itself. In a three-way race the holder could also delete a newer run's reclaim file. Only the `wx` creation of `run.lock` and the compare step prevent two holders, so the design should say that the reclaim file only reduces contention and does not decide who holds the lock.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/replace-a-stale-argus-lock-without-taking-a.md\",\"line\":null,\"summary\":\"The contract's checks select tests by name: `-t \\\"put back\\\"` for AC-1 and `-t \\\"reclaim\\\"` for AC-2. The design's test list doesn't give the test names, and the existing test \\\"…while another process is replacing it\\\" contains neither filter word. The new tests must use these words in their titles, or the checks will run nothing or the wrong tests.\"},{\"severity\":\"info\",\"file\":\"packages/argus/src/help/suggestions.ts\",\"line\":113,\"summary\":\"The new `\\\"reclaiming\\\"` state must reach `lockedSuggestion` the way `\\\"live\\\"` does (line 113), with a reason that names `run.lock.reclaim`. The rule at line 44 must keep `lock === \\\"stale\\\"` as an exact match. If it were widened to anything other than `\\\"live\\\"`, help would again say that `argus run` resumes while a kept reclaim file blocks it. As designed, this is correct.\"},{\"severity\":\"info\",\"file\":\"packages/argus/src/storage/EvaluationStore.ts\",\"line\":35,\"summary\":\"The design's in-process `process.kill` hook fits the current code. `isStaleLock` reads the owner before it probes the pid, so the hook can swap `run.lock` after the content has been judged and before the rename. That reproduces the AC-1 window without a seam in production code. `report verify` also calls `store.lock()` (`commands/report/verify.ts:35`) and gets the fix without changes.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/replace-a-stale-argus-lock-without-taking-a.md: When `retireStale` cannot link a displaced live file back because the name is taken (EEXIST), the design deletes that file and prints nothing. Two runs then hold the cache, and nobody is told. In the residual window this concerns the live lock itself. The design accepts that window, but the run could at least name both owners on stderr before it refuses with \"locked\".",
+            "minor .ari/designs/replace-a-stale-argus-lock-without-taking-a.md: `releaseOwned` checks `holdsLock` and then unlinks the file. Meanwhile, a run that judged an older dead reclaim file can rename this run's live reclaim file away and later link it back. The holder's release then finds ENOENT, which is ignored, and a reclaim file naming a pid that has exited stays behind. The next run's dead-owner check removes it, so it heals itself. In a three-way race the holder could also delete a newer run's reclaim file. Only the `wx` creation of `run.lock` and the compare step prevent two holders, so the design should say that the reclaim file only reduces contention and does not decide who holds the lock.",
+            "minor .ari/designs/replace-a-stale-argus-lock-without-taking-a.md: The contract's checks select tests by name: `-t \"put back\"` for AC-1 and `-t \"reclaim\"` for AC-2. The design's test list doesn't give the test names, and the existing test \"…while another process is replacing it\" contains neither filter word. The new tests must use these words in their titles, or the checks will run nothing or the wrong tests.",
+            "info packages/argus/src/help/suggestions.ts:113: The new `\"reclaiming\"` state must reach `lockedSuggestion` the way `\"live\"` does (line 113), with a reason that names `run.lock.reclaim`. The rule at line 44 must keep `lock === \"stale\"` as an exact match. If it were widened to anything other than `\"live\"`, help would again say that `argus run` resumes while a kept reclaim file blocks it. As designed, this is correct.",
+            "info packages/argus/src/storage/EvaluationStore.ts:35: The design's in-process `process.kill` hook fits the current code. `isStaleLock` reads the owner before it probes the pid, so the hook can swap `run.lock` after the content has been judged and before the rename. That reproduces the AC-1 window without a seam in production code. `report verify` also calls `store.lock()` (`commands/report/verify.ts:35`) and gets the fix without changes."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/argus/tests/commands/suggestions.test.ts": "5a447d9bfe110dcd416dfb3dc1ce576f8b322854e4ea736bc85aed456f756c32",
+        "packages/argus/tests/services/cache-lock.test.ts": "6b729406067c9c6dfe1e772b719a9eae83f6ea5fe02f24f6803de6e9495b8433"
+      },
+      "treeHash": "f614c9bfc2f2d272bd9d87646120767eaf967cf0"
+    },
+    {
+      "at": "2026-12-20T14:07:10.152Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/argus/tests/services/cache-lock.test.ts -t \"put back\" --timeout 60000",
+              "durationMs": 478,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reclaim-race",
+              "ok": true,
+              "outputSha256": "2ddf49603ea52769d26098b406e943608ea758f0426c7ede8fc27fa5343f9917",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 17 filtered out\n 0 fail\n 11 expect() calls\nRan 2 tests across 1 file. [452.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/argus/tests/services/cache-lock.test.ts -t \"reclaim\" --timeout 60000",
+              "durationMs": 3959,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reclaim-guard",
+              "ok": true,
+              "outputSha256": "04198207ed93ea8c95cc4e2e0cf020d5466fb334152ce3a29a91d487f05e8b8a",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\npackages/argus/tests/services/cache-lock.test.ts:\nRemoved stale Argus cache lock left by a terminated process: /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/argus-test-c5ZaU3/state/cache/run.lock\n\n 7 pass\n 12 filtered out\n 0 fail\n 45 expect() calls\nRan 7 tests across 1 file. [3.94s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/argus/tests/commands/suggestions.test.ts --timeout 60000",
+              "durationMs": 6599,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "help",
+              "ok": true,
+              "outputSha256": "766ad0ce94fd6938921ce65ac8a4f87c84f0fbaafff351a6d64035e2625cedb1",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 117 expect() calls\nRan 11 tests across 1 file. [6.57s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/argus/tests/services/cache-lock.test.ts packages/argus/tests/commands/run-dry-run.test.ts packages/argus/tests/commands/cli.test.ts --timeout 60000",
+              "durationMs": 14723,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "ed123898baf6f2bce9ed9b776fec51b792183d90517ab785e21149c9d075dfef",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\npackages/argus/tests/services/cache-lock.test.ts:\nRemoved stale Argus cache lock left by a terminated process: /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/argus-test-icD7qC/state/cache/run.lock\n\n 48 pass\n 0 fail\n 261 expect() calls\nRan 48 tests across 3 files. [14.70s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 466,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "e882f4bd98af566fea0738fec4fa0680d80833fb00d6de9c2694a89a83d97ef1",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,509 files across 7 projects [1137.84ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/argus",
+              "durationMs": 473,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "d0ba8bbc78ba328c2cf8a58085de8f85003222ecb47dfce83706367e54b0b514",
+              "outputTail": "Checked 261 files in 342ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 159,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "6 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/argus/tests/commands/suggestions.test.ts": "8220f8cb4702c509ed96fe71aa79765e528afa98933fc9bcba5ea8256b4dde67",
+        "packages/argus/tests/services/cache-lock.test.ts": "cf640ac907ee81b4ecc9e653832a3c038f538293bb0a21f24cfce72193236c1e"
+      },
+      "treeHash": "941f37489725a1ca1ccdc3bc2448bed9ac6a4a1e"
+    },
+    {
+      "at": "2026-12-20T14:10:23.414Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 56529,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "c36d060a78010bcbb0c7a3281484f75189a396bedd7dff69479ba5babd9b68c0",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/argus/src/storage/EvaluationStore.ts\",\"line\":105,\"summary\":\"When linkSync returns EEXIST, restoreDisplaced deletes the displaced file without a word. That file is the live lock of another run, so in the residual window (a third run creates run.lock between the rename and the link) the original holder loses its lock and no warning or Exit names it. The design accepts and documents this window. Keeping the retired file and raising CacheLockRestoreFailed in this case too would leave a person something to recover from.\"},{\"severity\":\"info\",\"file\":\"packages/argus/tests/services/cache-lock.test.ts\",\"line\":215,\"summary\":\"The 'cannot be linked back' test depends on spyOn(fs, \\\"linkSync\\\") on the node:fs namespace reaching EvaluationStore's named import. No other test in the repository uses this pattern. The test name contains neither 'put back' nor 'reclaim', so only the 'unchanged' check runs it.\"},{\"severity\":\"info\",\"file\":\"packages/argus/tests/services/cache-lock.test.ts\",\"line\":null,\"summary\":\"The 'run keeps a reclaim file held by %s' cases cover a running process and another host. The unreadable-owner case of AC-2 is covered only by the existing empty-reclaim-file test, whose name does not match the 'reclaim' filter, so the reclaim-guard check does not run it. The 'unchanged' check does.\"},{\"severity\":\"info\",\"file\":\"packages/argus/src/storage/EvaluationStore.ts\",\"line\":143,\"summary\":\"I traced the protocol against AC-1 and AC-2 and found no gap. The second stale check keeps the content it judged. retireStale compares the moved file with that content and links a different one back. The reclaim file goes through the same dead-owner check. releaseOwned removes a file only while this run still owns it and ignores ENOENT. If the restore fails, lock() releases nothing it does not own. Help reports 'reclaiming' only for a kept reclaim file, and otherwise still suggests 'argus run' for a stale lock. Every change stays inside the task's scope.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/argus/src/storage/EvaluationStore.ts:105: When linkSync returns EEXIST, restoreDisplaced deletes the displaced file without a word. That file is the live lock of another run, so in the residual window (a third run creates run.lock between the rename and the link) the original holder loses its lock and no warning or Exit names it. The design accepts and documents this window. Keeping the retired file and raising CacheLockRestoreFailed in this case too would leave a person something to recover from.",
+            "info packages/argus/tests/services/cache-lock.test.ts:215: The 'cannot be linked back' test depends on spyOn(fs, \"linkSync\") on the node:fs namespace reaching EvaluationStore's named import. No other test in the repository uses this pattern. The test name contains neither 'put back' nor 'reclaim', so only the 'unchanged' check runs it.",
+            "info packages/argus/tests/services/cache-lock.test.ts: The 'run keeps a reclaim file held by %s' cases cover a running process and another host. The unreadable-owner case of AC-2 is covered only by the existing empty-reclaim-file test, whose name does not match the 'reclaim' filter, so the reclaim-guard check does not run it. The 'unchanged' check does.",
+            "info packages/argus/src/storage/EvaluationStore.ts:143: I traced the protocol against AC-1 and AC-2 and found no gap. The second stale check keeps the content it judged. retireStale compares the moved file with that content and links a different one back. The reclaim file goes through the same dead-owner check. releaseOwned removes a file only while this run still owns it and ignores ENOENT. If the restore fails, lock() releases nothing it does not own. Help reports 'reclaiming' only for a kept reclaim file, and otherwise still suggests 'argus run' for a stale lock. Every change stays inside the task's scope."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/argus/tests/services/cache-lock.test.ts -t \"put back\" --timeout 60000",
+              "durationMs": 327,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reclaim-race",
+              "ok": true,
+              "outputSha256": "9b5095fff73e863db1d6287e6c99bff69d7b7c70558311c8c4954c22454c3895",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 17 filtered out\n 0 fail\n 11 expect() calls\nRan 2 tests across 1 file. [310.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/argus/tests/services/cache-lock.test.ts -t \"reclaim\" --timeout 60000",
+              "durationMs": 3370,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reclaim-guard",
+              "ok": true,
+              "outputSha256": "8b4a9fb09d0a318856c435cfbfdc42d52d5a78aaa73869ee95bac40e66e2dbd9",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\npackages/argus/tests/services/cache-lock.test.ts:\nRemoved stale Argus cache lock left by a terminated process: /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/argus-test-1QroQZ/state/cache/run.lock\n\n 7 pass\n 12 filtered out\n 0 fail\n 45 expect() calls\nRan 7 tests across 1 file. [3.35s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/argus/tests/commands/suggestions.test.ts --timeout 60000",
+              "durationMs": 6814,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "help",
+              "ok": true,
+              "outputSha256": "bcd2be8a246ea6910e7d0deaefac2d10168313fd8e054b950f4c42b166418af0",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 11 pass\n 0 fail\n 117 expect() calls\nRan 11 tests across 1 file. [6.79s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/argus/tests/services/cache-lock.test.ts packages/argus/tests/commands/run-dry-run.test.ts packages/argus/tests/commands/cli.test.ts --timeout 60000",
+              "durationMs": 16213,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "80082232a8779bc4927ff30977a192da95772ff1741fdef452e77033895949f2",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\npackages/argus/tests/services/cache-lock.test.ts:\nRemoved stale Argus cache lock left by a terminated process: /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/argus-test-bkwAw5/state/cache/run.lock\n\n 48 pass\n 0 fail\n 261 expect() calls\nRan 48 tests across 3 files. [16.19s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 433,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "9f020988a565093792b9082816a7020734c3131c3b99c8ead9276785bf4d01ac",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,509 files across 7 projects [779.47ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/argus",
+              "durationMs": 1025,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "1e75b228175e8bcd3e95defcacde275dd2adee489f00c780e141d0fd6e47b1c8",
+              "outputTail": "Checked 261 files in 787ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 380,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "6 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/argus/tests/commands/suggestions.test.ts": "8220f8cb4702c509ed96fe71aa79765e528afa98933fc9bcba5ea8256b4dde67",
+        "packages/argus/tests/services/cache-lock.test.ts": "cf640ac907ee81b4ecc9e653832a3c038f538293bb0a21f24cfce72193236c1e"
+      },
+      "treeHash": "941f37489725a1ca1ccdc3bc2448bed9ac6a4a1e"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-20T13:58:42.529Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T13:58:46.655Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T13:58:55.716Z",
+      "by": null,
+      "detail": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T14:02:37.316Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T14:07:10.152Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T14:10:23.414Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "replace-a-stale-argus-lock-without-taking-a",
+  "journalStats": {
+    "check": 3,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 52088891985490
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [
+    {
+      "at": "2026-12-20T14:06:42.088Z",
+      "promoted": false,
+      "text": "Argus lock tests: EvaluationStore.isStaleLock probes the owner with process.kill, so a test can hook the moment between the second stale check and the rename by spying on process.kill for the stale pid and acting only while run.lock.reclaim exists; spyOn(fs, 'linkSync') on the node:fs namespace also reaches the store's named import under Bun 1.4.5, which lets a test make the restore of a displaced lock fail."
+    }
+  ],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/argus/tests/commands/suggestions.test.ts": "8220f8cb4702c509ed96fe71aa79765e528afa98933fc9bcba5ea8256b4dde67",
+    "packages/argus/tests/services/cache-lock.test.ts": "cf640ac907ee81b4ecc9e653832a3c038f538293bb0a21f24cfce72193236c1e"
+  },
+  "status": "done"
+}

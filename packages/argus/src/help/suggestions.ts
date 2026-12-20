@@ -5,11 +5,14 @@ import type { LoadedConfig } from "../config/types";
 import { endpointIdentity, missingCredentials } from "../providers/create-evaluator";
 import { resolveModel } from "../providers/models";
 import { shellCommand } from "../reports/shell";
-import { type ReviewState, readReviewState } from "./state";
+import { type LockState, type ReviewState, readReviewState } from "./state";
 
 const MAX_SUGGESTIONS = 3;
 const INVALID_URL_TAG = "InvalidApiUrl";
 const LOCK_REASON = "Another argus process (a run or a verdict import) holds cache/run.lock";
+const RECLAIM_REASON =
+  "Another argus process is replacing a stale cache/run.lock, or an earlier one left cache/run.lock.reclaim behind (remove it only when no argus process is running)";
+const LOCKED_REASONS: Partial<Record<LockState, string>> = { live: LOCK_REASON, reclaiming: RECLAIM_REASON };
 
 type Environment = Record<string, string | undefined>;
 type Rule = (state: ReviewState) => Suggestion | undefined;
@@ -83,10 +86,10 @@ function rules(loaded: LoadedConfig, env: Environment): Rule[] {
   ];
 }
 
-function lockedSuggestion(loaded: LoadedConfig, state: ReviewState): Suggestion {
+function lockedSuggestion(loaded: LoadedConfig, state: ReviewState, reason: string): Suggestion {
   return state.snapshot
-    ? { command: "argus report list", reason: `${LOCK_REASON}; read the latest snapshot meanwhile` }
-    : { command: withBase(loaded, ["argus", "run", "--dry-run"]), reason: `${LOCK_REASON}; a dry run takes no lock` };
+    ? { command: "argus report list", reason: `${reason}; read the latest snapshot meanwhile` }
+    : { command: withBase(loaded, ["argus", "run", "--dry-run"]), reason: `${reason}; a dry run takes no lock` };
 }
 
 function uniqueCommands(suggestions: readonly Suggestion[]): Suggestion[] {
@@ -110,7 +113,8 @@ export function argusSuggestions(cwd: string, env: Environment = process.env): S
   try {
     const loaded = loadConfig(path);
     const state = readReviewState(dirname(path));
-    if (state.lock === "live") return [lockedSuggestion(loaded, state)];
+    const lockedReason = LOCKED_REASONS[state.lock];
+    if (lockedReason !== undefined) return [lockedSuggestion(loaded, state, lockedReason)];
     const matches = rules(loaded, env).flatMap((rule) => rule(state) ?? []);
     return uniqueCommands(matches).slice(0, MAX_SUGGESTIONS);
   } catch {

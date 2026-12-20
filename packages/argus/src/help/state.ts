@@ -3,7 +3,13 @@ import { join } from "node:path";
 import { record } from "../config/validation";
 import { CACHE_DIRECTORY, REPORTS_DIRECTORY } from "../constants";
 import { isSettled } from "../reports/candidates";
-import { EVALUATIONS_DIRECTORY, isStaleLock, LOCK_FILE, PENDING_DIRECTORY } from "../storage/EvaluationStore";
+import {
+  EVALUATIONS_DIRECTORY,
+  isStaleLock,
+  LOCK_FILE,
+  PENDING_DIRECTORY,
+  reclaimFile,
+} from "../storage/EvaluationStore";
 import { RUN_REPORT_NAME } from "../storage/RunReports";
 import { indexFile, LATEST_SNAPSHOT_FILE, reviewsDirectory, templateFile } from "../verification/ReviewSnapshotStore";
 import { hashValue } from "../verification/schema";
@@ -12,7 +18,7 @@ import { parseSubmission } from "../verification/submission";
 
 export const MAX_STATE_FILE_BYTES = 2 * 1024 * 1024;
 
-export type LockState = "none" | "live" | "stale";
+export type LockState = "none" | "live" | "stale" | "reclaiming";
 export type RunCounts = { pending: number; blocked: number };
 export type ReviewState = {
   lock: LockState;
@@ -45,7 +51,9 @@ function names(directory: string): string[] {
 function lockState(cache: string): LockState {
   const path = join(cache, LOCK_FILE);
   if (!existsSync(path)) return "none";
-  return isStaleLock(path) ? "stale" : "live";
+  if (!isStaleLock(path)) return "live";
+  const guard = reclaimFile(path);
+  return existsSync(guard) && !isStaleLock(guard) ? "reclaiming" : "stale";
 }
 
 function count(value: unknown): number {

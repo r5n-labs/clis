@@ -131,6 +131,20 @@ test("evaluation journals or a stale lock suggest argus run", async () => {
   expect(commands(await suggestions(journals.root))[0]).toBe("argus run");
 });
 
+test("a stale lock that a kept reclaim file blocks suggests no run and names the file, a dead one still suggests run", async () => {
+  const f = await snapshotted();
+  writeLock(f, FINISHED_PID);
+  const guard = join(f.stateDir, "cache", "run.lock.reclaim");
+  writeFileSync(guard, JSON.stringify({ pid: process.pid, host: hostname(), token: "live" }));
+  const blocked = await suggestions(f.root);
+  expect(commands(blocked)).toEqual(["argus report list"]);
+  expect(blocked[0]?.reason).toContain("cache/run.lock.reclaim");
+  writeFileSync(guard, "");
+  expect(commands(await suggestions(f.root))).toEqual(["argus report list"]);
+  writeFileSync(guard, JSON.stringify({ pid: FINISHED_PID, host: hostname(), token: "dead" }));
+  expect(commands(await suggestions(f.root))[0]).toBe("argus run");
+});
+
 test("pending or blocked checks in the newest run report suggest run or a larger request limit", async () => {
   const f = await evaluated();
   const reports = join(f.stateDir, "reports");
