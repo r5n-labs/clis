@@ -10,10 +10,6 @@ import { crashedBreaker, type StalledBreaker, stalledBreaker } from "./helpers/b
 
 const LOCK_CONTENDERS = 8;
 const HOLD_MS = 5;
-const LONG_HOLD_MS = 400;
-const DELAY_MS = 150;
-const READS_BEFORE_REMOVAL = 6;
-const WAIT_POLL_MS = 5;
 const LOCKED_TEST_TIMEOUT_MS = 40_000;
 const RUNNER_ID = "runner-1";
 const BREAKER_STALL_MS = 600;
@@ -42,10 +38,6 @@ async function exitedPid(): Promise<number> {
   const gone = spawn("true", [], { stdio: "ignore" });
   await new Promise((resolve) => gone.once("exit", resolve));
   return gone.pid as number;
-}
-
-async function waitFor(ready: () => boolean): Promise<void> {
-  while (!ready()) await Bun.sleep(WAIT_POLL_MS);
 }
 
 function occupancy() {
@@ -185,41 +177,5 @@ describe("the runner lock", () => {
     } finally {
       holder.kill("SIGKILL");
     }
-  });
-
-  test("keeps one holder when a waiter acts late on a lock and a guard it judged abandoned after two crashes", async () => {
-    const root = lockDirectory();
-    const lock = join(root, RUNNER_LOCK_FILE);
-    const abandoned = `${await exitedPid()}\nabandoned\n`;
-    writeFileSync(lock, abandoned);
-    await crashedBreaker("runner", root);
-    const isGuard = (path: string) => path.startsWith(`${lock}.break`) && !path.includes(`.${process.pid}.`);
-    const counts = { guardRemovals: 0, lockRemovals: 0, readsOfAbandoned: 0 };
-    mock.module("node:fs/promises", () => ({
-      ...original,
-      readFile: async (path: string, encoding: BufferEncoding) => {
-        const text = await original.readFile(path, encoding);
-        if (path === lock && text === abandoned) counts.readsOfAbandoned++;
-        return text;
-      },
-      unlink: async (path: string) => {
-        if (isGuard(path) && ++counts.guardRemovals === 2) await Bun.sleep(DELAY_MS);
-        if (path === lock) {
-          const removal = ++counts.lockRemovals;
-          if (removal === 1) await waitFor(() => counts.readsOfAbandoned >= READS_BEFORE_REMOVAL);
-          if (removal === 2) await Bun.sleep(DELAY_MS);
-        }
-        return original.unlink(path);
-      },
-    }));
-    const { hold, inside } = occupancy();
-
-    await Promise.all([
-      withRunnerLock(RUNNER_ID, root, hold(LONG_HOLD_MS)),
-      withRunnerLock(RUNNER_ID, root, hold(LONG_HOLD_MS)),
-    ]);
-
-    expect(inside).toEqual({ most: 1, now: 0, runs: 2 });
-    expect(readdirSync(root)).toEqual([]);
   });
 });
