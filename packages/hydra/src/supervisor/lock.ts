@@ -20,7 +20,8 @@ export async function acquireSupervisorLock(home: string): Promise<() => Promise
   await mkdir(directory, { mode: PRIVATE_DIR, recursive: true });
   const path = join(directory, PID_FILE);
   const own = String(process.pid);
-  const stale = supervisorStale(own);
+  const guardStale = abandonedHolder();
+  const stale = supervisorStale(own, guardStale);
   for (let attempt = 0; attempt < LOCK_ATTEMPTS; attempt++) {
     if (attempt > 0) await Bun.sleep(LOCK_RETRY_MS);
     if (await createExclusive(path, own)) return async () => void (await removeIfContent(path, own));
@@ -33,7 +34,7 @@ export async function acquireSupervisorLock(home: string): Promise<() => Promise
         { tag: "SupervisorRunning" },
       );
     }
-    await breakStaleLock(path, stale);
+    await breakStaleLock(path, stale, guardStale);
   }
   throw new Exit(
     `Cannot take the supervisor's pid file ${path}`,
@@ -43,8 +44,7 @@ export async function acquireSupervisorLock(home: string): Promise<() => Promise
   );
 }
 
-function supervisorStale(own: string): StaleRule {
-  const abandoned = abandonedHolder();
+function supervisorStale(own: string, abandoned: StaleRule): StaleRule {
   return async (holder) => holder.content.trim() === own || (await abandoned(holder));
 }
 

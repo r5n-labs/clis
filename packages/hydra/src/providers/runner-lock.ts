@@ -41,20 +41,24 @@ export async function removeIfContent(path: string, expected: string): Promise<b
   return true;
 }
 
-export async function breakStaleLock(path: string, isStale: StaleRule): Promise<boolean> {
+export async function breakStaleLock(
+  path: string,
+  isStale: StaleRule,
+  isGuardStale: StaleRule = abandonedHolder(),
+): Promise<boolean> {
   const judged = await inspect(path);
   if (judged === undefined || !(await isStale(judged))) return false;
   const passed: LockFile[] = [];
-  const guard = await takeGuard(path, judged.key, passed);
+  const guard = await takeGuard(path, judged.key, passed, isGuardStale);
   if (guard === undefined) return false;
-  const current = await inspect(path);
-  const unchanged = current !== undefined && sameFile(current, judged);
-  if (unchanged && !(await isStale(current))) {
+  try {
+    const current = await inspect(path);
+    const unchanged = current !== undefined && sameFile(current, judged);
+    if (unchanged && !(await isStale(current))) return false;
+    if (unchanged) await removeFile(path);
+  } finally {
     await removeIfContent(guard.path, guard.token);
-    return false;
   }
-  if (unchanged) await removeFile(path);
-  await removeIfContent(guard.path, guard.token);
   for (const [generation, dead] of passed.entries()) await removeIfSame(guardPath(path, judged.key, generation), dead);
   return true;
 }
@@ -86,7 +90,7 @@ async function acquireRunnerLock(id: string, directory: string): Promise<() => P
   const abandoned = abandonedHolder();
   while (true) {
     if (await createExclusive(path, token)) return async () => void (await removeIfContent(path, token));
-    if (await breakStaleLock(path, abandoned)) continue;
+    if (await breakStaleLock(path, abandoned, abandoned)) continue;
     if (Date.now() >= deadline) {
       throw new Exit(
         `Another Hydra process holds the lock of runner ${id} (${path})`,
@@ -99,14 +103,18 @@ async function acquireRunnerLock(id: string, directory: string): Promise<() => P
   }
 }
 
-async function takeGuard(path: string, key: string, passed: LockFile[]): Promise<Guard | undefined> {
-  const abandoned = abandonedHolder();
+async function takeGuard(
+  path: string,
+  key: string,
+  passed: LockFile[],
+  isGuardStale: StaleRule,
+): Promise<Guard | undefined> {
   const token = holderToken();
   for (let generation = 0; ; generation++) {
     const guard = guardPath(path, key, generation);
     if (await createExclusive(guard, token)) return { path: guard, token };
     const holder = await inspect(guard);
-    if (holder === undefined || !(await abandoned(holder))) return undefined;
+    if (holder === undefined || !(await isGuardStale(holder))) return undefined;
     passed.push(holder);
   }
 }
@@ -144,8 +152,9 @@ function holderToken(): string {
 }
 
 async function startedAfterWrite(holder: number, writtenMs: number): Promise<boolean> {
+  const listedFrom = Date.now();
   const process = (await processSnapshot()).find((candidate) => candidate.pid === holder);
-  return process !== undefined && startedAfter(process, writtenMs);
+  return process !== undefined && startedAfter(process, writtenMs, listedFrom);
 }
 
 async function removeFile(path: string): Promise<void> {

@@ -1,0 +1,169 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "d02d0001fdf7a422f78c4e381ad7e9285f5ea957",
+  "contractHash": "d82551e2a0dcafa17749677b079f6550b244ea5389333dedacba8a703f5efa60",
+  "evidence": [
+    {
+      "at": "2026-12-20T17:51:53.026Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/hydra/tests/runner-lock.test.ts --timeout 60000",
+              "durationMs": 20395,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "runner-lock",
+              "ok": true,
+              "outputSha256": "b5d49c70cef681413cb5823faa4f6e2a1d43e070015ece1e8a33223085249189",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 8 pass\n 0 fail\n 21 expect() calls\nRan 8 tests across 1 file. [20.38s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -qF \"leaves that \\`.hydra.lock.break-*\\` file behind\" packages/hydra/docs/reference.md",
+              "durationMs": 9,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reference",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra --timeout 30000",
+              "durationMs": 149976,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hydra",
+              "ok": true,
+              "outputSha256": "9e3862aa1061743217dbb645879bfeb8aabfb27042e33c782924d7f2176542e9",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 654 pass\n 2 skip\n 0 fail\n 2325 expect() calls\nRan 656 tests across 35 files. [149.97s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 127,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ec6352e4aac7363da55c5a37e367c47ba7c8fb708094d3ebe761e29ea33957af",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,534 files across 7 projects [208.06ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/hydra",
+              "durationMs": 206,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "47c68d05af01a3eaa0429dfd4f47927083e2308fcdeaafefd9c56ae923f9198e",
+              "outputTail": "Checked 134 files in 140ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 108,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "aeda0f64a1d0a829e92935efc72580d67f7e29f6b1c672e12b2d8e12bd00b935",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1291 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/hydra/tests/runner-lock.test.ts": "2c975a50c1ce095ecb778ef2ac51f4576fb931a99c510a9171355cf12eb1b27e"
+      },
+      "treeHash": "9799241bf036ce7cc71e19d37d148dd6ca56feb1"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-20T17:42:24.686Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T17:45:58.941Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T17:45:59.076Z",
+      "by": null,
+      "detail": "d02d0001fdf7a422f78c4e381ad7e9285f5ea957",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T17:51:53.026Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "integrate-the-tla-fixes",
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 154871767867829
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {
+    "packages/hydra/tests/runner-lock.test.ts": "2c975a50c1ce095ecb778ef2ac51f4576fb931a99c510a9171355cf12eb1b27e"
+  },
+  "status": "done"
+}
