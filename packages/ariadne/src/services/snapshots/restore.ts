@@ -4,6 +4,7 @@ import { Exit } from "@r5n/cli-core";
 import { acceptCommand } from "../../domain/commands";
 import { hashContract } from "../../domain/contract";
 import { resolvePack } from "../../domain/packs";
+import type { AriConfig } from "../../domain/types";
 import { type Clock, systemClock } from "../clock";
 import { entryAt, throughLink } from "../paths";
 import { snapshotBytes, snapshotOf } from "../sleep-ledger";
@@ -29,6 +30,10 @@ export type RestoreReport = {
 };
 
 type Plan = { write: { artifact: SnapshotArtifact; before: RestoredFile["before"] }[]; unchanged: string[] };
+type Applied = { written: RestoredFile[]; unchanged: string[] };
+type Restorable = { entry: SaveEntry; designs: SnapshotArtifact[]; notRestored: RestoreReport["notRestored"] };
+type Inspection = { before: RestoredFile["before"] } | { problem: string };
+type RestoreRequest = { root: string; state: string; config: AriConfig; id: string; dryRun: boolean; clock: Clock };
 
 const NOTHING_CHANGED = "Nothing was changed.";
 const OUTSIDE_DESIGNS = "it lies outside .ari/designs/, and a restore writes only designs";
@@ -36,6 +41,24 @@ const OUTSIDE_DESIGNS = "it lies outside .ari/designs/, and a restore writes onl
 export async function restoreSnapshot(root: string, id: string, options: RestoreOptions = {}): Promise<RestoreReport> {
   const config = readConfig(root);
   const state = await stateDirectory(root);
+  const dryRun = options.dryRun === true;
+  const request: RestoreRequest = { clock: options.clock ?? systemClock, config, dryRun, id, root, state };
+  return dryRun ? restoreFrom(request) : withSnapshotLock(state, () => restoreFrom(request));
+}
+
+function restoreFrom(request: RestoreRequest): RestoreReport {
+  const { clock, config, dryRun, root, state } = request;
+  const { designs, entry, notRestored } = loadRestorable(request);
+  const plan = planWrites(root, designs);
+  const reportOf = (applied: Applied, ledger: string | null): RestoreReport =>
+    reportFor(entry, { dryRun, ledger, notRestored, ...applied });
+  if (dryRun || plan.write.length === 0) return reportOf({ unchanged: plan.unchanged, written: pending(plan) }, null);
+  const applied = applyPlan(root, plan);
+  if (applied.written.length === 0) return reportOf(applied, null);
+  return reportOf(applied, logRestore(state, config, entry, applied.written, clock()));
+}
+
+function loadRestorable({ config, id, root, state }: RestoreRequest): Restorable {
   const entry = readSnapshot(state, id);
   if (!isSave(entry)) {
     throw new Exit(
@@ -61,63 +84,76 @@ export async function restoreSnapshot(root: string, id: string, options: Restore
       `${NOTHING_CHANGED} The entry was edited or the pack changed; delete the entry file`,
     );
   }
-  const designs = entry.artifacts.filter(({ path }) => isRestorablePath(path));
-  const notRestored = entry.artifacts
-    .filter(({ path }) => !isRestorablePath(path))
-    .map(({ path }) => ({ path, reason: OUTSIDE_DESIGNS }));
-  const dryRun = options.dryRun === true;
-  const planned = planWrites(root, designs);
-  const report = reportOf(entry, notRestored, planned, dryRun);
-  if (dryRun || planned.write.length === 0) return report;
-  const at = (options.clock ?? systemClock)();
-  return withSnapshotLock(state, () => {
-    const plan = planWrites(root, designs);
-    const current = reportOf(entry, notRestored, plan, dryRun);
-    if (plan.write.length === 0) return current;
-    for (const { artifact } of plan.write) {
-      writeAtomically(join(root, artifact.path), snapshotBytes(artifact.file));
-    }
-    const own = readSnapshots(state).entries.filter((candidate) => candidate.task === entry.task);
-    const candidates = own.filter((candidate) => candidate.id !== id);
-    const pruned = candidates.slice(0, Math.max(0, own.length + 1 - config.snapshots.keep)).map((item) => item.id);
-    const logged = writeSnapshotEntry(state, at, {
-      kind: "restore",
-      pruned,
-      restores: id,
-      task: entry.task,
-      written: plan.write.map(({ artifact, before }) => ({
-        before,
-        path: artifact.path,
-        sha256: artifact.file.sha256,
-      })),
-    });
-    removeSnapshots(state, pruned);
-    return { ...current, ledger: logged.id };
-  });
+  return {
+    designs: entry.artifacts.filter(({ path }) => isRestorablePath(path)),
+    entry,
+    notRestored: entry.artifacts
+      .filter(({ path }) => !isRestorablePath(path))
+      .map(({ path }) => ({ path, reason: OUTSIDE_DESIGNS })),
+  };
 }
 
-function reportOf(
+function pending(plan: Plan): RestoredFile[] {
+  return plan.write.map(({ artifact, before }) => ({ before, path: artifact.path, sha256: artifact.file.sha256 }));
+}
+
+function reportFor(
   entry: SaveEntry,
-  notRestored: RestoreReport["notRestored"],
-  plan: Plan,
-  dryRun: boolean,
+  outcome: {
+    dryRun: boolean;
+    ledger: string | null;
+    notRestored: RestoreReport["notRestored"];
+    unchanged: string[];
+    written: RestoredFile[];
+  },
 ): RestoreReport {
   const { estimatedTokens, knowledge, sha256, text } = entry.context;
   return {
     context: { estimatedTokens, knowledge, sha256, text },
-    dryRun,
-    ledger: null,
-    notRestored,
-    notice: plan.write.length === 0 ? null : approvalNotice(entry.task),
+    dryRun: outcome.dryRun,
+    ledger: outcome.ledger,
+    notRestored: outcome.notRestored,
+    notice: outcome.written.length === 0 ? null : approvalNotice(entry.task),
     snapshot: entry.id,
     task: entry.task,
-    unchanged: plan.unchanged,
-    written: plan.write.map(({ artifact, before }) => ({
+    unchanged: outcome.unchanged,
+    written: outcome.written.map(({ before, path, sha256: written }) => ({
       before: before?.sha256 ?? null,
-      path: artifact.path,
-      sha256: artifact.file.sha256,
+      path,
+      sha256: written,
     })),
   };
+}
+
+function applyPlan(root: string, plan: Plan): Applied {
+  const applied: Applied = { unchanged: [...plan.unchanged], written: [] };
+  for (const { artifact } of plan.write) {
+    const inspected = inspect(root, artifact.path);
+    if ("problem" in inspected) throw notOrdinary([inspected.problem]);
+    const { before } = inspected;
+    if (before?.sha256 === artifact.file.sha256) {
+      applied.unchanged.push(artifact.path);
+      continue;
+    }
+    writeAtomically(join(root, artifact.path), snapshotBytes(artifact.file));
+    applied.written.push({ before, path: artifact.path, sha256: artifact.file.sha256 });
+  }
+  return applied;
+}
+
+function logRestore(state: string, config: AriConfig, entry: SaveEntry, written: RestoredFile[], at: string): string {
+  const own = readSnapshots(state).entries.filter((candidate) => candidate.task === entry.task);
+  const candidates = own.filter((candidate) => candidate.id !== entry.id);
+  const pruned = candidates.slice(0, Math.max(0, own.length + 1 - config.snapshots.keep)).map((item) => item.id);
+  const logged = writeSnapshotEntry(state, at, {
+    kind: "restore",
+    pruned,
+    restores: entry.id,
+    task: entry.task,
+    written,
+  });
+  removeSnapshots(state, pruned);
+  return logged.id;
 }
 
 function requireRestorable(entry: SaveEntry, status: string, contractHash: string): void {
@@ -138,22 +174,31 @@ function planWrites(root: string, designs: readonly SnapshotArtifact[]): Plan {
   const problems: string[] = [];
   const plan: Plan = { unchanged: [], write: [] };
   for (const artifact of designs) {
-    const target = join(root, artifact.path);
-    const stats = entryAt(target);
-    if (stats?.isSymbolicLink() === true || throughLink(root, artifact.path)) {
-      problems.push(`${artifact.path} is a symbolic link or lies behind one`);
+    const inspected = inspect(root, artifact.path);
+    if ("problem" in inspected) {
+      problems.push(inspected.problem);
       continue;
     }
-    if (stats !== null && !stats.isFile()) {
-      problems.push(`${artifact.path} is not a regular file`);
-      continue;
-    }
-    const before = stats === null ? null : snapshotOf(readFileSync(target));
+    const { before } = inspected;
     if (before?.sha256 === artifact.file.sha256) plan.unchanged.push(artifact.path);
     else plan.write.push({ artifact, before });
   }
   if (problems.length === 0) return plan;
-  throw new Exit(
+  throw notOrdinary(problems);
+}
+
+function inspect(root: string, path: string): Inspection {
+  const target = join(root, path);
+  const stats = entryAt(target);
+  if (stats?.isSymbolicLink() === true || throughLink(root, path)) {
+    return { problem: `${path} is a symbolic link or lies behind one` };
+  }
+  if (stats !== null && !stats.isFile()) return { problem: `${path} is not a regular file` };
+  return { before: stats === null ? null : snapshotOf(readFileSync(target)) };
+}
+
+function notOrdinary(problems: readonly string[]): Exit {
+  return new Exit(
     `A restore would write through a path that is not an ordinary file: ${problems.join("; ")}`,
     `${NOTHING_CHANGED} Replace it with a regular file or remove it, then restore again`,
   );
