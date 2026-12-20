@@ -32,8 +32,9 @@ export async function holdRun(root: string, requested: string | undefined, clock
   const paths = await runPaths(root);
   const found = leaseOfWorktree(paths, root);
   if (found !== null) return { options: await holdLease(paths, root, found.task, requested, clock), release: NOTHING };
-  const checkout = await holdCheckout(root, clock);
-  return { options: requested === undefined ? {} : { task: requested }, release: checkout.release };
+  const { hooks, release, resume } = await holdCheckout(root, clock);
+  const task = requested === undefined ? {} : { task: requested };
+  return { options: { hooks, ...task, ...(resume === undefined ? {} : { resume }) }, release };
 }
 
 async function holdLease(

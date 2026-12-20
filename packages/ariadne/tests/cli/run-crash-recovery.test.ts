@@ -87,6 +87,7 @@ describe("a run killed after a turn's result reached the record", () => {
     const next = await runAll(repo);
 
     expect(recoveredKinds(next.report)).not.toContain("turn-settled");
+    expect(recoveredKinds(next.report)).toContain("turn-recorded");
     expect(taskOf(next.report, "a").outcome).toBe("integrated");
     expect(agent.turns().length).toBe(turns + 1);
     expect(agent.prompts()[turns]).toContain(SECOND_STAGE);
@@ -100,6 +101,7 @@ describe("a run killed after a turn's result reached the record", () => {
     const next = await runAll(repo, { args: ["--workers", "2"] });
 
     expect(recoveredKinds(next.report)).not.toContain("turn-settled");
+    expect(recoveredKinds(next.report)).toContain("turn-recorded");
     expect(taskOf(next.report, "a").outcome).toBe("integrated");
     expect(agent.turns().length).toBe(turns + 1);
     expect(agent.prompts()[turns]).toContain(SECOND_STAGE);
@@ -113,6 +115,7 @@ describe("a run killed after a turn's result reached the record", () => {
     const next = await runAll(repo);
 
     expect(recoveredKinds(next.report)).not.toContain("turn-settled");
+    expect(recoveredKinds(next.report)).toContain("turn-recorded");
     expect(taskOf(next.report, "a").outcome).toBe("integrated");
     expect(agent.turns().length).toBeGreaterThan(turns);
     expect(agent.prompts()[turns]).toContain(SECOND_STAGE);
@@ -144,6 +147,7 @@ describe("a run killed after a turn's result reached the record", () => {
     const next = await runAll(repo);
 
     expect(recoveredKinds(next.report)).not.toContain("turn-settled");
+    expect(recoveredKinds(next.report)).toContain("turn-recorded");
     expect(taskOf(next.report, "a").outcome).toBe("integrated");
     expect(agent.turns().length).toBe(turns + 1);
     expect(agent.prompts()[turns]).toContain(FIRST_FAILURE);

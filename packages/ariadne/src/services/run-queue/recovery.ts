@@ -265,7 +265,14 @@ async function classify(context: RecoveryContext, lease: Lease, fate: AgentFate)
   if (record.status === "active" && isWaiting(record, view.stage ?? "")) {
     return left(context, lease, "waiting", null, "approval");
   }
-  if (fate === "exited" && exitedTurn(view, lease.agent) === "recorded") return { kind: "mark", mark: "recorded" };
+  if (fate === "exited" && exitedTurn(view, lease.agent) === "recorded") {
+    context.recovered.push({
+      detail: "starting a new turn after the one whose result is recorded",
+      id,
+      kind: "turn-recorded",
+    });
+    return { kind: "mark", mark: "recorded" };
+  }
   if (fate === "exited") {
     context.recovered.push({ detail: "settling the stage that the last turn left", id, kind: "turn-settled" });
     return { kind: "mark", mark: "settle" };

@@ -1,4 +1,5 @@
-import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
+import { closeSync, openSync, readSync } from "node:fs";
+import { Exit, errorCode, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { agentRoles, MODEL_PLACEHOLDER, PROMPT_PLACEHOLDER } from "../domain/agents-config";
 import { isModelName, MODEL_NAME_HINT, MODEL_NAME_RULE } from "../domain/model-name";
 import type { AgentConfig, AgentRef, AgentRole, AriConfig } from "../domain/types";
@@ -49,6 +50,13 @@ const MAX_CAPTURE_BYTES = 1_048_576;
 const NOTHING_CAPTURED: CapturedOutput = { overflowed: false, text: "" };
 const ARGUMENTS_TOO_LONG = "E2BIG";
 const PROGRAM_MISSING = "ENOENT";
+const NOT_EXECUTABLE = "ENOEXEC";
+const BROKEN_PIPE = "EPIPE";
+const OPTION_PREFIX = "-";
+const SHEBANG = "#!";
+const HEAD_BYTES = 512;
+const NUL_BYTE = 0;
+const GATE_GONE = (): void => undefined;
 const GATE_SHELL = "/bin/sh";
 const GATE_NAME = "ari-agent";
 const GATE_CLOSED_EXIT = 125;
@@ -328,20 +336,51 @@ function spawnProcess(argv: string[], options: TrustedProcessOptions, piped: boo
 }
 
 function gatedArgv(argv: string[], options: TrustedProcessOptions): string[] {
-  const program = argv[0] ?? "";
+  const [program = "", ...rest] = argv;
   const path = options.environment === undefined ? process.env.PATH : options.environment.PATH;
-  if (Bun.which(program, { cwd: options.cwd, PATH: path ?? "" }) === null) {
-    const missing = Object.assign(new Error(`${program} was not found`), { code: PROGRAM_MISSING });
-    throw options.startFailure(program, missing);
+  const resolved = Bun.which(program, { cwd: options.cwd, PATH: path ?? "" });
+  if (resolved === null) throw options.startFailure(program, startError(`${program} was not found`, PROGRAM_MISSING));
+  if (textWithoutShebang(resolved)) {
+    throw options.startFailure(program, startError(`${program} is text without a #! line`, NOT_EXECUTABLE));
   }
-  return [GATE_SHELL, "-c", GATE_SCRIPT, GATE_NAME, ...argv];
+  const target = program.startsWith(OPTION_PREFIX) ? resolved : program;
+  return [GATE_SHELL, "-c", GATE_SCRIPT, GATE_NAME, target, ...rest];
+}
+
+function startError(message: string, code: string): Error {
+  return Object.assign(new Error(message), { code });
+}
+
+function textWithoutShebang(path: string): boolean {
+  const head = fileHead(path);
+  if (head === null) return false;
+  const shebang = new TextDecoder().decode(head.subarray(0, SHEBANG.length)) === SHEBANG;
+  return !shebang && !head.includes(NUL_BYTE);
+}
+
+function fileHead(path: string): Uint8Array | null {
+  try {
+    const descriptor = openSync(path, "r");
+    try {
+      const head = new Uint8Array(HEAD_BYTES);
+      return head.subarray(0, readSync(descriptor, head, 0, HEAD_BYTES, 0));
+    } finally {
+      closeSync(descriptor);
+    }
+  } catch {
+    return null;
+  }
 }
 
 function openGate(child: Bun.Subprocess): void {
   const gate = child.stdin;
   if (typeof gate !== "object" || gate === null) return;
-  gate.write(GATE_LINE);
-  void gate.end();
+  try {
+    gate.write(GATE_LINE);
+    void Promise.resolve(gate.end()).catch(GATE_GONE);
+  } catch (error) {
+    if (errorCode(error) !== BROKEN_PIPE) throw error;
+  }
 }
 
 function startCapture(child: Bun.Subprocess, maxBytes: number): Capture | null {
