@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type FileHandle, link, lstat, mkdir, open, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { Exit, hasErrorCode } from "@r5n/cli-core";
+import { color, Exit, hasErrorCode, log } from "@r5n/cli-core";
 import { OUTPUT_EXISTS_TAG, OUTPUT_NOT_FILE_TAG, WRITE_FAILED_TAG } from "../constants";
 
 export type PrivateFileOptions = { force: boolean; existsHint: string; label?: string };
@@ -52,21 +52,28 @@ async function writeThroughTemporaryFile(outputPath: string, body: string, optio
     fileHandle = null;
     if (options.force) {
       await rename(tempPath, outputPath);
-    } else {
-      await link(tempPath, outputPath).catch((error) => {
-        if (!hasErrorCode(error, "EEXIST")) throw error;
-        throw new Exit(
-          `${options.label ?? DEFAULT_LABEL} already exists: ${outputPath}`,
-          options.existsHint,
-          undefined,
-          { tag: OUTPUT_EXISTS_TAG },
-        );
-      });
-      await rm(tempPath);
+      return;
     }
+    await link(tempPath, outputPath).catch((error) => {
+      if (!hasErrorCode(error, "EEXIST")) throw error;
+      throw new Exit(`${options.label ?? DEFAULT_LABEL} already exists: ${outputPath}`, options.existsHint, undefined, {
+        tag: OUTPUT_EXISTS_TAG,
+      });
+    });
   } catch (error) {
     await fileHandle?.close().catch(() => undefined);
-    await rm(tempPath, { force: true }).catch(() => undefined);
+    await discardTemporaryFile(tempPath);
     throw error;
   }
+  await discardTemporaryFile(tempPath);
+}
+
+async function discardTemporaryFile(tempPath: string): Promise<void> {
+  await rm(tempPath, { force: true }).catch((error) => {
+    const reason = error instanceof Error ? error.message : String(error);
+    log.warn(
+      color.yellow(`Could not remove temporary file ${tempPath} (${reason}); delete it once nothing holds it open`),
+      { output: process.stderr },
+    );
+  });
 }
