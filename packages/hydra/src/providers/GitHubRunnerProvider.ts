@@ -47,7 +47,7 @@ import {
 } from "./runner-process";
 import { parseExternalsVersion } from "./runner-version";
 import { outputTail } from "./subprocess";
-import type { DownloadResult, RunnerInfo, RunnerLogFile, RunnerProvider } from "./types";
+import type { CreateOptions, DownloadResult, RunnerInfo, RunnerLogFile, RunnerProvider } from "./types";
 
 const RUNNER_REPO = "actions/runner";
 const PLATFORM_MAP = { linux: "linux-x64", osx: "osx-arm64" } as const;
@@ -125,24 +125,20 @@ export class GitHubRunnerProvider implements RunnerProvider {
     return { path: versionDir, version };
   }
 
-  async create(ids: string[]): Promise<RunnerInfo[]> {
+  async create(ids: string[], options: CreateOptions = {}): Promise<RunnerInfo[]> {
     const hooks = resolveJobHooks(this.profile.jobHooks);
     const shared = await this.ensureDownloaded();
     const runners: RunnerInfo[] = [];
 
     for (const id of ids) {
       const runnerDir = this.runnerDirectory(id);
-      if (existsSync(runnerDir)) {
-        throw new Exit(
-          `Runner directory already exists: ${runnerDir}`,
-          "Remove or recover this runner before creating it again",
-        );
-      }
+      await this.claimRunnerDir(runnerDir);
+      options.onDirectoryCreated?.(runnerDir);
       try {
         await this.setupRunnerDir(shared, runnerDir);
         await this.registerRunner(runnerDir, id, hooks);
       } catch (error) {
-        if (!existsSync(join(runnerDir, ".runner"))) {
+        if (!existsSync(join(runnerDir, RUNNER_FILE))) {
           await rm(runnerDir, { force: true, recursive: true });
         }
         throw error;
@@ -347,9 +343,22 @@ export class GitHubRunnerProvider implements RunnerProvider {
     }
   }
 
-  private async setupRunnerDir(sharedPath: string, runnerDir: string) {
-    await mkdir(runnerDir, { recursive: true });
+  private async claimRunnerDir(runnerDir: string): Promise<void> {
+    await mkdir(this.profile.directory, { recursive: true });
+    try {
+      await mkdir(runnerDir);
+    } catch (error) {
+      if (!hasErrorCode(error, "EEXIST")) throw error;
+      throw new Exit(
+        `Runner directory already exists: ${runnerDir}`,
+        "Remove or recover this runner before creating it again",
+        undefined,
+        { tag: "RunnerDirectoryExists", cause: error },
+      );
+    }
+  }
 
+  private async setupRunnerDir(sharedPath: string, runnerDir: string) {
     for (const dir of HARDLINK_DIRS) {
       await this.hardLinkDir(join(sharedPath, dir), join(runnerDir, dir));
     }

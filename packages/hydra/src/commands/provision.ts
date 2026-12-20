@@ -92,11 +92,15 @@ async function register(
     provider: profile.provider,
     url: profile.url,
   };
-  const directoryExisted = existsSync(entry.directory);
+  let created = false;
   try {
-    await provider.create([id]);
+    await provider.create([id], {
+      onDirectoryCreated: () => {
+        created = true;
+      },
+    });
   } finally {
-    if (!directoryExisted && existsSync(join(entry.directory, RUNNER_FILE))) {
+    if (created && existsSync(join(entry.directory, RUNNER_FILE))) {
       const { agentId } = await readRunnerRegistration(entry.directory);
       await recordRunner(config, agentId === undefined ? entry : { ...entry, agentId });
     }
