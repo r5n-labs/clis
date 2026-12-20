@@ -1,0 +1,387 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+  "contractHash": "4860ea109a1c044624da6e2df72f6318282260c74dae7cfc558c4f6c813b1b3c",
+  "evidence": [
+    {
+      "at": "2026-12-20T14:06:30.392Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/claim-runner-directories-exclusively-during-provisioning.md has 10424 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 33421,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "7f1c6a49d431789034169174b18fd8ad606a9e5efc8c59c5a7804ae428e80566",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"packages/hydra/src/providers/GitHubRunnerProvider.ts\",\"line\":135,\"summary\":\"The design matches the code it changes. create checks existsSync at line 135, and setupRunnerDir calls mkdir(recursive) at line 351, in two separate steps. The catch at lines 145-146 runs rm -rf on any directory that has no .runner. provision.ts:95 takes an earlier, separate existsSync snapshot to decide whether to record. The plan replaces these with an exclusive non-recursive mkdir, cleanup only by the owner and a creation report. That closes both counterexamples, V4 and V5.\"},{\"severity\":\"info\",\"file\":\"packages/hydra/src/providers/GitHubRunnerProvider.ts\",\"line\":350,\"summary\":\"Dropping mkdir(runnerDir) from setupRunnerDir is safe for update. update only runs after provisioningProblem has ruled out a missing directory, and hardLinkDir (line 451) makes each hard-linked subdirectory with a recursive mkdir. For create, the claim already makes the directory before the symlink and cp steps run.\"},{\"severity\":\"minor\",\"file\":\"packages/hydra/src/providers/GitHubRunnerProvider.ts\",\"line\":141,\"summary\":\"The design calls onDirectoryCreated after the claim but before the existing try. If a callback throws, the claimed directory is never cleaned up, and the next start --create refuses it. The callback in provision.ts only sets a flag, so this is low-risk. Moving the call inside the try would make it airtight.\"},{\"severity\":\"info\",\"file\":\"packages/hydra/tests/runner-lifecycle.test.ts\",\"line\":109,\"summary\":\"The locked lifecycle test only checks that the message contains 'already exists'. The design keeps that message and adds the RunnerDirectoryExists tag, so AC-4 can still hold.\"},{\"severity\":\"info\",\"file\":null,\"line\":null,\"summary\":\"The contract's scope, locked tests, check names and invariants match the design's Decision and Tests sections. Each criterion has a named test check. The risks section openly states that the losing invocation now fails rather than retrying with the next id, and that this is left out of scope.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info packages/hydra/src/providers/GitHubRunnerProvider.ts:135: The design matches the code it changes. create checks existsSync at line 135, and setupRunnerDir calls mkdir(recursive) at line 351, in two separate steps. The catch at lines 145-146 runs rm -rf on any directory that has no .runner. provision.ts:95 takes an earlier, separate existsSync snapshot to decide whether to record. The plan replaces these with an exclusive non-recursive mkdir, cleanup only by the owner and a creation report. That closes both counterexamples, V4 and V5.",
+            "info packages/hydra/src/providers/GitHubRunnerProvider.ts:350: Dropping mkdir(runnerDir) from setupRunnerDir is safe for update. update only runs after provisioningProblem has ruled out a missing directory, and hardLinkDir (line 451) makes each hard-linked subdirectory with a recursive mkdir. For create, the claim already makes the directory before the symlink and cp steps run.",
+            "minor packages/hydra/src/providers/GitHubRunnerProvider.ts:141: The design calls onDirectoryCreated after the claim but before the existing try. If a callback throws, the claimed directory is never cleaned up, and the next start --create refuses it. The callback in provision.ts only sets a flag, so this is low-risk. Moving the call inside the try would make it airtight.",
+            "info packages/hydra/tests/runner-lifecycle.test.ts:109: The locked lifecycle test only checks that the message contains 'already exists'. The design keeps that message and adds the RunnerDirectoryExists tag, so AC-4 can still hold.",
+            "info: The contract's scope, locked tests, check names and invariants match the design's Decision and Tests sections. Each criterion has a named test check. The risks section openly states that the losing invocation now fails rather than retrying with the next id, and that this is left out of scope."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "a7001afe48357642c0f0e4ecb0ddc9fa1b3f1dfb"
+    },
+    {
+      "at": "2026-12-20T14:09:01.987Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/hydra/tests/provision-race.test.ts -t \"claims the runner directory exclusively\" --timeout 60000",
+              "durationMs": 933,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "exclusive",
+              "ok": true,
+              "outputSha256": "1d29a70a7bf8806b45dd21df750de072e9fb8047c601a1f398cc286504473269",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 7 filtered out\n 0 fail\n 7 expect() calls\nRan 1 test across 1 file. [873.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/provision-race.test.ts -t \"reports the directory it created\" --timeout 60000",
+              "durationMs": 1935,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reports",
+              "ok": true,
+              "outputSha256": "08b09fa920a8d2a924cbd1a5428cbfe9a8248fe12c626cc05305fc9cbe0d5631",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 4 pass\n 4 filtered out\n 0 fail\n 11 expect() calls\nRan 4 tests across 1 file. [1.89s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/provision-race.test.ts -t \"start --create\" --timeout 60000",
+              "durationMs": 2188,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "command",
+              "ok": true,
+              "outputSha256": "ae2f2b7e82195fb9839c3347cf70612238454a2734ab344de864d981471c87ac",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 3 pass\n 5 filtered out\n 0 fail\n 17 expect() calls\nRan 3 tests across 1 file. [2.15s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/runner-lifecycle.test.ts packages/hydra/tests/runner-safety.test.ts packages/hydra/tests/fleet-batch.test.ts packages/hydra/tests/update-rolling.test.ts --timeout 60000",
+              "durationMs": 43543,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "9ef72f18503f760dc9c265177713398764aae4d8a312fa4c091294f3ee7e9986",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 78 pass\n 0 fail\n 411 expect() calls\nRan 78 tests across 4 files. [43.52s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 434,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "b8cf12e6a48795a70f399c471dbe54093e9787c6247922ed1ababbe26d7147dc",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,510 files across 7 projects [832.32ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/hydra",
+              "durationMs": 678,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "5c6db84f52a562071f06b3f48902e7e3acdfb2e74bcaeea25b809467cbed862a",
+              "outputTail": "Checked 128 files in 510ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 246,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/hydra/tests/provision-race.test.ts": "4a3d3a16fcf4887fff1c5bb2077a94d23aef6c01d6184def9e7c73b678b2a131"
+      },
+      "treeHash": "524eeb3f7e6a57765deec97d045b2c1aba876afa"
+    },
+    {
+      "at": "2026-12-20T14:12:34.729Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 54018,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "d85f91d41c54419de72a2f19e79a94e2f069d20d8f6a60d41b19862db9160915",
+              "outputTail": "```json\n{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/hydra/src/providers/GitHubRunnerProvider.ts\",\"line\":136,\"summary\":\"options.onDirectoryCreated is called before the try block. If a caller's callback throws, the freshly claimed directory is never cleaned up and stays half-built, so later creates of that id are refused. The only caller (provision.ts) just sets a flag, so this cannot happen today, but calling the callback inside the try would make it robust.\"},{\"severity\":\"info\",\"file\":\"packages/hydra/src/providers/GitHubRunnerProvider.ts\",\"line\":346,\"summary\":\"claimRunnerDir makes the profile directory with a recursive mkdir, then claims the runner directory with a non-recursive mkdir. EEXIST becomes an Exit tagged RunnerDirectoryExists, with the error as its cause. runnerDirectory() still validates the id first and only allows a single path segment, so the non-recursive mkdir is always one level under the profile directory. setupRunnerDir no longer creates the runner directory, and update is unaffected because provisioningProblem rejects a missing directory first and hardLinkDir creates bin recursively.\"},{\"severity\":\"info\",\"file\":\"packages/hydra/src/commands/provision.ts\",\"line\":95,\"summary\":\"The record decision now depends only on this invocation's onDirectoryCreated report plus .runner being present. A refusal never records, and the existing partial-registration case (.runner written, then config.sh fails) is still recorded, which matches AC-3 and the fixed model.\"},{\"severity\":\"info\",\"file\":\"packages/hydra/tests/provision-race.test.ts\",\"line\":73,\"summary\":\"The new tests cover AC-1, AC-2 and AC-3 at both the provider and the command level. On the previous code the race tests would fail: the loser either throws an untyped EEXIST or removes the winner's bin and externals, and the V5 preload test leaves a registration with no record. The two tests that keep existing behaviour are marked as such in the contract. I did not run any of the checks or invariants in this read-only review.\"}]}\n```",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/hydra/src/providers/GitHubRunnerProvider.ts:136: options.onDirectoryCreated is called before the try block. If a caller's callback throws, the freshly claimed directory is never cleaned up and stays half-built, so later creates of that id are refused. The only caller (provision.ts) just sets a flag, so this cannot happen today, but calling the callback inside the try would make it robust.",
+            "info packages/hydra/src/providers/GitHubRunnerProvider.ts:346: claimRunnerDir makes the profile directory with a recursive mkdir, then claims the runner directory with a non-recursive mkdir. EEXIST becomes an Exit tagged RunnerDirectoryExists, with the error as its cause. runnerDirectory() still validates the id first and only allows a single path segment, so the non-recursive mkdir is always one level under the profile directory. setupRunnerDir no longer creates the runner directory, and update is unaffected because provisioningProblem rejects a missing directory first and hardLinkDir creates bin recursively.",
+            "info packages/hydra/src/commands/provision.ts:95: The record decision now depends only on this invocation's onDirectoryCreated report plus .runner being present. A refusal never records, and the existing partial-registration case (.runner written, then config.sh fails) is still recorded, which matches AC-3 and the fixed model.",
+            "info packages/hydra/tests/provision-race.test.ts:73: The new tests cover AC-1, AC-2 and AC-3 at both the provider and the command level. On the previous code the race tests would fail: the loser either throws an untyped EEXIST or removes the winner's bin and externals, and the V5 preload test leaves a registration with no record. The two tests that keep existing behaviour are marked as such in the contract. I did not run any of the checks or invariants in this read-only review."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/hydra/tests/provision-race.test.ts -t \"claims the runner directory exclusively\" --timeout 60000",
+              "durationMs": 975,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "exclusive",
+              "ok": true,
+              "outputSha256": "abf1298cb2d7783dcc8a078bea878073d9af460fa82ab5f766aae0891b5f264c",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 7 filtered out\n 0 fail\n 7 expect() calls\nRan 1 test across 1 file. [942.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/provision-race.test.ts -t \"reports the directory it created\" --timeout 60000",
+              "durationMs": 1091,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reports",
+              "ok": true,
+              "outputSha256": "577a2188d3724f854dde914e08e2cf142d1c6ff20f4bae6784fe6b2938022501",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 4 pass\n 4 filtered out\n 0 fail\n 11 expect() calls\nRan 4 tests across 1 file. [1065.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/provision-race.test.ts -t \"start --create\" --timeout 60000",
+              "durationMs": 1783,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "command",
+              "ok": true,
+              "outputSha256": "7fa1ebfe4b28bb4f96230dd424fdce6ba1b01cbac9fd98354aff6e552e85e5e9",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 3 pass\n 5 filtered out\n 0 fail\n 17 expect() calls\nRan 3 tests across 1 file. [1.76s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/runner-lifecycle.test.ts packages/hydra/tests/runner-safety.test.ts packages/hydra/tests/fleet-batch.test.ts packages/hydra/tests/update-rolling.test.ts --timeout 60000",
+              "durationMs": 59223,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "1bf5768c7af051fa7a47c53adb192a887624ec994569549a126b1cfc823767e5",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 78 pass\n 0 fail\n 411 expect() calls\nRan 78 tests across 4 files. [59.18s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 1169,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "301590a6f3d2074725b9e2fbd713fd77cfa09e6a0daabf50e02427829dc72f16",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,510 files across 7 projects [2.39s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/hydra",
+              "durationMs": 2178,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "75c28e26163f7b017e19533566b5578024b45c55ca9960639bb5a759f9dd003e",
+              "outputTail": "Checked 128 files in 1743ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 724,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/hydra/tests/provision-race.test.ts": "4a3d3a16fcf4887fff1c5bb2077a94d23aef6c01d6184def9e7c73b678b2a131"
+      },
+      "treeHash": "524eeb3f7e6a57765deec97d045b2c1aba876afa"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-20T14:04:14.900Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T14:04:36.264Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T14:04:49.087Z",
+      "by": null,
+      "detail": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T14:06:30.392Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T14:09:01.987Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T14:12:34.729Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "claim-runner-directories-exclusively-during-provisioning",
+  "journalStats": {
+    "check": 3,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 73602039424964
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/hydra/tests/fleet-batch.test.ts": "789ce4eef485c0deb77b62a61e00e39c54e4d56014b8ed086665fc812300cfa4",
+    "packages/hydra/tests/runner-lifecycle.test.ts": "6fabe0dbbece64b215d9edf9905599bfbd9d2d58a9ab7a44826e9cb89372623f",
+    "packages/hydra/tests/runner-safety.test.ts": "1b779b7a61a401123424f5330c21fff7308e38a67da179e55b95aab853ed6584",
+    "packages/hydra/tests/update-rolling.test.ts": "db35cf840d96f7313cd00dd48c9067ca6d4eef37a994a9234a60bb439a3906f8"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/hydra/tests/provision-race.test.ts": "4a3d3a16fcf4887fff1c5bb2077a94d23aef6c01d6184def9e7c73b678b2a131"
+  },
+  "status": "done"
+}
