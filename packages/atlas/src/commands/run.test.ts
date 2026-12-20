@@ -19,6 +19,8 @@ const USAGE_EXIT_CODE = 2;
 const TERMINAL_COLUMNS = 80;
 const TERMINAL_ROWS = 24;
 const REDIRECTED_EXEC = 'exec "$0" "$@" </dev/null >/dev/null 2>&1';
+const NON_FORWARDING_SHELL = '"$0" "$@"; :';
+const PROBE_SIGNAL = 0;
 
 const tempRoot = tempDirectoryFactory("atlas-run-");
 let tmpRoot: string;
@@ -81,17 +83,39 @@ async function waitForChild(ready: string): Promise<ChildReport> {
   return JSON.parse(await waitForFile(ready)) as ChildReport;
 }
 
-function atlasRunArgv(signal: string, log: string, ready: string): string[] {
+function atlasRunArgv(signal: string, log: string, ready: string, wrapper: string[] = []): string[] {
   return [
     process.execPath,
     "--no-env-file",
     CLI_ENTRY,
     "run",
     "--",
+    ...wrapper,
     process.execPath,
     "-e",
     signalRecorder(signal, log, ready),
   ];
+}
+
+function sendIfPresent(target: number, signal: NodeJS.Signals | typeof PROBE_SIGNAL): boolean {
+  try {
+    process.kill(target, signal);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isAlive(pid: number): boolean {
+  return sendIfPresent(pid, PROBE_SIGNAL);
+}
+
+function killLeftovers(atlas: { exitCode: number | null; pid: number }, children: ChildReport[]): void {
+  if (atlas.exitCode === null) sendIfPresent(-atlas.pid, "SIGKILL");
+  for (const { pid } of children) {
+    sendIfPresent(-pid, "SIGKILL");
+    sendIfPresent(pid, "SIGKILL");
+  }
 }
 
 describe("atlas run in process", () => {
@@ -267,18 +291,27 @@ describe("atlas run through the CLI", () => {
 });
 
 describe("atlas run signal handling", () => {
-  test("forwards a signal that arrives before the child exists once the child is spawned", async () => {
-    let listening = 0;
-    const exitCode = await runChild(() => {
-      listening = process.listenerCount("SIGTERM");
-      process.emit("SIGTERM", "SIGTERM");
-      return Bun.spawn([process.execPath, "-e", "setTimeout(() => {}, 30_000)"], { stdin: "ignore" });
-    });
+  test.each([
+    { group: "honours", separate: (ownGroup: boolean) => ownGroup },
+    { group: "ignores", separate: () => false },
+  ])(
+    "forwards a signal that arrives before the child exists once a child that $group its own group is spawned",
+    async ({ separate }) => {
+      let listening = 0;
+      const exitCode = await runChild((ownGroup) => {
+        listening = process.listenerCount("SIGTERM");
+        process.emit("SIGTERM", "SIGTERM");
+        return Bun.spawn([process.execPath, "-e", "setTimeout(() => {}, 30_000)"], {
+          detached: separate(ownGroup),
+          stdin: "ignore",
+        });
+      });
 
-    expect(listening).toBeGreaterThan(0);
-    expect(exitCode).toBe(TERMINATED_BY_SIGTERM);
-    expect(process.listenerCount("SIGTERM")).toBe(0);
-  });
+      expect(listening).toBeGreaterThan(0);
+      expect(exitCode).toBe(TERMINATED_BY_SIGTERM);
+      expect(process.listenerCount("SIGTERM")).toBe(0);
+    },
+  );
 
   test.each(["SIGTERM", "SIGINT", "SIGHUP"] as const)(
     "forwards a %s sent to atlas without a terminal to the child once and returns the child's exit code",
@@ -294,15 +327,17 @@ describe("atlas run signal handling", () => {
         stdout: "ignore",
       });
 
+      const children: ChildReport[] = [];
       try {
         const child = await waitForChild(ready);
+        children.push(child);
         atlas.kill(signal);
 
         expect(await withTimeout(atlas.exited)).toBe(SIGNAL_EXIT_CODE);
         expect(readFileSync(log, "utf8")).toBe(`${signal}\n`);
         expect(() => process.kill(child.pid, 0)).toThrow();
       } finally {
-        if (atlas.exitCode === null) process.kill(-atlas.pid, "SIGKILL");
+        killLeftovers(atlas, children);
       }
     },
     TEST_TIMEOUT_MS * 2,
@@ -322,8 +357,10 @@ describe("atlas run signal handling", () => {
         stdout: "ignore",
       });
 
+      const children: ChildReport[] = [];
       try {
         const child = await waitForChild(ready);
+        children.push(child);
         process.kill(-atlas.pid, signal);
 
         expect(await withTimeout(atlas.exited)).toBe(SIGNAL_EXIT_CODE);
@@ -331,7 +368,41 @@ describe("atlas run signal handling", () => {
         expect(child.terminal).toBe(false);
         expect(() => process.kill(child.pid, 0)).toThrow();
       } finally {
-        if (atlas.exitCode === null) process.kill(-atlas.pid, "SIGKILL");
+        killLeftovers(atlas, children);
+      }
+    },
+    TEST_TIMEOUT_MS * 2,
+  );
+
+  test.each([
+    { send: (atlas: { kill: (signal: NodeJS.Signals) => void }) => atlas.kill("SIGTERM"), target: "PID" },
+    { send: (atlas: { pid: number }) => process.kill(-atlas.pid, "SIGTERM"), target: "process group" },
+  ])(
+    "delivers a SIGTERM sent to atlas's $target without a terminal once to a subprocess the child does not signal",
+    async ({ send }) => {
+      const ready = join(tmpRoot, "ready");
+      const log = join(tmpRoot, "signals.log");
+      const atlas = Bun.spawn(atlasRunArgv("SIGTERM", log, ready, ["sh", "-c", NON_FORWARDING_SHELL]), {
+        cwd: project,
+        detached: true,
+        env: cliEnv(home),
+        stderr: "ignore",
+        stdin: "ignore",
+        stdout: "ignore",
+      });
+
+      const children: ChildReport[] = [];
+      try {
+        const grandchild = await waitForChild(ready);
+        children.push(grandchild);
+        send(atlas);
+
+        expect(await withTimeout(atlas.exited)).toBe(TERMINATED_BY_SIGTERM);
+        await until(() => !isAlive(grandchild.pid), "the grandchild to exit", { timeoutMs: TEST_TIMEOUT_MS });
+        expect(readFileSync(log, "utf8")).toBe("SIGTERM\n");
+        expect(grandchild.terminal).toBe(false);
+      } finally {
+        killLeftovers(atlas, children);
       }
     },
     TEST_TIMEOUT_MS * 2,
@@ -350,14 +421,15 @@ describe("atlas run signal handling", () => {
         terminal,
       });
 
+      const children: ChildReport[] = [];
       try {
-        await waitForChild(ready);
+        children.push(await waitForChild(ready));
         process.kill(-atlas.pid, "SIGINT");
 
         expect(await withTimeout(atlas.exited)).toBe(SIGNAL_EXIT_CODE);
         expect(readFileSync(log, "utf8")).toBe("SIGINT\n");
       } finally {
-        if (atlas.exitCode === null) process.kill(-atlas.pid, "SIGKILL");
+        killLeftovers(atlas, children);
         terminal.close();
       }
     },
@@ -377,15 +449,17 @@ describe("atlas run signal handling", () => {
         terminal,
       });
 
+      const children: ChildReport[] = [];
       try {
         const child = await waitForChild(ready);
+        children.push(child);
         process.kill(-atlas.pid, "SIGINT");
 
         expect(await withTimeout(atlas.exited)).toBe(SIGNAL_EXIT_CODE);
         expect(readFileSync(log, "utf8")).toBe("SIGINT\n");
         expect(child.terminal).toBe(true);
       } finally {
-        if (atlas.exitCode === null) process.kill(-atlas.pid, "SIGKILL");
+        killLeftovers(atlas, children);
         terminal.close();
       }
     },

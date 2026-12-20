@@ -1,4 +1,4 @@
-import { closeSync, openSync } from "node:fs";
+import { closeSync, constants, openSync } from "node:fs";
 import { args, Exit, errorCode, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import { loadAtlasConfig, resolveAtlasEnv } from "../services/config";
@@ -15,6 +15,7 @@ const FORWARDED_SIGNALS = ["SIGTERM", "SIGHUP", "SIGUSR1", "SIGUSR2"] as const;
 const TERMINAL_SIGNALS = ["SIGINT", "SIGQUIT"] as const;
 const CONTROLLING_TERMINAL = "/dev/tty";
 const WINDOWS_PLATFORM = "win32";
+const PROBE_FLAGS = constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOCTTY;
 
 export const run = defineCommand({
   args: args({
@@ -82,9 +83,13 @@ export async function runChild(spawn: (ownGroup: boolean) => Child): Promise<num
   const ownGroup = !terminalOwnsInterrupts && process.platform !== WINDOWS_PLATFORM;
   const early: NodeJS.Signals[] = [];
   let child: Child | undefined;
+  const deliver = (target: Child, signal: NodeJS.Signals): void => {
+    if (ownGroup) signalGroup(target, signal);
+    else target.kill(signal);
+  };
   const forward = (signal: NodeJS.Signals): void => {
     if (child === undefined) early.push(signal);
-    else child.kill(signal);
+    else deliver(child, signal);
   };
   const handlers = [...FORWARDED_SIGNALS, ...TERMINAL_SIGNALS].map((signal) => {
     const fromTerminal = terminalOwnsInterrupts && (TERMINAL_SIGNALS as readonly string[]).includes(signal);
@@ -95,10 +100,19 @@ export async function runChild(spawn: (ownGroup: boolean) => Child): Promise<num
 
   try {
     child = spawn(ownGroup);
-    for (const signal of early) child.kill(signal);
+    for (const signal of early) deliver(child, signal);
     return await child.exited;
   } finally {
     for (const { handler, signal } of handlers) process.off(signal, handler);
+  }
+}
+
+function signalGroup(child: Child, signal: NodeJS.Signals): void {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  try {
+    process.kill(-child.pid, signal);
+  } catch {
+    child.kill(signal);
   }
 }
 
@@ -113,7 +127,7 @@ function hasTerminal(): boolean {
 
 function hasControllingTerminal(): boolean {
   try {
-    closeSync(openSync(CONTROLLING_TERMINAL, "r"));
+    closeSync(openSync(CONTROLLING_TERMINAL, PROBE_FLAGS));
     return true;
   } catch {
     return false;
