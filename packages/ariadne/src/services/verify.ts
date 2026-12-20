@@ -34,7 +34,14 @@ import { localIds, localWindow } from "./verify/local";
 import { lockedOutcome } from "./verify/locks";
 import { recomputeTask } from "./verify/recompute";
 import { chosenPair, gatesOf, type References, referenceGates } from "./verify/reference";
-import { type PlannedGate, plannedGate, reproducedTask, runsNoCommand } from "./verify/reproduce";
+import {
+  notRerun,
+  type PlannedGate,
+  plannedGate,
+  reproducedTask,
+  runsNoCommand,
+  startsCommand,
+} from "./verify/reproduce";
 import { type ScopeBasis, scopeOutcome } from "./verify/scope";
 import { allWindow, baseWindow, changedTaskIds, doneIds, HEAD, startPositions } from "./verify/selection";
 import { decisionReview, signingSource } from "./verify/signatures";
@@ -50,6 +57,7 @@ export {
 } from "./verify/coverage";
 export { shortCommit } from "./verify/record-history";
 export { REF_CONFIG_INVALID, rangePolicy } from "./verify/ref-config";
+export { NOT_RERUN } from "./verify/reproduce";
 export type VerifyMode = { kind: "base"; ref: string } | { kind: "all" } | { kind: "local" };
 export type GateVerification = { gate: GateKind; recorded: boolean; current: boolean; ok: boolean; details: string[] };
 export type TaskVerification = {
@@ -140,7 +148,7 @@ export async function verify(root: string, mode: VerifyMode): Promise<VerifyRepo
   }
 
   const configured = await configChanges(root, window);
-  const tasks = await settleInOrder(context, plans);
+  const tasks = await settleInOrder(context, mode.kind === "local" ? withoutCommands(plans) : plans);
   const failed = tasks.filter((task) => !task.ok).map((task) => task.task);
   return { configChanges: configured, failed, mode: mode.kind, ref, tasks, uncovered: covered.uncovered };
 }
@@ -151,8 +159,19 @@ function coverageLabel(mode: VerifyMode): CoverageLabel {
     : { command: "ari verify", ref: null };
 }
 
+function withoutCommands(plans: ReadonlyMap<string, Plan>): Map<string, Plan> {
+  return new Map([...plans].map(([id, plan]) => [id, skippedCommands(plan)]));
+}
+
+function skippedCommands(plan: Plan): Plan {
+  const starting = plan.gates.filter(startsCommand);
+  if (starting.length === 0) return plan;
+  const gates = plan.gates.filter((gate) => !startsCommand(gate));
+  return { ...plan, attested: [...plan.attested, ...notRerun(starting)], gates };
+}
+
 async function settleInOrder(context: VerifyContext, plans: ReadonlyMap<string, Plan>): Promise<TaskVerification[]> {
-  const running = [...plans.values()].filter((plan) => plan.gates.length > 0);
+  const running = [...plans.values()].filter((plan) => plan.gates.some(startsCommand));
   const positions = running.length > 1 ? await startPositions(context.root, context.window) : new Map<string, number>();
   const position = ({ start }: Plan): number =>
     (start === null ? undefined : positions.get(start)) ?? Number.MAX_SAFE_INTEGER;
@@ -249,7 +268,7 @@ async function planTask(
   };
   const gates: PlannedGate[] = [];
   for (const gate of primary === undefined ? [] : reproducibleGates(reproduced, primary)) {
-    const planned = await plannedGate(context, history, reproduced, gate, basis);
+    const planned = await plannedGate(context, history, reproduced, gate, basis, judgedStage(record, gate.gate));
     if (planned !== null) gates.push(planned);
   }
   const current = currentStageName(references, record);
