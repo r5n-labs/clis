@@ -31,6 +31,7 @@ function rerunCommand(flags: InstallFlags): string {
     ["--agent", flags.agent],
     ["--hooks", flags.hooks],
     ["--git-hooks", flags.gitHooks],
+    ["--run-setup", flags.runSetup],
     ["--task-agent", flags.taskAgent],
     ["--task-model", flags.taskModel],
     ["--review-agent", flags.reviewAgent],

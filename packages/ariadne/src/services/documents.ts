@@ -41,7 +41,13 @@ export type NoteDocument =
   | { target: "task"; task: string; index: number; at: string; text: string }
   | { target: "knowledge"; entry: KnowledgeEntry }
   | { target: "local"; entry: KnowledgeEntry };
-export type NoteInput = { text: string; global: boolean; local?: boolean; kind?: string; scope?: readonly string[] };
+export type NoteInput = {
+  readText: () => Promise<string>;
+  global: boolean;
+  local?: boolean;
+  kind?: string;
+  scope?: readonly string[];
+};
 export type NewTaskInput = {
   title: string;
   pack?: string;
@@ -150,7 +156,7 @@ export async function doneDocument(root: string): Promise<Reported<DoneDocument>
 }
 
 export async function noteDocument(root: string, input: NoteInput): Promise<NoteDocument> {
-  const { global, kind, scope, text } = input;
+  const { global, kind, scope } = input;
   const local = input.local === true;
   if (global && local) {
     throw new UsageError(
@@ -165,6 +171,7 @@ export async function noteDocument(root: string, input: NoteInput): Promise<Note
   if (!isKnowledgeKind(entryKind)) {
     throw new UsageError(`--kind must be one of ${KNOWLEDGE_KINDS.join(", ")}, got "${entryKind}"`, "Pass --kind fact");
   }
+  const text = await input.readText();
   const draft = { kind: entryKind, scope: [...(scope ?? [])], text };
   if (local) return { entry: await addLocalNote(root, draft), target: "local" };
   if (global) return { entry: await addGlobalNote(root, draft), target: "knowledge" };

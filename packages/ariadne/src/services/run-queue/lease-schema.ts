@@ -48,9 +48,13 @@ export type Lease = {
   updated: string;
   unavailableRuns: number;
   skippedRuns: number;
+  interrupted: boolean;
+  interruptedRuns: number;
 };
 
 export const NO_SKIPPED_RUNS = 0;
+export const NOT_INTERRUPTED = false;
+export const NO_INTERRUPTED_RUNS = 0;
 
 const LEASE_KEYS = [
   "version",
@@ -71,6 +75,8 @@ const LEASE_KEYS = [
   "updated",
   "unavailableRuns",
   "skippedRuns",
+  "interrupted",
+  "interruptedRuns",
 ];
 const AGENT_KEYS = ["pid", "pgid", "start", "since", "exited"];
 const ACTION_KEYS = ["cwd", "command"];
@@ -93,6 +99,10 @@ function readLease(value: unknown): Lease {
     branch: readString(raw.branch, "branch"),
     commit: readNullableString(raw.commit, "commit"),
     fork: readString(raw.fork, "fork"),
+    interrupted: readOptional(raw.interrupted, NOT_INTERRUPTED, (value) => readBoolean(value, "interrupted")),
+    interruptedRuns: readOptional(raw.interruptedRuns, NO_INTERRUPTED_RUNS, (runs) =>
+      readNonNegativeInteger(runs, "interruptedRuns"),
+    ),
     pid: readPositiveInteger(raw.pid, "pid"),
     reason: readNullableString(raw.reason, "reason"),
     run: readString(raw.run, "run"),

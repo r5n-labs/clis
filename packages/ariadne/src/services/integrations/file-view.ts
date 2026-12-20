@@ -18,6 +18,13 @@ export const diskView: FileView = {
   },
 };
 
+export const linkSafeView: FileView = {
+  ...diskView,
+  remove: (base, file) => {
+    rmSync(join(base, file));
+  },
+};
+
 export function overlayView(): FileView {
   const overlay = new Map<string, string | null>();
   return {

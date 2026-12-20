@@ -89,8 +89,9 @@ export async function agentTurn(request: TurnRequest): Promise<TurnResult> {
     ...(request.hooks?.onSpawn === undefined ? {} : { onSpawn: request.hooks.onSpawn }),
   });
   if (ledger.turn !== null) closeOpenReviews(ledger, ledger.turn);
-  request.hooks?.onExit?.();
   const durationMs = Math.round(performance.now() - started);
+  const unchanged = !ran.timedOut && ran.exitCode !== 0 && (await treeHash(root, [RECORD_GLOB])) === before.tree;
+  if (!ran.timedOut && !unchanged) request.hooks?.onExit?.();
   const ended: TurnEnd = ran.timedOut ? "timed-out" : ran.exitCode === 0 ? "finished" : "exited";
   const base = { agent: agent.name, agentExitCode: ran.exitCode, durationMs, ended, model: agent.model, startedAt };
   const turn = (fields: Pick<AgentTurn, "failing" | "outcome" | "settled" | "stage">): AgentTurn => ({
@@ -113,9 +114,7 @@ export async function agentTurn(request: TurnRequest): Promise<TurnResult> {
     if ("frozen" in settled) return frozenTurn(turn, stage);
     return settled.recorded ? settledTurn(turn, settled.attempt, true) : silent(cause);
   }
-  if (ran.exitCode !== 0 && (await treeHash(root, [RECORD_GLOB])) === before.tree) {
-    return silent(`the agent ${agent.name} exited with ${ran.exitCode} and changed nothing`);
-  }
+  if (unchanged) return silent(`the agent ${agent.name} exited with ${ran.exitCode} and changed nothing`);
   const settled = await settleOrFrozen(request.settle, {});
   if ("frozen" in settled) return frozenTurn(turn, stage);
   return settledTurn(turn, settled.attempt, settled.recorded);

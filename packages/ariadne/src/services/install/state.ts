@@ -16,6 +16,8 @@ import { agentHooksInstalled, agentHooksText, settingsPending } from "../hooks/i
 import { settingsText } from "../hooks/settings-file";
 import { claudeStateServers } from "../legacy/claude-state";
 import { detectLegacy } from "../legacy/detect";
+import { throughLink } from "../paths";
+import { runGit } from "../repo";
 import { ARI_DIRECTORY, CONFIG_PATH, listProjectPacks, readConfig } from "../store";
 import { AGENTS_MD_TARGET, GIT_TARGET, INSTALL_AGENT_NAMES, targetId } from "./planner";
 import type {
@@ -37,15 +39,27 @@ const AGENT_BINARIES: Readonly<Record<InstallAgent, readonly string[]>> = {
   gemini: ["gemini"],
 };
 const FILE_ERRORS: ReadonlySet<string> = new Set(["EACCES", "EISDIR", "ELOOP", "ENOTDIR", "EPERM"]);
+const NUL = "\0";
+const PATH_SEPARATOR = "/";
+const MODE_END = " ";
+const PATH_START = "\t";
+const GITLINK_MODE = "160000";
+const CHECK_IGNORE_EXIT_CODES: readonly number[] = [0, 1];
+
+type IndexEntry = { mode: string; path: string };
 
 export async function detectInstallState(root: string, known?: AriConfig | null): Promise<InstallState> {
   const initialised = existsSync(join(root, CONFIG_PATH));
   const config = known !== undefined ? known : initialised ? readableConfig(root) : null;
   const projectPacks = existsSync(join(root, ARI_DIRECTORY)) ? listProjectPacks(root) : [];
-  const [agents, manager, hooksDirectory] = await Promise.all([
+  const [agents, manager, hooksDirectory, untracked] = await Promise.all([
     Promise.all(INSTALL_AGENT_NAMES.map(detectAgentInfo)),
     gitHookManager(root),
     gitHooksDirectory(root),
+    untrackedFiles(
+      root,
+      HOOK_ADAPTERS.map((adapter) => adapter.file),
+    ),
   ]);
   const targets = [
     ...(initialised ? [agentsMdState(root)] : []),
@@ -60,7 +74,8 @@ export async function detectInstallState(root: string, known?: AriConfig | null)
         () => agentHooksText(adapter, settingsText(root, adapter.file)) === settingsText(root, adapter.file),
       );
       const pending = attempt(() => settingsPending(adapter, settingsText(root, adapter.file)), adapter.file);
-      return pending.value === true ? { ...state, settingsPending: true } : state;
+      const marked = untracked.has(adapter.file) ? { ...state, untracked: true } : state;
+      return pending.value === true ? { ...marked, settingsPending: true } : marked;
     }),
     ...(manager === null ? [await gitState(root, hooksDirectory)] : []),
   ];
@@ -82,9 +97,52 @@ export async function detectInstallState(root: string, known?: AriConfig | null)
       reviewCommand: config?.review.command ?? null,
       task: config?.routing.default ?? null,
     },
+    runSetup: config?.run.setup ?? [],
     signingRequired: requiresSigning(config),
     targets,
   };
+}
+
+async function untrackedFiles(root: string, files: readonly string[]): Promise<ReadonlySet<string>> {
+  const links = new Map<string, boolean>();
+  const reachable = files.filter((file) => checkable(root, file, links));
+  if (reachable.length === 0) return new Set();
+  const entries = await indexEntries(root, reachable);
+  const tracked = new Set(entries.map((entry) => entry.path));
+  const submodules = entries.filter((entry) => entry.mode === GITLINK_MODE).map((entry) => entry.path);
+  const candidates = reachable.filter(
+    (file) => !tracked.has(file) && !submodules.some((path) => file.startsWith(`${path}${PATH_SEPARATOR}`)),
+  );
+  if (candidates.length === 0) return new Set();
+  const ignored = await runGit(root, ["check-ignore", "-z", "--stdin"], {
+    allowedExitCodes: CHECK_IGNORE_EXIT_CODES,
+    stdin: candidates.map((file) => `${file}${NUL}`).join(""),
+  });
+  const skipped = new Set(nulRecords(ignored.stdout));
+  return new Set(candidates.filter((file) => !skipped.has(file)));
+}
+
+function checkable(root: string, file: string, links: Map<string, boolean>): boolean {
+  try {
+    return !throughLink(root, file, links);
+  } catch (error) {
+    const code = errorCode(error);
+    if (code !== undefined && FILE_ERRORS.has(code)) return false;
+    throw error;
+  }
+}
+
+async function indexEntries(root: string, files: readonly string[]): Promise<IndexEntry[]> {
+  const tops = [...new Set(files.map((file) => file.split(PATH_SEPARATOR)[0] ?? file))];
+  const listed = await runGit(root, ["ls-files", "-z", "--stage", "--", ...tops]);
+  return nulRecords(listed.stdout).map((record) => ({
+    mode: record.slice(0, record.indexOf(MODE_END)),
+    path: record.slice(record.indexOf(PATH_START) + 1),
+  }));
+}
+
+function nulRecords(output: string): string[] {
+  return output.split(NUL).filter((record) => record.length > 0);
 }
 
 function readableConfig(root: string): AriConfig | null {

@@ -11,6 +11,7 @@ import {
   relevantAgents,
   targetId,
 } from "./planner";
+import { parseSetupCommand } from "./setup";
 import type { AgentKind, InstallAgent, InstallAnswers, InstallState } from "./types";
 
 export type InstallFlags = {
@@ -22,6 +23,7 @@ export type InstallFlags = {
   reviewAgent?: string;
   taskModel?: string;
   reviewModel?: string;
+  runSetup?: string;
   signing?: boolean;
 };
 
@@ -32,6 +34,7 @@ export type FlagAnswers = {
   agents: InstallAgent[] | undefined;
   kinds: ReadonlySet<TargetKindFlag> | undefined;
   routing: RoutingChoice | undefined;
+  runSetup: readonly string[] | undefined;
   signing: boolean | undefined;
 };
 
@@ -51,6 +54,7 @@ export function flagAnswers(flags: InstallFlags): FlagAnswers {
     kinds: kindFlags(flags),
     pack: text(flags.pack, "--pack"),
     routing: routingFlags(flags),
+    runSetup: flags.runSetup === undefined ? undefined : parseSetupCommand(flags.runSetup),
     signing: flags.signing,
   };
 }
@@ -65,7 +69,7 @@ export function signingOnly(fixed: FlagAnswers): boolean {
 }
 
 export function signingOnlyAnswers(state: InstallState, fixed: FlagAnswers): InstallAnswers {
-  return {
+  const answers = {
     agents: [],
     init: needsSetup(state, fixed),
     pack: fixed.pack ?? null,
@@ -73,6 +77,11 @@ export function signingOnlyAnswers(state: InstallState, fixed: FlagAnswers): Ins
     routing: null,
     targets: [],
   };
+  return withRunSetup(answers, fixed);
+}
+
+export function withRunSetup(answers: InstallAnswers, fixed: Pick<FlagAnswers, "runSetup">): InstallAnswers {
+  return fixed.runSetup === undefined ? answers : { ...answers, runSetup: fixed.runSetup };
 }
 
 function hasLayers(fixed: FlagAnswers): boolean {
@@ -95,7 +104,8 @@ export function unattendedAnswers(state: InstallState, fixed: FlagAnswers, yes: 
   if (signingOnly(fixed)) return signingOnlyAnswers(state, fixed);
   const layers = hasLayers(fixed);
   if (!layers && !yes) {
-    return { agents: [], init: true, pack: fixed.pack ?? null, recommended: false, routing: null, targets: [] };
+    const bare = { agents: [], init: true, pack: fixed.pack ?? null, recommended: false, routing: null, targets: [] };
+    return withRunSetup(bare, fixed);
   }
   const missing: string[] = [];
   const init = needsSetup(state, fixed);
@@ -106,7 +116,7 @@ export function unattendedAnswers(state: InstallState, fixed: FlagAnswers, yes: 
   if (fixed.kinds === undefined && !yes) missing.push(KIND_FLAGS);
   if (missing.length > 0) throw missingFlags(missing, noneFound);
   const recommended = fixed.kinds === undefined;
-  return {
+  const answers = {
     agents: chosen,
     init,
     pack: fixed.pack ?? null,
@@ -114,6 +124,7 @@ export function unattendedAnswers(state: InstallState, fixed: FlagAnswers, yes: 
     routing: fixed.routing ?? null,
     targets: recommended ? candidateTargets(state, chosen, init) : explicitTargets(chosen, fixed.kinds ?? new Set()),
   };
+  return withRunSetup(answers, fixed);
 }
 
 function missingFlags(missing: readonly string[], noneFound: boolean): UsageError {

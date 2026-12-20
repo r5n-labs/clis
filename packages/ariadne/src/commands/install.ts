@@ -46,6 +46,7 @@ import {
 import { projectRoot, requireOutsideRun } from "./shared";
 
 const NOTE_FORMAT = { format: (line: string) => line };
+const RUN_SETUP_COMMAND = "ari install --run-setup";
 
 const installArgs = args({
   agent: { description: `Agents to set up, comma-separated: ${INSTALL_AGENT_NAMES.join(", ")}`, type: "string" },
@@ -59,6 +60,11 @@ const installArgs = args({
   pack: { description: "Default methodology pack for new tasks, written to .ari/config.json", type: "string" },
   reviewAgent: { description: "Agent for the review gate and 'ari review' (with --task-agent)", type: "string" },
   reviewModel: { description: "Model for the review agent (default: the agent CLI's own)", type: "string" },
+  runSetup: {
+    description:
+      "One command that prepares each run worktree, split into argv without a shell and written to run.setup in .ari/config.json; a person then trusts it",
+    type: "string",
+  },
   signing: {
     description:
       "Require signed decisions: set decisions.signing to required and list your SSH signing key in .ari/allowed_signers",
@@ -85,6 +91,7 @@ export const install = defineCommand({
     "ari install --git-hooks",
     "ari install --agent claude,codex --yes --check",
     "ari install --signing",
+    'ari install --run-setup "bun install"',
     "ari install --dry-run --json",
     "ari install --agent claude,codex --hooks --task-agent claude --review-agent codex --review-model gpt-5.5",
   ],
@@ -98,6 +105,7 @@ export const install = defineCommand({
 type InstallContext = CommandContext<AriadneState, typeof installArgs>;
 
 async function runInstall(ctx: InstallContext): Promise<number> {
+  if (ctx.args.runSetup !== undefined) requireOutsideRun(RUN_SETUP_COMMAND);
   if (ctx.args.signing === true) requireOutsideRun(SIGNING_COMMAND);
   const root = await projectRoot();
   const fixed = flagAnswers(ctx.args);

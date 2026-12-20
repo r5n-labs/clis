@@ -1,3 +1,5 @@
+import { dirname } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { Exit, UsageError } from "@r5n/cli-core";
 import { AGENT_PRESETS, isTaskOnlyPreset, taskOnlyPresetError } from "../agents/presets";
 import type { RoutingChoice } from "../agents/routing-setup";
@@ -53,6 +55,8 @@ const CLAUDE_AGENT: InstallAgent = "claude";
 const PRESET_NAMES = AGENT_PRESETS.map((preset) => preset.name);
 const ID_SEPARATOR = ":";
 const PROJECT: InstallScope = "project";
+const RUN_SETUP_TRUST_FIX =
+  "A person reviews it with 'ari approve --config' and trusts it with 'ari approve --config --yes'";
 
 export function targetId(kind: AgentKind, agent: InstallAgent): string {
   return `${kind}${ID_SEPARATOR}${agent}`;
@@ -134,12 +138,11 @@ export function planInstall(state: InstallState, answers: InstallAnswers): Insta
   const requested = new Set(answers.targets);
   const drops = answers.recommended ? duplicateDrops(state, answers.targets) : [];
   const dropped = new Map(drops.map(({ id, reason }) => [id, reason]));
-  const config: PlannedTarget[] = initialising
-    ? [
-        planned(CONFIG_TARGET, null, "config", "project", CONFIG_FILE, null),
-        planned(AGENTS_MD_TARGET, null, "config", "project", AGENTS_FILE, null),
-      ]
-    : [];
+  const configRow = initialising || answers.runSetup !== undefined;
+  const config: PlannedTarget[] = [
+    ...(configRow ? [planned(CONFIG_TARGET, null, "config", "project", CONFIG_FILE, null)] : []),
+    ...(initialising ? [planned(AGENTS_MD_TARGET, null, "config", "project", AGENTS_FILE, null)] : []),
+  ];
   const kinds = new Set(options.filter((option) => requested.has(option.id)).map((option) => option.kind));
   const chosen = options.flatMap((option): PlannedTarget[] => {
     const wanted = requested.has(option.id) || (option.skip !== null && kinds.has(option.kind));
@@ -149,7 +152,7 @@ export function planInstall(state: InstallState, answers: InstallAnswers): Insta
     return [planned(option.id, option.agent, option.kind, option.scope, option.file, skip)];
   });
   const routing = answers.routing === null ? [] : [planned("routing", null, "routing", "project", CONFIG_FILE, null)];
-  const { signing } = answers;
+  const { runSetup, signing } = answers;
   const signed =
     signing === undefined ? [] : [planned(SIGNING_TARGET, null, "signing", "project", ALLOWED_SIGNERS_PATH, null)];
   return {
@@ -159,6 +162,7 @@ export function planInstall(state: InstallState, answers: InstallAnswers): Insta
     targets: [...config, ...chosen, ...routing, ...signed],
     warnings: installWarnings(state, { ...answers, targets: answers.targets.filter((id) => !dropped.has(id)) }),
     ...(signing === undefined ? {} : { signing }),
+    ...(runSetup === undefined ? {} : { runSetup }),
   };
 }
 
@@ -175,6 +179,8 @@ export function installWarnings(state: InstallState, answers: InstallAnswers): I
     ...hiddenAgentsMd(context),
     ...managedGitHooks(context),
     ...hooksTwice(context),
+    ...untrackedHooks(context, options),
+    ...untrustedRunSetup(context),
     ...blockedTargets(context, options),
   ];
 }
@@ -246,6 +252,36 @@ function hooksTwice({ effective, installed, requested, state }: WarningContext):
     const message = `${label} also runs Claude Code's hooks from ${CLAUDE_HOOKS_FILE}, so every ari hook would run twice there`;
     return [warning("hooks-twice", message, fix, drop)];
   });
+}
+
+function untrackedHooks({ requested, state }: WarningContext, options: readonly TargetOption[]): InstallWarning[] {
+  const written = new Set(
+    options
+      .filter((option) => option.skip === null && option.problem === null && requested.has(option.id))
+      .map((option) => option.id),
+  );
+  return state.targets.flatMap((target) => {
+    if (target.kind !== "hooks" || target.untracked !== true || !written.has(target.id)) return [];
+    return [
+      warning(
+        "hooks-untracked",
+        `${target.file} is untracked and not ignored by git, so formatters and linters that walk the repository will read it`,
+        `Commit ${target.file}, or add ${dirname(target.file)}/ to .gitignore`,
+      ),
+    ];
+  });
+}
+
+function untrustedRunSetup({ answers, state }: WarningContext): InstallWarning[] {
+  const argv = answers.runSetup;
+  if (argv === undefined || isDeepStrictEqual(state.runSetup ?? [], [argv])) return [];
+  return [
+    warning(
+      "run-setup-untrusted",
+      `run.setup will start ${JSON.stringify(argv)} in every new run worktree, and ari runs it only once a person trusts it`,
+      RUN_SETUP_TRUST_FIX,
+    ),
+  ];
 }
 
 function blockedTargets({ requested }: WarningContext, options: readonly TargetOption[]): InstallWarning[] {

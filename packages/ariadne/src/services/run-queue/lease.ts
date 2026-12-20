@@ -5,7 +5,14 @@ import { compareStrings } from "../../domain/compare";
 import { stableStringify } from "../../domain/json";
 import { withLock } from "../record-lock";
 import { isTaskId, writeAtomically } from "../store";
-import { type Lease, NO_SKIPPED_RUNS, parseLease, stateHint } from "./lease-schema";
+import {
+  type Lease,
+  NO_INTERRUPTED_RUNS,
+  NO_SKIPPED_RUNS,
+  NOT_INTERRUPTED,
+  parseLease,
+  stateHint,
+} from "./lease-schema";
 import { JSON_EXTENSION, leaseLockPath, leasePath, type RunPaths } from "./paths";
 
 const NOT_FOUND = "ENOENT";
@@ -54,8 +61,13 @@ export function updateLease(paths: RunPaths, id: string, change: (lease: Lease) 
 }
 
 export function storeLease(paths: RunPaths, lease: Lease): Lease {
-  const { skippedRuns, ...rest } = lease;
-  const stored = skippedRuns === NO_SKIPPED_RUNS ? rest : lease;
+  const { interrupted, interruptedRuns, skippedRuns, ...rest } = lease;
+  const stored = {
+    ...rest,
+    ...(skippedRuns === NO_SKIPPED_RUNS ? {} : { skippedRuns }),
+    ...(interrupted === NOT_INTERRUPTED ? {} : { interrupted }),
+    ...(interruptedRuns === NO_INTERRUPTED_RUNS ? {} : { interruptedRuns }),
+  };
   writeAtomically(leasePath(paths, lease.task), stableStringify(stored));
   return lease;
 }

@@ -64,6 +64,22 @@ async function killed(child: Bun.Subprocess<"ignore", "pipe", "pipe">): Promise<
   await child.exited;
 }
 
+function passingThenWaiting(rerun: string): string {
+  return [
+    `echo $$ > "${marker("$id.leader")}"`,
+    `if [ -e '${marker("$id.first")}' ]; then ${rerun}; exit; fi`,
+    `: > '${marker("$id.first")}'; ${WRITE_OWN_FILE}; : > "${marker("$id.started")}"`,
+    `until [ -e '${marker("release")}' ]; do sleep 0.1; done`,
+  ].join("\n");
+}
+
+async function vanished(id: string): Promise<void> {
+  await killed(await startedRun(id));
+  const group = leader(id);
+  process.kill(-group, SIGKILL);
+  await waitFor(() => !alive(group), "the killed agent group");
+}
+
 async function oneTask(script: string, fields = basicContract("a")): Promise<QueueAgent> {
   const agent = queueAgent(repo, script);
   await repo.commitAll("agent");
@@ -276,6 +292,65 @@ describe("a run that another run holds", () => {
     } finally {
       stranger.kill(SIGKILL);
     }
+  });
+});
+
+describe("a turn whose agent group vanished while no run watched it", () => {
+  test("does not settle a task whose agent died before finishing its turn, even when its checks already pass", async () => {
+    const agent = await oneTask(passingThenWaiting(WRITE_OWN_FILE));
+    await vanished("a");
+    const group = leader("a");
+    const turns = agent.turns().length;
+
+    const next = await runAll(repo);
+
+    expect(next.report.recovered).toContainEqual({
+      detail: `the agent group ${group} ended before its run recorded how the turn ended`,
+      id: "a",
+      kind: "agent-gone",
+    });
+    expect(agent.turns()).toHaveLength(turns + 1);
+    expect(agent.prompts()[turns]).toContain(INTERRUPTED_LINE);
+    expect(taskOf(next.report, "a").outcome).toBe("integrated");
+    expect(await attemptsOnBranch("a")).toBe(0);
+  });
+
+  test("reruns a vanished turn with the interrupted line when a person's ari run takes its worktree over", async () => {
+    const agent = await oneTask(passingThenWaiting(WRITE_OWN_FILE));
+    await vanished("a");
+    const turns = agent.turns().length;
+
+    const person = await ari(repo, ["run", "--json"], { cwd: worktreeOf(repo, "a") });
+
+    expect(person.exitCode).toBe(0);
+    expect(JSON.parse(person.stdout)).toMatchObject({ outcome: "done", settles: [] });
+    expect(agent.turns()).toHaveLength(turns + 1);
+    expect(agent.prompts()[turns]).toContain(INTERRUPTED_LINE);
+  });
+
+  test("ends a vanished turn's task unavailable, then blocked, when its agent dies at once on every rerun", async () => {
+    editConfig(repo, (config) => {
+      config.run = NO_RETRIES;
+    });
+    const agent = await oneTask(passingThenWaiting("exit 3"));
+    await vanished("a");
+    const turns = agent.turns().length;
+
+    const unavailable = await runAll(repo);
+
+    expect(taskOf(unavailable.report, "a").outcome).toBe("unavailable");
+    expect(agent.turns()).toHaveLength(turns + 1);
+    expect(agent.prompts()[turns]).toContain(INTERRUPTED_LINE);
+
+    const blocked = await runAll(repo);
+
+    const task = taskOf(blocked.report, "a");
+    expect(task).toMatchObject({
+      action: { command: 'ari approve a --answer "<answer>"', cwd: worktreeOf(repo, "a") },
+      outcome: "blocked",
+    });
+    expect(task.reason).toContain("ended unavailable in 2 runs in a row");
+    expect(agent.turns()).toHaveLength(turns + 2);
   });
 });
 

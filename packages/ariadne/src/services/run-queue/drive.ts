@@ -15,6 +15,9 @@ import { updateRecord } from "../store";
 import { blockTask, FROZEN_GATES_CHANGED, startTask } from "../workflow";
 import {
   contractReason,
+  DRIVER_ENDED_CAUSE,
+  DRIVER_STOPPED_CAUSE,
+  INTERRUPTED_RUNS_BEFORE_BLOCK,
   personAction,
   SKIPPED_RUNS_BEFORE_BLOCK,
   skippedQuestion,
@@ -24,11 +27,18 @@ import {
   type WaitsFor,
 } from "./actions";
 import { deleteRef, RUN_GIT_FAILED, reasonOf, revision, taskStateDirectory } from "./git";
-import { claimLease, leaseHooks } from "./hooks";
+import { claimLease, leaseHooks, UNCOUNTED } from "./hooks";
 import { cleanUp, commitTask, type Integration, integrateTask, type StepFailure } from "./integrate";
 import { keep, keepRefused } from "./kept";
 import { readLease, removeLease, updateLease, writeLease } from "./lease";
-import { LEASE_VERSION, type Lease, type LeaseState } from "./lease-schema";
+import {
+  LEASE_VERSION,
+  type Lease,
+  type LeaseState,
+  NO_INTERRUPTED_RUNS,
+  NO_SKIPPED_RUNS,
+  NOT_INTERRUPTED,
+} from "./lease-schema";
 import type { Location } from "./location";
 import type { RunPaths } from "./paths";
 import type { Mark, Owner } from "./recovery";
@@ -64,6 +74,7 @@ export type Queue = {
   report: RunQueueReport;
   known: { tip: string };
   picked: Set<string>;
+  driving: Set<string>;
   marks: Map<string, Mark>;
   unavailable: Map<string, string>;
   interrupted: Map<string, string>;
@@ -78,12 +89,34 @@ export type Queue = {
   notify: Notifier;
 };
 
+type Bound = {
+  cause: string;
+  limit: number;
+  runs: (lease: Lease) => number;
+  counted: (runs: number) => Partial<Lease>;
+};
+
 export const UNAVAILABLE_RUNS_BEFORE_BLOCK = 2;
 export const UNAVAILABLE_TASKS_BEFORE_STOP = 2;
 
 const CONFIG_NOT_TRUSTED = "ConfigNotTrusted";
 const AGENT_START_FAILED = "AgentStartFailed";
 const DESIGN_DIRECTORY = ".ari/designs";
+const COUNTED_MARKS: readonly Mark[] = ["interrupted", "gone"];
+const COUNTED_STATES: readonly LeaseState[] = ["running", "leftover"];
+const NO_AGENT: Partial<Lease> = { agent: null };
+const ENDED: Bound = {
+  cause: DRIVER_ENDED_CAUSE,
+  counted: (skippedRuns) => ({ skippedRuns }),
+  limit: SKIPPED_RUNS_BEFORE_BLOCK,
+  runs: (lease) => lease.skippedRuns,
+};
+const STOPPED: Bound = {
+  cause: DRIVER_STOPPED_CAUSE,
+  counted: (interruptedRuns) => ({ interruptedRuns }),
+  limit: INTERRUPTED_RUNS_BEFORE_BLOCK,
+  runs: (lease) => lease.interruptedRuns,
+};
 const OUTCOMES: Record<LeaseState, TaskOutcome> = {
   blocked: "blocked",
   creating: "running",
@@ -147,6 +180,7 @@ export async function driveLease(queue: Queue, lease: Lease, mark: Mark | null):
     return saveReport(queue);
   }
   if (mark === "commit" || lease.state === "integration") return integrateLease(queue, claimed);
+  if (mark !== null && (await boundReached(queue, claimed, mark))) return;
   if (mark !== null) return queue.loop(queue, claimed, mark);
   const { record } = (await taskView(lease.worktree, lease.task)).task;
   if (record.status === "ready") {
@@ -235,7 +269,14 @@ async function prepareAndRun(queue: Queue, lease: Lease): Promise<void> {
 export async function startRunning(queue: Queue, lease: Lease, fields: Partial<Lease>): Promise<boolean> {
   const id = lease.task;
   queue.drivers.delete(id);
-  const running = patch(queue, id, { action: null, reason: null, state: "running", step: null, ...fields });
+  const running = patch(queue, id, {
+    action: null,
+    interrupted: NOT_INTERRUPTED,
+    reason: null,
+    state: "running",
+    step: null,
+    ...fields,
+  });
   await recordWithStage(queue, entryOf(queue, running, null));
   if (await taskInputsChanged(lease.worktree, id)) {
     await settleState(queue, id, "waiting", contractReason(id), "contract");
@@ -262,8 +303,8 @@ export async function runLoop(queue: Queue, lease: Lease, resume: RunResume | un
         clock: queue.options.clock,
         hooks: {
           ...hooks,
-          onSettled: () => {
-            hooks.onSettled?.();
+          onSettled: (settled) => {
+            hooks.onSettled?.(settled);
             refreshTotals(queue, id);
           },
         },
@@ -290,7 +331,7 @@ export async function settleRun(queue: Queue, lease: Lease, result: RunEnding): 
   const id = lease.task;
   switch (result.outcome) {
     case "done":
-      patch(queue, id, { skippedRuns: 0, unavailableRuns: 0 });
+      patch(queue, id, { ...UNCOUNTED, unavailableRuns: 0 });
       return integrateLease(queue, readLease(queue.paths, id) ?? lease);
     case "blocked":
       return settleState(queue, id, "blocked", result.reason, "approval");
@@ -327,7 +368,7 @@ async function loopFailure(queue: Queue, id: string, error: Exit): Promise<void>
   if (error._tag === FROZEN_GATES_CHANGED) return settleState(queue, id, "waiting", reasonOf(error), "contract");
   if (error._tag === AGENT_START_FAILED) {
     const reason = reasonOf(error);
-    const updated = patch(queue, id, { action: null, reason, skippedRuns: 0, state: "unavailable" });
+    const updated = patch(queue, id, { ...UNCOUNTED, action: null, reason, state: "unavailable" });
     await recordWithStage(queue, entryOf(queue, updated, null));
     queue.stopped = true;
     queue.report.reason = reason;
@@ -336,16 +377,34 @@ async function loopFailure(queue: Queue, id: string, error: Exit): Promise<void>
   return skipLoop(queue, id, reasonOf(error));
 }
 
-async function skipLoop(queue: Queue, id: string, cause: string): Promise<void> {
-  await haltIfInterrupted();
-  const lease = readLease(queue.paths, id) as Lease;
-  const runs = lease.skippedRuns + 1;
-  if (runs >= SKIPPED_RUNS_BEFORE_BLOCK) {
-    const question = skippedQuestion(id, runs, cause, lease.worktree);
-    if (await blockRecord(queue, lease, question)) return settleState(queue, id, "blocked", question, "approval");
+async function boundReached(queue: Queue, lease: Lease, mark: Mark): Promise<boolean> {
+  if (!COUNTED_MARKS.includes(mark) || !COUNTED_STATES.includes(lease.state)) return false;
+  const bound = lease.interrupted ? STOPPED : ENDED;
+  const runs = bound.runs(lease) + 1;
+  if (runs < bound.limit) {
+    patch(queue, lease.task, bound.counted(runs));
+    return false;
   }
-  const reason = skippedReason(cause, lease.worktree);
-  const skipped = patch(queue, id, { action: null, reason, skippedRuns: runs, state: "skipped" });
+  await blockOrSkip(queue, lease, bound, NO_AGENT);
+  return true;
+}
+
+async function skipLoop(queue: Queue, id: string, cause: string): Promise<void> {
+  await blockOrSkip(queue, readLease(queue.paths, id) as Lease, { ...ENDED, cause }, {});
+}
+
+async function blockOrSkip(queue: Queue, lease: Lease, bound: Bound, fields: Partial<Lease>): Promise<void> {
+  await haltIfInterrupted();
+  const id = lease.task;
+  const runs = bound.runs(lease) + 1;
+  if (runs >= bound.limit) {
+    const question = skippedQuestion(id, runs, bound.cause, lease.worktree);
+    if (await blockRecord(queue, lease, question)) {
+      return settleState(queue, id, "blocked", question, "approval", fields);
+    }
+  }
+  const reason = skippedReason(bound.cause, lease.worktree);
+  const skipped = patch(queue, id, { ...fields, ...bound.counted(runs), action: null, reason, state: "skipped" });
   await recordWithStage(queue, entryOf(queue, skipped, null));
 }
 
@@ -381,9 +440,9 @@ async function unavailable(queue: Queue, id: string, cause: string): Promise<voi
     return settleState(queue, id, "blocked", question, "approval");
   }
   const updated = patch(queue, id, {
+    ...UNCOUNTED,
     action: null,
     reason: cause,
-    skippedRuns: 0,
     state: "unavailable",
     unavailableRuns: runs,
   });
@@ -399,10 +458,11 @@ async function settleState(
   state: LeaseState,
   reason: string | null,
   waitsFor: WaitsFor,
+  fields: Partial<Lease> = {},
 ): Promise<void> {
   const lease = readLease(queue.paths, id) as Lease;
   const action = personAction(lease, state, waitsFor);
-  const updated = patch(queue, id, { action, reason, skippedRuns: 0, state, unavailableRuns: 0 });
+  const updated = patch(queue, id, { ...fields, ...UNCOUNTED, action, reason, state, unavailableRuns: 0 });
   await recordWithStage(queue, entryOf(queue, updated, null));
 }
 
@@ -514,10 +574,12 @@ function freshLease(queue: Queue, id: string, worktree: string): Lease {
     branch: taskBranch(id),
     commit: null,
     fork: queue.known.tip,
+    interrupted: NOT_INTERRUPTED,
+    interruptedRuns: NO_INTERRUPTED_RUNS,
     pid: queue.me.pid,
     reason: null,
     run: queue.run,
-    skippedRuns: 0,
+    skippedRuns: NO_SKIPPED_RUNS,
     start: queue.me.start,
     state: "creating",
     step: null,

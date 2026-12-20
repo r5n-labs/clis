@@ -94,6 +94,20 @@ function summary(rows: readonly Row[]): string[] {
   return rows.map((row) => `${row.kind}:${row.agent ?? "-"} ${row.file ?? "-"} ${row.action}`);
 }
 
+const SHARED_SKILLS = [
+  "ariadne",
+  "ariadne-design",
+  "ariadne-contract",
+  "ariadne-implement",
+  "ariadne-review",
+  "ariadne-memory",
+];
+const CLAUDE_SKILLS = [...SHARED_SKILLS, "ariadne-setup"];
+
+function skillRows(agent: string, directory: string, names: readonly string[]): string[] {
+  return names.map((name) => `skill:${agent} ${directory}/${name} removed`);
+}
+
 describe("ari uninstall", () => {
   test("gives every file back as it was, removes what ari created and keeps what is not ari's", async () => {
     repo.write(".claude/settings.json", TEAM_SETTINGS);
@@ -110,10 +124,10 @@ describe("ari uninstall", () => {
     expect(summary(report.targets)).toEqual([
       "git:- .git/hooks/pre-commit removed",
       "git:- .git/hooks/pre-push removed",
-      "skill:cursor .cursor/skills removed",
-      "skill:gemini .gemini/skills removed",
-      "skill:codex .agents/skills removed",
-      "skill:claude .claude/skills removed",
+      ...skillRows("cursor", ".cursor/skills", SHARED_SKILLS),
+      ...skillRows("gemini", ".gemini/skills", SHARED_SKILLS),
+      ...skillRows("codex", ".agents/skills", SHARED_SKILLS),
+      ...skillRows("claude", ".claude/skills", CLAUDE_SKILLS),
       "mcp:cursor .cursor/mcp.json removed",
       "mcp:gemini .gemini/settings.json restored",
       "mcp:codex .codex/config.toml removed",
@@ -254,7 +268,7 @@ describe("ari uninstall selections", () => {
     const { report } = await uninstallJson(["--agent", "claude", "--yes"]);
 
     expect(summary(report.targets)).toEqual([
-      "skill:claude .claude/skills removed",
+      ...skillRows("claude", ".claude/skills", CLAUDE_SKILLS),
       "mcp:claude .mcp.json restored",
       "hooks:claude .claude/settings.json removed",
       "memory:claude .claude/settings.json removed",
@@ -307,7 +321,7 @@ describe("ari uninstall selections", () => {
 
     const { report } = await uninstallJson(["--agent", "claude", "--skills", "--yes"]);
 
-    expect(summary(report.targets)).toEqual(["skill:claude .claude/skills removed"]);
+    expect(summary(report.targets)).toEqual(skillRows("claude", ".claude/skills", CLAUDE_SKILLS));
     expect(repo.read(".claude/skills/team-style/SKILL.md")).toBe(own);
     expect(readdirSync(join(repo.root, ".claude/skills"))).toEqual(["team-style"]);
     expect(existsSync(join(repo.root, ".agents/skills/ariadne-design/SKILL.md"))).toBe(true);
@@ -321,14 +335,14 @@ describe("ari uninstall selections", () => {
 
     const codex = await uninstallJson(["--agent", "codex", "--skills", "--yes"]);
 
-    expect(summary(codex.report.targets)).toEqual(["skill:codex .agents/skills removed"]);
+    expect(summary(codex.report.targets)).toEqual(skillRows("codex", ".agents/skills", SHARED_SKILLS));
     expect(existsSync(join(repo.root, ".agents"))).toBe(false);
     expect(existsSync(join(repo.root, setup))).toBe(true);
     expect(readdirSync(join(repo.root, ".claude/skills"))).toHaveLength(7);
 
     const claude = await uninstallJson(["--agent", "claude", "--skills", "--yes"]);
 
-    expect(summary(claude.report.targets)).toEqual(["skill:claude .claude/skills removed"]);
+    expect(summary(claude.report.targets)).toEqual(skillRows("claude", ".claude/skills", CLAUDE_SKILLS));
     expect(existsSync(join(repo.root, ".claude/skills"))).toBe(false);
   });
 
@@ -439,7 +453,7 @@ describe("ari uninstall --scope user", () => {
     expect(result.exitCode).toBe(0);
     expect(report).toMatchObject({ ok: true, root: null, scope: "user" });
     expect(summary(report.targets)).toEqual([
-      "skill:codex ~/.agents/skills removed",
+      ...skillRows("codex", "~/.agents/skills", SHARED_SKILLS),
       "mcp:codex ~/.codex/config.toml restored",
     ]);
     expect(repo.read(".codex/config.toml")).toContain("mcp_servers.ari");

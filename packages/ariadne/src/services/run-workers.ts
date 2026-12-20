@@ -10,7 +10,7 @@ import {
   recoverLeftovers,
   settleRecovered,
 } from "./run-queue/adoption";
-import { withinTask } from "./run-queue/boundary";
+import { startWithinTask, withinTask } from "./run-queue/boundary";
 import { branchRef } from "./run-queue/branch";
 import { type Candidate, candidates, currentTip, worktreeFootprint } from "./run-queue/candidates";
 import { entryOf, type Queue, recordWithStage, settleRun, startRunning, workerFailure } from "./run-queue/drive";
@@ -82,7 +82,7 @@ async function startOne(queue: Queue, pool: WorkerPool, list: readonly Candidate
   const passed: Footprint[] = [];
   for (const candidate of list) {
     if (!candidate.slot) {
-      await withinTask(queue, candidate.id, candidate.start);
+      await startWithinTask(queue, candidate.id, candidate.start);
       announce(queue, candidate.id);
       await queue.notify.flush();
       return true;
@@ -93,7 +93,7 @@ async function startOne(queue: Queue, pool: WorkerPool, list: readonly Candidate
       passed.push(footprint);
       continue;
     }
-    await withinTask(queue, candidate.id, candidate.start);
+    await startWithinTask(queue, candidate.id, candidate.start);
     if (!pool.running.has(candidate.id)) announce(queue, candidate.id);
     await queue.notify.flush();
     return true;

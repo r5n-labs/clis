@@ -215,6 +215,7 @@ async function agentFate(context: RecoveryContext, lease: Lease): Promise<AgentF
       context.recovered.push({ detail: `stopped the agent group ${agent.pgid}`, id, kind: "agent-stopped" });
       return "interrupted";
     case "reused":
+      if (lease.interrupted) return "interrupted";
       context.recovered.push({
         detail: `pid ${agent.pid} now names another process, so the agent group ${agent.pgid} is gone`,
         id,
@@ -228,9 +229,14 @@ async function agentFate(context: RecoveryContext, lease: Lease): Promise<AgentF
     }
     case "empty":
       if (agent.exited) return "exited";
-      context.recovered.push({ detail: `the agent group ${agent.pgid} ended on its own`, id, kind: "agent-gone" });
+      if (lease.interrupted) return "interrupted";
+      context.recovered.push({ detail: agentGoneDetail(agent.pgid), id, kind: "agent-gone" });
       return "gone";
   }
+}
+
+export function agentGoneDetail(pgid: number): string {
+  return `the agent group ${pgid} ended before its run recorded how the turn ended`;
 }
 
 async function classify(context: RecoveryContext, lease: Lease, fate: AgentFate): Promise<Recovery> {

@@ -10,6 +10,7 @@ import {
   needsSetup,
   signingOnly,
   signingOnlyAnswers,
+  withRunSetup,
 } from "../services/install/answers";
 import {
   AGENT_KINDS,
@@ -28,7 +29,7 @@ import {
   targetOptions,
 } from "../services/install/planner";
 import { SIGNING_QUESTION, signingOffer, usableSigning } from "../services/install/signing";
-import type { InstallAgent, InstallAnswers, InstallState } from "../services/install/types";
+import type { InstallAgent, InstallAnswers, InstallState, WarningCode } from "../services/install/types";
 import { insideRun } from "../services/run-marker";
 import { fitLine, versionOf, warningText } from "./install-render";
 
@@ -36,9 +37,10 @@ const DEFAULT_PACK = "basic";
 const MINIMUM_ROUTING_AGENTS = 2;
 const MODEL_PLACEHOLDER = "CLI default";
 const CANDIDATE_NAME_WIDTH = 10;
+const CHOSEN_TARGET_WARNINGS: readonly WarningCode[] = ["hooks-untracked", "run-setup-untrusted"];
 
 export async function promptAnswers(state: InstallState, fixed: FlagAnswers): Promise<InstallAnswers> {
-  if (signingOnly(fixed)) return signingOnlyAnswers(state, fixed);
+  if (signingOnly(fixed)) return withChosenWarnings(state, signingOnlyAnswers(state, fixed));
   const { init, pack } = await setupStep(state, fixed);
   const agents = fixed.agents ?? (await agentsStep(state));
   showWarnings(state, { agents, init, targets: [] }, ["agent-not-found", "legacy-integrations", "agents-md-skipped"]);
@@ -46,8 +48,15 @@ export async function promptAnswers(state: InstallState, fixed: FlagAnswers): Pr
     fixed.kinds === undefined ? await targetsStep(state, agents, init) : explicitTargets(agents, fixed.kinds);
   const routing = fixed.routing ?? (await routingStep(state, agents, state.initialised || init));
   const signing = fixed.signing === undefined ? await signingStep(state, state.initialised || init) : undefined;
-  const answers: InstallAnswers = { agents, init, pack, recommended: false, routing, targets };
-  return signing === undefined ? answers : { ...answers, signing };
+  const answers = withRunSetup({ agents, init, pack, recommended: false, routing, targets }, fixed);
+  return withChosenWarnings(state, signing === undefined ? answers : { ...answers, signing });
+}
+
+function withChosenWarnings(state: InstallState, answers: InstallAnswers): InstallAnswers {
+  for (const warning of installWarnings(state, answers)) {
+    if (CHOSEN_TARGET_WARNINGS.includes(warning.code)) warn(warning.message, warning.fix);
+  }
+  return answers;
 }
 
 async function signingStep(state: InstallState, ready: boolean): Promise<SetupResult | undefined> {

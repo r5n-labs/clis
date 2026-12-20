@@ -49,10 +49,12 @@ export type GitShim = { directory: string; log: string; calls: () => GitCall[] }
 export type GitCall = { cwd: string; args: string };
 export type ShimAnswer = { args: string; cwd: string; exitCode: number; when?: string };
 export type ShimHold = { args: string; cwd: string; marker: string; flag: string };
+export type ShimInterrupt = { file: string; holds: string };
 
 const EXECUTABLE_MODE = 0o755;
 const TURN_SEPARATOR = "\t";
 const HOLD_POLL_SECONDS = 0.1;
+const INTERRUPT_GRACE_SECONDS = 1;
 const LOCK_HOLDER_SECONDS = 600;
 
 export const WORKTREES = ".ari-worktrees";
@@ -132,22 +134,41 @@ export const WRITE_OWN_FILE = 'mkdir -p "$id" && echo done > "$id/file.txt"';
 
 export function gitShim(
   repo: TestRepo,
-  options: { killOn?: string; answer?: ShimAnswer; hold?: ShimHold } = {},
+  options: {
+    killOn?: string;
+    killAfter?: string;
+    armedBy?: string;
+    answer?: ShimAnswer;
+    hold?: ShimHold;
+    interruptWhen?: ShimInterrupt;
+  } = {},
 ): GitShim {
   const directory = join(repo.parent, "git-shim");
   const log = join(repo.parent, "git-calls.log");
   const marker = join(repo.parent, "git-shim-killed");
+  const matched = join(repo.parent, "git-shim-matched");
   const real = Bun.which("git") ?? "git";
   mkdirSync(directory, { recursive: true });
-  const kill =
+  const armed = options.armedBy === undefined ? "" : `[ -e '${options.armedBy}' ] && `;
+  const killRun = `: > '${marker}'; kill -9 $PPID; exit 1`;
+  const killOn =
     options.killOn === undefined
       ? ""
-      : `case "$*" in ${options.killOn}) if [ ! -e '${marker}' ]; then : > '${marker}'; kill -9 $PPID; exit 1; fi ;; esac\n`;
+      : `case "$*" in ${options.killOn}) if ${armed}[ ! -e '${marker}' ]; then ${killRun}; fi ;; esac\n`;
+  const killAfter =
+    options.killAfter === undefined
+      ? ""
+      : `if [ -e '${matched}' ] && [ ! -e '${marker}' ]; then ${killRun}; fi\ncase "$*" in ${options.killAfter}) if ${armed}[ ! -e '${matched}' ]; then : > '${matched}'; fi ;; esac\n`;
+  const kill = `${killOn}${killAfter}`;
+  const interrupt =
+    options.interruptWhen === undefined
+      ? ""
+      : interruptLine(options.interruptWhen, join(repo.parent, "git-shim-interrupted"));
   const answer = options.answer === undefined ? "" : answerLine(options.answer);
   const hold = options.hold === undefined ? "" : holdLine(options.hold, real);
   writeFileSync(
     join(directory, "git"),
-    `#!/bin/sh\nprintf '%s\\t%s\\n' "$PWD" "$*" >> '${log}'\n${kill}${answer}${hold}exec '${real}' "$@"\n`,
+    `#!/bin/sh\nprintf '%s\\t%s\\n' "$PWD" "$*" >> '${log}'\n${kill}${interrupt}${answer}${hold}exec '${real}' "$@"\n`,
   );
   chmodSync(join(directory, "git"), EXECUTABLE_MODE);
   return {
@@ -164,6 +185,10 @@ export function gitShim(
     directory,
     log,
   };
+}
+
+function interruptLine({ file, holds }: ShimInterrupt, sent: string): string {
+  return `if [ ! -e '${sent}' ] && grep -q '${holds}' '${file}' 2>/dev/null; then : > '${sent}'; kill -INT $PPID; sleep ${INTERRUPT_GRACE_SECONDS}; fi\n`;
 }
 
 function answerLine({ args, cwd, exitCode, when }: ShimAnswer): string {

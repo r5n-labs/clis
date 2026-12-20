@@ -1,7 +1,9 @@
-import { Exit } from "@r5n/cli-core";
-import { parseConfig } from "../domain/config";
+import { isDeepStrictEqual } from "node:util";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
+import { configProblem, parseConfig } from "../domain/config";
 import {
   type InstallAction,
+  isJsonObject,
   jsonObjectText,
   parseJsonObject,
   settingsText,
@@ -43,15 +45,36 @@ export function upsertAgentsBlock(root: string): { path: string; action: Install
   return { action: writeSettings(root, AGENTS_FILE, next), path: AGENTS_FILE };
 }
 
-export function initialiseConfig(root: string, pack: string | null): InstallAction {
-  return writeSettings(root, CONFIG_FILE, configText(settingsText(root, CONFIG_FILE), pack));
+export function initialiseConfig(
+  root: string,
+  pack: string | null,
+  runSetup: readonly string[] | null = null,
+): InstallAction {
+  return writeSettings(root, CONFIG_FILE, configText(settingsText(root, CONFIG_FILE), pack, runSetup));
 }
 
-export function configText(text: string | null, pack: string | null): string {
+export function configText(
+  text: string | null,
+  pack: string | null,
+  runSetup: readonly string[] | null = null,
+): string {
   const base = text ?? defaultConfigText();
   const settings = parseJsonObject(CONFIG_FILE, base);
-  const current = parseConfig(settings).pack;
-  return pack === null || current === pack ? base : jsonObjectText(base, { ...settings, pack });
+  const current = parseConfig(settings);
+  const packChanged = pack !== null && current.pack !== pack;
+  const setup = runSetup === null || isDeepStrictEqual(current.run.setup, [runSetup]) ? null : [runSetup];
+  if (!packChanged && setup === null) return base;
+  const withPack = packChanged ? { ...settings, pack } : settings;
+  const run = isJsonObject(settings.run) ? settings.run : {};
+  const next = setup === null ? withPack : { ...withPack, run: { ...run, setup } };
+  const problem = configProblem(next);
+  if (problem === null) return jsonObjectText(base, next);
+  throw new Exit(
+    `ari cannot write the configuration: ${problem}`,
+    `Fix ${CONFIG_FILE}, then run 'ari install' again`,
+    FAILURE_EXIT_CODE,
+    { tag: "InvalidConfig" },
+  );
 }
 
 export function agentsBlockText(existing: string | null): string {

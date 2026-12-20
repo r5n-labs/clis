@@ -77,8 +77,9 @@ async function runTarget(context: Context, target: PlannedTarget): Promise<Targe
 }
 
 function configFile({ mode, plan, root, view }: Context): InstallAction {
-  if (mode === "apply") return initialiseConfig(root, plan.pack);
-  return previewWrite(view, root, CONFIG_PATH, (before) => configText(before, plan.pack));
+  const runSetup = plan.runSetup ?? null;
+  if (mode === "apply") return initialiseConfig(root, plan.pack, runSetup);
+  return previewWrite(view, root, CONFIG_PATH, (before) => configText(before, plan.pack, runSetup));
 }
 
 function agentsBlock({ mode, root, view }: Context): InstallAction {
