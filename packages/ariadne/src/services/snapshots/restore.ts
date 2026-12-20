@@ -30,7 +30,7 @@ export type RestoreReport = {
 };
 
 type Plan = { write: { artifact: SnapshotArtifact; before: RestoredFile["before"] }[]; unchanged: string[] };
-type Applied = { written: RestoredFile[]; unchanged: string[] };
+type Applied = { written: RestoredFile[]; unchanged: string[]; stoppedBy: string | null };
 type Restorable = { entry: SaveEntry; designs: SnapshotArtifact[]; notRestored: RestoreReport["notRestored"] };
 type Inspection = { before: RestoredFile["before"] } | { problem: string };
 type RestoreRequest = { root: string; state: string; config: AriConfig; id: string; dryRun: boolean; clock: Clock };
@@ -50,12 +50,14 @@ function restoreFrom(request: RestoreRequest): RestoreReport {
   const { clock, config, dryRun, root, state } = request;
   const { designs, entry, notRestored } = loadRestorable(request);
   const plan = planWrites(root, designs);
-  const reportOf = (applied: Applied, ledger: string | null): RestoreReport =>
-    reportFor(entry, { dryRun, ledger, notRestored, ...applied });
+  const reportOf = ({ unchanged, written }: Pick<Applied, "unchanged" | "written">, ledger: string | null) =>
+    reportFor(entry, { dryRun, ledger, notRestored, unchanged, written });
   if (dryRun || plan.write.length === 0) return reportOf({ unchanged: plan.unchanged, written: pending(plan) }, null);
+  const at = clock();
   const applied = applyPlan(root, plan);
-  if (applied.written.length === 0) return reportOf(applied, null);
-  return reportOf(applied, logRestore(state, config, entry, applied.written, clock()));
+  const ledger = applied.written.length === 0 ? null : logRestore(state, config, entry, applied.written, at);
+  if (applied.stoppedBy !== null) throw stoppedMidway(applied.stoppedBy, applied.written, ledger);
+  return reportOf(applied, ledger);
 }
 
 function loadRestorable({ config, id, root, state }: RestoreRequest): Restorable {
@@ -126,10 +128,10 @@ function reportFor(
 }
 
 function applyPlan(root: string, plan: Plan): Applied {
-  const applied: Applied = { unchanged: [...plan.unchanged], written: [] };
+  const applied: Applied = { stoppedBy: null, unchanged: [...plan.unchanged], written: [] };
   for (const { artifact } of plan.write) {
     const inspected = inspect(root, artifact.path);
-    if ("problem" in inspected) throw notOrdinary([inspected.problem]);
+    if ("problem" in inspected) return { ...applied, stoppedBy: inspected.problem };
     const { before } = inspected;
     if (before?.sha256 === artifact.file.sha256) {
       applied.unchanged.push(artifact.path);
@@ -201,6 +203,14 @@ function notOrdinary(problems: readonly string[]): Exit {
   return new Exit(
     `A restore would write through a path that is not an ordinary file: ${problems.join("; ")}`,
     `${NOTHING_CHANGED} Replace it with a regular file or remove it, then restore again`,
+  );
+}
+
+function stoppedMidway(problem: string, written: readonly RestoredFile[], ledger: string | null): Exit {
+  if (ledger === null) return notOrdinary([problem]);
+  return new Exit(
+    `A restore stopped part-way: after it had written ${written.map(({ path }) => path).join(", ")}, ${problem}`,
+    `The bytes that it replaced are kept in snapshot entry ${ledger}, which 'ari memory --snapshots ${ledger}' prints. Replace the path with a regular file or remove it, then restore again`,
   );
 }
 

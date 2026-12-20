@@ -441,7 +441,7 @@ By hand, `ari memory --snapshot [--task <id>] [--reason <text>]` (the active tas
 
 An automatic snapshot is best effort and never decides anything. When it fails (the directory cannot be written, an entry or the pack cannot be read), the hook writes a warning to stderr and allows, like the other events that do not decide permissions, and `ari approve` and `ari done` write the warning to stderr and finish as they would have: the exit code and the result are unchanged. A snapshot that was written adds an optional `snapshot` field with its id to the result of `ari approve` and `ari done` (and a line to their text); without one, those results are as they were. `ari memory --snapshot` itself fails like any command.
 
-`config.snapshots.keep` (default 25) bounds the entries per task, counting saves and restores. After a write, the oldest entries beyond the limit are deleted, and the ids of the deleted entries are recorded in the `pruned` list of the entry that caused it. An entry that a restore just used is never the one it prunes. Neither setting is part of the gates hash.
+`config.snapshots.keep` (default 25) bounds the entries per task, counting saves and restores. After a write, the oldest entries beyond the limit are deleted, and the ids of the deleted entries are recorded in the `pruned` list of the entry that caused it. An entry that a restore just used is never the one it prunes. The id of an entry comes from the time that a save or a restore reads once it holds the snapshot lock, so the id order is the order in which the entries were committed, which pruning and the comparison with the latest save rely on. Neither setting is part of the gates hash.
 
 #### Restore
 
@@ -459,7 +459,7 @@ A restore that is not a dry run takes the snapshot lock before it reads the entr
 
 A restore that wrote files is itself an entry (`kind: "restore"`), with the id of the snapshot it restored and, for each file, the bytes it replaced (`null` for a file that did not exist) and the hash it wrote. That is how an overwritten design can be found again, with `ari memory --snapshots <id> --json`. There is no command that undoes a restore; the log is there to be read.
 
-When every design already holds the saved bytes, a restore writes nothing, logs no entry and reports the files as unchanged with `ledger: null`. A symbolic link, or a path that is not a regular file, is refused before anything is written.
+When every design already holds the saved bytes, a restore writes nothing, logs no entry and reports the files as unchanged with `ledger: null`. A symbolic link, or a path that is not a regular file, that the restore finds when it plans is refused before anything is written. One that appears after the plan, while the restore writes (an editor can create it between the plan and a write), stops the restore at that file: the files it had already written are logged, so the bytes they replaced are kept, and the command fails and names that entry; when it had written nothing, nothing is logged and nothing was changed.
 
 `ari memory --snapshots [--task <id>]` prints the entries oldest first and the entries it cannot read, and `ari memory --snapshots <id>` prints the plan summary and the saved context pack, with the integrity problems of an entry whose text does not match its hashes. `--json` gives everything. Every entry is validated with the same strictness as the sleep ledger, and `ari doctor` warns about an entry that cannot be read or is not intact, and about a directory that cannot be written.
 

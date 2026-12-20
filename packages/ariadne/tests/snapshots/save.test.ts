@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hashContract } from "../../src/domain/contract";
 import { sha256Hex } from "../../src/domain/hash";
+import { type Clock, systemClock } from "../../src/services/clock";
 import { saveSnapshot } from "../../src/services/snapshots/save";
 import { ari, ariJson, expectOk } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
@@ -16,6 +17,7 @@ import {
   expectFailure,
   save,
   snapshotIds,
+  snapshotLockPath,
   startSdlc,
   readEntry as storedEntry,
   TASK,
@@ -173,6 +175,20 @@ describe("ari memory --snapshot", () => {
     const second = await saveSnapshot(repo.root, { clock, task: id });
 
     expect([first.id, second.id]).toEqual(["20261129T100000000Z", "20261129T100000000Z-2"]);
+  });
+
+  test("takes the timestamp of its entry under the snapshot lock, so the ids follow the order of the commits", async () => {
+    const id = await startSdlc(repo);
+    const lockHeldAtRead: boolean[] = [];
+    const lockedClock: Clock = () => {
+      lockHeldAtRead.push(existsSync(snapshotLockPath(repo)));
+      return systemClock();
+    };
+
+    const saved = await saveSnapshot(repo.root, { clock: lockedClock, task: id });
+
+    expect(saved.saved).toBe(true);
+    expect(lockHeldAtRead).toEqual([true]);
   });
 
   test("does not capture a design that is a symbolic link, and says why", async () => {
