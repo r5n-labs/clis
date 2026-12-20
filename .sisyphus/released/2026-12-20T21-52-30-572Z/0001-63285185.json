@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "ari note took its text only from its arguments, ari install could not write run.setup, and ari uninstall --skills reported one row per agent and removed files through links. ari note now reads --file or --stdin under the same guards as argument text; ari install --run-setup writes run.setup without a shell and never carries trust over; uninstall works per skill directory and never through a link; and ari install warns about an untracked hooks file.\n\nUnattended runs settled a turn whose agent group vanished from the tree it left, so they could integrate a task no agent had finished, and nothing bounded a run that died in every turn. A vanished turn is now resumed with one interrupted turn, a handled interrupt is recorded in the lease, and a task whose driving run keeps dying is blocked after 2 deaths or 3 handled stops in a row. Leases can hold interrupted and interruptedRuns, which ari 0.11 and earlier reject.",
+      "hash": "20c7bf5",
+      "message": "read notes from files, set run setup on install and rerun vanished turns (#192)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "feat(ariadne): read notes from files, set run setup on install and rerun vanished turns (#192)",
+      "type": "feat"
+    }
+  ],
+  "id": "0001-63285185",
+  "message": "Features",
+  "minor": [
+    "@r5n/ariadne"
+  ]
+}
