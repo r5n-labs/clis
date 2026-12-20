@@ -1,0 +1,197 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "5dbab08c0a3b699a7ca184f8f2b65044db71bc2e",
+  "contractHash": "6a2ddba51cad38a401b9069b71efdfc9f3a831c75176958ebb61e3b22ac1cdae",
+  "evidence": [
+    {
+      "at": "2026-12-20T16:21:45.266Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/active-pointer.test.ts --timeout 60000",
+              "durationMs": 5023,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "pointer",
+              "ok": true,
+              "outputSha256": "67ec9a26feee03135b53c94136647122915399fb473efc9fd8ea1b0183e834e6",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 7 pass\n 0 fail\n 31 expect() calls\nRan 7 tests across 1 file. [5.01s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/worktrees.test.ts --timeout 60000",
+              "durationMs": 3035,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "worktrees",
+              "ok": true,
+              "outputSha256": "12a853c057ce9e8625d1b164694c91ea76cda309e13a459a30fb43a48f02b85d",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 4 pass\n 0 fail\n 19 expect() calls\nRan 4 tests across 1 file. [3.02s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/judged-tree.test.ts --timeout 60000",
+              "durationMs": 1402,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "judged",
+              "ok": true,
+              "outputSha256": "fa0c47e0f98484019fc9876189c043ef6f8fe98b7c525cef11e1cecdfc9937ad",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 0 fail\n 5 expect() calls\nRan 1 test across 1 file. [1391.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/workflow.test.ts --timeout 60000",
+              "durationMs": 21968,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "evidence",
+              "ok": true,
+              "outputSha256": "d4f233752afb8243ba81fde31eacb018dff9644b622c77e340e7c1a888e2f3ab",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 28 pass\n 0 fail\n 129 expect() calls\nRan 28 tests across 1 file. [21.96s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel packages/ariadne/tests/cli/workflow.test.ts packages/ariadne/tests/cli/concurrency.test.ts packages/ariadne/tests/cli/review-recheck.test.ts packages/ariadne/tests/cli/review-unavailable.test.ts packages/ariadne/tests/cli/done-waiting.test.ts packages/ariadne/tests/cli/review.test.ts packages/ariadne/tests/cli/trust.test.ts packages/ariadne/tests/cli/run-queue.test.ts packages/ariadne/tests/cli/run-integration.test.ts --timeout 120000",
+              "durationMs": 64132,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "60ccc9aa5573f5665443f30a306efba157dfec8c10a2e4b69f00cb3f5d11de1a",
+              "outputTail": "bun test v1.4.5 (a7733435c) 16x PARALLEL\n\n 98 pass\n 0 fail\n 541 expect() calls\nRan 98 tests across 9 files. [64.12s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 189,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "c2d937e07b0f67a757fae6bbc47b03dbcf384794619d4bb03b7d715a4c85b861",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,511 files across 7 projects [372.12ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 500,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "ba55b5dd1cedd60abb9eb967030340a1a82818481697b02e7c6754db70ed8a51",
+              "outputTail": "Checked 607 files in 416ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 132,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "d4590971eaf0e328eeaf8613d0ba9e451112cd7479c2c233c7edb498be0b315b",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1267 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "8 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/judged-tree.test.ts": "9ebee226a907ef94a871a32586cf7bb37a352bf29d078590713cb94c2e151fca",
+        "packages/ariadne/tests/services/active-pointer.test.ts": "6e3736b94f121f102212a3035aa9ad1138293fa0cef72496f7a1160a5fbb824e",
+        "packages/ariadne/tests/services/workflow.test.ts": "f05c33846be7da267d612299f0569d57296937e73712c44eaff9028de382481c",
+        "packages/ariadne/tests/services/worktrees.test.ts": "a29ec9a58f0e121227c60c0e7f0c444d4414321ac3fd61244fd61a9fea7b9645"
+      },
+      "treeHash": "dad5010c049d0e702d5f74d78ae90405181def71"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-20T15:54:50.670Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T15:55:26.297Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T15:55:29.748Z",
+      "by": null,
+      "detail": "5dbab08c0a3b699a7ca184f8f2b65044db71bc2e",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T16:21:45.266Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "address-review-keep-one-active-task-per-worktree",
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 54622632830528
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/judged-tree.test.ts": "9ebee226a907ef94a871a32586cf7bb37a352bf29d078590713cb94c2e151fca",
+    "packages/ariadne/tests/services/active-pointer.test.ts": "6e3736b94f121f102212a3035aa9ad1138293fa0cef72496f7a1160a5fbb824e",
+    "packages/ariadne/tests/services/workflow.test.ts": "f05c33846be7da267d612299f0569d57296937e73712c44eaff9028de382481c",
+    "packages/ariadne/tests/services/worktrees.test.ts": "a29ec9a58f0e121227c60c0e7f0c444d4414321ac3fd61244fd61a9fea7b9645"
+  },
+  "status": "done"
+}

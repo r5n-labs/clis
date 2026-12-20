@@ -148,6 +148,7 @@ export type StageCompletion = {
   attempts: number;
   budget: number;
   recorded: boolean;
+  warnings: string[];
 };
 export type ResolvedTask = { task: Task; knowledgeId: string | null };
 export type BlockedTask = Task & { withheld: string[] };
@@ -327,8 +328,9 @@ export async function completeStage(root: string, options: CompletionOptions = {
     outcome: result,
     recorded: true,
     task: { contract, record },
+    warnings: [],
   });
-  const unrecorded = { ...summary, attempts: task.record.attempts, next: null, recorded: false, task };
+  const unrecorded = { ...summary, attempts: task.record.attempts, next: null, recorded: false, task, warnings: [] };
 
   if (options.successOnly === true && !SUCCESS_ONLY_CLASSES.includes(outcome)) {
     return { ...unrecorded, outcome: outcome === "unavailable" ? "unavailable" : "failed" };
@@ -371,8 +373,8 @@ export async function completeStage(root: string, options: CompletionOptions = {
   const advanced = { contract, record };
   if (finished) {
     removeJournal(workspace.state, contract.id);
-    await releaseWorktree(workspace, contract.id);
-    return settled(record, "done");
+    const released = await releaseWorktree(workspace, contract.id);
+    return { ...settled(record, "done"), warnings: released === null ? [] : [released] };
   }
   return { ...settled(record, "advanced"), next: instructionFor(advanced, pack) };
 }
@@ -678,8 +680,13 @@ function restorePointer(state: string, previous: ActivePointer | null, id: strin
   }
 }
 
-async function releaseWorktree(workspace: Workspace, id: string): Promise<void> {
-  withLock(await claimLockPath(workspace.root), CLAIM_SUBJECT, () => clearActive(workspace.state, id));
+async function releaseWorktree(workspace: Workspace, id: string): Promise<string | null> {
+  try {
+    withLock(await claimLockPath(workspace.root), CLAIM_SUBJECT, () => clearActive(workspace.state, id));
+    return null;
+  } catch (error) {
+    return `Task "${id}" is done, but ari could not clear the active pointer of this worktree (${errorMessage(error)}); a pointer on a done task holds nothing, and the next 'ari task <id> --start' replaces it`;
+  }
 }
 
 async function requireClaimable(workspace: Workspace, id: string): Promise<void> {

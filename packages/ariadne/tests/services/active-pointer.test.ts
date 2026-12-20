@@ -9,7 +9,7 @@ import {
   stateDirectory,
   writeActive,
 } from "../../src/services/store";
-import { startTask } from "../../src/services/workflow";
+import { POINTER_NOT_RESTORED, startTask } from "../../src/services/workflow";
 import { ari, CLI_ENTRY, cliEnv } from "../helpers/cli";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { AT, type ContractFields, clock, readyContract } from "../helpers/tasks";
@@ -19,6 +19,8 @@ const READ_ONLY = 0o555;
 const WRITABLE = 0o755;
 const LOCK_DIRECTORY = "locks";
 const EARLIER = "2026-11-28T09:00:00.000Z";
+const RECORD_FAILURE = "the record disk is full";
+const POINTER_FAILURE = "the pointer disk is full";
 
 const repo = perTestRepo(() => createRepo());
 
@@ -82,6 +84,27 @@ function doneThenStart(finished: string, started: string, report: string): strin
   `;
 }
 
+function withFailingStore(argv: readonly string[], overrides: string): string {
+  return `
+    import { mock } from "bun:test";
+    const original = { ...(await import(${JSON.stringify(STORE_MODULE)})) };
+    mock.module(${JSON.stringify(STORE_MODULE)}, () => ({ ...original, ${overrides} }));
+    process.argv = [process.execPath, "ari", ...${JSON.stringify(argv)}];
+    await import(${JSON.stringify(CLI_ENTRY)});
+  `;
+}
+
+function runWithFailingStore(
+  argv: readonly string[],
+  overrides: string,
+): { exitCode: number; stdout: string; stderr: string } {
+  const run = Bun.spawnSync([process.execPath, "--eval", withFailingStore(argv, overrides)], {
+    cwd: repo.root,
+    env: cliEnv(repo),
+  });
+  return { exitCode: run.exitCode, stderr: run.stderr.toString(), stdout: run.stdout.toString() };
+}
+
 describe("the active pointer", () => {
   test("ari done keeps the pointer of a task started after it recorded its own task as done", async () => {
     const [first, second, third] = await readyTasks("first task", "second task", "third task");
@@ -138,6 +161,53 @@ describe("the active pointer", () => {
     });
     expect(readActive(state)).toEqual({ since: EARLIER, task: first });
     expect(status(second)).toBe("ready");
+  });
+
+  test("a start whose record and previous pointer cannot be written fails with PointerNotRestored", async () => {
+    const [first, second] = await readyTasks("first task", "second task");
+    if (first === undefined || second === undefined) throw new Error("No tasks were created");
+    const state = await stateDirectory(repo.root);
+    mkdirSync(state, { recursive: true });
+    writeActive(state, { since: EARLIER, task: first });
+    const overrides = `
+      updateRecord: () => { throw new Error(${JSON.stringify(RECORD_FAILURE)}); },
+      writeActive: (state, pointer) => {
+        if (pointer.task !== ${JSON.stringify(second)}) throw new Error(${JSON.stringify(POINTER_FAILURE)});
+        original.writeActive(state, pointer);
+      },
+    `;
+
+    const started = runWithFailingStore(["task", second, "--start", "--json"], overrides);
+
+    expect(started.exitCode).toBe(1);
+    const { error } = JSON.parse(started.stdout) as { error: { _tag: string; message: string } };
+    expect(error._tag).toBe(POINTER_NOT_RESTORED);
+    expect(error.message).toContain(RECORD_FAILURE);
+    expect(error.message).toContain(POINTER_FAILURE);
+    expect(status(second)).toBe("ready");
+  });
+
+  test("ari done reports a task done and warns when its pointer cannot be released", async () => {
+    const [first, second] = await readyTasks("first task", "second task");
+    if (first === undefined || second === undefined) throw new Error("No tasks were created");
+    await startTask(repo.root, first, { clock });
+
+    const done = runWithFailingStore(
+      ["done"],
+      `clearActive: () => { throw new Error(${JSON.stringify(POINTER_FAILURE)}); },`,
+    );
+
+    expect({ exitCode: done.exitCode, stderr: done.stderr }).toMatchObject({ exitCode: 0 });
+    expect(done.stderr).toContain(
+      `Task "${first}" is done, but ari could not clear the active pointer of this worktree`,
+    );
+    expect(done.stderr).toContain(POINTER_FAILURE);
+    expect(status(first)).toBe("done");
+    const state = await stateDirectory(repo.root);
+    expect(readActive(state)?.task).toBe(first);
+    await startTask(repo.root, second, { clock });
+    expect(readActive(state)).toEqual({ since: AT, task: second });
+    expect(status(second)).toBe("active");
   });
 
   test("a pointer that names a ready task leaves the worktree free for another start", async () => {

@@ -256,6 +256,23 @@ describe("the judged tree", () => {
     const journal = journalTail(await stateDirectory(repo.root), id, JOURNAL_EVENTS);
     expect(journal.filter((event) => event.type === "done")).toEqual([]);
   });
+
+  test("done still passes a stage when a check writes only a knowledge entry while the gates run", async () => {
+    const id = await readyContract(
+      repo,
+      basicFields({
+        checks: { note: { run: "mkdir -p .ari/knowledge && printf 'noted\\n' > .ari/knowledge/noted.md" } },
+        criteria: [{ checks: ["note"], id: "AC-1", text: "The check notes what it learnt" }],
+      }),
+    );
+    await startTask(repo.root, id, { clock });
+
+    const completion = await completeStage(repo.root, { clock });
+
+    expect(completion).toMatchObject({ outcome: "done", recorded: true });
+    expect(existsSync(join(repo.root, ".ari", "knowledge", "noted.md"))).toBe(true);
+    expect((await showTask(repo.root, id)).task.record).toMatchObject({ attempts: 0, status: "done" });
+  });
 });
 
 describe("change control", () => {
