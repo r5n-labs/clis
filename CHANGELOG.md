@@ -5805,8 +5805,9 @@
   failures, and usage errors exit 2. `atlas run` uses the framework's
   passthrough, so every token after the child command reaches the child
   unchanged, and it returns the child's code, 128 plus the signal, or
-  127/126 when the command cannot run. Ctrl-C reaches the child once and
-  other signals are forwarded.
+  127/126 when the command cannot run.
+  Ctrl-C from a terminal reaches the child once and other signals are
+  forwarded.
   
   A discovered project config owned by another user or writable by
   everyone is refused unless its directory is listed in

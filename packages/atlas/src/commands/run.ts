@@ -1,3 +1,4 @@
+import { closeSync, openSync } from "node:fs";
 import { args, Exit, errorCode, positionals } from "@r5n/cli-core";
 import { defineCommand } from "../define-command";
 import { loadAtlasConfig, resolveAtlasEnv } from "../services/config";
@@ -12,6 +13,8 @@ const CWD_USAGE = "Usage: atlas run --cwd <dir> <command...>";
 const SPAWN_FAILED_TAG = "AtlasSpawnFailed";
 const FORWARDED_SIGNALS = ["SIGTERM", "SIGHUP", "SIGUSR1", "SIGUSR2"] as const;
 const TERMINAL_SIGNALS = ["SIGINT", "SIGQUIT"] as const;
+const CONTROLLING_TERMINAL = "/dev/tty";
+const WINDOWS_PLATFORM = "win32";
 
 export const run = defineCommand({
   args: args({
@@ -29,7 +32,7 @@ export const run = defineCommand({
     const cwd = resolveWorkingDirectory(ctx.args.cwd, CWD_USAGE);
     const profiles = parseProfileOption(ctx.args.profile, PROFILE_USAGE);
     const env = buildRunEnvironment(cwd, profiles);
-    return await runChild(() => spawnChild(ctx.positionals.command, cwd, env));
+    return await runChild((ownGroup) => spawnChild(ctx.positionals.command, cwd, env, ownGroup));
   },
 });
 
@@ -42,9 +45,9 @@ function buildRunEnvironment(cwd: string, profiles?: string[]): Record<string, s
   return { ...baseEnv, ...resolved.env };
 }
 
-function spawnChild(command: string[], cwd: string, env: Record<string, string>): Child {
+function spawnChild(command: string[], cwd: string, env: Record<string, string>, ownGroup: boolean): Child {
   try {
-    return Bun.spawn(command, { cwd, env, stderr: "inherit", stdin: "inherit", stdout: "inherit" });
+    return Bun.spawn(command, { cwd, detached: ownGroup, env, stderr: "inherit", stdin: "inherit", stdout: "inherit" });
   } catch (error) {
     throw spawnFailure(command[0] ?? "", error);
   }
@@ -74,8 +77,9 @@ function spawnFailure(name: string, error: unknown): Exit {
   );
 }
 
-export async function runChild(spawn: () => Child): Promise<number> {
-  const terminalOwnsInterrupts = isAttachedToTerminal();
+export async function runChild(spawn: (ownGroup: boolean) => Child): Promise<number> {
+  const terminalOwnsInterrupts = hasTerminal();
+  const ownGroup = !terminalOwnsInterrupts && process.platform !== WINDOWS_PLATFORM;
   const early: NodeJS.Signals[] = [];
   let child: Child | undefined;
   const forward = (signal: NodeJS.Signals): void => {
@@ -90,7 +94,7 @@ export async function runChild(spawn: () => Child): Promise<number> {
   });
 
   try {
-    child = spawn();
+    child = spawn(ownGroup);
     for (const signal of early) child.kill(signal);
     return await child.exited;
   } finally {
@@ -98,6 +102,20 @@ export async function runChild(spawn: () => Child): Promise<number> {
   }
 }
 
-function isAttachedToTerminal(): boolean {
-  return process.stdin.isTTY === true || process.stdout.isTTY === true || process.stderr.isTTY === true;
+function hasTerminal(): boolean {
+  return (
+    process.stdin.isTTY === true ||
+    process.stdout.isTTY === true ||
+    process.stderr.isTTY === true ||
+    hasControllingTerminal()
+  );
+}
+
+function hasControllingTerminal(): boolean {
+  try {
+    closeSync(openSync(CONTROLLING_TERMINAL, "r"));
+    return true;
+  } catch {
+    return false;
+  }
 }
