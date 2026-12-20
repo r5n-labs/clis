@@ -26,6 +26,7 @@ import {
   type AgentTurn,
   agentTurn,
   failingKinds,
+  newestFailure,
   type Settler,
   type StageSettle,
   settleOrFrozen,
@@ -46,7 +47,7 @@ import {
 } from "./workflow";
 
 export type { AgentOutput, AgentTurn, StageSettle } from "./run-turn";
-export type RunResume = "interrupted" | "settle" | "gone";
+export type RunResume = "interrupted" | "settle" | "recorded" | "gone";
 export type LoopHooks = TurnHooks & { onSettled?: (settled: boolean) => void; onInterrupt?: () => void };
 export type RunOptions = {
   agent?: string;
@@ -107,7 +108,7 @@ const NO_SLEEP = { report: null, warning: null };
 const NO_SNAPSHOT = { id: null, warning: null };
 const FRESH: Pending = { lead: { kind: "none" }, resettle: null };
 const INTERRUPTED: Pending = { lead: { kind: "interrupted" }, resettle: null };
-const RESUMED: Record<RunResume, Pending> = {
+const RESUMED: Record<Exclude<RunResume, "recorded">, Pending> = {
   gone: INTERRUPTED,
   interrupted: INTERRUPTED,
   settle: { lead: { kind: "none" }, resettle: "resume" },
@@ -177,7 +178,7 @@ async function driveTask(root: string, options: RunOptions): Promise<RunReport> 
     task: id,
     turns,
   });
-  let pending = options.resume === undefined ? FRESH : RESUMED[options.resume];
+  let pending = await resumedPending(root, id, options.resume);
   for (;;) {
     const view = await showTask(root, id);
     const { record } = view.task;
@@ -234,6 +235,13 @@ async function driveTask(root: string, options: RunOptions): Promise<RunReport> 
     if (progress.ending !== null) return report(progress.ending);
     pending = progress.pending;
   }
+}
+
+async function resumedPending(root: string, id: string, resume: RunResume | undefined): Promise<Pending> {
+  if (resume === undefined) return FRESH;
+  if (resume !== "recorded") return RESUMED[resume];
+  const failure = newestFailure(await showTask(root, id));
+  return failure === null ? FRESH : { lead: { attempt: failure, kind: "failure" }, resettle: null };
 }
 
 async function settleWithoutTurn(session: Session, stage: string, settles: StageSettle[]): Promise<Progress> {

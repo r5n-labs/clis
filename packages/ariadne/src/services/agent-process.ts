@@ -48,6 +48,12 @@ const MAX_TIMER_MS = 2_147_483_647;
 const MAX_CAPTURE_BYTES = 1_048_576;
 const NOTHING_CAPTURED: CapturedOutput = { overflowed: false, text: "" };
 const ARGUMENTS_TOO_LONG = "E2BIG";
+const PROGRAM_MISSING = "ENOENT";
+const GATE_SHELL = "/bin/sh";
+const GATE_NAME = "ari-agent";
+const GATE_CLOSED_EXIT = 125;
+const GATE_SCRIPT = `IFS= read -r _ || exit ${GATE_CLOSED_EXIT}; exec "$@" </dev/null`;
+const GATE_LINE = "\n";
 const ROUTES: Record<AgentStdout, StdoutRoute> = {
   capture: "capture",
   inherit: "stdout",
@@ -221,9 +227,10 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
   const started = performance.now();
   const spawned: { child: Bun.Subprocess | null } = { child: null };
   const release = onInterrupt(() => (spawned.child === null ? undefined : stopAgent(spawned.child)));
+  const gated = options.onSpawn !== undefined && options.stdin === undefined;
   const child = (() => {
     try {
-      return spawnProcess(argv, options, recorded !== null);
+      return spawnProcess(gated ? gatedArgv(argv, options) : argv, options, recorded !== null, gated);
     } catch (error) {
       release();
       recorded?.log.close();
@@ -253,6 +260,7 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
   };
   try {
     if (identity !== null) options.onSpawn?.(identity);
+    if (gated) openGate(child);
   } catch (error) {
     signalGroup(child.pid, "SIGKILL");
     release();
@@ -302,20 +310,38 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
   return { exitCode, overflowed, stdout: text, timedOut: deadline.timedOut };
 }
 
-function spawnProcess(argv: string[], options: TrustedProcessOptions, piped: boolean): Bun.Subprocess {
+function spawnProcess(argv: string[], options: TrustedProcessOptions, piped: boolean, gated: boolean): Bun.Subprocess {
   const chosen = UNPIPED[options.stdout];
+  const input = options.stdin === undefined ? "ignore" : new TextEncoder().encode(options.stdin);
   try {
     return Bun.spawn(argv, {
       cwd: options.cwd,
       detached: true,
       env: options.environment,
       stderr: piped ? "pipe" : "inherit",
-      stdin: options.stdin === undefined ? "ignore" : new TextEncoder().encode(options.stdin),
+      stdin: gated ? "pipe" : input,
       stdout: piped ? "pipe" : chosen,
     });
   } catch (error) {
     throw options.startFailure(argv[0] ?? "", error);
   }
+}
+
+function gatedArgv(argv: string[], options: TrustedProcessOptions): string[] {
+  const program = argv[0] ?? "";
+  const path = options.environment === undefined ? process.env.PATH : options.environment.PATH;
+  if (Bun.which(program, { cwd: options.cwd, PATH: path ?? "" }) === null) {
+    const missing = Object.assign(new Error(`${program} was not found`), { code: PROGRAM_MISSING });
+    throw options.startFailure(program, missing);
+  }
+  return [GATE_SHELL, "-c", GATE_SCRIPT, GATE_NAME, ...argv];
+}
+
+function openGate(child: Bun.Subprocess): void {
+  const gate = child.stdin;
+  if (typeof gate !== "object" || gate === null) return;
+  gate.write(GATE_LINE);
+  void gate.end();
 }
 
 function startCapture(child: Bun.Subprocess, maxBytes: number): Capture | null {

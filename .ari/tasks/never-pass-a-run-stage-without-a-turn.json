@@ -1,0 +1,451 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+  "contractHash": "5031bb2a99dd928a511e7ff744ebf257cb55f623cfdaa2c99e2a75c97f238adc",
+  "evidence": [
+    {
+      "at": "2026-12-20T14:08:43.471Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/never-pass-a-run-stage-without-a-turn.md has 14144 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 38033,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "7c498bcfe708bdf17ed7855ce1bd2b2f4aa1c5dcfabc14e1f159dbf350b3ee82",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/tasks/never-settle-a-stage-without-a-turn-after.md\",\"line\":1,\"summary\":\"The change also adds a second task, 'never-settle-a-stage-without-a-turn-after'. Its contract is identical to the active task's: same scope, criteria and checks. Its design file is still the unfilled TODO template. Committing this leftover leaves a duplicate task that 'ari run --all' or 'ari next' could pick up later, which would redo the same work in the same files. Remove it, or retire it explicitly, before the change is committed.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/never-pass-a-run-stage-without-a-turn.md\",\"line\":43,\"summary\":\"The design does not say what the new 'recorded' resume does when the recorded result finished the task's last stage (the record is now done) or used up the budget (the record is now blocked). In those cases no stage is left to run, so the resume should go straight to integration or to the block without starting a turn. AC-1 only tests the move to stage 'second'. State this case in the Decision, and preferably pin it with a test, so that 'resumes with a new agent turn' is not read as a turn on a finished task.\"},{\"severity\":\"info\",\"file\":\".ari/designs/never-pass-a-run-stage-without-a-turn.md\",\"line\":49,\"summary\":\"The design's Scope names run-queue/hooks.ts, recovery.ts and lease-schema.ts, which the contract's run-queue/** glob covers. New agent fields must be written through lease.ts storeLease, the only serialiser of lease files, which the same glob also covers. The claims checked against the code hold: the spawn order in runTrustedProcess is spawn, then startToken, then onSpawn; resumeFromSlot and takeoverResume return 'settle' when the agent has exited; and the agent's stdin is 'ignore' today, so the gate's exec with </dev/null keeps it the same. The design is consistent with the code.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/tasks/never-settle-a-stage-without-a-turn-after.md:1: The change also adds a second task, 'never-settle-a-stage-without-a-turn-after'. Its contract is identical to the active task's: same scope, criteria and checks. Its design file is still the unfilled TODO template. Committing this leftover leaves a duplicate task that 'ari run --all' or 'ari next' could pick up later, which would redo the same work in the same files. Remove it, or retire it explicitly, before the change is committed.",
+            "minor .ari/designs/never-pass-a-run-stage-without-a-turn.md:43: The design does not say what the new 'recorded' resume does when the recorded result finished the task's last stage (the record is now done) or used up the budget (the record is now blocked). In those cases no stage is left to run, so the resume should go straight to integration or to the block without starting a turn. AC-1 only tests the move to stage 'second'. State this case in the Decision, and preferably pin it with a test, so that 'resumes with a new agent turn' is not read as a turn on a finished task.",
+            "info .ari/designs/never-pass-a-run-stage-without-a-turn.md:49: The design's Scope names run-queue/hooks.ts, recovery.ts and lease-schema.ts, which the contract's run-queue/** glob covers. New agent fields must be written through lease.ts storeLease, the only serialiser of lease files, which the same glob also covers. The claims checked against the code hold: the spawn order in runTrustedProcess is spawn, then startToken, then onSpawn; resumeFromSlot and takeoverResume return 'settle' when the agent has exited; and the agent's stdin is 'ignore' today, so the gate's exec with </dev/null keeps it the same. The design is consistent with the code."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "d30dfa725a1248203067b5fe633fef3b428f4aad"
+    },
+    {
+      "at": "2026-12-20T15:02:41.129Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-crash-recovery.test.ts --timeout 180000",
+              "durationMs": 61399,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recovery",
+              "ok": true,
+              "outputSha256": "d966a947c8979cea675045ebf0e5a1a619912f9a9c36732d6f2961b90f4559c8",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 0 fail\n 31 expect() calls\nRan 5 tests across 1 file. [61.37s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-spawn-gate.test.ts --timeout 180000",
+              "durationMs": 19652,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "spawn-gate",
+              "ok": true,
+              "outputSha256": "2c687f8d2c205b4a6c7323d6e927d49db604b42e05a985433f1298eaea18d7b3",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 0 fail\n 7 expect() calls\nRan 2 tests across 1 file. [19.62s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-plain-owner.test.ts --timeout 180000",
+              "durationMs": 11180,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "plain-owner",
+              "ok": true,
+              "outputSha256": "ee67bda0bf84e2b7b3342f7beb5ec0625ba2b3bc1b64d94bda4d7b1d29c49469",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 0 fail\n 11 expect() calls\nRan 2 tests across 1 file. [11.15s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-recovery.test.ts packages/ariadne/tests/cli/run-rerun-attempts.test.ts packages/ariadne/tests/cli/run-rerun-bound.test.ts packages/ariadne/tests/cli/run-resume.test.ts packages/ariadne/tests/cli/workers-takeover.test.ts packages/ariadne/tests/cli/workers-crash.test.ts packages/ariadne/tests/cli/workers-resume.test.ts packages/ariadne/tests/cli/run.test.ts packages/ariadne/tests/cli/run-silent.test.ts packages/ariadne/tests/cli/run-interrupt.test.ts packages/ariadne/tests/cli/interrupt.test.ts packages/ariadne/tests/cli/interrupt-at-start.test.ts packages/ariadne/tests/cli/review.test.ts --timeout 180000",
+              "durationMs": 931303,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "a514ce666ee3d313274795221b7c2f2f11693ae18cbf4e86320f041ffa245d5d",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 116 pass\n 0 fail\n 604 expect() calls\nRan 116 tests across 13 files. [931.28s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-docs.test.ts packages/ariadne/tests/cli/run-rerun-docs.test.ts packages/ariadne/tests/cli/run-resume-docs.test.ts --timeout 60000",
+              "durationMs": 320,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged-docs",
+              "ok": true,
+              "outputSha256": "fdebcd7f86a215486c428fd9a4129f896f8e8990afb4d0a086fdf5123766c283",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 21 pass\n 0 fail\n 207 expect() calls\nRan 21 tests across 3 files. [294.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 542,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "bf53b6c1b9da291075ede0ebe40409a375488af1618abdaad6d8d7478afec75c",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,513 files across 7 projects [1192.18ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 1500,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "6a8ac7b3a5485cc5424c7506e7f1905b0b47403bb050e033a1dcc856a75f2feb",
+              "outputTail": "Checked 609 files in 1185ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 364,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "14 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-crash-recovery.test.ts": "c4014d03ff8b2a811c8a0d501c66dcdeaf6ae7e02c20fa97cfae1d2ae9935001",
+        "packages/ariadne/tests/cli/run-plain-owner.test.ts": "c4bc3253aca825f4772df17461897b6f87866247d7b3bd64d5d407b17e048beb",
+        "packages/ariadne/tests/cli/run-spawn-gate.test.ts": "a3c3810ad88c1cf6544f477ca312286bb2f6ae1cda9094ac1879519c683c4c48"
+      },
+      "treeHash": "3a88bc26f98fc5a9940f7e9aac7b7c9a6b5c447a"
+    },
+    {
+      "at": "2026-12-20T15:17:18.960Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 82297,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "70295d469c85aa7d4e8e9a8ab0fdea43fc1d0d2e84a75eac9b6374cfb3ff8b11",
+              "outputTail": "```json\n{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/tasks/never-settle-a-stage-without-a-turn-after.md\",\"line\":1,\"summary\":\"The change commits a second task contract that duplicates this one under another id, with the same scope, criteria and body. Its design, .ari/designs/never-settle-a-stage-without-a-turn-after.md, is the untouched template with every section still TODO(ari). Neither file is part of this task's deliverable, and both leave a stray draft task in the repository's task queue. Remove both.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/run-handshake.ts\",\"line\":66,\"summary\":\"resumeFromSlot and takeoverResume now call showTask(root, id) directly in the task worktree, not through task-view.ts inTaskWorktree. A record that cannot be read there, or a git failure, surfaces as a plain error rather than RunTaskUnreadable or RunGitFailed, against the package rule for workflow reads in a task worktree. By the time the worker path reads the record, decide has already cleared lease.agent, so a failed read ends the worker without that context.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/tests/cli/run-spawn-gate.test.ts\",\"line\":53,\"summary\":\"The test that kills ari before the lease names the agent's group, and then proves no agent program ran, is skipped wherever /proc exists. On Linux runners the spawn-gate check passes without exercising the kill window that AC-3 describes; only the second test, which finds the agent's own pid in the lease, runs there.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/agent-process.ts\",\"line\":330,\"summary\":\"The gate pre-resolves the program with Bun.which, so a missing program still fails with AgentStartFailed. A program that becomes unexecutable between that check and the shell's exec ends the turn with exit 126 or 127 instead. The design acknowledges this trade-off.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/run-queue/recovery.ts\",\"line\":289,\"summary\":\"exitedTurn falls back to settle when a lease has no turn mark, so a lease written by ari 0.11 keeps its old recovery behaviour. Once a lease's agent entry holds history or lastFailureAt, ari 0.11 rejects it, as reference.md now documents.\"}]}\n```",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/tasks/never-settle-a-stage-without-a-turn-after.md:1: The change commits a second task contract that duplicates this one under another id, with the same scope, criteria and body. Its design, .ari/designs/never-settle-a-stage-without-a-turn-after.md, is the untouched template with every section still TODO(ari). Neither file is part of this task's deliverable, and both leave a stray draft task in the repository's task queue. Remove both.",
+            "minor packages/ariadne/src/services/run-handshake.ts:66: resumeFromSlot and takeoverResume now call showTask(root, id) directly in the task worktree, not through task-view.ts inTaskWorktree. A record that cannot be read there, or a git failure, surfaces as a plain error rather than RunTaskUnreadable or RunGitFailed, against the package rule for workflow reads in a task worktree. By the time the worker path reads the record, decide has already cleared lease.agent, so a failed read ends the worker without that context.",
+            "minor packages/ariadne/tests/cli/run-spawn-gate.test.ts:53: The test that kills ari before the lease names the agent's group, and then proves no agent program ran, is skipped wherever /proc exists. On Linux runners the spawn-gate check passes without exercising the kill window that AC-3 describes; only the second test, which finds the agent's own pid in the lease, runs there.",
+            "info packages/ariadne/src/services/agent-process.ts:330: The gate pre-resolves the program with Bun.which, so a missing program still fails with AgentStartFailed. A program that becomes unexecutable between that check and the shell's exec ends the turn with exit 126 or 127 instead. The design acknowledges this trade-off.",
+            "info packages/ariadne/src/services/run-queue/recovery.ts:289: exitedTurn falls back to settle when a lease has no turn mark, so a lease written by ari 0.11 keeps its old recovery behaviour. Once a lease's agent entry holds history or lastFailureAt, ari 0.11 rejects it, as reference.md now documents."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-crash-recovery.test.ts --timeout 180000",
+              "durationMs": 56026,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recovery",
+              "ok": true,
+              "outputSha256": "e04e2e2f749b974d31f4a8de30a212877f396eed5dae6d34a29f8d9be50cb2c3",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 0 fail\n 31 expect() calls\nRan 5 tests across 1 file. [56.00s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-spawn-gate.test.ts --timeout 180000",
+              "durationMs": 16243,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "spawn-gate",
+              "ok": true,
+              "outputSha256": "21bb415bf2e288c5f6c0cac4d13adc221a3ec6bfac0c3c34f20e5d89f76ad99f",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 0 fail\n 7 expect() calls\nRan 2 tests across 1 file. [16.22s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-plain-owner.test.ts --timeout 180000",
+              "durationMs": 9607,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "plain-owner",
+              "ok": true,
+              "outputSha256": "36604342e0e8392097791b5185dc074983c05488b33d553c9fa34a4c146fbd27",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 0 fail\n 11 expect() calls\nRan 2 tests across 1 file. [9.57s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-recovery.test.ts packages/ariadne/tests/cli/run-rerun-attempts.test.ts packages/ariadne/tests/cli/run-rerun-bound.test.ts packages/ariadne/tests/cli/run-resume.test.ts packages/ariadne/tests/cli/workers-takeover.test.ts packages/ariadne/tests/cli/workers-crash.test.ts packages/ariadne/tests/cli/workers-resume.test.ts packages/ariadne/tests/cli/run.test.ts packages/ariadne/tests/cli/run-silent.test.ts packages/ariadne/tests/cli/run-interrupt.test.ts packages/ariadne/tests/cli/interrupt.test.ts packages/ariadne/tests/cli/interrupt-at-start.test.ts packages/ariadne/tests/cli/review.test.ts --timeout 180000",
+              "durationMs": 697400,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "ca026a7b47d4fecdc893500d89753191b73209dcfc18db5fc2626711b519a854",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 116 pass\n 0 fail\n 604 expect() calls\nRan 116 tests across 13 files. [697.37s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-docs.test.ts packages/ariadne/tests/cli/run-rerun-docs.test.ts packages/ariadne/tests/cli/run-resume-docs.test.ts --timeout 60000",
+              "durationMs": 318,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged-docs",
+              "ok": true,
+              "outputSha256": "e1569b443671242e102b9188e753c12d9a738de57cb01a8a66de8c2890aaf1c5",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 21 pass\n 0 fail\n 207 expect() calls\nRan 21 tests across 3 files. [298.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 482,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "2a5fbdd78c2c4777e721e54b922b4b10a6f823225662642c4efd300367af1ab3",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,513 files across 7 projects [933.05ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 1131,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "c9e61d97325a3a23d11e06f4093416bde87b6cf75b14f0cd4ac61c2ad062efbe",
+              "outputTail": "Checked 609 files in 880ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 294,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "14 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-crash-recovery.test.ts": "c4014d03ff8b2a811c8a0d501c66dcdeaf6ae7e02c20fa97cfae1d2ae9935001",
+        "packages/ariadne/tests/cli/run-plain-owner.test.ts": "c4bc3253aca825f4772df17461897b6f87866247d7b3bd64d5d407b17e048beb",
+        "packages/ariadne/tests/cli/run-spawn-gate.test.ts": "a3c3810ad88c1cf6544f477ca312286bb2f6ae1cda9094ac1879519c683c4c48"
+      },
+      "treeHash": "3a88bc26f98fc5a9940f7e9aac7b7c9a6b5c447a"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-20T14:02:51.421Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T14:03:07.196Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T14:05:38.841Z",
+      "by": null,
+      "detail": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T14:08:43.471Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T15:02:41.129Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T15:17:18.960Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "never-pass-a-run-stage-without-a-turn",
+  "journalStats": {
+    "check": 2,
+    "context": 1,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 197474928216439
+  },
+  "knowledgeUsed": [
+    "a-commit-outside-a-task-s",
+    "a-markdown-list-item-s-content",
+    "a-merged-release-commit-whose-publish",
+    "a-new-ari-install-target-kind",
+    "a-submodule-repository-that-git-keeps",
+    "a-test-that-fails-once-on",
+    "agent-edit-and-shell-tools-can",
+    "an-embedded-repository-without-a-commit",
+    "an-interrupt-regression-test-for-ari",
+    "ari-cannot-tell-who-sent-a",
+    "ari-check-json-does-not-refuse",
+    "ari-covers-the-run-loop-task",
+    "ariadne-s-editjson-and-cli-core",
+    "bun-does-not-order-the-exit",
+    "commits-and-pull-requests-carry-no",
+    "git-worktree-remove-path-deletes-only",
+    "git-worktree-remove-refuses-a-locked",
+    "mutation-checks-of-git-or-release",
+    "no-source-or-test-file-may",
+    "only-ari-s-state-and-configuration",
+    "publish-a-release-that-is-waiting",
+    "run-notify-de-duplicates-task-events",
+    "run-the-whole-ariadne-suite-with",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "tests-cli-privacy-local-copies-test",
+    "tests-reach-the-typed-confirmation-of",
+    "the-agent-shell-hook-refuses-every",
+    "the-claude-review-agent-sometimes-prints",
+    "the-command-drift-test-reads-every",
+    "the-configured-design-stage-review-agent",
+    "the-decision-services-approvestage-resolvetask-amendtask",
+    "the-interminal-helper-in-tests-helpers",
+    "the-queue-agent-s-leader-file",
+    "the-sisyphus-release-pr-is-opened",
+    "the-test-preload-sets-protocol-file",
+    "to-kill-an-ari-run-between",
+    "verify-forgery-test-ts-pins-the",
+    "when-a-piece-of-work-is",
+    "with-run-notify-set-ari-run"
+  ],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/run-crash-recovery.test.ts": "c4014d03ff8b2a811c8a0d501c66dcdeaf6ae7e02c20fa97cfae1d2ae9935001",
+    "packages/ariadne/tests/cli/run-plain-owner.test.ts": "c4bc3253aca825f4772df17461897b6f87866247d7b3bd64d5d407b17e048beb",
+    "packages/ariadne/tests/cli/run-spawn-gate.test.ts": "a3c3810ad88c1cf6544f477ca312286bb2f6ae1cda9094ac1879519c683c4c48"
+  },
+  "status": "done"
+}

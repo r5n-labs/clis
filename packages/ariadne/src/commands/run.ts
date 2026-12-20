@@ -7,7 +7,7 @@ import {
   watchIntervalInRange,
 } from "../domain/config";
 import { systemClock } from "../services/clock";
-import { holdLease } from "../services/run-handshake";
+import { holdRun } from "../services/run-handshake";
 import { runAgent } from "../services/run-loop";
 import { git, revision } from "../services/run-queue/git";
 import { runPaths } from "../services/run-queue/paths";
@@ -109,10 +109,14 @@ export const run = defineCommand({
       ctx.output.result(report, (shown) => renderQueue(shown, ahead));
       return queueSucceeded(report) ? undefined : FAILURE_EXIT_CODE;
     }
-    const held = await holdLease(root, optionalText(flags.task, "--task"), systemClock);
-    const report = await runAgent(root, { agent, model, output: ctx.json ? "stderr" : "inherit", ...held });
-    ctx.output.result(report, renderRun);
-    return report.outcome === "done" ? undefined : FAILURE_EXIT_CODE;
+    const held = await holdRun(root, optionalText(flags.task, "--task"), systemClock);
+    try {
+      const report = await runAgent(root, { agent, model, output: ctx.json ? "stderr" : "inherit", ...held.options });
+      ctx.output.result(report, renderRun);
+      return report.outcome === "done" ? undefined : FAILURE_EXIT_CODE;
+    } finally {
+      held.release();
+    }
   },
 });
 

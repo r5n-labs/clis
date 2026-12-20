@@ -11,7 +11,13 @@ import { RUN_VARIABLE } from "./run-marker";
 import type { PromptLead, StageAttempt } from "./run-prompt";
 import { runPrompt } from "./run-prompt";
 import { RECORD_GLOB } from "./store";
-import { type CompletionOptions, type CompletionOutcome, FROZEN_GATES_CHANGED, showTask } from "./workflow";
+import {
+  type CompletionOptions,
+  type CompletionOutcome,
+  FROZEN_GATES_CHANGED,
+  showTask,
+  type TaskView,
+} from "./workflow";
 
 export type AgentOutput = "inherit" | "stderr";
 export type TurnOutcome = CompletionOutcome | "silent";
@@ -51,10 +57,11 @@ export type TurnRequest = {
   ledger: Ledger;
   hooks?: TurnHooks;
 };
-export type TurnHooks = { onSpawn?: (group: GroupIdentity) => void; onExit?: () => void };
+export type TurnMark = { history: number; lastFailureAt: string | null };
+export type TurnHooks = { onSpawn?: (group: GroupIdentity, mark: TurnMark) => void; onExit?: () => void };
 export type TurnResult = { turn: AgentTurn; attempt: StageAttempt | null; cause: string | null; frozen: boolean };
 
-type Before = { history: number; lastFailureAt: string | null; tree: string };
+type Before = TurnMark & { tree: string };
 
 const STAGE_RESULT_EVENTS: readonly HistoryType[] = ["advanced", "done", "failed"];
 
@@ -68,6 +75,7 @@ export async function agentTurn(request: TurnRequest): Promise<TurnResult> {
   const startedAt = clock();
   const started = performance.now();
   const { ledger } = request;
+  const onSpawn = request.hooks?.onSpawn;
   const launch = {
     agent: agent.name,
     attempts: view.task.record.attempts,
@@ -86,7 +94,7 @@ export async function agentTurn(request: TurnRequest): Promise<TurnResult> {
     stdout: request.output,
     timeoutSeconds,
     trust: { config, root },
-    ...(request.hooks?.onSpawn === undefined ? {} : { onSpawn: request.hooks.onSpawn }),
+    ...(onSpawn === undefined ? {} : { onSpawn: (group: GroupIdentity) => onSpawn(group, before) }),
   });
   if (ledger.turn !== null) closeOpenReviews(ledger, ledger.turn);
   const durationMs = Math.round(performance.now() - started);
@@ -167,8 +175,11 @@ async function stateBefore(root: string, record: TaskRecord): Promise<Before> {
   };
 }
 
-async function recordedAttempt(root: string, id: string, before: Before): Promise<StageAttempt | null> {
-  const view = await showTask(root, id);
+async function recordedAttempt(root: string, id: string, before: TurnMark): Promise<StageAttempt | null> {
+  return recordedResult(await showTask(root, id), before);
+}
+
+export function recordedResult(view: TaskView, before: TurnMark): StageAttempt | null {
   const { contract, record } = view.task;
   const stage = view.stage ?? "";
   const event = record.history.slice(before.history).findLast((entry) => STAGE_RESULT_EVENTS.includes(entry.type));
@@ -186,4 +197,19 @@ async function recordedAttempt(root: string, id: string, before: Before): Promis
   if (event?.type === "advanced") return attempt("advanced", []);
   const waited = record.lastFailure !== null && record.lastFailure.at !== before.lastFailureAt;
   return waited && isWaiting(record, stage) ? attempt("waiting", record.lastFailure?.gates ?? []) : null;
+}
+
+export function newestFailure(view: TaskView): StageAttempt | null {
+  const { contract, record } = view.task;
+  const newest = record.history.findLast((entry) => STAGE_RESULT_EVENTS.includes(entry.type));
+  const failure = record.lastFailure;
+  if (newest?.type !== "failed" || failure === null || failure.stage !== view.stage) return null;
+  return {
+    attempts: record.attempts,
+    budget: contract.budget.attempts,
+    gates: failure.gates,
+    outcome: "failed",
+    question: record.question,
+    stage: failure.stage,
+  };
 }
