@@ -225,7 +225,7 @@ test.each([
   expect(readFileSync(`${f.lockPath}.reclaim`, "utf8")).toBe(guard);
 });
 
-test("a live lock that took the place of a stale one while it was being replaced is never moved and stays the only lock", async () => {
+test("a live lock that took the place of a stale one while it was being replaced is never moved, so it never has to be put back, and stays the only lock", async () => {
   const f = await emptyProject();
   const stalePid = await finishedPid();
   writeFileSync(f.lockPath, ownerFile(stalePid, hostname(), "stale"));

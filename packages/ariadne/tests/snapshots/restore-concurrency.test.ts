@@ -18,6 +18,7 @@ import {
   snapshotLockPath,
   startSdlc,
   TASK,
+  writeEntry,
 } from "./helpers";
 
 type Child = Bun.Subprocess<"ignore", "pipe", "pipe">;
@@ -183,6 +184,28 @@ describe("ari memory --restore while another process works on the snapshots", ()
     ]);
     expect(restoreLog().map((entry) => entry.written.map(({ before }) => before?.content))).toEqual([
       [designText("edited")],
+    ]);
+    expect(repo.read(DESIGN)).toBe(designText("v1"));
+  });
+
+  test("writes a design that an entry names twice once, as it reads the bytes again right before each write", async () => {
+    await startSdlc(repo);
+    repo.write(DESIGN, designText("v1"));
+    const saved = await save(repo);
+    const stored = readEntry(repo, saved.id);
+    writeEntry(repo, saved.id, { ...stored, artifacts: [...stored.artifacts, ...stored.artifacts] });
+    repo.write(DESIGN, designText("v2"));
+
+    const restored = await ari(repo, ["memory", "--restore", saved.id, "--json"]);
+
+    expect(restored.exitCode, restored.stderr).toBe(0);
+    const report = JSON.parse(restored.stdout) as Restored;
+    expect(report.written).toEqual([
+      { before: sha256Hex(designText("v2")), path: DESIGN, sha256: sha256Hex(designText("v1")) },
+    ]);
+    expect(report.unchanged).toEqual([DESIGN]);
+    expect(restoreLog().map((entry) => entry.written.map(({ before }) => before?.content))).toEqual([
+      [designText("v2")],
     ]);
     expect(repo.read(DESIGN)).toBe(designText("v1"));
   });
