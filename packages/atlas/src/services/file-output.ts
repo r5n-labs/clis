@@ -52,21 +52,22 @@ async function writeThroughTemporaryFile(outputPath: string, body: string, optio
     fileHandle = null;
     if (options.force) {
       await rename(tempPath, outputPath);
-    } else {
-      await link(tempPath, outputPath).catch((error) => {
-        if (!hasErrorCode(error, "EEXIST")) throw error;
-        throw new Exit(
-          `${options.label ?? DEFAULT_LABEL} already exists: ${outputPath}`,
-          options.existsHint,
-          undefined,
-          { tag: OUTPUT_EXISTS_TAG },
-        );
-      });
-      await rm(tempPath);
+      return;
     }
+    await link(tempPath, outputPath).catch((error) => {
+      if (!hasErrorCode(error, "EEXIST")) throw error;
+      throw new Exit(`${options.label ?? DEFAULT_LABEL} already exists: ${outputPath}`, options.existsHint, undefined, {
+        tag: OUTPUT_EXISTS_TAG,
+      });
+    });
   } catch (error) {
     await fileHandle?.close().catch(() => undefined);
-    await rm(tempPath, { force: true }).catch(() => undefined);
+    await discardTemporaryFile(tempPath);
     throw error;
   }
+  await discardTemporaryFile(tempPath);
+}
+
+async function discardTemporaryFile(tempPath: string): Promise<void> {
+  await rm(tempPath, { force: true }).catch(() => undefined);
 }
