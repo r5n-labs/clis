@@ -98,6 +98,9 @@ async function register(
       onDirectoryCreated: () => {
         created = true;
       },
+      onDirectoryRemoved: () => {
+        created = false;
+      },
     });
   } finally {
     if (created && existsSync(join(entry.directory, RUNNER_FILE))) {

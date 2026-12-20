@@ -18,7 +18,10 @@ export type RunnerInfo = {
 
 export type DownloadResult = { version: string; path: string };
 
-export type CreateOptions = { onDirectoryCreated?: (directory: string) => void };
+export type CreateOptions = {
+  onDirectoryCreated?: (directory: string) => void;
+  onDirectoryRemoved?: (directory: string) => void;
+};
 
 export type LogFileType = "runner" | "worker";
 

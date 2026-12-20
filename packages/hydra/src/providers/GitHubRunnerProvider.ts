@@ -133,13 +133,14 @@ export class GitHubRunnerProvider implements RunnerProvider {
     for (const id of ids) {
       const runnerDir = this.runnerDirectory(id);
       await this.claimRunnerDir(runnerDir);
-      options.onDirectoryCreated?.(runnerDir);
       try {
+        options.onDirectoryCreated?.(runnerDir);
         await this.setupRunnerDir(shared, runnerDir);
         await this.registerRunner(runnerDir, id, hooks);
       } catch (error) {
         if (!existsSync(join(runnerDir, RUNNER_FILE))) {
           await rm(runnerDir, { force: true, recursive: true });
+          options.onDirectoryRemoved?.(runnerDir);
         }
         throw error;
       }

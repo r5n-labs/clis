@@ -4,8 +4,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { API_URL_ENV, connectGitHub } from "../src/github";
 import { GitHubRunnerProvider } from "../src/providers/GitHubRunnerProvider";
+import type { CreateOptions } from "../src/providers/types";
 import type { HydraConfig } from "../src/types";
-import { CLI_PATH, runHydra } from "./helpers/cli";
+import { CLI_PATH, type HydraEnv, runHydra } from "./helpers/cli";
 import {
   addDownload,
   cleanupFleets,
@@ -65,6 +66,19 @@ function registrations(f: Fleet): string[] {
   return existsSync(path) ? readFileSync(path, "utf8").split("\n").filter(Boolean) : [];
 }
 
+function observeDirectory(): { created: string[]; options: CreateOptions; removed: string[] } {
+  const created: string[] = [];
+  const removed: string[] = [];
+  return {
+    created,
+    options: {
+      onDirectoryCreated: (directory) => created.push(directory),
+      onDirectoryRemoved: (directory) => removed.push(directory),
+    },
+    removed,
+  };
+}
+
 function settle<T>(pending: Promise<T>): Promise<T | Error> {
   return pending.catch((error: unknown) => (error instanceof Error ? error : new Error(String(error))));
 }
@@ -100,26 +114,47 @@ describe("GitHubRunnerProvider.create", () => {
     test("once, and keeps the directory after a registration", async () => {
       const f = fixture();
       addDownload(f.root);
-      const reported: string[] = [];
+      const observed = observeDirectory();
 
-      await appProvider(f).create([RUNNER_ID], { onDirectoryCreated: (directory) => reported.push(directory) });
+      await appProvider(f).create([RUNNER_ID], observed.options);
 
-      expect(reported).toEqual([runnerDirectory(f)]);
+      expect(observed.created).toEqual([runnerDirectory(f)]);
+      expect(observed.removed).toEqual([]);
       expect(existsSync(join(runnerDirectory(f), ".runner"))).toBe(true);
     });
 
-    test("once, and removes the directory when the registration token is refused", async () => {
+    test("once, and reports the removal when the registration token is refused", async () => {
       const f = fixture();
       addDownload(f.root);
       f.profile.url = "https://github.com/example/refused";
-      const reported: string[] = [];
+      const observed = observeDirectory();
+
+      await expect(appProvider(f).create([RUNNER_ID], observed.options)).rejects.toThrow(
+        "Resource not accessible by integration",
+      );
+
+      expect(observed.created).toEqual([runnerDirectory(f)]);
+      expect(observed.removed).toEqual([runnerDirectory(f)]);
+      expect(existsSync(runnerDirectory(f))).toBe(false);
+    });
+
+    test("once, and removes the directory when the creation callback throws", async () => {
+      const f = fixture();
+      addDownload(f.root);
+      const removed: string[] = [];
 
       await expect(
-        appProvider(f).create([RUNNER_ID], { onDirectoryCreated: (directory) => reported.push(directory) }),
-      ).rejects.toThrow("Resource not accessible by integration");
+        appProvider(f).create([RUNNER_ID], {
+          onDirectoryCreated: () => {
+            throw new Error("callback failed");
+          },
+          onDirectoryRemoved: (directory) => removed.push(directory),
+        }),
+      ).rejects.toThrow("callback failed");
 
-      expect(reported).toEqual([runnerDirectory(f)]);
+      expect(removed).toEqual([runnerDirectory(f)]);
       expect(existsSync(runnerDirectory(f))).toBe(false);
+      expect(registrations(f)).toEqual([]);
     });
 
     test("never, and leaves another invocation's directory alone when it already exists", async () => {
@@ -128,32 +163,36 @@ describe("GitHubRunnerProvider.create", () => {
       const halfBuilt = runnerDirectory(f);
       mkdirSync(halfBuilt, { recursive: true });
       writeFileSync(join(halfBuilt, "partial"), "other invocation");
-      const reported: string[] = [];
+      const observed = observeDirectory();
 
-      await expect(
-        appProvider(f).create([RUNNER_ID], { onDirectoryCreated: (directory) => reported.push(directory) }),
-      ).rejects.toMatchObject({ _tag: "RunnerDirectoryExists" });
+      await expect(appProvider(f).create([RUNNER_ID], observed.options)).rejects.toMatchObject({
+        _tag: "RunnerDirectoryExists",
+      });
 
-      expect(reported).toEqual([]);
+      expect(observed.created).toEqual([]);
+      expect(observed.removed).toEqual([]);
       expect(readdirSync(halfBuilt)).toEqual(["partial"]);
     });
 
     test("never, when the id leaves the runners directory", async () => {
       const f = fixture();
       addDownload(f.root);
-      const reported: string[] = [];
+      const observed = observeDirectory();
 
-      await expect(
-        appProvider(f).create(["../escaped"], { onDirectoryCreated: (directory) => reported.push(directory) }),
-      ).rejects.toMatchObject({ _tag: "RunnerIdInvalid" });
+      await expect(appProvider(f).create(["../escaped"], observed.options)).rejects.toMatchObject({
+        _tag: "RunnerIdInvalid",
+      });
 
-      expect(reported).toEqual([]);
+      expect(observed.created).toEqual([]);
+      expect(observed.removed).toEqual([]);
       expect(existsSync(join(f.root, "escaped"))).toBe(false);
     });
   });
 });
 
 describe("start --create", () => {
+  const CREATE_ARGV = ["start", "default", "--create", "--count", "1"];
+
   function holdRegistration(f: Fleet): string {
     const shared = addDownload(f.root);
     const configScript = join(shared, "config.sh");
@@ -167,18 +206,28 @@ describe("start --create", () => {
     return join(f.root, "release");
   }
 
-  function spawnCreate(f: Fleet): Bun.Subprocess<"ignore", "pipe", "pipe"> {
-    return Bun.spawn([process.execPath, CLI_PATH, "start", "default", "--create", "--count", "1"], {
+  function createEnv(f: Fleet): HydraEnv {
+    return {
+      ...process.env,
+      HOME: join(f.root, "user"),
+      HYDRA_GITHUB_API_URL: f.api.url,
+      HYDRA_HOME: join(f.root, ".hydra"),
+      HYDRA_TEST_ROOT: f.root,
+      NO_COLOR: "1",
+      PATH: `${f.bin}:${process.env.PATH}`,
+    };
+  }
+
+  function writePreload(f: Fleet, source: string): string {
+    const preload = join(f.root, "preload.ts");
+    writeFileSync(preload, `import { GitHubRunnerProvider } from ${JSON.stringify(PROVIDER_MODULE)};\n${source}`);
+    return preload;
+  }
+
+  function spawnCreate(f: Fleet, preload: string): Bun.Subprocess<"ignore", "pipe", "pipe"> {
+    return Bun.spawn([process.execPath, "--preload", preload, CLI_PATH, ...CREATE_ARGV], {
       cwd: f.root,
-      env: {
-        ...process.env,
-        HOME: join(f.root, "user"),
-        HYDRA_GITHUB_API_URL: f.api.url,
-        HYDRA_HOME: join(f.root, ".hydra"),
-        HYDRA_TEST_ROOT: f.root,
-        NO_COLOR: "1",
-        PATH: `${f.bin}:${process.env.PATH}`,
-      },
+      env: createEnv(f),
       stderr: "pipe",
       stdin: "ignore",
       stdout: "pipe",
@@ -201,7 +250,7 @@ describe("start --create", () => {
     mkdirSync(halfBuilt, { recursive: true });
     writeFileSync(join(halfBuilt, "partial"), "other invocation");
 
-    const result = await run(f, ["start", "default", "--create", "--count", "1"]);
+    const result = await run(f, CREATE_ARGV);
 
     expect(result.exitCode).toBe(FAILURE);
     expect(result.output).toContain(`Runner directory already exists: ${halfBuilt}`);
@@ -218,11 +267,9 @@ describe("start --create", () => {
       const halfBuilt = runnerDirectory(f);
       mkdirSync(halfBuilt, { recursive: true });
       writeFileSync(join(halfBuilt, "partial"), "other invocation");
-      const preload = join(f.root, "remove-half-built.ts");
-      writeFileSync(
-        preload,
+      const preload = writePreload(
+        f,
         `import { rmSync } from "node:fs";
-import { GitHubRunnerProvider } from ${JSON.stringify(PROVIDER_MODULE)};
 const create = GitHubRunnerProvider.prototype.create;
 GitHubRunnerProvider.prototype.create = function (...args) {
   rmSync(${JSON.stringify(halfBuilt)}, { force: true, recursive: true });
@@ -231,19 +278,7 @@ GitHubRunnerProvider.prototype.create = function (...args) {
 `,
       );
 
-      const result = await runHydra(["start", "default", "--create", "--count", "1"], {
-        bun: ["--preload", preload],
-        cwd: f.root,
-        env: {
-          ...process.env,
-          HOME: join(f.root, "user"),
-          HYDRA_GITHUB_API_URL: f.api.url,
-          HYDRA_HOME: join(f.root, ".hydra"),
-          HYDRA_TEST_ROOT: f.root,
-          NO_COLOR: "1",
-          PATH: `${f.bin}:${process.env.PATH}`,
-        },
-      });
+      const result = await runHydra(CREATE_ARGV, { bun: ["--preload", preload], cwd: f.root, env: createEnv(f) });
 
       expect(result.exitCode).toBe(SUCCESS);
       expect(registrations(f)).toHaveLength(1);
@@ -254,11 +289,68 @@ GitHubRunnerProvider.prototype.create = function (...args) {
   );
 
   test(
+    "does not record a runner that another invocation registered in the directory this one removed",
+    async () => {
+      const f = fixture();
+      addDownload(f.root);
+      f.profile.url = "https://github.com/example/refused";
+      writeFileSync(f.configPath, JSON.stringify(f.config));
+      const other = runnerDirectory(f);
+      const preload = writePreload(
+        f,
+        `import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const create = GitHubRunnerProvider.prototype.create;
+GitHubRunnerProvider.prototype.create = async function (...args) {
+  try {
+    return await create.apply(this, args);
+  } catch (error) {
+    mkdirSync(${JSON.stringify(other)}, { recursive: true });
+    writeFileSync(join(${JSON.stringify(other)}, ".runner"), JSON.stringify({ agentId: 99, agentName: "runner-1" }));
+    throw error;
+  }
+};
+`,
+      );
+
+      const result = await runHydra(CREATE_ARGV, { bun: ["--preload", preload], cwd: f.root, env: createEnv(f) });
+
+      expect(result.exitCode).toBe(FAILURE);
+      expect(result.output).toContain("Resource not accessible by integration");
+      expect(records(f)).toEqual([]);
+      expect(existsSync(join(other, ".runner"))).toBe(true);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  test(
     "registers one runner and records it when two invocations pick the same id",
     async () => {
       const f = fixture();
       const release = holdRegistration(f);
-      const invocations = [spawnCreate(f), spawnCreate(f)];
+      const preload = writePreload(
+        f,
+        `import { readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const root = process.env.HYDRA_TEST_ROOT;
+const marked = (prefix) => readdirSync(root).filter((name) => name.startsWith(prefix)).length;
+const create = GitHubRunnerProvider.prototype.create;
+const setupRunnerDir = GitHubRunnerProvider.prototype.setupRunnerDir;
+GitHubRunnerProvider.prototype.create = async function (...args) {
+  try {
+    return await create.apply(this, args);
+  } finally {
+    writeFileSync(join(root, "finished-" + process.pid), "");
+  }
+};
+GitHubRunnerProvider.prototype.setupRunnerDir = async function (...args) {
+  writeFileSync(join(root, "arrived-" + process.pid), "");
+  while (marked("arrived-") < 2 && marked("finished-") === 0) await Bun.sleep(10);
+  return setupRunnerDir.apply(this, args);
+};
+`,
+      );
+      const invocations = [spawnCreate(f, preload), spawnCreate(f, preload)];
       const finished = invocations.map((invocation) => finish(invocation));
 
       try {
