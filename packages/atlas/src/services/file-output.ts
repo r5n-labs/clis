@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type FileHandle, link, lstat, mkdir, open, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { Exit, hasErrorCode } from "@r5n/cli-core";
+import { color, Exit, hasErrorCode, log } from "@r5n/cli-core";
 import { OUTPUT_EXISTS_TAG, OUTPUT_NOT_FILE_TAG, WRITE_FAILED_TAG } from "../constants";
 
 export type PrivateFileOptions = { force: boolean; existsHint: string; label?: string };
@@ -69,5 +69,11 @@ async function writeThroughTemporaryFile(outputPath: string, body: string, optio
 }
 
 async function discardTemporaryFile(tempPath: string): Promise<void> {
-  await rm(tempPath, { force: true }).catch(() => undefined);
+  await rm(tempPath, { force: true }).catch((error) => {
+    const reason = error instanceof Error ? error.message : String(error);
+    log.warn(
+      color.yellow(`Could not remove temporary file ${tempPath} (${reason}); delete it once nothing holds it open`),
+      { output: process.stderr },
+    );
+  });
 }
