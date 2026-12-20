@@ -1,0 +1,204 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "ea9c12c203f160eb846d3cbd2166651a1b8ca6dd",
+  "contractHash": "cbe93ebb8c9e57c826ea89c96a2127326cb3a573730817da1805e4f0788fe650",
+  "evidence": [
+    {
+      "at": "2026-12-20T15:08:47.268Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/argus/tests/services/cache-lock.test.ts -t \"never moved\" --timeout 60000",
+              "durationMs": 397,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "live-lock-untouched",
+              "ok": true,
+              "outputSha256": "09da5cdcefa9f0d50847a30e06d2d52312d624351929c3fb8c159eb512d5010b",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 21 filtered out\n 0 fail\n 16 expect() calls\nRan 2 tests across 1 file. [374.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/argus/tests/services/cache-lock.test.ts -t \"overwritten in place|afresh\" --timeout 60000",
+              "durationMs": 472,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "in-place",
+              "ok": true,
+              "outputSha256": "7b8de00b4b0299b0acaeea5b88faecfaa42dac18679a4b5535eef210a4a1ce90",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\npackages/argus/tests/services/cache-lock.test.ts:\nRemoved stale Argus cache lock left by a terminated process: /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/argus-test-P2dE2H/state/cache/run.lock\nRemoved stale Argus cache lock left by a terminated process: /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/argus-test-vEdDw4/state/cache/run.lock\n\n 2 pass\n 21 filtered out\n 0 fail\n 9 expect() calls\nRan 2 tests across 1 file. [452.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/argus/tests/services/cache-lock.test.ts -t \"reclaim\" --timeout 60000",
+              "durationMs": 4435,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reclaim-files",
+              "ok": true,
+              "outputSha256": "570512dbe1f1e990a7443746527eb4b264e296bf122da7d5cae0b5ceebc8b9f5",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\npackages/argus/tests/services/cache-lock.test.ts:\nRemoved stale Argus cache lock left by a terminated process: /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/argus-test-5vIMpS/state/cache/run.lock\nRemoved stale Argus reclaim file left by a terminated process: /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/argus-test-40fzAZ/state/cache/run.lock.reclaim\nRemoved stale Argus cache lock left by a terminated process: /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/argus-test-40fzAZ/state/cache/run.lock\n\n 9 pass\n 14 filtered out\n 0 fail\n 58 expect() calls\nRan 9 tests across 1 file. [4.41s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/argus/tests/services/cache-lock.test.ts -t \"cannot be opened\" --timeout 60000",
+              "durationMs": 256,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "replace-failure",
+              "ok": true,
+              "outputSha256": "e677e791386f11b013567a837b3fe55c0983acb0339d3652b36fcf3c0464094e",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 22 filtered out\n 0 fail\n 6 expect() calls\nRan 1 test across 1 file. [228.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/argus/tests/commands/suggestions.test.ts --timeout 60000",
+              "durationMs": 7799,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "help",
+              "ok": true,
+              "outputSha256": "a513e942eefe8b426bdb228fee097fb3e0ba29202dcf0b76a0d3f1f947d3da0b",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 12 pass\n 0 fail\n 130 expect() calls\nRan 12 tests across 1 file. [7.77s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/argus/tests/services/cache-lock.test.ts packages/argus/tests/commands/run-dry-run.test.ts packages/argus/tests/commands/cli.test.ts --timeout 60000",
+              "durationMs": 13446,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "8f34cf5a4c92245b1202f84bf1addc8d365d95b7247d83ed445e23f5805d6020",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\npackages/argus/tests/services/cache-lock.test.ts:\nRemoved stale Argus cache lock left by a terminated process: /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/argus-test-xcfzR8/state/cache/run.lock\nRemoved stale Argus cache lock left by a terminated process: /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/argus-test-SvysLG/state/cache/run.lock\nRemoved stale Argus cache lock left by a terminated process: /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/argus-test-caqUsK/state/cache/run.lock\nRemoved stale Argus reclaim file left by a terminated process: /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/argus-test-kb0x4Q/state/cache/run.lock.reclaim\nRemoved stale Argus cache lock left by a terminated process: /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/argus-test-kb0x4Q/state/cache/run.lock\n\n 52 pass\n 0 fail\n 285 expect() calls\nRan 52 tests across 3 files. [13.43s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 282,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "75b650c552926d31149810fea507e23a033f53f81c36ecaffc04a5ec3e39283c",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,509 files across 7 projects [610.33ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/argus",
+              "durationMs": 472,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "8f30ee00bf6655d990fbf5794dfa830c7c6a5370a89d1d8bb5a64ec361bcc929",
+              "outputTail": "Checked 261 files in 358ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 174,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/argus/tests/commands/suggestions.test.ts": "4fdbceebcb78d11af667fadac289b855a9f61356042e926bd70da3ab0a84d1db",
+        "packages/argus/tests/services/cache-lock.test.ts": "f20f9c78446efe3f6cd4854d696edd8226fd75cd753be5f5e5dfcf8fd3bb2ffb"
+      },
+      "treeHash": "1622073d2157509bed90375f9355969db40635ff"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-20T14:59:54.223Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T15:00:20.949Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T15:00:33.655Z",
+      "by": null,
+      "detail": "ea9c12c203f160eb846d3cbd2166651a1b8ca6dd",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T15:08:47.268Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "address-review-reclaim-a-stale-argus-lock-without",
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 50486428971937
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {
+    "packages/argus/tests/commands/suggestions.test.ts": "4fdbceebcb78d11af667fadac289b855a9f61356042e926bd70da3ab0a84d1db",
+    "packages/argus/tests/services/cache-lock.test.ts": "f20f9c78446efe3f6cd4854d696edd8226fd75cd753be5f5e5dfcf8fd3bb2ffb"
+  },
+  "status": "done"
+}
