@@ -53,6 +53,20 @@ function signal(control: string, marker: string): void {
   writeFileSync(join(control, marker), "");
 }
 
+async function releaseInTurn(control: string, names: readonly string[]): Promise<void> {
+  const waiting = new Set(names);
+  const deadline = Date.now() + REACH_TIMEOUT_MS;
+  while (waiting.size > 0 && Date.now() < deadline) {
+    const inside = [...waiting].find((name) => existsSync(join(control, `${name}.in`)));
+    if (inside === undefined) await Bun.sleep(POLL_MS);
+    else {
+      signal(control, `${inside}.release`);
+      waiting.delete(inside);
+    }
+  }
+  expect([...waiting]).toEqual([]);
+}
+
 function staleLock(lock: string): void {
   writeFileSync(lock, "dead");
   utimesSync(lock, LONG_AGO, LONG_AGO);
@@ -90,11 +104,10 @@ test("two processes that judged a dead guard stale never hold the lock at once",
   signal(control, "first.guard.go");
   await mustReach(control, "first.remove");
   signal(control, "second.guard.go");
-  await reached(control, "second.in", SETTLE_MS);
+  const secondEnteredEarly = await reached(control, "second.in", SETTLE_MS);
   signal(control, "first.remove.go");
-  await reached(control, "first.in");
-  signal(control, "first.release");
-  signal(control, "second.release");
+  if (secondEnteredEarly) await reached(control, "first.in");
+  await releaseInTurn(control, ["first", "second"]);
 
   expect(await first.exited).toBe(0);
   expect(await second.exited).toBe(0);
@@ -131,6 +144,21 @@ test("takes over past the guard of a process that died while breaking the lock a
   expect(result).not.toBe("dead");
   expect(guards(directory)).toEqual([]);
   expect(existsSync(lock)).toBe(false);
+});
+
+test("a later takeover removes the guards of a process that died after removing the lock", async () => {
+  const { control, directory, lock, path } = fixture();
+  staleLock(lock);
+  const crashed = holder(path, control, "crashed", "cleanup");
+  await mustReach(control, "crashed.cleanup");
+  crashed.kill("SIGKILL");
+  await crashed.exited;
+  expect({ guards: guards(directory).length, lock: existsSync(lock) }).toEqual({ guards: 1, lock: false });
+  staleLock(lock);
+
+  withFileLock(path, () => undefined);
+
+  expect({ guards: guards(directory), lock: existsSync(lock) }).toEqual({ guards: [], lock: false });
 });
 
 test("a waiter that found the lock it judged stale alive again releases its guard and takes the lock once it is stale", () => {

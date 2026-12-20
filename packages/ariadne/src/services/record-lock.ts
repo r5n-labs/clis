@@ -1,15 +1,17 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { acquireLockFile, Exit, type LockHolder, releaseLockFile } from "@r5n/cli-core";
-import { processAlive, startToken } from "./process-identity";
+import { processAlive, stableStartToken } from "./process-identity";
 
 const POLL_MS = 20;
 const TIMEOUT_MS = 10_000;
 const UNWRITTEN_GRACE_MS = 1000;
 const DECIMAL_RADIX = 10;
 const LINE_BREAK = "\n";
+const START_RECHECK_MS = 1000;
 
 let ownOwner: string | null = null;
+let confirmedHolder: { readonly content: string; readonly at: number } | null = null;
 
 export function withRecordLock<T>(path: string, id: string, use: () => T): T {
   return withLock(path, `task "${id}"`, use);
@@ -45,7 +47,7 @@ function acquire(path: string, subject: string): string {
 
 function currentOwner(): string {
   if (ownOwner !== null) return ownOwner;
-  const start = startToken(process.pid);
+  const start = stableStartToken(process.pid);
   ownOwner = start === null ? `${process.pid}` : `${process.pid}${LINE_BREAK}${start}`;
   return ownOwner;
 }
@@ -55,9 +57,21 @@ function stale(holder: LockHolder): boolean {
   if (Number.isNaN(pid)) return Date.now() - holder.modifiedMs > UNWRITTEN_GRACE_MS;
   if (!processAlive(pid)) return true;
   const recorded = recordedStart(holder.content);
-  if (recorded === null) return false;
-  const current = startToken(pid);
-  return current !== null && current !== recorded;
+  if (recorded === null || recentlyConfirmed(holder.content)) return false;
+  const current = stableStartToken(pid);
+  if (current === null || current === recorded) {
+    confirmedHolder = { at: Date.now(), content: holder.content };
+    return false;
+  }
+  return true;
+}
+
+function recentlyConfirmed(content: string): boolean {
+  return (
+    confirmedHolder !== null &&
+    confirmedHolder.content === content &&
+    Date.now() - confirmedHolder.at < START_RECHECK_MS
+  );
 }
 
 function recordedStart(content: string): string | null {

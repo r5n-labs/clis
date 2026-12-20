@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
-import { acquireLockFile, type ConfigManager, Exit, type LockHolder, releaseLockFile } from "@r5n/cli-core";
+import { acquireLockFileAsync, type ConfigManager, Exit, type LockHolder, releaseLockFile } from "@r5n/cli-core";
 import { loadConfig } from "./config/load";
 import { homeOf } from "./home";
 import type { DesiredState, HydraConfig, Profile, RunnerEntry } from "./types";
@@ -9,6 +9,7 @@ const LOCK_FILE = "runner-records.lock";
 const LOCK_TIMEOUT_MS = 10_000;
 const LOCK_POLL_MS = 50;
 const STALE_LOCK_MS = 60_000;
+const STALE_GUARD_MS = 5000;
 
 export const DIRECTORY_MOVED = "RunnerDirectoryMoved";
 
@@ -17,7 +18,7 @@ export async function updateRunnerRecords(
   change: (current: RunnerEntry[]) => RunnerEntry[],
 ): Promise<RunnerEntry[]> {
   const lock = join(homeOf(config), LOCK_FILE);
-  const owner = acquire(lock);
+  const owner = await acquire(lock);
   try {
     const fresh = loadConfig(homeOf(config));
     if (fresh.failure) throw fresh.failure;
@@ -70,10 +71,16 @@ function sameRecord(left: RunnerEntry, right: RunnerEntry): boolean {
   return left.profile === right.profile && left.id === right.id;
 }
 
-function acquire(lock: string): string {
+async function acquire(lock: string): Promise<string> {
   const owner = randomUUID();
-  if (acquireLockFile(lock, { isStale: abandoned, owner, pollMs: LOCK_POLL_MS, timeoutMs: LOCK_TIMEOUT_MS }))
-    return owner;
+  const policy = {
+    isGuardStale: abandonedGuard,
+    isStale: abandoned,
+    owner,
+    pollMs: LOCK_POLL_MS,
+    timeoutMs: LOCK_TIMEOUT_MS,
+  };
+  if (await acquireLockFileAsync(lock, policy)) return owner;
   throw new Exit(
     `Another Hydra command holds the config lock ${lock}`,
     "Retry once it finishes; delete the lock only when no Hydra command is running",
@@ -84,4 +91,8 @@ function acquire(lock: string): string {
 
 function abandoned(holder: LockHolder): boolean {
   return Date.now() - holder.modifiedMs > STALE_LOCK_MS;
+}
+
+function abandonedGuard(holder: LockHolder): boolean {
+  return Date.now() - holder.modifiedMs > STALE_GUARD_MS;
 }

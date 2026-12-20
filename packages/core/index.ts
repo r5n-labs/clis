@@ -53,6 +53,7 @@ export { color } from "./src/util/color";
 export { attempt, attemptAsync, errorCode, errorMessage, hasErrorCode } from "./src/util/errors";
 export {
   acquireLockFile,
+  acquireLockFileAsync,
   type LockFilePolicy,
   type LockHolder,
   releaseLockFile,

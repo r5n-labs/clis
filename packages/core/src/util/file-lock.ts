@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { errorCode } from "./errors";
 import { readTextIfPresentSync } from "./read-text";
 
@@ -8,6 +9,7 @@ export type LockHolder = { readonly content: string; readonly modifiedMs: number
 export type LockFilePolicy = {
   readonly owner: string;
   readonly isStale: (holder: LockHolder) => boolean;
+  readonly isGuardStale?: (holder: LockHolder) => boolean;
   readonly pollMs: number;
   readonly timeoutMs: number;
 };
@@ -19,6 +21,7 @@ const READ_ONLY = "r";
 const ALREADY_EXISTS = "EEXIST";
 const NOT_FOUND = "ENOENT";
 const GUARD_INFIX = ".break-";
+const GENERATION_SEPARATOR = "-";
 const KEY_LENGTH = 16;
 const NANOSECONDS_PER_MILLISECOND = 1_000_000n;
 const POLL_INTERVAL_MS = 10;
@@ -41,9 +44,18 @@ export function withFileLock<T>(path: string, action: () => T): T {
 
 export function acquireLockFile(path: string, policy: LockFilePolicy): boolean {
   const deadline = Date.now() + policy.timeoutMs;
-  while (!createLockFile(path, policy.owner)) {
+  while (!tryLockFile(path, policy)) {
     if (Date.now() > deadline) return false;
-    if (!breakStaleLock(path, policy)) Bun.sleepSync(policy.pollMs);
+    Bun.sleepSync(policy.pollMs);
+  }
+  return true;
+}
+
+export async function acquireLockFileAsync(path: string, policy: LockFilePolicy): Promise<boolean> {
+  const deadline = Date.now() + policy.timeoutMs;
+  while (!tryLockFile(path, policy)) {
+    if (Date.now() > deadline) return false;
+    await Bun.sleep(policy.pollMs);
   }
   return true;
 }
@@ -54,6 +66,11 @@ export function releaseLockFile(path: string, owner: string): void {
 
 function untouchedTooLong(holder: LockHolder): boolean {
   return Date.now() - holder.modifiedMs > STALE_AFTER_MS;
+}
+
+function tryLockFile(path: string, policy: LockFilePolicy): boolean {
+  if (createLockFile(path, policy.owner)) return true;
+  return breakStaleLock(path, policy) && createLockFile(path, policy.owner);
 }
 
 function breakStaleLock(path: string, policy: LockFilePolicy): boolean {
@@ -70,7 +87,20 @@ function breakStaleLock(path: string, policy: LockFilePolicy): boolean {
   if (unchanged) fs.rmSync(path, { force: true });
   for (let passed = generation; passed >= 0; passed -= 1)
     fs.rmSync(guardPath(path, judged.key, passed), { force: true });
+  removeOrphanedGuards(path);
   return true;
+}
+
+function removeOrphanedGuards(path: string): void {
+  const directory = dirname(path);
+  const prefix = `${basename(path)}${GUARD_INFIX}`;
+  const guards = fs.readdirSync(directory).filter((name) => name.startsWith(prefix));
+  if (guards.length === 0) return;
+  const current = inspect(path)?.key ?? null;
+  for (const guard of guards) {
+    const key = guard.slice(prefix.length, guard.lastIndexOf(GENERATION_SEPARATOR));
+    if (key !== current) fs.rmSync(join(directory, guard), { force: true });
+  }
 }
 
 function takeGuard(path: string, key: string, policy: LockFilePolicy): number | null {
@@ -78,7 +108,7 @@ function takeGuard(path: string, key: string, policy: LockFilePolicy): number | 
     const guard = guardPath(path, key, generation);
     if (createLockFile(guard, policy.owner)) return generation;
     const holder = inspect(guard);
-    if (holder === null || !policy.isStale(holder)) return null;
+    if (holder === null || !(policy.isGuardStale ?? policy.isStale)(holder)) return null;
   }
 }
 

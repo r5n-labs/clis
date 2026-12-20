@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { Subprocess } from "bun";
 import { withLock } from "../../src/services/record-lock";
 
@@ -12,6 +12,10 @@ const POLL_MS = 10;
 const GUARD_MARK = ".break";
 const EARLIER_START = "Thu Jan  1 00:00:00 1970";
 const DECIMAL_RADIX = 10;
+const HOLDER_TIME_ZONE = "UTC";
+const WAITER_TIME_ZONE = "Asia/Tokyo";
+const WAIT_MS = 2000;
+const MAX_START_READS = 5;
 const directories: string[] = [];
 const started: Subprocess[] = [];
 
@@ -76,8 +80,8 @@ function deadPid(): number {
   return Bun.spawnSync(["true"]).pid;
 }
 
-function holder(script: string, args: readonly string[]): Subprocess {
-  const child = Bun.spawn([process.execPath, script, ...args], { stderr: "inherit" });
+function holder(script: string, args: readonly string[], env: Record<string, string> = {}): Subprocess {
+  const child = Bun.spawn([process.execPath, script, ...args], { env: { ...process.env, ...env }, stderr: "inherit" });
   started.push(child);
   return child;
 }
@@ -97,6 +101,37 @@ async function mustReach(control: string, marker: string): Promise<void> {
 
 function signal(control: string, marker: string): void {
   writeFileSync(join(control, marker), "");
+}
+
+async function releaseInTurn(control: string, names: readonly string[]): Promise<void> {
+  const waiting = new Set(names);
+  const deadline = Date.now() + REACH_TIMEOUT_MS;
+  while (waiting.size > 0 && Date.now() < deadline) {
+    const inside = [...waiting].find((name) => existsSync(join(control, `${name}.in`)));
+    if (inside === undefined) await Bun.sleep(POLL_MS);
+    else {
+      signal(control, `${inside}.release`);
+      waiting.delete(inside);
+    }
+  }
+  expect([...waiting]).toEqual([]);
+}
+
+function overlap(control: string): string | null {
+  const path = join(control, "overlap");
+  return existsSync(path) ? readFileSync(path, "utf8") : null;
+}
+
+function countingPs(root: string): { counter: string; path: string } {
+  const bin = join(root, "bin");
+  const counter = join(root, "ps-calls");
+  mkdirSync(bin);
+  const real = Bun.which("ps") ?? "/bin/ps";
+  writeFileSync(join(bin, "ps"), `#!/bin/sh\necho >> ${JSON.stringify(counter)}\nexec ${JSON.stringify(real)} "$@"\n`, {
+    mode: 0o755,
+  });
+  writeFileSync(counter, "");
+  return { counter, path: `${bin}:${process.env.PATH ?? ""}` };
 }
 
 test("a process whose lock was replaced leaves the replacement in place", () => {
@@ -138,14 +173,40 @@ test("two processes that judged a dead breaker's guard stale never hold the lock
   signal(control, "first.guard.go");
   await mustReach(control, "first.remove");
   signal(control, "second.guard.go");
-  await reached(control, "second.in", SETTLE_MS);
+  const secondEnteredEarly = await reached(control, "second.in", SETTLE_MS);
   signal(control, "first.remove.go");
-  await reached(control, "first.in");
-  signal(control, "first.release");
-  signal(control, "second.release");
+  if (secondEnteredEarly) await reached(control, "first.in");
+  await releaseInTurn(control, ["first", "second"]);
 
   expect(await first.exited).toBe(0);
   expect(await second.exited).toBe(0);
-  expect(existsSync(join(control, "overlap")) ? readFileSync(join(control, "overlap"), "utf8") : null).toBeNull();
+  expect(overlap(control)).toBeNull();
   expect(readdirSync(locks)).toEqual([]);
+});
+
+test("a live holder in another time zone keeps its lock", async () => {
+  const { control, lock, script } = fixture();
+  const first = holder(script, [lock, control, "first", "", "", ""], { TZ: HOLDER_TIME_ZONE });
+  await mustReach(control, "first.in");
+
+  const second = holder(script, [lock, control, "second", "", "", ""], { TZ: WAITER_TIME_ZONE });
+  const secondEntered = await reached(control, "second.in", WAIT_MS);
+  await releaseInTurn(control, ["first", "second"]);
+
+  expect({ overlap: overlap(control), secondEntered }).toEqual({ overlap: null, secondEntered: false });
+  expect(await Promise.all([first.exited, second.exited])).toEqual([0, 0]);
+});
+
+test("a waiter reads a live holder's start token at most once a second", async () => {
+  const { control, lock, script } = fixture();
+  const ps = countingPs(dirname(control));
+  const first = holder(script, [lock, control, "first", "", "", ""]);
+  await mustReach(control, "first.in");
+
+  const second = holder(script, [lock, control, "second", "", "", ""], { PATH: ps.path });
+  await Bun.sleep(WAIT_MS);
+  await releaseInTurn(control, ["first", "second"]);
+
+  expect(await Promise.all([first.exited, second.exited])).toEqual([0, 0]);
+  expect(readFileSync(ps.counter, "utf8").length).toBeLessThanOrEqual(MAX_START_READS);
 });

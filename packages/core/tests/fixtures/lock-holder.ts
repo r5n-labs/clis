@@ -41,6 +41,7 @@ fs.openSync = ((target: fs.PathLike, flags: fs.OpenMode = READ_ONLY, mode?: fs.M
 
 fs.rmSync = (target: fs.PathLike, options?: fs.RmOptions) => {
   if (String(target) === lockPath) pause("remove");
+  if (String(target).includes(GUARD_MARK)) pause("cleanup");
   rmSync(target, options);
 };
 

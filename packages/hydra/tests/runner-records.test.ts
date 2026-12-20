@@ -19,8 +19,12 @@ import type { HydraConfig, RunnerEntry } from "../src/types";
 
 const SOURCE = join(import.meta.dir, "../src");
 const CONFIG_LOCK = "config.json.lock";
+const RECORDS_LOCK = "runner-records.lock";
 const LOCK_SUFFIX = ".lock";
+const GUARD_MARK = ".break-";
 const LONG_AGO = new Date(0);
+const GUARD_AGE_MS = 6000;
+const RELEASE_AFTER_MS = 200;
 const REACH_TIMEOUT_MS = 15_000;
 const POLL_MS = 10;
 const directories: string[] = [];
@@ -38,6 +42,19 @@ await updateRunnerRecords(loadConfig(home), () => {
   writeFileSync(argument, "");
   while (true) Bun.sleepSync(50);
 });
+`;
+
+const BREAKER = `${imports}
+import fs from "node:fs";
+const rmSync = fs.rmSync;
+fs.rmSync = (target, options) => {
+  if (String(target) === home + "/${RECORDS_LOCK}") {
+    writeFileSync(argument, "");
+    while (true) Bun.sleepSync(50);
+  }
+  rmSync(target, options);
+};
+await updateRunnerRecords(loadConfig(home), (current) => current);
 `;
 
 const RECORDER = `${imports}
@@ -62,11 +79,13 @@ function fixture() {
   directories.push(root);
   const home = join(root, "home");
   const holder = join(root, "holder.ts");
+  const breaker = join(root, "breaker.ts");
   const recorder = join(root, "recorder.ts");
   writeFileSync(holder, HOLDER);
+  writeFileSync(breaker, BREAKER);
   writeFileSync(recorder, RECORDER);
   mkdirSync(home);
-  return { holder, home, recorder, root };
+  return { breaker, holder, home, recorder, root };
 }
 
 function entry(home: string, id: string): RunnerEntry {
@@ -101,10 +120,21 @@ function spawn(script: string, args: readonly string[]): Subprocess {
 async function holdLock(holder: string, home: string, root: string): Promise<Subprocess> {
   const marker = join(root, "holding");
   const child = spawn(holder, [home, marker]);
+  await waitFor(marker);
+  return child;
+}
+
+async function waitFor(marker: string): Promise<void> {
   const deadline = Date.now() + REACH_TIMEOUT_MS;
   while (!existsSync(marker) && Date.now() < deadline) await Bun.sleep(POLL_MS);
   expect(existsSync(marker)).toBe(true);
-  return child;
+}
+
+async function killHolder(holder: string, home: string, root: string): Promise<void> {
+  const crashed = await holdLock(holder, home, root);
+  crashed.kill("SIGKILL");
+  await crashed.exited;
+  for (const lock of recordLocks(home)) utimesSync(lock, LONG_AGO, LONG_AGO);
 }
 
 test("a command whose lock was taken over leaves the new holder's lock in place", async () => {
@@ -126,10 +156,7 @@ test("a command whose lock was taken over leaves the new holder's lock in place"
 
 test("two commands keep both records after a command died holding the lock", async () => {
   const { holder, home, recorder, root } = fixture();
-  const crashed = await holdLock(holder, home, root);
-  crashed.kill("SIGKILL");
-  await crashed.exited;
-  for (const lock of recordLocks(home)) utimesSync(lock, LONG_AGO, LONG_AGO);
+  await killHolder(holder, home, root);
 
   const commands = [spawn(recorder, [home, "first"]), spawn(recorder, [home, "second"])];
 
@@ -149,4 +176,36 @@ test("a command fails with ConfigLocked while another command holds the lock", a
 
   expect(failure).toBeInstanceOf(Exit);
   expect(failure instanceof Exit ? failure._tag : null).toBe("ConfigLocked");
+});
+
+test("a command passes the guard of a command killed while it took over an abandoned lock", async () => {
+  const { breaker, holder, home, root } = fixture();
+  await killHolder(holder, home, root);
+  const marker = join(root, "breaking");
+  const killed = spawn(breaker, [home, marker]);
+  await waitFor(marker);
+  killed.kill("SIGKILL");
+  await killed.exited;
+  const guards = readdirSync(home).filter((name) => name.includes(GUARD_MARK));
+  expect(guards).toHaveLength(1);
+  const killedAt = new Date(Date.now() - GUARD_AGE_MS);
+  for (const guard of guards) utimesSync(join(home, guard), killedAt, killedAt);
+
+  const records = await updateRunnerRecords(loadConfig(home), (current) => [...current, entry(home, "first")]);
+
+  expect(records.map((record) => record.id)).toEqual(["first"]);
+  expect(readdirSync(home).filter((name) => name.includes(GUARD_MARK) || name === RECORDS_LOCK)).toEqual([]);
+});
+
+test("a command waiting for the lock keeps the event loop running", async () => {
+  const { home } = fixture();
+  const lock = join(home, RECORDS_LOCK);
+  writeFileSync(lock, "another command");
+  const released = setTimeout(() => rmSync(lock, { force: true }), RELEASE_AFTER_MS);
+
+  const records = await updateRunnerRecords(loadConfig(home), (current) => [...current, entry(home, "first")]).finally(
+    () => clearTimeout(released),
+  );
+
+  expect(records.map((record) => record.id)).toEqual(["first"]);
 });
