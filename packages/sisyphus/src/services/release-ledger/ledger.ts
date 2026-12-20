@@ -38,6 +38,7 @@ import type {
 import {
   expectNonEmptyString,
   FULL_GIT_OID_PATTERN,
+  LedgerChangedError,
   RELEASE_LEDGER_SCHEMA_VERSION,
   RELEASE_PHASES,
   ReleaseLedgerError,
@@ -493,6 +494,15 @@ export class ReleaseLedger {
     await this.persist(next);
   }
 
+  async claim(): Promise<void> {
+    this.assertActive("claim");
+    const next = structuredClone(this.value);
+    next.updatedAt = nextTimestamp(this.value.updatedAt);
+    const data = parseLedgerData(next, this.paths);
+    await atomicWriteJson(this.activePath, data, true, this.value.updatedAt);
+    this.value = data;
+  }
+
   hasExternalProgress(): boolean {
     return hasExternalProgress(this.value);
   }
@@ -516,7 +526,7 @@ export class ReleaseLedger {
       }
       const current = parseLedgerData(JSON.parse(await readFile(this.activePath, "utf-8")), this.paths);
       if (current.id !== this.value.id || current.updatedAt !== this.value.updatedAt || current.phase !== "completed") {
-        throw new ReleaseLedgerError("Active release ledger changed in another process");
+        throw new LedgerChangedError();
       }
       await ensureHistoryDirectory(this.paths);
       if (await pathExists(historyPath)) {
@@ -548,7 +558,7 @@ export class ReleaseLedger {
       await ensureLedgerStorage(this.paths, this.value.id);
       const current = parseLedgerData(JSON.parse(await readFile(this.activePath, "utf-8")), this.paths);
       if (current.id !== this.value.id || current.updatedAt !== this.value.updatedAt) {
-        throw new ReleaseLedgerError("Active release ledger changed in another process");
+        throw new LedgerChangedError();
       }
       if (hasExternalProgress(current)) {
         throw new ReleaseLedgerError(`Cannot remove release ${current.id}: an external operation has started`);

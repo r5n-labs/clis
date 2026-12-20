@@ -17,6 +17,7 @@ import { createProviderReleases } from "./release/provider-release";
 import { pushReleaseRefs } from "./release/release-push";
 import { type ResumeResult, resumeRelease } from "./release/resume";
 import { removeReleaseLedger, rollbackRelease } from "./release/rollback";
+import { withReleaseRunLock } from "./release/run-lock";
 import {
   completeRelease,
   createIncompleteReleaseError,
@@ -53,6 +54,10 @@ export class ReleaseOrchestrator {
     runtime: ReleaseRuntime = NON_INTERACTIVE_RUNTIME,
   ): Promise<ResumeResult> {
     return resumeRelease(config, runtime);
+  }
+
+  static async withRunLock<T>(run: () => Promise<T>): Promise<T> {
+    return withReleaseRunLock(run);
   }
 
   static async abort(runtime: ReleaseRuntime = NON_INTERACTIVE_RUNTIME): Promise<AbortOutcome> {

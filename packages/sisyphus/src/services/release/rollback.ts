@@ -1,4 +1,5 @@
 import { Exit } from "@r5n/cli-core";
+import { LedgerChangedError, LockHeldError, type ReleaseLedger } from "../release-ledger";
 import {
   getHeadCommit,
   getHeadReference,
@@ -12,11 +13,14 @@ import { getRepositoryRoot, hasCrossedIrreversibleBoundary, type ReleaseSession 
 
 const PRESERVED_HINT = "Local release state and the recovery ledger were preserved";
 
+export const RELEASE_LEDGER_CHANGED = "ReleaseLedgerChanged";
+
 export async function rollbackRelease(session: ReleaseSession, removeLedger: boolean): Promise<boolean> {
   if (hasCrossedIrreversibleBoundary(session)) return false;
   await validateRollbackState(session);
+  const { ledger, local } = session;
+  if (ledger) await claimReleaseLedger(ledger, `Cannot roll back release ${ledger.id}`, PRESERVED_HINT);
 
-  const { local } = session;
   session.npm.prepared = null;
   await updateRollbackRefs(local.createdCommit, local.createdTags, local.createdTagTargets, () =>
     getRepositoryRoot(session),
@@ -35,6 +39,18 @@ export async function rollbackRelease(session: ReleaseSession, removeLedger: boo
   await session.packageUpdater.rollback();
   if (removeLedger) await removeReleaseLedger(session);
   return true;
+}
+
+export async function claimReleaseLedger(ledger: ReleaseLedger, failure: string, hint: string): Promise<void> {
+  try {
+    await ledger.claim();
+  } catch (error) {
+    if (!(error instanceof LedgerChangedError || error instanceof LockHeldError)) throw error;
+    throw new Exit(`${failure}: another process changed its recovery ledger`, hint, 1, {
+      cause: error,
+      tag: RELEASE_LEDGER_CHANGED,
+    });
+  }
 }
 
 export async function removeReleaseLedger(session: ReleaseSession): Promise<void> {
