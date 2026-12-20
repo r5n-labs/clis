@@ -1,0 +1,154 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "078f0dcc52a119d761393d5e03b0aa258527311b",
+  "contractHash": "db49ba8dbb410d2058c74efbdd42fbe144e60c1b998b1c314f31fd59ec5c3dac",
+  "evidence": [
+    {
+      "at": "2026-12-20T14:40:30.986Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "2 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "grep -qF \"the CLI ends with it once the readers of stdout and stderr have taken its output, however many timers are still pending\" packages/core/README.md",
+              "durationMs": 16,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "readme-drain",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/core/tests --timeout 30000",
+              "durationMs": 64745,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "75a5951a2787f2ae6d7d94302b15e8ab3fd00a273db51ac850ec148cbfe4cd99",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-ZBEYxc/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-IGXc27/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-OdBl0b/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-GGhQtE/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-wRv5qD/config.json. Using defaults.\n\n 584 pass\n 0 fail\n 1357 expect() calls\nRan 584 tests across 23 files. [64.68s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 867,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "cf0dac9fe9321a2072936aea8bbe4caa7c4423e32a0f8bc1f340f4058a5a7bbe",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,511 files across 7 projects [1.60s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/core",
+              "durationMs": 1399,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "515ad755510518e828e6784fb1529312b0f8ee125b5e42e616bb085230e536e7",
+              "outputTail": "Checked 81 files in 1040ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 425,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "ad6ac13468ec7a64a566da49185c87390f0cc94ef7d322a20a1e29eda0299c5e",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1268 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "02e1e4338e932027d3c3077d1802be047e15c47f"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-20T14:35:33.005Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T14:36:07.003Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T14:36:11.955Z",
+      "by": null,
+      "detail": "078f0dcc52a119d761393d5e03b0aa258527311b",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T14:40:30.986Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "address-review-keep-the-exit-code-a-written",
+  "journalStats": {
+    "check": 2,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 277868447088415
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {},
+  "status": "done"
+}
