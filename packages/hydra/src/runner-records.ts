@@ -1,14 +1,15 @@
-import { mkdirSync, rmSync, statSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
-import { type ConfigManager, Exit, hasErrorCode } from "@r5n/cli-core";
+import { acquireLockFileAsync, type ConfigManager, Exit, type LockHolder, releaseLockFile } from "@r5n/cli-core";
 import { loadConfig } from "./config/load";
 import { homeOf } from "./home";
 import type { DesiredState, HydraConfig, Profile, RunnerEntry } from "./types";
 
-const LOCK_DIR = ".config.lock";
+const LOCK_FILE = "runner-records.lock";
 const LOCK_TIMEOUT_MS = 10_000;
 const LOCK_POLL_MS = 50;
 const STALE_LOCK_MS = 60_000;
+const STALE_GUARD_MS = 5000;
 
 export const DIRECTORY_MOVED = "RunnerDirectoryMoved";
 
@@ -16,8 +17,8 @@ export async function updateRunnerRecords(
   config: ConfigManager<HydraConfig>,
   change: (current: RunnerEntry[]) => RunnerEntry[],
 ): Promise<RunnerEntry[]> {
-  const lock = join(homeOf(config), LOCK_DIR);
-  await acquire(lock);
+  const lock = join(homeOf(config), LOCK_FILE);
+  const owner = await acquire(lock);
   try {
     const fresh = loadConfig(homeOf(config));
     if (fresh.failure) throw fresh.failure;
@@ -25,7 +26,7 @@ export async function updateRunnerRecords(
     config.set("runners", next);
     return next;
   } finally {
-    rmSync(lock, { force: true, recursive: true });
+    releaseLockFile(lock, owner);
   }
 }
 
@@ -70,35 +71,28 @@ function sameRecord(left: RunnerEntry, right: RunnerEntry): boolean {
   return left.profile === right.profile && left.id === right.id;
 }
 
-async function acquire(lock: string): Promise<void> {
-  const deadline = Date.now() + LOCK_TIMEOUT_MS;
-  while (true) {
-    try {
-      mkdirSync(lock);
-      return;
-    } catch (error) {
-      if (!hasErrorCode(error, "EEXIST")) throw error;
-    }
-    if (lockAge(lock) > STALE_LOCK_MS) {
-      rmSync(lock, { force: true, recursive: true });
-      continue;
-    }
-    if (Date.now() >= deadline) {
-      throw new Exit(
-        `Another Hydra command holds the config lock ${lock}`,
-        "Retry once it finishes; delete the lock only when no Hydra command is running",
-        undefined,
-        { tag: "ConfigLocked" },
-      );
-    }
-    await Bun.sleep(LOCK_POLL_MS);
-  }
+async function acquire(lock: string): Promise<string> {
+  const owner = randomUUID();
+  const policy = {
+    isGuardStale: abandonedGuard,
+    isStale: abandoned,
+    owner,
+    pollMs: LOCK_POLL_MS,
+    timeoutMs: LOCK_TIMEOUT_MS,
+  };
+  if (await acquireLockFileAsync(lock, policy)) return owner;
+  throw new Exit(
+    `Another Hydra command holds the config lock ${lock}`,
+    "Retry once it finishes; delete the lock only when no Hydra command is running",
+    undefined,
+    { tag: "ConfigLocked" },
+  );
 }
 
-function lockAge(lock: string): number {
-  try {
-    return Date.now() - statSync(lock).mtimeMs;
-  } catch {
-    return 0;
-  }
+function abandoned(holder: LockHolder): boolean {
+  return Date.now() - holder.modifiedMs > STALE_LOCK_MS;
+}
+
+function abandonedGuard(holder: LockHolder): boolean {
+  return Date.now() - holder.modifiedMs > STALE_GUARD_MS;
 }

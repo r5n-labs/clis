@@ -1,0 +1,208 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "a7a28135b87a8b07b47f13e67789baa8c7e60812",
+  "contractHash": "8e934621c81c22154ecde949b5289de46d998b7b022fd2600d89754a921bdaa3",
+  "evidence": [
+    {
+      "at": "2026-12-20T17:10:19.197Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/core/tests/util/file-lock.test.ts --timeout 60000",
+              "durationMs": 1640,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "core-lock",
+              "ok": true,
+              "outputSha256": "e833bd3ef562284ea30b9e2131967a806686c12544caa5787a05eeb464ae254b",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 24 expect() calls\nRan 6 tests across 1 file. [1.63s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/record-lock.test.ts --timeout 60000",
+              "durationMs": 5359,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "ari-lock",
+              "ok": true,
+              "outputSha256": "63fd4e68eefd295e632df00c8c4108210a25c2dd30a2009cd85ebe150e011b93",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 0 fail\n 22 expect() calls\nRan 5 tests across 1 file. [5.35s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/runner-records.test.ts --timeout 60000",
+              "durationMs": 10578,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hydra-records",
+              "ok": true,
+              "outputSha256": "46cc96fa29f0724ff54afc0f604e71f319b9d3ee0e3a0499d9d75e358bf7629d",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 0 fail\n 15 expect() calls\nRan 5 tests across 1 file. [10.57s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/core/tests/config-manager.test.ts packages/ariadne/tests/services/store.test.ts packages/hydra/tests/start-stop-regressions.test.ts packages/hydra/tests/runner-safety.test.ts --timeout 60000",
+              "durationMs": 38760,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "e092adf70ef76db17bc533f161ccc957ecc4602ecbf55fbd550ade0cfac4c68d",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-aDR8WK/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-jFNE28/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-V41hJA/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-3a9wE5/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-juKCzl/config.json. Using defaults.\n\n 103 pass\n 0 fail\n 289 expect() calls\nRan 103 tests across 4 files. [38.74s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 226,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "7ab6c96d162b5c8132ccedc874e8cd308d703f9caa70a7910b235ed5f1174cd9",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,512 files across 7 projects [378.87ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/core",
+              "durationMs": 390,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "102215dffb18df502619cf49435b1d70e7366697b5d8639b6e8bef0f7cff58e9",
+              "outputTail": "Checked 80 files in 219ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 474,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "b65b5938605bfb0f5ad87b4910a9b54012861bf671f44b325f53ce92beb6e482",
+              "outputTail": "Checked 606 files in 390ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/hydra",
+              "durationMs": 308,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[3]",
+              "ok": true,
+              "outputSha256": "79206ad657165febc9add9f9a02e348113ce417fb3659f2d84f07c57e8908904",
+              "outputTail": "Checked 128 files in 221ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 154,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[4]",
+              "ok": true,
+              "outputSha256": "39c880a5d2a042e4a79f145483cd60c8a7cbc50f60541df47e126ef8fef71089",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1269 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "5 of 5 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "12 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/services/record-lock.test.ts": "22178944e9f39c93028d65981d8fa8f544de02bdab8ec00e77328b90a788fe02",
+        "packages/core/tests/fixtures/lock-holder.ts": "a69838bb9a83dfdeaa0abc69832addb1b5dc95b0916091073f0f172954d95985",
+        "packages/core/tests/util/file-lock.test.ts": "3b824accbb670c49bb6335e72a979464b7949fd9499f33137221f26adb224f79",
+        "packages/hydra/tests/runner-records.test.ts": "821979ee3cdcbdfb20301aa58788b065ed8d8129b58ddf0cfa0ec6825c8d8e04"
+      },
+      "treeHash": "cfd3f11ad3db8cc7e1b08c6b44b662a1d38bc501"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-20T16:24:50.650Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T16:32:58.339Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T16:33:15.110Z",
+      "by": null,
+      "detail": "a7a28135b87a8b07b47f13e67789baa8c7e60812",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T17:10:19.197Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "address-review-break-stale-locks-only-after-confirming",
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 140201193739061
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {
+    "packages/ariadne/tests/services/record-lock.test.ts": "22178944e9f39c93028d65981d8fa8f544de02bdab8ec00e77328b90a788fe02",
+    "packages/core/tests/fixtures/lock-holder.ts": "a69838bb9a83dfdeaa0abc69832addb1b5dc95b0916091073f0f172954d95985",
+    "packages/core/tests/util/file-lock.test.ts": "3b824accbb670c49bb6335e72a979464b7949fd9499f33137221f26adb224f79",
+    "packages/hydra/tests/runner-records.test.ts": "821979ee3cdcbdfb20301aa58788b065ed8d8129b58ddf0cfa0ec6825c8d8e04"
+  },
+  "status": "done"
+}
