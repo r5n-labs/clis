@@ -10,6 +10,7 @@ type Failure = { error: { _tag: string; message: string; hint: string } };
 type Blocked = { id: string; question: string; status: string; withheld?: string[] };
 
 const PRIVATE = "The staging database answers on db7.corp.internal port 6432";
+const LOCAL_HOST_LABEL = /\bdb7\b/;
 const GATEWAY = "The VPN gateway for staging answers on gate.example.corp.";
 const VAULT = "The backup vault rotates its keys every second Tuesday of the month.";
 const STAYS = "local entries stay in this clone";
@@ -204,7 +205,7 @@ describe("a block question is recorded with local knowledge withheld", () => {
     expect(document.withheld).toContain(`the text of the local entry ${local}`);
     expect(document.question).toBe("<local text>");
     expect(recordOf(id).question).toBe("<local text>");
-    expect(repo.read(record)).not.toContain("db7");
+    expect(repo.read(record)).not.toMatch(LOCAL_HOST_LABEL);
 
     await expectOk(repo, ["approve", id, "--answer", "Use the fixture database."]);
     const asked = await ari(repo, [
@@ -219,7 +220,7 @@ describe("a block question is recorded with local knowledge withheld", () => {
     expect(asked.stderr).toContain(`a host name from the local entry ${local}`);
     expect(recordOf(id).question).toBe("Is <local id> still right, or should the tests use <local text>?");
     expect(repo.read(record)).not.toContain("local:");
-    expect(repo.read(record)).not.toContain("db7");
+    expect(repo.read(record)).not.toMatch(LOCAL_HOST_LABEL);
   });
 
   test("--block withholds a key that the local entry assigns to a name", async () => {
@@ -245,7 +246,7 @@ describe("a block question is recorded with local knowledge withheld", () => {
     expect(blocked.record.question).toBe(
       `Task "${id}" ended unavailable in 3 runs in a row (cannot reach <local text>). Answer once the cause is fixed.`,
     );
-    expect(repo.read(`.ari/tasks/${id}.json`)).not.toContain("db7");
+    expect(repo.read(`.ari/tasks/${id}.json`)).not.toMatch(LOCAL_HOST_LABEL);
   });
 });
 

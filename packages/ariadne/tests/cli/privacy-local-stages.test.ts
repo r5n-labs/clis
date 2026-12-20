@@ -28,6 +28,7 @@ type Blocked = { question: string | null; status: string };
 type Done = { outcome: string; gates: GateResult[] };
 
 const PRIVATE = "The staging database answers on db7.corp.internal port 6432";
+const LOCAL_HOST_LABEL = /\bdb7\b/;
 const GATEWAY = "The VPN gateway for staging answers on gate.example.corp.";
 const SENTENCE = "Ask the platform team before you rotate the deploy keys on a Friday afternoon";
 const CONVENTION = "Run the whole test suite before you push any change to the main branch.";
@@ -502,6 +503,6 @@ describe("a reviewer's escalation", () => {
       question: "The reviewer asks: Should the tests use <local text>?",
       status: "blocked",
     });
-    expect(repo.read(`.ari/tasks/${id}.json`)).not.toContain("db7");
+    expect(repo.read(`.ari/tasks/${id}.json`)).not.toMatch(LOCAL_HOST_LABEL);
   });
 });
