@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { resolveReleaseRunLockPath } from "../../src/services/release/run-lock";
 import { ReleaseLedger, resolveLedgerPaths } from "../../src/services/release-ledger";
 import type { InterloperPlan } from "./release-race";
 
@@ -20,4 +21,8 @@ if (plan.action.kind === "take-over") {
   writeFileSync(activePath, "{}\n");
   rmSync(plan.action.stone);
   writeFileSync(plan.action.config, plan.action.configText);
+}
+
+if (plan.action.kind === "drop-run-lock") {
+  rmSync(await resolveReleaseRunLockPath());
 }

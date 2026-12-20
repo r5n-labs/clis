@@ -9,5 +9,11 @@ export type {
   ReleaseLedgerPushOperation,
   ReleaseLedgerRemoteDestination,
 } from "./types";
-export { LedgerChangedError, LockHeldError, ReleaseLedgerError } from "./types";
-export { acquireFileLock, releaseFileLock } from "./write-lock";
+export { LedgerChangedError, LockHeldError, PROCESS_IDENTITY_PATTERN, ReleaseLedgerError } from "./types";
+export {
+  acquireFileLock,
+  getProcessLiveness,
+  getProcessStartedAt,
+  type ProcessIdentity,
+  releaseFileLock,
+} from "./write-lock";

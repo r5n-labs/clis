@@ -291,7 +291,9 @@ function getWriteLockSidecarPath(
   return `${lockPath}.${ownerId}.${kind}`;
 }
 
-function getProcessLiveness(metadata: WriteLockMetadata): "alive" | "dead" | "unknown" {
+export type ProcessIdentity = Pick<WriteLockMetadata, "pid" | "processStartedAt">;
+
+export function getProcessLiveness(metadata: ProcessIdentity): "alive" | "dead" | "unknown" {
   try {
     process.kill(metadata.pid, 0);
   } catch (error) {
@@ -311,7 +313,7 @@ function getOwnProcessStartedAt(): string | null {
   return ownProcessStartedAt;
 }
 
-function getProcessStartedAt(pid: number): string | null {
+export function getProcessStartedAt(pid: number): string | null {
   if (process.platform === "linux") {
     try {
       const bootId = readFileSync("/proc/sys/kernel/random/boot_id", "utf-8").trim();
