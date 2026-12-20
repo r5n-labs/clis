@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { hashContract } from "../../src/domain/contract";
 import { BUDGET_EXHAUSTED, block, resolve } from "../../src/domain/record";
 import type { GateKind, GateResult } from "../../src/domain/types";
+import { journalTail } from "../../src/services/journal";
 import { addKnowledge } from "../../src/services/knowledge";
 import {
   appendJournal,
@@ -28,12 +29,14 @@ import {
   resolveTask,
   showTask,
   startTask,
+  TREE_CHANGED_DURING_GATES,
 } from "../../src/services/workflow";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { editConfig } from "../helpers/run";
 import { AT, type ContractFields, clock, contractText, readyContract } from "../helpers/tasks";
 
 const TREE_HASH = /^[0-9a-f]{40}$/;
+const JOURNAL_EVENTS = 100;
 const SHIP_PACK = [
   "name: ship",
   "stages:",
@@ -228,6 +231,47 @@ describe("an answer whose run block a person replaced before the record lock", (
       _tag: "UnwritableScope",
     });
     await expectStillBlocked(id);
+  });
+});
+
+describe("the judged tree", () => {
+  test("done records nothing when a check rewrites a file in scope while the gates run", async () => {
+    repo.write("src/f.txt", "bad\n");
+    await repo.commitAll("bad f");
+    const id = await readyContract(
+      repo,
+      basicFields({
+        checks: { generate: { run: "printf 'good\\n' > src/f.txt" }, works: { run: "grep -q good src/f.txt" } },
+        criteria: [{ checks: ["generate", "works"], id: "AC-1", text: "f is good" }],
+      }),
+    );
+    const started = (await startTask(repo.root, id, { clock })).task.record;
+
+    const completion = completeStage(repo.root, { clock });
+    await expect(completion).rejects.toThrow("the working tree changed while the gates ran");
+    await expect(completion).rejects.toMatchObject({ _tag: TREE_CHANGED_DURING_GATES });
+    const { record } = (await showTask(repo.root, id)).task;
+    expect(record).toEqual(started);
+    expect(record).toMatchObject({ attempts: 0, evidence: [], lastFailure: null, stage: 0, status: "active" });
+    const journal = journalTail(await stateDirectory(repo.root), id, JOURNAL_EVENTS);
+    expect(journal.filter((event) => event.type === "done")).toEqual([]);
+  });
+
+  test("done still passes a stage when a check writes only a knowledge entry while the gates run", async () => {
+    const id = await readyContract(
+      repo,
+      basicFields({
+        checks: { note: { run: "mkdir -p .ari/knowledge && printf 'noted\\n' > .ari/knowledge/noted.md" } },
+        criteria: [{ checks: ["note"], id: "AC-1", text: "The check notes what it learnt" }],
+      }),
+    );
+    await startTask(repo.root, id, { clock });
+
+    const completion = await completeStage(repo.root, { clock });
+
+    expect(completion).toMatchObject({ outcome: "done", recorded: true });
+    expect(existsSync(join(repo.root, ".ari", "knowledge", "noted.md"))).toBe(true);
+    expect((await showTask(repo.root, id)).task.record).toMatchObject({ attempts: 0, status: "done" });
   });
 });
 
