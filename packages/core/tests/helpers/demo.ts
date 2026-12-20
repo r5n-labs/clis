@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 export const DEMO_CLI = `${import.meta.dir}/../fixtures/demo-cli.ts`;
+export const FAILURE_THEN_LATE_THROW = `${import.meta.dir}/../fixtures/failure-then-late-throw.ts`;
 export const GUIDED_CLI = `${import.meta.dir}/../fixtures/guided-cli.ts`;
 export const STARTUP_FAILURE = `${import.meta.dir}/../fixtures/startup-failure.ts`;
 export const TIERS_CLI = `${import.meta.dir}/../fixtures/tiers-cli.ts`;
