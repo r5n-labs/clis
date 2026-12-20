@@ -133,7 +133,7 @@ The hint of an unknown command or long option ends with `Run "<path> --help" for
 { "error": { "_tag": "Exit", "message": "Package not found", "hint": "Run 'sis init' first", "exitCode": 1, "causes": ["..."] } }
 ```
 
-Under `cli.main` an error thrown outside the command's own promise (an uncaught exception in a timer or an event handler, or an unhandled rejection) is rendered the same way, writes the error document in JSON mode unless the result was already written, and ends the CLI with its exit code. From then on `ctx.output.result` and later failures write nothing to stdout, and the first failure's exit code stands. The command's own code can still run while pending output drains, so if the command has not finished, the CLI waits at most half a second for the readers of stdout and stderr; output that a stalled reader has not taken by then is lost. A command that stops because nothing is left for it to wait for fails with an `Error` when the entry module does not await `cli.main`; while the entry module awaits it, Bun keeps the process alive.
+Under `cli.main` an error thrown outside the command's own promise (an uncaught exception in a timer or an event handler, or an unhandled rejection) is rendered the same way, writes the error document in JSON mode unless the result was already written, and ends the CLI with its exit code. From then on `ctx.output.result` and later failures write nothing to stdout, and the first failure's exit code stands. A failure of the command itself, `Cancel` and an `Exit` with code 0 included, fixes the exit code in the same way: the CLI ends with it once the readers of stdout and stderr have taken its output, however many timers are still pending, and a failure thrown later by one of them writes nothing. The command's own code can still run while pending output drains, so if the command has not finished, the CLI waits at most half a second for the readers of stdout and stderr; output that a stalled reader has not taken by then is lost. A command that stops because nothing is left for it to wait for fails with an `Error` when the entry module does not await `cli.main`; while the entry module awaits it, Bun keeps the process alive.
 
 `renderFailure(error, { json })` renders any failure this way and returns its exit code, for code that fails before the CLI starts.
 
@@ -144,7 +144,7 @@ Under `cli.main` an error thrown outside the command's own promise (an uncaught 
 `cli.main(argv = process.argv.slice(2))` calls `run` and then:
 
 - on success leaves the process to end naturally with exit code 0;
-- on failure of the command, after the interactive menu closes, or after help whose `suggest` hook was still running when its budget ran out, waits until the readers of stdout and stderr have taken all output or gone away, however long that takes, and calls `process.exit(code)` so that leftover timers cannot keep it alive.
+- on failure of the command, `Cancel` included, after the interactive menu closes, or after help whose `suggest` hook was still running when its budget ran out, waits until the readers of stdout and stderr have taken all output or gone away, however long that takes, and calls `process.exit(code)` so that leftover timers cannot keep it alive.
 
 Call `main` without awaiting it (`void cli.main();`). Bun treats an entry module that awaits it as unfinished, so a command whose promise can never settle would keep the process alive instead of failing with exit code 1.
 

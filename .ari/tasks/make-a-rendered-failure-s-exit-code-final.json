@@ -1,0 +1,353 @@
+{
+  "approvals": [],
+  "attempts": 1,
+  "base": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+  "contractHash": "203af56280bf1c3e5df8119acc83f543c6bdfac17a2082879a496b1cfcdee5e8",
+  "evidence": [
+    {
+      "at": "2026-12-20T14:02:28.305Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/make-a-rendered-failure-s-exit-code-final.md has 7328 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 70079,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "c760731230b57beaab6ed1da867f5b6fb4ddcf6af6adef610ca093e5a87a11ec",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/make-a-rendered-failure-s-exit-code-final.md\",\"line\":49,\"summary\":\"The design says the late throw must write nothing, but its text-mode tests for Cancel and Exit 0 only check stdout and the exit code. They should also check that stderr has no late-failure text. For Exit 0, stderr will still have the Exit's own warning, so the check should look for the late failure's message specifically, not for an empty stderr.\"},{\"severity\":\"info\",\"file\":\"packages/core/src/cli/route.ts\",\"line\":39,\"summary\":\"Setting exitNow: true in execute's catch changes nothing in practice. Every error route can throw there today (UsageError, RetiredCommand) has a non-zero code, so main already calls lifecycle.exit for it. The shared `failed` helper keeps the two catch blocks consistent, and parsing, help and version behave as before.\"},{\"severity\":\"info\",\"file\":\"packages/core/src/cli/define-cli.ts\",\"line\":47,\"summary\":\"The design's timing argument is sound: after runCommand's catch returns, `await execute` resumes in a microtask, and `lifecycle.exit` sets `state.ending` synchronously before any timer callback can run. cli.run reads only `.code`, menu.ts never calls runCommand, and changing runCommand to return Outcome only affects `route`, which is in scope. process-lifecycle.ts and failure.ts need no change.\"},{\"severity\":\"info\",\"file\":\".ari/designs/make-a-rendered-failure-s-exit-code-final.md\",\"line\":55,\"summary\":\"The scope is right. Putting the cases in a separate fixture leaves the demo CLI's command list unchanged, which help.test.ts pins. The existing `cancel` and `detached --emit` cases in cli.test.ts and failure.test.ts keep their expected exit codes and output under this design.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/make-a-rendered-failure-s-exit-code-final.md:49: The design says the late throw must write nothing, but its text-mode tests for Cancel and Exit 0 only check stdout and the exit code. They should also check that stderr has no late-failure text. For Exit 0, stderr will still have the Exit's own warning, so the check should look for the late failure's message specifically, not for an empty stderr.",
+            "info packages/core/src/cli/route.ts:39: Setting exitNow: true in execute's catch changes nothing in practice. Every error route can throw there today (UsageError, RetiredCommand) has a non-zero code, so main already calls lifecycle.exit for it. The shared `failed` helper keeps the two catch blocks consistent, and parsing, help and version behave as before.",
+            "info packages/core/src/cli/define-cli.ts:47: The design's timing argument is sound: after runCommand's catch returns, `await execute` resumes in a microtask, and `lifecycle.exit` sets `state.ending` synchronously before any timer callback can run. cli.run reads only `.code`, menu.ts never calls runCommand, and changing runCommand to return Outcome only affects `route`, which is in scope. process-lifecycle.ts and failure.ts need no change.",
+            "info .ari/designs/make-a-rendered-failure-s-exit-code-final.md:55: The scope is right. Putting the cases in a separate fixture leaves the demo CLI's command list unchanged, which help.test.ts pins. The existing `cancel` and `detached --emit` cases in cli.test.ts and failure.test.ts keep their expected exit codes and output under this design."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/core/tests/helpers/demo.ts": "9106b5700319d0bed146a8ee7d3f924cfe287ebbe3211cc7a343e67fdbd4d915"
+      },
+      "treeHash": "e761826af2acb4bff811dcc70ef2e5dcc3736efe"
+    },
+    {
+      "at": "2026-12-20T14:05:50.895Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/core/tests/exit-after-failure.test.ts --timeout 30000",
+              "durationMs": 929,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "exit-code",
+              "ok": true,
+              "outputSha256": "d1fc845d9611edd70e0c0b893cb61880eacdfa38986cf6b2ffd7a9fb097a3c08",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 7 pass\n 0 fail\n 13 expect() calls\nRan 7 tests across 1 file. [818.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/core/tests --timeout 30000",
+              "durationMs": 68628,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "a5c70137a50ec5ca575d9e4d36149a63ebf78b983b991e2ffbaff0df4241059c",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-6ciKGA/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-y5wH6y/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-NF3cTx/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-9sqWFp/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-cRXCNt/config.json. Using defaults.\n\n 584 pass\n 0 fail\n 1357 expect() calls\nRan 584 tests across 23 files. [68.53s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 1491,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "2445c55e723f45a83b5974c96a7f1e701ca10d6c69108c13b33597ba7699d100",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,511 files across 7 projects [3.21s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/core",
+              "durationMs": 1996,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "a1d9916fe032dab59d4db132e5a9f7b90dd4901ef800503600bacfd08ed396c6",
+              "outputTail": "Checked 81 files in 1598ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 1347,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/core/tests/exit-after-failure.test.ts": "baa7c97b19ad676a6687acfbd512ed10e0a0b31315e60bf34b916437f57aa758",
+        "packages/core/tests/fixtures/failure-then-late-throw.ts": "285945d092085bf120bb289869a3079caff6d896e86cc3fe6cb47cf6068af656",
+        "packages/core/tests/helpers/demo.ts": "540fed031eeae0c8ef7da6fac43a8d296d082245aed0b48e00d5912861eef384"
+      },
+      "treeHash": "2d77a9207679084dbb927aa4fc326232c7198b78"
+    },
+    {
+      "at": "2026-12-20T14:11:25.252Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 44709,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "3cab7199bcbe6bdeb7a2267e497cedb23a07fca49cadcc48adf620cde1d2969f",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"packages/core/src/cli/route.ts\",\"line\":43,\"summary\":\"`failed()` now returns `exitNow: true` for every failure that `execute` and `runCommand` render. For a failure with a non-zero code this changes nothing, because `main` already called `lifecycle.exit`. For `Cancel` and `Exit(0)`, `main` now calls `lifecycle.exit(0)` before the event loop can run a late timer, so `state.ending` is already set and a later `fail` in `process-lifecycle.ts` returns without writing anything. The missing-`run` path still returns the unchanged `DONE` outcome through `written`, and `cli.run` still ignores `exitNow`. The menu catches `Cancel` itself, and `openMenu` already reported `exitNow: true`. This meets AC-1 and AC-4.\"},{\"severity\":\"info\",\"file\":\"packages/core/src/cli/route.ts\",\"line\":175,\"summary\":\"A command that finishes normally still returns `exitNow: false`. A late failure after the result was written therefore still sets the exit code, and the result stays the only document. The `result` test case pins this, as AC-3 requires.\"},{\"severity\":\"info\",\"file\":\"packages/core/tests/exit-after-failure.test.ts\",\"line\":38,\"summary\":\"The `--hold` case uses a `setInterval` that never ends. Under the old code the process would run until the 10 s spawn timeout and the test would fail, so the test pins AC-2. The `cancel` and `exit-zero` `--json` cases would have exited 1 under the old code, so they pin AC-1.\"},{\"severity\":\"minor\",\"file\":\"packages/core/README.md\",\"line\":136,\"summary\":\"The README says the CLI 'ends with it at once'. It actually first waits for the readers of stdout and stderr to take all output, as the `main` bullet further down says. The wording is slightly imprecise but not contradictory.\"},{\"severity\":\"info\",\"file\":null,\"line\":null,\"summary\":\"Side effect, intended and documented: a `Cancel` now ends the process with `process.exit(0)` once output drains, so detached timer work no longer finishes. Non-zero `Exit` already worked this way. The in-repo callers (sisyphus/hydra init, ariadne install and uninstall, prompts) throw `Cancel` with no detached work, and clack restores the terminal before the cancel resolves.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info packages/core/src/cli/route.ts:43: `failed()` now returns `exitNow: true` for every failure that `execute` and `runCommand` render. For a failure with a non-zero code this changes nothing, because `main` already called `lifecycle.exit`. For `Cancel` and `Exit(0)`, `main` now calls `lifecycle.exit(0)` before the event loop can run a late timer, so `state.ending` is already set and a later `fail` in `process-lifecycle.ts` returns without writing anything. The missing-`run` path still returns the unchanged `DONE` outcome through `written`, and `cli.run` still ignores `exitNow`. The menu catches `Cancel` itself, and `openMenu` already reported `exitNow: true`. This meets AC-1 and AC-4.",
+            "info packages/core/src/cli/route.ts:175: A command that finishes normally still returns `exitNow: false`. A late failure after the result was written therefore still sets the exit code, and the result stays the only document. The `result` test case pins this, as AC-3 requires.",
+            "info packages/core/tests/exit-after-failure.test.ts:38: The `--hold` case uses a `setInterval` that never ends. Under the old code the process would run until the 10 s spawn timeout and the test would fail, so the test pins AC-2. The `cancel` and `exit-zero` `--json` cases would have exited 1 under the old code, so they pin AC-1.",
+            "minor packages/core/README.md:136: The README says the CLI 'ends with it at once'. It actually first waits for the readers of stdout and stderr to take all output, as the `main` bullet further down says. The wording is slightly imprecise but not contradictory.",
+            "info: Side effect, intended and documented: a `Cancel` now ends the process with `process.exit(0)` once output drains, so detached timer work no longer finishes. Non-zero `Exit` already worked this way. The in-repo callers (sisyphus/hydra init, ariadne install and uninstall, prompts) throw `Cancel` with no detached work, and clack restores the terminal before the cancel resolves."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/core/tests/exit-after-failure.test.ts --timeout 30000",
+              "durationMs": 707,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "exit-code",
+              "ok": true,
+              "outputSha256": "b0c71f9a7b52ef647b2f1883eb94be9d3dbb082ae7806570ff7e8c2066727bb4",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 7 pass\n 0 fail\n 13 expect() calls\nRan 7 tests across 1 file. [677.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/core/tests --timeout 30000",
+              "durationMs": 48927,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "4595b79c9493d200e7a0c65c57be5ee488c0045eab97c1faf508368076c00420",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-8Ah6ZF/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-vlpMgi/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-JmkXbX/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-q55e3u/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-FKgnhq/config.json. Using defaults.\n\n 584 pass\n 0 fail\n 1357 expect() calls\nRan 584 tests across 23 files. [48.91s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 486,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "cf51013ab358443b4f8772694a2a290c70a5741f93c2342379b471e3c87b1463",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,511 files across 7 projects [1113.88ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/core",
+              "durationMs": 740,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "e812ffd820ff3a0d9b05eb19118122aaaaf66b2f3fbcae5c7bba482d237ae091",
+              "outputTail": "Checked 81 files in 543ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 292,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/core/tests/exit-after-failure.test.ts": "baa7c97b19ad676a6687acfbd512ed10e0a0b31315e60bf34b916437f57aa758",
+        "packages/core/tests/fixtures/failure-then-late-throw.ts": "5d95604b9935588930573ea0bc6caa9ee31c98e1a720d482649f47ecc10b6f08",
+        "packages/core/tests/helpers/demo.ts": "540fed031eeae0c8ef7da6fac43a8d296d082245aed0b48e00d5912861eef384"
+      },
+      "treeHash": "eb75a20c3d1670ed518fffb5f772440402669955"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-20T13:58:33.035Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T13:58:48.747Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T13:58:59.581Z",
+      "by": null,
+      "detail": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T14:00:36.368Z",
+      "by": null,
+      "detail": "attempt 1 of 3: review",
+      "stage": "design",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-20T14:02:28.305Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T14:05:50.895Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T14:11:25.252Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "make-a-rendered-failure-s-exit-code-final",
+  "journalStats": {
+    "check": 4,
+    "done": 4,
+    "failedAttempts": 1,
+    "foldedDigest": 92781633902314
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/core/tests/exit-after-failure.test.ts": "baa7c97b19ad676a6687acfbd512ed10e0a0b31315e60bf34b916437f57aa758",
+    "packages/core/tests/fixtures/failure-then-late-throw.ts": "5d95604b9935588930573ea0bc6caa9ee31c98e1a720d482649f47ecc10b6f08",
+    "packages/core/tests/helpers/demo.ts": "540fed031eeae0c8ef7da6fac43a8d296d082245aed0b48e00d5912861eef384"
+  },
+  "status": "done"
+}
