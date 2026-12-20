@@ -1,0 +1,435 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+  "contractHash": "5b9a0b9434c2dcbe2b47984c21b455701b9bd7af7102b88f969beece7f018631",
+  "evidence": [
+    {
+      "at": "2026-12-20T14:05:21.402Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/deliver-every-atlas-run-signal-to-the-child.md has 13236 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 36418,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "16d59c8f633d72e3a792d5df23728594a9ce62fbdf80beeafbfa0a90fa9de890",
+              "outputTail": "```json\n{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/deliver-every-atlas-run-signal-to-the-child.md\",\"line\":30,\"summary\":\"Under the new rule, a controlling terminal behind redirected stdio counts as a terminal. A background job (`atlas run -- server </dev/null >log 2>&1 &`) or a `nohup` job started from an interactive shell is therefore never detached. A group SIGTERM or SIGHUP, from `kill %1` or `timeout`, still reaches its child twice, and atlas now ignores a SIGINT sent to its PID. The design admits this under Risks, but the reference must state it clearly. The task's own motivating example, a shell's `kill %1`, stays doubled in exactly this case.\"},{\"severity\":\"minor\",\"file\":\".ari/tasks/deliver-every-atlas-run-signal-to-the-child.md\",\"line\":30,\"summary\":\"The docs check greps for the case-sensitive string \\\"Signal Atlas's PID\\\", with a capital S starting a sentence. The design's scope wording is \\\"signal atlas's PID\\\". The implementation has to use that exact capitalised sentence or the check fails even though AC-3 is met in substance.\"},{\"severity\":\"minor\",\"file\":\".ari/tasks/deliver-every-atlas-run-signal-to-the-child.md\",\"line\":34,\"summary\":\"The changelog check needs \\\"Ctrl-C from a terminal reaches the child once\\\" on a single line in both CHANGELOG files. Today the sentence sits at the end of a line that wraps at about 72 columns (packages/atlas/CHANGELOG.md:1592, CHANGELOG.md:5808). Rewrapping the paragraph so the whole phrase stays on one line means the surrounding released text has to be reflowed carefully.\"},{\"severity\":\"info\",\"file\":\".ari/tasks/deliver-every-atlas-run-signal-to-the-child.md\",\"line\":48,\"summary\":\"The contract body says the old code spawned the child \\\"in its own process group\\\". The current packages/atlas/src/commands/run.ts:47 spawns it without `detached`, so the child is inside atlas's group. The design correctly says \\\"its\\\" means atlas's group, and the frozen contract is left as it is.\"},{\"severity\":\"info\",\"file\":\"packages/atlas/src/commands/run.ts\",\"line\":78,\"summary\":\"The design matches the code. `isAttachedToTerminal` and `TERMINAL_SIGNALS` drive one boolean, and the order (register, spawn, replay `early`, await `exited`, `finally` off) is kept. Basing both detaching and leaving SIGINT and SIGQUIT to the terminal on that same boolean is what makes AC-1 and AC-2 hold together. Probing `/dev/tty`, and detaching on POSIX only, are sound. The in-process tests will take different paths on a developer's machine and in CI, which has no controlling terminal, but they only assert the exit code and that the listeners are removed.\"}]}\n```",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/deliver-every-atlas-run-signal-to-the-child.md:30: Under the new rule, a controlling terminal behind redirected stdio counts as a terminal. A background job (`atlas run -- server </dev/null >log 2>&1 &`) or a `nohup` job started from an interactive shell is therefore never detached. A group SIGTERM or SIGHUP, from `kill %1` or `timeout`, still reaches its child twice, and atlas now ignores a SIGINT sent to its PID. The design admits this under Risks, but the reference must state it clearly. The task's own motivating example, a shell's `kill %1`, stays doubled in exactly this case.",
+            "minor .ari/tasks/deliver-every-atlas-run-signal-to-the-child.md:30: The docs check greps for the case-sensitive string \"Signal Atlas's PID\", with a capital S starting a sentence. The design's scope wording is \"signal atlas's PID\". The implementation has to use that exact capitalised sentence or the check fails even though AC-3 is met in substance.",
+            "minor .ari/tasks/deliver-every-atlas-run-signal-to-the-child.md:34: The changelog check needs \"Ctrl-C from a terminal reaches the child once\" on a single line in both CHANGELOG files. Today the sentence sits at the end of a line that wraps at about 72 columns (packages/atlas/CHANGELOG.md:1592, CHANGELOG.md:5808). Rewrapping the paragraph so the whole phrase stays on one line means the surrounding released text has to be reflowed carefully.",
+            "info .ari/tasks/deliver-every-atlas-run-signal-to-the-child.md:48: The contract body says the old code spawned the child \"in its own process group\". The current packages/atlas/src/commands/run.ts:47 spawns it without `detached`, so the child is inside atlas's group. The design correctly says \"its\" means atlas's group, and the frozen contract is left as it is.",
+            "info packages/atlas/src/commands/run.ts:78: The design matches the code. `isAttachedToTerminal` and `TERMINAL_SIGNALS` drive one boolean, and the order (register, spawn, replay `early`, await `exited`, `finally` off) is kept. Basing both detaching and leaving SIGINT and SIGQUIT to the terminal on that same boolean is what makes AC-1 and AC-2 hold together. Probing `/dev/tty`, and detaching on POSIX only, are sound. The in-process tests will take different paths on a developer's machine and in CI, which has no controlling terminal, but they only assert the exit code and that the listeners are removed."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/atlas/src/commands/run.test.ts": "679ae2989ecaf176bed1dd9955c1951e714356e846d6e1302ab7d18b6ff31976"
+      },
+      "treeHash": "846935f269f5ef0168666521b6b573ab6a623a4c"
+    },
+    {
+      "at": "2026-12-20T14:07:08.112Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/atlas/src/commands/run.test.ts --timeout 60000",
+              "durationMs": 6962,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "signals",
+              "ok": true,
+              "outputSha256": "d17bc4d0d7b18db5e888189a5c5bf2e4486ae6b02839b95f5f02357a4a077b19",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 34 pass\n 0 fail\n 83 expect() calls\nRan 34 tests across 1 file. [6.91s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"own process group\" packages/atlas/docs/reference.md && grep -q \"SIGKILL\" packages/atlas/docs/reference.md && grep -q \"controlling terminal\" packages/atlas/docs/reference.md && grep -q \"Signal Atlas's PID\" packages/atlas/docs/reference.md",
+              "durationMs": 46,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "! grep -q 'Ctrl-C reaches the child once and$' packages/atlas/CHANGELOG.md CHANGELOG.md && grep -q 'Ctrl-C from a terminal reaches the child once' packages/atlas/CHANGELOG.md && grep -q 'Ctrl-C from a terminal reaches the child once' CHANGELOG.md",
+              "durationMs": 57,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "changelog",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/atlas --timeout 60000",
+              "durationMs": 18299,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "atlas",
+              "ok": true,
+              "outputSha256": "17bf979328455a8b018cdeb679f4d492f51eab5bd11e5c4a396a952b6c332eb4",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-v2XrT2/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-8ujrtm/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-61KGHd/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-Yy57IH/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-F0ZVZy/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-Vo2Vxp/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-D8gjl9/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-6K6R4Q/repo/.env.prod using app:web, env:prod\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-nNFh8c/repo/apps/web/out.env using app:web\n\n 269 pass\n 0 fail\n 773 expect() calls\nRan 269 tests across 11 files. [18.28s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 359,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "20575195f40fe61c3b4c20472ebc1ba2af452e5aab6c0aed3282c944c062867e",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,509 files across 7 projects [803.10ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/atlas",
+              "durationMs": 616,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "f81a5b156c4242e03b92e92652d62c9076ea17d4c37cc4c5bb99db6329e5af0f",
+              "outputTail": "Checked 32 files in 431ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 200,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/atlas/src/commands/run.test.ts": "df090a3ce55122c7d0eae5c3594c2f72d24384f400d1317f4a2f3ac1796148d5"
+      },
+      "treeHash": "ad0e77e265d6de242535959d227de71db093387e"
+    },
+    {
+      "at": "2026-12-20T14:09:51.199Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 56667,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "51d99f33b50175c5d2a3ad8f9397eaf60d845b2159bc55dc1201c89e0892acad",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/atlas/src/commands/run.ts\",\"line\":110,\"summary\":\"hasControllingTerminal() also runs on Windows, where openSync(\\\"/dev/tty\\\") resolves to \\\\dev\\\\tty on the current drive. If such a file happens to exist, atlas would treat the session as having a terminal and stop forwarding SIGINT and SIGQUIT there. It is unlikely, but skipping the probe when process.platform is win32, as ownGroup already does, would keep the Windows behaviour exactly as it was.\"},{\"severity\":\"info\",\"file\":\"packages/atlas/src/commands/run.ts\",\"line\":90,\"summary\":\"There is one deliberate change in behaviour. When atlas's stdio is redirected but it still has a controlling terminal (nohup, or `job </dev/null >log 2>&1 &` from a shell), a SIGINT or SIGQUIT sent to atlas's PID alone is now ignored. Before this change it was forwarded. AC-2 requires this, the design records it, and the reference states it, but scripts that stop such jobs with `kill -INT <pid>` will notice the difference. It could be worth recording in the next release entry.\"},{\"severity\":\"info\",\"file\":\"packages/atlas/src/commands/run.test.ts\",\"line\":270,\"summary\":\"The early-replay test calls runChild with a spawn callback that ignores the new ownGroup argument. That is fine for TypeScript. When the suite runs without a terminal, the replay is not exercised with a detached child, but the replay path does not depend on detached, so coverage is still adequate.\"},{\"severity\":\"info\",\"file\":\"packages/atlas/docs/reference.md\",\"line\":105,\"summary\":\"The 'Without a terminal' bullet says the child starts in its own process group and session, but on Windows atlas does not detach the child. POSIX groups make that wording accurate in practice, but a short 'on POSIX' qualifier would make it exact.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/atlas/src/commands/run.ts:110: hasControllingTerminal() also runs on Windows, where openSync(\"/dev/tty\") resolves to \\dev\\tty on the current drive. If such a file happens to exist, atlas would treat the session as having a terminal and stop forwarding SIGINT and SIGQUIT there. It is unlikely, but skipping the probe when process.platform is win32, as ownGroup already does, would keep the Windows behaviour exactly as it was.",
+            "info packages/atlas/src/commands/run.ts:90: There is one deliberate change in behaviour. When atlas's stdio is redirected but it still has a controlling terminal (nohup, or `job </dev/null >log 2>&1 &` from a shell), a SIGINT or SIGQUIT sent to atlas's PID alone is now ignored. Before this change it was forwarded. AC-2 requires this, the design records it, and the reference states it, but scripts that stop such jobs with `kill -INT <pid>` will notice the difference. It could be worth recording in the next release entry.",
+            "info packages/atlas/src/commands/run.test.ts:270: The early-replay test calls runChild with a spawn callback that ignores the new ownGroup argument. That is fine for TypeScript. When the suite runs without a terminal, the replay is not exercised with a detached child, but the replay path does not depend on detached, so coverage is still adequate.",
+            "info packages/atlas/docs/reference.md:105: The 'Without a terminal' bullet says the child starts in its own process group and session, but on Windows atlas does not detach the child. POSIX groups make that wording accurate in practice, but a short 'on POSIX' qualifier would make it exact."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/atlas/src/commands/run.test.ts --timeout 60000",
+              "durationMs": 6595,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "signals",
+              "ok": true,
+              "outputSha256": "1331accf8e11941648dbae1dcd6092aa9d3eb7d21f806955c9e48079cb7d782d",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 34 pass\n 0 fail\n 83 expect() calls\nRan 34 tests across 1 file. [6.57s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"own process group\" packages/atlas/docs/reference.md && grep -q \"SIGKILL\" packages/atlas/docs/reference.md && grep -q \"controlling terminal\" packages/atlas/docs/reference.md && grep -q \"Signal Atlas's PID\" packages/atlas/docs/reference.md",
+              "durationMs": 77,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "! grep -q 'Ctrl-C reaches the child once and$' packages/atlas/CHANGELOG.md CHANGELOG.md && grep -q 'Ctrl-C from a terminal reaches the child once' packages/atlas/CHANGELOG.md && grep -q 'Ctrl-C from a terminal reaches the child once' CHANGELOG.md",
+              "durationMs": 45,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "changelog",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/atlas --timeout 60000",
+              "durationMs": 20734,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "atlas",
+              "ok": true,
+              "outputSha256": "7039d5c3b6a0b5728ac96ffb575cfa59911214ce8593337548ce1345286fe195",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-u3Qj8u/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-dwV78j/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-w9125t/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-DpLxF0/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-KWXPfd/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-2oUQwe/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-bRzQft/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-WI6OFD/repo/.env.prod using app:web, env:prod\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-Bf0f43/repo/apps/web/out.env using app:web\n\n 269 pass\n 0 fail\n 773 expect() calls\nRan 269 tests across 11 files. [20.71s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 398,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "494ef383cef849aaaf714bfaeff86d9cd718005286081355d81b107b91b6d3f6",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,509 files across 7 projects [1112.20ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/atlas",
+              "durationMs": 496,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "076bfeb8f3274ec5b45fd043853ec5ec037ea76fceba4f5d27f0e2ba80deaed9",
+              "outputTail": "Checked 32 files in 355ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 223,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/atlas/src/commands/run.test.ts": "df090a3ce55122c7d0eae5c3594c2f72d24384f400d1317f4a2f3ac1796148d5"
+      },
+      "treeHash": "ad0e77e265d6de242535959d227de71db093387e"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-20T13:58:34.017Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T13:58:38.330Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T13:58:45.306Z",
+      "by": null,
+      "detail": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T14:05:21.402Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T14:07:08.112Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T14:09:51.199Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "deliver-every-atlas-run-signal-to-the-child",
+  "journalStats": {
+    "check": 5,
+    "context": 1,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 172990768401501
+  },
+  "knowledgeUsed": [
+    "a-commit-outside-a-task-s",
+    "a-contract-scope-glob-such-as",
+    "a-markdown-list-item-s-content",
+    "a-merged-release-commit-whose-publish",
+    "a-new-ari-install-target-kind",
+    "a-submodule-repository-that-git-keeps",
+    "a-test-that-fails-once-on",
+    "an-ari-note-or-commit-message",
+    "an-embedded-repository-without-a-commit",
+    "an-interrupt-regression-test-for-ari",
+    "ari-cannot-tell-who-sent-a",
+    "ari-check-json-does-not-refuse",
+    "ari-covers-the-run-loop-task",
+    "atlas-is-released-code-a-profile",
+    "before-merging-a-release-pr-check",
+    "biome-flags-inside-plain-strings-notemplatecurlyinstring",
+    "biome-s-usehookattoplevel-treats-every-function",
+    "bun-biome-format-rewrites-ufeff-u00a0",
+    "bun-does-not-order-the-exit",
+    "bun-s-toequal-is-typed-against",
+    "bun-test-each-passes-its-done",
+    "commits-and-pull-requests-carry-no",
+    "git-diff-raw-abbreviates-object-ids",
+    "git-log-diff-filter-d-lists",
+    "git-worktree-remove-path-deletes-only",
+    "git-worktree-remove-refuses-a-locked",
+    "mutation-checks-of-git-or-release",
+    "no-source-or-test-file-may",
+    "publish-a-release-that-is-waiting",
+    "run-notify-de-duplicates-task-events",
+    "run-the-whole-ariadne-suite-with",
+    "sisyphus-releases-a-package-for-any",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "tests-cli-privacy-local-copies-test",
+    "tests-reach-the-typed-confirmation-of",
+    "the-agent-shell-hook-refuses-every",
+    "the-before-shell-hook-denies-a",
+    "the-claude-review-agent-sometimes-prints",
+    "the-command-drift-test-reads-every",
+    "the-decision-services-approvestage-resolvetask-amendtask",
+    "the-interminal-helper-in-tests-helpers",
+    "the-queue-agent-s-leader-file",
+    "the-sisyphus-release-pr-is-opened",
+    "the-test-preload-sets-protocol-file",
+    "to-kill-an-ari-run-between",
+    "verify-forgery-test-ts-pins-the",
+    "when-a-piece-of-work-is",
+    "with-run-notify-set-ari-run"
+  ],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/atlas/src/commands/run.test.ts": "df090a3ce55122c7d0eae5c3594c2f72d24384f400d1317f4a2f3ac1796148d5"
+  },
+  "status": "done"
+}

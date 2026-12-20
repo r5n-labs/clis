@@ -1,0 +1,191 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "b40ba0aa4b4e25287d322b3f75c27a60ea207577",
+  "contractHash": "38bd819175e82c491d181896c0fad9c0d857b8e0c33f3dec58dda8ac44de9162",
+  "evidence": [
+    {
+      "at": "2026-12-20T14:46:39.152Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "8 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/atlas/src/commands/run.test.ts --timeout 60000",
+              "durationMs": 8432,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "signals",
+              "ok": true,
+              "outputSha256": "689944ac9fc82088748c90e82b46ae55ffc87d91344f3007a8cb802c142ad63b",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 37 pass\n 0 fail\n 92 expect() calls\nRan 37 tests across 1 file. [8.41s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"O_NONBLOCK\" packages/atlas/src/commands/run.ts && grep -q \"O_NOCTTY\" packages/atlas/src/commands/run.ts",
+              "durationMs": 50,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "probe",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"own process group\" packages/atlas/docs/reference.md && grep -q \"child's process group\" packages/atlas/docs/reference.md && grep -q \"SIGKILL\" packages/atlas/docs/reference.md && grep -q \"controlling terminal\" packages/atlas/docs/reference.md && grep -q \"Signal Atlas's PID\" packages/atlas/docs/reference.md && grep -q \"background job\" packages/atlas/docs/reference.md",
+              "durationMs": 78,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "! grep -q 'Ctrl-C reaches the child once and$' packages/atlas/CHANGELOG.md CHANGELOG.md && grep -q 'Ctrl-C from a terminal reaches the child once' packages/atlas/CHANGELOG.md && grep -q 'Ctrl-C from a terminal reaches the child once' CHANGELOG.md",
+              "durationMs": 47,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "changelog",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/atlas --timeout 60000",
+              "durationMs": 26555,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "atlas",
+              "ok": true,
+              "outputSha256": "d052b9c9b8fd1e895f7b58b212e34bd499d58f9cdd91d6efa520766d8199b6ff",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-gkdoTa/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-W3tPUg/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-XfvMn2/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-TSLuAT/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-SFA66e/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-ykSEfV/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-3rOj8x/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-SXdYWe/repo/.env.prod using app:web, env:prod\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-YgqBpy/repo/apps/web/out.env using app:web\n\n 272 pass\n 0 fail\n 782 expect() calls\nRan 272 tests across 11 files. [26.54s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 814,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "de375c04801ce1f5747e19a12630f9ee473384461523fc1b9769720fd163d879",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,509 files across 7 projects [2.04s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/atlas",
+              "durationMs": 1102,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "57fd77f50f63090141e464d9cf7bad059a85b3239ed4ede7a773a8542f826735",
+              "outputTail": "Checked 32 files in 776ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 309,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "3 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/atlas/src/commands/run.test.ts": "df47d3c54fc14a8dd9ddb8d1b324f9b217827a365aa16614f14af7e0b34439bf"
+      },
+      "treeHash": "80b84b2c7f48f0a167d4e825963b75472270de29"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-20T14:40:00.928Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T14:40:28.787Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T14:40:29.285Z",
+      "by": null,
+      "detail": "b40ba0aa4b4e25287d322b3f75c27a60ea207577",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T14:46:39.152Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "address-review-deliver-each-signal-to-the-atlas",
+  "journalStats": {
+    "check": 2,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 213400865359144
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {
+    "packages/atlas/src/commands/run.test.ts": "df47d3c54fc14a8dd9ddb8d1b324f9b217827a365aa16614f14af7e0b34439bf"
+  },
+  "status": "done"
+}
